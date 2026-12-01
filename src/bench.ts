@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { Vector3 } from 'three';
 import type { Game } from './game/game';
 import type { RoundMode } from './game/race';
 import { t } from './i18n/i18n';
@@ -13,7 +14,7 @@ import { cos, sin } from './detmath';
  * the field) and measures the frame time with everything on, then with each feature switched off
  * on its own (the occasional effects, glitch and datamosh, switched on), every rung of the
  * quality ladder, every arena with and without its landmark, the modes with their scenery, and the
- * worlds flown over (the race worlds' tracks, the worlds fought over) behind a pilot.
+ * worlds flown over (the race worlds' tracks, the worlds fought over) low over their ground.
  * Between two features it measures everything on again, and a feature's cost is the difference
  * to the mean of the two around it, so a fight that grows or calms down does not count as a
  * cost. The table shows on screen at the end (a phone runs it too), in the console, and as JSON
@@ -67,6 +68,21 @@ const SCENE_SETTLE = 12;
 /** The camera's circle around the field's middle (units) and how high above its plane. */
 const PATH_RADIUS = FIELD_RADIUS * 0.7;
 const PATH_HEIGHT = FIELD_RADIUS * 0.12;
+/**
+ * The camera's ride over a world: at a racer's speed (3,000 units/s, 150 m/s) along the race's
+ * racing line, RIDE_ABOVE over it, or over a world fought over on a circle of half its edge's
+ * radius, RIDE_HEIGHT over the ground, looking RIDE_LOOK ahead along the way, there RIDE_AIM over
+ * the ground or the line, as a chase camera looks a little down past its ship. A fixed path, not a
+ * bot's flight, so that every run sees the same ground (a bot's flight scattered a world's
+ * triangles by a fifth from run to run).
+ */
+const RIDE_SPEED = 3000;
+const RIDE_ABOVE = 200;
+const RIDE_HEIGHT = 600;
+const RIDE_LOOK = 8000;
+const RIDE_AIM = -200;
+/** Where a point is measured down to the ground from (units over the field's plane, 2 km): above every world's ground. */
+const RIDE_PROBE = 40000;
 
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
@@ -138,6 +154,34 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     const angle = ((performance.now() - pathStart) / 1000 / (seconds + WARMUP)) * Math.PI * 0.5;
     camera.position.set(cos(angle) * PATH_RADIUS, PATH_HEIGHT, sin(angle) * PATH_RADIUS);
     camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+  };
+
+  // over a world the camera rides the same way in every run: along the racing line, or round the middle
+  const eye = new Vector3();
+  const ahead = new Vector3();
+  const down = new Vector3(0, -1, 0);
+  // straight down onto whatever lies under the point, the ground or what stands on it
+  const lift = (point: Vector3, over: number) => {
+    point.y = RIDE_PROBE;
+    const hit = game.field.raycast(point, down, RIDE_PROBE * 4);
+    point.y = (hit ? RIDE_PROBE - hit.distance : 0) + over;
+  };
+  const ride = (camera: THREE.PerspectiveCamera) => {
+    const travelled = ((performance.now() - pathStart) / 1000) * RIDE_SPEED;
+    const { line, bounds } = game.benchRide();
+    if (line) {
+      line.point(travelled % line.length, eye).y += RIDE_ABOVE;
+      line.point((travelled + RIDE_LOOK) % line.length, ahead).y += RIDE_AIM;
+    } else {
+      const radius = Math.min(bounds?.radius ?? FIELD_RADIUS, FIELD_RADIUS) / 2;
+      const angle = travelled / radius;
+      lift(eye.set(cos(angle) * radius, 0, sin(angle) * radius), RIDE_HEIGHT);
+      const aim = angle + RIDE_LOOK / radius;
+      lift(ahead.set(cos(aim) * radius, 0, sin(aim) * radius), RIDE_HEIGHT + RIDE_AIM);
+    }
+    camera.position.copy(eye);
+    camera.lookAt(ahead);
     camera.updateMatrixWorld();
   };
 
@@ -266,19 +310,20 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
   }
 
   // the worlds flown low over their ground, the race worlds' tracks and the worlds fought over: the
-  // camera rides behind a pilot as the Host's chase camera does, since a circle around the middle
+  // camera rides low as the Host's chase camera does (see ride), since a circle around the middle
   // would see neither the track nor the ground a Host flies over
   if (runs('worlds')) {
     const worlds: [ArenaId, RoundMode][] = [...RACE_WORLDS.map((world): [ArenaId, RoundMode] => [world.id, 'race']), ...FIGHT_WORLDS.map((world): [ArenaId, RoundMode] => [world.id, 'deathmatch'])];
     for (const [arena, mode] of worlds) {
-      await scene(arena, mode, false);
+      await scene(arena, mode, ride);
       await measure(t('worlds'), arena);
     }
   }
 
-  async function scene(arena: ArenaId, mode: RoundMode, circling = true) {
+  async function scene(arena: ArenaId, mode: RoundMode, camera = fly) {
     game.benchRound(arena, mode);
-    game.benchCamera = circling ? fly : null;
+    pathStart = performance.now();
+    game.benchCamera = camera;
     await wait(SCENE_SETTLE);
   }
 

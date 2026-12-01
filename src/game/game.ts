@@ -75,7 +75,7 @@ import { copyGround, glide, groundBlow, outside as outsideOn } from '../world/ho
 import { airAround, airBurn, airStep, altitudeIn, density, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
-import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena } from '../world/arena';
+import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
 import { Belt, BELT_INNER } from '../world/belt';
 import { COURSE_NAMES, coursesFrom, FlightSchool, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS, SponsorBreak } from './sponsors';
@@ -2677,6 +2677,11 @@ export class Game implements OnlineGame {
     this.solo = { mode, arena, rivals: [...SOLO_DEFAULT.rivals] };
     this.startRound('solo');
     this.spectate(true);
+  }
+
+  /** What the benchmark's camera rides along over a world (see bench.ts): the race's racing line, else the arena's edge. */
+  benchRide(): { line: RacingLine | null; bounds: Bounds | null } {
+    return { line: this.course?.line ?? null, bounds: this.venue.bounds ?? null };
   }
 
   /** Back to the menu, as the benchmark measures the title screen. */
