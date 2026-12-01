@@ -67,8 +67,8 @@ npm run e2e         # browser tests (Playwright: solo start, two tabs online); f
                     # the tests start their own dev server and stop if the port is taken; E2E_REUSE=1 tests against this checkout's server already running
 npm run balance     # balance runs (Playwright, about fifty minutes): every mode played out by bots in time-lapse in every arena
 npm run soak        # the cheat checks in honest play (Playwright, about a quarter of an hour): three tabs, a round of every mode, nobody reported
-npm run bench       # benchmark (Playwright, about ten minutes): the cost per frame of every feature, quality rung, arena and mode
-                    # PROFILE=pixel8 as the reference phone (its screen, touch, its CPU speed); BENCH_SECONDS=<s> per measurement; BENCH_ONLY=quality for one section
+npm run bench       # benchmark (Playwright, about a quarter of an hour): the cost per frame of every feature, quality rung, arena, mode and world's part
+                    # PROFILE=pixel8 as the reference phone (its screen, touch, its CPU speed), PROFILE=fullhd a desktop's screen; BENCH_GPU=metal on the machine's GPU; BENCH_SECONDS=<s> per measurement; BENCH_ONLY=quality for one section
 npm run build       # static site in dist/ (renders the voice and checks the types first); the workflow CI runs duplicates and unit tests before a commit goes live
 npm run check       # every quick quality gate in one run, summed up: types, duplicates, unit tests (tools/check/)
 npm run check:full  # the same, then the campaign's jobs, the browser tests and the balance runs
