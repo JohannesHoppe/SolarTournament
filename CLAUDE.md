@@ -131,6 +131,10 @@ The Cloudflare account runs on the free plans only and the game spends no money:
 
 Never use `npx`, always the scripts from `package.json`.
 
+## Foreign truths
+
+What the game must follow without deciding it itself (the privacy law and the privacy policy, Web Push's RFCs, Cloudflare's APIs and limits, Nostr, the standard gamepad and the keyboard layouts, the networks' share links, the licenses of what it ships, the star catalogue and the sky's constants, the search engines' rules) has a **binding mapping** in `docs/truths/<area>.md`: what the source demands, where it says so, and per variant the result the game must give. **These mappings are binding: the code follows them. A deviation from a row, and any change of a row, needs Johannes' explicit yes. Before any change in an area a mapping covers, read its mapping first.** Each mapping stands in code as `src/truths/<area>.truths.ts`, every row with a check that runs the production code for each variant, and the contract test `src/truths/truths.test.ts` fails the unit tests (and so the workflow CI) when the doc and the code table disagree or the code gives another result than the table. A row no code can check (a dashboard's setting, a legal judgment) says why, and is checked by hand whenever its source or code changes. What a source leaves open is marked UNBELEGT, never guessed. A new foreign source the game comes to depend on gets its mapping in the same commit.
+
 ## Test coverage
 
 The goal is 100 % of statements, branches, functions and lines in every folder of `src/` and in `functions/`. `vitest.config.ts` holds each folder to a floor (`coverage.thresholds`), and `npm run coverage` (the gate Unit tests of `npm run check` and of the workflow CI) fails when a folder falls under it. The floors are a ratchet: whoever adds tests raises the floor of the folder to what it reaches (half a point under the measured value, for the bots' `Math.random`), and a floor is never lowered to let a change pass; a change that takes coverage away brings its tests. Folders are raised in the order of how much the game's rules and the players' trust depend on them: `functions/` and `src/net` (the server, the protocol, the cheat checks), `src/world` and `src/ship` (the shared world, the flight model), `src/game` and `src/campaign` (the rules and the story), the rest after. Code that cannot be tested in Node (drawing with WebGL, Web Audio, the DOM's layout) is moved into small modules of its own and left out of `coverage.include` by name with one sentence why, never silently, and the logic it holds is pulled out into code that is tested.
@@ -153,6 +157,7 @@ The repository root is the Vite project: `index.html` (the game), `radio.html` (
 | `radio-page.ts` | Startup of the radio page: tune in a title, play it, jump in it, download it as WAV, and save the last pressing again |
 | `handbook-page.ts` | Startup of the Pilot's Handbook: its texts in the Host's language, the game's numbers filled in |
 | `about-page.ts` | Startup of the page that says what the game is: its texts in the Host's language |
+| `truths/` | The foreign truths in code: each binding table of `docs/truths/` as rows with the result their source demands per variant, checked against the production code by the contract test |
 | `handbook/` | The handbook's numbers (`numbers.ts`), taken from the game's constants or checked against the README |
 | `bench.ts` | The benchmark (`?bench`): a fixed scene, the cost per frame of every feature, quality rung, arena and mode, as a table on screen, in the console and as JSON; the frame meter (`?fps`) |
 | `style.css` | Styles of both pages |

@@ -15,6 +15,7 @@ The code is grouped by area, each folder with a README of its own:
 | [`music/`](music/) | Radio 2584: the generated techno and everything the voices say |
 | [`net/`](net/) | The online tournament: peer-to-peer messages, the lead browser, cheat checks |
 | [`i18n/`](i18n/) | The four languages and their catalogs |
+| [`truths/`](truths/) | The foreign truths in code: the binding tables of `docs/truths/` and their contract test against the production code |
 | [`handbook/`](handbook/) | The numbers of the Pilot's Handbook, kept in step with the game and the README |
 | [`test/`](test/) | Helpers shared by the unit tests |
 

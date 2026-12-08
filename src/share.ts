@@ -69,13 +69,18 @@ export function shareTargets(link: ShareLink): ShareTarget[] {
     { name: 'Reddit', href: `https://www.reddit.com/submit?url=${url}&title=${text}` },
     { name: 'LinkedIn', href: `https://www.linkedin.com/sharing/share-offsite/?url=${url}` },
     { name: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${url}` },
-    { name: 'Threads', href: `https://www.threads.net/intent/post?text=${both}` },
+    { name: 'Threads', href: `https://www.threads.com/intent/post?text=${both}` },
   ];
 }
 
-/** An e-mail with the link, written in the Host's own mail program. */
+/** An e-mail with the link, written in the Host's own mail program; its lines end in CR LF, as RFC 6068 wants. */
 export function mailLink(link: ShareLink): string {
-  return `mailto:?subject=${encodeURIComponent(link.title)}&body=${encodeURIComponent(`${link.text}\n\n${link.url}`)}`;
+  return `mailto:?subject=${encodeURIComponent(link.title)}&body=${encodeURIComponent(`${link.text}\r\n\r\n${link.url}`)}`;
+}
+
+/** Whether a press goes to the device's share sheet: on touch, where the browser has one and takes the link; else the menu. */
+export function sheetFirst(nav: Pick<Navigator, 'share' | 'canShare'>, touch: boolean, data: ShareData): boolean {
+  return touch && typeof nav.share === 'function' && (typeof nav.canShare !== 'function' || nav.canShare(data));
 }
 
 /** The share glyph: three nodes, joined. */
@@ -119,12 +124,13 @@ export class ShareButton {
     // whatever held the pointer gives it back, so the Host can choose
     if (document.pointerLockElement) document.exitPointerLock();
     const link = shareLink(this.where());
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    const data = { title: link.title, text: link.text, url: link.url };
+    if (sheetFirst(navigator, matchMedia('(pointer: coarse)').matches, data)) {
       try {
-        await navigator.share({ title: link.title, text: link.text, url: link.url });
+        await navigator.share(data);
         return;
       } catch (error) {
-        // closed by the Host: done; refused by the browser: the menu instead
+        // closed by the Host: done; refused by the browser (no target, no permission): the menu instead
         if ((error as DOMException).name === 'AbortError') return;
       }
     }
