@@ -744,23 +744,25 @@ describe('evidence of what a ship did', () => {
 });
 
 describe('accusations', () => {
+  const all = () => true;
+
   it('forget what was said in the last round, so single false reports never add up over rounds', () => {
     const accusations = new Accusations();
-    expect(accusations.add('c', 'a', true, 3)).toBe(false);
+    expect(accusations.add('c', 'a', all, 3)).toBe(false);
     accusations.newRound();
-    expect(accusations.add('c', 'b', true, 3)).toBe(false);
-    expect(accusations.add('c', 'a', true, 3)).toBe(true);
+    expect(accusations.add('c', 'b', all, 3)).toBe(false);
+    expect(accusations.add('c', 'a', all, 3)).toBe(true);
   });
 
   it('name a cheater once two Hosts who fly say so, never on its own word', () => {
     const accusations = new Accusations();
-    expect(accusations.add('c', 'c', true, 3)).toBe(false);
-    expect(accusations.add('c', 'a', true, 3)).toBe(false);
-    expect(accusations.add('c', 'a', true, 3)).toBe(false);
-    expect(accusations.add('c', 'b', true, 3)).toBe(true);
-    expect(accusations.add('c', 'd', true, 3)).toBe(false);
+    expect(accusations.add('c', 'c', all, 3)).toBe(false);
+    expect(accusations.add('c', 'a', all, 3)).toBe(false);
+    expect(accusations.add('c', 'a', all, 3)).toBe(false);
+    expect(accusations.add('c', 'b', all, 3)).toBe(true);
+    expect(accusations.add('c', 'd', all, 3)).toBe(false);
     accusations.forget('b');
-    expect(accusations.add('c', 'e', true, 3)).toBe(false);
+    expect(accusations.add('c', 'e', all, 3)).toBe(false);
   });
 
   it('take a majority of the others in a fuller round, so two tabs cannot vote a Host out', () => {
@@ -768,17 +770,35 @@ describe('accusations', () => {
     expect(accusersNeeded(5)).toBe(3);
     expect(accusersNeeded(8)).toBe(4);
     const accusations = new Accusations();
-    expect(accusations.add('v', 'x1', true, 6)).toBe(false);
-    expect(accusations.add('v', 'x2', true, 6)).toBe(false);
-    expect(accusations.add('v', 'h', true, 6)).toBe(true);
+    expect(accusations.add('v', 'x1', all, 6)).toBe(false);
+    expect(accusations.add('v', 'x2', all, 6)).toBe(false);
+    expect(accusations.add('v', 'h', all, 6)).toBe(true);
   });
 
   it('give watching Hosts no vote: a cheater coming in to watch with many tabs cannot take the majority', () => {
     const accusations = new Accusations();
     // three pilots fly; the accused is one of them, four tabs of a cheater only watch
-    for (const tab of ['w1', 'w2', 'w3', 'w4']) expect(accusations.add('h', tab, false, 3)).toBe(false);
-    expect(accusations.add('h', 'p1', true, 3)).toBe(false);
-    expect(accusations.add('h', 'p2', true, 3)).toBe(true);
+    const flies = (peer: string) => peer.startsWith('p');
+    for (const tab of ['w1', 'w2', 'w3', 'w4']) expect(accusations.add('h', tab, flies, 3)).toBe(false);
+    expect(accusations.add('h', 'p1', flies, 3)).toBe(false);
+    expect(accusations.add('h', 'p2', flies, 3)).toBe(true);
+  });
+
+  it('count an accuser only while it still has a vote, held again at every count', () => {
+    // five live Hosts; three peers accuse while they send, each falling silent after it accused
+    const silent = new Set<string>();
+    const votes = (peer: string) => !silent.has(peer);
+    const accusations = new Accusations();
+    for (const sybil of ['x1', 'x2', 'x3']) {
+      expect(accusations.add('h', sybil, votes, 5)).toBe(false);
+      silent.add(sybil);
+    }
+    // a silent peer's word counts for nothing at all
+    expect(accusations.add('h', 'x1', votes, 5)).toBe(false);
+    // the honest majority still names a real cheater
+    expect(accusations.add('c', 'p1', votes, 5)).toBe(false);
+    expect(accusations.add('c', 'p2', votes, 5)).toBe(false);
+    expect(accusations.add('c', 'p3', votes, 5)).toBe(true);
   });
 });
 

@@ -679,23 +679,28 @@ export class Online {
    * vote: watching Hosts, however many tabs, have none.
    */
   private get voters() {
-    let voters = this.session.seated(this.selfId) ? 1 : 0;
-    for (const peer of this.session.peers) if (this.session.seated(peer) && !this.session.isSilent(peer)) voters++;
+    let voters = this.votes(this.selfId) ? 1 : 0;
+    for (const peer of this.session.peers) if (this.votes(peer)) voters++;
     return voters;
+  }
+
+  /** Whether a Host has a vote on cheaters now: it holds a place and still sends (this browser by its place alone). One rule for the accusers and the voters they are counted among. */
+  private votes(peer: string) {
+    return this.session.seated(peer) && (peer === this.selfId || !this.session.isSilent(peer));
   }
 
   /**
    * One browser more says a peer cheats; once enough do, everyone here is told who, and the
    * peer is cast out: this browser sends it nothing more and takes nothing from it, its ships
-   * leave this tournament as if it had gone. Only the Hosts who hold a place vote, and the
-   * majority is counted among them: a cheater who comes in to watch, with as many tabs as it
+   * leave this tournament as if it had gone. Only the Hosts who hold a place and still send vote
+   * (see votes), and the majority is counted among them: a cheater who comes in to watch, with as many tabs as it
    * likes, has no say. Every honest browser comes to the same vote, so the cheater is left
    * alone. Votes carry no evidence, so a browser never casts itself out on the others' word: it
    * sees its own callsign called and plays on with whoever still listens to it (a cheater's
    * browser would ignore the call all the same).
    */
   private accuse(accused: string, accuser: string) {
-    if (!this.accusations.add(accused, accuser, this.session.seated(accuser), this.voters)) return;
+    if (!this.accusations.add(accused, accuser, (peer) => this.votes(peer), this.voters)) return;
     const ships = this.game.allShips().filter((ship) => ship.owner === accused || (accused === this.selfId && ship.owner === null));
     const host = ships.find((ship) => ship.id.startsWith('p:')) ?? ships[0];
     this.game.announceCheater(host?.name ?? accused);
