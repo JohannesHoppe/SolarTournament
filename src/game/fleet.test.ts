@@ -376,7 +376,7 @@ describe("the President's fleet", () => {
     }
     expect(comet.broken).toBe(Infinity);
     expect(stopped).toBeGreaterThan(0);
-  }, 30_000);
+  });
 
   it('stays solid while it sinks, for ships as for rays and torpedoes, and is gone once it went up', () => {
     const fleet = battleship();
@@ -542,8 +542,6 @@ describe("the battleship and the field's rock", () => {
     return { touched, inside, rammed: rammed.size, met, hunts, comets: comets.length };
   };
 
-  /** A whole round flown step by step takes a few seconds, more on a busy machine. */
-  const ROUND_TEST = 30000;
   for (const arena of ARENAS) {
     it(`keeps clear of the heavy pieces of ${arena.id}'s field over a whole round past the round's comets, rams the light ones aside, and nothing ever lies in its hull, wreckage and probes neither`, () => {
       const passing = sail(arena, false);
@@ -551,13 +549,13 @@ describe("the battleship and the field's rock", () => {
       expect(passing.touched).toEqual([]);
       expect(passing.inside).toEqual([]);
       expect(passing.met).toBeGreaterThan(0);
-    }, ROUND_TEST);
+    });
     it(`does so in ${arena.id} with its stern hunting a pilot, and adrift`, () => {
       const hunting = sail(arena, true);
       expect(hunting.hunts).toBe(true);
       expect(hunting.touched).toEqual([]);
       expect(hunting.inside).toEqual([]);
-    }, ROUND_TEST);
+    });
   }
 
   it("flies its orbit over the Rings of Saturn's sheet of ice, clear of it, and in the plane where nothing is in its way", () => {

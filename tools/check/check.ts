@@ -20,7 +20,8 @@ type Gate = { name: string; script: string; full?: boolean };
 const GATES: Gate[] = [
   { name: 'Types', script: 'typecheck' },
   { name: 'Duplicates', script: 'dupes' },
-  { name: 'Unit tests', script: 'test' },
+  // the unit tests with their coverage, each folder held to its floor (vitest.config.ts)
+  { name: 'Unit tests', script: 'coverage' },
   { name: 'Campaign jobs', script: 'jobs', full: true },
   // the dev server the browser tests start renders the voices first; after changed lines that
   // takes longer than it waits, so they are rendered here beforehand

@@ -53,8 +53,10 @@ jobs:
         run: npm run typecheck
       - name: Duplicates
         run: npm run dupes
+      # the unit tests with their coverage: a folder whose coverage falls under its floor in
+      # vitest.config.ts fails the run (on this job alone; the platforms only need the same bits)
       - name: Unit tests
-        run: npm test
+        run: npm run coverage
       # the site's build, which alone finds a worker graph Vite cannot bundle
       - name: Build
         run: node_modules/.bin/vite build

@@ -9,9 +9,10 @@ What flies, collides, burns and breaks behaves the way it would out there, as lo
 ## Run
 
 ```
-npm install
+npm ci
 npm run dev        # http://127.0.0.1:5173/
 npm test           # unit tests (Vitest)
+npm run coverage   # the unit tests with their coverage, each folder held to its floor
 npm run e2e        # browser tests (Playwright; first once: npm run e2e:install)
 npm run bench      # benchmark in the test browser (see Performance); PROFILE=pixel8 as the reference phone
 npm run build      # static site in dist/ (the voices and the types first; the workflow CI runs the tests before it goes live)
