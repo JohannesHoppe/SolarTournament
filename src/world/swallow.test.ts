@@ -39,14 +39,27 @@ function nearEscape(piece: Asteroid, direction: THREE.Vector3, r0: number, short
   return { id: piece.id, b: 0, p: p.toArray(), v: v.toArray(), q: [0, 0, 0, 1], s: [0, 1, 0, 0], c: KNOCKED };
 }
 
-/** The first step of the contacts' grid its conic is inside the hole at, stepped one by one (the reference), or null within `most` steps. */
+/** A real hole catches what passes within this many of its horizon's radii (see world/asteroids, CAPTURE). */
+const CAPTURE = 2;
+/** Where firstInside found its conic gone. */
+const gone = new THREE.Vector3();
+
+/**
+ * The first step of the contacts' grid its conic is gone at, stepped one by one (the reference):
+ * inside the hole, or at or past its nearest pass where that lies within CAPTURE of the hole's
+ * radii; null within `most` steps.
+ */
 function firstInside(piece: Asteroid, most: number): number | null {
   const start = piece.orbitAxis.clone().multiplyScalar(piece.orbitRate).cross(piece.basePosition).add(piece.velocity);
-  const p = new THREE.Vector3();
+  const p = gone;
   const v = new THREE.Vector3();
+  let inbound = piece.basePosition.dot(start) < 0;
   for (let k = 1; k <= most; k++) {
     kepler(piece.orbitMu, piece.basePosition, start, k * SWALLOW_STEP, p, v);
     if (p.lengthSq() < radius * radius) return k;
+    const out = p.dot(v) >= 0;
+    if (out && inbound && p.length() < CAPTURE * radius) return k;
+    inbound = !out;
   }
   return null;
 }
@@ -58,7 +71,15 @@ describe('a piece falling into the Event Horizon', () => {
     // its orbit's own speed taken out but a share `kept`, and a push towards the hole or away
     const turn = piece.orbitAxis.clone().multiplyScalar(piece.orbitRate).cross(home);
     let swallowed = 0;
+    let caught = 0;
+    // its orbit's speed cut to the share that leaves its nearest pass `q` of the way in: 1.5 and
+    // 1.9 of the hole's radii (caught there), 2.2 (slinging round it)
+    const share = (q: number) => Math.sqrt((2 * q) / (1 + q));
+    const r0 = home.length();
     for (const [kept, inwards] of [
+      [share((1.5 * radius) / r0), 0],
+      [share((1.9 * radius) / r0), 0],
+      [share((2.2 * radius) / r0), 0],
       [0.2, 0],
       [0.25, 300],
       [-0.15, 1500],
@@ -74,10 +95,13 @@ describe('a piece falling into the Event Horizon', () => {
       if (k === null) expect(piece.crumbles).toBe(piece.wornOut);
       else {
         swallowed++;
+        if (gone.length() >= radius) caught++;
         expect(piece.crumbles).toBe(Math.min(piece.wornOut, 10 + k * SWALLOW_STEP));
       }
     }
-    expect(swallowed).toBeGreaterThan(2);
+    expect(swallowed).toBeGreaterThan(4);
+    // the two passing within twice the radius caught short of the horizon, the one beyond not
+    expect(caught).toBe(2);
   });
 
   it('costs a bounded number of steps for a motion sent just under the escape speed, in the lead sync and a snapshot', () => {

@@ -344,6 +344,13 @@ export const EASE_SECONDS = 1;
 const SWALLOW_STEP = 0.1;
 /** A periapsis farther ahead than this many of those steps (about 3,500 years) is never reached in any field: the halving in goneAt stays within 42 steps. */
 const MAX_SWALLOW_STEPS = 1_099_511_627_776;
+/**
+ * A piece whose conic passes the hole's center within this many of its horizon's radii is
+ * caught (see goneAt): a real hole takes whatever comes within twice its horizon's radius (its
+ * marginally bound orbit; nothing passing closer swings out again), so a piece with too little
+ * angular momentum falls in instead of slinging round the hole.
+ */
+const CAPTURE = 2;
 
 /** How the layout placed a root of the field (see AsteroidField.rebuildFamily). */
 interface Origin {
@@ -1233,7 +1240,8 @@ export class AsteroidField {
    * The field time a piece is gone (see Asteroid.crumbles): worn out, or swallowed where its own
    * conic (see Asteroid.orbitMu) first reaches the well's body, found on the contacts' grid of
    * field time from its motion alone, so every browser takes it at the same field time; a conic
-   * that never reaches it falls into nothing. Its work is bounded whatever the motion (one a
+   * that passes it within CAPTURE of its radii is caught there, gone at its nearest pass; a conic
+   * that passes farther out falls into nothing. Its work is bounded whatever the motion (one a
    * browser sent included): from where it is, its distance from the center only grows to its
    * apoapsis and falls to its next periapsis, so the grid's steps until it is halfway into the
    * body (found in closed form, see inboundIn) lie outside it and then inside, and the first one
@@ -1248,7 +1256,14 @@ export class AsteroidField {
     const energy = startVelocity.lengthSq() / 2 - a.orbitMu / r0;
     const h2 = flownVelocity.crossVectors(a.basePosition, startVelocity).lengthSq();
     const e = Math.sqrt(Math.max(0, 1 + (2 * energy * h2) / (a.orbitMu * a.orbitMu)));
-    if (h2 / a.orbitMu / (1 + e) > well.radius) return a.wornOut;
+    const periapsis = h2 / a.orbitMu / (1 + e);
+    if (periapsis > CAPTURE * well.radius) return a.wornOut;
+    if (periapsis > well.radius) {
+      // caught short of the horizon: gone on the grid's first step at or past its nearest pass
+      const steps = Math.ceil(inboundIn(a.orbitMu, a.basePosition, startVelocity, well.radius) / SWALLOW_STEP);
+      if (!(steps < MAX_SWALLOW_STEPS)) return a.wornOut;
+      return Math.min(a.wornOut, a.born + Math.max(1, steps) * SWALLOW_STEP);
+    }
     // the step it is halfway in, a body's radius or its periapsis from the center (well short of
     // the center, where a conic with no angular momentum ends)
     const halfway = inboundIn(a.orbitMu, a.basePosition, startVelocity, well.radius / 2) / SWALLOW_STEP;

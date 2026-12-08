@@ -71,6 +71,29 @@ describe('a piece on its own conic about the hole', () => {
     }
   });
 
+  it('flies a conic falling nearly straight at the hole where gravity takes it, and keeps its energy past it', () => {
+    const start = new THREE.Vector3(30000, 0, 0);
+    const energy = (p: THREE.Vector3, v: THREE.Vector3) => v.lengthSq() / 2 - MU / p.length();
+    const p = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    // released at rest or with a sliver of sideways speed (a ring's housing knocking a rock to a
+    // stop), falling in, and pushed out at less than the escape speed: eccentricities next to 1
+    for (const radial of [0, -800, 2000]) {
+      for (const across of [1e-6, 1e-3, 0.5, 20]) {
+        const velocity = new THREE.Vector3(radial, 0, -across);
+        for (const seconds of [2, 5, 8, 30, 90, 400]) {
+          kepler(MU, start, velocity, seconds, p, v);
+          expect(Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z)).toBe(true);
+          expect(p.length()).toBeLessThan(2 * MU / Math.max(1, -2 * energy(start, velocity)) + 1);
+          if (p.length() > 4000) expect(Math.abs(energy(p, v) / energy(start, velocity) - 1)).toBeLessThan(1e-6);
+          const truth = stepped(MU, start, velocity, seconds, 1 / 4000);
+          if (seconds > 8 || truth.p.length() < 6000) continue;
+          expect(p.distanceTo(truth.p)).toBeLessThan(2);
+        }
+      }
+    }
+  });
+
   it('keeps its energy over a round', () => {
     const start = new THREE.Vector3(45000, -1000, 12000);
     const velocity = new THREE.Vector3(-800, 30, 2700);

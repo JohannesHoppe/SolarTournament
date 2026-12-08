@@ -12,8 +12,8 @@ import { asin, cos, cosh, log, log1p, sin, sinh } from '../detmath';
  *   Clohessy–Wiltshire equations, the relative motion of two orbits that lie close together.
  */
 
-/** Newton's steps at most, and the share of a step it stops at (both fixed, so every browser stops alike). */
-const KEPLER_STEPS = 40;
+/** Steps at most (Newton's, or a halving of the bracket where one would leave it; a halving a step reaches 1e-12 of a turn within 40 of them), and the share of a step it stops at (both fixed, so every browser stops alike). */
+const KEPLER_STEPS = 100;
 const KEPLER_TOLERANCE = 1e-12;
 
 /** The Stumpff functions C(z) and S(z) (see kepler), into `stumpff`. */
@@ -31,6 +31,12 @@ function stumpffOf(z: number) {
     stumpff.c = 1 / 2 - z / 24 + (z * z) / 720;
     stumpff.s = 1 / 6 - z / 120 + (z * z) / 5040;
   }
+}
+
+/** Kepler's equation in universal variables (see kepler): the conic's time to `chi`, times √mu, less √mu times `dt`; leaves chi's Stumpff functions in `stumpff`. */
+function timeLeft(r0: number, radial: number, rootMu: number, alpha: number, dt: number, chi: number): number {
+  stumpffOf(alpha * chi * chi);
+  return ((r0 * radial) / rootMu) * chi * chi * stumpff.c + (1 - alpha * r0) * chi * chi * chi * stumpff.s + r0 * chi - rootMu * dt;
 }
 
 /**
@@ -56,13 +62,44 @@ export function kepler(mu: number, position: THREE.Vector3, velocity: THREE.Vect
     const span = (-2 * mu * alpha * dt) / (r0 * radial + sign * Math.sqrt(-mu * a) * (1 - r0 * alpha));
     if (span > 0 && Number.isFinite(span)) chi = sign * Math.sqrt(-a) * log(span);
   }
+  // the time the conic takes to chi, less dt, rises with chi (its slope is the distance, never
+  // negative): a bracket around its root keeps Newton's steps from running off where the
+  // distance comes near zero (a conic falling nearly straight at the center), a step leaving it
+  // taken as the bracket's middle. An ellipse's is the whole turn the time lies in, any other's
+  // doubled out from zero until it holds the root
+  const period = alpha > 0 ? (2 * Math.PI) / (rootMu * alpha * Math.sqrt(alpha)) : Infinity;
+  let lo: number;
+  let hi: number;
+  if (Number.isFinite(period) && Math.abs(dt / period) < 1e6) {
+    const lap = (2 * Math.PI) / Math.sqrt(alpha);
+    const turns = Math.floor(dt / period);
+    lo = turns * lap;
+    hi = (turns + 1) * lap;
+  } else {
+    lo = dt < 0 ? -1 : 0;
+    hi = dt < 0 ? 0 : 1;
+    for (let k = 0; k < 64 && (dt < 0 ? timeLeft(r0, radial, rootMu, alpha, dt, lo) > 0 : timeLeft(r0, radial, rootMu, alpha, dt, hi) < 0); k++) {
+      if (dt < 0) {
+        hi = lo;
+        lo *= 2;
+      } else {
+        lo = hi;
+        hi *= 2;
+      }
+    }
+  }
+  if (!(chi > lo && chi < hi)) chi = (lo + hi) / 2;
   for (let k = 0; k < KEPLER_STEPS; k++) {
     const z = alpha * chi * chi;
-    stumpffOf(z);
-    const f = ((r0 * radial) / rootMu) * chi * chi * stumpff.c + (1 - alpha * r0) * chi * chi * chi * stumpff.s + r0 * chi - rootMu * dt;
+    const f = timeLeft(r0, radial, rootMu, alpha, dt, chi);
+    if (f === 0) break;
+    if (f < 0) lo = chi;
+    else hi = chi;
     const slope = ((r0 * radial) / rootMu) * chi * (1 - z * stumpff.s) + (1 - alpha * r0) * chi * chi * stumpff.c + r0;
-    const step = f / slope;
-    chi -= step;
+    let next = chi - f / slope;
+    if (!(next >= lo && next <= hi)) next = (lo + hi) / 2;
+    const step = chi - next;
+    chi = next;
     if (Math.abs(step) <= KEPLER_TOLERANCE * Math.max(1, Math.abs(chi))) break;
   }
   const z = alpha * chi * chi;

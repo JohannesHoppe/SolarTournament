@@ -20,7 +20,6 @@ Worked through from top to bottom. Every finished item is also documented in the
   - A peer id is whatever a peer writes into its signaling (Trystero), so a modified client can answer a newcomer as another Host or the lead; a key per page and a signed handshake bound to both ids, the room and the connection's DTLS fingerprints, the key's hash as the session's identity.
   - Push subscriptions never expire: valid-looking ones on endpoints that never answer still fill the 5,000; a refresh on visits, or proof of delivery, with the privacy page.
   - Check in Cloudflare's dashboard that a rate-limiting rule covers `/turn` (the README relies on it), and what D1 counts for the subscribe path's `COUNT(*)`.
-  - `kepler` (world/orbits) gives wrong positions on nearly radial conics (Newton does not converge for a piece released almost at rest at the Event Horizon).
 
 ### 3. The tournament as a show
 
