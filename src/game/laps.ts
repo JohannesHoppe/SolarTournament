@@ -72,7 +72,8 @@ export class LapTimer {
 
 /** The best laps of every arena as kept in this browser, checked: whatever does not fit is dropped (splits of another count than the arena's gates, see lapGates), and only time and splits are kept. */
 export function parseLaps(text: string | null): Record<string, BestLap> {
-  const laps: Record<string, BestLap> = {};
+  // no prototype: an arena key read from storage (even "__proto__") stays a plain entry
+  const laps: Record<string, BestLap> = Object.create(null);
   try {
     const kept = JSON.parse(text ?? '{}') as Record<string, Partial<BestLap>>;
     for (const [arena, lap] of Object.entries(kept)) {
