@@ -16,6 +16,12 @@ Worked through from top to bottom. Every finished item is also documented in the
 - [x] The shooter decides about hits, the owner applies the damage; prediction and smooth correction of remote ships
 - [x] TURN relay for players behind strict firewalls: Cloudflare TURN through the Pages Function `/turn` (first 1,000 GB a month free); needs the TURN key in the Pages project's environment
 - [x] Sync wreckage over the network: pieces fly from where the owner saw the ship break up, shot or rammed pieces burst everywhere, newcomers get the pieces in flight
+- [ ] What the security audit of 2026-12-08 left open (its report: `~/security-audit-skill/solartournament/run-1/`):
+  - The lead election counts the votes of late peers nobody vouched for, so a few extra tabs vote any late peer into the lead (`Session.reconcile`); only trusted voters may promote over the lead, while a browser leading alone still follows a room it reached late.
+  - A peer id is whatever a peer writes into its signaling (Trystero), so a modified client can answer a newcomer as another Host or the lead; a key per page and a signed handshake bound to both ids, the room and the connection's DTLS fingerprints, the key's hash as the session's identity.
+  - Push subscriptions never expire: valid-looking ones on endpoints that never answer still fill the 5,000; a refresh on visits, or proof of delivery, with the privacy page.
+  - Check in Cloudflare's dashboard that a rate-limiting rule covers `/turn` (the README relies on it), and what D1 counts for the subscribe path's `COUNT(*)`.
+  - `kepler` (world/orbits) gives wrong positions on nearly radial conics (Newton does not converge for a piece released almost at rest at the Event Horizon).
 
 ### 3. The tournament as a show
 
