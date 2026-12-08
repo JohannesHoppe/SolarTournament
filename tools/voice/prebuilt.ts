@@ -28,6 +28,8 @@ export async function fetchPrebuilt(commit: string, files: readonly string[], ou
     const answer = await fetchRelease(spritesUrl(pointerName(commit)), 20, get);
     if (!answer.ok) throw new Error(`pointer: HTTP ${answer.status}`);
     const pointer = (await answer.json()) as Pointer;
+    // the key names a release asset: only the shape the workflow CI writes (see ci.yml) goes into a URL
+    if (typeof pointer.inputs !== 'string' || !/^[0-9a-f]{12}$/.test(pointer.inputs)) throw new Error('pointer: no inputs key');
     const fetched: Buffer[] = [];
     for (const file of files) {
       const expected = pointer.sha256?.[file];

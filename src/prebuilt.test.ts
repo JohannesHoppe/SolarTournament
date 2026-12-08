@@ -12,8 +12,10 @@ describe('the voice sprites the workflow CI rendered', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   const commit = '0123456789abcdef0123';
+  /** A render's inputs' key, as the workflow CI writes it: twelve hex digits. */
+  const KEY = '0a1b2c3d4e5f';
   const files = ['voice-en.mp3', 'voice-en.json'];
-  const content: Record<string, Buffer> = { 'voice-en.mp3': Buffer.from('mp3'.repeat(50)), 'voice-en.json': Buffer.from('{"inputs":"k"}') };
+  const content: Record<string, Buffer> = { 'voice-en.mp3': Buffer.from('mp3'.repeat(50)), 'voice-en.json': Buffer.from(`{"inputs":"${KEY}"}`) };
   /** A release serving `assets` by name, 404 for anything else. */
   const release = (assets: Record<string, Buffer | string>) =>
     (async (url: string | URL | Request) => {
@@ -21,10 +23,10 @@ describe('the voice sprites the workflow CI rendered', () => {
       const body = assets[name];
       return body === undefined ? new Response(null, { status: 404 }) : new Response(typeof body === 'string' ? body : new Uint8Array(body));
     }) as typeof fetch;
-  const pointer = (hashes = Object.fromEntries(files.map((file) => [file, sha256(content[file])]))) => JSON.stringify({ inputs: 'k', sha256: hashes });
+  const pointer = (hashes = Object.fromEntries(files.map((file) => [file, sha256(content[file])]))) => JSON.stringify({ inputs: KEY, sha256: hashes });
   const published = (overrides: Record<string, Buffer | string> = {}) => ({
     [pointerName(commit)]: pointer(),
-    ...Object.fromEntries(files.map((file) => [spriteAsset('k', file), content[file]])),
+    ...Object.fromEntries(files.map((file) => [spriteAsset(KEY, file), content[file]])),
     ...overrides,
   });
 
@@ -36,11 +38,21 @@ describe('the voice sprites the workflow CI rendered', () => {
   it('takes nothing without a pointer for the commit, or with a file missing or not the one named', async () => {
     expect(await fetchPrebuilt(commit, files, dir, release({ ...published(), [pointerName(commit)]: undefined as unknown as string }))).toBe(false);
     const missing = published();
-    delete missing[spriteAsset('k', 'voice-en.json')];
+    delete missing[spriteAsset(KEY, 'voice-en.json')];
     expect(await fetchPrebuilt(commit, files, dir, release(missing))).toBe(false);
-    expect(await fetchPrebuilt(commit, files, dir, release(published({ [spriteAsset('k', 'voice-en.json')]: Buffer.from('cut') })))).toBe(false);
+    expect(await fetchPrebuilt(commit, files, dir, release(published({ [spriteAsset(KEY, 'voice-en.json')]: Buffer.from('cut') })))).toBe(false);
     // nothing was written: a half set never goes in
     for (const file of files) expect(existsSync(join(dir, file))).toBe(false);
+  });
+
+  it('takes nothing from a pointer whose key is not the shape CI writes, and asks for no asset by it', async () => {
+    for (const inputs of ['../../x', 'k', '0A1B2C3D4E5F', null]) {
+      const asked: string[] = [];
+      const get = release(published({ [pointerName(commit)]: JSON.stringify({ inputs, sha256: Object.fromEntries(files.map((file) => [file, sha256(content[file])])) }) }));
+      const watched = (async (url: string | URL | Request) => (asked.push(String(url)), get(url))) as typeof fetch;
+      expect(await fetchPrebuilt(commit, files, dir, watched)).toBe(false);
+      expect(asked.filter((url) => !url.endsWith(pointerName(commit)))).toEqual([]);
+    }
   });
 });
 
