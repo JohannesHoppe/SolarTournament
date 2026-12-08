@@ -8,6 +8,8 @@ import { pushText } from '../net/pushtext';
 import { newRoom, roomFragment } from '../net/room';
 import { freshKeys, toBase64Url } from '../net/webpush';
 import { GAME_URL, shareLink } from '../share';
+import { headersFile, PRODUCTION_BRANCH } from '../../tools/cloudflare/headers';
+import { appliedHeaders } from './pagesheaders';
 import { keyChanged, notifiedOn, OFF_CURVE, POINT, pushStore, quietly, sqliteD1, subscription, TEST_KEY } from '../test/push';
 import { ALL, type Truth } from './truth';
 
@@ -430,12 +432,15 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'DS-35',
-    requirement: 'the links to GitHub send no referrer',
+    requirement: 'a link to another website (GitHub, the credits’ sources) sends no referrer',
     source: 'datenschutz.html §10 ("auch nicht, von welcher Seite du kommst")',
-    expected: { [ALL]: 'noreferrer on every link' },
-    check: () => {
-      const links = ['index.html', 'radio.html', 'handbook.html', 'about.html', 'impressum.html', 'datenschutz.html'].flatMap((file) => page(file).match(/<a [^>]*github\.com[^>]*>/g) ?? []);
-      return links.length > 0 && links.every((link) => /rel="[^"]*noreferrer/.test(link)) ? 'noreferrer on every link' : 'a link with a referrer';
+    expected: { production: 'no-referrer on every page', test: 'no-referrer on every page' },
+    check: (variant) => {
+      const file = headersFile(variant === 'production' ? PRODUCTION_BRANCH : 'stage_test');
+      const pages = ['/', '/de', '/about', '/about-fr', '/handbook', '/radio', '/impressum.html', '/datenschutz.html', '/404.html'];
+      const host = variant === 'production' ? 'https://solartournament.games' : 'https://test.solartournament.games';
+      const every = pages.every((path) => appliedHeaders(file, host + path).some(([name, value]) => name.toLowerCase() === 'referrer-policy' && value === 'no-referrer'));
+      return every ? 'no-referrer on every page' : 'a page that sends a referrer';
     },
   },
   {
