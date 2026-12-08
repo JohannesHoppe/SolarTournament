@@ -2,6 +2,7 @@ import { DE } from './de';
 import { ES } from './es';
 import { FR } from './fr';
 import { storageGet, storageSet } from '../storage';
+import { pointLinks } from './links';
 
 /**
  * The languages of the game. English is the source: every text is written in English where it
@@ -93,15 +94,31 @@ const sentences = (text: string) =>
     .join(' ');
 
 /**
+ * Whether the page is one of the built site, written out in every language at its own address
+ * (it names its siblings, see tools/seo/pages.ts), rather than an English source on the dev server.
+ */
+export const builtSite = () => typeof document !== 'undefined' && document.querySelector('link[rel="alternate"][hreflang]') !== null;
+
+/**
+ * A page's fixed text as the page shows it: translated, and on the built site its links to the
+ * site's pages at their addresses in the current language, as the build wrote them (see links.ts).
+ */
+export function pageText(key: string, params: Record<string, string | number> | undefined, built: boolean): string {
+  const text = t(key, params);
+  return built ? pointLinks(text, locale) : text;
+}
+
+/**
  * Translates the page's fixed texts: every element with data-i18n (its English text is the
  * key, kept in the attribute the first time), and every attribute named in data-i18n-attr.
  * Placeholders in the texts are filled from `params` (the handbook's numbers).
  */
 export function translatePage(root: ParentNode = document, params?: Record<string, string | number>) {
+  const built = builtSite();
   for (const element of root.querySelectorAll<HTMLElement>('[data-i18n]')) {
     // a text that runs over several lines of the page is keyed as one line, as tools/i18n collects it
     element.dataset.i18n ||= element.innerHTML.replace(/\s+/g, ' ').trim();
-    const text = t(element.dataset.i18n, params);
+    const text = pageText(element.dataset.i18n, params, built);
     element.innerHTML = element.classList.contains('sentences') ? sentences(text) : text;
   }
   for (const element of root.querySelectorAll<HTMLElement>('[data-i18n-attr]')) {

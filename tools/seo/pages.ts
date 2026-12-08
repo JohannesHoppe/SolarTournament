@@ -4,16 +4,15 @@
  * sends no language of its own, so each page the search finds is written out in every language
  * with its texts in place, its address and its links to its siblings. The addresses stay in the
  * site's root, where the pages' relative paths hold: `/` and `/handbook` in English, `/de` and
- * `/handbook-de` in German. Vite's dev server serves the English sources only.
+ * `/handbook-de` in German (see src/i18n/links.ts). Vite's dev server serves the English sources only.
  */
+import { pointLinks, type SitePage, stem } from '../../src/i18n/links.ts';
 
 /** The site's address in production: the only one search engines are told about. */
 export const SITE = 'https://solartournament.games';
-/** Cloudflare's name of the branch production is built from. */
-export const PRODUCTION_BRANCH = 'stage_prod';
 
 /** The pages a search can land on, by the name of their source. */
-export const PAGES = ['index', 'about', 'handbook', 'radio'] as const;
+export const PAGES = ['index', 'about', 'handbook', 'radio'] as const satisfies readonly SitePage[];
 export type Page = (typeof PAGES)[number];
 
 /** What marks a legal page in its source: German only, of no use to a search, and left out of it. */
@@ -25,19 +24,15 @@ export type Language = (typeof LANGUAGES)[number];
 
 const OG_LOCALE: Record<Language, string> = { en: 'en_US', de: 'de_DE', es: 'es_ES', fr: 'fr_FR' };
 /** The link preview's picture, 1200 × 630, in public/. */
-const PREVIEW = { path: '/preview.jpg', width: 1200, height: 630 };
+export const PREVIEW = { path: '/preview.jpg', width: 1200, height: 630 };
+/** What the link preview's picture shows, for those who cannot see it (`og:image:alt`), translated as every text of the pages (tools/i18n collects it). */
+export const PREVIEW_ALT = 'A fighter passing a black hole and its glowing disk among drifting rocks, above the name SolarTournament and the line "Free multiplayer space shooter in your browser"';
 const REPOSITORY = 'https://github.com/JohannesHoppe/SolarTournament';
 
 /** An element whose text the page translates: its tag, its attributes, its text (the text's key once its white space is folded). */
 export const I18N_TEXT = /<(\w+)\b([^>]*\sdata-i18n(?:="")?(?=[\s>])[^>]*)>([\s\S]*?)<\/\1>/g;
 /** An element with attributes the page translates: what stands before and after the list of their names, and the list. */
 export const I18N_ATTRIBUTES = /<\w+\b([^>]*)\sdata-i18n-attr="([^"]+)"([^>]*)>/g;
-
-/** The name of a page's file without its extension, as Cloudflare Pages serves it. */
-function stem(page: Page, language: Language) {
-  if (language === 'en') return page === 'index' ? '' : page;
-  return page === 'index' ? language : `${page}-${language}`;
-}
 
 /** The file a page is written to in a language. */
 export const pageFile = (page: Page, language: Language) => `${stem(page, language) || 'index'}.html`;
@@ -71,14 +66,6 @@ function placeTexts(html: string, translate: (text: string) => string, numbers: 
     });
 }
 
-/** A page's links to the site's pages, in its own language and at their final addresses. */
-function pointLinks(html: string, language: Language) {
-  return html
-    .replace(/href="(about|handbook|radio)\.html/g, (_, page: Page) => `href="${stem(page, language)}`)
-    .replace(/href="(impressum|datenschutz)\.html/g, 'href="$1')
-    .replace(/href="\.\/"/g, `href="./${stem('index', language)}"`);
-}
-
 /** What the home page says of the game to a machine that reads it. */
 function structuredData(language: Language, description: string) {
   const game = {
@@ -107,7 +94,7 @@ function structuredData(language: Language, description: string) {
 }
 
 /** The address, its siblings and the link preview, from the page's title and description. */
-function headTags(html: string, page: Page, language: Language) {
+function headTags(html: string, page: Page, language: Language, translate: (text: string) => string) {
   const title = /<title[^>]*>([^<]*)<\/title>/.exec(html)?.[1];
   const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1];
   if (!title || !description) throw new Error(`${page}: a page a search can land on has a title and a description`);
@@ -123,6 +110,7 @@ function headTags(html: string, page: Page, language: Language) {
     `<meta property="og:image" content="${SITE}${PREVIEW.path}">`,
     `<meta property="og:image:width" content="${PREVIEW.width}">`,
     `<meta property="og:image:height" content="${PREVIEW.height}">`,
+    `<meta property="og:image:alt" content="${attribute(translate(PREVIEW_ALT))}">`,
     `<meta property="og:locale" content="${OG_LOCALE[language]}">`,
     ...LANGUAGES.filter((sibling) => sibling !== language).map((sibling) => `<meta property="og:locale:alternate" content="${OG_LOCALE[sibling]}">`),
     '<meta name="twitter:card" content="summary_large_image">',
@@ -140,22 +128,11 @@ function headTags(html: string, page: Page, language: Language) {
 export function localizePage(html: string, page: Page, language: Language, translate: (text: string) => string, numbers: Record<string, string> = {}) {
   const marked = html.replace('<html lang="en"', language === 'en' ? '<html lang="en"' : `<html lang="${language}" data-locale="${language}"`);
   const placed = pointLinks(placeTexts(marked, translate, numbers), language);
-  return placed.replace('</head>', `${headTags(placed, page, language)}</head>`);
+  return placed.replace('</head>', `${headTags(placed, page, language, translate)}</head>`);
 }
 
 /** Every address of the site worth finding. */
 export function sitemap() {
   const urls = PAGES.flatMap((page) => LANGUAGES.map((language) => `  <url><loc>${pageUrl(page, language)}</loc></url>\n`));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('')}</urlset>\n`;
-}
-
-/**
- * The rules of `_headers` that keep all but production out of the search results: the raw Pages
- * addresses always, and every page of a build from another branch, whose custom domain Cloudflare
- * leaves open. A build that does not know its branch stays open: a test stage found by a search
- * costs little, a production site hidden from it a lot.
- */
-export function indexingRules(branch: string | undefined) {
-  const hidden = ['https://:project.pages.dev/*', 'https://:version.:project.pages.dev/*', ...(branch && branch !== PRODUCTION_BRANCH ? ['/*'] : [])];
-  return hidden.map((path) => `${path}\n  X-Robots-Tag: noindex\n`).join('');
 }

@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { allLines, CAST_NAMES } from '../../src/music/lines.ts';
-import { I18N_ATTRIBUTES, I18N_TEXT } from '../seo/pages.ts';
+import { I18N_ATTRIBUTES, I18N_TEXT, PREVIEW_ALT } from '../seo/pages.ts';
 
 /**
  * Every English text of the game that is translated (see src/i18n/i18n.ts), with where it is
  * used: the first argument of every t() and msg() in the code (a string without ${}), the
- * texts and attributes the pages mark with data-i18n and data-i18n-attr, and the lines the
+ * texts and attributes the pages mark with data-i18n and data-i18n-attr, what the link preview's
+ * picture shows (tools/seo/pages.ts), and the lines the
  * flight computer and the announcer speak (their voices are rendered in every language).
  */
 export function sources(root: string): Map<string, string[]> {
@@ -34,6 +35,7 @@ export function sources(root: string): Map<string, string[]> {
       }
     }
   }
+  add(PREVIEW_ALT, 'tools/seo/pages.ts (what the link preview\'s picture shows)');
   for (const line of allLines('sys')) add(line, 'src/music/lines.ts (flight computer)');
   for (const line of allLines('mod')) add(line, 'src/music/lines.ts (announcer)');
   for (const line of allLines('rask')) add(line, 'src/music/lines.ts (yardmaster)');

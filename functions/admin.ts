@@ -111,7 +111,7 @@ td { font-variant-numeric: tabular-nums; }
 }
 
 export async function onRequestGet({ env, request }: { env: Env; request: Request }): Promise<Response> {
-  const missing = new Response('Not found', { status: 404 });
+  const missing = new Response('Not found', { status: 404, headers: { 'x-content-type-options': 'nosniff' } });
   if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !HOSTS.has(new URL(request.url).hostname)) return missing;
   const now = Date.now() / 1000;
   if (!(await validAccess(request.headers.get('cf-access-jwt-assertion'), env.ACCESS_TEAM, env.ACCESS_AUD, now))) return missing;

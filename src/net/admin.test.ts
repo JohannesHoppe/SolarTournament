@@ -1,21 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { onRequestGet, page, validAccess } from '../../functions/admin';
-import { toBase64Url } from './webpush';
-
-const text = new TextEncoder();
-const part = (value: unknown) => toBase64Url(text.encode(JSON.stringify(value)));
-
-/** A team's key pair, its keys as Access serves them, and tokens signed with it. */
-async function team() {
-  const pair = (await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
-  const certs = async (url: string) => (url === 'https://haushoppe.cloudflareaccess.com/cdn-cgi/access/certs' ? Response.json({ keys: [jwk] }) : new Response(null, { status: 404 }));
-  const sign = async (claims: Record<string, unknown>, kid = 'k1') => {
-    const unsigned = `${part({ alg: 'RS256', kid })}.${part(claims)}`;
-    return `${unsigned}.${toBase64Url(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, text.encode(unsigned))))}`;
-  };
-  return { certs, sign };
-}
+import { part, team } from '../test/access';
 
 const NOW = 1_800_000_000;
 const good = { iss: 'https://haushoppe.cloudflareaccess.com', aud: ['app-aud'], exp: NOW + 600 };

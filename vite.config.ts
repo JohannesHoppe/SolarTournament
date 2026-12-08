@@ -1,33 +1,12 @@
 import { createServer, defineConfig, type Plugin } from 'vite';
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { defaultRelayUrls } from 'trystero';
-import relayList from './src/net/relays.json' with { type: 'json' };
-import { indexingRules, LANGUAGES, LEGAL_PAGE, localizePage, NOT_FOR_SEARCH, pageFile, PAGES, sitemap } from './tools/seo/pages.ts';
+import { headersFile, HOME_SCRIPT } from './tools/cloudflare/headers.ts';
+import { siteFiles, siteProblems } from './tools/cloudflare/limits.ts';
+import { LANGUAGES, LEGAL_PAGE, localizePage, NOT_FOR_SEARCH, pageFile, PAGES, sitemap } from './tools/seo/pages.ts';
 
-/** Sends visitors of the Cloudflare Pages addresses of production and test (the test stage's branch, and main, which Cloudflare built earlier and still serves) on to our own domains, keeping path and room code. */
-const HOME_SCRIPT =
-  "{ const home = { 'solartournament.pages.dev': 'solartournament.games', 'stage-test.solartournament.pages.dev': 'test.solartournament.games', 'main.solartournament.pages.dev': 'test.solartournament.games' }[location.hostname]; if (home) location.replace('https://' + home + location.pathname + location.search + location.hash); }";
+/** The redirect to our own domains, first in every page (see HOME_SCRIPT); the Content Security Policy allows it by its hash. */
 const HOME_REDIRECT = `<script>${HOME_SCRIPT}</script>`;
-
-/**
- * What the pages may load and run, sent by Cloudflare Pages with every page (dist/_headers,
- * written by the build): scripts and styles of the site itself (the one inline script by its
- * hash), connections to the site and to the Nostr relays of the online tournament (by name: the
- * checked list in src/net/relays.json and Trystero's built-in list, its fallback; WebRTC itself,
- * STUN and TURN are not subject to it), no frames around the game. It keeps what the privacy
- * policy promises (nothing from third-party servers) even if a bug slipped someone else's
- * script into a page.
- */
-const RELAY_SOURCES = [...new Set([...relayList.relays, ...defaultRelayUrls])].join(' ');
-const SECURITY_HEADERS = [
-  `Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-${createHash('sha256').update(HOME_SCRIPT).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${RELAY_SOURCES} data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'`,
-  'X-Content-Type-Options: nosniff',
-  'Referrer-Policy: no-referrer',
-];
-/** Cloudflare Pages takes no line of `_headers` longer than this (characters, with the indent). */
-const HEADER_LINE_LIMIT = 2000;
 
 /** The dev server and the browser tests run on this port (DEV_PORT moves both, so a second checkout can test beside the first). */
 const DEV_PORT = Number(process.env.DEV_PORT ?? 5173);
@@ -106,11 +85,11 @@ const pageShell: Plugin = {
     // the folders' READMEs explain the repository, not the site: Vite copies public/ whole, they stay behind
     const dist = resolve(import.meta.dirname, 'dist');
     for (const file of readdirSync(dist, { recursive: true, encoding: 'utf8' })) if (basename(file) === 'README.md') rmSync(join(dist, file));
-    const lines = SECURITY_HEADERS.map((header) => `  ${header}`);
-    const tooLong = lines.find((line) => line.length > HEADER_LINE_LIMIT);
-    if (tooLong) throw new Error(`_headers: a line of ${tooLong.length} characters, Cloudflare Pages takes ${HEADER_LINE_LIMIT} at most: ${tooLong.slice(0, 60)}…`);
-    writeFileSync(join(dist, '_headers'), `/*\n${lines.map((line) => `${line}\n`).join('')}\n${indexingRules(process.env.CF_PAGES_BRANCH)}`);
+    writeFileSync(join(dist, '_headers'), headersFile(process.env.CF_PAGES_BRANCH));
     await writeLanguages(dist);
+    // a site Cloudflare Pages would not take fails here, not at the deploy
+    const problems = siteProblems(siteFiles(dist));
+    if (problems.length) throw new Error(`dist/: ${problems.join('; ')}`);
   },
 };
 

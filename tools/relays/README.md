@@ -3,6 +3,7 @@
 Keeps the list of public Nostr relays the online tournament finds peers through, `src/net/relays.json`. Every browser of the game connects to all relays of the list (see `src/net/transport.ts`); the build allows exactly these, plus Trystero's built-in ones as the fallback, in the Content Security Policy (`vite.config.ts`).
 
 - `check.ts` (`npm run relays`, about a minute and a half): gathers candidates, checks them and rewrites the list when the healthy relays changed.
+- `nostr.ts`: how the check reads Nostr, apart from the check so the unit tests read the same rules (`docs/truths/cloudflare.md`, NIP-01 and NIP-66): the relay URLs it takes, a subscription's id, what a relay's message means for a probe (a `CLOSED` refuses it; a `NOTICE`, for which NIP-01 sets no rule, and an `AUTH` are left aside), and which relays the monitors' reports name.
 
 **Candidates.** The relays already in the list, Trystero's built-in list, and a relay directory: the NIP-66 relay discovery events (kind 30166) that independent relay monitors publish, read from `wss://relay.nostr.watch`, `wss://monitorlizard.nostr1.com` and `wss://relaypag.es`. Of the directory, only relays that at least two monitors reported within the last hour, with no requirement the game cannot meet (auth, payment, proof of work, restricted writes), at most 150, the most often reported first. A directory that does not answer is skipped; the other candidates remain.
 
