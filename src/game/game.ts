@@ -3705,11 +3705,13 @@ export class Game implements OnlineGame {
     this.charges.arm(0);
     this.probes.reset();
     this.wrecks.clear();
+    this.clearHooks();
     for (const ship of this.ships) {
       this.returnLight(ship);
       this.scene.remove(ship.root);
+      this.forgetShip(ship);
+      ship.dispose();
     }
-    this.clearHooks();
     this.ships = [];
     this.bots = [];
     this.botPoints.clear();
@@ -3981,13 +3983,26 @@ export class Game implements OnlineGame {
   }
 
   removeShip(ship: Ship) {
-    // gone from every screen: no camera follows it, no torpedo homes on it
+    // gone from every screen: no camera follows it, no torpedo homes on it, no cable holds it
     ship.alive = false;
     if (this.watchedShip === ship) this.watchedShip = null;
+    this.dropCables(ship);
     this.returnLight(ship);
     this.scene.remove(ship.root);
     this.ships = this.ships.filter((s) => s !== ship);
     this.bots = this.bots.filter((b) => b.ship !== ship);
+    this.forgetShip(ship);
+    ship.dispose();
+  }
+
+  /** What the round keeps of a ship by the ship itself goes with it, so a ship gone is not held. */
+  private forgetShip(ship: Ship) {
+    this.jinks.delete(ship);
+    this.harpoonedAt.delete(ship);
+    this.piercing.delete(ship);
+    this.outAt.delete(ship);
+    this.attackers.delete(ship);
+    this.struck.delete(ship);
   }
 
   /**

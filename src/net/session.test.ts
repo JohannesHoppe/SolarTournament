@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Session } from './session';
+import * as THREE from 'three';
+import { ownerOf, Session, TOURNAMENT_SIZE } from './session';
+import { Online, type OnlineGame } from './online';
+import type { Ship, ShipState } from '../ship/ship';
 import { MAX_MESSAGE_BYTES, type Transport } from './transport';
 import { MAX_FAMILY, MAX_ROOTS } from './validate';
 import { testField } from '../test/field';
@@ -12,10 +15,12 @@ class FakeTransport implements Transport {
   readonly handlers = new Map<string, (data: unknown, from: string) => void>();
   readonly connected: string[] = [];
   /** What the session sent, in order: to everyone (`to` undefined) or one peer. */
-  readonly sent: { type: string; data: unknown; to?: string }[] = [];
+  readonly sent: { type: string; data: unknown; to?: string; signal?: AbortSignal }[] = [];
+  /** The session's word that a peer's link is gone, to hand it a leave. */
+  left: (peer: string) => void = () => {};
   constructor(readonly selfId: string) {}
-  send(type: string, data: unknown, to?: string) {
-    this.sent.push({ type, data, to });
+  send(type: string, data: unknown, to?: string, signal?: AbortSignal) {
+    this.sent.push({ type, data, to, signal });
   }
   on(type: string, handler: (data: unknown, from: string) => void) {
     this.handlers.set(type, handler);
@@ -25,7 +30,9 @@ class FakeTransport implements Transport {
     return false;
   }
   onPeerJoin() {}
-  onPeerLeave() {}
+  onPeerLeave(handler: (id: string) => void) {
+    this.left = handler;
+  }
   peers() {
     return this.connected;
   }
@@ -414,6 +421,17 @@ describe('the ping to a peer', () => {
   });
 });
 
+describe('the peer that runs a ship', () => {
+  it("is read from a Host's id and from a bot's whose number is one of the lead's places", () => {
+    expect(ownerOf('p:abc')).toBe('abc');
+    for (let n = 0; n < TOURNAMENT_SIZE; n++) expect(ownerOf(`b:abc:${n}`)).toBe('abc');
+  });
+
+  it('is nobody for a bot numbered beyond the places, with a leading zero, or for any other id', () => {
+    for (const id of [`b:abc:${TOURNAMENT_SIZE}`, 'b:abc:123456789', 'b:abc:01', 'b:abc:', 'b:abc:-1', 'b:abc:1.5', 'x:abc', 'p:a b', 'bot0', 'me']) expect(ownerOf(id)).toBeNull();
+  });
+});
+
 describe("a newcomer's snapshot", () => {
   beforeEach(() => {
     clock = 0;
@@ -508,6 +526,31 @@ describe("a newcomer's snapshot", () => {
     expect(sorted(synced[0])).toEqual(sorted(state));
   });
 
+  it('goes to a peer at most once at a time: a new one gives up what of the last still waits, and a peer that leaves takes none', () => {
+    const state = broken(50, 1).snapshot();
+    at(-99);
+    const { session, transport } = joined('old');
+    at(1);
+    const of = (to: string) => transport.sent.filter((m) => m.type === 'y' && m.to === to);
+    session.sendSync('n', state, [], [], []);
+    session.sendSync('m', state, [], [], []);
+    const first = of('n');
+    expect(first.length).toBeGreaterThan(1);
+    for (const m of first) expect(m.signal?.aborted).toBe(false);
+    // the peer starts over, twice: each snapshot gives up the one before it, never another peer's
+    session.sendSync('n', state, [], [], []);
+    session.sendSync('n', state, [], [], []);
+    const second = of('n').slice(first.length, 2 * first.length);
+    const third = of('n').slice(2 * first.length);
+    expect(third).toHaveLength(first.length);
+    for (const m of [...first, ...second]) expect(m.signal?.aborted).toBe(true);
+    for (const m of [...third, ...of('m')]) expect(m.signal?.aborted).toBe(false);
+    // the peer leaves: what still waits for it is given up
+    transport.left('n');
+    for (const m of third) expect(m.signal?.aborted).toBe(true);
+    for (const m of of('m')) expect(m.signal?.aborted).toBe(false);
+  });
+
   it('is taken only once every part came: with one missing the newcomer starts over, and takes the field the lead sends it then', () => {
     const field = broken(50, 1);
     const first = sent(field.snapshot());
@@ -541,5 +584,82 @@ describe("a newcomer's snapshot", () => {
     // and a good one is
     transport.handlers.get('y')!({ ...part, i: 0, n: 1, w: wrecks, p: taken, q: probes }, 'old');
     expect(synced).toHaveLength(1);
+  });
+});
+
+describe('the ships a lead browser names', () => {
+  beforeEach(() => {
+    clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A ship's state with its name and type, as a lead sends it for a ship first seen. */
+  const named = (id: string) => ({ id, n: 'Kessler', k: 'human', s: 0, ki: 0, de: 0, g: 0, fi: -1, it: 0, lo: 0, co: 0, to: 0, p: [0, 10, 0], v: [0, 0, 0], q: [0, 0, 0, 1], w: [0, 0, 0], th: 0, a: true, h: 100, dr: 0, tr: 0, pr: 0 });
+
+  /** A follower's online layer over a real session, the game stubbed as far as remote ships go: the ships it made and those it holds. */
+  function follower() {
+    const { session, transport } = joined('me');
+    // the field taken: this browser does not start over for want of one
+    Object.assign(session, { synced: true });
+    let ships: Ship[] = [];
+    const made: string[] = [];
+    const game = {
+      roundId: 1,
+      time: 0,
+      finishGates: 12,
+      allShips: () => ships,
+      ownedShips: () => [],
+      addRemoteShip(state: ShipState, owner: string) {
+        const ship = { id: state.id, name: state.n, owner, alive: false, team: -1, root: { visible: false }, flight: { position: new THREE.Vector3(), velocity: new THREE.Vector3() }, applyState() {} } as unknown as Ship;
+        ships.push(ship);
+        made.push(state.id);
+        return ship;
+      },
+      removeShip: (ship: Ship) => void (ships = ships.filter((s) => s !== ship)),
+      setBotCount() {},
+      syncRound() {},
+      spectate() {},
+      raceSeconds: () => 10,
+      roundSeconds: () => 10,
+    } as unknown as OnlineGame;
+    const online = new Online(session, game, true);
+    const tracks = () => (online as unknown as { plausible: { tracks: Map<string, unknown> } }).plausible.tracks.size;
+    const bots = () => ships.filter((ship) => ship.id.startsWith('b:')).length;
+    /** The lead 'L', here 300 s before this browser, sends its Host's ship and the bots given. */
+    const lead = (time: number, ids: string[]) => {
+      if (!transport.connected.includes('L')) transport.connected.push('L');
+      at(time);
+      transport.handlers.get('s')!({ s: [named('p:L'), ...ids.map(named)], r: null, g: 300 + time }, 'L');
+    };
+    return { session, lead, made, tracks, bots };
+  }
+
+  it("are no more bots than the tournament's places, however many fresh ids it sends", () => {
+    const { session, lead, made, tracks, bots } = follower();
+    for (let time = 0; time < 6; time += 0.1) {
+      lead(time, []);
+      session.tick();
+    }
+    expect(session.leadId).toBe('L');
+    // 30 messages a second for 40 s, each with seven bots never named before
+    let n = 0;
+    for (let k = 0; k < 1200; k++) {
+      lead(6 + k / 30, Array.from({ length: 7 }, () => `b:L:${n++}`));
+      if (k % 30 === 0) session.tick();
+    }
+    expect(new Set(made.filter((id) => id.startsWith('b:'))).size).toBeLessThanOrEqual(TOURNAMENT_SIZE);
+    expect(bots()).toBeLessThanOrEqual(TOURNAMENT_SIZE);
+    expect(tracks()).toBeLessThanOrEqual(TOURNAMENT_SIZE + 1);
+  });
+
+  it("are every bot of an honest lead's places", () => {
+    const { session, lead, bots } = follower();
+    for (let time = 0; time < 6; time += 0.1) {
+      lead(time, Array.from({ length: TOURNAMENT_SIZE - 1 }, (_, i) => `b:L:${i}`));
+      session.tick();
+    }
+    expect(session.leadId).toBe('L');
+    expect(bots()).toBe(TOURNAMENT_SIZE - 1);
   });
 });

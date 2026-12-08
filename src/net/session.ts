@@ -131,10 +131,16 @@ export type Vec = number[];
 /** What a snapshot's first part carries besides its part of the field: the wreckage in flight, the probes taken this round and those in flight. */
 type SnapshotRest = { wrecks: WreckState[]; taken: string[]; probes: ProbeState[] };
 
-/** The peer that runs a ship, read from its id: "p:<peer>" for a Host, "b:<peer>:<n>" for a bot. */
+/**
+ * The peer that runs a ship, read from its id: "p:<peer>" for a Host, "b:<peer>:<n>" for a bot,
+ * null for any other. A bot's number is one of the lead's places, 0 to TOURNAMENT_SIZE - 1 without
+ * leading zeros (see Game.setBotCount): a browser can name no more ships than it can run, so nothing it
+ * sends makes the others keep a ship, or what they check of one, beyond those.
+ */
 export function ownerOf(shipId: string): string | null {
-  const match = /^(?:p:([A-Za-z0-9]+)|b:([A-Za-z0-9]+):\d+)$/.exec(shipId);
-  return match ? (match[1] ?? match[2]) : null;
+  const match = /^(?:p:([A-Za-z0-9]+)|b:([A-Za-z0-9]+):(0|[1-9][0-9]{0,2}))$/.exec(shipId);
+  if (!match || (match[3] !== undefined && Number(match[3]) >= TOURNAMENT_SIZE)) return null;
+  return match[1] ?? match[2];
 }
 
 const seconds = () => performance.now() / 1000;
@@ -295,6 +301,12 @@ export class Session {
   private readonly pingSentAt = new Map<string, number>();
   /** Each peer's last few round trips (ms, see PING_SAMPLES), for the median pingTo reads. */
   private readonly pingSamples = new Map<string, number[]>();
+  /**
+   * The snapshot on its way to each peer (see sendSync): its parts wait for the peer to take
+   * them, and a new one gives up what of the last still waits, so a peer that starts over again
+   * and again makes this browser hold no more than one snapshot for it.
+   */
+  private readonly syncing = new Map<string, AbortController>();
   private synced = false;
   /** The parts of the lead's snapshot taken so far (see sendSync): whose, how many it comes in, its layout's key and field time, each part by its place, and the wreckage and probes the first carries. */
   private parts: { from: string; count: number; k: string; t: number; of: Map<number, FieldState>; rest: SnapshotRest | null } | null = null;
@@ -510,6 +522,9 @@ export class Session {
       this.pingSeq.delete(peer);
       this.pingSentAt.delete(peer);
       this.pingSamples.delete(peer);
+      // a snapshot still on its way to the peer has nobody to take it
+      this.syncing.get(peer)?.abort();
+      this.syncing.delete(peer);
       if (!this.left) this.guard(() => this.onPeerLeave(peer));
     });
   }
@@ -774,9 +789,13 @@ export class Session {
    * starts over once the time to take one is over (see resync), which has the lead send it again.
    */
   sendSync(to: string, field: FieldState, wrecks: WreckState[], probesTaken: string[], probes: ProbeState[]) {
+    // one snapshot on its way to a peer: the newer one stands, what of the last still waits is given up
+    this.syncing.get(to)?.abort();
+    const sending = new AbortController();
+    this.syncing.set(to, sending);
     const rest = { w: wrecks, p: probesTaken, q: probes };
     const parts = fieldParts(field, SNAPSHOT_PART_BYTES, SNAPSHOT_PART_BYTES - JSON.stringify(rest).length);
-    parts.forEach((part, i) => this.transport.send('y', { f: part, i, n: parts.length, g: this.age(), ...(i === 0 ? rest : {}) }, to));
+    parts.forEach((part, i) => this.transport.send('y', { f: part, i, n: parts.length, g: this.age(), ...(i === 0 ? rest : {}) }, to, sending.signal));
   }
 
   leave() {

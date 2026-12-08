@@ -776,6 +776,8 @@ export class Bot {
     this.glances++;
     const reflexes = this.skills.reflexes;
     this.nextGlance = now + (GLANCE_SLOW - (GLANCE_SLOW - GLANCE_FAST) * reflexes) * (1 - GLANCE_JITTER + 2 * GLANCE_JITTER * Math.random());
+    // a glance starts the memory over (see recalled): a ship gone from the arena is not held
+    for (const ship of this.memory.keys()) if (!ships.includes(ship)) this.memory.delete(ship);
     if (this.blind) return;
     const eye = this.ship.flight.position;
     for (const ship of ships) {
