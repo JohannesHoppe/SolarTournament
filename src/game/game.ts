@@ -1113,8 +1113,8 @@ export class Game implements OnlineGame {
   private readonly tournamentRows = new Map<string, { item: HTMLLIElement; name: HTMLElement; meta: HTMLElement; join: HTMLButtonElement; listing: Listing }>();
   /** Counts down the time left of the listed tournaments while the list is open. */
   private tournamentClock = 0;
-  /** The lead browser's word to /push that its public tournament is open. */
-  private readonly openBeat = new OpenBeat();
+  /** The lead browser's word to /push that its public tournament is open; never for one between this browser's tabs (?local=1). */
+  private readonly openBeat = new OpenBeat(new URLSearchParams(location.search).has('local'));
   /** The server's VAPID key once asked for (null: no notifications to offer), undefined before. */
   private pushKey: string | null | undefined;
   /** The choices of the form that starts a tournament. */

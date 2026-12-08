@@ -69,8 +69,14 @@ export interface Subscription {
   keys: { p256dh: string; auth: string };
 }
 
-/** The record size written into the header; one record holds every message the game sends. */
-const RECORD_SIZE = 4096;
+/** The record size written into the header (RFC 8188 §2.1: rs, at least 18); one record holds every message the game sends. */
+export const RECORD_SIZE = 4096;
+/**
+ * The most plaintext a push of the game carries (bytes): Mozilla's push service delivers through a
+ * bridge (FCM) only 2744 bytes of data (autopush's HTTP API, "only 2744 bytes instead of the normal
+ * 4096"), less than RFC 8291 §4 allows (3993, and the record size less its delimiter and tag).
+ */
+export const MAX_MESSAGE = 2744;
 
 /**
  * A message encrypted for one subscription, ready as a push's body: the header (salt, record
@@ -78,6 +84,7 @@ const RECORD_SIZE = 4096;
  * 0x02. `sender` and `salt` are fresh unless given (the tests give RFC 8291's example).
  */
 export async function encryptPush(message: Uint8Array, subscription: Subscription['keys'], sender?: RawKeys, salt?: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  if (message.length > MAX_MESSAGE) throw new Error(`push: a message of ${message.length} bytes, more than ${MAX_MESSAGE}`);
   const as = sender ?? (await freshKeys());
   const nonceSalt = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const uaPublic = fromBase64Url(subscription.p256dh);
@@ -107,7 +114,7 @@ export interface Vapid {
 }
 
 /** How long a VAPID token holds (s); RFC 8292 allows up to a day. */
-const VAPID_TTL = 12 * 60 * 60;
+export const VAPID_TTL = 12 * 60 * 60;
 
 /** The VAPID token for one push service (its origin is the audience), signed with ES256. */
 export async function vapidToken(endpoint: string, vapid: Vapid, nowSeconds: number): Promise<string> {
@@ -122,10 +129,9 @@ export async function vapidToken(endpoint: string, vapid: Vapid, nowSeconds: num
 /** How long a push service keeps a message for a browser that is offline (s): an open tournament is news for a few minutes only. */
 export const PUSH_TTL = 10 * 60;
 
-/** A push to one subscription as a fetch's arguments. */
-export async function pushRequest(subscription: Subscription, message: string, vapid: Vapid, nowSeconds: number): Promise<{ url: string; init: RequestInit }> {
+/** A push to one subscription as a fetch's arguments, with a VAPID token for its push service (see vapidToken; one token serves every push to that service while it holds). */
+export async function pushRequest(subscription: Subscription, message: string, vapid: Vapid, token: string): Promise<{ url: string; init: RequestInit }> {
   const body = await encryptPush(text.encode(message), subscription.keys);
-  const token = await vapidToken(subscription.endpoint, vapid, nowSeconds);
   return {
     url: subscription.endpoint,
     init: {

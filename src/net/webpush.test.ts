@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { encryptPush, freshKeys, fromBase64Url, pushRequest, toBase64Url, vapidToken, type Vapid } from './webpush';
-
-const strip = (value: string) => value.replace(/\s+/g, '');
-
-// the example of RFC 8291, section 5 and appendix A
-const RFC = {
-  plaintext: 'V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24',
-  asPublic: 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
-  asPrivate: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw',
-  uaPublic: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
-  salt: 'DGv6ra1nlYgDCS1FRnbzlw',
-  auth: 'BTBZMqHH6r4Tts7J_aSIgg',
-  header: strip('DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z 9KsN6nGRTbVYI_c7VJSPQTBtkgcy27ml mlMoZIIgDll6e3vCYLocInmYWAmS6Tlz AC8wEqKK6PBru3jl7A8'),
-  ciphertext: strip('8pfeW0KbunFT06SuDKoJH9Ql87S1QUrd irN6GcG7sFz1y1sqLgVi1VhjVkHsUoEs bI_0LpXMuGvnzQ'),
-};
+import { RFC } from '../test/push';
 
 describe('Web Push', () => {
   it("encrypts RFC 8291's example to its very bytes", async () => {
@@ -48,7 +35,8 @@ describe('Web Push', () => {
 
   it('builds the push: the encrypted body and the headers a push service asks for', async () => {
     const vapid: Vapid = { keys: await freshKeys(), subject: 'https://solartournament.games' };
-    const { url, init } = await pushRequest({ endpoint: 'https://push.example.net/send/abc', keys: { p256dh: RFC.uaPublic, auth: RFC.auth } }, 'A tournament is open', vapid, 1_800_000_000);
+    const token = await vapidToken('https://push.example.net/send/abc', vapid, 1_800_000_000);
+    const { url, init } = await pushRequest({ endpoint: 'https://push.example.net/send/abc', keys: { p256dh: RFC.uaPublic, auth: RFC.auth } }, 'A tournament is open', vapid, token);
     const headers = init.headers as Record<string, string>;
     expect(url).toBe('https://push.example.net/send/abc');
     expect(init.method).toBe('POST');

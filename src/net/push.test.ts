@@ -1,100 +1,93 @@
-import { describe, expect, it } from 'vitest';
-import { bodyText, checkSubscription, DAILY_WRITES, handle, MAX_BODY, MAX_SUBSCRIPTIONS, onRequestPost, refusedForGood, OPEN_HEARTBEAT, PUSH_GAP, sendAll, SNOOZE_MAX, TOURNAMENT_FORGET, vapidOf, PUSH_BATCH, SOURCE_GAP, sourceOf, type Pushing, type PushStore } from '../../functions/push';
-import { freshKeys, fromBase64Url, toBase64Url, type Subscription } from './webpush';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  bodyText,
+  checkSubscription,
+  DAILY_READS,
+  DAILY_WRITES,
+  handle,
+  MAX_BODY,
+  MAX_SUBSCRIPTIONS,
+  migrate,
+  onRequestGet,
+  onRequestPost,
+  refusalReason,
+  refusedForGood,
+  OPEN_HEARTBEAT,
+  PUSH_GAP,
+  sendAll,
+  SNOOZE_MAX,
+  SUBREQUESTS,
+  TOURNAMENT_FORGET,
+  TOURNAMENT_KEEP,
+  vapidOf,
+  PUSH_BATCH,
+  SOURCE_GAP,
+  sourceOf,
+  type Target,
+} from '../../functions/push';
+import { freshKeys, fromBase64Url, toBase64Url } from './webpush';
 import { pushText, snoozeUntil } from './pushtext';
-import type { Locale } from '../i18n/i18n';
+import { keyChanged, notifiedOn, OFF_CURVE, POINT, pushStore, sqliteD1, subscription, TEST_KEY } from '../test/push';
 
-/** The function's store as a few maps, its writes counted as D1's would be. */
-function memoryStore() {
-  const days = new Map<string, number>();
-  const rooms = new Map<string, { heard: number; source: string | null }>();
-  const subs = new Map<string, Subscription & { locale: Locale; id: number; from?: number; snoozed?: number }>();
-  let last = -Infinity;
-  let waiting = false;
-  let pushing: Pushing | null = null;
-  let numbered = 0;
-  const store: PushStore = {
-    async spend(day, rows) {
-      const writes = (days.get(day) ?? 0) + rows + 1;
-      if (writes > DAILY_WRITES) return false;
-      days.set(day, writes);
-      return true;
-    },
-    lastHeard: async (room) => rooms.get(room)?.heard ?? null,
-    heard: async (room, heard, source) => void rooms.set(room, { heard, source }),
-    sourceBusy: async (source, room, since) => [...rooms].some(([other, kept]) => other !== room && kept.source === source && kept.heard >= since),
-    lastPush: async () => last,
-    setLastPush: async (now) => void (last = now),
-    countPushes: async () => undefined,
-    pushing: async () => pushing,
-    setPushing: async (value) => void (pushing = value),
-    async advance(after, next) {
-      if (pushing?.after !== after) return false;
-      pushing = next < 0 ? null : { ...pushing, after: next };
-      return true;
-    },
-    waiting: async () => waiting,
-    setWaiting: async (value) => void (waiting = value),
-    stats: async () => ({ subscribers: subs.size, writes: 0, open: 0, heardToday: rooms.size, lastPush: last, pushes: 0 }),
-    subscriptions: async (open, now, after, limit) =>
-      [...subs.values()]
-        .filter((s) => (s.from ?? 1) <= open && (s.snoozed ?? 0) <= now && s.id > after)
-        .sort((a, b) => a.id - b.id)
-        .slice(0, limit),
-    countSubscriptions: async () => subs.size,
-    openCount: async (now) => new Set([...rooms].filter(([, kept]) => kept.heard >= now - TOURNAMENT_FORGET).map(([room, kept]) => kept.source ?? room)).size,
-    subscribe: async (s, locale, from) => void subs.set(s.endpoint, { ...s, locale, from, id: subs.get(s.endpoint)?.id ?? numbered++ }),
-    unsubscribe: async (endpoint) => void subs.delete(endpoint),
-    fromOf: async (endpoint) => subs.get(endpoint)?.from ?? null,
-    snoozedOf: async (endpoint) => subs.get(endpoint)?.snoozed ?? 0,
-    snooze: async (endpoint, until) => {
-      const kept = subs.get(endpoint);
-      if (kept) kept.snoozed = until;
-    },
-  };
-  return { store, days, rooms, subs };
-}
-
-/** A point on P-256 a browser's key could be: the curve's generator, uncompressed. */
-const POINT = toBase64Url(Uint8Array.from('046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'.match(/../g)!.map((byte) => parseInt(byte, 16))));
-/** 65 bytes that are no point on the curve. */
-const OFF_CURVE = toBase64Url(Uint8Array.from([4, ...new Uint8Array(64).fill(7)]));
-
-const subscription = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: POINT, auth: toBase64Url(new Uint8Array(16).fill(n % 256)) } });
+const vapid = async () => ({ keys: await freshKeys(), subject: 'https://solartournament.games' });
+const sum = (days: Map<string, { writes: number }>) => [...days.values()].reduce((a, b) => a + b.writes, 0);
 
 describe('the notification when a public tournament opens', () => {
-  it('takes only a well-formed subscription over https', async () => {
+  it('takes only a well-formed subscription over https, on a push service the browsers use', async () => {
     expect(await checkSubscription(subscription(1))).toEqual(subscription(1));
     expect(await checkSubscription({ ...subscription(1), endpoint: 'http://fcm.googleapis.com/x' })).toBeNull();
     // only the browsers' push services: the function never posts to an address someone else names
     expect(await checkSubscription({ ...subscription(1), endpoint: 'https://push.example.net/x' })).toBeNull();
     expect(await checkSubscription({ ...subscription(1), endpoint: 'https://fcm.googleapis.com.example.net/x' })).toBeNull();
-    for (const endpoint of ['https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-par02p.notify.windows.com/w/?token=x']) expect((await checkSubscription({ ...subscription(1), endpoint }))?.endpoint).toBe(endpoint);
+    expect(await checkSubscription({ ...subscription(1), endpoint: 'https://evilpush.services.mozilla.com.example/x' })).toBeNull();
+    for (const endpoint of [
+      'https://updates.push.services.mozilla.com/wpush/v2/x',
+      'https://push.services.mozilla.com/wpush/abc',
+      'https://updates-push.services.mozaws.net/push/x',
+      'https://web.push.apple.com/x',
+      'https://wns2-par02p.notify.windows.com/w/?token=x',
+    ])
+      expect((await checkSubscription({ ...subscription(1), endpoint }))?.endpoint).toBe(endpoint);
     expect(await checkSubscription({ ...subscription(1), keys: { p256dh: 'abc', auth: 'abc' } })).toBeNull();
+    expect(await checkSubscription({ ...subscription(1), keys: { p256dh: POINT, auth: '!!' } })).toBeNull();
     expect(await checkSubscription('nonsense')).toBeNull();
   });
 
   it('refuses a key that is no point on P-256: nothing could be encrypted for it, and it would only hold a place', async () => {
-    const { store, subs, days } = memoryStore();
+    const { store, subs, days } = pushStore();
     expect(fromBase64Url(OFF_CURVE)).toHaveLength(65);
     expect(await checkSubscription({ ...subscription(1), keys: { ...subscription(1).keys, p256dh: OFF_CURVE } })).toBeNull();
     expect((await handle(store, { subscribe: { ...subscription(1), keys: { ...subscription(1).keys, p256dh: OFF_CURVE } }, locale: 'en' }, 0)).status).toBe(400);
-    expect(subs.size).toBe(0);
-    expect(days.size).toBe(0);
+    expect(subs().size).toBe(0);
+    expect(days().size).toBe(0);
   });
 
-  it('keeps and forgets a subscription, in the language the Host chose', async () => {
-    const { store, subs } = memoryStore();
+  it('keeps and forgets a subscription, in the language the Host chose, with its site and key', async () => {
+    const { store, subs, state } = pushStore();
     expect((await handle(store, { subscribe: subscription(1), locale: 'de' }, 1000)).status).toBe(200);
-    expect(subs.get(subscription(1).endpoint)?.locale).toBe('de');
+    expect(subs().get(subscription(1).endpoint)).toMatchObject({ locale: 'de', site: 'solartournament.games', vapid: TEST_KEY, created: 1000 });
     await handle(store, { subscribe: subscription(2), locale: 'xx' }, 1000);
-    expect(subs.get(subscription(2).endpoint)?.locale).toBe('en');
+    expect(subs().get(subscription(2).endpoint)?.locale).toBe('en');
+    // a Host choosing again is no new subscriber
+    await handle(store, { subscribe: subscription(2), locale: 'fr', from: 2 }, 1000);
+    expect(state().get('subscribers')).toBe(2);
     await handle(store, { unsubscribe: subscription(1).endpoint }, 1000);
-    expect(subs.has(subscription(1).endpoint)).toBe(false);
+    await handle(store, { unsubscribe: subscription(9).endpoint }, 1000);
+    expect(subs().has(subscription(1).endpoint)).toBe(false);
+    expect(state().get('subscribers')).toBe(1);
+  });
+
+  it('deletes a subscription switched off whatever the day’s budgets', async () => {
+    const { store, subs, spent } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, 1000);
+    await spent('1970-01-01', DAILY_WRITES, DAILY_READS);
+    expect((await handle(store, { subscribe: subscription(2), locale: 'en' }, 1000)).status).toBe(503);
+    expect((await handle(store, { unsubscribe: subscription(1).endpoint }, 1000)).status).toBe(200);
+    expect(subs().size).toBe(0);
   });
 
   it('notifies of a new tournament, never again of one still open, and at most once every PUSH_GAP', async () => {
-    const { store } = memoryStore();
+    const { store } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
     expect((await handle(store, { open: 'kessler-s-revenge-k7m2pq' }, 1000)).send).toHaveLength(1);
     await handle(store, { open: 'alpha123' }, 1001);
@@ -113,7 +106,7 @@ describe('the notification when a public tournament opens', () => {
   });
 
   it('never loses a tournament that opened within the gap: it is announced within the gap and a heartbeat', async () => {
-    const { store } = memoryStore();
+    const { store } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
     expect((await handle(store, { open: 'first-room' }, 1000)).send).toHaveLength(1);
     // a second opens a minute later; its own heartbeats carry it past the gap
@@ -124,51 +117,86 @@ describe('the notification when a public tournament opens', () => {
     expect(sent).toBe(1);
   });
 
+  it('takes the gap in one statement: of two calls at once only one sends', async () => {
+    const { store } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
+    const [a, b] = await Promise.all([handle(store, { open: 'room-one-aaaaaa' }, 1000, 'one'), handle(store, { open: 'room-two-bbbbbb' }, 1000, 'two')]);
+    expect([a.send, b.send].filter(Boolean)).toHaveLength(1);
+  });
+
   it('refuses a room that is not a code and anything it does not know', async () => {
-    const { store } = memoryStore();
+    const { store } = pushStore();
     expect((await handle(store, { open: 'a b; DROP' }, 0)).status).toBe(400);
     expect((await handle(store, { what: 1 }, 0)).status).toBe(400);
     expect((await handle(store, null, 0)).status).toBe(400);
+    expect((await handle(store, { status: 7 }, 0)).status).toBe(400);
+    expect((await handle(store, { unsubscribe: '' }, 0)).status).toBe(400);
   });
 
-  it('keeps no room code, only its hash', async () => {
-    const { store, rooms } = memoryStore();
+  it('keeps no room code, only its hash, and deletes it a day after it was heard on the next call of any kind', async () => {
+    const { store, rooms } = pushStore();
     await handle(store, { open: 'secretroom1' }, 0);
-    expect([...rooms.keys()].some((key) => key.includes('secretroom1'))).toBe(false);
+    expect(rooms().some((row) => JSON.stringify(row).includes('secretroom1'))).toBe(false);
+    expect(rooms()).toHaveLength(1);
+    await handle(store, { status: subscription(1).endpoint }, TOURNAMENT_KEEP - 1);
+    expect(rooms()).toHaveLength(1);
+    await handle(store, { status: subscription(1).endpoint }, TOURNAMENT_KEEP + 1);
+    expect(rooms()).toHaveLength(0);
   });
 
   it('writes nothing beyond the day’s budget, and starts again the next day', async () => {
-    const { store, days } = memoryStore();
-    days.set('1970-01-01', DAILY_WRITES - 1);
+    const { store, spent } = pushStore();
+    await spent('1970-01-01', DAILY_WRITES - 1);
     expect((await handle(store, { open: 'alpha123' }, 1000)).status).toBe(503);
     expect((await handle(store, { open: 'alpha123' }, 24 * 60 * 60 + 1000)).status).toBe(200);
   });
 
-  it('takes no subscription beyond MAX_SUBSCRIPTIONS', async () => {
-    const { store, subs } = memoryStore();
-    for (let i = 0; i < MAX_SUBSCRIPTIONS; i++) subs.set(`x${i}`, { ...subscription(i), endpoint: `x${i}`, locale: 'en', id: i });
+  it('reads no more than a few rows a call once the day’s reads are spent', async () => {
+    const { store, spent } = pushStore();
+    await spent('1970-01-01', 0, DAILY_READS);
+    expect((await handle(store, { open: 'alpha123' }, 1000)).status).toBe(503);
+    expect((await handle(store, { more: 1 }, 1000)).body).toEqual({ ok: true, more: false });
+  });
+
+  it('counts what D1 counts, rows written and read, and nothing for a call that only looks up a row', async () => {
+    const { store, days } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
+    const after = days().get('1970-01-01')!;
+    // the subscription's row with its index rows, the count of subscribers, the counter's own row
+    expect(after.writes).toBeGreaterThanOrEqual(5);
+    await handle(store, { status: subscription(1).endpoint }, 0);
+    expect(days().get('1970-01-01')).toEqual(after);
+  });
+
+  it('takes no subscription beyond MAX_SUBSCRIPTIONS, and reads no table whole to know it', async () => {
+    const { store, subs, sql, queries, scans } = pushStore();
+    await handle(store, { subscribe: subscription(0), locale: 'en' }, 0);
+    sql.prepare("UPDATE state SET value = ? WHERE key = 'subscribers'").run(MAX_SUBSCRIPTIONS);
+    const from = queries.length;
     expect((await handle(store, { subscribe: subscription(1), locale: 'en' }, 0)).status).toBe(503);
+    expect(scans(from)).toEqual([]);
     // one already kept still changes its choice
-    subs.delete('x0');
-    subs.set(subscription(0).endpoint, { ...subscription(0), locale: 'en', id: 0, from: 1 });
     expect((await handle(store, { subscribe: subscription(0), locale: 'en', from: 3 }, 0)).status).toBe(200);
-    expect(subs.get(subscription(0).endpoint)?.from).toBe(3);
+    expect(subs().get(subscription(0).endpoint)?.from_open).toBe(3);
   });
 
   it('writes nothing for an endpoint not subscribed', async () => {
-    const { store, days } = memoryStore();
+    const { store, days, ready } = pushStore();
+    await ready();
     expect((await handle(store, { snooze: subscription(9).endpoint, until: 100 }, 0)).status).toBe(404);
     expect((await handle(store, { unsubscribe: subscription(9).endpoint }, 0)).status).toBe(200);
-    expect(days.size).toBe(0);
+    expect(days().size).toBe(0);
   });
 
   it('sends a notification to many subscribers over several calls, each going to the next of them once', async () => {
-    const { store } = memoryStore();
+    const { store } = pushStore();
     const many = PUSH_BATCH * 2 + 3;
     for (let i = 0; i < many; i++) await handle(store, { subscribe: subscription(i), locale: 'en' }, 0);
     const first = await handle(store, { open: 'room-one-aaaaaa' }, 1000);
     expect(first.send).toHaveLength(PUSH_BATCH);
     expect(first.body).toEqual({ ok: true, more: true });
+    // a heartbeat while it goes out says more are left
+    expect((await handle(store, { open: 'room-one-aaaaaa' }, 1000 + OPEN_HEARTBEAT)).body).toEqual({ ok: true, more: true });
     const reached = new Set(first.send!.map((s) => s.endpoint));
     for (let call = 0; call < 5; call++) {
       const next = await handle(store, { more: 1 }, 1001 + call);
@@ -183,7 +211,7 @@ describe('the notification when a public tournament opens', () => {
   });
 
   it('counts the tournaments of one source as one, and opens none beside another within SOURCE_GAP', async () => {
-    const { store } = memoryStore();
+    const { store } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en', from: 2 }, 0);
     await handle(store, { subscribe: subscription(2), locale: 'en', from: 1 }, 0);
     expect((await handle(store, { open: 'room-one-aaaaaa' }, 1000, 'script')).send).toHaveLength(1);
@@ -219,65 +247,177 @@ describe('the notification when a public tournament opens', () => {
   });
 
   it('sends each Host the notification in its language and forgets a subscription the push service says is gone', async () => {
-    const { store, subs } = memoryStore();
-    const keys = await freshKeys();
-    const target = { endpoint: 'https://push.example.net/send/gone', keys: { p256dh: toBase64Url(keys.publicKey), auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'de' as Locale, id: 0 };
-    subs.set(target.endpoint, target);
+    const { store, subs } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'de' }, 0);
+    const [target] = await store.subscriptions(1, 0, -1, 10);
     const sent: string[] = [];
-    await sendAll(store, [target], 1, { keys: await freshKeys(), subject: 'https://solartournament.games' }, 1000, async (url: string | URL | Request) => {
+    await sendAll(store, [target], 1, await vapid(), 1000, async (url: string | URL | Request) => {
       sent.push(String(url));
       return new Response(null, { status: 410 });
     });
     expect(sent).toEqual([target.endpoint]);
-    expect(subs.has(target.endpoint)).toBe(false);
+    expect(subs().has(target.endpoint)).toBe(false);
     expect(pushText('de', 1).title).not.toBe(pushText('en', 1).title);
     expect(pushText('en', 3).title).toBe('3 public tournaments are open');
     expect(pushText('de', 2).title).toContain('2');
     expect(pushText('fr', 1).url).toBe('/#tournaments');
   });
 
-  it('forgets a subscription nothing can be encrypted for, or that the push service says is gone, and keeps every other refusal', async () => {
-    const { store, subs } = memoryStore();
+  it('forgets a subscription nothing can be encrypted for, or that the push service says is gone, and keeps every other refusal, logging its reason', async () => {
+    const { store, subs } = pushStore();
     const keys = await freshKeys();
-    const target = (name: string, p256dh = toBase64Url(keys.publicKey)) => ({ endpoint: `https://push.example.net/send/${name}`, keys: { p256dh, auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'en' as Locale, id: 0 });
     const answers: Record<string, number> = { bad: 400, forbidden: 403, later: 429, broken: 500, token: 401, long: 413, fine: 201, missing: 404, gone: 410 };
+    const target = (name: string, p256dh = toBase64Url(keys.publicKey)): Target => ({ endpoint: `https://fcm.googleapis.com/send/${name}`, keys: { p256dh, auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'en', id: 0 });
     const targets = [target('off-curve', OFF_CURVE), ...Object.keys(answers).map((name) => target(name))];
-    for (const kept of targets) subs.set(kept.endpoint, kept);
+    for (const kept of targets) await store.subscribe(kept, 'en', 1, 0);
     const sent: string[] = [];
-    await sendAll(store, targets, 1, { keys: await freshKeys(), subject: 'https://solartournament.games' }, 1000, async (url: string | URL | Request) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await sendAll(store, targets, 1, await vapid(), 1000, async (url: string | URL | Request) => {
       sent.push(String(url));
-      return new Response(null, { status: answers[String(url).split('/').pop()!] });
+      return new Response(JSON.stringify({ reason: 'BadJwtToken', endpoint: String(url) }), { status: answers[String(url).split('/').pop()!] });
     });
+    expect(logged.mock.calls.flat().join('\n')).toContain('403 (BadJwtToken)');
+    expect(logged.mock.calls.flat().join('\n')).not.toContain('fcm.googleapis.com');
+    logged.mockRestore();
     // the key off the curve never reaches the push service
     expect(sent).not.toContain(target('off-curve').endpoint);
     // a 400 or 403 may be the function's own token or header, the same for every subscriber: kept
-    expect([...subs.keys()].map((endpoint) => endpoint.split('/').pop()).sort()).toEqual(['bad', 'broken', 'fine', 'forbidden', 'later', 'long', 'token']);
+    expect([...subs().keys()].map((endpoint) => endpoint.split('/').pop()).sort()).toEqual(['bad', 'broken', 'fine', 'forbidden', 'later', 'long', 'token']);
     expect([404, 410].every(refusedForGood)).toBe(true);
     expect([200, 201, 400, 401, 403, 413, 429, 500, 503].some(refusedForGood)).toBe(false);
   });
 
+  it('names a refusal’s reason without an address', () => {
+    expect(refusalReason('{"reason":"BadJwtToken"}')).toBe('BadJwtToken');
+    expect(refusalReason('{"code":410,"errno":106,"error":"Gone","message":"see https://push.example/x"}')).toBe('106 Gone see <address>');
+    expect(refusalReason('plain text at https://push.example/abc')).toBe('plain text at <address>');
+    expect(refusalReason('')).toBe('');
+  });
+
   it('forgets no subscription when building the push fails for every one of them', async () => {
-    const { store, subs } = memoryStore();
+    const { store, subs } = pushStore();
     const keys = await freshKeys();
-    const targets = [1, 2, 3].map((n) => ({ endpoint: `https://push.example.net/send/${n}`, keys: { p256dh: toBase64Url(keys.publicKey), auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'en' as Locale, id: 0 }));
-    for (const kept of targets) subs.set(kept.endpoint, kept);
+    const targets: Target[] = [1, 2, 3].map((n) => ({ endpoint: `https://fcm.googleapis.com/send/${n}`, keys: { p256dh: toBase64Url(keys.publicKey), auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'en', id: 0 }));
+    for (const kept of targets) await store.subscribe(kept, 'en', 1, 0);
     // a VAPID key pair the signing cannot use: every push fails before it is sent
     const broken = { keys: { publicKey: new Uint8Array(65), privateKey: new Uint8Array(32) }, subject: 'https://solartournament.games' };
     let posts = 0;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await sendAll(store, targets, 1, broken as unknown as Parameters<typeof sendAll>[3], 1000, async () => (posts++, new Response(null, { status: 201 })));
+    logged.mockRestore();
     expect(posts).toBe(0);
-    expect(subs.size).toBe(3);
+    expect(subs().size).toBe(3);
+  });
+
+  it('signs one VAPID token for a push service and uses it again across calls while it holds', async () => {
+    const { store } = pushStore();
+    const signer = await vapid();
+    const targets: Target[] = [1, 2, 3].map((n) => ({ ...subscription(n), locale: 'en', id: n }));
+    const tokens: string[] = [];
+    const post = async (_url: string | URL | Request, init?: RequestInit) => {
+      tokens.push(((init?.headers as Record<string, string>).Authorization.match(/t=([^,]+)/) ?? [])[1]);
+      return new Response(null, { status: 201 });
+    };
+    await sendAll(store, targets, 1, signer, 1000, post);
+    await sendAll(store, targets, 1, signer, 1000 + 3600, post);
+    expect(new Set(tokens).size).toBe(1);
+    // past half its life it is signed anew
+    await sendAll(store, targets.slice(0, 1), 1, signer, 1000 + 7 * 3600, post);
+    expect(new Set(tokens).size).toBe(2);
+  });
+
+  it('forgets a subscription made for another VAPID key, and tells its browser to subscribe anew', async () => {
+    const { now } = await keyChanged();
+    expect((await handle(now.store, { status: subscription(1).endpoint }, 10)).body).toEqual({ from: null, snoozed: 0 });
+    await handle(now.store, { subscribe: subscription(2), locale: 'en' }, 10);
+    const sent = await handle(now.store, { open: 'room-one-aaaaaa' }, 1000);
+    expect(sent.send?.map((s) => [s.endpoint, !!s.stale])).toEqual([
+      [subscription(1).endpoint, true],
+      [subscription(2).endpoint, false],
+    ]);
+    const posted: string[] = [];
+    await sendAll(now.store, sent.send!, 1, await vapid(), 1000, async (url: string | URL | Request) => (posted.push(String(url)), new Response(null, { status: 201 })));
+    expect(posted).toEqual([subscription(2).endpoint]);
+    expect([...now.subs().keys()]).toEqual([subscription(2).endpoint]);
+    expect(now.state().get('subscribers')).toBe(1);
+  });
+
+  it('keeps each site apart: a tournament of the test stage notifies only its subscribers', async () => {
+    expect(await notifiedOn('test stage')).toBe('its own subscribers only');
+    expect(await notifiedOn('production')).toBe('its own subscribers only');
+    const d1 = sqliteD1();
+    const production = pushStore(undefined, TEST_KEY, d1);
+    const test = pushStore('test.solartournament.games', TEST_KEY, d1);
+    await handle(production.store, { subscribe: subscription(1), locale: 'en' }, 0);
+    // each site's gap is its own; a site cannot see, pause or end another's subscription
+    expect((await handle(test.store, { open: 'room-one-aaaaaa' }, 1000)).send).toBeUndefined();
+    expect((await handle(production.store, { open: 'room-two-bbbbbb' }, 1010)).send?.map((s) => s.endpoint)).toEqual([subscription(1).endpoint]);
+    expect((await handle(test.store, { status: subscription(1).endpoint }, 1010)).body).toEqual({ from: null, snoozed: 0 });
+    await handle(test.store, { unsubscribe: subscription(1).endpoint }, 1010);
+    expect(production.subs().has(subscription(1).endpoint)).toBe(true);
+    expect((await production.store.stats('1970-01-01', 1010)).subscribers).toBe(1);
+  });
+
+  it('stays within a free plan’s subrequests in the call that sends, its tables brought up to date first, every push of it found gone', async () => {
+    const { store, sql, counted, subs } = pushStore();
+    for (let i = 0; i < PUSH_BATCH; i++) await handle(store, { subscribe: subscription(i), locale: 'en' }, 0);
+    // a database whose tables predate a column the call reads: the call migrates them
+    sql.exec('DROP INDEX subscriptions_site; ALTER TABLE days DROP COLUMN reads');
+    counted.calls = 0;
+    const answer = await handle(store, { open: 'room-one-aaaaaa' }, 1000);
+    let posts = 0;
+    await sendAll(store, answer.send!, 1, await vapid(), 1000, async () => (posts++, new Response(null, { status: 410 })));
+    expect(answer.send).toHaveLength(PUSH_BATCH);
+    expect(posts).toBe(PUSH_BATCH);
+    expect(counted.calls + posts).toBeLessThanOrEqual(SUBREQUESTS);
+    expect(subs().size).toBe(0);
   });
 });
 
-describe('the body of a POST to /push', () => {
-  /** The VAPID keys of a set-up function, with a database it never reaches here. */
+describe('the tables on a live database', () => {
+  it('are brought up to date with their rows kept as production’s, as often as it runs', async () => {
+    const { db, sql } = sqliteD1();
+    // the tables as they stand before sites and keys were kept
+    sql.exec(`CREATE TABLE subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, locale TEXT NOT NULL, from_open INTEGER NOT NULL, created INTEGER NOT NULL, snoozed REAL NOT NULL DEFAULT 0);
+      CREATE TABLE tournaments (room TEXT PRIMARY KEY, heard INTEGER NOT NULL, source TEXT);
+      CREATE TABLE days (day TEXT PRIMARY KEY, writes INTEGER NOT NULL);
+      CREATE TABLE state (key TEXT PRIMARY KEY, value REAL NOT NULL);
+      INSERT INTO subscriptions VALUES ('${subscription(1).endpoint}', '${POINT}', 'x', 'de', 1, 5, 0), ('${subscription(2).endpoint}', '${POINT}', 'y', 'en', 2, 6, 0);
+      INSERT INTO tournaments VALUES ('abc', 900, 'src');
+      INSERT INTO days VALUES ('1970-01-01', 40);
+      INSERT INTO state VALUES ('lastPush', 100), ('pushes', 7), ('waiting', 1);`);
+    await migrate(db, TEST_KEY);
+    await migrate(db, TEST_KEY);
+    const { store, subs, rooms, days, state } = pushStore(undefined, TEST_KEY, { ...sqliteD1(), db, sql });
+    expect([...subs().values()].map((row) => [row.site, row.vapid, row.locale])).toEqual([
+      ['solartournament.games', TEST_KEY, 'de'],
+      ['solartournament.games', TEST_KEY, 'en'],
+    ]);
+    expect(rooms()).toEqual([{ room: 'abc', heard: 900, source: 'src', site: 'solartournament.games' }]);
+    expect(days().get('1970-01-01')).toEqual({ day: '1970-01-01', writes: 40, reads: 0 });
+    expect(Object.fromEntries(state())).toEqual({ 'lastPush@solartournament.games': 100, 'pushes@solartournament.games': 7, 'waiting@solartournament.games': 1, subscribers: 2 });
+    expect((await handle(store, { status: subscription(1).endpoint }, 1000)).body).toEqual({ from: 1, snoozed: 0 });
+    await expect(migrate(db, 'no key')).rejects.toThrow();
+  });
+
+  it('are made by the first statement that needs them, and an error of another kind is not taken for one', async () => {
+    const { store, sql } = pushStore();
+    expect(await store.day('1970-01-01', 0)).toEqual({ writes: 0, reads: 0 });
+    sql.exec('DROP TABLE days; CREATE TABLE days (day TEXT PRIMARY KEY, writes INTEGER NOT NULL)');
+    expect(await store.day('1970-01-01', 0)).toEqual({ writes: 0, reads: 0 });
+    const figures = pushStore(undefined, '');
+    await expect(figures.store.day('1970-01-01', 0)).rejects.toThrow(/no such table/);
+  });
+});
+
+describe('the answers of /push', () => {
+  /** The VAPID keys of a set-up function, with a database of its own. */
   async function env() {
     const keys = await freshKeys();
-    return { PUSH_DB: {} as never, VAPID_PUBLIC_KEY: toBase64Url(keys.publicKey), VAPID_PRIVATE_KEY: toBase64Url(keys.privateKey) };
+    return { PUSH_DB: sqliteD1().db, VAPID_PUBLIC_KEY: toBase64Url(keys.publicKey), VAPID_PRIVATE_KEY: toBase64Url(keys.privateKey) };
   }
 
-  it('is read whole only up to MAX_BODY bytes, whether it says its length or not', async () => {
+  it('reads a body whole only up to MAX_BODY bytes, whether it says its length or not', async () => {
     const small = JSON.stringify({ subscribe: subscription(1) });
     expect(new TextEncoder().encode(small).length).toBeLessThan(MAX_BODY);
     expect(await bodyText(new Request('https://solartournament.games/push', { method: 'POST', body: small }), MAX_BODY)).toBe(small);
@@ -295,10 +435,33 @@ describe('the body of a POST to /push', () => {
     expect(pulled).toBeLessThan(10);
   });
 
-  it('is refused with 413 when longer, before it is parsed', async () => {
+  it('refuses a longer body with 413, before it is parsed, and what is not JSON with 400', async () => {
     const big = JSON.stringify({ subscribe: subscription(1), pad: 'x'.repeat(MAX_BODY) });
-    const answer = await onRequestPost({ env: await env(), request: new Request('https://solartournament.games/push', { method: 'POST', body: big }), waitUntil: () => {} });
-    expect(answer.status).toBe(413);
+    expect((await onRequestPost({ env: await env(), request: new Request('https://solartournament.games/push', { method: 'POST', body: big }), waitUntil: () => {} })).status).toBe(413);
+    expect((await onRequestPost({ env: await env(), request: new Request('https://solartournament.games/push', { method: 'POST', body: '{oops' }), waitUntil: () => {} })).status).toBe(400);
+  });
+
+  it('answers only on the game’s own domains and pages, without sniffing, and sends what a call started', async () => {
+    const set = await env();
+    const get = (host: string) => onRequestGet({ env: set, request: new Request(`https://${host}/push`), waitUntil: () => {} });
+    const answer = await get('solartournament.games');
+    expect(await answer.json()).toEqual({ key: set.VAPID_PUBLIC_KEY });
+    expect(answer.headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await get('solartournament.pages.dev')).status).toBe(403);
+    expect(await (await onRequestGet({ env: {}, request: new Request('https://solartournament.games/push'), waitUntil: () => {} })).json()).toEqual({ key: null, missing: 'database' });
+    const post = (body: unknown, headers: Record<string, string> = {}) => {
+      const waits: Promise<unknown>[] = [];
+      return Promise.resolve(onRequestPost({ env: set, request: new Request('https://test.solartournament.games/push', { method: 'POST', body: JSON.stringify(body), headers }), waitUntil: (work) => void waits.push(work) })).then((response) => ({ response, waits }));
+    };
+    expect((await post({ status: 'x' }, { 'sec-fetch-site': 'cross-site' })).response.status).toBe(403);
+    expect((await onRequestPost({ env: { VAPID_PUBLIC_KEY: set.VAPID_PUBLIC_KEY }, request: new Request('https://solartournament.games/push', { method: 'POST', body: '{}' }), waitUntil: () => {} })).status).toBe(503);
+    expect((await post({ subscribe: subscription(1), locale: 'en' })).response.status).toBe(200);
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 201 }));
+    const { response, waits } = await post({ open: 'room-one-aaaaaa' }, { 'cf-connecting-ip': '203.0.113.7' });
+    await Promise.all(waits);
+    expect(await response.json()).toEqual({ ok: true, more: false });
+    expect(fetched).toHaveBeenCalledTimes(1);
+    fetched.mockRestore();
   });
 });
 
@@ -337,13 +500,14 @@ describe('the VAPID keys from the environment', () => {
     const other = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
     expect(await vapidOf({ VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', other.privateKey)).d! })).toBeNull();
     expect(await vapidOf({ VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: 'nonsense' })).toBeNull();
+    expect(await vapidOf({ VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: '{"x":1}' })).toBeNull();
     expect(await vapidOf({ VAPID_PUBLIC_KEY: publicKey })).toBeNull();
   });
 });
 
 describe('from how many open tournaments a Host hears', () => {
   it('tells each Host only once its number is reached, and says how many are open', async () => {
-    const { store } = memoryStore();
+    const { store } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en', from: 1 }, 0);
     await handle(store, { subscribe: subscription(2), locale: 'en', from: 2 }, 0);
     await handle(store, { subscribe: subscription(3), locale: 'en', from: 99 }, 0);
@@ -360,7 +524,7 @@ describe('from how many open tournaments a Host hears', () => {
   });
 
   it('keeps the gap open when nobody asked to hear of so few', async () => {
-    const { store } = memoryStore();
+    const { store } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en', from: 3 }, 0);
     expect((await handle(store, { open: 'room-one-aaaaaa' }, 1000)).send).toBeUndefined();
     await handle(store, { subscribe: subscription(2), locale: 'en', from: 1 }, 1001);
@@ -368,7 +532,7 @@ describe('from how many open tournaments a Host hears', () => {
   });
 
   it('pauses a subscription until the time it asked for, and no longer than SNOOZE_MAX', async () => {
-    const { store } = memoryStore();
+    const { store, spent } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
     await handle(store, { subscribe: subscription(2), locale: 'en' }, 0);
     expect((await handle(store, { snooze: subscription(1).endpoint, until: 1000 + 3600 }, 1000)).status).toBe(200);
@@ -383,14 +547,16 @@ describe('from how many open tournaments a Host hears', () => {
     expect((await handle(store, { snooze: subscription(1).endpoint, until: 9000 + SNOOZE_MAX + 1 }, 9000)).status).toBe(400);
     expect((await handle(store, { snooze: subscription(1).endpoint, until: -1 }, 9000)).status).toBe(400);
     expect((await handle(store, { snooze: subscription(1).endpoint, until: 'tomorrow' }, 9000)).status).toBe(400);
+    await spent('1970-01-01', DAILY_WRITES);
+    expect((await handle(store, { snooze: subscription(1).endpoint, until: 9500 }, 9000)).status).toBe(503);
   });
 
   it('says what a subscription chose, without writing', async () => {
-    const { store, days } = memoryStore();
+    const { store, days } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en', from: 2 }, 0);
-    const writes = [...days.values()].reduce((a, b) => a + b, 0);
+    const writes = sum(days());
     expect((await handle(store, { status: subscription(1).endpoint }, 0)).body).toEqual({ from: 2, snoozed: 0 });
     expect((await handle(store, { status: 'https://unknown' }, 0)).body).toEqual({ from: null, snoozed: 0 });
-    expect([...days.values()].reduce((a, b) => a + b, 0)).toBe(writes);
+    expect(sum(days())).toBe(writes);
   });
 });

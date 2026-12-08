@@ -6,18 +6,19 @@
  *   not set up (no database, no key); the game then shows no button for it.
  * - POST `{ subscribe: PushSubscription, locale, from }`: keeps a browser's subscription, the
  *   Host's language and from how many open public tournaments on it wants to hear (1 to MAX_FROM).
- * - POST `{ unsubscribe: endpoint }`: forgets it.
+ * - POST `{ unsubscribe: endpoint }`: forgets it, whatever the day's budgets.
  * - POST `{ status: endpoint }`: from how many open tournaments on that subscription hears (or
- *   null without one), and until when it is paused (0 when it is not).
+ *   null without one, or with one made for another VAPID key), and until when it is paused (0
+ *   when it is not).
  * - POST `{ snooze: endpoint, until }`: pauses a subscription until `until` (s since 1970, at most
  *   SNOOZE_MAX ahead), 0 to hear again at once; the notification offers it as its buttons.
  * - POST `{ open: room }`: the lead browser of a public tournament says it is open, once when it
  *   starts announcing it and every OPEN_HEARTBEAT seconds after. A tournament not heard of
  *   before (or not for TOURNAMENT_FORGET seconds) is new: the number of open ones rose, and the
  *   notification (saying how many are open) goes to every subscriber whose number is reached, at
- *   most one every PUSH_GAP seconds for all tournaments together. A new one heard within the gap
- *   is kept as waiting, and the first word of any open tournament after the gap sends it: no
- *   tournament goes unannounced, and none waits longer than the gap and a heartbeat.
+ *   most one every PUSH_GAP seconds for all tournaments of a site together. A new one heard within
+ *   the gap is kept as waiting, and the first word of any open tournament after the gap sends it:
+ *   no tournament goes unannounced, and none waits longer than the gap and a heartbeat.
  *   Nobody can prove a tournament open (it lives between the browsers), so each word is kept
  *   with its source, a keyed hash of the sender's network that changes every day: a source
  *   counts as one open tournament, and one that had another heard within SOURCE_GAP opens no new
@@ -26,22 +27,43 @@
  *   only make so many requests); the answer to the call that started it and to each of these
  *   says whether more are left, and the lead browser asks again until none are.
  *
+ * Each site the function answers on (the game's production and its test stage, see siteOf) keeps
+ * its own subscriptions, tournaments and notifications in the one database: a tournament of one
+ * site never notifies the subscribers of the other.
+ *
  * The VAPID keys come from the project's environment (VAPID_PUBLIC_KEY a plain variable in
  * wrangler.toml, VAPID_PRIVATE_KEY a secret in the dashboard, the raw private scalar in
- * base64url). The notification names no tournament: what a Host typed as its name never goes
- * to anyone's lock screen.
+ * base64url). Each subscription keeps the public key it was made for: a push service takes a push
+ * only signed by that key (RFC 8292 §4.2), so one made for another key is forgotten. The
+ * notification names no tournament: what a Host typed as its name never goes to anyone's lock
+ * screen.
  *
- * Costs: D1 has a daily allowance of rows written; this function keeps to DAILY_WRITES of it
- * and refuses to write beyond (the game works on without, the lobby needs none of this).
+ * Costs: D1 has a daily allowance of rows written and rows read for the whole account; this
+ * function counts what D1 reports of every statement it runs (rows_read, rows_written) and keeps
+ * to DAILY_WRITES and DAILY_READS of them, refusing to write or to read much beyond (the game works
+ * on without, the lobby needs none of this). Forgetting a subscription and the day's sweep of old
+ * tournaments only delete, and run whatever the budgets. A call is one Worker invocation, which may
+ * make SUBREQUESTS requests, D1's calls (a batch is one) and the pushes together.
  */
-import { pushRequest, fromBase64Url, toBase64Url, type Subscription, type Vapid } from '../src/net/webpush';
+import { pushRequest, fromBase64Url, toBase64Url, vapidToken, VAPID_TTL, type Subscription, type Vapid } from '../src/net/webpush';
 import { MAX_FROM, pushText } from '../src/net/pushtext';
 import { LOCALES, type Locale } from '../src/i18n/i18n';
 import { HOSTS } from './turn';
 
-/** The few calls of D1 this function makes (see Cloudflare's D1 client API). */
+/** What D1 answers to a statement: the rows (for a query) and what it counted (see D1's return object). */
+export interface D1Result<T = Record<string, unknown>> {
+  results?: T[] | null;
+  meta?: { rows_read?: number; rows_written?: number };
+}
+/** A prepared statement of D1's client API. */
+export interface D1Statement {
+  bind(...values: unknown[]): D1Statement;
+  run<T = Record<string, unknown>>(): Promise<D1Result<T>>;
+}
+/** The few calls of D1 this function makes (see Cloudflare's D1 client API): a batch runs in one transaction and counts as one call. */
 export interface D1Like {
-  prepare(query: string): { bind(...values: unknown[]): { run(): Promise<unknown>; first<T>(): Promise<T | null>; all<T>(): Promise<{ results: T[] }> } };
+  prepare(query: string): D1Statement;
+  batch(statements: D1Statement[]): Promise<D1Result[]>;
 }
 
 interface Env {
@@ -50,33 +72,56 @@ interface Env {
   VAPID_PRIVATE_KEY?: string;
 }
 
-/** Rows written a day (UTC) beyond which the function writes nothing: half of D1's free 100,000, the rest is room for everything else the account runs. */
+/** Rows written a day (UTC) beyond which the function writes nothing but deletions: half of D1's free 100,000, the rest is room for everything else the account runs. */
 export const DAILY_WRITES = 50_000;
+/** Rows read a day (UTC) beyond which the function reads no more than a few rows a call: 2 of D1's free 5 million, room for the calls not counted (see UNCOUNTED_READS) and everything else. */
+export const DAILY_READS = 2_000_000;
+/** The most rows a call that writes nothing may read without being counted: counting it would cost a row written. The free plan's 100,000 requests a day (WORKERS_REQUESTS) bound what all of them read together. */
+export const UNCOUNTED_READS = 10;
+/** Requests a day the Workers free plan takes, Pages Functions among them; beyond it Cloudflare answers them itself. */
+export const WORKERS_REQUESTS = 100_000;
+/** The most rows a call writes besides deletions (a tournament's row, the notification's state, the count): a call starts writing only with this much left of DAILY_WRITES. */
+export const CALL_WRITES = 64;
+/** Requests one invocation of a free plan's function may make, D1's calls (a batch is one) and fetches together. */
+export const SUBREQUESTS = 50;
 /** A lead browser repeats that its tournament is open this often (s). */
 export const OPEN_HEARTBEAT = 120;
 /** A tournament not heard of for this long (s) is gone; heard of again, it counts as new. */
 export const TOURNAMENT_FORGET = 10 * 60;
-/** At most one notification this often (s), for all tournaments together, so nobody's phone is flooded. */
+/** At most one notification this often (s), for all tournaments of a site together, so nobody's phone is flooded. */
 export const PUSH_GAP = 15 * 60;
 /** The longest pause a subscription takes (s): a day and a half, enough for a night and a morning. */
 export const SNOOZE_MAX = 36 * 60 * 60;
-/** Subscriptions kept at most; beyond it a new one is refused. */
+/** Subscriptions kept at most, all sites together; beyond it a new one is refused. */
 export const MAX_SUBSCRIPTIONS = 5000;
-/** Pushes sent in one call (see `more`): a free plan's function makes at most 50 requests and 50 database queries a call, and each push that finds its subscription gone deletes it. */
+/** Pushes sent in one call (see `more`): with the D1 calls around them, a call stays within SUBREQUESTS. */
 export const PUSH_BATCH = 25;
 /** A source (see sourceOf) whose other tournament was heard within this long (s) opens no new one: a Host plays one tournament at a time. */
 export const SOURCE_GAP = 60 * 60;
-/** Tournaments heard within this are kept and counted on the admin page as the last day's (s); older rows are deleted with the next word heard. */
-const TOURNAMENT_KEEP = 24 * 60 * 60;
+/** Tournaments heard within this are kept and counted on the admin page as the last day's (s); older rows are deleted by the next call of /push, of any kind. */
+export const TOURNAMENT_KEEP = 24 * 60 * 60;
+/** Open tournaments counted at most: the notification says how many are open, and a count never reads more rows than this. */
+export const OPEN_CAP = 200;
+/** A VAPID token is used again for its push service while it holds at least this long (s): signed afresh at most every six hours, never more often than Apple's once an hour. */
+const TOKEN_RENEW = VAPID_TTL / 2;
 /** A tournament's word heard again within this long (s) is not written again: its lead says it every OPEN_HEARTBEAT. */
 const HEARD_EVERY = OPEN_HEARTBEAT / 2;
 /** The longest endpoint taken (characters): push services' addresses are far shorter. */
 const MAX_ENDPOINT = 1000;
 /** The longest body a POST may have (bytes): a subscription with the longest endpoint is well under it; anything longer is refused before it is read whole. */
 export const MAX_BODY = 4096;
+/** The most rows one call reads: a batch of subscriptions found among all of them, the open tournaments counted, a few lookups. A call that reads starts only with this much left of DAILY_READS. */
+const CALL_READS = MAX_SUBSCRIPTIONS + OPEN_CAP + 100;
 
-/** A subscription a notification goes to: its number in the table, the Host's language. */
-export type Target = Subscription & { locale: Locale; id: number };
+/** The game's production site; the rows kept before sites were told apart are its. */
+export const PRODUCTION = 'solartournament.games';
+/** The sites /push answers on, each keeping its own subscriptions and tournaments: a request's host. */
+export const SITES = [...HOSTS];
+/** The site a request belongs to: its host. */
+export const siteOf = (url: string) => new URL(url).hostname;
+
+/** A subscription a notification goes to: its number in the table, the Host's language, and whether it was made for another VAPID key (`stale`: it is forgotten, not pushed). */
+export type Target = Subscription & { locale: Locale; id: number; stale?: boolean };
 
 /** A notification going out over several calls: how many tournaments it says are open, when it started (a pause is judged by then), the last subscription it went to. */
 export interface Pushing {
@@ -85,58 +130,25 @@ export interface Pushing {
   after: number;
 }
 
-/** What the logic needs of the database; D1 in the function, a map in the tests. */
-export interface PushStore {
-  /** Counts `rows` against the day's writes; false (and nothing counted) once DAILY_WRITES would be passed. */
-  spend(day: string, rows: number): Promise<boolean>;
-  /** When a tournament was heard of last, or null. */
-  lastHeard(room: string): Promise<number | null>;
-  /** Keeps a tournament as heard of now, from `source` (see sourceOf; null for none known). */
-  heard(room: string, now: number, source: string | null): Promise<void>;
-  /** Whether a tournament other than `room` was heard of from `source` since `since`. */
-  sourceBusy(source: string, room: string, since: number): Promise<boolean>;
-  /** The time of the last notification, or -Infinity. */
-  lastPush(): Promise<number>;
-  /** Keeps the time of a notification. */
-  setLastPush(now: number): Promise<void>;
-  /** Counts the pushes sent. */
-  countPushes(pushes: number): Promise<void>;
-  /** The notification still going out (see `more`), or null. */
-  pushing(): Promise<Pushing | null>;
-  /** Starts a notification's next calls (null: it went to everyone). */
-  setPushing(pushing: Pushing | null): Promise<void>;
-  /** Moves the notification going out on from the subscription `after` to `next` (-1: done); false if another call moved it first. */
-  advance(after: number, next: number): Promise<boolean>;
-  /** Whether a new tournament waits to be announced (heard within the gap). */
-  waiting(): Promise<boolean>;
-  setWaiting(waiting: boolean): Promise<void>;
-  /** The figures of the admin page (functions/admin.ts). */
-  stats(day: string, now: number): Promise<PushStats>;
-  /** The next `limit` subscriptions after the one numbered `after` (-1: from the first) that asked to hear of `open` tournaments or fewer and are not paused at `now`, in the order of their numbers. */
-  subscriptions(open: number, now: number, after: number, limit: number): Promise<Target[]>;
-  countSubscriptions(): Promise<number>;
-  /** The tournaments heard of within TOURNAMENT_FORGET, those of one source counted once. */
-  openCount(now: number): Promise<number>;
-  subscribe(subscription: Subscription, locale: Locale, from: number, now: number): Promise<void>;
-  unsubscribe(endpoint: string): Promise<void>;
-  /** From how many open tournaments on a subscription hears, or null without one. */
-  fromOf(endpoint: string): Promise<number | null>;
-  /** Until when a subscription is paused (0: it is not). */
-  snoozedOf(endpoint: string): Promise<number>;
-  /** Pauses a subscription until `until` (0: no more). */
-  snooze(endpoint: string, until: number): Promise<void>;
+/** What the day has used of the budgets (rows written, rows read). */
+export interface Used {
+  writes: number;
+  reads: number;
 }
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
 
 /**
- * The push services the browsers subscribe with (Chrome, Edge, Firefox, Safari and those built on
- * them): a subscription is taken only with an endpoint on one of them, so the function never posts
- * to an address someone else names.
+ * The push services the browsers subscribe with, as their own documentation names the hosts
+ * (Mozilla's autopush: push.services.mozilla.com and its subdomains, updates-push.services.mozaws.net;
+ * Apple's: *.push.apple.com) or as browsers hand them out (Google's FCM for Chrome, Edge and those
+ * built on Chromium; Microsoft's WNS): a subscription is taken only with an endpoint on one of
+ * them, so the function never posts to an address someone else names. An entry starting with a
+ * dot takes the host's subdomains.
  */
-const PUSH_SERVICES = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', '.push.apple.com', '.notify.windows.com'];
+export const PUSH_SERVICES = ['fcm.googleapis.com', 'push.services.mozilla.com', '.push.services.mozilla.com', 'updates-push.services.mozaws.net', '.push.apple.com', '.notify.windows.com'];
 
 /** Whether an endpoint lies on one of the PUSH_SERVICES. */
 function onPushService(endpoint: string): boolean {
@@ -160,17 +172,16 @@ export async function checkSubscription(value: unknown): Promise<Subscription | 
   if (!isText(endpoint, MAX_ENDPOINT) || !endpoint.startsWith('https://') || !onPushService(endpoint)) return null;
   if (!keys || !isText(keys.p256dh, 100) || !isText(keys.auth, 40)) return null;
   // a P-256 point uncompressed, an auth secret of 16 bytes
+  if (!(await encryptable(keys.p256dh))) return null;
   try {
-    const point = fromBase64Url(keys.p256dh);
-    if (point.length !== 65 || fromBase64Url(keys.auth).length !== 16) return null;
-    await crypto.subtle.importKey('raw', point, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    if (fromBase64Url(keys.auth).length !== 16) return null;
   } catch {
     return null;
   }
   return { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 }
 
-/** The push's figures: subscribers, the day's writes against the budget, tournaments open now and heard of in the last day, the last notification and the pushes sent in all. */
+/** The push's figures of a site: subscribers, the day's writes against the budget, tournaments open now and heard of in the last day, the last notification and the pushes sent in all. */
 export interface PushStats {
   subscribers: number;
   writes: number;
@@ -183,32 +194,48 @@ export interface PushStats {
 /** What a POST asks for, or why it is refused. */
 export type PushAnswer = { status: number; body: unknown; send?: Target[]; open?: number };
 
+const dayOf = (now: number) => new Date(now * 1000).toISOString().slice(0, 10);
+const canWrite = (used: Used) => used.writes + CALL_WRITES <= DAILY_WRITES;
+const canRead = (used: Used) => used.reads + CALL_READS <= DAILY_READS;
+const BAD = { status: 400, body: { error: 'bad request' } };
+const OK = { status: 200, body: { ok: true } };
+const SPENT = { status: 503, body: { error: 'budget spent' } };
+
 /**
  * The function's rules on a POST's body, at `now` (s), from `source` (see sourceOf; null when not
  * known): subscribe, unsubscribe, pause, or a tournament open (and whether that sends the
- * notification to `send`), or the next of a notification's calls. Every write is counted first;
- * an endpoint not subscribed writes nothing.
+ * notification to `send`), or the next of a notification's calls. What the call made D1 count is
+ * added to the day's budgets at its end.
  */
 export async function handle(store: PushStore, body: unknown, now: number, source: string | null = null): Promise<PushAnswer> {
-  const day = new Date(now * 1000).toISOString().slice(0, 10);
-  if (typeof body !== 'object' || body === null) return { status: 400, body: { error: 'bad request' } };
+  try {
+    return await decide(store, body, now, source);
+  } finally {
+    await store.account(dayOf(now));
+  }
+}
+
+async function decide(store: PushStore, body: unknown, now: number, source: string | null): Promise<PushAnswer> {
+  const day = dayOf(now);
+  if (typeof body !== 'object' || body === null) return BAD;
   const request = body as { subscribe?: unknown; locale?: unknown; from?: unknown; unsubscribe?: unknown; status?: unknown; open?: unknown; snooze?: unknown; until?: unknown; more?: unknown };
 
-  // a read only: nothing counted against the writes
   if ('status' in request) {
-    if (!isText(request.status, MAX_ENDPOINT)) return { status: 400, body: { error: 'bad request' } };
-    const from = await store.fromOf(request.status);
-    const snoozed = from === null ? 0 : await store.snoozedOf(request.status);
-    return { status: 200, body: { from, snoozed: snoozed > now ? snoozed : 0 } };
+    if (!isText(request.status, MAX_ENDPOINT)) return BAD;
+    const known = await store.known(day, now, request.status);
+    // a subscription of another key holds nothing the push services take: the browser subscribes anew
+    if (known.from === null || !known.current) return { status: 200, body: { from: null, snoozed: 0 } };
+    return { status: 200, body: { from: known.from, snoozed: known.snoozed > now ? known.snoozed : 0 } };
   }
 
   if ('snooze' in request) {
     const until = request.until;
-    if (!isText(request.snooze, MAX_ENDPOINT) || typeof until !== 'number' || !Number.isFinite(until) || until < 0 || until > now + SNOOZE_MAX) return { status: 400, body: { error: 'bad request' } };
-    if ((await store.fromOf(request.snooze)) === null) return { status: 404, body: { error: 'not subscribed' } };
-    if (!(await store.spend(day, 1))) return { status: 503, body: { error: 'budget spent' } };
+    if (!isText(request.snooze, MAX_ENDPOINT) || typeof until !== 'number' || !Number.isFinite(until) || until < 0 || until > now + SNOOZE_MAX) return BAD;
+    const known = await store.known(day, now, request.snooze);
+    if (known.from === null) return { status: 404, body: { error: 'not subscribed' } };
+    if (!canWrite(known.used)) return SPENT;
     await store.snooze(request.snooze, until);
-    return { status: 200, body: { ok: true } };
+    return OK;
   }
 
   if ('subscribe' in request) {
@@ -216,70 +243,66 @@ export async function handle(store: PushStore, body: unknown, now: number, sourc
     if (!subscription) return { status: 400, body: { error: 'bad subscription' } };
     const locale = LOCALES.includes(request.locale as Locale) ? (request.locale as Locale) : 'en';
     const from = Number.isInteger(request.from) && (request.from as number) >= 1 && (request.from as number) <= MAX_FROM ? (request.from as number) : 1;
+    const known = await store.known(day, now, subscription.endpoint);
     // a Host already subscribed changes its choice however full the table is
-    if ((await store.fromOf(subscription.endpoint)) === null && (await store.countSubscriptions()) >= MAX_SUBSCRIPTIONS) return { status: 503, body: { error: 'full' } };
-    if (!(await store.spend(day, 1))) return { status: 503, body: { error: 'budget spent' } };
+    if (known.from === null && known.total >= MAX_SUBSCRIPTIONS) return { status: 503, body: { error: 'full' } };
+    if (!canWrite(known.used)) return SPENT;
     await store.subscribe(subscription, locale, from, now);
-    return { status: 200, body: { ok: true } };
+    return OK;
   }
 
   if ('unsubscribe' in request) {
-    if (!isText(request.unsubscribe, MAX_ENDPOINT)) return { status: 400, body: { error: 'bad request' } };
-    if ((await store.fromOf(request.unsubscribe)) === null) return { status: 200, body: { ok: true } };
-    if (!(await store.spend(day, 1))) return { status: 503, body: { error: 'budget spent' } };
-    await store.unsubscribe(request.unsubscribe);
-    return { status: 200, body: { ok: true } };
+    // switching off always deletes: a deletion only frees room, and reads a row or two by the endpoint's key
+    if (!isText(request.unsubscribe, MAX_ENDPOINT)) return BAD;
+    await store.forget([request.unsubscribe], now);
+    return OK;
   }
 
   if ('open' in request) {
     // a room's code: six to 64 small letters, digits and dashes (roomCode in src/net/room.ts)
-    if (typeof request.open !== 'string' || !/^[a-z0-9-]{6,64}$/.test(request.open)) return { status: 400, body: { error: 'bad request' } };
+    if (typeof request.open !== 'string' || !/^[a-z0-9-]{6,64}$/.test(request.open)) return BAD;
     const room = await roomKey(request.open);
-    const before = await store.lastHeard(room);
+    const look = await store.look(day, now, room, source);
     // a word said again at once changes nothing, and writes nothing
-    if (before !== null && now - before < HEARD_EVERY) return { status: 200, body: { ok: true } };
-    const fresh = before === null || now - before > TOURNAMENT_FORGET;
+    if (look.before !== null && now - look.before < HEARD_EVERY) return OK;
+    const fresh = look.before === null || now - look.before > TOURNAMENT_FORGET;
     // one source, one tournament at a time: a new one beside another is not kept at all
-    if (fresh && source !== null && (await store.sourceBusy(source, room, now - SOURCE_GAP))) return { status: 200, body: { ok: true } };
-    // the tournament's row, and the rows of those gone for a day
-    if (!(await store.spend(day, 2))) return { status: 503, body: { error: 'budget spent' } };
+    if (fresh && look.busy) return OK;
+    if (!canWrite(look.used) || !canRead(look.used)) return SPENT;
     await store.heard(room, now, source);
-    const waiting = await store.waiting();
     // a heartbeat: a notification whose calls stopped (its lead left) is carried on by this lead
-    if (!fresh && !waiting) return { status: 200, body: { ok: true, more: (await store.pushing()) !== null } };
-    if (now - (await store.lastPush()) < PUSH_GAP) {
+    if (!fresh && !look.waiting) return { status: 200, body: { ok: true, more: look.pushing !== null } };
+    if (now - look.lastPush < PUSH_GAP) {
       // within the gap: a new one waits for the gap's end, announced by the next word of any open tournament
-      if (fresh && !waiting && (await store.spend(day, 1))) await store.setWaiting(true);
-      return { status: 200, body: { ok: true } };
+      if (fresh && !look.waiting) await store.setWaiting(true);
+      return OK;
     }
-    // the gap, the count, a waiting one done, and the calls to come
-    if (!(await store.spend(day, 6))) return { status: 200, body: { ok: true } };
-    if (waiting) await store.setWaiting(false);
+    if (look.waiting) await store.setWaiting(false);
     const open = await store.openCount(now);
     const send = await store.subscriptions(open, now, -1, PUSH_BATCH);
     // nobody asked to hear of this many: the gap stays open for the next
-    if (!send.length) return { status: 200, body: { ok: true } };
-    await store.setLastPush(now);
-    await store.countPushes(send.length);
+    if (!send.length) return OK;
+    // the gap taken in one statement: of two calls at once, only one sends
+    if (!(await store.claim(now))) return OK;
     const more = send.length === PUSH_BATCH;
-    await store.setPushing(more ? { open, at: now, after: send[send.length - 1].id } : null);
+    await store.started(send.length, more ? { open, at: now, after: send[send.length - 1].id } : null);
     return { status: 200, body: { ok: true, more }, send, open };
   }
 
   if ('more' in request) {
     // the next of a notification's calls; the first to take it sends it, a second call at once finds it taken
-    const pushing = await store.pushing();
+    const { used, pushing } = await store.pending(day, now);
     if (!pushing) return { status: 200, body: { ok: true, more: false } };
+    if (!canWrite(used) || !canRead(used)) return SPENT;
     const send = await store.subscriptions(pushing.open, pushing.at, pushing.after, PUSH_BATCH);
     const next = send.length === PUSH_BATCH ? send[send.length - 1].id : -1;
-    if (!(await store.spend(day, 2))) return { status: 503, body: { error: 'budget spent' } };
     if (!(await store.advance(pushing.after, next))) return { status: 200, body: { ok: true, more: true } };
     if (!send.length) return { status: 200, body: { ok: true, more: false } };
     await store.countPushes(send.length);
     return { status: 200, body: { ok: true, more: next >= 0 }, send, open: pushing.open };
   }
 
-  return { status: 400, body: { error: 'bad request' } };
+  return BAD;
 }
 
 /**
@@ -306,131 +329,278 @@ export async function sourceOf(address: string | null, secret: string, day: stri
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'HKDF', false, ['deriveKey']);
   const hmac = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('source') }, base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
   const digest = new Uint8Array(await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(`${day} ${network}`)));
-  return [...digest.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hex(digest.slice(0, 12));
 }
 
-/** A room's code kept only as its hash: the database never holds a code to join by. */
-async function roomKey(code: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.toLowerCase())));
-  return [...digest.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** A room's code kept only as its hash (pseudonymous: the code itself is public in the lobby while the tournament is open): the database never holds a code to join by. */
+export async function roomKey(code: string): Promise<string> {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.toLowerCase()))).slice(0, 12));
 }
 
-/** The store on D1; its tables are made on the first call of an instance. */
-export function d1Store(db: D1Like): PushStore {
-  let ready: Promise<unknown> | null = null;
-  const run = async (query: string, ...values: unknown[]) => {
-    ready ??= Promise.all([
-      db
-        .prepare('CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, locale TEXT NOT NULL, from_open INTEGER NOT NULL, created INTEGER NOT NULL, snoozed REAL NOT NULL DEFAULT 0)')
-        .bind()
-        .run()
-        // a table made before subscriptions could pause gets the column; one that has it refuses, and that is fine
-        .then(() => db.prepare('ALTER TABLE subscriptions ADD COLUMN snoozed REAL NOT NULL DEFAULT 0').bind().run())
-        .catch(() => undefined),
-      db
-        .prepare('CREATE TABLE IF NOT EXISTS tournaments (room TEXT PRIMARY KEY, heard INTEGER NOT NULL, source TEXT)')
-        .bind()
-        .run()
-        // a table made before sources were kept gets the column; one that has it refuses, and that is fine
-        .then(() => db.prepare('ALTER TABLE tournaments ADD COLUMN source TEXT').bind().run())
-        .catch(() => undefined),
-      db.prepare('CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, writes INTEGER NOT NULL)').bind().run(),
-      db.prepare('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value REAL NOT NULL)').bind().run(),
-    ]);
-    await ready;
-    return db.prepare(query).bind(...values);
+/** The state keys of a site's notification; production's kept under its name since the keys were first given one. */
+const STATE_KEYS = ['lastPush', 'pushes', 'pushOpen', 'pushAt', 'pushAfter', 'waiting'] as const;
+type StateKey = (typeof STATE_KEYS)[number];
+
+/** A VAPID public key as the environment holds it and a subscription keeps it (base64url, unpadded). */
+const KEY = /^[\w-]{80,100}$/;
+
+/** What makes a statement fail on a database whose tables predate it. */
+const SCHEMA_ERROR = /no such (table|column)|has no column named/i;
+
+/**
+ * Brings the database to the tables this function uses, on a live database with rows, as often as
+ * it is called: tables made where missing; columns added where missing, with the values the rows
+ * before them hold (a subscription's site is production's and its key the one `key` names, the one
+ * key there has been; a day's reads 0); the indexes; the state's keys under their site; the count
+ * of subscriptions. Three calls; a second run at the same time finds its columns there and leaves
+ * them. Each added column has a default, so no row is rewritten. Returns what D1 answered, for
+ * the rows it counted.
+ */
+export async function migrate(db: D1Like, key: string): Promise<D1Result[]> {
+  if (!KEY.test(key)) throw new Error('migrate: no VAPID public key');
+  const made = await db.batch(
+    [
+      `CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, locale TEXT NOT NULL, from_open INTEGER NOT NULL, created INTEGER NOT NULL, snoozed REAL NOT NULL DEFAULT 0, site TEXT NOT NULL DEFAULT '${PRODUCTION}', vapid TEXT NOT NULL DEFAULT '${key}')`,
+      `CREATE TABLE IF NOT EXISTS tournaments (room TEXT PRIMARY KEY, heard INTEGER NOT NULL, source TEXT, site TEXT NOT NULL DEFAULT '${PRODUCTION}')`,
+      'CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, writes INTEGER NOT NULL, reads INTEGER NOT NULL DEFAULT 0)',
+      'CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value REAL NOT NULL)',
+      'CREATE TABLE IF NOT EXISTS tokens (aud TEXT NOT NULL, k TEXT NOT NULL, token TEXT NOT NULL, exp INTEGER NOT NULL, PRIMARY KEY (aud, k))',
+    ].map((query) => db.prepare(query)),
+  );
+  const tables = ['subscriptions', 'tournaments', 'days'] as const;
+  const info = await db.batch(tables.map((table) => db.prepare(`PRAGMA table_info(${table})`)));
+  const has = (table: (typeof tables)[number], column: string) => (info[tables.indexOf(table)].results ?? []).some((row) => row.name === column);
+  const columns: [(typeof tables)[number], string, string][] = [
+    ['subscriptions', 'snoozed', 'REAL NOT NULL DEFAULT 0'],
+    ['subscriptions', 'site', `TEXT NOT NULL DEFAULT '${PRODUCTION}'`],
+    ['subscriptions', 'vapid', `TEXT NOT NULL DEFAULT '${key}'`],
+    ['tournaments', 'source', 'TEXT'],
+    ['tournaments', 'site', `TEXT NOT NULL DEFAULT '${PRODUCTION}'`],
+    ['days', 'reads', 'INTEGER NOT NULL DEFAULT 0'],
+  ];
+  const statements = [
+    ...columns.filter(([table, column]) => !has(table, column)).map(([table, column, type]) => `ALTER TABLE ${table} ADD COLUMN ${column} ${type}`),
+    'CREATE INDEX IF NOT EXISTS subscriptions_site ON subscriptions (site)',
+    'CREATE INDEX IF NOT EXISTS tournaments_site ON tournaments (site, heard)',
+    'CREATE INDEX IF NOT EXISTS tournaments_source ON tournaments (source, heard)',
+    `UPDATE OR IGNORE state SET key = key || '@${PRODUCTION}' WHERE key IN (${STATE_KEYS.map((name) => `'${name}'`).join(', ')})`,
+    "INSERT OR IGNORE INTO state (key, value) SELECT 'subscribers', COUNT(*) FROM subscriptions",
+  ];
+  try {
+    return [...made, ...info, ...(await db.batch(statements.map((query) => db.prepare(query))))];
+  } catch (error) {
+    // another call migrated at the same time and added the columns first
+    if (!(error instanceof Error && /duplicate column/i.test(error.message))) throw error;
+    return [...made, ...info];
+  }
+}
+
+/**
+ * The store on D1 for one site (see siteOf) and the VAPID public key in use (`key`; empty where
+ * only figures are read, see functions/admin.ts). A statement that fails because the tables predate
+ * it brings them up to date (see migrate) and runs again. Every statement's rows read and written,
+ * as D1 reports them, are summed up until `account` adds them to the day's budgets.
+ */
+export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
+  const tally: Used = { writes: 0, reads: 0 };
+  const count = (results: D1Result[]) => {
+    for (const result of results) {
+      tally.reads += result.meta?.rows_read ?? 0;
+      tally.writes += result.meta?.rows_written ?? 0;
+    }
+    return results;
   };
+  const statement = (query: string, ...values: unknown[]) => db.prepare(query).bind(...values);
+  /** Runs statements as one batch (one call), migrating once where the tables predate them. */
+  const batch = async (...statements: [string, ...unknown[]][]): Promise<Record<string, unknown>[][]> => {
+    const work = async () => count(await db.batch(statements.map(([query, ...values]) => statement(query, ...values)))).map((result) => result.results ?? []);
+    try {
+      return await work();
+    } catch (error) {
+      if (!KEY.test(key) || !(error instanceof Error) || !SCHEMA_ERROR.test(error.message)) throw error;
+      count(await migrate(db, key));
+      return work();
+    }
+  };
+  const first = <T>(rows: Record<string, unknown>[]) => (rows[0] as T | undefined) ?? null;
+  const at = (name: StateKey) => `${name}@${site}`;
+
+  /** The tournaments gone for a day, deleted on every site: they and their sources are of no use any more. */
+  const sweep = (now: number): [string, ...unknown[]] => [`DELETE FROM tournaments WHERE site IN (${SITES.map((_, i) => `?${i + 2}`).join(', ')}) AND heard < ?1`, now - TOURNAMENT_KEEP, ...SITES];
+  const usedOf = (day: string): [string, ...unknown[]] => ['SELECT writes, reads FROM days WHERE day = ?1', day];
+  const used = (rows: Record<string, unknown>[]): Used => ({ writes: Number(first<Used>(rows)?.writes ?? 0), reads: Number(first<Used>(rows)?.reads ?? 0) });
+  const stateOf = (): [string, ...unknown[]] => [`SELECT key, value FROM state WHERE key IN (${STATE_KEYS.map((_, i) => `?${i + 1}`).join(', ')})`, ...STATE_KEYS.map(at)];
+  const valueOf = (rows: Record<string, unknown>[], name: StateKey) => rows.find((row) => row.key === at(name))?.value as number | undefined;
+  const pushingOf = (rows: Record<string, unknown>[]): Pushing | null => {
+    const after = valueOf(rows, 'pushAfter');
+    return after === undefined || after < 0 ? null : { open: valueOf(rows, 'pushOpen') ?? 1, at: valueOf(rows, 'pushAt') ?? 0, after };
+  };
+  /** A subscription forgotten, the count taken down with it only where it was kept. */
+  const forgetting = (endpoint: string): [string, ...unknown[]][] => [
+    ["UPDATE state SET value = value - 1 WHERE key = 'subscribers' AND EXISTS (SELECT 1 FROM subscriptions WHERE endpoint = ?1 AND site = ?2)", endpoint, site],
+    ['DELETE FROM subscriptions WHERE endpoint = ?1 AND site = ?2', endpoint, site],
+  ];
+  const setState = (name: StateKey, value: number): [string, ...unknown[]] => ['INSERT INTO state (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value', at(name), value];
+  const addState = (name: StateKey, value: number): [string, ...unknown[]] => ['INSERT INTO state (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = value + excluded.value', at(name), value];
+
   return {
-    async spend(day, rows) {
-      // one statement, counted only while the day stays within its writes; the counter's own row is a write too
-      const row = await (await run('INSERT INTO days (day, writes) VALUES (?1, ?2) ON CONFLICT(day) DO UPDATE SET writes = writes + ?2 WHERE writes + ?2 <= ?3 RETURNING writes', day, rows + 1, DAILY_WRITES)).first<{ writes: number }>();
-      return row !== null;
+    site,
+    key,
+    /** What D1 counted of the statements run since the last `account`. */
+    tally,
+    /** Deletes the tournaments gone for a day (GET's call: it reads and writes nothing else). */
+    async sweep(now: number) {
+      await batch(sweep(now));
     },
-    async lastHeard(room) {
-      const row = await (await run('SELECT heard FROM tournaments WHERE room = ?1', room)).first<{ heard: number }>();
-      return row?.heard ?? null;
+    /** What the day has used, after the sweep. */
+    async day(day: string, now: number): Promise<Used> {
+      const [, rows] = await batch(sweep(now), usedOf(day));
+      return used(rows);
     },
-    async heard(room, now, source) {
-      await (await run('INSERT INTO tournaments (room, heard, source) VALUES (?1, ?2, ?3) ON CONFLICT(room) DO UPDATE SET heard = ?2, source = ?3', room, now, source)).run();
-      // the tournaments gone for a day are of no use any more, nor their sources
-      await (await run('DELETE FROM tournaments WHERE heard < ?1', now - TOURNAMENT_KEEP)).run();
-    },
-    async sourceBusy(source, room, since) {
-      return (await (await run('SELECT 1 AS busy FROM tournaments WHERE source = ?1 AND room <> ?2 AND heard >= ?3 LIMIT 1', source, room, since)).first<{ busy: number }>()) !== null;
-    },
-    async lastPush() {
-      const row = await (await run("SELECT value FROM state WHERE key = 'lastPush'")).first<{ value: number }>();
-      return row?.value ?? -Infinity;
-    },
-    async setLastPush(now) {
-      await (await run("INSERT INTO state (key, value) VALUES ('lastPush', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1", now)).run();
-    },
-    async countPushes(pushes) {
-      await (await run("INSERT INTO state (key, value) VALUES ('pushes', ?1) ON CONFLICT(key) DO UPDATE SET value = value + ?1", pushes)).run();
-    },
-    async pushing() {
-      const { results } = await (await run("SELECT key, value FROM state WHERE key IN ('pushOpen', 'pushAt', 'pushAfter')")).all<{ key: string; value: number }>();
-      const value = (key: string) => results.find((row) => row.key === key)?.value;
-      const after = value('pushAfter');
-      return after === undefined || after < 0 ? null : { open: value('pushOpen') ?? 1, at: value('pushAt') ?? 0, after };
-    },
-    async setPushing(pushing) {
-      if (!pushing) await (await run("INSERT INTO state (key, value) VALUES ('pushAfter', -1) ON CONFLICT(key) DO UPDATE SET value = -1")).run();
-      else await (await run("INSERT INTO state (key, value) VALUES ('pushOpen', ?1), ('pushAt', ?2), ('pushAfter', ?3) ON CONFLICT(key) DO UPDATE SET value = excluded.value", pushing.open, pushing.at, pushing.after)).run();
-    },
-    async advance(after, next) {
-      return (await (await run("UPDATE state SET value = ?2 WHERE key = 'pushAfter' AND value = ?1 RETURNING value", after, next)).first<{ value: number }>()) !== null;
-    },
-    async waiting() {
-      const row = await (await run("SELECT value FROM state WHERE key = 'waiting'")).first<{ value: number }>();
-      return (row?.value ?? 0) > 0;
-    },
-    async setWaiting(waiting) {
-      await (await run("INSERT INTO state (key, value) VALUES ('waiting', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1", waiting ? 1 : 0)).run();
-    },
-    async stats(day, now) {
-      const one = async <T>(query: string, ...values: unknown[]) => (await (await run(query, ...values)).first<T>()) ?? null;
-      const value = async (key: string) => (await one<{ value: number }>('SELECT value FROM state WHERE key = ?1', key))?.value;
+    /** A tournament's word: when it was heard last, whether its source had another within SOURCE_GAP, the site's notification, the day's budgets. One call. */
+    async look(day: string, now: number, room: string, source: string | null) {
+      const [, days, heard, busy, state] = await batch(
+        sweep(now),
+        usedOf(day),
+        ['SELECT heard FROM tournaments WHERE room = ?1 AND site = ?2', room, site],
+        ['SELECT 1 AS busy FROM tournaments WHERE source = ?1 AND heard >= ?2 AND room <> ?3 LIMIT 1', source, now - SOURCE_GAP, room],
+        stateOf(),
+      );
       return {
-        subscribers: (await one<{ n: number }>('SELECT COUNT(*) AS n FROM subscriptions'))?.n ?? 0,
-        writes: (await one<{ writes: number }>('SELECT writes FROM days WHERE day = ?1', day))?.writes ?? 0,
-        open: await this.openCount(now),
-        heardToday: (await one<{ n: number }>('SELECT COUNT(*) AS n FROM tournaments WHERE heard >= ?1', now - TOURNAMENT_KEEP))?.n ?? 0,
-        lastPush: (await value('lastPush')) ?? -Infinity,
-        pushes: (await value('pushes')) ?? 0,
+        used: used(days),
+        before: (first<{ heard: number }>(heard)?.heard ?? null) as number | null,
+        busy: source !== null && busy.length > 0,
+        lastPush: valueOf(state, 'lastPush') ?? -Infinity,
+        waiting: (valueOf(state, 'waiting') ?? 0) > 0,
+        pushing: pushingOf(state),
       };
     },
-    async openCount(now) {
-      const row = await (await run('SELECT COUNT(DISTINCT COALESCE(source, room)) AS n FROM tournaments WHERE heard >= ?1', now - TOURNAMENT_FORGET)).first<{ n: number }>();
-      return row?.n ?? 0;
+    /** A subscription as kept (null without one), whether it was made for the key in use, the count of all, the day's budgets. One call. */
+    async known(day: string, now: number, endpoint: string) {
+      const [, days, kept, total] = await batch(sweep(now), usedOf(day), ['SELECT from_open, snoozed, vapid FROM subscriptions WHERE endpoint = ?1 AND site = ?2', endpoint, site], ["SELECT value FROM state WHERE key = 'subscribers'"]);
+      const row = first<{ from_open: number; snoozed: number; vapid: string }>(kept);
+      return { used: used(days), from: row?.from_open ?? null, snoozed: row?.snoozed ?? 0, current: row?.vapid === key, total: Number(first<{ value: number }>(total)?.value ?? 0) };
     },
-    async subscriptions(open, now, after, limit) {
-      const { results } = await (await run('SELECT rowid AS id, endpoint, p256dh, auth, locale FROM subscriptions WHERE from_open <= ?1 AND snoozed <= ?2 AND rowid > ?3 ORDER BY rowid LIMIT ?4', open, now, after, limit)).all<{ id: number; endpoint: string; p256dh: string; auth: string; locale: Locale }>();
-      return results.map(({ id, endpoint, p256dh, auth, locale }) => ({ id, endpoint, keys: { p256dh, auth }, locale }));
+    /** The notification still going out and the day's budgets. One call. */
+    async pending(day: string, now: number) {
+      const [, days, state] = await batch(sweep(now), usedOf(day), stateOf());
+      return { used: used(days), pushing: pushingOf(state) };
     },
-    async countSubscriptions() {
-      const row = await (await run('SELECT COUNT(*) AS n FROM subscriptions')).first<{ n: number }>();
-      return row?.n ?? 0;
+    /** Keeps a tournament as heard of now, from `source` (see sourceOf; null for none known). */
+    async heard(room: string, now: number, source: string | null) {
+      await batch(['INSERT INTO tournaments (room, heard, source, site) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(room) DO UPDATE SET heard = ?2, source = ?3, site = ?4', room, now, source, site]);
     },
-    async subscribe(subscription, locale, from, now) {
-      await (await run('INSERT INTO subscriptions (endpoint, p256dh, auth, locale, from_open, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, locale = ?4, from_open = ?5', subscription.endpoint, subscription.keys.p256dh, subscription.keys.auth, locale, from, now)).run();
+    async setWaiting(waiting: boolean) {
+      await batch(setState('waiting', waiting ? 1 : 0));
     },
-    async fromOf(endpoint) {
-      const row = await (await run('SELECT from_open FROM subscriptions WHERE endpoint = ?1', endpoint)).first<{ from_open: number }>();
-      return row?.from_open ?? null;
+    /** Takes the gap for a notification at `now`, in one statement; false when another notification went out within PUSH_GAP. */
+    async claim(now: number) {
+      const [rows] = await batch(['INSERT INTO state (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value <= ?3 RETURNING value', at('lastPush'), now, now - PUSH_GAP]);
+      return rows.length > 0;
     },
-    async snoozedOf(endpoint) {
-      const row = await (await run('SELECT snoozed FROM subscriptions WHERE endpoint = ?1', endpoint)).first<{ snoozed: number }>();
-      return row?.snoozed ?? 0;
+    /** A notification started: its pushes counted, and its next calls (null: it went to everyone at once). */
+    async started(pushes: number, pushing: Pushing | null) {
+      await batch(addState('pushes', pushes), ...(pushing ? [setState('pushOpen', pushing.open), setState('pushAt', pushing.at), setState('pushAfter', pushing.after)] : [setState('pushAfter', -1)]));
     },
-    async snooze(endpoint, until) {
-      await (await run('UPDATE subscriptions SET snoozed = ?2 WHERE endpoint = ?1', endpoint, until)).run();
+    /** Moves the notification going out on from the subscription `after` to `next` (-1: done); false if another call moved it first. */
+    async advance(after: number, next: number) {
+      const [rows] = await batch(['UPDATE state SET value = ?2 WHERE key = ?3 AND value = ?1 RETURNING value', after, next, at('pushAfter')]);
+      return rows.length > 0;
     },
-    async unsubscribe(endpoint) {
-      await (await run('DELETE FROM subscriptions WHERE endpoint = ?1', endpoint)).run();
+    async countPushes(pushes: number) {
+      await batch(addState('pushes', pushes));
+    },
+    /** The tournaments of this site heard of within TOURNAMENT_FORGET, those of one source counted once, at most OPEN_CAP. */
+    async openCount(now: number) {
+      const [rows] = await batch(['SELECT COUNT(DISTINCT k) AS n FROM (SELECT COALESCE(source, room) AS k FROM tournaments WHERE site = ?1 AND heard >= ?2 LIMIT ?3)', site, now - TOURNAMENT_FORGET, OPEN_CAP]);
+      return Number(first<{ n: number }>(rows)?.n ?? 0);
+    },
+    /**
+     * The next `limit` subscriptions of this site after the one numbered `after` (-1: from the
+     * first) that asked to hear of `open` tournaments or fewer and are not paused at `now`, in the
+     * order of their numbers; with them those made for another key, marked `stale`.
+     */
+    async subscriptions(open: number, now: number, after: number, limit: number): Promise<Target[]> {
+      const [rows] = await batch(['SELECT rowid AS id, endpoint, p256dh, auth, locale, vapid FROM subscriptions WHERE site = ?1 AND rowid > ?2 AND (vapid <> ?3 OR (from_open <= ?4 AND snoozed <= ?5)) ORDER BY rowid LIMIT ?6', site, after, key, open, now, limit]);
+      return (rows as { id: number; endpoint: string; p256dh: string; auth: string; locale: Locale; vapid: string }[]).map(({ id, endpoint, p256dh, auth, locale, vapid }) => ({ id, endpoint, keys: { p256dh, auth }, locale, ...(vapid !== key ? { stale: true } : {}) }));
+    },
+    /** Keeps a subscription for this site and key, counted among all where it is new. */
+    async subscribe(subscription: Subscription, locale: Locale, from: number, now: number) {
+      await batch(
+        ["INSERT INTO state (key, value) SELECT 'subscribers', 1 WHERE NOT EXISTS (SELECT 1 FROM subscriptions WHERE endpoint = ?1) ON CONFLICT(key) DO UPDATE SET value = value + 1", subscription.endpoint],
+        [
+          'INSERT INTO subscriptions (endpoint, p256dh, auth, locale, from_open, created, site, vapid) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, locale = ?4, from_open = ?5, vapid = ?8 WHERE site = ?7',
+          subscription.endpoint,
+          subscription.keys.p256dh,
+          subscription.keys.auth,
+          locale,
+          from,
+          now,
+          site,
+          key,
+        ],
+      );
+    },
+    /** Forgets subscriptions of this site (an endpoint not kept changes nothing), and sweeps. One call. */
+    async forget(endpoints: string[], now: number) {
+      await batch(sweep(now), ...endpoints.flatMap(forgetting));
+    },
+    /** Pauses a subscription until `until` (0: no more). */
+    async snooze(endpoint: string, until: number) {
+      await batch(['UPDATE subscriptions SET snoozed = ?3 WHERE endpoint = ?1 AND site = ?2', endpoint, site, until]);
+    },
+    /** The VAPID tokens kept for the push services of these endpoints' origins, signed by the key in use. */
+    async tokens(audiences: string[]): Promise<Map<string, { token: string; exp: number }>> {
+      if (!audiences.length) return new Map();
+      const [rows] = await batch([`SELECT aud, token, exp FROM tokens WHERE k = ?1 AND aud IN (${audiences.map((_, i) => `?${i + 2}`).join(', ')})`, key, ...audiences]);
+      return new Map((rows as { aud: string; token: string; exp: number }[]).map(({ aud, token, exp }) => [aud, { token, exp }]));
+    },
+    /** After a batch of pushes: forgets the subscriptions found gone, keeps the tokens signed anew and drops expired ones. One call. */
+    async finish(gone: string[], signed: { aud: string; token: string; exp: number }[], now: number) {
+      await batch(
+        ['DELETE FROM tokens WHERE exp < ?1', now],
+        ...signed.map(({ aud, token, exp }): [string, ...unknown[]] => ['INSERT INTO tokens (aud, k, token, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(aud, k) DO UPDATE SET token = ?3, exp = ?4', aud, key, token, exp]),
+        ...gone.flatMap(forgetting),
+      );
+    },
+    /** The figures of the admin page (functions/admin.ts) for this site. One call. */
+    async stats(day: string, now: number): Promise<PushStats> {
+      const [subscribers, days, open, heardToday, state] = await batch(
+        ['SELECT COUNT(*) AS n FROM subscriptions WHERE site = ?1', site],
+        usedOf(day),
+        ['SELECT COUNT(DISTINCT k) AS n FROM (SELECT COALESCE(source, room) AS k FROM tournaments WHERE site = ?1 AND heard >= ?2 LIMIT ?3)', site, now - TOURNAMENT_FORGET, OPEN_CAP],
+        ['SELECT COUNT(*) AS n FROM tournaments WHERE site = ?1 AND heard >= ?2', site, now - TOURNAMENT_KEEP],
+        stateOf(),
+      );
+      const n = (rows: Record<string, unknown>[]) => Number(first<{ n: number }>(rows)?.n ?? 0);
+      return { subscribers: n(subscribers), writes: used(days).writes, open: n(open), heardToday: n(heardToday), lastPush: valueOf(state, 'lastPush') ?? -Infinity, pushes: valueOf(state, 'pushes') ?? 0 };
+    },
+    /**
+     * Adds what D1 counted since the last call to the day's budgets, and the counter's own row (an
+     * index row with it where the day is new). A call that wrote nothing and read no more than
+     * UNCOUNTED_READS is not counted: counting it would write a row.
+     */
+    async account(day: string) {
+      if (tally.writes === 0 && tally.reads <= UNCOUNTED_READS) {
+        tally.reads = 0;
+        return;
+      }
+      try {
+        await batch(['INSERT INTO days (day, writes, reads) VALUES (?1, ?2, ?3) ON CONFLICT(day) DO UPDATE SET writes = writes + ?2, reads = reads + ?3', day, tally.writes + 2, tally.reads]);
+      } catch (error) {
+        console.error(`push: the day's budgets not counted: ${error instanceof Error ? error.message : 'the database answered nothing'}`);
+      } finally {
+        // the counter's own statement is in the 2 rows added
+        tally.writes = tally.reads = 0;
+      }
     },
   };
 }
+
+/** The store of a site on D1 (see d1Store). */
+export type PushStore = ReturnType<typeof d1Store>;
 
 /**
  * The private key's text as pasted into the dashboard, down to its base64: quotes, a PEM armor and
@@ -489,10 +659,35 @@ export function refusedForGood(status: number): boolean {
   return status === 404 || status === 410;
 }
 
-/** Whether a subscription's key is a point on P-256, so a message can be encrypted for it. */
-async function encryptable(subscription: Subscription): Promise<boolean> {
+/**
+ * Why a push service refused a push, for the log: the reason its answer names (Apple's `reason`,
+ * Mozilla's `errno`, `error` and `message`), else the start of its text; never an address, as a
+ * subscription's endpoint must not reach the logs (RFC 8030 §8.5).
+ */
+export function refusalReason(text: string): string {
+  let reason = text;
   try {
-    await crypto.subtle.importKey('raw', fromBase64Url(subscription.keys.p256dh), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const body = JSON.parse(text) as Record<string, unknown>;
+    reason = ['reason', 'errno', 'error', 'message']
+      .map((name) => body?.[name])
+      .filter((value) => typeof value === 'string' || typeof value === 'number')
+      .join(' ');
+  } catch {
+    // not JSON: its text as it is
+  }
+  return reason
+    .replace(/https?:\/\/\S+/g, '<address>')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+/** Whether a key is a point on P-256, so a message can be encrypted for it. */
+async function encryptable(p256dh: string): Promise<boolean> {
+  try {
+    const point = fromBase64Url(p256dh);
+    if (point.length !== 65) return false;
+    await crypto.subtle.importKey('raw', point, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
     return true;
   } catch {
     return false;
@@ -500,33 +695,52 @@ async function encryptable(subscription: Subscription): Promise<boolean> {
 }
 
 /**
- * Sends the notification to every subscription, each in its Host's language; forgets those the
- * push service says are gone (see refusedForGood) and those whose key nothing can be encrypted
- * for. A push that fails for any other reason (the signing, the network) forgets nothing.
+ * Sends the notification to subscriptions, each in its Host's language; forgets those the push
+ * service says are gone (see refusedForGood), those whose key nothing can be encrypted for and
+ * those made for another VAPID key. A push that fails for any other reason (the signing, the
+ * network) forgets nothing. A push service's VAPID token is signed once and used again while it
+ * holds (see TOKEN_RENEW), kept in the store between calls. Every request this makes is counted
+ * among the call's SUBREQUESTS: one call for the tokens, one push a target, one call at the end.
  */
-export async function sendAll(store: PushStore, targets: (Subscription & { locale: Locale })[], open: number, vapid: Vapid, now: number, post: typeof fetch = fetch) {
+export async function sendAll(store: PushStore, targets: Target[], open: number, vapid: Vapid, now: number, post: typeof fetch = fetch) {
+  const audiences = [...new Set(targets.map((target) => new URL(target.endpoint).origin))];
+  const tokens = await store.tokens(audiences);
+  const gone: string[] = [];
+  const signed: { aud: string; token: string; exp: number }[] = [];
   for (const target of targets) {
-    if (!(await encryptable(target))) {
-      // a key no message can be encrypted for never takes one
-      console.error('push: a subscription with a key off P-256 forgotten');
-      await store.unsubscribe(target.endpoint);
+    if (target.stale || !(await encryptable(target.keys.p256dh))) {
+      // a subscription no push can reach: made for another key, or a key nothing can be encrypted for
+      console.error(`push: a subscription ${target.stale ? 'of another VAPID key' : 'with a key off P-256'} forgotten`);
+      gone.push(target.endpoint);
       continue;
     }
     let request: Awaited<ReturnType<typeof pushRequest>>;
     try {
-      request = await pushRequest(target, JSON.stringify(pushText(target.locale, open)), vapid, now);
+      const aud = new URL(target.endpoint).origin;
+      let kept = tokens.get(aud);
+      if (!kept || kept.exp - now < TOKEN_RENEW) {
+        kept = { token: await vapidToken(target.endpoint, vapid, now), exp: Math.floor(now) + VAPID_TTL };
+        tokens.set(aud, kept);
+        signed.push({ aud, ...kept });
+      }
+      request = await pushRequest(target, JSON.stringify(pushText(target.locale, open)), vapid, kept.token);
     } catch (error) {
       console.error(`push: ${error instanceof Error ? error.message : 'building the push failed'}`);
       continue;
     }
     try {
       const answer = await post(request.url, request.init);
-      if (refusedForGood(answer.status)) await store.unsubscribe(target.endpoint);
-      else if (!answer.ok) console.error(`push: the push service answered ${answer.status}`);
+      if (refusedForGood(answer.status)) gone.push(target.endpoint);
+      else if (!answer.ok) {
+        const reason = refusalReason(await answer.text().catch(() => ''));
+        console.error(`push: the push service answered ${answer.status}${reason ? ` (${reason})` : ''}`);
+      }
     } catch (error) {
       console.error(`push: ${error instanceof Error ? error.message : 'sending failed'}`);
     }
   }
+  await store.finish(gone, signed, now);
+  await store.account(dayOf(now));
 }
 
 /**
@@ -559,17 +773,31 @@ export async function bodyText(request: Request, max: number): Promise<string | 
   return new TextDecoder().decode(bytes);
 }
 
-/** The public key to subscribe with, or null and what of the setup is missing (nothing secret). */
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+/**
+ * The public key to subscribe with, or null and what of the setup is missing (nothing secret);
+ * only on the game's own domains. Every call sweeps the tournaments gone for a day.
+ */
+export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
+  if (!HOSTS.has(siteOf(request.url))) return json({ error: 'foreign site' }, 403);
   const vapid = await vapidOf(env);
-  if (env.PUSH_DB && vapid) return json({ key: env.VAPID_PUBLIC_KEY!.trim() });
+  if (env.PUSH_DB && vapid) {
+    const now = Date.now() / 1000;
+    const store = d1Store(env.PUSH_DB, siteOf(request.url), env.VAPID_PUBLIC_KEY!.trim());
+    try {
+      await store.sweep(now);
+      await store.account(dayOf(now));
+    } catch (error) {
+      console.error(`push: ${error instanceof Error ? error.message : 'the sweep failed'}`);
+    }
+    return json({ key: env.VAPID_PUBLIC_KEY!.trim() });
+  }
   return json({ key: null, missing: !env.PUSH_DB ? 'database' : !env.VAPID_PRIVATE_KEY ? 'private key' : 'a readable key pair' });
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUntil }) => {
   // only the game's own pages: a current browser says where a request comes from
-  const site = request.headers.get('sec-fetch-site');
-  if (!HOSTS.has(new URL(request.url).hostname) || (site !== null && site !== 'same-origin')) return json({ error: 'foreign site' }, 403);
+  const fetchSite = request.headers.get('sec-fetch-site');
+  if (!HOSTS.has(siteOf(request.url)) || (fetchSite !== null && fetchSite !== 'same-origin')) return json({ error: 'foreign site' }, 403);
   const vapid = await vapidOf(env);
   if (!env.PUSH_DB || !vapid) return json({ error: 'not set up' }, 503);
   const text = await bodyText(request, MAX_BODY);
@@ -580,9 +808,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   } catch {
     return json({ error: 'bad request' }, 400);
   }
-  const store = d1Store(env.PUSH_DB);
+  const store = d1Store(env.PUSH_DB, siteOf(request.url), env.VAPID_PUBLIC_KEY!.trim());
   const now = Date.now() / 1000;
-  const source = await sourceOf(request.headers.get('cf-connecting-ip'), env.VAPID_PRIVATE_KEY!, new Date(now * 1000).toISOString().slice(0, 10));
+  const source = await sourceOf(request.headers.get('cf-connecting-ip'), env.VAPID_PRIVATE_KEY!, dayOf(now));
   const answer = await handle(store, body, now, source);
   if (answer.send?.length) waitUntil(sendAll(store, answer.send, answer.open ?? 1, vapid, now));
   return json(answer.body, answer.status);
