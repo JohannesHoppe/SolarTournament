@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { MAX_HEAT, MAX_HULL, type Ship } from '../ship/ship';
 import { METERS_PER_UNIT } from '../ship/flight';
-import { CONTROLS, keyLabel, type Command, type Device } from '../input/input';
+import { controlLabels, type Command, type Device } from '../input/input';
+import { keyboardLayout } from '../input/keys';
 import { markedName, swatch, type Kind } from './marks';
 import { shownTint } from '../ship/tints';
 import { ink } from './ink';
@@ -181,7 +182,8 @@ export class Hud {
   private flashTimer = 0;
   /** The keys shown before the readouts at the bottom, and the device they are shown for. */
   private readonly keys = [...document.querySelectorAll<HTMLElement>('.hud-key')];
-  private keysFor: Device | null = null;
+  /** The device and the keyboard's names (their version) the keys were drawn for. */
+  private keysFor = '';
 
   constructor() {
     const observer = new ResizeObserver(() => this.measurePanels());
@@ -213,11 +215,13 @@ export class Hud {
    * name themselves.
    */
   setKeys(device: Device) {
-    if (device === this.keysFor) return;
-    this.keysFor = device;
+    // drawn again when a key's name changes (the browser told the layout, or the Host switched it)
+    const drawn = `${device}|${keyboardLayout.version}`;
+    if (drawn === this.keysFor) return;
+    this.keysFor = drawn;
     for (const key of this.keys) {
-      const label = device === 'touch' ? '' : t(CONTROLS[device][key.dataset.command as Command]?.[0] ?? '');
-      key.textContent = device === 'keyboard' ? keyLabel(label) : label;
+      const label = device === 'touch' ? '' : (controlLabels(device, key.dataset.command as Command)[0] ?? '');
+      key.innerHTML = label;
       key.hidden = !label;
     }
   }
@@ -338,16 +342,16 @@ export class Hud {
     }
   }
 
-  /** Flight school instruction; null hides the panel. Keys of the keyboard are named as the Host's layout prints them, gamepad buttons as they are. */
-  setSchool(status: { step: string; text: string; keys: string[] } | null, keyboard = true) {
+  /** Flight school instruction; null hides the panel. Its keys come as markup (see controlLabels), a keyboard's named as the Host's layout prints them. */
+  setSchool(status: { step: string; text: string; keys: string[] } | null) {
     this.schoolPanel.hidden = !status;
     if (!status) return;
     setText(this.schoolStep, status.step);
     setText(this.schoolText, status.text);
-    const keys = `${keyboard}|${status.keys.join('|')}`;
+    const keys = status.keys.join('|');
     if (this.schoolKeys.dataset.keys !== keys) {
       this.schoolKeys.dataset.keys = keys;
-      this.schoolKeys.replaceChildren(...status.keys.map((key) => Object.assign(document.createElement('kbd'), { textContent: keyboard ? keyLabel(key) : key })));
+      this.schoolKeys.replaceChildren(...status.keys.map((key) => Object.assign(document.createElement('kbd'), { innerHTML: key })));
     }
   }
 

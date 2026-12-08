@@ -29,7 +29,7 @@ export default defineConfig({
         'src/game/**': { statements: 38.0, branches: 25.5, functions: 36.0, lines: 38.3 },
         'src/handbook/**': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/i18n/**': { statements: 62.9, branches: 57.5, functions: 66.1, lines: 60.4 },
-        'src/input/**': { statements: 15.7, branches: 17.4, functions: 7.5, lines: 16.7 },
+        'src/input/**': { statements: 45.7, branches: 55.5, functions: 46.1, lines: 44.9 },
         'src/music/**': { statements: 55.7, branches: 62.6, functions: 53.0, lines: 55.6 },
         'src/net/**': { statements: 60.6, branches: 53.7, functions: 51.9, lines: 64.2 },
         'src/ship/**': { statements: 74.4, branches: 72.2, functions: 69.8, lines: 75.3 },

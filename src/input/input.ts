@@ -1,5 +1,6 @@
 import { TouchControls } from './touch';
-import { msg } from '../i18n/i18n';
+import { msg, t } from '../i18n/i18n';
+import { keyboardLayout, keySpan, nameKeys, type KeyLayout } from './keys';
 
 /** Rotation, thrust and fire state, combined from keyboard, mouse, gamepad and touch. */
 export interface Controls {
@@ -32,26 +33,27 @@ export type Command = 'turn' | 'fine' | 'drive' | 'brake' | 'flip' | 'slide' | '
 /**
  * The keys, buttons and sticks of each device for each command, as keycaps show them (the first
  * is the main one). Descriptive labels are marked for translation and translated where they are
- * shown; key letters, key names and gamepad button codes are printed on the hardware and stay.
+ * shown; a key bound by its place is marked (keySpan) and named as the Host's keyboard prints it
+ * (see controlLabels); gamepad button codes are printed on the hardware and stay.
  */
 export const CONTROLS: Record<Device, Record<Command, string[]>> = {
   keyboard: {
     turn: ['← ↑ ↓ →', msg('Mouse')],
     fine: ['Shift'],
-    drive: ['W'],
-    brake: ['S'],
-    flip: ['X'],
-    slide: ['A', 'D'],
-    dodge: ['A A', 'D D'],
-    fire: ['Space', msg('Click')],
-    autopilot: ['T'],
-    camera: ['C'],
-    hook: ['V', msg('Right click')],
-    overdrive: ['E'],
-    torpedo: ['G'],
-    decoy: ['Z'],
-    selfDestruct: ['B'],
-    charge: ['K'],
+    drive: [keySpan('KeyW')],
+    brake: [keySpan('KeyS')],
+    flip: [keySpan('KeyX')],
+    slide: [keySpan('KeyA'), keySpan('KeyD')],
+    dodge: [`${keySpan('KeyA')} ${keySpan('KeyA')}`, `${keySpan('KeyD')} ${keySpan('KeyD')}`],
+    fire: [msg('Space'), msg('Click')],
+    autopilot: [keySpan('KeyT')],
+    camera: [keySpan('KeyC')],
+    hook: [keySpan('KeyV'), msg('Right click')],
+    overdrive: [keySpan('KeyE')],
+    torpedo: [keySpan('KeyG')],
+    decoy: [keySpan('KeyZ')],
+    selfDestruct: [keySpan('KeyB')],
+    charge: [keySpan('KeyK')],
   },
   gamepad: {
     turn: [msg('Left stick')],
@@ -91,6 +93,14 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
   },
 };
 
+/**
+ * A command's keycaps for a device in the Host's language, as markup (a kbd's innerHTML): a key
+ * bound by its place named as the layout prints it.
+ */
+export function controlLabels(device: Device, command: Command, layout: KeyLayout = keyboardLayout): string[] {
+  return CONTROLS[device][command].map((label) => nameKeys(t(label), layout));
+}
+
 /** The pointer at this share of the shorter screen side away from the center turns at full rate. */
 export const MOUSE_FULL_DEFLECTION = 0.25;
 /** Around the center the pointer does not turn the ship (share of full deflection), so it can fly straight. */
@@ -128,17 +138,18 @@ const PAD_ACTIONS: [number, Action][] = [
 ];
 /** Each button of PAD_ACTIONS once: a button with two actions is read once a frame. */
 const PAD_BUTTONS = [...new Set(PAD_ACTIONS.map(([index]) => index))];
-/** The keys that act at a press rather than fly while held. */
+/**
+ * The keys that act at a press rather than fly while held, by their place (KeyboardEvent.code),
+ * chosen for where they lie and named as the layout prints them (see keys.ts).
+ */
 const KEY_ACTIONS: Record<string, Action | undefined> = {
   Enter: 'confirm',
+  // the numeric keypad's Enter is an Enter too
+  NumpadEnter: 'confirm',
   Escape: 'pause',
   KeyP: 'pause',
   KeyQ: 'quit',
   KeyC: 'camera',
-  KeyM: 'radio',
-  // beside M: the radio's keys in a row, far from the flight's
-  Comma: 'songBack',
-  Period: 'songNext',
   F1: 'help',
   KeyT: 'autopilot',
   KeyE: 'overdrive',
@@ -146,6 +157,18 @@ const KEY_ACTIONS: Record<string, Action | undefined> = {
   KeyZ: 'decoy',
   Tab: 'watch',
 };
+/**
+ * The keys chosen for what they print (KeyboardEvent.key) rather than where they lie, so they mean
+ * the key the label names on every layout: M for music, and beside it , and . for the DJ's
+ * previous and next song (on AZERTY the . is Shift and the key right of the ,).
+ */
+const CHAR_ACTIONS: Record<string, Action | undefined> = {
+  m: 'radio',
+  ',': 'songBack',
+  '.': 'songNext',
+};
+/** Enter, on the main block or the numeric keypad. */
+export const isEnter = (code: string) => code === 'Enter' || code === 'NumpadEnter';
 
 /**
  * Mouse flight: the pointer stays visible and the ship turns towards it. Its offset from the
@@ -430,7 +453,7 @@ export class Input {
       // in a text field only Enter, Escape and F1 belong to the game; the rest is typing
       if (e.code === 'F1') e.preventDefault();
       if (!down || e.repeat) return;
-      if (e.code === 'Enter') this.handler('confirm');
+      if (isEnter(e.code)) this.handler('confirm');
       if (e.code === 'Escape') this.handler('back');
       if (e.code === 'F1') this.handler('help');
       return;
@@ -438,12 +461,12 @@ export class Input {
     // a button or link the Host reached with Tab is pressed by Enter (a button by Space too) as
     // usual, and a slider reached so is moved by the arrows
     const reached = !this.steering && e.target instanceof HTMLElement && e.target.matches(':focus-visible');
-    if (reached && e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')) return;
-    if (reached && e.target instanceof HTMLAnchorElement && e.code === 'Enter') return;
+    if (reached && e.target instanceof HTMLButtonElement && (isEnter(e.code) || e.code === 'Space')) return;
+    if (reached && e.target instanceof HTMLAnchorElement && isEnter(e.code)) return;
     if (reached && e.target instanceof HTMLInputElement && e.code.startsWith('Arrow')) return;
     if (down) this.keys.add(e.code);
     // keys the game uses never also press the button that happens to have the focus
-    if (e.code === 'Enter' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (isEnter(e.code) || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     // Tab switches the watched pilot while spectating, not the focus
     if (e.code === 'Tab' && this.steering) e.preventDefault();
     // F1 opens the controls, not the browser's help
@@ -452,7 +475,8 @@ export class Input {
     if (!down || e.repeat) return;
     const thruster = THRUSTER_KEYS[e.code];
     if (thruster) this.tapped(thruster.axis, thruster.sign);
-    const action = KEY_ACTIONS[e.code];
+    // a key with Ctrl, Alt (AltGr) or Command prints another character, or is the system's shortcut
+    const action = KEY_ACTIONS[e.code] ?? (e.ctrlKey || e.altKey ? undefined : CHAR_ACTIONS[e.key?.toLowerCase()]);
     if (action) this.handler(action);
   }
 }
@@ -466,28 +490,6 @@ const button = (pad: Gamepad | null, i: number) => pad?.buttons[i]?.value ?? 0;
 
 /** The modifier keys: they stay held around a press of Command (see Input.onKey). */
 const MODIFIERS = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);
-
-/** Letters of the keyboard layout in use, by physical key; empty where the browser does not tell. */
-const layout = new Map<string, string>();
-
-/**
- * Learns the keyboard layout (Chromium browsers only). The game binds physical keys, as on a
- * US keyboard; on AZERTY the key in W's place reads Z, and the labels say so.
- */
-export async function learnKeyboardLayout(): Promise<void> {
-  const keyboard = (navigator as Navigator & { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard;
-  try {
-    const map = await keyboard?.getLayoutMap();
-    map?.forEach((key, code) => layout.set(code, key.toUpperCase()));
-  } catch {
-    // not allowed here (e.g. in a frame): the US labels stay
-  }
-}
-
-/** Every single letter in a label as the player's keyboard prints it ("A / D" → "Q / D" on AZERTY). */
-export function keyLabel(label: string): string {
-  return label.replace(/\b[A-Z]\b/g, (letter) => layout.get('Key' + letter) ?? letter);
-}
 
 /** Pointer offset (1 = full deflection) to turn input: dead zone in the center, clamped at the edge. */
 export const pointerAxis = (offset: number) => clamp(deadzone(offset, MOUSE_DEADZONE));
