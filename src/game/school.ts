@@ -8,7 +8,8 @@ import { barge, iceTug, rayTug, touchTug, tug, WINCH, WINCH_REACH } from '../wor
 import { type HullBox, rayHull, touchHull } from '../world/boxes';
 import type { Asteroid, AsteroidField, Well } from '../world/asteroids';
 import type { Claim } from '../world/mining';
-import { CONTROLS, type Command, type Controls, type Device } from '../input/input';
+import { controlLabels, type Command, type Controls, type Device } from '../input/input';
+import { keyboardLayout } from '../input/keys';
 import type { Ship } from '../ship/ship';
 import { SUN_DIRECTION } from '../world/space';
 import { type Cast, CAST_NAMES, castOf, SCHOOL, SCHOOL_PRAISE } from '../music/lines';
@@ -2508,25 +2509,27 @@ export class FlightSchool {
 
   /**
    * "Racer 3/5", the current line, the keys of the Host's device, in the Host's language. The
-   * same object every frame; it only changes with the drill, the line or the device.
+   * same object every frame; it only changes with the drill, the line, the device or a key's
+   * name on the Host's keyboard (the keys as markup, see controlLabels).
    */
   status(device: Device): { step: string; text: string; keys: string[] } {
     const index = Math.min(this.index, this.drills.length - 1);
     const shown = this.shown;
-    if (shown.index !== index || shown.line !== this.line || shown.device !== device) {
+    if (shown.index !== index || shown.line !== this.line || shown.device !== device || shown.layout !== keyboardLayout.version) {
       shown.index = index;
       shown.line = this.line;
       shown.device = device;
+      shown.layout = keyboardLayout.version;
       shown.status = {
         step: t('{course} {n}/{total}', { course: this.course ? t(COURSE_NAMES[this.course]) : t(this.mission?.name ?? ''), n: index + 1, total: this.drills.length }),
         text: castOf(this.line) ? t('{who}: {line}', { who: t(CAST_NAMES[castOf(this.line)!]), line: t(this.line) }) : t(this.line),
-        keys: this.drills[index].keys.flatMap((command) => CONTROLS[device][command].map((label) => t(label))),
+        keys: this.drills[index].keys.flatMap((command) => controlLabels(device, command)),
       };
     }
     return shown.status;
   }
 
-  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, status: { step: '', text: '', keys: [] as string[] } };
+  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, layout: -1, status: { step: '', text: '', keys: [] as string[] } };
 
   /** Who besides Nicole says the current line, if anyone (see castOf): their hologram calls in while it stands. */
   get caller(): Cast | null {

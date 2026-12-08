@@ -43,7 +43,7 @@ import type { Catalog } from './i18n';
  *   capitalizes the first letter of each sentence.
  */
 export const ES: Catalog = {
-  'K (hold)': 'K (mantener)',
+  '<span data-key="KeyK">K</span> (hold)': '<span data-key="KeyK">K</span> (mantener)',
   "Mining charge: set on a rock close by, then get clear (the campaign's mining jobs)": 'Carga minera: colócala en una roca cercana y luego apártate (los trabajos mineros de la campaña)',
   'Hold close to a rock: set a mining charge': 'Mantén cerca de una roca: coloca una carga minera',
   'Charge set · {s} s · get clear': 'Carga colocada · {s} s · apártate',
@@ -788,9 +788,16 @@ export const ES: Catalog = {
   'Thrusters: slide sideways': 'Propulsores: deslizarse de lado',
   'Fine aim': 'Puntería fina',
   'Space / Click': 'Espacio / Clic',
+  'Space': 'Espacio',
+  'key above S': 'tecla sobre S',
+  'key left of S': 'tecla a la izquierda de S',
+  'key left of X': 'tecla a la izquierda de X',
+  'key right of Tab': 'tecla a la derecha de Tab',
+  'The buttons are named as on an Xbox pad, by where they sit: A the lowest of the four on the right, B the right one, X the left one, Y the top one. A gamepad works only where the browser knows its layout (the standard layout, as it maps the usual pads); a pad it does not know does nothing in the game.':
+    'Los botones se llaman como en un mando de Xbox, por su sitio: A el más bajo de los cuatro de la derecha, B el de la derecha, X el de la izquierda, Y el de arriba. Un mando solo funciona donde el navegador conoce su disposición (la disposición estándar, a la que asigna los mandos habituales); un mando que no conoce no hace nada en el juego.',
   'Fire laser': 'Disparar el láser',
-  'X (hold)': 'X (mantener)',
-  'B (hold)': 'B (mantener)',
+  '<span data-key="KeyX">X</span> (hold)': '<span data-key="KeyX">X</span> (mantener)',
+  '<span data-key="KeyB">B</span> (hold)': '<span data-key="KeyB">B</span> (mantener)',
   'D-pad left (hold)': 'Cruceta izquierda (mantener)',
   'Self-destruct: takes every rival close by along': 'Autodestrucción: arrastra a todo rival cercano',
   'Hold: takes every rival close by along': 'Mantén: arrastra a todo rival cercano',
@@ -801,16 +808,17 @@ export const ES: Catalog = {
   'Autopilot (flies where it points) / free drift': 'Piloto automático (vuela hacia donde apunta) / deriva libre',
   'Overdrive: one shove past the speed limit onto the crosshair, a ram course at whatever lies there': 'Overdrive: un empujón por encima del límite de velocidad hacia el punto de mira, en rumbo de embestida contra lo que haya allí',
   'Extras: thrusters up and down': 'Extras: propulsores arriba y abajo',
-  'A D R F twice': 'A D R F dos veces',
+  '<span data-key="KeyA">A</span> <span data-key="KeyD">D</span> <span data-key="KeyR">R</span> <span data-key="KeyF">F</span> twice':
+    '<span data-key="KeyA">A</span> <span data-key="KeyD">D</span> <span data-key="KeyR">R</span> <span data-key="KeyF">F</span> dos veces',
   'Dodge: a hard kick that way': 'Esquiva: un golpe seco en esa dirección',
   'Torpedo: homes on the ship ahead, a limited load per ship': 'Torpedo: persigue a la nave de delante, carga limitada por nave',
-  'V / Right click': 'V / Clic derecho',
+  '<span data-key="KeyV">V</span> / Right click': '<span data-key="KeyV">V</span> / Clic derecho',
   'Hook: bite a rock or a ship and reel in; press again to let go and fly off': 'Gancho: engancha una roca o una nave y recoge cable; pulsa otra vez para soltar y salir disparado',
   Gamepad: 'Mando',
   'Cockpit / chase camera': 'Cámara de cabina / persecución',
   'Radio on / off': 'Encender / apagar la radio',
-  'Esc / P': 'Esc / P',
-  'Pause; Q there quits the round': 'Pausa; allí, Q abandona la ronda',
+  'Esc / <span data-key="KeyP">P</span>': 'Esc / <span data-key="KeyP">P</span>',
+  'Pause; <span data-key="KeyQ">Q</span> there quits the round': 'Pausa; allí, <span data-key="KeyQ">Q</span> abandona la ronda',
   'Tab (hold)': 'Tab (mantener)',
   'Standings: kills, deaths, score, in a race the lap': 'Clasificación: bajas, muertes, puntos; en una carrera, la vuelta',
   'This sheet': 'Esta hoja',
@@ -830,7 +838,7 @@ export const ES: Catalog = {
   'Start tournament <kbd>Enter</kbd>': 'Crear torneo <kbd>Enter</kbd>',
   Paused: 'En pausa',
   'Resume <kbd>Enter</kbd>': 'Continuar <kbd>Enter</kbd>',
-  'Quit round <kbd>Q</kbd>': 'Abandonar la ronda <kbd>Q</kbd>',
+  'Quit round <kbd data-key="KeyQ">Q</kbd>': 'Abandonar la ronda <kbd data-key="KeyQ">Q</kbd>',
   'Round over': 'Fin de la ronda',
   'Back to hangar <kbd>Enter</kbd>': 'Volver al hangar <kbd>Enter</kbd>',
   'Establishing link…': 'Estableciendo enlace…',
@@ -1329,7 +1337,7 @@ export const ES: Catalog = {
   'Out there nothing slows you down. The main drive pushes along the nose with {drive} g: the speed limit of {limit} m/s is two seconds of burn away, and so is a stop. Let go, and you drift forever.':
     'Ahí fuera nada te frena. El motor principal empuja en la dirección del morro con {drive} g: el límite de velocidad de {limit} m/s está a dos segundos de motor, y una parada también. Suelta, y derivas para siempre.',
   'The autopilot': 'El piloto automático',
-  'T switches on the autopilot: the ship flies where it points. Turn the nose, and the flight computer brings your flight round behind it with thrusters and drive; the crosshair is where you fly and where you shoot. At speed the flight follows slowly, so the nose waits for it: at the speed limit it leads by at most {lead}°, and the flight is back within {onNose}° of the nose {settle} s after you stop turning. The hardest turn at the speed limit is a circle of about {turn} m radius, and the drive only helps while you hold it, or at the limit: coasting below it, a hard turn costs speed. It is an aid for when your head is busy with something else; in a fight it costs you the shot sideways. The choice outlives a clone, so read the HUD: AUTOPILOT, or [ FREE DRIFT ] in brighter letters.': 'T activa el piloto automático: la nave vuela adonde apunta. Gira el morro, y el ordenador de vuelo lleva tu vuelo tras él con los propulsores y el motor; la mira es adonde vuelas y adonde disparas. A velocidad el vuelo sigue despacio, así que el morro lo espera: a la velocidad límite se le adelanta como mucho {lead}°, y el vuelo vuelve a quedar a menos de {onNose}° del morro {settle} s después de que dejes de dirigir. El giro más cerrado a la velocidad límite es un círculo de unos {turn} m de radio, y el motor solo ayuda mientras lo mantienes, o en el límite: sin motor por debajo de él, un giro brusco cuesta velocidad. Es una ayuda para cuando tienes la cabeza en otra cosa; en combate te cuesta el disparo de lado. La elección sobrevive al clon, así que lee el HUD: PILOTO AUTOMÁTICO, o [ DERIVA LIBRE ] en letras más brillantes.',
+  '<span data-key="KeyT">T</span> switches on the autopilot: the ship flies where it points. Turn the nose, and the flight computer brings your flight round behind it with thrusters and drive; the crosshair is where you fly and where you shoot. At speed the flight follows slowly, so the nose waits for it: at the speed limit it leads by at most {lead}°, and the flight is back within {onNose}° of the nose {settle} s after you stop turning. The hardest turn at the speed limit is a circle of about {turn} m radius, and the drive only helps while you hold it, or at the limit: coasting below it, a hard turn costs speed. It is an aid for when your head is busy with something else; in a fight it costs you the shot sideways. The choice outlives a clone, so read the HUD: AUTOPILOT, or [ FREE DRIFT ] in brighter letters.': '<span data-key="KeyT">T</span> activa el piloto automático: la nave vuela adonde apunta. Gira el morro, y el ordenador de vuelo lleva tu vuelo tras él con los propulsores y el motor; la mira es adonde vuelas y adonde disparas. A velocidad el vuelo sigue despacio, así que el morro lo espera: a la velocidad límite se le adelanta como mucho {lead}°, y el vuelo vuelve a quedar a menos de {onNose}° del morro {settle} s después de que dejes de dirigir. El giro más cerrado a la velocidad límite es un círculo de unos {turn} m de radio, y el motor solo ayuda mientras lo mantienes, o en el límite: sin motor por debajo de él, un giro brusco cuesta velocidad. Es una ayuda para cuando tienes la cabeza en otra cosa; en combate te cuesta el disparo de lado. La elección sobrevive al clon, así que lee el HUD: PILOTO AUTOMÁTICO, o [ DERIVA LIBRE ] en letras más brillantes.',
   'Every round starts in free drift, the way a real spaceship flies. The ship slides on along its course and steering only turns the nose: look back, shoot sideways, drift past a rival with your gun on it. The crosshair is where you shoot, the Course marker where you really go: a faint dashed line joins the two, and when the marker slips off screen an arrow at the edge points to it.':
     'Cada ronda empieza en deriva libre, como vuela una nave espacial de verdad. La nave sigue deslizándose por su rumbo y dirigir solo gira el morro: mira atrás, dispara de lado, pasa a la deriva junto a un rival con el arma encima de él. El punto de mira marca adónde disparas; el marcador de Rumbo, adónde vas de verdad: una tenue línea discontinua los une y, cuando el marcador se sale de la pantalla, una flecha en el borde apunta hacia él.',
   'You steer your flight with the drive: it pushes along the nose. To bend your course, put the nose between the Course marker and where you want to go, and burn; the marker slides towards the crosshair, and when it sits where you want it, let go. To slow down for a bend, nose against the flight and burn. That is how races are won, on the line at full speed.':
@@ -1337,10 +1345,10 @@ export const ES: Catalog = {
   'Wherever the nose points, the HUD shows where you move: faint blue streaks flow out of the Course marker the way the world rushes past, faster the faster you go. Sliding sideways, they sweep across the screen; flying backwards, they stream into the Brake marker.':
     'Apunte adonde apunte el morro, el HUD muestra hacia dónde te mueves: tenues trazos azules brotan del marcador de Rumbo igual que el mundo pasa a toda velocidad, más rápidos cuanto más rápido vas. Si te deslizas de lado, cruzan la pantalla; si vuelas hacia atrás, confluyen en el marcador de Freno.',
   'Flip, brake and return': 'Voltear, frenar y volver',
-  'Coasting never slows you down: in space only a burn against the flight brakes. The flip (X) turns the nose against the flight and holds it there while you hold it. With W you burn as long as you hold it: let go early and keep some speed, hold on past zero and you speed up backwards. The flip alone changes nothing: you fly on backwards, gun first, which is how you shoot at whatever chases you.':
-    'Ir sin motor nunca te frena: en el espacio solo frena encender el motor contra el vuelo. El volteo (X) gira el morro contra el vuelo y lo mantiene ahí mientras lo mantienes. Con W aceleras mientras lo mantienes: suelta pronto y conservas algo de velocidad, sigue más allá de cero y aceleras hacia atrás. El volteo solo no cambia nada: sigues volando hacia atrás, con el arma por delante, y así disparas a lo que te persigue.',
-  "The brake (S) is a switch. Press it, and it remembers where you look, flips the ship and burns with the full drive, taking out the drift sideways too. Press it again when you like your speed, and it turns you back to exactly where you looked, nose and roll alike; at rest it does that by itself. A dotted ring marks the target. Meanwhile you may steer, to shoot a chaser, say: the drive only burns while the nose points roughly against the flight, and once you let go the brake turns it back. W breaks the maneuver off at once. That is the racer's move: brake for a bend, and the nose is back on the line.":
-    'El freno (S) es un interruptor. Púlsalo, y recuerda adónde miras, voltea la nave y acelera a fondo, quitando también la deriva lateral. Púlsalo otra vez cuando te guste tu velocidad, y te devuelve exactamente adonde mirabas, morro y alabeo; en reposo lo hace solo. Un anillo punteado marca el objetivo. Mientras tanto puedes dirigir, para derribar a un perseguidor, por ejemplo: el motor solo empuja mientras el morro apunta más o menos contra el vuelo, y cuando sueltas, el freno lo vuelve a girar. W interrumpe la maniobra al instante. Esa es la jugada del piloto de carreras: frenar antes de una curva, y el morro vuelve a la trazada.',
+  'Coasting never slows you down: in space only a burn against the flight brakes. The flip (<span data-key="KeyX">X</span>) turns the nose against the flight and holds it there while you hold it. With <span data-key="KeyW">W</span> you burn as long as you hold it: let go early and keep some speed, hold on past zero and you speed up backwards. The flip alone changes nothing: you fly on backwards, gun first, which is how you shoot at whatever chases you.':
+    'Ir sin motor nunca te frena: en el espacio solo frena encender el motor contra el vuelo. El volteo (<span data-key="KeyX">X</span>) gira el morro contra el vuelo y lo mantiene ahí mientras lo mantienes. Con <span data-key="KeyW">W</span> aceleras mientras lo mantienes: suelta pronto y conservas algo de velocidad, sigue más allá de cero y aceleras hacia atrás. El volteo solo no cambia nada: sigues volando hacia atrás, con el arma por delante, y así disparas a lo que te persigue.',
+  "The brake (<span data-key=\"KeyS\">S</span>) is a switch. Press it, and it remembers where you look, flips the ship and burns with the full drive, taking out the drift sideways too. Press it again when you like your speed, and it turns you back to exactly where you looked, nose and roll alike; at rest it does that by itself. A dotted ring marks the target. Meanwhile you may steer, to shoot a chaser, say: the drive only burns while the nose points roughly against the flight, and once you let go the brake turns it back. <span data-key=\"KeyW\">W</span> breaks the maneuver off at once. That is the racer's move: brake for a bend, and the nose is back on the line.":
+    'El freno (<span data-key="KeyS">S</span>) es un interruptor. Púlsalo, y recuerda adónde miras, voltea la nave y acelera a fondo, quitando también la deriva lateral. Púlsalo otra vez cuando te guste tu velocidad, y te devuelve exactamente adonde mirabas, morro y alabeo; en reposo lo hace solo. Un anillo punteado marca el objetivo. Mientras tanto puedes dirigir, para derribar a un perseguidor, por ejemplo: el motor solo empuja mientras el morro apunta más o menos contra el vuelo, y cuando sueltas, el freno lo vuelve a girar. <span data-key="KeyW">W</span> interrumpe la maniobra al instante. Esa es la jugada del piloto de carreras: frenar antes de una curva, y el morro vuelve a la trazada.',
   'The dodge': 'La esquiva',
   "Tap a thruster twice: every thruster kicks the ship {dodge} m/s that way, more than a ship's length out of the line of fire, ready again after {dodgeRecharge} s. A laser hits the instant it fires, so nobody outruns a beam; a dodge beats the aim.":
     'Toca dos veces un propulsor: cada propulsor lanza la nave {dodge} m/s en esa dirección, más de una eslora fuera de la línea de fuego, y vuelve a estar listo tras {dodgeRecharge} s. Un láser impacta en el instante en que dispara, así que nadie escapa de un rayo; una esquiva vence a la puntería.',

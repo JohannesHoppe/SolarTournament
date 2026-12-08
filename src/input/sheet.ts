@@ -1,33 +1,36 @@
 import { msg, t } from '../i18n/i18n';
 import type { Command, Device } from './input';
+import { keyboardLayout, keySpan, nameKeys, type KeyLayout } from './keys';
 
 /**
  * The controls sheet (F1, the pause menu's Controls): the controls of each device, a key or
- * button and what it does. Key letters and gamepad codes are printed on the hardware and stay
- * as they are; every other label is translated where it is shown.
+ * button and what it does. A key bound by its place is marked (keySpan, or its markup inside a
+ * translated text) and named as the Host's keyboard prints it; gamepad codes are printed on the
+ * hardware and stay as they are; every other label is translated where it is shown.
  */
 export const SHEET: Record<Device, readonly (readonly [string, string])[]> = {
   keyboard: [
     [msg('Mouse / Arrows'), msg('Turn the nose: push the pointer the way to turn')],
-    ['W', msg('Main drive')],
+    [keySpan('KeyW'), msg('Main drive')],
     [msg('Space / Click'), msg('Fire laser')],
-    ['S', msg('Brake: press, it flips and burns; press again, back on target')],
-    [msg('X (hold)'), msg('Flip: nose against the flight; with the drive it brakes until you let go')],
-    ['A / D', msg('Thrusters: slide sideways')],
-    ['R / F', msg('Extras: thrusters up and down')],
-    [msg('A D R F twice'), msg('Dodge: a hard kick that way')],
+    [keySpan('KeyS'), msg('Brake: press, it flips and burns; press again, back on target')],
+    [msg('<span data-key="KeyX">X</span> (hold)'), msg('Flip: nose against the flight; with the drive it brakes until you let go')],
+    [`${keySpan('KeyA')} / ${keySpan('KeyD')}`, msg('Thrusters: slide sideways')],
+    [`${keySpan('KeyR')} / ${keySpan('KeyF')}`, msg('Extras: thrusters up and down')],
+    [msg('<span data-key="KeyA">A</span> <span data-key="KeyD">D</span> <span data-key="KeyR">R</span> <span data-key="KeyF">F</span> twice'), msg('Dodge: a hard kick that way')],
     ['Shift', msg('Fine aim')],
-    ['T', msg('Autopilot (flies where it points) / free drift')],
-    ['E', msg('Overdrive: one shove past the speed limit onto the crosshair, a ram course at whatever lies there')],
-    ['G', msg('Torpedo: homes on the ship ahead, a limited load per ship')],
-    ['Z', msg('Decoy: a torpedo after you turns to it')],
-    [msg('V / Right click'), msg('Hook: bite a rock or a ship and reel in; press again to let go and fly off')],
-    [msg('B (hold)'), msg('Self-destruct: takes every rival close by along')],
-    [msg('K (hold)'), msg("Mining charge: set on a rock close by, then get clear (the campaign's mining jobs)")],
-    ['C', msg('Cockpit / chase camera')],
+    [keySpan('KeyT'), msg('Autopilot (flies where it points) / free drift')],
+    [keySpan('KeyE'), msg('Overdrive: one shove past the speed limit onto the crosshair, a ram course at whatever lies there')],
+    [keySpan('KeyG'), msg('Torpedo: homes on the ship ahead, a limited load per ship')],
+    [keySpan('KeyZ'), msg('Decoy: a torpedo after you turns to it')],
+    [msg('<span data-key="KeyV">V</span> / Right click'), msg('Hook: bite a rock or a ship and reel in; press again to let go and fly off')],
+    [msg('<span data-key="KeyB">B</span> (hold)'), msg('Self-destruct: takes every rival close by along')],
+    [msg('<span data-key="KeyK">K</span> (hold)'), msg("Mining charge: set on a rock close by, then get clear (the campaign's mining jobs)")],
+    [keySpan('KeyC'), msg('Cockpit / chase camera')],
+    // M and , . are bound by what they print (see input.ts), so they read the same on every layout
     ['M', msg('Radio on / off')],
     [', / .', msg('Previous / next song (the game master as DJ)')],
-    [msg('Esc / P'), msg('Pause; Q there quits the round')],
+    [msg('Esc / <span data-key="KeyP">P</span>'), msg('Pause; <span data-key="KeyQ">Q</span> there quits the round')],
     [msg('Tab (hold)'), msg('Standings: kills, deaths, score, in a race the lap')],
     ['F1', msg('This sheet')],
   ],
@@ -96,16 +99,24 @@ const NEEDS: Partial<Record<string, Command>> = {
 };
 
 /**
+ * A device's rows in the Host's language as markup: the keys (a key bound by its place named as
+ * the layout prints it) and what they do, with the English text the row is kept under.
+ */
+export function sheetRows(device: Device, layout: KeyLayout = keyboardLayout): { keys: string; does: string; text: string }[] {
+  return SHEET[device].map(([keys, text]) => ({ keys: nameKeys(t(keys), layout), does: nameKeys(t(text), layout), text }));
+}
+
+/**
  * Fills a list with a device's controls, in the Host's language; what the ship lacks (`lacking`)
  * stays on the list, grey and struck through, so the key is known before it does anything.
  */
 export function fillSheet(list: HTMLElement, device: Device, lacking: ReadonlySet<Command> = new Set()) {
   list.replaceChildren(
-    ...SHEET[device].flatMap(([keys, text]) => {
+    ...sheetRows(device).flatMap(({ keys, does, text }) => {
       const dt = document.createElement('dt');
-      dt.textContent = t(keys);
+      dt.innerHTML = keys;
       const dd = document.createElement('dd');
-      dd.textContent = t(text);
+      dd.innerHTML = does;
       const need = NEEDS[text];
       if (need && lacking.has(need)) {
         for (const cell of [dt, dd]) {

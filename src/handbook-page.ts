@@ -1,14 +1,19 @@
 import { HANDBOOK_NUMBERS } from './handbook/numbers';
 import { currentLocale, initLocale, t, translatePage, writtenNumbers } from './i18n/i18n';
+import { labelKeys, watchKeyboardLayout } from './input/keys';
 import { shareCorner } from './share';
 
 /**
  * The Pilot's Handbook (handbook.html): its texts in the Host's language, the game's numbers
- * filled in, written the way the Host's language writes numbers.
+ * filled in, written the way the Host's language writes numbers, its keys named as the Host's
+ * keyboard prints them.
  */
 
 initLocale();
 translatePage(document, writtenNumbers(HANDBOOK_NUMBERS, currentLocale()));
+// the keys as the Host's keyboard prints them, again whenever that becomes known or changes
+labelKeys();
+watchKeyboardLayout(() => labelKeys());
 shareCorner('handbook');
 // a number keeps its unit on its line ("30 %", "250 m/s")
 const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

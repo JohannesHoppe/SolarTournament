@@ -155,7 +155,7 @@ The repository root is the Vite project: `index.html` (the game), `radio.html` (
 |---|---|
 | `main.ts` | Startup of the game: WebGL check, load assets, create `Game` |
 | `radio-page.ts` | Startup of the radio page: tune in a title, play it, jump in it, download it as WAV, and save the last pressing again |
-| `handbook-page.ts` | Startup of the Pilot's Handbook: its texts in the Host's language, the game's numbers filled in |
+| `handbook-page.ts` | Startup of the Pilot's Handbook: its texts in the Host's language, the game's numbers filled in, its keys named as the Host's keyboard prints them |
 | `about-page.ts` | Startup of the page that says what the game is: its texts in the Host's language |
 | `truths/` | The foreign truths in code: each binding table of `docs/truths/` as rows with the result their source demands per variant, checked against the production code by the contract test |
 | `handbook/` | The handbook's numbers (`numbers.ts`), taken from the game's constants or checked against the README |
@@ -360,9 +360,10 @@ The repository root is the Vite project: `index.html` (the game), `radio.html` (
 | `view/bloom.ts` | The bloom at a share of the picture's resolution: the light above the threshold in a chain of small textures, halved down and spread back up (a dual filter) into one glow the output pass adds |
 | `view/grade.ts` | The output pass with the bloom's glow added and the arena's color grade in the same shader (a tint, a color in the shadows, the saturation): no pass of their own |
 | **`input/`** | **Controls** |
-| `input/input.ts` | Keyboard, mouse flight (the ship turns towards the visible pointer, its offset from the center is the stick) and gamepad, merges all input into `Controls`; the radio's keys (M, and `,` `.` for the DJ's songs, so fullscreen needs no mouse for it) and the d-pad for them off the flight |
+| `input/input.ts` | Keyboard, mouse flight (the ship turns towards the visible pointer, its offset from the center is the stick) and gamepad, merges all input into `Controls`; every key bound by its place (`KeyboardEvent.code`) but the radio's (M, and `,` `.` for the DJ's songs, so fullscreen needs no mouse for it), bound by what they print (`KeyboardEvent.key`), and the d-pad for them off the flight; the keycaps of each device (`controlLabels`) |
+| `input/keys.ts` | What the Host's keyboard prints at each place the game binds, so every label names the key the game listens to: the browser's layout map (Chromium), else the keys the Host presses and the four layouts (US, German, French, Spanish) they leave in question, else the key's place ("key above S"); the marks of a key in a label (`keySpan`) and their names (`nameKeys`, `labelKeys`) |
 | `input/touch.ts` | Touch controls with nipplejs: fixed stick left, dynamic stick right, hold buttons |
-| `input/sheet.ts` | The controls sheet (F1, the pause menu's Controls): each device's rows, opened at the device steered with last, with tabs for the others |
+| `input/sheet.ts` | The controls sheet (F1, the pause menu's Controls): each device's rows, opened at the device steered with last, with tabs for the others, its keys named as the Host's keyboard prints them |
 | **`sound/`** | **What the pilot hears besides the radio** |
 | `sound/audio.ts` | Sound through the hull (low-pass), flight computer beeps, drive noise, link static, dust pattering on the hull, a comet's head drumming and its shower's grit cracking on it; in a planet's air the wind, a hot hull's plasma and thunder from outside; low over a world's ground the hover field's rush and the grind of a hull gliding on it |
 | `sound/sounds.ts` | Synthesized sound effects: laser, explosion, a gate's boost, the clonk of a decoy let go |

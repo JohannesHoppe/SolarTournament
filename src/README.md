@@ -24,7 +24,7 @@ The files at this level:
 - `main.ts`: starts the game page (WebGL check, assets, the `Game`), and the benchmark or the frame meter when the address asks for them.
 - `bench.ts`: the benchmark (`?bench`, `?bench=<seconds>`, `&only=<sections>`): plays a fixed scene and measures what each feature, each rung of the quality ladder, each arena, each mode and each part of a world costs per frame, with a table on screen, in the console and as JSON; the frame meter (`?fps`) with the frame rate and the rung the governor is on. See the README's section "Performance".
 - `radio-page.ts`: starts the radio page (tune in a title, play it, download it as WAV, save the last pressing again).
-- `handbook-page.ts`: starts the Pilot's Handbook (`handbook.html`): translates it into the Host's language and fills in the game's numbers.
+- `handbook-page.ts`: starts the Pilot's Handbook (`handbook.html`): translates it into the Host's language, fills in the game's numbers and names its keys as the Host's keyboard prints them.
 - `about-page.ts`: starts the page that says what the game is (`about.html`): translates it into the Host's language.
 - `seo.test.ts`: the pages as the build writes them for search engines (see `tools/seo/`), in every language.
 - `assets.ts`: loads the ship models, drive sprites and the planets' maps (the sharp ones only when the picture's quality asks for them), collects what is generated in code.

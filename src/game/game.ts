@@ -35,7 +35,8 @@ import type { Stage } from '../view/stage';
 import { Speaker } from '../sound/speaker';
 import { hash, ROUND_SECONDS, textSeed, titleFor, type Song } from '../music/songs';
 import { showRecorded, showTransmission } from '../music/transmission';
-import { IDLE, Input, keyLabel, learnKeyboardLayout, type Action, type Command, type Controls, type Device } from '../input/input';
+import { IDLE, Input, isEnter, type Action, type Command, type Controls, type Device } from '../input/input';
+import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { fillSheet, SHEET_TABS } from '../input/sheet';
 import { DECOY_LURE, decoyLaunch, Decoys, DECOYS_HELD, DECOYS_PER_PROBE } from './decoys';
 /** A bot drops a decoy when a torpedo homing on it is within this share of the lure's reach (see botDecoy), at this rate a second once it is. */
@@ -1708,9 +1709,14 @@ export class Game implements OnlineGame {
     });
     setInterval(() => this.watchEarned(), EARNED_WATCH_MS);
     this.bindMenu();
-    // the controls and the pause screen name the keys as the Host's keyboard prints them
-    void learnKeyboardLayout().then(() => {
-      for (const key of document.querySelectorAll<HTMLElement>('.controls dt, #pause kbd')) key.textContent = keyLabel(key.textContent ?? '');
+    // the page's keys (the pause menu's) and an open controls sheet name the keys as the Host's
+    // keyboard prints them, again whenever that becomes known or changes; the HUD and the flight
+    // school draw theirs again by themselves
+    labelKeys();
+    watchKeyboardLayout(() => {
+      labelKeys();
+      const sheet = $('quicksheet');
+      if (!sheet.hidden) this.showControlsSheet(true, sheet.dataset.device as Device);
     });
 
     window.addEventListener('resize', () => this.resize());
@@ -3317,7 +3323,7 @@ export class Game implements OnlineGame {
     $('dj-play').addEventListener('click', () => this.playDjWords());
     // Enter in the title words plays them at once, however soon after the plate opened (the game's confirm waits out a key held from before)
     $('dj-words').addEventListener('keydown', (event) => {
-      if (event.code !== 'Enter' || event.isComposing) return;
+      if (!isEnter(event.code) || event.isComposing) return;
       event.stopPropagation();
       this.playDjWords();
     });
@@ -7047,7 +7053,7 @@ export class Game implements OnlineGame {
     const school = this.school!;
     // a mission that just ran on into the next has no context yet: the Host's device as it is
     const device = this.schoolContext?.device ?? this.input.device;
-    this.hud.setSchool(school.status(device), device === 'keyboard');
+    this.hud.setSchool(school.status(device));
     this.hud.setWaypoint(this.camera, this.schoolMark, school.mark);
     this.markRings(me, school.nextRing, school.nextNormal, school.ringAfter, RING_RADIUS);
     const track = this.schoolTrack;
