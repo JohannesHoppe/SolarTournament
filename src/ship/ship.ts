@@ -634,6 +634,8 @@ export class Ship {
    */
   private triggerHeld = false;
   private readonly engine: EngineParts;
+  /** The materials this ship made or copied for itself, freed with it (see dispose). */
+  private readonly ownMaterials: THREE.Material[] = [];
   private flameTime = 0;
   private readonly frames: THREE.Texture[];
   /** The glow at the nozzles of a stock drive (see outfit). */
@@ -650,15 +652,18 @@ export class Ship {
     this.nozzles = THRUSTERS[type];
     // Materials are shared between clones; the engine flame and the trim's light animate their own copies.
     const neon = new NeonLook();
+    this.ownMaterials.push(neon.material);
+    const own = <M extends THREE.Material>(material: M): M => (this.ownMaterials.push(material), material);
     this.model.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      if (o.name.toLowerCase().startsWith('drive')) o.material = (o.material as THREE.Material).clone();
+      if (o.name.toLowerCase().startsWith('drive')) o.material = own((o.material as THREE.Material).clone());
       if (o.name === 'trimLight') o.material = neon.material;
-      if (o.name === 'radiator') o.material = (o.material as THREE.Material).clone();
+      if (o.name === 'radiator') o.material = own((o.material as THREE.Material).clone());
       o.castShadow = o.receiveShadow = !(o.material as THREE.Material).transparent;
     });
     this.trim = { group: this.model.getObjectByName('trim')!, neon };
     this.flame = new FlameLook(this.model.userData.nozzles ?? []);
+    own(this.flame.mesh.material as THREE.Material);
     this.model.add(this.flame.mesh);
     this.radiators = this.model.getObjectByName('radiator') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
     // the bolted-on fins' skins glow as the radiators do, in their very material
@@ -676,13 +681,26 @@ export class Ship {
     this.root.add(this.model);
     this.engine = this.findEngine(assets.textures.glow);
     this.root.name = 'ship:' + id;
-    this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.textures.glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+    this.aura = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: assets.textures.glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })));
     this.aura.visible = false;
     this.root.add(this.aura);
     const stern = this.radius * 0.5;
     this.plume = new PlumeLook(PLUME_REACH - stern, PLUME_SPREAD, PLUME_CORE, this.radius * 0.6 + stern * PLUME_SPREAD, FLAMES[0].plume);
+    own(this.plume.mesh.material as THREE.Material);
+    own(this.engine.glowMaterial);
     this.plume.mesh.position.z = stern;
     this.root.add(this.plume.mesh);
+  }
+
+  /**
+   * Frees what the GPU holds for this ship alone once it has left the scene for good (see
+   * Game.removeShip): the materials it made or copied for itself (the trim's neon, the flame's
+   * jets, the plume, the drives', the radiators', the nozzles' glow, the nova core's aura). The
+   * hull's meshes, the jets' and plume's geometries and every texture are shared with the other
+   * ships of their kind and stay.
+   */
+  dispose() {
+    for (const material of this.ownMaterials) material.dispose();
   }
 
   /** The Sovereign, the President's gift: marked in its own ivory and gold, which no Host can pick. */

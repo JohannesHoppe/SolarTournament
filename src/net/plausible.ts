@@ -895,13 +895,20 @@ export class Accusations {
   private readonly accusers = new Map<string, Set<string>>();
   private readonly announced = new Set<string>();
 
-  /** `accuser` says `accused` cheats, among `pilots` Hosts who fly; it counts only if it `flies` itself. True once enough say so, the first time. */
-  add(accused: string, accuser: string, flies: boolean, pilots: number): boolean {
-    if (accused === accuser || !flies) return false;
+  /**
+   * `accuser` says `accused` cheats, among `pilots` Hosts with a vote. An accusation counts only
+   * while its accuser `votes` (the rule that counts the `pilots`): every accuser said so far is
+   * held to it again at each count, so peers that accuse and then fall silent one after another
+   * never add up past a majority they no longer belong to. True once enough say so, the first time.
+   */
+  add(accused: string, accuser: string, votes: (peer: string) => boolean, pilots: number): boolean {
+    if (accused === accuser || !votes(accuser)) return false;
     const set = this.accusers.get(accused) ?? new Set<string>();
     set.add(accuser);
     this.accusers.set(accused, set);
-    if (set.size < accusersNeeded(pilots) || this.announced.has(accused)) return false;
+    let counted = 0;
+    for (const peer of set) if (votes(peer)) counted++;
+    if (counted < accusersNeeded(pilots) || this.announced.has(accused)) return false;
     this.announced.add(accused);
     return true;
   }

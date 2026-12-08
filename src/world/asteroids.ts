@@ -1729,6 +1729,11 @@ export class AsteroidField {
     return this.grounds.length > 0;
   }
 
+  /** What draws the pieces of the world's ground, with what lies on it (the benchmark hides them to measure them). */
+  groundObjects(): THREE.Object3D[] {
+    return this.grounds.map((ground) => ground.object);
+  }
+
   /**
    * How high `position` lies over a world's ground (units, along the ground's normal there; see
    * Placement.ground), the nearest ground under it within its footprint, with the ground's outward

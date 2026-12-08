@@ -14,8 +14,8 @@ import { cos, sin } from './detmath';
  * the field) and measures the frame time with everything on, then with each feature switched off
  * on its own (the occasional effects, glitch and datamosh, switched on), every rung of the
  * quality ladder, every arena with and without its landmark, the modes with their scenery, and the
- * worlds flown over (the race worlds' tracks, the worlds fought over) low over their ground.
- * Between two features it measures everything on again, and a feature's cost is the difference
+ * worlds flown over (the race worlds' tracks, the worlds fought over) low over their ground, and
+ * over each world what its parts cost (WORLD_PARTS). Between two features it measures everything on again, and a feature's cost is the difference
  * to the mean of the two around it, so a fight that grows or calms down does not count as a
  * cost. The table shows on screen at the end (a phone runs it too), in the console, and as JSON
  * on `window.benchResult` and to copy or download.
@@ -50,8 +50,19 @@ export interface BenchResult {
 }
 
 /** The benchmark's sections; `&only=quality,arenas` runs only those. */
-export const BENCH_SECTIONS = ['menu', 'features', 'quality', 'arenas', 'modes', 'worlds'] as const;
+export const BENCH_SECTIONS = ['menu', 'features', 'quality', 'arenas', 'modes', 'worlds', 'parts'] as const;
 export type BenchSection = (typeof BENCH_SECTIONS)[number];
+
+/**
+ * What a world's picture is made of, switched one at a time over each world (section `parts`):
+ * the resolution and the shadows say whether its pixels or its geometry cost, the field, its
+ * ground and the fine traces on it, the landmarks beyond (the moon's land and the planet over
+ * it), the sky, and the passes after the scene. The field's pieces besides the ground cost what
+ * `field` costs less `ground`.
+ */
+const WORLD_PARTS: readonly BenchFeature[] = ['resolution', 'shadows', 'lacquer', 'field', 'ground', 'traces', 'landmark', 'sky', 'bloom', 'post'];
+/** The features that only a world has; the belt's deathmatch, where the features are measured, has none of them. */
+const WORLD_ONLY: readonly BenchFeature[] = ['ground', 'traces'];
 
 /** Seconds of warm-up before each measurement: a switched feature compiles its shaders, buffers are made anew. */
 const WARMUP = 1;
@@ -185,7 +196,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     camera.updateMatrixWorld();
   };
 
-  const counts: Record<BenchSection, number> = { menu: 3, features: (BENCH_FEATURES.length - 3) * 2, quality: LADDER.length, arenas: ARENAS.length * 3 + 2, modes: 3 + 2, worlds: RACE_WORLDS.length + FIGHT_WORLDS.length };
+  const counts: Record<BenchSection, number> = { menu: 3, features: (BENCH_FEATURES.length - 3 - WORLD_ONLY.length) * 2, quality: LADDER.length, arenas: ARENAS.length * 3 + 2, modes: 3 + 2, worlds: RACE_WORLDS.length + FIGHT_WORLDS.length, parts: (RACE_WORLDS.length + FIGHT_WORLDS.length) * (1 + WORLD_PARTS.length * 2) };
   // the round of the features and the ladder starts with one measurement of everything on
   const total = BENCH_SECTIONS.filter(runs).reduce((sum, section) => sum + counts[section], runs('features') || runs('quality') ? 1 : 0);
   let done = 0;
@@ -274,7 +285,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     let base = await measure(t('features'), t('everything on'));
     if (runs('features')) {
       for (const feature of BENCH_FEATURES) {
-        if (feature === 'showcase' || feature === 'guide' || feature === 'lens') continue;
+        if (feature === 'showcase' || feature === 'guide' || feature === 'lens' || WORLD_ONLY.includes(feature)) continue;
         base = await compare(t('features'), feature, base);
       }
     }
@@ -312,11 +323,20 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
   // the worlds flown low over their ground, the race worlds' tracks and the worlds fought over: the
   // camera rides low as the Host's chase camera does (see ride), since a circle around the middle
   // would see neither the track nor the ground a Host flies over
+  const worlds: [ArenaId, RoundMode][] = [...RACE_WORLDS.map((world): [ArenaId, RoundMode] => [world.id, 'race']), ...FIGHT_WORLDS.map((world): [ArenaId, RoundMode] => [world.id, 'deathmatch'])];
   if (runs('worlds')) {
-    const worlds: [ArenaId, RoundMode][] = [...RACE_WORLDS.map((world): [ArenaId, RoundMode] => [world.id, 'race']), ...FIGHT_WORLDS.map((world): [ArenaId, RoundMode] => [world.id, 'deathmatch'])];
     for (const [arena, mode] of worlds) {
       await scene(arena, mode, ride);
       await measure(t('worlds'), arena);
+    }
+  }
+
+  // what each world's parts cost, on the same ride
+  if (runs('parts')) {
+    for (const [arena, mode] of worlds) {
+      await scene(arena, mode, ride);
+      let base = await measure(arena, t('everything on'));
+      for (const part of WORLD_PARTS) base = await compare(arena, part, base);
     }
   }
 

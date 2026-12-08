@@ -350,8 +350,10 @@ export class Governors {
  * What the benchmark (bench.ts) switches, one at a time, to see what each costs: the passes
  * after the scene (all of them, or one), the knobs of the ladder, the scene's parts, the DOM
  * and canvas overlays, the sound; the occasional effects (glitch, datamosh) it switches on.
+ * Over a world, `ground` is its ground (with what lies on it) apart from the field's other
+ * pieces, and `traces` the fine traces on it.
  */
-export const BENCH_FEATURES = ['post', 'bloom', 'lens', 'resolution', 'shadows', 'lacquer', 'detail', 'field', 'belt', 'landmark', 'sky', 'dust', 'particles', 'ships', 'wrecks', 'guide', 'hud', 'radar', 'attitude', 'streaks', 'audio', 'showcase', 'glitch', 'datamosh'] as const;
+export const BENCH_FEATURES = ['post', 'bloom', 'lens', 'resolution', 'shadows', 'lacquer', 'detail', 'field', 'ground', 'traces', 'belt', 'landmark', 'sky', 'dust', 'particles', 'ships', 'wrecks', 'guide', 'hud', 'radar', 'attitude', 'streaks', 'audio', 'showcase', 'glitch', 'datamosh'] as const;
 export type BenchFeature = (typeof BENCH_FEATURES)[number];
 /** The benchmark's features that are switched on to measure them; all others are switched off. */
 export const BENCH_ON: readonly BenchFeature[] = ['glitch', 'datamosh'];

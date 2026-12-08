@@ -5,11 +5,23 @@
  * page answers only a request that carries a valid Access token for this application, checked
  * here against the team's keys (ACCESS_TEAM, the team's name in `<team>.cloudflareaccess.com`,
  * and ACCESS_AUD, the application's audience tag, both plain variables in wrangler.toml).
- * Without them, or without a valid token, it answers 404, as if there were no such page.
+ * Without them, or without a valid token, it answers 404, as if there were no such page. It answers
+ * only on the game's own domains (HOSTS), where Access stands in front, never on the raw Pages
+ * addresses. Pages gives a Function's answer none of the headers of `_headers`, so the page sends
+ * its own: a policy that allows nothing but its inline style, no framing, no sniffing, no referrer.
  */
 import { d1Store, DAILY_WRITES, PUSH_GAP, type D1Like, type PushStats } from './push';
 import { fromBase64Url } from '../src/net/webpush';
-import { monthlyGb, MONTHLY_BUDGET_GB, type TurnEnv } from './turn';
+import { HOSTS, monthlyGb, MONTHLY_BUDGET_GB, type TurnEnv } from './turn';
+
+/** The page's own security headers (see the file's comment). */
+const PAGE_HEADERS = {
+  'content-type': 'text/html; charset=utf-8',
+  'cache-control': 'no-store',
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
 
 interface Env extends TurnEnv {
   ACCESS_TEAM?: string;
@@ -28,7 +40,8 @@ const b64urlJson = (value: string) => JSON.parse(new TextDecoder().decode(fromBa
 
 /**
  * Whether `token` is a valid Access token of the application `aud` of the team `team` at `nowSeconds`:
- * signed RS256 by one of the team's keys, issued by the team, for this audience, not expired.
+ * signed RS256 by one of the team's keys, issued by the team, for this audience, already valid
+ * (`nbf`, where it carries one) and not expired.
  */
 export async function validAccess(token: string | null, team: string, aud: string, nowSeconds: number, fetchKeys: (url: string) => Promise<Response> = fetch): Promise<boolean> {
   if (!token) return false;
@@ -43,6 +56,7 @@ export async function validAccess(token: string | null, team: string, aud: strin
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
     if (!audiences.includes(aud)) return false;
     if (typeof claims.exp !== 'number' || claims.exp <= nowSeconds) return false;
+    if (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || claims.nbf > nowSeconds)) return false;
     // a key id not in the list kept is a key Access just rotated in: fetched again, at most once every KEYS_RETRY_MS
     const unknown = !!keys && !keys.list.some((key) => key.kid === head.kid) && Date.now() - keys.at > KEYS_RETRY_MS;
     if (!keys || keys.team !== team || Date.now() - keys.at > KEYS_MEMORY_MS || unknown) {
@@ -98,7 +112,7 @@ td { font-variant-numeric: tabular-nums; }
 
 export async function onRequestGet({ env, request }: { env: Env; request: Request }): Promise<Response> {
   const missing = new Response('Not found', { status: 404 });
-  if (!env.ACCESS_TEAM || !env.ACCESS_AUD) return missing;
+  if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !HOSTS.has(new URL(request.url).hostname)) return missing;
   const now = Date.now() / 1000;
   if (!(await validAccess(request.headers.get('cf-access-jwt-assertion'), env.ACCESS_TEAM, env.ACCESS_AUD, now))) return missing;
   let push: PushStats | null = null;
@@ -108,5 +122,5 @@ export async function onRequestGet({ env, request }: { env: Env; request: Reques
     console.error(`admin: ${error instanceof Error ? error.message : 'the database answered nothing'}`);
   }
   const { gb } = await monthlyGb(env);
-  return new Response(page({ push, turnGb: Number.isFinite(gb) ? gb : null, now }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  return new Response(page({ push, turnGb: Number.isFinite(gb) ? gb : null, now }), { headers: PAGE_HEADERS });
 }

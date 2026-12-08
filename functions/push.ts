@@ -72,6 +72,8 @@ const TOURNAMENT_KEEP = 24 * 60 * 60;
 const HEARD_EVERY = OPEN_HEARTBEAT / 2;
 /** The longest endpoint taken (characters): push services' addresses are far shorter. */
 const MAX_ENDPOINT = 1000;
+/** The longest body a POST may have (bytes): a subscription with the longest endpoint is well under it; anything longer is refused before it is read whole. */
+export const MAX_BODY = 4096;
 
 /** A subscription a notification goes to: its number in the table, the Host's language. */
 export type Target = Subscription & { locale: Locale; id: number };
@@ -147,15 +149,21 @@ function onPushService(endpoint: string): boolean {
   return PUSH_SERVICES.some((service) => (service.startsWith('.') ? host.endsWith(service) : host === service));
 }
 
-/** A subscription as a browser sends it, checked; null when anything is off. */
-export function checkSubscription(value: unknown): Subscription | null {
+/**
+ * A subscription as a browser sends it, checked; null when anything is off. Its key must be a
+ * point on P-256 that WebCrypto takes for ECDH, as every push is encrypted to it: a key nothing
+ * can be encrypted for would only hold a place among the MAX_SUBSCRIPTIONS.
+ */
+export async function checkSubscription(value: unknown): Promise<Subscription | null> {
   if (typeof value !== 'object' || value === null) return null;
   const { endpoint, keys } = value as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
   if (!isText(endpoint, MAX_ENDPOINT) || !endpoint.startsWith('https://') || !onPushService(endpoint)) return null;
   if (!keys || !isText(keys.p256dh, 100) || !isText(keys.auth, 40)) return null;
   // a P-256 point uncompressed, an auth secret of 16 bytes
   try {
-    if (fromBase64Url(keys.p256dh).length !== 65 || fromBase64Url(keys.auth).length !== 16) return null;
+    const point = fromBase64Url(keys.p256dh);
+    if (point.length !== 65 || fromBase64Url(keys.auth).length !== 16) return null;
+    await crypto.subtle.importKey('raw', point, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   } catch {
     return null;
   }
@@ -204,7 +212,7 @@ export async function handle(store: PushStore, body: unknown, now: number, sourc
   }
 
   if ('subscribe' in request) {
-    const subscription = checkSubscription(request.subscribe);
+    const subscription = await checkSubscription(request.subscribe);
     if (!subscription) return { status: 400, body: { error: 'bad subscription' } };
     const locale = LOCALES.includes(request.locale as Locale) ? (request.locale as Locale) : 'en';
     const from = Number.isInteger(request.from) && (request.from as number) >= 1 && (request.from as number) <= MAX_FROM ? (request.from as number) : 1;
@@ -277,10 +285,12 @@ export async function handle(store: PushStore, body: unknown, now: number, sourc
 /**
  * Where a request comes from, as a keyed hash that changes every day: the sender's network (an
  * IPv4 address, the first 64 bits of an IPv6 one, which a single line is handed), hashed with
- * the secret `key` and the day, so neither the table nor anyone reading it can tell an address
- * from it, nor follow a source from one day to the next. Null when the address is not known.
+ * a key derived from the `secret` and the day, so neither the table nor anyone reading it can
+ * tell an address from it, nor follow a source from one day to the next. Null when the address
+ * is not known. The hash's key is derived by HKDF under its own label, so the secret (the VAPID
+ * private key) is used as it is for signing alone.
  */
-export async function sourceOf(address: string | null, key: string, day: string): Promise<string | null> {
+export async function sourceOf(address: string | null, secret: string, day: string): Promise<string | null> {
   if (!address) return null;
   let network = address.trim().toLowerCase();
   if (network.includes(':')) {
@@ -293,7 +303,8 @@ export async function sourceOf(address: string | null, key: string, day: string)
       .map((group) => group.replace(/^0+(?=.)/, ''))
       .join(':');
   }
-  const hmac = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'HKDF', false, ['deriveKey']);
+  const hmac = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('source') }, base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
   const digest = new Uint8Array(await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(`${day} ${network}`)));
   return [...digest.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -468,18 +479,69 @@ async function onePair(publicKey: Uint8Array<ArrayBuffer>, privateKey: Uint8Arra
   return crypto.subtle.verify(signing, verify, await crypto.subtle.sign(signing, sign, probe), probe);
 }
 
-/** Sends the notification to every subscription, each in its Host's language; forgets those the push service says are gone. */
+/**
+ * Whether a push service's answer says the subscription itself is refused for good, so it is
+ * forgotten: any 4xx but 429 (too many requests: try later), 401 (the function's VAPID token
+ * unreadable) and 413 (the message too long), which say nothing of the subscription and, were
+ * they the function's own fault, would otherwise empty the table.
+ */
+export function refusedForGood(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 429 && status !== 401 && status !== 413;
+}
+
+/**
+ * Sends the notification to every subscription, each in its Host's language; forgets those the
+ * push service refuses for good (see refusedForGood) and those nothing can be encrypted for.
+ */
 export async function sendAll(store: PushStore, targets: (Subscription & { locale: Locale })[], open: number, vapid: Vapid, now: number, post: typeof fetch = fetch) {
   for (const target of targets) {
+    let request: Awaited<ReturnType<typeof pushRequest>>;
     try {
-      const { url, init } = await pushRequest(target, JSON.stringify(pushText(target.locale, open)), vapid, now);
-      const answer = await post(url, init);
-      if (answer.status === 404 || answer.status === 410) await store.unsubscribe(target.endpoint);
+      request = await pushRequest(target, JSON.stringify(pushText(target.locale, open)), vapid, now);
+    } catch (error) {
+      // a key no message can be encrypted for never takes one
+      console.error(`push: ${error instanceof Error ? error.message : 'encrypting failed'}, subscription forgotten`);
+      await store.unsubscribe(target.endpoint);
+      continue;
+    }
+    try {
+      const answer = await post(request.url, request.init);
+      if (refusedForGood(answer.status)) await store.unsubscribe(target.endpoint);
       else if (!answer.ok) console.error(`push: the push service answered ${answer.status}`);
     } catch (error) {
       console.error(`push: ${error instanceof Error ? error.message : 'sending failed'}`);
     }
   }
+}
+
+/**
+ * A request's body as text, or null when it is longer than `max` bytes: refused by its stated
+ * length at once, else read chunk by chunk and dropped the moment it passes `max`.
+ */
+export async function bodyText(request: Request, max: number): Promise<string | null> {
+  const stated = Number(request.headers.get('content-length'));
+  if (Number.isFinite(stated) && stated > max) return null;
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(length);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 /** The public key to subscribe with, or null and what of the setup is missing (nothing secret). */
@@ -495,9 +557,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   if (!HOSTS.has(new URL(request.url).hostname) || (site !== null && site !== 'same-origin')) return json({ error: 'foreign site' }, 403);
   const vapid = await vapidOf(env);
   if (!env.PUSH_DB || !vapid) return json({ error: 'not set up' }, 503);
+  const text = await bodyText(request, MAX_BODY);
+  if (text === null) return json({ error: 'too long' }, 413);
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(text);
   } catch {
     return json({ error: 'bad request' }, 400);
   }

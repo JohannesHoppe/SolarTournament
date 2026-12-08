@@ -12,8 +12,12 @@ type Handler = (data: any, from: string) => void;
 
 export interface Transport {
   readonly selfId: string;
-  /** Sends to one peer, or to everyone when `to` is omitted. */
-  send(type: string, data: Json, to?: string): void;
+  /**
+   * Sends to one peer, or to everyone when `to` is omitted. A message too large to go in one
+   * frame waits for the receiver to take it; `signal` gives up waiting (an aborted message is
+   * dropped, its bytes freed). A message sent at once has nothing to give up.
+   */
+  send(type: string, data: Json, to?: string, signal?: AbortSignal): void;
   on(type: string, handler: Handler): void;
   /** Casts a peer out: nothing it sends is taken any more, and nothing is sent to it. */
   block(peer: string): void;
@@ -136,7 +140,7 @@ abstract class BaseTransport implements Transport {
   protected joinHandlers: ((id: string) => void)[] = [];
   protected leaveHandlers: ((id: string) => void)[] = [];
 
-  abstract send(type: string, data: Json, to?: string): void;
+  abstract send(type: string, data: Json, to?: string, signal?: AbortSignal): void;
   abstract peers(): string[];
   abstract leave(): void;
 
@@ -266,12 +270,12 @@ export class TrysteroTransport extends BaseTransport {
     return new TrysteroTransport(trystero, roomId, relays);
   }
 
-  send(type: string, data: Json, to?: string) {
+  send(type: string, data: Json, to?: string, signal?: AbortSignal) {
     // to everyone but a peer cast out (see block)
     const target = to ? (this.blocked.has(to) ? [] : [to]) : this.targets;
     if (target?.length === 0) return;
-    void this.action.send({ t: type, d: data }, target ? { target } : undefined).catch(() => {
-      // the peer left while the message was on its way
+    void this.action.send({ t: type, d: data }, { ...(target ? { target } : {}), ...(signal ? { signal } : {}) }).catch(() => {
+      // the peer left while the message was on its way, or the sender gave it up (signal)
     });
   }
 
@@ -334,6 +338,7 @@ export class LocalTransport extends BaseTransport {
 
   private readonly hidden = () => this.leave();
 
+  /** A tab's message goes at once: nothing ever waits to be given up, so it takes no signal. */
   send(type: string, data: Json, to?: string) {
     this.post({ t: type, d: data, to });
   }
