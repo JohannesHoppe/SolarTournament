@@ -36,7 +36,7 @@ const light = (direction: THREE.Vector3) => {
 
 describe('the cube map of the real sky', () => {
   it('is read the way OpenGL specifies a cube map: the major axis picks the face, the others the texel', () => {
-    // the table of OpenGL ES 3.0, 3.8.10: +x reads s from -z and t from -y, +y from x and z, +z from x and -y
+    // the table of OpenGL ES 3.0, 3.8.9 (Table 3.21): +x reads s from -z and t from -y, +y from x and z, +z from x and -y
     expect(cubeTexel(new THREE.Vector3(1, 0, 0))).toEqual({ face: 0, s: 0.5, t: 0.5 });
     expect(cubeTexel(new THREE.Vector3(1, 0.5, -0.5))).toMatchObject({ face: 0, s: 0.75, t: 0.25 });
     expect(cubeTexel(new THREE.Vector3(-1, 0.5, -0.5))).toMatchObject({ face: 1, s: 0.25, t: 0.25 });

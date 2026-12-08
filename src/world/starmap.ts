@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { acos, atan2 } from '../detmath';
 import { celestial, ecliptic } from './celestial';
 import type { StarList } from './starfile';
 
@@ -12,21 +13,28 @@ import type { StarList } from './starfile';
  */
 
 /**
- * Saturn's north pole (right ascension and declination, degrees; IAU): the ring lies in Saturn's
- * equator, so the Rings of Saturn's reference plane (its horizon, the world's y = 0) is square to it.
+ * Saturn's north pole (right ascension and declination, degrees; IAU, at J2000; its drift of
+ * 0.04° a century left out): the ring lies in Saturn's equator, so the Rings of Saturn's
+ * reference plane (its horizon, the world's y = 0) is square to it.
  */
-const SATURN_POLE = { ra: 40.589, dec: 83.537 };
+export const SATURN_POLE = { ra: 40.589, dec: 83.537 };
 
 /**
  * The turn from the celestial frame into the world, the same in every arena that shows the real
- * sky: the world's up is Saturn's north pole, and the sun stands on the ecliptic where
- * SUN_DIRECTION puts it, 8.3° above the ring's plane, as the sun stands over Saturn's ring at
- * the ecliptic longitude `SUN_LONGITUDE` (the ring opens to the sun by as much as it did in
- * 2023). These two directions fix the turn wholly. The other arenas have no pole of their own
- * to turn by (Jupiter's deck is the top of its clouds, square to the planet's radius, not to its
- * axis; Earth below the Satellite Junkyard is seen from the side): they take the Rings' sky.
+ * sky: the world's up is Saturn's north pole, and the sun stands on the ecliptic where the arena
+ * sees it. For SUN_DIRECTION, 8.3° above the ring's plane, that is the ecliptic longitude
+ * `SUN_LONGITUDE`, as the sun stands over Saturn's ring at Saturn's place in 2023 (taken on the
+ * ecliptic itself, where the real one stood 1.5° off it: the ring opened to it by 8.3° in the
+ * autumn of 2023). A place whose sun stands higher or lower (Caloris, the Crack) gets the
+ * longitude nearest it where the ecliptic stands as high over the ring's plane (see
+ * sunLongitude). These two directions fix the turn wholly. The other arenas have no pole of their
+ * own to turn by (Jupiter's deck is the top of its clouds, square to the planet's radius, not to
+ * its axis; Earth below the Satellite Junkyard is seen from the side): they take the Rings' sky.
  */
 const SUN_LONGITUDE = 151.69;
+
+/** Degrees to radians. */
+const DEG = Math.PI / 180;
 
 /** The turn from a frame given by two directions (the first exact, the second within the plane they span) into another such frame. */
 function frameTurn(fromUp: THREE.Vector3, fromSide: THREE.Vector3, toUp: THREE.Vector3, toSide: THREE.Vector3): THREE.Matrix4 {
@@ -38,9 +46,28 @@ function frameTurn(fromUp: THREE.Vector3, fromSide: THREE.Vector3, toUp: THREE.V
   return basis(toUp, toSide).multiply(basis(fromUp, fromSide).transpose());
 }
 
+/**
+ * The ecliptic longitude (degrees, 0 to 360) where the sun stands for a sun in `sun` (a direction
+ * of the world): of the two longitudes where the ecliptic stands as high over the ring's plane as
+ * the sun stands over the world's (pole · ecliptic(λ) = a cos λ + b sin λ = r cos(λ − φ)), the one
+ * nearer SUN_LONGITUDE; the highest or lowest the ecliptic reaches for a sun beyond it (28° up or
+ * down).
+ */
+export function sunLongitude(sun: THREE.Vector3): number {
+  const pole = celestial(SATURN_POLE.ra, SATURN_POLE.dec);
+  const a = pole.dot(ecliptic(0));
+  const b = pole.dot(ecliptic(90));
+  const r = Math.sqrt(a * a + b * b);
+  const phi = atan2(b, a) / DEG;
+  const off = acos(THREE.MathUtils.clamp(sun.y / sun.length() / r, -1, 1)) / DEG;
+  const from = (l: number) => Math.abs(((((l - SUN_LONGITUDE) % 360) + 540) % 360) - 180);
+  const longitude = from(phi + off) <= from(phi - off) ? phi + off : phi - off;
+  return ((longitude % 360) + 360) % 360;
+}
+
 /** The turn from the celestial frame into the world for a sun in `sun` (a unit direction of the world): see SUN_LONGITUDE. */
 export function skyTurn(sun: THREE.Vector3): THREE.Matrix4 {
-  return frameTurn(celestial(SATURN_POLE.ra, SATURN_POLE.dec), ecliptic(SUN_LONGITUDE), new THREE.Vector3(0, 1, 0), sun);
+  return frameTurn(celestial(SATURN_POLE.ra, SATURN_POLE.dec), ecliptic(sunLongitude(sun)), new THREE.Vector3(0, 1, 0), sun);
 }
 
 /**

@@ -4,8 +4,8 @@ import { celestial } from './celestial.ts';
 
 /**
  * The real sky's stars (`public/assets/sky/stars.bin`, packed by tools/sky from the Yale Bright
- * Star Catalogue): how a star's magnitude and color index become its brightness and color, and
- * how they are packed. Shared by the tool that writes the file and the game that reads it (see
+ * Star Catalogue): how the catalogue's table is read, how a star's magnitude and color index
+ * become its brightness and color, and how they are packed. Shared by the tool that writes the file and the game that reads it (see
  * world/starmap).
  */
 
@@ -18,7 +18,7 @@ import { celestial } from './celestial.ts';
 export const STAR_BYTES = 8;
 
 /**
- * How bright a star is drawn for its visual magnitude `v`: 1 at the sixth magnitude, the limit
+ * How bright a star is drawn for its magnitude `v`: 1 at the sixth magnitude, the limit
  * of the eye under a dark sky. Each magnitude brighter is 2^0.79 (about 1.7) times as bright
  * instead of 2.512, so the sky's range (Sirius at -1.46 to the catalogue's faintest near 8) fits
  * a screen: Sirius 59, a star of the first magnitude 15, the faintest 0.33.
@@ -68,7 +68,7 @@ export function bvTemperature(bv: number): number {
 }
 
 /** The CIE 1931 color matching functions at a wavelength (nm), by the multi-lobe fit of Wyman, Sloan and Shirley (2013). */
-function matching(nm: number): [number, number, number] {
+export function colorMatching(nm: number): [number, number, number] {
   const lobe = (center: number, below: number, above: number) => {
     const t = (nm - center) * (nm < center ? below : above);
     return exp(-0.5 * t * t);
@@ -80,6 +80,16 @@ function matching(nm: number): [number, number, number] {
   ];
 }
 
+/** Planck's second radiation constant c₂ = hc/k (m·K), to five figures (CODATA: 1.438 776 877 × 10⁻² exactly). */
+export const SECOND_RADIATION = 0.014388;
+
+/** CIE XYZ into linear sRGB (IEC 61966-2-1), by rows: red, green, blue. */
+export const XYZ_TO_SRGB = [
+  [3.2406, -1.5372, -0.4986],
+  [-0.9689, 1.8758, 0.0415],
+  [0.0557, -0.204, 1.057],
+] as const;
+
 /**
  * The color of a black body at `kelvin` as linear sRGB, the brightest channel 1: its spectrum
  * (Planck's law) seen through the eye's color matching functions, from 380 to 780 nm, taken into
@@ -90,20 +100,68 @@ export function blackBodyColor(kelvin: number): [number, number, number] {
   for (let nm = 380; nm <= 780; nm += 5) {
     const m = nm * 1e-9;
     // Planck's law, its constant factors dropped (the color is normalized)
-    const radiance = 1 / (pow(m, 5) * (exp(0.014388 / (m * kelvin)) - 1));
-    const [x, y, z] = matching(nm);
+    const radiance = 1 / (pow(m, 5) * (exp(SECOND_RADIATION / (m * kelvin)) - 1));
+    const [x, y, z] = colorMatching(nm);
     xyz[0] += x * radiance;
     xyz[1] += y * radiance;
     xyz[2] += z * radiance;
   }
-  const [x, y, z] = xyz;
-  const rgb: [number, number, number] = [
-    Math.max(0, 3.2406 * x - 1.5372 * y - 0.4986 * z),
-    Math.max(0, -0.9689 * x + 1.8758 * y + 0.0415 * z),
-    Math.max(0, 0.0557 * x - 0.204 * y + 1.057 * z),
-  ];
+  const rgb = XYZ_TO_SRGB.map(([r, g, b]) => Math.max(0, r * xyz[0] + g * xyz[1] + b * xyz[2])) as [number, number, number];
   const peak = Math.max(...rgb);
   return [rgb[0] / peak, rgb[1] / peak, rgb[2] / peak];
+}
+
+/**
+ * A star of the catalogue as the game takes it: its place (right ascension and declination,
+ * degrees, J2000), its magnitude (the field `vmag`, whatever its `vmag_code`) and its color index
+ * B−V (or its spectral class's, see spectralBV).
+ */
+export interface CatalogueStar {
+  ra: number;
+  dec: number;
+  magnitude: number;
+  bv: number;
+}
+
+/**
+ * The stars of HEASARC's table BSC5P (a "tdat" file: a header naming the fields of each line in
+ * `line[1]`, then one star a line between `<DATA>` and `<END>`, its fields between bars), each
+ * field found by its name. The 14 entries that are no stars (novae, clusters and galaxies kept
+ * for their numbers) have no magnitude and are left out. Shared by tools/sky, which packs them.
+ */
+export function readCatalogue(text: string): CatalogueStar[] {
+  const fields = /^line\[1\] = (.*)$/m.exec(text)?.[1].trim().split(/\s+/);
+  if (!fields) throw new Error('The catalogue names no fields');
+  const column = (name: string) => {
+    const index = fields.indexOf(name);
+    if (index < 0) throw new Error(`The catalogue has no field ${name}`);
+    return index;
+  };
+  const [ra, dec, vmag, bv, type] = ['ra', 'dec', 'vmag', 'bv_color', 'spect_type'].map(column);
+  const rows = text.slice(text.indexOf('<DATA>') + 6, text.indexOf('<END>')).trim().split('\n');
+  const stars: CatalogueStar[] = [];
+  for (const row of rows) {
+    const cells = row.split('|');
+    if (cells[vmag].trim() === '' || cells[ra].trim() === '') continue;
+    const index = cells[bv].trim() === '' ? spectralBV(cells[type]) : Number(cells[bv]);
+    stars.push({ ra: Number(cells[ra]), dec: Number(cells[dec]), magnitude: Number(cells[vmag]), bv: index });
+  }
+  return stars;
+}
+
+/** The catalogue's stars packed as `stars.bin` holds them (see STAR_BYTES), the brightest first. */
+export function packStars(catalogue: readonly CatalogueStar[]): Uint8Array {
+  const stars = catalogue.map((star) => ({ ...star, flux: magnitudeFlux(star.magnitude), color: starColor(star.bv) }));
+  stars.sort((a, b) => b.flux - a.flux);
+  const file = new DataView(new ArrayBuffer(stars.length * STAR_BYTES));
+  stars.forEach((star, n) => {
+    const at = n * STAR_BYTES;
+    file.setUint16(at, Math.round((star.ra / 360) * 65536) % 65536, true);
+    file.setUint16(at + 2, Math.round(((star.dec + 90) / 180) * 65535), true);
+    star.color.forEach((c, k) => file.setUint8(at + 4 + k, Math.round(255 * c)));
+    file.setUint8(at + 7, starBrightnessCode(star.flux));
+  });
+  return new Uint8Array(file.buffer);
 }
 
 /** The stars of `stars.bin`: per star its direction in the celestial frame (unit), color (linear, 0 to 1) and brightness (see magnitudeFlux). */

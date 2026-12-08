@@ -66,10 +66,14 @@ const along = (l: number, l0: number) => ((l - l0 + 540) % 360) - 180;
 const patch = (l: number, b: number, l0: number, b0: number, width: number) => bell(along(l, l0), width) * bell(b - b0, width);
 
 /** The Magellanic Clouds (right ascension, declination), their light and their size (degrees). */
-const CLOUDS = [
+export const CLOUDS = [
   { at: celestial(80.9, -69.8), light: 0.55, size: 2.6 },
   { at: celestial(13.2, -72.8), light: 0.3, size: 1.3 },
 ];
+
+/** The patches of the band that stand for named objects (galactic longitude, latitude and width, degrees): the Small Sagittarius Star Cloud (M24) and the Coalsack. */
+export const SMALL_SAGITTARIUS_CLOUD = { l: 12, b: -1.2, width: 2 };
+export const COALSACK = { l: 301, b: -1, width: 1.9 };
 
 /** How strongly the dust's reddening holds back green and blue against red, per unit of its depth. */
 const REDDENING = [0, 0.18, 0.4];
@@ -107,7 +111,7 @@ export function milkyWayLight(d: THREE.Vector3, out: Float32Array | Uint8Array |
     // the great star clouds: Sagittarius (large and small), Scutum, Cygnus, Carina, Norma
     const clouds =
       1.3 * patch(l, b, 2.5, -4.5, 3) +
-      0.6 * patch(l, b, 12, -1.2, 2) +
+      0.6 * patch(l, b, SMALL_SAGITTARIUS_CLOUD.l, SMALL_SAGITTARIUS_CLOUD.b, SMALL_SAGITTARIUS_CLOUD.width) +
       0.7 * patch(l, b, 27, -2.2, 2.3) +
       0.5 * bell(along(l, 76), 8) * bell(b - 1, 3.5) +
       0.45 * bell(along(l, 287), 7) * bell(b + 0.5, 3) +
@@ -123,7 +127,7 @@ export function milkyWayLight(d: THREE.Vector3, out: Float32Array | Uint8Array |
     const lane = (0.25 + 1.5 * center * center) * bell(b - 0.3, 0.8 + 1.2 * center);
     const riftAt = 2.5 + 3 * (noise(l * 0.05, 3.1, 0.7, 41) - 0.5);
     const rift = 2.6 * THREE.MathUtils.smoothstep(along(l, 0), 3, 16) * (1 - THREE.MathUtils.smoothstep(along(l, 0), 72, 88)) * bell(b - riftAt, 2.2);
-    const coalsack = 2 * patch(l, b, 301, -1, 1.9);
+    const coalsack = 2 * patch(l, b, COALSACK.l, COALSACK.b, COALSACK.width);
     const ophiuchus = 1.5 * (patch(l, b, 4, 7, 2.6) + 0.8 * patch(l, b, 356, 15, 2.4) + 0.7 * patch(l, b, 0, 3.5, 1.5) + 0.6 * patch(l, b, 8, 12, 2.2));
     // the rift and the Coalsack are dark all through, the rest only where the dust is torn thick
     const envelope = lane + rift + coalsack + ophiuchus;
