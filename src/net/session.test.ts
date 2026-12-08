@@ -375,6 +375,138 @@ describe('the lead browser', () => {
   });
 });
 
+/** A Host's browser in a simulated room: from when it is there, from when its links to the other Hosts form, and when its link to one of them forms where that differs. */
+type Host = { id: string; at: number; linkAt?: number; reach?: Record<string, number> };
+
+/** A late peer claiming to have been here `age` seconds, with `sybils` more ids that say they follow it. */
+type Attack = { at: number; age: number; sybils: number };
+
+/**
+ * Runs a room of real Sessions over a transport that delivers every message 30 ms later, each
+ * browser ticking every 20 ms and sending its states when due (with a round clock while it elects
+ * itself); an attacker's ids send scripted states through the same transport. Returns whom each
+ * Host elects at the end, how often it started over and whose round clock it took last.
+ */
+function room(hosts: Host[], end: number, attack?: Attack) {
+  const LATENCY = 0.03;
+  const sessions = new Map<string, Session>();
+  const handlers = new Map<string, Map<string, (data: unknown, from: string) => void>>();
+  const scripted: string[] = [];
+  const linked = new Set<string>();
+  const pair = (a: string, b: string) => [a, b].sort().join('|');
+  const queue: { at: number; to: string; type: string; data: unknown; from: string }[] = [];
+  const restarts = new Map<string, number>();
+  const rounds = new Map<string, string>();
+  let now = 0;
+  const peersOf = (self: string) => [...sessions.keys(), ...scripted].filter((peer) => peer !== self && linked.has(pair(peer, self)));
+  const post = (from: string, type: string, data: unknown, to?: string) => {
+    for (const peer of peersOf(from)) if (sessions.has(peer) && (to === undefined || to === peer)) queue.push({ at: now + LATENCY, to: peer, type, data: JSON.parse(JSON.stringify(data)), from });
+  };
+  const create = (self: string) => {
+    const own = new Map<string, (data: unknown, from: string) => void>();
+    handlers.set(self, own);
+    const transport: Transport = {
+      selfId: self,
+      relayOff: null,
+      send: (type, data, to) => post(self, type, data, to),
+      on: (type, handler) => void own.set(type, handler),
+      block() {},
+      isBlocked: () => false,
+      onPeerJoin() {},
+      onPeerLeave() {},
+      peers: () => peersOf(self),
+      leave() {},
+    };
+    const session = new (Session as unknown as new (transport: Transport, room: string) => Session)(transport, 'room');
+    // the field a lead hands a browser is not part of the election
+    (session as unknown as { synced: boolean }).synced = true;
+    session.onRestart = () => restarts.set(self, (restarts.get(self) ?? 0) + 1);
+    session.onStates = (_states, round, from) => {
+      if (round && from !== self) rounds.set(self, from);
+    };
+    sessions.set(self, session);
+  };
+  const sybils = Array.from({ length: attack?.sybils ?? 0 }, (_, i) => `sy${i}`);
+  for (let step = 0; step * 0.02 <= end; step++) {
+    now = step * 0.02;
+    at(now);
+    for (const host of hosts) {
+      if (now >= host.at && !sessions.has(host.id)) create(host.id);
+      if (now < (host.linkAt ?? host.at)) continue;
+      for (const other of hosts) {
+        if (other.id === host.id || !sessions.has(other.id) || now < (other.linkAt ?? other.at) || now < (host.reach?.[other.id] ?? 0) || now < (other.reach?.[host.id] ?? 0)) continue;
+        linked.add(pair(host.id, other.id));
+      }
+    }
+    if (attack && now >= attack.at) {
+      if (scripted.length === 0) scripted.push('za', ...sybils);
+      for (const id of scripted) for (const host of sessions.keys()) linked.add(pair(id, host));
+      if (step % 5 === 0) {
+        const since = now - attack.at;
+        post('za', 's', { s: [], g: attack.age + since, l: 'za', r: { id: 4, left: -60, field: now, c: 1 } });
+        for (const id of sybils) post(id, 's', { s: [], g: since, l: 'za' });
+      }
+    }
+    for (let i = 0; i < queue.length; ) {
+      const message = queue[i];
+      if (message.at > now + 1e-9) {
+        i++;
+        continue;
+      }
+      queue.splice(i, 1);
+      handlers.get(message.to)?.get(message.type)?.(message.data, message.from);
+    }
+    for (const [self, session] of sessions) {
+      session.tick();
+      if (session.statesDue(now)) session.sendStates(now, [], session.leadId === self ? { id: 4, left: 200, field: now } : null);
+    }
+  }
+  return [...sessions].map(([self, session]) => ({ self, lead: session.leadId, restarts: restarts.get(self) ?? 0, round: rounds.get(self) }));
+}
+
+const hostsOf = (n: number): Host[] => Array.from({ length: n }, (_, i) => ({ id: `h${String.fromCharCode(97 + i)}`, at: i }));
+
+describe('the lead browser of a room of several', () => {
+  beforeEach(() => {
+    clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is never a late peer that more late ids than there are Hosts say they follow, whatever age it claims', () => {
+    for (const [hosts, sybils, age] of [
+      [3, 2, 1e6],
+      [3, 6, 1e6],
+      [3, 6, 0],
+      [5, 9, 1e6],
+    ] as const) {
+      for (const host of room(hostsOf(hosts), 25, { at: 10, age, sybils })) {
+        expect(host.lead, `${hosts} Hosts, ${sybils} more ids, age ${age}`).toBe('ha');
+        expect(host.restarts).toBe(0);
+        if (host.self !== 'ha') expect(host.round).toBe('ha');
+      }
+    }
+  });
+
+  it('is the one the room follows', () => {
+    for (const host of room(hostsOf(3), 25)) expect(host.lead).toBe('ha');
+  });
+
+  it("is the running room's for a browser that settled alone and reached it only later, whatever its id", () => {
+    const hosts = [...hostsOf(3), { id: 'aa', at: 3, linkAt: 14 }];
+    for (const host of room(hosts, 30)) {
+      expect(host.lead).toBe('ha');
+      if (host.self !== 'ha') expect(host.round).toBe('ha');
+    }
+    // reaching the room's lead last, after the Hosts that follow it, it still follows that lead
+    const lastToLead = [...hostsOf(3), { id: 'aa', at: 3, linkAt: 14, reach: { ha: 17 } }];
+    for (const host of room(lastToLead, 35)) {
+      expect(host.lead).toBe('ha');
+      if (host.self !== 'ha') expect(host.round).toBe('ha');
+    }
+  });
+});
+
 describe('the ping to a peer', () => {
   beforeEach(() => {
     clock = 0;

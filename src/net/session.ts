@@ -857,18 +857,26 @@ export class Session {
    * every RECONCILE_SECONDS from then on. A newcomer believed every join time it heard while it
    * settled, so a peer that lied about its age might lead it alone; and a browser that reached the
    * others only after it settled lined them up behind its own lead (see plausibleJoin), so it
-   * might lead alone itself. When most of the live peers that follow another follow one peer, and
-   * not the one this browser elects, that one's own claim is believed and the one it would have
-   * elected lines up behind it; a browser that led alone starts over, behind them, and takes
-   * their world. A peer's vote for itself does not count, so a single liar never gets a majority.
-   * Browsers that each lead alone (two that reached each other only after settling) have no vote
-   * between them: the one with the higher id steps back, as two that joined at once do, so they
-   * never play on in two worlds; a liar can take the lead of such a room of two this way, never
-   * one where others vote.
+   * might lead alone itself. Only the votes of peers whose own join this browser trusts (heard
+   * while it settled, or believed since) can move its election: when most of those that follow
+   * another follow one peer, and not the one this browser elects, that one's own claim is
+   * believed and the one it would have elected lines up behind it. A peer first heard after this
+   * browser settled has no say in it, so any number of peers that show up later cannot vote one
+   * of their own ahead of the lead the room follows, whatever age it claims; and a peer's vote
+   * for itself does not count, so a single liar never gets a majority either. A browser that
+   * leads with no trusted peer voting at all reached a running room late: it counts every vote,
+   * and when most of them follow another, it starts over behind them and follows that one, its
+   * place moved ahead of every peer it knows without believing the age it claims. Browsers that
+   * each lead alone (two that reached each other only after settling) have no vote between them:
+   * the one with the higher id steps back, as two that joined at once do, so they never play on
+   * in two worlds; a liar can take the lead of such a room of two this way, never one where others
+   * vote.
    */
   private reconcile() {
     const votes = new Map<string, number>();
+    const trustedVotes = new Map<string, number>();
     let reporters = 0;
+    let trustedReporters = 0;
     let rival: string | null = null;
     for (const peer of this.peers) {
       const followed = this.follows.get(peer);
@@ -880,6 +888,9 @@ export class Session {
       }
       reporters++;
       votes.set(followed, (votes.get(followed) ?? 0) + 1);
+      if (this.late.has(peer) && !this.believed.has(peer)) continue;
+      trustedReporters++;
+      trustedVotes.set(followed, (trustedVotes.get(followed) ?? 0) + 1);
     }
     // browsers that each lead alone, with nobody to vote between them, cannot tell an honest
     // older one from a liar: they settle it as two that joined at once, the higher id steps back
@@ -887,16 +898,21 @@ export class Session {
       this.restart();
       return;
     }
-    let best: string | null = null;
-    let most = 0;
-    for (const [peer, count] of votes) {
-      if (count > most) {
-        best = peer;
-        most = count;
-      }
-    }
     const lead = this.leadId;
-    if (best === null || best === lead || best === this.selfId || most * 2 <= reporters || !this.peers.includes(best) || !this.isLive(best)) return;
+    const alone = lead === this.selfId && trustedReporters === 0;
+    const best = this.majority(alone ? votes : trustedVotes, alone ? reporters : trustedReporters);
+    if (best === null || best === lead || best === this.selfId || !this.peers.includes(best) || !this.isLive(best)) return;
+    if (alone) {
+      // the room's lead goes ahead of every peer this browser knows (its first-heard times can put
+      // a follower first), never at the age it claims; this browser starts over behind them all
+      let first = this.peerJoinedAt.get(best) ?? Infinity;
+      for (const peer of this.peers) if (peer !== best) first = Math.min(first, (this.peerJoinedAt.get(peer) ?? Infinity) - 2 * RESTART_SLACK);
+      if (!Number.isFinite(first)) return;
+      this.linedUp.delete(best);
+      this.peerJoinedAt.set(best, first);
+      this.restart();
+      return;
+    }
     const claim = Math.min(this.claimed.get(best) ?? Infinity, this.peerJoinedAt.get(best) ?? Infinity);
     if (!Number.isFinite(claim)) return;
     this.linedUp.delete(best);
@@ -910,6 +926,12 @@ export class Session {
       this.peerJoinedAt.set(lead, claim + 2 * RESTART_SLACK);
       this.linedUp.add(lead);
     }
+  }
+
+  /** The peer more than half of `voters` follow, or null. */
+  private majority(votes: Map<string, number>, voters: number): string | null {
+    for (const [peer, count] of votes) if (count * 2 > voters) return peer;
+    return null;
   }
 
   /**
