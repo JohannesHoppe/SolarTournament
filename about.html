@@ -72,13 +72,32 @@
 
     <section>
       <h2 data-i18n>Open source</h2>
-      <p data-i18n>The whole game is free software under the AGPL: <a href="https://github.com/JohannesHoppe/SolarTournament" rel="noopener noreferrer">read the source code</a>. The rules, tactics and numbers are in the <a href="handbook.html">Pilot's Handbook</a>.</p>
+      <p data-i18n>The whole game is free software under the AGPL. The link to its source code at the foot of every page leads to the very version you are playing. The rules, tactics and numbers are in the <a href="handbook.html">Pilot's Handbook</a>.</p>
+    </section>
+
+    <section id="credits">
+      <h2 data-i18n>Credits</h2>
+      <p data-i18n>Most of what you see and hear is generated in code. These are the works of others the game uses, credited as their licenses and terms ask:</p>
+      <ul>
+        <li data-credit="saturn" data-i18n><strong>Saturn and its ring:</strong> the textures “8k_saturn.jpg” and “8k_saturn_ring_alpha.png” by <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changed: scaled down; the ring averaged into one strip, cropped to the ring, its color brightened and drawn towards grey.</li>
+        <li data-credit="jupiter" data-i18n><strong>Jupiter:</strong> <a href="https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map">“Cassini's Best Maps of Jupiter (Cylindrical Map)”</a>, PIA07782, credit NASA/JPL/Space Science Institute, used under the <a href="https://www.jpl.nasa.gov/jpl-image-use-policy/">JPL Image Use Policy</a>. Scaled down.</li>
+        <li data-credit="earth" data-i18n><strong>Earth below the Satellite Junkyard:</strong> <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">“Earth at Night / Black Marble 2016”</a> and <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">“Blue Marble: Next Generation”</a>, credit NASA Earth Observatory, used under <a href="https://www.nasa.gov/nasa-brand-center/images-and-media/">NASA's Images and Media Usage Guidelines</a>. Redrawn as seen from above the arena.</li>
+        <li data-credit="mars" data-i18n><strong>Mars over Phobos:</strong> <a href="https://astrogeology.usgs.gov/search/map/mars_viking_global_color_mosaic_925m">“Mars Viking Global Color Mosaic 925m”</a> of the USGS Astrogeology Science Center, from images of NASA's Viking Orbiters, public domain.</li>
+        <li data-credit="lroc" data-i18n><strong>The ground of Psyche and Vesta:</strong> a photograph of the Moon at the Apollo 17 site by the Lunar Reconnaissance Orbiter Camera, credit NASA/GSFC/Intuitive Machines, from the <a href="https://lroc.im-ldi.com/about/terms">LROC archive</a> of NASA's Planetary Data System, public domain.</li>
+        <li data-credit="stars" data-i18n><strong>The stars of the real sky:</strong> the Yale Bright Star Catalogue, 5th revised edition, by Dorrit Hoffleit and Wayne H. Warren Jr. (Yale University Observatory and NASA's Astronomical Data Center, 1991), as NASA's <a href="https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/bsc5p.html">HEASARC</a> distributes it, a work of the U.S. government.</li>
+        <li data-credit="font" data-i18n><strong>The font Michroma:</strong> by the Michroma Project Authors, under the <a href="assets/fonts/OFL-michroma.txt">SIL Open Font License 1.1</a>.</li>
+        <li data-credit="people" data-i18n><strong>The people of the campaign and the Derelict's dead:</strong> made with <a href="https://static.makehumancommunity.org/">MakeHuman</a> from its CC0 assets; the crew's suits are the astronaut and the SWAT figure of <a href="https://quaternius.com/packs/ultimatemodularcharacters.html">Quaternius's Ultimate Modular Men Pack</a>, CC0.</li>
+        <li data-credit="crowd" data-i18n><strong>The crowd:</strong> <a href="https://freesound.org/people/benfree/sounds/130568/">“RoaringCrowd.wav”</a> by benfree on Freesound, CC0.</li>
+        <li data-credit="eagle" data-i18n><strong>The eagle of the seal:</strong> <a href="https://openclipart.org/detail/282180/zurich-eagle-silhouette">“Zurich Eagle Silhouette”</a> by GDJ on Openclipart, CC0.</li>
+        <li data-credit="voices" data-i18n><strong>The voices:</strong> rendered when the site is built, the radio's and the announcer's by <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a>, Nicole by <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX">Kokoro-82M (ONNX)</a> and in German, Spanish and French by <a href="https://github.com/resemble-ai/chatterbox">Chatterbox Multilingual</a> of Resemble AI.</li>
+      </ul>
+      <p data-i18n>None of these institutions endorses the game. The code the site runs is built on three.js, Tone.js, Trystero and nipplejs and on the mathematical functions of fdlibm and musl: their licenses and notices are in the <a href="third-party-notices.txt">third-party notices</a>.</p>
     </section>
 
     <p class="about-play"><a class="button" href="./" data-i18n>Play now</a></p>
 
     <footer class="station-footer">
-      <a href="./" data-i18n>Play SolarTournament</a> · <a href="handbook.html" data-i18n>Pilot's Handbook</a> · <a href="radio.html">Radio 2584</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a>
+      <a href="./" data-i18n>Play SolarTournament</a> · <a href="handbook.html" data-i18n>Pilot's Handbook</a> · <a href="radio.html">Radio 2584</a> · <a href="https://github.com/JohannesHoppe/SolarTournament" target="_blank" rel="noopener noreferrer" data-i18n>Source code</a> · AGPL-3.0 · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a>
     </footer>
   </main>
   <script type="module" src="/src/about-page.ts"></script>

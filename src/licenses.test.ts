@@ -1,0 +1,76 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { deployedCommit, licensedPage, REPOSITORY, sourceAt } from '../tools/licenses/footer';
+import { licenseText, ownNotices, shippedPackages, thirdPartyNotices } from '../tools/licenses/notices';
+
+/** A project of its own on disk: package.json, node_modules (one package nested under another) and src. */
+const root = mkdtempSync(join(tmpdir(), 'licenses-'));
+const texts = join(root, 'texts');
+const write = (path: string, text: string) => {
+  mkdirSync(join(root, path, '..'), { recursive: true });
+  writeFileSync(join(root, path), text);
+};
+write('package.json', JSON.stringify({ name: 'game', version: '1.0.0', dependencies: { alpha: '1', '@scope/beta': '2' }, devDependencies: { tool: '1' } }));
+write('node_modules/alpha/package.json', JSON.stringify({ name: 'alpha', version: '1.2.3', license: 'MIT', dependencies: { gamma: '3' } }));
+write('node_modules/alpha/LICENSE', 'Copyright (c) Alpha\nMIT text\n');
+write('node_modules/alpha/node_modules/gamma/package.json', JSON.stringify({ name: 'gamma', version: '3.0.0', license: 'ISC' }));
+write('node_modules/alpha/node_modules/gamma/LICENSE.md', 'Copyright (c) Gamma, ISC\n');
+write('node_modules/@scope/beta/package.json', JSON.stringify({ name: '@scope/beta', version: '2.0.0', license: 'MIT' }));
+write('texts/@scope+beta@2.0.0.txt', 'Copyright (c) Beta, kept beside the tool\n');
+write('node_modules/tool/package.json', JSON.stringify({ name: 'tool', version: '1.0.0', license: 'GPL-3.0' }));
+write('src/math.ts', '/**\n * Built after other work (see the notice: a comment opened with /*! below).\n */\n\n/*!\n * Old library: Copyright (C) 1993 Someone. Keep this notice.\n */\nexport const x = 1;\n');
+write('src/math.test.ts', '/*!\n * a test is never shipped\n */\n');
+
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe('the third-party notices', () => {
+  it('list every runtime dependency and theirs, as installed, nested ones too, never a development dependency', () => {
+    expect(shippedPackages(root, texts).map((p) => `${p.name} ${p.version} ${p.license}`)).toEqual(['@scope/beta 2.0.0 MIT', 'alpha 1.2.3 MIT', 'gamma 3.0.0 ISC']);
+  });
+
+  it("take a package's own license file, else the text kept for its very version, else stop the build", () => {
+    expect(licenseText(join(root, 'node_modules/alpha'), { name: 'alpha', version: '1.2.3' }, texts)).toBe('Copyright (c) Alpha\nMIT text');
+    expect(licenseText(join(root, 'node_modules/@scope/beta'), { name: '@scope/beta', version: '2.0.0' }, texts)).toBe('Copyright (c) Beta, kept beside the tool');
+    expect(() => licenseText(join(root, 'node_modules/@scope/beta'), { name: '@scope/beta', version: '2.0.1' }, texts)).toThrow(/no license file/);
+  });
+
+  it('carry the legal comments our own code opens a line with, not a mention of one, not a test', () => {
+    expect(ownNotices(root)).toEqual([{ file: 'src/math.ts', text: 'Old library: Copyright (C) 1993 Someone. Keep this notice.' }]);
+  });
+
+  it('hold each package with its version, license and text', () => {
+    const notices = thirdPartyNotices(root, texts);
+    expect(notices).toContain('alpha 1.2.3 (MIT)\n\nCopyright (c) Alpha\nMIT text\n');
+    expect(notices).toContain('Old library: Copyright (C) 1993 Someone.');
+    expect(notices).not.toContain('GPL-3.0');
+  });
+
+  it('stop the build on a package that is not installed', () => {
+    write('package.json', JSON.stringify({ name: 'game', version: '1.0.0', dependencies: { missing: '1' } }));
+    expect(() => shippedPackages(root, texts)).toThrow(/missing: not installed/);
+  });
+});
+
+describe("the pages' foot", () => {
+  const commit = 'a'.repeat(40);
+  const foot = `<a href="${REPOSITORY}">Source code</a> · AGPL-3.0 · <a href="impressum.html">Impressum</a>`;
+
+  it('points the source at the commit and links the credits after the license', () => {
+    expect(licensedPage(foot, 'radio', commit)).toBe(`<a href="${sourceAt(commit)}">Source code</a> · AGPL-3.0 · <a href="about.html#credits" data-i18n>Credits</a> · <a href="impressum.html">Impressum</a>`);
+    expect(licensedPage(foot, 'index', commit)).toContain('<a href="about.html#credits" target="_blank" data-i18n>Credits</a>');
+    expect(licensedPage(foot, '404', commit)).toContain('<a href="/about#credits" data-i18n>Credits</a>');
+  });
+
+  it('stops a page without the license in its foot, with it twice, or without a commit', () => {
+    expect(() => licensedPage('<p>no foot</p>', 'radio', commit)).toThrow(/AGPL-3.0/);
+    expect(() => licensedPage(`${foot}${foot}`, 'radio', commit)).toThrow(/2 times/);
+    expect(() => licensedPage(foot, 'radio', 'main')).toThrow(/no commit/);
+  });
+
+  it("takes Cloudflare's commit, refusing one that is none", () => {
+    expect(deployedCommit({ CF_PAGES_COMMIT_SHA: commit })).toBe(commit);
+    expect(() => deployedCommit({ CF_PAGES_COMMIT_SHA: 'main' })).toThrow(/no commit/);
+  });
+});
