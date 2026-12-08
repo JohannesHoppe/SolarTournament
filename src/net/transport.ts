@@ -60,7 +60,16 @@ const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 const TURN_PATH = '/turn';
 const TURN_PATIENCE_MS = 3000;
 /** The credentials hold an hour (functions/turn.ts); fresh ones are fetched well before (ms). */
-const TURN_REFRESH_MS = 50 * 60 * 1000;
+export const TURN_REFRESH_MS = 50 * 60 * 1000;
+
+/**
+ * The servers a browser uses once /turn answered: Cloudflare's list (its STUN addresses among
+ * them), and the game's own STUN server only where the list does not name it already.
+ */
+export function withRelays(relays: RTCIceServer[]): RTCIceServer[] {
+  const named = new Set(relays.flatMap((server) => server.urls));
+  return [...ICE_SERVERS.filter((server) => ![server.urls].flat().every((url) => named.has(url))), ...relays];
+}
 
 /** Why functions/turn.ts hands out no relay, in the words the HUD translates (the function names nothing else; what an upstream answered stays in its log); any other answer goes to the console. */
 const RELAY_REASONS = [msg('foreign site'), msg('not set up'), msg('monthly budget spent'), msg('budget unreadable'), msg('Cloudflare answered')];
@@ -85,7 +94,7 @@ async function iceServers(): Promise<{ servers: RTCIceServer[]; off: string | nu
   }
   try {
     const { iceServers: relays, off } = (await answer.json()) as { iceServers?: RTCIceServer[]; off?: unknown };
-    if (Array.isArray(relays) && relays.length) return { servers: [...ICE_SERVERS, ...relays], off: null };
+    if (Array.isArray(relays) && relays.length) return { servers: withRelays(relays), off: null };
     return { servers: ICE_SERVERS, off: typeof off === 'string' ? relayReason(off) : msg('no relay') };
   } catch {
     // not the game's function (the dev server answers with a page)

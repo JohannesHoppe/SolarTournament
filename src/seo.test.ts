@@ -1,16 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { indexingRules, LANGUAGES, LEGAL_PAGE, localizePage, type Page, pageFile, PAGES, pageUrl, sitemap } from '../tools/seo/pages';
-import { HANDBOOK_NUMBERS } from './handbook/numbers';
-import { CATALOGS, writtenNumbers } from './i18n/i18n';
+import { headersFile } from '../tools/cloudflare/headers';
+import { LANGUAGES, LEGAL_PAGE, pageFile, PAGES, pageUrl, sitemap } from '../tools/seo/pages';
+import { source, written } from './test/site';
 import { ARENAS } from './world/arenas';
-
-const root = resolve(import.meta.dirname, '..');
-const source = (page: string) => readFileSync(resolve(root, `${page}.html`), 'utf8');
-const translator = (language: (typeof LANGUAGES)[number]) => (text: string) => (language === 'en' ? text : (CATALOGS[language][text] ?? text));
-const written = (page: Page, language: (typeof LANGUAGES)[number]) =>
-  localizePage(source(page), page, language, translator(language), page === 'handbook' ? writtenNumbers(HANDBOOK_NUMBERS, language) : {});
 
 describe('the addresses', () => {
   it('stay in the root, where the pages\' relative paths hold, and never meet', () => {
@@ -44,7 +36,8 @@ describe.each(PAGES)('the page %s', (page) => {
     const title = /<title[^>]*>([^<]*)<\/title>/.exec(html)![1];
     const description = /<meta name="description" content="([^"]*)"/.exec(html)![1];
     expect(title).toContain(page === 'index' ? 'SolarTournament' : ' · SolarTournament');
-    expect(title.length).toBeLessThanOrEqual(80);
+    // a link preview shows a title up to 70 characters and a description up to 200 (docs/truths/seo.md)
+    expect(title.length).toBeLessThanOrEqual(70);
     expect(description.length).toBeGreaterThan(70);
     expect(description.length).toBeLessThanOrEqual(190);
     expect(html).toContain(`<meta property="og:title" content="${title}">`);
@@ -113,18 +106,25 @@ describe('what the pages say of the game holds', () => {
 });
 
 describe('the search engines are kept out', () => {
-  it('of the raw Pages addresses on every stage', () => {
+  // what every stage sends as Cloudflare applies the rules stands in docs/truths/cloudflare.md
+  const rules = (branch: string | undefined) => headersFile(branch).split('\n\n');
+  const patterns = (branch: string | undefined) => rules(branch).map((rule) => rule.split('\n')[0]);
+
+  it('of the raw Pages addresses on every stage, each pattern in one rule', () => {
     for (const branch of ['stage_prod', 'stage_test', undefined]) {
-      expect(indexingRules(branch)).toContain('https://:project.pages.dev/*\n  X-Robots-Tag: noindex');
-      expect(indexingRules(branch)).toContain('https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex');
+      expect(new Set(patterns(branch)).size).toBe(patterns(branch).length);
+      expect(headersFile(branch).match(/X-Robots-Tag: noindex/g)?.length).toBe(branch === 'stage_test' ? 1 : 2);
     }
+    expect(patterns('stage_prod')).toEqual(['/*', 'https://:project.pages.dev/*', 'https://:version.:project.pages.dev/*']);
   });
 
-  it('of every page of the test stage, of none of production, and of none where the branch is unknown', () => {
-    expect(indexingRules('stage_test')).toContain('/*\n  X-Robots-Tag: noindex');
-    expect(indexingRules('stage_test').split('\n')).toContain('/*');
-    expect(indexingRules('stage_prod').split('\n')).not.toContain('/*');
-    expect(indexingRules(undefined).split('\n')).not.toContain('/*');
+  it('of every page of the test stage, whose one rule keeps the security headers, of none of production, and of none where the branch is unknown', () => {
+    expect(rules('stage_test')).toEqual([expect.stringMatching(/^\/\*\n {2}Content-Security-Policy: .*\n {2}X-Content-Type-Options: nosniff\n {2}Referrer-Policy: no-referrer\n {2}X-Robots-Tag: noindex\n$/)]);
+    for (const branch of ['stage_prod', undefined]) expect(rules(branch)[0]).not.toContain('X-Robots-Tag');
+  });
+
+  it('refuses a header line Cloudflare Pages would not take', () => {
+    expect(() => headersFile('stage_prod', [`X-Long: ${'a'.repeat(1991)}`])).toThrow(/2000 at most/);
   });
 
   it('of the legal pages', () => {

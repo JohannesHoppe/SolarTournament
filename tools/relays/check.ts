@@ -30,6 +30,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createEvent, defaultRelayUrls, subscribe } from 'trystero';
+import { median, normalize, relayMessage, report, reportedRelays, subscriptionId, type Report } from './nostr.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const LIST_PATH = join(root, 'src/net/relays.json');
@@ -42,8 +43,6 @@ const MIN_RELAYS = 6;
 const DIRECTORY_RELAYS = ['wss://relay.nostr.watch', 'wss://monitorlizard.nostr1.com', 'wss://relaypag.es'];
 /** Reports older than this (s) are not looked at. */
 const DIRECTORY_WINDOW_S = 3600;
-/** A relay a single monitor reports is not taken: monitors can be wrong or malicious (NIP-66). */
-const MIN_MONITORS = 2;
 /**
  * Relays only the directory names that one run adds to the list at most. A monitor's key costs
  * nothing, so a few made-up monitors could push relays of one hand into the directory; capped,
@@ -52,8 +51,6 @@ const MIN_MONITORS = 2;
  * by the Content Security Policy anyway: they are not counted.
  */
 const MAX_NEW_FROM_DIRECTORY = 2;
-/** Requirements (NIP-11 limitations, NIP-66 `R` tags) the game cannot meet. */
-const UNMET_REQUIREMENTS = ['auth', 'payment', 'pow', 'writes'];
 /** The directory's candidates probed at most, those seen by the most monitors first. */
 const MAX_DIRECTORY_CANDIDATES = 150;
 /** The readers probed for writing at most: the list's, then Trystero's, then the fastest. */
@@ -70,28 +67,11 @@ const CONCURRENCY = 32;
 
 type Probe = { ok: true; ms: number } | { ok: false; why: string };
 
-/** A relay URL as Trystero takes it, `wss://host[:port]`, or null for anything else (a path, Tor, plain ws). */
-function normalize(url: string): string | null {
-  try {
-    const parsed = new URL(url.trim().toLowerCase());
-    if (parsed.protocol !== 'wss:' || (parsed.pathname !== '/' && parsed.pathname !== '') || parsed.search || parsed.hash) return null;
-    if (parsed.hostname.endsWith('.onion') || parsed.hostname.endsWith('.i2p') || parsed.username) return null;
-    return `wss://${parsed.host}`;
-  } catch {
-    return null;
-  }
-}
-
 /** The operator behind a relay, roughly: its registrable domain (two labels, three under a country's second level like co.uk). */
 function operator(url: string): string {
   const labels = new URL(url).hostname.split('.');
   const take = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3 ? 3 : 2;
   return labels.slice(-take).join('.');
-}
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
 }
 
 /** Runs `task` over `items`, `CONCURRENCY` at a time. */
@@ -146,21 +126,19 @@ function talk(url: string, start: (socket: WebSocket) => void, decide: (message:
         return finish({ ok: false, why: 'not JSON' });
       }
       if (!Array.isArray(message)) return;
-      if (message[0] === 'NOTICE') return finish({ ok: false, why: `NOTICE ${String(message[1]).slice(0, 60)}` });
-      if (message[0] === 'CLOSED') return finish({ ok: false, why: `CLOSED ${String(message[2]).slice(0, 60)}` });
-      if (message[0] === 'AUTH') return;
+      const meaning = relayMessage(message);
+      if (meaning === 'refused') return finish({ ok: false, why: `CLOSED ${String(message[2]).slice(0, 60)}` });
+      if (meaning === 'aside') return;
       const probe = decide(message, socket);
       if (probe) finish(probe);
     };
   });
 }
 
-const randomId = () => crypto.randomUUID().replaceAll('-', '');
-
 /** Trystero's subscription for a fresh topic of our own, answered with EOSE. */
 function probeRead(url: string): Promise<Probe> {
-  const subId = randomId();
-  return talk(url, (socket) => socket.send(subscribe(subId, `solartournament-relay-check-${randomId()}`)), (message) =>
+  const subId = subscriptionId();
+  return talk(url, (socket) => socket.send(subscribe(subId, `solartournament-relay-check-${subscriptionId()}`)), (message) =>
     message[0] === 'EOSE' && message[1] === subId ? { ok: true, ms: 0 } : null,
   );
 }
@@ -171,8 +149,8 @@ function probeRead(url: string): Promise<Probe> {
  * coming back. A relay that rate-limits such a burst holds a joining browser up for a minute.
  */
 function probeWrite(url: string): Promise<Probe> {
-  const subId = randomId();
-  const topic = `solartournament-relay-check-${randomId()}`;
+  const subId = subscriptionId();
+  const topic = `solartournament-relay-check-${subscriptionId()}`;
   const pending = new Set<string>();
   const accepted = new Set<string>();
   const echoed = new Set<string>();
@@ -199,17 +177,6 @@ function probeWrite(url: string): Promise<Probe> {
     },
     3,
   );
-}
-
-type Report = { tags: string[][]; pubkey: string };
-
-/** A monitor's report as the directory hands it on, or null for anything malformed: public events are anyone's, so nothing in them is trusted to have its shape. */
-function report(message: unknown): Report | null {
-  if (!Array.isArray(message) || message[0] !== 'EVENT') return null;
-  const event = message[2] as { tags?: unknown; pubkey?: unknown } | null;
-  if (typeof event !== 'object' || event === null || typeof event.pubkey !== 'string' || !Array.isArray(event.tags)) return null;
-  const tags = event.tags.filter((tag): tag is string[] => Array.isArray(tag) && tag.every((part) => typeof part === 'string'));
-  return { tags, pubkey: event.pubkey };
 }
 
 /** Asks a directory relay for the monitors' reports of the last hour; a message that is not JSON or not a well-formed report is skipped. */
@@ -251,25 +218,9 @@ function readDirectory(url: string): Promise<Report[]> {
 
 /** The relays the monitors report healthy and open to everyone, seen by the most monitors first. */
 async function directoryCandidates(): Promise<string[]> {
-  const reports = new Map<string, { monitors: Set<string>; rtt: number[]; unmet: boolean }>();
-  for (const [index, events] of (await Promise.all(DIRECTORY_RELAYS.map(readDirectory))).entries()) {
-    console.log(`Directory ${DIRECTORY_RELAYS[index]}: ${events.length} reports`);
-    for (const { tags, pubkey } of events) {
-      const url = normalize(tags.find((tag) => tag[0] === 'd')?.[1] ?? '');
-      if (!url) continue;
-      const report = reports.get(url) ?? { monitors: new Set(), rtt: [], unmet: false };
-      report.monitors.add(pubkey);
-      const rtt = Number(tags.find((tag) => tag[0] === 'rtt-open')?.[1]);
-      if (rtt > 0) report.rtt.push(rtt);
-      if (tags.some((tag) => tag[0] === 'R' && UNMET_REQUIREMENTS.includes(tag[1]))) report.unmet = true;
-      reports.set(url, report);
-    }
-  }
-  return [...reports]
-    .filter(([, report]) => report.monitors.size >= MIN_MONITORS && report.rtt.length && !report.unmet)
-    .sort(([, a], [, b]) => b.monitors.size - a.monitors.size || median(a.rtt) - median(b.rtt))
-    .slice(0, MAX_DIRECTORY_CANDIDATES)
-    .map(([url]) => url);
+  const reports = await Promise.all(DIRECTORY_RELAYS.map(readDirectory));
+  reports.forEach((events, index) => console.log(`Directory ${DIRECTORY_RELAYS[index]}: ${events.length} reports`));
+  return reportedRelays(reports.flat()).slice(0, MAX_DIRECTORY_CANDIDATES);
 }
 
 function readList(): string[] {

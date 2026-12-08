@@ -152,7 +152,8 @@ import { devlog, type BlastEvent } from '../devlog';
 import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, keepUpright } from '../ship/computer';
-import { chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
+import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
+import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 
 /** Online tournaments show the scoreboard this long before the next round starts. */
@@ -2853,7 +2854,7 @@ export class Game implements OnlineGame {
   private announceSong(song: Song) {
     $('radio-title').textContent = song.title;
     $('radio-style').textContent = `${song.flavor} · ${song.bpm} bpm`;
-    $<HTMLAnchorElement>('now-playing-link').href = `radio.html?title=${encodeURIComponent(song.title)}`;
+    $<HTMLAnchorElement>('now-playing-link').href = `${pageHref('radio', currentLocale(), builtSite())}?title=${encodeURIComponent(song.title)}`;
     const box = $('now-playing');
     box.classList.add('fresh');
     clearTimeout(this.radioTitleTimer);

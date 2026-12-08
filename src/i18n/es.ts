@@ -1567,7 +1567,9 @@ export const ES: Catalog = {
   "The Pilot's Handbook of the Ministry of War: controls, flying, racing, the dogfight, every mode and arena of SolarTournament, with the real numbers.":
     'El Manual del piloto del Ministerio de la Guerra: controles, vuelo, carreras, combate, cada modo y arena de SolarTournament, con las cifras reales.',
   'A free space shooter in the browser with realistic physics and awesome dogfights. Five minutes a round. SolarTournament': 'Un shooter espacial gratis en el navegador con física realista y combates brutales. Cinco minutos por ronda. SolarTournament',
-  'About the game: a free space shooter in the browser · SolarTournament': 'Sobre el juego: shooter espacial gratis en el navegador · SolarTournament',
+  'About the game: a free space shooter in the browser · SolarTournament': 'El juego: shooter espacial gratis en el navegador · SolarTournament',
+  'A fighter passing a black hole and its glowing disk among drifting rocks, above the name SolarTournament and the line "Free multiplayer space shooter in your browser"':
+    'Un caza pasa junto a un agujero negro y su disco incandescente entre rocas a la deriva, sobre el nombre SolarTournament y la línea «Free multiplayer space shooter in your browser»',
   'SolarTournament is a free multiplayer space shooter in the browser: realistic physics, awesome dogfights, seven arenas and five modes. No download, no account.':
     'SolarTournament es un shooter espacial multijugador gratis en el navegador: física realista, combates brutales, siete arenas y cinco modos. Sin descarga y sin cuenta.',
   'Realistic physics, <span class="neon">awesome dogfights</span>': 'Física realista, <span class="neon">combates brutales</span>',
