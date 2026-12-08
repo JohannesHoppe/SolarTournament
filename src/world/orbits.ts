@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cos, cosh, log, sin, sinh } from '../detmath';
+import { asin, cos, cosh, log, log1p, sin, sinh } from '../detmath';
 
 /**
  * Free flight in a body's gravity, in closed form from a start, so a piece of the field stands
@@ -80,6 +80,74 @@ export function kepler(mu: number, position: THREE.Vector3, velocity: THREE.Vect
   const vz = fDot * position.z + gDot * velocity.z;
   outPosition.set(px, py, pz);
   outVelocity.set(vx, vy, vz);
+}
+
+/** x − sin x (`sign` −1) or sinh x − x (`sign` 1), by its series for small x, where the difference would cancel away. */
+function anomalyRest(x: number, sign: 1 | -1): number {
+  if (Math.abs(x) >= 0.5) return sign < 0 ? x - sin(x) : sinh(x) - x;
+  const x2 = x * x;
+  let term = (x * x2) / 6;
+  let sum = term;
+  for (let k = 4; k <= 14; k += 2) {
+    term *= (sign * x2) / (k * (k + 1));
+    sum += term;
+  }
+  return sum;
+}
+
+/** A conic's shape as inboundIn reads it: the body's strength, e² − 1, e, 1/a (positive bound, negative unbound) and its parameter h²/mu. */
+const shape = { mu: 0, e2m1: 0, e: 0, alpha: 0, p: 0 };
+
+/** How long (s) the conic of `shape` takes from distance `r` on its way in to its periapsis (r at least the periapsis's distance). */
+function toPeriapsis(r: number): number {
+  const { mu, e2m1, e, alpha, p } = shape;
+  if (alpha > 0) {
+    if (e === 0) return 0;
+    // 1 − cos E = (r/a − (1 − e)) / e, E the eccentric anomaly, taken as a half angle's sine
+    const versine = Math.min(2, Math.max(0, (r * alpha + e2m1 / (1 + e)) / e));
+    const anomaly = 2 * asin(Math.sqrt(versine / 2));
+    return ((-e2m1 / (1 + e)) * anomaly + e * anomalyRest(anomaly, -1)) / (Math.sqrt(mu) * alpha * Math.sqrt(alpha));
+  }
+  if (alpha < 0) {
+    // cosh F − 1 = (r/|a| − (e − 1)) / e, F the hyperbolic anomaly, taken as a half angle's sinh
+    const half = Math.sqrt(Math.max(0, (-r * alpha - e2m1 / (e + 1)) / e) / 2);
+    const anomaly = 2 * log1p(half + (half * half) / (1 + Math.sqrt(1 + half * half)));
+    return ((e2m1 / (e + 1)) * anomaly + e * anomalyRest(anomaly, 1)) / (Math.sqrt(mu) * -alpha * Math.sqrt(-alpha));
+  }
+  // a parabola (Barker's equation); a straight fall where it has no angular momentum
+  if (p === 0) return (Math.SQRT2 * r * Math.sqrt(r)) / (3 * Math.sqrt(mu));
+  const d = Math.sqrt(Math.max(0, (2 * r) / p - 1));
+  return 0.5 * Math.sqrt((p * p * p) / mu) * (d + (d * d * d) / 3);
+}
+
+/**
+ * How long (s) a piece at `position` with `velocity` about a body of strength `mu` (see kepler)
+ * takes until its conic next comes in to `radius` from the body's center, or to its periapsis
+ * where that lies farther out: from the anomalies in closed form, an ellipse within a period, a
+ * hyperbola and a parabola only while they still fall in (Infinity once they fly away; 0 for a
+ * piece inside `radius` on its way in). Written for a conic close to a parabola too (1 − e,
+ * e − 1 and the anomaly's rest taken without subtracting nearly equal numbers); Infinity where
+ * the numbers give none.
+ */
+export function inboundIn(mu: number, position: THREE.Vector3, velocity: THREE.Vector3, radius: number): number {
+  const r0 = position.length();
+  const radial = position.dot(velocity) / r0;
+  const energy = velocity.lengthSq() / 2 - mu / r0;
+  const hx = position.y * velocity.z - position.z * velocity.y;
+  const hy = position.z * velocity.x - position.x * velocity.z;
+  const hz = position.x * velocity.y - position.y * velocity.x;
+  const h2 = hx * hx + hy * hy + hz * hz;
+  shape.mu = mu;
+  shape.e2m1 = (2 * energy * h2) / (mu * mu);
+  shape.e = Math.sqrt(Math.max(0, 1 + shape.e2m1));
+  shape.alpha = (-2 * energy) / mu;
+  shape.p = h2 / mu;
+  if (shape.alpha <= 0 && radial >= 0) return Infinity;
+  // the next periapsis: ahead on the way in, round the apoapsis on the way out
+  const periapsis = radial < 0 ? toPeriapsis(r0) : (2 * Math.PI) / (Math.sqrt(mu) * shape.alpha * Math.sqrt(shape.alpha)) - toPeriapsis(r0);
+  const nearest = shape.p / (1 + shape.e);
+  const time = periapsis - (radius > nearest ? toPeriapsis(radius) : 0);
+  return Number.isFinite(time) ? Math.max(0, time) : Infinity;
 }
 
 /**

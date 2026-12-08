@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, fieldState, MAX_FAMILY, MAX_ROOTS, flagsState, fleetState, ids, shipState, shovedState, wreckStates } from './validate';
+import { cleanName, fieldState, MAX_FAMILY, MAX_ROOTS, MAX_ROUND_FIELD, flagsState, fleetState, ids, shipState, shovedState, wreckStates } from './validate';
 import { KNOCKED, RAMMED } from '../world/asteroids';
 import { TINTS } from '../ship/tints';
 import { MAX_LOOKS } from '../game/hangar';
@@ -65,6 +65,12 @@ describe('messages from other browsers', () => {
     const field = { k: 'belt', t: 3, a: [{ id: '0', hp: 5, b: 0 }], x: [] };
     expect(fieldState(field)).not.toBeNull();
     expect(fieldState({ ...field, k: undefined })).toBeNull();
+  });
+
+  it("drop a field snapshot whose clock runs beyond a round's field", () => {
+    const field = { k: 'derelict', t: MAX_ROUND_FIELD, a: [{ id: '0', hp: 5, b: 0 }], x: [] };
+    expect(fieldState(field)).not.toBeNull();
+    expect(fieldState({ ...field, t: MAX_ROUND_FIELD + 1 })).toBeNull();
   });
 
   it("take the snapshot of a tournament's largest field broken down to dust in full", () => {

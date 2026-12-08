@@ -383,6 +383,8 @@ const STALE_MOTION = 0.002;
 const ROUND_END_SLACK = 30;
 /** Online, the asteroids jump to the lead browser's field time when they are this far off (s), and otherwise glide towards it. */
 const FIELD_SNAP = 0.5;
+/** A piece's motion from the lead, in its sync of the field or a snapshot, is taken only within the bounds of syncShare. */
+const takeMotion = (state: ShovedState) => syncShare(hypot(state.v[0], state.v[1], state.v[2]), state.s[3]) <= 1;
 /** The announcer comments on a death at most this often (s). */
 const ANNOUNCER_COOLDOWN = 7;
 /** Nicole names the own passes and the lead at most this often (s of game time). */
@@ -3235,7 +3237,7 @@ export class Game implements OnlineGame {
     this.pocket.set(0, 0, 0);
     this.pocketRadius = ARENA_LIMIT;
     this.place = -1;
-    if (state) this.field.restore(state, arena.layout);
+    if (state) this.field.restore(state, arena.layout, takeMotion);
     // the field's pieces bounce off the rings as they do off each other
     this.contacts.fixtures = this.rings.map((ring) => ringFixture(ring.center, ring.facing, ring.radius));
     this.contacts.reset();
@@ -5944,7 +5946,7 @@ export class Game implements OnlineGame {
    */
   syncField(slice: FieldSlice, round: number, heads: (number | null)[]) {
     if (this.online?.isLead || (this.roundId >= 0 && round !== this.roundId)) return;
-    const result = syncField(this.field, slice, (state) => syncShare(hypot(state.v[0], state.v[1], state.v[2]), state.s[3]) <= 1);
+    const result = syncField(this.field, slice, takeMotion);
     if (result.rebuilt || result.eased || result.set) devlog?.add({ kind: 'sync', t: this.time, slice: slice.i, ...result });
     heads.forEach((at, i) => {
       const comet = this.comets[i];

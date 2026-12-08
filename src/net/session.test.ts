@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Session } from './session';
 import { MAX_MESSAGE_BYTES, type Transport } from './transport';
-import { MAX_FAMILY, MAX_ROOTS } from './validate';
+import { MAX_FAMILY, MAX_ROOTS, MAX_ROUND_FIELD } from './validate';
 import { testField } from '../test/field';
 import { arenaById } from '../world/arenas';
 import { KNOCKED, MAX_GENERATION, type FieldState } from '../world/asteroids';
@@ -68,6 +68,11 @@ describe('the game master in the round state', () => {
 
   it('passes on a chosen arena and a round cut short', () => {
     expect(heard({ a: 'hole', c: 1 })).toMatchObject({ id: 3, left: -9, a: 'hole', c: 1 });
+  });
+
+  it('takes a field clock only as far as the field of a round runs', () => {
+    expect(heard({ field: MAX_ROUND_FIELD })).toMatchObject({ field: MAX_ROUND_FIELD });
+    for (const field of [MAX_ROUND_FIELD + 1, 1e7, -1]) expect(heard({ field, a: 'derelict' })).toBe('nothing');
   });
 
   it('drops a message naming an arena that does not exist or a cut that is not one', () => {
@@ -494,7 +499,7 @@ describe("a newcomer's snapshot", () => {
     expect(ids).toHaveLength(MAX_ROOTS * MAX_FAMILY);
     const state: FieldState = {
       k: 'rings',
-      t: 1234567.123,
+      t: 7199.877123,
       a: ids.map((id, k) => ({ id, hp: 123.456, b: 1234567.123 + k })),
       x: ids.map((id, k) => ({ id, b: 1234567.123 + k })),
       d: ids,

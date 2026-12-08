@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { hill, hillTide, hillTurn, kepler, type HillFrame } from './orbits';
+import { hill, hillTide, hillTurn, inboundIn, kepler, type HillFrame } from './orbits';
 
 /** Steps a body through a point mass's gravity (leapfrog, small steps): what the closed form must match. */
 function stepped(mu: number, position: THREE.Vector3, velocity: THREE.Vector3, seconds: number, step = 1 / 8000) {
@@ -81,6 +81,37 @@ describe('a piece on its own conic about the hole', () => {
       kepler(MU, start, velocity, seconds, p, v);
       expect(Math.abs(energy(p, v) / energy(start, velocity) - 1)).toBeLessThan(1e-9);
     }
+  });
+
+  it('comes in to a distance when its conic, flown, first gets there; never once it flies away unbound', () => {
+    const start = new THREE.Vector3(30000, 2500, 0);
+    const p = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    const distance = (velocity: THREE.Vector3, t: number) => (kepler(MU, start, velocity, t, p, v), p.length());
+    // an ellipse falling in, one flying out round its apoapsis first, a hyperbola falling in
+    for (const velocity of [new THREE.Vector3(-900, 0, -1500), new THREE.Vector3(900, 0, -1500), new THREE.Vector3(-5000, 0, -1500)]) {
+      const radius = 8000;
+      let t = 0;
+      while (distance(velocity, t + 1) > radius && t < 1e5) t++;
+      let low = t;
+      let high = t + 1;
+      for (let k = 0; k < 50; k++) {
+        const mid = (low + high) / 2;
+        if (distance(velocity, mid) > radius) low = mid;
+        else high = mid;
+      }
+      expect(inboundIn(MU, start, velocity, radius)).toBeCloseTo(high, 6);
+    }
+    expect(inboundIn(MU, start, new THREE.Vector3(5000, 0, -1500), 8000)).toBe(Infinity);
+  });
+
+  it('comes in alike just under, at and just over the speed that escapes, without the numbers cancelling', () => {
+    const start = new THREE.Vector3(30000, 2500, 0);
+    const escape = Math.sqrt((2 * MU) / start.length());
+    const along = (share: number) => new THREE.Vector3(-1, 0, -0.01).setLength(escape * share);
+    const parabola = inboundIn(MU, start, along(1), 7000);
+    expect(parabola).toBeGreaterThan(0);
+    for (const share of [1 - 1e-9, 1 + 1e-9, 1 - 1e-12, 1 + 1e-12]) expect(inboundIn(MU, start, along(share), 7000) / parabola).toBeCloseTo(1, 6);
   });
 });
 

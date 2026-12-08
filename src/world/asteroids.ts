@@ -12,7 +12,7 @@ import { massOf } from './bodies';
 import type { JunkBuild } from './junk';
 import { cbrt, cos, hypot, pow, sin } from '../detmath';
 import { applyAxisAngle, setFromAxisAngle, slerp } from '../detthree';
-import { hill, hillTide, kepler, type HillFrame } from './orbits';
+import { hill, hillTide, inboundIn, kepler, type HillFrame } from './orbits';
 import { pyramidOf, type Ceiling } from './ceiling';
 import { drawnGround } from './groundlod';
 import type { ScrapeGround } from './traces';
@@ -342,6 +342,8 @@ export const EASE_SECONDS = 1;
 
 /** A piece's fall into a well is looked for on this grid of field time (s, the contacts' step, see world/contacts). */
 const SWALLOW_STEP = 0.1;
+/** A periapsis farther ahead than this many of those steps (about 3,500 years) is never reached in any field: the halving in goneAt stays within 42 steps. */
+const MAX_SWALLOW_STEPS = 1_099_511_627_776;
 
 /** How the layout placed a root of the field (see AsteroidField.rebuildFamily). */
 interface Origin {
@@ -1231,7 +1233,11 @@ export class AsteroidField {
    * The field time a piece is gone (see Asteroid.crumbles): worn out, or swallowed where its own
    * conic (see Asteroid.orbitMu) first reaches the well's body, found on the contacts' grid of
    * field time from its motion alone, so every browser takes it at the same field time; a conic
-   * that never reaches it falls into nothing.
+   * that never reaches it falls into nothing. Its work is bounded whatever the motion (one a
+   * browser sent included): from where it is, its distance from the center only grows to its
+   * apoapsis and falls to its next periapsis, so the grid's steps until it is halfway into the
+   * body (found in closed form, see inboundIn) lie outside it and then inside, and the first one
+   * inside is found by halving, a few dozen steps of its conic at most.
    */
   private goneAt(a: Asteroid): number {
     const well = this.well;
@@ -1243,14 +1249,26 @@ export class AsteroidField {
     const h2 = flownVelocity.crossVectors(a.basePosition, startVelocity).lengthSq();
     const e = Math.sqrt(Math.max(0, 1 + (2 * energy * h2) / (a.orbitMu * a.orbitMu)));
     if (h2 / a.orbitMu / (1 + e) > well.radius) return a.wornOut;
-    // falling in: within one turn of a bound conic, or the time an unbound one takes to come in from where it is
-    const axis = energy < 0 ? -a.orbitMu / (2 * energy) : 0;
-    const span = energy < 0 ? 2 * Math.PI * Math.sqrt((axis * axis * axis) / a.orbitMu) : (2 * r0) / Math.max(1, startVelocity.length());
-    for (let t = SWALLOW_STEP; t <= span + SWALLOW_STEP; t += SWALLOW_STEP) {
-      conic(a, t, flown, flownVelocity);
-      if (flown.lengthSq() < well.radius * well.radius) return Math.min(a.wornOut, a.born + t);
+    // the step it is halfway in, a body's radius or its periapsis from the center (well short of
+    // the center, where a conic with no angular momentum ends)
+    const halfway = inboundIn(a.orbitMu, a.basePosition, startVelocity, well.radius / 2) / SWALLOW_STEP;
+    if (!(halfway < MAX_SWALLOW_STEPS)) return a.wornOut;
+    const inside = (step: number) => {
+      conic(a, step * SWALLOW_STEP, flown, flownVelocity);
+      return flown.lengthSq() < well.radius * well.radius;
+    };
+    // inside already, on its first step
+    if (inside(1)) return Math.min(a.wornOut, a.born + SWALLOW_STEP);
+    // inside at that step or the one after it, else it slips past between two steps
+    let last = Math.max(1, Math.floor(halfway));
+    if (!inside(last) && !inside(++last)) return a.wornOut;
+    let first = 1;
+    while (last - first > 1) {
+      const mid = Math.floor((first + last) / 2);
+      if (inside(mid)) last = mid;
+      else first = mid;
     }
-    return a.wornOut;
+    return Math.min(a.wornOut, a.born + last * SWALLOW_STEP);
   }
 
   /**
@@ -1376,9 +1394,11 @@ export class AsteroidField {
    * fragment's birth is its parent's break time as well. A rock whose pieces are not cut yet (see
    * breaksAtOnce) is not cut here, which would hold the page for a moment a piece: its family
    * stays whole until the lead's sync of the field builds it (see world/fieldsync) once the
-   * worker has cut them. Returns the roots of the families left so.
+   * worker has cut them. Returns the roots of the families left so. A motion is taken only where
+   * `take` allows it (a snapshot from another browser: within the bounds of the lead's sync of
+   * the field, see world/fieldsync); a piece whose motion is not taken keeps the generated one.
    */
-  restore(state: FieldState, layout: FieldLayout): Set<string> {
+  restore(state: FieldState, layout: FieldLayout, take: (state: ShovedState) => boolean = () => true): Set<string> {
     this.generate(layout);
     const listed = new Map(state.a.map((s) => [s.id, s]));
     const breaks = new Map(state.x.map((s) => [s.id, s.b]));
@@ -1419,7 +1439,7 @@ export class AsteroidField {
       const asteroid = this.asteroids.get(rock.id);
       if (asteroid) asteroid.hitPoints = rock.hp;
     }
-    for (const moved of state.m ?? []) this.move(moved);
+    for (const moved of state.m ?? []) if (take(moved)) this.move(moved);
     this.setClock(state.t);
     return later;
   }

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ARENAS } from './arenas';
 import { HULL_BOXES } from './shapes';
 import { testField } from '../test/field';
 import { DISTANT_DETAIL } from './rocks';
-import { FALL_STEP, FreeFall, GRAVITATION, hullClearance, PART_MASS, METERS, WRECK, wreckPotential, wreckPull } from './wreckgravity';
+import { FALL_CHECKPOINT, FALL_STEP, FALL_STEPS_PER_CALL, FreeFall, GRAVITATION, hullClearance, PART_MASS, METERS, WRECK, wreckPotential, wreckPull } from './wreckgravity';
 
 describe("the Derelict's gravity", () => {
   it('weighs the wreck as the field does: its boxes by the hull density, one body', () => {
@@ -76,5 +76,32 @@ describe("the Derelict's gravity", () => {
     b.at(10, out);
     expect(b.at(600, new THREE.Vector3()).toArray()).toEqual(there.toArray());
     expect(METERS).toBe(0.05);
+  });
+
+  it('steps a falling body at most so far a call, and resumes a clock set back from its last checkpoint', () => {
+    const start = new THREE.Vector3(-300, 30, 40);
+    const speed = new THREE.Vector3(0, 0.2, 1);
+    const fall = new FreeFall(start, speed);
+    const advance = vi.spyOn(fall, 'advance');
+    const out = new THREE.Vector3();
+    // a clock far ahead: caught up a share a call, the body shown at the last step taken
+    const far = 50_000;
+    const calls = Math.ceil((far / FALL_STEP + 1) / FALL_STEPS_PER_CALL);
+    for (let k = 0; k < calls; k++) {
+      advance.mockClear();
+      fall.at(far, out);
+      expect(advance.mock.calls.length).toBeLessThanOrEqual(FALL_STEPS_PER_CALL);
+    }
+    const there = fall.at(far, new THREE.Vector3()).toArray();
+    // set back a little, then forward again: from a checkpoint, never from field time 0
+    advance.mockClear();
+    fall.at(far - 20, out);
+    fall.at(far, out);
+    expect(advance.mock.calls.length).toBeLessThanOrEqual(2 * FALL_CHECKPOINT);
+    // and the same bits as a body stepped there in one go
+    const whole = new FreeFall(start, speed);
+    for (let step = 0; step < far / FALL_STEP + 1; step++) whole.advance();
+    expect(fall.at(far, new THREE.Vector3()).toArray()).toEqual(there);
+    expect(whole.position.toArray()).toEqual(fall.position.toArray());
   });
 });

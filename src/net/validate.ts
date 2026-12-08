@@ -33,6 +33,14 @@ export const MAX_COUNT = 1e6;
 export const MAX_FIELD_TIME = 1e7;
 /** Seconds left in a round, either way (s). */
 export const ROUND_LIMIT = 3600;
+/**
+ * The field time of a round's field (s), as the lead's round state and a newcomer's snapshot
+ * carry it: every online round builds its field afresh at field time 0 and runs five minutes and
+ * its scoreboard's few seconds, so a field's clock stays near 312 s; twice a round's limit leaves
+ * room for every honest clock and keeps what follows the clock (the Derelict's free dead stepped
+ * from field time 0, see world/wreckgravity) small.
+ */
+export const MAX_ROUND_FIELD = 2 * ROUND_LIMIT;
 /** Ship and rock ids are short ("p:abc…", "b:abc…:2", "12.0.1"). */
 const MAX_ID = 64;
 /** A family of the field (see world/fieldsync) never holds more pieces than this: a root, its 3 pieces and their 9 (1 + 3 + 9). */
@@ -184,7 +192,7 @@ export function shovedState(x: unknown): ShovedState | null {
 
 export function fieldState(x: unknown): FieldState | null {
   if (!isRecord(x)) return null;
-  const state = complete<FieldState>({ k: id(x.k), t: num(x.t, 0, MAX_FIELD_TIME), a: listOf(x.a, MAX_ROCKS, asteroidState), x: listOf(x.x, MAX_ROCKS, breakState) });
+  const state = complete<FieldState>({ k: id(x.k), t: num(x.t, 0, MAX_ROUND_FIELD), a: listOf(x.a, MAX_ROCKS, asteroidState), x: listOf(x.x, MAX_ROCKS, breakState) });
   if (!state) return null;
   const moved = x.m === undefined ? undefined : listOf(x.m, MAX_ROCKS, shovedState);
   const dust = x.d === undefined ? undefined : dustOf(x.d, MAX_ROCKS, state.x.map((b) => b.id));

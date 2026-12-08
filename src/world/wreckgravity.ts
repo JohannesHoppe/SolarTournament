@@ -118,6 +118,10 @@ export function hullClearance(p: THREE.Vector3): number {
  * frames fall and wherever a snapshot sets the clock.
  */
 export const FALL_STEP = 10;
+/** FreeFall.at keeps where a body was every this many steps (640 s of field time), so a clock set back resumes from the last one before it, never from field time 0. */
+export const FALL_CHECKPOINT = 64;
+/** The most steps one call of FreeFall.at takes (10,000 s of field time); a clock set farther ahead is caught up over the next frames, the body shown at the last step taken meanwhile. */
+export const FALL_STEPS_PER_CALL = 1000;
 
 export class FreeFall {
   /** Where it is (m) and how fast (m/s) at step `step`, and its pull there; where it was a step before. */
@@ -126,20 +130,33 @@ export class FreeFall {
   private readonly pull = new THREE.Vector3();
   readonly before = new THREE.Vector3();
   step = 0;
+  /** Position, velocity and pull at every FALL_CHECKPOINT-th step reached so far, the first at step 0. */
+  private readonly checkpoints: { position: THREE.Vector3; velocity: THREE.Vector3; pull: THREE.Vector3 }[] = [];
 
   constructor(
     readonly start: THREE.Vector3,
     readonly speed: THREE.Vector3,
   ) {
-    this.reset();
+    this.position.copy(start);
+    this.velocity.copy(speed);
+    wreckPull(this.position, this.pull);
+    this.keep();
+    this.resume(0);
   }
 
-  private reset() {
-    this.position.copy(this.start);
-    this.before.copy(this.start);
-    this.velocity.copy(this.speed);
-    wreckPull(this.position, this.pull);
-    this.step = 0;
+  /** Keeps the body's state at the current step, a checkpoint's. */
+  private keep() {
+    this.checkpoints.push({ position: this.position.clone(), velocity: this.velocity.clone(), pull: this.pull.clone() });
+  }
+
+  /** Back to the checkpoint `index`, its state exactly as it was stepped there. */
+  private resume(index: number) {
+    const kept = this.checkpoints[index];
+    this.position.copy(kept.position);
+    this.before.copy(kept.position);
+    this.velocity.copy(kept.velocity);
+    this.pull.copy(kept.pull);
+    this.step = index * FALL_CHECKPOINT;
   }
 
   /** One step of FALL_STEP. */
@@ -151,15 +168,21 @@ export class FreeFall {
     wreckPull(this.position, this.pull);
     this.velocity.addScaledVector(this.pull, h / 2);
     this.step++;
+    if (this.step === this.checkpoints.length * FALL_CHECKPOINT) this.keep();
   }
 
-  /** Where it is at field time `time` (s), into `out` (m): stepped to the step after it, between that and the one before. */
+  /**
+   * Where it is at field time `time` (s), into `out` (m): stepped to the step after it, between
+   * that and the one before. A time behind the current step resumes from the last checkpoint
+   * before it; at most FALL_STEPS_PER_CALL steps a call.
+   */
   at(time: number, out: THREE.Vector3): THREE.Vector3 {
     const t = Math.max(0, time);
     const target = Math.floor(t / FALL_STEP) + 1;
-    if (target < this.step) this.reset();
-    while (this.step < target) this.advance();
-    return out.lerpVectors(this.before, this.position, t / FALL_STEP - (target - 1));
+    if (target < this.step) this.resume(Math.min(this.checkpoints.length - 1, Math.floor((target - 1) / FALL_CHECKPOINT)));
+    const stop = Math.min(target, this.step + FALL_STEPS_PER_CALL);
+    while (this.step < stop) this.advance();
+    return out.lerpVectors(this.before, this.position, this.step < target ? 1 : t / FALL_STEP - (target - 1));
   }
 
   /** Its energy per kilogram (J/kg): what the leapfrog keeps. */
