@@ -480,28 +480,43 @@ async function onePair(publicKey: Uint8Array<ArrayBuffer>, privateKey: Uint8Arra
 }
 
 /**
- * Whether a push service's answer says the subscription itself is refused for good, so it is
- * forgotten: any 4xx but 429 (too many requests: try later), 401 (the function's VAPID token
- * unreadable) and 413 (the message too long), which say nothing of the subscription and, were
- * they the function's own fault, would otherwise empty the table.
+ * Whether a push service's answer says the subscription itself is gone for good, so it is
+ * forgotten: 404 and 410 only. Every other refusal (a 400 or 403 for a VAPID token or a header the
+ * push services take amiss, 401, 413, 429) may be the function's own fault, the same for every
+ * subscriber, and forgetting on it would empty the table at once.
  */
 export function refusedForGood(status: number): boolean {
-  return status >= 400 && status < 500 && status !== 429 && status !== 401 && status !== 413;
+  return status === 404 || status === 410;
+}
+
+/** Whether a subscription's key is a point on P-256, so a message can be encrypted for it. */
+async function encryptable(subscription: Subscription): Promise<boolean> {
+  try {
+    await crypto.subtle.importKey('raw', fromBase64Url(subscription.keys.p256dh), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Sends the notification to every subscription, each in its Host's language; forgets those the
- * push service refuses for good (see refusedForGood) and those nothing can be encrypted for.
+ * push service says are gone (see refusedForGood) and those whose key nothing can be encrypted
+ * for. A push that fails for any other reason (the signing, the network) forgets nothing.
  */
 export async function sendAll(store: PushStore, targets: (Subscription & { locale: Locale })[], open: number, vapid: Vapid, now: number, post: typeof fetch = fetch) {
   for (const target of targets) {
+    if (!(await encryptable(target))) {
+      // a key no message can be encrypted for never takes one
+      console.error('push: a subscription with a key off P-256 forgotten');
+      await store.unsubscribe(target.endpoint);
+      continue;
+    }
     let request: Awaited<ReturnType<typeof pushRequest>>;
     try {
       request = await pushRequest(target, JSON.stringify(pushText(target.locale, open)), vapid, now);
     } catch (error) {
-      // a key no message can be encrypted for never takes one
-      console.error(`push: ${error instanceof Error ? error.message : 'encrypting failed'}, subscription forgotten`);
-      await store.unsubscribe(target.endpoint);
+      console.error(`push: ${error instanceof Error ? error.message : 'building the push failed'}`);
       continue;
     }
     try {

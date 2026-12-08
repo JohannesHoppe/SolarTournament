@@ -236,11 +236,11 @@ describe('the notification when a public tournament opens', () => {
     expect(pushText('fr', 1).url).toBe('/#tournaments');
   });
 
-  it('forgets a subscription nothing can be encrypted for, or that the push service refuses for good, and keeps one refused for now', async () => {
+  it('forgets a subscription nothing can be encrypted for, or that the push service says is gone, and keeps every other refusal', async () => {
     const { store, subs } = memoryStore();
     const keys = await freshKeys();
     const target = (name: string, p256dh = toBase64Url(keys.publicKey)) => ({ endpoint: `https://push.example.net/send/${name}`, keys: { p256dh, auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'en' as Locale, id: 0 });
-    const answers: Record<string, number> = { bad: 400, forbidden: 403, later: 429, broken: 500, token: 401, long: 413, fine: 201 };
+    const answers: Record<string, number> = { bad: 400, forbidden: 403, later: 429, broken: 500, token: 401, long: 413, fine: 201, missing: 404, gone: 410 };
     const targets = [target('off-curve', OFF_CURVE), ...Object.keys(answers).map((name) => target(name))];
     for (const kept of targets) subs.set(kept.endpoint, kept);
     const sent: string[] = [];
@@ -250,9 +250,23 @@ describe('the notification when a public tournament opens', () => {
     });
     // the key off the curve never reaches the push service
     expect(sent).not.toContain(target('off-curve').endpoint);
-    expect([...subs.keys()].map((endpoint) => endpoint.split('/').pop()).sort()).toEqual(['broken', 'fine', 'later', 'long', 'token']);
-    expect([400, 403, 404, 410].every(refusedForGood)).toBe(true);
-    expect([200, 201, 401, 413, 429, 500, 503].some(refusedForGood)).toBe(false);
+    // a 400 or 403 may be the function's own token or header, the same for every subscriber: kept
+    expect([...subs.keys()].map((endpoint) => endpoint.split('/').pop()).sort()).toEqual(['bad', 'broken', 'fine', 'forbidden', 'later', 'long', 'token']);
+    expect([404, 410].every(refusedForGood)).toBe(true);
+    expect([200, 201, 400, 401, 403, 413, 429, 500, 503].some(refusedForGood)).toBe(false);
+  });
+
+  it('forgets no subscription when building the push fails for every one of them', async () => {
+    const { store, subs } = memoryStore();
+    const keys = await freshKeys();
+    const targets = [1, 2, 3].map((n) => ({ endpoint: `https://push.example.net/send/${n}`, keys: { p256dh: toBase64Url(keys.publicKey), auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'en' as Locale, id: 0 }));
+    for (const kept of targets) subs.set(kept.endpoint, kept);
+    // a VAPID key pair the signing cannot use: every push fails before it is sent
+    const broken = { keys: { publicKey: new Uint8Array(65), privateKey: new Uint8Array(32) }, subject: 'https://solartournament.games' };
+    let posts = 0;
+    await sendAll(store, targets, 1, broken as unknown as Parameters<typeof sendAll>[3], 1000, async () => (posts++, new Response(null, { status: 201 })));
+    expect(posts).toBe(0);
+    expect(subs.size).toBe(3);
   });
 });
 
