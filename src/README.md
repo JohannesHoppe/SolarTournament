@@ -27,6 +27,7 @@ The files at this level:
 - `handbook-page.ts`: starts the Pilot's Handbook (`handbook.html`): translates it into the Host's language and fills in the game's numbers.
 - `about-page.ts`: starts the page that says what the game is (`about.html`): translates it into the Host's language.
 - `seo.test.ts`: the pages as the build writes them for search engines (see `tools/seo/`), in every language.
+- `licenses.test.ts`: what the build writes for the licenses (see `tools/licenses/`): the third-party notices from a project of its own on disk, the pages' foot with the source at the commit and the credits.
 - `assets.ts`: loads the ship models, drive sprites and the planets' maps (the sharp ones only when the picture's quality asks for them), collects what is generated in code.
 - `srgb.ts`: linear light as an sRGB byte and an sRGB byte as linear light, shared by the pictures baked in code and the tone of a ground's patches of dust.
 - `random.ts`: the seeded random generator every browser shares, so all see the same world.

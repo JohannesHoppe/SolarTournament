@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { defaultRelayUrls } from 'trystero';
 import relayList from './src/net/relays.json' with { type: 'json' };
+import { deployedCommit, licensedPage } from './tools/licenses/footer.ts';
+import { LEGAL_COMMENTS, NOTICES_FILE, thirdPartyNotices } from './tools/licenses/notices.ts';
 import { indexingRules, LANGUAGES, LEGAL_PAGE, localizePage, NOT_FOR_SEARCH, pageFile, PAGES, sitemap } from './tools/seo/pages.ts';
 
 /** Sends visitors of the Cloudflare Pages addresses of production and test (the test stage's branch, and main, which Cloudflare built earlier and still serves) on to our own domains, keeping path and room code. */
@@ -29,6 +31,9 @@ const SECURITY_HEADERS = [
 /** Cloudflare Pages takes no line of `_headers` longer than this (characters, with the indent). */
 const HEADER_LINE_LIMIT = 2000;
 
+/** The commit the pages' source links point at (see tools/licenses/footer.ts). */
+const COMMIT = deployedCommit(process.env, import.meta.dirname);
+
 /** The dev server and the browser tests run on this port (DEV_PORT moves both, so a second checkout can test beside the first). */
 const DEV_PORT = Number(process.env.DEV_PORT ?? 5173);
 
@@ -46,6 +51,8 @@ const redirect = (html: string, page: string) => insert(html, page, '<meta chars
  * - first in the head, the redirect to our own domains (also into the static 404 page, which
  *   Vite only copies);
  * - at the end of the head, icon and stylesheet;
+ * - in the foot, the source code at the commit built and the link to the credits
+ *   (tools/licenses/footer.ts; into the 404 page too);
  * - on the pages of the station look (`<body class="page">`), the seal glowing behind the page;
  * - on the legal pages (`<main class="station legal">`), the seal leading home and the eyebrow,
  *   and the word to search engines to leave them out.
@@ -84,7 +91,7 @@ const pageShell: Plugin = {
   transformIndexHtml: {
     order: 'pre',
     handler(html, { filename }) {
-      let page = redirect(html, filename);
+      let page = licensedPage(redirect(html, filename), basename(filename, '.html'), COMMIT);
       page = insert(page, filename, '</head>', '  <link rel="icon" href="crest.svg" type="image/svg+xml">\n  <link rel="stylesheet" href="/src/style.css">\n', true);
       if (page.includes('<body class="page">')) page = insert(page, filename, '<body class="page">', '\n  <div class="crest" aria-hidden="true"></div>');
       if (page.includes(LEGAL_PAGE)) {
@@ -102,9 +109,10 @@ const pageShell: Plugin = {
   async closeBundle() {
     if (!building) return;
     const notFound = resolve(import.meta.dirname, 'dist/404.html');
-    writeFileSync(notFound, redirect(readFileSync(notFound, 'utf8'), '404.html'));
+    writeFileSync(notFound, licensedPage(redirect(readFileSync(notFound, 'utf8'), '404.html'), '404', COMMIT));
     // the folders' READMEs explain the repository, not the site: Vite copies public/ whole, they stay behind
     const dist = resolve(import.meta.dirname, 'dist');
+    writeFileSync(join(dist, NOTICES_FILE), thirdPartyNotices(import.meta.dirname));
     for (const file of readdirSync(dist, { recursive: true, encoding: 'utf8' })) if (basename(file) === 'README.md') rmSync(join(dist, file));
     const lines = SECURITY_HEADERS.map((header) => `  ${header}`);
     const tooLong = lines.find((line) => line.length > HEADER_LINE_LIMIT);
@@ -123,10 +131,13 @@ export default defineConfig({
   // (the checkout's own .claude/ only, so a dev server started inside a worktree still watches its files)
   server: { host: '127.0.0.1', port: DEV_PORT, strictPort: true, watch: { ignored: [join(resolve(import.meta.dirname), '.claude', '**')] } },
   plugins: [pageShell],
+  // the notices of the code in the bundles (our own after fdlibm and musl, three.js's) stay in them
   build: {
     target: 'es2022',
-    rollupOptions: {
+    rolldownOptions: {
       input: Object.fromEntries(['index', 'radio', 'handbook', 'about', 'impressum', 'datenschutz'].map((page) => [page, resolve(import.meta.dirname, `${page}.html`)])),
+      output: { comments: LEGAL_COMMENTS },
     },
   },
+  worker: { rolldownOptions: { output: { comments: LEGAL_COMMENTS } } },
 });

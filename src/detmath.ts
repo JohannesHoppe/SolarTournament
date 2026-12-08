@@ -23,8 +23,12 @@
  *
  * The algorithms and constants are those of fdlibm, as the musl C library keeps them: argument
  * reduction (Cody and Waite's three-part π/2 and ln 2) and minimax polynomials on the reduced
- * range.
- *
+ * range. Their notices follow as a legal comment (opened by a slash, a star and an exclamation
+ * mark), which the build keeps in the JavaScript that holds this code (vite.config.ts), as both
+ * licenses ask of every copy.
+ */
+
+/*!
  * fdlibm: Copyright (C) 1993, 2004 by Sun Microsystems, Inc. All rights reserved. Developed at
  * SunSoft, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute this
  * software is freely granted, provided that this notice is preserved.
