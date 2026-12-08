@@ -23,15 +23,15 @@ export default defineConfig({
       // by Math.random, so two runs of the same tests take a branch more or less (seen: 0.08 in
       // src/ship). Raised as tests are added, never lowered; the goal is 100 (CLAUDE.md).
       thresholds: {
-        'functions/**': { statements: 73.8, branches: 69.8, functions: 48.1, lines: 78.1 },
+        'functions/**': { statements: 92.3, branches: 83.0, functions: 94.7, lines: 96.2 },
         'src/*.ts': { statements: 60.8, branches: 61.8, functions: 43.9, lines: 62.2 },
         'src/campaign/**': { statements: 57.2, branches: 39.5, functions: 41.2, lines: 56.9 },
         'src/game/**': { statements: 38.0, branches: 25.5, functions: 36.0, lines: 38.3 },
         'src/handbook/**': { statements: 100, branches: 100, functions: 100, lines: 100 },
-        'src/i18n/**': { statements: 53.3, branches: 34.9, functions: 59.5, lines: 53.1 },
+        'src/i18n/**': { statements: 62.9, branches: 57.5, functions: 66.1, lines: 60.4 },
         'src/input/**': { statements: 15.7, branches: 17.4, functions: 7.5, lines: 16.7 },
         'src/music/**': { statements: 55.7, branches: 62.6, functions: 53.0, lines: 55.6 },
-        'src/net/**': { statements: 59.6, branches: 53.3, functions: 51.2, lines: 63.1 },
+        'src/net/**': { statements: 60.6, branches: 53.7, functions: 51.9, lines: 64.2 },
         'src/ship/**': { statements: 74.4, branches: 72.2, functions: 69.8, lines: 75.3 },
         'src/sound/**': { statements: 6.1, branches: 12.7, functions: 10.6, lines: 5.1 },
         'src/view/**': { statements: 24.3, branches: 22.2, functions: 30.4, lines: 23.7 },

@@ -77,6 +77,12 @@ export async function subscribe(key: string, locale: Locale, from = 1): Promise<
     if ((await Notification.requestPermission()) !== 'granted') return false;
     const registration = await navigator.serviceWorker.register(WORKER);
     await navigator.serviceWorker.ready;
+    // a subscription the server does not hold (made for another key, or forgotten) is ended first: the browser takes a new key only on a new one
+    const held = await registration.pushManager.getSubscription();
+    if (held) {
+      await post({ unsubscribe: held.endpoint }).catch(() => undefined);
+      await held.unsubscribe();
+    }
     const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64Url(key) });
     const answer = await post({ subscribe: subscription.toJSON(), locale, from });
     if (answer.ok) return true;
@@ -99,14 +105,20 @@ export async function unsubscribe(): Promise<void> {
   }
 }
 
-/** The lead browser's word that its public tournament is open: at once for a new room, then every HEARTBEAT_MS. */
+/**
+ * The lead browser's word that its public tournament is open: at once for a new room, then every
+ * HEARTBEAT_MS. A tournament between the tabs of one browser (`local`, the address's `?local=1`)
+ * is open to nobody else and is never reported.
+ */
 export class OpenBeat {
   private room = '';
   private at = -Infinity;
 
+  constructor(private readonly local: boolean) {}
+
   /** Called while this browser announces `room` in the lobby (every frame is fine), with null once it stops. */
   beat(room: string | null, nowMs: number) {
-    if (!room) {
+    if (!room || this.local) {
       this.room = '';
       return;
     }
@@ -118,9 +130,9 @@ export class OpenBeat {
 }
 
 /** Calls of a notification asked for at most (see `more` in functions/push.ts): MAX_SUBSCRIPTIONS / PUSH_BATCH there. */
-const MAX_CALLS = 200;
+export const MAX_CALLS = 200;
 /** The pause between them (ms). */
-const CALL_GAP_MS = 1000;
+export const CALL_GAP_MS = 1000;
 
 /** A notification that goes out over several calls is carried on by the browser that started it, call after call while the server says more are left. */
 async function carryOn(answer: Promise<Response>): Promise<void> {
