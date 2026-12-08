@@ -5,7 +5,8 @@ import type { Page } from '@playwright/test';
  * Chrome shows it, touch, and the CPU slowed through the DevTools protocol to the device's speed
  * in a browser benchmark. The GPU cannot be slowed: the test browser draws in software
  * (swiftshader), slow in its own way, so its frame times only compare features and tiers with
- * each other, at the device's pixel count, where fill rate decides.
+ * each other, at the device's pixel count, where fill rate decides; with BENCH_GPU it draws on the
+ * machine's own GPU (see playwright.config.ts).
  */
 export interface Profile {
   viewport: { width: number; height: number };
@@ -32,7 +33,16 @@ export const PIXEL8: Profile = {
   cpuThrottling: 6.3,
 };
 
-export const PROFILES: Record<string, Profile> = { pixel8: PIXEL8 };
+/** A desktop's Full HD screen (1920 × 1080 at one device pixel per CSS pixel), the commonest a desktop player has; mouse and keyboard, the CPU at full speed. */
+export const FULLHD: Profile = {
+  viewport: { width: 1920, height: 1080 },
+  deviceScaleFactor: 1,
+  isMobile: false,
+  hasTouch: false,
+  cpuThrottling: 1,
+};
+
+export const PROFILES: Record<string, Profile> = { pixel8: PIXEL8, fullhd: FULLHD };
 
 /** The profile PROFILE names, or none. */
 export function chosenProfile(): Profile | null {

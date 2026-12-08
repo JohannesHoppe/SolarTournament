@@ -2699,6 +2699,7 @@ export class Game implements OnlineGame {
       lacquer: { lacquer: false },
       detail: { rocks: 0 },
       resolution: { pixelRatio: this.graphics.pixelRatio / 2 },
+      traces: { traces: false },
     };
     const knob = knobs[feature];
     if (knob) {
@@ -5158,6 +5159,7 @@ export class Game implements OnlineGame {
   private benchHidden(): THREE.Object3D[] {
     const parts: Partial<Record<BenchFeature, THREE.Object3D[]>> = {
       field: [this.field.group],
+      ground: this.field.groundObjects(),
       belt: [this.belt.group],
       landmark: [this.landmarks.group, this.mining.group],
       sky: [this.space.sky],

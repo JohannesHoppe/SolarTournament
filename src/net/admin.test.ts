@@ -33,6 +33,10 @@ describe('the admin page', () => {
     expect(await validAccess(`${head}.${part({ ...good, aud: ['app-aud'], exp: NOW + 99999 })}.${signature}`, 'haushoppe', 'app-aud', NOW, certs)).toBe(false);
     expect(await validAccess(null, 'haushoppe', 'app-aud', NOW, certs)).toBe(false);
     expect(await validAccess('a.b', 'haushoppe', 'app-aud', NOW, certs)).toBe(false);
+    // a token not valid yet, or with a malformed nbf, is no key either
+    expect(await validAccess(await sign({ ...good, nbf: NOW + 60 }), 'haushoppe', 'app-aud', NOW, certs)).toBe(false);
+    expect(await validAccess(await sign({ ...good, nbf: 'now' }), 'haushoppe', 'app-aud', NOW, certs)).toBe(false);
+    expect(await validAccess(await sign({ ...good, nbf: NOW - 60 }), 'haushoppe', 'app-aud', NOW, certs)).toBe(true);
   });
 
   it('fetches the keys again for a key Access just rotated in, at most once a minute', async () => {
@@ -72,5 +76,30 @@ describe('the admin page', () => {
     const bare = page({ push: null, turnGb: null, now: NOW });
     expect(bare).toContain('not set up');
     expect(bare).toContain('unreadable');
+  });
+  it('answers only on the game domains, with its own security headers', async () => {
+    const { certs, sign } = await team();
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => certs(String(url)));
+    // two hours on: the keys the tests before kept are stale and fetched anew from this team
+    const later = NOW + 7200;
+    vi.useFakeTimers();
+    vi.setSystemTime(later * 1000);
+    try {
+      const env = { ACCESS_TEAM: 'haushoppe', ACCESS_AUD: 'app-aud' };
+      const token = await sign({ ...good, exp: later + 600 });
+      const headers = { 'cf-access-jwt-assertion': token };
+      // the raw Pages address has no Access in front: not found, the token not even looked at
+      const raw = await onRequestGet({ env, request: new Request('https://solartournament.pages.dev/admin', { headers }) });
+      expect(raw.status).toBe(404);
+      expect(fetched).not.toHaveBeenCalled();
+      const answer = await onRequestGet({ env, request: new Request('https://solartournament.games/admin', { headers }) });
+      expect(answer.status).toBe(200);
+      expect(answer.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(answer.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(answer.headers.get('referrer-policy')).toBe('no-referrer');
+    } finally {
+      vi.useRealTimers();
+      fetched.mockRestore();
+    }
   });
 });

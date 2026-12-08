@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkSubscription, DAILY_WRITES, handle, MAX_SUBSCRIPTIONS, OPEN_HEARTBEAT, PUSH_GAP, sendAll, SNOOZE_MAX, TOURNAMENT_FORGET, vapidOf, PUSH_BATCH, SOURCE_GAP, sourceOf, type Pushing, type PushStore } from '../../functions/push';
-import { freshKeys, toBase64Url, type Subscription } from './webpush';
+import { bodyText, checkSubscription, DAILY_WRITES, handle, MAX_BODY, MAX_SUBSCRIPTIONS, onRequestPost, refusedForGood, OPEN_HEARTBEAT, PUSH_GAP, sendAll, SNOOZE_MAX, TOURNAMENT_FORGET, vapidOf, PUSH_BATCH, SOURCE_GAP, sourceOf, type Pushing, type PushStore } from '../../functions/push';
+import { freshKeys, fromBase64Url, toBase64Url, type Subscription } from './webpush';
 import { pushText, snoozeUntil } from './pushtext';
 import type { Locale } from '../i18n/i18n';
 
@@ -55,18 +55,32 @@ function memoryStore() {
   return { store, days, rooms, subs };
 }
 
-const subscription = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: toBase64Url(new Uint8Array(65).fill(4)), auth: toBase64Url(new Uint8Array(16).fill(n % 256)) } });
+/** A point on P-256 a browser's key could be: the curve's generator, uncompressed. */
+const POINT = toBase64Url(Uint8Array.from('046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'.match(/../g)!.map((byte) => parseInt(byte, 16))));
+/** 65 bytes that are no point on the curve. */
+const OFF_CURVE = toBase64Url(Uint8Array.from([4, ...new Uint8Array(64).fill(7)]));
+
+const subscription = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: POINT, auth: toBase64Url(new Uint8Array(16).fill(n % 256)) } });
 
 describe('the notification when a public tournament opens', () => {
-  it('takes only a well-formed subscription over https', () => {
-    expect(checkSubscription(subscription(1))).toEqual(subscription(1));
-    expect(checkSubscription({ ...subscription(1), endpoint: 'http://fcm.googleapis.com/x' })).toBeNull();
+  it('takes only a well-formed subscription over https', async () => {
+    expect(await checkSubscription(subscription(1))).toEqual(subscription(1));
+    expect(await checkSubscription({ ...subscription(1), endpoint: 'http://fcm.googleapis.com/x' })).toBeNull();
     // only the browsers' push services: the function never posts to an address someone else names
-    expect(checkSubscription({ ...subscription(1), endpoint: 'https://push.example.net/x' })).toBeNull();
-    expect(checkSubscription({ ...subscription(1), endpoint: 'https://fcm.googleapis.com.example.net/x' })).toBeNull();
-    for (const endpoint of ['https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-par02p.notify.windows.com/w/?token=x']) expect(checkSubscription({ ...subscription(1), endpoint })?.endpoint).toBe(endpoint);
-    expect(checkSubscription({ ...subscription(1), keys: { p256dh: 'abc', auth: 'abc' } })).toBeNull();
-    expect(checkSubscription('nonsense')).toBeNull();
+    expect(await checkSubscription({ ...subscription(1), endpoint: 'https://push.example.net/x' })).toBeNull();
+    expect(await checkSubscription({ ...subscription(1), endpoint: 'https://fcm.googleapis.com.example.net/x' })).toBeNull();
+    for (const endpoint of ['https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-par02p.notify.windows.com/w/?token=x']) expect((await checkSubscription({ ...subscription(1), endpoint }))?.endpoint).toBe(endpoint);
+    expect(await checkSubscription({ ...subscription(1), keys: { p256dh: 'abc', auth: 'abc' } })).toBeNull();
+    expect(await checkSubscription('nonsense')).toBeNull();
+  });
+
+  it('refuses a key that is no point on P-256: nothing could be encrypted for it, and it would only hold a place', async () => {
+    const { store, subs, days } = memoryStore();
+    expect(fromBase64Url(OFF_CURVE)).toHaveLength(65);
+    expect(await checkSubscription({ ...subscription(1), keys: { ...subscription(1).keys, p256dh: OFF_CURVE } })).toBeNull();
+    expect((await handle(store, { subscribe: { ...subscription(1), keys: { ...subscription(1).keys, p256dh: OFF_CURVE } }, locale: 'en' }, 0)).status).toBe(400);
+    expect(subs.size).toBe(0);
+    expect(days.size).toBe(0);
   });
 
   it('keeps and forgets a subscription, in the language the Host chose', async () => {
@@ -190,6 +204,10 @@ describe('the notification when a public tournament opens', () => {
   it('keeps a source as a keyed hash of its network that changes every day', async () => {
     const a = await sourceOf('203.0.113.7', 'secret', '2026-11-10');
     expect(a).toMatch(/^[0-9a-f]{24}$/);
+    // keyed by a key derived from the secret, never by the secret (the VAPID private key) itself
+    const plain = await crypto.subtle.importKey('raw', new TextEncoder().encode('secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const withSecret = new Uint8Array(await crypto.subtle.sign('HMAC', plain, new TextEncoder().encode('2026-11-10 203.0.113.7')));
+    expect(a).not.toBe([...withSecret.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join(''));
     expect(await sourceOf('203.0.113.7', 'other', '2026-11-10')).not.toBe(a);
     expect(await sourceOf('203.0.113.7', 'secret', '2026-11-11')).not.toBe(a);
     expect(await sourceOf('203.0.113.8', 'secret', '2026-11-10')).not.toBe(a);
@@ -216,6 +234,57 @@ describe('the notification when a public tournament opens', () => {
     expect(pushText('en', 3).title).toBe('3 public tournaments are open');
     expect(pushText('de', 2).title).toContain('2');
     expect(pushText('fr', 1).url).toBe('/#tournaments');
+  });
+
+  it('forgets a subscription nothing can be encrypted for, or that the push service refuses for good, and keeps one refused for now', async () => {
+    const { store, subs } = memoryStore();
+    const keys = await freshKeys();
+    const target = (name: string, p256dh = toBase64Url(keys.publicKey)) => ({ endpoint: `https://push.example.net/send/${name}`, keys: { p256dh, auth: toBase64Url(new Uint8Array(16).fill(7)) }, locale: 'en' as Locale, id: 0 });
+    const answers: Record<string, number> = { bad: 400, forbidden: 403, later: 429, broken: 500, token: 401, long: 413, fine: 201 };
+    const targets = [target('off-curve', OFF_CURVE), ...Object.keys(answers).map((name) => target(name))];
+    for (const kept of targets) subs.set(kept.endpoint, kept);
+    const sent: string[] = [];
+    await sendAll(store, targets, 1, { keys: await freshKeys(), subject: 'https://solartournament.games' }, 1000, async (url: string | URL | Request) => {
+      sent.push(String(url));
+      return new Response(null, { status: answers[String(url).split('/').pop()!] });
+    });
+    // the key off the curve never reaches the push service
+    expect(sent).not.toContain(target('off-curve').endpoint);
+    expect([...subs.keys()].map((endpoint) => endpoint.split('/').pop()).sort()).toEqual(['broken', 'fine', 'later', 'long', 'token']);
+    expect([400, 403, 404, 410].every(refusedForGood)).toBe(true);
+    expect([200, 201, 401, 413, 429, 500, 503].some(refusedForGood)).toBe(false);
+  });
+});
+
+describe('the body of a POST to /push', () => {
+  /** The VAPID keys of a set-up function, with a database it never reaches here. */
+  async function env() {
+    const keys = await freshKeys();
+    return { PUSH_DB: {} as never, VAPID_PUBLIC_KEY: toBase64Url(keys.publicKey), VAPID_PRIVATE_KEY: toBase64Url(keys.privateKey) };
+  }
+
+  it('is read whole only up to MAX_BODY bytes, whether it says its length or not', async () => {
+    const small = JSON.stringify({ subscribe: subscription(1) });
+    expect(new TextEncoder().encode(small).length).toBeLessThan(MAX_BODY);
+    expect(await bodyText(new Request('https://solartournament.games/push', { method: 'POST', body: small }), MAX_BODY)).toBe(small);
+    const big = 'x'.repeat(MAX_BODY + 1);
+    expect(await bodyText(new Request('https://solartournament.games/push', { method: 'POST', body: big }), MAX_BODY)).toBeNull();
+    // a stream that never says its length is dropped the moment it passes the limit
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        controller.enqueue(new Uint8Array(1024));
+      },
+    });
+    expect(await bodyText(new Request('https://solartournament.games/push', { method: 'POST', body: endless, duplex: 'half' } as RequestInit), MAX_BODY)).toBeNull();
+    expect(pulled).toBeLessThan(10);
+  });
+
+  it('is refused with 413 when longer, before it is parsed', async () => {
+    const big = JSON.stringify({ subscribe: subscription(1), pad: 'x'.repeat(MAX_BODY) });
+    const answer = await onRequestPost({ env: await env(), request: new Request('https://solartournament.games/push', { method: 'POST', body: big }), waitUntil: () => {} });
+    expect(answer.status).toBe(413);
   });
 });
 

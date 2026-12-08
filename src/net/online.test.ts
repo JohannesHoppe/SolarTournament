@@ -108,3 +108,48 @@ describe('the round state of another browser', () => {
     expect(rounds).toEqual([round]);
   });
 });
+
+describe('the vote that casts a cheater out', () => {
+  /** This browser ('me') among the peers given, all seated; the silent ones sent nothing of late. What it casts out and announces. */
+  function room(peers: string[], silent: Set<string>) {
+    const castOut: string[] = [];
+    const announced: string[] = [];
+    const { session } = online([remoteShip('p:vic', 'vic'), remoteShip('p:c', 'c')], { announceCheater: (name) => void announced.push(name) });
+    Object.assign(session, {
+      selfId: 'me',
+      peers,
+      seated: () => true,
+      isSilent: (peer: string) => silent.has(peer),
+      castOut: (peer: string) => void castOut.push(peer),
+    });
+    return { session, castOut, announced };
+  }
+
+  it('gives seated peers that went silent no say: two of them never cast out a live Host among live Hosts', () => {
+    const { session, castOut, announced } = room(['vic', 'h1', 'h2', 's1', 's2'], new Set(['s1', 's2']));
+    session.onCheat('p:vic', 's1');
+    session.onCheat('p:vic', 's2');
+    expect(castOut).toEqual([]);
+    expect(announced).toEqual([]);
+  });
+
+  it('never adds up peers that accuse while they send and fall silent in turn', () => {
+    const silent = new Set<string>();
+    const { session, castOut } = room(['vic', 'h1', 'h2', 'h3', 'x1', 'x2', 'x3'], silent);
+    for (const sybil of ['x1', 'x2', 'x3']) {
+      session.onCheat('p:vic', sybil);
+      silent.add(sybil);
+    }
+    expect(castOut).toEqual([]);
+  });
+
+  it('casts a real cheater out on the word of a majority of the live Hosts', () => {
+    const { session, castOut, announced } = room(['c', 'h1', 'h2', 'h3', 's1'], new Set(['s1']));
+    session.onCheat('p:c', 'h1');
+    session.onCheat('p:c', 'h2');
+    expect(castOut).toEqual([]);
+    session.onCheat('p:c', 'h3');
+    expect(castOut).toEqual(['c']);
+    expect(announced).toEqual(['c']);
+  });
+});
