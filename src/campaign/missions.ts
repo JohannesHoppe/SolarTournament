@@ -2191,8 +2191,10 @@ const HAZE_PLACES: readonly ArenaId[] = ['titan'];
  * (Sulfur Pike) with their escorts: at the tier's own a Host of middling skill won 1 of 4 seeds at
  * Europa, none of 3 at Io and 2 of 7 at Callisto; Phobos at 0.2 and 0.2 4 of 9, at 0.2 and 0.1 3 of
  * 8; Europa at 0.4 and 0.35 2 of 7. As eased: 6 of 6 at Phobos, 6 of 8 at Callisto, 6 of 9 at Europa.
+ * The third face at the Lantern (Glow), in a field with nothing to hide behind: at the tier's own
+ * 1 of 4 seeds won (1 of 6 on more), at 0.45 and 0.35 5 of 6.
  */
-const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: number } | null)[]>> = { phobos: [{ target: 0.1, skill: 0.1 }], callisto: [{ target: 0.3, skill: 0.2 }], europa: [{ target: 0.35, skill: 0.2 }], io: [{ target: 0.4, skill: 0.35 }] };
+const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: number } | null)[]>> = { phobos: [{ target: 0.1, skill: 0.1 }], callisto: [{ target: 0.3, skill: 0.2 }], europa: [{ target: 0.35, skill: 0.2 }], io: [{ target: 0.4, skill: 0.35 }], lantern: [null, null, { target: 0.45, skill: 0.35 }] };
 function wanted(arena: ArenaId, name: string, tier: number): Drill {
   const { target, skill } = FACES_EASED[arena]?.[tier] ?? BOUNTY_TIERS[tier];
   const escorts = BOUNTY_TIERS[tier].escorts - (HAZE_PLACES.includes(arena) ? 1 : 0);
