@@ -4,7 +4,8 @@
  * - the link to the source code points at the very commit the site is built from, as the AGPL's
  *   § 13 asks of a game played over the network (the Corresponding Source of the version a player
  *   meets, not whatever the repository holds later);
- * - beside the license's name, the link to the credits on the about page, where the maps, the
+ * - the license's name links the license's text at that commit;
+ * - beside it, the link to the credits on the about page, where the maps, the
  *   photograph, the stars, the font, the figures, the sounds and the voices are credited as their
  *   licenses and terms ask, and the third-party notices of the code are linked.
  */
@@ -48,6 +49,8 @@ export function licensedPage(html: string, page: string, commit: string): string
   if (parts.length !== 2) throw new Error(`${page}: expected "${LICENSE_MARK.trim()}" once in its foot, found it ${parts.length - 1} times`);
   const href = page === '404' ? '/about#credits' : 'about.html#credits';
   const target = page === 'index' ? ' target="_blank"' : '';
-  const credits = `${LICENSE_MARK} · <a href="${href}"${target} data-i18n>Credits</a>`;
+  // the license's name links its text, the version the source code carries at that commit
+  const license = ` · <a href="${REPOSITORY}/blob/${commit}/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>`;
+  const credits = `${license} · <a href="${href}"${target} data-i18n>Credits</a>`;
   return parts.join(credits).replaceAll(`href="${REPOSITORY}"`, `href="${sourceAt(commit)}"`);
 }

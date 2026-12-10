@@ -21,17 +21,42 @@
  * Every mathematical function beyond `+ - * /` and `Math.sqrt` in the game comes from here, never
  * from `Math` (the unit test `src/detmath.guard.test.ts` holds the code to it).
  *
- * The algorithms and constants are those of fdlibm, as the musl C library keeps them: argument
- * reduction (Cody and Waite's three-part π/2 and ln 2) and minimax polynomials on the reduced
- * range. Their notices follow as a legal comment (opened by a slash, a star and an exclamation
- * mark), which the build keeps in the JavaScript that holds this code (vite.config.ts), as both
- * licenses ask of every copy.
+ * The algorithms and constants are those of fdlibm, as FreeBSD's msun and the musl C library keep
+ * them (exp, log, log2 and pow in fdlibm's classic form, as FreeBSD keeps them, not the tables musl
+ * took from Arm later): argument reduction (Cody and Waite's three-part π/2 and ln 2) and minimax
+ * polynomials on the reduced range. Their notices follow word for word, each as the source files
+ * carry it, as a legal comment (opened by a slash, a star and an exclamation mark), which the build
+ * keeps in the JavaScript that holds this code (vite.config.ts), as both licenses ask of every copy.
  */
 
 /*!
- * fdlibm: Copyright (C) 1993, 2004 by Sun Microsystems, Inc. All rights reserved. Developed at
- * SunSoft, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute this
- * software is freely granted, provided that this notice is preserved.
+ * fdlibm, as FreeBSD's msun (lib/msun/src) and musl (src/math) keep it. Each of its files carries
+ * one of these three notices:
+ *
+ * (s_sin.c, s_cos.c, s_tan.c, s_atan.c, s_cbrt.c, s_expm1.c, s_log1p.c)
+ * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+ *
+ * Developed at SunPro, a Sun Microsystems, Inc. business.
+ * Permission to use, copy, modify, and distribute this
+ * software is freely granted, provided that this notice
+ * is preserved.
+ *
+ * (k_sin.c, k_cos.c, e_rem_pio2.c, k_rem_pio2.c, e_asin.c, e_acos.c, e_atan2.c, e_log.c, e_log2.c, e_log10.c)
+ * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+ *
+ * Developed at SunSoft, a Sun Microsystems, Inc. business.
+ * Permission to use, copy, modify, and distribute this
+ * software is freely granted, provided that this notice
+ * is preserved.
+ *
+ * (e_exp.c, e_pow.c, k_tan.c)
+ * Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.
+ *
+ * Permission to use, copy, modify, and distribute this
+ * software is freely granted, provided that this notice
+ * is preserved.
+ *
+ * s_cbrt.c and e_rem_pio2.c: optimized by Bruce D. Evans.
  *
  * musl: Copyright © 2005-2020 Rich Felker, et al. Permission is hereby granted, free of charge, to
  * any person obtaining a copy of this software and associated documentation files (the
