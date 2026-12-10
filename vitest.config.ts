@@ -17,7 +17,15 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'functions/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/test/**'],
+      exclude: [
+        'src/**/*.test.ts',
+        'src/test/**',
+        // a worker's entry: it only hands a Worker's messages to the job it runs (runJob, bakeSkyPart,
+        // the relief bakes), which the tests run themselves; Node has no worker scope to post from
+        'src/world/fracture.worker.ts',
+        'src/world/milkyway.worker.ts',
+        'src/world/relief.worker.ts',
+      ],
       reporter: ['text-summary', 'json-summary'],
       reportsDirectory: 'test-results/coverage',
       // Each folder's floor (%), measured 2026-12-08 and set half a point under it: a bot decides
