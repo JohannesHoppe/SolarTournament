@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { blowDamage, feltBlow, impactDamage, ram, ramDamage, RAM_SAFE } from './impact';
+import { blowDamage, feltBlow, impactDamage, meetPairs, ram, ramDamage, RAM_SAFE } from './impact';
 import { IMMOVABLE, MASS } from '../world/bodies';
 
 /** m/s in units/s (1 unit = 5 cm). */
@@ -10,6 +10,24 @@ const ms = (speed: number) => speed * 20;
 const ship = (velocity: THREE.Vector3) => ({ position: new THREE.Vector3(), velocity, mass: MASS.ship });
 
 describe('two ships meeting', () => {
+  it('meets each pair once, only where this browser runs a ship, and never with a ship a meeting destroyed', () => {
+    type Pilot = { name: string; alive: boolean; owner: string | null };
+    const pilots: Pilot[] = [
+      { name: 'a', alive: true, owner: null },
+      { name: 'b', alive: true, owner: null },
+      { name: 'c', alive: true, owner: 'peer' },
+      { name: 'd', alive: false, owner: null },
+      { name: 'e', alive: true, owner: 'peer' },
+    ];
+    const met: string[] = [];
+    meetPairs(pilots, (x, y) => {
+      met.push(x.name + y.name);
+      // a dies ramming b: it rams c and e no more
+      if (x.name === 'a' && y.name === 'b') x.alive = false;
+    });
+    expect(met).toEqual(['ab', 'bc', 'be']);
+  });
+
   it('only bump below 15 m/s: no damage wherever they meet', () => {
     for (const zone of ['nose', 'flank', 'drive'] as const) expect(ramDamage(RAM_SAFE, zone).hull).toBe(0);
     expect(ramDamage(ms(10), 'drive')).toEqual({ hull: 0, drive: 0, thrusters: 0 });

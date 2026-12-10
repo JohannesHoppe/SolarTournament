@@ -100,7 +100,7 @@ import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/a
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
 import { bendRadius, RacingLine } from './racingline';
-import { bounceOff, bump, feltBlow, impactDamage, ram, ramImpulse, RAM_SAFE, SAFE_IMPACT, strikeJunk } from '../ship/impact';
+import { bounceOff, bump, feltBlow, impactDamage, meetPairs, ram, ramImpulse, RAM_SAFE, SAFE_IMPACT, strikeJunk } from '../ship/impact';
 import { shoveSpin } from '../ship/blow';
 import { blastOn, CHARGE_BLAST, CHARGE_FUSE, Charges } from './charges';
 import { blastBreaks, blastClock, blastEnergy, blastTime } from './blasts';
@@ -9534,44 +9534,45 @@ export class Game implements OnlineGame {
    * neither ship is hurt twice; a ship a ram destroys counts as killed by the other.
    */
   private collideShips(now: number) {
-    const ships = this.ships;
-    for (let i = 0; i < ships.length; i++) {
-      const a = ships[i];
-      if (!a.alive) continue;
-      for (let j = i + 1; j < ships.length; j++) {
-        const b = ships[j];
-        if (!b.alive || (a.owner !== null && b.owner !== null)) continue;
-        ramApart.subVectors(b.flight.position, a.flight.position);
-        const distance = ramApart.length();
-        const reach = a.radius + b.radius;
-        if (distance >= reach) continue;
-        if (distance > 1e-6) ramApart.divideScalar(distance);
-        else ramApart.set(0, 1, 0);
-        const ownA = a.owner === null;
-        const ownB = b.owner === null;
-        // out of each other, each owner its own half
-        const overlap = (reach - distance) / 2;
-        if (ownA) a.flight.position.addScaledVector(ramApart, -overlap);
-        if (ownB) b.flight.position.addScaledVector(ramApart, overlap);
-        const closing = ram(a.body, b.body, ramApart, ownA, ownB);
-        if (closing <= 0) continue;
-        if (ownA) a.syncTransform();
-        if (ownB) b.syncTransform();
-        ramPoint.copy(a.flight.position).addScaledVector(ramApart, a.radius);
-        if (a.isLocal || b.isLocal) this.sound.play('explosion', { volume: Math.min(1.4, closing / 800), rate: closing < RAM_SAFE ? 2.4 : 1.6 });
-        const hullA = a.hull;
-        const hullB = b.hull;
-        if (closing >= SHOVE_SPEED) {
-          if (closing >= RAM_SAFE) this.effects.sparks(ramPoint, SCRAPE_COLOR, 60 + closing * 0.08);
-          // each struck from the other's side: b along the way from a, a along the way back
-          if (ownB) this.shoved(b, a, ramApart, closing, now);
-          if (ownA) this.shoved(a, b, ramApart.negate(), closing, now);
-        }
-        const outcome = closing < SHOVE_SPEED ? 'bump' : closing < RAM_SAFE ? 'shove' : 'ram';
-        devlog?.add({ kind: 'contact', t: now, a: a.name, b: b.name, closing: closing * METERS_PER_UNIT, impulse: ramImpulse(closing) * METERS_PER_UNIT, outcome, hullA: hullA - a.hull, hullB: hullB - b.hull });
-      }
-    }
+    this.ramNow = now;
+    meetPairs(this.ships, this.meetShips);
   }
+
+  /** The field time of collideShips' pass, for meetShips (a method kept bound, no closure a frame). */
+  private ramNow = 0;
+
+  /** Two ships of collideShips' pass (see meetPairs) that may touch. */
+  private readonly meetShips = (a: Ship, b: Ship) => {
+    const now = this.ramNow;
+    ramApart.subVectors(b.flight.position, a.flight.position);
+    const distance = ramApart.length();
+    const reach = a.radius + b.radius;
+    if (distance >= reach) return;
+    if (distance > 1e-6) ramApart.divideScalar(distance);
+    else ramApart.set(0, 1, 0);
+    const ownA = a.owner === null;
+    const ownB = b.owner === null;
+    // out of each other, each owner its own half
+    const overlap = (reach - distance) / 2;
+    if (ownA) a.flight.position.addScaledVector(ramApart, -overlap);
+    if (ownB) b.flight.position.addScaledVector(ramApart, overlap);
+    const closing = ram(a.body, b.body, ramApart, ownA, ownB);
+    if (closing <= 0) return;
+    if (ownA) a.syncTransform();
+    if (ownB) b.syncTransform();
+    ramPoint.copy(a.flight.position).addScaledVector(ramApart, a.radius);
+    if (a.isLocal || b.isLocal) this.sound.play('explosion', { volume: Math.min(1.4, closing / 800), rate: closing < RAM_SAFE ? 2.4 : 1.6 });
+    const hullA = a.hull;
+    const hullB = b.hull;
+    if (closing >= SHOVE_SPEED) {
+      if (closing >= RAM_SAFE) this.effects.sparks(ramPoint, SCRAPE_COLOR, 60 + closing * 0.08);
+      // each struck from the other's side: b along the way from a, a along the way back
+      if (ownB) this.shoved(b, a, ramApart, closing, now);
+      if (ownA) this.shoved(a, b, ramApart.negate(), closing, now);
+    }
+    const outcome = closing < SHOVE_SPEED ? 'bump' : closing < RAM_SAFE ? 'shove' : 'ram';
+    devlog?.add({ kind: 'contact', t: now, a: a.name, b: b.name, closing: closing * METERS_PER_UNIT, impulse: ramImpulse(closing) * METERS_PER_UNIT, outcome, hullA: hullA - a.hull, hullB: hullB - b.hull });
+  };
 
   /**
    * A ship this browser runs was struck by `by`, shoved along `direction` at `closing` (units/s):
