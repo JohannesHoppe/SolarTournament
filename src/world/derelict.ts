@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hazeUniforms } from '../view/haze';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { ARENAS, sternAt } from './arenas';
@@ -388,6 +389,7 @@ export class Derelict {
     });
     // the clothes take the instance's color, the bare skin, the hair and the suits keep their own; the frost over all of it
     material.onBeforeCompile = (shader) => {
+      hazeUniforms(shader, material);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth;').replace('#include <color_vertex>', DEAD_COLOR);
       frostShader(shader);
     };
