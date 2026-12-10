@@ -441,6 +441,7 @@ export const COMPUTER = {
   airHot: 'It is getting hot down there, sweetheart. Slow down, or climb before you boil over.',
   airBurn: 'We are burning up! Climb, darling!',
   clog: 'The clouds are clogging our radiators, sweetheart. Get out of them before the reactor cooks us.',
+  finFast: 'Too fast for one fin in this air, sweetheart. Ease off, or the nose gets away from us.',
   wellTight: 'Now it gets really tight! Full burn, now!',
   wellOverdrive: 'Overdrive, now!',
   wellLost: 'I am sorry, love.',

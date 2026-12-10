@@ -765,6 +765,12 @@ Then the job board again. Her offers on the plate (built):
 
 **NICOLE**: My logs are blank, Host. Two hours of them. Two hours I do not have, and a clone I cannot find.
 
+### One fin in the air (built)
+
+As long as the hull lacks its left fin, the air drags its nose round towards the fin it keeps, by its density and the speed squared. In any air, Jupiter's and Titan's above all, the flight computer reckons the fastest its thrusters hold the nose with half of them left to steer (with the scrap's thrusters 61 m/s under Jupiter's deck, 19 m/s by Titan's sea; with Pim's welded ones 72 and 23 m/s), and past it the HUD shows ONE FIN · SAFE with that speed, orange where the nose gets away. In the Circuit's races the racing line glows orange where it dips into the haze faster than that: 300 m under the deck, about 73 m/s with the thrusters rebuilt to stock, 76 m/s with Thrusters I. Nicole says it once each time:
+
+**NICOLE**: Too fast for one fin in this air, sweetheart. Ease off, or the nose gets away from us.
+
 ### Qualifying Heat (chapter 9, built)
 
 **HEDDA**: Titan. Victory Cola's Circuit, now that they own your rounds. Air races over Kraken Mare, down in the haze. Qualifying heat first. Top three, or you're not in.
