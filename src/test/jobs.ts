@@ -728,6 +728,8 @@ export class JobWorld implements SchoolContext {
       // a raider keeps to the place it raids (see Game.updateRound)
       bot.homeAt = raid?.bots.includes(bot) ? raid.rig : null;
       bot.raceSpeed = raceSpeedOf(bot.skills);
+      // the rings of a mission's race still standing, whose housings it steers clear of (see Game.updateRound)
+      bot.rings = this.school.rings;
     }
     if (this.racers?.bots.includes(bot)) this.raceRival(bot, this.racers);
     const ships = sawing ? this.ships.filter((other) => other === ship || other.flight.position.distanceTo(ship.flight.position) < JUMPER_NOTICE) : this.ships;

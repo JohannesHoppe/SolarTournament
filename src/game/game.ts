@@ -5260,7 +5260,8 @@ export class Game implements OnlineGame {
       if (bot && turn) {
         // a racing bot flies the course until it has finished, then it only fights
         // along the ideal line, bowed around the rock as it lies now
-        bot.rings = this.rings;
+        // a race's gates, the bases of Capture the Flag, or the rings of a mission's race still standing
+        bot.rings = this.rings.length || !this.school ? this.rings : this.school.rings;
         const aim = this.course && ship.finish < 0 ? this.aimGate(ship, this.course) : -1;
         bot.through = this.course && aim >= 0 ? this.rings[this.course.ringIndex(aim, ship.ways)] : null;
         bot.waypoint = this.course && aim >= 0 ? this.approach(this.course, ship, this.course.lineOf(ship.ways).target(ship.flight.position, aim, ship.flight.velocity.length(), this.field, this.botPoint(bot))) : null;

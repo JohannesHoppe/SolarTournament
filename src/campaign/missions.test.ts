@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { evenSkills, RACE_SPEED, raceSpeedOf } from '../ship/bots';
 import { RacingLine } from '../game/racingline';
-import { type Attempt, clearOfRock, judge, type Markers, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
+import { type Attempt, clearOfRock, FlightSchool, judge, type Markers, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
 import { CAMPAIGN, RASK } from '../music/lines';
 import { raySphere } from '../world/asteroids';
 import { arenaById } from '../world/arenas';
@@ -223,6 +223,86 @@ describe('the races of the campaign', () => {
 
   it('the Stickney Grand on Phobos is flown by a middling bot: three laps through every ring, down into the crater and out, nothing missed, without a crash', () => {
     expectRaced('phobos', GRAND_COURSE, GRAND_LAPS, RING_RADIUS, GRAND_SECONDS, GRAND_START.at);
+  });
+
+  describe('a race’s marks as the game flies them', () => {
+    /**
+     * A mission's race drill flown by the flight school, a Host crossing each mark's plane in its
+     * middle, `laps` laps of `count` marks; `visit` sees the school after each crossing, with the
+     * lap it was in.
+     */
+    function flyMarks(id: string, count: number, laps: number, visit: (school: FlightSchool, lap: number) => void) {
+      const mission = MISSIONS.find((m) => m.id === id)!;
+      const drill = mission.drills.find((d) => d.music === 'fight')!;
+      const position = new THREE.Vector3(0, 0, 0);
+      const ctx = {
+        me: { alive: true, flight: { position, velocity: new THREE.Vector3(), angularVelocity: new THREE.Vector3(), forward: (out = new THREE.Vector3()) => out.set(0, 0, -1) } },
+        field: { overlap: () => null },
+        now: 0,
+        dt: 0.1,
+        speaking: false,
+        autopilot: true,
+        racersFinished: 0,
+        say: () => true,
+        setAutopilot: () => {},
+        linkStatic: () => {},
+        spawnRacers: () => {},
+        removeRacers: () => {},
+        removeDrone: () => {},
+        clearWreckage: () => {},
+      } as unknown as SchoolContext;
+      const school = new FlightSchool(null, 0, { name: id, drills: [drill] });
+      // the instruction said, then the drill's marks laid
+      for (let step = 0; step < 5; step++) school.update(ctx);
+      const marks = new Set<string>();
+      for (let k = 0; k < count * laps; k++) {
+        const mark = school.nextRing!.clone();
+        const facing = school.nextNormal!.clone();
+        marks.add(mark.toArray().join());
+        position.copy(mark).addScaledVector(facing, -50);
+        school.update(ctx);
+        position.copy(mark).addScaledVector(facing, 50);
+        school.update(ctx);
+        visit(school, Math.floor(k / count));
+      }
+      // every mark of the course in turn, lap after lap
+      expect(marks.size).toBe(count);
+    }
+
+    it('keeps every ring of a race solid and marked on the HUD lap after lap, the ones passed too', () => {
+      const lapsSeen = new Set<number>();
+      flyMarks('stickneyGrand', GRAND_COURSE.length, GRAND_LAPS, (school, lap) => {
+        lapsSeen.add(lap);
+        expect(school.nextRing, `lap ${lap}`).not.toBeNull();
+        expect(school.nextNormal, `lap ${lap}`).not.toBeNull();
+        expect(school.ringAfter, `lap ${lap}`).not.toBeNull();
+        let rings = 0;
+        school.eachRing(() => rings++);
+        expect(rings, `lap ${lap}`).toBe(GRAND_COURSE.length);
+        expect(school.rings.length, `lap ${lap}`).toBe(GRAND_COURSE.length);
+        // a ship at the rim of a ring passed long ago strikes its housings
+        const passed = school.rings[0];
+        const normal = new THREE.Vector3();
+        const across = new THREE.Vector3(-passed.facing.z, 0, passed.facing.x).normalize();
+        expect(school.touchesRing(passed.center.clone().addScaledVector(across, RING_RADIUS + 60), SHIP_RADIUS, normal), `lap ${lap}`).toBe(true);
+      });
+      expect(lapsSeen.size).toBe(GRAND_LAPS);
+    });
+
+    it('lays the Flux Tube Race’s marks as pairs of buoys with nothing solid between or around them', () => {
+      const normal = new THREE.Vector3();
+      flyMarks('fluxTubeRace', FLUX_COURSE.length, FLUX_LAPS, (school) => {
+        const mark = school.nextRing!;
+        const facing = school.nextNormal!;
+        // just outside the opening's rim, where a ring's housing would stand
+        const across = new THREE.Vector3(-facing.z, 0, facing.x).normalize();
+        expect(school.touchesRing(mark.clone().addScaledVector(across, RING_RADIUS + 60), SHIP_RADIUS, normal)).toBe(false);
+        let rings = 0;
+        school.eachRing(() => rings++);
+        expect(rings).toBe(0);
+        expect(school.rings.length).toBe(0);
+      });
+    });
   });
 });
 

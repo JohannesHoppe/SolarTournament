@@ -38,51 +38,68 @@ const JOB_TIMEOUT = 600_000;
  * reachable), so a job won seed after seed costs three flights, a close one up to five.
  */
 export const SEEDS = Math.max(1, Number(process.env.SEEDS ?? 5));
-/** A close job whose verdict flips between runs gets more seeds here (its id: how many), never an exemption. */
-const SEEDS_OF: Readonly<Record<string, number>> = {};
+/**
+ * A close job whose verdict flips between runs gets more seeds here (its id: how many), never an
+ * exemption: those won by only 3 of 4 or 3 of 5 seeds when measured, and won again on seven.
+ */
+const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
+  ['ambush:eris', 'ambush:lantern', 'hollowJack', 'bounty:callisto:1', 'bounty:enceladus:2', 'bounty:enceladus:3', 'bounty:ganymede:2', 'bounty:granary:3', 'bounty:iapetus:1', 'bounty:io:2', 'bounty:lantern:2', 'bounty:pluto:3', 'bounty:triton:3'].map((id) => [id, 7]),
+);
 
 /**
- * The jobs a middling bot does not win as they are built, each with what the runs measured. They
- * are flown all the same, and checked for what any job must be (no clone printed in rock, no
- * attempt failing before a Host can act); their verdict is for the designer, not for a bot. Most
- * are fights of one against several: two raiders press it at once (see bots, pressOn), and a
- * middling bot loses to two pressing it, ambushers of 0.45, 0.35 and 0.25 alike, mostly to shots
- * into its drive and reactor from the one behind it. A job won on most seeds is judged like any
- * other, however close (see SEEDS); one lost on most is listed with its share (`lostMostly`).
+ * The jobs a middling bot does not win as they are built, each with what the runs measured
+ * (`STRICT=1 SEEDS=5`, flying stopped once the verdict was certain). They are flown all the same,
+ * and checked for what any job must be (no clone printed in rock, no attempt failing before a
+ * Host can act); their verdict is for the designer, not for a bot. Most are fights of one against
+ * several: two raiders press it at once (see bots, pressOn), and a middling bot loses to two
+ * pressing it, mostly to shots into its drive and reactor from the one behind it. A job won on
+ * most seeds is judged like any other, however close (see SEEDS).
  */
 /** A job a middling bot loses on most seeds (see SEEDS), with what it was measured to win. */
-const lostMostly = (why: string, won: number, flown: number) => `${why}: lost by chance on most seeds, ${won} of ${flown} won when measured`;
+const lostMostly = (why: string, won: number, flown: number) => `${why}: ${won} of ${flown} seeds won when measured`;
 const RACE = 'the rivals shoot the leader’s drive and send torpedoes, and a death starts the race over (the balance runs allow a middling bot three deaths a race)';
+const GANG = 'the face and its escorts, two pressing at once';
+/** The ambushes lost, with the seeds won of those flown. */
+const AMBUSHES_LOST: Readonly<Record<string, [number, number]>> = { rheasilvia: [0, 3], occator: [0, 3], phobos: [0, 3], callisto: [2, 5], europa: [0, 3], io: [3, 9], ganymede: [0, 3], titan: [0, 3], enceladus: [2, 5], iapetus: [2, 5], triton: [1, 4], granary: [2, 5] };
+/** The bounties lost, with why and the seeds won of those flown; a tier is flown with the hull a Host has when it comes up at the earliest (see campaignFor). */
+const BOUNTIES_LOST: Readonly<Record<string, [string, number, number]>> = {
+  'bounty:rheasilvia:1': ['the face (0.45) and an escort with the cutter (400 m)', 0, 3],
+  'bounty:rheasilvia:2': ['the face (0.5) and two escorts with the cutter (400 m)', 0, 3],
+  'bounty:rheasilvia:3': ['the face (0.55) with the hook and three escorts with the cutter (400 m)', 0, 3],
+  'bounty:occator:1': [GANG, 1, 4],
+  'bounty:occator:2': [GANG, 0, 3],
+  'bounty:occator:3': [GANG, 0, 3],
+  'bounty:phobos:2': [`${GANG}, the hull of chapter 4`, 0, 3],
+  'bounty:phobos:3': [`${GANG}, the hull of chapter 4`, 2, 5],
+  'bounty:callisto:2': [`${GANG}, the hull of chapter 5`, 3, 9],
+  'bounty:callisto:3': [`${GANG}, the hull of chapter 5`, 5, 11],
+  'bounty:europa:2': [`${GANG}, the hull of chapter 6`, 3, 9],
+  'bounty:europa:3': [GANG, 0, 3],
+  'bounty:io:3': [GANG, 0, 3],
+  'bounty:ganymede:3': [GANG, 2, 5],
+  'bounty:titan:3': ['the face and its escorts in Titan’s haze', 0, 3],
+  'bounty:iapetus:3': [GANG, 1, 4],
+};
 export const OUTMATCHED: Readonly<Record<string, string>> = {
-  // the ambushes at the Lantern and the Ballroom are won on most seeds (3 of 4, 3 of 5) and judged
-  ...Object.fromEntries(MISSIONS.filter((m) => m.ambush && m.id !== 'ambush:lantern' && m.id !== 'ambush:ballroom').map((m) => [m.id, 'three bandits of 0.45, two pressing at once: lost to the two, mostly to shots into the drive and reactor'])),
-  sawBrothers: 'three brothers at once with the cutter (400 m); the rig falls 10 s after they start sawing, the flight there from the place’s start takes 17 s at 125 m/s',
-  feedersComet: 'three guns sink Scout One (her drive turned to the Host and open to the guns on that side, and their torpedoes) within 1 to 5 s of the attempt, even with the Host beside her, so some attempts fail before a Host can act (one gun: won)',
-  debtDay: 'four of six collectors at once',
-  oreBarge: 'waves of three scrappers at once round the barge',
-  rungTwo: 'waves of three scavengers at once round the fuel barge',
-  plumeYacht: 'three raiders of 0.65 at once',
-  lastTallymen: 'Ma Tally and three escorts at once',
-  lastLight: 'six pickets at once',
-  theSweep: 'six Navy fighters at once, Spare on the wing',
-  iceRun: 'four of the Loose at once round the convoy',
-  dose: 'three of the Loose at once round the tanker, the dose filling meanwhile',
-  theMemorial: 'four guards at once round the tower while the Host climbs its hatches',
-  hollowJack: 'Hollow Jack (0.7) and three raiders at once',
-  // bounties: the face and its escorts at once, two pressing (the others won seed after seed)
-  ...Object.fromEntries(['bounty:occator:1', 'bounty:iapetus:3'].map((id) => [id, 'the face and its escorts, two pressing at once: lost on every seed measured (0 of 3)'])),
-  'bounty:occator:3': 'the face and its escorts, two pressing at once: lost on most seeds (1 of 4 won when measured)',
-  ...Object.fromEntries(['bounty:europa:3', 'bounty:io:3'].map((id) => [id, lostMostly('the face and its escorts, two pressing at once', 2, 5)])),
-  'bounty:rheasilvia:1': 'the face (0.45) and an escort with the cutter (400 m)',
-  'bounty:rheasilvia:3': lostMostly('the face (0.65) and three escorts with the cutter (400 m)', 2, 5),
-  'bounty:titan:3': lostMostly('the face (0.65) and three escorts in Titan’s haze', 2, 5),
-  // a race against armed rivals: they shoot the drive of whoever leads and send torpedoes, and a death starts the race over
-  ...Object.fromEntries(['peakRun', 'stickneyGrand', 'fluxTubeRace'].map((id) => [id, RACE])),
-  qualifyingHeat: `${RACE}; half of each lap in Titan’s haze, where a hull short of a fin barely holds its course`,
-  circuitFinal: `${RACE}; as the Qualifying Heat, and only first home counts`,
-  cloudLine: `${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin barely holds its course`,
-  methaneEcho: 'the echo lies 1.6 km under Titan’s deck, where a hull short of a fin loses its course: lost on every seed measured (0 of 3)',
-  dockingLane: 'six hulls to shoot with the cutter (400 m) before they strike Patience',
+  ...Object.fromEntries(Object.entries(AMBUSHES_LOST).map(([place, [won, flown]]) => [`ambush:${place}`, lostMostly('three bandits of 0.2, two pressing at once: lost to the two, mostly to shots into the drive and reactor', won, flown)])),
+  ...Object.fromEntries(Object.entries(BOUNTIES_LOST).map(([id, [why, won, flown]]) => [id, lostMostly(why, won, flown)])),
+  sawBrothers: lostMostly('three brothers at once with the cutter (400 m); the rig falls 10 s after they start sawing, the flight there from the place’s start takes 17 s at 125 m/s', 0, 3),
+  feedersComet: lostMostly('three guns sink Scout One (her drive turned to the Host and open to the guns on that side, and their torpedoes) within 1 to 5 s of the attempt, even with the Host beside her, so some attempts fail before a Host can act (one gun: won)', 0, 3),
+  debtDay: lostMostly('four of six collectors at once', 0, 3),
+  oreBarge: lostMostly('waves of three scrappers at once round the barge', 0, 3),
+  rungTwo: lostMostly('waves of three scavengers at once round the fuel barge', 0, 3),
+  plumeYacht: lostMostly('three raiders of 0.65 at once', 0, 3),
+  lastTallymen: lostMostly('Ma Tally and three escorts at once', 0, 3),
+  lastLight: lostMostly('six pickets at once', 0, 3),
+  theSweep: lostMostly('six Navy fighters at once, Spare on the wing', 1, 4),
+  iceRun: lostMostly('four of the Loose at once round the convoy', 0, 3),
+  dose: lostMostly('three of the Loose at once round the tanker, the dose filling meanwhile', 0, 3),
+  theMemorial: lostMostly('four guards at once round the tower while the Host climbs its hatches', 0, 3),
+  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin barely holds its course`, 0, 3),
+  circuitFinal: lostMostly(`${RACE}; as the Qualifying Heat, and only first home counts`, 0, 3),
+  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin barely holds its course`, 0, 3),
+  methaneEcho: lostMostly('the echo lies 1.6 km under Titan’s deck, where a hull short of a fin loses its course', 0, 3),
+  dockingLane: lostMostly('six hulls to shoot with the cutter (400 m) before they strike Patience', 0, 3),
   wallRun: 'the searchlights’ cones: the simulated Host has no way of reading them yet',
   rideComet: 'the simulated Host does not hold on to the comet yet',
 };
@@ -90,11 +107,23 @@ export const OUTMATCHED: Readonly<Record<string, string>> = {
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */
 const QUICK_KNOWN = ['feedersComet'];
 
-/** The campaign as a Host has it when a job comes up: every story job before it done (a side job: every one up to the job that offers it). */
+/**
+ * The campaign as a Host has it when a job comes up at the earliest: every story job before it
+ * done; a side job's chain (a bounty's tier before it, a side trip before its echo) followed down
+ * to the story job that offers the first of it, every story job up to that one done and then the
+ * chain's side jobs before this one, in order.
+ */
 export function campaignFor(mission: Mission): Campaign {
   const campaign = freshCampaign();
-  const until = mission.side ? MISSIONS.findIndex((m) => m.id === mission.side) + 1 : MISSIONS.indexOf(mission);
+  const chain: Mission[] = [];
+  let anchor = mission;
+  while (anchor.side) {
+    anchor = MISSIONS.find((m) => m.id === anchor.side)!;
+    chain.unshift(anchor);
+  }
+  const until = mission.side ? MISSIONS.indexOf(anchor) + 1 : MISSIONS.indexOf(mission);
   for (const before of MISSIONS.slice(0, until)) if (!before.side) complete(campaign, before);
+  for (const before of chain) if (before.side) complete(campaign, before);
   return campaign;
 }
 
