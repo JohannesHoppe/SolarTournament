@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ROOT, tsFiles } from './test/sources';
 
 /**
  * The code computes every mathematical function beyond + - * / and Math.sqrt with src/detmath.ts,
@@ -11,17 +12,12 @@ import { describe, expect, it } from 'vitest';
  * and its server function, their unit tests and the browser tests (`e2e/`, which take detmath by
  * an import in Node and by the dev server's module in the page).
  */
-const ROOT = join(__dirname, '..');
 const SCANNED = ['src', 'tools', 'functions', 'e2e'];
 const SHARED = ['src/world/', 'src/game/', 'src/net/', 'src/ship/', 'src/test/'];
 /** This file, whose examples break its own rules. */
 const SELF = 'src/detmath.guard.test.ts';
 
-function files(path: string): string[] {
-  const full = join(ROOT, path);
-  if (statSync(full).isFile()) return path.endsWith('.ts') && path !== SELF ? [path] : [];
-  return readdirSync(full).flatMap((name) => files(join(path, name)));
-}
+const files = (path: string) => tsFiles(path, SELF);
 
 /** The code without its comments (a `//` after a colon, as in a URL, stays). */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' ')).replace(/(^|[^:\\])\/\/.*$/gm, '$1');

@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ROOT, tsFiles } from './test/sources';
 
 /**
  * Every shader the game builds compiles as GLSL ES 3.00, which three.js hands WebGL 2: a variable,
@@ -9,14 +10,8 @@ import { describe, expect, it } from 'vitest';
  * never shows, without an error in the game's own code. This scans every declaration in the
  * TypeScript of `src/` (the shaders are its strings) for such a name.
  */
-const ROOT = join(__dirname, '..');
 const SELF = 'src/glsl.test.ts';
-
-function files(path: string): string[] {
-  const full = join(ROOT, path);
-  if (statSync(full).isFile()) return path.endsWith('.ts') && path !== SELF ? [path] : [];
-  return readdirSync(full).flatMap((name) => files(join(path, name)));
-}
+const files = (path: string) => tsFiles(path, SELF);
 
 /** GLSL ES 3.00's keywords and the words it reserves for later (its specification, §3.6), that a shader could take for a name. */
 const RESERVED = [
