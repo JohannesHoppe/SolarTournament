@@ -708,8 +708,9 @@ export class Online {
     if (accused !== this.selfId) this.session.castOut(accused);
   }
 
-  /** A peer left: what this browser knows of its ships goes with it, by their ids (whatever ids it named). */
+  /** A peer left: what this browser knows of its ships goes with it, by their ids (whatever ids it named), and the least delay of its states. */
   private forgetShipsOf(peer: string) {
+    this.clock.forget(peer);
     const gone = (id: string) => ownerOf(id) === peer;
     this.plausible.forget(gone);
     this.standings.forget(gone);
