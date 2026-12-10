@@ -113,5 +113,34 @@ export function thirdPartyNotices(root: string, texts = TEXTS): string {
     ...own,
     '\nnpm packages bundled into the site:\n',
     ...packages,
+    `\n${voiceNotice(root)}`,
+  ].join('\n');
+}
+
+/** The package whose eSpeak NG renders the radio's and the announcer's lines (see tools/voice/render.ts). */
+const ESPEAK = '@echogarden/espeak-ng-emscripten';
+
+/**
+ * The voice files' license: eSpeak NG (GPL-3.0-or-later) plays recorded sounds of its own
+ * (phsource/ufric/*.wav, the unvoiced consonants) into everything it speaks, so the files it
+ * renders into carry them and go out under the GPL 3.0 or later; the code of the game stays apart
+ * (an aggregate, GPL § 5). Their source: the lines and the tool in the game's source code, and
+ * eSpeak NG's own, at the version the render used.
+ */
+export function voiceNotice(root: string): string {
+  const dir = join(root, 'node_modules', ESPEAK);
+  const { version } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { version: string };
+  return [
+    RULE,
+    'The voice files (assets/voice/voice-*.mp3 and their .json)',
+    '',
+    `They are rendered when the site is built: the radio's and the announcer's lines by eSpeak NG (${ESPEAK} ${version}, https://github.com/espeak-ng/espeak-ng),`,
+    "Nicole's by Kokoro-82M (Apache-2.0) and Chatterbox Multilingual (MIT). eSpeak NG plays recorded sounds of its own (its phsource/ufric/*.wav) into",
+    'what it speaks, so the voice files are licensed under the GNU General Public License v3.0 or later. Their Corresponding Source is the game\'s',
+    'source code (the lines in src/music/lines.ts and src/i18n, the tool in tools/voice), linked at the foot of every page, and eSpeak NG\'s source',
+    '(https://github.com/espeak-ng/espeak-ng; the build used: https://github.com/echogarden-project/espeak-ng-emscripten).',
+    '',
+    readFileSync(join(dir, 'COPYING'), 'utf8').trim(),
+    '',
   ].join('\n');
 }

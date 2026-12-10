@@ -20,6 +20,9 @@ write('node_modules/alpha/node_modules/gamma/LICENSE.md', 'Copyright (c) Gamma, 
 write('node_modules/@scope/beta/package.json', JSON.stringify({ name: '@scope/beta', version: '2.0.0', license: 'MIT' }));
 write('texts/@scope+beta@2.0.0.txt', 'Copyright (c) Beta, kept beside the tool\n');
 write('node_modules/tool/package.json', JSON.stringify({ name: 'tool', version: '1.0.0', license: 'GPL-3.0' }));
+// the voice tool: never shipped as code, its license stands in the notices for the voice files it renders
+write('node_modules/@echogarden/espeak-ng-emscripten/package.json', JSON.stringify({ name: '@echogarden/espeak-ng-emscripten', version: '9.9.9', license: 'GPL-3.0' }));
+write('node_modules/@echogarden/espeak-ng-emscripten/COPYING', 'GNU GENERAL PUBLIC LICENSE\nVersion 3\n');
 write('src/math.ts', '/**\n * Built after other work (see the notice: a comment opened with /*! below).\n */\n\n/*!\n * Old library: Copyright (C) 1993 Someone. Keep this notice.\n */\nexport const x = 1;\n');
 write('src/math.test.ts', '/*!\n * a test is never shipped\n */\n');
 
@@ -44,7 +47,14 @@ describe('the third-party notices', () => {
     const notices = thirdPartyNotices(root, texts);
     expect(notices).toContain('alpha 1.2.3 (MIT)\n\nCopyright (c) Alpha\nMIT text\n');
     expect(notices).toContain('Old library: Copyright (C) 1993 Someone.');
-    expect(notices).not.toContain('GPL-3.0');
+    expect(notices).not.toContain('tool 1.0.0');
+  });
+
+  it("license the voice files under the GPL with eSpeak NG's text and version, as the sounds it plays into them ask", () => {
+    const notices = thirdPartyNotices(root, texts);
+    expect(notices).toContain('@echogarden/espeak-ng-emscripten 9.9.9');
+    expect(notices).toContain('licensed under the GNU General Public License v3.0 or later');
+    expect(notices).toContain('GNU GENERAL PUBLIC LICENSE\nVersion 3');
   });
 
   it('stop the build on a package that is not installed', () => {

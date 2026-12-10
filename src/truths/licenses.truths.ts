@@ -373,6 +373,22 @@ export const TRUTHS: Truth[] = [
     },
   },
   {
+    id: 'LIC-38',
+    requirement:
+      'the voice files, which carry eSpeak NG’s recorded sounds, go out under the GPL 3.0 or later: their license named with its full text, their Corresponding Source pointed to, on the site and in the notices; the game’s code apart',
+    source:
+      'eSpeak NG README: "released under the GPL version 3 or later"; phsource/phonemes plays its recorded sounds (e.g. phoneme s: WAV(ufric/s)) and wavegen.c copies them into the output (WCMD_WAVE → PlayWave), in the Klatt voices (robosoft) too; GPL-3.0 §4–6 (license notice, the license\'s text, Corresponding Source of what is conveyed) and §5 last paragraph ("Inclusion of a covered work in an aggregate does not cause this License to apply to the other parts of the aggregate")',
+    expected: { credits: 'GPL 3.0 or later, source named', notices: 'GPL 3.0 or later, full text, source named' },
+    check: (variant) => {
+      if (variant === 'credits') return holds(credit('voices'), 'GPL 3.0 or later', "the game's source code", "eSpeak NG's").replace(/, the game's source code, eSpeak NG's$/, ', source named');
+      const notice = thirdPartyNotices(ROOT);
+      return holds(notice, 'GNU General Public License v3.0 or later', 'GNU GENERAL PUBLIC LICENSE', 'Corresponding Source', 'https://github.com/espeak-ng/espeak-ng').replace(
+        /^GNU General Public License v3\.0 or later, GNU GENERAL PUBLIC LICENSE, Corresponding Source, https:\/\/github\.com\/espeak-ng\/espeak-ng$/,
+        'GPL 3.0 or later, full text, source named',
+      );
+    },
+  },
+  {
     id: 'LIC-32',
     requirement: "three.js (MIT): its '@license' notice kept in the bundles",
     source: 'node_modules/three/build/three.module.js:1-5: "@license Copyright 2010-2026 Three.js Authors SPDX-License-Identifier: MIT"',

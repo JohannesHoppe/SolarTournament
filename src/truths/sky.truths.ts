@@ -139,7 +139,7 @@ export const TRUTHS: Truth[] = [
     source: 'HEASARC BSC5P, "A Note on Licensing"; data.nasa.gov "Bright Star Catalog", license field (see docs/truths/sky.md)',
     expected: { [ALL]: 'license' },
     external:
-      "a legal judgment: HEASARC says it does not own the copyright and that Yale University Observatory and/or the authors may still hold it on the 5th edition, while data.nasa.gov lists the dataset under U.S. government works; whether the shipped places, magnitudes and colors may be used commercially is Johannes' decision (or a lawyer's)",
+      "a legal judgment, made by Johannes on 2026-12-10: what the game takes of the catalogue are scientific data (places, magnitudes, colors), used freely with the catalogue credited; HEASARC says it does not own the copyright and that Yale University Observatory and/or the authors may still hold it on the 5th edition, data.nasa.gov lists the dataset under U.S. government works",
   },
   {
     id: 'SKY-02',
