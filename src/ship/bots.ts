@@ -16,6 +16,7 @@ import { altitudeIn, heatInto, heatSpeed, LOCK_DEPTH, REACTOR_WASTE, RADAR_DEPTH
 /** A bot's flight through the air (see world/air throughAir). */
 const airFlow = new THREE.Vector3();
 import { plumeStrength } from './plume';
+import { gateAssist, type Opening } from './computer';
 import { atan, exp, hypot, tan } from '../detmath';
 import { randomDirection } from '../detthree';
 import { CAMERA_FOV, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
@@ -198,12 +199,8 @@ export function wantsBoost(daring: number, straight: boolean, aligned: boolean, 
   return straight && aligned && speed < MAX_SPEED * BOOST_BELOW && heat + BOOST_HEAT <= BURNOUT_HEAT - BOOST_MARGIN * (1 - daring);
 }
 
-/** A ring of the round as a bot sees it: where it is, which way it faces (unit length), the radius of its opening. */
-export interface Ring {
-  center: THREE.Vector3;
-  facing: THREE.Vector3;
-  radius: number;
-}
+/** A ring of the round as a bot sees it: where it is, which way it faces (unit length), the radius of its opening (a pipe's with its tube), as the flight computer's gate assist takes it. */
+export type Ring = Opening;
 
 /** A bot's skill in one number: the mean of aim, reflexes and daring. */
 export const meanSkill = (skills: Skills) => (skills.aim + skills.reflexes + skills.daring) / 3;
@@ -747,8 +744,15 @@ export class Bot {
     }
     this.shove = null;
     if (turn) this.decide(now, ships, field);
-    return this.fly(now, ships, field, dt);
+    const hand = this.fly(now, ships, field, dt);
+    // the flight computer's gate assist off the rings' housings, as every ship's has it (the hand's own state left as it is)
+    return this.ownComputer ? gateAssist(this.ship.flight, this.rings, this.through, this.ship.radius, Object.assign(this.assisted, hand)) : hand;
   }
+
+  /** What the bot's flight computer makes of its hand's commands (see gateAssist). */
+  private readonly assisted: Controls = { ...IDLE };
+  /** Whether the bot's commands go through its ship's flight computer here (see gateAssist); false for a bot standing in for a Host's hands, whose ship's flight computer takes them as a Host's. */
+  ownComputer = true;
 
   /**
    * Whether `position` lies in the bot's view (see VIEW_MARGIN): seen from where the chase

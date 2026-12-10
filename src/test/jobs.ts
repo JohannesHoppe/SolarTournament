@@ -3,7 +3,7 @@ import type { Assets } from '../assets';
 import { IDLE, type Controls, type Device } from '../input/input';
 import { Bot, evenSkills, pressOn, raceSpeedOf, Turns, skillsFrom, type Skill, type Skills } from '../ship/bots';
 import { flyByNose, MAIN_THRUST, MAX_SPEED, type Ground } from '../ship/flight';
-import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, Brake, keepUpright } from '../ship/computer';
+import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { cos, sin } from '../detmath';
 import { randomDirection } from '../detthree';
 import { firstHull, LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
@@ -305,7 +305,8 @@ export class JobWorld implements SchoolContext {
     if (hands.brake) return this.brakeComputer.fly(flight, hands.controls, this.me.drive * this.me.perks.drive, this.computed);
     // with the autopilot the ship flies where its nose points, unless the drill's drift is the point or the hook holds (see Game.trimDrift)
     const out = !this.autopilot || this.keepDrift || this.tether ? Object.assign(this.computed, hands.controls) : flyByNose(flight, hands.controls, this.outside(this.me, gravity), this.computed, this.ground);
-    return this.assistAim(keepUpright(flight, out));
+    // the gate assist off the rings' housings and into the next ring or pipe (see Game.gateAssist)
+    return this.assistAim(gateAssist(flight, this.school.rings, this.school.nextOpening, this.me.radius, keepUpright(flight, out)));
   }
 
   /** The game's aim assist for the Host (see Game.assistAim, aimTarget): a ship of another side in sight close to the nose pulls it on. */

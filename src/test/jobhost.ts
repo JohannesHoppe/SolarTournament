@@ -4,7 +4,7 @@ import { Bot, evenSkills, RACE_SPEED } from '../ship/bots';
 import { MAIN_THRUST, RCS_THRUST } from '../ship/flight';
 import { firstHull, LASER_RANGE, type Ship } from '../ship/ship';
 import { approachGate } from '../game/race';
-import { PIPE_BORE, RING_RADIUS } from '../game/school';
+import { PIPE_BORE, PIPE_TUBE, RING_RADIUS } from '../game/school';
 import { RacingLine } from '../game/racingline';
 import { exp } from '../detmath';
 import { altitudeIn, densityIn, dragOn, heatSpeed, REACTOR_WASTE } from '../world/air';
@@ -154,6 +154,8 @@ export class Pilot {
 
   constructor(readonly me: Ship) {
     this.bot = new Bot(me, evenSkills(HOST_SKILL));
+    // its commands are a Host's hands: the ship's flight computer takes them (see JobWorld.flightComputer)
+    this.bot.ownComputer = false;
     this.bot.home = Infinity;
   }
 
@@ -382,7 +384,7 @@ export class Pilot {
     const flight = this.me.flight;
     const goal = line.target(flight.position, k, flight.velocity.length(), world.field, new THREE.Vector3());
     this.bot.waypoint = approachGate(points[k], normals[k], radius, flight.position, flight.velocity, this.me.radius, goal);
-    this.bot.through = { center: points[k], facing: normals[k], radius };
+    this.bot.through = { center: points[k], facing: normals[k], radius, tube: radius < RING_RADIUS ? PIPE_TUBE : undefined };
     // the housings of the rings still standing, which a Host sees and steers clear of as a bot does (see Bot.rings)
     this.bot.rings = world.school.rings;
     // a pipe's bore is narrower than a ring's opening and long: it is flown slower, lined up with it

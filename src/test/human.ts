@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { IDLE, MOUSE_DEADZONE, MOUSE_FULL_DEFLECTION, pointerAxis, type Controls } from '../input/input';
 import { cornerSpeed, flyByNose, MAX_SPEED, MAX_TURN_RATE, type FlightModel } from '../ship/flight';
-import { AIM_ASSIST_RANGE, assistAim, Brake, keepUpright } from '../ship/computer';
+import { AIM_ASSIST_RANGE, assistAim, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
 import { Randomizer } from '../random';
 import { bendRadius } from '../game/racingline';
 import type { AsteroidField } from '../world/asteroids';
-import { flyCourse, flyRings, SHIP_RADIUS, startFlight, STEP, type Driver, type Flight, type Rings } from './pilot';
+import { flyCourse, flyRings, marksOf, SHIP_RADIUS, startFlight, STEP, type Driver, type Flight, type Rings } from './pilot';
 import { BOOST_RADIUS, Course, GATE_RADIUS } from '../game/race';
 import { RACE_SPEED } from '../ship/bots';
 import type { ArenaProfile } from '../world/arenas';
@@ -117,9 +117,10 @@ export class Human {
   /**
    * One step: the Host looks at `mark` (a point in the world) and steers the crosshair onto it,
    * with `pedal` on drive, brake or neither; the flight computer flies, with the game's aim assist
-   * for `ship` (a ship the Host aims at). Returns the commands for the flight model.
+   * for `ship` (a ship the Host aims at) and its gate assist for the `rings` standing and `gate`
+   * (the ring the Host flies for next). Returns the commands for the flight model.
    */
-  fly(flight: FlightModel, mark: THREE.Vector3, pedal: Pedal, gravity: THREE.Vector3, ship?: THREE.Vector3): Controls {
+  fly(flight: FlightModel, mark: THREE.Vector3, pedal: Pedal, gravity: THREE.Vector3, ship?: THREE.Vector3, rings: readonly Opening[] = [], gate: Opening | null = null): Controls {
     this.follow(flight, 1 - exp(-CAMERA_FOLLOW * this.step), 1 - exp(-CAMERA_TURN * this.step));
     // the crosshair is the nose, at the mark's distance: the Host sees how far the mark is off it
     // and pushes the pointer from the middle that way
@@ -166,6 +167,8 @@ export class Human {
     if (this.autopilot) flyByNose(flight, controls, gravity, this.out);
     else Object.assign(this.out, controls);
     keepUpright(flight, this.out);
+    // the game's gate assist, off the rings' housings and into the one it flies for
+    gateAssist(flight, rings, gate, SHIP_RADIUS, this.out);
     // the game's aim assist, for a ship close to the nose
     if (ship && aim.subVectors(ship, flight.position).length() < AIM_ASSIST_RANGE) assistAim(flight, aim, this.out);
     return this.out;
@@ -240,6 +243,9 @@ export function racer(field: AsteroidField, rings: Rings, flight: FlightModel, c
   let pedal: Pedal = 'coast';
   let glance = 0;
   let wanted = cruise;
+  // the marks, as the game's flight computer knows them: the rings standing and the one it flies for (a pipe only as that one, see Game.gateAssist)
+  const openings: Opening[] = marksOf(rings);
+  const standing = rings.pipes ? [] : openings;
   return (flight, next, _seconds, gravity) => {
     const line = rings.line;
     const gate = next % line.gateCount;
@@ -275,7 +281,7 @@ export function racer(field: AsteroidField, rings: Rings, flight: FlightModel, c
         pedal = braking ? 'brake' : drive && onLine && speed < wanted ? 'drive' : 'coast';
       }
     }
-    return human.fly(flight, mark, pedal, gravity);
+    return human.fly(flight, mark, pedal, gravity, undefined, rings.loop ? standing : standing.slice(next), openings[next] ?? null);
   };
 }
 
@@ -290,7 +296,7 @@ export const LAP_LIMIT = 160;
 export function lapOf(field: AsteroidField, arena: ArenaProfile) {
   field.generate(arena.layout);
   const course = new Course(field, arena.layout.seed);
-  const rings: Rings = { ...course.lap(), radius: GATE_RADIUS, core: BOOST_RADIUS, line: course.line };
+  const rings: Rings = { ...course.lap(), radius: GATE_RADIUS, core: BOOST_RADIUS, line: course.line, loop: true };
   return { start: course.startOf(0, 0, new THREE.Vector3()), facing: course.startHeading(0, new THREE.Vector3()), rings };
 }
 

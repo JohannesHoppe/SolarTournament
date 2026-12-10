@@ -30,6 +30,7 @@ import { CRUMBLE_AFTER, wellPull } from '../world/asteroids';
 import { ARENA_GRACE, ARENA_LIMIT } from '../world/arena';
 import { arenaById, RING_LAYER } from '../world/arenas';
 import { GEAR, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS } from '../game/hangar';
+import { GATE_ASSIST_HORIZON } from '../ship/computer';
 
 /**
  * The numbers of the Pilot's Handbook (handbook.html), filled into its texts as {placeholders}
@@ -69,6 +70,8 @@ export const FROM_CODE: Record<string, number> = {
   quadNozzles: NOZZLES_PER_QUAD,
   nozzles: NOZZLES,
   thrust: g(RCS_THRUST),
+  // how far ahead the gate assist looks (s)
+  assistAhead: GATE_ASSIST_HORIZON,
   turnRate: Math.round((MAX_TURN_RATE * 180) / Math.PI),
   turnReach: MAX_TURN_RATE / TURN_ACCELERATION,
   // the hardest turn of the autopilot at the speed limit, rounded to 5 m as the README gives it

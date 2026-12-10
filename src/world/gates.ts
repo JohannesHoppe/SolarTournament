@@ -167,6 +167,14 @@ export function ringRim(radius: number): { inner: number; outer: number } {
   return { inner: radius + CLEARANCE, outer: solidParts(radius).reach };
 }
 
+/** A ring's band of housings about its axis (units), for a ring of opening `radius`: where it begins and ends across the axis, and how deep it is along it; written into `out`. */
+export function ringBand(radius: number, out: { inner: number; outer: number; depth: number }) {
+  out.inner = radius + CLEARANCE;
+  out.outer = radius + CLEARANCE + THICKNESS;
+  out.depth = DEPTH;
+  return out;
+}
+
 const ringTurn = new THREE.Quaternion();
 const inRing = new THREE.Vector3();
 const inPart = new THREE.Vector3();

@@ -29,6 +29,7 @@ import type { AlarmRaise } from './alarms';
 import type { SceneName } from '../campaign/scenes';
 import type { Choice } from '../campaign/campaign';
 import type { Ring, Skill, Skills } from '../ship/bots';
+import type { Opening } from '../ship/computer';
 
 /** What a flight school drill can see and do. */
 export interface SchoolContext {
@@ -1701,6 +1702,8 @@ const HARPOON_SEED = 8211;
 export const PIPE_BORE = 1400;
 const PIPE_WALL = 100;
 const PIPE_LENGTH = 3200;
+/** A pipe's section as the flight computer's gate assist takes it (see Opening): its wall's thickness and its length. */
+export const PIPE_TUBE = { wall: PIPE_WALL, length: PIPE_LENGTH } as const;
 const PIPE_LEG = 80;
 const PIPE_SEED = 7318;
 const PIPE_AXIS = new THREE.Vector3(0, 1, 0);
@@ -2374,6 +2377,23 @@ export class FlightSchool {
     const a = this.attempt;
     return a?.live && a.normals.length ? this.ringAt(a.normals, 0) : null;
   }
+
+  /** The next ring of a ring course (or pipe, with its tube) as the flight computer's gate assist takes it; null without one, or at buoys, where nothing is solid. */
+  get nextOpening(): Opening | null {
+    const a = this.attempt;
+    const center = this.nextRing;
+    const facing = this.nextNormal;
+    if (!a || !center || !facing || a.buoys) return null;
+    const opening = this.opening;
+    opening.center = center;
+    opening.facing = facing;
+    opening.radius = a.pipes ? PIPE_BORE : RING_RADIUS;
+    opening.tube = a.pipes ? PIPE_TUBE : undefined;
+    return opening;
+  }
+
+  /** The object nextOpening hands out, refilled at each call. */
+  private readonly opening: Opening = { center: new THREE.Vector3(), facing: new THREE.Vector3(), radius: RING_RADIUS };
 
   /** The rings still standing of a ring course (see eachRing) as bots steer clear of their housings (see Bot.rings), the same objects while they stand; none without one. */
   get rings(): readonly Ring[] {

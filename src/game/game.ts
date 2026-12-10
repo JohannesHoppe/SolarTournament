@@ -78,7 +78,7 @@ import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
 import { Belt, BELT_INNER } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
+import { COURSE_NAMES, coursesFrom, FlightSchool, PIPE_BORE, PIPE_TUBE, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS, SponsorBreak } from './sponsors';
 import { Wrecks, WRECK_CRUMPLE, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -152,7 +152,7 @@ import { streakBonus, Streaks } from './streaks';
 import { devlog, type BlastEvent } from '../devlog';
 import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
-import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, keepUpright } from '../ship/computer';
+import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
@@ -6211,7 +6211,7 @@ export class Game implements OnlineGame {
       if (racers.passed[i] >= total) racers.finished++;
       return;
     }
-    bot.through = { center: racers.rings[k], facing: racers.normals[k], radius: racers.radius };
+    bot.through = { center: racers.rings[k], facing: racers.normals[k], radius: racers.radius, tube: racers.radius === PIPE_BORE ? PIPE_TUBE : undefined };
     const ahead = racers.line.target(flight.position, k, flight.velocity.length(), this.field, this.botPoint(bot));
     bot.waypoint = approachGate(racers.rings[k], racers.normals[k], racers.radius, flight.position, flight.velocity, bot.ship.radius, ahead);
     bot.raceSpeed = raceSpeedOf(bot.skills);
@@ -7460,7 +7460,7 @@ export class Game implements OnlineGame {
       this.flightMode = !me.alive ? 'dead' : !this.autopilot ? 'free' : flung ? 'swing' : 'autopilot';
       const out = this.autopilot && me.alive && !flung ? this.trimDrift(controls) : Object.assign(this.computed, controls);
       if (flung && Math.abs(controls.yaw) + Math.abs(controls.pitch) < FLING_STEER && flight.velocity.lengthSq() > 1) flight.steer(flight.velocity, 3, out);
-      return this.assistAim(keepUpright(flight, out));
+      return this.assistAim(me.alive ? this.gateAssist(keepUpright(flight, out)) : keepUpright(flight, out));
     }
     this.flightMode = 'flip';
     if (!this.flipping) {
@@ -7480,6 +7480,21 @@ export class Game implements OnlineGame {
     // the drive only pushes once the nose points the right way, never sideways during the turn
     out.thrust = aligned ? controls.thrust : 0;
     return out;
+  }
+
+  /**
+   * The gate assist of the own ship (see ship/computer gateAssist): off the housings of the rings
+   * standing (a race's gates, Capture the Flag's bases, a ring course's rings) and into the one it
+   * flies for next (a race's gate it aims at, a ring course's next ring or pipe), as every bot's
+   * flight computer has it.
+   */
+  private gateAssist(out: Controls): Controls {
+    const me = this.me!;
+    const school = this.school;
+    const rings = this.rings.length || !school ? this.rings : school.rings;
+    const aim = this.course && !school && me.finish < 0 ? this.aimGate(me, this.course) : -1;
+    const through = school ? school.nextOpening : this.course && aim >= 0 ? this.rings[this.course.ringIndex(aim, me.ways)] : null;
+    return gateAssist(me.flight, rings, through, me.radius, out);
   }
 
   /**

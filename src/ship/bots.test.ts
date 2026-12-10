@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { allyInLine, Bot, BOT_NAMES, easesOff, evenSkills, flyGently, flyRound, meanSkill, missOf, NOVA_PATIENCE, NOVA_SHED, NOVA_SIEGE, novaWorth, pressOn, PRESSING, reactionOf, skillsOf, startTiming, strainHold, TORPEDO_CLEARANCE, TURN_GAP, Turns } from './bots';
 import { IDLE } from '../input/input';
+import { gateAssist } from './computer';
+import { GATE_RADIUS } from '../game/race';
 import { debrisSet } from '../world/shapes';
 import type { JunkBuild } from '../world/junk';
 import { hypot, pow } from '../detmath';
@@ -63,6 +65,27 @@ describe('bots fly by the Hosts\' rules', () => {
     }
     // they did fight: the trigger is theirs to pull, the laser's cadence the ship's (see Ship.update)
     expect(fired).toBeGreaterThan(0);
+  });
+
+  it('fly through the same gate assist as a Host\'s flight computer: its hand\'s commands kept off a ring\'s housings and into the ring it flies through', () => {
+    const f = field(false);
+    // racing for a ring 2 s ahead at 150 m/s, its way crossing the ring's plane at the rim
+    const me = ship('Kessler', at(2300, 0, 6000), at(0, 0, -1));
+    me.flight.velocity.set(0, 0, -3000);
+    const ring = { center: at(0), facing: at(0, 0, 1), radius: GATE_RADIUS };
+    const bot = new Bot(me, evenSkills(0.5));
+    bot.waypoint = at(2300, 0, -20000);
+    bot.through = ring;
+    bot.rings = [ring];
+    bot.ownComputer = false;
+    bot.think(0, [me], f);
+    const hand = { ...bot.think(0.2, [me], f, false) };
+    // the same moment again (its hand does not move in no time), through its own flight computer
+    bot.ownComputer = true;
+    const flown = bot.think(0.2, [me], f, false);
+    const assisted = gateAssist(me.flight, [ring], ring, RADIUS, { ...hand });
+    expect([flown.strafeX, flown.strafeY, flown.strafeZ, flown.thrust]).toEqual([assisted.strafeX, assisted.strafeY, assisted.strafeZ, assisted.thrust]);
+    expect(flown.strafeX).not.toBe(hand.strafeX);
   });
 
   it('never targets a ship behind rock, beyond its sight, or beyond a storm\'s', () => {

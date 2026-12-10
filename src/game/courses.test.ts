@@ -6,7 +6,7 @@ import { BOOST_PUSH, BOOST_RADIUS, Course, COURSE_ROOM, GATE_RADIUS } from './ra
 import { Bot, evenSkills, RACE_SPEED } from '../ship/bots';
 import { cornerSpeed, MAIN_THRUST, MAX_SPEED, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, turnRadius } from '../ship/flight';
 import { wellEscape } from './alarms';
-import { BRAKE_COURSE, COIL_COURSE, CORE_SHARE, CURVE_COURSE, CURVE_SPEED, CURVE_ZONE, LINE_COURSE, LINE_PACE, COVER_DRONE, COVER_STANDOFF, coverSpots, facingRock, LINE_SPARE, ORBIT_DRIFT, ORBIT_NOSE, ORBIT_START, ORBIT_SWEEP, RESCUE_DRIVE, RESCUE_START, rescueFree, RING_COURSE, RING_RADIUS, ringCourse, SLIDE_ANGLE, SLIDE_BOT, SLIDE_HITS, SLIDE_SPEED, clearOfRock } from './school';
+import { BRAKE_COURSE, COIL_COURSE, CORE_SHARE, CURVE_COURSE, CURVE_SPEED, CURVE_ZONE, LINE_COURSE, LINE_PACE, COVER_DRONE, COVER_STANDOFF, coverSpots, facingRock, LINE_SPARE, ORBIT_DRIFT, ORBIT_NOSE, ORBIT_START, ORBIT_SWEEP, RESCUE_DRIVE, RESCUE_START, rescueFree, RING_COURSE, PIPE_BORE, RING_RADIUS, ringCourse, SLIDE_ANGLE, SLIDE_BOT, SLIDE_HITS, SLIDE_SPEED, clearOfRock } from './school';
 import { ARENA_LIMIT } from '../world/arena';
 import { arenaById, DEFAULT_ARENA, RACE_ARENAS } from '../world/arenas';
 import { testField } from '../test/field';
@@ -43,7 +43,7 @@ describe('every race course', () => {
         // a lap: every gate in turn, and the pink one again; on a track from the start to the finish
         const lap = course.lap(ways);
         const start = course.startOf(0, 0, new THREE.Vector3());
-        const flight = flyRings(field, { ...lap, radius: GATE_RADIUS, core: BOOST_RADIUS, line: course.lineOf(ways) }, start, course.startHeading(0, new THREE.Vector3()), SKILL, RACE_SPEED, course.track ? TRACK_TIME : 90);
+        const flight = flyRings(field, { ...lap, radius: GATE_RADIUS, core: BOOST_RADIUS, line: course.lineOf(ways), loop: true }, start, course.startHeading(0, new THREE.Vector3()), SKILL, RACE_SPEED, course.track ? TRACK_TIME : 90);
         if (branches) console.info(`${arena.id}, ways ${ways}: ${flight.passed} gates in ${flight.seconds.toFixed(0)} s`);
         expect(flight.crashed, `crashed after gate ${flight.passed}`).toBe(false);
         expect(flight.passed, `${flight.passed} of ${lap.points.length} gates in ${flight.seconds.toFixed(0)} s`).toBe(lap.points.length);
@@ -190,7 +190,7 @@ describe("the flight school's courses", () => {
       let time = 0;
       const toLee = lee.clone().sub(start).normalize();
       // the bot dashes for the lee as for a ring there; the torpedo homes on it until a rock is between them
-      flyRings(field, { points: [lee], normals: [toLee], radius: RING_RADIUS, core: 0, line: new RacingLine([lee], false, start) }, start.clone(), outward, SKILL, RACE_SPEED, TORPEDO_LIFETIME, 0, (flight, step) => {
+      flyRings(field, { points: [lee], normals: [toLee], radius: RING_RADIUS, core: 0, line: new RacingLine([lee], false, start), bare: true }, start.clone(), outward, SKILL, RACE_SPEED, TORPEDO_LIFETIME, 0, (flight, step) => {
         time += step;
         before.copy(torpedo.position);
         flyTorpedo(torpedo, flight, step);
@@ -299,5 +299,34 @@ describe("the flight school's courses", () => {
     expect(rescued.calledAt, 'Nicole calls the overdrive at once').toBeLessThan(0.5);
     expect(rescued.out).toBe(true);
     expect(fly(false).out).toBe(false);
+  });
+});
+
+describe('the courses as the tests fly them', () => {
+  // a ship drifting at 100 m/s through the plane of one mark at the field's middle, `off` from its center
+  const through = (off: number, marks: { open?: boolean; bare?: boolean; pipes?: boolean } = {}) => {
+    const field = gameField();
+    const center = new THREE.Vector3();
+    const facing = new THREE.Vector3(0, 0, -1);
+    const start = new THREE.Vector3(off, 0, 6000);
+    const flight = startFlight(start, facing, 2000);
+    const rings = { points: [center], normals: [facing], radius: RING_RADIUS, core: 0, line: new RacingLine([center], false, start), ...marks };
+    return flyCourse(field, rings, flight, () => IDLE, 8);
+  };
+
+  it('strikes a ring’s housing as the game does: a pass near the rim bounces off and costs hull, one through the middle nothing', () => {
+    const clean = through(0);
+    expect(clean.passed).toBe(1);
+    expect(clean.housings).toBe(0);
+    // the hull's edge beyond the opening's rim: the housing is struck
+    const rim = through(RING_RADIUS - SHIP_RADIUS / 2);
+    expect(rim.housings).toBeGreaterThan(0);
+    expect(rim.hull).toBeLessThan(clean.hull);
+  });
+
+  it('strikes nothing at markers without housings or between buoys, and a pipe’s wall where it stands', () => {
+    expect(through(RING_RADIUS - SHIP_RADIUS / 2, { open: true }).housings).toBe(0);
+    expect(through(RING_RADIUS - SHIP_RADIUS / 2, { bare: true }).housings).toBe(0);
+    expect(through(PIPE_BORE - SHIP_RADIUS / 2, { pipes: true }).housings).toBeGreaterThan(0);
   });
 });
