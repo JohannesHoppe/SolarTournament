@@ -78,7 +78,7 @@ import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
 import { Belt, BELT_INNER } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, PIPE_BORE, PIPE_TUBE, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
+import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS, SponsorBreak } from './sponsors';
 import { Wrecks, WRECK_CRUMPLE, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -6211,7 +6211,7 @@ export class Game implements OnlineGame {
       if (racers.passed[i] >= total) racers.finished++;
       return;
     }
-    bot.through = { center: racers.rings[k], facing: racers.normals[k], radius: racers.radius, tube: racers.radius === PIPE_BORE ? PIPE_TUBE : undefined };
+    bot.through = markOpening(racers.rings[k], racers.normals[k], racers.radius);
     const ahead = racers.line.target(flight.position, k, flight.velocity.length(), this.field, this.botPoint(bot));
     bot.waypoint = approachGate(racers.rings[k], racers.normals[k], racers.radius, flight.position, flight.velocity, bot.ship.radius, ahead);
     bot.raceSpeed = raceSpeedOf(bot.skills);
