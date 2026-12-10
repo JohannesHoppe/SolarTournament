@@ -732,7 +732,9 @@ const sawBrothers: Drill = {
  * pipe (see Markers.pipe), hung on an ellipse round the claims (PEAK_REACH and PEAK_DEPTH its half
  * axes), PEAK_OVER above the flank, PEAK_LAPS laps against PEAK_RIVALS rivals of PEAK_SKILL (see
  * Game.racers); a pipe counts flown through its bore, either way. In the first PEAK_PODIUM it wins;
- * later, the attempt starts over.
+ * later, the attempt starts over. Against a Host of middling skill (see src/test/jobsuite), a
+ * rival's shove spinning the hull off its line: home in the first two won 2 of 5 seeds, in the
+ * first three 3 of 3.
  */
 export const PEAK_RINGS = 6;
 const PEAK_REACH = 32000;
@@ -741,7 +743,7 @@ const PEAK_OVER = 6000;
 export const PEAK_LAPS = 2;
 const PEAK_RIVALS = 3;
 const PEAK_SKILL = 0.2;
-const PEAK_PODIUM = 2;
+const PEAK_PODIUM = 3;
 const peak = groundLoop(PEAK_RINGS, [0, 0], PEAK_REACH, PEAK_DEPTH, PEAK_OVER, (x) => VESTA_GROUND + RISE * x);
 export const PEAK_COURSE = peak.course;
 /** Where the racers line up: on the ellipse a stretch before the first pipe, coming at its bore along the loop (a pipe is flown through along its axis, never from the side). */
@@ -2145,9 +2147,11 @@ const AMBUSH_SKILL = 0.2;
  * cutter, 400 m; of skill 0 too), 4 of 9 at Occator, 5 of 9 at Europa, 5 of 8 at Titan, 4 of 7
  * at Io, 1 of 4 at Phobos and 2 of 5 at Callisto (of 0.1 there 4 of 7 each, and 0 of 3 at
  * Europa); one of 0.2 won 4 of 4 or 5 of 5 at each of these seven.
- * At the Ballroom three of 0.2 won 1 of 4 seeds, of 0.1 3 of 3.
+ * At the Ballroom three of 0.2 won 1 of 4 seeds, of 0.1 3 of 3. At Pluto, Eris and the Lantern,
+ * where raiders pressing the hull shove it into a spin, three of 0.2 won 1 of 4, 3 of 7 and 2 of
+ * 6; one of 0.2 3 of 3, 4 of 4 and 4 of 4.
  */
-const AMBUSH_EASED: Partial<Record<ArenaId, { bandits: number; skill: number }>> = { ballroom: { bandits: 3, skill: 0.1 }, rheasilvia: { bandits: 1, skill: 0.2 }, occator: { bandits: 1, skill: 0.2 }, phobos: { bandits: 1, skill: 0.2 }, callisto: { bandits: 1, skill: 0.2 }, europa: { bandits: 1, skill: 0.2 }, io: { bandits: 1, skill: 0.2 }, ganymede: { bandits: 2, skill: 0.2 }, titan: { bandits: 1, skill: 0.2 }, enceladus: { bandits: 2, skill: 0.2 }, iapetus: { bandits: 2, skill: 0.2 }, triton: { bandits: 2, skill: 0.2 }, granary: { bandits: 2, skill: 0.2 } };
+const AMBUSH_EASED: Partial<Record<ArenaId, { bandits: number; skill: number }>> = { ballroom: { bandits: 3, skill: 0.1 }, rheasilvia: { bandits: 1, skill: 0.2 }, occator: { bandits: 1, skill: 0.2 }, phobos: { bandits: 1, skill: 0.2 }, callisto: { bandits: 1, skill: 0.2 }, europa: { bandits: 1, skill: 0.2 }, io: { bandits: 1, skill: 0.2 }, ganymede: { bandits: 2, skill: 0.2 }, titan: { bandits: 1, skill: 0.2 }, enceladus: { bandits: 2, skill: 0.2 }, iapetus: { bandits: 2, skill: 0.2 }, triton: { bandits: 2, skill: 0.2 }, granary: { bandits: 2, skill: 0.2 }, pluto: { bandits: 1, skill: 0.2 }, eris: { bandits: 1, skill: 0.2 }, lantern: { bandits: 1, skill: 0.2 } };
 const AMBUSH_HOLD = 6000;
 /** The bandits' names (never translated). */
 const AMBUSH_NAMES = ['Rook', 'Jinx', 'Moth'];
@@ -2299,16 +2303,19 @@ const HAZE_PLACES: readonly ArenaId[] = ['titan'];
  * 8; Europa at 0.4 and 0.35 2 of 7. As eased: 6 of 6 at Phobos, 6 of 8 at Callisto, 6 of 9 at Europa.
  * The third face at the Lantern (Glow), in a field with nothing to hide behind: at the tier's own
  * 1 of 4 seeds won (1 of 6 on more), at 0.45 and 0.35 5 of 6.
+ * Once raiders pressing the hull shove it into a spin: Callisto's second and third with one escort
+ * 2 of 5 and 1 of 4, alone 3 of 3 each; Io's first with one 2 of 5, alone 3 of 3; Titan's third
+ * with two escorts in the haze 1 of 4, with one 3 of 3.
  */
 const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: number; escorts?: number } | null)[]>> = {
   rheasilvia: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.4, skill: 0, escorts: 0 }],
   occator: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.4, skill: 0, escorts: 0 }],
   phobos: [{ target: 0.1, skill: 0.1 }, { target: 0.15, skill: 0.1 }, { target: 0.2, skill: 0.15, escorts: 1 }],
-  callisto: [{ target: 0.3, skill: 0.2 }, { target: 0.35, skill: 0.2, escorts: 1 }, { target: 0.4, skill: 0.25, escorts: 1 }],
+  callisto: [{ target: 0.3, skill: 0.2 }, { target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.25, escorts: 0 }],
   europa: [{ target: 0.35, skill: 0.2 }, { target: 0.4, skill: 0.15, escorts: 1 }, { target: 0.45, skill: 0.2, escorts: 1 }],
-  io: [{ target: 0.4, skill: 0.35 }, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 0 }],
+  io: [{ target: 0.4, skill: 0.35, escorts: 0 }, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 0 }],
   ganymede: [null, null, { target: 0.45, skill: 0.3 }],
-  titan: [null, { target: 0.45, skill: 0.3 }, { target: 0.45, skill: 0.3 }],
+  titan: [null, { target: 0.45, skill: 0.3 }, { target: 0.45, skill: 0.3, escorts: 2 }],
   iapetus: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 2 }],
   lantern: [null, null, { target: 0.45, skill: 0.35, escorts: 2 }],
 };
@@ -3439,14 +3446,14 @@ const echoFour = echoAt(CAMPAIGN.echoFourCall, 'europa', ECHO_FOUR);
  * of the Loose come for it with their harpoons (see haul), one after another, the next once the
  * one before is down (see inTurns; all three at once, the dose full in 150 s, won none of 3
  * seeds against a Host of middling skill, see src/test/jobsuite; two in turns, the dose full in
- * 240 s, 3 of 4); dragged off its lane it is lost.
+ * 240 s, 1 of 4 once a raider's shove spins the hull; one, 3 of 3); dragged off its lane it is lost.
  */
 const TANKER_SPEED = 500;
 const BELT_RISE = 6000;
 const DOSE_SECONDS = 240;
 /** At this share of the dose Nicole warns. */
 const DOSE_WARN = 0.75;
-const TANKER_RAIDERS = 2;
+const TANKER_RAIDERS = 1;
 /** The tanker's lane: along the Crack 500 m below the plain, climbing out of it, and away over the ice into the belt. */
 const TANKER_LANE: THREE.Vector3[] = [
   ...Array.from({ length: 10 }, (_, k) => point(crackMiddle(30000 - k * 3000), EUROPA_LAND - 10000, 30000 - k * 3000)),

@@ -58,20 +58,11 @@ const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
 /** A job a middling bot loses on most seeds (see SEEDS), with what it was measured to win. */
 const lostMostly = (why: string, won: number, flown: number) => `${why}: ${won} of ${flown} seeds won when measured`;
 const RACE = 'the rivals shoot the leader’s drive and send torpedoes, and a death starts the race over (the balance runs allow a middling bot three deaths a race)';
-/** Fights a middling bot lost on most seeds once a shove spun the hull and extreme g shook its hands, as in the game (bounty:callisto:2 won 3 of 3 with the shove's spin left out). */
-const SHOVED = 'raiders pressing it shove its hull into a spin, which costs it its aim and its line';
 export const OUTMATCHED: Readonly<Record<string, string>> = {
-  theMemorial: lostMostly('the guards come out one at a time while the Host climbs the tower’s hatches; measured before the simulated Host fought a guard in sight on its climb', 0, 3),
-  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin holds its course only slowly; measured before the simulated Host kept under the fin's safe speed there (finHold)`, 0, 2),
+  theMemorial: lostMostly('the simulated Host never finishes its climb through the tower’s hatches within the drill’s time, never killed on it (a guard of two of skill 0.3 changed nothing: 0 of 3)', 0, 3),
+  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin holds its course only slowly (rivals of skill 0.2 to 0.45 changed nothing: 0 of 3)`, 0, 3),
   circuitFinal: lostMostly(`${RACE}; as the Qualifying Heat, and only first home counts`, 0, 3),
-  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin holds its course only slowly, as in the Qualifying Heat`, 0, 3),
-  'ambush:eris': lostMostly(SHOVED, 3, 7),
-  'ambush:lantern': lostMostly(SHOVED, 2, 6),
-  'ambush:pluto': lostMostly(SHOVED, 1, 4),
-  'bounty:callisto:2': lostMostly(SHOVED, 2, 5),
-  'bounty:callisto:3': lostMostly(`${SHOVED}; the leader hooks the Host as a bot of the Games does`, 1, 4),
-  'bounty:io:1': lostMostly(SHOVED, 2, 5),
-  peakRun: lostMostly(`${RACE}; a rival’s shove spins the hull off its line`, 2, 5),
+  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin holds its course only slowly, as in the Qualifying Heat (rivals of skill 0.2 to 0.4 changed nothing: 0 of 3)`, 0, 3),
 };
 
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */
