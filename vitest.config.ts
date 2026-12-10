@@ -17,7 +17,12 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'functions/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/test/**'],
+      exclude: [
+        'src/**/*.test.ts',
+        'src/test/**',
+        // the comet drawn with WebGL (meshes, shaders, sprites, buffers laid out for the GPU), which Node cannot run; its logic lives in game/comet, tested
+        'src/game/cometview.ts',
+      ],
       reporter: ['text-summary', 'json-summary'],
       reportsDirectory: 'test-results/coverage',
       // Each folder's floor (%), measured 2026-12-08 and set half a point under it: a bot decides

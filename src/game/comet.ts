@@ -1,15 +1,12 @@
 import * as THREE from 'three';
 import { cos, pow, sin } from '../detmath';
-import { setRotation } from '../detthree';
 import { Randomizer } from '../random';
 import { hash } from '../music/songs';
-import { radialTexture } from '../view/textures';
 import { ARENA_LIMIT } from '../world/arena';
 import { blowSpin, MAX_GENERATION, type Asteroid, type AsteroidField, type Obstacle, type Well, wellPull as pullAt } from '../world/asteroids';
 import { share } from '../world/bodies';
 import { anchored } from '../world/contacts';
-import { nucleusGeometry, nucleusMaterial, nucleusVents, type Vent } from '../world/nucleus';
-import { dustStreaks, SUN_DIRECTION } from '../world/space';
+import { SUN_DIRECTION } from '../world/space';
 import { blastEnergy } from './blasts';
 import { NOVA_RADIUS } from './items';
 
@@ -138,41 +135,16 @@ const DUST_LAG = 0.3;
 const TAIL_OPENING = 0.7;
 const TAIL_RISE = 0.04;
 /** Segments of each tail's ribbon, closer together near the head (the k-th of them at (k / TAIL_SEGMENTS) ** TAIL_SPACING of the length), where the tail opens out: enough for the curve and the rise to look smooth. */
-const TAIL_SEGMENTS = 32;
+export const TAIL_SEGMENTS = 32;
 const TAIL_SPACING = 1.8;
 /** The tails fade in over this many seconds as the comet comes into view (s), so they do not pop up. */
 const TAIL_FADE_IN = 2;
-/** The tails fade out within this distance of the camera (units, from 150 m to 1.5 km): from inside a tail the dust is too thin to see, it is felt instead (see Game.cometTail). */
-const TAIL_NEAR: readonly [number, number] = [3000, 30000];
-/** Each piece of the shower glints in the sunlight this large (units, 20 m across), at least GLINT_PIXELS on screen however far off, so the swarm shows as the danger it is. */
-const GLINT = 400;
-const GLINT_PIXELS = 3;
-/** A knot of the shower drawn up close as a bright clot this large (units, 2 m), and drawn out behind it as a streak of STREAK seconds of its flight (s, 60 m at the head's speed). */
-const KNOT_DRAWN = 40;
-const STREAK = 0.1;
-/** Inside a tail, the dust the ship flies through: MOTES of it in a cube of MOTE_BOX (units, 600 m) around the camera, drawn as streaks MOTE_SECONDS (s) of their flight past the ship long. */
-const MOTES = 400;
-const MOTE_BOX = 12000;
-const MOTE_SECONDS = 0.08;
 /** The dust and gas stream away from the sun this fast besides the head's motion (units/s, 50 m/s). */
-const OUTFLOW = 1000;
-
+export const OUTFLOW = 1000;
 /**
- * The nucleus (see world/nucleus) is drawn in NEAR_SUBDIVISIONS (20 · 21² ≈ 8800 triangles)
- * with the rocks' detail tile within NEAR_RANGE (units, 2 km) of the camera, times the share
- * of the rocks' relief the picture's quality keeps (see setDetail), else in FAR_SUBDIVISIONS
- * (20 · 10² = 2000 triangles, as a rock up close): its fine relief lies in its relief map, not
- * in triangles.
- */
-const NEAR_SUBDIVISIONS = 20;
-const FAR_SUBDIVISIONS = 9;
-const NEAR_RANGE = 40000;
-/** The nucleus tumbles slowly (rad/s about its own axes, x, y and z in turn): mostly about its shortest axis, as a body of its shape spins, and wobbling, a turn in a little over a minute. */
-const TUMBLE: readonly [number, number, number] = [0.021, 0.033, 0.087];
-/**
- * The jets: from each vent the sun shines into (see world/nucleus, nucleusVents) a narrow
+ * The jets (drawn by game/cometview): from each vent the sun shines into (see world/nucleus, nucleusVents) a narrow
  * stream of gas and dust, up to JET_LENGTH long (units, 1 km; each vent's own share of it, from
- * JET_REACH[0] to 1), its half width from JET_WIDTH[0] (3 m) at the vent to JET_WIDTH[1] (70 m),
+ * JET_REACH to 1), its half width from JET_WIDTH[0] (3 m) at the vent to JET_WIDTH[1] (70 m),
  * fanning out; it leaves the vent along the ground's normal
  * turned JET_SUNWARD towards the sun, and the sun's light pushes it back by JET_BEND of its length
  * (growing with the square of the way out), so it rises towards the sun, turns and streams back
@@ -186,23 +158,8 @@ const JET_SUNWARD = 0.6;
 const JET_BEND = 0.9;
 const JET_WAKE: readonly [number, number] = [0, 0.45];
 const JET_BREATH = 0.6;
-const JET_SEGMENTS = 16;
-/** How bright a jet is at its vent, and its color: sunlight on dust, white with a little warmth. */
+/** How bright a jet is at its vent. */
 const JET_BRIGHT = 0.3;
-const JET_TINT = new THREE.Color(1, 0.94, 0.84);
-/** A jet fades out within this distance of the camera (units, 40 m to 250 m), as a tail does (see TAIL_NEAR). */
-const JET_NEAR: readonly [number, number] = [800, 5000];
-/** A jet is never drawn narrower than this share of its distance (rad, about 2 pixels across on a phone): thinner, it would break into flickering pixels; its light is spread over the width it gains, so it only grows fainter. */
-const JET_LEAST = 0.002;
-/**
- * The coma around the head dims as the camera comes close (units, from 6 km in to 1 km), to
- * COMA_FLOOR of its light: its gas is far too thin to see from within, and its glow would
- * otherwise wash the dark nucleus out.
- */
-const COMA_NEAR: readonly [number, number] = [20000, 120000];
-const COMA_FLOOR = 0.08;
-/** The coma's sprite stands this far behind the head's center (units, 120 m), beyond the nucleus's far side (it reaches at most 1.6 head radii out, see world/nucleus). */
-const COMA_BEHIND = 2400;
 
 /** One comet of a round: when and where it passes nearest the field's center, its route as gravity bends it, and the seed of its shower. */
 export interface Comet {
@@ -576,8 +533,6 @@ const blockOffset = new THREE.Vector3();
 
 const head = new THREE.Vector3();
 const piece = new THREE.Vector3();
-const dummy = new THREE.Object3D();
-const UP = new THREE.Vector3(0, 1, 0);
 const stone = new THREE.Vector3();
 const course = new THREE.Vector3();
 const kick = new THREE.Vector3();
@@ -761,155 +716,13 @@ function touches(comet: Comet, field: AsteroidField, rock: Asteroid, time: numbe
   return field.positionOf(rock, time, stone).distanceTo(headAt(comet, time, piece)) < HEAD_RADIUS + rock.radius;
 }
 
-/**
- * A tail as a ribbon that faces the camera, turned about the tail's axis: each vertex sits on
- * the axis (`position`) and is pushed out `edge` (-1 or 1) half widths to the side, square to
- * the axis and to the line of sight. Across, it is brightest on the axis, as a glowing column
- * is; it fades out close to the camera (`near`, see TAIL_NEAR), where it is seen along its axis
- * and where the camera comes within a few of its widths of the axis. It is never narrower than
- * `least` of its distance (see JET_LEAST), its light spread over what it gains.
- */
-const ribbonVertex = /* glsl */ `
-  uniform float least;
-  attribute vec3 axis;
-  attribute float edge;
-  attribute float width;
-  attribute float bright;
-  attribute vec3 tint;
-  varying vec3 vColor;
-  varying float vEdge;
-  varying vec3 vWorld;
-  void main() {
-    vec3 side = cross(axis, cameraPosition - position);
-    float l = length(side);
-    side = l > 1.0 ? side / l : normalize(cross(axis, vec3(0.0, 1.0, 0.1)));
-    float seen = max(length(cameraPosition - position), 1.0);
-    float drawn = max(width, seen * least);
-    vWorld = position + side * edge * drawn;
-    // seen along its axis, or from within a few widths of it, a flat ribbon turns edge-on, twists
-    // or fills the view with its edges: it fades out there
-    float edgeOn = smoothstep(0.1, 0.35, l / seen);
-    float within = smoothstep(drawn * 1.2, drawn * 3.0, l);
-    vColor = tint * bright * edgeOn * within * width / drawn;
-    vEdge = edge;
-    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
-  }
-`;
-
-const ribbonFragment = /* glsl */ `
-  uniform vec2 near;
-  varying vec3 vColor;
-  varying float vEdge;
-  varying vec3 vWorld;
-  void main() {
-    float across = 1.0 - vEdge * vEdge;
-    float fade = smoothstep(near.x, near.y, distance(vWorld, cameraPosition));
-    gl_FragColor = vec4(vColor * across * across * fade, 1.0);
-  }
-`;
-
-/** The shower's glints: a warm core in an orange halo, at least GLINT_PIXELS wide, turning slowly brighter and dimmer as a piece tumbles (a few seconds a cycle, never a strobe). */
-const glintVertex = /* glsl */ `
-  uniform float time;
-  uniform float pixels;
-  attribute float phase;
-  varying float vLight;
-  void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    float size = ${GLINT.toFixed(1)} * projectionMatrix[1][1] * pixels / max(-mv.z, 1.0);
-    gl_PointSize = clamp(size, ${GLINT_PIXELS.toFixed(1)}, 40.0);
-    vLight = (0.65 + 0.35 * sin(time * 1.3 + phase)) * clamp(size / ${GLINT_PIXELS.toFixed(1)}, 0.6, 1.0);
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const glintFragment = /* glsl */ `
-  varying float vLight;
-  void main() {
-    vec2 c = gl_PointCoord * 2.0 - 1.0;
-    float r = dot(c, c);
-    if (r > 1.0) discard;
-    vec3 color = vec3(1.0, 0.5, 0.0) * (1.0 - r) * (1.0 - r) + vec3(1.0, 0.75, 0.4) * exp(-r * 40.0) * 0.8;
-    gl_FragColor = vec4(color * vLight, 1.0);
-  }
-`;
-
 /** The two tails: how long, how wide at the head and at the end, how far their end lags back along the route, how bright at the head, and their color. */
-const TAILS: readonly { length: number; width: readonly [number, number]; lag: number; bright: number; tint: THREE.Color }[] = [
+export const TAILS: readonly { length: number; width: readonly [number, number]; lag: number; bright: number; tint: THREE.Color }[] = [
   { length: ION_TAIL, width: ION_WIDTH, lag: 0, bright: 0.9, tint: new THREE.Color(0.35, 0.62, 1) },
   { length: DUST_TAIL, width: DUST_WIDTH, lag: DUST_LAG, bright: 0.32, tint: new THREE.Color(1, 0.9, 0.7) },
 ];
-/** Vertices of one tail's ribbon, and of one jet's. */
-const TAIL_VERTICES = (TAIL_SEGMENTS + 1) * 2;
-const JET_VERTICES = (JET_SEGMENTS + 1) * 2;
-
-/**
- * Ribbons facing the camera (see ribbonVertex), one draw call: `tints.length` of them, each of
- * `segments` segments in its tint, laid out anew every frame (see setRibbon); faded out within
- * `near` of the camera, never narrower than `least` of their distance.
- */
-function ribbons(tints: readonly THREE.Color[], segments: number, near: readonly [number, number], least: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-  const geometry = new THREE.BufferGeometry();
-  const each = (segments + 1) * 2;
-  const count = each * tints.length;
-  const dynamic = (size: number) => new THREE.BufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('position', dynamic(3));
-  geometry.setAttribute('axis', dynamic(3));
-  geometry.setAttribute('width', dynamic(1));
-  geometry.setAttribute('bright', dynamic(1));
-  const edges = new Float32Array(count);
-  const colors = new Float32Array(count * 3);
-  const index: number[] = [];
-  tints.forEach((tint, t) => {
-    for (let v = 0; v < each; v++) {
-      edges[t * each + v] = v % 2 ? 1 : -1;
-      tint.toArray(colors, (t * each + v) * 3);
-    }
-    for (let k = 0; k < segments; k++) {
-      const a = t * each + k * 2;
-      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-  });
-  geometry.setAttribute('edge', new THREE.BufferAttribute(edges, 1));
-  geometry.setAttribute('tint', new THREE.BufferAttribute(colors, 3));
-  geometry.setIndex(index);
-  const mesh = new THREE.Mesh(
-    geometry,
-    new THREE.ShaderMaterial({
-      uniforms: { near: { value: new THREE.Vector2(near[0], near[1]) }, least: { value: least } },
-      vertexShader: ribbonVertex,
-      fragmentShader: ribbonFragment,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    }),
-  );
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-/** Sets the pair of vertices of a ribbon's point `v` (the first of the pair): on its axis at `point`, the axis running along `axis` there, `half` its half width, `light` its brightness. */
-function setRibbon(geometry: THREE.BufferGeometry, v: number, point: THREE.Vector3, axis: THREE.Vector3, half: number, light: number) {
-  const positions = geometry.getAttribute('position') as THREE.BufferAttribute;
-  const axes = geometry.getAttribute('axis') as THREE.BufferAttribute;
-  const widths = geometry.getAttribute('width') as THREE.BufferAttribute;
-  const lights = geometry.getAttribute('bright') as THREE.BufferAttribute;
-  for (let e = v; e < v + 2; e++) {
-    positions.setXYZ(e, point.x, point.y, point.z);
-    axes.setXYZ(e, axis.x, axis.y, axis.z);
-    widths.setX(e, half);
-    lights.setX(e, light);
-  }
-}
-
-/** Marks a ribbon's laid out attributes for the GPU. */
-function ribbonsChanged(geometry: THREE.BufferGeometry) {
-  for (const name of ['position', 'axis', 'width', 'bright']) geometry.getAttribute(name).needsUpdate = true;
-}
-
 /** Away from the sun: where the tails stream. */
-const AWAY = SUN_DIRECTION.clone().negate();
+export const AWAY = SUN_DIRECTION.clone().negate();
 const behind = new THREE.Vector3();
 const lane = new THREE.Vector3();
 const next = new THREE.Vector3();
@@ -917,22 +730,95 @@ const flow = new THREE.Vector3();
 const along = new THREE.Vector3();
 
 /** The way the dust tail lags for a head flying along `course`: back along it, square to the sun's line (unit length; zero when the comet flies along the sun's line). */
-function lagOf(course: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 {
+export function lagOf(course: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 {
   target.copy(course).addScaledVector(AWAY, -course.dot(AWAY)).negate();
   return target.lengthSq() > 1e-6 ? target.normalize() : target.set(0, 0, 0);
 }
 
 /** How far along its tail (0 at the head, 1 at the end) the k-th point of its ribbon lies. */
-const shareOf = (k: number) => pow(k / TAIL_SEGMENTS, TAIL_SPACING);
+export const shareOf = (k: number) => pow(k / TAIL_SEGMENTS, TAIL_SPACING);
 
 /** A tail's half width (units) at share `s` of its length, `scale` of it drawn (see TAILS). */
-const halfWidth = (t: number, s: number, scale: number) => (TAILS[t].width[0] + (TAILS[t].width[1] - TAILS[t].width[0]) * pow(s, TAIL_OPENING)) * scale;
+export const halfWidth = (t: number, s: number, scale: number) => (TAILS[t].width[0] + (TAILS[t].width[1] - TAILS[t].width[0]) * pow(s, TAIL_OPENING)) * scale;
 
 /** The point of tail `t` at share `s` of its length, `scale` of it drawn, for a head at `head` whose dust lags along `lag` (see lagOf). */
-function tailAt(t: number, s: number, head: THREE.Vector3, lag: THREE.Vector3, scale: number, target: THREE.Vector3): THREE.Vector3 {
+export function tailAt(t: number, s: number, head: THREE.Vector3, lag: THREE.Vector3, scale: number, target: THREE.Vector3): THREE.Vector3 {
   const length = TAILS[t].length * scale;
   return target.copy(head).addScaledVector(AWAY, s * length).addScaledVector(lag, TAILS[t].lag * s * s * length);
 }
+
+/** The way tail `t` runs at share `s` of its length (unit length), its dust lagging along `lag`: along the sun's line, curving back along the route (tailAt's slope). */
+export function tailAxis(t: number, s: number, lag: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 {
+  return target.copy(AWAY).addScaledVector(lag, 2 * TAILS[t].lag * s).normalize();
+}
+
+/** How bright tail `t` is at share `s` of its length, the tails showing at `strength` (see cometPhase): rising out of the coma over TAIL_RISE of its length, fading out towards its end. */
+export function tailLight(t: number, s: number, strength: number): number {
+  return TAILS[t].bright * strength * Math.min(1, s / TAIL_RISE) * pow(1 - s, 1.5);
+}
+
+/** How a comet shows at a field time (see cometPhase). */
+export interface CometPhase {
+  /** The head flies on: no well swallowed it, it has not broken up. */
+  flying: boolean;
+  /** How far a well draws the head out along its course (0 to 1, over its last STRETCH seconds). */
+  stretch: number;
+  /** The flash where the head went shows, and how far it has faded (0 to 1, over FLASH seconds). */
+  flashing: boolean;
+  flash: number;
+  /** How much of the tails is left after the head went (1 while it flies, down to 0 as the shower follows it in). */
+  drawnIn: number;
+  /** How strongly the tails show (0 to 1): faded in over TAIL_FADE_IN as the comet comes, drawn in after the head went. */
+  strength: number;
+  /** The share of the tails' length drawn, never quite nothing. */
+  scale: number;
+}
+
+/** How `comet` shows at field time `time`, written into `target`. */
+export function cometPhase(comet: Comet, time: number, target: CometPhase): CometPhase {
+  const left = headEnd(comet) - time;
+  target.flying = left > 0;
+  target.stretch = Math.max(0, 1 - (comet.swallowed - time) / STRETCH);
+  target.flashing = !target.flying && -left < FLASH;
+  target.flash = target.flashing ? -left / FLASH : 0;
+  target.drawnIn = target.flying ? 1 : Math.max(0, 1 + (left * COMET_SPEED) / SHOWER_LENGTH);
+  target.strength = Math.min(1, Math.max(0, (time - comet.start) / TAIL_FADE_IN)) * target.drawnIn;
+  target.scale = Math.max(target.drawnIn, 0.01);
+  return target;
+}
+
+const ahead = new THREE.Vector3();
+const astern = new THREE.Vector3();
+/** The velocity of the dust in a comet's tails at field time `time` (units/s): the head's over the second around it, and OUTFLOW away from the sun. */
+export function dustVelocity(comet: Comet, time: number, target: THREE.Vector3): THREE.Vector3 {
+  return target.subVectors(headAt(comet, time + 0.5, ahead), headAt(comet, time - 0.5, astern)).addScaledVector(AWAY, OUTFLOW);
+}
+
+/** How strongly the jet of vent `j` streams at field time `time`, the vent's ground facing along `normal` (unit length, in the world): dormant while the sun stands below its JET_WAKE, breathing slowly. */
+export function jetStrength(normal: THREE.Vector3, time: number, j: number): number {
+  const wake = THREE.MathUtils.smoothstep(normal.dot(SUN_DIRECTION), JET_WAKE[0], JET_WAKE[1]);
+  return wake * (0.75 + 0.25 * sin(time * JET_BREATH + j * 2.1));
+}
+
+/** The way a jet leaves a vent whose ground faces along `normal`: turned JET_SUNWARD towards the sun (unit length; `target` may be `normal`). */
+export function jetFlow(normal: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 {
+  return target.copy(normal).addScaledVector(SUN_DIRECTION, JET_SUNWARD).normalize();
+}
+
+/** The length of vent `j`'s jet (units): its own share of JET_LENGTH, from JET_REACH to all of it, spread evenly by the golden ratio. */
+export const jetLength = (j: number) => JET_LENGTH * (JET_REACH + (1 - JET_REACH) * ((j * 0.618034) % 1));
+
+/** The point of a jet at share `s` of its `length`, leaving `start` along `flow` and bent back by the sun's light (JET_BEND), into `point`, and the way it runs there into `axis` (unit length). */
+export function jetAt(start: THREE.Vector3, flow: THREE.Vector3, length: number, s: number, point: THREE.Vector3, axis: THREE.Vector3) {
+  point.copy(start).addScaledVector(flow, length * s).addScaledVector(AWAY, length * JET_BEND * s * s);
+  axis.copy(flow).addScaledVector(AWAY, 2 * JET_BEND * s).normalize();
+}
+
+/** A jet's half width at share `s` of its length (units), fanning out from the vent. */
+export const jetHalf = (s: number) => JET_WIDTH[0] + (JET_WIDTH[1] - JET_WIDTH[0]) * pow(s, 0.7);
+
+/** A jet's light at share `s` of its length, streaming at `strength` (see jetStrength): rising just out of the vent, fading out towards its end. */
+export const jetLight = (strength: number, s: number) => JET_BRIGHT * strength * Math.min(1, s * 12) * (1 - s) * (1 - s);
 
 /**
  * How deep `point` lies in the deeper of a comet's two tails, its head at `head` flying along
@@ -959,286 +845,4 @@ export function tailDepth(head: THREE.Vector3, course: THREE.Vector3, scale: num
     }
   }
   return deepest;
-}
-
-/**
- * The comet of the round as the scene shows it: its head and coma, its two tails streaming
- * away from the sun, its shower glinting along the route; near a well the head drawn out, then
- * a flash where it went, its tails and shower drawn in after. Inside a tail, the dust streaks
- * past the camera.
- */
-export class CometView {
-  readonly root = new THREE.Group();
-  /** The head's frame along its course, which draws it out near a well. */
-  private readonly body = new THREE.Group();
-  /** The nucleus, tumbling in the head's frame, drawn near or far (see NEAR_RANGE); its vents (see world/nucleus). */
-  private readonly nucleus = new THREE.Group();
-  private readonly near: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly far: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly vents: readonly Vent[];
-  /** The jets of the vents in one draw call. */
-  private readonly jets: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  /** How far the near nucleus is drawn (units), by the picture's quality (see setDetail). */
-  private nearRange = NEAR_RANGE;
-  private readonly coma: THREE.Sprite;
-  private readonly flash: THREE.Sprite;
-  /** Both tails in one draw call. */
-  private readonly tails: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly pieces: THREE.InstancedMesh;
-  private readonly glints: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly streaks: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
-  /** The head's blocks once a nova broke it: lumps of its crust in the nucleus's own dark dust and ice. */
-  private readonly blocks: THREE.InstancedMesh;
-  private readonly motes: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  /** How strongly the tails show now (0..1): faded in as the comet comes, drawn in after a well swallowed it. */
-  private strength = 0;
-  /** The dust's velocity in the tails (units/s): the head's, and away from the sun. */
-  private readonly dustVelocity = new THREE.Vector3();
-  /** A streak behind a knot of the shower, back along its flight (see STREAK). */
-  private readonly streakFlight = new THREE.Vector3();
-  /** Where the head is and flies, and how much of the tails' length is drawn (see update). */
-  private readonly head = new THREE.Vector3();
-  private readonly course = new THREE.Vector3();
-  private scale = 1;
-  private shower: Shower | null = null;
-
-  constructor() {
-    const r = new Randomizer(7919);
-    // the head: the nucleus, a dark body of two lobes, its fine relief in its relief map
-    this.near = new THREE.Mesh(nucleusGeometry(NEAR_SUBDIVISIONS, HEAD_RADIUS), nucleusMaterial(true));
-    this.far = new THREE.Mesh(nucleusGeometry(FAR_SUBDIVISIONS, HEAD_RADIUS), nucleusMaterial(false));
-    for (const mesh of [this.near, this.far]) {
-      // it throws a shadow as it crosses the field, and onto itself between its lobes
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.nucleus.add(mesh);
-    }
-    this.vents = nucleusVents(HEAD_RADIUS);
-    this.body.add(this.nucleus);
-    this.jets = ribbons(this.vents.map(() => JET_TINT), JET_SEGMENTS, JET_NEAR, JET_LEAST);
-    // the coma: a cold blue-white glow around the head, seen from far off; the same light flares where a well swallows it
-    const glow = new THREE.SpriteMaterial({
-      map: radialTexture([
-        [0, 'rgba(255,255,255,1)'],
-        [0.12, 'rgba(210,238,255,0.9)'],
-        [0.4, 'rgba(120,195,255,0.35)'],
-        [1, 'rgba(60,120,255,0)'],
-      ]),
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    this.coma = new THREE.Sprite(glow);
-    this.flash = new THREE.Sprite(glow.clone());
-    // the tails: two ribbons, laid out anew every frame (see layTail), in one geometry
-    this.tails = ribbons(TAILS.map((tail) => tail.tint), TAIL_SEGMENTS, TAIL_NEAR, 0);
-    // the shower: bright knots of grit, each glinting in a halo of the orange of what hits, so the danger does not read as the tails' harmless blue and white
-    this.pieces = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(KNOT_DRAWN, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.75, 0.45).multiplyScalar(1.2), toneMapped: false }), SHOWER_PIECES);
-    this.pieces.frustumCulled = false;
-    const glints = new THREE.BufferGeometry();
-    glints.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SHOWER_PIECES * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    const phases = new Float32Array(SHOWER_PIECES);
-    for (let i = 0; i < SHOWER_PIECES; i++) phases[i] = r.range(0, Math.PI * 2);
-    glints.setAttribute('phase', new THREE.BufferAttribute(phases, 1));
-    this.glints = new THREE.Points(
-      glints,
-      new THREE.ShaderMaterial({
-        uniforms: { time: { value: 0 }, pixels: { value: 360 } },
-        vertexShader: glintVertex,
-        fragmentShader: glintFragment,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    this.glints.frustumCulled = false;
-    // each knot drawn out along its flight, so the swarm reads as a storm rushing by
-    const streaks = new THREE.BufferGeometry();
-    streaks.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SHOWER_PIECES * 6), 3).setUsage(THREE.DynamicDrawUsage));
-    this.streaks = new THREE.LineSegments(streaks, new THREE.LineBasicMaterial({ color: new THREE.Color(1, 0.62, 0.3), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    this.streaks.frustumCulled = false;
-    this.blocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(BLOCK_RADIUS, 1), nucleusMaterial(false), BLOCKS);
-    this.blocks.frustumCulled = false;
-    this.blocks.castShadow = true;
-    const motes = new Float32Array(MOTES * 3);
-    for (let i = 0; i < motes.length; i++) motes[i] = r.nextFloat() * MOTE_BOX;
-    this.motes = dustStreaks(motes, MOTE_BOX, new THREE.Color(0.85, 0.85, 0.8));
-    this.root.add(this.body, this.coma, this.flash, this.tails, this.jets, this.pieces, this.glints, this.streaks, this.blocks, this.motes);
-    this.root.visible = false;
-  }
-
-  /** The picture's quality: the share of the rocks' relief it keeps (see view/quality, Look.rocks) sets how far the near nucleus is drawn, none at 0. */
-  setDetail(share: number) {
-    this.nearRange = NEAR_RANGE * share;
-  }
-
-  /** The glints keep their size in the world on a picture `heightPx` device pixels high. */
-  setViewport(heightPx: number) {
-    this.glints.material.uniforms.pixels.value = heightPx / 2;
-  }
-
-  /** Shows a comet's shower at a field time, or nothing, for a camera at `camera`. */
-  update(shower: Shower | null, time: number, camera: THREE.Vector3) {
-    this.shower = shower;
-    if (!shower) {
-      this.root.visible = false;
-      this.strength = 0;
-      return;
-    }
-    const comet = shower.comet;
-    this.root.visible = true;
-    // the head flies until a well swallows it or it breaks up on the battleship, and flashes there
-    const end = headEnd(comet);
-    const left = end - time;
-    const flying = left > 0;
-    headAt(comet, Math.min(time, end), head);
-    courseAt(comet, Math.min(time, end), course);
-    this.body.visible = this.coma.visible = flying;
-    this.body.position.copy(head);
-    this.body.quaternion.setFromUnitVectors(UP, course);
-    // only a well draws it out
-    const drawn = Math.max(0, 1 - (comet.swallowed - time) / STRETCH);
-    this.body.scale.set(1 / (1 + drawn), 1 + 3 * drawn, 1 / (1 + drawn));
-    setRotation(this.nucleus, time * TUMBLE[0], time * TUMBLE[1], time * TUMBLE[2]);
-    const seen = camera.distanceTo(head);
-    this.near.visible = seen < this.nearRange;
-    this.far.visible = !this.near.visible;
-    // the coma's sprite stands behind the nucleus as the camera sees it, so the body hides it
-    // whole instead of cutting it off along its limb, and larger by as much, so it looks as large
-    this.coma.position.subVectors(head, camera).setLength(COMA_BEHIND).add(head);
-    this.coma.scale.setScalar(HEAD_RADIUS * (14 + 6 * drawn) * (1 + COMA_BEHIND / Math.max(seen, 1)));
-    this.coma.material.opacity = COMA_FLOOR + (1 - COMA_FLOOR) * THREE.MathUtils.smoothstep(seen, COMA_NEAR[0], COMA_NEAR[1]);
-    this.jets.visible = flying;
-    if (flying) this.layJets(time);
-    this.flash.visible = !flying && -left < FLASH;
-    if (this.flash.visible) {
-      const fade = -left / FLASH;
-      this.flash.position.copy(head);
-      this.flash.scale.setScalar(HEAD_RADIUS * (12 + 30 * fade));
-      this.flash.material.opacity = 1 - fade;
-    }
-    // after the head, its tails are drawn in as the shower follows it
-    const drawnIn = flying ? 1 : Math.max(0, 1 + (left * COMET_SPEED) / SHOWER_LENGTH);
-    this.strength = Math.min(1, Math.max(0, (time - comet.start) / TAIL_FADE_IN)) * drawnIn;
-    this.tails.visible = this.strength > 0;
-    this.scale = Math.max(drawnIn, 0.01);
-    this.head.copy(head);
-    this.course.copy(course);
-    for (let t = 0; t < TAILS.length; t++) this.layTail(t);
-    ribbonsChanged(this.tails.geometry);
-    // the dust in the tails flies on with the head, pushed away from the sun
-    this.dustVelocity.subVectors(headAt(comet, time + 0.5, piece), headAt(comet, time - 0.5, stone)).addScaledVector(AWAY, OUTFLOW);
-    const glints = this.glints.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const streaks = this.streaks.geometry.getAttribute('position') as THREE.BufferAttribute;
-    // the pieces fly as fast as the head, the streak STREAK seconds of it long
-    this.streakFlight.copy(this.dustVelocity).addScaledVector(AWAY, -OUTFLOW).multiplyScalar(-STREAK);
-    for (let i = 0; i < SHOWER_PIECES; i++) {
-      if (shower.gone(i, time)) {
-        dummy.scale.setScalar(0);
-        // far beyond what the camera draws
-        glints.setXYZ(i, 0, 1e9, 0);
-        streaks.setXYZ(i * 2, 0, 1e9, 0);
-        streaks.setXYZ(i * 2 + 1, 0, 1e9, 0);
-      } else {
-        dummy.scale.setScalar(1);
-        shower.pieceAt(i, time, dummy.position);
-        setRotation(dummy, i + time * 1.3, i * 0.7 + time, 0);
-        glints.setXYZ(i, dummy.position.x, dummy.position.y, dummy.position.z);
-        streaks.setXYZ(i * 2, dummy.position.x, dummy.position.y, dummy.position.z);
-        streaks.setXYZ(i * 2 + 1, dummy.position.x + this.streakFlight.x, dummy.position.y + this.streakFlight.y, dummy.position.z + this.streakFlight.z);
-      }
-      dummy.updateMatrix();
-      this.pieces.setMatrixAt(i, dummy.matrix);
-    }
-    this.pieces.instanceMatrix.needsUpdate = true;
-    // the blocks of a head a nova broke, tumbling as they fly
-    this.blocks.visible = !!comet.burst;
-    if (comet.burst) {
-      for (let i = 0; i < BLOCKS; i++) {
-        if (shower.blockAt(i, time, dummy.position)) dummy.scale.setScalar(0.4 + (i % 5) * 0.15);
-        else dummy.scale.setScalar(0);
-        setRotation(dummy, i * 1.7 + time * 0.4, i * 0.9 + time * 0.3, i);
-        dummy.updateMatrix();
-        this.blocks.setMatrixAt(i, dummy.matrix);
-      }
-      this.blocks.instanceMatrix.needsUpdate = true;
-    }
-    glints.needsUpdate = true;
-    streaks.needsUpdate = true;
-    this.glints.material.uniforms.time.value = time;
-  }
-
-  /** Lays out the ribbon of tail `t` for the head as update left it: its points (see tailAt), the way it runs there, its half width, and its light, rising out of the coma and fading towards the end. */
-  private layTail(t: number) {
-    lagOf(this.course, behind);
-    for (let k = 0; k <= TAIL_SEGMENTS; k++) {
-      const s = shareOf(k);
-      tailAt(t, s, this.head, behind, this.scale, lane);
-      along.copy(AWAY).addScaledVector(behind, 2 * TAILS[t].lag * s).normalize();
-      const light = TAILS[t].bright * this.strength * Math.min(1, s / TAIL_RISE) * pow(1 - s, 1.5);
-      setRibbon(this.tails.geometry, t * TAIL_VERTICES + k * 2, lane, along, halfWidth(t, s, this.scale), light);
-    }
-  }
-
-  /**
-   * Lays out the jets for the nucleus as update turned it at field time `time`: from each vent
-   * the sun shines into, out along the ground turned towards the sun, bent back by its light
-   * (see JET_LENGTH), widening and fading out; a vent in the dark lies dormant.
-   */
-  private layJets(time: number) {
-    const geometry = this.jets.geometry;
-    this.nucleus.updateWorldMatrix(true, false);
-    const frame = this.nucleus.matrixWorld;
-    this.vents.forEach((vent, j) => {
-      start.copy(vent.point).applyMatrix4(frame);
-      flow.copy(vent.normal).transformDirection(frame);
-      const wake = THREE.MathUtils.smoothstep(flow.dot(SUN_DIRECTION), JET_WAKE[0], JET_WAKE[1]);
-      const strength = wake * (0.75 + 0.25 * sin(time * JET_BREATH + j * 2.1));
-      flow.addScaledVector(SUN_DIRECTION, JET_SUNWARD).normalize();
-      // each vent's own reach, spread evenly by the golden ratio
-      const length = JET_LENGTH * (JET_REACH + (1 - JET_REACH) * ((j * 0.618034) % 1));
-      for (let k = 0; k <= JET_SEGMENTS; k++) {
-        const s = k / JET_SEGMENTS;
-        lane.copy(start).addScaledVector(flow, length * s).addScaledVector(AWAY, length * JET_BEND * s * s);
-        along.copy(flow).addScaledVector(AWAY, 2 * JET_BEND * s).normalize();
-        const half = JET_WIDTH[0] + (JET_WIDTH[1] - JET_WIDTH[0]) * pow(s, 0.7);
-        const light = JET_BRIGHT * strength * Math.min(1, s * 12) * (1 - s) * (1 - s);
-        setRibbon(geometry, j * JET_VERTICES + k * 2, lane, along, half, light);
-      }
-    });
-    ribbonsChanged(geometry);
-  }
-
-  /**
-   * How deep `point` lies in a tail (0 outside, 1 on the axis at the head), as the tails are
-   * laid out now; and, for the camera riding with `velocity`, the dust streaking past as deep
-   * in it.
-   */
-  feel(point: THREE.Vector3 | null, velocity: THREE.Vector3 | null): number {
-    const depth = point && this.root.visible && this.tails.visible ? tailDepth(this.head, this.course, this.scale, point) * this.strength : 0;
-    const motes = this.motes;
-    motes.visible = depth > 0 && velocity !== null;
-    if (!motes.visible || !velocity) return depth;
-    const uniforms = motes.material.uniforms;
-    uniforms.strength.value = Math.min(1, depth * 3);
-    // where the motes have flown with the dust, and the way they seem to come from the ship
-    const clock = this.glints.material.uniforms.time.value as number;
-    flow.copy(this.dustVelocity).multiplyScalar(clock);
-    uniforms.drift.value.set(flow.x % MOTE_BOX, flow.y % MOTE_BOX, flow.z % MOTE_BOX);
-    uniforms.velocity.value.subVectors(velocity, this.dustVelocity).multiplyScalar(MOTE_SECONDS);
-    return depth;
-  }
-
-  get current(): Shower | null {
-    return this.shower;
-  }
-
-  dispose() {
-    for (const mesh of [this.near, this.far, this.tails, this.jets, this.pieces, this.glints, this.streaks, this.blocks, this.motes]) {
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-    }
-    this.coma.material.map?.dispose();
-    this.coma.material.dispose();
-    this.flash.material.dispose();
-  }
 }

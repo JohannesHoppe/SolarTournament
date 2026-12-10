@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sin } from '../detmath';
 import { quaternionAngleTo } from '../detthree';
 import { describe, expect, it } from 'vitest';
-import { BLOCKS, breakHead, headEnd, NOVA_BREAK, COMET_REACH, COMET_SPEED, COMET_WARNING, COMET_WINDOWS, cometAt, cometEnd, cometsOf, cometStart, roundComets, headAt, headVelocity, HEAD_MASS, HEAD_RADIUS, makeComet, PIECE_RADIUS, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, tailDepth, type Comet } from './comet';
+import { AWAY, BLOCKS, breakHead, headEnd, NOVA_BREAK, COMET_REACH, COMET_SPEED, COMET_WARNING, COMET_WINDOWS, cometAt, cometEnd, cometPhase, cometsOf, cometStart, dustVelocity, roundComets, headAt, headVelocity, HEAD_MASS, HEAD_RADIUS, jetAt, jetFlow, jetHalf, jetLength, jetLight, jetStrength, lagOf, makeComet, OUTFLOW, PIECE_RADIUS, routeNearest, runDown, shareOf, Shower, SHOWER_LENGTH, SHOWER_PIECES, TAIL_SEGMENTS, tailAt, tailAxis, tailDepth, tailLight, TAILS, type Comet } from './comet';
 import { SUN_DIRECTION } from '../world/space';
 import { Fleet } from './fleet';
 import { arenaById, ARENAS } from '../world/arenas';
@@ -434,5 +434,133 @@ describe("a comet's tails", () => {
 
   it('are drawn in with the comet', () => {
     expect(tailDepth(head, across, 0.1, at(away, 3000))).toBe(0);
+  });
+
+  it('run along their own points: the way each runs is the slope of where it lies', () => {
+    const lag = lagOf(across, new THREE.Vector3());
+    const [a, b, axis] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let t = 0; t < TAILS.length; t++) {
+      for (const s of [0.05, 0.3, 0.6, 0.9]) {
+        tailAt(t, s + 1e-4, head, lag, 1, a).sub(tailAt(t, s - 1e-4, head, lag, 1, b)).normalize();
+        expect(tailAxis(t, s, lag, axis).distanceTo(a)).toBeLessThan(1e-4);
+      }
+    }
+  });
+
+  it('rise out of the coma and fade out towards their end, as strong as they show', () => {
+    for (let t = 0; t < TAILS.length; t++) {
+      expect(tailLight(t, 0, 1)).toBe(0);
+      expect(tailLight(t, 1, 1)).toBe(0);
+      const lights = Array.from({ length: TAIL_SEGMENTS + 1 }, (_, k) => tailLight(t, shareOf(k), 1));
+      const peak = lights.indexOf(Math.max(...lights));
+      expect(shareOf(peak)).toBeLessThan(0.1);
+      for (let k = peak; k < TAIL_SEGMENTS; k++) expect(lights[k + 1]).toBeLessThanOrEqual(lights[k]);
+      expect(tailLight(t, 0.3, 0.5)).toBeCloseTo(tailLight(t, 0.3, 1) / 2, 12);
+      expect(tailLight(t, 0.3, 0)).toBe(0);
+    }
+  });
+});
+
+describe('how a comet shows', () => {
+  const course = new THREE.Vector3(1, 0, 0.2).normalize();
+  const phase = (comet: Comet, time: number) => cometPhase(comet, time, { flying: false, stretch: 0, flashing: false, flash: 0, drawnIn: 0, strength: 0, scale: 0 });
+
+  it('fades its tails in as it comes and shows them whole while it flies', () => {
+    const comet = makeComet(40, course, new THREE.Vector3(), 9);
+    expect(phase(comet, comet.start).strength).toBe(0);
+    expect(phase(comet, comet.start + 1).strength).toBeCloseTo(0.5, 6);
+    const flying = phase(comet, comet.start + 5);
+    expect(flying).toMatchObject({ flying: true, stretch: 0, flashing: false, drawnIn: 1, strength: 1, scale: 1 });
+  });
+
+  it('draws the head out over its last seconds before a well swallows it, flashes where it went and draws its tails in after it', () => {
+    const swallowed = 50;
+    const comet: Comet = { ...makeComet(40, course, new THREE.Vector3(), 9), swallowed };
+    expect(phase(comet, swallowed - 3).stretch).toBe(0);
+    const late = phase(comet, swallowed - 1).stretch;
+    expect(late).toBeGreaterThan(0);
+    expect(late).toBeLessThan(1);
+    expect(phase(comet, swallowed).flying).toBe(false);
+    const after = phase(comet, swallowed + 0.5);
+    expect(after.flashing).toBe(true);
+    expect(after.flash).toBeGreaterThan(0);
+    expect(after.flash).toBeLessThan(1);
+    expect(phase(comet, swallowed + 5).flashing).toBe(false);
+    // the tails drawn in as the shower follows the head in, gone once its end is in
+    const half = phase(comet, swallowed + SHOWER_LENGTH / COMET_SPEED / 2);
+    expect(half.drawnIn).toBeCloseTo(0.5, 6);
+    expect(half.strength).toBeCloseTo(0.5, 6);
+    const gone = phase(comet, swallowed + SHOWER_LENGTH / COMET_SPEED + 1);
+    expect(gone.drawnIn).toBe(0);
+    expect(gone.strength).toBe(0);
+    expect(gone.scale).toBeGreaterThan(0);
+  });
+
+  it('flashes where its head broke up, without being drawn out', () => {
+    const comet = makeComet(40, course, new THREE.Vector3(), 9);
+    comet.broken = 45;
+    const after = phase(comet, 45.3);
+    expect(after).toMatchObject({ flying: false, stretch: 0, flashing: true });
+  });
+
+  it('carries the dust in its tails with the head, streaming away from the sun', () => {
+    const comet = makeComet(40, course, new THREE.Vector3(), 9);
+    const dust = dustVelocity(comet, 40, new THREE.Vector3());
+    const outflow = dust.sub(headVelocity(comet, 40, new THREE.Vector3()));
+    expect(outflow.length()).toBeCloseTo(OUTFLOW, 0);
+    expect(outflow.normalize().dot(AWAY)).toBeGreaterThan(0.9999);
+  });
+});
+
+describe("a comet's jets", () => {
+  const start = new THREE.Vector3(500, -200, 300);
+
+  it('stream only from a vent the sun shines into, breathing slowly', () => {
+    expect(jetStrength(SUN_DIRECTION.clone().negate(), 10, 0)).toBe(0);
+    const up = SUN_DIRECTION.clone();
+    for (let j = 0; j < 5; j++) {
+      for (const time of [0, 3, 7.5]) {
+        const strength = jetStrength(up, time, j);
+        expect(strength).toBeGreaterThanOrEqual(0.5);
+        expect(strength).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('leave the vent turned towards the sun and bend back away from it along their own points', () => {
+    const normal = new THREE.Vector3(0, 1, 0);
+    const flow = jetFlow(normal, new THREE.Vector3());
+    expect(flow.length()).toBeCloseTo(1, 12);
+    expect(flow.dot(SUN_DIRECTION)).toBeGreaterThan(normal.dot(SUN_DIRECTION));
+    const length = jetLength(3);
+    const [point, axis, a, b, ignored] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    jetAt(start, flow, length, 0, point, axis);
+    expect(point.distanceTo(start)).toBe(0);
+    expect(axis.distanceTo(flow)).toBeLessThan(1e-12);
+    for (const s of [0.2, 0.5, 0.9]) {
+      jetAt(start, flow, length, s + 1e-4, a, ignored);
+      jetAt(start, flow, length, s - 1e-4, b, ignored);
+      jetAt(start, flow, length, s, point, axis);
+      expect(axis.distanceTo(a.sub(b).normalize())).toBeLessThan(1e-4);
+    }
+    // its far end pushed back away from the sun
+    jetAt(start, flow, length, 1, point, axis);
+    expect(axis.dot(AWAY)).toBeGreaterThan(flow.dot(AWAY));
+  });
+
+  it('reach each a length of their own up to 1 km, fanning out and fading towards their end', () => {
+    const lengths = Array.from({ length: 12 }, (_, j) => jetLength(j));
+    for (const length of lengths) {
+      expect(length).toBeGreaterThanOrEqual(20000 * 0.45);
+      expect(length).toBeLessThanOrEqual(20000);
+    }
+    expect(new Set(lengths).size).toBe(lengths.length);
+    expect(jetHalf(0)).toBe(60);
+    expect(jetHalf(1)).toBe(1400);
+    for (let s = 0; s < 1; s += 0.1) expect(jetHalf(s + 0.1)).toBeGreaterThan(jetHalf(s));
+    expect(jetLight(1, 0)).toBe(0);
+    expect(jetLight(1, 1)).toBe(0);
+    expect(jetLight(1, 0.1)).toBeGreaterThan(0);
+    expect(jetLight(0, 0.1)).toBe(0);
   });
 });
