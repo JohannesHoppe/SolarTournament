@@ -1,6 +1,6 @@
 import { TouchControls } from './touch';
 import { msg, t } from '../i18n/i18n';
-import { keyboardLayout, keySpan, nameKeys, type KeyLayout } from './keys';
+import { PLACE_KEYS, keyboardLayout, keySpan, nameKeys, type KeyLayout } from './keys';
 
 /** Rotation, thrust and fire state, combined from keyboard, mouse, gamepad and touch. */
 export interface Controls {
@@ -167,6 +167,11 @@ const CHAR_ACTIONS: Record<string, Action | undefined> = {
   ',': 'songBack',
   '.': 'songNext',
 };
+/**
+ * The keys the game binds by their place, whatever they print: on a layout where one of them prints
+ * m , or . (Dvorak's W prints ,), it flies the ship and never also works the radio.
+ */
+const BOUND_BY_PLACE: ReadonlySet<string> = new Set<string>(PLACE_KEYS);
 /** Enter, on the main block or the numeric keypad. */
 export const isEnter = (code: string) => code === 'Enter' || code === 'NumpadEnter';
 
@@ -475,8 +480,9 @@ export class Input {
     if (!down || e.repeat) return;
     const thruster = THRUSTER_KEYS[e.code];
     if (thruster) this.tapped(thruster.axis, thruster.sign);
-    // a key with Ctrl, Alt (AltGr) or Command prints another character, or is the system's shortcut
-    const action = KEY_ACTIONS[e.code] ?? (e.ctrlKey || e.altKey ? undefined : CHAR_ACTIONS[e.key?.toLowerCase()]);
+    // a key with Ctrl, Alt (AltGr) or Command prints another character, or is the system's shortcut;
+    // a key bound by its place is the game's there, whatever it prints
+    const action = KEY_ACTIONS[e.code] ?? (e.ctrlKey || e.altKey || BOUND_BY_PLACE.has(e.code) ? undefined : CHAR_ACTIONS[e.key?.toLowerCase()]);
     if (action) this.handler(action);
   }
 }

@@ -32,7 +32,7 @@ describe('the Boneyard on Psyche', () => {
     const field = testField();
     field.generate(place.layout);
     const start = new THREE.Vector3(...place.start!.at);
-    // in the lane, at the hall's door, over the pad: Psyche's 0.144 m/s², about 0.015 g, and nothing of the racks or the depot
+    // in the lane, at the hall's door, over the pad: Psyche's 0.130 m/s², about 0.013 g, and nothing of the racks or the depot
     for (const at of [start, new THREE.Vector3(BAY_MOUTH - 1000, start.y, 0), PAD.clone().setY(PAD.y + 400)]) expect(field.gravity(at).toArray(), `at ${at.toArray()}`).toEqual([0, -PSYCHE_FALL, 0]);
   });
 

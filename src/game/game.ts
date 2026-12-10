@@ -95,12 +95,12 @@ import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_BREAK, torpedoDamage, TORPEDO_SIGHT, TORPEDO_GONE_SLACK, TORPEDO_LAUNCH, TORPEDO_LIFETIME, TORPEDO_ARMING, TORPEDO_RADIUS, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { contents, fieldSolid, obstacleSolid, Probes, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
+import { contents, fieldSolid, obstacleSolid, Probes, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
 import { bendRadius, RacingLine } from './racingline';
-import { bounceOff, bump, feltBlow, impactDamage, ram, ramImpulse, RAM_SAFE, SAFE_IMPACT, strikeJunk } from '../ship/impact';
+import { bounceOff, bump, feltBlow, impactDamage, meetPairs, ram, ramImpulse, RAM_SAFE, SAFE_IMPACT, strikeJunk } from '../ship/impact';
 import { shoveSpin } from '../ship/blow';
 import { blastOn, CHARGE_BLAST, CHARGE_FUSE, Charges } from './charges';
 import { blastBreaks, blastClock, blastEnergy, blastTime } from './blasts';
@@ -113,7 +113,7 @@ import { FieldContacts, ringFixture } from '../world/contacts';
 import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
 import { IMMOVABLE, MASS, massOf, share, type Body } from '../world/bodies';
 import { onCore } from '../world/junk';
-import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, CometView, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
+import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, CometView, courseAt, headAt, headEnd, HEAD_RADIUS, headVelocity, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
 import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, flareFront, flarePocket, isOut, standing } from './survival';
 import { FlareView } from '../world/flare';
@@ -879,9 +879,6 @@ const showerRay: RayHit = { asteroid: null, distance: 0, center: new THREE.Vecto
 const solidProbe = new THREE.Vector3();
 /** No sponsor cores, outside Capture the Flag (see Game.solids). */
 const NO_BALLS: readonly { position: THREE.Vector3; velocity: THREE.Vector3 }[] = [];
-/** The comet's head's velocity is taken from where it is this much field time before and after (s): its route bends slowly, even near a well. */
-const HEAD_PACE = 0.05;
-const headBefore = new THREE.Vector3();
 /** Where the lead's battleship pushed a piece it rammed (see remoteRam). */
 const rammedTo = new THREE.Vector3();
 /** A ship striking a piece of junk (see meetJunk): where it stands out of it, the point struck (in the world and in the piece's frame), the piece's velocity there before, the closing velocity, the piece as a body, its center's velocity after, the arm of the blow and the spin it leaves. */
@@ -4035,7 +4032,7 @@ export class Game implements OnlineGame {
       this.bots.push(new Bot(ship, skillsOf(ship.name)));
       if (!heir) this.respawn(ship);
       else {
-        ship.adopt(heir, this.time);
+        ship.adopt(heir, this.time, this.course ? this.course.lapOf(heir.gates) : -1);
         if (!ship.alive) ship.respawnAt = this.time + BOT_RESPAWN_SECONDS;
       }
     }
@@ -4049,8 +4046,11 @@ export class Game implements OnlineGame {
     this.killcam.recordBeam(this.time, from, to, shooter.color);
   }
 
-  remoteDestroyed(victim: Ship, killer: Ship | null, deaths: number, position: THREE.Vector3 | null, velocity: THREE.Vector3 | null, nova: boolean, blast = false) {
+  remoteDestroyed(victim: Ship, killer: Ship | null, deaths: number, position: THREE.Vector3 | null, velocity: THREE.Vector3 | null, nova: boolean, blast = false, held = 0) {
     victim.alive = false;
+    // what its clone held as its owner saw it die, never what its last state here told: the
+    // same probes fly out on every browser (see Probes.drop)
+    ({ twin: victim.twin, plating: victim.plating, nova: victim.nova } = unpackItems(held));
     victim.root.visible = false;
     // the owner counted this death already; its wreckage is seeded with that count and flies
     // from where the owner saw the ship break up, not from where it was predicted here
@@ -5806,6 +5806,7 @@ export class Game implements OnlineGame {
     }
     fleet.rams.length = 0;
     fleet.update(clock, now);
+    this.settleBreaks(fleet);
     fleet.view(this.camera.position);
     const held = fleet.held;
     this.trackJinks(fleet, dt);
@@ -5832,6 +5833,21 @@ export class Game implements OnlineGame {
       this.fleetPhase = fleet.phase;
       this.radio.announce(fleet.phase === 2 ? ANNOUNCER_FLEET.plume : ANNOUNCER_FLEET.open, null);
       this.speaker.say(fleet.phase === 2 ? COMPUTER.fleetPlume : COMPUTER.reactorOpen, 'urgent');
+    }
+  }
+
+  /**
+   * The points for breaking a part (ZONE_POINTS), once its breaker is decided (see Fleet.settle):
+   * the lead browser, or a solo round, by the order its hits came in, every other browser by
+   * the lead's word; each browser pays the ships it runs.
+   */
+  private settleBreaks(fleet: Fleet) {
+    for (const { zone, by } of fleet.settle(!this.online || this.online.isLead)) {
+      const ship = this.ships.find((s) => s.id === by);
+      if (!ship || ship.owner !== null || this.roundOver) continue;
+      const kind = fleet.zones[zone].kind;
+      ship.score += ZONE_POINTS[kind];
+      if (ship.isLocal) this.hud.popup(this.camera, fleet.zoneAt(zone), `+${ZONE_POINTS[kind]}`, 'points');
     }
   }
 
@@ -5912,25 +5928,25 @@ export class Game implements OnlineGame {
   /**
    * An own ship's laser (one hit), torpedo (TORPEDO_HITS) or nova core (by its distance, see
    * Fleet.novaHits) hit a part of the battleship: every browser counts it; the shooter scores
-   * each hit and the part it breaks.
+   * each hit the part counts (see Fleet.counted) and the part it breaks.
    */
   private hitFleet(fleet: Fleet, zone: number, shooter: Ship, point: THREE.Vector3, count = 1, weapon: FleetWeapon = 'laser') {
     this.effects.sparks(point, shooter.color, 60);
     if (this.roundOver) return;
     this.online?.sendFleetHit(zone, this.roundId, shooter, count, weapon === 'nova');
-    shooter.score += FLEET_HIT_POINTS * count;
+    shooter.score += FLEET_HIT_POINTS * fleet.counted(zone, count);
     devlog?.add({ kind: 'fleet', t: this.time, event: 'hit', ship: shooter.name, part: fleet.zones[zone].kind, zone, weapon, count });
     if (shooter.isLocal) {
       this.hud.hit();
       this.sound.beep(1320, 0.06);
       this.landed(point, t(ZONE_NAMES[fleet.zones[zone].kind]).toUpperCase());
     }
-    this.fleetEvents(fleet.hit(zone, count), shooter);
+    this.fleetEvents(fleet.hit(zone, count, shooter.id), shooter);
   }
 
   remoteFleetHit(zone: number, round: number, shooter: Ship, count: number) {
     // a hit of another round was on another battleship
-    if (this.fleet && round === this.roundId && !this.roundOver) this.fleetEvents(this.fleet.hit(zone, count), shooter);
+    if (this.fleet && round === this.roundId && !this.roundOver) this.fleetEvents(this.fleet.hit(zone, count, shooter.id), shooter);
   }
 
   /**
@@ -6064,7 +6080,7 @@ export class Game implements OnlineGame {
     return fleet.plumeNear(ship.flight.position, ship.radius + PLUME_MARGIN, plumeAxis);
   }
 
-  /** What the battleship's hits set off: a part breaking (points for an own shooter), a new phase, the ship going down. */
+  /** What the battleship's hits set off: a part breaking (its points settled by the lead's word, see settleBreaks), a new phase, the ship going down. */
   private fleetEvents(events: FleetEvent[], shooter: Ship | null) {
     const fleet = this.fleet!;
     for (const event of events) {
@@ -6073,8 +6089,6 @@ export class Game implements OnlineGame {
         devlog?.add({ kind: 'fleet', t: Math.round(this.time), event: 'broken', ship: shooter?.name ?? null, part: kind, zone: event.zone, weapon: null, count: 0 });
         this.effects.explosion(event.position, 1500, fleet.velocity);
         this.hearDebris(event.position, 1500);
-        if (shooter?.owner === null) shooter.score += ZONE_POINTS[kind];
-        if (shooter?.isLocal) this.hud.popup(this.camera, event.position, `+${ZONE_POINTS[kind]}`, 'points');
         this.hud.flashMessage(this.time, t('{part} destroyed', { part: t(ZONE_NAMES[kind]) }), 2);
       } else if (event.kind === 'sunk') {
         // the reactor goes critical; SINK_SECONDS later the battleship goes up
@@ -8234,7 +8248,7 @@ export class Game implements OnlineGame {
     if (document.body.classList.contains('nova-held') !== holding) document.body.classList.toggle('nova-held', holding);
     // the flight school shows only the probes its drills put out
     const seed = this.online ? textSeed(this.online.session.room) : this.soloSeed;
-    if (!this.school && this.roundId >= 0) this.probes.schedule(seed, this.roundId, this.roundSeconds(), now, this.field, this.course?.points, this.venue.probeAt);
+    if (!this.school && this.roundId >= 0) this.probes.schedule(seed, this.roundId, this.roundSeconds(), now, this.field, this.course?.points, this.venue.probeAt, this.course?.track);
     const shared = (this.slotSolids ??= [fieldSolid(this.field), obstacleSolid(this.field), ...pushesOf(this.solids, SLOT_BOUNCES)]);
     // a probe a ship is about to fly through matches its velocity, so the ship docks it without a blow
     this.probes.dock(this.ships, dt);
@@ -9418,13 +9432,13 @@ export class Game implements OnlineGame {
 
   /**
    * Where the comet's head is now (into `out`) while it flies whole, or null: solid as long as it
-   * lasts; its velocity into `velocity` when given, over HEAD_PACE of field time either side.
+   * lasts; its velocity into `velocity` when given (see headVelocity).
    */
   private headNow(out: THREE.Vector3, velocity?: THREE.Vector3): THREE.Vector3 | null {
     const comet = this.shower?.comet;
     const clock = this.field.clock;
     if (!comet || clock >= headEnd(comet)) return null;
-    if (velocity) velocity.subVectors(headAt(comet, clock + HEAD_PACE, out), headAt(comet, clock - HEAD_PACE, headBefore)).divideScalar(2 * HEAD_PACE);
+    if (velocity) headVelocity(comet, clock, velocity);
     return headAt(comet, clock, out);
   }
 
@@ -9535,44 +9549,45 @@ export class Game implements OnlineGame {
    * neither ship is hurt twice; a ship a ram destroys counts as killed by the other.
    */
   private collideShips(now: number) {
-    const ships = this.ships;
-    for (let i = 0; i < ships.length; i++) {
-      const a = ships[i];
-      if (!a.alive) continue;
-      for (let j = i + 1; j < ships.length; j++) {
-        const b = ships[j];
-        if (!b.alive || (a.owner !== null && b.owner !== null)) continue;
-        ramApart.subVectors(b.flight.position, a.flight.position);
-        const distance = ramApart.length();
-        const reach = a.radius + b.radius;
-        if (distance >= reach) continue;
-        if (distance > 1e-6) ramApart.divideScalar(distance);
-        else ramApart.set(0, 1, 0);
-        const ownA = a.owner === null;
-        const ownB = b.owner === null;
-        // out of each other, each owner its own half
-        const overlap = (reach - distance) / 2;
-        if (ownA) a.flight.position.addScaledVector(ramApart, -overlap);
-        if (ownB) b.flight.position.addScaledVector(ramApart, overlap);
-        const closing = ram(a.body, b.body, ramApart, ownA, ownB);
-        if (closing <= 0) continue;
-        if (ownA) a.syncTransform();
-        if (ownB) b.syncTransform();
-        ramPoint.copy(a.flight.position).addScaledVector(ramApart, a.radius);
-        if (a.isLocal || b.isLocal) this.sound.play('explosion', { volume: Math.min(1.4, closing / 800), rate: closing < RAM_SAFE ? 2.4 : 1.6 });
-        const hullA = a.hull;
-        const hullB = b.hull;
-        if (closing >= SHOVE_SPEED) {
-          if (closing >= RAM_SAFE) this.effects.sparks(ramPoint, SCRAPE_COLOR, 60 + closing * 0.08);
-          // each struck from the other's side: b along the way from a, a along the way back
-          if (ownB) this.shoved(b, a, ramApart, closing, now);
-          if (ownA) this.shoved(a, b, ramApart.negate(), closing, now);
-        }
-        const outcome = closing < SHOVE_SPEED ? 'bump' : closing < RAM_SAFE ? 'shove' : 'ram';
-        devlog?.add({ kind: 'contact', t: now, a: a.name, b: b.name, closing: closing * METERS_PER_UNIT, impulse: ramImpulse(closing) * METERS_PER_UNIT, outcome, hullA: hullA - a.hull, hullB: hullB - b.hull });
-      }
-    }
+    this.ramNow = now;
+    meetPairs(this.ships, this.meetShips);
   }
+
+  /** The field time of collideShips' pass, for meetShips (a method kept bound, no closure a frame). */
+  private ramNow = 0;
+
+  /** Two ships of collideShips' pass (see meetPairs) that may touch. */
+  private readonly meetShips = (a: Ship, b: Ship) => {
+    const now = this.ramNow;
+    ramApart.subVectors(b.flight.position, a.flight.position);
+    const distance = ramApart.length();
+    const reach = a.radius + b.radius;
+    if (distance >= reach) return;
+    if (distance > 1e-6) ramApart.divideScalar(distance);
+    else ramApart.set(0, 1, 0);
+    const ownA = a.owner === null;
+    const ownB = b.owner === null;
+    // out of each other, each owner its own half
+    const overlap = (reach - distance) / 2;
+    if (ownA) a.flight.position.addScaledVector(ramApart, -overlap);
+    if (ownB) b.flight.position.addScaledVector(ramApart, overlap);
+    const closing = ram(a.body, b.body, ramApart, ownA, ownB);
+    if (closing <= 0) return;
+    if (ownA) a.syncTransform();
+    if (ownB) b.syncTransform();
+    ramPoint.copy(a.flight.position).addScaledVector(ramApart, a.radius);
+    if (a.isLocal || b.isLocal) this.sound.play('explosion', { volume: Math.min(1.4, closing / 800), rate: closing < RAM_SAFE ? 2.4 : 1.6 });
+    const hullA = a.hull;
+    const hullB = b.hull;
+    if (closing >= SHOVE_SPEED) {
+      if (closing >= RAM_SAFE) this.effects.sparks(ramPoint, SCRAPE_COLOR, 60 + closing * 0.08);
+      // each struck from the other's side: b along the way from a, a along the way back
+      if (ownB) this.shoved(b, a, ramApart, closing, now);
+      if (ownA) this.shoved(a, b, ramApart.negate(), closing, now);
+    }
+    const outcome = closing < SHOVE_SPEED ? 'bump' : closing < RAM_SAFE ? 'shove' : 'ram';
+    devlog?.add({ kind: 'contact', t: now, a: a.name, b: b.name, closing: closing * METERS_PER_UNIT, impulse: ramImpulse(closing) * METERS_PER_UNIT, outcome, hullA: hullA - a.hull, hullB: hullB - b.hull });
+  };
 
   /**
    * A ship this browser runs was struck by `by`, shoved along `direction` at `closing` (units/s):

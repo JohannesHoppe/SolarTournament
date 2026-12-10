@@ -1,6 +1,6 @@
 import { fieldParts, joinParts, type FieldState, type ShovedState } from '../world/asteroids';
 import { SYNC_EVERY, type FieldSlice } from '../world/fieldsync';
-import type { ShipState } from '../ship/ship';
+import { LASER_COOLDOWN, type ShipState } from '../ship/ship';
 import type { WreckState } from '../world/wrecks';
 import { CHEATS, type Cheat } from './plausible';
 import { LocalTransport, MAX_MESSAGE_BYTES, TrysteroTransport, type Transport } from './transport';
@@ -8,7 +8,7 @@ import { roomMode } from './room';
 import type { RoomMode } from '../game/race';
 import { arenaById, type ArenaId } from '../world/arenas';
 import type { DjWire } from '../music/dj';
-import type { ProbeState } from '../game/items';
+import { HELD_MAX, type ProbeState } from '../game/items';
 import type { FlagsState } from '../game/flags';
 import { TORPEDO_HITS, ZONE_HITS, type FleetState } from '../game/fleet';
 import { complete, djWire, fieldState, fieldSync, flagsState, headTimes, fleetState, id, ids, int, probeStates, isRecord, MAX_COORDINATE, MAX_COUNT, MAX_FIELD_TIME, MAX_ROUND_FIELD, MAX_SPEED, num, ROUND_LIMIT, shipState, shovedState, UNIT_LENGTH, vec, wreckStates } from './validate';
@@ -57,8 +57,20 @@ const MIN_ROUND_LEFT = -60;
 export const TOURNAMENT_SIZE = 8;
 /** Ships one peer may run: its own and the bots of a lead browser, at most a full tournament. */
 const MAX_SHIPS_PER_PEER = TOURNAMENT_SIZE;
-/** One shooter cannot hit the same ship more often than its laser fires (s); below the cooldown of a twin laser (0.09 s), for network jitter. */
-const MIN_HIT_INTERVAL = 0.07;
+/**
+ * A torpedo's blast or a nova core of one shooter counts on one part of the battleship once: the
+ * same part named again by it within this long (s) is the same blast told twice.
+ */
+const MIN_BLAST_INTERVAL = 0.07;
+/**
+ * One shooter's laser hits on one ship (or the battleship) are taken at most as fast as a twin
+ * laser fires (LASER_COOLDOWN halved, 0.09 s) in the long run, and in bursts of up to this many:
+ * the shooter's frames send a shot due between two of them with the later one (a 30 fps frame
+ * sends two shots 0.067 s apart), and the network delivers what was held up by a lost packet or
+ * a long frame at once: half a second of shots (a resent packet's wait and a frame's) comes as one
+ * burst. Spacing single arrivals would drop such honest hits.
+ */
+const HIT_BURST = 6;
 /** Hits per peer and second, and as many beams: every ship it runs firing as fast as the laser allows, each beam through a few ships. */
 const MAX_HITS_PER_SECOND = MAX_SHIPS_PER_PEER * 12;
 /** Destructions per peer and second: a nova core can take every ship one browser runs at once, but each dies only once a clone. */
@@ -102,6 +114,12 @@ const MAX_PART_HITS = Math.max(...Object.values(ZONE_HITS));
 const SNAPSHOT_PART_BYTES = (MAX_MESSAGE_BYTES * 3) / 8;
 /** A snapshot never comes in more parts than this: every list of a field at the bound of its check (see validate, MAX_ROCKS) fills some 40. */
 const MAX_SNAPSHOT_PARTS = 64;
+/**
+ * A snapshot whose parts still come is taken at most this long after the newcomer joined or
+ * started over (s): the most parts there are at a part a second, a link of some 200 kbit/s
+ * beside the states; past it the newcomer starts over and the lead sends it a new one.
+ */
+const MAX_SNAPSHOT_SECONDS = MAX_SNAPSHOT_PARTS;
 /** The lead sends a newcomer its field once, again when it starts over; a few at once when several join, each in its parts. */
 const MAX_SNAPSHOTS_PER_SECOND = 2 * MAX_SNAPSHOT_PARTS;
 /** A browser pings every peer this often (s): the scoreboard's reading is never far stale. */
@@ -145,24 +163,36 @@ export function ownerOf(shipId: string): string | null {
 
 const seconds = () => performance.now() / 1000;
 
-/** A token bucket per peer: at most `rate` messages per second, in bursts of up to `rate`. */
+/** Buckets a Budget keeps before it drops those full again (they hold no more than a new one). */
+const MAX_BUCKETS = 1024;
+
+/** A token bucket per key (a peer, a shooter and its target): at most `rate` messages per second, in bursts of up to `burst`. */
 class Budget {
   private readonly buckets = new Map<string, { tokens: number; at: number }>();
-  constructor(private readonly rate: number) {}
+  constructor(
+    private readonly rate: number,
+    private readonly burst = rate,
+  ) {}
 
-  spend(peer: string) {
+  spend(key: string) {
     const now = seconds();
-    const bucket = this.buckets.get(peer) ?? { tokens: this.rate, at: now };
-    bucket.tokens = Math.min(this.rate, bucket.tokens + (now - bucket.at) * this.rate);
+    const bucket = this.buckets.get(key) ?? { tokens: this.burst, at: now };
+    bucket.tokens = Math.min(this.burst, bucket.tokens + (now - bucket.at) * this.rate);
     bucket.at = now;
-    this.buckets.set(peer, bucket);
+    this.buckets.set(key, bucket);
+    if (this.buckets.size > MAX_BUCKETS) for (const [other, kept] of this.buckets) if (other !== key && kept.tokens + (now - kept.at) * this.rate >= this.burst) this.buckets.delete(other);
     if (bucket.tokens < 1) return false;
     bucket.tokens--;
     return true;
   }
 
-  forget(peer: string) {
-    this.buckets.delete(peer);
+  forget(key: string) {
+    this.buckets.delete(key);
+  }
+
+  /** Forgets the buckets whose keys `match`. */
+  forgetWhere(match: (key: string) => boolean) {
+    for (const key of this.buckets.keys()) if (match(key)) this.buckets.delete(key);
   }
 }
 
@@ -187,7 +217,7 @@ export class Session {
   onFire: (shooter: string, from: Vec, to: Vec) => void = () => {};
   onHit: (target: string, origin: Vec, direction: Vec, shooter: string) => void = () => {};
   /** `position` and `velocity` are where the victim broke up, on its owner's screen. */
-  onDestroyed: (victim: string, killer: string | null, deaths: number, position: Vec | null, velocity: Vec | null, nova: boolean, blast: boolean) => void = () => {};
+  onDestroyed: (victim: string, killer: string | null, deaths: number, position: Vec | null, velocity: Vec | null, nova: boolean, blast: boolean, held: number) => void = () => {};
   /** A piece of wreckage was shot or rammed on another browser. */
   onWreck: (id: string) => void = () => {};
   /** A ship of another browser hit a part of the President's battleship in a round (see game/fleet). */
@@ -278,8 +308,10 @@ export class Session {
   private lastFrameAt = 0;
   /** The lead this browser followed at the last frame. */
   private followed: string | null = null;
-  /** When each shooter last hit each ship ("shooter>target"). */
-  private readonly lastHit = new Map<string, number>();
+  /** When each shooter's blast last hit each part of the battleship ("shooter>@zone", "shooter>*zone"). */
+  private readonly lastBlast = new Map<string, number>();
+  /** Each shooter's laser hits on each ship ("shooter>target", "shooter>@" for the battleship), see HIT_BURST. */
+  private readonly laserHits = new Budget(2 / LASER_COOLDOWN, HIT_BURST);
   private readonly hitBudget = new Budget(MAX_HITS_PER_SECOND);
   private readonly destroyBudget = new Budget(MAX_DESTRUCTIONS_PER_SECOND);
   private readonly wreckBudget = new Budget(MAX_WRECK_HITS_PER_SECOND);
@@ -308,8 +340,8 @@ export class Session {
    */
   private readonly syncing = new Map<string, AbortController>();
   private synced = false;
-  /** The parts of the lead's snapshot taken so far (see sendSync): whose, how many it comes in, its layout's key and field time, each part by its place, and the wreckage and probes the first carries. */
-  private parts: { from: string; count: number; k: string; t: number; of: Map<number, FieldState>; rest: SnapshotRest | null } | null = null;
+  /** The parts of the lead's snapshot taken so far (see sendSync): whose, how many it comes in, its layout's key and field time, when its last part came, each part by its place, and the wreckage and probes the first carries. */
+  private parts: { from: string; count: number; k: string; t: number; at: number; of: Map<number, FieldState>; rest: SnapshotRest | null } | null = null;
   private left = false;
 
   private constructor(private readonly transport: Transport, readonly room: string) {
@@ -327,7 +359,7 @@ export class Session {
       const direction = vec(d?.d, 3, UNIT_LENGTH);
       if (!target || !shooter || !origin || !direction || ownerOf(shooter) !== from || !this.hitBudget.spend(from)) return;
       // one hit per shot and ship at most: the laser has a cooldown
-      if (this.spaced(`${shooter}>${target}`)) this.guard(() => this.onHit(target, origin, direction, shooter));
+      if (this.laserHits.spend(`${shooter}>${target}`)) this.guard(() => this.onHit(target, origin, direction, shooter));
     });
     transport.on('x', (d, from) => {
       const victim = id(d?.v);
@@ -336,8 +368,10 @@ export class Session {
       const deaths = int(d?.de, 0, MAX_COUNT);
       const position = vec(d?.p, 3, MAX_COORDINATE);
       const velocity = vec(d?.u, 3, MAX_SPEED);
-      if (!victim || killer === undefined || deaths === null || ownerOf(victim) !== from || !this.destroyBudget.spend(from)) return;
-      this.guard(() => this.onDestroyed(victim, killer, deaths, position, velocity, d?.n === 1, d?.b === 1));
+      // what its clone held when it died (twin laser, plating, nova core: see packItems), which flies out as probes
+      const held = int(d?.it, 0, HELD_MAX);
+      if (!victim || killer === undefined || deaths === null || held === null || ownerOf(victim) !== from || !this.destroyBudget.spend(from)) return;
+      this.guard(() => this.onDestroyed(victim, killer, deaths, position, velocity, d?.n === 1, d?.b === 1, held));
     });
     transport.on('w', (d, from) => {
       const wreck = id(d?.i);
@@ -352,7 +386,7 @@ export class Session {
       const count = int(d?.c, 1, nova ? MAX_PART_HITS : TORPEDO_HITS);
       if (!shooter || zone === null || round === null || count === null || ownerOf(shooter) !== from || !this.hitBudget.spend(from)) return;
       // a laser hits one part a shot, as often as it fires; a torpedo's blast and a nova each part once
-      if (!this.spaced(nova ? `${shooter}>*${zone}` : count > 1 ? `${shooter}>@${zone}` : `${shooter}>@`)) return;
+      if (!(nova || count > 1 ? this.spaced(`${shooter}>${nova ? '*' : '@'}${zone}`) : this.laserHits.spend(`${shooter}>@`))) return;
       this.guard(() => this.onFleetHit(zone, round, shooter, count, nova));
     });
     transport.on('br', (d, from) => {
@@ -484,7 +518,7 @@ export class Session {
       const age = num(d?.g, 0, MAX_FIELD_TIME);
       if (age === null || !this.snapshotBudget.spend(from)) return;
       this.hear(from, age);
-      if (this.synced || seconds() - this.startedAt >= SETTLE_MS / 1000) return;
+      if (this.synced || !this.takingSnapshot(seconds())) return;
       if (from !== this.leadId || (this.peerJoinedAt.get(from) ?? Infinity) >= this.startedAt) return;
       const part = fieldState(d?.f);
       const count = int(d?.n, 1, MAX_SNAPSHOT_PARTS);
@@ -495,7 +529,8 @@ export class Session {
       if (index === 0 && !rest) return;
       // a part of another snapshot (the lead sent it again, of a later field time) starts the parts over
       let parts = this.parts;
-      if (!parts || parts.from !== from || parts.count !== count || parts.k !== part.k || parts.t !== part.t) parts = this.parts = { from, count, k: part.k, t: part.t, of: new Map(), rest: null };
+      if (!parts || parts.from !== from || parts.count !== count || parts.k !== part.k || parts.t !== part.t) parts = this.parts = { from, count, k: part.k, t: part.t, at: 0, of: new Map(), rest: null };
+      parts.at = seconds();
       parts.of.set(index, part);
       if (rest) parts.rest = rest;
       if (!parts.rest || parts.of.size < count) return;
@@ -518,7 +553,9 @@ export class Session {
       // join time and last word stay: a link that comes back belongs to the same peer
       this.backAt.delete(peer);
       for (const budget of [this.hitBudget, this.destroyBudget, this.wreckBudget, this.torpedoBudget, this.cheatBudget, this.ramBudget, this.knockBudget, this.syncBudget, this.stateBudget, this.beamBudget, this.pingBudget, this.pongBudget, this.snapshotBudget]) budget.forget(peer);
-      for (const key of this.lastHit.keys()) if (ownerOf(key.slice(0, key.indexOf('>'))) === peer) this.lastHit.delete(key);
+      const shotBy = (key: string) => ownerOf(key.slice(0, key.indexOf('>'))) === peer;
+      for (const key of this.lastBlast.keys()) if (shotBy(key)) this.lastBlast.delete(key);
+      this.laserHits.forgetWhere(shotBy);
       this.pingSeq.delete(peer);
       this.pingSentAt.delete(peer);
       this.pingSamples.delete(peer);
@@ -690,10 +727,12 @@ export class Session {
 
   /**
    * `deaths` is the victim's death count with this death, so every peer seeds the same wreckage,
-   * where the victim broke up; `n: 1` when the killer's nova core did it (it counts double).
+   * where the victim broke up; `n: 1` when the killer's nova core did it (it counts double);
+   * `held` what its clone held as it died (see packItems), so every peer drops the same probes,
+   * whatever its last state told it.
    */
-  sendDestroyed(victim: string, killer: string | null, deaths: number, position: Vec, velocity: Vec, nova: boolean, blast = false) {
-    this.transport.send('x', { v: victim, k: killer, de: deaths, p: position, u: velocity, ...(nova ? { n: 1 } : {}), ...(blast ? { b: 1 } : {}) });
+  sendDestroyed(victim: string, killer: string | null, deaths: number, position: Vec, velocity: Vec, nova: boolean, blast = false, held = 0) {
+    this.transport.send('x', { v: victim, k: killer, de: deaths, p: position, u: velocity, it: held, ...(nova ? { n: 1 } : {}), ...(blast ? { b: 1 } : {}) });
   }
 
   sendWreck(wreck: string) {
@@ -864,7 +903,9 @@ export class Session {
    * browser settled has no say in it, so any number of peers that show up later cannot vote one
    * of their own ahead of the lead the room follows, whatever age it claims; and a peer's vote
    * for itself does not count, so a single liar never gets a majority either. A browser that
-   * leads with no trusted peer voting at all reached a running room late: it counts every vote,
+   * leads with no trusted peer voting at all and no peer following it reached a running room
+   * late (the room's creator, whom every later peer follows, trusts no voter either, and late
+   * ids voting for another never move it): it counts every vote,
    * and when most of them follow another, it starts over behind them and follows that one, its
    * place moved ahead of every peer it knows without believing the age it claims. Browsers that
    * each lead alone (two that reached each other only after settling) have no vote between them:
@@ -899,7 +940,9 @@ export class Session {
       return;
     }
     const lead = this.leadId;
-    const alone = lead === this.selfId && trustedReporters === 0;
+    // a lead some live peer follows is the lead of a room, not one that reached it late: the
+    // room's creator trusts no voter (all came after it settled), and late ids must not move it
+    const alone = lead === this.selfId && trustedReporters === 0 && !votes.has(this.selfId);
     const best = this.majority(alone ? votes : trustedVotes, alone ? reporters : trustedReporters);
     if (best === null || best === lead || best === this.selfId || !this.peers.includes(best) || !this.isLive(best)) return;
     if (alone) {
@@ -974,8 +1017,19 @@ export class Session {
    */
   private resync(now: number) {
     const lead = this.leadId;
-    if (this.synced || lead === this.selfId || now - this.startedAt < SETTLE_MS / 1000 || this.joinedTime(lead) >= this.startedAt) return;
+    if (this.synced || lead === this.selfId || this.takingSnapshot(now) || this.joinedTime(lead) >= this.startedAt) return;
     this.restart();
+  }
+
+  /**
+   * Whether the time to take a snapshot still runs: SETTLE_MS since this browser joined or
+   * started over, and as long again after each part of it that came, so a slow but steady
+   * snapshot is taken whole; a lost part ends it SETTLE_MS later. Never longer than
+   * MAX_SNAPSHOT_SECONDS.
+   */
+  private takingSnapshot(now: number) {
+    const last = Math.max(this.startedAt, this.parts?.at ?? -Infinity);
+    return now - last < SETTLE_MS / 1000 && now - this.startedAt < MAX_SNAPSHOT_SECONDS;
   }
 
   /** A peer spoke: notes when, and when it joined or started over. */
@@ -1001,8 +1055,11 @@ export class Session {
         this.peerRestartedAt.set(peer, now);
         this.guard(() => this.onPeerRestart(peer));
       }
-    } else if (last !== undefined && cutOff) {
-      // a peer this browser knew speaks again after it heard nobody for a while: its own link was down
+    } else if (last !== undefined && cutOff && !(this.peers.every((other) => other === peer) && this.startedAt < known)) {
+      // a peer this browser knew speaks again after it heard nobody for a while: its own link was
+      // down. With that peer the only one, silence cannot tell whose link failed: the older of
+      // the two (the lead, whose world counts) goes on, and the younger starts over by its own
+      // silence when it was the one cut off
       this.restart();
     }
   }
@@ -1068,12 +1125,12 @@ export class Session {
     return state;
   }
 
-  /** Whether a hit `pair` ("shooter>what") comes at least MIN_HIT_INTERVAL after the last; notes it. */
+  /** Whether a blast `pair` ("shooter>@zone", "shooter>*zone") comes at least MIN_BLAST_INTERVAL after the last; notes it. */
   private spaced(pair: string): boolean {
     const now = seconds();
-    if (now - (this.lastHit.get(pair) ?? -Infinity) < MIN_HIT_INTERVAL) return false;
-    this.lastHit.set(pair, now);
-    if (this.lastHit.size > 1024) for (const [key, at] of this.lastHit) if (now - at > 1) this.lastHit.delete(key);
+    if (now - (this.lastBlast.get(pair) ?? -Infinity) < MIN_BLAST_INTERVAL) return false;
+    this.lastBlast.set(pair, now);
+    if (this.lastBlast.size > MAX_BUCKETS) for (const [key, at] of this.lastBlast) if (now - at > 1) this.lastBlast.delete(key);
     return true;
   }
 

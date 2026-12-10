@@ -155,6 +155,7 @@ describe("the President's fleet", () => {
     expect(fleet.sunk(SINK_SECONDS + 0.1)).toBe(true);
     expect(fleet.present(1000)).toBe(false);
     expect(fleet.hit(batteries[0])).toEqual([]);
+    expect(fleet.counted(zonesOf(fleet, 'drive')[0], TORPEDO_HITS)).toBe(0);
   });
 
   it('fires each battery once a period, at the same moments everywhere', () => {
@@ -211,8 +212,10 @@ describe("the President's fleet", () => {
     for (const zone of fleet.blast(at)) fleet.hit(zone, TORPEDO_HITS);
     expect(fleet.blast(at)).toEqual([battery]);
     expect(fleet.hits[battery]).toBe(TORPEDO_HITS);
-    // more hits than a part has left break it and count no further
+    // more hits than a part has left break it and count no further: only those left are counted (and scored)
+    expect(fleet.counted(battery, fleet.hitsOf(battery))).toBe(fleet.hitsOf(battery) - TORPEDO_HITS);
     fleet.hit(battery, fleet.hitsOf(battery));
+    expect(fleet.counted(battery, TORPEDO_HITS)).toBe(0);
     expect(fleet.hits[battery]).toBe(fleet.hitsOf(battery));
     expect(fleet.beacons[battery].alive).toBe(false);
   });
@@ -438,6 +441,31 @@ describe("the President's fleet", () => {
     const late = new Fleet(7);
     expect(late.follow(JSON.parse(JSON.stringify(lead.toState())))).toEqual([]);
     expect(late.down).toBe(true);
+  });
+
+  it("gives a part's break to one ship: the lead's by the order its hits came in, the others' by the lead's word", () => {
+    const lead = battleship();
+    const other = battleship();
+    const battery = zonesOf(lead, 'battery')[0];
+    const last = lead.hitsOf(battery) - 2;
+    lead.hit(battery, last, 'p:a');
+    other.hit(battery, last, 'p:a');
+    // two Hosts' hits at its last, in the other order on each browser
+    lead.hit(battery, 1, 'p:a');
+    lead.hit(battery, 1, 'p:b');
+    other.hit(battery, 1, 'p:b');
+    other.hit(battery, 1, 'p:a');
+    expect(lead.settle(true)).toEqual([{ zone: battery, by: 'p:b' }]);
+    expect(lead.settle(true)).toEqual([]);
+    // the other browser's own count decides nothing: it waits for the lead's word
+    expect(other.settle(false)).toEqual([]);
+    other.follow(JSON.parse(JSON.stringify(lead.toState())));
+    expect(other.settle(false)).toEqual([{ zone: battery, by: 'p:b' }]);
+    expect(other.settle(false)).toEqual([]);
+    // a part the sun broke goes to nobody
+    const drive = zonesOf(lead, 'drive')[0];
+    lead.hit(drive, lead.hitsOf(drive));
+    expect(lead.settle(true)).toEqual([]);
   });
 
   it("goes up where and when the lead's went down on every browser, one that sank it first as well", () => {

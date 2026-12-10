@@ -34,8 +34,8 @@ export const COMET_WINDOWS: readonly { from: number; to: number; chance: number 
   { from: 175, to: 235, chance: 0.4 },
 ];
 /**
- * The head flies this fast (units/s, 600 m/s) where it passes the field's center; a well's
- * gravity changes that elsewhere. It crosses the arena (6.75 km) in about 11 s: far slower
+ * The head is sent off this fast (units/s, 600 m/s), and flies on so where no well pulls; a
+ * well's gravity speeds it up on its way in (see fly). It crosses the arena (6.75 km) in about 11 s: far slower
  * than a real comet (5 to 25 km/s past a planet, through the arena in under a second), slow
  * enough to be watched coming and dodged, fast enough not to keep the Host waiting.
  */
@@ -431,6 +431,15 @@ export function headAt(comet: Comet, time: number, target: THREE.Vector3): THREE
   return target.lerp(sample.fromArray(comet.path, i * 3 + 3), s - i);
 }
 
+/** The head's velocity is taken from where it is this much field time before and after (s): its route bends slowly, even near a well. */
+const HEAD_PACE = PATH_STEP / 2;
+const before = new THREE.Vector3();
+
+/** How fast a comet's head flies at a field time (units/s, into `target`): from its route, as fast as the well's gravity made it. */
+export function headVelocity(comet: Comet, time: number, target: THREE.Vector3): THREE.Vector3 {
+  return target.subVectors(headAt(comet, time + HEAD_PACE, target), headAt(comet, time - HEAD_PACE, before)).divideScalar(2 * HEAD_PACE);
+}
+
 /** The direction a comet's head flies at a field time (unit length), up to the moment a well swallows it. */
 export function courseAt(comet: Comet, time: number, target: THREE.Vector3): THREE.Vector3 {
   const s = Math.min(time, comet.swallowed - PATH_STEP);
@@ -648,7 +657,6 @@ function firstTouch(comet: Comet, field: AsteroidField, rock: Asteroid, time: nu
  */
 function strikeWall(comet: Comet, field: AsteroidField, wall: Asteroid, at: number, broke: (rock: Asteroid) => void, shoved: (piece: Asteroid, point: THREE.Vector3) => void) {
   comet.broken = at;
-  courseAt(comet, at, course);
   field.positionOf(wall, at, stone);
   // where it struck: the head moved out onto the hull, then its radius back in
   meets(comet, field, wall, at);
@@ -658,7 +666,8 @@ function strikeWall(comet: Comet, field: AsteroidField, wall: Asteroid, at: numb
     shoved(wall, piece);
     return;
   }
-  kick.copy(course).multiplyScalar(COMET_SPEED * share(field.bodyMass(wall), HEAD_MASS));
+  // the head's momentum as fast as it flies there, the well's pull taken in
+  headVelocity(comet, at, kick).multiplyScalar(share(field.bodyMass(wall), HEAD_MASS));
   // a rock that breaks under the blow: its fragments fly on with the head's momentum shared among them
   if (!wall.solid && wall.generation < MAX_GENERATION) {
     const prefix = `${wall.id}.`;

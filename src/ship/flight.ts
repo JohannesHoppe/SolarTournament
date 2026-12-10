@@ -84,10 +84,12 @@ export class FlightModel {
   readonly turnThrust = new THREE.Vector3();
   /** The ship flies at the tournament's speed limit, so the flight computer holds the drive back. */
   limited = false;
-  /** Visible main drive output 0..1. */
+  /** Visible main drive output 0..1: the share of the ship's own drive burning (whatever the hangar's step makes it, see `power`). */
   throttle = 0;
-  /** Health of the main drive and the maneuvering thrusters, 0..1. */
+  /** Health of the main drive and the maneuvering thrusters, 0..1; the drive's times its strength (`power`). */
   driveFactor = 1;
+  /** The main drive's strength as the hangar steps it (perks.drive, 1 stock): `driveFactor` carries it, the throttle is told without it, so it stays a share 0..1 that the plume and the other browsers scale by the drive's step themselves. */
+  power = 1;
   thrusterFactor = 1;
   /** The density of the air at the ship (world/air's density, 1 right under a cloud deck; 0 out of any air), set by whoever flies it each step: its lift (see LIFT). */
   airDensity = 0;
@@ -180,6 +182,7 @@ export class FlightModel {
     // a ship past it, and the flight computer never brakes the speed it gained
     this.velocity.addScaledVector(gravity, dt);
     this.position.addScaledVector(this.velocity, dt);
+    drive /= this.power;
     this.throttle += (drive - this.throttle) * (1 - exp(-(drive > this.throttle ? THROTTLE_RISE : THROTTLE_FALL) * dt));
   }
 
@@ -449,6 +452,22 @@ function sense(flight: FlightModel): number {
   return speed;
 }
 
+/** The range of `t` along hold's line that keeps every axis between nothing and the Host's command (reused, no objects a step). */
+const span = { low: -Infinity, high: Infinity };
+
+/**
+ * Narrows `span` to where the axis at `at`, moving `step` per unit of `t`, stays between nothing and
+ * `command`; false when no `t` does (the axis does not move along the line and lies outside).
+ */
+function narrow(at: number, step: number, command: number): boolean {
+  const from = Math.min(0, command) - at;
+  const to = Math.max(0, command) - at;
+  if (Math.abs(step) < 1e-9) return !(from > 1e-9 || to < -1e-9);
+  span.low = Math.max(span.low, Math.min(from / step, to / step));
+  span.high = Math.min(span.high, Math.max(from / step, to / step));
+  return true;
+}
+
 /**
  * Holds the Host's turn to the lead's limit: the nose turns away from the flight no faster than
  * the thrusters can stop it at the limit, and not at all beyond it. A nose already beyond it
@@ -478,23 +497,10 @@ function hold(flight: FlightModel, lead: number, moving: number, out: Controls) 
   // or a dive)
   const yaw = out.yaw + x * (away - allowed);
   const pitch = out.pitch + y * (away - allowed);
-  let low = -Infinity;
-  let high = Infinity;
-  for (const [at, step, command] of [
-    [yaw, -y, out.yaw],
-    [pitch, x, out.pitch],
-  ]) {
-    const from = Math.min(0, command) - at;
-    const to = Math.max(0, command) - at;
-    if (Math.abs(step) < 1e-9) {
-      if (from > 1e-9 || to < -1e-9) return stop(out, moving);
-      continue;
-    }
-    low = Math.max(low, Math.min(from / step, to / step));
-    high = Math.min(high, Math.max(from / step, to / step));
-  }
-  if (low > high) return stop(out, moving);
-  const t = THREE.MathUtils.clamp(0, low, high);
+  span.low = -Infinity;
+  span.high = Infinity;
+  if (!narrow(yaw, -y, out.yaw) || !narrow(pitch, x, out.pitch) || span.low > span.high) return stop(out, moving);
+  const t = THREE.MathUtils.clamp(0, span.low, span.high);
   out.yaw = THREE.MathUtils.lerp(out.yaw, yaw - y * t, moving);
   out.pitch = THREE.MathUtils.lerp(out.pitch, pitch + x * t, moving);
 }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { openGame, play, startSolo, startSoloByMenu } from './game';
+import { hypot } from '../src/detmath';
 
 test('the title screen stands on two legs: the story Lot 7731, in the making and not to be clicked, and the Games with their three ways in; the ship and the hangar under the pad', async ({ page }) => {
   const errors = await openGame(page);
@@ -467,7 +468,7 @@ test('the tactician’s turn and shoot drill: the brake flips the nose onto the 
     if (!back || back.nose < 0.05) break;
     // full deflection towards the buoy while it is far off the nose, less as it comes on
     const full = Math.min(viewport.width, viewport.height) * 0.25;
-    const across = Math.hypot(back.x, back.y) || 1;
+    const across = hypot(back.x, back.y) || 1;
     const reach = full * Math.min(1, back.nose / 0.5);
     await page.mouse.move(viewport.width / 2 + (back.x / across) * reach, viewport.height / 2 - (back.y / across) * reach);
     await page.waitForTimeout(30);

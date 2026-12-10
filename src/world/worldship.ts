@@ -27,6 +27,8 @@ export const FAILING_SHARE = 0.15;
 const FAILING_THRESHOLD = 2.1;
 const FAILING_RATE = 9;
 const FAILING_DIP = 0.15;
+/** Where motion is to be reduced, the failing circuits burn steady. */
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const failing: THREE.MeshBasicMaterial[] = [];
 
 /** The materials of the windows: one for the steady runs, two failing circuits that stutter apart. */
@@ -52,12 +54,15 @@ const beaconUniforms = { time: { value: 0 }, viewport: { value: 1000 } };
 
 /** The stutter of the failing windows and the beacons' blinking, at field time `time` (s). */
 export function animateHull(time: number) {
-  failing.forEach((material, i) => {
-    const t = time + i * 47;
-    const burst = sin(t * 0.21) + sin(t * 0.53 + 1.3) + sin(t * 1.37 + 0.7) > FAILING_THRESHOLD;
-    material.color.setScalar(WINDOW_LIGHT * (burst && flip(Math.floor(t * FAILING_RATE)) < 0.5 ? FAILING_DIP : 1));
-  });
+  failing.forEach((material, i) => material.color.setScalar(circuitLight(time + i * 47, still)));
   beaconUniforms.time.value = time;
+}
+
+/** A failing circuit's light at its own time `t` (s): full but in a burst's dips; full for good where motion is to be reduced (`still`). */
+export function circuitLight(t: number, still: boolean): number {
+  if (still) return WINDOW_LIGHT;
+  const burst = sin(t * 0.21) + sin(t * 0.53 + 1.3) + sin(t * 1.37 + 0.7) > FAILING_THRESHOLD;
+  return WINDOW_LIGHT * (burst && flip(Math.floor(t * FAILING_RATE)) < 0.5 ? FAILING_DIP : 1);
 }
 
 /** The picture's height in device pixels: the beacons keep their glow's size in the world with it. */

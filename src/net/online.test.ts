@@ -4,6 +4,7 @@ import { isLeadHost, Online, pingPeerOf, type OnlineGame } from './online';
 import type { Session } from './session';
 import type { Ship } from '../ship/ship';
 import type { Torpedo } from '../game/torpedoes';
+import { packItems } from '../game/items';
 
 describe('the peer a ship\'s ping is measured to', () => {
   it('is null for a ship this very browser runs: its own clone, and its own bots while it leads', () => {
@@ -93,6 +94,16 @@ describe('a hit on the battleship from another browser', () => {
     made.session.onFleetHit(0, 1, 'p:other', 10, false);
     made.session.onFleetHit(1, 1, 'p:other', 10, false);
     expect(made.calls.fleetHits).toBe(2);
+  });
+});
+
+describe("another browser's clone that died", () => {
+  it('drops what its owner says it held, whatever its last state told', () => {
+    const victim = Object.assign(remoteShip('p:other', 'other'), { deaths: 0, twin: false, plating: 2, nova: false });
+    const held: number[] = [];
+    const { session } = online([victim], { remoteDestroyed: (_ship, _killer, _deaths, _p, _u, _nova, _blast, items) => void held.push(items) });
+    session.onDestroyed('p:other', null, 1, null, null, false, false, packItems(false, 0, true));
+    expect(held).toEqual([packItems(false, 0, true)]);
   });
 });
 

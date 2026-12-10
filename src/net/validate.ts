@@ -80,6 +80,9 @@ export function vec(x: unknown, length: number, limit: number): number[] | null 
   return x.every((v) => num(v, -limit, limit) !== null) ? (x as number[]) : null;
 }
 
+/** A list entry that stands for null where a check's null would fail the list (never an id, see id). */
+const NOBODY = '';
+
 /** A list of at most `max` entries, each passing `check`, or null when it is no list or any entry fails. */
 function listOf<T>(x: unknown, max: number, check: (entry: unknown) => T | null): T[] | null {
   if (!Array.isArray(x) || x.length > max) return null;
@@ -290,6 +293,8 @@ export function fleetState(x: unknown): FleetState | null {
     // each part's heat (of MAX_HEAT) and whether it is overheated
     k: listOf(x.k, MAX_FLEET_ZONES, (k) => int(k, 0, MAX_HEAT)),
     o: listOf(x.o, MAX_FLEET_ZONES, (o) => int(o, 0, 1)),
+    // the ship that broke each part, or nobody (wrapped, as a check's null fails the list)
+    x: listOf(x.x, MAX_FLEET_ZONES, (by) => (by === null ? NOBODY : id(by)))?.map((by) => (by === NOBODY ? null : by)) ?? null,
   });
   const target = x.t === null ? null : id(x.t);
   // the field time a comet broke up on its hull, once one did

@@ -94,7 +94,7 @@ export function office(): THREE.Group {
   // the ashtray on the desk, a cigar in it still glowing
   metal([new THREE.CylinderGeometry(3, 2.6, 0.8, 12).translate(x + 4, dh + 1.2, z + 14).toNonIndexed(), rotateZ(new THREE.CylinderGeometry(0.45, 0.4, 5, 8), Math.PI / 2).translate(x + 6, dh + 2, z + 14).toNonIndexed()]);
   light([new THREE.SphereGeometry(0.5, 6, 4).translate(x + 8.6, dh + 2, z + 14)], new THREE.Color(1, 0.35, 0.05).multiplyScalar(3));
-  // its ash, grey and long, glowing at its foot; and its smoke: at Psyche's 0.015 g warm smoke
+  // its ash, grey and long, glowing at its foot; and its smoke: at Psyche's 0.013 g warm smoke
   // hardly rises (its lift a seventieth of Earth's), so it hangs as a slow, spreading ball round
   // the tip instead of curling up in a plume
   metal([rotateZ(new THREE.CylinderGeometry(0.42, 0.44, 1.6, 8), Math.PI / 2).translate(x + 9.4, dh + 2, z + 14).toNonIndexed()]);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sin } from '../detmath';
 import { quaternionAngleTo } from '../detthree';
 import { describe, expect, it } from 'vitest';
-import { BLOCKS, breakHead, headEnd, NOVA_BREAK, COMET_REACH, COMET_SPEED, COMET_WARNING, COMET_WINDOWS, cometAt, cometEnd, cometsOf, cometStart, roundComets, headAt, HEAD_MASS, HEAD_RADIUS, makeComet, PIECE_RADIUS, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, tailDepth, type Comet } from './comet';
+import { BLOCKS, breakHead, headEnd, NOVA_BREAK, COMET_REACH, COMET_SPEED, COMET_WARNING, COMET_WINDOWS, cometAt, cometEnd, cometsOf, cometStart, roundComets, headAt, headVelocity, HEAD_MASS, HEAD_RADIUS, makeComet, PIECE_RADIUS, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, tailDepth, type Comet } from './comet';
 import { SUN_DIRECTION } from '../world/space';
 import { Fleet } from './fleet';
 import { arenaById, ARENAS } from '../world/arenas';
@@ -272,6 +272,26 @@ describe("a comet's head", () => {
     // a block that burst flies no more
     a.blockStop(3);
     expect(a.blockAt(3, at + 6, block)).toBeNull();
+  });
+
+  it('gives what it breaks up on the momentum it has as fast as a well sped it up', () => {
+    const derelict = layoutOf('derelict');
+    const field = testField();
+    field.generate(derelict);
+    const hull = [...field.asteroids.values()].find((rock) => rock.solid)!;
+    const at = 40;
+    const through = field.positionOf(hull, at, new THREE.Vector3());
+    const direction = new THREE.Vector3(0, 0, 1);
+    // a heavy body 1.5 km beyond the hull on the head's line pulls it in faster
+    const well = { position: through.clone().addScaledVector(direction, 30000), radius: 2000, surfaceGravity: 1.1e5 };
+    const comet = makeComet(at, direction, through, 9, well);
+    fly(field, comet, 1 / 60, 25, 45);
+    const moved = field.asteroids.get(hull.id)!;
+    expect(moved.shovedBy).toBe(9);
+    const fast = headVelocity(comet, comet.broken, new THREE.Vector3()).length();
+    expect(fast).toBeGreaterThan(COMET_SPEED * 1.05);
+    const keep = HEAD_MASS / (HEAD_MASS + field.bodyMass(moved));
+    expect(moved.velocity.length() / (fast * keep)).toBeCloseTo(1, 3);
   });
 
   it("breaks up on the wreck's hull, which takes its momentum the same way on every browser, and a newcomer's snapshot carries it", () => {

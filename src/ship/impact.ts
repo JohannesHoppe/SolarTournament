@@ -23,6 +23,21 @@ const mover = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), ma
 const wall = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), mass: IMMOVABLE };
 
 /**
+ * Every pair of living ships of which this browser runs at least one (`owner` null), each pair
+ * once, handed to `meet`; a ship a meeting destroys meets nobody after it in the same pass (a
+ * wreck rams no one, and no kill goes to a ship already dead).
+ */
+export function meetPairs<T extends { alive: boolean; owner: string | null }>(ships: readonly T[], meet: (a: T, b: T) => void) {
+  for (let i = 0; i < ships.length; i++) {
+    const a = ships[i];
+    for (let j = i + 1; j < ships.length && a.alive; j++) {
+      const b = ships[j];
+      if (b.alive && (a.owner === null || b.owner === null)) meet(a, b);
+    }
+  }
+}
+
+/**
  * A ship's `velocity` bounces off a surface moving at `moving` with the outward `normal`, and
  * scraping along it bleeds off some sideways speed (a contact with a body that does not move,
  * see contact); returns how fast it struck (units/s), 0 when it was moving away. A livelier

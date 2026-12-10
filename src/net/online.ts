@@ -4,7 +4,7 @@ import type { FieldSlice } from '../world/fieldsync';
 import { ownerOf, TOURNAMENT_SIZE, type Session, type RoundState, type Vec } from './session';
 import type { Ship, ShipState } from '../ship/ship';
 import type { WreckState } from '../world/wrecks';
-import { unpackItems, type ItemKind, type ProbeState } from '../game/items';
+import { packItems, unpackItems, type ItemKind, type ProbeState } from '../game/items';
 import { Accusations, AIM_SLACK, beamShare, Evidence, ORIGIN_SLACK, Plausibility, plausibleBlast, hookShare, SenderClock, Standings, Strikes, type Cheat, type Margins } from './plausible';
 import { devlog, type SuspicionEvent } from '../devlog';
 import { HOOK_RANGE } from '../game/hook';
@@ -29,7 +29,7 @@ export interface OnlineGame {
   /** A beam from another peer hit a ship this browser simulates. */
   applyLaserHit(target: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null): void;
   /** Another peer reports a destroyed ship; `deaths` counts this death; position and velocity are where it broke up; `nova` when the killer's nova core did it; `blast` when it was blown apart (see Wrecks.spawn). */
-  remoteDestroyed(victim: Ship, killer: Ship | null, deaths: number, position: THREE.Vector3 | null, velocity: THREE.Vector3 | null, nova: boolean, blast: boolean): void;
+  remoteDestroyed(victim: Ship, killer: Ship | null, deaths: number, position: THREE.Vector3 | null, velocity: THREE.Vector3 | null, nova: boolean, blast: boolean, held: number): void;
   /** Where a part of the President's battleship is, while it is in the arena; null before it arrives, once it went down, and for a part it does not have. */
   fleetZoneAt(zone: number): THREE.Vector3 | null;
   /** The hits a nova core going off this far from a part's center (units) deals it (see Fleet.novaHit). */
@@ -211,7 +211,7 @@ export class Online {
       // let one slip in, so a blocked beam is only lost, not a cheat
       if (game.field.lineOfSight(origin, ship.flight.position)) game.applyLaserHit(ship, origin, direction, gun);
     };
-    session.onDestroyed = (victim, killer, deaths, p, u, nova, blast) => {
+    session.onDestroyed = (victim, killer, deaths, p, u, nova, blast, held) => {
       const ship = this.find(victim);
       // a ship dies once per clone: only a ship that is here and alive, its count of deaths going
       // up; any other report changes nothing, and credits no killer either
@@ -227,7 +227,7 @@ export class Online {
       const counted = killer !== null && gun !== null && !gun.allyOf(ship) && (credited !== null || ownerOf(killer) !== ownerOf(victim)) ? killer : null;
       this.credit(victim, counted, nova && counted !== null);
       this.plausible.died(victim, wall());
-      game.remoteDestroyed(ship, credited ? gun : null, deaths, p && from.fromArray(p), u && to.fromArray(u), nova && credited !== null, blast);
+      game.remoteDestroyed(ship, credited ? gun : null, deaths, p && from.fromArray(p), u && to.fromArray(u), nova && credited !== null, blast, held);
     };
     session.onWreck = (id) => game.remoteWreck(id);
     session.onFleetHit = (zone, round, shooter, count, nova) => {
@@ -465,7 +465,7 @@ export class Online {
 
   sendDestroyed(victim: Ship, killer: Ship | null, nova: boolean, blast: boolean) {
     this.credit(victim.id, killer?.id ?? null, nova);
-    this.session.sendDestroyed(victim.id, killer?.id ?? null, victim.deaths, round(victim.flight.position), round(victim.flight.velocity), nova, blast);
+    this.session.sendDestroyed(victim.id, killer?.id ?? null, victim.deaths, round(victim.flight.position), round(victim.flight.velocity), nova, blast, packItems(victim.twin, victim.plating, victim.nova));
   }
 
   sendWreck(id: string) {
