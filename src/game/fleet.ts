@@ -1970,11 +1970,12 @@ export class Fleet implements Obstacle {
     const fighting = this.present(clock);
     const armor = this.rayHull(origin, direction, max);
     let best = armor === null ? null : { distance: armor, zone: fighting && this.rayPart >= 0 && this.open(this.rayPart) ? this.rayPart : -1 };
-    this.zones.forEach((zone, i) => {
-      if (!fighting || !this.open(i)) return;
+    for (let i = 0; fighting && i < this.zones.length; i++) {
+      if (!this.open(i)) continue;
+      const zone = this.zones[i];
       const d = raySphere(local, step, zone.at, zone.radius);
       if (d !== null && d <= max && (!best || d <= best.distance)) best = { distance: d, zone: i };
-    });
+    }
     return best;
   }
 
@@ -1987,7 +1988,10 @@ export class Fleet implements Obstacle {
   touches(center: THREE.Vector3, radius: number): boolean {
     if (!this.standing || center.distanceTo(this.position) > REACH + radius) return false;
     this.toLocal(center, sighted);
-    return this.colliders.some((box) => this.solid(box) && boxContact(local.subVectors(sighted, box.center), box.half, radius, step, closest) !== null) || this.balls.some((ball) => this.solidBall(ball) && ball.center.distanceTo(sighted) < ball.radius + radius);
+    // plain loops: torpedoes, wreckage and the comet ask every frame
+    for (const box of this.colliders) if (this.solid(box) && boxContact(local.subVectors(sighted, box.center), box.half, radius, step, closest) !== null) return true;
+    for (const ball of this.balls) if (this.solidBall(ball) && ball.center.distanceTo(sighted) < ball.radius + radius) return true;
+    return false;
   }
 
   /** A point lies in one of its hangars, between its flanks, while it is in the field (see Obstacle). */

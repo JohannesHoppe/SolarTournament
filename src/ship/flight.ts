@@ -449,6 +449,22 @@ function sense(flight: FlightModel): number {
   return speed;
 }
 
+/** The range of `t` along hold's line that keeps every axis between nothing and the Host's command (reused, no objects a step). */
+const span = { low: -Infinity, high: Infinity };
+
+/**
+ * Narrows `span` to where the axis at `at`, moving `step` per unit of `t`, stays between nothing and
+ * `command`; false when no `t` does (the axis does not move along the line and lies outside).
+ */
+function narrow(at: number, step: number, command: number): boolean {
+  const from = Math.min(0, command) - at;
+  const to = Math.max(0, command) - at;
+  if (Math.abs(step) < 1e-9) return !(from > 1e-9 || to < -1e-9);
+  span.low = Math.max(span.low, Math.min(from / step, to / step));
+  span.high = Math.min(span.high, Math.max(from / step, to / step));
+  return true;
+}
+
 /**
  * Holds the Host's turn to the lead's limit: the nose turns away from the flight no faster than
  * the thrusters can stop it at the limit, and not at all beyond it. A nose already beyond it
@@ -478,23 +494,10 @@ function hold(flight: FlightModel, lead: number, moving: number, out: Controls) 
   // or a dive)
   const yaw = out.yaw + x * (away - allowed);
   const pitch = out.pitch + y * (away - allowed);
-  let low = -Infinity;
-  let high = Infinity;
-  for (const [at, step, command] of [
-    [yaw, -y, out.yaw],
-    [pitch, x, out.pitch],
-  ]) {
-    const from = Math.min(0, command) - at;
-    const to = Math.max(0, command) - at;
-    if (Math.abs(step) < 1e-9) {
-      if (from > 1e-9 || to < -1e-9) return stop(out, moving);
-      continue;
-    }
-    low = Math.max(low, Math.min(from / step, to / step));
-    high = Math.min(high, Math.max(from / step, to / step));
-  }
-  if (low > high) return stop(out, moving);
-  const t = THREE.MathUtils.clamp(0, low, high);
+  span.low = -Infinity;
+  span.high = Infinity;
+  if (!narrow(yaw, -y, out.yaw) || !narrow(pitch, x, out.pitch) || span.low > span.high) return stop(out, moving);
+  const t = THREE.MathUtils.clamp(0, span.low, span.high);
   out.yaw = THREE.MathUtils.lerp(out.yaw, yaw - y * t, moving);
   out.pitch = THREE.MathUtils.lerp(out.pitch, pitch + x * t, moving);
 }
