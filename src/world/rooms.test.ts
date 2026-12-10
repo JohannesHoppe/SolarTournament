@@ -20,6 +20,13 @@ afterAll(() => vi.unstubAllGlobals());
 /** A person's height (units, 1.8 m) and the room round the clone's middle that nothing of a set may take (units, 25 cm). */
 const HEIGHT = 36;
 const GIRTH = 5;
+/**
+ * A person's figure as a box round where they stand: 0.3 m to every side of the feet's middle
+ * (Rask's belly and a turned figure's shoulders inside it), from 7.5 cm over the floor they stand
+ * on (a carpet, a patch welded on the floor and the boots' soles under it) up to the head.
+ */
+const REACH = 6;
+const SOLE = 1.5;
 
 const ray = new THREE.Raycaster();
 const down = new THREE.Vector3(0, -1, 0);
@@ -58,6 +65,19 @@ function clearance(meshes: THREE.Object3D[], at: THREE.Vector3): number {
   return nearest;
 }
 
+/** Every triangle of the drawn meshes, in the world. */
+function trianglesOf(meshes: THREE.Object3D[]): THREE.Triangle[] {
+  const triangles: THREE.Triangle[] = [];
+  for (const mesh of meshes as THREE.Mesh[]) {
+    const position = mesh.geometry.attributes.position;
+    const index = mesh.geometry.index;
+    const count = index ? index.count : position.count;
+    const corner = (k: number) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(k) : k).applyMatrix4(mesh.matrixWorld);
+    for (let k = 0; k + 2 < count; k += 3) triangles.push(new THREE.Triangle(corner(k), corner(k + 1), corner(k + 2)));
+  }
+  return triangles;
+}
+
 const SETS: Record<string, { build: () => THREE.Object3D; scenes: SceneName[]; eye: number }> = {
   office: { build: office, scenes: ['office'], eye: EYE },
   galley: { build: galley, scenes: ['galley', 'visit', 'sponsor', 'file'], eye: GALLEY_EYE },
@@ -80,6 +100,19 @@ describe('the sets of the scenes in person', () => {
           // a floor under the feet, at the feet's height: nobody hovers or sinks in
           const below = surfacesBelow(meshes, at.clone().setY(at.y + HEIGHT));
           expect(below.some((distance) => Math.abs(distance - HEIGHT) < 1), `${scene}: ${who}`).toBe(true);
+        }
+      }
+    });
+
+    it(`${name}: nobody's figure stands in the set's furniture (desk, chairs, table, benches, counter, steps)`, () => {
+      const triangles = trianglesOf(solidOf(build()));
+      const figure = new THREE.Box3();
+      for (const scene of scenes) {
+        for (const { who, at } of planOf(scene).people) {
+          figure.min.set(at.x - REACH, at.y + SOLE, at.z - REACH);
+          figure.max.set(at.x + REACH, at.y + HEIGHT, at.z + REACH);
+          const struck = triangles.find((triangle) => figure.intersectsTriangle(triangle));
+          expect(struck && [struck.a, struck.b, struck.c].map((p) => p.clone().sub(at).round().toArray()), `${scene}: ${who}`).toBeUndefined();
         }
       }
     });

@@ -4,7 +4,8 @@ import { SUN_DIRECTION } from './space';
 import { EARTH_ALTITUDE, EARTH_CENTER, EARTH_DOWN, EARTH_RADIUS } from './arenas';
 import { BELT_INNER } from './belt';
 import { fbm, noise3 } from './landmarks';
-import { signTexture } from '../view/surfaces';
+import { boxUv, industrialSurface, signTexture, solarWing, surfaced } from '../view/surfaces';
+import { wingUv } from './shapes';
 import { acos, asin, cos, pow, sin } from '../detmath';
 import { applyAxisAngle, rotateZ, setRotation } from '../detthree';
 
@@ -163,6 +164,9 @@ const MAX_PIXELS = 64;
 
 /** Where the billboard satellite of the Orbital Freedom Network hangs: away from the sun, above the horizon, 11 km from the field's center (units). */
 const BILLBOARD_AT = new THREE.Vector3(-0.35, 0.25, 1).normalize().multiplyScalar(220000);
+/** Its frame's steel (see industrialSurface): the seed of its wear, and its tile (units, 50 m: the frame is 1.7 km wide and seen from kilometers off). */
+const BILLBOARD_SEED = 7630;
+const BILLBOARD_TILE = 1000;
 
 /** A number as a GLSL float literal. */
 const f = (x: number) => x.toFixed(7);
@@ -683,15 +687,17 @@ function junk(light: THREE.Color): THREE.Points {
 /** The billboard satellite of the Orbital Freedom Network: a dark frame with the network's name in neon, its power failing, a solar wing beside it. */
 function billboard(): { group: THREE.Group; sign: THREE.Mesh } {
   const group = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(34000, 9500, 600), new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.8, metalness: 0.3 }));
+  const frame = new THREE.Mesh(boxUv(new THREE.BoxGeometry(34000, 9500, 600), BILLBOARD_TILE), new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(BILLBOARD_SEED), 0.6), color: 0x23252b }));
   frame.position.z = -400;
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(32000, 8000),
     new THREE.MeshBasicMaterial({ map: signTexture('ORBITAL FREEDOM', '#ff4fd8'), color: new THREE.Color().setScalar(1.6), toneMapped: false, transparent: true }),
   );
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(30000, 5000, 120), new THREE.MeshStandardMaterial({ color: 0x1d2a55, roughness: 0.35, metalness: 0.3 }));
+  // the wing built flat with its cells on top (see wingUv), stood up a quarter turn to face as the sign does
+  const panels = solarWing();
+  const wing = new THREE.Mesh(wingUv(new THREE.BoxGeometry(30000, 120, 5000), 5000), new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1 }));
   wing.position.set(0, -11000, -400);
-  setRotation(wing, 0.5, 0, 0);
+  setRotation(wing, 0.5 + Math.PI / 2, 0, 0);
   group.add(frame, sign, wing);
   group.position.copy(BILLBOARD_AT);
   group.lookAt(0, 0, 0);

@@ -169,7 +169,8 @@ function models() {
   const chip = new THREE.Group();
   chip.add(new THREE.Mesh(boxUv(part(CHIP.length, CHIP.height, CHIP.width, 0, 0, 0), 12), steel));
   chip.add(new THREE.Mesh(part(CHIP.length - 2, 0.4, 1, 0, CHIP.height / 2, CHIP.width / 2 - 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(2), toneMapped: false })));
-  chip.add(new THREE.Mesh(part(4, CHIP.height * 0.6, CHIP.width * 0.8, -CHIP.length / 2 - 1.5, 0, 0), new THREE.MeshStandardMaterial({ color: 0xb08a40, metalness: 0.9, roughness: 0.4 })));
+  // its contacts gilded, tarnished and scuffed as the steel is (the same worn surface in gold)
+  chip.add(new THREE.Mesh(boxUv(part(4, CHIP.height * 0.6, CHIP.width * 0.8, -CHIP.length / 2 - 1.5, 0, 0), 12), new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(7731), 0.3), color: 0xb08a40, metalness: 1.6 })));
   built = { box, chip, tagGlint, chipGlint };
   return built;
 }

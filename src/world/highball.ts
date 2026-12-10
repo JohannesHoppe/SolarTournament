@@ -3,7 +3,7 @@ import { withCollider } from './boneyard';
 import { hazeBackdrop, hazeDeck } from './kraken';
 import { Noise } from './noise';
 import { pixelTexture } from '../view/textures';
-import { ARMOR_TILE, lacquer, shine, signTexture } from '../view/surfaces';
+import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, shine, signTexture, tiledUv } from '../view/surfaces';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { brandFinish } from './yacht';
 import { cos, pow, sin } from '../detmath';
@@ -50,8 +50,8 @@ export function platform(half: THREE.Vector3): THREE.Group {
   // a box's faces: the flanks red, the top white, the bottom red
   group.add(new THREE.Mesh(deck, [paint(RED), paint(RED), paint(WHITE), paint(RED), paint(RED), paint(RED)]));
   for (const side of [-1, 1]) {
-    group.add(new THREE.Mesh(new THREE.BoxGeometry(half.x * 2 + 60, 80, 60).translate(0, half.y - 40, side * (half.z + 30)), gold));
-    group.add(new THREE.Mesh(new THREE.BoxGeometry(60, 80, half.z * 2 + 60).translate(side * (half.x + 30), half.y - 40, 0), gold));
+    group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(half.x * 2 + 60, 80, 60).translate(0, half.y - 40, side * (half.z + 30)), GOLD_TILE), gold));
+    group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(60, 80, half.z * 2 + 60).translate(side * (half.x + 30), half.y - 40, 0), GOLD_TILE), gold));
   }
   // the brand's neon, 160 m long, twice on each flank
   for (let k = 0; k < 4; k++) {
@@ -119,10 +119,10 @@ export function hall(half: THREE.Vector3): THREE.Group {
   // the gold frames: ribs over the roof every 40 m, the eaves along both sides
   const ribs = Math.round(half.x / 400);
   for (let k = -ribs; k <= ribs; k++) {
-    const rib = rotateY(new THREE.TorusGeometry(half.z, 14, 6, 24, Math.PI), Math.PI / 2).scale(1, (half.y * 2 - wall) / half.z, 1).translate((k / ribs) * half.x * 0.98, floor + wall, 0);
+    const rib = rotateY(tiledUv(new THREE.TorusGeometry(half.z, 14, 6, 24, Math.PI), (Math.PI * (half.z + half.y * 2 - wall)) / 2, 2 * Math.PI * 14, GOLD_TILE), Math.PI / 2).scale(1, (half.y * 2 - wall) / half.z, 1).translate((k / ribs) * half.x * 0.98, floor + wall, 0);
     group.add(new THREE.Mesh(rib, gold));
   }
-  for (const side of [-1, 1]) group.add(new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, 30, 30).translate(0, floor + wall, side * half.z), gold));
+  for (const side of [-1, 1]) group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(half.x * 2, 30, 30).translate(0, floor + wall, side * half.z), GOLD_TILE), gold));
   return withCollider(group, half);
 }
 
@@ -163,7 +163,7 @@ export function bottle(half: THREE.Vector3): THREE.Group {
     group.add(new THREE.Mesh(board, sign));
   }
   // the cap, gold, fluted
-  const cap = new THREE.CylinderGeometry(NECK_RADIUS * 1.1, NECK_RADIUS * 1.15, 300, 21).translate(0, foot + BOTTLE_HEIGHT + 150, 0);
+  const cap = tiledUv(new THREE.CylinderGeometry(NECK_RADIUS * 1.1, NECK_RADIUS * 1.15, 300, 21), Math.PI * NECK_RADIUS * 2.25, 300, GOLD_TILE).translate(0, foot + BOTTLE_HEIGHT + 150, 0);
   group.add(new THREE.Mesh(cap, gold));
   return withCollider(group, half);
 }

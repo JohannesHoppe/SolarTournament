@@ -1,8 +1,9 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DEPOT, GIFT, sovereignNumberSpan, THRUSTER_LAYOUTS, TILE } from '../ship/models';
 import { QUAD_SIZE } from '../ship/thrusters';
 import { Randomizer } from '../random';
-import { ARMOR_RELIEF_SIZE, ARMOR_SLOPE, ARMOR_TILE, armorLayout, armorRelief, normalPixels, panelLayout, SIZE, windingHeights } from './surfaces';
+import { ARMOR_RELIEF_SIZE, ARMOR_SLOPE, ARMOR_TILE, armorLayout, armorRelief, GOLD_TILE, normalPixels, panelLayout, polishedGold, repeated, SIZE, tiledUv, windingHeights } from './surfaces';
 import { acos, hypot } from '../detmath';
 
 /** A gray canvas of `size` pixels, its height at each pixel from `height(column, row)` (0..255). */
@@ -187,5 +188,39 @@ describe('the fighters\' plating', () => {
     expect(riveted.bolts).toHaveLength(0);
     // the same seed lays out the same panels, riveted or flush
     expect(panelLayout(new Randomizer(41), 'flush').seams).toEqual(riveted.seams);
+  });
+});
+
+describe('surfaces laid at their true size', () => {
+  it('stretches a curved part’s texture coordinates over its lengths, a tile every so many units', () => {
+    const cylinder = tiledUv(new THREE.CylinderGeometry(10, 10, 80, 8, 1, true), 2 * Math.PI * 10, 80, 40);
+    const uv = cylinder.attributes.uv;
+    const us = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
+    const vs = Array.from({ length: uv.count }, (_, i) => uv.getY(i));
+    expect(Math.max(...us)).toBeCloseTo((2 * Math.PI * 10) / 40);
+    expect(Math.max(...vs)).toBeCloseTo(2);
+    expect(Math.min(...us)).toBe(0);
+  });
+
+  it('repeats a surface over a coarser tile without drawing it again', () => {
+    const surface = { map: new THREE.Texture(), orm: new THREE.Texture(), bump: new THREE.Texture() };
+    const again = repeated(surface, 50);
+    for (const key of ['map', 'orm', 'bump'] as const) {
+      expect(again[key]).not.toBe(surface[key]);
+      expect(again[key].source).toBe(surface[key].source);
+      expect(again[key].repeat.toArray()).toEqual([50, 50]);
+    }
+  });
+
+  it('gives the elite’s gold its engraved surface at the tile its part is laid at, as rough as asked', () => {
+    const gold = polishedGold();
+    expect(gold.map).toBeTruthy();
+    expect(gold.roughnessMap).toBe(gold.metalnessMap);
+    expect(gold.bumpMap).toBeTruthy();
+    expect(gold.map!.repeat.toArray()).toEqual([1, 1]);
+    const battleship = polishedGold(0xe2aa3e, 0.34, ARMOR_TILE);
+    expect(battleship.map!.repeat.toArray()).toEqual([ARMOR_TILE / GOLD_TILE, ARMOR_TILE / GOLD_TILE]);
+    // the map holds the gold's own roughness, the factor scales it
+    expect(battleship.roughness / gold.roughness).toBeCloseTo(0.34 / 0.28);
   });
 });
