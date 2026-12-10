@@ -376,11 +376,12 @@ type Shot = { zone: number; shot: number };
 /**
  * What the lead browser sends: whether the battleship went down, the hits on each part, where it
  * is, its motion and turn, whom its stern hunts and whether its drives burn, each part's heat and
- * whether it is overheated (see heatUp); the field time a comet's head broke up on its hull, once
- * one did (see rammedAt); and once it went down, the field time and the place it did (`s`, `w`:
- * where and when it goes up on every browser, see goesUp).
+ * whether it is overheated (see heatUp), the ship that broke each part (null for none, see
+ * settle); the field time a comet's head broke up on its hull, once one did (see rammedAt); and
+ * once it went down, the field time and the place it did (`s`, `w`: where and when it goes up on
+ * every browser, see goesUp).
  */
-export type FleetState = { d: number; h: number[]; p: number[]; v: number[]; q: number[]; t: string | null; u: number; k: number[]; o: number[]; c?: number; s?: number; w?: number[] };
+export type FleetState = { d: number; h: number[]; p: number[]; v: number[]; q: number[]; t: string | null; u: number; k: number[]; o: number[]; x: (string | null)[]; c?: number; s?: number; w?: number[] };
 
 /** Where and when (field time, s) the battleship goes up (see Fleet.goesUp). */
 export type SinkBlast = { position: THREE.Vector3; at: number };
@@ -808,6 +809,16 @@ export class Fleet implements Obstacle {
   private told: { at: number; where: THREE.Vector3 } | null = null;
   /** This browser has heard the lead's battleship still in the fight (see follow). */
   private afloat = false;
+  /**
+   * Who broke each part: the ship whose hit broke it as this browser counted it (null for none:
+   * not broken, or by the sun or a ram), and as the lead's state names it; and whether its
+   * points are settled (see settle).
+   */
+  private readonly struck: (string | null)[];
+  private readonly named: (string | null)[];
+  private readonly settledZones: boolean[];
+  /** The breaks settle hands back (reused). */
+  private readonly breaks: { zone: number; by: string }[] = [];
   /** Everything of it a piece of the field it dodges keeps out of (see aside): its colliders whatever its phase and its broken parts, and the hangar tunnels. */
   private readonly bulk: Box[] = [];
   /** The height its orbit runs at (units, see LANE_MAX). */
@@ -1420,6 +1431,9 @@ export class Fleet implements Obstacle {
     // inside the hull, where the sun never reaches
     for (const mesh of this.machinery) mesh.castShadow = false;
     this.hits = this.zones.map(() => 0);
+    this.struck = this.zones.map(() => null);
+    this.named = this.zones.map(() => null);
+    this.settledZones = this.zones.map(() => false);
     this.heat = this.zones.map(() => 0);
     this.overheated = this.zones.map(() => false);
     this.sunlit = this.zones.map(() => false);
@@ -1815,17 +1829,47 @@ export class Fleet implements Obstacle {
     return best;
   }
 
+  /** How many of `count` hits on a part it would count now: as many as it has left before it breaks, none while it is broken or sealed or the battleship is down. */
+  counted(zone: number, count: number): number {
+    return this.down || !this.open(zone) ? 0 : Math.min(count, this.hitsOf(zone) - this.hits[zone]);
+  }
+
   /**
-   * Hits on a part (one for a laser, TORPEDO_HITS for a torpedo, a nova core's by its distance), from here or another browser;
-   * returns the events they set off: the part broken, the ship gone down. A hit on a part
-   * already broken or still sealed, or on a battleship that went down, counts nothing.
+   * Hits on a part (one for a laser, TORPEDO_HITS for a torpedo, a nova core's by its distance), from here or another browser,
+   * by the ship `by` (null: the sun, a ram); returns the events they set off: the part broken,
+   * the ship gone down. A hit on a part already broken or still sealed, or on a battleship that
+   * went down, counts nothing.
    */
-  hit(zone: number, count = 1): FleetEvent[] {
+  hit(zone: number, count = 1, by: string | null = null): FleetEvent[] {
     if (this.down || !this.open(zone)) return [];
     this.hits[zone] = Math.min(this.hits[zone] + count, this.hitsOf(zone));
     if (!this.broken(zone)) return [];
+    this.struck[zone] = by;
     const broken: FleetEvent = { kind: 'broken', zone, position: this.zoneAt(zone) };
     return this.zones[zone].kind === 'reactor' ? [broken, ...this.sink()] : [broken];
+  }
+
+  /** Who broke a part, as the lead decides it: the lead's state's word, else (on the lead, or in a solo round) the hit this browser counted that broke it. */
+  private breaker(zone: number, lead: boolean): string | null {
+    return this.named[zone] ?? (lead ? this.struck[zone] : null);
+  }
+
+  /**
+   * The parts broken whose breaker is decided now and was not before, each once (see breaker):
+   * the lead browser (`lead`, or a solo round) decides by the order its hits came in, every
+   * other browser takes the lead's word, so a part's points go to one ship, however two hits at
+   * its last came in elsewhere. A part broken without a ship's hit is settled with nobody.
+   */
+  settle(lead: boolean): readonly { zone: number; by: string }[] {
+    this.breaks.length = 0;
+    for (let zone = 0; zone < this.zones.length; zone++) {
+      if (this.settledZones[zone] || !this.broken(zone)) continue;
+      const by = this.breaker(zone, lead);
+      if (by === null && !lead) continue;
+      this.settledZones[zone] = true;
+      if (by !== null) this.breaks.push({ zone, by });
+    }
+    return this.breaks;
   }
 
   /** The arena's sunlight (W/m²) and the way to its sun (kept, the scene's own vector), which heat the parts (see heatUp). */
@@ -2175,14 +2219,18 @@ export class Fleet implements Obstacle {
       u: this.burning ? 1 : 0,
       k: this.heat.map(Math.round),
       o: this.overheated.map((hot) => (hot ? 1 : 0)),
+      x: this.zones.map((_, zone) => this.breaker(zone, true)),
       ...(this.rammedAt === null ? {} : { c: this.rammedAt }),
       ...(this.down && this.sunkAt > -Infinity ? { s: this.sunkAt, w: this.sunkWhere.toArray() } : {}),
     };
   }
 
-  /** Takes the lead's state: the battleship went down there first, the hits it counts, where it is, when a comet broke up on it. */
+  /** Takes the lead's state: the battleship went down there first, the hits it counts and who broke each part, where it is, when a comet broke up on it. */
   follow(state: FleetState): FleetEvent[] {
     if (state.c !== undefined) this.rammedAt = state.c;
+    state.x.forEach((by, zone) => {
+      if (by !== null && zone < this.named.length) this.named[zone] = by;
+    });
     if (state.s !== undefined && state.w) this.told = { at: state.s, where: new THREE.Vector3().fromArray(state.w) };
     if (this.down) return [];
     // a browser that came after it went down saw no fight: it is gone, without a blast or points

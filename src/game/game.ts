@@ -5805,6 +5805,7 @@ export class Game implements OnlineGame {
     }
     fleet.rams.length = 0;
     fleet.update(clock, now);
+    this.settleBreaks(fleet);
     fleet.view(this.camera.position);
     const held = fleet.held;
     this.trackJinks(fleet, dt);
@@ -5831,6 +5832,21 @@ export class Game implements OnlineGame {
       this.fleetPhase = fleet.phase;
       this.radio.announce(fleet.phase === 2 ? ANNOUNCER_FLEET.plume : ANNOUNCER_FLEET.open, null);
       this.speaker.say(fleet.phase === 2 ? COMPUTER.fleetPlume : COMPUTER.reactorOpen, 'urgent');
+    }
+  }
+
+  /**
+   * The points for breaking a part (ZONE_POINTS), once its breaker is decided (see Fleet.settle):
+   * the lead browser, or a solo round, by the order its hits came in, every other browser by
+   * the lead's word; each browser pays the ships it runs.
+   */
+  private settleBreaks(fleet: Fleet) {
+    for (const { zone, by } of fleet.settle(!this.online || this.online.isLead)) {
+      const ship = this.ships.find((s) => s.id === by);
+      if (!ship || ship.owner !== null || this.roundOver) continue;
+      const kind = fleet.zones[zone].kind;
+      ship.score += ZONE_POINTS[kind];
+      if (ship.isLocal) this.hud.popup(this.camera, fleet.zoneAt(zone), `+${ZONE_POINTS[kind]}`, 'points');
     }
   }
 
@@ -5911,25 +5927,25 @@ export class Game implements OnlineGame {
   /**
    * An own ship's laser (one hit), torpedo (TORPEDO_HITS) or nova core (by its distance, see
    * Fleet.novaHits) hit a part of the battleship: every browser counts it; the shooter scores
-   * each hit and the part it breaks.
+   * each hit the part counts (see Fleet.counted) and the part it breaks.
    */
   private hitFleet(fleet: Fleet, zone: number, shooter: Ship, point: THREE.Vector3, count = 1, weapon: FleetWeapon = 'laser') {
     this.effects.sparks(point, shooter.color, 60);
     if (this.roundOver) return;
     this.online?.sendFleetHit(zone, this.roundId, shooter, count, weapon === 'nova');
-    shooter.score += FLEET_HIT_POINTS * count;
+    shooter.score += FLEET_HIT_POINTS * fleet.counted(zone, count);
     devlog?.add({ kind: 'fleet', t: this.time, event: 'hit', ship: shooter.name, part: fleet.zones[zone].kind, zone, weapon, count });
     if (shooter.isLocal) {
       this.hud.hit();
       this.sound.beep(1320, 0.06);
       this.landed(point, t(ZONE_NAMES[fleet.zones[zone].kind]).toUpperCase());
     }
-    this.fleetEvents(fleet.hit(zone, count), shooter);
+    this.fleetEvents(fleet.hit(zone, count, shooter.id), shooter);
   }
 
   remoteFleetHit(zone: number, round: number, shooter: Ship, count: number) {
     // a hit of another round was on another battleship
-    if (this.fleet && round === this.roundId && !this.roundOver) this.fleetEvents(this.fleet.hit(zone, count), shooter);
+    if (this.fleet && round === this.roundId && !this.roundOver) this.fleetEvents(this.fleet.hit(zone, count, shooter.id), shooter);
   }
 
   /**
@@ -6063,7 +6079,7 @@ export class Game implements OnlineGame {
     return fleet.plumeNear(ship.flight.position, ship.radius + PLUME_MARGIN, plumeAxis);
   }
 
-  /** What the battleship's hits set off: a part breaking (points for an own shooter), a new phase, the ship going down. */
+  /** What the battleship's hits set off: a part breaking (its points settled by the lead's word, see settleBreaks), a new phase, the ship going down. */
   private fleetEvents(events: FleetEvent[], shooter: Ship | null) {
     const fleet = this.fleet!;
     for (const event of events) {
@@ -6072,8 +6088,6 @@ export class Game implements OnlineGame {
         devlog?.add({ kind: 'fleet', t: Math.round(this.time), event: 'broken', ship: shooter?.name ?? null, part: kind, zone: event.zone, weapon: null, count: 0 });
         this.effects.explosion(event.position, 1500, fleet.velocity);
         this.hearDebris(event.position, 1500);
-        if (shooter?.owner === null) shooter.score += ZONE_POINTS[kind];
-        if (shooter?.isLocal) this.hud.popup(this.camera, event.position, `+${ZONE_POINTS[kind]}`, 'points');
         this.hud.flashMessage(this.time, t('{part} destroyed', { part: t(ZONE_NAMES[kind]) }), 2);
       } else if (event.kind === 'sunk') {
         // the reactor goes critical; SINK_SECONDS later the battleship goes up
