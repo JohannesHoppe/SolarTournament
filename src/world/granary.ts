@@ -89,15 +89,20 @@ function ball(at: THREE.Vector3, size: number, color: number, glow: number): THR
   return mesh;
 }
 
+/** Where motion is to be reduced, Lantern's flares glow steady and its lightning stays dark. */
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const nightVertex = /* glsl */ `
   attribute float seed;
   uniform float time;
+  uniform float motion;
   varying float vLight;
   varying float vBolt;
   void main() {
-    // a flare (seed < 0.5) glows steadily, flickering a little; a bolt (seed >= 0.5) flashes now and then
-    float flicker = 0.75 + 0.25 * fract(sin((seed + floor(time * 6.0)) * 91.7) * 4371.3);
-    float bolt = step(0.985, fract(sin((seed * 13.1 + floor(time * 9.0)) * 57.3) * 2113.9));
+    // a flare (seed < 0.5) glows steadily, flickering a little; a bolt (seed >= 0.5) flashes now and then;
+    // with motion 0 (reduced motion) the flares glow steady and no bolt flashes
+    float flicker = 1.0 - motion * 0.25 * (1.0 - fract(sin((seed + floor(time * 6.0)) * 91.7) * 4371.3));
+    float bolt = motion * step(0.985, fract(sin((seed * 13.1 + floor(time * 9.0)) * 57.3) * 2113.9));
     vLight = seed < 0.5 ? flicker : bolt;
     vBolt = step(0.5, seed);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -134,7 +139,7 @@ export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial 
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('seed', new THREE.Float32BufferAttribute(seeds, 1));
   const material = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, flare: { value: new THREE.Color(1, 0.55, 0.2).multiplyScalar(1.6) }, bolt: { value: new THREE.Color(0.75, 0.8, 1).multiplyScalar(2) } },
+    uniforms: { time: { value: 0 }, motion: { value: still ? 0 : 1 }, flare: { value: new THREE.Color(1, 0.55, 0.2).multiplyScalar(1.6) }, bolt: { value: new THREE.Color(0.75, 0.8, 1).multiplyScalar(2) } },
     vertexShader: nightVertex,
     fragmentShader: nightFragment,
     blending: THREE.AdditiveBlending,

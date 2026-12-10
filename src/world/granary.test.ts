@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
-import { COMET_AT, COURIER_BUOYS, GRANARY_FROM, inCone, SENSOR_ANGLE, SENSOR_REACH, sensorAim, TUGS } from './granary';
+import { describe, expect, it, vi } from 'vitest';
+import { COMET_AT, COURIER_BUOYS, GRANARY_FROM, inCone, lantern, SENSOR_ANGLE, SENSOR_REACH, sensorAim, TUGS } from './granary';
 import { ARENA_LIMIT } from './arena';
 import { tan } from '../detmath';
 
@@ -21,5 +21,14 @@ describe('Lantern and Granary', () => {
       const beside = TUGS[0].clone().addScaledVector(aim, SENSOR_REACH / 2).addScaledVector(side, (SENSOR_REACH / 2) * tan(SENSOR_ANGLE) * 1.2);
       expect(inCone(0, beside, time)).toBe(false);
     }
+  });
+
+  it('glows Lantern’s flares steady and keeps its lightning dark where motion is to be reduced', async () => {
+    expect(lantern().material.uniforms.motion.value).toBe(1);
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
+    vi.resetModules();
+    const still = await import('./granary');
+    vi.unstubAllGlobals();
+    expect(still.lantern().material.uniforms.motion.value).toBe(0);
   });
 });
