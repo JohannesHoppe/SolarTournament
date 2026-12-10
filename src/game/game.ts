@@ -5466,7 +5466,7 @@ export class Game implements OnlineGame {
     this.hud.setOnTarget(onTarget);
     // (the benchmark leaves out the HUD, the radar or the attitude to see what each costs)
     if (!this.bench.has('hud')) {
-      this.hud.update(now, Math.max(0, this.roundEndsAt - now), subject);
+      this.hud.update(now, Math.max(0, this.roundEndsAt - now), subject, !this.school);
       // the velocity markers first: the names at the screen's edge keep clear of the Course arrow
       this.hud.updateVelocityMarkers(this.camera, subject, subject === me, !this.autopilot);
       this.hud.updateReturnMark(this.camera, subject === me && this.brakePhase !== 'off' ? returnAt.set(0, 0, -1).applyQuaternion(this.brakeHome) : null);
@@ -6796,9 +6796,9 @@ export class Game implements OnlineGame {
   private airScene(): boolean {
     const air = this.field.air;
     const jupiter = this.landmarks.jupiter;
-    // a room shut in rock: no sun, a trace of the sky, no weather
-    if (this.stage?.indoors) {
-      this.space.shade(0, INDOORS_SKY, null, null);
+    // a room shut in rock: no sun, a trace of the sky, no weather; a hall under glass: what of the sun the glass lets through
+    if (this.stage && (this.stage.indoors || this.stage.sun < 1)) {
+      this.space.shade(this.stage.indoors ? 0 : this.stage.sun, this.stage.indoors ? INDOORS_SKY : 1, null, null);
       this.background.copy(this.space.background);
       return false;
     }

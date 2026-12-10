@@ -307,8 +307,8 @@ export class Hud {
     this.bootUntil = now + BOOT_SECONDS;
   }
 
-  /** secondsLeft is Infinity in rounds without a time limit. */
-  update(now: number, secondsLeft: number, me: Ship) {
+  /** secondsLeft is Infinity in rounds without a time limit; `scored` is false where nothing counts points (the flight school, the campaign's jobs), and the points are not shown. */
+  update(now: number, secondsLeft: number, me: Ship, scored = true) {
     if (this.bootUntil >= 0 && now >= this.bootUntil) {
       this.bootUntil = -1;
       this.root.classList.remove('booting');
@@ -317,7 +317,7 @@ export class Hud {
     const minutes = Math.floor(secondsLeft / 60);
     const seconds = Math.floor(secondsLeft % 60);
     setText(this.time, Number.isFinite(secondsLeft) ? `${minutes}:${String(seconds).padStart(2, '0')}` : '');
-    setText(this.score, t('{n} pts', { n: me.score }));
+    setText(this.score, scored ? t('{n} pts', { n: me.score }) : '');
     setBar(this.hull, me.hull / MAX_HULL);
     setBar(this.drive, me.drive);
     setBar(this.thrusters, me.thrusters);

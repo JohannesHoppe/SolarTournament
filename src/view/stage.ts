@@ -84,6 +84,8 @@ export class Stage {
     private readonly look: number,
     /** The set is shut in rock: the world's sun and sky light none of it (see ScenePlan.indoors). */
     readonly indoors = false,
+    /** The share of the sun's direct light that reaches the set through its glass (see ScenePlan.sun). */
+    readonly sun = 1,
   ) {
     this.root.add(set);
     for (const { who, at, facing } of people) {

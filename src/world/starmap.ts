@@ -203,6 +203,22 @@ const GLARE_SIZE = 24;
 /** The Milky Way's glow, as bright as its cube map holds it times this: its brightest star clouds (the map's 1) a dim 0.22, under the brightest stars. */
 const GLOW_GAIN = 0.22;
 
+/**
+ * GLSL: the sky lies at infinity, on the far plane (clip depth 1), so everything drawn into the
+ * depth buffer hides it, a far body drawn behind all that flies too (see behindAll in
+ * world/horizon, a hair nearer): the stars' sphere follows the camera at a finite radius, nearer
+ * than such a body would be.
+ */
+const AT_INFINITY = 'gl_Position.z = gl_Position.w;';
+
+/** A built-in material of the sky (the stars generated in code, a nebula, the sun's glare) drawn at infinity (see AT_INFINITY). */
+export function atInfinity<M extends THREE.Material>(material: M): M {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', `${AT_INFINITY}\n  #include <logdepthbuf_vertex>`);
+  };
+  return material;
+}
+
 const starVertex = /* glsl */ `
   attribute vec3 tint;
   attribute float flux;
@@ -215,6 +231,7 @@ const starVertex = /* glsl */ `
   void main() {
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
+    ${AT_INFINITY}
     // a star's light spread over a soft disk: the faint ones under two pixels, the bright ones up
     // to eight, so a bright star shows larger as well as brighter, as the eye takes it
     float light = flux * brightness;
@@ -257,6 +274,7 @@ const glowVertex = /* glsl */ `
     vCelestial = toCelestial * position;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
+    ${AT_INFINITY}
     #include <fog_vertex>
   }
 `;

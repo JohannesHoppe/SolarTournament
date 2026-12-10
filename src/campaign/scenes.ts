@@ -26,6 +26,8 @@ export interface ScenePlan {
   look: number;
   /** The set is a room shut in rock: neither the sun's light nor the sky's reaches in, only its own lamps'. */
   indoors?: boolean;
+  /** The share of the sun's direct light that reaches the set through its glass (1 unless it says otherwise). */
+  sun?: number;
 }
 
 /** The turn about y (rad) that turns a figure (facing +z) from `from` towards `to`. */
@@ -83,6 +85,13 @@ function filePlan(): ScenePlan {
   return plan;
 }
 
+/**
+ * The share of the sun's direct light the Ballroom's dome lets through: its glass is coated with
+ * gold as a helmet's visor is, a film that mirrors most of the light and lets a few percent pass,
+ * so the low sun is no blinding glare on the polished floor and the hall is lit by its own lamps.
+ */
+const DOME_SUN = 0.03;
+
 /** The Ballroom under its dome: the President on his dais, Quill at its foot, the clone on the carpet before it, looking up at him. */
 function ballroomPlan(): ScenePlan {
   const eye = inHall(HALL_EYE_AT).setY(inHall(HALL_EYE_AT).y + HALL_EYE);
@@ -95,6 +104,7 @@ function ballroomPlan(): ScenePlan {
     ],
     eye,
     look: atan2(-(dais.x - eye.x), -(dais.z - eye.z)),
+    sun: DOME_SUN,
   };
 }
 
@@ -118,6 +128,6 @@ export const planOf = (name: SceneName) => PLANS[name]();
 
 /** A scene's stage, built anew around its set (the set and the figures are kept between scenes). */
 export function stageOf(name: SceneName): Stage {
-  const { people, eye, look, indoors } = planOf(name);
-  return new Stage(SETS[name](), people, eye, look, indoors);
+  const { people, eye, look, indoors, sun } = planOf(name);
+  return new Stage(SETS[name](), people, eye, look, indoors, sun);
 }

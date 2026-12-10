@@ -1157,7 +1157,7 @@ Then the job board again. Her offers on the plate (built):
 
 ### The Ballroom (chapter 19, built, the President in person)
 
-*The clamps hold the Magpie on the President's pad under the dome. The clone climbs down onto his floor: white and black marble inlaid with gold, a red carpet up to a round dais of three steps, gold columns with lamps, a chandelier, the Ballroom's name in orange neon, Earth through the gold-tinted glass. On the dais the President in his current body, young, sprayed orange, his hair dyed gold; Commissioner Quill a step below him.*
+*The clamps hold the Magpie on the President's pad under the dome. The clone climbs down onto his floor: white and black marble inlaid with gold, a red carpet up to a round dais of three steps, gold columns with lamps, a chandelier, the Ballroom's name in orange neon, Earth through the gold-tinted glass, coated with gold as a visor is, so the low sun is no glare on the marble and the hall glows in its own lamps' light. On the dais the President in his current body, young, sprayed orange, his hair dyed gold; Commissioner Quill a step below him.*
 
 **PRESIDENT**: New Hosts! Tremendous Hosts. The best Hosts. I picked them myself. Nobody picks like me.
 

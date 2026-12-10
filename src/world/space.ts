@@ -4,7 +4,7 @@ import { randomDirection } from '../detthree';
 import { radialTexture } from '../view/textures';
 import { IMPOSTOR_SUN } from '../view/impostor';
 import { CLOUD_SHAPES, MAX_NEBULAE, cloudTexture, type Mood } from './nebula';
-import { skyTurn, Starmap, type Ground } from './starmap';
+import { atInfinity, skyTurn, Starmap, type Ground } from './starmap';
 import type { SkyFiles } from '../assets';
 
 const STAR_COUNT = 6000;
@@ -210,24 +210,24 @@ export class Space {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const stars = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+    const stars = new THREE.Points(geometry, atInfinity(new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, depthWrite: false })));
     stars.frustumCulled = false;
     this.sky.add(stars);
     this.stars = stars;
 
     for (let i = 0; i < MAX_NEBULAE; i++) {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.clouds[i % CLOUD_SHAPES], blending: THREE.AdditiveBlending, depthWrite: false }));
+      const sprite = new THREE.Sprite(atInfinity(new THREE.SpriteMaterial({ map: this.clouds[i % CLOUD_SHAPES], blending: THREE.AdditiveBlending, depthWrite: false })));
       sprite.visible = false;
       this.nebulae.push(sprite);
       this.sky.add(sprite);
     }
 
-    const sun = new THREE.Sprite(new THREE.SpriteMaterial({
+    const sun = new THREE.Sprite(atInfinity(new THREE.SpriteMaterial({
       // seen from space the sun is white: a blinding disk in a pale glare, no orange of a sunset
       map: radialTexture([[0, '#ffffff'], [0.14, '#ffffff'], [0.22, 'rgba(255, 250, 238, 0.55)'], [0.5, 'rgba(255, 244, 225, 0.14)'], [1, 'rgba(255, 238, 215, 0)']]),
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-    }));
+    })));
     sun.position.copy(SUN_DIRECTION).multiplyScalar(SKY_RADIUS * 0.8);
     sun.scale.setScalar(30000);
     this.sky.add(sun);

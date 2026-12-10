@@ -14,14 +14,13 @@ import { GROUND_HALF, groundRelief, MOUTH, offFace, surfaceHeight, URANUS_AT, UR
  * from their edge.
  */
 
-/** Miranda's ice: grey, lit faintly by Uranus's glow. */
-const MIRANDA_TINT = 0xdcdfe2;
+/** Miranda's ice lit faintly by Uranus's glow. */
 const MIRANDA_GLOW = 0x1a1d20;
 /** The ground's grid (units, 25 m): fine enough that the face stands as steep as it collides. */
 const GROUND_CELL = 500;
 
-/** The ground of the field in its box's frame (`half` its half extents), on the relief world/miranda gives (see reliefGround). */
-export const mirandaGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, MIRANDA_TINT, MIRANDA_GLOW, { cell: GROUND_CELL, traces: MIRANDA_TRACES });
+/** The ground of the field in its box's frame (`half` its half extents), on the relief world/miranda gives, in the moon's tones (see reliefGround). */
+export const mirandaGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, MIRANDA_GLOW, { cell: GROUND_CELL, traces: MIRANDA_TRACES });
 
 /** The Loose's hideout the one site, at the foot under its mouth in the face; its traffic flies, so little of it walks or drives (see world/traces). */
 const MIRANDA_TRACES: TracePlan = { seed: 4293, sites: [{ x: MOUTH.x, z: MOUTH.z, size: 1500, busy: 0.3, pads: 1 }] };
@@ -63,10 +62,14 @@ export function hideout(): THREE.Group {
   return group;
 }
 
-/** Miranda's patchwork beyond the field: grey ice in bright and dark terrains, the cliff's face darker. */
+/** Miranda's patchwork: grey ice in bright and dark terrains blending into each other, the cliff's face a shade darker where it drops. */
 const BRIGHT = new THREE.Color(0.34, 0.35, 0.36);
 const DARK = new THREE.Color(0.12, 0.12, 0.13);
 const patches = new Noise(13008);
+function iceTone(x: number, z: number, color: THREE.Color) {
+  color.copy(DARK).lerp(BRIGHT, THREE.MathUtils.smoothstep(patches.fractal(x / 30000, 0.3, z / 30000, 4), -0.35, 0.35));
+  color.multiplyScalar(0.7 + 0.3 * THREE.MathUtils.smoothstep(Math.abs(offFace(x, z)), 2500, 6000));
+}
 
 /** Uranus: its pale cyan, darker towards its limb, and its rings, faint and dark, nearly edge on (Miranda orbits close to their plane). */
 const URANUS_COLOR = 0x9fd7df;
@@ -92,10 +95,5 @@ function uranus(): THREE.Group {
 
 /** The moon beyond the field's ground, from 3.4 km out to its horizon some 20 km away, drawn behind everything; the hideout's mouth; Uranus in the sky. */
 export function miranda(): THREE.Group {
-  const paint = (x: number, z: number, color: THREE.Color) => {
-    color.copy(DARK).lerp(BRIGHT, THREE.MathUtils.smoothstep(patches.fractal(x / 60000, 0.3, z / 60000, 3), -0.15, 0.15));
-    // the face itself, where it drops: a shade darker
-    if (Math.abs(offFace(x, z)) < 5000) color.multiplyScalar(0.7);
-  };
-  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, paint, MIRANDA_GLOW).add(hideout(), uranus());
+  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, iceTone, MIRANDA_GLOW).add(hideout(), uranus());
 }

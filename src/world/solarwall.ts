@@ -107,6 +107,13 @@ const HUD_AZURE = new THREE.Color(0x0062ff);
 const HUD_ORANGE = new THREE.Color(0xff9d00);
 /** Rings drawn round a sensor's cone every this far along it (units, 1 km), so it reads as a volume. */
 const CONE_RING = 20000;
+/**
+ * A cone's lines in full within CONE_NEAR of the eye (units, 2 km), and from there out to
+ * CONE_FAR (units, 8 km) down to their silhouette's faint line alone: a row of cones far off reads
+ * as a row of outlines, not a tangle of lines; one that holds the own ship always in full.
+ */
+const CONE_NEAR = 40000;
+const CONE_FAR = 160000;
 
 /**
  * Where a searchlight or a sensor looks (the Solar Wall's searchlights, the Feeders' tugs at
@@ -114,7 +121,8 @@ const CONE_RING = 20000;
  * side (there is no dust in the lane to scatter it), and a sensor's never shows: the flight
  * computer knows where each one points and draws its cone into space as a warning volume in the
  * HUD's style, a faint azure veil with thin lines along its silhouette and rings along it, fading
- * towards its far end; orange while it holds the own ship (`held`, set each frame, 0 to 1).
+ * towards its far end, the far cones' lines fainter and without their rings (see CONE_NEAR);
+ * orange while it holds the own ship (`held`, set each frame, 0 to 1).
  * `angle` its half opening (rad), `reach` its length (units) along +y from its foot, open at its
  * far end.
  */
@@ -126,10 +134,12 @@ export function sensorCone(angle: number, reach: number): THREE.Mesh<THREE.Buffe
     vertexShader: `
       varying float vFacing;
       varying float vAlong;
+      varying float vDistance;
       void main() {
         vec4 eye = modelViewMatrix * vec4(position, 1.0);
         vFacing = abs(dot(normalize(normalMatrix * normal), normalize(-eye.xyz)));
         vAlong = position.y;
+        vDistance = length(eye.xyz);
         gl_Position = projectionMatrix * eye;
       }`,
     fragmentShader: `
@@ -140,15 +150,17 @@ export function sensorCone(angle: number, reach: number): THREE.Mesh<THREE.Buffe
       uniform float ring;
       varying float vFacing;
       varying float vAlong;
+      varying float vDistance;
       void main() {
         float fade = 1.0 - vAlong / reach;
+        float near = max(held, 1.0 - smoothstep(${CONE_NEAR.toFixed(1)}, ${CONE_FAR.toFixed(1)}, vDistance));
         // the silhouette's line: where the eye grazes the cone's face, a couple of pixels wide
         float grazing = 1.0 - vFacing;
         float edge = smoothstep(1.0 - 2.5 * fwidth(grazing), 1.0, grazing);
         // rings along the axis, a pixel and a half wide whatever their distance
         float d = abs(fract(vAlong / ring + 0.5) - 0.5) * ring;
         float rings = 1.0 - smoothstep(0.0, 1.5 * fwidth(vAlong), d);
-        float glow = 0.012 + 0.4 * max(edge, rings * 0.5);
+        float glow = 0.008 + 0.004 * near + (0.1 + 0.3 * near) * edge + 0.2 * near * rings;
         gl_FragColor = vec4(mix(azure, orange, held) * glow * fade, 1.0);
       }`,
     transparent: true,

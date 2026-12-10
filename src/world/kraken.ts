@@ -4,6 +4,7 @@ import { flatGrid, reliefGround, withCollider } from './boneyard';
 import { throatLandRelief, throatSeaRelief } from './throat';
 import { pixelTexture } from '../view/textures';
 import { Noise } from './noise';
+import { DETAIL_RES, tileNoise } from './rocks';
 import { SEA, seaHeight, TITAN_AIR } from './titan';
 import type { Air } from './air';
 
@@ -89,7 +90,9 @@ const backdropFragment = /* glsl */ `
     gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
     #ifdef USE_FOG
       if (length(cameraPosition - hazeCenter) > hazeRadius) discard;
-      gl_FragColor.rgb = hazeAlong(cameraPosition, vWorld).rgb;
+      // the haze out to the sphere itself, not to the flat face the point lies on: a face's chord
+      // falls short of the sphere by up to 1.5 % of its radius, and the haze summed would show its facets
+      gl_FragColor.rgb = hazeAlong(cameraPosition, cameraPosition + normalize(vWorld - cameraPosition) * ${BACKDROP.toFixed(1)}).rgb;
     #else
       discard;
     #endif
@@ -117,10 +120,9 @@ const DECK_OPACITY = 0.78;
 const DECK_COLOR = new THREE.Color(0.34, 0.16, 0.05);
 const CLOUD_TILE = 40000;
 
-/** The haze's cloud tops: soft billows, brighter crests over darker troughs. */
+/** The haze's cloud tops: soft billows, brighter crests over darker troughs, from noise that repeats with the tile, so the tiles meet without a seam. */
 function cloudTexture(): THREE.CanvasTexture {
-  const billows = new Noise(9010);
-  return pixelTexture(256, (x, y, rgb) => rgb.fill(0.75 + 0.45 * billows.fractal(x / 32, 0.6, y / 32, 4)));
+  return pixelTexture(DETAIL_RES, (x, y, rgb) => rgb.fill(0.75 + 0.45 * (0.5 * tileNoise(x, y, 8, 9010) + 0.25 * tileNoise(x, y, 16, 9011) + 0.125 * tileNoise(x, y, 32, 9012) + 0.0625 * tileNoise(x, y, 64, 9013))));
 }
 
 /** The top of an air's haze, a sheet at its deck (Titan's, see TITAN_AIR; Venus's acid clouds) in its `color`, a dull orange for Titan, the same seen from over and under it. */

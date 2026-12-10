@@ -39,12 +39,11 @@ function plasmaTorus(): THREE.Mesh {
   return band;
 }
 
-/** Io's sulfur: pale yellow, lit faintly by Jupiter's glow and the lava's. */
-const IO_TINT = 0xf2e2a0;
+/** Io's sulfur lit faintly by Jupiter's glow and the lava's. */
 const IO_GLOW = 0x2a2214;
 
-/** The ground of the field in its box's frame (`half` its half extents), on the relief world/io gives (see reliefGround). */
-export const ioGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, IO_TINT, IO_GLOW);
+/** The ground of the field in its box's frame (`half` its half extents), on the relief world/io gives, in the plains' tones (see reliefGround). */
+export const ioGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, sulfurTone, IO_GLOW);
 
 /** The lava lake: a crust of dark rock cracked over molten lava, glowing orange through the cracks; a disk on the patera's floor, a little short of its rim. */
 const LAVA_GLOW = new THREE.Color(1, 0.36, 0.08).multiplyScalar(1.6);
@@ -100,14 +99,15 @@ function lakeTexture(): THREE.CanvasTexture {
   });
 }
 
+/** Io's plains at (x, z): sulfur in yellow, orange and white frost, the black of fresh lava flows in long tongues. */
+function sulfurTone(x: number, z: number, color: THREE.Color) {
+  const p = patches.fractal(x / 50000, 0.4, z / 50000, 3);
+  color.copy(SULFUR).lerp(p > 0.1 ? ORANGE : FROST, Math.min(1, Math.abs(p) * 2));
+  const flow = flows.fractal(x / 120000, 0.6, z / 20000, 3);
+  if (flow > 0.35) color.lerp(BASALT, Math.min(1, (flow - 0.35) * 5));
+}
+
 /** The plains beyond the field's ground, from 3.4 km out to their horizon some 25 km away, drawn behind everything. */
 export function io(): THREE.Group {
-  const paint = (x: number, z: number, color: THREE.Color) => {
-    const p = patches.fractal(x / 50000, 0.4, z / 50000, 3);
-    color.copy(SULFUR).lerp(p > 0.1 ? ORANGE : FROST, Math.min(1, Math.abs(p) * 2));
-    // the black of fresh lava flows in long tongues
-    const flow = flows.fractal(x / 120000, 0.6, z / 20000, 3);
-    if (flow > 0.35) color.lerp(BASALT, Math.min(1, (flow - 0.35) * 5));
-  };
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, paint, IO_GLOW).add(fluxScenery(), plasmaTorus());
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, sulfurTone, IO_GLOW).add(fluxScenery(), plasmaTorus());
 }

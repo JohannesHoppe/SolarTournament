@@ -39,6 +39,7 @@ import { GranaryScene, lantern } from './granary';
 import { moon } from './ballroom';
 import { caloris } from './caloris';
 import { highball } from './highball';
+import { beyondAll } from './horizon';
 /** How far Saturn's ring is tilted off the line of sight from Titan (rad, 2°): nearly edge on, a thin line. */
 const SATURN_RING_TILT = 0.035;
 import { JUPITER_AT as GANYMEDE_JUPITER_AT, JUPITER_SIZE as GANYMEDE_JUPITER_SIZE } from './ganymede';
@@ -1101,12 +1102,14 @@ export class Landmarks {
    * so it shows as a thin bright line; from Iapetus's tilted orbit, wider.
    */
   private saturnEdgeOn(at: THREE.Vector3, size: number, tilt = SATURN_RING_TILT): THREE.Object3D[] {
-    const material = this.gas('saturn', { frame: new THREE.Matrix3(), longitude: 0, haze: 0xd9c9a3, storms: false });
+    const inner = size * (RING_INNER / SATURN_RADIUS);
+    const outer = size * (RING_OUTER / SATURN_RADIUS);
+    // drawn beyond the moon's land, which hides what of the ring dips under its horizon
+    const [near, far] = [at.length() - outer, at.length() + outer];
+    const material = beyondAll(this.gas('saturn', { frame: new THREE.Matrix3(), longitude: 0, haze: 0xd9c9a3, storms: false }), near, far);
     const planet = new THREE.Mesh(new THREE.SphereGeometry(size, 96, 48), material);
     planet.position.copy(at);
     planet.userData.shadowless = true;
-    const inner = size * (RING_INNER / SATURN_RADIUS);
-    const outer = size * (RING_OUTER / SATURN_RADIUS);
     const sheet = new THREE.RingGeometry(inner, outer, 256, 1);
     const uv = sheet.attributes.uv;
     const p = new THREE.Vector3();
@@ -1115,7 +1118,9 @@ export class Landmarks {
       uv.setXY(i, (p.length() - inner) / (outer - inner), 0.5);
     }
     // flat: either face, never both, so one pass
-    const ring = new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({ map: this.maps.ring, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, fog: false }));
+    const ring = new THREE.Mesh(sheet, beyondAll(new THREE.MeshBasicMaterial({ map: this.maps.ring, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, fog: false }), near, far));
+    // before the land, which writes no depth (see horizonMesh)
+    ring.renderOrder = -3;
     // the ring's plane holds the line of sight but for a tilt: its normal square to it and nearly level
     const sight = at.clone().normalize();
     const normal = new THREE.Vector3(0, 1, 0).addScaledVector(sight, -sight.y).normalize().addScaledVector(sight, tilt).normalize();

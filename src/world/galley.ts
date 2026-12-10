@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
-import { boxUv, industrialSurface, signTexture, surfaced } from '../view/surfaces';
+import { boxUv, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
 import { shelf } from './shelf';
 
 /**
@@ -43,9 +43,10 @@ export function galley(): THREE.Group {
   if (built) return built;
   const r = new Randomizer(GALLEY_SEED);
   const root = new THREE.Group();
+  // the plating at a room's scale: its patches and grime twice as fine as on a hull, its stencils readable from inside
   const plated = (parts: THREE.BufferGeometry[]) => {
-    const geometry = mergeGeometries(parts.map((part) => boxUv(part, PLATING_TILE / 4)));
-    root.add(new THREE.Mesh(macroUv(geometry, r.range(0, 1), PLATING_TILE / 4), patchedPlating(plating.key, plating)));
+    const geometry = mergeGeometries(parts.map((part) => boxUv(part, PLATING_TILE / 4, 'readable')));
+    root.add(new THREE.Mesh(macroUv(geometry, r.range(0, 1), PLATING_TILE / 2), patchedPlating(plating.key, plating)));
   };
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED), 0.6), color: 0x5f625f });
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
@@ -95,8 +96,10 @@ export function galley(): THREE.Group {
   metal(lockers);
   // pipes and a cable tray under the ceiling, the length of the room
   metal([new THREE.CylinderGeometry(1.6, 1.6, hx * 2, 10).applyMatrix4(ALONG_X).translate(0, hy * 2 - 3, -hz + 10).toNonIndexed(), new THREE.CylinderGeometry(1, 1, hx * 2, 8).applyMatrix4(ALONG_X).translate(0, hy * 2 - 3, -hz + 16).toNonIndexed(), box(hx * 2, 1, 10, 0, hy * 2 - 6, hz - 14)]);
-  // a screen by the door with the ring's watch rota
-  light([box(0.4, 10, 16, hx - 1, 30, -30)], new THREE.Color(0.35, 0.75, 0.6));
+  // a screen by the door with the ring's watch rota, in its frame
+  metal([box(1, 12, 18, hx - 0.5, 30, -30)]);
+  const rota = new THREE.Mesh(new THREE.PlaneGeometry(16, 10).applyMatrix4(FACING_MINUS_X).translate(hx - 1.1, 30, -30), new THREE.MeshBasicMaterial({ map: screenTexture(['WATCH ROTA · RING 2', 'HEDDA     00-08', 'PIM       08-16', 'CLONE     16-24', 'HOLD 2KM OVER CLAIMS'], '#58c090'), toneMapped: false }));
+  root.add(rota);
   // a lamp over the table on its short cable, and its warm light
   metal([box(0.6, 12, 0.6, -20, hy * 2 - 6, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(-20, hy * 2 - 13, 0).toNonIndexed()]);
   light([new THREE.SphereGeometry(2.4, 10, 6).translate(-20, hy * 2 - 15, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
@@ -119,6 +122,8 @@ export function galley(): THREE.Group {
 
 /** A cylinder built along y laid along x (a quarter turn about z, no trigonometry). */
 const ALONG_X = new THREE.Matrix4().set(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+/** A plane facing +z turned to face -x, into the room from the door's wall at +x (a quarter turn about y, no trigonometry). */
+const FACING_MINUS_X = new THREE.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1);
 /** A plane facing +z turned to face -z, into the room from the wall at +z (a half turn about y). */
 const FACING_IN = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1);
 
