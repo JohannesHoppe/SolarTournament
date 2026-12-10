@@ -73,7 +73,7 @@ import { newRoom, roomFragment, roomFromFragment, roomLink, type Room } from '..
 import { cleanName } from '../net/validate';
 import { Space, SUN_DIRECTION } from '../world/space';
 import { copyGround, glide, groundBlow, outside as outsideOn } from '../world/hover';
-import { airAround, airBurn, airStep, altitudeIn, density, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
+import { airAround, airBurn, airStep, altitudeIn, density, finHold, FINS, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
@@ -128,6 +128,7 @@ import {
   CRITICAL_GLITCHES,
   escapeLoad,
   FIELD_CRITICAL,
+  FinCue,
   HEART_EXTREME,
   HEART_HULL,
   HEART_WELL,
@@ -1379,6 +1380,8 @@ export class Game implements OnlineGame {
   private airSaid = 0;
   /** Whether Nicole has warned of the clogged radiators this dive (see clogAlarm). */
   private clogSaid = false;
+  /** The own hull's cue while it flies too fast for its one fin in air, and whether Nicole said so this stretch (see finAlarm). */
+  private readonly finCue = new FinCue();
   /** How much the screen glows with a solar flare's heat and with the air's (0..1), the larger shown (see showFlare, airAlarm). */
   private flareGlow = 0;
   private airGlow = 0;
@@ -6666,8 +6669,17 @@ export class Game implements OnlineGame {
     }
     const speed = me.flight.velocity.length();
     const heading = speed > 20 ? scratch.copy(me.flight.velocity).divideScalar(speed) : me.flight.forward(scratch);
-    this.guide.show(me.flight.position, heading, speed, me.flight, this.autopilot, line, this.field, next, missed, wallClock());
+    // a hull short of a fin: the line glows orange where it runs into air too thick for its speed (the fin alarm's)
+    const finless = this.field.air && me.perks.fins < FINS ? this.guideFinHold : null;
+    this.guide.show(me.flight.position, heading, speed, me.flight, this.autopilot, line, this.field, next, missed, wallClock(), finless);
   }
+
+  /** The fin alarm's speed at a point of the racing line for the own hull (see showGuide, world/air finHold), made once. */
+  private readonly guideFinHold = (point: THREE.Vector3) => {
+    const air = this.field.air;
+    const me = this.me;
+    return air && me ? finHold(altitudeIn(air, point), me.perks.fins, me.flight.thrusterFactor) : Infinity;
+  };
 
   /** The own racer's next gate in the HUD, with lap, gate and place; returns the gate for the crosshair. */
   private showRace(course: Course, me: Ship): THREE.Vector3 | null {
@@ -6836,14 +6848,17 @@ export class Game implements OnlineGame {
     this.airGlow = 0;
     if (!air || !me.alive) {
       this.airSaid = 0;
+      this.finCue.update(0, Infinity);
       return;
     }
     const altitude = altitudeIn(air, me.flight.position);
     up.subVectors(me.flight.position, air.center);
     this.clogAlarm(me, up);
+    const speed = throughAir(air, me.flight.position, me.flight.velocity, relative).length();
+    this.finAlarm(me, altitude, speed);
     // what the radiators shed beyond the reactor's waste heat a clog holds in is left for the air
     const cooling = Math.max(0, me.cooling - REACTOR_WASTE * me.clog);
-    if (heatInto(air, altitude, throughAir(air, me.flight.position, me.flight.velocity, relative).length(), me.clog) <= me.cooling) {
+    if (heatInto(air, altitude, speed, me.clog) <= me.cooling) {
       if (me.heat < AIR_COOL) this.airSaid = 0;
       return;
     }
@@ -6869,6 +6884,20 @@ export class Game implements OnlineGame {
     const level = me.clog >= CLOG_WARNING ? 'warning' : 'caution';
     this.alarms.raise({ id: 'clog', level, text: t('RADIATORS CLOGGED {n} %', { n: Math.round(me.clog * 100) }), direction: out });
     if (level === 'warning' && !this.clogSaid && this.speaker.say(COMPUTER.clog)) this.clogSaid = true;
+  }
+
+  /**
+   * A hull short of a fin flying faster through the air (`speed`, units/s) than its thrusters
+   * hold its nose with room to steer (see world/air, finHold, and FinCue): CAUTION, WARNING once
+   * the nose gets away, naming the speed to slow to; Nicole says it once a stretch.
+   */
+  private finAlarm(me: Ship, altitude: number, speed: number) {
+    const hold = finHold(altitude, me.perks.fins, me.flight.thrusterFactor);
+    const level = this.finCue.update(speed, hold);
+    if (!level) return;
+    this.alarms.raise({ id: 'fin', level, text: t('ONE FIN · SAFE {speed} m/s', { speed: Math.floor(hold * METERS_PER_UNIT) }) });
+    // a line Nicole could not say yet (she was speaking) is tried again the next frame
+    if (this.finCue.due && this.speaker.say(COMPUTER.finFast)) this.finCue.said = true;
   }
 
   /** Runs the flight school for this step: judges the drill, and leaves its marker and racing line for the HUD (see showSchoolHud). */
