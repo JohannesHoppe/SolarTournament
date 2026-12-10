@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { IDLE, type Controls } from '../input/input';
 import { Bot, evenSkills, RACE_SPEED } from '../ship/bots';
-import { MAIN_THRUST, MAX_SPEED, RCS_THRUST, TURN_ACCELERATION } from '../ship/flight';
+import { MAIN_THRUST, RCS_THRUST } from '../ship/flight';
 import { firstHull, LASER_RANGE, type Ship } from '../ship/ship';
 import { approachGate } from '../game/race';
 import { BOT_DECOY_AT, DECOY_LURE } from '../game/decoys';
 import { PIPE_BORE, PIPE_TUBE, RING_RADIUS } from '../game/school';
 import { RacingLine } from '../game/racingline';
 import { exp } from '../detmath';
-import { altitudeIn, density, densityIn, dragOn, FIN_YAW, FINS, heatSpeed, REACTOR_WASTE } from '../world/air';
+import { altitudeIn, densityIn, dragOn, finHold, heatSpeed, REACTOR_WASTE } from '../world/air';
 import type { RayHit } from '../world/asteroids';
 import type { Hands, Host, JobWorld } from './jobs';
 
@@ -46,12 +46,6 @@ const AIR_MARGIN = 0.8;
 /** In the air it never crawls slower than this (units/s, 20 m/s), however hot: crawling, the clog's waste heat burns it all the same. */
 const AIR_CRAWL = 400;
 const AIR_AHEAD = 4;
-/**
- * Short of a fin it flies no faster than lets the air's pull on the fin it keeps (see world/air,
- * finSpin) take this share of what its thrusters turn against: the rest steers. Some 60 m/s right
- * under the deck, 20 m/s in Titan's air nine times as dense by its sea.
- */
-const FIN_HOLD = 0.5;
 /** It holds still before a line is said, or at rest, slower than this (units/s, 5 m/s): the brake takes the rest. */
 const REST = 100;
 /** It reads a moving goal's velocity off its marker over this long (s). */
@@ -413,11 +407,9 @@ export class Pilot {
     return out;
   }
 
-  /** The fastest a hull short of a fin flies at an altitude in air and still holds its course (see FIN_HOLD); without a fin missing, no bound. */
+  /** The fastest a hull short of a fin flies at an altitude in air and still holds its nose, as the flight computer's fin alarm reads it (see world/air, finHold); with both fins, no bound. */
   private finSpeed(altitude: number): number {
-    const missing = FINS - this.me.perks.fins;
-    if (missing <= 0) return Infinity;
-    return MAX_SPEED * Math.sqrt((FIN_HOLD * TURN_ACCELERATION * Math.max(0.25, this.me.flight.thrusterFactor)) / (FIN_YAW * density(altitude) * missing));
+    return finHold(altitude, this.me.perks.fins, this.me.flight.thrusterFactor);
   }
 
   /** The deeper of where the ship is in an air and where it will be AIR_AHEAD seconds on: it slows before it dives into thicker air. */
