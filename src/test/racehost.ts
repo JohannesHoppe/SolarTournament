@@ -3,6 +3,7 @@ import type { ArenaProfile } from '../world/arenas';
 import { DETAIL } from '../world/rocks';
 import { testField } from './field';
 import { ORDINARY, raceLaps } from './human';
+import { longTest } from './timeout';
 
 /** A middling bot, the yardstick of the lap times. */
 const SKILL = 0.5;
@@ -10,8 +11,8 @@ const SKILL = 0.5;
 const LAP_MARGIN = 1.15;
 /** Of the laps of an arena, at most this many may end with more than one gate missed or unfinished; none may end lost. */
 const SLIPS = 1;
-/** A race test flies a dozen laps: it is given this long (ms). */
-const RACE_TIMEOUT = 120_000;
+/** A race test flies a dozen laps: it is given this long (ms), grown under coverage (see timeout). */
+const RACE_TIMEOUT = longTest(120_000);
 
 /**
  * The race tests of an arena (see raceLaps): a simulated Host with hands from quick to slow flies
