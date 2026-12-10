@@ -16,6 +16,23 @@ async function takeNextJob(page: Page) {
 }
 
 /**
+ * Shoots down a fight's raiders as they come, one turn after another (see inTurns in
+ * src/campaign/missions.ts), until the mission has moved on to step `step` (or past it).
+ */
+async function downInTurns(page: Page, step: number) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate((step) => {
+          for (const bot of window.game.jumpers?.bots ?? []) bot.ship.alive = false;
+          return (window.game.school?.stepIndex ?? Infinity) >= step;
+        }, step),
+      { timeout: 120_000 },
+    )
+    .toBe(true);
+}
+
+/**
  * Sets the clone at rest beside each point of the running drill in turn (`over` units above it),
  * until the drill moves on to its next step (the line after it).
  */
@@ -148,11 +165,11 @@ test('Cut and Haul marks the claim beside a working rig, and fines a beam on the
   expect(errors).toEqual([]);
 });
 
-test('the Saw Brothers saw at a rig while the clone keeps away, and two of them shot down end it', async ({ page }) => {
+test('the Saw Brothers saw at a rig one at a time while the clone keeps away, and two of them shot down end it', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia', 'claimSurvey', 'cutAndHaul'] })), CHAPTER_ONE_DONE);
   const errors = await openGame(page, '/?campaign');
   await takeNextJob(page);
-  await page.waitForFunction(() => window.game.school?.stepIndex === 2 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 3, null, { timeout: 120_000 });
+  await page.waitForFunction(() => window.game.school?.stepIndex === 2 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 120_000 });
   // the clone held far off: the brothers saw at the rig, and their beams wear it down
   await page.waitForFunction(
     () => {
@@ -164,9 +181,8 @@ test('the Saw Brothers saw at a rig while the clone keeps away, and two of them 
     null,
     { timeout: 90_000, polling: 100 },
   );
-  // two of them shot down: the third runs, and the mission goes on
-  await page.evaluate(() => window.game.jumpers.bots.slice(0, 2).forEach((bot: { ship: { alive: boolean } }) => (bot.ship.alive = false)));
-  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 20_000 }).toBe(3);
+  // two of them shot down, the next taking the saw once the one before is down: the third runs, and the mission goes on
+  await downInTurns(page, 3);
   expect(errors).toEqual([]);
 });
 
@@ -399,10 +415,10 @@ test('a courier run on the job board: six beacons laid at its place from its sta
   expect(errors).toEqual([]);
 });
 
-test('an ambush on the job board: three bandits round the client’s lane at its place, all of them down wins', async ({ page }) => {
+test('an ambush on the job board: the bandits round the client’s lane at its place (at Valhalla one), all of them down wins', async ({ page }) => {
   const errors = await boardAfterPilotEpisode(page, 0);
   await page.locator('#board-side .board-group', { hasText: 'Valhalla' }).locator('button', { hasText: 'Ambush' }).click();
-  await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'callisto' && window.game.jumpers?.bots.length === 3, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'callisto' && window.game.jumpers?.bots.length === 1, null, { timeout: 90_000 });
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
   });
@@ -653,12 +669,12 @@ test('chapter 4 opens on Phobos: the Stickney Grand lines up five rivals, Perihe
   expect(errors).toEqual([]);
 });
 
-test('Debt Day: four collectors shot down, the Navy hails, and the benefactor holds the debt from then on', async ({ page }) => {
+test('Debt Day: three collectors shot down one after another, the Navy hails, and the benefactor holds the debt from then on', async ({ page }) => {
   test.setTimeout(300_000);
   const kept = { ...CHAPTER_TWO_DONE, done: [...CHAPTER_TWO_DONE.done, 'occator', 'surplus', 'oreBarge', 'repoMen', 'wallRun', 'scoutTwo', 'overhaul', 'stickneyGrand'], coins: 3100, parts: [...CHAPTER_TWO_DONE.parts, 'laser', 'stripped', 'drive'], modules: ['targeting', 'racingLine'] };
   const errors = await takeJobFrom(page, kept);
-  await page.waitForFunction(() => window.game.venue?.id === 'phobos' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 6, null, { timeout: 180_000 });
-  await page.evaluate(() => window.game.jumpers.bots.slice(0, 4).forEach((bot: { ship: { alive: boolean } }) => (bot.ship.alive = false)));
+  await page.waitForFunction(() => window.game.venue?.id === 'phobos' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
+  await downInTurns(page, 2);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).held), { timeout: 180_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -925,9 +941,8 @@ test('the Plume Yacht: Crisp’s actors fire wide and hurt nobody, then real rai
   });
   expect(hull).toBe(100);
   await page.waitForFunction(() => window.game.jumpers?.bots[0]?.ship.name === 'Spite', null, { timeout: 60_000 });
-  await page.evaluate(() => {
-    for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
-  });
+  // the raiders one after another, the next once the one before is down
+  await downInTurns(page, 3);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('plumeYacht')), { timeout: 120_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -979,17 +994,12 @@ test('Office Hours: the clone climbs up to Patience’s galley, Hedda and Commis
   expect(errors).toEqual([]);
 });
 
-test('Last of the Tallymen: Ma Tally and three escorts round her tug at Iapetus’s dark face; all four down wins', async ({ page }) => {
+test('Last of the Tallymen: Ma Tally sends her two escorts round her tug at Iapetus’s dark face one after the other and comes herself once they are down; all three down wins', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, { ...iapetusHull('theRidge', 'officeHours', 'driveTwo'), parts: [...iapetusHull().parts, 'driveTwo', 'radiatorsTwo'] });
-  await page.waitForFunction(() => window.game.venue?.id === 'iapetus' && window.game.school?.stepIndex === 2 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 4, null, { timeout: 180_000 });
-  expect(await page.evaluate(() => window.game.jumpers.bots[0].ship.name)).toBe('Ma Tally');
-  await page.evaluate(() => {
-    for (const bot of window.game.jumpers.bots.slice(0, 3)) bot.ship.alive = false;
-  });
-  await page.waitForTimeout(2000);
-  expect(await page.evaluate(() => window.game.school?.stepIndex)).toBe(2);
-  await page.evaluate(() => (window.game.jumpers.bots[3].ship.alive = false));
+  await page.waitForFunction(() => window.game.venue?.id === 'iapetus' && window.game.school?.stepIndex === 2 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
+  expect(await page.evaluate(() => window.game.jumpers.bots[0].ship.name)).not.toBe('Ma Tally');
+  await downInTurns(page, 3);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('lastTallymen')), { timeout: 120_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -1031,10 +1041,10 @@ test('Verona Drop: down the cliff’s face through six buoys to the hideout’s 
   expect(errors).toEqual([]);
 });
 
-test('The Sweep: six Navy fighters for the hideout’s mouth, Spare on the Host’s wing on its side, all of them down wins', async ({ page }) => {
+test('The Sweep: three Navy fighters for the hideout’s mouth, Spare on the Host’s wing on its side, all of them down wins', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, { ...mirandaHull('veronaDrop', 'amongTheLoose'), parts: [...mirandaHull().parts, 'overdrive'] });
-  await page.waitForFunction(() => window.game.venue?.id === 'miranda' && window.game.school?.stepIndex === 2 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 6, null, { timeout: 180_000 });
+  await page.waitForFunction(() => window.game.venue?.id === 'miranda' && window.game.school?.stepIndex === 2 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 3, null, { timeout: 180_000 });
   const sides = await page.evaluate(() => {
     const spare = window.game.ships.find((ship: { name: string }) => ship.name === 'Spare');
     return { spare: !!spare, ally: spare?.allyOf(window.game.me), enemy: spare?.allyOf(window.game.jumpers.bots[0].ship) };
@@ -1076,7 +1086,8 @@ test('Geyser Field: coils past Triton’s geysers to the Memorial Station; a gey
 test('The Memorial and Grave Shift: up the bridge tower’s decks to the ninth echo past a Navy guard, then out to the arena’s edge with the guard on the tail', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, tritonHull('geyserField', 'oldAdmiral'));
-  await page.waitForFunction(() => window.game.venue?.id === 'derelict' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 4, null, { timeout: 180_000 });
+  // the guard comes out one at a time: the first kept alive, so no other comes
+  await page.waitForFunction(() => window.game.venue?.id === 'derelict' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.protectedUntil = Infinity;
   });
@@ -1127,13 +1138,11 @@ test('The File: Spare aboard Patience in the flesh, Hedda at the table', async (
   expect(errors).toEqual([]);
 });
 
-test('Last Light: Ministry pickets fire at Patience moored at the last dock; all six down wins, and Nicole’s wells come with the next job', async ({ page }) => {
+test('Last Light: Ministry pickets fire at Patience moored at the last dock one after another; all three down wins, and Nicole’s wells come with the next job', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, plutoHull('heartRun', 'theFile', 'plutoEcho'));
-  await page.waitForFunction(() => window.game.venue?.id === 'pluto' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 6, null, { timeout: 180_000 });
-  await page.evaluate(() => {
-    for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
-  });
+  await page.waitForFunction(() => window.game.venue?.id === 'pluto' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
+  await downInTurns(page, 2);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('lastLight')), { timeout: 120_000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).modules.includes('wells')), { timeout: 120_000 }).toBe(true);
   expect(errors).toEqual([]);
