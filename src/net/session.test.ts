@@ -640,7 +640,7 @@ describe("a newcomer's snapshot", () => {
     for (const message of [...messages].reverse()) transport.handlers.get('y')!(message.data, 'old');
     expect(synced).toHaveLength(1);
     expect(sorted(synced[0])).toEqual(sorted(JSON.parse(JSON.stringify(state)) as FieldState));
-  }, 60000);
+  });
 
   it('goes in parts under half of what a message may hold with every list of the field at the bound of its check', () => {
     const roots = Array.from({ length: MAX_ROOTS }, (_, r) => `${100 + r}`);
@@ -710,7 +710,7 @@ describe("a newcomer's snapshot", () => {
     expect(synced).toHaveLength(1);
     expect(synced[0].t).toBe(57);
     expect(sorted(synced[0])).toEqual(sorted(JSON.parse(JSON.stringify(field.snapshot())) as FieldState));
-  }, 60000);
+  });
 
   it('is not taken from a part that fails its check, nor from a first part without the wreckage and probes', () => {
     const { transport, synced } = newcomer();

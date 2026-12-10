@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config';
+import { SLOWDOWN } from './src/test/timeout';
 
 /** Unit tests of the deterministic core: they run in Node, without a browser. */
 export default defineConfig({
@@ -9,8 +10,8 @@ export default defineConfig({
     environment: 'node',
     // many tests fly whole rounds or courses, seconds of work on a busy machine and more on the
     // site's build machine, which runs them before every build; a test's verdict is its
-    // assertions, never the wall clock
-    testTimeout: 60_000,
+    // assertions, never the wall clock; under coverage every test runs slower, and so may take longer (src/test/timeout.ts)
+    testTimeout: 60_000 * SLOWDOWN,
     // `npm run coverage`: what of src the unit tests run, by statements, branches, functions and
     // lines; each folder held to at least what it had (a ratchet, see CLAUDE.md "Test coverage")
     coverage: {

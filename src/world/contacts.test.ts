@@ -10,6 +10,7 @@ import { KNOCKED, type Asteroid, type AsteroidField } from './asteroids';
 import { massOf } from './bodies';
 import { Randomizer } from '../random';
 import { knockShare } from '../net/plausible';
+import { longTest } from '../test/timeout';
 import { makeComet, roundComets, runDown, cometStart, cometEnd } from '../game/comet';
 import { hypot } from '../detmath';
 
@@ -91,7 +92,7 @@ describe('a break heard late', () => {
     };
     const onTime = knocks(0);
     expect(knocks(0.25)).toBeLessThanOrEqual(onTime + 4);
-  }, 60000);
+  });
 });
 
 describe('the field meets itself', () => {
@@ -132,7 +133,7 @@ describe('the field meets itself', () => {
       );
       console.log(arena.id, 'contacts', contacts.contacts, 'deepest', deepest.toFixed(3), worst);
       expect(deepest).toBeLessThan(0.1);
-    }, 120000);
+    }, longTest(120_000));
   }
 
   it('meets the same contacts at the same field times however the frames fall', () => {
@@ -153,7 +154,7 @@ describe('the field meets itself', () => {
     steady.field.setClock(ROUND);
     ragged.field.setClock(ROUND);
     expect(stateOf(ragged.field)).toEqual(stateOf(steady.field));
-  }, 120000);
+  }, longTest(120_000));
 
   it('never meets a piece once it crumbled, though the frame it crumbles in falls after that step', () => {
     /** The knocks a piece of a piece takes flying into a hull section just as it crumbles, the field run in frames of `frame` seconds. */
@@ -200,7 +201,7 @@ describe('the field meets itself', () => {
     whole.field.setClock(ROUND);
     rest.field.setClock(ROUND);
     expect(stateOf(rest.field)).toEqual(stateOf(whole.field));
-  }, 120000);
+  }, longTest(120_000));
 });
 
 describe("the world ship's wreck", () => {
@@ -230,7 +231,7 @@ describe("the world ship's wreck", () => {
     expect(stern.velocity.x).toBeGreaterThan(0);
     expect(stern.velocity.distanceTo(bow.velocity)).toBeLessThan(stern.velocity.length() * 0.05 + 1e-6);
     expect(deepest).toBeLessThan(1);
-  }, 120000);
+  }, longTest(120_000));
 });
 
 describe("the lead's word", () => {
@@ -266,7 +267,7 @@ describe("the lead's word", () => {
     // the junk lies apart: most of it flies alone, far from anything it could strike
     const gaps = [...follower.asteroids.values()].map((piece) => contacts.gap(follower, piece, follower.clock));
     expect(gaps.filter((gap) => gap > 1000).length).toBeGreaterThan(gaps.length / 2);
-  }, 120000);
+  }, longTest(120_000));
 });
 
 describe('a contact', () => {

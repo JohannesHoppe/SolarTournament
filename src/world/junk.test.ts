@@ -141,5 +141,5 @@ describe('the Satellite Junkyard’s junk', () => {
       syncField(follower, JSON.parse(JSON.stringify(fieldSlice(lead, i))));
     }
     expect(where(follower)).toEqual(where(lead));
-  }, 60000);
+  });
 });

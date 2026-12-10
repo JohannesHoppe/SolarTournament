@@ -74,7 +74,7 @@ describe("the lead's sync of the field", () => {
     // and they play on alike
     cycle(lead, follower, contacts);
     expect(stateOf(follower)).toEqual(stateOf(lead));
-  }, 60000);
+  });
 
   it("leaves a newcomer's families whole whose pieces are not cut yet, never cutting them in the restore, and builds them from the lead's sync once they are", () => {
     const layout = arenaById('rings')!.layout;
@@ -100,7 +100,7 @@ describe("the lead's sync of the field", () => {
     cut = true;
     cycle(lead, newcomer, new FieldContacts());
     expect(stateOf(newcomer)).toEqual(stateOf(lead));
-  }, 60000);
+  });
 
   it('never holds a piece gone to dust: one crumbled, or ground by a comet, is gone from a family built again from the lead', () => {
     const layout = arenaById('belt')!.layout;
