@@ -993,7 +993,7 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
   material.defines = { ...material.defines, LAND_TONE: '', RIM_MIN: vec2(rim.min), RIM_MAX: vec2(rim.max), RIM_FADE: fade.toFixed(1) };
   const compile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
-    compile.call(material, shader, renderer);
+    compile(shader, renderer);
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec2 vRimAt;\nvoid main() {\n  vRimAt = position.xz;');
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec2 vRimAt;\nvoid main() {').replace('#include <lights_fragment_begin>', RIM_LIGHTS);
   };

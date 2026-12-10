@@ -850,6 +850,8 @@ export class Landmarks {
   private detailShare = 0;
   /** What the sun gives the planets, the ring and its specks: its color times its strength over π (Lambert's diffuse light), the arena's (see show). */
   private readonly light = new THREE.Color();
+  /** The materials of lamps drawn as points of a fixed size on screen (Kiln's beacons, the Feeders' tugs' running lights), scaled by the picture's resolution (see setViewport). */
+  private readonly screenLights: THREE.ShaderMaterial[] = [];
   /** The materials of the ring's specks, which size them by the picture's height (see setViewport). */
   private readonly sized: THREE.ShaderMaterial[] = [];
   /** The grains of the ring's layer close by, and their streaks (see GRAINS). */
@@ -887,6 +889,7 @@ export class Landmarks {
     this.scenes.set('eris', eris());
     const night = lantern();
     this.timed.push(night.material, night.lights, this.granary.lights);
+    this.screenLights.push(night.lights, this.granary.lights);
     this.scenes.set('lantern', night.group);
     this.scenes.set('granary', this.granary.group);
     this.scenes.set('ballroom', moon());
@@ -920,6 +923,9 @@ export class Landmarks {
   /** The picture's height in device pixels: the ring's specks, the derelict's mist and beacons keep their size in the world with it. */
   setViewport(height: number) {
     for (const material of this.sized) material.uniforms.viewport.value = height;
+    // the lamps at Kiln and on the Feeders' tugs keep their size on screen: device pixels per CSS pixel of the picture as it is drawn now
+    const ratio = typeof innerHeight === 'number' && innerHeight > 0 ? height / innerHeight : 1;
+    for (const material of this.screenLights) material.uniforms.pixelRatio.value = ratio;
     this.wreck.setViewport(height);
     sizeBeacons(height);
   }

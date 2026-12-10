@@ -31,6 +31,15 @@ const STOP: Record<string, { code: string; shift: boolean }> = {
   'fr AZERTY': { code: 'Comma', shift: true },
 };
 const LAYOUT_NAMES = Object.keys(PRINTS);
+/**
+ * Two layouts that print , and . on keys the game binds by their place (KBDDV, BÉPO), at the
+ * places that matter for the DJ's songs: where , and . sit, the US , and . places, and the keys
+ * the game binds by place beside them.
+ */
+const MOVED_DJ: Record<string, Record<string, string>> = {
+  'US Dvorak, Chromium': { KeyW: ',', KeyE: '.', KeyA: 'a', KeyS: 'o', KeyD: 'e', KeyG: 'i', KeyV: 'k', KeyM: 'm', Comma: 'w', Period: 'v' },
+  'fr BÉPO, Chromium': { KeyW: 'é', KeyE: 'p', KeyA: 'a', KeyS: 'u', KeyD: 'i', KeyG: ',', KeyV: '.', KeyM: 'q', Quote: 'm', Comma: 'g', Period: 'h' },
+};
 /** The places a pilot presses first: the drive and the thrusters (W A S D's). */
 const FLOWN = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
 
@@ -75,7 +84,7 @@ function handbookText(does: string, layout: KeyLayout): string {
 const DOM = ['HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'HTMLAnchorElement'];
 
 /** An Input without a page, as a frame of the game sees it: its keys, the pad handed out, the actions it raised. */
-function harness() {
+function harness(layout?: KeyLayout) {
   const input = Object.create(Input.prototype) as Input;
   const actions: Action[] = [];
   const touch = { turn: { x: 0, y: 0 }, push: { x: 0, y: 0 }, drive: false, fire: false, flip: false, brake: false, hook: false, selfDestruct: false, charge: false, active: false };
@@ -97,6 +106,7 @@ function harness() {
     dodge: null,
     touch,
     last: 'keyboard',
+    ...(layout ? { layout } : {}),
   });
   const onKey = (input as unknown as { onKey(e: object, down: boolean): void }).onKey.bind(input);
   /** A key pressed (and let go, unless held): its place, what it printed, Shift or Command with it. */
@@ -408,7 +418,7 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'KB-07',
-    requirement: 'the DJ\'s songs are the keys that print , and . on every layout (on AZERTY the . with Shift), and their labels say , / .',
+    requirement: 'the DJ\'s songs are the keys that print , and . on each of the four layouts (on AZERTY the . with Shift; on a layout that prints them only on keys bound by place, see KB-14), and their labels say , / .',
     source: 'https://www.w3.org/TR/uievents-code/ "Comma": ",< on a US keyboard.", "Period": ".> on a US keyboard."; https://kbdlayout.info/kbdfr/ bottom row "? , | . ; | / :"; KBDGR and KBDSP "; , | : ."',
     expected: Object.fromEntries(LAYOUT_NAMES.map((name) => [name, ', songBack · . songNext · sheet , / . · handbook , / .'])),
     check: (variant) => {
@@ -499,6 +509,28 @@ export const TRUTHS: Truth[] = [
         const layout = new KeyLayout();
         return `flight school ${caps('fire', layout)} · sheet ${sheetKeys('Fire laser', layout)}`;
       }),
+  },
+  {
+    id: 'KB-14',
+    requirement: 'on a layout that prints , and . on keys the game binds by their place, the DJ\'s songs move to the places of the US , and ., and their labels name those keys as the layout prints them; the keys printing , and . keep what their places do',
+    source: 'kbdlayout.info KBDDV (US Dvorak: the place of W prints ",", of E ".", of US , "w", of US . "v") and French BÉPO (bepo.fr: the place of G prints ",", of V ".", of US , "g", of US . "h"); UI Events code "Comma", "Period"',
+    expected: {
+      'US Dvorak, Chromium': 'its , nothing · its . overdrive · Comma songBack · Period songNext · sheet W / V',
+      'fr BÉPO, Chromium': 'its , torpedo · its . nothing · Comma songBack · Period songNext · sheet G / H',
+    },
+    check: (variant) => {
+      const prints = MOVED_DJ[variant];
+      const layout = new KeyLayout();
+      layout.learn(new Map(Object.entries(prints)));
+      const at = (print: string) => Object.keys(prints).find((code) => prints[code] === print)!;
+      const does = (code: string) => {
+        const { actions, press } = harness(layout);
+        press(code, prints[code]);
+        return actions.join(', ') || 'nothing';
+      };
+      const song = 'Previous / next song (the game master as DJ)';
+      return `its , ${does(at(','))} · its . ${does(at('.'))} · Comma ${does('Comma')} · Period ${does('Period')} · sheet ${sheetKeys(song, layout)}`;
+    },
   },
   {
     id: 'KM-01',
