@@ -30,6 +30,7 @@ import { occatorDome, occatorGround, occatorStep } from './occator';
 import { STEPS } from './ceres';
 import { vestaGround } from './rheasilvia';
 import { drawnOn, gridOf, tiledGround } from './groundlod';
+import { LAND_FROM } from './horizon';
 import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan } from './traces';
 
 /**
@@ -951,6 +952,50 @@ export interface ReliefGroundOptions {
   traces?: TracePlan;
 }
 
+/** Each vertex of `geometry` in its own tone (a color attribute): `tone` read at the world's (x, z) that `at` gives for the vertex's own x and z (the same unless the ground is built in other axes). */
+function vertexTones(geometry: THREE.BufferGeometry, tone: Tone, at: (x: number, z: number) => [number, number] = (x, z) => [x, z]) {
+  const position = geometry.getAttribute('position');
+  const color = new THREE.Color();
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const [x, z] = at(position.getX(i), position.getZ(i));
+    tone(x, z, color);
+    color.toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
+/**
+ * The sun's light on a ground in the land's tone (see landTone): its shadow's strength scaled by
+ * `rimShadow`, 1 inside and 0 at the rim (RIM_MIN to RIM_MAX in the geometry's own x and z),
+ * easing over RIM_FADE (units).
+ */
+const RIM_LIGHTS = `vec2 rimIn = min( vRimAt - RIM_MIN, RIM_MAX - vRimAt );
+  float rimShadow = smoothstep( 0.0, RIM_FADE, min( rimIn.x, rimIn.y ) );
+  ${THREE.ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowIntensity', 'directionalLightShadow.shadowIntensity * rimShadow')}`;
+
+/**
+ * A ground (`geometry` drawn with groundMaterial's `material`, white) in the tone of the land
+ * beyond it, the paint of the land drawn behind all (see world/horizon): `tone` at every vertex,
+ * read at the world's (x, z) that `at` gives, its layers' detail over it on average (LAND_TONE,
+ * see LAYERS_MEAN). The land beyond takes no shadows, while the ground's own relief (a ridge, a
+ * mountain range, a crater's steps) casts long ones under a low sun; so the sun's shadow on the
+ * ground fades out over the last `fade` (units) inside its `rim` (in the geometry's own x and z,
+ * as it is drawn), where the land beyond lies under it, and the two meet without a seam.
+ */
+export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshStandardMaterial, tone: Tone, rim: THREE.Box2, fade: number, at?: (x: number, z: number) => [number, number]) {
+  vertexTones(geometry, tone, at);
+  material.vertexColors = true;
+  const vec2 = (v: THREE.Vector2) => `vec2( ${v.x.toFixed(1)}, ${v.y.toFixed(1)} )`;
+  material.defines = { ...material.defines, LAND_TONE: '', RIM_MIN: vec2(rim.min), RIM_MAX: vec2(rim.max), RIM_FADE: fade.toFixed(1) };
+  const compile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec2 vRimAt;\nvoid main() {\n  vRimAt = position.xz;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec2 vRimAt;\nvoid main() {').replace('#include <lights_fragment_begin>', RIM_LIGHTS);
+  };
+}
+
 
 /**
  * A ground whose top is a relief (see Relief), in its box's frame (`half` its half extents): the
@@ -958,7 +1003,8 @@ export interface ReliefGroundOptions {
  * layers in `color` lit a little by `emissive`; the yards' set gives the field the same relief
  * (RACK_RELIEFS in world/yard), so it collides as this very ground; `shade` gives each vertex a tone of its own over the tint.
  * A `color` that is a Tone is the land's beyond the ground (the paint of moonBeyond in
- * world/horizon), which the ground takes on average at every vertex, so the two meet without a
+ * world/horizon), which the ground takes on average at every vertex, its shadows fading out over
+ * the band where the land beyond lies under its rim (see landTone), so the two meet without a
  * seam.
  * Drawn in tiles that thin out their grid with distance (see world/groundlod); the collisions
  * always take the relief itself. On an airless world `traces` lays the traces people left on it
@@ -972,20 +1018,12 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   geometry.computeVertexNormals();
   const material = groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04);
   // a ground of more than one tone: the land's at every vertex (its layers' detail over it, see
-  // LAYERS_MEAN), or each vertex's own over the tint (Valhalla's bare ice)
-  const tones = land ?? shade;
-  if (tones) {
-    const tone = new THREE.Color();
-    const colors = new Float32Array(position.count * 3);
-    for (let i = 0; i < position.count; i++) {
-      tones(position.getX(i), position.getZ(i), tone);
-      tone.toArray(colors, i * 3);
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // LAYERS_MEAN), its shadows fading out where the land beyond lies under its rim (from LAND_FROM
+  // of its half width on, see moonBeyond), or each vertex's own over the tint (Valhalla's bare ice)
+  if (land) landTone(geometry, material, land, new THREE.Box2(new THREE.Vector2(-half.x, -half.z), new THREE.Vector2(half.x, half.z)), (1 - LAND_FROM) * Math.min(half.x, half.z));
+  else if (shade) {
+    vertexTones(geometry, shade);
     material.vertexColors = true;
-  }
-  if (land) material.defines = { LAND_TONE: '' };
-  if (shade && !land) {
     // the faint glow takes the vertex's tone too: soot stays dark however the ice is lit
     const compile = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {

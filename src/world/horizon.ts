@@ -121,14 +121,17 @@ export interface Horizon {
   glow: number;
 }
 
+/** Where a moon's land beyond its place's ground begins: this share of the ground's half width, so the two overlap all round the ground's rim. */
+export const LAND_FROM = 0.85;
+
 /**
  * A moon beyond its place's field ground (Phobos, Callisto, Europa, Io, Ganymede): its land from
- * 85 % of the ground's half width `half` out to its horizon at `reach` (units), on 140 rings and
+ * LAND_FROM of the ground's half width `half` out to its horizon at `reach` (units), on 140 rings and
  * 360 spokes, at the moon's `height`, in the colors `paint` gives, lit faintly by `glow`; a group
  * the rest of its scenery is added to.
  */
 export function moonBeyond(half: number, reach: number, height: Horizon['height'], paint: Horizon['paint'], glow: number): THREE.Group {
-  return new THREE.Group().add(horizonMesh({ rings: 140, spokes: 360, first: half * 0.85, reach, height, paint, glow }));
+  return new THREE.Group().add(horizonMesh({ rings: 140, spokes: 360, first: half * LAND_FROM, reach, height, paint, glow }));
 }
 
 /**

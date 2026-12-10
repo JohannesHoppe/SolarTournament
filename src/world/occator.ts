@@ -4,7 +4,7 @@ import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
 import { signTexture } from '../view/surfaces';
-import { groundMaterial, macroUv, patchedPlating, withCollider } from './boneyard';
+import { groundMaterial, landTone, macroUv, patchedPlating, withCollider } from './boneyard';
 import { behindAll, horizonMesh } from './horizon';
 import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, planHeight, saltAt, STEPS, STEP_DEPTH, stepFace, stepTop, SURFACE_REACH, surfaceHeight, TERRACE, TERRACE_EDGE, TERRACE_HALF } from './ceres';
 
@@ -16,12 +16,13 @@ import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, p
  * salt of Cerealia Facula, the far rim, and the Ministry's launch ring hanging over the crater.
  */
 
-/** Ceres's ground: dark grey dust, a little blue (sRGB, times the ground's photograph and dust: Ceres reflects some 9 % of the light), lit faintly by the town's own light. */
-const CERES_TINT = 0xa8adb4;
+/** Ceres's ground lit faintly by the town's own light. */
 const CERES_GLOW = 0x1e2026;
 
 /** The near ground's reach (units, 9 km) and its cells (75 m). */
 const NEAR_REACH = 180000;
+/** Where the land beyond the near ground begins (units, 6 km out), under the near ground's rim all round. */
+const LAND_FIRST = 120000;
 const CELL = 1500;
 /** The ground's dust and photograph laid along x and up a face alike, so a step's face is never stretched: one tile every TILE units. */
 const TILE = 400;
@@ -86,7 +87,8 @@ function sheet(xs: number[], zs: number[], place: (i: number, j: number) => [num
  * `half` in the world), built along the place's axes: each stretch between two faces a sheet of world/ceres's heights on a grid of 75 m, and
  * each step's face a wall of its own between the stretches below and above it (so its rock is
  * lit as a wall, never smeared into the ground), easing beside the boxes into the surface the
- * scenery draws; its dust and photograph laid along the ground and up the faces alike.
+ * scenery draws; its dust and photograph laid along the ground and up the faces alike, in the
+ * tone of the land beyond (ceresTone), so the two meet without a seam.
  */
 export function occatorGround(half: THREE.Vector3): THREE.Group {
   const center = new THREE.Vector3((TERRACE_EDGE + CLIFF_X) / 2, TERRACE - TERRACE_HALF.y, 0);
@@ -110,10 +112,16 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
     }
   });
   const geometry = macroUv(mergeGeometries(parts), 0.5, TILE);
-  const mesh = new THREE.Mesh(geometry, groundMaterial(CERES_TINT, CERES_GLOW, 0.02));
+  const material = groundMaterial(0xffffff, CERES_GLOW, 0.02);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.castShadow = true;
-  return placed(new THREE.Group().add(mesh), half);
+  const group = placed(new THREE.Group().add(mesh), half);
+  // turned into the world's axes: x = -(w - center.z), z = u - center.x; in the land's tone, its
+  // shadows fading out over the band where the land beyond lies under its rim
+  const rim = new THREE.Box2(new THREE.Vector2(center.z - NEAR_REACH, -NEAR_REACH - center.x), new THREE.Vector2(center.z + NEAR_REACH, NEAR_REACH - center.x));
+  landTone(geometry, material, ceresTone, rim, NEAR_REACH - LAND_FIRST, (x, z) => [x - center.z, z + center.x]);
+  return group;
 }
 
 /** The town's materials: lit windows, the dark of a gallery's mouth, the lamps, the domes' glass. */
@@ -237,6 +245,11 @@ const DUST = new THREE.Color(0.075, 0.078, 0.085);
 const DARKER = new THREE.Color(0.055, 0.057, 0.062);
 const SALT = new THREE.Color(0.55, 0.54, 0.5);
 const tone = new Noise(3004);
+/** Ceres's ground at the world's (x, z): the land beyond's paint, which the near ground takes too (see landTone in world/boneyard). */
+function ceresTone(x: number, z: number, color: THREE.Color) {
+  const patch = 0.5 + 0.5 * tone.fractal(x / 300000, 0.5, z / 300000, 4);
+  color.copy(DUST).lerp(DARKER, patch * 0.8).lerp(SALT, saltAt(x, z));
+}
 
 /**
  * Ceres beyond the near ground, drawn behind everything (whatever flies is drawn over it): the
@@ -248,13 +261,10 @@ export function ceres(): THREE.Group {
   const surface = horizonMesh({
     rings: 180,
     spokes: 360,
-    first: 120000,
+    first: LAND_FIRST,
     reach: SURFACE_REACH,
     height: surfaceHeight,
-    paint: (x, z, color) => {
-      const patch = 0.5 + 0.5 * tone.fractal(x / 300000, 0.5, z / 300000, 4);
-      color.copy(DUST).lerp(DARKER, patch * 0.8).lerp(SALT, saltAt(x, z));
-    },
+    paint: ceresTone,
     glow: CERES_GLOW,
   });
   return new THREE.Group().add(surface, launchRing());
