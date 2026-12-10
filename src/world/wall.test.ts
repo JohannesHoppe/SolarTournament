@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { arenaById } from './arenas';
+import { longTest } from '../test/timeout';
 import { ARENA_LIMIT } from './arena';
 import { hullInLight, inLight, LIGHT_REACH, lightAim, lightAt, LIGHTS, WALL_TOP } from './wall';
 
@@ -58,7 +59,7 @@ describe('the Solar Wall', () => {
 
   // some two million looks of the searchlights: about 40 s on a quiet machine, so it gets three
   // minutes, room for a machine busy with other test runs
-  it('lets a barge led low over the edge through most of the time, and sees one led high over it', { timeout: 180_000 }, () => {
+  it('lets a barge led low over the edge through most of the time, and sees one led high over it', { timeout: longTest(180_000) }, () => {
     expect(made(1000)).toBeGreaterThan(0.6);
     expect(made(6000)).toBeLessThan(0.15);
   });
