@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { AIR_BURN, airAround, airBurn, airKelvin, airStep, FINS, finSpin, airHeat, altitudeIn, stagnation, CLOG_LOSS, clogging, density, densityIn, dragAt, dragOn, heatInto, IN_AIR_TOP, LOCK_DEPTH, opticalDepth, RADAR_DEPTH, REACTOR_WASTE, reachIn, safeSpeed, SIGHT_DEPTH, upIn, windIn } from './air';
-import { TITAN_AIR } from './titan';
+import { AIR_BURN, airAround, airBurn, airKelvin, airStep, FIN_HOLD_SHARE, finHold, FINS, finSpin, airHeat, altitudeIn, stagnation, CLOG_LOSS, clogging, density, densityIn, dragAt, dragOn, heatInto, IN_AIR_TOP, LOCK_DEPTH, opticalDepth, RADAR_DEPTH, REACTOR_WASTE, reachIn, safeSpeed, SIGHT_DEPTH, upIn, windIn } from './air';
+import { SEA, TITAN_AIR } from './titan';
 import { THROAT_AIR } from './throat';
 import { footOf, skyPointer } from './reference';
 import { arenaById } from './arenas';
 import { ARENA_LIMIT } from './arena';
-import { FlightModel, MAIN_THRUST, MAX_SPEED } from '../ship/flight';
+import { FlightModel, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, METERS_PER_UNIT, TURN_ACCELERATION } from '../ship/flight';
 import { IDLE } from '../input/input';
 import { testField } from '../test/field';
 import { cos, pow, sin } from '../detmath';
@@ -336,5 +336,43 @@ describe('the fins in air', () => {
 
   it('hardly matter over the deck, in its thin top', () => {
     expect(finSpin(3000, 2000, 1, new THREE.Vector3()).length()).toBeLessThan(finSpin(-200, 2000, 1, new THREE.Vector3()).length() * 0.2);
+  });
+
+  /** The yaw rate (rad/s, towards the kept fin positive) after `seconds` at `speed` and `altitude`, the stick held full against the air's pull (`against`) or centered. */
+  const yawRate = (altitude: number, speed: number, thrusters: number, against: boolean, seconds = 3) => {
+    const flight = new FlightModel();
+    flight.reset(new THREE.Vector3(), new THREE.Quaternion());
+    flight.thrusterFactor = thrusters;
+    const spin = new THREE.Vector3();
+    const controls = { ...IDLE, yaw: against ? -1 : 0 };
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      finSpin(altitude, speed, 1, spin);
+      flight.velocity.copy(flight.forward()).multiplyScalar(speed);
+      flight.update(1 / 60, controls, new THREE.Vector3(), undefined, spin);
+    }
+    return flight.angularVelocity.y;
+  };
+
+  it('are held by the thrusters up to the fin alarm\'s speed with room to steer, and not past it', () => {
+    for (const altitude of [-200, SEA + 900]) {
+      for (const thrusters of [0.5, 0.7]) {
+        const hold = finHold(altitude, 1, thrusters);
+        const lost = hold / Math.sqrt(FIN_HOLD_SHARE);
+        // centered stick: the turn the air forces stays a step's worth just under where the nose is lost, and runs away just over it
+        expect(Math.abs(yawRate(altitude, lost * 0.97, thrusters, false))).toBeLessThan(TURN_ACCELERATION * thrusters / 60 + 1e-9);
+        expect(yawRate(altitude, lost * 1.05, thrusters, false)).toBeLessThan(-1);
+        // at the alarm's speed a full stick turns the nose against the pull at most of its rate; just past where it is lost, not at all
+        expect(yawRate(altitude, hold, thrusters, true)).toBeGreaterThan(MAX_TURN_RATE * (0.3 + 0.7 * thrusters) * 0.9);
+        expect(yawRate(altitude, lost * 1.05, thrusters, true)).toBeLessThan(0);
+      }
+    }
+  });
+
+  it('set the fin alarm at about 60 m/s under the deck and 20 m/s by Titan\'s sea, and none with both fins or out of the air', () => {
+    // the campaign's scrap (thrusters 0.5): about 60 m/s under Jupiter's deck, about 20 m/s by Titan's sea
+    expect(finHold(-200, 1, 0.5) * METERS_PER_UNIT).toBeCloseTo(61, 0);
+    expect(finHold(SEA, 1, 0.5) * METERS_PER_UNIT).toBeCloseTo(19, 0);
+    expect(finHold(-200, FINS, 0.5)).toBe(Infinity);
+    expect(finHold(100_000, 1, 0.5)).toBeGreaterThan(MAX_SPEED * 10);
   });
 });

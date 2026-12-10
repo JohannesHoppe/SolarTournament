@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { AlarmTones, Alarms, ESCAPE_REACTION, escapeLoad, WELL_CAUTION, WELL_CRITICAL, WELL_LOST, WELL_WARNING, wellEscape, wellLevel } from './alarms';
+import { AlarmTones, Alarms, ESCAPE_REACTION, escapeLoad, FIN_QUIET, FinCue, WELL_CAUTION, WELL_CRITICAL, WELL_LOST, WELL_WARNING, wellEscape, wellLevel } from './alarms';
 import { arenaById } from '../world/arenas';
+import { FIN_HOLD_SHARE } from '../world/air';
 import { MAIN_THRUST, MAX_SPEED, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_SECONDS } from '../ship/flight';
 
 /** One frame of the game's alarms: raise, rank, start the next. */
@@ -71,6 +72,58 @@ describe('the alarms', () => {
     alarms.finish();
     tones.play(alarms.top, 0.06, sound);
     expect(heard.length).toBe(2);
+  });
+
+  it('give each danger its own tone and rhythm, and fall silent once nothing is wrong', () => {
+    /** The beeps of one alarm over two seconds: [time, frequency, delay] each. */
+    const tone = (level: 'caution' | 'warning' | 'critical', kind?: 'impact' | 'tail' | 'locked' | 'tracked' | 'nova', seconds?: number) => {
+      const alarms = new Alarms();
+      const tones = new AlarmTones();
+      const heard: [number, number, number][] = [];
+      alarms.raise({ id: kind ?? level, level, text: '', tone: kind, seconds });
+      alarms.finish();
+      for (let k = 0; k < 200; k++) tones.play(alarms.top, k / 100, { beep: (frequency, _d, _v, delay = 0) => void heard.push([k / 100, frequency, delay]) });
+      return heard;
+    };
+    const times = (heard: [number, number, number][]) => [...new Set(heard.map(([at]) => at))];
+    const gap = (heard: [number, number, number][]) => times(heard)[1] - times(heard)[0];
+    // CAUTION: a falling chime, the second note after the first, again only after five seconds
+    expect(tone('caution')).toEqual([[0, 880, 0], [0, 660, 0.14]]);
+    // WARNING: a double beep every second
+    const warning = tone('warning');
+    expect(warning.map(([, frequency]) => frequency)).toEqual([1040, 1040, 1040, 1040]);
+    expect(warning.map(([at, , delay]) => at + delay)).toEqual([0, 0.12, 1, 1.12]);
+    // CRITICAL: a siren of two notes taking turns
+    const siren = tone('critical');
+    expect(siren.slice(0, 4).map(([, frequency]) => frequency)).toEqual([1180, 790, 1180, 790]);
+    expect(gap(siren)).toBeCloseTo(0.28, 5);
+    // a nova core held: two notes taking turns, a quarter second apart
+    const nova = tone('critical', 'nova');
+    expect(nova.slice(0, 2).map(([, frequency]) => frequency)).toEqual([1320, 880]);
+    expect(gap(nova)).toBeCloseTo(0.25, 5);
+    // a ship on the tail chirps fastest, a lock a little slower, a sensor's track slowest
+    expect(tone('warning', 'tail')[0][1]).toBe(1760);
+    expect(gap(tone('warning', 'tail'))).toBeCloseTo(0.08, 5);
+    expect(tone('warning', 'locked')[0][1]).toBe(1560);
+    expect(gap(tone('warning', 'locked'))).toBeCloseTo(0.1, 5);
+    expect(tone('caution', 'tracked')[0][1]).toBe(1170);
+    expect(gap(tone('caution', 'tracked'))).toBeCloseTo(0.35, 5);
+    // an impact beeps faster as it comes: half a second apart three seconds off (or with no countdown), a tenth just before
+    expect(tone('critical', 'impact')[0][1]).toBe(980);
+    expect(gap(tone('critical', 'impact'))).toBeCloseTo(0.5, 5);
+    expect(gap(tone('critical', 'impact', 6))).toBeCloseTo(0.5, 5);
+    expect(gap(tone('critical', 'impact', 0.3))).toBeCloseTo(0.1, 5);
+    // nothing wrong: silence, and the next alarm sounds at once
+    const tones = new AlarmTones();
+    const heard: number[] = [];
+    const sound = { beep: (frequency: number) => void heard.push(frequency) };
+    const alarms = new Alarms();
+    alarms.raise({ id: 'w', level: 'warning', text: '' });
+    alarms.finish();
+    tones.play(alarms.top, 0, sound);
+    tones.play(null, 0.01, sound);
+    tones.play(alarms.top, 0.02, sound);
+    expect(heard).toEqual([1040, 1040, 1040, 1040]);
   });
 
   it("beat a torpedo's tone faster as its seconds to the hit run out: a sixth of them, from 0.6 s down to 0.07 s", () => {
@@ -227,5 +280,55 @@ describe("the overdrive's last chance at a well", () => {
       if (rank[facingIn] > rank[facingAway]) later++;
     }
     expect(later).toBeGreaterThan(0);
+  });
+});
+
+describe('the fin alarm', () => {
+  const hold = 1200;
+  const lost = hold / Math.sqrt(FIN_HOLD_SHARE);
+
+  it('is quiet while the thrusters hold the nose with room to steer, a caution past that, a warning where the nose gets away', () => {
+    const cue = new FinCue();
+    expect(cue.update(hold * 0.99, hold)).toBeNull();
+    expect(cue.update(hold, hold)).toBeNull();
+    expect(cue.update(hold * 1.01, hold)).toBe('caution');
+    expect(cue.update(lost * 0.99, hold)).toBe('caution');
+    expect(cue.update(lost * 1.01, hold)).toBe('warning');
+    // out of the air, or with both fins, never
+    expect(cue.update(MAX_SPEED * 3, Infinity)).toBeNull();
+  });
+
+  it("asks for Nicole's line once a stretch, again only once the speed was back under the quiet share or out of the air", () => {
+    const cue = new FinCue();
+    let lines = 0;
+    const fly = (speed: number, limit = hold) => {
+      cue.update(speed, limit);
+      if (cue.due) {
+        lines++;
+        cue.said = true;
+      }
+    };
+    fly(hold * 1.2);
+    fly(lost * 1.1);
+    // eased off under the alarm's speed, but not under the quiet share: the same stretch
+    fly(hold * (FIN_QUIET + 0.05));
+    fly(hold * 1.2);
+    expect(lines).toBe(1);
+    // slowed well down: a new stretch, a new line
+    fly(hold * (FIN_QUIET - 0.05));
+    fly(hold * 1.2);
+    expect(lines).toBe(2);
+    // out of the air ends a stretch too
+    fly(hold * 1.2, Infinity);
+    fly(hold * 1.2);
+    expect(lines).toBe(3);
+  });
+
+  it('is due only while the cue is up, so a line Nicole could not say yet is tried again only then', () => {
+    const cue = new FinCue();
+    cue.update(hold * 1.1, hold);
+    expect(cue.due).toBe(true);
+    cue.update(hold * 0.95, hold);
+    expect(cue.due).toBe(false);
   });
 });

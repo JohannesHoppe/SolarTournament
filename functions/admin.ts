@@ -73,10 +73,10 @@ export async function validAccess(token: string | null, team: string, aud: strin
   }
 }
 
-/** The figures as they stand, the push's those of `site`; a figure that cannot be read is null. */
+/** The figures as they stand, the push's those of `site` (null without a database, 'unreadable' when the database bound answered nothing); a TURN figure that cannot be read is null. */
 export interface Figures {
   site: string;
-  push: PushStats | null;
+  push: PushStats | 'unreadable' | null;
   turnGb: number | null;
   now: number;
 }
@@ -87,18 +87,19 @@ const ago = (seconds: number) => (seconds < 120 ? `${Math.round(seconds)} s ago`
 
 /** The page: one table of figures, readable on a phone, dark like the game. */
 export function page({ site, push, turnGb, now }: Figures): string {
-  const rows: [string, string][] = push
-    ? [
-        ['Site', site],
-        ['Push subscribers', number(push.subscribers)],
-        ['Pushes sent in all', number(push.pushes)],
-        ['Last notification', Number.isFinite(push.lastPush) ? `${new Date(push.lastPush * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC (${ago(now - push.lastPush)})` : 'none yet'],
-        ['Next notification possible', Number.isFinite(push.lastPush) && now - push.lastPush < PUSH_GAP ? `in ${Math.ceil((PUSH_GAP - (now - push.lastPush)) / 60)} min` : 'now'],
-        ['Public tournaments open now', number(push.open)],
-        ['Public tournaments in the last day', number(push.heardToday)],
-        ['Database rows written today', `${number(push.writes)} of ${number(DAILY_WRITES)}`],
-      ]
-    : [['Push', 'not set up (no database bound)']];
+  const rows: [string, string][] =
+    push && push !== 'unreadable'
+      ? [
+          ['Site', site],
+          ['Push subscribers', number(push.subscribers)],
+          ['Pushes sent in all', number(push.pushes)],
+          ['Last notification', Number.isFinite(push.lastPush) ? `${new Date(push.lastPush * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC (${ago(now - push.lastPush)})` : 'none yet'],
+          ['Next notification possible', Number.isFinite(push.lastPush) && now - push.lastPush < PUSH_GAP ? `in ${Math.ceil((PUSH_GAP - (now - push.lastPush)) / 60)} min` : 'now'],
+          ['Public tournaments open now', number(push.open)],
+          ['Public tournaments in the last day', number(push.heardToday)],
+          ['Database rows written today', `${number(push.writes)} of ${number(DAILY_WRITES)}`],
+        ]
+      : [['Push', push ? 'unreadable (the database answered nothing)' : 'not set up (no database bound)']];
   rows.push(['TURN traffic this month', turnGb === null ? 'unreadable' : `${turnGb.toFixed(2)} GB of ${number(MONTHLY_BUDGET_GB)} GB`]);
   const table = rows.map(([name, value]) => `<tr><th>${escape(name)}</th><td>${escape(value)}</td></tr>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Admin · SolarTournament</title><style>
@@ -117,13 +118,14 @@ export async function onRequestGet({ env, request }: { env: Env; request: Reques
   if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !HOSTS.has(new URL(request.url).hostname)) return missing;
   const now = Date.now() / 1000;
   if (!(await validAccess(request.headers.get('cf-access-jwt-assertion'), env.ACCESS_TEAM, env.ACCESS_AUD, now))) return missing;
-  let push: PushStats | null = null;
+  let push: Figures['push'] = null;
   // the push's figures of the site asked (production or the test stage), each keeping its own
   const site = siteOf(request.url);
   try {
     if (env.PUSH_DB) push = await d1Store(env.PUSH_DB, site).stats(new Date(now * 1000).toISOString().slice(0, 10), now);
   } catch (error) {
     console.error(`admin: ${error instanceof Error ? error.message : 'the database answered nothing'}`);
+    push = 'unreadable';
   }
   const { gb } = await monthlyGb(env);
   return new Response(page({ site, push, turnGb: Number.isFinite(gb) ? gb : null, now }), { headers: PAGE_HEADERS });

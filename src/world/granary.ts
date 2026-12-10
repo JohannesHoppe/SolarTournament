@@ -4,6 +4,7 @@ import { Randomizer } from '../random';
 import { behindAll } from './horizon';
 import { iceTug } from './barge';
 import { sensorCone } from './solarwall';
+import { boxUv, industrialSurface, surfaced } from '../view/surfaces';
 
 /**
  * Lantern and Granary (the campaign's chapter 17, see docs/campaign/), the game's own planets X
@@ -120,8 +121,81 @@ const nightFragment = /* glsl */ `
   }
 `;
 
-/** Lantern's night: the black disk, the heat wells' flares and the lightning on its face towards the field. */
-export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial } {
+/** A light seen from afar (a beacon, a hull's running light): where, its color, its size on screen (px), how often it blinks (seconds, 0 for steady) and when (a share of its period). */
+interface Light {
+  at: THREE.Vector3;
+  color: THREE.Color;
+  size: number;
+  period: number;
+  phase: number;
+}
+
+const lightVertex = /* glsl */ `
+  attribute vec3 tint;
+  attribute vec3 blink;
+  uniform float time;
+  uniform float motion;
+  uniform float pixelRatio;
+  varying vec3 vTint;
+  void main() {
+    // blink.x the period (0 steady), blink.y the phase: lit a third of each period, glimmering between;
+    // with motion 0 (reduced motion) every light burns steady
+    float lit = blink.x > 0.0 ? mix(1.0, max(step(fract(time / blink.x + blink.y), 0.35), 0.3), motion) : 1.0;
+    vTint = tint * lit;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = blink.z * pixelRatio;
+  }
+`;
+const lightFragment = /* glsl */ `
+  varying vec3 vTint;
+  void main() {
+    float glow = 1.0 - smoothstep(0.0, 1.0, length(gl_PointCoord - 0.5) * 2.0);
+    gl_FragColor = vec4(vTint * glow * glow, 1.0);
+  }
+`;
+
+/** Lights seen from afar as points of a fixed size on screen, blinking on the field time (see Light), in one draw call; the material's time is set each frame. */
+function lights(list: readonly Light[]): { points: THREE.Points; material: THREE.ShaderMaterial } {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((l) => l.at.toArray()), 3));
+  geometry.setAttribute('tint', new THREE.Float32BufferAttribute(list.flatMap((l) => l.color.toArray()), 3));
+  geometry.setAttribute('blink', new THREE.Float32BufferAttribute(list.flatMap((l) => [l.period, l.phase, l.size]), 3));
+  const material = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, motion: { value: still ? 0 : 1 }, pixelRatio: { value: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1 } },
+    vertexShader: lightVertex,
+    fragmentShader: lightFragment,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+    toneMapped: false,
+  });
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  return { points, material };
+}
+
+/** A settlers' beacon at Kiln: a drum of old steel (units, 3 m across, 5 m long) under its lamp, amber, blinking once every BEACON_BLINK seconds, each in its turn. */
+const BEACON_BLINK = 2;
+const BEACON_COLOR = new THREE.Color(1, 0.62, 0.2).multiplyScalar(3);
+const BEACON_SEED = 17002;
+
+/** Kiln's beacons (COURIER_BUOYS): their drums and their lamps, blinking one after another in a courier's order. */
+function kiln(): { group: THREE.Group; material: THREE.ShaderMaterial } {
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(BEACON_SEED), 1), color: 0x6c6a64, emissive: 0x141210 });
+  const drum = boxUv(new THREE.CylinderGeometry(30, 30, 100, 10).toNonIndexed(), 200);
+  const group = new THREE.Group();
+  for (const at of COURIER_BUOYS) {
+    const body = new THREE.Mesh(drum, steel);
+    body.position.copy(at);
+    group.add(body);
+  }
+  const lamps = lights(COURIER_BUOYS.map((at, i) => ({ at: at.clone().setY(at.y + 70), color: BEACON_COLOR, size: 14, period: BEACON_BLINK, phase: i / COURIER_BUOYS.length })));
+  group.add(lamps.points);
+  return { group, material: lamps.material };
+}
+
+/** Lantern's night: the black disk, the heat wells' flares and the lightning on its face towards the field; and Kiln's beacons, whose lamps' material (`lights`) blinks on the field time too. */
+export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial; lights: THREE.ShaderMaterial } {
   const r = new Randomizer(17001);
   const toField = LANTERN_AT.clone().negate().normalize();
   const positions: number[] = [];
@@ -150,12 +224,24 @@ export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial 
   const night = new THREE.Points(geometry, behindAll(material));
   night.frustumCulled = false;
   night.renderOrder = -1;
-  return { group: new THREE.Group().add(ball(LANTERN_AT, LANTERN_SIZE, 0x050506, 0x000000), night), material };
+  const beacons = kiln();
+  return { group: new THREE.Group().add(ball(LANTERN_AT, LANTERN_SIZE, 0x050506, 0x000000), night, beacons.group), material, lights: beacons.material };
 }
 
-/** Granary's store: the ice world below, the Feeders' tugs with their sensor cones (turned each frame, see update). */
+/** A tug's running lights in its own frame (units; its spine along x, 60 m each way): red to port, green to starboard, a white strobe on top blinking every TUG_STROBE seconds, a white lamp at bow and stern. */
+const TUG_STROBE = 1.4;
+const TUG_LIGHTS: readonly [THREE.Vector3, THREE.Color, number, number][] = [
+  [new THREE.Vector3(0, 300, -400), new THREE.Color(1, 0.1, 0.08).multiplyScalar(2), 6, 0],
+  [new THREE.Vector3(0, 300, 400), new THREE.Color(0.1, 1, 0.3).multiplyScalar(2), 6, 0],
+  [new THREE.Vector3(0, 520, 0), new THREE.Color(1, 1, 1).multiplyScalar(2.5), 10, TUG_STROBE],
+  [new THREE.Vector3(1500, 200, 0), new THREE.Color(1, 0.95, 0.85).multiplyScalar(1.6), 5, 0],
+  [new THREE.Vector3(-1700, 200, 0), new THREE.Color(1, 0.95, 0.85).multiplyScalar(1.6), 5, 0],
+];
+
+/** Granary's store: the ice world below, the Feeders' tugs with their running lights (`lights`, blinking on the field time) and their sensor cones (turned each frame, see update). */
 export class GranaryScene {
   readonly group = new THREE.Group();
+  readonly lights: THREE.ShaderMaterial;
   private readonly cones: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
   private readonly aim = new THREE.Vector3();
   private static readonly UP = new THREE.Vector3(0, 1, 0);
@@ -171,6 +257,9 @@ export class GranaryScene {
       this.cones.push(cone);
       this.group.add(cone);
     }
+    const running = lights(TUGS.flatMap((at, i) => TUG_LIGHTS.map(([offset, color, size, period]) => ({ at: offset.clone().add(at), color, size, period, phase: i / TUGS.length }))));
+    this.lights = running.material;
+    this.group.add(running.points);
   }
 
   /** The cones where their sensors look at field time `time`, orange where one holds `pilot` (the own ship, null for none). */

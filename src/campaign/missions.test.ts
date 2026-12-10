@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { evenSkills, RACE_SPEED, raceSpeedOf } from '../ship/bots';
 import { RacingLine } from '../game/racingline';
-import { type Attempt, clearOfRock, FlightSchool, judge, type Markers, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
+import { type Attempt, clearOfRock, FlightSchool, judge, type Markers, markOpening, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
+import { gateAssist, type Opening } from '../ship/computer';
+import { FlightModel } from '../ship/flight';
+import { IDLE } from '../input/input';
 import { CAMPAIGN, RASK } from '../music/lines';
 import { raySphere } from '../world/asteroids';
 import { arenaById } from '../world/arenas';
@@ -21,6 +24,12 @@ import { DECK } from '../world/venus';
 
 /** A middling bot: what a Host is asked to fly, it must manage (see CLAUDE.md, Plausibility). */
 const SKILL = 0.5;
+/** A mission's racers' course as the drill hands it to spawnRacers: their marks, facings and openings' radius. */
+interface Racers {
+  rings: THREE.Vector3[];
+  normals: THREE.Vector3[];
+  radius: number;
+}
 /** The Peak Run's laps are flown within this many seconds by a middling bot (its rivals fly at skill 0.2). */
 const PEAK_SECONDS = 240;
 /** The Stickney Grand's three laps are flown within this many seconds by a middling bot. */
@@ -232,9 +241,9 @@ describe('the races of the campaign', () => {
     /**
      * A mission's race drill flown by the flight school, a Host crossing each mark's plane in its
      * middle, `laps` laps of `count` marks; `visit` sees the school after each crossing, with the
-     * lap it was in.
+     * lap it was in, the mark's index in the laps flown and the racers' course as spawnRacers got it.
      */
-    function flyMarks(id: string, count: number, laps: number, visit: (school: FlightSchool, lap: number) => void) {
+    function flyMarks(id: string, count: number, laps: number, visit: (school: FlightSchool, lap: number, k: number, racers: Racers) => void) {
       const mission = MISSIONS.find((m) => m.id === id)!;
       const drill = mission.drills.find((d) => d.music === 'fight')!;
       const position = new THREE.Vector3(0, 0, 0);
@@ -249,11 +258,16 @@ describe('the races of the campaign', () => {
         say: () => true,
         setAutopilot: () => {},
         linkStatic: () => {},
-        spawnRacers: () => {},
+        spawnRacers: (rings: THREE.Vector3[], normals: THREE.Vector3[], radius: number) => {
+          racers.rings = rings;
+          racers.normals = normals;
+          racers.radius = radius;
+        },
         removeRacers: () => {},
         removeDrone: () => {},
         clearWreckage: () => {},
       } as unknown as SchoolContext;
+      const racers: Racers = { rings: [], normals: [], radius: 0 };
       const school = new FlightSchool(null, 0, { name: id, drills: [drill] });
       // the instruction said, then the drill's marks laid
       for (let step = 0; step < 5; step++) school.update(ctx);
@@ -266,7 +280,7 @@ describe('the races of the campaign', () => {
         school.update(ctx);
         position.copy(mark).addScaledVector(facing, 50);
         school.update(ctx);
-        visit(school, Math.floor(k / count));
+        visit(school, Math.floor(k / count), k, racers);
       }
       // every mark of the course in turn, lap after lap
       expect(marks.size).toBe(count);
@@ -304,6 +318,35 @@ describe('the races of the campaign', () => {
         school.eachRing(() => rings++);
         expect(rings).toBe(0);
         expect(school.rings.length).toBe(0);
+      });
+    });
+
+    it('gives the Host the gate assist between the Flux Tube Race’s buoys as its rivals have it: the same opening, the same push into it', () => {
+      const count = FLUX_COURSE.length;
+      flyMarks('fluxTubeRace', count, FLUX_LAPS, (school, lap, k, racers) => {
+        const next = (k + 1) % count;
+        if (k + 1 >= count * FLUX_LAPS) return;
+        const host = school.nextOpening;
+        // a rival that passed as many marks flies for this one (see Game.raceRival)
+        const bot = markOpening(racers.rings[next], racers.normals[next], racers.radius);
+        expect(host, `lap ${lap}, mark ${next}`).not.toBeNull();
+        expect(host!.center.equals(bot.center)).toBe(true);
+        expect(host!.facing.equals(bot.facing)).toBe(true);
+        expect(host!.radius).toBe(bot.radius);
+        expect(host!.radius).toBe(RING_RADIUS);
+        expect(host!.tube).toBe(bot.tube);
+        // a flight coming at the mark a second out, its crossing just inside where a buoy stands: pushed into the opening alike
+        const across = new THREE.Vector3(-bot.facing.z, 0, bot.facing.x).normalize();
+        const push = (through: Opening) => {
+          const flight = new FlightModel();
+          flight.reset(bot.center.clone().addScaledVector(bot.facing, -3000).addScaledVector(across, RING_RADIUS * 0.95), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), bot.facing));
+          flight.velocity.copy(bot.facing).multiplyScalar(3000);
+          const out = gateAssist(flight, [], through, SHIP_RADIUS, { ...IDLE });
+          return new THREE.Vector3(out.strafeX, out.strafeY, -out.strafeZ).applyQuaternion(flight.orientation);
+        };
+        const pushed = push(host!);
+        expect(pushed.dot(across), `lap ${lap}, mark ${next}`).toBeLessThan(-0.5);
+        expect(pushed.distanceTo(push(bot))).toBe(0);
       });
     });
   });
@@ -378,7 +421,7 @@ describe('the Saw Brothers’ music', () => {
   it('stays the claim’s calm while the brothers saw undisturbed and turns to the fight once the pilot comes near or one is down', () => {
     const drill = MISSIONS.find((mission) => mission.id === 'sawBrothers')!.drills.find((d) => d.turn)!;
     const site = new THREE.Vector3(1000, 0, 0);
-    const at = (x: number, jumpersDown = 0) => drill.turn!({ me: { flight: { position: new THREE.Vector3(x, 0, 0) } }, jumpersDown } as unknown as SchoolContext, { site } as Attempt);
+    const at = (x: number, jumpersDown = 0) => drill.turn!({ me: { flight: { position: new THREE.Vector3(x, 0, 0) } }, jumpersDown } as unknown as SchoolContext, { site, next: 0 } as Attempt);
     expect(at(1000 + 30000)).toBeUndefined();
     expect(at(1000 + 20000)).toBe('fight');
     expect(at(1000 + 30000, 1)).toBe('fight');
@@ -433,8 +476,8 @@ describe('Dose on Europa', () => {
     expect(doseRate(plain.clone().setY(1000))).toBeGreaterThan(0);
     expect(doseRate(plain.clone().setY(1000))).toBeLessThan(doseRate(plain.clone().setY(4000)));
     expect(doseRate(plain.clone().setY(4000))).toBe(doseRate(plain.clone().setY(20000)));
-    // a full dose in some two and a half minutes at the full rate
-    expect(1 / doseRate(plain.clone().setY(20000))).toBe(150);
+    // a full dose in four minutes at the full rate
+    expect(1 / doseRate(plain.clone().setY(20000))).toBe(240);
   });
 });
 
@@ -468,6 +511,16 @@ describe('the echoes', () => {
       expect(at.length()).toBeLessThan(ARENA_LIMIT);
     });
   }
+
+  it('Scout One lies moored where the hole’s ice never comes by, all a job long', () => {
+    // she is held still while the ice orbits the hole: a piece crossing her mooring would crush her before a Host could act
+    const field = testField(DETAIL);
+    field.generate(arenaById('hole')!.layout);
+    for (let seconds = 0; seconds < 900; seconds += 0.1) {
+      field.update(0.1);
+      expect(field.overlap(SCOUT_AT, 2000), `${seconds.toFixed(1)} s`).toBeNull();
+    }
+  });
 
   it('the third hangs over the listening post, which stands solid on Callisto’s ground', () => {
     const field = testField(DETAIL);

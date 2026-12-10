@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { asin, sin } from '../detmath';
 import { celestial, eclipticDirection } from './celestial';
 import type { StarList } from './starfile';
+import { hazeUniforms } from '../view/haze';
 
 /**
  * The real sky of the arenas in the solar system: the stars of the Yale Bright Star Catalogue
@@ -214,6 +215,7 @@ const AT_INFINITY = 'gl_Position.z = gl_Position.w;';
 /** A built-in material of the sky (the stars generated in code, a nebula, the sun's glare) drawn at infinity (see AT_INFINITY). */
 export function atInfinity<M extends THREE.Material>(material: M): M {
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', `${AT_INFINITY}\n  #include <logdepthbuf_vertex>`);
   };
   return material;

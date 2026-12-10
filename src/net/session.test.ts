@@ -30,7 +30,11 @@ class FakeTransport implements Transport {
   isBlocked() {
     return false;
   }
-  onPeerJoin() {}
+  /** The session's word that a peer's link came, to hand it a join. */
+  came: (peer: string) => void = () => {};
+  onPeerJoin(handler: (id: string) => void) {
+    this.came = handler;
+  }
   onPeerLeave(handler: (id: string) => void) {
     this.left = handler;
   }
@@ -947,5 +951,409 @@ describe('the ships a lead browser names', () => {
     }
     expect(session.leadId).toBe('L');
     expect(bots()).toBe(TOURNAMENT_SIZE - 1);
+  });
+});
+
+describe('the messages between two browsers', () => {
+  beforeEach(() => {
+    clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A piece of the field shoved, as a ram, a knock or a strike tells of it. */
+  const shoved = { id: '12', b: 4, p: [1, 2, 3], v: [4, 5, 6], q: [0, 0, 0, 1], s: [0, 0, 0, 0], c: KNOCKED };
+
+  /** Two browsers in a room: `abc` came first and leads in the eyes of `zzz`, and what one sends the other gets (to it or to everyone). */
+  function pair() {
+    const a = joined('abc');
+    at(10);
+    const z = joined('zzz');
+    z.transport.states('abc', 10);
+    a.transport.states('zzz', 0);
+    const deliver = (from: typeof a, to: typeof a) => {
+      for (const { type, data, to: target } of from.transport.sent.splice(0)) if (target === undefined || target === to.transport.selfId) to.transport.handlers.get(type)?.(data, from.transport.selfId);
+    };
+    return { a, z, toZ: () => deliver(a, z), toA: () => deliver(z, a) };
+  }
+
+  /** Calls of a session's handler, as their arguments. */
+  function heard(session: Session, handler: keyof Session) {
+    const calls: unknown[][] = [];
+    (session as unknown as Record<string, unknown>)[handler] = (...args: unknown[]) => void calls.push(args);
+    return calls;
+  }
+
+  it('takes every message one sends back as it was sent', () => {
+    const { a, z, toZ } = pair();
+    expect(z.session.leadId).toBe('abc');
+    const got = {
+      fire: heard(z.session, 'onFire'),
+      hit: heard(z.session, 'onHit'),
+      wreck: heard(z.session, 'onWreck'),
+      fleet: heard(z.session, 'onFleetHit'),
+      ram: heard(z.session, 'onRam'),
+      knock: heard(z.session, 'onKnock'),
+      strike: heard(z.session, 'onStrike'),
+      sync: heard(z.session, 'onFieldSync'),
+      torpedo: heard(z.session, 'onTorpedo'),
+      gone: heard(z.session, 'onTorpedoGone'),
+      torpedoHit: heard(z.session, 'onTorpedoHit'),
+      probe: heard(z.session, 'onProbe'),
+      nova: heard(z.session, 'onNova'),
+      self: heard(z.session, 'onSelfDestruct'),
+      decoy: heard(z.session, 'onDecoy'),
+      hook: heard(z.session, 'onHook'),
+      cheat: heard(z.session, 'onCheat'),
+    };
+    a.session.sendFire('p:abc', [1, 2, 3], [4, 5, 6]);
+    a.session.sendHit('zzz', 'p:zzz', [1, 2, 3], [0, 0, 1], 'b:abc:2');
+    a.session.sendWreck('wreck.4');
+    a.session.sendFleetHit(3, 7, 'p:abc', 1, false);
+    a.session.sendRam(shoved, 7);
+    a.session.sendKnock(shoved, 7);
+    a.session.sendStrike(shoved, 7, 'p:abc');
+    a.session.sendFieldSync({ t: 12, i: 3, f: [] }, 7, [null, 5.5]);
+    a.session.sendTorpedo('p:abc.1', 'p:abc', null, [1, 2, 3], [4, 5, 6]);
+    a.session.sendTorpedoGone('p:abc.1', [7, 8, 9], null);
+    a.session.sendTorpedoHit('zzz', 'p:zzz', 'p:abc', 'p:abc.1');
+    a.session.sendProbe('probe.2', 'p:abc', 2);
+    a.session.sendNova('p:abc', [1, 2, 3], 41.23456);
+    a.session.sendSelfDestruct('p:abc', [1, 2, 3], 42.5);
+    a.session.sendDecoy('p:abc', [1, 2, 3], [0, 1, 0]);
+    toZ();
+    // torpedoes, probes, blasts, decoys and hooks share one budget a second: the hooks a second later
+    at(11);
+    a.session.sendHook('p:abc', { rock: '12.1', local: [1, 2, 3] }, 400);
+    a.session.sendHook('p:abc', { target: 'p:zzz' }, 300);
+    a.session.sendHook('p:abc', { core: 1 }, 200);
+    a.session.sendHook('p:abc', { torpedo: 'p:zzz.3' }, 100);
+    a.session.sendHook('p:abc', { probe: 'probe.2' }, 50);
+    a.session.sendHook('p:abc', null);
+    a.session.sendCheat('p:zzz', 'teleport');
+    toZ();
+    expect(got.fire).toEqual([['p:abc', [1, 2, 3], [4, 5, 6]]]);
+    expect(got.hit).toEqual([['p:zzz', [1, 2, 3], [0, 0, 1], 'b:abc:2']]);
+    expect(got.wreck).toEqual([['wreck.4']]);
+    expect(got.fleet).toEqual([[3, 7, 'p:abc', 1, false]]);
+    expect(got.ram).toEqual([[shoved, 7]]);
+    expect(got.knock).toEqual([[shoved, 7]]);
+    expect(got.strike).toEqual([[shoved, 7, 'p:abc']]);
+    expect(got.sync).toEqual([[{ t: 12, i: 3, f: [] }, 7, [null, 5.5]]]);
+    expect(got.torpedo).toEqual([['p:abc.1', 'p:abc', null, [1, 2, 3], [4, 5, 6]]]);
+    expect(got.gone).toEqual([['p:abc.1', [7, 8, 9], null, null]]);
+    expect(got.torpedoHit).toEqual([['p:zzz', 'p:abc', 'p:abc.1']]);
+    expect(got.probe).toEqual([['probe.2', 'p:abc', 2]]);
+    // a blast's field time travels to the millisecond
+    expect(got.nova).toEqual([['p:abc', [1, 2, 3], 41.235]]);
+    expect(got.self).toEqual([['p:abc', [1, 2, 3], 42.5]]);
+    expect(got.decoy).toEqual([['p:abc', [1, 2, 3], [0, 1, 0]]]);
+    const hold = { rock: null, local: null, target: null, core: null, torpedo: null, probe: null };
+    expect(got.hook).toEqual([
+      ['p:abc', { ...hold, rock: '12.1', local: [1, 2, 3], length: 400 }],
+      ['p:abc', { ...hold, target: 'p:zzz', length: 300 }],
+      ['p:abc', { ...hold, core: 1, length: 200 }],
+      ['p:abc', { ...hold, torpedo: 'p:zzz.3', length: 100 }],
+      ['p:abc', { ...hold, probe: 'probe.2', length: 50 }],
+      ['p:abc', null],
+    ]);
+    expect(got.cheat).toEqual([['p:zzz', 'abc']]);
+  });
+
+  it('takes what a ship did only from the browser that runs it', () => {
+    const { a, z, toZ } = pair();
+    const calls = (['onFire', 'onHit', 'onFleetHit', 'onStrike', 'onTorpedo', 'onTorpedoHit', 'onProbe', 'onNova', 'onSelfDestruct', 'onDecoy', 'onHook', 'onDestroyed'] as const).map((name) => heard(z.session, name));
+    // every one of them about a ship of zzz itself, or of a third browser, sent by abc
+    for (const ship of ['p:zzz', 'p:other', 'b:other:1']) {
+      a.session.sendFire(ship, [1, 2, 3], [4, 5, 6]);
+      a.session.sendHit('zzz', 'p:zzz', [1, 2, 3], [0, 0, 1], ship);
+      a.session.sendFleetHit(3, 7, ship, 1, false);
+      a.session.sendStrike(shoved, 7, ship);
+      a.session.sendTorpedo(`${ship}.1`, ship, null, [1, 2, 3], [4, 5, 6]);
+      a.session.sendTorpedoHit('zzz', 'p:zzz', ship, `${ship}.1`);
+      a.session.sendProbe('probe.2', ship, 1);
+      a.session.sendNova(ship, [1, 2, 3], 4);
+      a.session.sendSelfDestruct(ship, [1, 2, 3], 4);
+      a.session.sendDecoy(ship, [1, 2, 3], [0, 1, 0]);
+      a.session.sendHook(ship, null);
+      a.session.sendDestroyed(ship, null, 1, [0, 0, 0], [0, 0, 0], false);
+    }
+    toZ();
+    expect(calls.map((c) => c.length)).toEqual(calls.map(() => 0));
+  });
+
+  it("takes the battleship's rams, the field's knocks and the lead's slices of its field only from the lead", () => {
+    const { a, z, toA } = pair();
+    const got = [heard(a.session, 'onRam'), heard(a.session, 'onKnock'), heard(a.session, 'onFieldSync')];
+    // zzz follows abc: it is no lead in abc's eyes
+    expect(a.session.leadId).toBe('abc');
+    z.session.sendRam(shoved, 1);
+    z.session.sendKnock(shoved, 1);
+    z.session.sendFieldSync({ t: 12, i: 3, f: [] }, 1, []);
+    toA();
+    expect(got.map((c) => c.length)).toEqual([0, 0, 0]);
+  });
+
+  it('takes a torpedo gone from its launcher, from the holder whose hook took it, or from a ship of its own that shot it down, and from nobody else', () => {
+    const { z } = pair();
+    const gone = heard(z.session, 'onTorpedoGone');
+    const tg = z.transport.handlers.get('tg')!;
+    tg({ i: 'p:abc.4', p: [1, 2, 3] }, 'abc');
+    tg({ i: 'p:other.4', p: [1, 2, 3], h: 'b:abc:1' }, 'abc');
+    tg({ i: 'p:other.5', p: [1, 2, 3], s: 'p:abc' }, 'abc');
+    // a shooter or a holder of another browser, or none at all
+    tg({ i: 'p:other.6', p: [1, 2, 3], s: 'p:other' }, 'abc');
+    tg({ i: 'p:other.7', p: [1, 2, 3], h: 'p:other' }, 'abc');
+    tg({ i: 'p:other.8', p: [1, 2, 3] }, 'abc');
+    tg({ i: 'p:abc.9' }, 'abc');
+    expect(gone).toEqual([
+      ['p:abc.4', [1, 2, 3], null, null],
+      ['p:other.4', [1, 2, 3], null, 'b:abc:1'],
+      ['p:other.5', [1, 2, 3], 'p:abc', null],
+    ]);
+  });
+
+  it('takes a hook that holds exactly one thing, a rock only with its point, and a cable of a length', () => {
+    const { z } = pair();
+    const hooks = heard(z.session, 'onHook');
+    const hk = z.transport.handlers.get('hk')!;
+    for (const bad of [
+      { s: 'p:abc', n: 10 },
+      { s: 'p:abc', r: '12', n: 10 },
+      { s: 'p:abc', l: [1, 2, 3], t: 'p:zzz', n: 10 },
+      { s: 'p:abc', t: 'p:zzz', c: 0, n: 10 },
+      { s: 'p:abc', t: 'p:zzz' },
+      { s: 'p:abc', t: 'p:zzz', n: -1 },
+      { s: 'p:abc', c: 2, n: 10 },
+      { s: 'p:abc', o: 'not an id!', n: 10 },
+    ])
+      hk(bad, 'abc');
+    expect(hooks).toEqual([]);
+  });
+
+  it('takes a probe in the third of a race its browser names, the middle where it names none, and no other third', () => {
+    const { z } = pair();
+    const probes = heard(z.session, 'onProbe');
+    const ic = z.transport.handlers.get('ic')!;
+    ic({ c: 'probe.1', s: 'p:abc' }, 'abc');
+    ic({ c: 'probe.2', s: 'p:abc', b: 0 }, 'abc');
+    ic({ c: 'probe.3', s: 'p:abc', b: 3 }, 'abc');
+    ic({ c: 'probe.4', s: 'p:abc', b: 0.5 }, 'abc');
+    expect(probes).toEqual([
+      ['probe.1', 'p:abc', 1],
+      ['probe.2', 'p:abc', 0],
+    ]);
+  });
+
+  it("counts a laser's hits on a part of the battleship at the laser's rate, a torpedo's blast and a nova core's once on a part, and no more hits than they deal", () => {
+    const { z } = pair();
+    const hits = heard(z.session, 'onFleetHit');
+    const bh = z.transport.handlers.get('bh')!;
+    // a torpedo deals at most TORPEDO_HITS, a nova core all a part takes, and the battleship has no part 40
+    bh({ i: 'p:abc', z: 1, n: 1, c: 11 }, 'abc');
+    bh({ i: 'p:abc', z: 1, n: 1, c: 189, v: 1 }, 'abc');
+    bh({ i: 'p:abc', z: 40, n: 1, c: 1 }, 'abc');
+    expect(hits).toEqual([]);
+    bh({ i: 'p:abc', z: 1, n: 1, c: 10 }, 'abc');
+    // the same blast told twice at once is one
+    bh({ i: 'p:abc', z: 1, n: 1, c: 10 }, 'abc');
+    bh({ i: 'p:abc', z: 2, n: 1, c: 10 }, 'abc');
+    bh({ i: 'p:abc', z: 1, n: 1, c: 188, v: 1 }, 'abc');
+    bh({ i: 'p:abc', z: 1, n: 1, c: 188, v: 1 }, 'abc');
+    expect(hits.map(([zone, , , count, nova]) => [zone, count, nova])).toEqual([
+      [1, 10, false],
+      [2, 10, false],
+      [1, 188, true],
+    ]);
+    at(10.1);
+    bh({ i: 'p:abc', z: 1, n: 1, c: 10 }, 'abc');
+    expect(hits).toHaveLength(4);
+    // a laser hits one part a shot: a burst of HIT_BURST at once, then at its rate
+    hits.length = 0;
+    for (let i = 0; i < 20; i++) bh({ i: 'p:abc', z: 5, n: 1, c: 1 }, 'abc');
+    expect(hits).toHaveLength(6);
+  });
+
+  it('takes no more of a kind than its rate a second from one peer, and the rate again from a peer that came back', () => {
+    const { z } = pair();
+    const wrecks = heard(z.session, 'onWreck');
+    const cheats = heard(z.session, 'onCheat');
+    const w = z.transport.handlers.get('w')!;
+    const ch = z.transport.handlers.get('ch')!;
+    for (let i = 0; i < 50; i++) w({ i: `wreck.${i}` }, 'abc');
+    for (let i = 0; i < 10; i++) ch({ s: 'p:zzz', r: 'aim' }, 'abc');
+    // a cheat no check knows is no report
+    ch({ s: 'p:zzz', r: 'flying too well' }, 'other');
+    expect(wrecks).toHaveLength(20);
+    expect(cheats).toHaveLength(2);
+    // a second later the budget has filled again by its rate
+    at(11);
+    for (let i = 0; i < 50; i++) w({ i: `wreck.${i}` }, 'abc');
+    expect(wrecks).toHaveLength(40);
+    // a peer that leaves and comes back starts with a full budget
+    z.transport.left('abc');
+    for (let i = 0; i < 50; i++) w({ i: `wreck.${i}` }, 'abc');
+    expect(wrecks).toHaveLength(60);
+  });
+
+  it('passes nothing on once it left the room, and leaves it once', () => {
+    const { a, z, toZ } = pair();
+    const fire = heard(z.session, 'onFire');
+    const leaves = heard(z.session, 'onPeerLeave');
+    const left = vi.spyOn(z.transport, 'leave');
+    z.session.leave();
+    z.session.leave();
+    expect(left).toHaveBeenCalledTimes(1);
+    a.session.sendFire('p:abc', [1, 2, 3], [4, 5, 6]);
+    toZ();
+    z.transport.left('abc');
+    expect(fire).toEqual([]);
+    expect(leaves).toEqual([]);
+  });
+
+  it('casts a peer out through its transport, and says what the transport says of the relay', () => {
+    const { z } = pair();
+    const blocked = vi.spyOn(z.transport, 'block');
+    z.session.castOut('abc');
+    expect(blocked).toHaveBeenCalledWith('abc');
+    expect(z.session.isCastOut('abc')).toBe(false);
+    expect(z.session.relayOff).toBeNull();
+  });
+
+  it('drops every message quietly while the game has not taken it up yet', () => {
+    const { a } = pair();
+    const fresh = joined('fresh');
+    fresh.transport.states('abc', 100);
+    a.session.sendFire('p:abc', [1, 2, 3], [4, 5, 6]);
+    a.session.sendHit('fresh', 'p:fresh', [1, 2, 3], [0, 0, 1], 'p:abc');
+    a.session.sendDestroyed('p:abc', null, 1, [0, 0, 0], [0, 0, 0], false);
+    a.session.sendWreck('wreck.4');
+    a.session.sendFleetHit(3, 7, 'p:abc', 1, false);
+    a.session.sendRam(shoved, 7);
+    a.session.sendKnock(shoved, 7);
+    a.session.sendStrike(shoved, 7, 'p:abc');
+    a.session.sendFieldSync({ t: 12, i: 3, f: [] }, 7, []);
+    a.session.sendTorpedo('p:abc.1', 'p:abc', null, [1, 2, 3], [4, 5, 6]);
+    a.session.sendTorpedoGone('p:abc.1', [7, 8, 9], null);
+    a.session.sendTorpedoHit('fresh', 'p:fresh', 'p:abc', 'p:abc.1');
+    a.session.sendProbe('probe.2', 'p:abc', 2);
+    a.session.sendNova('p:abc', [1, 2, 3], 4);
+    a.session.sendSelfDestruct('p:abc', [1, 2, 3], 4);
+    a.session.sendDecoy('p:abc', [1, 2, 3], [0, 1, 0]);
+    a.session.sendHook('p:abc', null);
+    a.session.sendCheat('p:fresh', 'aim');
+    expect(() => {
+      for (const { type, data } of a.transport.sent.splice(0)) fresh.transport.handlers.get(type)?.(data, 'abc');
+      fresh.transport.came('abc');
+      fresh.transport.left('abc');
+    }).not.toThrow();
+  });
+
+  it('tells the game of a peer whose link came, and not once it left the room', () => {
+    const { z } = pair();
+    const joins = heard(z.session, 'onPeerJoin');
+    z.transport.came('new');
+    z.session.leave();
+    z.transport.came('late');
+    expect(joins).toEqual([['new']]);
+  });
+
+  it('forgets the laser hits of a peer that left: back, it hits at its full burst again', () => {
+    const { z } = pair();
+    const hits = heard(z.session, 'onHit');
+    const h = z.transport.handlers.get('h')!;
+    for (let i = 0; i < 10; i++) h({ t: 'p:zzz', i: 'p:abc', o: [0, 0, 0], d: [0, 0, 1] }, 'abc');
+    expect(hits).toHaveLength(6);
+    z.transport.left('abc');
+    for (let i = 0; i < 10; i++) h({ t: 'p:zzz', i: 'p:abc', o: [0, 0, 0], d: [0, 0, 1] }, 'abc');
+    expect(hits).toHaveLength(12);
+  });
+});
+
+describe("another browser's states", () => {
+  beforeEach(() => {
+    clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** What the session passes on of states `d` from peer `h`: the states, the round and the time it sent them, or 'nothing'. */
+  function passed(d: unknown) {
+    const { session, transport } = joined('me');
+    let seen: unknown = 'nothing';
+    session.onStates = (states, round, _from, sent) => (seen = { states: states.map((s) => s.id), round, sent });
+    transport.connected.push('h');
+    transport.handlers.get('s')!(d, 'h');
+    return seen;
+  }
+
+  const ship = { id: 'p:h', p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1], w: [0, 0, 0], th: 0, a: true, h: 100, dr: 1, tr: 1, pr: 0 };
+
+  it('are taken with the time the peer sent them, or without one where it names none', () => {
+    expect(passed({ s: [ship], r: null, g: 1, c: 12.5 })).toEqual({ states: ['p:h'], round: null, sent: 12.5 });
+    expect(passed({ s: [ship], r: null, g: 1 })).toEqual({ states: ['p:h'], round: null, sent: null });
+  });
+
+  it('are dropped whole for a broken time, age, list or ship, or a ship the peer does not run', () => {
+    for (const bad of [
+      { s: [ship], r: null, g: 1, c: -1 },
+      { s: [ship], r: null },
+      { s: 'ships', r: null, g: 1 },
+      { s: Array.from({ length: TOURNAMENT_SIZE + 1 }, () => ship), r: null, g: 1 },
+      { s: [{ ...ship, id: 'p:other' }], r: null, g: 1 },
+      { s: [{ ...ship, p: [0, 0] }], r: null, g: 1 },
+      'states',
+    ])
+      expect(passed(bad)).toBe('nothing');
+  });
+
+  it("carry the room's mode, the sides of Capture the Flag and the battleship only as they are", () => {
+    const round = { id: 3, left: 10, field: 5 };
+    const flags = { t: [['p:h'], []], c: [0, 0], f: [null, null], w: [null, null], e: [] };
+    const fleet = { d: 0, h: [0], p: [1, 2, 3], v: [0, 0, 0], q: [0, 0, 0, 1], t: null, u: 0, k: [0], o: [0], x: [null] };
+    expect(passed({ s: [], r: { ...round, m: 'race', f: flags, b: fleet }, g: 1 })).toMatchObject({ round: { m: 'race', f: flags, b: fleet } });
+    for (const bad of [{ m: 'chess' }, { f: { t: [] } }, { b: { d: 3 } }, 'round']) expect(passed({ s: [], r: typeof bad === 'string' ? bad : { ...round, ...bad }, g: 1 })).toBe('nothing');
+  });
+
+  it('settle two browsers that joined at once and both lead: the higher id steps back once it hears the other lead', () => {
+    for (const [self, other, steps] of [
+      ['zzz', 'abc', 1],
+      ['abc', 'zzz', 0],
+    ] as const) {
+      clock = 0;
+      const { session, transport } = joined(self);
+      let restarts = 0;
+      session.onRestart = () => restarts++;
+      // the other joined half a second later: too close to tell apart over the network, so each leads by its own reckoning
+      at(1);
+      transport.states(other, 0.5);
+      frames(session, 1.1, 7, (time) => transport.states(other, time - 0.5));
+      expect(session.isLead).toBe(true);
+      expect(restarts).toBe(0);
+      transport.states(other, 6.5, undefined, true);
+      expect(restarts).toBe(steps);
+    }
+  });
+
+  it('time the link to a peer as the median of its last round trips, and ignore a pong said twice', () => {
+    const { session, transport } = joined('me');
+    transport.connected.push('a');
+    const trips = [40, 300, 50, 45, 42];
+    trips.forEach((trip, k) => {
+      at(k + 1);
+      session.tick();
+      const ping = transport.sent.filter((m) => m.type === 'pi').at(-1)!;
+      at(k + 1 + trip / 1000);
+      transport.handlers.get('po')!(ping.data, 'a');
+      transport.handlers.get('po')!(ping.data, 'a');
+    });
+    // the one slow trip does not jump the reading
+    expect(session.pingTo('a')).toBeCloseTo(45, 0);
+  });
+
+  it('counts every peer it is connected to among those before it while it settles', () => {
+    const { session, transport } = joined('me');
+    transport.connected.push('a', 'b');
+    expect(session.rank()).toBe(2);
   });
 });

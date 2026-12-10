@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DUST_TILE, groundMaterial, macroUv, reliefGround, withCollider } from './boneyard';
+import { DUST_TILE, groundMaterial, MACRO_TILE, macroUv, reliefGround, withCollider } from './boneyard';
 import { boxUv } from '../view/surfaces';
 import { moonBeyond } from './horizon';
 import { Noise } from './noise';
@@ -44,15 +44,33 @@ function iceTone(x: number, z: number, color: THREE.Color) {
  * the ice's own tones; glossier than dust.
  */
 const ICE_FLOOR = 0.35;
+/** How steep a face (its normal's height under this) takes its layers from the side instead of from above: steeper than 60°. */
+const SIDE_FROM = 0.5;
+/**
+ * The layers read from the side on a steep face (a rift's walls, which the grid laid on from
+ * above would smear into streaks down the wall): along the wall and up it, by whichever of x and
+ * z the face looks along more, at the same scales (DUST_TILE, and MACRO_TILE for the photograph,
+ * the grime and the patches on the second coordinates, see macroUv).
+ */
+const SIDE_LAYERS = `
+  vec3 iceNormal = normalize(vIceNormal);
+  bool iceSide = iceNormal.y < ${SIDE_FROM.toFixed(2)};
+  vec2 iceUv = iceSide ? (abs(iceNormal.x) > abs(iceNormal.z) ? vIcePos.zy : vIcePos.xy) / ${DUST_TILE.toFixed(1)} : vMapUv;
+  vec2 iceAoUv = iceSide ? vAoMapUv + (iceUv - vMapUv) * ${(DUST_TILE / MACRO_TILE).toFixed(5)} : vAoMapUv;
+  diffuseColor *= texture2D( map, iceUv );`;
+const ICE_VARYINGS = 'varying vec3 vIcePos;\nvarying vec3 vIceNormal;\n';
 function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   material.roughness = ICE_ROUGHNESS;
   const compile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.vertexShader = `${ICE_VARYINGS}${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vIcePos = position;\n  vIceNormal = normal;')}`;
+    // every layer read at the face's own coordinates (the dust's map, then the photograph, grime and patches)
+    const layered = shader.fragmentShader.replaceAll('vAoMapUv', 'iceAoUv').replaceAll('vMapUv', 'iceUv').replace('#include <map_fragment>', SIDE_LAYERS);
+    shader.fragmentShader = `${ICE_VARYINGS}${layered.replace(
       '#include <color_fragment>',
       `diffuseColor.rgb = vec3(${ICE_FLOOR.toFixed(2)} + ${(1 - ICE_FLOOR).toFixed(2)} * dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));\n#include <color_fragment>`,
-    );
+    )}`;
   };
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${key}-ice`;

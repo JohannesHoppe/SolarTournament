@@ -1593,6 +1593,30 @@ export function coursesFrom(text: string | null): Set<SchoolCourse> | null {
   }
 }
 
+/** The drill a Host has reached in each course as the browser kept it, each by its name (see FlightSchool.reached); a course whose entry it cannot read has none, an entry it cannot read at all none of them. */
+export function schoolStepsFrom(text: string | null): Partial<Record<SchoolCourse, number>> {
+  const steps: Partial<Record<SchoolCourse, number>> = {};
+  try {
+    const kept: unknown = JSON.parse(text ?? '{}');
+    if (kept && typeof kept === 'object') {
+      for (const course of SCHOOL_COURSES) {
+        const step = FlightSchool.reached(course, (kept as Record<string, unknown>)[course]);
+        if (step !== undefined) steps[course] = step;
+      }
+    }
+  } catch {
+    // nothing readable kept: every course from its start
+  }
+  return steps;
+}
+
+/** The drills reached as the browser keeps them, each by its name (see FlightSchool.keep); a course without one has none kept. */
+export function schoolStepsText(steps: Partial<Record<SchoolCourse, number>>): string {
+  const kept: Partial<Record<SchoolCourse, string>> = {};
+  for (const course of SCHOOL_COURSES) if (steps[course] !== undefined) kept[course] = FlightSchool.keep(course, steps[course]);
+  return JSON.stringify(kept);
+}
+
 /**
  * The drills of each course, in the order a Host needs them, all in free drift, as every round
  * is flown. Basic training: turning, then the drive that the turn alone lacks, the drift that
@@ -1609,7 +1633,7 @@ export function coursesFrom(text: string | null): Set<SchoolCourse> | null {
  * torpedo, an orbit about the black hole of the Event Horizon (a place the alarms leave a ship
  * alone), and an exam against a bot as good as the field's middling one.
  */
-const COURSES: Record<SchoolCourse, Drill[]> = {
+export const COURSES: Readonly<Record<SchoolCourse, Drill[]>> = {
   basic: [
     DRILL.briefing,
     DRILL.turn,
@@ -1704,6 +1728,19 @@ const PIPE_WALL = 100;
 const PIPE_LENGTH = 3200;
 /** A pipe's section as the flight computer's gate assist takes it (see Opening): its wall's thickness and its length. */
 export const PIPE_TUBE = { wall: PIPE_WALL, length: PIPE_LENGTH } as const;
+/**
+ * A mark of a race or ring course as the flight computer's gate assist takes it, a Host's and a
+ * bot's alike (written into `out`): a pipe's bore with its tube, else an opening of `radius`; a
+ * pair of buoys too, where nothing solid stands, its opening between them (a ring's) the one the
+ * assist brings the flight into.
+ */
+export function markOpening(center: THREE.Vector3, facing: THREE.Vector3, radius: number, out: Opening = { center, facing, radius }): Opening {
+  out.center = center;
+  out.facing = facing;
+  out.radius = radius;
+  out.tube = radius === PIPE_BORE ? PIPE_TUBE : undefined;
+  return out;
+}
 const PIPE_LEG = 80;
 const PIPE_SEED = 7318;
 const PIPE_AXIS = new THREE.Vector3(0, 1, 0);
@@ -2378,18 +2415,13 @@ export class FlightSchool {
     return a?.live && a.normals.length ? this.ringAt(a.normals, 0) : null;
   }
 
-  /** The next ring of a ring course (or pipe, with its tube) as the flight computer's gate assist takes it; null without one, or at buoys, where nothing is solid. */
+  /** The next mark of a ring course (a ring, a pipe with its tube, the opening between a pair of buoys) as the flight computer's gate assist takes it (see markOpening), as a mission's racers get theirs; null without one. */
   get nextOpening(): Opening | null {
     const a = this.attempt;
     const center = this.nextRing;
     const facing = this.nextNormal;
-    if (!a || !center || !facing || a.buoys) return null;
-    const opening = this.opening;
-    opening.center = center;
-    opening.facing = facing;
-    opening.radius = a.pipes ? PIPE_BORE : RING_RADIUS;
-    opening.tube = a.pipes ? PIPE_TUBE : undefined;
-    return opening;
+    if (!a || !center || !facing) return null;
+    return markOpening(center, facing, a.pipes ? PIPE_BORE : RING_RADIUS, this.opening);
   }
 
   /** The object nextOpening hands out, refilled at each call. */
