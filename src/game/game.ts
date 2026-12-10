@@ -113,7 +113,7 @@ import { FieldContacts, ringFixture } from '../world/contacts';
 import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
 import { IMMOVABLE, MASS, massOf, share, type Body } from '../world/bodies';
 import { onCore } from '../world/junk';
-import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, CometView, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
+import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, CometView, courseAt, headAt, headEnd, HEAD_RADIUS, headVelocity, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
 import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, flareFront, flarePocket, isOut, standing } from './survival';
 import { FlareView } from '../world/flare';
@@ -879,9 +879,6 @@ const showerRay: RayHit = { asteroid: null, distance: 0, center: new THREE.Vecto
 const solidProbe = new THREE.Vector3();
 /** No sponsor cores, outside Capture the Flag (see Game.solids). */
 const NO_BALLS: readonly { position: THREE.Vector3; velocity: THREE.Vector3 }[] = [];
-/** The comet's head's velocity is taken from where it is this much field time before and after (s): its route bends slowly, even near a well. */
-const HEAD_PACE = 0.05;
-const headBefore = new THREE.Vector3();
 /** Where the lead's battleship pushed a piece it rammed (see remoteRam). */
 const rammedTo = new THREE.Vector3();
 /** A ship striking a piece of junk (see meetJunk): where it stands out of it, the point struck (in the world and in the piece's frame), the piece's velocity there before, the closing velocity, the piece as a body, its center's velocity after, the arm of the blow and the spin it leaves. */
@@ -9417,13 +9414,13 @@ export class Game implements OnlineGame {
 
   /**
    * Where the comet's head is now (into `out`) while it flies whole, or null: solid as long as it
-   * lasts; its velocity into `velocity` when given, over HEAD_PACE of field time either side.
+   * lasts; its velocity into `velocity` when given (see headVelocity).
    */
   private headNow(out: THREE.Vector3, velocity?: THREE.Vector3): THREE.Vector3 | null {
     const comet = this.shower?.comet;
     const clock = this.field.clock;
     if (!comet || clock >= headEnd(comet)) return null;
-    if (velocity) velocity.subVectors(headAt(comet, clock + HEAD_PACE, out), headAt(comet, clock - HEAD_PACE, headBefore)).divideScalar(2 * HEAD_PACE);
+    if (velocity) headVelocity(comet, clock, velocity);
     return headAt(comet, clock, out);
   }
 
