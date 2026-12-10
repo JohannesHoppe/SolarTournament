@@ -5,7 +5,7 @@ import { NANO_SECONDS, NANO_WAIT, Ship } from './ship';
 import { emptyHangar, HANGAR_SHIPS, LEVELS, packLooks, perksOf, PLATING_STEP, STOCK, UPGRADES, type Perks } from '../game/hangar';
 import type { ShipType } from '../assets';
 import { shipState } from '../net/validate';
-import { Plausibility } from '../net/plausible';
+import { Plausibility, TORPEDO_SLACK } from '../net/plausible';
 import { ONLINE_LOAD } from '../game/torpedoes';
 
 /** A ship with the state it sends and takes, but no model: what travels over the network and what an adopted bot keeps. */
@@ -71,6 +71,22 @@ describe('a bot adopted by a new lead browser', () => {
     expect(heir.torpedoes).toBe(ONLINE_LOAD);
     const check = new Plausibility();
     for (let i = 0; i < heir.torpedoes; i++) expect(check.torpedo(heir.id, 1 + i)).toBeNull();
+  });
+
+  it('keeps its decoys up to what the other browsers allow a ship they never saw, and its skip of the lap spent', () => {
+    const seen = ship('b:old:0');
+    seen.decoys = 3;
+    const heir = ship('b:new:0');
+    heir.adopt(seen, 0, 2);
+    expect(heir.decoys).toBe(TORPEDO_SLACK);
+    expect(heir.skipLap).toBe(2);
+    const check = new Plausibility();
+    for (let i = 0; i < heir.decoys; i++) expect(check.decoy(heir.id, [0, 0, 0], 1 + i)).toBeNull();
+    const kept = ship('b:new:1');
+    seen.decoys = 1;
+    kept.adopt(seen, 0);
+    expect(kept.decoys).toBe(1);
+    expect(kept.skipLap).toBe(-1);
   });
 
   it('sends its torpedoes along when their count changes, not only every second', () => {

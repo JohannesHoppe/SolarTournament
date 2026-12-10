@@ -4032,7 +4032,7 @@ export class Game implements OnlineGame {
       this.bots.push(new Bot(ship, skillsOf(ship.name)));
       if (!heir) this.respawn(ship);
       else {
-        ship.adopt(heir, this.time);
+        ship.adopt(heir, this.time, this.course ? this.course.lapOf(heir.gates) : -1);
         if (!ship.alive) ship.respawnAt = this.time + BOT_RESPAWN_SECONDS;
       }
     }
