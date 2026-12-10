@@ -4,10 +4,11 @@ import { Bot, evenSkills, RACE_SPEED } from '../ship/bots';
 import { MAIN_THRUST, RCS_THRUST } from '../ship/flight';
 import { firstHull, LASER_RANGE, type Ship } from '../ship/ship';
 import { approachGate } from '../game/race';
+import { BOT_DECOY_AT, DECOY_LURE } from '../game/decoys';
 import { PIPE_BORE, PIPE_TUBE, RING_RADIUS } from '../game/school';
 import { RacingLine } from '../game/racingline';
 import { exp } from '../detmath';
-import { altitudeIn, densityIn, dragOn, heatSpeed, REACTOR_WASTE } from '../world/air';
+import { altitudeIn, densityIn, dragOn, finHold, heatSpeed, REACTOR_WASTE } from '../world/air';
 import type { RayHit } from '../world/asteroids';
 import type { Hands, Host, JobWorld } from './jobs';
 
@@ -45,9 +46,6 @@ const AIR_MARGIN = 0.8;
 /** In the air it never crawls slower than this (units/s, 20 m/s), however hot: crawling, the clog's waste heat burns it all the same. */
 const AIR_CRAWL = 400;
 const AIR_AHEAD = 4;
-/** Short of a fin it flies no faster than this (units/s, 60 m/s) within AIR_DECK over the cloud deck and under it. */
-const AIR_FINLESS = 1200;
-const AIR_DECK = 3000;
 /** It holds still before a line is said, or at rest, slower than this (units/s, 5 m/s): the brake takes the rest. */
 const REST = 100;
 /** It reads a moving goal's velocity off its marker over this long (s). */
@@ -64,6 +62,17 @@ const ESCORT_ABOVE = new THREE.Vector3(0, 5000, 0);
 /** A torpedo homing on it within this (units, 1 km) it turns to shoot down. */
 const INTERCEPT = 20000;
 const TRIGGER_ARMOR = 45;
+/** It drops another decoy no sooner than this after the last (s), at a torpedo still homing on it. */
+const DECOY_AGAIN = 1;
+/** It fires the overdrive once its nose points along the way out within this (rad, 15°). */
+const RESCUE_CONE = 0.25;
+/** It breaks off a fight (see Pilot.breakOff) worn below this hull, from a hostile within BREAK_RANGE (units, 1.5 km) whose nose is within BREAK_NOSE of it (rad); the turn given BREAK_TURN seconds, the run DISENGAGE, its line clear for BREAK_CLEAR (units, 2 km). */
+const BREAK_HULL = 40;
+const BREAK_RANGE = 30000;
+const BREAK_NOSE = 0.1;
+const BREAK_TURN = 2.5;
+const DISENGAGE = 8;
+const BREAK_CLEAR = 40000;
 
 /** The way is clear where a sphere this much larger than the hull (units) meets nothing along it, looked at every CLEAR_STEP (units); the last NEAR of it to the goal is the goal's own business. */
 const CLEAR_ROOM = 20;
@@ -78,6 +87,9 @@ const hullProbe = new THREE.Vector3();
 const hullNormal = new THREE.Vector3();
 const middle = new THREE.Vector3();
 const escape = new THREE.Vector3();
+/** Where it flies for breaking off or out of a well, and the way out of a well (see Pilot.rescue, breakOff): its own, since flyTo lays its way in the scratch above. */
+const breakPoint = new THREE.Vector3();
+const outOfWell = new THREE.Vector3();
 
 /** Whether the way from `from` to `to` is clear of the field's pieces and the drill's hulls (see CLEAR_ROOM). */
 function clearWay(world: JobWorld, from: THREE.Vector3, to: THREE.Vector3, room: number, tail = NEAR): boolean {
@@ -161,7 +173,8 @@ export class Pilot {
 
   /** The hands for an intent. */
   hands(world: JobWorld, intent: Intent): Hands {
-    const hook = !!intent.hook && !this.hookWas;
+    // the key pressed anew where it wants the hook out and none is (a press while it recharged did nothing); out, a press lets go
+    const hook = !!intent.hook && (!this.hookWas || !world.hookOut);
     this.hookWas = !!intent.hook;
     // it flies in free drift, as the bots do: the autopilot's key pressed off where a drill switched it on
     const hands: Hands = { controls: this.hand, brake: !!intent.brake, hook, selfDestruct: !!intent.selfDestruct, charge: !!intent.charge, torpedo: false, autopilot: false };
@@ -172,6 +185,15 @@ export class Pilot {
     if (speed > REST && world.school.hullRay(flight.position, local.copy(flight.velocity).divideScalar(speed), speed * HULL_WARNING + this.me.radius * 2) !== null) {
       return { ...hands, brake: true, controls: this.ease({ ...IDLE }, world.dt) };
     }
+    // a torpedo homing on it close by: a decoy dropped, if it holds one, as a bot does (see Game.botDecoy)
+    const inbound = world.homing;
+    if (inbound && this.me.decoys > 0 && world.now >= this.decoyNext && inbound.distanceTo(flight.position) < DECOY_LURE * BOT_DECOY_AT) {
+      hands.decoy = true;
+      this.decoyNext = world.now + DECOY_AGAIN;
+    }
+    // the well's alarm calls for the overdrive: the nose straight away from the well, and the shove
+    const rescue = this.rescue(world, hands);
+    if (rescue) return rescue;
     let wanted: Controls | null = null;
     // a torpedo homing on it is shot down first, the nose on it and the trigger held while it is on it
     // (racing, only well away from the next ring)
@@ -182,12 +204,14 @@ export class Pilot {
     }
     if (intent.race) return { ...hands, controls: this.race(world, intent.race) };
     if (intent.fight) {
+      const off = this.breakOff(world, hands);
+      if (off) return off;
       this.bot.prey = intent.prey ?? null;
       const thought = this.bot.think(world.now, world.ships.filter((ship) => ship === this.me || world.hostiles.includes(ship) || ship === intent.prey), world.field);
       // a bot with something to fight fights; with nothing in sight, it goes on to the marker
       if (this.bot.target) {
         hands.torpedo = this.me.torpedoes > 0 && Math.random() < world.dt * 0.08;
-        return { ...hands, controls: { ...thought, fire: this.trigger(world, thought.fire) } };
+        return { ...hands, controls: { ...thought, fire: this.trigger(world, thought.fire, intent.prey ?? null) } };
       }
     }
     // to the point, or holding where it is; the nose on what it looks at, if anything; in a fight
@@ -208,17 +232,99 @@ export class Pilot {
   }
 
   /**
+   * Out of a well on the overdrive, as the alarm calls for it (OVERDRIVE · AWAY FROM IT, see
+   * JobWorld.escape): the nose turned straight away from the well, the drive burning as it comes
+   * round, and the overdrive pressed once the nose points away within RESCUE_CONE.
+   */
+  private rescue(world: JobWorld, hands: Hands): Hands | null {
+    const me = this.me;
+    const well = world.field.well;
+    if (world.escape !== 'overdrive' || !well || !me.perks.overdrive || world.now < me.overdriveReadyAt) return null;
+    const away = outOfWell.subVectors(me.flight.position, well.position).normalize();
+    const out = breakPoint.copy(me.flight.position).addScaledVector(away, NEAR * 10);
+    const controls = this.ease(this.flyTo(world, out, { goto: out, look: out, through: true }), world.dt);
+    world.note = 'overdrive out of the well';
+    return { ...hands, controls: { ...controls, fire: false }, overdrive: me.flight.noseAngleTo(away) < RESCUE_CONE };
+  }
+
+  /**
+   * Breaking off a fight it is losing, as a Host of middling skill does: worn below BREAK_HULL,
+   * with a hostile within BREAK_RANGE holding its nose on it (the lock warning), the overdrive
+   * ready, it turns away from those pressing it onto a line clear of rock, ships and the drill's
+   * hulls, fires the overdrive along it and runs silent for DISENGAGE seconds (the drive cold
+   * after the shove, no shot, the thrusters alone: beyond a kilometre the sensors lose it, see
+   * Ship.silent); then it turns back to the fight. A turn not done within BREAK_TURN is given up.
+   */
+  private breakOff(world: JobWorld, hands: Hands): Hands | null {
+    const me = this.me;
+    const flight = me.flight;
+    const away = this.breakAway;
+    if (away && world.now < away.until) {
+      const point = breakPoint.copy(flight.position).addScaledVector(away.way, NEAR * 10);
+      if (!away.shoved) {
+        const controls = this.ease(this.flyTo(world, point, { goto: point, look: point, through: true }), world.dt);
+        world.note = 'breaking off';
+        if (flight.noseAngleTo(away.way) < RESCUE_CONE && this.clearLine(world, away.way) && !world.aimTarget()) {
+          away.shoved = true;
+          away.until = world.now + DISENGAGE;
+          return { ...hands, controls: { ...controls, fire: false }, overdrive: true };
+        }
+        return { ...hands, controls: { ...controls, fire: false } };
+      }
+      world.note = 'running silent';
+      return { ...hands, controls: { ...this.ease(this.flyTo(world, point, { goto: point, quiet: true, through: true }), world.dt), fire: false } };
+    }
+    this.breakAway = null;
+    if (!me.perks.overdrive || world.now < me.overdriveReadyAt || me.hull >= BREAK_HULL) return null;
+    middle.set(0, 0, 0);
+    let pressing = 0;
+    for (const ship of world.hostiles) {
+      const line = local.subVectors(flight.position, ship.flight.position);
+      if (line.length() > BREAK_RANGE || ship.flight.noseAngleTo(line) > BREAK_NOSE) continue;
+      middle.add(ship.flight.position);
+      pressing++;
+    }
+    if (!pressing) return null;
+    middle.divideScalar(pressing);
+    const straight = new THREE.Vector3().subVectors(flight.position, middle).normalize();
+    world.field.gravity(flight.position, upward).negate();
+    if (upward.lengthSq() < 1e-6) upward.set(0, 1, 0);
+    side.crossVectors(straight, upward.normalize());
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    // straight away from them, else a little up, down or to a side, whichever line is clear
+    for (const [lift, across] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.7], [0, -0.7]]) {
+      const way = straight.clone().addScaledVector(upward, lift).addScaledVector(side, across).normalize();
+      if (!this.clearLine(world, way)) continue;
+      this.breakAway = { way, until: world.now + BREAK_TURN, shoved: false };
+      return this.breakOff(world, hands);
+    }
+    return null;
+  }
+
+  /** Whether the line along `way` from the ship is clear of rock, ships and the drill's hulls for BREAK_CLEAR. */
+  private clearLine(world: JobWorld, way: THREE.Vector3): boolean {
+    const from = this.me.flight.position;
+    if (world.field.raycast(from, way, BREAK_CLEAR, false, wayHit) || world.school.hullRay(from, way, BREAK_CLEAR) !== null) return false;
+    return !firstHull(world.ships, this.me, from, way, BREAK_CLEAR);
+  }
+
+  private breakAway: { way: THREE.Vector3; until: number; shoved: boolean } | null = null;
+  private decoyNext = 0;
+
+  /**
    * A Host's trigger in a fight: as the bot would pull it, and whenever the crosshair lies on a
    * hostile hull within the laser's reach (the HUD shows it: the crosshair turns orange), while
-   * the laser is cool enough, hotter for an open drive; never with a friend under it.
+   * the laser is cool enough, hotter for an open drive; never with a friend under it. The prey a
+   * drill asks for (a hull drifting at Patience) counts as hostile.
    */
-  private trigger(world: JobWorld, bot: boolean): boolean {
+  private trigger(world: JobWorld, bot: boolean, prey: Ship | null): boolean {
     const me = this.me;
     const direction = me.flight.forward(local);
     const hull = firstHull(world.ships, me, me.nose(aim), direction, LASER_RANGE * me.perks.laserReach);
     // nothing under the crosshair within its reach (a cutter reaches 400 m): no shot
     if (!hull?.ship) return false;
-    if (!world.hostiles.includes(hull.ship)) return false;
+    if (hull.ship !== prey && !world.hostiles.includes(hull.ship)) return false;
     return bot || (!me.overheated && me.heat < (hull.ship.tailToward(direction) ? TRIGGER_DRIVE : TRIGGER_ARMOR));
   }
 
@@ -258,10 +364,10 @@ export class Pilot {
     // (where it is, and where it will be AIR_AHEAD seconds on: it slows before it dives into thicker air)
     if (air) {
       const shed = Math.max(0, this.me.cooling - REACTOR_WASTE * this.me.clog);
-      const deeper = Math.min(altitudeIn(air, flight.position), altitudeIn(air, local.copy(flight.position).addScaledVector(flight.velocity, AIR_AHEAD)));
+      const deeper = this.deeperIn(air);
       cruise = Math.min(cruise, Math.max(AIR_CRAWL, heatSpeed(air, deeper, shed) * AIR_MARGIN));
       // a hull short of a fin (the Magpie) holds its course in the clouds only slowly (see world/air, finSpin)
-      if (this.me.perks.fins < 2 && deeper < AIR_DECK) cruise = Math.min(cruise, AIR_FINLESS);
+      cruise = Math.min(cruise, this.finSpeed(deeper));
     }
     const stopping = intent.quiet ? RCS_THRUST * Math.max(0.25, flight.thrusterFactor) * STOP_SHARE : MAIN_THRUST * Math.max(0.1, flight.driveFactor) * STOP_SHARE;
     // the stop reckons with the turn round before the burn: TURN_ROUND seconds at the speed flown
@@ -299,6 +405,17 @@ export class Pilot {
     out.strafeY = THREE.MathUtils.clamp(local.y, -1, 1);
     out.strafeZ = THREE.MathUtils.clamp(-local.z, -1, 1);
     return out;
+  }
+
+  /** The fastest a hull short of a fin flies at an altitude in air and still holds its nose, as the flight computer's fin alarm reads it (see world/air, finHold); with both fins, no bound. */
+  private finSpeed(altitude: number): number {
+    return finHold(altitude, this.me.perks.fins, this.me.flight.thrusterFactor);
+  }
+
+  /** The deeper of where the ship is in an air and where it will be AIR_AHEAD seconds on: it slows before it dives into thicker air. */
+  private deeperIn(air: NonNullable<JobWorld['field']['air']>): number {
+    const flight = this.me.flight;
+    return Math.min(altitudeIn(air, flight.position), altitudeIn(air, local.copy(flight.position).addScaledVector(flight.velocity, AIR_AHEAD)));
   }
 
   /** How the goal moves, read off where its marker was a moment ago (an escort's barge, the parade's slot); still for a fixed one. */
@@ -389,6 +506,9 @@ export class Pilot {
     this.bot.rings = world.school.rings;
     // a pipe's bore is narrower than a ring's opening and long: it is flown slower, lined up with it
     this.bot.raceSpeed = radius < RING_RADIUS ? PIPE_SPEED : RACE_SPEED;
+    // short of a fin, in air no faster than it holds its course (see finSpeed)
+    const air = world.field.air;
+    if (air) this.bot.raceSpeed = Math.min(this.bot.raceSpeed, this.finSpeed(this.deeperIn(air)));
     // it races as the rivals do: shooting whoever is ahead on its line, looking back at a chaser
     const thought = this.bot.think(world.now, [this.me, ...world.rivals], world.field);
     this.bot.waypoint = this.bot.through = null;
@@ -399,6 +519,7 @@ export class Pilot {
   /** Clears what the hands kept for the drill before. */
   reset() {
     this.memo = {};
+    this.breakAway = null;
     this.lineAt = -Infinity;
     this.goalVelocity.set(0, 0, 0);
     this.lastGoalAt = -Infinity;

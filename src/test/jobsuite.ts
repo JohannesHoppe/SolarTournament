@@ -58,26 +58,31 @@ const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
 /** A job a middling bot loses on most seeds (see SEEDS), with what it was measured to win. */
 const lostMostly = (why: string, won: number, flown: number) => `${why}: ${won} of ${flown} seeds won when measured`;
 const RACE = 'the rivals shoot the leader’s drive and send torpedoes, and a death starts the race over (the balance runs allow a middling bot three deaths a race)';
+/** Fights a middling bot lost on most seeds once a shove spun the hull and extreme g shook its hands, as in the game (bounty:callisto:2 won 3 of 3 with the shove's spin left out). */
+const SHOVED = 'raiders pressing it shove its hull into a spin, which costs it its aim and its line';
 export const OUTMATCHED: Readonly<Record<string, string>> = {
   sawBrothers: lostMostly('three brothers at once with the cutter (400 m); the rig falls 10 s after they start sawing, the flight there from the place’s start takes 17 s at 125 m/s', 0, 3),
   feedersComet: lostMostly('three guns sink Scout One (her drive turned to the Host and open to the guns on that side, and their torpedoes) within 1 to 5 s of the attempt, even with the Host beside her, so some attempts fail before a Host can act (one gun: won)', 0, 3),
-  debtDay: lostMostly('four of six collectors at once', 0, 3),
+  debtDay: lostMostly('four of six collectors at once', 1, 4),
   oreBarge: lostMostly('waves of three scrappers at once round the barge', 0, 3),
   rungTwo: lostMostly('waves of three scavengers at once round the fuel barge', 0, 3),
   plumeYacht: lostMostly('three raiders of 0.65 at once', 0, 3),
   lastTallymen: lostMostly('Ma Tally and three escorts at once', 0, 3),
   lastLight: lostMostly('six pickets at once', 0, 3),
-  theSweep: lostMostly('six Navy fighters at once, Spare on the wing', 1, 4),
+  theSweep: lostMostly('six Navy fighters at once, Spare on the wing', 2, 5),
   iceRun: lostMostly('four of the Loose at once round the convoy', 0, 3),
-  dose: lostMostly('three of the Loose at once round the tanker, the dose filling meanwhile', 0, 3),
+  dose: lostMostly('three of the Loose at once round the tanker, the dose filling meanwhile', 1, 4),
   theMemorial: lostMostly('four guards at once round the tower while the Host climbs its hatches', 0, 3),
   qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin barely holds its course`, 0, 3),
   circuitFinal: lostMostly(`${RACE}; as the Qualifying Heat, and only first home counts`, 0, 3),
   cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin barely holds its course`, 0, 3),
-  methaneEcho: lostMostly('the echo lies 1.6 km under Titan’s deck, where a hull short of a fin loses its course', 0, 3),
-  dockingLane: lostMostly('six hulls to shoot with the cutter (400 m) before they strike Patience', 0, 3),
-  wallRun: 'the searchlights’ cones: the simulated Host has no way of reading them yet',
-  rideComet: 'the simulated Host does not hold on to the comet yet',
+  'ambush:eris': lostMostly(SHOVED, 3, 7),
+  'ambush:lantern': lostMostly(SHOVED, 2, 6),
+  'ambush:pluto': lostMostly(SHOVED, 1, 4),
+  'bounty:callisto:2': lostMostly(SHOVED, 2, 5),
+  'bounty:callisto:3': lostMostly(`${SHOVED}; the leader hooks the Host as a bot of the Games does`, 1, 4),
+  'bounty:io:1': lostMostly(SHOVED, 2, 5),
+  peakRun: lostMostly(`${RACE}; a rival’s shove spins the hull off its line`, 2, 5),
 };
 
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */

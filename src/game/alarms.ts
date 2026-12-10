@@ -251,6 +251,9 @@ export function wellEscape(well: Well, position: THREE.Vector3, velocity: THREE.
 /** The Host burns away from a well already when the drive is held with the nose within this of straight away (rad, 30°): the flight ahead burns on from the start. */
 export const BURNING_AWAY = Math.PI / 6;
 
+/** The flight ahead of a well's alarm (see wellEscape) runs again this often (s): a fifth of a second late at most. */
+export const ESCAPE_EVERY = 0.2;
+
 export type WellEscape = 'drive' | 'overdrive' | 'lost';
 
 /** The Host's time to act on Nicole's call (s), before the nose starts to turn. */

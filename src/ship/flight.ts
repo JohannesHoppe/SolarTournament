@@ -19,6 +19,8 @@ export const MAX_SPEED = 5000;
 export const OVERDRIVE_PUSH = 4000;
 /** After the overdrive the main drive glows and gives no thrust for this long (s). */
 export const OVERDRIVE_DRIVE_COOLDOWN = 4;
+/** The overdrive fires again this long after it fired (s; a race's boost recharges faster, see Game.shove). */
+export const OVERDRIVE_RECHARGE = 20;
 /**
  * Rotation rates the flight computer allows (rad/s) and how fast the thrusters reach them
  * (rad/s²): full rate in an eighth of a second, so the nose snaps where it is sent and
