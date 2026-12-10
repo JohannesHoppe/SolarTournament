@@ -4,6 +4,7 @@ import { setFromAxisAngle } from '../detthree';
 import { Noise } from './noise';
 import { reliefPiece } from './horizon';
 import type { Placement } from './asteroids';
+import { EUROPA_POLE, JUPITER_ORBIT, type Ground } from './starmap';
 import { bump, bumpHigh, chaosAt, chaosCeiling, CHAOS_TOP, EUROPA_RADIUS, LAND, smooth } from './europa';
 import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, sineLow, type Span } from './ceiling';
 
@@ -367,6 +368,16 @@ const JUPITER_DISTANCE = 250000;
 const JUPITER_UP = 0.21;
 export const CRACK_JUPITER = new THREE.Vector3(0.08, sin(JUPITER_UP), -cos(JUPITER_UP)).normalize().multiplyScalar(JUPITER_DISTANCE);
 export const CRACK_SUN = new THREE.Vector3(0.35, 0.27, 0.9).normalize();
+
+/**
+ * The ground the Crack's real sky is turned to (see world/starmap's skyTurn). The Crack is made
+ * up; it lies where a real stretch of Europa's lineae runs: Androgeos Linea, its center at 11.7°
+ * north, 279.3° west (USGS Gazetteer of Planetary Nomenclature, feature 264), some 81° from the
+ * point under Jupiter, on the edge of the face Europa keeps turned to it. Under Europa's pole, the
+ * sun on Jupiter's orbital plane at the ecliptic longitude 134.6° (a date of the story's own),
+ * risen in the east: the morning sun.
+ */
+export const CRACK_GROUND: Ground = { pole: EUROPA_POLE, latitude: 11.7, orbit: JUPITER_ORBIT, longitude: 134.6, morning: true };
 
 /**
  * Every point of the track lies this high over the ground beneath it (units, 45 m): over the

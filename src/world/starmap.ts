@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { acos, atan2 } from '../detmath';
-import { celestial, ecliptic } from './celestial';
+import { asin, sin } from '../detmath';
+import { celestial, eclipticDirection } from './celestial';
 import type { StarList } from './starfile';
 
 /**
@@ -12,29 +12,146 @@ import type { StarList } from './starfile';
  * among them.
  */
 
-/**
- * Saturn's north pole (right ascension and declination, degrees; IAU, at J2000; its drift of
- * 0.04° a century left out): the ring lies in Saturn's equator, so the Rings of Saturn's
- * reference plane (its horizon, the world's y = 0) is square to it.
- */
-export const SATURN_POLE = { ra: 40.589, dec: 83.537 };
+/** A body's north pole: right ascension and declination (degrees, ICRF, J2000). */
+export interface Pole {
+  ra: number;
+  dec: number;
+}
 
 /**
- * The turn from the celestial frame into the world, the same in every arena that shows the real
- * sky: the world's up is Saturn's north pole, and the sun stands on the ecliptic where the arena
- * sees it. For SUN_DIRECTION, 8.3° above the ring's plane, that is the ecliptic longitude
- * `SUN_LONGITUDE`, as the sun stands over Saturn's ring at Saturn's place in 2023 (taken on the
- * ecliptic itself, where the real one stood 1.5° off it: the ring opened to it by 8.3° in the
- * autumn of 2023). A place whose sun stands higher or lower (Caloris, the Crack) gets the
- * longitude nearest it where the ecliptic stands as high over the ring's plane (see
- * sunLongitude). These two directions fix the turn wholly. The other arenas have no pole of their
- * own to turn by (Jupiter's deck is the top of its clouds, square to the planet's radius, not to
- * its axis; Earth below the Satellite Junkyard is seen from the side): they take the Rings' sky.
+ * Saturn's north pole (IAU WGCCRE 2015, Archinal et al. 2018, as NAIF's pck00011 holds it; its
+ * drift of 0.04° a century left out): the ring lies in Saturn's equator, so the Rings of
+ * Saturn's reference plane (its horizon, the world's y = 0) is square to it.
  */
-const SUN_LONGITUDE = 151.69;
+export const SATURN_POLE: Pole = { ra: 40.589, dec: 83.537 };
+/** Mercury's north pole (the same report; its drift of 0.03° a century left out). */
+export const MERCURY_POLE: Pole = { ra: 281.0103, dec: 61.4155 };
+/**
+ * Europa's north pole (the same report; its drift of 0.009° a century and its nodding with
+ * Jupiter's other moons, at most 1.086° in right ascension and 0.468° in declination, left out).
+ */
+export const EUROPA_POLE: Pole = { ra: 268.08, dec: 64.51 };
+
+/** A planet's orbit as far as the sun's place seen from it goes: its inclination to the ecliptic and its ascending node's ecliptic longitude (degrees, J2000). */
+export interface Orbit {
+  inclination: number;
+  node: number;
+}
+
+/**
+ * The orbits of the planets the arenas lie at, J2000 mean elements from JPL's "Keplerian Elements
+ * for Approximate Positions of the Major Planets" (Table 1, 1800 to 2050), their rates left out.
+ */
+export const MERCURY_ORBIT: Orbit = { inclination: 7.00497902, node: 48.33076593 };
+export const JUPITER_ORBIT: Orbit = { inclination: 1.30439695, node: 100.47390909 };
+export const SATURN_ORBIT: Orbit = { inclination: 2.48599187, node: 113.66242448 };
 
 /** Degrees to radians. */
 const DEG = Math.PI / 180;
+
+/**
+ * The ecliptic latitude (degrees) of the sun seen from a planet when it stands at ecliptic
+ * longitude `longitude`: the sun seen from a planet wanders along that planet's orbital plane,
+ * tilted by its inclination against the ecliptic about its line of nodes, so it stands at
+ * asin(sin i · sin(λ − Ω)) (the planet at λ + 180° on the far side, as far below as the sun is
+ * above).
+ */
+export function sunLatitude(orbit: Orbit, longitude: number): number {
+  return asin(sin(orbit.inclination * DEG) * sin((longitude - orbit.node) * DEG)) / DEG;
+}
+
+/** The sun's direction in the celestial frame seen from a planet when it stands at ecliptic longitude `longitude` (see sunLatitude). */
+export function sunInSky(orbit: Orbit, longitude: number, out = new THREE.Vector3()): THREE.Vector3 {
+  return eclipticDirection(longitude, sunLatitude(orbit, longitude), out);
+}
+
+/**
+ * The ecliptic longitude of the arenas' sun seen from Saturn near which sunLongitude looks: the
+ * sun from Saturn in the middle of 2023 (JPL Horizons), when the ring stood open to it by 8 to 10°.
+ */
+const SUN_LONGITUDE = 151.69;
+
+/** How far apart two longitudes lie (degrees, 0 to 180). */
+const apart = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+
+/**
+ * The ecliptic longitude (degrees, 0 to 360) of the sun seen from Saturn for a sun in `sun` (a
+ * direction of the world, whose up is Saturn's pole): where the sun on Saturn's orbital plane
+ * (sunInSky) stands as high over Saturn's equator as `sun` over the world's plane, the one
+ * nearest SUN_LONGITUDE. The sun's latitude changes with its longitude, so the height is found
+ * by bisection between the degrees where it crosses; a sun higher or lower than the sun ever
+ * stands over the ring (some 27°) gets the longitude where it comes nearest.
+ */
+export function sunLongitude(sun: THREE.Vector3): number {
+  const pole = celestial(SATURN_POLE.ra, SATURN_POLE.dec);
+  const height = sun.y / sun.length();
+  const direction = new THREE.Vector3();
+  const off = (l: number) => pole.dot(sunInSky(SATURN_ORBIT, l, direction)) - height;
+  let best = SUN_LONGITUDE;
+  let bestScore = Infinity;
+  for (let l = 0; l < 360; l++) {
+    let lo = l;
+    let hi = l + 1;
+    if (off(lo) * off(hi) > 0) {
+      // no crossing within this degree: the nearest it comes, should no degree cross
+      const score = 1000 + Math.abs(off(lo));
+      if (score < bestScore) [best, bestScore] = [lo, score];
+      continue;
+    }
+    for (let n = 0; n < 60; n++) {
+      const mid = (lo + hi) / 2;
+      if (off(lo) * off(mid) <= 0) hi = mid;
+      else lo = mid;
+    }
+    const root = (lo + hi) / 2;
+    if (apart(root, SUN_LONGITUDE) < bestScore) [best, bestScore] = [root, apart(root, SUN_LONGITUDE)];
+  }
+  return best % 360;
+}
+
+/**
+ * A place on a body's ground whose sky is turned to it: the world's up is the local zenith. The
+ * body's north pole, the place's latitude (degrees, north positive), the orbit of the planet the
+ * body circles or is (its sun stands on that plane, see sunLatitude) and the sun's ecliptic
+ * longitude seen from it (any date the place's story allows), and on which side of the sky its
+ * sun stands: rising in the east, `morning`, or setting in the west.
+ */
+export interface Ground {
+  pole: Pole;
+  latitude: number;
+  orbit: Orbit;
+  longitude: number;
+  morning: boolean;
+}
+
+/**
+ * The zenith of a place (a unit direction in the celestial frame) whose sun stands in `sun` (a
+ * direction of the world, y up): the direction that stands 90° − latitude from the body's pole
+ * and 90° − the sun's height from the sun. Of the two such directions, the one that puts the sun
+ * on the place's side of the sky (east of the meridian in the morning); null where none is (a sun
+ * higher than it ever climbs at that latitude and date).
+ */
+export function zenith(ground: Ground, sun: THREE.Vector3): THREE.Vector3 | null {
+  const pole = celestial(ground.pole.ra, ground.pole.dec);
+  const toSun = sunInSky(ground.orbit, ground.longitude);
+  const c = pole.dot(toSun);
+  const toPole = sin(ground.latitude * DEG);
+  const toSunHeight = sun.y / sun.length();
+  // the zenith as a·pole + b·toSun + h·across: a + b·c = sin(latitude), a·c + b = sin(height)
+  const a = (toPole - c * toSunHeight) / (1 - c * c);
+  const b = (toSunHeight - c * toPole) / (1 - c * c);
+  const rest = 1 - (a * a + b * b + 2 * a * b * c);
+  if (rest < 0) return null;
+  const across = pole.clone().cross(toSun).normalize();
+  const inPlane = pole.clone().multiplyScalar(a).addScaledVector(toSun, b);
+  for (const side of [1, -1]) {
+    const up = inPlane.clone().addScaledVector(across, side * Math.sqrt(rest));
+    // east at the place is the pole across the zenith; the morning sun stands east of the meridian
+    const east = pole.clone().cross(up);
+    if (east.dot(toSun) > 0 === ground.morning) return up.normalize();
+  }
+  return null;
+}
 
 /** The turn from a frame given by two directions (the first exact, the second within the plane they span) into another such frame. */
 function frameTurn(fromUp: THREE.Vector3, fromSide: THREE.Vector3, toUp: THREE.Vector3, toSide: THREE.Vector3): THREE.Matrix4 {
@@ -47,35 +164,42 @@ function frameTurn(fromUp: THREE.Vector3, fromSide: THREE.Vector3, toUp: THREE.V
 }
 
 /**
- * The ecliptic longitude (degrees, 0 to 360) where the sun stands for a sun in `sun` (a direction
- * of the world): of the two longitudes where the ecliptic stands as high over the ring's plane as
- * the sun stands over the world's (pole · ecliptic(λ) = a cos λ + b sin λ = r cos(λ − φ)), the one
- * nearer SUN_LONGITUDE; the highest or lowest the ecliptic reaches for a sun beyond it (28° up or
- * down).
+ * The turn from the celestial frame into the world for a sun in `sun` (a unit direction of the
+ * world). In free space (every arena without `ground`), the world's up is Saturn's north pole and
+ * the sun stands on Saturn's orbital plane at the longitude sunLongitude finds: the Rings of
+ * Saturn's sky, which the other arenas take too (they have no pole of their own to turn by:
+ * Jupiter's deck is the top of its clouds, square to the planet's radius, not to its axis; Earth
+ * below the Satellite Junkyard is seen from the side). On a place's ground, the world's up is
+ * its zenith (see zenith). Both directions match the world's exactly, so the turn is wholly fixed
+ * and never mirrors.
  */
-export function sunLongitude(sun: THREE.Vector3): number {
-  const pole = celestial(SATURN_POLE.ra, SATURN_POLE.dec);
-  const a = pole.dot(ecliptic(0));
-  const b = pole.dot(ecliptic(90));
-  const r = Math.sqrt(a * a + b * b);
-  const phi = atan2(b, a) / DEG;
-  const off = acos(THREE.MathUtils.clamp(sun.y / sun.length() / r, -1, 1)) / DEG;
-  const from = (l: number) => Math.abs(((((l - SUN_LONGITUDE) % 360) + 540) % 360) - 180);
-  const longitude = from(phi + off) <= from(phi - off) ? phi + off : phi - off;
-  return ((longitude % 360) + 360) % 360;
-}
-
-/** The turn from the celestial frame into the world for a sun in `sun` (a unit direction of the world): see SUN_LONGITUDE. */
-export function skyTurn(sun: THREE.Vector3): THREE.Matrix4 {
-  return frameTurn(celestial(SATURN_POLE.ra, SATURN_POLE.dec), ecliptic(sunLongitude(sun)), new THREE.Vector3(0, 1, 0), sun);
+export function skyTurn(sun: THREE.Vector3, ground?: Ground): THREE.Matrix4 {
+  const up = new THREE.Vector3(0, 1, 0);
+  if (ground) {
+    const top = zenith(ground, sun);
+    if (!top) throw new Error('No zenith puts the sun where the place has it');
+    return frameTurn(top, sunInSky(ground.orbit, ground.longitude), up, sun);
+  }
+  return frameTurn(celestial(SATURN_POLE.ra, SATURN_POLE.dec), sunInSky(SATURN_ORBIT, sunLongitude(sun)), up, sun);
 }
 
 /**
- * A star's light on screen (see starVertex) is its brightness (starfile's magnitudeFlux) times
- * this: a star of the sixth magnitude about 0.7, the catalogue's faintest about 0.25 (barely
- * seen), Sirius about 42 (its flux 59, a disk of about seven pixels whose middle the bloom catches).
+ * A star's light on screen (see starVertex) is its brightness (starfile's magnitudeFlux, by
+ * Pogson's ratio) times this: a star of the sixth magnitude about 0.7, the limit of the
+ * dark-adapted eye kept just visible; the catalogue's faintest about 0.11 (barely seen), a star
+ * of the first magnitude 70, Sirius about 670.
  */
 const STAR_GAIN = 0.7;
+/**
+ * The light (STAR_GAIN times the flux) at which a star's disk has grown to its full eight pixels
+ * and its middle is well past the screen's white, about the magnitude 1.4: a screen shows no more
+ * of it as brightness. What a star has beyond this is drawn as glare, as the eye sees a bright
+ * star: a halo around the point that grows by GLARE_GROWTH of the disk's size for every doubling
+ * of the light, up to GLARE_SIZE pixels (Sirius, some thirteen times past it, about 21).
+ */
+const SATURATION = 50;
+const GLARE_GROWTH = 0.45;
+const GLARE_SIZE = 24;
 /** The Milky Way's glow, as bright as its cube map holds it times this: its brightest star clouds (the map's 1) a dim 0.22, under the brightest stars. */
 const GLOW_GAIN = 0.22;
 
@@ -85,28 +209,42 @@ const starVertex = /* glsl */ `
   uniform float brightness;
   uniform float pixelRatio;
   varying vec3 vColor;
+  varying vec3 vGlare;
+  varying float vCore;
   #include <fog_pars_vertex>
   void main() {
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    // a star's light spread over a soft disk: the faint ones under two pixels, the brightest up
+    // a star's light spread over a soft disk: the faint ones under two pixels, the bright ones up
     // to eight, so a bright star shows larger as well as brighter, as the eye takes it
     float light = flux * brightness;
-    float size = clamp(1.6 + 0.9 * sqrt(light), 1.6, 8.0);
+    float core = min(light, ${SATURATION.toFixed(1)});
+    float coreSize = clamp(1.6 + 0.9 * sqrt(core), 1.6, 8.0);
+    // the light past the screen's white as glare around the disk, the wider the brighter the star
+    float glare = light - core;
+    float size = min(coreSize * (1.0 + ${GLARE_GROWTH} * log2(max(light, 1e-6) / max(core, 1e-6))), ${GLARE_SIZE.toFixed(1)});
     gl_PointSize = size * pixelRatio;
-    // the disk's light in all is the star's (its bell over the square of the point holds 0.3 of it)
-    vColor = tint * light / (0.3 * size * size);
+    vCore = size / coreSize;
+    // the disk holds the star's light up to SATURATION (its bell over the square of its own size
+    // holds 0.3 of it), the glare the rest (its falloff over the point's square holds 0.052 of it)
+    vColor = tint * core / (0.3 * coreSize * coreSize);
+    vGlare = tint * glare / (0.052 * size * size);
     #include <fog_vertex>
   }
 `;
 
 const starFragment = /* glsl */ `
   varying vec3 vColor;
+  varying vec3 vGlare;
+  varying float vCore;
   #include <fog_pars_fragment>
   void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
-    float fall = exp(-2.5 * dot(p, p));
-    gl_FragColor = vec4(vColor * fall, 1.0);
+    vec2 q = p * vCore;
+    float fall = exp(-2.5 * dot(q, q));
+    float halo = max(1.0 - length(p), 0.0);
+    halo *= halo;
+    gl_FragColor = vec4(vColor * fall + vGlare * halo * halo, 1.0);
     #include <fog_fragment>
   }
 `;

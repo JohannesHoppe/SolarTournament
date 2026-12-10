@@ -4,7 +4,7 @@ import { randomDirection } from '../detthree';
 import { radialTexture } from '../view/textures';
 import { IMPOSTOR_SUN } from '../view/impostor';
 import { CLOUD_SHAPES, MAX_NEBULAE, cloudTexture, type Mood } from './nebula';
-import { skyTurn, Starmap } from './starmap';
+import { skyTurn, Starmap, type Ground } from './starmap';
 import type { SkyFiles } from '../assets';
 
 const STAR_COUNT = 6000;
@@ -192,6 +192,8 @@ export class Space {
   private readonly sunBase = { size: 30000, intensity: 3.2, color: new THREE.Color(0xfff0dd) };
   /** Towards the arena's sun as setSun set it: SUN_DIRECTION, or a place's own. */
   readonly sunDirection = SUN_DIRECTION.clone();
+  /** The place's ground the real sky is turned to, as setSun set it (none in free space, see skyTurn). */
+  private sunGround: Ground | undefined;
 
   constructor() {
     const positions = new Float32Array(STAR_COUNT * 3);
@@ -327,7 +329,7 @@ export class Space {
    */
   setStarmap(sky: SkyFiles) {
     this.files = sky;
-    this.starmap = new Starmap(sky.stars, sky.glow, skyTurn(this.sunDirection), SKY_RADIUS);
+    this.starmap = new Starmap(sky.stars, sky.glow, skyTurn(this.sunDirection, this.sunGround), SKY_RADIUS);
     this.sky.add(this.starmap.group);
     this.setDetail(this.detail);
   }
@@ -370,16 +372,17 @@ export class Space {
     this.starmap.setGlow((this.detail >= 0.5 && this.sharpGlow) || this.files.glow);
   }
 
-  /** The sun of an arena: where it stands (SUN_DIRECTION but for a place's own), its size in the sky, and how bright and in which color it lights the field. */
-  setSun(sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3 }) {
+  /** The sun of an arena: where it stands (SUN_DIRECTION but for a place's own), the ground its sky is turned to (a place's), its size in the sky, and how bright and in which color it lights the field. */
+  setSun(sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3; ground?: Ground }) {
     const toward = sun.direction ?? SUN_DIRECTION;
-    if (!toward.equals(this.sunDirection)) {
+    if (!toward.equals(this.sunDirection) || sun.ground !== this.sunGround) {
       this.sunDirection.copy(toward);
+      this.sunGround = sun.ground;
       this.sun.position.copy(toward).multiplyScalar(SKY_RADIUS * 0.8);
       this.sunLight.position.copy(toward).multiplyScalar(SHADOW_REACH).add(this.sunLight.target.position);
       IMPOSTOR_SUN.direction.value.copy(toward);
-      // the real sky turns with it, the sun on the ecliptic (see skyTurn)
-      this.starmap?.turn(skyTurn(toward));
+      // the real sky turns with it: the sun on its planet's orbital plane, up Saturn's pole or the place's zenith (see skyTurn)
+      this.starmap?.turn(skyTurn(toward, sun.ground));
     }
     this.sunBase.size = sun.size;
     this.sunBase.intensity = sun.intensity;

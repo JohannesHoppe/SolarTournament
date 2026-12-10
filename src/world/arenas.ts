@@ -6,6 +6,7 @@ import { textSeed } from '../random';
 import { msg } from '../i18n/i18n';
 import { SUN_DIRECTION } from './space';
 import type { Mood } from './nebula';
+import type { Ground } from './starmap';
 import { HYDROGEN_HEAT, JUPITER_KELVIN, JUPITER_LAPSE } from './air';
 import { atan2, cos, pow, sin } from '../detmath';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
@@ -13,7 +14,7 @@ import { KEEL_HALF, KEEL_TYPE } from './shapes';
 import { BAY_MOUTH, boneyardRacks, GROUND, PSYCHE_CENTER, PSYCHE_FALL, PSYCHE_RADIUS, RACK_Y, YARD_END, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPE, LINEAE_TYPE } from './yard';
 import { BIODOME_FOUR, cityPlacements, hallAt, VENUS_AIR, VENUS_FALL } from './venus';
 import { VENUS_DECK_LIGHT, VENUS_DEEP_LIGHT } from './highball';
-import { CAMP_AT, campPlacement, groundPlacement as mercuryGround, MERCURY_FALL, MERCURY_SUN } from './mercury';
+import { CALORIS_GROUND, CAMP_AT, campPlacement, groundPlacement as mercuryGround, MERCURY_FALL, MERCURY_SUN } from './mercury';
 import { CALLISTO_FALL, groundPlacement as callistoGround, JUPITER_AT, POST_HALF, postPlacement, VALHALLA_MARK } from './callisto';
 import { SATURN_AT as TITAN_SATURN, seaPlacement as titanSea, TITAN_AIR, TITAN_FALL } from './titan';
 import { TITAN_DECK_LIGHT, TITAN_DEEP_LIGHT } from './kraken';
@@ -28,7 +29,7 @@ import { ENCELADUS_FALL, groundPlacement as enceladusGround, SATURN_AT as ENCELA
 import { GANYMEDE_FALL, groundPlacement as ganymedeGround, JUPITER_AT as GANYMEDE_JUPITER } from './ganymede';
 import { FLUX_AT, groundPlacement as ioGround, IO_FALL, JUPITER_AT as IO_JUPITER, LAND as IO_LAND } from './io';
 import { CRACK_MARK, EUROPA_FALL, fightGroundPlacement as lineaeGround, groundPlacement as europaGround, JUPITER_AT as EUROPA_JUPITER, stationPlacement } from './europa';
-import { bridgePlacements, CRACK_JUPITER, CRACK_SUN, CRACK_TRACK, crackGroundPlacement, FINISH_MARK, stationPlacements as crackStations } from './crack';
+import { bridgePlacements, CRACK_GROUND, CRACK_JUPITER, CRACK_SUN, CRACK_TRACK, crackGroundPlacement, FINISH_MARK, stationPlacements as crackStations } from './crack';
 import { landmarkPlacements, THROAT_AIR, THROAT_FINISH, throatGroundPlacement, THROAT_PREVIEW, THROAT_TRACK } from './throat';
 import { BOUNDS as VALHALLA_BOUNDS, battlefieldPlacements, battleProbe, PAD_AT as VALHALLA_PADS, STEADFAST_MARK } from './battlefield';
 import type { Bounds } from './arena';
@@ -133,8 +134,8 @@ export interface ArenaProfile {
   sunlight: number;
   /** Solar storms blind the sensors now and then (see Game.storm). */
   storms: boolean;
-  /** The sun: how large it shows, how bright it shines, its color, and where it stands if not in SUN_DIRECTION (a place's own, Caloris's on its horizon). */
-  sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3 };
+  /** The sun: how large it shows, how bright it shines, its color, and where it stands if not in SUN_DIRECTION (a place's own, Caloris's on its horizon), with the ground the real sky is turned to there (see world/starmap's skyTurn). */
+  sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3; ground?: Ground };
   /** Its light and color mood: space, the sky's light, nebulae, stars, dust and the picture's grade (see MOODS). */
   mood: Mood;
   /** Where the camera of its preview picture stands and what it looks at (units); without, PREVIEW_FROM onto the center. */
@@ -1132,7 +1133,7 @@ export const PLACES: readonly ArenaProfile[] = [
     sunlight: 12000,
     storms: true,
     // 0.39 AU from the sun: 2.6 times as wide as at Earth, seven times as bright; on the horizon, the camp on the terminator
-    sun: { size: 78000, intensity: 4.4, color: 0xfff8ee, direction: MERCURY_SUN },
+    sun: { size: 78000, intensity: 4.4, color: 0xfff8ee, direction: MERCURY_SUN, ground: CALORIS_GROUND },
     mood: MOODS.mercury,
     preview: { from: [30000, 6000, 30000], at: [0, -12000, 0] },
     references: [{ glyph: 'planet', label: msg('Sun miners’ camp'), position: CAMP_AT, distance: true }],
@@ -1351,7 +1352,7 @@ export const RACE_WORLDS: readonly ArenaProfile[] = [
     sunlight: 50,
     storms: false,
     // 5.2 AU from the sun, as Jupiter's arena, low behind a racer heading for Jupiter
-    sun: { size: 30000, intensity: 3.4, color: 0xfff0dd, direction: CRACK_SUN },
+    sun: { size: 30000, intensity: 3.4, color: 0xfff0dd, direction: CRACK_SUN, ground: CRACK_GROUND },
     mood: MOODS.crack,
     // over the rift's second segment, looking down it at Jupiter
     preview: { from: [9000, 2000, 60000], at: [0, -5000, 10000] },

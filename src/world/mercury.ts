@@ -5,6 +5,7 @@ import { craterField, reliefPiece, reliefTop } from './horizon';
 import { setFromAxisAngle } from '../detthree';
 import type { Placement } from './asteroids';
 import { SUN_DIRECTION } from './space';
+import { MERCURY_ORBIT, MERCURY_POLE, type Ground } from './starmap';
 import { absLow, curveLow, sineHigh, sineLow, type Ceiling } from './ceiling';
 
 /**
@@ -34,6 +35,14 @@ const MERCURY_RADIUS = 2440 * KM;
  * from the race's 300 m, where the horizon dips 0.9°, the whole disc stands just over the plain.
  */
 export const MERCURY_SUN = new THREE.Vector3(SUN_DIRECTION.x, 0, SUN_DIRECTION.z).normalize();
+
+/**
+ * The ground Caloris's real sky is turned to (see world/starmap's skyTurn): Caloris Planitia's
+ * center at 31.65° north (USGS Gazetteer of Planetary Nomenclature, feature 979, MESSENGER
+ * control network), on Mercury under Mercury's pole, the sun on Mercury's orbital plane at the
+ * ecliptic longitude 169.5° (a date of the story's own), rising in the east: the morning sun.
+ */
+export const CALORIS_GROUND: Ground = { pole: MERCURY_POLE, latitude: 31.65, orbit: MERCURY_ORBIT, longitude: 169.5, morning: true };
 
 /** The plain under the field's middle (units, 800 m below it). */
 export const LAND = -16000;

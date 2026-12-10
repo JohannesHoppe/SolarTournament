@@ -23,5 +23,5 @@ As USAGov's page on government works says, government materials are never used s
 
 - Of each star only its place (J2000; its proper motion is not applied), its magnitude and its color index B−V (for the 310 stars without B−V, the middle of its spectral class's main sequence) are kept; the 14 entries that are no stars (novae, clusters, galaxies kept for their numbers) are left out.
 - The magnitude is the field `vmag`, which HEASARC labels "Photographic Magnitude": on the UBV system for most stars, reduced to it from the Harvard Revised Photometry of 1908 for 234 (code R), the original HR magnitude for 72 (code H); all are taken alike, as are values the catalogue flags uncertain or questionable.
-- The magnitude becomes the brightness the game draws: 1 at the sixth magnitude, about 1.7 times as bright for each magnitude brighter (`magnitudeFlux`).
+- The magnitude becomes the star's brightness by Pogson's ratio: 1 at the sixth magnitude, 10^0.4 (about 2.512) times as bright for each magnitude brighter (`magnitudeFlux`), Sirius about 964. The byte keeps it on a logarithmic scale, 16 steps to a doubling from 1/64 up to about 980, which holds Sirius.
 - The color index becomes the color of a black body as hot as Ballesteros's formula (2012) says, seen through the CIE 1931 color matching functions in sRGB, a quarter paler (`starColor`).

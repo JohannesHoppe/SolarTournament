@@ -17,14 +17,17 @@ import { celestial } from './celestial.ts';
  */
 export const STAR_BYTES = 8;
 
+/** Pogson's ratio: a star one magnitude brighter sends 10^0.4 (about 2.512) times the light, five magnitudes a hundred times. */
+export const POGSON = pow(10, 0.4);
+
 /**
- * How bright a star is drawn for its magnitude `v`: 1 at the sixth magnitude, the limit
- * of the eye under a dark sky. Each magnitude brighter is 2^0.79 (about 1.7) times as bright
- * instead of 2.512, so the sky's range (Sirius at -1.46 to the catalogue's faintest near 8) fits
- * a screen: Sirius 59, a star of the first magnitude 15, the faintest 0.33.
+ * How bright a star is for its magnitude `v`, by Pogson's ratio: 1 at the sixth magnitude, the
+ * limit of the eye under a dark sky. Sirius at -1.46 comes to about 960, a star of the first
+ * magnitude 100, the catalogue's faintest near 8 about 0.16. A screen shows no such range: where
+ * a star is brighter than the screen's white, the sky draws the rest as glare (see world/starmap).
  */
 export function magnitudeFlux(v: number): number {
-  return pow(2, 0.79 * (6 - v));
+  return pow(POGSON, 6 - v);
 }
 
 /** How much of a star's color the eye sees: the rest is white, since the eye takes the colors of stars paler than a camera does. */
@@ -37,7 +40,11 @@ export function starColor(bv: number): [number, number, number] {
   return [pale(r), pale(g), pale(b)];
 }
 
-/** A star's brightness kept on a logarithmic scale in a byte, 16 steps to a doubling, from 1/64. */
+/**
+ * A star's brightness kept on a logarithmic scale in a byte, 16 steps to a doubling (some 0.05
+ * magnitudes), from 1/64 (the magnitude 10.5) to about 980 (the magnitude -1.48, just past
+ * Sirius's -1.46).
+ */
 export function starBrightnessCode(flux: number): number {
   return THREE.MathUtils.clamp(Math.round(16 * log2(flux * 64)), 0, 255);
 }

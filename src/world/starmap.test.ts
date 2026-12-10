@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cos, sin } from '../detmath';
+import { asin, cos, sin } from '../detmath';
 import { angleTo } from '../detthree';
-import { celestial, cubeDirection, cubeTexel, ecliptic, fromGalactic, galactic, raDec } from './celestial';
+import { celestial, cubeDirection, cubeTexel, ecliptic, eclipticDirection, fromGalactic, galactic, raDec } from './celestial';
 import { blackBodyColor, decodeStars, magnitudeFlux, spectralBV, starBrightnessCode, starColor, starFlux } from './starfile';
 import { bakeMilkyWay, faintStars, milkyWayLight } from './milkyway';
-import { skyTurn, Starmap } from './starmap';
+import { JUPITER_ORBIT, MERCURY_ORBIT, MERCURY_POLE, SATURN_ORBIT, SATURN_POLE, skyTurn, Starmap, sunInSky, sunLatitude, sunLongitude, zenith } from './starmap';
 import { SUN_DIRECTION } from './space';
 import { ARENAS } from './arenas';
+import { CALORIS_GROUND, MERCURY_SUN } from './mercury';
+import { CRACK_GROUND, CRACK_SUN } from './crack';
 
 const DEG = Math.PI / 180;
 const angle = (a: THREE.Vector3, b: THREE.Vector3) => angleTo(a, b) / DEG;
@@ -80,8 +82,16 @@ describe('the cube map of the real sky', () => {
     expect(read(celestial(150, 50))).toBe(0);
   });
 
-  it('keeps a star\'s brightness within 3 % through its byte', () => {
-    for (const flux of [0.2, 0.5, 3, 59]) expect(Math.abs(starFlux(starBrightnessCode(flux)) / flux - 1)).toBeLessThan(0.03);
+  it('keeps a star\'s brightness within 3 % through its byte, from the catalogue\'s faintest to Sirius', () => {
+    for (const flux of [0.16, 0.5, 3, 100, magnitudeFlux(-1.46)]) expect(Math.abs(starFlux(starBrightnessCode(flux)) / flux - 1)).toBeLessThan(0.03);
+  });
+
+  it('makes a star brighter by Pogson\'s ratio: a hundred times for five magnitudes, 1 at the sixth', () => {
+    expect(magnitudeFlux(6)).toBe(1);
+    expect(magnitudeFlux(1)).toBeCloseTo(100, 9);
+    expect(magnitudeFlux(5) / magnitudeFlux(6)).toBeCloseTo(2.5119, 4);
+    // Sirius, some 960 times a star of the sixth magnitude
+    expect(magnitudeFlux(-1.46)).toBeCloseTo(963.8, 1);
   });
 });
 
@@ -219,9 +229,54 @@ describe('the orientation of the real sky', () => {
     expect(turn.determinant()).toBeCloseTo(1, 9);
   });
 
-  it('stands Saturn\'s pole straight up and the sun on the ecliptic where the arenas see it', () => {
-    expect(angle(celestial(40.589, 83.537).applyMatrix4(turn), new THREE.Vector3(0, 1, 0))).toBeLessThan(1e-6);
-    expect(angle(ecliptic(151.69).applyMatrix4(turn), SUN_DIRECTION)).toBeLessThan(0.02);
+  it('puts the sun seen from a planet on its orbital plane: from Saturn at 151.69° 1.53° north of the ecliptic', () => {
+    expect(sunLatitude(SATURN_ORBIT, 151.69)).toBeCloseTo(1.531, 3);
+    // on the line of nodes on the ecliptic, a quarter turn on as far off it as the orbit is inclined
+    expect(sunLatitude(SATURN_ORBIT, SATURN_ORBIT.node)).toBeCloseTo(0, 12);
+    expect(sunLatitude(MERCURY_ORBIT, MERCURY_ORBIT.node + 90)).toBeCloseTo(7.005, 3);
+    expect(sunLatitude(JUPITER_ORBIT, JUPITER_ORBIT.node - 90)).toBeCloseTo(-1.304, 3);
+    expect(angle(sunInSky(SATURN_ORBIT, 151.69), eclipticDirection(151.69, 1.5311738))).toBeLessThan(1e-6);
+    expect(angle(eclipticDirection(42, 0), ecliptic(42))).toBeLessThan(1e-9);
+  });
+
+  it('stands Saturn\'s pole straight up and the sun on Saturn\'s orbital plane where the arenas see it, the ring open 8.3° to it', () => {
+    const longitude = sunLongitude(SUN_DIRECTION);
+    expect(longitude).toBeCloseTo(154.89, 2);
+    const pole = celestial(SATURN_POLE.ra, SATURN_POLE.dec);
+    expect(asin(pole.dot(sunInSky(SATURN_ORBIT, longitude))) / DEG).toBeCloseTo(8.28, 2);
+    expect(asin(pole.dot(sunInSky(SATURN_ORBIT, longitude))) / DEG).toBeCloseTo(asin(SUN_DIRECTION.y) / DEG, 9);
+    expect(angle(pole.applyMatrix4(turn), new THREE.Vector3(0, 1, 0))).toBeLessThan(1e-6);
+    expect(angle(sunInSky(SATURN_ORBIT, longitude).applyMatrix4(turn), SUN_DIRECTION)).toBeLessThan(1e-6);
+    // any sun height the ring sees: found near 151.69°, matched exactly
+    for (const height of [-0.4, -0.1, 0, 0.27, 0.44]) {
+      const sun = new THREE.Vector3(0.3, height, -1).normalize();
+      expect(angle(sunInSky(SATURN_ORBIT, sunLongitude(sun)).applyMatrix4(skyTurn(sun)), sun)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('stands a place\'s zenith straight up, 90° less its latitude from its body\'s pole, and its sun on its planet\'s orbital plane where the place sees it', () => {
+    for (const [ground, sun] of [
+      [CALORIS_GROUND, MERCURY_SUN],
+      [CRACK_GROUND, CRACK_SUN],
+    ] as const) {
+      const up = zenith(ground, sun)!;
+      const pole = celestial(ground.pole.ra, ground.pole.dec);
+      const toSun = sunInSky(ground.orbit, ground.longitude);
+      expect(angle(up, pole)).toBeCloseTo(90 - ground.latitude, 9);
+      expect(angle(up, toSun)).toBeCloseTo(90 - asin(sun.y) / DEG, 9);
+      const placeTurn = skyTurn(sun, ground);
+      expect(placeTurn.determinant()).toBeCloseTo(1, 9);
+      expect(angle(up.clone().applyMatrix4(placeTurn), new THREE.Vector3(0, 1, 0))).toBeLessThan(1e-6);
+      expect(angle(toSun.clone().applyMatrix4(placeTurn), sun)).toBeLessThan(1e-6);
+      // the pole as high over the horizon as the place's latitude, and the sun east of the meridian: the morning
+      const north = pole.applyMatrix4(placeTurn);
+      expect(asin(north.y) / DEG).toBeCloseTo(ground.latitude, 9);
+      expect(sun.dot(north.cross(new THREE.Vector3(0, 1, 0)))).toBeGreaterThan(0);
+    }
+    // Caloris's sun on its horizon rises due east, Mercury's pole all but square to its orbit
+    expect(MERCURY_SUN.dot(celestial(MERCURY_POLE.ra, MERCURY_POLE.dec).applyMatrix4(skyTurn(MERCURY_SUN, CALORIS_GROUND)).cross(new THREE.Vector3(0, 1, 0)).normalize())).toBeGreaterThan(0.9999);
+    // a sun higher than it climbs at the place has no zenith
+    expect(zenith({ ...CRACK_GROUND, latitude: 89 }, new THREE.Vector3(0, 0.9, 0.1))).toBeNull();
   });
 
   it('turns the stars and the Milky Way alike', () => {

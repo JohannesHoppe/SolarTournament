@@ -41,6 +41,17 @@ export function ecliptic(longitude: number, out = new THREE.Vector3()): THREE.Ve
   return out.set(cos(l), sin(l) * cos(e), sin(l) * sin(e));
 }
 
+/** A direction at ecliptic longitude `longitude` and ecliptic latitude `latitude` (degrees, north of the ecliptic positive), in the celestial frame. */
+export function eclipticDirection(longitude: number, latitude: number, out = new THREE.Vector3()): THREE.Vector3 {
+  const l = longitude * DEG;
+  const b = latitude * DEG;
+  const e = OBLIQUITY * DEG;
+  const x = cos(b) * cos(l);
+  const y = cos(b) * sin(l);
+  const z = sin(b);
+  return out.set(x, y * cos(e) - z * sin(e), y * sin(e) + z * cos(e));
+}
+
 /**
  * The six faces of a cube map in the order WebGL takes them (+x, -x, +y, -y, +z, -z; three.js's
  * px, nx, py, ny, pz, nz), and how the GPU samples them, as OpenGL specifies it: the axis a

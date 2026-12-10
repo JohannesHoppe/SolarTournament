@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { asin, cos, log2, sin } from '../detmath';
+import { asin, atan2, cos, log10, sin } from '../detmath';
 import { angleTo } from '../detthree';
 import { celestial, cubeDirection, cubeTexel, ecliptic, fromGalactic, galactic, GALACTIC_POLE, OBLIQUITY } from '../world/celestial';
 import {
@@ -13,12 +13,29 @@ import {
   readCatalogue,
   SECOND_RADIATION,
   spectralBV,
+  starBrightnessCode,
+  starFlux,
   XYZ_TO_SRGB,
   type CatalogueStar,
 } from '../world/starfile';
 import { CLOUDS, COALSACK, faintStars, SMALL_SAGITTARIUS_CLOUD } from '../world/milkyway';
-import { SATURN_POLE, skyTurn, sunLongitude } from '../world/starmap';
+import {
+  EUROPA_POLE,
+  JUPITER_ORBIT,
+  MERCURY_ORBIT,
+  MERCURY_POLE,
+  SATURN_ORBIT,
+  SATURN_POLE,
+  skyTurn,
+  sunLatitude,
+  sunLongitude,
+  type Ground,
+  type Orbit,
+  type Pole,
+} from '../world/starmap';
 import { SUN_DIRECTION } from '../world/space';
+import { CALORIS_GROUND } from '../world/mercury';
+import { CRACK_GROUND } from '../world/crack';
 import { PLACES, TOURNAMENT_ARENAS } from '../world/arenas';
 import { ALL, type Truth } from './truth';
 
@@ -64,24 +81,45 @@ const inWorld = (ra: number, dec: number, sun: THREE.Vector3) => celestial(ra, d
 /** Degrees above the world's plane of a direction. */
 const height = (d: THREE.Vector3) => asin(d.y / d.length()) / DEG;
 
-/** How the real sky stands in the world for a sun: Saturn's pole up, the sun on the ecliptic, a turn and no mirror. */
-function orientation(sun: THREE.Vector3): string {
-  const turn = skyTurn(sun);
-  const pole = angle(celestial(SATURN_POLE.ra, SATURN_POLE.dec).applyMatrix4(turn), new THREE.Vector3(0, 1, 0));
-  // the sun taken back into the celestial frame, its height over the ecliptic (the ecliptic's pole lies at (0, -sin ε, cos ε))
-  const back = sun.clone().normalize().applyMatrix4(turn.clone().invert());
-  const latitude = asin(-back.y * sin(OBLIQUITY * DEG) + back.z * cos(OBLIQUITY * DEG)) / DEG;
-  const parts = [
-    pole < 1e-6 ? 'pole up' : `pole ${pole.toFixed(2)}° off up`,
-    Math.abs(latitude) < 1e-6 ? 'sun on the ecliptic' : `sun ${latitude.toFixed(2)}° off the ecliptic`,
-    Math.abs(turn.determinant() - 1) < 1e-9 ? 'a turn' : 'a mirror',
-  ];
-  return parts.join(', ');
+/** The planet whose orbital plane a sun stands on, by its orbit. */
+const PLANET = new Map<Orbit, string>([
+  [MERCURY_ORBIT, 'Mercury'],
+  [JUPITER_ORBIT, 'Jupiter'],
+  [SATURN_ORBIT, 'Saturn'],
+]);
+/** A body's name by its pole. */
+const BODY = new Map<Pole, string>([
+  [SATURN_POLE, 'Saturn'],
+  [MERCURY_POLE, 'Mercury'],
+  [EUROPA_POLE, 'Europa'],
+]);
+
+/**
+ * How the real sky stands in the world for a sun (and a place's ground): what stands up (Saturn's
+ * pole in free space, else the zenith and how far from its body's pole), where the sun stands
+ * against its planet's orbital plane, a turn and no mirror.
+ */
+function orientation(sun: THREE.Vector3, ground?: Ground): string {
+  const turn = skyTurn(sun, ground);
+  const back = turn.clone().invert();
+  const up = new THREE.Vector3(0, 1, 0).applyMatrix4(back);
+  const pole = ground ? ground.pole : SATURN_POLE;
+  const fromPole = angle(up, celestial(pole.ra, pole.dec));
+  const top = ground ? `zenith up ${fromPole.toFixed(2)}° from ${BODY.get(pole)}'s pole` : fromPole < 1e-6 ? "Saturn's pole up" : `Saturn's pole ${fromPole.toFixed(2)}° off up`;
+  // the sun taken back into the celestial frame, in ecliptic longitude and latitude, against its planet's orbital plane there
+  const s = sun.clone().normalize().applyMatrix4(back);
+  const e = OBLIQUITY * DEG;
+  const latitude = asin(-s.y * sin(e) + s.z * cos(e)) / DEG;
+  const longitude = atan2(s.y * cos(e) + s.z * sin(e), s.x) / DEG;
+  const orbit = ground ? ground.orbit : SATURN_ORBIT;
+  const off = latitude - sunLatitude(orbit, longitude);
+  const plane = Math.abs(off) < 1e-6 ? `sun on ${PLANET.get(orbit)}'s orbital plane` : `sun ${off.toFixed(2)}° off ${PLANET.get(orbit)}'s orbital plane`;
+  return [top, plane, Math.abs(turn.determinant() - 1) < 1e-9 ? 'a turn' : 'a mirror'].join(', ');
 }
 
-/** Every sun an arena or a place of the campaign sets. */
-const SUNS = [...TOURNAMENT_ARENAS, ...PLACES].map((arena) => ({ id: arena.id, sun: arena.sun.direction ?? SUN_DIRECTION }));
-const sunOf = (id: string) => SUNS.find((s) => s.id === id)?.sun ?? new THREE.Vector3();
+/** Every sun an arena or a place of the campaign sets, with the ground its sky is turned to. */
+const SUNS = [...TOURNAMENT_ARENAS, ...PLACES].map((arena) => ({ id: arena.id, sun: arena.sun.direction ?? SUN_DIRECTION, ground: arena.sun.ground }));
+const sunOf = (id: string) => SUNS.find((s) => s.id === id) ?? { sun: new THREE.Vector3(), ground: undefined };
 
 /** A cube map's face, as the GPU names it, and the texel a direction reads there, read back by cubeDirection. */
 function texel(x: number, y: number, z: number): string {
@@ -164,9 +202,9 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'SKY-08',
-    requirement: "a star's brightness by its magnitude: Pogson's 2.512 a magnitude, compressed by the game to 2^0.79",
-    source: 'Pogson\'s ratio: "F2/F1 = 100^(Δm/5) = 10^(0.4 Δm) ≈ 2.512^Δm"; the game\'s deliberate deviation, README "The stars in the sky" ("about 1.7 times as bright instead of 2.5")',
-    expected: { [ALL]: '1.729 a magnitude, 1 at magnitude 6' },
+    requirement: "a star's brightness by its magnitude: Pogson's ratio, 10^0.4 a magnitude, 1 at the sixth (the dark-adapted eye's limit)",
+    source: 'Pogson\'s ratio, as Wikipedia "Apparent magnitude" gives it: "F2/F1 = 100^(Δm/5) = 10^(0.4 Δm) ≈ 2.512^Δm"',
+    expected: { [ALL]: '2.512 a magnitude, 1 at magnitude 6' },
     check: () => `${(magnitudeFlux(5) / magnitudeFlux(6)).toFixed(3)} a magnitude, ${magnitudeFlux(6)} at magnitude 6`,
   },
   {
@@ -256,25 +294,35 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'SKY-19',
-    requirement: "the arenas' sun over the ring's plane: at Saturn's ecliptic longitude of mid-2023, on the ecliptic itself",
-    source: 'JPL Horizons, Saturn (699) from the sun: 2023-Jul-01 hEcl-Lon 331.6760, hEcl-Lat -1.5342 (the sun from Saturn at 151.68°, 1.53° off the ecliptic: the ring open 9.66°); 2023-Oct-01 sub-solar latitude 8.405° planetocentric',
-    expected: { [ALL]: "8.28° over the ring's plane, ecliptic longitude 151.7°" },
-    check: () => `${height(SUN_DIRECTION).toFixed(2)}° over the ring's plane, ecliptic longitude ${sunLongitude(SUN_DIRECTION).toFixed(1)}°`,
+    requirement: "the arenas' sun over the ring's plane: as high as SUN_DIRECTION, on Saturn's orbital plane at the longitude nearest the sun's from Saturn in mid-2023 where it stands that high",
+    source: 'JPL Horizons, Saturn (699) from the sun: 2023-Jul-01 hEcl-Lon 331.6760, hEcl-Lat -1.5342 (the sun from Saturn at 151.68°, 1.53° off the ecliptic: the ring open 9.66°); 2023-Oct-01 sub-solar latitude 8.405° planetocentric; Saturn\'s orbital plane SKY-33',
+    expected: { [ALL]: "8.28° over the ring's plane, ecliptic longitude 154.9°, 1.64° north of the ecliptic" },
+    check: () => {
+      const longitude = sunLongitude(SUN_DIRECTION);
+      return `${height(SUN_DIRECTION).toFixed(2)}° over the ring's plane, ecliptic longitude ${longitude.toFixed(1)}°, ${sunLatitude(SATURN_ORBIT, longitude).toFixed(2)}° north of the ecliptic`;
+    },
   },
   {
     id: 'SKY-20',
-    requirement: "the sky turned, never mirrored: Saturn's pole straight up and the sun on the ecliptic wherever an arena's sun stands",
-    source: 'the sun always stands on the ecliptic (SKY-13, SKY-14); Saturn\'s pole SKY-18; README "The stars in the sky": "the sun stands on the ecliptic where every arena sees it"',
+    requirement: "the sky turned, never mirrored: up Saturn's pole in free space and a place's zenith on its ground (90° less its latitude from its body's pole), the sun on its planet's orbital plane where the arena's sun stands",
+    source: "the sun seen from a planet stands on that planet's orbital plane (SKY-33, SKY-34); Saturn's pole SKY-18, Mercury's and Europa's SKY-35; the places' latitudes SKY-36; a zenith stands 90° less the latitude from the pole",
     expected: {
-      'SUN_DIRECTION (every arena without a sun of its own)': 'pole up, sun on the ecliptic, a turn',
-      'Caloris (mercury, its sun on the horizon)': 'pole up, sun on the ecliptic, a turn',
-      'the Crack (crack, its sun 15.6° up)': 'pole up, sun on the ecliptic, a turn',
-      'every arena and place': 'pole up, sun on the ecliptic, a turn',
+      'SUN_DIRECTION (every arena without a sun of its own)': "Saturn's pole up, sun on Saturn's orbital plane, a turn",
+      'Caloris (mercury, its sun on the horizon)': "zenith up 58.35° from Mercury's pole, sun on Mercury's orbital plane, a turn",
+      'the Crack (crack, its sun 15.6° up)': "zenith up 78.30° from Europa's pole, sun on Jupiter's orbital plane, a turn",
+      'every arena and place': 'each as its own row says',
     },
     check: (variant) => {
       if (variant.startsWith('SUN_DIRECTION')) return orientation(SUN_DIRECTION);
-      if (variant.startsWith('every')) return [...new Set(SUNS.map(({ sun }) => orientation(sun)))].join(' | ');
-      return orientation(sunOf(variant.startsWith('Caloris') ? 'mercury' : 'crack'));
+      if (variant.startsWith('every')) {
+        // a place on a ground: its zenith up at its latitude, its sun on its planet's plane; every other arena the Rings' sky
+        const rule = (ground?: Ground) =>
+          ground ? `zenith up ${(90 - ground.latitude).toFixed(2)}° from ${BODY.get(ground.pole)}'s pole, sun on ${PLANET.get(ground.orbit)}'s orbital plane, a turn` : orientation(SUN_DIRECTION);
+        const wrong = SUNS.filter(({ sun, ground }) => orientation(sun, ground) !== rule(ground));
+        return wrong.length ? `off: ${wrong.map(({ id }) => id).join(', ')}` : 'each as its own row says';
+      }
+      const { sun, ground } = sunOf(variant.startsWith('Caloris') ? 'mercury' : 'crack');
+      return orientation(sun, ground);
     },
   },
   {
@@ -350,7 +398,7 @@ export const TRUTHS: Truth[] = [
     expected: { [ALL]: '2.5 times a magnitude' },
     check: () => {
       const faint = faintStars();
-      const magnitude = (flux: number) => 6 - log2(flux) / 0.79;
+      const magnitude = (flux: number) => 6 - 2.5 * log10(flux);
       const count = (from: number) => faint.fluxes.filter((flux) => magnitude(flux) >= from && magnitude(flux) < from + 1).length;
       return `${(count(8) / count(7)).toFixed(1)} times a magnitude`;
     },
@@ -372,8 +420,8 @@ export const TRUTHS: Truth[] = [
   {
     id: 'SKY-31',
     requirement: "the sky's orientation as the README gives it, from SKY-13, SKY-15 and SKY-18",
-    source: 'README "The stars in the sky": "Up is then 6.5° from the celestial north pole, close to Polaris; Orion stands 3.5° above the plane, 70° from the sun, the center of the galaxy in Sagittarius 33° below it"; Orion\'s belt by Alnilam (HR 1903: 84.0533 -1.2019)',
-    expected: { 'up from the celestial north pole': '6.5°', "Orion's belt over the plane": '3.5°', "Orion's belt from the sun": '70°', 'the galactic center under the plane': '33°' },
+    source: 'README "The stars in the sky": "Up is then 6.5° from the celestial north pole, close to Polaris; Orion stands 3.5° above the plane, 74° from the sun, the center of the galaxy in Sagittarius 33° below it"; Orion\'s belt by Alnilam (HR 1903: 84.0533 -1.2019)',
+    expected: { 'up from the celestial north pole': '6.5°', "Orion's belt over the plane": '3.5°', "Orion's belt from the sun": '74°', 'the galactic center under the plane': '33°' },
     check: (variant) => {
       const alnilam = inWorld(84.0533, -1.2019, SUN_DIRECTION);
       const value = {
@@ -399,6 +447,51 @@ export const TRUTHS: Truth[] = [
         worst = Math.max(worst, Math.min(...SAMPLE.map((s) => angleTo(here, celestial(s.ra, s.dec)) / ARCSEC)));
       }
       return worst < 20 ? 'within 20″' : `${worst.toFixed(1)}″ off`;
+    },
+  },
+  {
+    id: 'SKY-33',
+    requirement: "the planets' orbital planes: inclination and ascending node, J2000 mean elements, their rates left out",
+    source: 'JPL SSD, "Keplerian Elements for Approximate Positions of the Major Planets", Table 1 (1800 AD - 2050 AD), columns I and long.node.: "Mercury … 7.00497902 … 48.33076593", "Jupiter … 1.30439695 … 100.47390909", "Saturn … 2.48599187 … 113.66242448"',
+    expected: { Mercury: 'i 7.00497902, node 48.33076593', Jupiter: 'i 1.30439695, node 100.47390909', Saturn: 'i 2.48599187, node 113.66242448' },
+    check: (variant) => {
+      const orbit = { Mercury: MERCURY_ORBIT, Jupiter: JUPITER_ORBIT, Saturn: SATURN_ORBIT }[variant]!;
+      return `i ${orbit.inclination}, node ${orbit.node}`;
+    },
+  },
+  {
+    id: 'SKY-34',
+    requirement: "the sun seen from a planet on that planet's orbital plane: ecliptic latitude asin(sin i · sin(λ − Ω))",
+    source: 'JPL Horizons, Saturn (699) from the sun: 2023-Jul-01 hEcl-Lon 331.6760, hEcl-Lat -1.5342, so the sun from Saturn at 151.68°, +1.53°; the orbital plane of SKY-33',
+    expected: { 'the sun from Saturn at 151.69°': '+1.53°' },
+    check: () => `+${sunLatitude(SATURN_ORBIT, 151.69).toFixed(2)}°`,
+  },
+  {
+    id: 'SKY-35',
+    requirement: "Mercury's and Europa's north poles (IAU WGCCRE 2015, ICRF, J2000), their drift and Europa's nodding left out",
+    source: 'NAIF pck00011.tpc (Archinal et al. 2018) lines 1038-1039: "BODY199_POLE_RA = ( 281.0103 -0.0328 0. )", "BODY199_POLE_DEC = ( 61.4155 -0.0049 0. )"; lines 1790-1791: "BODY502_POLE_RA = ( 268.08 -0.009 0. )", "BODY502_POLE_DEC = ( 64.51 0.003 0. )"; lines 1795-1796: Europa\'s nut_prec terms of up to 1.086° and 0.468°',
+    expected: { Mercury: 'ra 281.0103, dec 61.4155', Europa: 'ra 268.08, dec 64.51' },
+    check: (variant) => {
+      const pole = variant === 'Mercury' ? MERCURY_POLE : EUROPA_POLE;
+      return `ra ${pole.ra}, dec ${pole.dec}`;
+    },
+  },
+  {
+    id: 'SKY-36',
+    requirement: "the places' latitudes on their bodies: Caloris Planitia's center; the Crack (made up) where Androgeos Linea runs",
+    source: 'USGS Gazetteer of Planetary Nomenclature, feature 979 "Caloris Planitia" (control network MESSENGER Team): "Center Latitude 31.65°"; feature 264 "Androgeos Linea": "Center Latitude 11.70°", "Center Longitude 279.30°" (planetographic, +West)',
+    expected: { 'Caloris (mercury)': '31.65° north', 'the Crack (crack)': '11.7° north' },
+    check: (variant) => `${(variant.startsWith('Caloris') ? CALORIS_GROUND : CRACK_GROUND).latitude}° north`,
+  },
+  {
+    id: 'SKY-37',
+    requirement: "a star's brightness through its byte in stars.bin: Sirius at Pogson's ratio within the byte's range, within 3 %",
+    source: "the repo's format (src/world/starfile.ts: 16 steps a doubling from 1/64, up to 2^(255/16)/64 ≈ 980.6) over Pogson's ratio (SKY-08) and Sirius's vmag -1.46 (SKY-05)",
+    expected: { [ALL]: 'Sirius 963.8, kept within 3 %' },
+    check: () => {
+      const sirius = magnitudeFlux(-1.46);
+      const kept = starFlux(starBrightnessCode(sirius));
+      return `Sirius ${sirius.toFixed(1)}, ${Math.abs(kept / sirius - 1) < 0.03 ? 'kept within 3 %' : `kept as ${kept.toFixed(1)}`}`;
     },
   },
 ];
