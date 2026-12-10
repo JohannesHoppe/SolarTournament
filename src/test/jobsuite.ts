@@ -58,31 +58,7 @@ const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
 /** A job a middling bot loses on most seeds (see SEEDS), with what it was measured to win. */
 const lostMostly = (why: string, won: number, flown: number) => `${why}: ${won} of ${flown} seeds won when measured`;
 const RACE = 'the rivals shoot the leader’s drive and send torpedoes, and a death starts the race over (the balance runs allow a middling bot three deaths a race)';
-const GANG = 'the face and its escorts, two pressing at once';
-/** The ambushes lost, with the seeds won of those flown. */
-const AMBUSHES_LOST: Readonly<Record<string, [number, number]>> = { rheasilvia: [0, 3], occator: [0, 3], phobos: [0, 3], callisto: [2, 5], europa: [0, 3], io: [3, 9], ganymede: [0, 3], titan: [0, 3], enceladus: [2, 5], iapetus: [2, 5], triton: [1, 4], granary: [2, 5] };
-/** The bounties lost, with why and the seeds won of those flown; a tier is flown with the hull a Host has when it comes up at the earliest (see campaignFor). */
-const BOUNTIES_LOST: Readonly<Record<string, [string, number, number]>> = {
-  'bounty:rheasilvia:1': ['the face (0.45) and an escort with the cutter (400 m)', 0, 3],
-  'bounty:rheasilvia:2': ['the face (0.5) and two escorts with the cutter (400 m)', 0, 3],
-  'bounty:rheasilvia:3': ['the face (0.55) with the hook and three escorts with the cutter (400 m)', 0, 3],
-  'bounty:occator:1': [GANG, 1, 4],
-  'bounty:occator:2': [GANG, 0, 3],
-  'bounty:occator:3': [GANG, 0, 3],
-  'bounty:phobos:2': [`${GANG}, the hull of chapter 4`, 0, 3],
-  'bounty:phobos:3': [`${GANG}, the hull of chapter 4`, 2, 5],
-  'bounty:callisto:2': [`${GANG}, the hull of chapter 5`, 3, 9],
-  'bounty:callisto:3': [`${GANG}, the hull of chapter 5`, 5, 11],
-  'bounty:europa:2': [`${GANG}, the hull of chapter 6`, 3, 9],
-  'bounty:europa:3': [GANG, 0, 3],
-  'bounty:io:3': [GANG, 0, 3],
-  'bounty:ganymede:3': [GANG, 2, 5],
-  'bounty:titan:3': ['the face and its escorts in Titan’s haze', 0, 3],
-  'bounty:iapetus:3': [GANG, 1, 4],
-};
 export const OUTMATCHED: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(Object.entries(AMBUSHES_LOST).map(([place, [won, flown]]) => [`ambush:${place}`, lostMostly('three bandits of 0.2, two pressing at once: lost to the two, mostly to shots into the drive and reactor', won, flown)])),
-  ...Object.fromEntries(Object.entries(BOUNTIES_LOST).map(([id, [why, won, flown]]) => [id, lostMostly(why, won, flown)])),
   sawBrothers: lostMostly('three brothers at once with the cutter (400 m); the rig falls 10 s after they start sawing, the flight there from the place’s start takes 17 s at 125 m/s', 0, 3),
   feedersComet: lostMostly('three guns sink Scout One (her drive turned to the Host and open to the guns on that side, and their torpedoes) within 1 to 5 s of the attempt, even with the Host beside her, so some attempts fail before a Host can act (one gun: won)', 0, 3),
   debtDay: lostMostly('four of six collectors at once', 0, 3),
