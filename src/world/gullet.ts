@@ -44,6 +44,19 @@ const WELL_FROM = new THREE.Vector2(-40, 50);
 const WELL_END = 10;
 const WELL_DEPTH = 56;
 const WELL_STEPS = 8;
+/**
+ * The bottles' outlines, turned on a lathe (radius and height as shares of a bottle's own, from
+ * its foot): a wine bottle's long neck, a spirit's high shoulder and short neck with its cap, a
+ * squat jug.
+ */
+const BOTTLES: readonly (readonly [number, number])[][] = [
+  [[0, 0], [1, 0], [1, 0.6], [0.8, 0.7], [0.32, 0.8], [0.3, 0.97], [0.36, 1], [0, 1]],
+  [[0, 0], [1.05, 0], [1.05, 0.62], [0.95, 0.7], [0.4, 0.76], [0.36, 0.9], [0.42, 0.92], [0.42, 1], [0, 1]],
+  [[0, 0], [1.25, 0], [1.4, 0.3], [1.15, 0.55], [0.35, 0.68], [0.3, 0.8], [0, 0.8]],
+];
+/** The labels' papers, faded: cream, a dull red, a grimy white. */
+const LABELS = [new THREE.Color(0.75, 0.68, 0.5), new THREE.Color(0.6, 0.22, 0.18), new THREE.Color(0.7, 0.72, 0.7)];
+
 /** The lamps: color, how bright (three.js's intensity), how far (units) and where. */
 const LAMPS: readonly { color: number; intensity: number; reach: number; at: readonly [number, number, number] }[] = [
   // the bar's green over the counter
@@ -175,18 +188,26 @@ export function gullet(): THREE.Group {
     for (let z = COUNTER_FROM + 8; z < COUNTER_TO - 6; z += r.range(2.6, 5)) {
       if (r.nextFloat() < 0.15) continue;
       const tall = r.range(5, 8);
-      const bottle = new THREE.CylinderGeometry(r.range(0.7, 1.3), r.range(1.1, 1.6), tall, 7).translate(-hx + r.range(3, 6), y + 0.5 + tall / 2, z).toNonIndexed();
-      // brighter at the foot, where the strip lights it
+      const shape = BOTTLES[Math.floor(r.range(0, BOTTLES.length))];
+      const radius = r.range(1, 1.5);
+      const bottle = new THREE.LatheGeometry(shape.map(([out, up]) => new THREE.Vector2(out * radius, up * tall)), 10).toNonIndexed().translate(-hx + r.range(3, 6), y + 0.5, z);
+      // brighter at the foot, where the strip lights it; a label round the belly of most; a
+      // streak of the room's light down the side facing it
       const tint = glass[Math.floor(r.range(0, glass.length))];
+      const label = r.nextFloat() < 0.7 ? LABELS[Math.floor(r.range(0, LABELS.length))] : null;
       const position = bottle.getAttribute('position');
+      const normal = bottle.getAttribute('normal');
       const colors = new Float32Array(position.count * 3);
+      const tone = new THREE.Color();
       for (let i = 0; i < position.count; i++) {
-        const lit = 0.75 - (0.45 * (position.getY(i) - y)) / tall;
-        colors[i * 3] = tint.r * lit;
-        colors[i * 3 + 1] = tint.g * lit;
-        colors[i * 3 + 2] = tint.b * lit;
+        const up = (position.getY(i) - y - 0.5) / tall;
+        const lit = 0.75 - 0.45 * up;
+        tone.copy(label && up > 0.18 && up < 0.42 ? label : tint).multiplyScalar(lit);
+        if (normal.getX(i) > 0.93) tone.addScalar(0.22);
+        tone.toArray(colors, i * 3);
       }
       bottle.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      bottle.deleteAttribute('uv');
       bottles.push(bottle);
     }
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hazeUniforms } from '../view/haze';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
@@ -174,7 +175,7 @@ export function rackSet(): TemplateSet {
 export const PLATING_TILE = STATION_TILE;
 
 /** The yard's grime over everything, at a scale of its own: one tile every MACRO_TILE units (150 m), so the plating's tile never shows as a pattern. */
-const MACRO_TILE = 3000;
+export const MACRO_TILE = 3000;
 
 /**
  * The grime of decades over the whole depot, drawn once: broad patches darkened by soot and
@@ -358,6 +359,7 @@ export function patchedPlating(key: string, paint: { seed: number; tint: number;
   const material = new THREE.MeshStandardMaterial({ map: hull.map, roughnessMap: hull.orm, metalnessMap: hull.orm, roughness: 1, metalness: 1, normalMap: hull.normal, color: paint.tint, emissive: 0x2c2a26, aoMap: grime, aoMapIntensity: 0, side: THREE.DoubleSide });
   const patchMap = patches;
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     shader.uniforms.patchMap = { value: patchMap };
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', 'uniform sampler2D patchMap;\nvoid main() {')
@@ -897,6 +899,7 @@ export function groundMaterial(color: number, emissive: number, metalness: numbe
   const material = new THREE.MeshStandardMaterial({ map: dustTexture(), roughness: 0.9, metalness, color, emissive, aoMap: grime, aoMapIntensity: 0 });
   const dustPatches = dustPatchTexture();
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     shader.uniforms.middleMap = { value: middle };
     shader.uniforms.dustPatchMap = { value: dustPatches };
     shader.fragmentShader = shader.fragmentShader
@@ -1099,7 +1102,7 @@ function boulders(list: readonly Pit[], top: number, ground: THREE.Material): TH
   shape.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   const material = (ground as THREE.MeshStandardMaterial).clone();
   material.aoMap = null;
-  material.onBeforeCompile = () => {};
+  material.onBeforeCompile = (shader) => hazeUniforms(shader, material);
   material.color.set(0x8a837a);
   material.flatShading = true;
   const mesh = new THREE.InstancedMesh(shape, material, BOULDERS);
@@ -1181,6 +1184,7 @@ export function psyche(): THREE.Group {
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.8, metalness: 0.2, color: 0xd6cec2, transparent: true, depthWrite: false });
   // drawn behind everything else, in front of the sky, which it hides: whatever flies is drawn over it
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n  gl_Position.z = gl_Position.w * ${BEHIND_ALL};`);
   };
   const body = new THREE.Mesh(geometry, material);

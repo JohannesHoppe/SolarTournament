@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { COMET_AT, COURIER_BUOYS, GRANARY_FROM, inCone, lantern, SENSOR_ANGLE, SENSOR_REACH, sensorAim, TUGS } from './granary';
+import { COMET_AT, COURIER_BUOYS, GRANARY_FROM, GranaryScene, inCone, lantern, SENSOR_ANGLE, SENSOR_REACH, sensorAim, TUGS } from './granary';
 import { ARENA_LIMIT } from './arena';
 import { tan } from '../detmath';
 
@@ -23,12 +23,16 @@ describe('Lantern and Granary', () => {
     }
   });
 
-  it('glows Lantern’s flares steady and keeps its lightning dark where motion is to be reduced', async () => {
+  it('glows Lantern’s flares steady, keeps its lightning dark and burns the beacons and running lights steady where motion is to be reduced', async () => {
     expect(lantern().material.uniforms.motion.value).toBe(1);
+    expect(lantern().lights.uniforms.motion.value).toBe(1);
+    expect(new GranaryScene().lights.uniforms.motion.value).toBe(1);
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
     vi.resetModules();
     const still = await import('./granary');
     vi.unstubAllGlobals();
     expect(still.lantern().material.uniforms.motion.value).toBe(0);
+    expect(still.lantern().lights.uniforms.motion.value).toBe(0);
+    expect(new still.GranaryScene().lights.uniforms.motion.value).toBe(0);
   });
 });
