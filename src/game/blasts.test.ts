@@ -7,6 +7,7 @@ import { SINK_BLAST } from './fleet';
 import { testField } from '../test/field';
 import { BLAST_STEP, blastBreaks, blastClock, blastEnergy, blastTime, breakReach } from './blasts';
 import { BREAK_STEP } from './comet';
+import { blowState, KNOCKED } from '../world/asteroids';
 
 /** Meters to units (1 unit = 5 cm). */
 const m = (meters: number) => meters * 20;
@@ -55,6 +56,29 @@ describe('big blasts by their energy', () => {
     // nothing beyond its reach broke
     for (const id of one) expect(a.brokeAt(id)).toBe(at);
     expect(blastBreaks(a, new THREE.Vector3(0, 1e7, 0), blastEnergy(NOVA_RADIUS), at)).toEqual([]);
+  });
+
+  it('breaks a piece knocked after the blast on a browser that heard of the blast after the knock', () => {
+    const belt = ARENAS.find((a) => a.id === 'belt')!.layout;
+    const sender = testField();
+    const late = testField();
+    for (const f of [sender, late]) {
+      f.generate(belt);
+      f.setClock(40);
+    }
+    const rock = [...sender.asteroids.values()].filter((r) => !r.solid && !r.ground).sort((p, q) => p.meanRadius - q.meanRadius)[0];
+    const at = blastTime(40.04);
+    const center = rock.object.position.clone().add(new THREE.Vector3(rock.radius + m(60), 0, 0));
+    // the late browser takes a knock of the rock a tenth of a second after the blast, before the blast's message
+    const piece = late.asteroids.get(rock.id)!;
+    const knock = at + 0.1;
+    const there = late.positionOf(piece, knock, new THREE.Vector3());
+    const velocity = late.positionOf(piece, knock + 0.05, new THREE.Vector3()).sub(late.positionOf(piece, knock - 0.05, new THREE.Vector3())).divideScalar(0.1);
+    late.move(blowState(piece, knock, there, velocity, new THREE.Vector3(), KNOCKED));
+    const one = blastBreaks(sender, center, blastEnergy(NOVA_RADIUS), at).map((r) => r.id);
+    const two = blastBreaks(late, center, blastEnergy(NOVA_RADIUS), at).map((r) => r.id);
+    expect(one).toContain(rock.id);
+    expect(two).toEqual(one);
   });
 
   it('breaks the same pieces at the field time the sender names, however late a browser heard of it', () => {

@@ -297,8 +297,10 @@ export interface Asteroid {
   orbitMu: number;
   /** The frame riding a circular orbit it moves in (see FieldLayout.hill), or null. */
   hill: HillFrame | null;
-  /** Field time (s) the rock came into being, and its position and orientation then. */
+  /** Field time (s) its present motion starts from (when it came into being, or the blow or knock that last set its motion), and its position and orientation then. */
   born: number;
+  /** Field time (s) it broke off the piece it came from (0 for a piece of the layout); no motion changes it. */
+  brokeOff: number;
   /** Field time (s) it crumbles to dust (see CRUMBLE_AFTER), from when it broke off, whatever moved it since; Infinity for a piece that lasts. */
   wornOut: number;
   /** Field time (s) it is gone: worn out, or swallowed by the well its conic falls into (see AsteroidField.fallsIn), whichever comes first. */
@@ -973,6 +975,7 @@ export class AsteroidField {
       orbitMu: orbitRate ? this.orbitMu : 0,
       hill: this.hill,
       born,
+      brokeOff: born,
       wornOut: generation >= MAX_GENERATION ? born + CRUMBLE_AFTER : Infinity,
       crumbles: Infinity,
       basePosition: position.clone(),
