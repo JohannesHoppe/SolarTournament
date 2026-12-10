@@ -55,7 +55,7 @@ import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_SHAKE, BLACK_TREMOR
 import { scar, SCAR_EFFECTS, SCAR_KINDS, SCAR_NAMES, scarNumbers, scarOf, scarTier, stoneSeconds } from '../campaign/scars';
 import { salvageById, type Salvage } from '../campaign/salvage';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
-import { firstJobAt, freeFlight, GALLEY_VISIT, pitWaves, wantedName } from '../campaign/missions';
+import { ambushAt, firstJobAt, freeFlight, GALLEY_VISIT, pitWaves, wantedFriends, wantedName } from '../campaign/missions';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaign/gullet';
 import { CAMPAIGN_KEY, CHIPS, HUNT_PLACES, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { chipId, Hunt, type Find } from '../campaign/hunt';
@@ -2031,11 +2031,11 @@ export class Game implements OnlineGame {
       mission.courier
         ? `${t('Six beacons in order against the clock.')} ${pays(mission)}`
         : mission.ambush
-          ? `${t('Three bandits on a client’s lane.')} ${pays(mission)}`
+          ? `${[t('A bandit on a client’s lane.'), t('Two bandits on a client’s lane.'), t('Three bandits on a client’s lane.')][ambushAt(mission.ambush).bandits - 1]} ${pays(mission)}`
           : mission.mining
             ? `${t('Rock broken and its ore flown in against the clock.')} ${pays(mission)}`
             : mission.bounty
-              ? `${t('Wanted: {name}, and friends.', { name: wantedName(mission) })} ${pays(mission)}`
+              ? `${wantedFriends(mission) ? t('Wanted: {name}, and friends.', { name: wantedName(mission) }) : t('Wanted: {name}.', { name: wantedName(mission) })} ${pays(mission)}`
               : mission.smuggle
                 ? `${t('Cargo past two Ministry patrols, running silent.')} ${pays(mission)}`
                 : `${pays(mission)} ${t('A side trip: fly it whenever you like.')}`;

@@ -2058,21 +2058,38 @@ function courier(arena: ArenaId): Drill {
 
 /**
  * The ambushes (docs/campaign/STORY.md, "Side jobs on every job board"): at each place of
- * COURIER_PLACES, once its first job is done, AMBUSHERS bandits of AMBUSH_SKILL lie in wait on the
+ * COURIER_PLACES, once its first job is done, AMBUSHERS bandits of AMBUSH_SKILL (fewer or weaker at
+ * the places of AMBUSH_EASED) lie in wait on the
  * client's lane, round the courier course's first beacon (clear of the place's ground) AMBUSH_HOLD
  * off it (units, 300 m), fighting every ship they see; all of them down wins.
  */
 const AMBUSHERS = 3;
 const AMBUSH_SKILL = 0.2;
-/** The places whose bandits fly weaker, as measured against a Host of middling skill (see src/test/jobsuite): at the Ballroom at 0.2 it won 1 of 4 seeds, at 0.1 3 of 3. */
-const AMBUSH_EASED: Partial<Record<ArenaId, number>> = { ballroom: 0.1 };
+/**
+ * The places whose bandits are fewer or fly weaker, as measured against a Host of middling skill
+ * with the hull it has when the ambush comes up (see src/test/jobsuite; seeds won of those flown,
+ * flying stopped once the verdict was certain). Their number decides it, their skill hardly:
+ * three of 0.2 won 0 of 3 seeds at Rheasilvia, Occator, Phobos, Europa, the Tug Yards and Titan,
+ * 1 of 4 at Triton, 2 of 5 at Callisto, Enceladus, Iapetus and Granary, 3 of 9 at Io; three of 0.1
+ * no better (0 of 3 at Rheasilvia, Occator, Callisto, Titan and Io). Two of 0.2 won 3 of 3 at the
+ * Tug Yards, Enceladus, Iapetus, Triton and Granary, but 0 of 3 at Rheasilvia (with the mining
+ * cutter, 400 m; of skill 0 too), 4 of 9 at Occator, 5 of 9 at Europa, 5 of 8 at Titan, 4 of 7
+ * at Io, 1 of 4 at Phobos and 2 of 5 at Callisto (of 0.1 there 4 of 7 each, and 0 of 3 at
+ * Europa); one of 0.2 won 4 of 4 or 5 of 5 at each of these seven.
+ * At the Ballroom three of 0.2 won 1 of 4 seeds, of 0.1 3 of 3.
+ */
+const AMBUSH_EASED: Partial<Record<ArenaId, { bandits: number; skill: number }>> = { ballroom: { bandits: 3, skill: 0.1 }, rheasilvia: { bandits: 1, skill: 0.2 }, occator: { bandits: 1, skill: 0.2 }, phobos: { bandits: 1, skill: 0.2 }, callisto: { bandits: 1, skill: 0.2 }, europa: { bandits: 1, skill: 0.2 }, io: { bandits: 1, skill: 0.2 }, ganymede: { bandits: 2, skill: 0.2 }, titan: { bandits: 1, skill: 0.2 }, enceladus: { bandits: 2, skill: 0.2 }, iapetus: { bandits: 2, skill: 0.2 }, triton: { bandits: 2, skill: 0.2 }, granary: { bandits: 2, skill: 0.2 } };
 const AMBUSH_HOLD = 6000;
 /** The bandits' names (never translated). */
 const AMBUSH_NAMES = ['Rook', 'Jinx', 'Moth'];
 const AMBUSH_PAY = 1000;
 const AMBUSH_RATINGS = 80;
 
+/** How many bandits lie in wait at a place, and of what skill. */
+export const ambushAt = (arena: ArenaId) => AMBUSH_EASED[arena] ?? { bandits: AMBUSHERS, skill: AMBUSH_SKILL };
+
 function ambush(arena: ArenaId): Drill {
+  const { bandits, skill } = ambushAt(arena);
   return {
     line: CAMPAIGN.ambush,
     keys: ['turn', 'drive', 'fire'],
@@ -2080,14 +2097,14 @@ function ambush(arena: ArenaId): Drill {
     autopilot: false,
     music: 'fight',
     enter(ctx) {
-      ctx.spawnJumpers(null, layCourier(ctx.field, arena).points[0], AMBUSHERS, AMBUSH_EASED[arena] ?? AMBUSH_SKILL, AMBUSH_NAMES, AMBUSH_HOLD, true);
+      ctx.spawnJumpers(null, layCourier(ctx.field, arena).points[0], bandits, skill, AMBUSH_NAMES, AMBUSH_HOLD, true);
       ctx.me.heat = 0;
       ctx.me.overheated = false;
     },
-    done: (ctx) => ctx.jumpersDown >= AMBUSHERS,
+    done: (ctx) => ctx.jumpersDown >= bandits,
     leave: (ctx) => ctx.removeJumpers(),
     waypoint: () => null,
-    mark: (ctx) => t('Bandits {n}/{total}', { n: AMBUSHERS - ctx.jumpersDown, total: AMBUSHERS }),
+    mark: (ctx) => t('Bandits {n}/{total}', { n: bandits - ctx.jumpersDown, total: bandits }),
   };
 }
 
@@ -2186,7 +2203,27 @@ const WANTED: readonly (readonly string[])[] = [
 const HAZE_PLACES: readonly ArenaId[] = ['titan'];
 /**
  * The faces flown weaker than their tier at a place, as measured against a Host of middling skill
- * (see src/test/jobsuite): the target's and its escorts' skill, by tier (null: the tier's own).
+ * with the hull it has when the bounty comes up (see src/test/jobsuite): the target's and its
+ * escorts' skill and, where given, how many escorts fly with it, by tier (null: the tier's own).
+ * A face with two escorts or more is a coin thrown for that Host in the first chapters, with one
+ * it wins mostly; their skill counts far less than their number. A third tier stays the hardest
+ * of its place: its face flies with the hook and the nanobots.
+ * Rheasilvia and Occator, flown with the mining cutter (400 m): at the tiers' own 0 of 3 seeds won
+ * (Occator's first 1 of 4); the face of 0.1 to 0.35 with one escort of 0 to 0.2, 2 of 5 or 0 of
+ * 3; the face alone, of 0.2, 0.3 and 0.4, 4 of 4 each.
+ * Phobos's second and third (0.15 and 0.2, escorts of 0.1 and 0.15): at the tiers' own 0 of 3 and
+ * 2 of 5, with two and three escorts 4 of 5 and 3 of 7 (with two 2 of 6), the third with one 4 of 6.
+ * Callisto's second and third (0.35 and 0.4, escorts of 0.2 and 0.25): at the tiers' own 3 of 9
+ * and 5 of 11; with their escorts 1 of 4 and 2 of 5; with one escort 3 of 3 (4 of 6 on seven) and
+ * 4 of 6. Europa's second and third (0.4 and 0.45, one escort of 0.15 and 0.2): at the tiers' own
+ * 3 of 9 and 0 of 3; as eased 4 of 4 and 4 of 5. Io's second (0.45, one escort of 0.3): at the
+ * tier's own 3 of 7, as eased 4 of 7; its third (0.45 alone, with the hook): at the tier's own
+ * 0 of 3, with two escorts of 0.3 1 of 4, with one 4 of 7 and 2 of 5, with one of 0.2 1 of 5,
+ * alone 4 of 5. Titan's second and third (0.45, escorts of 0.3, one fewer in the haze): at the
+ * tiers' own 3 of 7 and 0 of 3; as eased 3 of 4 and 4 of 4. Iapetus's second (0.45, one escort of
+ * 0.3): at the tier's own 1 of 4, as eased 4 of 4. The Tug Yards' and Iapetus's third (0.45,
+ * escorts of 0.3, at Iapetus two of them): at the tier's own 2 of 5 and 1 of 4; as eased 4 of 4
+ * and 4 of 5. The Lantern's third with three escorts of 0.35: 5 of 6, then 2 of 5; with two 4 of 4.
  * The first faces at Phobos (Corporal Nobody), Callisto (Mother Static), Europa (Blue Fenn) and Io
  * (Sulfur Pike) with their escorts: at the tier's own a Host of middling skill won 1 of 4 seeds at
  * Europa, none of 3 at Io and 2 of 7 at Callisto; Phobos at 0.2 and 0.2 4 of 9, at 0.2 and 0.1 3 of
@@ -2194,10 +2231,23 @@ const HAZE_PLACES: readonly ArenaId[] = ['titan'];
  * The third face at the Lantern (Glow), in a field with nothing to hide behind: at the tier's own
  * 1 of 4 seeds won (1 of 6 on more), at 0.45 and 0.35 5 of 6.
  */
-const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: number } | null)[]>> = { phobos: [{ target: 0.1, skill: 0.1 }], callisto: [{ target: 0.3, skill: 0.2 }], europa: [{ target: 0.35, skill: 0.2 }], io: [{ target: 0.4, skill: 0.35 }], lantern: [null, null, { target: 0.45, skill: 0.35 }] };
+const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: number; escorts?: number } | null)[]>> = {
+  rheasilvia: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.4, skill: 0, escorts: 0 }],
+  occator: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.4, skill: 0, escorts: 0 }],
+  phobos: [{ target: 0.1, skill: 0.1 }, { target: 0.15, skill: 0.1 }, { target: 0.2, skill: 0.15, escorts: 1 }],
+  callisto: [{ target: 0.3, skill: 0.2 }, { target: 0.35, skill: 0.2, escorts: 1 }, { target: 0.4, skill: 0.25, escorts: 1 }],
+  europa: [{ target: 0.35, skill: 0.2 }, { target: 0.4, skill: 0.15, escorts: 1 }, { target: 0.45, skill: 0.2, escorts: 1 }],
+  io: [{ target: 0.4, skill: 0.35 }, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 0 }],
+  ganymede: [null, null, { target: 0.45, skill: 0.3 }],
+  titan: [null, { target: 0.45, skill: 0.3 }, { target: 0.45, skill: 0.3 }],
+  iapetus: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 2 }],
+  lantern: [null, null, { target: 0.45, skill: 0.35, escorts: 2 }],
+};
+/** How many escorts fly with the face of a tier (0, 1, 2) at a place. */
+const escortsOf = (arena: ArenaId, tier: number) => (FACES_EASED[arena]?.[tier]?.escorts ?? BOUNTY_TIERS[tier].escorts) - (HAZE_PLACES.includes(arena) ? 1 : 0);
 function wanted(arena: ArenaId, name: string, tier: number): Drill {
   const { target, skill } = FACES_EASED[arena]?.[tier] ?? BOUNTY_TIERS[tier];
-  const escorts = BOUNTY_TIERS[tier].escorts - (HAZE_PLACES.includes(arena) ? 1 : 0);
+  const escorts = escortsOf(arena, tier);
   // the field they guard is laid where the place's field lies, as the attempt begins
   const field = new THREE.Vector3();
   const drill = bounty(CAMPAIGN.wanted, arena, field, [name, ...AMBUSH_NAMES, 'Wick', 'Burr'].slice(0, 1 + escorts), [target, skill]);
@@ -2226,6 +2276,8 @@ const bounties: Mission[] = COURIER_PLACES.flatMap(([arena, after], p) =>
 );
 /** The face wanted by a bounty (see WANTED), for the job board's poster. */
 export const wantedName = (mission: Mission) => (mission.bounty ? WANTED[COURIER_PLACES.findIndex(([place]) => place === mission.bounty!.place)][mission.bounty.tier - 1] : '');
+/** Whether the face wanted by a bounty flies with escorts, for the poster's "and friends". */
+export const wantedFriends = (mission: Mission) => !!mission.bounty && escortsOf(mission.bounty.place, mission.bounty.tier - 1) > 0;
 
 /**
  * The smuggling runs under Rask's counter (docs/campaign/STORY.md, "Under the counter"): at each
