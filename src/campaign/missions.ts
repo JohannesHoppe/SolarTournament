@@ -35,7 +35,7 @@ import type { AsteroidField } from '../world/asteroids';
 import { BAY_MOUTH, GROUND, HOPPER, PAD, PAD_RADIUS, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
 import { cos, exp, hypot, sin } from '../detmath';
 import { type Campaign, type MissionId, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
-import type { Ship } from '../ship/ship';
+import { SILENT_RANGE, type Ship } from '../ship/ship';
 import { Randomizer, textSeed } from '../random';
 import { pitWave } from './gullet';
 import type { SceneName } from './scenes';
@@ -2231,8 +2231,9 @@ export const wantedName = (mission: Mission) => (mission.bounty ? WANTED[COURIER
  * course's last beacon, the drop. Two of the Ministry's patrol cutters circle beside the straight
  * lane to it (SMUGGLE_PATROLS, SMUGGLE_ASIDE off the lane, SMUGGLE_CIRCLE round), so that a ship
  * coasting along the lane passes them farther than SILENT_RANGE (1 km) and nearer than
- * SMUGGLE_SIGHT: silent, it slips by; hot (its drive burning, or fired within SILENT_AFTER), a
- * patrol within SMUGGLE_SIGHT sees it and the attempt starts over, from the lane's start. Held at the drop within
+ * SMUGGLE_SIGHT: silent, it slips by, though a patrol within SILENT_RANGE sees it all the same;
+ * hot (its drive burning, or fired within SILENT_AFTER), a patrol within SMUGGLE_SIGHT sees it.
+ * Seen, the attempt starts over, from the lane's start. Held at the drop within
  * SMUGGLE_REACH, slower than SMUGGLE_REST for SMUGGLE_HOLD seconds, the cargo is handed over;
  * SMUGGLE_SECONDS for all of it.
  */
@@ -2296,8 +2297,9 @@ function smuggling(arena: ArenaId): Drill {
     done(ctx, a) {
       patrolsAt(lane!.patrols, a.seconds, cutters);
       ctx.flock(cutters, PATROL_NAMES, patrolVelocity);
-      const hot = !ctx.me.silent(ctx.now);
-      if (hot && cutters.some((cutter) => cutter.distanceTo(ctx.me.flight.position) < SMUGGLE_SIGHT)) a.warned = true;
+      // a hot ship is seen within SMUGGLE_SIGHT, a silent one too within SILENT_RANGE (see Ship.detectable)
+      const sight = ctx.me.silent(ctx.now) ? SILENT_RANGE : SMUGGLE_SIGHT;
+      if (cutters.some((cutter) => cutter.distanceTo(ctx.me.flight.position) < sight)) a.warned = true;
       a.held = ctx.me.flight.position.distanceTo(lane!.drop) <= SMUGGLE_REACH && ctx.me.flight.velocity.length() < SMUGGLE_REST ? a.held + ctx.dt : 0;
       return a.held >= SMUGGLE_HOLD;
     },

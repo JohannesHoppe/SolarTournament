@@ -165,6 +165,27 @@ describe('standing and the side jobs under the counter', () => {
       expect(SMUGGLE_ASIDE - SMUGGLE_CIRCLE).toBeGreaterThan(SILENT_RANGE);
     }
   });
+
+  it('has a patrol see a silent ship within 1 km, as every sensor does, and miss it farther off', () => {
+    const arena = COURIER_PLACES[0][0];
+    const field = testField(DETAIL);
+    field.generate(arenaById(arena)!.layout);
+    const drill = mission(`smuggle:${arena}`).drills.find((d) => d.arena === arena && d.done)!;
+    const position = new THREE.Vector3();
+    const ctx = { me: { flight: { position, velocity: new THREE.Vector3(), angularVelocity: new THREE.Vector3() }, silent: () => true }, field, now: 0, dt: 0.1, flock: () => {} } as never;
+    const markers = { zone: () => {} } as never;
+    const seenAt = (distance: number) => {
+      const a = { seconds: 0, held: 0, warned: false } as { seconds: number; held: number; warned: boolean };
+      drill.enter!(ctx, a as never, markers);
+      const cutters = smuggleLane(field, arena).patrols.map(() => new THREE.Vector3());
+      patrolsAt(smuggleLane(field, arena).patrols, 0, cutters);
+      position.copy(cutters[0]).add(new THREE.Vector3(distance, 0, 0));
+      drill.done(ctx, a as never, markers);
+      return a.warned;
+    };
+    expect(seenAt(SILENT_RANGE / 2)).toBe(true);
+    expect(seenAt(SILENT_RANGE * 2)).toBe(false);
+  });
 });
 
 describe('a master’s run', () => {
