@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { AGAIN_SHARE, BLACK_PRINT_PRICE, BOND, BOND_MAX, buySalvage, campaignFrom, complete, counterOf, flownAgain, freshCampaign, hullOf, master, MEDAL_SHARE, MISSIONS, PRINT_PRICE, printClone, sideTrips, YARD_CUT, placeBet, settleBet, buyRumor, pitNight, nextMission } from './campaign';
 import { BET_ODDS, PIT_PURSE, pitWave, RUMOR_PRICE, RUMORS } from './gullet';
-import { FLINCH, BURN, scar, SCAR_TIERS, scarOf, scarTier, stoneSeconds, STONE_SECONDS } from './scars';
+import { BLAST, FLINCH, BURN, scar, scarNumbers, SCAR_TIERS, scarOf, scarTier, stoneSeconds, STONE_SECONDS, UNDERTOW } from './scars';
 import { fitSalvage, SALVAGE, salvageOffer, SALVAGE_OFFER } from './salvage';
 import { KIN, PLACE_PEOPLE, STANDING_FIRST, STANDING_TIERS, standingTier } from './standing';
 import { BOUNTY_TIERS, COURIER_PLACES, patrolsAt, SMUGGLE_ASIDE, SMUGGLE_CIRCLE, SMUGGLE_SIGHT, smuggleLane, wantedName } from './missions';
@@ -37,6 +37,25 @@ describe('scars', () => {
     expect(stoneSeconds(campaign.scars)).toBeCloseTo(2 * STONE_SECONDS);
     expect(campaignFrom(JSON.stringify(campaign)).scars).toEqual(campaign.scars);
     expect(campaignFrom(JSON.stringify({ scars: { stone: -3, flinch: 'many', burn: 4.7 } })).scars).toEqual({ stone: 0, flinch: 0, burn: 4, blast: 0, undertow: 0 });
+  });
+
+  it('count every way a clone dies towards the scar it teaches', () => {
+    for (const cause of ['rock', 'wreck', 'ram', 'knockout']) expect(scarOf(cause, undefined), cause).toBe('stone');
+    for (const cause of ['air', 'flare', 'plume', 'exhaust']) expect(scarOf(cause, undefined), cause).toBe('burn');
+    for (const cause of ['blast', 'nova', 'self', 'shower', 'comet', 'battery']) expect(scarOf(cause, undefined), cause).toBe('blast');
+    // killed by nothing in particular: what struck it, if it teaches anything
+    expect(scarOf(null, undefined)).toBeNull();
+    expect(scarOf(null, 'ram')).toBeNull();
+    expect(scar(freshCampaign().scars, null)).toBeNull();
+  });
+
+  it('name what a scar does at its tier in seconds or percent', () => {
+    expect(scarNumbers('stone', 2)).toEqual({ seconds: 2 * STONE_SECONDS, percent: 0 });
+    expect(scarNumbers('flinch', 3).percent).toBe(Math.round(3 * FLINCH * 100));
+    expect(scarNumbers('burn', 1).percent).toBe(Math.round(BURN * 100));
+    expect(scarNumbers('blast', 2).percent).toBe(Math.round(2 * BLAST * 100));
+    expect(scarNumbers('undertow', 3).percent).toBe(Math.round(3 * UNDERTOW * 100));
+    expect(scarNumbers('undertow', 0).percent).toBe(0);
   });
 });
 

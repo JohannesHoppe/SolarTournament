@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, fieldState, MAX_FAMILY, MAX_ROOTS, MAX_ROUND_FIELD, flagsState, fleetState, ids, shipState, shovedState, wreckStates } from './validate';
+import { cleanName, fieldState, fieldSync, MAX_FAMILY, MAX_ROOTS, MAX_ROUND_FIELD, flagsState, fleetState, headTimes, ids, probeStates, shipState, shovedState, wreckStates } from './validate';
+import { SYNC_SLICES } from '../world/fieldsync';
+import { KINDS } from '../game/items';
 import { KNOCKED, RAMMED } from '../world/asteroids';
 import { TINTS } from '../ship/tints';
 import { MAX_LOOKS } from '../game/hangar';
@@ -143,6 +145,92 @@ describe('messages from other browsers', () => {
     expect(shovedState({ ...shoved, c: KNOCKED })?.c).toBe(KNOCKED);
     expect(fieldState({ k: 'rings', t: 41, a: [{ id: '12.0', hp: 5, b: 0 }], x: [], m: [shoved] })?.m).toEqual([shoved]);
     for (const broken of [{ c: -3 }, { c: 0.5 }, { id: 'a b' }, { q: [0, 0, 0, 0] }, { v: [1, 2] }, { s: [0, 1, 0, 1e9] }, { b: -1 }]) expect(shovedState({ ...shoved, ...broken })).toBeNull();
+  });
+
+  it('drop anything that is no record where a record belongs', () => {
+    for (const x of [null, 'ship', 7, [ship], undefined]) {
+      expect(shipState(x)).toBeNull();
+      expect(shovedState(x)).toBeNull();
+      expect(fieldState(x)).toBeNull();
+      expect(fieldSync(x)).toBeNull();
+      expect(fleetState(x)).toBeNull();
+      expect(flagsState(x)).toBeNull();
+    }
+    expect(fieldState({ k: 'belt', t: 3, a: ['0'], x: [] })).toBeNull();
+    expect(fieldState({ k: 'belt', t: 3, a: [], x: [7] })).toBeNull();
+    expect(wreckStates(['a.1.0'])).toBeNull();
+  });
+
+  it('drop a ship whose name is nothing visible, whose life is no yes or no, or that vents in any way but one', () => {
+    expect(shipState({ ...ship, ...slow, n: '​\u0007' })).toBeNull();
+    expect(shipState({ ...ship, a: 1 })).toBeNull();
+    expect(shipState({ ...ship, ve: 1 })?.ve).toBe(1);
+    for (const ve of [0, 2, true, null]) expect(shipState({ ...ship, ve })).toBeNull();
+  });
+
+  it("take the probes in flight, a sealed probe's luck as a 32-bit hash, and drop the rest", () => {
+    const probe = { i: 'probe.1', k: KINDS[0], p: [1, 2, 3], v: [0, 0, 0], u: 12 };
+    expect(probeStates([probe])).toEqual([probe]);
+    expect(probeStates([{ ...probe, x: 0xffffffff }])).toEqual([{ ...probe, x: 0xffffffff }]);
+    for (const x of [-1, 0x100000000, 1.5, 'lucky']) expect(probeStates([{ ...probe, x }])).toBeNull();
+    for (const broken of [{ k: 'cake' }, { u: 201 }, { i: '' }]) expect(probeStates([{ ...probe, ...broken }])).toBeNull();
+    expect(probeStates(['probe.1'])).toBeNull();
+    expect(probeStates(Array.from({ length: 65 }, () => probe))).toBeNull();
+  });
+
+  it('drop a snapshot whose moved pieces are broken, or whose dust names a piece that never broke', () => {
+    const field = { k: 'rings', t: 41, a: [], x: [{ id: '12.0', b: 30 }] };
+    expect(fieldState({ ...field, d: ['12.0'] })?.d).toEqual(['12.0']);
+    expect(fieldState({ ...field, d: ['12.1'] })).toBeNull();
+    expect(fieldState({ ...field, d: 'all' })).toBeNull();
+    expect(fieldState({ ...field, m: [{ id: '12.0' }] })).toBeNull();
+  });
+
+  it("take a slice of the lead's field, each family of its own pieces only, and drop anything else", () => {
+    const motion = { id: '12.0', b: 40.5, p: [1, 2, 3], v: [100, 0, -50], q: [0, 0, 0, 1], s: [0, 1, 0, 0.1], c: KNOCKED };
+    const family = { r: '12', x: [['12.0', 30]], d: ['12.0'], a: [['12.1', 3], ['12.2', 4, 35.5]], m: [motion] };
+    const slice = { t: 50, i: SYNC_SLICES - 1, f: [family] };
+    expect(fieldSync(slice)).toEqual(slice);
+    expect(fieldSync({ ...slice, f: [] })).toEqual({ ...slice, f: [] });
+    for (const broken of [
+      { i: SYNC_SLICES },
+      { i: 0.5 },
+      { t: -1 },
+      { f: 'families' },
+      { f: Array.from({ length: 65 }, () => family) },
+      { f: ['12'] },
+      // a family named by a piece, not by its root
+      { f: [{ ...family, r: '12.0' }] },
+      // a piece of another family among its breaks, hits or motions
+      { f: [{ ...family, x: [['13.0', 30]] }] },
+      { f: [{ ...family, a: [['13.1', 3]] }] },
+      { f: [{ ...family, m: [{ ...motion, id: '13.0' }] }] },
+      // a break carries no time of a last hit, an entry no more than its parts
+      { f: [{ ...family, x: [['12.0', 30, 31]] }] },
+      { f: [{ ...family, a: [['12.1', 3, 35, 36]] }] },
+      { f: [{ ...family, a: [['12.1']] }] },
+      { f: [{ ...family, a: ['12.1'] }] },
+      { f: [{ ...family, a: [['12.1', 1001]] }] },
+      { f: [{ ...family, a: [['12.1', 3, -1]] }] },
+      // dust of a piece that did not break, or no list of it
+      { f: [{ ...family, d: ['12.1'] }] },
+      { f: [{ ...family, d: undefined }] },
+      { f: [{ ...family, m: undefined }] },
+    ])
+      expect(fieldSync({ ...slice, ...broken })).toBeNull();
+  });
+
+  it("take the field times the round's comets broke up, null for one still whole, and drop anything else", () => {
+    expect(headTimes([])).toEqual([]);
+    expect(headTimes([null, 12.5, 0])).toEqual([null, 12.5, 0]);
+    for (const broken of [[-1], ['soon'], [undefined], [Infinity], Array.from({ length: 9 }, () => null), 'none', null, { 0: 1 }]) expect(headTimes(broken)).toBeNull();
+  });
+
+  it('drop the sides of Capture the Flag without both cores in tow told, or with an event of another shape', () => {
+    const flags = { t: [['p:abc'], ['b:abc:1']], c: [0, 0], f: [null, null], w: [null, null], e: [] };
+    expect(flagsState(flags)).toEqual(flags);
+    for (const broken of [{ w: undefined }, { w: [null] }, { e: [[4, 2, 'p:abc']] }, { e: ['capture'] }, { e: [[4, 2, 'p:x y', 1]] }, { f: [null] }, { f: [7, null] }])
+      expect(flagsState({ ...flags, ...broken })).toBeNull();
   });
 
   it('clean callsigns of control and invisible format characters', () => {

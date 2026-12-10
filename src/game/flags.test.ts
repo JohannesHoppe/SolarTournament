@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ARENAS } from '../world/arenas';
 import { testField } from '../test/field';
-import { ADRIFT_SECONDS, BASE_RADIUS, CORE_BRAKE, Flags, type Flier } from './flags';
+import { ADRIFT_SECONDS, BASE_RADIUS, CAPTURES_TO_WIN, CORE_BRAKE, Flags, type Flier } from './flags';
 import { HOOK_RANGE } from './hook';
 import { MASS } from '../world/bodies';
 
@@ -427,5 +427,71 @@ describe('capture the flag', () => {
     other.follow(JSON.parse(JSON.stringify(lead.toState())), now);
     expect(other.captures).toEqual([1, 0]);
     expect(other.takeEvents().map((e) => e.kind)).toEqual(['capture']);
+  });
+
+  it('names the side ahead in captures, none while they are level, and ends the round at the third', () => {
+    const { f } = match();
+    expect(f.leading).toBe(-1);
+    expect(f.won).toBe(false);
+    const told = (captures: [number, number]) => f.follow({ ...f.toState(), c: captures }, 0);
+    told([1, 0]);
+    expect(f.leading).toBe(0);
+    told([1, 2]);
+    expect(f.leading).toBe(1);
+    expect(f.won).toBe(false);
+    told([CAPTURES_TO_WIN, CAPTURES_TO_WIN - 1]);
+    expect(f.won).toBe(true);
+    told([2, CAPTURES_TO_WIN]);
+    expect(f.won).toBe(true);
+  });
+
+  it('brings a carrier home through the middle of its ring and on, from afar, from beside it and in it', () => {
+    const { f, orange } = match();
+    const out = new THREE.Vector3();
+    const facing = f.facings[0];
+    const side = new THREE.Vector3().crossVectors(facing, new THREE.Vector3(0, 1, 0)).normalize();
+    // lined up on the field's side, far off: through it to the far side
+    orange.flight.position.copy(f.bases[0]).addScaledVector(facing, -20000);
+    f.homeRun(0, orange, out);
+    expect(along(f, 0, out)).toBeGreaterThan(0);
+    expect(out.clone().sub(f.bases[0]).addScaledVector(facing, -along(f, 0, out)).length()).toBeCloseTo(0, 3);
+    // beside the ring, close: first round to the front of it on its own side
+    orange.flight.position.copy(f.bases[0]).addScaledVector(facing, -2000).addScaledVector(side, BASE_RADIUS * 2);
+    f.homeRun(0, orange, out);
+    expect(along(f, 0, out)).toBeLessThan(0);
+    // beside it on the far side: round to the far side's front
+    orange.flight.position.copy(f.bases[0]).addScaledVector(facing, 2000).addScaledVector(side, BASE_RADIUS * 2);
+    f.homeRun(0, orange, out);
+    expect(along(f, 0, out)).toBeGreaterThan(0);
+    // in the opening: on the way it flies, either way
+    orange.flight.position.copy(f.bases[0]);
+    orange.flight.velocity.copy(facing).multiplyScalar(-1000);
+    f.homeRun(0, orange, out);
+    expect(along(f, 0, out)).toBeLessThan(0);
+    orange.flight.velocity.copy(facing).multiplyScalar(1000);
+    f.homeRun(0, orange, out);
+    expect(along(f, 0, out)).toBeGreaterThan(0);
+  });
+
+  it('sends a core adrift a comet runs down home, its spare waiting there, and leaves a core at home or in tow alone', () => {
+    const { f, orange, ships } = stolen();
+    // blue's core in tow, orange's at home: the comet passes over both
+    f.takeEvents();
+    f.runDown(f.cores[1].position.clone(), 5000);
+    f.runDown(f.bases[0].clone(), 5000);
+    expect(f.cores[1].carrier).toBe('o');
+    expect(f.takeEvents()).toEqual([]);
+    // dropped: adrift, then run down
+    orange.alive = false;
+    f.lead(ships, 2);
+    expect(f.cores[1].home).toBe(false);
+    f.takeEvents();
+    const adrift = f.cores[1].position.clone();
+    f.runDown(adrift.clone().add(new THREE.Vector3(0, 6000, 0)), 1000);
+    expect(f.cores[1].home).toBe(false);
+    f.runDown(adrift, 1000);
+    expect(f.cores[1].home).toBe(true);
+    expect(f.cores[1].position).toEqual(f.bases[1]);
+    expect(f.takeEvents().map((e) => [e.kind, e.team])).toEqual([['return', 1]]);
   });
 });

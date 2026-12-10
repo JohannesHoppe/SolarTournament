@@ -48,6 +48,13 @@ export function brightness(x: number, z: number): number {
   return smooth((bands.fractal(x / 120000, 0.3, z / 120000, 2) - BRIGHT) / 0.15 + 0.5);
 }
 
+/** Where (x, z) lies across the grooves and along them, in grooves (a trough at every whole number across) and in units; into `out` (across, along). */
+export function grooveAt(x: number, z: number, out: { across: number; along: number }) {
+  out.across = (x * cos(GROOVE_TURN) + z * sin(GROOVE_TURN)) / GROOVE_SPACING;
+  out.along = z * cos(GROOVE_TURN) - x * sin(GROOVE_TURN);
+  return out;
+}
+
 /** Ganymede's ground (units, its height) over (x, z): the grooves in the bright bands, the dark terrain's swells, hummocks over all of it, and the moon's curve. */
 export function surfaceHeight(x: number, z: number): number {
   const bright = brightness(x, z);

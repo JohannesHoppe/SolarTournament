@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hazeUniforms } from '../view/haze';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, sin } from '../detmath';
 import { rotateY, rotateZ } from '../detthree';
@@ -168,6 +169,7 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, plati
   if (plating) material.defines = { ...material.defines, PLATING: '' };
   frostedPlating.set(material, plating);
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     Object.assign(shader.uniforms, frostUniforms, { frostHome: home });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform mat4 frostHome;\nvarying vec3 vFrostNormal;\nvarying vec3 vFrostAt;')
@@ -238,6 +240,7 @@ export function paint(lettering: Lettering, seed: number, x: number, y: number, 
     polygonOffsetUnits: -4,
   });
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>

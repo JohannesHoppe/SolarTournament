@@ -22,6 +22,15 @@ export default defineConfig({
         'src/test/**',
         // the comet drawn with WebGL (meshes, shaders, sprites, buffers laid out for the GPU), which Node cannot run; its logic lives in game/comet, tested
         'src/game/cometview.ts',
+        // a worker's entry: it only hands a Worker's messages to the job it runs (runJob, bakeSkyPart,
+        // the relief bakes), which the tests run themselves; Node has no worker scope to post from
+        'src/world/fracture.worker.ts',
+        'src/world/milkyway.worker.ts',
+        'src/world/relief.worker.ts',
+        // the sponsor break's screen and the satire ad's card in the page's DOM, which Node has not;
+        // what they show (the waits, the sponsors, their texts) is in game/sponsors and game/satire-ads, tested
+        'src/game/sponsorbreak.ts',
+        'src/game/satire-show.ts',
       ],
       reporter: ['text-summary', 'json-summary'],
       reportsDirectory: 'test-results/coverage',

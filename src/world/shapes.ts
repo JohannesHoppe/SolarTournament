@@ -178,7 +178,7 @@ function revolve(profile: readonly (readonly [number, number])[], segments: numb
  * face, square, the white sheet on its bottom face, the gray frame on its edges (a white edge
  * beside the dark cells would flicker afar, in a stack layer upon layer).
  */
-function wingUv(box: THREE.BoxGeometry, width: number): THREE.BoxGeometry {
+export function wingUv(box: THREE.BoxGeometry, width: number): THREE.BoxGeometry {
   const position = box.attributes.position;
   const normal = box.attributes.normal;
   const uv = box.attributes.uv;

@@ -487,6 +487,62 @@ describe("the President's fleet", () => {
     other.follow(JSON.parse(JSON.stringify(lead.toState())));
     expect(other.goesUp()).toEqual(lead.goesUp());
   });
+
+  it('points a bot at the nearest battery while one stands, then at the nearest drive or the opened reactor, and at none once all are broken', () => {
+    const fleet = battleship();
+    const batteries = zonesOf(fleet, 'battery');
+    const drives = zonesOf(fleet, 'drive');
+    const reactor = zonesOf(fleet, 'reactor')[0];
+    const nearest = (from: THREE.Vector3, zones: number[]) => zones.reduce((best, zone) => (fleet.zoneAt(zone).distanceTo(from) < fleet.zoneAt(best).distanceTo(from) ? zone : best));
+    // from right over a drive: still a battery while one stands
+    const overDrive = fleet.zoneAt(drives[0]).add(new THREE.Vector3(0, 2000, 0));
+    expect(batteries).toContain(fleet.nearestZone(overDrive));
+    expect(fleet.nearestZone(overDrive)).toBe(nearest(overDrive, batteries));
+    // only the parts a bot accepts (one keeping to the shade)
+    const far = batteries.reduce((best, zone) => (fleet.zoneAt(zone).distanceTo(overDrive) > fleet.zoneAt(best).distanceTo(overDrive) ? zone : best));
+    expect(fleet.nearestZone(overDrive, (zone) => zone === far)).toBe(far);
+    expect(fleet.nearestZone(overDrive, () => false)).toBe(-1);
+    // the batteries gone: the drive beneath, or the reactor, whichever is nearer
+    breakAll(fleet, batteries);
+    expect(fleet.nearestZone(overDrive)).toBe(nearest(overDrive, [...drives, reactor]));
+    expect(fleet.nearestZone(fleet.zoneAt(reactor))).toBe(reactor);
+    breakAll(fleet, drives);
+    expect(fleet.nearestZone(overDrive)).toBe(reactor);
+    breakAll(fleet, [reactor]);
+    expect(fleet.nearestZone(overDrive)).toBe(-1);
+  });
+
+  it("lets another browser's battleship take the lead's at once the first time, then glide to it, moving on meanwhile", () => {
+    const lead = battleship();
+    const other = battleship();
+    // nothing heard yet: it stays where it is
+    other.glide(1);
+    expect(other.position.toArray()).toEqual([0, 0, 0]);
+    lead.position.set(1000, 0, 0);
+    other.follow(JSON.parse(JSON.stringify(lead.toState())));
+    expect(other.position.toArray()).toEqual([1000, 0, 0]);
+    // the lead moved on: the other eases over, never overshooting, and arrives
+    lead.position.set(3000, 0, 0);
+    other.follow(JSON.parse(JSON.stringify(lead.toState())));
+    expect(other.position.x).toBe(1000);
+    other.glide(0.1);
+    expect(other.position.x).toBeGreaterThan(1000);
+    expect(other.position.x).toBeLessThan(3000);
+    for (let k = 0; k < 60; k++) other.glide(0.1);
+    expect(other.position.x).toBeCloseTo(3000, 3);
+  });
+
+  it('pushes a ship out of the bared reactor once its dome is open', () => {
+    const fleet = battleship();
+    const reactor = zonesOf(fleet, 'reactor')[0];
+    const core = fleet.zoneAt(reactor);
+    const normal = new THREE.Vector3();
+    breakAll(fleet, zonesOf(fleet, 'battery'));
+    const at = core.clone();
+    expect(fleet.push(at, SHIP_RADIUS, normal)).not.toBeNull();
+    expect(at.distanceTo(core)).toBeGreaterThan(SHIP_RADIUS);
+    expect(normal.length()).toBeCloseTo(1, 6);
+  });
 });
 
 describe("the battleship and the field's rock", () => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hazeUniforms } from './haze';
 import { Randomizer } from '../random';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -366,7 +367,10 @@ export function frostShader(shader: { vertexShader: string; fragmentShader: stri
 /** The material of one part of a figure: its texture `map` (cut out by its alpha where `cut`), the frost over it. */
 export function frostMaterial(map: THREE.Texture | null, cut: boolean): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.75, metalness: 0, alphaTest: cut ? 0.5 : 0, side: cut ? THREE.DoubleSide : THREE.FrontSide });
-  material.onBeforeCompile = frostShader;
+  material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
+    frostShader(shader);
+  };
   material.customProgramCacheKey = () => `frozen-dead-${cut}`;
   return material;
 }

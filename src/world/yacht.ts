@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sin, pow } from '../detmath';
 import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
 import type { HullBox } from './boxes';
-import { armorSurface, ARMOR_TILE, lacquer, shine, signTexture } from '../view/surfaces';
+import { armorSurface, ARMOR_TILE, GOLD_TILE, lacquer, polishedGold, shine, signTexture, tiledUv } from '../view/surfaces';
 
 /**
  * The Victory Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
@@ -31,14 +31,13 @@ let built: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 /**
  * Victory Cola's finish, on its yacht and its city over Venus (see world/highball): lacquer in a
  * color over polished plates of seed `plates` (see armorSurface), with no rivet or scratch on
- * them, and polished gold.
+ * them, and the elite's polished gold, engraved (see polishedGold; its parts take it at GOLD_TILE).
  */
 export function brandFinish(plates: number): { paint: (color: number) => THREE.MeshPhysicalMaterial; gold: THREE.MeshPhysicalMaterial } {
   const plating = armorSurface(plates);
   const paint = (color: number) =>
     lacquer(new THREE.MeshPhysicalMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness: 0.8, metalness: 0.5, normalMap: plating.normal, envMap: shine(), envMapIntensity: 1.4, clearcoat: 1, clearcoatRoughness: 0.06 }));
-  const gold = lacquer(new THREE.MeshPhysicalMaterial({ color: GOLD, metalness: 1, roughness: 0.3, envMap: shine(), envMapIntensity: 2.6, clearcoat: 0.5, clearcoatRoughness: 0.2 }));
-  return { paint, gold };
+  return { paint, gold: polishedGold(GOLD, 0.3) };
 }
 
 /** The yacht's model and its boxes, built at its first use (a drill takes the model and poses it). */
@@ -63,14 +62,15 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const waist = 0.15 * YACHT_HALF;
   const band = rotateZ(new THREE.CylinderGeometry(YACHT_RADIUS * 1.01, YACHT_RADIUS * 1.01, 260, 48, 1, true), Math.PI / 2).translate(waist, 0, 0);
   root.add(new THREE.Mesh(band, paint(WHITE)));
-  const ring = rotateZ(new THREE.TorusGeometry(YACHT_RADIUS * 1.02, 10, 8, 48), Math.PI / 2);
+  const ring = rotateZ(tiledUv(new THREE.TorusGeometry(YACHT_RADIUS * 1.02, 10, 8, 48), 2 * Math.PI * YACHT_RADIUS * 1.02, 2 * Math.PI * 10, GOLD_TILE), Math.PI / 2);
   rotateY(ring, Math.PI / 2).translate(waist + 140, 0, 0);
   root.add(new THREE.Mesh(ring, gold));
 
   // the lounge on its back: a long dome of warm glass behind the bow, framed in gold
   const lounge = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(420, 70, 110).translate(-0.35 * YACHT_HALF, YACHT_RADIUS * 0.82, 0);
   root.add(new THREE.Mesh(lounge, glass));
-  const rim = rotateX(new THREE.TorusGeometry(1, 0.06, 6, 48), Math.PI / 2).scale(425, 200, 115).translate(-0.35 * YACHT_HALF, YACHT_RADIUS * 0.82, 0);
+  // its gold along the rim (about the round of the 425 by 115 oval) and round its tube
+  const rim = rotateX(tiledUv(new THREE.TorusGeometry(1, 0.06, 6, 48), Math.PI * (425 + 115), 2 * Math.PI * 0.06 * 200, GOLD_TILE), Math.PI / 2).scale(425, 200, 115).translate(-0.35 * YACHT_HALF, YACHT_RADIUS * 0.82, 0);
   root.add(new THREE.Mesh(rim, gold));
 
   // two fins swept back from the waist, white, edged in gold
@@ -90,7 +90,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const bellAt = (side: number) => new THREE.Vector3(YACHT_HALF + 40, 0, side * 80);
   for (const side of [-1, 1]) {
     const at = bellAt(side);
-    const bell = rotateZ(new THREE.CylinderGeometry(50, 85, 160, 16, 1, true), Math.PI / 2).translate(at.x, at.y, at.z);
+    const bell = rotateZ(tiledUv(new THREE.CylinderGeometry(50, 85, 160, 16, 1, true), Math.PI * (50 + 85), 160, GOLD_TILE), Math.PI / 2).translate(at.x, at.y, at.z);
     root.add(new THREE.Mesh(bell, gold));
     const throat = rotateY(new THREE.CircleGeometry(70, 16), Math.PI / 2).translate(at.x + 60, at.y, at.z);
     root.add(new THREE.Mesh(throat, glow));

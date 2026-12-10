@@ -1,6 +1,6 @@
 import { msg, t } from '../i18n/i18n';
 import type { Command, Device } from './input';
-import { keyboardLayout, keySpan, nameKeys, type KeyLayout } from './keys';
+import { djSpan, keyboardLayout, keySpan, nameKeys, type KeyLayout } from './keys';
 
 /**
  * The controls sheet (F1, the pause menu's Controls): the controls of each device, a key or
@@ -27,9 +27,9 @@ export const SHEET: Record<Device, readonly (readonly [string, string])[]> = {
     [msg('<span data-key="KeyB">B</span> (hold)'), msg('Self-destruct: takes every rival close by along')],
     [msg('<span data-key="KeyK">K</span> (hold)'), msg("Mining charge: set on a rock close by, then get clear (the campaign's mining jobs)")],
     [keySpan('KeyC'), msg('Cockpit / chase camera')],
-    // M and , . are bound by what they print (see input.ts), so they read the same on every layout
+    // M and , . are bound by what they print (see input.ts), so they read the same on every layout; , and . name the places standing in where a key bound by its place prints them (Dvorak, BÉPO)
     ['M', msg('Radio on / off')],
-    [', / .', msg('Previous / next song (the game master as DJ)')],
+    [`${djSpan('SongBack')} / ${djSpan('SongNext')}`, msg('Previous / next song (the game master as DJ)')],
     [msg('Esc / <span data-key="KeyP">P</span>'), msg('Pause; <span data-key="KeyQ">Q</span> there quits the round')],
     [msg('Tab (hold)'), msg('Standings: kills, deaths, score, in a race the lap')],
     ['F1', msg('This sheet')],

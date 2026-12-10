@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARENA_LIMIT } from '../world/arena';
 import { arenaById } from '../world/arenas';
 import { DETAIL } from '../world/rocks';
@@ -8,7 +8,7 @@ import { TITLE_FIRST, TITLE_SECOND } from '../music/lines';
 import { MISSIONS } from './campaign';
 import { firstJobAt, freeFlight } from './missions';
 import { chipsFound, CHIPS, HUNT_PLACES, TAG_IDS, tagOf, TAGS, TAGS_PER_PLACE } from './finds';
-import { FIND_CLEAR, FIND_REACH, layFinds, startsAt } from './hunt';
+import { chipId, FIND_CLEAR, FIND_REACH, Hunt, layFinds, PING_RANGE, startsAt, TAKE_RANGE } from './hunt';
 import { inGrip, WELL_CAUTION } from '../game/alarms';
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -64,6 +64,70 @@ describe('what the campaign’s places hide', () => {
       again.generate(arenaById(place)!.layout);
       expect(layFinds(again, place).map((find) => find.position.toArray())).toEqual(finds.map((find) => find.position.toArray()));
     }
+  });
+
+  describe('the hunt in flight', () => {
+    // the beacons' glints are drawn on a canvas: a canvas that draws nothing stands in for the page's
+    const context = new Proxy({}, { get: (_, key) => (key === 'createRadialGradient' ? () => ({ addColorStop: () => undefined }) : () => undefined) });
+    beforeEach(() => vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) }));
+    afterEach(() => vi.unstubAllGlobals());
+
+    const boneyard = () => {
+      const field = testField(DETAIL);
+      field.generate(arenaById('boneyard')!.layout);
+      return field;
+    };
+    const none = () => false;
+
+    it('marks the finds within ping range, names the nearest, gives the one within reach, and hides those found', () => {
+      const hunt = new Hunt();
+      const field = boneyard();
+      const finds = layFinds(field, 'boneyard');
+      const box = finds[0];
+      const close = box.position.clone().add(new THREE.Vector3(TAKE_RANGE / 2, 0, 0));
+      let seen = hunt.update('boneyard', field, none, close, 0);
+      expect(hunt.here.map((find) => find.position.toArray())).toEqual(finds.map((find) => find.position.toArray()));
+      expect(seen.near?.id).toBe(box.id);
+      expect(seen.take?.id).toBe(box.id);
+      expect(hunt.references.length).toBeGreaterThan(0);
+      for (const mark of hunt.references) expect(mark.position.distanceTo(close)).toBeLessThanOrEqual(PING_RANGE);
+      expect(hunt.references.find((mark) => mark.position === hunt.here[0].position)?.label).toBe('Black box');
+      expect(hunt.group.children).toHaveLength(finds.length);
+      // a little farther out: still marked and named, no longer within reach
+      const nearby = box.position.clone().add(new THREE.Vector3(TAKE_RANGE * 2, 0, 0));
+      seen = hunt.update('boneyard', field, none, nearby, 1);
+      expect(seen.near?.id).toBe(box.id);
+      expect(seen.take).toBeNull();
+      // found: hidden, never marked nor given again
+      seen = hunt.update('boneyard', field, (id) => id === box.id, close, 2);
+      expect(hunt.group.children[0].visible).toBe(false);
+      expect(seen.take).toBeNull();
+      expect(seen.near?.id).not.toBe(box.id);
+      expect(hunt.references.some((mark) => mark.position === hunt.here[0].position)).toBe(false);
+      // the chip is named as a chip
+      const chip = hunt.here.find((find) => find.kind === 'chip')!;
+      expect(chip.id).toBe(chipId('boneyard'));
+      hunt.update('boneyard', field, none, chip.position, 3);
+      expect(hunt.references.find((mark) => mark.position === chip.position)?.label).toBe('Data chip');
+    });
+
+    it('marks nothing out of range or without a clone, lays each place once, and leaves nothing behind in the menu', () => {
+      const hunt = new Hunt();
+      const field = boneyard();
+      expect(hunt.update('boneyard', field, none, new THREE.Vector3(ARENA_LIMIT * 4, 0, 0), 0)).toEqual({ near: null, take: null });
+      expect(hunt.references).toEqual([]);
+      const laid = hunt.here;
+      expect(hunt.update('boneyard', field, none, null, 1)).toEqual({ near: null, take: null });
+      expect(hunt.references).toEqual([]);
+      hunt.leave();
+      expect(hunt.here).toEqual([]);
+      expect(hunt.group.children).toEqual([]);
+      // no place hides anything in a scene in person
+      expect(hunt.update(null, field, none, laid[0].position, 2)).toEqual({ near: null, take: null });
+      // back at the place: the same finds as laid the first time, whatever the field did since
+      hunt.update('boneyard', boneyard(), none, null, 3);
+      expect(hunt.here).toBe(laid);
+    });
   });
 
   it('flies a place freely: a drill that never ends nor fails, paying nothing', () => {

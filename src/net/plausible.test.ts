@@ -471,6 +471,18 @@ describe("a sender's clock", () => {
     expect(clock.age('q', 5, 104.05)).toBe(0);
   });
 
+  it("tells the time on a peer's clock by its least delay, and its own reckoning for a peer it forgot", () => {
+    const clock = new SenderClock();
+    expect(clock.now('p', 100)).toBe(100);
+    clock.sent('p', 10, 100.05);
+    // now on its clock: at the latest its least delay back, and a little slack
+    expect(clock.now('p', 101.05)).toBeGreaterThanOrEqual(11);
+    expect(clock.now('p', 101.05)).toBeLessThan(12);
+    clock.forget('p');
+    expect(clock.now('p', 101.05)).toBe(101.05);
+    expect(clock.sent('p', 50, 101.05)).toBe(50);
+  });
+
   it('counts the time between states as they were sent, not as they arrived', () => {
     const clock = new SenderClock();
     expect(clock.sent('p', 10, 100.05)).toBe(10);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { arenaById } from './arenas';
-import { FACE_TOLERANCE, planMining } from './mining';
+import { claimsOf, FACE_TOLERANCE, Mining, planMining } from './mining';
+import { stubCanvas } from '../test/canvas';
 import { testField } from '../test/field';
 import { DETAIL } from './rocks';
 
@@ -109,5 +110,46 @@ describe("the Rockborn's mining in the Belt", () => {
       // a cloud's core (a third of its size) meets no rock's measured surface and no rig or buoy standing on one
       expect(field.overlap(at, p.clouds[i + 3] * 0.3), `cloud ${i / 8}`).toBeNull();
     }
+  });
+});
+
+describe('the drill dust a ship flies through', () => {
+  beforeAll(stubCanvas);
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('thickest at a drill hole, thinning out across and up its plume, gone beyond its 50 m, and with its rock or the dressing', () => {
+    const field = testField();
+    field.generate(belt);
+    const mining = new Mining();
+    mining.dress(field);
+    mining.update(field, 0);
+    // the dressing is the plan every browser makes
+    const p = planMining(field);
+    expect(mining.claims(field)).toEqual(claimsOf(p, field));
+    const hole = p.holes[0];
+    const rock = field.asteroids.get(p.ids[hole.slot])!;
+    const at = hole.at.clone().applyMatrix4(rock.object.matrixWorld);
+    const up = hole.up.clone().transformDirection(rock.object.matrixWorld);
+    const side = new THREE.Vector3(1, 0, 0).cross(up).normalize();
+    const meters = (from: THREE.Vector3, along: THREE.Vector3, m: number) => from.clone().addScaledVector(along, m * 20);
+    expect(mining.dustAt(at)).toBeCloseTo(1, 6);
+    expect(mining.dustAt(meters(at, up, 25))).toBeCloseTo(0.5, 6);
+    expect(mining.dustAt(meters(at, up, 51))).toBe(0);
+    // across its foot, 14 m wide: half as thick 7 m out, none beyond
+    expect(mining.dustAt(meters(at, side, 7))).toBeCloseTo(0.5, 6);
+    expect(mining.dustAt(meters(at, side, 15))).toBe(0);
+    // the plume widens as it rises: 15 m out halfway up still holds dust
+    expect(mining.dustAt(meters(meters(at, up, 25), side, 15))).toBeGreaterThan(0);
+    // dressed again in the same layout, the same plan
+    mining.dress(field);
+    expect(mining.claims(field)).toEqual(claimsOf(p, field));
+    // the rock gone, its holes give no more dust
+    field.asteroids.delete(rock.id);
+    mining.update(field, 1);
+    expect(mining.dustAt(at)).toBeLessThan(1);
+    // an arena without the dressing: none
+    mining.dress(null);
+    expect(mining.group.visible).toBe(false);
+    expect(mining.dustAt(at)).toBe(0);
   });
 });

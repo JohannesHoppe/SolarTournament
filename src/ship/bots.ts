@@ -11,7 +11,7 @@ import { ringRim } from '../world/gates';
 import { onCore, plugMass, type JunkBuild } from '../world/junk';
 import { RAM_SAFE, SAFE_IMPACT, sheetDamage } from './impact';
 import { groundBlow } from '../world/hover';
-import { altitudeIn, heatInto, heatSpeed, LOCK_DEPTH, REACTOR_WASTE, RADAR_DEPTH, SIGHT_DEPTH, throughAir } from '../world/air';
+import { altitudeIn, finHold, heatInto, heatSpeed, LOCK_DEPTH, REACTOR_WASTE, RADAR_DEPTH, SIGHT_DEPTH, throughAir } from '../world/air';
 
 /** A bot's flight through the air (see world/air throughAir). */
 const airFlow = new THREE.Vector3();
@@ -1130,7 +1130,8 @@ export class Bot {
    * In a planet's air the bot reads what a Host's HUD shows (see Game.airAlarm): the speed at its
    * depth where the air heats the hull as fast as it cools, AIR_MARGIN of which is the most it
    * wants (`airLimit`, set here and held in think after every other wish), and the hull heat
-   * alarm, on which it climbs out of the air with its drive (returns true then). Unless it races
+   * alarm, on which it climbs out of the air with its drive (returns true then); a hull short of a
+   * fin no faster than the fin alarm's speed (see world/air, finHold). Unless it races
    * (a course runs along the deck), it keeps over the clouds (see AIR_ABOVE): rising out of them,
    * and never sinking into them of its own wish.
    */
@@ -1169,7 +1170,8 @@ export class Bot {
     // on the way out the waste heat comes whatever the speed, so the quicker out the better: as
     // fast as the air alone allows (AIR_RISE at least), not the speed that would stay cool
     const escape = Math.max(heatSpeed(air, altitude, cooling) * AIR_MARGIN, AIR_RISE);
-    this.airLimit = out ? escape : Math.max(safe, AIR_RISE);
+    // short of a fin, no faster than the thrusters hold the nose with room to steer (the fin alarm)
+    this.airLimit = Math.min(out ? escape : Math.max(safe, AIR_RISE), finHold(altitude, this.ship.perks.fins, me.thrusterFactor));
     if (out) desired.copy(up).multiplyScalar(Math.min(escape, CRUISE_SPEED));
     return out;
   }

@@ -92,8 +92,12 @@ export const GEYSERS_AT: readonly THREE.Vector3[] = (() => {
 /** The geysers as the field's columns (see FieldLayout.columns). */
 export const GEYSER_COLUMNS: readonly Column[] = GEYSERS_AT.map((at) => ({ at, radius: GEYSER_RADIUS, height: GEYSER_HEIGHT, push: GEYSER_PUSH }));
 
-/** The Navy's Memorial Station: where it stands on the plain, its box's half extents as the listening post's (see world/callisto), the race's end. */
+/** The Navy's Memorial Station: where it stands on the plain, the race's end. */
 export const STATION_AT = new THREE.Vector3(-45000, surfaceHeight(-45000, -35000), -35000);
+/** Its box's half extents (units, 240 m long, 170 m high with the spire, 140 m across): the Navy's oldest base, its hall, wings and memorial spire (see world/geysers). */
+export const MEMORIAL_HALF = new THREE.Vector3(2400, 1700, 1400);
+/** The radius (units, 145 m) round the station where the traces people left start (see world/traces, TraceSite): past its box's corners. */
+export const MEMORIAL_SITE = 2900;
 
 /** The Memorial Station as the field's piece of `type`, `half` its box, standing on the plain. */
 export function memorialPlacement(type: number, half: THREE.Vector3): Placement {

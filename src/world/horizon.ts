@@ -3,6 +3,7 @@ import { cos, exp, log, sin } from '../detmath';
 import type { Placement, Relief } from './asteroids';
 import { distanceHigh, distanceLow, type Ceiling } from './ceiling';
 import { Randomizer } from '../random';
+import { hazeUniforms } from '../view/haze';
 
 /**
  * The land around a place of the campaign beyond its own near ground (Vesta's basin, Ceres's
@@ -17,6 +18,7 @@ const BEHIND_ALL = 0.99999;
 /** A material drawn behind all that flies (see BEHIND_ALL), whatever its distance. */
 export function behindAll<M extends THREE.Material>(material: M): M {
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n  gl_Position.z = gl_Position.w * ${BEHIND_ALL};`);
   };
   return material;
@@ -39,6 +41,7 @@ const BEYOND_SPAN = 0.000007;
  */
 export function beyondAll<M extends THREE.Material>(material: M, near: number, far: number): M {
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     shader.uniforms.beyond = { value: new THREE.Vector2(near, far) };
     const depth = `gl_Position.z = gl_Position.w * (${BEYOND_FROM} + ${BEYOND_SPAN} * clamp((gl_Position.w - beyond.x) / (beyond.y - beyond.x), 0.0, 1.0));\n`;
     const text = 'uniform vec2 beyond;\n' + shader.vertexShader;
