@@ -90,11 +90,23 @@ export const OUTMATCHED: Readonly<Record<string, string>> = {
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */
 const QUICK_KNOWN = ['feedersComet'];
 
-/** The campaign as a Host has it when a job comes up: every story job before it done (a side job: every one up to the job that offers it). */
+/**
+ * The campaign as a Host has it when a job comes up at the earliest: every story job before it
+ * done; a side job's chain (a bounty's tier before it, a side trip before its echo) followed down
+ * to the story job that offers the first of it, every story job up to that one done and then the
+ * chain's side jobs before this one, in order.
+ */
 export function campaignFor(mission: Mission): Campaign {
   const campaign = freshCampaign();
-  const until = mission.side ? MISSIONS.findIndex((m) => m.id === mission.side) + 1 : MISSIONS.indexOf(mission);
+  const chain: Mission[] = [];
+  let anchor = mission;
+  while (anchor.side) {
+    anchor = MISSIONS.find((m) => m.id === anchor.side)!;
+    chain.unshift(anchor);
+  }
+  const until = mission.side ? MISSIONS.indexOf(anchor) + 1 : MISSIONS.indexOf(mission);
   for (const before of MISSIONS.slice(0, until)) if (!before.side) complete(campaign, before);
+  for (const before of chain) if (before.side) complete(campaign, before);
   return campaign;
 }
 

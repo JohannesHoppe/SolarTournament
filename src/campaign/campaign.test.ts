@@ -7,6 +7,8 @@ import { COURIER_PLACES, CUTTER_PRICE, MINING_PLACES } from './missions';
 import { takeChip, takeTag } from './campaign';
 import { FAMILIES_PAY, tagId, TAGS_PER_PLACE } from './finds';
 import { PLACE_PEOPLE } from './standing';
+import { campaignFor } from '../test/jobsuite';
+import type { Campaign } from './campaign';
 
 describe('the campaign Lot 7731', () => {
   it('starts with the debt owed and the first mission next', () => {
@@ -71,6 +73,24 @@ describe('the campaign Lot 7731', () => {
     for (let offered = sideTrips(campaign); offered.length; offered = sideTrips(campaign)) for (const mission of offered) complete(campaign, mission);
     const never = MISSIONS.filter((mission) => mission.side && !mission.bar && !campaign.done.includes(mission.id)).map((mission) => mission.id);
     expect(never).toEqual([]);
+  });
+
+  it('gives the jobs’ flights the campaign as a Host has it when a side job comes up: a chain of side jobs followed down to the story job that offers its first', () => {
+    const job = (id: string) => MISSIONS.find((mission) => mission.id === id)!;
+    const story = (campaign: Campaign) => campaign.done.filter((id) => !job(id).side);
+    const first = campaignFor(job('bounty:rheasilvia:1'));
+    for (const tier of ['bounty:rheasilvia:2', 'bounty:rheasilvia:3']) {
+      const campaign = campaignFor(job(tier));
+      // the story only as far as the first tier's, the hull as it was then
+      expect(story(campaign), tier).toEqual(story(first));
+      expect(hullOf(campaign), tier).toEqual(hullOf(first));
+    }
+    expect(campaignFor(job('bounty:rheasilvia:3')).done).toEqual([...first.done, 'bounty:rheasilvia:1', 'bounty:rheasilvia:2']);
+    // an echo after its side trip: the trip done, the story up to the job that offers the trip
+    for (const [echo, trip] of [['mercuryEcho', 'terminatorRun'], ['venusEcho', 'cloudLine']]) {
+      const campaign = campaignFor(job(echo));
+      expect(campaign.done, echo).toEqual([...campaignFor(job(trip)).done, trip]);
+    }
   });
 
   it('takes what the Host lost on the job off the pay before the yard takes its cut, never below nothing', () => {
