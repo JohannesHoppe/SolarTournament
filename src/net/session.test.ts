@@ -361,6 +361,64 @@ describe('the lead browser', () => {
     expect(restarts).toBe(0);
   });
 
+  it('goes on leading a room of two when its only peer falls silent and speaks again; the younger one starts over when it was cut off', () => {
+    // this browser came first; the other joins after it settled
+    const { session, transport } = joined('n');
+    let restarts = 0;
+    session.onRestart = () => restarts++;
+    frames(session, 0, 7, () => {});
+    frames(session, 7, 10, (time) => transport.states('a', time - 7, 'n'));
+    expect(session.isLead).toBe(true);
+    // the other's uplink stalls for three seconds, then what it sent meanwhile comes all at once
+    frames(session, 10, 13, () => {});
+    at(13);
+    for (const age of [3.1, 4, 5, 6]) transport.states('a', age, 'n');
+    frames(session, 13, 20, (time) => transport.states('a', time - 7, 'n'));
+    expect(restarts).toBe(0);
+    expect(session.isLead).toBe(true);
+    // the younger of two hears nothing from the older for three seconds: it was cut off, and starts over
+    const younger = joined('y');
+    let started = 0;
+    younger.session.onRestart = () => started++;
+    frames(younger.session, 0, 7, (time) => younger.transport.states('o', 100 + time, 'o', true));
+    frames(younger.session, 7, 10, () => {});
+    at(10);
+    younger.transport.states('o', 110, 'o', true);
+    expect(started).toBe(1);
+  });
+
+  it('takes every laser hit of a twin laser, sent as a 30 fps frame steps its shots and bunched by the network, and no more than it fires', () => {
+    const { session, transport } = joined('n');
+    const hits: string[] = [];
+    session.onHit = (target) => hits.push(target);
+    const fleet: number[] = [];
+    session.onFleetHit = (zone) => fleet.push(zone);
+    const hit = (from: string) => transport.handlers.get('h')!({ t: 'p:n', i: `p:${from}`, o: [0, 0, 0], d: [0, 0, 1] }, from);
+    const laser = (from: string) => transport.handlers.get('bh')!({ z: 2, n: 1, i: `p:${from}`, c: 1 }, from);
+    // a held trigger's shots are due every 0.09 s; a 30 fps shooter sends each with the frame after it
+    const frame = 1 / 30;
+    for (let shot = 1; shot <= 40; shot++) {
+      at(10 + Math.ceil((shot * 0.09) / frame) * frame);
+      hit('a');
+      laser('a');
+    }
+    expect(hits).toHaveLength(40);
+    expect(fleet).toHaveLength(40);
+    // five shots held up by a lost packet arrive at once
+    hits.length = 0;
+    at(20);
+    for (let k = 0; k < 5; k++) hit('b');
+    expect(hits).toHaveLength(5);
+    // a stream faster than a twin laser fires is held to its cadence, with a burst
+    hits.length = 0;
+    for (let k = 0; k < 40; k++) {
+      at(30 + k * 0.05);
+      hit('c');
+    }
+    expect(hits.length).toBeLessThanOrEqual(Math.ceil((39 * 0.05) / 0.09) + 6);
+    expect(hits.length).toBeGreaterThanOrEqual(Math.floor((39 * 0.05) / 0.09));
+  });
+
   it('gives a vote only to the first Hosts in the room, as many as the tournament has places', () => {
     const { session, transport } = joined('me');
     at(1);
@@ -484,6 +542,21 @@ describe('the lead browser of a room of several', () => {
         expect(host.lead, `${hosts} Hosts, ${sybils} more ids, age ${age}`).toBe('ha');
         expect(host.restarts).toBe(0);
         if (host.self !== 'ha') expect(host.round).toBe('ha');
+      }
+    }
+  });
+
+  it("is the room creator's, whom every later Host follows, when late ids vote for one of their own", () => {
+    for (const [hosts, sybils] of [
+      [[0, 10], 2],
+      [[0, 10], 3],
+      [[0, 10, 12], 3],
+      [[0, 10, 12], 5],
+    ] as const) {
+      const seats = hosts.map((time, i) => ({ id: `h${String.fromCharCode(97 + i)}`, at: time }));
+      for (const host of room(seats, 40, { at: 22, age: 0, sybils })) {
+        expect(host.lead, `Hosts at ${hosts.join(', ')} s, ${sybils} more ids`).toBe('ha');
+        expect(host.restarts).toBe(0);
       }
     }
   });
@@ -710,6 +783,23 @@ describe("a newcomer's snapshot", () => {
     expect(synced).toHaveLength(1);
     expect(synced[0].t).toBe(57);
     expect(sorted(synced[0])).toEqual(sorted(JSON.parse(JSON.stringify(field.snapshot())) as FieldState));
+  });
+
+  it('is taken whole when its parts come slowly but steadily, longer than the time to take one', () => {
+    const field = broken(50, 1);
+    const messages = sent(field.snapshot());
+    expect(messages.length).toBeGreaterThan(2);
+    const { session, transport, synced } = newcomer();
+    let restarts = 0;
+    session.onRestart = () => restarts++;
+    // a part every 4 s on a slow link: the whole takes far longer than 6 s
+    let next = 0;
+    frames(session, 1.1, 1.1 + 4 * messages.length + 1, (time) => {
+      transport.states('old', 99 + time, 'old', true);
+      if (next < messages.length && time >= 1.1 + 4 * next) transport.handlers.get('y')!(messages[next++].data, 'old');
+    });
+    expect(restarts).toBe(0);
+    expect(synced).toHaveLength(1);
   });
 
   it('is not taken from a part that fails its check, nor from a first part without the wreckage and probes', () => {

@@ -10,7 +10,7 @@
  * addresses. Pages gives a Function's answer none of the headers of `_headers`, so the page sends
  * its own: a policy that allows nothing but its inline style, no framing, no sniffing, no referrer.
  */
-import { d1Store, DAILY_WRITES, PUSH_GAP, type D1Like, type PushStats } from './push';
+import { d1Store, DAILY_WRITES, PUSH_GAP, siteOf, type D1Like, type PushStats } from './push';
 import { fromBase64Url } from '../src/net/webpush';
 import { HOSTS, monthlyGb, MONTHLY_BUDGET_GB, type TurnEnv } from './turn';
 
@@ -73,8 +73,9 @@ export async function validAccess(token: string | null, team: string, aud: strin
   }
 }
 
-/** The figures as they stand; a figure that cannot be read is null. */
+/** The figures as they stand, the push's those of `site`; a figure that cannot be read is null. */
 export interface Figures {
+  site: string;
   push: PushStats | null;
   turnGb: number | null;
   now: number;
@@ -85,9 +86,10 @@ const number = (value: number) => value.toLocaleString('de-DE');
 const ago = (seconds: number) => (seconds < 120 ? `${Math.round(seconds)} s ago` : seconds < 7200 ? `${Math.round(seconds / 60)} min ago` : `${Math.round(seconds / 3600)} h ago`);
 
 /** The page: one table of figures, readable on a phone, dark like the game. */
-export function page({ push, turnGb, now }: Figures): string {
+export function page({ site, push, turnGb, now }: Figures): string {
   const rows: [string, string][] = push
     ? [
+        ['Site', site],
         ['Push subscribers', number(push.subscribers)],
         ['Pushes sent in all', number(push.pushes)],
         ['Last notification', Number.isFinite(push.lastPush) ? `${new Date(push.lastPush * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC (${ago(now - push.lastPush)})` : 'none yet'],
@@ -116,11 +118,13 @@ export async function onRequestGet({ env, request }: { env: Env; request: Reques
   const now = Date.now() / 1000;
   if (!(await validAccess(request.headers.get('cf-access-jwt-assertion'), env.ACCESS_TEAM, env.ACCESS_AUD, now))) return missing;
   let push: PushStats | null = null;
+  // the push's figures of the site asked (production or the test stage), each keeping its own
+  const site = siteOf(request.url);
   try {
-    if (env.PUSH_DB) push = await d1Store(env.PUSH_DB).stats(new Date(now * 1000).toISOString().slice(0, 10), now);
+    if (env.PUSH_DB) push = await d1Store(env.PUSH_DB, site).stats(new Date(now * 1000).toISOString().slice(0, 10), now);
   } catch (error) {
     console.error(`admin: ${error instanceof Error ? error.message : 'the database answered nothing'}`);
   }
   const { gb } = await monthlyGb(env);
-  return new Response(page({ push, turnGb: Number.isFinite(gb) ? gb : null, now }), { headers: PAGE_HEADERS });
+  return new Response(page({ site, push, turnGb: Number.isFinite(gb) ? gb : null, now }), { headers: PAGE_HEADERS });
 }
