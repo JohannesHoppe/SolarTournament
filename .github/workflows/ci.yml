@@ -29,7 +29,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # a render from an empty voice cache takes some 40 minutes, the unit tests with their coverage
+    # some 20 more
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -45,13 +47,22 @@ jobs:
       # the voice tool's cache (the Kokoro model, ffmpeg, Nicole's clones, earlier renders), kept
       # outside npm's cache directory, which setup-node caches whole under the lockfile's key
       - run: echo "VOICE_CACHE=$RUNNER_TEMP/voice-cache" >> "$GITHUB_ENV"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - id: voice-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/voice-cache
           key: voice-${{ hashFiles('src/music/lines.ts', 'src/i18n/de.ts', 'src/i18n/es.ts', 'src/i18n/fr.ts', 'tools/voice/**', 'package-lock.json') }}
           restore-keys: voice-
       - name: Voices
         run: npm run voice
+      # kept the moment the voices are rendered, not at the job's end: a render from an empty
+      # cache takes most of the job's time, and a job that fails or runs out of time later would
+      # otherwise lose it and render it all again the next time
+      - if: steps.voice-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/voice-cache
+          key: ${{ steps.voice-cache.outputs.cache-primary-key }}
       - name: Types
         run: npm run typecheck
       - name: Duplicates
