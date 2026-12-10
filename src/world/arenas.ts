@@ -22,7 +22,7 @@ import { CHARON_AT, groundPlacement as plutoGround, PLUTO_FALL } from './pluto';
 import { domePlacement, EARTH_AT as MOON_EARTH, groundPlacement as moonGround, MOON_FALL } from './moon';
 import { DEPOT_AT, ERIS_AT, HAUMEA_AT } from './ladder';
 import { COMET_AT, GRANARY_AT, KILN_MARK, LANTERN_AT } from './granary';
-import { GEYSER_COLUMNS, groundPlacement as tritonGround, memorialPlacement, NEPTUNE_AT, STATION_AT as MEMORIAL_AT, TRITON_FALL } from './triton';
+import { GEYSER_COLUMNS, groundPlacement as tritonGround, MEMORIAL_HALF, memorialPlacement, NEPTUNE_AT, STATION_AT as MEMORIAL_AT, TRITON_FALL } from './triton';
 import { groundPlacement as mirandaGround, MIRANDA_FALL, MOUTH as VERONA_MOUTH, URANUS_AT } from './miranda';
 import { groundPlacement as iapetusGround, IAPETUS_FALL, SATURN_AT as IAPETUS_SATURN } from './iapetus';
 import { ENCELADUS_FALL, groundPlacement as enceladusGround, SATURN_AT as ENCELADUS_SATURN } from './enceladus';
@@ -998,7 +998,7 @@ export const PLACES: readonly ArenaProfile[] = [
     name: msg('Memorial'),
     tagline: msg('Triton’s pinkish plain, its geysers throwing dark dust and anything that flies into them, the Navy’s oldest station, and Neptune in the sky.'),
     // nothing loose: the plain, its geysers and the station
-    layout: { key: 'triton', seed: 14000, kind: 'rock', count: 0, minScale: 1, maxScale: 1, radius: FIELD_RADIUS, inner: 0, spin: 0, toughness: 800, placements: [tritonGround(TRITON_TYPE), memorialPlacement(MEMORIAL_TYPE, POST_HALF)], fall: TRITON_FALL, columns: GEYSER_COLUMNS },
+    layout: { key: 'triton', seed: 14000, kind: 'rock', count: 0, minScale: 1, maxScale: 1, radius: FIELD_RADIUS, inner: 0, spin: 0, toughness: 800, placements: [tritonGround(TRITON_TYPE), memorialPlacement(MEMORIAL_TYPE, MEMORIAL_HALF)], fall: TRITON_FALL, columns: GEYSER_COLUMNS },
     sunlight: 1.5,
     storms: false,
     // 30 AU from the sun, a bright star more than a disk

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cos, sin } from '../detmath';
+import { cos, pow, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
-import { signTexture } from '../view/surfaces';
+import { boxUv, hazardSurface, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
 import { groundMaterial, macroUv, patchedPlating, withCollider } from './boneyard';
 import { behindAll, horizonMesh } from './horizon';
 import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, planHeight, saltAt, STEPS, STEP_DEPTH, stepFace, stepTop, SURFACE_REACH, surfaceHeight, TERRACE, TERRACE_EDGE, TERRACE_HALF } from './ceres';
@@ -124,7 +124,8 @@ function townLooks() {
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.15).multiplyScalar(3), toneMapped: false });
   const beacon = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false });
   const glass = new THREE.MeshStandardMaterial({ color: 0x2a3440, roughness: 0.15, metalness: 0.6, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0.25, transparent: true, opacity: 0.85 });
-  return { windows, cold, dark, lamp, beacon, glass };
+  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
+  return { windows, cold, dark, lamp, beacon, glass, hazard };
 }
 type TownLooks = ReturnType<typeof townLooks>;
 let looks: TownLooks | null = null;
@@ -136,12 +137,12 @@ const DOME_PAINTS = [
   { seed: 3103, tint: 0xc7a184, texts: ['HAB 31', 'CLINIC', 'WATER', 'DOCK 2'] },
 ];
 
-/** Neon of the capital: what is written along the steps' faces (text, color, on which step, how wide in units). */
+/** Neon of the capital: what is written along the steps' faces (text, color, on which step, how wide in units: the market's 280 m over its mouth, the others up to 700 m, as high as a step's face allows). */
 const NEON: readonly { text: string; color: string; step: number; z: number; width: number }[] = [
-  { text: 'MARKET · NAVY SURPLUS', color: '#ff9d00', step: 1, z: 0, width: 2600 },
-  { text: 'NO WALL IN SPACE', color: '#ff3cac', step: 2, z: -7000, width: 9000 },
-  { text: 'ROCKBORN', color: '#4d91ff', step: 3, z: 9000, width: 7000 },
-  { text: 'OCCATOR', color: '#ff9d00', step: 4, z: -14000, width: 8000 },
+  { text: 'MARKET · NAVY SURPLUS', color: '#ff9d00', step: 1, z: 0, width: 5600 },
+  { text: 'NO WALL IN SPACE', color: '#ff3cac', step: 2, z: -12000, width: 14000 },
+  { text: 'ROCKBORN', color: '#4d91ff', step: 3, z: 16000, width: 11000 },
+  { text: 'OCCATOR', color: '#ff9d00', step: 4, z: -24000, width: 12000 },
 ];
 
 /** A quarter turn about y: a plane facing +z turned to face -u, towards the field from a step's face. */
@@ -167,27 +168,73 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
   const lit: THREE.BufferGeometry[] = [];
   const cold: THREE.BufferGeometry[] = [];
   const lamps: THREE.BufferGeometry[] = [];
-  const mouth = (z: number, y: number, w: number, h: number) => {
-    dark.push(new THREE.BoxGeometry(40, h * 2, w * 2).translate(face - 10, y, z));
-    // the gallery's lights running in, and lamps over its mouth
-    for (let k = 1; k <= 3; k++) lit.push(new THREE.BoxGeometry(10, 20, w * 1.6).translate(face - 20 + k * 2, y + h * 0.7, z));
-    for (const side of [-1, 1]) lamps.push(new THREE.BoxGeometry(40, 40, 40).translate(face - 30, y + h + 60, z + side * w * 0.8));
+  const frames: THREE.BufferGeometry[] = [];
+  const sills: THREE.BufferGeometry[] = [];
+  /** A rectangle's outline of thin strips on the face, `out` units proud of it (`d` the strips' thickness). */
+  const outline = (list: THREE.BufferGeometry[], z: number, y: number, w: number, h: number, d: number, out: number) => {
+    list.push(new THREE.BoxGeometry(d, d, w * 2 + d).translate(face - out, y + h, z), new THREE.BoxGeometry(d, d, w * 2 + d).translate(face - out, y - h, z));
+    for (const side of [-1, 1]) list.push(new THREE.BoxGeometry(d, h * 2, d).translate(face - out, y, z + side * w));
   };
-  if (step === 1) mouth(MARKET_PLAN.z, yOf(MARKET_PLAN.y), MARKET_HALF.x, MARKET_HALF.y);
+  /**
+   * A gallery's mouth: its dark opening, the rings of lamps along the gallery's ceiling drawn
+   * smaller and smaller towards its end (`rings` of them), lamps over it; the market's (`portal`)
+   * framed in plating proud of the rock with a sill in hazard paint.
+   */
+  const mouth = (z: number, y: number, w: number, h: number, rings: number, portal = false) => {
+    dark.push(new THREE.BoxGeometry(40, h * 2, w * 2).translate(face - 10, y, z));
+    for (let k = 1; k <= rings; k++) {
+      const s = 0.9 * pow(0.78, k - 1);
+      outline(lit, z, y - h * (1 - s) * 0.5, w * s, h * s, 14, 34);
+    }
+    for (const side of [-1, 1]) lamps.push(new THREE.BoxGeometry(40, 40, 40).translate(face - 30, y + h + 60, z + side * w * 0.8));
+    if (!portal) return;
+    const t = 220;
+    frames.push(
+      new THREE.BoxGeometry(160, t, w * 2 + t * 2).translate(face - 80, y + h + t / 2, z),
+      new THREE.BoxGeometry(160, t, w * 2 + t * 2).translate(face - 80, y - h - t / 2, z),
+      ...[-1, 1].map((side) => new THREE.BoxGeometry(160, h * 2, t).translate(face - 80, y, z + side * (w + t / 2))),
+    );
+    sills.push(new THREE.BoxGeometry(170, 50, w * 2 + t * 2).translate(face - 80, y - h - 25, z));
+    // the dock's lamps along the sill, leading in
+    for (let k = -4; k <= 4; k++) lamps.push(new THREE.BoxGeometry(30, 30, 30).translate(face - 170, y - h + 20, z + (k / 4) * w * 0.9));
+  };
+  if (step === 1) mouth(MARKET_PLAN.z, yOf(MARKET_PLAN.y), MARKET_HALF.x, MARKET_HALF.y, 4, true);
   for (let k = 0; k < 5; k++) {
     const z = r.range(-1, 1) * (half.z - 3000);
     if (step === 1 && Math.abs(z - MARKET_PLAN.z) < 6000) continue;
-    mouth(z, foot + r.range(600, 1400), r.range(300, 700), r.range(250, 450));
+    mouth(z, foot + r.range(600, 1400), r.range(300, 700), r.range(250, 450), 2);
   }
-  // windows cut into the rock in rows, warm and now and then cold
-  for (let row = 0; row < 6; row++) {
-    const y = foot + 600 + row * ((top - foot - 900) / 6);
-    for (let z = -half.z + 800; z < half.z - 800; z += r.range(500, 1600)) {
-      if (r.nextFloat() < 0.4) continue;
-      const strip = new THREE.BoxGeometry(12, 80, r.range(120, 600)).translate(face - 8, y, z);
-      (r.nextFloat() < 0.2 ? cold : lit).push(strip);
+  // dwellings cut into the rock: clusters of small windows, warm and now and then cold, some dark,
+  // here and there a lift's shaft lit from inside running up between their bands
+  const bands = 7;
+  const bandHeight = (top - foot - 900) / bands;
+  for (let band = 0; band < bands; band++) {
+    const y0 = foot + 500 + band * bandHeight;
+    for (let z = -half.z + 800; z < half.z - 1200; z += r.range(700, 2600)) {
+      if (r.nextFloat() < 0.3) continue;
+      const cols = 1 + Math.floor(r.nextFloat() * 5);
+      const rows = 1 + Math.floor(r.nextFloat() * 3);
+      const w = r.range(60, 110);
+      const h = r.range(50, 80);
+      const gap = r.range(40, 70);
+      const chill = r.nextFloat() < 0.2;
+      const y = y0 + r.range(0, Math.max(0, bandHeight - rows * (h + gap)));
+      for (let c = 0; c < cols; c++) {
+        for (let row = 0; row < rows; row++) {
+          if (r.nextFloat() < 0.25) continue;
+          (chill ? cold : lit).push(new THREE.BoxGeometry(12, h, w).translate(face - 8, y + row * (h + gap), z + c * (w + gap)));
+        }
+      }
     }
   }
+  for (let k = 0; k < 4; k++) {
+    const z = r.range(-1, 1) * (half.z - 2000);
+    const from = foot + r.range(300, 1500);
+    const length = r.range(1200, top - from - 300);
+    cold.push(new THREE.BoxGeometry(12, length, 26).translate(face - 8, from + length / 2, z));
+  }
+  // the step's lip, lined with work lamps every 35 m so each step's edge reads from afar
+  for (let z = -half.z + 300; z < half.z; z += 700) lamps.push(new THREE.BoxGeometry(30, 24, 30).translate(face - 20, top - 40, z));
   const add = (list: THREE.BufferGeometry[], material: THREE.Material) => {
     if (list.length) group.add(new THREE.Mesh(mergeGeometries(list.map((g) => g.toNonIndexed())), material));
   };
@@ -195,6 +242,11 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
   add(lit, looks.windows);
   add(cold, looks.cold);
   add(lamps, looks.lamp);
+  if (frames.length) {
+    const paint = DOME_PAINTS[1];
+    group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(frames.map((g) => g.toNonIndexed())), STATION_TILE), 0.2), patchedPlating(`occator-dome-1`, paint)));
+    group.add(new THREE.Mesh(boxUv(mergeGeometries(sills.map((g) => g.toNonIndexed())), 200), looks.hazard));
+  }
   // the capital's neon on this step's face (each sign flat: either face, never both, so one pass)
   for (const sign of NEON.filter((n) => n.step === step)) {
     const plane = new THREE.PlaneGeometry(sign.width, sign.width / 4).applyMatrix4(FACING_FIELD).translate(face - 30, top - (top - foot) * 0.3, sign.z);

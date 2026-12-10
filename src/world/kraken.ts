@@ -72,7 +72,9 @@ function rippleTexture(): THREE.CanvasTexture {
 /**
  * Under the deck, a sphere BACKDROP around the eye (units, 15 km), drawn behind everything,
  * catches every view the haze would otherwise leave open to the sky: only the haze's light along
- * it shows (see view/haze), so every view ends in the orange. Over the deck it draws nothing.
+ * it shows (see view/haze), so every view ends in the orange. Over the deck it catches the views
+ * down into the haze, from where they meet the deck on, so what lies under the deck (the sea's
+ * sheet, the land beyond it) and what does not end in the same orange behind the deck's clouds.
  */
 const BACKDROP = 300000;
 const backdropVertex = /* glsl */ `
@@ -89,10 +91,22 @@ const backdropFragment = /* glsl */ `
   void main() {
     gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
     #ifdef USE_FOG
-      if (length(cameraPosition - hazeCenter) > hazeRadius) discard;
+      vec3 view = normalize(vWorld - cameraPosition);
+      vec3 eye = cameraPosition;
+      vec3 rel = eye - hazeCenter;
+      float off = length(rel);
+      if (off > hazeRadius) {
+        // over the deck: the view enters the haze where it meets the deck's sphere, or never
+        // (the cancelling forms of the quadratic kept out: the deck's radius is thousands of km)
+        float b = dot(rel, view);
+        float c = (off - hazeRadius) * (off + hazeRadius);
+        float disc = b * b - c;
+        if (b >= 0.0 || disc < 0.0) discard;
+        eye += view * (c / (sqrt(disc) - b));
+      }
       // the haze out to the sphere itself, not to the flat face the point lies on: a face's chord
       // falls short of the sphere by up to 1.5 % of its radius, and the haze summed would show its facets
-      gl_FragColor.rgb = hazeAlong(cameraPosition, cameraPosition + normalize(vWorld - cameraPosition) * ${BACKDROP.toFixed(1)}).rgb;
+      gl_FragColor.rgb = hazeAlong(eye, eye + view * ${BACKDROP.toFixed(1)}).rgb;
     #else
       discard;
     #endif

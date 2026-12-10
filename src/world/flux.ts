@@ -72,21 +72,66 @@ export function fluxScenery(): THREE.Group {
   lake.geometry.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1));
   lake.position.set(PATERA.x, PIT_FLOOR + 20, PATERA.z);
   group.add(lake);
-  // the tube: two nested columns, additive, faint, never written to the depth so the field shows
-  // through; added light sums the same in any order, so one pass draws both faces
-  for (const [share, strength] of [
-    [1, 0.025],
-    [0.35, 0.06],
-  ] as const) {
-    const column = new THREE.Mesh(
-      new THREE.CylinderGeometry(FLUX_RADIUS * share, FLUX_RADIUS * share, FLUX_HEIGHT, 32, 1, true),
-      new THREE.MeshBasicMaterial({ color: FLUX_COLOR.clone().multiplyScalar(strength), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false }),
-    );
-    column.position.set(FLUX_AT.x, LAND + FLUX_HEIGHT / 2, FLUX_AT.z);
-    column.userData.shadowless = true;
-    group.add(column);
-  }
+  group.add(fluxTube());
   return group;
+}
+
+/** The glow's share at the column's axis in its broad halo and its narrow core, and their widths (units, as gaussians' radii): the halo fading out by the tube's edge. */
+const HALO = { strength: 0.05, width: FLUX_RADIUS * 0.45 };
+const CORE = { strength: 0.12, width: FLUX_RADIUS * 0.15 };
+/** How high the glow rises from the ground before it is full (units, 200 m), and where along its height it fades out into the sky. */
+const FOOT = 4000;
+const FADE_FROM = 0.5;
+
+/**
+ * The flux tube: a column of glowing gas, as bright as the line of sight runs through it, so it
+ * has no edge: each pixel's glow summed across the column from how near the line of sight passes
+ * its axis (a narrow core in a broad halo, both gaussian), drawn on the column's far side only so
+ * every line of sight is counted once; additive, never written to the depth; soft at its foot
+ * and fading out high in the sky.
+ */
+function fluxTube(): THREE.Mesh {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      color: { value: FLUX_COLOR },
+      axis: { value: new THREE.Vector2(FLUX_AT.x, FLUX_AT.z) },
+      halo: { value: new THREE.Vector2(HALO.strength, HALO.width) },
+      core: { value: new THREE.Vector2(CORE.strength, CORE.width) },
+      rise: { value: new THREE.Vector3(LAND, FOOT, FLUX_HEIGHT) },
+    },
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 color;
+      uniform vec2 axis;
+      uniform vec2 halo;
+      uniform vec2 core;
+      uniform vec3 rise;
+      varying vec3 vWorld;
+      void main() {
+        vec2 sight = vWorld.xz - cameraPosition.xz;
+        vec2 toAxis = axis - cameraPosition.xz;
+        float run = length(sight);
+        float miss = run > 1.0 ? abs(toAxis.x * sight.y - toAxis.y * sight.x) / run : length(toAxis);
+        float glow = halo.x * exp(-miss * miss / (halo.y * halo.y)) + core.x * exp(-miss * miss / (core.y * core.y));
+        float up = vWorld.y - rise.x;
+        glow *= smoothstep(0.0, rise.y, up) * (1.0 - smoothstep(rise.z * ${FADE_FROM.toFixed(2)}, rise.z, up));
+        gl_FragColor = vec4(color * glow, 1.0);
+      }`,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide,
+    toneMapped: false,
+  });
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(FLUX_RADIUS, FLUX_RADIUS, FLUX_HEIGHT, 48, 1, true), material);
+  column.position.set(FLUX_AT.x, LAND + FLUX_HEIGHT / 2, FLUX_AT.z);
+  column.userData.shadowless = true;
+  return column;
 }
 
 /** The lava lake's crust: dark plates, the glow coming through the cracks between them (white where it shows, multiplied by the lake's color). */

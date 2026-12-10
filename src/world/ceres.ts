@@ -121,12 +121,16 @@ export function planHeight(u: number, w: number): number {
   return height + hills - (u * u + w * w) / (2 * CERES_RADIUS);
 }
 
-/** How bright the salt lies at the world's (x, z): 1 on Cerealia Facula's heart, less over Vinalia's thinner spots, 0 on the dark floor. */
+/**
+ * How bright the salt lies at the world's (x, z): 1 over Cerealia Facula, the pit and its dome
+ * covered whole (9 km across) and thinning out within 3 km round it, less over Vinalia's thinner
+ * spots, 0 on the dark floor.
+ */
 export function saltAt(x: number, z: number): number {
   const u = z;
   const w = -x;
-  const cerealia = 1 - smooth(hypot(u - CEREALIA_U, w - CEREALIA_W) / (6 * KM));
-  const vinalia = 0.55 * (1 - smooth(hypot(u - VINALIA_U, w - VINALIA_W) / (5 * KM)));
+  const cerealia = 1 - smooth((hypot(u - CEREALIA_U, w - CEREALIA_W) - PIT_RADIUS) / (3 * KM));
+  const vinalia = 0.55 * (1 - smooth((hypot(u - VINALIA_U, w - VINALIA_W) - 2 * KM) / (3 * KM)));
   return Math.max(cerealia, vinalia);
 }
 

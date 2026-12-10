@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { reliefGround } from './boneyard';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { block, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
+import { boxUv, industrialSurface, signTexture, surfaced } from '../view/surfaces';
+import { rotateX, rotateY, rotateZ } from '../detthree';
+import { Randomizer } from '../random';
 import { behindAll, moonBeyond } from './horizon';
 import { Noise } from './noise';
-import { listeningPost } from './valhalla';
-import { POST_SITE } from './callisto';
 import type { Jets } from './plumes';
-import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
+import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
 import type { TracePlan } from './traces';
 
 /**
@@ -23,13 +25,64 @@ const TRITON_GLOW = 0x48404a;
 export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, TRITON_GLOW, { traces: TRITON_TRACES });
 
 /** The Navy's Memorial Station the one site, its pilgrims' landers set down beside it and their prints (see world/traces); Triton's seasonal nitrogen frost and its geysers' dark fallout soften a trace far from the station by half over centuries. */
-const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: POST_SITE, busy: 0.4, pads: 2 }], weathering: 0.5 };
+const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: MEMORIAL_SITE, busy: 0.4, pads: 2 }], weathering: 0.5 };
 
 /** The Memorial Station's plating: the Navy's oldest grey, its stencils. */
 const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, texts: ['UEN MEMORIAL STATION', 'NAVY', 'FIRST FLEET', 'NOBODY LEAVES', 'TRITON'] };
 
-/** The Memorial Station (see world/triton): the listening post's build in the Navy's grey. */
-export const memorialStation = (half: THREE.Vector3): THREE.Group => listeningPost(half, MEMORIAL_PAINT);
+/** The station's steel (masts, the dish) and the seed its windows are lit from. */
+const MEMORIAL_STEEL_SEED = 14102;
+const MEMORIAL_SEED = 14103;
+
+/**
+ * The Memorial Station (where it stands in world/triton), in its box's frame (`half` its half
+ * extents): the Navy's oldest base, a hall of 160 m under a vault with two wings beside it, rows
+ * of small windows, half of them dark; FIRST FLEET · NOBODY LEAVES in blue neon along both its
+ * flanks, tubes gone dead; the memorial, a square spire of 155 m on its plinth with a red beacon
+ * on top and lamps lighting it from the plinth's corners; a mast with the dish on the hall's roof.
+ * All of it in the Navy's oldest grey, patched where it was hit.
+ */
+export function memorialStation(half: THREE.Vector3): THREE.Group {
+  const group = new THREE.Group();
+  const r = new Randomizer(MEMORIAL_SEED);
+  const floor = -half.y;
+  const plated: THREE.BufferGeometry[] = [];
+  // the hall, its vault, the wings
+  const hall = { x: -600, length: 3200, high: 480, across: 1120 };
+  plated.push(block(hall.length, hall.high, hall.across, hall.x, floor + hall.high / 2, 0));
+  plated.push(rotateZ(new THREE.CylinderGeometry(hall.across / 2, hall.across / 2, hall.length, 20, 1, false, 0, Math.PI), Math.PI / 2).translate(hall.x, floor + hall.high, 0).toNonIndexed());
+  for (const side of [-1, 1]) plated.push(block(1000, 360, 500, hall.x - 600, floor + 180, side * (hall.across / 2 + 250)));
+  // the memorial: a square spire on its plinth beyond the hall's end
+  const spire = { x: 1700, high: 2 * half.y - 300 };
+  plated.push(block(900, 160, 900, spire.x, floor + 80, 0));
+  plated.push(rotateY(new THREE.CylinderGeometry(140, 300, spire.high, 4, 1), Math.PI / 4).translate(spire.x, floor + 160 + spire.high / 2, 0).toNonIndexed());
+  group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(plated), PLATING_TILE), 0.4), patchedPlating(MEMORIAL_PAINT.key, MEMORIAL_PAINT)));
+  // the mast on the hall's roof and its dish, tilted at the sky
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c });
+  const roof = floor + hall.high + hall.across / 2;
+  const mastHalf = new THREE.Vector3(60, 300, 60);
+  group.add(new THREE.Mesh(boxUv(mergeGeometries(lattice(mastHalf, 150).map((part) => noUv(part.translate(hall.x - 1100, roof + mastHalf.y - 40, 0)))), 400), steel));
+  group.add(new THREE.Mesh(rotateZ(rotateX(new THREE.SphereGeometry(300, 20, 6, 0, Math.PI * 2, 0, 0.7), Math.PI).translate(0, 300, 0), -0.5).translate(hall.x - 1100, roof + mastHalf.y * 2 - 40, 0), steel));
+  // windows along the hall's flanks, half dark; lamps at the plinth's corners lighting the spire; the beacon
+  const windows: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    for (let x = hall.x - hall.length / 2 + 120; x < hall.x + hall.length / 2 - 80; x += 160) {
+      for (const y of [floor + 140, floor + 320]) if (r.nextFloat() < 0.5) windows.push(block(80, 60, 10, x, y, side * (hall.across / 2 + 4)));
+    }
+  }
+  group.add(new THREE.Mesh(mergeGeometries(windows), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.85, 1).multiplyScalar(1.2), toneMapped: false })));
+  const lamps = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => block(50, 50, 50, spire.x + sx * 430, floor + 185, sz * 430)));
+  group.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(2.5), toneMapped: false })));
+  group.add(new THREE.Mesh(block(60, 60, 60, spire.x, floor + 160 + spire.high + 30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false })));
+  // the neon along both flanks, one sign facing each way (flat: either face, never both, so one pass each)
+  const neon = new THREE.MeshBasicMaterial({ map: signTexture('FIRST FLEET · NOBODY LEAVES', '#4d91ff', [3, 9, 17]), transparent: true, toneMapped: false });
+  for (const side of [-1, 1]) {
+    const sign = new THREE.PlaneGeometry(2400, 600);
+    if (side < 0) rotateY(sign, Math.PI);
+    group.add(new THREE.Mesh(sign.translate(hall.x, floor + hall.high + 260, side * (hall.across / 2 + 20)), neon));
+  }
+  return withCollider(group, half);
+}
 
 /** The geysers: dark dust rising at 60 m/s, from 15 m wide at the vent to their column's width, bending with the wind at their tops (see world/plumes, Jets). */
 export const TRITON_JETS: Jets = { vents: GEYSERS_AT, reach: GEYSER_HEIGHT, start: 300, end: GEYSER_RADIUS, rise: 1200, wind: new THREE.Vector3(9000, 0, 3000), dark: true, tone: new THREE.Color(0.42, 0.37, 0.34), seed: 14009 };

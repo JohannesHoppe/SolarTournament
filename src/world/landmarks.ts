@@ -307,7 +307,7 @@ const planetVertex = /* glsl */ `
  * whose change across the pixel is smaller of two that wrap at opposite sides, so its seam never
  * shows as a line (Jupiter's cap takes the cloud deck's shader instead, see world/jupiter). Lit by the arena's sun (`light`: its color and strength,
  * Lambert's diffuse light), with a soft terminator where the upper air scatters it red; on the
- * night side lightning in the storms and aurora over the poles (`storms`); haze along the limb.
+ * night side lightning in the storms (dark where motion is to be reduced, `motion`) and aurora over the poles (`storms`); haze along the limb.
  * With RING, the ring's shadow: the way from the cloud tops to the sun crosses the ring's plane
  * (through `center`, square to world y) and loses what the ring's opacity there holds back.
  */
@@ -320,6 +320,7 @@ const gasFragment = /* glsl */ `
   uniform float longitude;
   uniform vec3 haze;
   uniform float storms;
+  uniform float motion;
   #ifdef RING
   uniform sampler2D ring;
   uniform vec3 center;
@@ -363,11 +364,11 @@ const gasFragment = /* glsl */ `
     float dusk = facing * 7.0;
     lit += vec3(1.0, 0.45, 0.2) * light * exp(-dusk * dusk) * 0.05 * shade;
     if (storms > 0.0) {
-      // lightning flickering in the night side's storms
+      // lightning flickering in the night side's storms, dark where motion is to be reduced (motion 0)
       vec3 cells = q * 260.0;
       float flash = hash(floor(cells) + floor(time * 4.0));
       float bolt = step(0.9993, flash) * smoothstep(0.5, 0.0, length(fract(cells) - 0.5));
-      lit += vec3(0.75, 0.82, 1.0) * bolt * (1.0 - smoothstep(-0.08, 0.3, facing)) * 1.6;
+      lit += vec3(0.75, 0.82, 1.0) * bolt * motion * (1.0 - smoothstep(-0.08, 0.3, facing)) * 1.6;
       // aurora over the poles
       float polar = smoothstep(0.82, 0.95, abs(q.y));
       lit += vec3(0.3, 1.0, 0.6) * polar * (0.5 + 0.5 * sin(atan(q.z, q.x) * 20.0 + time * 0.3)) * (1.0 - smoothstep(-0.08, 0.3, facing)) * 0.4;
@@ -885,7 +886,7 @@ export class Landmarks {
     this.scenes.set('haumea', haumea());
     this.scenes.set('eris', eris());
     const night = lantern();
-    this.timed.push(night.material);
+    this.timed.push(night.material, night.lights, this.granary.lights);
     this.scenes.set('lantern', night.group);
     this.scenes.set('granary', this.granary.group);
     this.scenes.set('ballroom', moon());
@@ -1060,6 +1061,7 @@ export class Landmarks {
         longitude: { value: options.longitude },
         haze: { value: new THREE.Color(options.haze) },
         storms: { value: options.storms ? 1 : 0 },
+        motion: { value: still ? 0 : 1 },
       },
       vertexShader: planetVertex,
       fragmentShader: gasFragment,
