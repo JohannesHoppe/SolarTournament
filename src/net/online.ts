@@ -4,7 +4,7 @@ import type { FieldSlice } from '../world/fieldsync';
 import { ownerOf, TOURNAMENT_SIZE, type Session, type RoundState, type Vec } from './session';
 import type { Ship, ShipState } from '../ship/ship';
 import type { WreckState } from '../world/wrecks';
-import { packItems, unpackItems, type ItemKind, type ProbeState } from '../game/items';
+import { unpackItems, type ItemKind, type ProbeState } from '../game/items';
 import { Accusations, AIM_SLACK, beamShare, Evidence, ORIGIN_SLACK, Plausibility, plausibleBlast, hookShare, SenderClock, Standings, Strikes, type Cheat, type Margins } from './plausible';
 import { devlog, type SuspicionEvent } from '../devlog';
 import { HOOK_RANGE } from '../game/hook';
@@ -463,9 +463,10 @@ export class Online {
     if (target.owner) this.session.sendHit(target.owner, target.id, round(o), d.toArray().map((x) => +x.toFixed(5)), shooter.id);
   }
 
-  sendDestroyed(victim: Ship, killer: Ship | null, nova: boolean, blast: boolean) {
+  /** Tells the room that a ship of this browser died; `held` what its clone held as it died (see packItems), taken before the death clears it. */
+  sendDestroyed(victim: Ship, killer: Ship | null, nova: boolean, blast: boolean, held: number) {
     this.credit(victim.id, killer?.id ?? null, nova);
-    this.session.sendDestroyed(victim.id, killer?.id ?? null, victim.deaths, round(victim.flight.position), round(victim.flight.velocity), nova, blast, packItems(victim.twin, victim.plating, victim.nova));
+    this.session.sendDestroyed(victim.id, killer?.id ?? null, victim.deaths, round(victim.flight.position), round(victim.flight.velocity), nova, blast, held);
   }
 
   sendWreck(id: string) {
