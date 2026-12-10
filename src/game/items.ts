@@ -636,4 +636,6 @@ function kindOf(h: number, weights = WEIGHTS): ItemKind {
 
 /** The items a clone holds, as one number for its state: twin laser (1), plating charges (2 each, up to 2), nova core (8), decoys (16 each, up to 3). */
 export const packItems = (twin: boolean, plating: number, nova: boolean, decoys = 0) => (twin ? 1 : 0) + plating * 2 + (nova ? 8 : 0) + Math.min(3, decoys) * 16;
+/** The most what a dead clone held packs to (see packItems: twin laser, plating's two bits, nova core; no decoys). */
+export const HELD_MAX = packItems(true, 3, true);
 export const unpackItems = (packed: number) => ({ twin: (packed & 1) === 1, plating: (packed >> 1) & 3, nova: (packed & 8) === 8, decoys: (packed >> 4) & 3 });

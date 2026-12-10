@@ -8,6 +8,7 @@ import { MAX_FAMILY, MAX_ROOTS, MAX_ROUND_FIELD } from './validate';
 import { testField } from '../test/field';
 import { arenaById } from '../world/arenas';
 import { KNOCKED, MAX_GENERATION, type FieldState } from '../world/asteroids';
+import { HELD_MAX, packItems, unpackItems } from '../game/items';
 
 /** A transport that only delivers what the test hands it. */
 class FakeTransport implements Transport {
@@ -566,6 +567,24 @@ describe('the peer that runs a ship', () => {
 
   it('is nobody for a bot numbered beyond the places, with a leading zero, or for any other id', () => {
     for (const id of [`b:abc:${TOURNAMENT_SIZE}`, 'b:abc:123456789', 'b:abc:01', 'b:abc:', 'b:abc:-1', 'b:abc:1.5', 'x:abc', 'p:a b', 'bot0', 'me']) expect(ownerOf(id)).toBeNull();
+  });
+});
+
+describe("a clone's death", () => {
+  it('carries what the clone held as it died, and is refused without it', () => {
+    const owner = joined('abc');
+    const peer = joined('zzz');
+    owner.session.sendDestroyed('p:abc', null, 2, [0, 0, 0], [0, 0, 0], false, false, packItems(false, 0, true));
+    const sent = owner.transport.sent.find((m) => m.type === 'x')!;
+    const heard: number[] = [];
+    peer.session.onDestroyed = (_victim, _killer, _deaths, _p, _u, _nova, _blast, held) => heard.push(held);
+    peer.transport.handlers.get('x')!(sent.data, 'abc');
+    expect(heard).toEqual([packItems(false, 0, true)]);
+    expect(unpackItems(heard[0])).toMatchObject({ twin: false, plating: 0, nova: true });
+    const { it: _held, ...without } = sent.data as Record<string, unknown>;
+    peer.transport.handlers.get('x')!({ ...without, de: 3 }, 'abc');
+    peer.transport.handlers.get('x')!({ ...without, de: 3, it: HELD_MAX + 1 }, 'abc');
+    expect(heard).toHaveLength(1);
   });
 });
 

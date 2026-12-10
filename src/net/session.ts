@@ -8,7 +8,7 @@ import { roomMode } from './room';
 import type { RoomMode } from '../game/race';
 import { arenaById, type ArenaId } from '../world/arenas';
 import type { DjWire } from '../music/dj';
-import type { ProbeState } from '../game/items';
+import { HELD_MAX, type ProbeState } from '../game/items';
 import type { FlagsState } from '../game/flags';
 import { TORPEDO_HITS, ZONE_HITS, type FleetState } from '../game/fleet';
 import { complete, djWire, fieldState, fieldSync, flagsState, headTimes, fleetState, id, ids, int, probeStates, isRecord, MAX_COORDINATE, MAX_COUNT, MAX_FIELD_TIME, MAX_ROUND_FIELD, MAX_SPEED, num, ROUND_LIMIT, shipState, shovedState, UNIT_LENGTH, vec, wreckStates } from './validate';
@@ -187,7 +187,7 @@ export class Session {
   onFire: (shooter: string, from: Vec, to: Vec) => void = () => {};
   onHit: (target: string, origin: Vec, direction: Vec, shooter: string) => void = () => {};
   /** `position` and `velocity` are where the victim broke up, on its owner's screen. */
-  onDestroyed: (victim: string, killer: string | null, deaths: number, position: Vec | null, velocity: Vec | null, nova: boolean, blast: boolean) => void = () => {};
+  onDestroyed: (victim: string, killer: string | null, deaths: number, position: Vec | null, velocity: Vec | null, nova: boolean, blast: boolean, held: number) => void = () => {};
   /** A piece of wreckage was shot or rammed on another browser. */
   onWreck: (id: string) => void = () => {};
   /** A ship of another browser hit a part of the President's battleship in a round (see game/fleet). */
@@ -336,8 +336,10 @@ export class Session {
       const deaths = int(d?.de, 0, MAX_COUNT);
       const position = vec(d?.p, 3, MAX_COORDINATE);
       const velocity = vec(d?.u, 3, MAX_SPEED);
-      if (!victim || killer === undefined || deaths === null || ownerOf(victim) !== from || !this.destroyBudget.spend(from)) return;
-      this.guard(() => this.onDestroyed(victim, killer, deaths, position, velocity, d?.n === 1, d?.b === 1));
+      // what its clone held when it died (twin laser, plating, nova core: see packItems), which flies out as probes
+      const held = int(d?.it, 0, HELD_MAX);
+      if (!victim || killer === undefined || deaths === null || held === null || ownerOf(victim) !== from || !this.destroyBudget.spend(from)) return;
+      this.guard(() => this.onDestroyed(victim, killer, deaths, position, velocity, d?.n === 1, d?.b === 1, held));
     });
     transport.on('w', (d, from) => {
       const wreck = id(d?.i);
@@ -690,10 +692,12 @@ export class Session {
 
   /**
    * `deaths` is the victim's death count with this death, so every peer seeds the same wreckage,
-   * where the victim broke up; `n: 1` when the killer's nova core did it (it counts double).
+   * where the victim broke up; `n: 1` when the killer's nova core did it (it counts double);
+   * `held` what its clone held as it died (see packItems), so every peer drops the same probes,
+   * whatever its last state told it.
    */
-  sendDestroyed(victim: string, killer: string | null, deaths: number, position: Vec, velocity: Vec, nova: boolean, blast = false) {
-    this.transport.send('x', { v: victim, k: killer, de: deaths, p: position, u: velocity, ...(nova ? { n: 1 } : {}), ...(blast ? { b: 1 } : {}) });
+  sendDestroyed(victim: string, killer: string | null, deaths: number, position: Vec, velocity: Vec, nova: boolean, blast = false, held = 0) {
+    this.transport.send('x', { v: victim, k: killer, de: deaths, p: position, u: velocity, it: held, ...(nova ? { n: 1 } : {}), ...(blast ? { b: 1 } : {}) });
   }
 
   sendWreck(wreck: string) {
