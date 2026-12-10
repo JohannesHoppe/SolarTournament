@@ -584,6 +584,12 @@ describe('the lead browser of a room of several', () => {
         expect(host.restarts, `${name}: ${host.self}`).toBeLessThanOrEqual(host.self.startsWith('h') ? 0 : 1);
       }
     }
+    // two creators half a second apart, each with a Host that came later: as two that joined at once, the higher id gives way
+    const reach = { ga: 25, gb: 25 };
+    for (const host of room([seat('ha', 0, reach), seat('hb', 10, reach), seat('ga', 0.5), seat('gb', 10.5)], 50)) {
+      expect(host.lead, `two creators: ${host.self}`).toBe('ga');
+      expect(host.restarts, `two creators: ${host.self}`).toBeLessThanOrEqual(host.self.startsWith('h') ? 1 : 0);
+    }
   });
 
   it('is the one the room follows', () => {

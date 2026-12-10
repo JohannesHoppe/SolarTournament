@@ -997,10 +997,11 @@ export class Session {
     let older: string | null = null;
     let olderJoined = Infinity;
     for (const peer of votes.keys()) {
-      const joined = this.claimed.get(peer);
-      if (peer === this.selfId || joined === undefined || this.follows.get(peer) !== peer || !this.peers.includes(peer) || !this.isLive(peer)) continue;
+      // a peer that names whom it follows has named its age with it (see receiveStates)
+      const joined = this.claimed.get(peer) ?? Infinity;
+      if (this.follows.get(peer) !== peer || !this.peers.includes(peer) || !this.isLive(peer)) continue;
       const before = joined < this.startedAt - RESTART_SLACK || (joined <= this.startedAt + RESTART_SLACK && peer < this.selfId);
-      if (before && (joined < olderJoined || (joined === olderJoined && older !== null && peer < older))) {
+      if (before && joined < olderJoined) {
         older = peer;
         olderJoined = joined;
       }
