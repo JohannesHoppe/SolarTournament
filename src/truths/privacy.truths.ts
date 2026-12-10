@@ -37,7 +37,6 @@ const STORAGE_WORDS: Record<string, string> = {
   solo: 'letzte Solo-Runde',
   laps: 'beste Rennrunde',
   hangar: 'deinen Hangar',
-  language: 'die Sprache, die du im Menü gewählt hast',
   campaign: 'Lot 7731',
   quality: 'Grafikqualität',
 };
@@ -53,14 +52,17 @@ function storageKeys(): string[] {
 function withStorage<T>(dataset: Record<string, string>, work: (kept: Map<string, string>) => T): T {
   const kept = new Map<string, string>();
   const globals = globalThis as Record<string, unknown>;
-  const before = { localStorage: globals.localStorage, document: globals.document };
-  globals.localStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
-  globals.document = { documentElement: { dataset, lang: '' } };
+  const before = { localStorage: globals.localStorage, document: globals.document, location: globals.location };
+  globals.localStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) };
+  // a page of the built site: it names its siblings in every language (see builtSite)
+  globals.document = { documentElement: { dataset, lang: '' }, querySelector: (selector: string) => (selector.includes('hreflang') ? {} : null) };
+  globals.location = { search: '' };
   try {
     return work(kept);
   } finally {
     globals.localStorage = before.localStorage;
     globals.document = before.document;
+    globals.location = before.location;
     setLocale('en');
   }
 }
@@ -134,9 +136,9 @@ const UNTESTABLE_P2P = 'a WebRTC connection between browsers runs only in a brow
 export const TRUTHS: Truth[] = [
   {
     id: 'DS-01',
-    requirement: 'the policy names every entry the game keeps in localStorage (fourteen)',
-    source: 'datenschutz.html §4 ("legt es im Speicher deines Browsers (localStorage, kein Cookie) wenige Einträge ab: …"); CLAUDE.md "the fourteen localStorage entries"',
-    expected: { [ALL]: '14 keys, each named' },
+    requirement: 'the policy names every entry the game keeps in localStorage (thirteen)',
+    source: 'datenschutz.html §4 ("legt es im Speicher deines Browsers (localStorage, kein Cookie) wenige Einträge ab: …"); CLAUDE.md "the thirteen localStorage entries"',
+    expected: { [ALL]: '13 keys, each named' },
     check: () => {
       const keys = storageKeys();
       const unknown = keys.filter((key) => !(key in STORAGE_WORDS));
@@ -147,15 +149,13 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'DS-02',
-    requirement: 'the language is stored when chosen in the menu or when a page is opened at its address in a language; otherwise nothing is stored',
-    source: 'datenschutz.html §4 ("die Sprache, die du im Menü gewählt hast oder in der du eine Seite des Spiels unter ihrer eigenen Adresse aufgerufen hast"; "Wählst du keine Sprache und rufst keine solche Adresse auf … dafür wird nichts gespeichert")',
-    expected: { 'page at its address in a language (/de/)': 'stored, named', 'page at the English address, no choice': 'nothing stored, named' },
+    requirement: 'the language stands in the page’s address and is never stored',
+    source: 'datenschutz.html §4 ("Die Sprache steht in der Adresse der Seite … Dafür wird nichts gespeichert und nichts übertragen")',
+    expected: { 'page at its address in a language (/de)': 'nothing stored, named', 'page at the English address': 'nothing stored, named' },
     check: (variant) =>
       withStorage(variant.startsWith('page at its address') ? { locale: 'de' } : {}, (kept) => {
         initLocale();
-        const stored = kept.get('solartournament.language');
-        const phrase = variant.startsWith('page at its address') ? 'oder in der du eine Seite des Spiels unter ihrer eigenen Adresse aufgerufen hast' : 'Wählst du keine Sprache und rufst keine solche Adresse auf';
-        return `${stored ? 'stored' : 'nothing stored'}, ${named(phrase)}`;
+        return `${kept.size ? `stored: ${[...kept.keys()].join(', ')}` : 'nothing stored'}, ${named('Die Sprache steht in der Adresse der Seite')}`;
       }),
   },
   {

@@ -11,6 +11,9 @@ import { pointLinks, type SitePage, stem } from '../../src/i18n/links.ts';
 /** The site's address in production: the only one search engines are told about. */
 export const SITE = 'https://solartournament.games';
 
+/** The account on X a shared link's card names as the website's: Johannes' (https://x.com/JohannesHoppe). */
+export const X_ACCOUNT = '@JohannesHoppe';
+
 /** The pages a search can land on, by the name of their source. */
 export const PAGES = ['index', 'about', 'handbook', 'radio'] as const satisfies readonly SitePage[];
 export type Page = (typeof PAGES)[number];
@@ -114,6 +117,7 @@ function headTags(html: string, page: Page, language: Language, translate: (text
     `<meta property="og:locale" content="${OG_LOCALE[language]}">`,
     ...LANGUAGES.filter((sibling) => sibling !== language).map((sibling) => `<meta property="og:locale:alternate" content="${OG_LOCALE[sibling]}">`),
     '<meta name="twitter:card" content="summary_large_image">',
+    `<meta name="twitter:site" content="${X_ACCOUNT}">`,
     ...(page === 'index' ? [structuredData(language, plain(description))] : []),
   ]
     .map((tag) => `  ${tag}\n`)

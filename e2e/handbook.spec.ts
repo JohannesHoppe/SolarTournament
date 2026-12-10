@@ -11,9 +11,9 @@ for (const locale of LOCALES) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    await page.addInitScript((chosen) => localStorage.setItem('solartournament.language', chosen), locale);
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/handbook.html#torpedoes');
+    // the dev server's pages have no address per language: they take it from the query
+    await page.goto(`/handbook.html?lang=${locale}#torpedoes`);
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     const text = await page.locator('main').innerText();
     // every placeholder got its number

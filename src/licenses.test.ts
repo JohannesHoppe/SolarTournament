@@ -57,8 +57,9 @@ describe("the pages' foot", () => {
   const commit = 'a'.repeat(40);
   const foot = `<a href="${REPOSITORY}">Source code</a> · AGPL-3.0 · <a href="impressum.html">Impressum</a>`;
 
-  it('points the source at the commit and links the credits after the license', () => {
-    expect(licensedPage(foot, 'radio', commit)).toBe(`<a href="${sourceAt(commit)}">Source code</a> · AGPL-3.0 · <a href="about.html#credits" data-i18n>Credits</a> · <a href="impressum.html">Impressum</a>`);
+  it("points the source at the commit, links the license's text there and the credits after it", () => {
+    const license = `<a href="${REPOSITORY}/blob/${commit}/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>`;
+    expect(licensedPage(foot, 'radio', commit)).toBe(`<a href="${sourceAt(commit)}">Source code</a> · ${license} · <a href="about.html#credits" data-i18n>Credits</a> · <a href="impressum.html">Impressum</a>`);
     expect(licensedPage(foot, 'index', commit)).toContain('<a href="about.html#credits" target="_blank" data-i18n>Credits</a>');
     expect(licensedPage(foot, '404', commit)).toContain('<a href="/about#credits" data-i18n>Credits</a>');
   });

@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { headersFile } from '../../tools/cloudflare/headers';
 import { I18N_TEXT, type Language, LANGUAGES, LEGAL_PAGE, NOT_FOR_SEARCH, type Page, PAGES, pageUrl, PREVIEW, PREVIEW_ALT, SITE, sitemap } from '../../tools/seo/pages';
-import { pageText, pickLocale, setLocale } from '../i18n/i18n';
+import { pageLocale, pageText, setLocale } from '../i18n/i18n';
 import { pageHref } from '../i18n/links';
 import { ROOT, source, translator, written } from '../test/site';
 import { appliedHeaders } from './pagesheaders';
@@ -280,8 +280,8 @@ export const TRUTHS: Truth[] = [
     id: 'SEO-21',
     requirement: 'twitter:site, the website\'s account',
     source: 'X Cards markup, archived (as SEO-20): "twitter:site @username of website. Either twitter:site or twitter:site:id is required."',
-    expected: { [ALL]: 'external' },
-    external: "the game names no account on X yet; which handle stands for the website is Johannes' choice, and whether X still requires it is UNBELEGT (its live documentation answers 404)",
+    expected: { [ALL]: '@JohannesHoppe' },
+    check: () => alike(ALL_PAGES().map(({ html }) => meta(html, 'twitter:site') ?? 'missing')),
   },
   {
     id: 'SEO-22',
@@ -387,20 +387,21 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'SEO-32',
-    requirement: "a URL of its own per language; the English address speaks the Host's language (the game's choice)",
+    requirement: 'a URL of its own per language, each address speaking its one language whatever the browser or an earlier choice',
     source:
       'Google, managing multi-regional sites: "Google recommends using different URLs for each language version of a page rather than using cookies or browser settings to adjust the content language on the page." (Google\'s crawler reads each language at its own URL; the English one in English)',
     expected: {
       'a page in its language (/de), browser in French': 'de',
-      'English address, English browser, nothing kept': 'en',
-      'English address, browser in German, nothing kept': 'de',
-      'English address, German kept from a visit to /de': 'de',
+      'English address, English browser': 'en',
+      'English address, browser in German': 'en',
+      'English address after a visit to /de': 'en',
+      'dev server source, ?lang=fr': 'fr',
     },
     check: (variant) => {
       const addressed = variant.startsWith('a page in its language') ? /data-locale="(\w+)"/.exec(written('index', 'de'))?.[1] : undefined;
-      const kept = variant.includes('German kept') ? 'de' : null;
-      const browser = variant.includes('French') ? ['fr-FR'] : variant.includes('browser in German') ? ['de-DE', 'en'] : ['en-US'];
-      return pickLocale(addressed ?? kept, browser);
+      const browser = variant.includes('French') ? ['fr-FR'] : variant.includes('browser in German') || variant.includes('/de') ? ['de-DE', 'en'] : ['en-US'];
+      const dev = variant.startsWith('dev server');
+      return pageLocale(addressed, !dev, dev ? 'fr' : null, browser);
     },
   },
   {

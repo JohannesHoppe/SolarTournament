@@ -82,10 +82,19 @@ async function bundle(variant: string): Promise<string> {
 }
 
 /** A notice in the shipped JavaScript or in the notices file. */
-async function shipsNotice(variant: string, needle: string, name: string): Promise<string> {
+async function shipsNotice(variant: string, needle: string | readonly string[], name: string): Promise<string> {
   const text = variant === 'third-party notices' ? thirdPartyNotices(ROOT) : await bundled(variant);
-  return text.includes(needle) ? `${name} notice kept` : `${name} notice lost`;
+  return (typeof needle === 'string' ? [needle] : needle).every((one) => text.includes(one)) ? `${name} notice kept` : `${name} notice lost`;
 }
+
+/** The three notices fdlibm's files carry, each as its first line is written there (src/detmath.ts quotes them whole). */
+const FDLIBM_NOTICES = [
+  'Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.',
+  'Developed at SunPro, a Sun Microsystems, Inc. business.',
+  'Developed at SunSoft, a Sun Microsystems, Inc. business.',
+  'Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.',
+  'software is freely granted, provided that this notice',
+];
 
 /** Licenses the AGPL takes code under and that allow relicensing (CLAUDE.md, "License"). */
 const COMPATIBLE = new Set(['MIT', '0BSD', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0']);
@@ -193,17 +202,24 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'LIC-12',
-    requirement: 'Yale Bright Star Catalogue: its authors and NASA HEASARC named, a work of the U.S. government',
-    source: 'https://data.nasa.gov/dataset/bright-star-catalog: license "https://www.usa.gov/government-works", publisher "High Energy Astrophysics Science Archive Research Center"',
-    expected: { repository: 'Hoffleit, HEASARC, government works', site: 'Hoffleit, HEASARC, U.S. government' },
-    check: (variant) => (variant === 'repository' ? holds(read('public/assets/sky/README.md'), 'Hoffleit', 'HEASARC', 'government works') : holds(credit('stars'), 'Hoffleit', 'HEASARC', 'U.S. government')),
+    requirement: 'Yale Bright Star Catalogue: its authors and NASA HEASARC named; its legal status claimed nowhere it is not settled',
+    source:
+      'https://data.nasa.gov/dataset/bright-star-catalog: license "https://www.usa.gov/government-works"; HEASARC, "A Note on Licensing": "does not own the copyright … It is possible that Yale University Observatory and/or the authors … still retain the copyright" (the two disagree: the question stays open for Johannes, docs/truths/sky.md SKY-01)',
+    expected: { repository: 'Hoffleit, HEASARC, government works', site: 'Hoffleit, HEASARC, no status claimed' },
+    check: (variant) => {
+      if (variant === 'repository') return holds(read('public/assets/sky/README.md'), 'Hoffleit', 'HEASARC', 'government works');
+      const text = credit('stars');
+      const named = holds(text, 'Hoffleit', 'HEASARC');
+      return /government|public domain/i.test(text) ? `${named}, a status claimed` : `${named}, no status claimed`;
+    },
   },
   {
     id: 'LIC-13',
-    requirement: "fdlibm: Sun's notice preserved in every copy of the code built after it",
-    source: 'src/detmath.ts, quoting fdlibm: "Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved."',
+    requirement: "fdlibm: Sun's notices preserved word for word, each of the three its files carry, in every copy of the code built after them",
+    source:
+      'FreeBSD lib/msun/src (s_atan.c, e_log.c, e_exp.c …) and musl src/math, e.g.: "Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed at SunPro, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved."; the same "Developed at SunSoft"; and "Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved. Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved."',
     expected: { 'page chunks': 'fdlibm notice kept', workers: 'fdlibm notice kept', 'third-party notices': 'fdlibm notice kept' },
-    check: (variant) => shipsNotice(variant, 'provided that this notice is preserved', 'fdlibm'),
+    check: (variant) => shipsNotice(variant, FDLIBM_NOTICES, 'fdlibm'),
   },
   {
     id: 'LIC-14',
@@ -242,9 +258,13 @@ export const TRUTHS: Truth[] = [
     check: (variant) => {
       if (variant === 'Cloudflare build') return deployedCommit({ CF_PAGES_COMMIT_SHA: SAMPLE_COMMIT }) === SAMPLE_COMMIT ? 'CF_PAGES_COMMIT_SHA' : 'another commit';
       if (variant === 'other build') return deployedCommit({}, ROOT) === execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim() ? 'git HEAD' : 'another commit';
-      const links = [...built(variant).matchAll(/href="(https:\/\/github\.com\/JohannesHoppe\/SolarTournament[^"]*)"/g)].map((m) => m[1]);
+      const all = [...built(variant).matchAll(/href="(https:\/\/github\.com\/JohannesHoppe\/SolarTournament[^"]*)"/g)].map((m) => m[1]);
+      // the license's name links its text at the same commit; every other link is the source's
+      const license = all.filter((href) => href.endsWith('/LICENSE'));
+      const links = all.filter((href) => !href.endsWith('/LICENSE'));
       const pinned = links.filter((href) => href === sourceAt(SAMPLE_COMMIT));
-      return pinned.length && pinned.length === links.length ? sourceAt('<commit>') : `source links: ${links.join(' ') || 'none'}`;
+      const licensed = license.length > 0 && license.every((href) => href === `https://github.com/JohannesHoppe/SolarTournament/blob/${SAMPLE_COMMIT}/LICENSE`);
+      return licensed && pinned.length && pinned.length === links.length ? sourceAt('<commit>') : `source links: ${all.join(' ') || 'none'}`;
     },
   },
   {
@@ -344,7 +364,8 @@ export const TRUTHS: Truth[] = [
   {
     id: 'LIC-31',
     requirement: 'the voice tools (espeak-ng GPL-3.0, Kokoro, Chatterbox) never shipped, only their output',
-    source: 'https://www.gnu.org/licenses/gpl-faq.en.html#WhatCaseIsOutputGPL: "The output of a program is not, in general, covered by the copyright on the code of the program."',
+    source:
+      'https://www.gnu.org/licenses/gpl-faq.en.html#WhatCaseIsOutputGPL: "The output of a program is not, in general, covered by the copyright on the code of the program. … The exception would be when the program displays a full screen of text and/or art that comes from the program. Then the copyright on that text and/or art covers the output. Programs that output audio, such as video games, would also fit into this exception." espeak-ng builds recorded samples of its own (phsource/ufric/*.wav, GPL-3.0) into its speech: the radio\'s and the announcer\'s sprites may carry GPL-3.0 fragments (compatible with the AGPL; open for Johannes as to a relicensing)',
     expected: { [ALL]: 'no voice tool shipped' },
     check: () => {
       const tools = shippedPackages(ROOT).filter((p) => /espeak|kokoro|onnx|transformers|phonemizer/i.test(p.name));

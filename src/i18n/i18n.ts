@@ -1,7 +1,6 @@
 import { DE } from './de';
 import { ES } from './es';
 import { FR } from './fr';
-import { storageGet, storageSet } from '../storage';
 import { pointLinks } from './links';
 
 /**
@@ -34,32 +33,51 @@ export function pickLocale(chosen: string | null, browser: readonly string[]): L
 
 export const currentLocale = () => locale;
 
-/** The language a Host chose in the menu (see chooseLocale). */
-const LOCALE_KEY = 'solartournament.language';
+/** Where the dev server's pages, which have no address per language, take a language from: `?lang=de`. */
+const LANG_PARAM = 'lang';
 
 /**
- * Sets the language at startup: the one of the address the Host came to (a page written out in
- * that language names it, see tools/seo/pages.ts, and the Host's pages stay in it from then on),
- * else the one the Host chose, else its browser's (see pickLocale).
+ * The language a page speaks. On the built site every page stands at an address of its own in
+ * each language (see tools/seo/pages.ts): it speaks the language of its address (`addressed`,
+ * written into the page) and the English address English, whatever the browser says and whatever
+ * the Host chose before, so each address has one language, as search engines ask
+ * (docs/truths/seo.md, SEO-32). Only the dev server's English sources, which have no siblings,
+ * take the language named in the address's query, else the browser's (see pickLocale).
  */
+export function pageLocale(addressed: string | undefined, built: boolean, query: string | null, browser: readonly string[]): Locale {
+  if (LOCALES.includes(addressed as Locale)) return addressed as Locale;
+  return built ? 'en' : pickLocale(query, browser);
+}
+
+/** Sets the language at startup (see pageLocale); nothing about it is kept in the browser. */
 export function initLocale() {
-  const addressed = typeof document === 'undefined' ? undefined : document.documentElement.dataset.locale;
-  if (addressed) storageSet(LOCALE_KEY, addressed);
-  setLocale(pickLocale(addressed ?? storageGet(LOCALE_KEY), typeof navigator === 'undefined' ? [] : navigator.languages));
+  const page = typeof document !== 'undefined';
+  const query = page ? new URLSearchParams(location.search).get(LANG_PARAM) : null;
+  setLocale(pageLocale(page ? document.documentElement.dataset.locale : undefined, builtSite(), query, typeof navigator === 'undefined' ? [] : navigator.languages));
+  // what older builds kept of the language: it decides nothing any more, so it goes
+  try {
+    localStorage.removeItem('solartournament.language');
+  } catch {
+    // storage unavailable: nothing was kept either
+  }
 }
 
 /**
- * The Host chooses a language: it is kept, and the page starts anew in it, at its address in that
- * language where the page has one (on this host, the room's code kept). Texts are put in place
- * once (the page's, the marks on the radar, the voices), so a fresh start puts them all in the
- * new language at once.
+ * The Host chooses a language: the page starts anew at its address in that language (on this
+ * host, the room's code kept), on the dev server with the language in its query. Texts are put in
+ * place once (the page's, the marks on the radar, the voices), so a fresh start puts them all in
+ * the new language at once.
  */
 export function chooseLocale(next: Locale) {
   if (next === locale) return;
-  storageSet(LOCALE_KEY, next);
   const sibling = document.querySelector<HTMLLinkElement>(`link[rel="alternate"][hreflang="${next}"]`);
-  if (sibling) location.assign(new URL(sibling.href).pathname + location.search + location.hash);
-  else location.reload();
+  if (sibling) {
+    location.assign(new URL(sibling.href).pathname + location.search + location.hash);
+    return;
+  }
+  const query = new URLSearchParams(location.search);
+  query.set(LANG_PARAM, next);
+  location.assign(`${location.pathname}?${query}${location.hash}`);
 }
 
 export function setLocale(next: Locale) {
