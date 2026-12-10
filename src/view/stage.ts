@@ -27,7 +27,7 @@ export interface Placement {
 
 /**
  * Magnetic boots, which everyone in a scene wears, the clone too: the rooms stand in a pull of a few
- * hundredths of a g at most (Psyche's 0.015 g, Ceres's 0.03 g, less aboard Patience as she hangs
+ * hundredths of a g at most (Psyche's 0.013 g, Ceres's 0.03 g, less aboard Patience as she hangs
  * over Vesta), where a careless step carries a body up to the ceiling; in the Ballroom, under the
  * Moon's sixth of a g, the guests keep them on to dance. Under each foot a thick sole plate of worn steel
  * locks onto the deck, a lamp along its outer edge lit while it holds. In meters, the figure's frame

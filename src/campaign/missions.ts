@@ -13,7 +13,7 @@ import { ARENA_LIMIT } from '../world/arena';
 import { crackMiddle, LAND as EUROPA_LAND, stationPlacement } from '../world/europa';
 import { SEA as SEA_LEVEL } from '../world/titan';
 import { FLUX_AT, fluxStatic, LAND as IO_LAND, surfaceHeight as ioHeight } from '../world/io';
-import { iceTug, sulfurFreighter, tug } from '../world/barge';
+import { BARGE_BOW, BARGE_STERN, iceTug, sulfurFreighter, tug } from '../world/barge';
 import { DEPOT_AT } from '../world/ladder';
 import { COMET_AT, COURIER_BUOYS, inSensor } from '../world/granary';
 import { DOME_HEIGHT, surfaceHeight as moonHeight } from '../world/moon';
@@ -3084,7 +3084,7 @@ const wallRun: Drill = {
     }
     markers.bargeAt(runBarge, runTurn);
     // the lights that hold it (bow, middle or stern) long enough see it; then it has a moment to get out of them
-    const lit = hullInLight(runBarge, runWay, ctx.field.clock) && a.seconds >= a.lastShot;
+    const lit = hullInLight(runBarge, runWay, ctx.field.clock, BARGE_BOW, BARGE_STERN) && a.seconds >= a.lastShot;
     a.held = lit ? a.held + ctx.dt : Math.max(0, a.held - ctx.dt / 2);
     if (a.held >= SEEN_HOLD) {
       a.count++;

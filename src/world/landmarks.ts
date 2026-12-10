@@ -814,6 +814,11 @@ function streaksOf(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 /** A sharp map that did not load is asked for again after this pause (ms), doubling with each failure. */
 const SHARP_RETRY_MS = 10_000;
 
+/** Where motion is to be reduced, a stuttering neon sign burns steady. */
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** A stuttering sign's opacity for a frame's dice `roll` (0..1): dark on 3 % of frames, lit for good where motion is to be reduced (`still`). */
+export const signLight = (roll: number, still: boolean) => (!still && roll < 0.03 ? 0.25 : 1);
+
 /** The scenery of every arena, built once; only the one of the arena in play is shown. */
 export class Landmarks {
   readonly group = new THREE.Group();
@@ -985,7 +990,7 @@ export class Landmarks {
     DISK_UNIFORMS.diskTime.value = time;
     this.sun.update(time);
     // a neon sign stutters now and then, as a sign on emergency power does
-    for (const sign of this.flicker) (sign.material as THREE.MeshBasicMaterial).opacity = Math.random() < 0.03 ? 0.25 : 1;
+    for (const sign of this.flicker) (sign.material as THREE.MeshBasicMaterial).opacity = signLight(Math.random(), still);
     if (this.shown === 'derelict') this.wreck.update(time);
     if (this.shown === 'wall') this.wall.update(time, pilot);
     if (this.shown === 'granary') this.granary.update(time, pilot);

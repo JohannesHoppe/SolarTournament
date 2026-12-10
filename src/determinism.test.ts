@@ -12,6 +12,7 @@ import { Course } from './game/race';
 import { Probes } from './game/items';
 import { FlightModel } from './ship/flight';
 import { IDLE } from './input/input';
+import { longTest } from './test/timeout';
 
 /**
  * The shared world, bit for bit the same on every processor and system: every browser of a
@@ -68,7 +69,7 @@ function arenaWorld(index: number): string {
 
   // the round's probes
   const probes = new Probes();
-  probes.schedule(arena.layout.seed, 1, SECONDS, SECONDS, field, course?.points);
+  probes.schedule(arena.layout.seed, 1, SECONDS, SECONDS, field, course?.points, undefined, course?.track);
   for (const probe of probes.list) values.push(...probe.position.toArray(), ...probe.velocity.toArray());
   return digest(values);
 }
@@ -88,7 +89,7 @@ function flown(): string {
 }
 
 describe('the shared world on every machine', () => {
-  it('plays every arena to the pinned bits', { timeout: 120_000 }, () => {
+  it('plays every arena to the pinned bits', { timeout: longTest(120_000) }, () => {
     const hashes: Record<string, string> = {};
     for (let i = 0; i < TOURNAMENT_ARENAS.length; i++) hashes[TOURNAMENT_ARENAS[i].id] = arenaWorld(i);
     expect(hashes).toEqual({
@@ -100,8 +101,8 @@ describe('the shared world on every machine', () => {
       hole: '6e291c3a694efc42',
       // the Derelict's wreck held as one body by its keel's girder, its segments in the field
       derelict: '5753e40190f4afe9',
-      crack: 'f08ab2d988e99ebc',
-      throat: '33d679b53815922a',
+      crack: 'a711447b299ec3ff',
+      throat: '54c1c861fad916ad',
       valhalla: 'ccfdfa724f2e5966',
       lineae: '8ceda99699816829',
     });

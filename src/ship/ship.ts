@@ -12,6 +12,7 @@ import type { Controls } from '../input/input';
 import { DRILL_TORPEDOES, ONLINE_LOAD, TORPEDOES } from '../game/torpedoes';
 import { packItems, unpackItems } from '../game/items';
 import { platedOf } from './plating';
+import { TORPEDO_SLACK } from '../net/plausible';
 import { packLooks, shownLooks, STOCK, unpackLooks, type Looks, type Perks, type UpgradeId } from '../game/hangar';
 import { brightGlow, driveLength, FLAMES, FlameLook, MAGPIE_FLAME, STOCK_JET, type FlameLevel } from '../view/flame';
 import { NeonLook } from '../view/neon';
@@ -124,8 +125,8 @@ export const OVERHEAT_RESUME = 30;
  */
 const RADIATOR_GLOW = 0.25;
 const RADIATOR_LAG = 0.4;
-/** Minimum time between two shots (s), so a full bank fires as a quick burst. */
-const LASER_COOLDOWN = 0.18;
+/** Minimum time between two shots (s), so a full bank fires as a quick burst; a twin laser halves it. */
+export const LASER_COOLDOWN = 0.18;
 
 /** One standard gravity in units/s² (1 unit = 5 cm). */
 export const G = 9.81 / METERS_PER_UNIT;
@@ -940,10 +941,13 @@ export class Ship {
 
   /**
    * Takes over a ship another peer ran, as its last state left it (moved on by its velocity):
-   * score, kills, deaths, damage, the torpedoes its clone has left (up to a fresh load) and whether its clone lives.
-   * A new lead browser adopts the bots of the one before it this way.
+   * score, kills, deaths, damage, the torpedoes and decoys its clone has left (each up to what
+   * the other browsers allow a ship they never saw) and whether its clone lives. A new lead
+   * browser adopts the bots of the one before it this way. Whether a racer spent the skip of its
+   * lap only the browser that ran it knew (see canSkip in game/race): the skip of `lap` counts as
+   * spent (-1 outside a race), so it never leaves two gates out in one lap.
    */
-  adopt(from: Ship, now: number) {
+  adopt(from: Ship, now: number, lap = -1) {
     const r = from.remote;
     this.flight.reset(local.copy(r.position).addScaledVector(r.velocity, Math.max(0, now - r.at)), r.orientation);
     this.flight.velocity.copy(r.velocity);
@@ -964,6 +968,9 @@ export class Ship {
     // no more than a fresh clone's load: to the other browsers it is a ship never seen, and
     // they count its launches against that load (see Plausibility.torpedo)
     this.torpedoes = Math.min(from.torpedoes, ONLINE_LOAD);
+    // their drops counted against the slack alone (see Plausibility.decoy)
+    this.decoys = Math.min(from.decoys, TORPEDO_SLACK);
+    this.skipLap = lap;
     this.gates = from.gates;
     this.finish = from.finish;
     this.alive = r.alive;
@@ -1214,6 +1221,7 @@ export class Ship {
       return false;
     }
     this.previous.copy(this.flight.position);
+    this.flight.power = this.perks.drive;
     this.flight.driveFactor = this.driveOffline(now) ? 0 : this.drive * this.perks.drive;
     this.flight.thrusterFactor = (0.25 + 0.75 * this.thrusters) * this.perks.thrusters;
     this.vent(now);

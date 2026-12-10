@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { deployedCommit, licensedPage, REPOSITORY, sourceAt } from '../tools/licenses/footer';
-import { licenseText, ownNotices, shippedPackages, thirdPartyNotices } from '../tools/licenses/notices';
+import { importedPackages, licenseText, ownNotices, shippedPackages, thirdPartyNotices } from '../tools/licenses/notices';
 
 /** A project of its own on disk: package.json, node_modules (one package nested under another) and src. */
 const root = mkdtempSync(join(tmpdir(), 'licenses-'));
@@ -55,6 +55,20 @@ describe('the third-party notices', () => {
     expect(notices).toContain('@echogarden/espeak-ng-emscripten 9.9.9');
     expect(notices).toContain('licensed under the GNU General Public License v3.0 or later');
     expect(notices).toContain('GNU GENERAL PUBLIC LICENSE\nVersion 3');
+  });
+
+  it('ship a development dependency the pages\' code imports, followed through every module it reaches, not one named in a type or a comment', () => {
+    write('index.html', '<script type="module" src="/src/main.ts"></script>');
+    write('src/main.ts', "import type { T } from 'typed';\n// import 'commented';\nimport { x } from './math';\nexport const load = () => import('./lazy');\n");
+    write('src/lazy.ts', "import { readFileSync } from 'node:fs';\nimport { y } from '@scope/beta/sub';\nimport tool from 'tool';\nnew Worker(new URL('./work.ts', import.meta.url));\n");
+    write('src/work.ts', "import 'alpha?inline';\n");
+    write('node_modules/tool/LICENSE', 'Copyright (c) Tool\nGPL text\n');
+    try {
+      expect(importedPackages(root)).toEqual(['@scope/beta', 'alpha', 'tool']);
+      expect(shippedPackages(root, texts).map((p) => p.name)).toEqual(['@scope/beta', 'alpha', 'gamma', 'tool']);
+    } finally {
+      for (const file of ['index.html', 'src/main.ts', 'src/lazy.ts', 'src/work.ts']) rmSync(join(root, file));
+    }
   });
 
   it('stop the build on a package that is not installed', () => {

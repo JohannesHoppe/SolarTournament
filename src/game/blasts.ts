@@ -67,7 +67,7 @@ export function blastBreaks(field: AsteroidField, center: THREE.Vector3, energy:
   for (const rock of field.asteroids.values()) {
     if (rock.solid || rock.ground || (rock.kind !== 'rock' && rock.kind !== 'ice')) continue;
     // a piece not broken off yet, or gone to dust, by then
-    if (rock.born > at || rock.crumbles <= at) continue;
+    if (rock.brokeOff > at || rock.crumbles <= at) continue;
     const distance = rock.object.position.distanceTo(center);
     if (distance > breakReach(energy, rock.meanRadius, rock.kind)) continue;
     // the first piece on the line from the blast to it is it: nothing shields it

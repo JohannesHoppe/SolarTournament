@@ -38,6 +38,36 @@ describe('probes', () => {
     expect(scheduled(70)).toHaveLength(3);
   });
 
+  it('lie along an open track from its start to its finish, never back from the finish to the start', () => {
+    // a track flown once: two legs, its finish 3 km from its start
+    const open = [new THREE.Vector3(30000, 0, 0), new THREE.Vector3(0, 0, 30000), new THREE.Vector3(-30000, 0, 0)];
+    const field = testField();
+    field.generate(ARENAS[0].layout);
+    const along = new THREE.Line3();
+    const closest = new THREE.Vector3();
+    let seen = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const probes = new Probes();
+      probes.schedule(seed, 3, 120, 120, field, open, undefined, true);
+      for (const probe of probes.list) {
+        seen++;
+        const near = [0, 1].some((i) => along.set(open[i], open[i + 1]).closestPointToPoint(probe.position, true, closest).distanceTo(probe.position) < 800 * Math.sqrt(3) + 1);
+        expect(near).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(50);
+  });
+
+  it('leave a probe out that no place tried is clear for', () => {
+    const field = testField();
+    field.generate(ARENAS[0].layout);
+    // rock everywhere at the field time the place is judged by
+    field.overlapAt = () => true;
+    const probes = new Probes();
+    probes.schedule(1234, 3, 120, 120, field);
+    expect(probes.list).toHaveLength(0);
+  });
+
   it('lie on the track in a race', () => {
     const probes = raced();
     expect(probes.list.length).toBeGreaterThan(0);

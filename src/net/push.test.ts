@@ -358,6 +358,24 @@ describe('the notification when a public tournament opens', () => {
     expect((await production.store.stats('1970-01-01', 1010)).subscribers).toBe(1);
   });
 
+  it('keeps a tournament of one site apart from the same code named on the other: it is never announced again', async () => {
+    const d1 = sqliteD1();
+    const production = pushStore(undefined, TEST_KEY, d1);
+    const test = pushStore('test.solartournament.games', TEST_KEY, d1);
+    await handle(production.store, { subscribe: subscription(1), locale: 'en' }, 0);
+    const code = 'real-hosts-room-abcdef';
+    expect((await handle(production.store, { open: code }, 1000, 'host')).send).toHaveLength(1);
+    // the running tournament's heartbeats for four hours, its code named on the test stage once a gap
+    let again = 0;
+    for (let t = 1000 + OPEN_HEARTBEAT; t < 1000 + 4 * 3600; t += OPEN_HEARTBEAT) {
+      if ((t - 1000) % PUSH_GAP < OPEN_HEARTBEAT) await handle(test.store, { open: code }, t - 1, 'other');
+      if ((await handle(production.store, { open: code }, t, 'host')).send?.length) again++;
+    }
+    expect(again).toBe(0);
+    expect(production.rooms().map((row) => row.site).sort()).toEqual(['solartournament.games', 'test.solartournament.games']);
+    expect(await production.store.openCount(1000 + 4 * 3600 - OPEN_HEARTBEAT)).toBe(1);
+  });
+
   it('stays within a free plan’s subrequests in the call that sends, its tables brought up to date first, every push of it found gone', async () => {
     const { store, sql, counted, subs } = pushStore();
     for (let i = 0; i < PUSH_BATCH; i++) await handle(store, { subscribe: subscription(i), locale: 'en' }, 0);

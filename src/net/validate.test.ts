@@ -109,8 +109,12 @@ describe('messages from other browsers', () => {
   });
 
   it("take the President's battleship, and drop it broken", () => {
-    const fleet = { d: 0, h: [3, 0, 30, 0, 0, 0, 0, 0, 0], p: [1, 2, 3], v: [600, 0, 0], q: [0, 0, 0, 1], t: 'p:abc', u: 1, k: [100, 0, 42, 0, 0, 0, 0, 0, 0], o: [1, 0, 0, 0, 0, 0, 0, 0, 0] };
+    const fleet = { d: 0, h: [3, 0, 30, 0, 0, 0, 0, 0, 0], p: [1, 2, 3], v: [600, 0, 0], q: [0, 0, 0, 1], t: 'p:abc', u: 1, k: [100, 0, 42, 0, 0, 0, 0, 0, 0], o: [1, 0, 0, 0, 0, 0, 0, 0, 0], x: [null, null, 'b:abc:2', null, null, null, null, null, null] };
     expect(fleetState(fleet)).toEqual(fleet);
+    // the ship that broke each part, or nobody; never anything else
+    expect(fleetState({ ...fleet, x: undefined })).toBeNull();
+    expect(fleetState({ ...fleet, x: [''] })).toBeNull();
+    expect(fleetState({ ...fleet, x: [3] })).toBeNull();
     // each part's heat within the laser's limit, overheated or not
     expect(fleetState({ ...fleet, k: [101] })).toBeNull();
     expect(fleetState({ ...fleet, o: [2] })).toBeNull();

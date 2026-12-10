@@ -18,6 +18,11 @@ test('the mouse turns the flight about at 150 m/s, and the recorder keeps the fl
     // the game's seeded generator, as the dev server serves it: the same places tried every run
     const module = '/src/random.ts';
     const { Randomizer } = await import(module);
+    // the game's own trigonometry (src/detmath.ts, src/detthree.ts), never JavaScript's
+    const math: string = '/src/detmath.ts';
+    const three: string = '/src/detthree.ts';
+    const { atan2 } = (await import(math)) as typeof import('../src/detmath');
+    const { setFromAxisAngle } = (await import(three)) as typeof import('../src/detthree');
     const random = new Randomizer(7919);
     const game = window.game;
     const me = game.me;
@@ -30,7 +35,7 @@ test('the mouse turns the flight about at 150 m/s, and the recorder keeps the fl
     // the nose level, the spawn's heading kept: the spawn faces the field's middle, up or down
     // by chance, and a held turn keeps the nose as high as it is
     const spawned = me.flight.forward(new Vector3());
-    me.flight.orientation.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-spawned.x, -spawned.z));
+    setFromAxisAngle(me.flight.orientation, new Vector3(0, 1, 0), atan2(-spawned.x, -spawned.z));
     const nose = me.flight.forward(new Vector3());
     // a place with no rock within 1.5 km ahead, behind and to either side, and within 2.5 km of
     // the center, so the turn about stays inside the arena (3.4 km)

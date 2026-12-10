@@ -8,11 +8,11 @@ import { describe, expect, it } from 'vitest';
  * shared world (src/world, src/game, src/net, src/ship) and the simulated pilots that fly it in the
  * unit tests (src/test, so their flights come out alike on every machine CI runs them on) turn and blends with src/detthree.ts,
  * never with three.js's helpers that call Math's. This scans the TypeScript of the game, its tools
- * and its server function, and their unit tests. Not the browser tests (`e2e/`): what they compute
- * runs in the page, passed in as source text, and cannot import a module.
+ * and its server function, their unit tests and the browser tests (`e2e/`, which take detmath by
+ * an import in Node and by the dev server's module in the page).
  */
 const ROOT = join(__dirname, '..');
-const SCANNED = ['src', 'tools', 'functions'];
+const SCANNED = ['src', 'tools', 'functions', 'e2e'];
 const SHARED = ['src/world/', 'src/game/', 'src/net/', 'src/ship/', 'src/test/'];
 /** This file, whose examples break its own rules. */
 const SELF = 'src/detmath.guard.test.ts';

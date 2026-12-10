@@ -32,6 +32,8 @@ async function overlaps(page: Page, touch: boolean): Promise<string[]> {
       // the HUD's own measure of what a piece shows, as the dev server serves it
       const inkModule: string = '/src/view/ink.ts';
       const { ink } = (await import(inkModule)) as typeof import('../src/view/ink');
+      const mathModule: string = '/src/detmath.ts';
+      const { cos, sin } = (await import(mathModule)) as typeof import('../src/detmath');
       document.body.classList.toggle('touch', touch);
       game.hud.flashMessage(game.time, 'Missed gate 3: turn back and fly through it', 100);
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -44,7 +46,7 @@ async function overlaps(page: Page, touch: boolean): Promise<string[]> {
       const place = () =>
         rivals.forEach((ship: Record<string, any>, i: number) => {
           const angle = (i * 2 * Math.PI) / rivals.length;
-          const offset = i < 4 ? new Vector(1500, 0, -600 + i * 120) : new Vector(Math.cos(angle) * 900, Math.sin(angle) * 900, 1500);
+          const offset = i < 4 ? new Vector(1500, 0, -600 + i * 120) : new Vector(cos(angle) * 900, sin(angle) * 900, 1500);
           ship.alive = true;
           ship.respawnAt = Infinity;
           // in the camera's frame as the markers project it (the tests switch rendering off, which would update it)

@@ -27,7 +27,7 @@ import type { Relief } from './asteroids';
  * Where the Boneyard on Psyche (the campaign's first place, see docs/campaign/) puts things: the
  * flat floor of a crater on Psyche, the racks of dead fighters standing on it in rows, the yard's
  * floodlight masts, and the depot at the end of the lane. Psyche's gravity (PSYCHE_FALL, about
- * 0.015 g) holds all of it on the ground over the years and lets a ship that does nothing sink
+ * 0.013 g) holds all of it on the ground over the years and lets a ship that does nothing sink
  * slowly towards the floor. Only the numbers, so the arenas and the tests take them without the looks
  * (see world/boneyard). Centers and half extents in units, the field's center 60 m above the
  * crater floor.
@@ -261,10 +261,14 @@ export function boneyardRacks(): Placement[] {
   return racks;
 }
 
-/** Psyche's pull at its surface (units/s²): 0.144 m/s², about 0.015 g, from its mass of 2.4 × 10¹⁹ kg over its mean radius of 111 km. */
-export const PSYCHE_FALL = 2.88;
-/** Psyche's radius (units, 113 km); its surface beyond the crater's wall lies a little below the crater floor. */
-export const PSYCHE_RADIUS = 2_260_000;
+/**
+ * Psyche's pull at its surface (units/s²): 0.130 m/s², about 0.013 g, its GM of 1.601 × 10⁹ m³/s²
+ * (a mass of 2.40 × 10¹⁹ kg; Farnocchia et al. 2024, AJ 168, 21) over its mean radius of 111 km
+ * squared (Shepard et al. 2021, PSJ 2, 125: 222 km across), both as JPL's Small-Body Database lists them.
+ */
+export const PSYCHE_FALL = 2.6;
+/** Psyche's mean radius (units, 111 km); its surface beyond the crater's wall lies a little below the crater floor. */
+export const PSYCHE_RADIUS = 2_220_000;
 export const PSYCHE_BELOW = -GROUND + 1500;
 export const PSYCHE_CENTER = new THREE.Vector3(0, -(PSYCHE_RADIUS + PSYCHE_BELOW), 0);
 /** The crater's wall: rising from the floor at CRATER_RADIUS (units, 4.6 km) to its crest at CRATER_CREST (5.6 km), CRATER_HEIGHT high (400 m). */

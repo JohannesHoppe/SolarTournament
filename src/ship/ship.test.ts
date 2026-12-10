@@ -5,8 +5,9 @@ import { NANO_SECONDS, NANO_WAIT, Ship } from './ship';
 import { emptyHangar, HANGAR_SHIPS, LEVELS, packLooks, perksOf, PLATING_STEP, STOCK, UPGRADES, type Perks } from '../game/hangar';
 import type { ShipType } from '../assets';
 import { shipState } from '../net/validate';
-import { Plausibility } from '../net/plausible';
+import { Plausibility, TORPEDO_SLACK } from '../net/plausible';
 import { ONLINE_LOAD } from '../game/torpedoes';
+import { IDLE } from '../input/input';
 
 /** A ship with the state it sends and takes, but no model: what travels over the network and what an adopted bot keeps. */
 function ship(id: string): Ship {
@@ -73,6 +74,22 @@ describe('a bot adopted by a new lead browser', () => {
     for (let i = 0; i < heir.torpedoes; i++) expect(check.torpedo(heir.id, 1 + i)).toBeNull();
   });
 
+  it('keeps its decoys up to what the other browsers allow a ship they never saw, and its skip of the lap spent', () => {
+    const seen = ship('b:old:0');
+    seen.decoys = 3;
+    const heir = ship('b:new:0');
+    heir.adopt(seen, 0, 2);
+    expect(heir.decoys).toBe(TORPEDO_SLACK);
+    expect(heir.skipLap).toBe(2);
+    const check = new Plausibility();
+    for (let i = 0; i < heir.decoys; i++) expect(check.decoy(heir.id, [0, 0, 0], 1 + i)).toBeNull();
+    const kept = ship('b:new:1');
+    seen.decoys = 1;
+    kept.adopt(seen, 0);
+    expect(kept.decoys).toBe(1);
+    expect(kept.skipLap).toBe(-1);
+  });
+
   it('sends its torpedoes along when their count changes, not only every second', () => {
     const s = ship('b:old:0');
     expect(s.toState(0).to).toBe(3);
@@ -123,6 +140,24 @@ describe("another browser's ship", () => {
       for (let t = 8; t < 11; t++) seen.applyState(shipState(owner.toState(t, true))!, t);
       expect(seen.outfits, type).toBe(3);
       expect(seen.perks.damage, type).toBeCloseTo(owner.perks.damage);
+    }
+  });
+
+  it('takes the state of a ship with a stronger drive burning in full: its throttle a share of its own drive, never past 1', () => {
+    const maxed = emptyHangar();
+    for (const hull of HANGAR_SHIPS) for (const upgrade of UPGRADES) maxed.levels[hull][upgrade.id] = LEVELS;
+    for (const perks of [perksOf(maxed, 'human', true), perksOf(maxed, 'human', false), perksOf(emptyHangar(), 'sovereign', true)]) {
+      expect(perks.drive).toBeGreaterThan(1);
+      const owner = Object.assign(ship('p:a'), { perks });
+      // as Ship.update sets it up: the drive's strength in driveFactor, told apart in power
+      owner.flight.power = perks.drive;
+      owner.flight.driveFactor = perks.drive;
+      // half a second: the drive at full burn, the ship still far under the speed limit
+      for (let t = 0; t < 30; t++) owner.flight.update(1 / 60, { ...IDLE, thrust: 1 }, new THREE.Vector3());
+      const state = owner.toState(0.5, true);
+      expect(state.th).toBeGreaterThan(0.99);
+      expect(state.th).toBeLessThanOrEqual(1);
+      expect(shipState(JSON.parse(JSON.stringify(state)))).not.toBeNull();
     }
   });
 

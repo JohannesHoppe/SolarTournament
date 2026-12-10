@@ -127,7 +127,8 @@ function headTags(html: string, page: Page, language: Language, translate: (text
 /**
  * A built page in a language: its texts in place, its language named (`data-locale` makes the
  * page's script speak it whatever the browser's language, see i18n.ts; the English addresses go
- * without, so a browser in another language still reads them in its own), its links and its head.
+ * without and, as built pages, speak English whatever the browser, see pageLocale; only the dev
+ * server's sources follow the browser or `?lang=`), its links and its head.
  */
 export function localizePage(html: string, page: Page, language: Language, translate: (text: string) => string, numbers: Record<string, string> = {}) {
   const marked = html.replace('<html lang="en"', language === 'en' ? '<html lang="en"' : `<html lang="${language}" data-locale="${language}"`);
