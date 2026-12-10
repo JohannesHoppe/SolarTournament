@@ -587,7 +587,7 @@ describe('the online layer', () => {
     online.sendFire(mine, at, at);
     online.sendHit(theirs, at, new THREE.Vector3(0.1234567, 0, 1), mine);
     online.sendHit(ownBot, at, new THREE.Vector3(0, 0, 1), mine);
-    online.sendDestroyed(mine, theirs, false, true);
+    online.sendDestroyed(mine, theirs, false, true, packItems(true, 1, false));
     online.sendWreck('wreck.1');
     online.sendFleetHit(3, 1, mine, 10, false);
     online.sendTorpedo('p:me.1', mine, null, at, at);
