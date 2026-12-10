@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BOOST_RADIUS, canSkip, Course, GATE_RADIUS, GATES, lapOf, modeOfRound, ROUND_MODES, takesStart } from './race';
+import { BOOST_RADIUS, canSkip, Course, GATE_RADIUS, GATES, LAPS, lapOf, modeOfRound, pathCrossing, ROUND_MODES, takesStart } from './race';
+import { raceWorld } from '../test/track';
 import { ARENAS, RACE_ARENAS } from '../world/arenas';
 import { testField } from '../test/field';
 import { MAX_SPEED, turnRadius } from '../ship/flight';
@@ -214,5 +215,145 @@ describe('leaving a gate out', () => {
     // spent in lap 1: no second skip in it, a fresh one in lap 2
     expect(canSkip(3, lapOf(3))).toBe(false);
     expect(canSkip(GATES + 2, lapOf(3))).toBe(true);
+  });
+});
+
+describe("a track's branches and its run", () => {
+  const { course: crack } = raceWorld('crack');
+  /** The gates of each branch, in order. */
+  const branchGates = Array.from({ length: crack.branches }, (_, b) => Array.from({ length: crack.count }, (_, gate) => gate).filter((gate) => crack.branchOf(gate) === b));
+  const at = new THREE.Vector3();
+
+  it('stands a gate of a branch on both ways, and a racer passing it on one keeps that way for its branch alone', () => {
+    expect(crack.branches).toBe(2);
+    for (const [b, gates] of branchGates.entries()) {
+      expect(gates.length).toBeGreaterThan(0);
+      const bit = 1 << b;
+      for (const gate of gates) {
+        expect(crack.gatePoint(gate, bit).distanceTo(crack.gatePoint(gate, 0))).toBeGreaterThan(GATE_RADIUS * 2);
+        expect(crack.gateNormal(gate, bit).length()).toBeCloseTo(1, 6);
+        expect(crack.passedOn(0, gate, true)).toBe(bit);
+        expect(crack.passedOn(3, gate, false)).toBe(3 & ~bit);
+        // flown through on the other way: counted there, not on the track's own
+        const point = crack.gatePoint(gate, bit);
+        const normal = crack.gateNormal(gate, bit);
+        expect(crack.crossing(gate, at.copy(point).addScaledVector(normal, -100), point.clone().addScaledVector(normal, 100), true)).toBeCloseTo(0, 3);
+        expect(crack.crossing(gate, at.copy(point).addScaledVector(normal, -100), point.clone().addScaledVector(normal, 100))).toBeNull();
+      }
+      // the track splits before a branch's first gate only
+      expect(crack.splits(gates[0])).toBe(true);
+      for (const gate of gates.slice(1)) expect(crack.splits(gate)).toBe(false);
+    }
+    // a gate outside the branches stands on one way, whatever the racer's
+    const plain = Array.from({ length: crack.count }, (_, gate) => gate).find((gate) => crack.branchOf(gate) < 0)!;
+    expect(crack.passedOn(2, plain, true)).toBe(2);
+    expect(crack.splits(plain)).toBe(false);
+    expect(crack.crossing(plain, at, at, true)).toBeNull();
+    expect(crack.gatePoint(plain, 3)).toBe(crack.gatePoint(plain, 0));
+    // each way has its own line, and a lap through it its own gates
+    expect(crack.lineOf(1)).not.toBe(crack.lineOf(0));
+    expect(crack.lineOf(99)).toBe(crack.line);
+    expect(crack.lap(1).points[branchGates[0][0]]).toBe(crack.gatePoint(branchGates[0][0], 1));
+    expect(crack.lap().points).toHaveLength(crack.count);
+  });
+
+  it('lists every ring on every way once, and finds a gate among them on the way flown', () => {
+    const rings = crack.allRings();
+    expect(rings).toHaveLength(crack.count + branchGates.flat().length);
+    for (let gate = 0; gate < crack.count; gate++) {
+      for (const ways of [0, 1, 2, 3]) expect(rings[crack.ringIndex(gate, ways)].center).toBe(crack.gatePoint(gate, ways));
+    }
+  });
+
+  it('takes a bot coming up to a branch the way its nerve picks, and within a branch the way whose gate lies nearer', () => {
+    const [first, second] = branchGates[0];
+    // both branches of the Crack are a shorter, riskier way
+    expect(crack.choose(0, first, true, at.set(0, 0, 0))).toBe(1);
+    expect(crack.choose(1, first, false, at)).toBe(0);
+    // within the branch: by where the bot is
+    expect(crack.choose(0, second, false, crack.gatePoint(second, 1))).toBe(1);
+    expect(crack.choose(1, second, true, crack.gatePoint(second, 0))).toBe(0);
+    // outside the branches the way is left as it is
+    expect(crack.choose(2, 0, true, at)).toBe(2);
+  });
+
+  it('shows a racer coming up to a branch the line of the way its flight heads for, and keeps it while the flight is undecided', () => {
+    const [first] = branchGates[0];
+    const own = crack.gatePoint(first, 0);
+    const other = crack.gatePoint(first, 1);
+    const from = own.clone().add(other).multiplyScalar(0.5).addScaledVector(crack.gateNormal(first, 0), -6000);
+    const toward = (point: THREE.Vector3) => point.clone().sub(from).normalize().multiplyScalar(2000);
+    expect(crack.heading(0, first, from, toward(other))).toBe(1);
+    expect(crack.heading(1, first, from, toward(own))).toBe(0);
+    // flying for the gate it is on already, or at rest: as it is
+    expect(crack.heading(1, first, from, toward(other))).toBe(1);
+    expect(crack.heading(1, first, from, new THREE.Vector3())).toBe(1);
+    // a gate not first of a branch: as it is
+    expect(crack.heading(0, 1, from, toward(other))).toBe(0);
+  });
+
+  it('runs a track once: never skipping its start or finish, its last stretch its last quarter, done at the finish', () => {
+    const last = crack.count - 1;
+    expect(crack.track).toBe(true);
+    expect(crack.home).toBe(Infinity);
+    expect(crack.lapOf(last)).toBe(1);
+    expect(crack.nextGate(crack.count + 2)).toBe(2);
+    expect(crack.canSkip(0, 0)).toBe(false);
+    expect(crack.canSkip(last, 0)).toBe(false);
+    expect(crack.canSkip(2, 0)).toBe(true);
+    expect(crack.canSkip(2, 1)).toBe(false);
+    expect(crack.finalStretch(Math.ceil(crack.count * 0.75))).toBe(true);
+    expect(crack.finalStretch(Math.floor(crack.count * 0.5))).toBe(false);
+    expect(crack.isFinish(last, 1)).toBe(true);
+    expect(crack.isFinish(0, 1)).toBe(false);
+    // a loop: its pink gate of the last lap
+    const loop = course();
+    expect(loop.isFinish(0, LAPS)).toBe(true);
+    expect(loop.isFinish(0, LAPS - 1)).toBe(false);
+    // the pink gate passed counts first: the last lap begins with the gate after it
+    expect(loop.finalStretch(GATES * (LAPS - 1) + 1)).toBe(true);
+    expect(loop.finalStretch(GATES * (LAPS - 1))).toBe(false);
+    expect(loop.lapOf(GATES + 1)).toBe(2);
+    expect(loop.canSkip(1, 0)).toBe(canSkip(1, 0));
+  });
+
+  it('lights the next gate, the one after it, a gate that fired, and the start and finish each their own way', () => {
+    const loop = course();
+    const materialOf = (c: Course) => {
+      const found = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+      c.root.traverse((object) => object instanceof THREE.Mesh && found.set(object, object.material));
+      return found;
+    };
+    loop.highlight(3, 0);
+    const before = materialOf(loop);
+    loop.highlight(4, 0);
+    const after = materialOf(loop);
+    // moving on a gate changes the coils' glow, and flashing one changes it again until its flash is over
+    expect([...before].some(([mesh, material]) => after.get(mesh) !== material)).toBe(true);
+    loop.flash(4, 0);
+    loop.highlight(4, 0.01);
+    const flashed = materialOf(loop);
+    expect([...after].some(([mesh, material]) => flashed.get(mesh) !== material)).toBe(true);
+    loop.highlight(4, 10);
+    const over = materialOf(loop);
+    expect([...after].every(([mesh, material]) => over.get(mesh) === material)).toBe(true);
+    loop.dispose();
+    expect(loop.root.children).toHaveLength(0);
+  });
+});
+
+describe('where a flight crosses a ring', () => {
+  it('meets the plane ahead within the horizon, and nowhere behind or beyond it', () => {
+    const out = new THREE.Vector3();
+    const ring = new THREE.Vector3(0, 0, -1000);
+    const facing = new THREE.Vector3(0, 0, 1);
+    expect(pathCrossing(new THREE.Vector3(30, 40, 0), new THREE.Vector3(0, 0, -100), ring, facing, 20, out)).toBeCloseTo(50, 6);
+    expect(out.z).toBeCloseTo(-1000, 6);
+    // the same either way the ring faces
+    expect(pathCrossing(new THREE.Vector3(30, 40, 0), new THREE.Vector3(0, 0, -100), ring, facing.clone().negate(), 20, out)).toBeCloseTo(50, 6);
+    // too slow to get there in time, flying away, or along the plane
+    expect(pathCrossing(new THREE.Vector3(), new THREE.Vector3(0, 0, -10), ring, facing, 20, out)).toBeNull();
+    expect(pathCrossing(new THREE.Vector3(), new THREE.Vector3(0, 0, 100), ring, facing, 20, out)).toBeNull();
+    expect(pathCrossing(new THREE.Vector3(), new THREE.Vector3(100, 0, 0), ring, facing, 20, out)).toBeNull();
   });
 });

@@ -1593,6 +1593,30 @@ export function coursesFrom(text: string | null): Set<SchoolCourse> | null {
   }
 }
 
+/** The drill a Host has reached in each course as the browser kept it, each by its name (see FlightSchool.reached); a course whose entry it cannot read has none, an entry it cannot read at all none of them. */
+export function schoolStepsFrom(text: string | null): Partial<Record<SchoolCourse, number>> {
+  const steps: Partial<Record<SchoolCourse, number>> = {};
+  try {
+    const kept: unknown = JSON.parse(text ?? '{}');
+    if (kept && typeof kept === 'object') {
+      for (const course of SCHOOL_COURSES) {
+        const step = FlightSchool.reached(course, (kept as Record<string, unknown>)[course]);
+        if (step !== undefined) steps[course] = step;
+      }
+    }
+  } catch {
+    // nothing readable kept: every course from its start
+  }
+  return steps;
+}
+
+/** The drills reached as the browser keeps them, each by its name (see FlightSchool.keep); a course without one has none kept. */
+export function schoolStepsText(steps: Partial<Record<SchoolCourse, number>>): string {
+  const kept: Partial<Record<SchoolCourse, string>> = {};
+  for (const course of SCHOOL_COURSES) if (steps[course] !== undefined) kept[course] = FlightSchool.keep(course, steps[course]);
+  return JSON.stringify(kept);
+}
+
 /**
  * The drills of each course, in the order a Host needs them, all in free drift, as every round
  * is flown. Basic training: turning, then the drive that the turn alone lacks, the drift that
@@ -1609,7 +1633,7 @@ export function coursesFrom(text: string | null): Set<SchoolCourse> | null {
  * torpedo, an orbit about the black hole of the Event Horizon (a place the alarms leave a ship
  * alone), and an exam against a bot as good as the field's middling one.
  */
-const COURSES: Record<SchoolCourse, Drill[]> = {
+export const COURSES: Readonly<Record<SchoolCourse, Drill[]>> = {
   basic: [
     DRILL.briefing,
     DRILL.turn,

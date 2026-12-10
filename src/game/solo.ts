@@ -1,0 +1,26 @@
+import { ROUND_MODES, type RoundMode } from './race';
+import { BOT_NAMES } from '../ship/bots';
+import { TOURNAMENT_SIZE } from '../net/session';
+import { DEFAULT_ARENA, TOURNAMENT_ARENAS, type ArenaId } from '../world/arenas';
+
+/** What a solo round plays: a race unless the Host asks for another mode, its arena (the default arena unless the Host asks for another; null: by chance), and the bots it flies against: a full grid unless the Host picks fewer (the rivals chosen set how fast and how hard it is). */
+export type SoloChoice = { mode: RoundMode; arena: ArenaId | null; rivals: string[] };
+export const SOLO_DEFAULT: Readonly<SoloChoice> = { mode: 'race', arena: DEFAULT_ARENA.id, rivals: ['Laika', 'Sputnik', 'Juno', 'Ceres', 'Kessler', 'Orion', 'Vega'] };
+
+/** The default's rivals, a list of its own to change. */
+export const defaultRivals = () => [...SOLO_DEFAULT.rivals];
+
+/** The solo choice as the browser kept it, checked: whatever does not fit falls back to the default; the rivals are bots the game has, a grid's worth at most. */
+export function soloFrom(text: string | null): SoloChoice {
+  try {
+    const kept = JSON.parse(text ?? '{}') as Partial<SoloChoice>;
+    return {
+      mode: kept.mode && ROUND_MODES.includes(kept.mode) ? kept.mode : SOLO_DEFAULT.mode,
+      // null is a choice of its own: by chance
+      arena: kept.arena === null ? null : TOURNAMENT_ARENAS.some((a) => a.id === kept.arena) ? kept.arena! : SOLO_DEFAULT.arena,
+      rivals: Array.isArray(kept.rivals) ? BOT_NAMES.filter((n) => kept.rivals!.includes(n)).slice(0, TOURNAMENT_SIZE - 1) : defaultRivals(),
+    };
+  } catch {
+    return { ...SOLO_DEFAULT, rivals: defaultRivals() };
+  }
+}

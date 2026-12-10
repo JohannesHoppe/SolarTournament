@@ -78,8 +78,10 @@ import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
 import { Belt, BELT_INNER } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, PIPE_BORE, PIPE_TUBE, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
-import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS, SponsorBreak } from './sponsors';
+import { COURSE_NAMES, coursesFrom, FlightSchool, PIPE_BORE, PIPE_TUBE, RING_RADIUS, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
+import { defaultRivals, soloFrom } from './solo';
+import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS } from './sponsors';
+import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, WRECK_CRUMPLE, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
 import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, arenaByKey, arenaOfRound, FIGHT_WORLDS, PREVIEW_FROM, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
@@ -640,37 +642,16 @@ const SCHOOL_NOTES: Record<SchoolCourse, string> = {
   tactician: msg('Win the dogfight: dodge, turn, fire in bursts, take cover.'),
 };
 
-/** The drill a Host has reached in each course, kept by its name (see FlightSchool.reached). */
-function schoolSteps(): Partial<Record<SchoolCourse, number>> {
-  try {
-    const kept: unknown = JSON.parse(storageGet(SCHOOL_STEP_KEY) ?? '{}');
-    const steps: Partial<Record<SchoolCourse, number>> = {};
-    if (kept && typeof kept === 'object') {
-      for (const course of SCHOOL_COURSES) {
-        const step = FlightSchool.reached(course, (kept as Record<string, unknown>)[course]);
-        if (step !== undefined) steps[course] = step;
-      }
-    }
-    return steps;
-  } catch {
-    return {};
-  }
-}
+/** The drill a Host has reached in each course, kept by its name (see schoolStepsFrom). */
+const schoolSteps = () => schoolStepsFrom(storageGet(SCHOOL_STEP_KEY));
 
 /** Keeps the drill a Host has reached in each course, by its name; a course without one has none kept. */
-function keepSchoolSteps(steps: Partial<Record<SchoolCourse, number>>) {
-  const kept: Partial<Record<SchoolCourse, string>> = {};
-  for (const course of SCHOOL_COURSES) if (steps[course] !== undefined) kept[course] = FlightSchool.keep(course, steps[course]);
-  storageSet(SCHOOL_STEP_KEY, JSON.stringify(kept));
-}
+const keepSchoolSteps = (steps: Partial<Record<SchoolCourse, number>>) => storageSet(SCHOOL_STEP_KEY, schoolStepsText(steps));
 /** The solo round a Host chose last: mode, arena (none: by chance) and rivals. */
 const SOLO_KEY = 'solartournament.solo';
 /** The best lap of each arena's course: its time and splits (see game/laps). */
 const LAPS_KEY = 'solartournament.laps';
 
-/** What a solo round plays: a race unless the Host asks for another mode, its arena (the default arena unless the Host asks for another; null: by chance), and the bots it flies against: a full grid unless the Host picks fewer (the rivals chosen set how fast and how hard it is). */
-type SoloChoice = { mode: RoundMode; arena: ArenaId | null; rivals: string[] };
-const SOLO_DEFAULT: SoloChoice = { mode: 'race', arena: DEFAULT_ARENA.id, rivals: ['Laika', 'Sputnik', 'Juno', 'Ceres', 'Kessler', 'Orion', 'Vega'] };
 const SOLO_NOTES: Record<RoundMode, string> = {
   race: msg('Three laps through eight gates. Killing your opponents is explicitly allowed.'),
   deathmatch: msg('For the hard pilots: five minutes, every clone for itself.'),
@@ -679,21 +660,8 @@ const SOLO_NOTES: Record<RoundMode, string> = {
   fleet: msg('The President wants blood and sends a battleship into the ring. Because he can. Everyone against it: sink it before the time runs out.'),
 };
 
-/** The solo choice kept in this browser, checked: whatever does not fit falls back to the default. */
-function loadSolo(): SoloChoice {
-  try {
-    const kept = JSON.parse(storageGet(SOLO_KEY) ?? '{}') as Partial<SoloChoice>;
-    return {
-      mode: kept.mode && ROUND_MODES.includes(kept.mode) ? kept.mode : SOLO_DEFAULT.mode,
-      // null is a choice of its own: by chance
-      arena: kept.arena === null ? null : TOURNAMENT_ARENAS.some((a) => a.id === kept.arena) ? kept.arena! : SOLO_DEFAULT.arena,
-      rivals: Array.isArray(kept.rivals) ? BOT_NAMES.filter((n) => kept.rivals!.includes(n)).slice(0, TOURNAMENT_SIZE - 1) : [...SOLO_DEFAULT.rivals],
-    };
-  } catch {
-    // the choice changes the rivals in place: the default keeps its own
-    return { ...SOLO_DEFAULT, rivals: [...SOLO_DEFAULT.rivals] };
-  }
-}
+/** The solo choice kept in this browser (see soloFrom). */
+const loadSolo = () => soloFrom(storageGet(SOLO_KEY));
 
 type State = 'menu' | 'playing' | 'paused' | 'results';
 /**
@@ -2189,7 +2157,7 @@ export class Game implements OnlineGame {
     const chosen = this.solo;
     this.trialOf = mission;
     this.schoolMark = this.schoolTrack = null;
-    this.solo = { mode: trial.mode, arena: trial.arena, rivals: [...SOLO_DEFAULT.rivals] };
+    this.solo = { mode: trial.mode, arena: trial.arena, rivals: defaultRivals() };
     this.startRound('solo');
     this.solo = chosen;
   }
@@ -2680,7 +2648,7 @@ export class Game implements OnlineGame {
    * rivals, the Host's clone watching, so the bots fight and nothing ends the round early.
    */
   benchRound(arena: ArenaId, mode: RoundMode) {
-    this.solo = { mode, arena, rivals: [...SOLO_DEFAULT.rivals] };
+    this.solo = { mode, arena, rivals: defaultRivals() };
     this.startRound('solo');
     this.spectate(true);
   }

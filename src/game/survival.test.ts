@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ARENA_LIMIT } from '../world/arena';
 import { FIELD_RADIUS } from '../world/asteroids';
 import { SUN_DIRECTION } from '../world/space';
-import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_APPROACH_REACH, FLARE_END, FLARE_FRONT_END, FLARE_START, flareClearance, flareFront, flarePocket, isOut } from './survival';
+import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_APPROACH_REACH, FLARE_END, FLARE_FRONT_END, FLARE_START, flareClearance, flareFront, flarePocket, isOut, standing } from './survival';
 
 /** A point on the axis through the sun, `along` units from the arena's center towards it. */
 const onAxis = (along: number) => SUN_DIRECTION.clone().multiplyScalar(along);
@@ -49,5 +49,10 @@ describe('Last Clone Standing', () => {
     expect(isOut({ deaths: CLONES - 1 })).toBe(false);
     expect(isOut({ deaths: CLONES })).toBe(true);
     expect(clonesLeft({ deaths: CLONES + 2 })).toBe(0);
+  });
+
+  it('counts the ships still standing: those with a clone left', () => {
+    expect(standing([])).toBe(0);
+    expect(standing([{ deaths: 0 }, { deaths: CLONES - 1 }, { deaths: CLONES }, { deaths: CLONES + 1 }])).toBe(2);
   });
 });

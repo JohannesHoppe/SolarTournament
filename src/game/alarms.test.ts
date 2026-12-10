@@ -73,6 +73,58 @@ describe('the alarms', () => {
     expect(heard.length).toBe(2);
   });
 
+  it('give each danger its own tone and rhythm, and fall silent once nothing is wrong', () => {
+    /** The beeps of one alarm over two seconds: [time, frequency, delay] each. */
+    const tone = (level: 'caution' | 'warning' | 'critical', kind?: 'impact' | 'tail' | 'locked' | 'tracked' | 'nova', seconds?: number) => {
+      const alarms = new Alarms();
+      const tones = new AlarmTones();
+      const heard: [number, number, number][] = [];
+      alarms.raise({ id: kind ?? level, level, text: '', tone: kind, seconds });
+      alarms.finish();
+      for (let k = 0; k < 200; k++) tones.play(alarms.top, k / 100, { beep: (frequency, _d, _v, delay = 0) => void heard.push([k / 100, frequency, delay]) });
+      return heard;
+    };
+    const times = (heard: [number, number, number][]) => [...new Set(heard.map(([at]) => at))];
+    const gap = (heard: [number, number, number][]) => times(heard)[1] - times(heard)[0];
+    // CAUTION: a falling chime, the second note after the first, again only after five seconds
+    expect(tone('caution')).toEqual([[0, 880, 0], [0, 660, 0.14]]);
+    // WARNING: a double beep every second
+    const warning = tone('warning');
+    expect(warning.map(([, frequency]) => frequency)).toEqual([1040, 1040, 1040, 1040]);
+    expect(warning.map(([at, , delay]) => at + delay)).toEqual([0, 0.12, 1, 1.12]);
+    // CRITICAL: a siren of two notes taking turns
+    const siren = tone('critical');
+    expect(siren.slice(0, 4).map(([, frequency]) => frequency)).toEqual([1180, 790, 1180, 790]);
+    expect(gap(siren)).toBeCloseTo(0.28, 5);
+    // a nova core held: two notes taking turns, a quarter second apart
+    const nova = tone('critical', 'nova');
+    expect(nova.slice(0, 2).map(([, frequency]) => frequency)).toEqual([1320, 880]);
+    expect(gap(nova)).toBeCloseTo(0.25, 5);
+    // a ship on the tail chirps fastest, a lock a little slower, a sensor's track slowest
+    expect(tone('warning', 'tail')[0][1]).toBe(1760);
+    expect(gap(tone('warning', 'tail'))).toBeCloseTo(0.08, 5);
+    expect(tone('warning', 'locked')[0][1]).toBe(1560);
+    expect(gap(tone('warning', 'locked'))).toBeCloseTo(0.1, 5);
+    expect(tone('caution', 'tracked')[0][1]).toBe(1170);
+    expect(gap(tone('caution', 'tracked'))).toBeCloseTo(0.35, 5);
+    // an impact beeps faster as it comes: half a second apart three seconds off (or with no countdown), a tenth just before
+    expect(tone('critical', 'impact')[0][1]).toBe(980);
+    expect(gap(tone('critical', 'impact'))).toBeCloseTo(0.5, 5);
+    expect(gap(tone('critical', 'impact', 6))).toBeCloseTo(0.5, 5);
+    expect(gap(tone('critical', 'impact', 0.3))).toBeCloseTo(0.1, 5);
+    // nothing wrong: silence, and the next alarm sounds at once
+    const tones = new AlarmTones();
+    const heard: number[] = [];
+    const sound = { beep: (frequency: number) => void heard.push(frequency) };
+    const alarms = new Alarms();
+    alarms.raise({ id: 'w', level: 'warning', text: '' });
+    alarms.finish();
+    tones.play(alarms.top, 0, sound);
+    tones.play(null, 0.01, sound);
+    tones.play(alarms.top, 0.02, sound);
+    expect(heard).toEqual([1040, 1040, 1040, 1040]);
+  });
+
   it("beat a torpedo's tone faster as its seconds to the hit run out: a sixth of them, from 0.6 s down to 0.07 s", () => {
     const beats = (seconds: number | null) => {
       const alarms = new Alarms();
