@@ -1,6 +1,6 @@
 import { TouchControls } from './touch';
 import { msg, t } from '../i18n/i18n';
-import { PLACE_KEYS, keyboardLayout, keySpan, nameKeys, type KeyLayout } from './keys';
+import { DJ_KEYS, PLACE_KEYS, keyboardLayout, keySpan, nameKeys, type DjKey, type KeyLayout } from './keys';
 
 /** Rotation, thrust and fire state, combined from keyboard, mouse, gamepad and touch. */
 export interface Controls {
@@ -169,9 +169,12 @@ const CHAR_ACTIONS: Record<string, Action | undefined> = {
 };
 /**
  * The keys the game binds by their place, whatever they print: on a layout where one of them prints
- * m , or . (Dvorak's W prints ,), it flies the ship and never also works the radio.
+ * m , or . (Dvorak's W prints ,), it flies the ship and never also works the radio; the DJ's song
+ * goes to the place of the US , or . instead (see KeyLayout.djPlace).
  */
 const BOUND_BY_PLACE: ReadonlySet<string> = new Set<string>(PLACE_KEYS);
+/** The DJ's keys (see keys.ts DJ_KEYS). */
+const DJ_ACTIONS = Object.keys(DJ_KEYS) as DjKey[];
 /** Enter, on the main block or the numeric keypad. */
 export const isEnter = (code: string) => code === 'Enter' || code === 'NumpadEnter';
 
@@ -207,6 +210,8 @@ export class Input {
   private readonly touch = new TouchControls((action) => this.handler(action));
   /** The device steered with last (see device); before anything is touched, a screen without hover is a touch screen. */
   private last: Device = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keyboard';
+  /** What the Host's keyboard prints where (see keys.ts): the page's own, learned by watchKeyboardLayout, unless a test hands in another. */
+  private layout?: KeyLayout;
 
   constructor(private readonly canvas: HTMLElement) {
     window.addEventListener('keydown', () => (this.last = 'keyboard'), { capture: true });
@@ -482,8 +487,15 @@ export class Input {
     if (thruster) this.tapped(thruster.axis, thruster.sign);
     // a key with Ctrl, Alt (AltGr) or Command prints another character, or is the system's shortcut;
     // a key bound by its place is the game's there, whatever it prints
-    const action = KEY_ACTIONS[e.code] ?? (e.ctrlKey || e.altKey || BOUND_BY_PLACE.has(e.code) ? undefined : CHAR_ACTIONS[e.key?.toLowerCase()]);
+    const action = KEY_ACTIONS[e.code] ?? (e.ctrlKey || e.altKey || BOUND_BY_PLACE.has(e.code) ? undefined : (CHAR_ACTIONS[e.key?.toLowerCase()] ?? this.djAt(e.code)));
     if (action) this.handler(action);
+  }
+
+  /** The DJ's song a place works where the key printing its character is bound by its place (see KeyLayout.djPlace): the places of the US , and . stand in. */
+  private djAt(code: string): Action | undefined {
+    const layout = this.layout ?? keyboardLayout;
+    for (const dj of DJ_ACTIONS) if (layout.djPlace(dj) === code) return dj === 'SongBack' ? 'songBack' : 'songNext';
+    return undefined;
   }
 }
 
