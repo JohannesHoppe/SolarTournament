@@ -59,29 +59,18 @@ const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
 const lostMostly = (why: string, won: number, flown: number) => `${why}: ${won} of ${flown} seeds won when measured`;
 const RACE = 'the rivals shoot the leader’s drive and send torpedoes, and a death starts the race over (the balance runs allow a middling bot three deaths a race)';
 export const OUTMATCHED: Readonly<Record<string, string>> = {
-  sawBrothers: lostMostly('three brothers at once with the cutter (400 m); the rig falls 10 s after they start sawing, the flight there from the place’s start takes 17 s at 125 m/s', 0, 3),
-  feedersComet: lostMostly('three guns sink Scout One (her drive turned to the Host and open to the guns on that side, and their torpedoes) within 1 to 5 s of the attempt, even with the Host beside her, so some attempts fail before a Host can act (one gun: won)', 0, 3),
-  debtDay: lostMostly('four of six collectors at once', 0, 3),
-  oreBarge: lostMostly('waves of three scrappers at once round the barge', 0, 3),
-  rungTwo: lostMostly('waves of three scavengers at once round the fuel barge', 0, 3),
-  plumeYacht: lostMostly('three raiders of 0.65 at once', 0, 3),
-  lastTallymen: lostMostly('Ma Tally and three escorts at once', 0, 3),
-  lastLight: lostMostly('six pickets at once', 0, 3),
-  theSweep: lostMostly('six Navy fighters at once, Spare on the wing', 1, 4),
-  iceRun: lostMostly('four of the Loose at once round the convoy', 0, 3),
-  dose: lostMostly('three of the Loose at once round the tanker, the dose filling meanwhile', 0, 3),
-  theMemorial: lostMostly('four guards at once round the tower while the Host climbs its hatches', 0, 3),
-  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin barely holds its course`, 0, 3),
+  theMemorial: lostMostly('the simulated Host climbs the tower’s hatches without ever fighting the guard outside (see jobbehaviors, climb), and one guard of 0.5 at a time shoots it down on every attempt', 0, 3),
+  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin holds its course only slowly: the simulated Host races at the speed limit there, loses the first ring in the haze and never finds it again`, 0, 2),
   circuitFinal: lostMostly(`${RACE}; as the Qualifying Heat, and only first home counts`, 0, 3),
-  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin barely holds its course`, 0, 3),
-  methaneEcho: lostMostly('the echo lies 1.6 km under Titan’s deck, where a hull short of a fin loses its course', 0, 3),
+  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin holds its course only slowly, as in the Qualifying Heat`, 0, 3),
+  methaneEcho: lostMostly('the echo lies 80 m over Titan’s sea, where the air is nine times as thick as at the deck: the simulated Host flies a hull short of a fin at 60 m/s there, too fast to hold its course, and drifts off past the echo', 0, 2),
   dockingLane: lostMostly('six hulls to shoot with the cutter (400 m) before they strike Patience', 0, 3),
   wallRun: 'the searchlights’ cones: the simulated Host has no way of reading them yet',
   rideComet: 'the simulated Host does not hold on to the comet yet',
 };
 
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */
-const QUICK_KNOWN = ['feedersComet'];
+const QUICK_KNOWN: readonly string[] = [];
 
 /**
  * The campaign as a Host has it when a job comes up at the earliest: every story job before it
@@ -193,7 +182,7 @@ export function flyJobs(from: number, to: number) {
           if (only) console.log(`${mission.id}, seed ${seed}: ${run.done ? 'done' : 'not done'}\n${text}`);
           // what every job must be, on every seed: never a clone printed in rock, never an attempt that fails before a Host can act
           expect(run.buried, text).toBe(0);
-          // (but where the drill is known to fail at once, see OUTMATCHED: The Feeders' Comet)
+          // (but where the drill is known to fail at once, see QUICK_KNOWN)
           if (!QUICK_KNOWN.includes(mission.id)) for (const drill of run.drills) expect(drill.quick, text).toBe(0);
           if (won(run)) wins++;
           else lost ??= `seed ${seed}: ${text}`;

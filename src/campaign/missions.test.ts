@@ -378,7 +378,7 @@ describe('the Saw Brothers’ music', () => {
   it('stays the claim’s calm while the brothers saw undisturbed and turns to the fight once the pilot comes near or one is down', () => {
     const drill = MISSIONS.find((mission) => mission.id === 'sawBrothers')!.drills.find((d) => d.turn)!;
     const site = new THREE.Vector3(1000, 0, 0);
-    const at = (x: number, jumpersDown = 0) => drill.turn!({ me: { flight: { position: new THREE.Vector3(x, 0, 0) } }, jumpersDown } as unknown as SchoolContext, { site } as Attempt);
+    const at = (x: number, jumpersDown = 0) => drill.turn!({ me: { flight: { position: new THREE.Vector3(x, 0, 0) } }, jumpersDown } as unknown as SchoolContext, { site, next: 0 } as Attempt);
     expect(at(1000 + 30000)).toBeUndefined();
     expect(at(1000 + 20000)).toBe('fight');
     expect(at(1000 + 30000, 1)).toBe('fight');
@@ -433,8 +433,8 @@ describe('Dose on Europa', () => {
     expect(doseRate(plain.clone().setY(1000))).toBeGreaterThan(0);
     expect(doseRate(plain.clone().setY(1000))).toBeLessThan(doseRate(plain.clone().setY(4000)));
     expect(doseRate(plain.clone().setY(4000))).toBe(doseRate(plain.clone().setY(20000)));
-    // a full dose in some two and a half minutes at the full rate
-    expect(1 / doseRate(plain.clone().setY(20000))).toBe(150);
+    // a full dose in four minutes at the full rate
+    expect(1 / doseRate(plain.clone().setY(20000))).toBe(240);
   });
 });
 
@@ -468,6 +468,16 @@ describe('the echoes', () => {
       expect(at.length()).toBeLessThan(ARENA_LIMIT);
     });
   }
+
+  it('Scout One lies moored where the hole’s ice never comes by, all a job long', () => {
+    // she is held still while the ice orbits the hole: a piece crossing her mooring would crush her before a Host could act
+    const field = testField(DETAIL);
+    field.generate(arenaById('hole')!.layout);
+    for (let seconds = 0; seconds < 900; seconds += 0.1) {
+      field.update(0.1);
+      expect(field.overlap(SCOUT_AT, 2000), `${seconds.toFixed(1)} s`).toBeNull();
+    }
+  });
 
   it('the third hangs over the listening post, which stands solid on Callisto’s ground', () => {
     const field = testField(DETAIL);
