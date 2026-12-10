@@ -61,21 +61,10 @@ const RACE = 'the rivals shoot the leader’s drive and send torpedoes, and a de
 /** Fights a middling bot lost on most seeds once a shove spun the hull and extreme g shook its hands, as in the game (bounty:callisto:2 won 3 of 3 with the shove's spin left out). */
 const SHOVED = 'raiders pressing it shove its hull into a spin, which costs it its aim and its line';
 export const OUTMATCHED: Readonly<Record<string, string>> = {
-  sawBrothers: lostMostly('three brothers at once with the cutter (400 m); the rig falls 10 s after they start sawing, the flight there from the place’s start takes 17 s at 125 m/s', 0, 3),
-  feedersComet: lostMostly('three guns sink Scout One (her drive turned to the Host and open to the guns on that side, and their torpedoes) within 1 to 5 s of the attempt, even with the Host beside her, so some attempts fail before a Host can act (one gun: won)', 0, 3),
-  debtDay: lostMostly('four of six collectors at once', 1, 4),
-  oreBarge: lostMostly('waves of three scrappers at once round the barge', 0, 3),
-  rungTwo: lostMostly('waves of three scavengers at once round the fuel barge', 0, 3),
-  plumeYacht: lostMostly('three raiders of 0.65 at once', 0, 3),
-  lastTallymen: lostMostly('Ma Tally and three escorts at once', 0, 3),
-  lastLight: lostMostly('six pickets at once', 0, 3),
-  theSweep: lostMostly('six Navy fighters at once, Spare on the wing', 2, 5),
-  iceRun: lostMostly('four of the Loose at once round the convoy', 0, 3),
-  dose: lostMostly('three of the Loose at once round the tanker, the dose filling meanwhile', 1, 4),
-  theMemorial: lostMostly('four guards at once round the tower while the Host climbs its hatches', 0, 3),
-  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin barely holds its course`, 0, 3),
+  theMemorial: lostMostly('the guards come out one at a time while the Host climbs the tower’s hatches; measured before the simulated Host fought a guard in sight on its climb', 0, 3),
+  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin holds its course only slowly; measured before the simulated Host kept under the fin's safe speed there (finHold)`, 0, 2),
   circuitFinal: lostMostly(`${RACE}; as the Qualifying Heat, and only first home counts`, 0, 3),
-  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin barely holds its course`, 0, 3),
+  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin holds its course only slowly, as in the Qualifying Heat`, 0, 3),
   'ambush:eris': lostMostly(SHOVED, 3, 7),
   'ambush:lantern': lostMostly(SHOVED, 2, 6),
   'ambush:pluto': lostMostly(SHOVED, 1, 4),
@@ -86,7 +75,7 @@ export const OUTMATCHED: Readonly<Record<string, string>> = {
 };
 
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */
-const QUICK_KNOWN = ['feedersComet'];
+const QUICK_KNOWN: readonly string[] = [];
 
 /**
  * The campaign as a Host has it when a job comes up at the earliest: every story job before it
@@ -198,7 +187,7 @@ export function flyJobs(from: number, to: number) {
           if (only) console.log(`${mission.id}, seed ${seed}: ${run.done ? 'done' : 'not done'}\n${text}`);
           // what every job must be, on every seed: never a clone printed in rock, never an attempt that fails before a Host can act
           expect(run.buried, text).toBe(0);
-          // (but where the drill is known to fail at once, see OUTMATCHED: The Feeders' Comet)
+          // (but where the drill is known to fail at once, see QUICK_KNOWN)
           if (!QUICK_KNOWN.includes(mission.id)) for (const drill of run.drills) expect(drill.quick, text).toBe(0);
           if (won(run)) wins++;
           else lost ??= `seed ${seed}: ${text}`;

@@ -648,15 +648,49 @@ const cutAndHaul: Drill = {
 };
 
 /**
+ * Raiders who come in turns, `wave` at a time, `total` of them: the next turn once the last is
+ * down, sent by `send` (how many, and how many came before them), which spawns them (see
+ * SchoolContext.spawnJumpers, which counts each turn's downs and hits afresh). A Host of middling
+ * skill wins a fight of one against one mostly and of one against two seldom (see
+ * src/test/jobsuite), so a story's band of foes comes at it a few at a time. The attempt keeps
+ * the count: a.count raiders sent, a.next of them down in the turns before this one, a.jinks
+ * the hits of those turns on what they shot at; enter clears them (see turnsStart).
+ */
+function inTurns(ctx: SchoolContext, a: Attempt, total: number, wave: number, send: (count: number, before: number) => void) {
+  const flying = a.count - a.next;
+  if (a.count >= total || (a.count > 0 && ctx.jumpersDown < flying)) return;
+  a.next += flying;
+  a.jinks += ctx.rigWear;
+  const count = Math.min(wave, total - a.count);
+  send(count, a.count);
+  a.count += count;
+}
+/** A fight in turns begins: none sent, none down, no hits (see inTurns). */
+function turnsStart(ctx: SchoolContext, a: Attempt) {
+  ctx.removeJumpers();
+  a.count = 0;
+  a.next = 0;
+  a.jinks = 0;
+}
+/** The raiders of a fight in turns shot down so far, and their hits on what they shot at (see inTurns). */
+const turnsDown = (ctx: SchoolContext, a: Attempt) => a.next + ctx.jumpersDown;
+const turnsWear = (ctx: SchoolContext, a: Attempt) => a.jinks + ctx.rigWear;
+
+/**
  * Saw Brothers (2.3): JUMPERS claim-jumpers of JUMPER_SKILL saw at the rig nearest the place's
- * middle (see Game.jumpers: each holds off it and fires at it until a ship comes near, then
- * fights); JUMPERS_DOWN of them shot down wins, and the third runs; the rig falls at RIG_FALLS
- * hits of theirs, and the attempt starts over.
+ * middle, one brother at a time while the others watch, the next taking the saw once the one
+ * at it is down (see inTurns, and Game.jumpers: he holds off it and fires at it until a ship
+ * comes near, then fights); JUMPERS_DOWN of them shot down wins, and the third runs; the rig
+ * falls at RIG_FALLS hits of theirs, and the attempt starts over. Measured against a Host of
+ * middling skill (see src/test/jobsuite), with the cutter: all three at once sawed the rig off
+ * (30 hits) before it got there and won none of 2 seeds; in turns, the rig falling at 60, 3 of
+ * 5; at 90, 4 of 5.
  */
 const JUMPERS = 3;
 const JUMPER_SKILL = 0.15;
 const JUMPERS_DOWN = 2;
-const RIG_FALLS = 30;
+const RIG_FALLS = 90;
+const SAW_NAMES = ['Saw', 'Saw', 'Saw'];
 /** The music turns to the fight once the pilot is this near the rig (units, 1.2 km): the brothers hold 400 m off it and heed a ship within 800 m of them. */
 const SAW_FIGHT = 24000;
 
@@ -672,22 +706,25 @@ const sawBrothers: Drill = {
   keys: ['turn', 'drive', 'fire'],
   arena: 'rheasilvia',
   // the claim's calm while the brothers saw; the music turns the moment the fight does
-  turn: (ctx, a) => (ctx.jumpersDown > 0 || ctx.me.flight.position.distanceTo(a.site) < SAW_FIGHT ? 'fight' : undefined),
+  turn: (ctx, a) => (turnsDown(ctx, a) > 0 || ctx.me.flight.position.distanceTo(a.site) < SAW_FIGHT ? 'fight' : undefined),
   autopilot: false,
   enter(ctx, a) {
-    const claim = sawnClaim(ctx);
-    if (claim?.rig) {
-      ctx.spawnJumpers(claim.rock, claim.rig, JUMPERS, JUMPER_SKILL);
-      a.site.copy(claim.rig);
-    }
+    turnsStart(ctx, a);
+    a.site.copy(sawnClaim(ctx)?.rig ?? ctx.me.flight.position);
     ctx.me.heat = 0;
     ctx.me.overheated = false;
   },
-  done: (ctx) => ctx.jumpersDown >= JUMPERS_DOWN,
-  fail: (ctx) => (ctx.rigWear >= RIG_FALLS ? CAMPAIGN.sawBrothersFell : null),
+  done(ctx, a) {
+    inTurns(ctx, a, JUMPERS, 1, (count, before) => {
+      const claim = sawnClaim(ctx);
+      if (claim?.rig) ctx.spawnJumpers(claim.rock, claim.rig, count, JUMPER_SKILL, SAW_NAMES.slice(before));
+    });
+    return turnsDown(ctx, a) >= JUMPERS_DOWN;
+  },
+  fail: (ctx, a) => (turnsWear(ctx, a) >= RIG_FALLS ? CAMPAIGN.sawBrothersFell : null),
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: (_, a) => a.site,
-  mark: (ctx) => t('Down {n}/{needed} · rig {wear}/{falls}', { n: ctx.jumpersDown, needed: JUMPERS_DOWN, wear: ctx.rigWear, falls: RIG_FALLS }),
+  mark: (ctx, a) => t('Down {n}/{needed} · rig {wear}/{falls}', { n: turnsDown(ctx, a), needed: JUMPERS_DOWN, wear: turnsWear(ctx, a), falls: RIG_FALLS }),
 };
 
 /**
@@ -1154,17 +1191,20 @@ const fitThrustersTwo = (campaign: Campaign) => {
 };
 
 /**
- * The Sweep (13.3): SWEEPERS Navy fighters of SWEEP_SKILL come for the hideout's mouth, holding
- * SWEEP_HOLD off it (units, 200 m); Spare flies on the Host's wing (with the Host's habits, ctx.spare). One of them
- * within SWEEP_REACH of the mouth (units, 300 m) for SWEEP_SIT seconds in a row opens the hideout
- * and starts it over; the mouth kept clear SWEEP_SECONDS, or all of them down, wins.
+ * The Sweep (13.3): SWEEPERS Navy fighters of SWEEP_SKILL come in from SWEEP_FROM for the hideout's
+ * mouth, to hold SWEEP_HOLD off it (units, 200 m); Spare flies on the Host's wing (with the Host's
+ * habits, ctx.spare). One of them within SWEEP_REACH of the mouth (units, 300 m) for SWEEP_SIT
+ * seconds in a row opens the hideout and starts it over; the mouth kept clear SWEEP_SECONDS, or
+ * all of them down, wins. Measured against a Host of middling skill (see src/test/jobsuite): six
+ * printed at the mouth itself, sitting on it 8 s before the Host was there, won 1 of 4 seeds;
+ * four coming in from afar, 15 s to sit, 2 of 5; three, 20 s to sit, 3 of 4.
  */
-const SWEEPERS = 6;
+const SWEEPERS = 3;
 const SWEEP_SKILL = 0.5;
 const SWEEP_HOLD = 4000;
 const SWEEP_REACH = 6000;
-const SWEEP_SIT = 8;
-const SWEEP_SECONDS = 240;
+const SWEEP_SIT = 20;
+const SWEEP_SECONDS = 180;
 /** The Navy pilots' names (never translated). */
 const SWEEP_NAMES = ['Lt. Marr', 'Lt. Okafor', 'Ens. Vale', 'Ens. Brandt', 'Ens. Sato', 'Lt. Reyes'];
 const SWEEP_FROM = point(30000, -6000, 50000);
@@ -1177,7 +1217,9 @@ const theSweep: Drill = {
   music: 'fight',
   enter(ctx, a) {
     ctx.removeJumpers();
-    ctx.spawnJumpers(null, VERONA_MOUTH, SWEEPERS, SWEEP_SKILL, SWEEP_NAMES, SWEEP_HOLD);
+    // printed out where they come from, and on their way to the mouth at once
+    ctx.spawnJumpers(null, SWEEP_FROM, SWEEPERS, SWEEP_SKILL, SWEEP_NAMES, SWEEP_HOLD);
+    ctx.moveJumpers(VERONA_MOUTH);
     ctx.wingman('Spare', ctx.spare, SWEEP_FROM.clone().lerp(VERONA_MOUTH, 0.8));
     ctx.me.heat = 0;
     ctx.me.overheated = false;
@@ -1320,9 +1362,14 @@ const haumeaRing = race({
   mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
 });
 
-/** Rung Two (16.2): a fuel barge of the depot's (an ice tug's build) from the far side of the field to the depot at Eris, two waves of scavengers on it. */
+/**
+ * Rung Two (16.2): a fuel barge of the depot's (an ice tug's build) from the far side of the field
+ * to the depot at Eris, three scavengers on it one after another. Measured against a Host of
+ * middling skill (see src/test/jobsuite): two waves of three at once (0.5, then 0.55) won none
+ * of 3 seeds; one after another, 3 of 3.
+ */
 export const FUEL_FROM = point(48000, 2000, 36000);
-const rungTwo = bargeRun({ line: CAMPAIGN.rungTwo, lost: CAMPAIGN.rungTwoLost, arena: 'eris', from: FUEL_FROM, to: DEPOT_AT, speed: 400, quiet: 20, count: 3, skills: [0.5, 0.55], names: ['Drift', 'Scree', 'Talus'], hold: 10000, hull: 400, kind: iceTug });
+const rungTwo = bargeRun({ line: CAMPAIGN.rungTwo, lost: CAMPAIGN.rungTwoLost, arena: 'eris', from: FUEL_FROM, to: DEPOT_AT, speed: 400, quiet: 20, count: 1, skills: [0.45, 0.5, 0.55], names: ['Drift', 'Scree', 'Talus'], hold: 10000, hull: 400, kind: iceTug });
 
 /** The Hunter (16.3): Perihelion (skill 0.7), the Ministry's hunter now, and two Navy fighters (0.5) at Eris; at 35 % of his hull he breaks off again. */
 const hunter = duel({ line: CAMPAIGN.hunter, arena: 'eris', name: 'Perihelion', skill: 0.7, field: point(-10000, 0, 0), breakAt: 35, gone: point(-60000, 20000, 40000), breaks: CAMPAIGN.hunterBreaks, mark: msg('Perihelion · hull {hull} %'), escorts: { names: ['Lt. Ames', 'Ens. Kolb'], skill: 0.5 } });
@@ -1520,11 +1567,12 @@ const fitTubes = (campaign: Campaign) => {
 
 /**
  * The Ninth (chapter 18), at the primordial black hole (the Event Horizon): Scout One, the
- * Magpie's twin, parked among the Feeders' ice at SCOUT_AT, held there (a ship the HUD names; see
+ * Magpie's twin, parked among the Feeders' ice at SCOUT_AT, held there where the ice orbiting the
+ * hole never comes by (held still in its way, a passing block would crush her; a ship the HUD names; see
  * SchoolContext.spawnDrone). The Drain (18.1): the crosshair held on it SCAN_HOLD seconds, within
  * SCAN_ANGLE and SCAN_REACH, scans it, and the search is over.
  */
-export const SCOUT_AT = point(-26000, 3000, 30000);
+export const SCOUT_AT = point(-26000, 7000, 28000);
 const SCAN_HOLD = 2;
 const SCAN_ANGLE = 0.05;
 const SCAN_REACH = 30000;
@@ -1558,11 +1606,16 @@ const theDrain: Drill = {
 
 /**
  * The Feeders' Comet (18.3): Navy fighters, GUNS of GUN_SKILL, firing at Scout One where she lies
- * (raiders at her, see SchoolContext.spawnJumpers); all of them down wins, Scout One hit to death
- * fails it.
+ * one after another, the next once the one before is down and the hull is back within GUN_WAIT
+ * of her (units, 600 m, where the gun printed beside her heeds the hull; raiders at her, see
+ * inTurns); all of them down wins, Scout One hit to death fails it. Measured against a Host of
+ * middling skill (see src/test/jobsuite): three of 0.5 at once won none of 3 seeds, one after
+ * another none of 3 either, while Scout One lay where the hole's ice crushed her at fixed
+ * moments of the field; moored clear of it (see SCOUT_AT), two of 0.45 won 3 of 3.
  */
-const GUNS = 3;
-const GUN_SKILL = 0.5;
+const GUNS = 2;
+const GUN_SKILL = 0.45;
+const GUN_WAIT = 12000;
 const GUN_NAMES = ['Lt. Ravel', 'Ens. Quint', 'Ens. Mott'];
 /**
  * Where the Feeders' Comet begins (and a clone is printed): 600 m off Scout One, facing her, clear
@@ -1578,19 +1631,22 @@ const feedersComet: Drill = {
   arena: 'hole',
   autopilot: false,
   music: 'fight',
-  enter(ctx) {
+  enter(ctx, a) {
+    // printed anew for every attempt: a torpedo still homing on her from the last one flies on past
+    ctx.removeDrone();
     parkScout(ctx);
-    ctx.drone!.hull = 100;
-    ctx.spawnJumpers(null, SCOUT_AT, GUNS, GUN_SKILL, GUN_NAMES, 8000);
+    turnsStart(ctx, a);
   },
-  done(ctx) {
+  done(ctx, a) {
     if (ctx.drone?.alive) parkScout(ctx);
-    return ctx.jumpersDown >= GUNS;
+    // the next gun comes in once the hull is back with her: they want her, not a dogfight far off
+    if (ctx.me.alive && ctx.me.flight.position.distanceTo(SCOUT_AT) < GUN_WAIT) inTurns(ctx, a, GUNS, 1, (count, before) => ctx.spawnJumpers(null, SCOUT_AT, count, GUN_SKILL, GUN_NAMES.slice(before), 8000));
+    return turnsDown(ctx, a) >= GUNS;
   },
   fail: (ctx) => (!ctx.drone?.alive ? CAMPAIGN.feedersCometLost : null),
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: () => SCOUT_AT,
-  mark: (ctx) => t('Navy {n}/{total} · Scout One {hull} %', { n: GUNS - ctx.jumpersDown, total: GUNS, hull: Math.max(0, Math.round(ctx.drone?.hull ?? 0)) }),
+  mark: (ctx, a) => t('Navy {n}/{total} · Scout One {hull} %', { n: GUNS - turnsDown(ctx, a), total: GUNS, hull: Math.max(0, Math.round(ctx.drone?.hull ?? 0)) }),
 };
 
 /**
@@ -1802,14 +1858,16 @@ const fitPlatingTwo = (campaign: Campaign) => {
 
 /**
  * Debt Day (4.2): Ma Tally's collectors, COLLECTORS of skill COLLECTOR_SKILL, come for the hull over
- * Phobos's grooves beyond Stickney's rim, fighting every ship they see (guards of the drill's
- * point, see Game.jumpers); COLLECTORS_DOWN of them shot down, and a Navy cutter hails (the next
- * lines): the debt is bought, and from then on the benefactor holds it (see Campaign.held).
+ * Phobos's grooves beyond Stickney's rim one after another, the next once the one before is down
+ * (see inTurns), fighting every ship they see (guards of the drill's point, see Game.jumpers);
+ * all of them shot down, and a Navy cutter hails (the next lines): the debt is bought, and from
+ * then on the benefactor holds it (see Campaign.held). Measured against a Host of middling skill
+ * (see src/test/jobsuite): six of 0.35 at once, four of them to shoot down, won none of 2 seeds;
+ * three of 0.25 in turns, 3 of 3.
  */
-const COLLECTORS = 6;
-const COLLECTOR_SKILL = 0.35;
-const COLLECTORS_DOWN = 4;
-const COLLECTOR_NAMES = ['Docket', 'Lien', 'Arrears', 'Escrow', 'Ledger', 'Tithe'];
+const COLLECTORS = 3;
+const COLLECTOR_SKILL = 0.25;
+const COLLECTOR_NAMES = ['Docket', 'Lien', 'Arrears'];
 const GROOVES = point(48000, phobosHeight(48000, 0) + 4000, 0);
 
 const debtDay: Drill = {
@@ -1818,15 +1876,18 @@ const debtDay: Drill = {
   arena: 'phobos',
   autopilot: false,
   music: 'fight',
-  enter(ctx) {
-    ctx.spawnJumpers(null, GROOVES, COLLECTORS, COLLECTOR_SKILL, COLLECTOR_NAMES, 12000, true);
+  enter(ctx, a) {
+    turnsStart(ctx, a);
     ctx.me.heat = 0;
     ctx.me.overheated = false;
   },
-  done: (ctx) => ctx.jumpersDown >= COLLECTORS_DOWN,
+  done(ctx, a) {
+    inTurns(ctx, a, COLLECTORS, 1, (count, before) => ctx.spawnJumpers(null, GROOVES, count, COLLECTOR_SKILL, COLLECTOR_NAMES.slice(before), 12000, true));
+    return turnsDown(ctx, a) >= COLLECTORS;
+  },
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: () => GROOVES,
-  mark: (ctx) => t('Collectors down {n}/{needed}', { n: ctx.jumpersDown, needed: COLLECTORS_DOWN }),
+  mark: (ctx, a) => t('Collectors down {n}/{needed}', { n: turnsDown(ctx, a), needed: COLLECTORS }),
 };
 
 /**
@@ -1884,24 +1945,33 @@ const bounty = (line: string, arena: ArenaId, field: THREE.Vector3, names: reado
 const pilotEpisode = bounty(CAMPAIGN.pilotEpisode, 'callisto', BOUNTY_FIELD, BOUNTY_NAMES, BOUNTY_SKILL);
 
 /**
- * Last of the Tallymen (11.3): Ma Tally (skill LAST_TALLY_SKILL) and LAST_TALLY_ESCORTS escorts round her
- * last tug (see world/barge), moored over Iapetus's dark face; all of them shot down wins.
+ * Last of the Tallymen (11.3): Ma Tally (skill LAST_TALLY_SKILL) and LAST_TALLY_ESCORTS escorts
+ * (ESCORT_SKILL) round her last tug (see world/barge), moored over Iapetus's dark face, fighting
+ * every ship they see: she sends her escorts first, one after the other, and comes herself once
+ * they are down (see inTurns); all of them shot down wins. Measured against a Host of middling
+ * skill (see src/test/jobsuite): Ma Tally of 0.55 and three escorts of 0.5 at once won none of
+ * 3 seeds; as built, 3 of 3.
  */
-const LAST_TALLY_SKILL = 0.55;
-const LAST_TALLY_ESCORTS = 3;
-const ESCORT_SKILL = 0.5;
+const LAST_TALLY_SKILL = 0.5;
+const LAST_TALLY_ESCORTS = 2;
+const ESCORT_SKILL = 0.35;
 const LAST_TALLY_FIELD = point(10000, -2000, -50000);
 const TALLY_TUG_TURN = new THREE.Quaternion();
-const LAST_TALLY_NAMES = ['Ma Tally', 'Docket', 'Lien', 'Escrow'];
-const tallyBounty = bounty(CAMPAIGN.lastTallymen, 'iapetus', LAST_TALLY_FIELD, LAST_TALLY_NAMES, [LAST_TALLY_SKILL, ESCORT_SKILL]);
+/** In the order they come: the escorts, then Ma Tally. */
+const LAST_TALLY_NAMES = ['Docket', 'Lien', 'Ma Tally'];
 const lastTallymen: Drill = {
-  ...tallyBounty,
+  ...bounty(CAMPAIGN.lastTallymen, 'iapetus', LAST_TALLY_FIELD, LAST_TALLY_NAMES, ESCORT_SKILL),
   enter(ctx, a, markers) {
-    tallyBounty.enter!(ctx, a, markers);
+    turnsStart(ctx, a);
     markers.bargeAt(LAST_TALLY_FIELD.clone().setY(LAST_TALLY_FIELD.y - 3000), TALLY_TUG_TURN, tug);
+    ctx.me.heat = 0;
+    ctx.me.overheated = false;
   },
-  done: (ctx) => ctx.jumpersDown > LAST_TALLY_ESCORTS,
-  mark: (ctx) => t('Tallymen {n}/{total}', { n: ctx.jumpersDown, total: LAST_TALLY_ESCORTS + 1 }),
+  done(ctx, a) {
+    inTurns(ctx, a, LAST_TALLY_ESCORTS + 1, 1, (count, before) => ctx.spawnJumpers(null, LAST_TALLY_FIELD, count, before < LAST_TALLY_ESCORTS ? ESCORT_SKILL : LAST_TALLY_SKILL, LAST_TALLY_NAMES.slice(before), 12000, true));
+    return turnsDown(ctx, a) > LAST_TALLY_ESCORTS;
+  },
+  mark: (ctx, a) => t('Tallymen {n}/{total}', { n: turnsDown(ctx, a), total: LAST_TALLY_ESCORTS + 1 }),
 };
 
 /**
@@ -2418,7 +2488,9 @@ const fitRadiators = (campaign: Campaign) => {
  * Ice Run (5.2): a convoy of CONVOY ice tugs flies its lane across Valhalla, CONVOY_GAP apart,
  * at CONVOY_SPEED, level CONVOY_OVER over the highest ground under it, out of the arena towards
  * Ganymede. LOOSE_QUIET seconds in, LOOSE raiders of the Loose (skill LOOSE_SKILL) come for the
- * frontmost tug still free, holding LOOSE_HOLD off it; they never fire beams at a tug, only
+ * frontmost tug still free, one after another, the next once the one before is down (see
+ * inTurns; all four at once won none of 3 seeds against a Host of middling skill, see
+ * src/test/jobsuite, four in turns 3 of 5, three 4 of 5), holding LOOSE_HOLD off it; they never fire beams at a tug, only
  * harpoons (see Markers.hook), and they fight a ship that comes near. A harpooned tug is dragged
  * off its lane at DRAG while its raider lives and glides back once it is shot down; dragged
  * TUG_GONE off its lane, it is lost. The convoy at its lane's end with at most one tug lost wins;
@@ -2440,7 +2512,7 @@ const CONVOY_HEIGHT = (() => {
 const CONVOY_TURN = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(-1, 0, 0), CONVOY_WAY);
 /** Sideways off the lane, the way a dragged tug goes (level, square to the lane). */
 const CONVOY_SIDE = new THREE.Vector3(-CONVOY_WAY.z, 0, CONVOY_WAY.x);
-const LOOSE = 4;
+const LOOSE = 3;
 const LOOSE_SKILL = 0.45;
 const LOOSE_HOLD = 5000;
 const LOOSE_QUIET = 15;
@@ -2518,6 +2590,7 @@ const iceRun: Drill = {
   ...escort(CAMPAIGN.iceRun, 'callisto'),
   enter(ctx, a, markers) {
     startEscort(ctx, a, markers);
+    turnsStart(ctx, a);
     convoyLost.length = 0;
     for (let i = 0; i < CONVOY; i++) {
       convoyOff[i].set(0, 0, 0);
@@ -2531,10 +2604,7 @@ const iceRun: Drill = {
       if (convoyLost.filter(Boolean).length === 1) ctx.say([CAMPAIGN.iceRunTugLost]);
     });
     ctx.moveJumpers(front ?? convoyAt(0, a.seconds, tugNow));
-    if (a.count === 0 && a.seconds >= LOOSE_QUIET) {
-      ctx.spawnJumpers(null, front ?? tugNow, LOOSE, LOOSE_SKILL, LOOSE_NAMES, LOOSE_HOLD, false, true);
-      a.count = 1;
-    }
+    if (a.seconds >= LOOSE_QUIET) inTurns(ctx, a, LOOSE, 1, (count, before) => ctx.spawnJumpers(null, front ?? tugNow, count, LOOSE_SKILL, LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
     const home = CONVOY_LENGTH + (CONVOY - 1) * CONVOY_GAP;
     return a.seconds * CONVOY_SPEED >= home && convoyLost.filter(Boolean).length <= 1;
   },
@@ -2548,9 +2618,11 @@ const iceRun: Drill = {
  * The Plume Yacht (10.1): Bellamy Crisp's yacht (see world/yacht) flies its lane across the tiger
  * stripes, YACHT_OVER over Enceladus's plain and through the plumes, at YACHT_SPEED. First the
  * show: ACTORS of Crisp's staged bandits, whose shots fly wide (see SchoolContext.blanks), for
- * STAGED seconds; then real raiders, RAIDERS of RAIDER_SKILL, shoot the actors down and go for the
- * yacht. All of them shot down wins; YACHT_HULL of their hits on the yacht fail it, and the
- * attempt starts over.
+ * STAGED seconds; then real raiders, RAIDERS of RAIDER_SKILL, the first shooting the actors down,
+ * go for the yacht one after another, the next once the one before is down (see inTurns). All
+ * of them shot down wins; YACHT_HULL of their hits on the yacht fail it, and the attempt starts
+ * over. Measured against a Host of middling skill (see src/test/jobsuite): three of 0.65 at once
+ * won none of 3 seeds; three of 0.5 in turns, 3 of 4.
  */
 const YACHT_OVER = 8000;
 const YACHT_SPEED = 300;
@@ -2565,7 +2637,7 @@ const ACTOR_SKILL = 0.35;
 /** The actors' stage names, and the raiders' (never translated). */
 const ACTOR_NAMES = ['Lance Steel', 'Rex Danger', 'Ace Hart'];
 const RAIDERS = 3;
-const RAIDER_SKILL = 0.65;
+const RAIDER_SKILL = 0.5;
 const RAIDER_NAMES = ['Spite', 'Hex', 'Cinder'];
 const YACHT_HOLD = 8000;
 const YACHT_HULL = 400;
@@ -2579,38 +2651,48 @@ export function yachtAt(seconds: number, out: THREE.Vector3): THREE.Vector3 {
 const plumeYacht: Drill = {
   ...escort(CAMPAIGN.plumeYacht, 'enceladus'),
   // the show's calm until the raiders come, then the fight
-  turn: (_, a) => (a.count > 1 ? 'fight' : undefined),
+  turn: (_, a) => (a.lit ? 'fight' : undefined),
   enter(ctx, a, markers) {
     startEscort(ctx, a, markers);
+    turnsStart(ctx, a);
     markers.bargeAt(yachtAt(0, yachtNow), YACHT_TURN, yacht);
     ctx.spawnJumpers(null, yachtNow, ACTORS, ACTOR_SKILL, ACTOR_NAMES, YACHT_HOLD);
     ctx.blanks();
-    a.count = 1;
+    // a.lit: the real raiders have come
+    a.lit = false;
   },
   done(ctx, a, markers) {
     markers.bargeAt(yachtAt(a.seconds, yachtNow), YACHT_TURN, yacht);
     ctx.moveJumpers(yachtNow);
-    if (a.count === 1 && a.seconds >= STAGED) {
-      ctx.ambush(RAIDERS, RAIDER_SKILL, RAIDER_NAMES, YACHT_HOLD);
-      ctx.say([CAMPAIGN.plumeYachtReal, CRISP.panic]);
-      a.count = 2;
-    }
-    return a.count === 2 && ctx.jumpersDown >= RAIDERS;
+    if (a.seconds < STAGED) return false;
+    inTurns(ctx, a, RAIDERS, 1, (count, before) => {
+      if (before === 0) {
+        // the first shoots the actors down and takes their place; the actors' blanks never count
+        ctx.ambush(count, RAIDER_SKILL, RAIDER_NAMES, YACHT_HOLD);
+        ctx.say([CAMPAIGN.plumeYachtReal, CRISP.panic]);
+        a.jinks = 0;
+        a.next = 0;
+        a.lit = true;
+      } else ctx.spawnJumpers(null, yachtNow, count, RAIDER_SKILL, RAIDER_NAMES.slice(before), YACHT_HOLD);
+    });
+    return turnsDown(ctx, a) >= RAIDERS;
   },
-  fail: (ctx, a) => (a.count === 2 && ctx.rigWear >= YACHT_HULL ? CAMPAIGN.plumeYachtLost : null),
+  fail: (ctx, a) => (a.lit && turnsWear(ctx, a) >= YACHT_HULL ? CAMPAIGN.plumeYachtLost : null),
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: () => yachtNow,
-  mark: (ctx, a) => (a.count < 2 ? t('Yacht · on camera') : t('Raiders {n}/{total} · yacht hull {hull} %', { n: ctx.jumpersDown, total: RAIDERS, hull: Math.max(0, Math.round(100 * (1 - ctx.rigWear / YACHT_HULL))) })),
+  mark: (ctx, a) => (!a.lit ? t('Yacht · on camera') : t('Raiders {n}/{total} · yacht hull {hull} %', { n: turnsDown(ctx, a), total: RAIDERS, hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / YACHT_HULL))) })),
 };
 
 /**
  * Last Light (15.3): Patience moored where the Feeder convoy forms up (LAST_BERTH), PICKETS
- * Ministry pickets of PICKET_SKILL firing at her, holding PICKET_HOLD off; all of them down wins,
- * PATIENCE_HULL of their hits on her start it over.
+ * Ministry pickets of PICKET_SKILL firing at her one after another, the next once the one before
+ * is down (see inTurns), holding PICKET_HOLD off; all of them down wins, PATIENCE_HULL of their
+ * hits on her start it over. Measured against a Host of middling skill (see src/test/jobsuite):
+ * six of 0.55 at once won none of 3 seeds; four of 0.5 in turns 3 of 5, three 3 of 3.
  */
 const LAST_BERTH = point(20000, -2000, -20000);
-const PICKETS = 6;
-const PICKET_SKILL = 0.55;
+const PICKETS = 3;
+const PICKET_SKILL = 0.5;
 const PICKET_HOLD = 12000;
 const PATIENCE_HULL = 500;
 /** The pickets' names (never translated). */
@@ -2621,13 +2703,16 @@ const lastLight: Drill = {
   enter(ctx, a, markers) {
     startEscort(ctx, a, markers);
     markers.hauler(LAST_BERTH);
-    ctx.spawnJumpers(null, LAST_BERTH, PICKETS, PICKET_SKILL, PICKET_NAMES, PICKET_HOLD);
+    turnsStart(ctx, a);
   },
-  done: (ctx) => ctx.jumpersDown >= PICKETS,
-  fail: (ctx) => (ctx.rigWear >= PATIENCE_HULL ? CAMPAIGN.lastLightLost : null),
+  done(ctx, a) {
+    inTurns(ctx, a, PICKETS, 1, (count, before) => ctx.spawnJumpers(null, LAST_BERTH, count, PICKET_SKILL, PICKET_NAMES.slice(before), PICKET_HOLD));
+    return turnsDown(ctx, a) >= PICKETS;
+  },
+  fail: (ctx, a) => (turnsWear(ctx, a) >= PATIENCE_HULL ? CAMPAIGN.lastLightLost : null),
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: () => LAST_BERTH,
-  mark: (ctx) => t('Pickets {n}/{total} · Patience {hull} %', { n: PICKETS - ctx.jumpersDown, total: PICKETS, hull: Math.max(0, Math.round(100 * (1 - ctx.rigWear / PATIENCE_HULL))) }),
+  mark: (ctx, a) => t('Pickets {n}/{total} · Patience {hull} %', { n: PICKETS - turnsDown(ctx, a), total: PICKETS, hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / PATIENCE_HULL))) }),
 };
 
 /** Plating I (6.4): plating of the first grade, every hit hurting less (see hullOf), at PLATING_PRICE. */
@@ -2909,19 +2994,20 @@ const fitLaser = (campaign: Campaign) => {
 /**
  * Ore Barge (3.2): a Rockborn ore barge (see world/barge) flies its lane out of Occator, from
  * before the market over the terrace and out over the crater floor and up, at BARGE_SPEED (units/s, 20 m/s);
- * BARGE_QUIET seconds after it sets out the scrappers come, a wave of SCRAPPERS of skill
- * SCRAP_SKILL[0], and once they are down a second of SCRAP_SKILL[1], each holding SCRAP_HOLD
- * (units, 500 m) off the barge and firing at it until a ship comes near. The barge at its lane's
- * end with both waves down wins; BARGE_HULL of their hits on it fail it (three raiders left
- * alone land some four a second, so a wave left alone sinks it in a little over a minute), and
- * the attempt starts over.
+ * BARGE_QUIET seconds after it sets out the scrappers come, one after another (SCRAPPERS a
+ * wave), of the skills of SCRAP_SKILL, the next once the one before is down, each holding
+ * SCRAP_HOLD (units, 500 m) off the barge and firing at it until a ship comes near. The barge at
+ * its lane's end with every scrapper down wins; BARGE_HULL of their hits on it fail it (a raider
+ * left alone lands some 1.3 a second, so it sinks the barge in under four minutes), and the
+ * attempt starts over. Measured against a Host of middling skill (see src/test/jobsuite): two
+ * waves of three at once (0.2, then 0.3) won none of 3 seeds; one after another, 3 of 3.
  */
 export const BARGE_FROM = onPlace(6000, 3600, 0);
 export const BARGE_TO = onPlace(-60000, 14000, -20000);
 const BARGE_SPEED = 400;
 const BARGE_QUIET = 25;
-const SCRAPPERS = 3;
-const SCRAP_SKILL = [0.2, 0.3];
+const SCRAPPERS = 1;
+const SCRAP_SKILL = [0.2, 0.25, 0.3];
 const SCRAP_HOLD = 10000;
 const BARGE_HULL = 300;
 /** The scrappers' names, the Rockborn's own (never translated). */
@@ -2986,7 +3072,9 @@ function bargeRun(run: BargeRun): Drill {
         a.count = 1;
       } else if (a.count > 0 && a.count < waves && ctx.jumpersDown >= run.count) {
         a.jinks += ctx.rigWear;
-        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[a.count], run.names, run.hold);
+        // each wave flies under the next names
+        const k = (a.count * run.count) % run.names.length;
+        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[a.count], [...run.names.slice(k), ...run.names.slice(0, k)], run.hold);
         a.count++;
       }
       return a.count >= waves && ctx.jumpersDown >= run.count && bargeNow.distanceTo(run.to) < 1;
@@ -3218,7 +3306,9 @@ const geyserField = timeTrial({ line: CAMPAIGN.geyserField, arena: 'triton', poi
  * bottom at TOWER_AT; into it from below and up through
  * the hatch of every deck in turn (passed once the hull is above it inside the shaft) to the
  * bridge, where the ninth echo is the log (ECHO_NINE), held still there; a Navy guard of GUARDS
- * at GUARD_SKILL fights outside. Grave Shift (14.4): the guard on the hull's tail, out of the
+ * at GUARD_SKILL fights outside, one of them at a time, the next coming out once the one before
+ * is down (all four at once won none of 3 seeds against a Host of middling skill, see
+ * src/test/jobsuite). Grave Shift (14.4): the guard on the hull's tail, out of the
  * tower to the arena's edge (within EDGE_SHARE of ARENA_LIMIT).
  */
 export const TOWER_AT = point(-8000, -2600, -3600);
@@ -3244,11 +3334,14 @@ const theMemorial: Drill = {
   enter(ctx, a, markers) {
     memorialEcho.enter!(ctx, a, markers);
     setTower(markers);
-    // a.next: the hatches climbed through so far
+    // a.next: the hatches climbed through so far; a.count: the guards come out so far
     a.next = 0;
-    ctx.spawnJumpers(null, TOWER_AT, GUARDS, GUARD_SKILL, GUARD_NAMES, 10000, true);
+    a.count = 1;
+    ctx.spawnJumpers(null, TOWER_AT, 1, GUARD_SKILL, GUARD_NAMES, 10000, true);
   },
   done(ctx, a, markers) {
+    // one guard at a time: the next comes out once the one before is down
+    if (ctx.jumpersDown > 0 && a.count < GUARDS) ctx.spawnJumpers(null, TOWER_AT, 1, GUARD_SKILL, GUARD_NAMES.slice(a.count++), 10000, true);
     if (a.next < TOWER_HATCHES.length) {
       if (inShaftAbove(ctx.me.flight.position, TOWER_HATCHES[a.next].y)) a.next++;
       return false;
@@ -3343,14 +3436,17 @@ const echoFour = echoAt(CAMPAIGN.echoFourCall, 'europa', ECHO_FOUR);
  * the ice, the more the higher: none in the Crack, whose ice shields it, the full rate from
  * BELT_RISE (units, 300 m) over the plain on; DOSE_SECONDS at the full rate fill the dose, and
  * a full dose is more than a clone can take. Once the tanker is out of the Crack, TANKER_RAIDERS
- * of the Loose come for it with their harpoons (see haul); dragged off its lane it is lost.
+ * of the Loose come for it with their harpoons (see haul), one after another, the next once the
+ * one before is down (see inTurns; all three at once, the dose full in 150 s, won none of 3
+ * seeds against a Host of middling skill, see src/test/jobsuite; two in turns, the dose full in
+ * 240 s, 3 of 4); dragged off its lane it is lost.
  */
 const TANKER_SPEED = 500;
 const BELT_RISE = 6000;
-const DOSE_SECONDS = 150;
+const DOSE_SECONDS = 240;
 /** At this share of the dose Nicole warns. */
 const DOSE_WARN = 0.75;
-const TANKER_RAIDERS = 3;
+const TANKER_RAIDERS = 2;
 /** The tanker's lane: along the Crack 500 m below the plain, climbing out of it, and away over the ice into the belt. */
 const TANKER_LANE: THREE.Vector3[] = [
   ...Array.from({ length: 10 }, (_, k) => point(crackMiddle(30000 - k * 3000), EUROPA_LAND - 10000, 30000 - k * 3000)),
@@ -3396,6 +3492,7 @@ const doseRun: Drill = {
   ...escort(CAMPAIGN.dose, 'europa'),
   enter(ctx, a, markers) {
     startEscort(ctx, a, markers);
+    turnsStart(ctx, a);
     tankerOff[0].set(0, 0, 0);
     tankerLost[0] = false;
     a.told = false;
@@ -3411,10 +3508,7 @@ const doseRun: Drill = {
     // the Loose go for the tanker where it is, on its cable or not (haul leaves it in tugNow)
     haul(markers, dt, 1, tankerLane, tankerSide, tankerTurn, tankerOff, tankerLost, noLoss);
     ctx.moveJumpers(tugNow);
-    if (a.count === 0 && leg > TANKER_OUT) {
-      ctx.spawnJumpers(null, tugNow, TANKER_RAIDERS, LOOSE_SKILL, LOOSE_NAMES, LOOSE_HOLD, false, true);
-      a.count = 1;
-    }
+    if (leg > TANKER_OUT) inTurns(ctx, a, TANKER_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, tugNow, count, LOOSE_SKILL, LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
     // the dose, as long as the clone lives; a full one is more than it can take
     if (ctx.me.alive) a.taken = Math.min(1, a.taken + doseRate(ctx.me.flight.position) * dt);
     if (a.taken >= DOSE_WARN && !a.told) {
