@@ -68,7 +68,7 @@ function arenaWorld(index: number): string {
 
   // the round's probes
   const probes = new Probes();
-  probes.schedule(arena.layout.seed, 1, SECONDS, SECONDS, field, course?.points);
+  probes.schedule(arena.layout.seed, 1, SECONDS, SECONDS, field, course?.points, undefined, course?.track);
   for (const probe of probes.list) values.push(...probe.position.toArray(), ...probe.velocity.toArray());
   return digest(values);
 }
@@ -100,8 +100,8 @@ describe('the shared world on every machine', () => {
       hole: '6e291c3a694efc42',
       // the Derelict's wreck held as one body by its keel's girder, its segments in the field
       derelict: '5753e40190f4afe9',
-      crack: 'f08ab2d988e99ebc',
-      throat: '33d679b53815922a',
+      crack: 'a711447b299ec3ff',
+      throat: '54c1c861fad916ad',
       valhalla: 'ccfdfa724f2e5966',
       lineae: '8ceda99699816829',
     });

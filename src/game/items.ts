@@ -102,6 +102,12 @@ const AHEAD_SECONDS = 3;
 export const PROBE_RADIUS = 300;
 /** In a race, a probe lies this far (units, up to 40 m on each axis) off the line between two gates: well inside a gate's 120 m radius. */
 const TRACK_SPREAD = 800;
+/**
+ * Places tried for an arena's probe before it is left out: in a world fought over many of the
+ * places its arena hands out lie close over ground or hull and are refused, so it gets more
+ * tries than free space ever needs.
+ */
+const PROBE_TRIES = 32;
 /** A probe a dead clone dropped drifts this long (s) before it is gone. */
 const DROP_LIFETIME = 45;
 /** Dropped probes fly apart with up to this speed (units/s, 20 m/s) on top of the wreck's. */
@@ -296,21 +302,25 @@ export class Probes {
    * The arena's probes due by `elapsed` seconds into round `round` of `seed`'s room (or solo
    * round): each at a place in the field and with a kind its number decides; places taken by
    * rock, or so deep in a massive body's grip that its pull alone would sound the escape gauge's
-   * WARNING (see inGrip), are skipped over to the next one. In a race they lie on the track:
-   * between two gates of `track`, close to the straight line from one to the next; in an arena
+   * WARNING (see inGrip), are skipped over to the next one, and a probe none of PROBE_TRIES
+   * places is clear for is left out. In a race they lie on the track: between two gates of
+   * `track`, close to the straight line from one to the next (round the loop, or along an `open`
+   * track from its start to its finish, never back from the finish to the start); in an arena
    * with places of its own for them (`at`, see ArenaProfile.probeAt) where it puts them.
    */
-  schedule(seed: number, round: number, elapsed: number, now: number, field: AsteroidField, track: readonly THREE.Vector3[] = [], at?: (h: (k: number) => number, out: THREE.Vector3) => THREE.Vector3) {
+  schedule(seed: number, round: number, elapsed: number, now: number, field: AsteroidField, track: readonly THREE.Vector3[] = [], at?: (h: (k: number) => number, out: THREE.Vector3) => THREE.Vector3, open = false) {
+    const legs = open ? track.length - 1 : track.length;
     while (PROBE_FIRST + this.shown * PROBE_EVERY <= elapsed) {
       const n = this.shown++;
       const id = `r${round}.${n}`;
       const left = PROBE_FIRST + n * PROBE_EVERY + PROBE_LIFETIME - elapsed;
       if (left <= 0 || this.gone(id, now)) continue;
       const position = new THREE.Vector3();
-      for (let attempt = 0; attempt < 8; attempt++) {
+      let clear = false;
+      for (let attempt = 0; attempt < PROBE_TRIES && !clear; attempt++) {
         const h = (k: number) => hash(seed, round, n, attempt, k) / 4294967296;
         if (track.length) {
-          const gate = Math.floor(h(1) * track.length);
+          const gate = Math.floor(h(1) * legs);
           position
             .lerpVectors(track[gate], track[(gate + 1) % track.length], 0.25 + h(2) * 0.5)
             .add(new THREE.Vector3(h(3) * 2 - 1, h(4) * 2 - 1, h(5) * 2 - 1).multiplyScalar(TRACK_SPREAD));
@@ -322,8 +332,9 @@ export class Probes {
         // the field as it stands at the probe's due time taken as a field time, not at this
         // browser's clock: each browser's runs a jitter apart, and the place must be the same
         // everywhere (a round's field starts with its round, so it is about where it is then)
-        if (!field.overlapAt(position, PROBE_RADIUS * 4, PROBE_FIRST + n * PROBE_EVERY) && !field.insideWell(position, PROBE_RADIUS * 20) && !inGrip(field.well, position, WELL_WARNING)) break;
+        clear = !field.overlapAt(position, PROBE_RADIUS * 4, PROBE_FIRST + n * PROBE_EVERY) && !field.insideWell(position, PROBE_RADIUS * 20) && !inGrip(field.well, position, WELL_WARNING);
       }
+      if (!clear) continue;
       // in a race the probe is sealed: its luck and the taker's place decide what it holds
       const luck = hash(seed, round, n, 99);
       this.add(id, kindOf(luck), position, new THREE.Vector3(), now, left, track.length ? luck : null);
