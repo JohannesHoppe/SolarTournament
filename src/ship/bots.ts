@@ -1014,7 +1014,7 @@ export class Bot {
         if (away.lengthSq() < 1) away.set(0, 1, 0);
         desired.addScaledVector(away.normalize(), CRUISE_SPEED).addScaledVector(heading, -speed * 0.5);
       }
-      for (const ring of this.rings) this.clearRing(ring, speed, ring === this.through);
+      for (const ring of this.rings) this.clearRing(ring, speed, ring.center === this.through?.center);
     }
     // a piece moving into its way, however still the bot holds: out of it sideways
     if (this.incoming(field, local)) {

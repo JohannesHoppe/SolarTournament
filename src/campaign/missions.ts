@@ -758,6 +758,8 @@ function race(spec: RaceSpec): Drill {
         } else markers.ring(mark, a.normals[i]);
       });
       a.pipes = !!spec.pipes;
+      a.buoys = !!spec.buoys;
+      a.loop = true;
       a.next = 0;
       a.side = NaN;
       a.warned = false;

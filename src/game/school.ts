@@ -28,7 +28,7 @@ import type { OrbitState } from './orbit';
 import type { AlarmRaise } from './alarms';
 import type { SceneName } from '../campaign/scenes';
 import type { Choice } from '../campaign/campaign';
-import type { Skill, Skills } from '../ship/bots';
+import type { Ring, Skill, Skills } from '../ship/bots';
 
 /** What a flight school drill can see and do. */
 export interface SchoolContext {
@@ -246,6 +246,10 @@ export interface Attempt {
   told: boolean;
   /** The attempt's course is of pipes (see Markers.pipe), not of rings: their walls are what is solid. */
   pipes: boolean;
+  /** The attempt's course is of beacon buoys, a pair a mark, not of rings: nothing solid stands in its openings. */
+  buoys: boolean;
+  /** The attempt's course is a loop flown lap after lap (a mission's race): `next` counts on through every lap, and every ring stays standing. */
+  loop: boolean;
   /** A place the drill keeps for the attempt: where the rock a mining job cuts stood. */
   site: THREE.Vector3;
   /** The pilot's beams on rigs as the attempt began (see SchoolContext.rigBeams). */
@@ -1700,6 +1704,13 @@ const PIPE_LENGTH = 3200;
 const PIPE_LEG = 80;
 const PIPE_SEED = 7318;
 const PIPE_AXIS = new THREE.Vector3(0, 1, 0);
+/** No rings standing (see FlightSchool.rings). */
+const NO_RINGS: readonly Ring[] = [];
+
+/** Whether a ship (a sphere of `radius` at `position`) touches the wall of a pipe at `center` facing `facing` (see Markers.pipe): moves it out and sets `normal` when it does. */
+export function touchPipe(center: THREE.Vector3, facing: THREE.Vector3, position: THREE.Vector3, radius: number, normal: THREE.Vector3): boolean {
+  return touchTube(center, facing, PIPE_BORE, PIPE_WALL, PIPE_LENGTH, position, radius, normal);
+}
 /** A quarter turn about x, so a flat ring of RingGeometry lies across the pipe's axis (no trigonometry). */
 const ACROSS = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
 
@@ -1931,7 +1942,7 @@ export class Markers {
 
   /** Whether a ship touches the wall of a pipe a drill laid (see pipe): moves it out and sets `normal`. */
   touchesPipe(position: THREE.Vector3, radius: number, normal: THREE.Vector3): boolean {
-    for (const pipe of this.pipes) if (touchTube(pipe.center, pipe.facing, PIPE_BORE, PIPE_WALL, PIPE_LENGTH, position, radius, normal)) return true;
+    for (const pipe of this.pipes) if (touchPipe(pipe.center, pipe.facing, position, radius, normal)) return true;
     return false;
   }
 
@@ -2340,43 +2351,62 @@ export class FlightSchool {
     return a?.live && a.track && a.next < a.points.length ? { line: a.track, next: a.next } : null;
   }
 
+  /** The ring `ahead` after the next of a ring course (a loop's taken round it), null past a course's last. */
+  private ringAt(list: readonly THREE.Vector3[], ahead: number): THREE.Vector3 | null {
+    const a = this.attempt!;
+    const k = a.next + ahead;
+    return (a.loop ? list[k % list.length] : list[k]) ?? null;
+  }
+
   /** The next ring of a ring course while its drill counts, and the one after it, for the HUD's brackets; null without a ring course. */
   get nextRing(): THREE.Vector3 | null {
     const a = this.attempt;
-    return a?.live && a.normals.length ? (a.points[a.next] ?? null) : null;
+    return a?.live && a.normals.length ? this.ringAt(a.points, 0) : null;
   }
 
   get ringAfter(): THREE.Vector3 | null {
     const a = this.attempt;
-    return a?.live && a.normals.length ? (a.points[a.next + 1] ?? null) : null;
+    return a?.live && a.normals.length ? this.ringAt(a.points, 1) : null;
   }
 
   /** Which way the next ring of a ring course faces, for where the flight crosses its plane; null without one. */
   get nextNormal(): THREE.Vector3 | null {
     const a = this.attempt;
-    return a?.live ? (a.normals[a.next] ?? null) : null;
+    return a?.live && a.normals.length ? this.ringAt(a.normals, 0) : null;
   }
+
+  /** The rings still standing of a ring course (see eachRing) as bots steer clear of their housings (see Bot.rings), the same objects while they stand; none without one. */
+  get rings(): readonly Ring[] {
+    const a = this.attempt;
+    if (!a?.live || !a.normals.length || a.pipes || a.buoys) return NO_RINGS;
+    const from = a.loop ? 0 : a.next;
+    const kept = this.standing;
+    if (kept.points !== a.points || kept.from !== from) this.standing = { points: a.points, from, rings: a.points.slice(from).map((center, i) => ({ center, facing: a.normals[from + i], radius: RING_RADIUS })) };
+    return this.standing.rings;
+  }
+
+  /** The rings of `rings` as last handed out, with the points and the first ring they were taken from. */
+  private standing: { points: readonly THREE.Vector3[]; from: number; rings: readonly Ring[] } = { points: [], from: 0, rings: [] };
 
   /**
    * Whether a ship touches the housings of a ring still standing in a ring course (see
-   * touchRing; the rings passed are gone); moves it out and sets `normal` when it does.
+   * touchRing; a course flown once loses the rings passed, a loop keeps them all); moves it out
+   * and sets `normal` when it does.
    */
   /** Each ring still standing (see touchesRing) handed to `visit`: its center, facing and opening's radius. */
   eachRing(visit: (center: THREE.Vector3, facing: THREE.Vector3, radius: number) => void) {
     this.markers.eachPipe(visit);
     const a = this.attempt;
-    if (a?.pipes) return;
-    if (!a?.live || !a.normals.length) return;
-    for (let i = a.next; i < a.points.length; i++) visit(a.points[i], a.normals[i], RING_RADIUS);
+    if (!a?.live || !a.normals.length || a.pipes || a.buoys) return;
+    for (let i = a.loop ? 0 : a.next; i < a.points.length; i++) visit(a.points[i], a.normals[i], RING_RADIUS);
   }
 
   touchesRing(position: THREE.Vector3, radius: number, normal: THREE.Vector3): boolean {
     // a course of pipes: their walls are what is solid (see Markers.pipe)
     if (this.markers.touchesPipe(position, radius, normal)) return true;
     const a = this.attempt;
-    if (a?.pipes) return false;
-    if (!a?.live || !a.normals.length) return false;
-    for (let i = a.next; i < a.points.length; i++) if (touchRing(a.points[i], a.normals[i], RING_RADIUS, position, radius, normal)) return true;
+    if (!a?.live || !a.normals.length || a.pipes || a.buoys) return false;
+    for (let i = a.loop ? 0 : a.next; i < a.points.length; i++) if (touchRing(a.points[i], a.normals[i], RING_RADIUS, position, radius, normal)) return true;
     return false;
   }
 
@@ -2487,7 +2517,7 @@ export class FlightSchool {
     const fresh = !this.attempt || this.attempt.rep !== rep;
     this.markers.clear();
     ctx.clearWreckage();
-    this.attempt = { rep, live: false, seconds: 0, held: 0, forward: ctx.me.flight.forward(), points: [], normals: [], next: 0, track: null, side: NaN, warned: false, usedBrake: false, brakeLetGo: false, reach: 0, jinkSide: 0, jinks: 0, lastShot: 0, lit: false, litAt: -Infinity, count: -1, early: false, doneAt: NaN, swept: 0, told: false, site: new THREE.Vector3(), rigBeams: 0, pipes: false, turned: undefined, clockFrom: NaN, taken: 0 };
+    this.attempt = { rep, live: false, seconds: 0, held: 0, forward: ctx.me.flight.forward(), points: [], normals: [], next: 0, track: null, side: NaN, warned: false, usedBrake: false, brakeLetGo: false, reach: 0, jinkSide: 0, jinks: 0, lastShot: 0, lit: false, litAt: -Infinity, count: -1, early: false, doneAt: NaN, swept: 0, told: false, site: new THREE.Vector3(), rigBeams: 0, pipes: false, buoys: false, loop: false, turned: undefined, clockFrom: NaN, taken: 0 };
     this.restart = false;
     // the panel keeps the instruction; a repetition without a line of its own just goes on
     const instruction = rep > 0 && drill.repLine ? drill.repLine : drill.line;

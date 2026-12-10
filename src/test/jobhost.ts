@@ -383,11 +383,14 @@ export class Pilot {
     const goal = line.target(flight.position, k, flight.velocity.length(), world.field, new THREE.Vector3());
     this.bot.waypoint = approachGate(points[k], normals[k], radius, flight.position, flight.velocity, this.me.radius, goal);
     this.bot.through = { center: points[k], facing: normals[k], radius };
+    // the housings of the rings still standing, which a Host sees and steers clear of as a bot does (see Bot.rings)
+    this.bot.rings = world.school.rings;
     // a pipe's bore is narrower than a ring's opening and long: it is flown slower, lined up with it
     this.bot.raceSpeed = radius < RING_RADIUS ? PIPE_SPEED : RACE_SPEED;
     // it races as the rivals do: shooting whoever is ahead on its line, looking back at a chaser
     const thought = this.bot.think(world.now, [this.me, ...world.rivals], world.field);
     this.bot.waypoint = this.bot.through = null;
+    this.bot.rings = [];
     return { ...thought };
   }
 
