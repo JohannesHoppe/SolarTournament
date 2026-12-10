@@ -84,10 +84,12 @@ export class FlightModel {
   readonly turnThrust = new THREE.Vector3();
   /** The ship flies at the tournament's speed limit, so the flight computer holds the drive back. */
   limited = false;
-  /** Visible main drive output 0..1. */
+  /** Visible main drive output 0..1: the share of the ship's own drive burning (whatever the hangar's step makes it, see `power`). */
   throttle = 0;
-  /** Health of the main drive and the maneuvering thrusters, 0..1. */
+  /** Health of the main drive and the maneuvering thrusters, 0..1; the drive's times its strength (`power`). */
   driveFactor = 1;
+  /** The main drive's strength as the hangar steps it (perks.drive, 1 stock): `driveFactor` carries it, the throttle is told without it, so it stays a share 0..1 that the plume and the other browsers scale by the drive's step themselves. */
+  power = 1;
   thrusterFactor = 1;
   /** The density of the air at the ship (world/air's density, 1 right under a cloud deck; 0 out of any air), set by whoever flies it each step: its lift (see LIFT). */
   airDensity = 0;
@@ -180,6 +182,7 @@ export class FlightModel {
     // a ship past it, and the flight computer never brakes the speed it gained
     this.velocity.addScaledVector(gravity, dt);
     this.position.addScaledVector(this.velocity, dt);
+    drive /= this.power;
     this.throttle += (drive - this.throttle) * (1 - exp(-(drive > this.throttle ? THROTTLE_RISE : THROTTLE_FALL) * dt));
   }
 
