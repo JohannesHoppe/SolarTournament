@@ -2196,6 +2196,66 @@ export function surfaced(surface: Surface, bumpScale: number) {
   return { map: surface.map, roughnessMap: surface.orm, metalnessMap: surface.orm, roughness: 1, metalness: 1, bumpMap: surface.bump, bumpScale };
 }
 
+/**
+ * A surface's maps repeated `times` over one unit of a part's texture coordinates, for parts laid
+ * at a coarser tile than the surface is drawn for (the battleship's, at ARMOR_TILE): clones that
+ * share the canvases, so nothing is drawn twice.
+ */
+export function repeated(surface: Surface, times: number): Surface {
+  const again = (texture: THREE.Texture) => {
+    const copy = texture.clone();
+    copy.repeat.set(times, times);
+    return copy;
+  };
+  return { map: again(surface.map), orm: again(surface.orm), bump: again(surface.bump) };
+}
+
+/**
+ * A curved part's texture coordinates (u and v running 0 to 1 over it, as three.js lays them on
+ * a cylinder, a torus or a lathe) stretched over its lengths along u and along v (units), one
+ * tile every `tile` units, so it takes a surface at its true size.
+ */
+export function tiledUv<G extends THREE.BufferGeometry>(geometry: G, uLength: number, vLength: number, tile: number): G {
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * uLength) / tile, (uv.getY(i) * vLength) / tile);
+  uv.needsUpdate = true;
+  return geometry;
+}
+
+/**
+ * The elite's gold (the President's Ballroom and battleship, Victory Cola's yacht and city), new
+ * as only what the rich own is: polished, brushed along u and engraved in bands of interlaced
+ * waves and the regime's stars (see engraving), as the Sovereign's gold is, without a scratch
+ * or a fleck of grime.
+ */
+const NEW_GOLD: Wear = { rust: 0, chips: 0, grime: 0, scratches: 0.04, seams: 0, stencils: [], roughness: 0.28, metalness: 0.95, relief: 'engraved' };
+const GOLD_SEED = 2585;
+/** One tile of the gold on a part (units, 2 m): its four engraved bands half a meter apart. */
+export const GOLD_TILE = 40;
+/** How deep the engraving's cuts read in the light (three.js's bump scale). */
+const GOLD_BUMP = 0.3;
+
+/**
+ * The elite's polished gold in `color`, `roughness` rough between its cuts, under a thin lacquer,
+ * mirroring what shines; on parts whose texture coordinates run one unit every `tile` units
+ * (boxUv, tiledUv), its engraving at its true size.
+ */
+export function polishedGold(color = 0xe2aa3e, roughness = NEW_GOLD.roughness, tile = GOLD_TILE): THREE.MeshPhysicalMaterial {
+  const surface = wornSurface(GOLD_SEED, NEW_GOLD);
+  return lacquer(
+    new THREE.MeshPhysicalMaterial({
+      ...surfaced(tile === GOLD_TILE ? surface : repeated(surface, tile / GOLD_TILE), GOLD_BUMP),
+      color,
+      // the map holds NEW_GOLD's roughness; the factor scales it to the one asked for
+      roughness: roughness / NEW_GOLD.roughness,
+      envMap: shine(),
+      envMapIntensity: 2.6,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.2,
+    }),
+  );
+}
+
 /** The axis a vertex's face is projected along by boxUv: its normal's dominant one (0 x, 1 y, 2 z). */
 export function boxAxis(normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number): 0 | 1 | 2 {
   const nx = Math.abs(normal.getX(i));

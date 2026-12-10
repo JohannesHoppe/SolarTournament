@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxUv, marbleSurface, signTexture, surfaced } from '../view/surfaces';
+import { boxUv, GOLD_TILE, marbleSurface, polishedGold, signTexture, surfaced, tiledUv } from '../view/surfaces';
 import { pixelTexture } from '../view/textures';
 import { cos, sin } from '../detmath';
 import { DOME_RADIUS, surfaceHeight } from './moon';
-import { domeGlass, polishedGold } from './ballroom';
+import { domeGlass } from './ballroom';
 
 /**
  * The Ballroom's floor under its dome (docs/campaign/STORY.md, chapter 19), the scene in person
@@ -54,6 +54,11 @@ export const HALL_EYE = 34;
 /** Where the people stand (units, in the hall's frame): the President on the dais's top step, at its front, Quill a step below him on the lowest, to his left. */
 export const HALL_SPOTS = { dais: new THREE.Vector3(0, DAIS_TOP, 80), foot: new THREE.Vector3(60, STEP_HEIGHT, 132) } as const;
 
+/** A round part of the gold (three.js's cylinder of these radii and height), its engraving at its true size (see polishedGold). */
+const goldCylinder = (top: number, bottom: number, height: number, segments: number) => tiledUv(new THREE.CylinderGeometry(top, bottom, height, segments), Math.PI * (top + bottom), height, GOLD_TILE);
+/** A ring of the gold (three.js's torus of this radius and tube), its engraving along the ring and round the tube. */
+const goldRing = (radius: number, tube: number, tubular: number) => tiledUv(new THREE.TorusGeometry(radius, tube, 6, tubular), 2 * Math.PI * radius, 2 * Math.PI * tube, GOLD_TILE);
+
 /** A shape built in the xy plane laid on the floor, facing up (a quarter turn about x, no trigonometry). */
 const FLAT = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
 
@@ -89,7 +94,7 @@ export function hall(): THREE.Group {
   const rims: THREE.BufferGeometry[] = [];
   STEPS.forEach((radius, k) => {
     steps.push(boxUv(new THREE.CylinderGeometry(radius, radius, STEP_HEIGHT, 64).translate(0, FLOOR + STEP_HEIGHT * (k + 0.5), 0).toNonIndexed(), MARBLE_TILE));
-    rims.push(new THREE.TorusGeometry(radius, 0.8, 6, 64).applyMatrix4(FLAT).translate(0, FLOOR + STEP_HEIGHT * (k + 1), 0).toNonIndexed());
+    rims.push(goldRing(radius, 0.8, 64).applyMatrix4(FLAT).translate(0, FLOOR + STEP_HEIGHT * (k + 1), 0).toNonIndexed());
   });
   root.add(new THREE.Mesh(mergeGeometries(steps), marble));
   root.add(new THREE.Mesh(mergeGeometries(rims), gold));
@@ -107,9 +112,9 @@ export function hall(): THREE.Group {
     const angle = ((i + 0.5) / COLUMNS) * Math.PI * 2;
     const x = sin(angle) * COLUMN_RING;
     const z = cos(angle) * COLUMN_RING;
-    columns.push(new THREE.CylinderGeometry(COLUMN_RADIUS, COLUMN_RADIUS * 1.2, COLUMN_HEIGHT, 24).translate(x, FLOOR + COLUMN_HEIGHT / 2, z).toNonIndexed());
-    columns.push(new THREE.CylinderGeometry(COLUMN_RADIUS * 1.6, COLUMN_RADIUS * 1.6, 8, 24).translate(x, FLOOR + 4, z).toNonIndexed());
-    columns.push(new THREE.CylinderGeometry(COLUMN_RADIUS * 1.6, COLUMN_RADIUS, 10, 24).translate(x, FLOOR + COLUMN_HEIGHT + 5, z).toNonIndexed());
+    columns.push(goldCylinder(COLUMN_RADIUS, COLUMN_RADIUS * 1.2, COLUMN_HEIGHT, 24).translate(x, FLOOR + COLUMN_HEIGHT / 2, z).toNonIndexed());
+    columns.push(goldCylinder(COLUMN_RADIUS * 1.6, COLUMN_RADIUS * 1.6, 8, 24).translate(x, FLOOR + 4, z).toNonIndexed());
+    columns.push(goldCylinder(COLUMN_RADIUS * 1.6, COLUMN_RADIUS, 10, 24).translate(x, FLOOR + COLUMN_HEIGHT + 5, z).toNonIndexed());
     bulbs.push(new THREE.SphereGeometry(10, 12, 8).translate(x, FLOOR + COLUMN_HEIGHT + 20, z).toNonIndexed());
     if (i % 2 === 0) {
       const lamp = new THREE.PointLight(0xffd9a0, LAMP_LIGHT, LAMP_REACH, 0);
@@ -121,9 +126,9 @@ export function hall(): THREE.Group {
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.6).multiplyScalar(2.5), toneMapped: false });
 
   // the chandelier: a gold ring hung on its chain, three rings of crystals lit from within
-  const chandelier: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.8, 0.8, 600, 6).translate(0, FLOOR + CHANDELIER_UP + 300, 0).toNonIndexed()];
+  const chandelier: THREE.BufferGeometry[] = [goldCylinder(0.8, 0.8, 600, 6).translate(0, FLOOR + CHANDELIER_UP + 300, 0).toNonIndexed()];
   for (const [ring, drop] of [[80, 0], [56, -20], [30, -40]] as const) {
-    chandelier.push(new THREE.TorusGeometry(ring, 2, 6, 48).applyMatrix4(FLAT).translate(0, FLOOR + CHANDELIER_UP + drop, 0).toNonIndexed());
+    chandelier.push(goldRing(ring, 2, 48).applyMatrix4(FLAT).translate(0, FLOOR + CHANDELIER_UP + drop, 0).toNonIndexed());
     const count = Math.round(ring / 4);
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
@@ -140,7 +145,7 @@ export function hall(): THREE.Group {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(400, 100), new THREE.MeshBasicMaterial({ map: signTexture('THE BALLROOM', '#ff9d00'), toneMapped: false }));
   sign.position.set(0, FLOOR + 180, -260);
   root.add(sign);
-  root.add(new THREE.Mesh(mergeGeometries([new THREE.BoxGeometry(410, 6, 6).translate(0, FLOOR + 233, -262), new THREE.BoxGeometry(410, 6, 6).translate(0, FLOOR + 127, -262), new THREE.BoxGeometry(6, 180, 6).translate(-205, FLOOR + 90, -262), new THREE.BoxGeometry(6, 180, 6).translate(205, FLOOR + 90, -262)]), gold));
+  root.add(new THREE.Mesh(mergeGeometries([new THREE.BoxGeometry(410, 6, 6).translate(0, FLOOR + 233, -262), new THREE.BoxGeometry(410, 6, 6).translate(0, FLOOR + 127, -262), new THREE.BoxGeometry(6, 180, 6).translate(-205, FLOOR + 90, -262), new THREE.BoxGeometry(6, 180, 6).translate(205, FLOOR + 90, -262)].map((bar) => boxUv(bar, GOLD_TILE))), gold));
 
   root.position.set(0, PLAIN, 0);
   root.updateMatrixWorld(true);

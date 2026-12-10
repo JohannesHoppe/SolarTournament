@@ -9,7 +9,7 @@ import { contact, MASS, share } from '../world/bodies';
 import { ARENA_LIMIT } from '../world/arena';
 import { boxContact, rayBox } from '../world/boxes';
 import { shelter, unshelter } from '../world/space';
-import { ARMOR_TILE, armorSurface, boxUv, lacquer, shine } from '../view/surfaces';
+import { ARMOR_TILE, armorSurface, boxUv, lacquer, polishedGold, shine } from '../view/surfaces';
 import type { Homing } from './torpedoes';
 import { Elevation, EMPHASES, machinery } from './machinery';
 import { COMET_REACH, COMET_SPEED, cometEnd, cometStart, courseAt, PIECE_RADIUS, routeNearest, SHOWER_LENGTH, SHOWER_WIDE, type Comet } from './comet';
@@ -843,8 +843,10 @@ export class Fleet implements Obstacle {
     // The armor is dark gunmetal, not a black mirror: metal enough to glint and mirror the sky
     // (its metalness 0.6 in the plates' finish, see armorSurface), dielectric enough that the sun
     // and the sky's light show its form on every face; its panel lines, welds, stepped plates,
-    // hatches and ports are a normal map at their real size, the lacquer over them smooth. The gold is plain
-    // polished metal without the plates, rough enough that the sun spreads along its edges.
+    // hatches and ports are a normal map at their real size, the lacquer over them smooth. The gold is
+    // the elite's polished gold, engraved (see polishedGold), rough enough that the sun spreads
+    // along its edges. The runway, the barrels and gun mounts, the drive bells, the recesses and a
+    // burnt-out drive are the same plates in their own colors and finishes.
     const plating = armorSurface(seed);
     const armor = this.material(
       lacquer(
@@ -863,12 +865,15 @@ export class Fleet implements Obstacle {
         }),
       ),
     );
-    const gold = this.material(lacquer(new THREE.MeshPhysicalMaterial({ color: 0xe2aa3e, metalness: 1, roughness: 0.34, envMap: shine(), envMapIntensity: 2.6, clearcoat: 0.5, clearcoatRoughness: 0.2 })));
-    const runway = this.material(new THREE.MeshStandardMaterial({ color: 0x4a0b10, metalness: 0.3, roughness: 0.6 }));
-    const recess = this.material(new THREE.MeshStandardMaterial({ color: 0x07080a, roughness: 0.9 }));
-    const gunmetal = this.material(new THREE.MeshStandardMaterial({ color: 0x3c414c, metalness: 0.6, roughness: 0.45, flatShading: true }));
-    const bell = this.material(new THREE.MeshStandardMaterial({ color: 0x25272c, metalness: 0.8, roughness: 0.5, side: THREE.DoubleSide }));
-    this.burnt = this.material(new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 1 }));
+    const gold = this.material(polishedGold(0xe2aa3e, 0.34, ARMOR_TILE));
+    // the plates' maps (roughness and metalness scaled from the armor's own, see armorSurface) in another color and finish
+    const plated = (color: number, roughness: number, metalness: number, more: THREE.MeshStandardMaterialParameters = {}) =>
+      this.material(new THREE.MeshStandardMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness, metalness, normalMap: plating.normal, ...more }));
+    const runway = plated(0x4a0b10, 2, 0.5);
+    const recess = plated(0x07080a, 3, 0.4);
+    const gunmetal = plated(0x3c414c, 1.5, 1, { flatShading: true });
+    const bell = plated(0x25272c, 1.6, 1.33, { side: THREE.DoubleSide });
+    this.burnt = plated(0x0a0a0a, 4, 0.3);
     const light = (r: number, g: number, b: number, strength: number) => this.material(new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b).multiplyScalar(strength), toneMapped: false }));
     // warm light in the windows and hangars, white on the deck, the drives' plasma white-hot; the
     // hangars' lamps bright under their dark ceilings, so a tunnel reads lit without blooming into
@@ -1372,7 +1377,7 @@ export class Fleet implements Obstacle {
     const housing = this.geometry(boxUv(grow(taper(-280, 280, 420, 200, 560, 300, -50, 0)), ARMOR_TILE, 'lengthwise'));
     const collar = this.geometry(boxUv(grow(new THREE.BoxGeometry(640, 60, 640).translate(0, -130, 0)), ARMOR_TILE, 'lengthwise'));
     const barrels = this.geometry(
-      grow(mergeGeometries([
+      boxUv(grow(mergeGeometries([
         ...[-130, 0, 130].flatMap((x) => [
           rotateX(new THREE.CylinderGeometry(40, 48, 1000, 8), Math.PI / 2).translate(x, 0, -720),
           rotateX(new THREE.CylinderGeometry(64, 64, 240, 8), Math.PI / 2).translate(x, 0, -380),
@@ -1381,9 +1386,9 @@ export class Fleet implements Obstacle {
         new THREE.CylinderGeometry(300, 320, 60, 16).translate(0, -190, 0),
         new THREE.BoxGeometry(380, 50, 70).translate(0, 145, 120),
         ...[-1, 1].map((s) => rotateX(new THREE.CylinderGeometry(40, 40, 90, 8), Math.PI / 2).translate(s * 210, 145, 120)),
-      ])),
+      ])), ARMOR_TILE, 'lengthwise'),
     );
-    const vents = this.geometry(grow(mergeGeometries([-195, -65, 65, 195].map((x) => new THREE.BoxGeometry(90, 170, 12).translate(x, 0, 282)))));
+    const vents = this.geometry(boxUv(grow(mergeGeometries([-195, -65, 65, 195].map((x) => new THREE.BoxGeometry(90, 170, 12).translate(x, 0, 282)))), ARMOR_TILE, 'lengthwise'));
     for (const at of BATTERY_MOUNTS) {
       const turret = new THREE.Group();
       turret.position.set(...at).multiplyScalar(FLEET_SCALE);
@@ -1401,7 +1406,8 @@ export class Fleet implements Obstacle {
       solid([at[0], at[1], at[2] - 740], [390, 130, 960], part);
       this.zones.push({ kind: 'battery', at: turret.position.clone(), radius: sized(300), face, mesh: turret });
     }
-    const nozzle = this.geometry(grow(rotateX(new THREE.CylinderGeometry(420, 520, 600, 16), Math.PI / 2)));
+    // its plates' coordinates for the burnt-out drive (see burnt); the glowing one takes none
+    const nozzle = this.geometry(boxUv(grow(rotateX(new THREE.CylinderGeometry(420, 520, 600, 16), Math.PI / 2)), ARMOR_TILE, 'lengthwise'));
     for (const side of [-1, 1]) {
       const drive = new THREE.Mesh(nozzle, this.driveGlow);
       drive.position.set(sized(side * 700), 0, sized(7400));

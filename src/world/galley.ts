@@ -23,8 +23,16 @@ const HALF = new THREE.Vector3(90, 26, 60);
 /** Where the clone stands, by the door at the room's far end, and its eyes' height over the floor (units, 1.7 m). */
 export const GALLEY_DOOR = new THREE.Vector3(60, 0, 0);
 export const GALLEY_EYE = 34;
-/** Where the people stand (units, in the galley's frame): Hedda at the head of the table, Pim at the counter. */
-export const GALLEY_SPOTS = { head: new THREE.Vector3(-55, 0, 6), counter: new THREE.Vector3(-10, 0, 42) } as const;
+/**
+ * The long table (units, in the galley's frame): its middle along x, its length (3.5 m) and width
+ * (1.1 m), its head towards the porthole; the benches either side a little shorter.
+ */
+const TABLE = { x: -13, length: 70, width: 22 } as const;
+/**
+ * Where the people stand (units, in the galley's frame): Hedda at the head of the table, a step
+ * off its end and within 6 m of the clone by the door, Pim before the counter, clear of its top.
+ */
+export const GALLEY_SPOTS = { head: new THREE.Vector3(TABLE.x - TABLE.length / 2 - 8, 0, 0), counter: new THREE.Vector3(-10, 0, 37) } as const;
 /** The porthole's radius (units, 0.8 m), in the wall towards -x. */
 const PORTHOLE = 16;
 /** How bright the lamp over the table lights the room, and how far (units, 10 m). */
@@ -70,18 +78,20 @@ export function galley(): THREE.Group {
   metal([box(3, 4, PORTHOLE * 2 + 8, -hx + 1, hy - PORTHOLE - 2, 0), box(3, 4, PORTHOLE * 2 + 8, -hx + 1, hy + PORTHOLE + 2, 0), box(3, PORTHOLE * 2, 4, -hx + 1, hy, -PORTHOLE - 2), box(3, PORTHOLE * 2, 4, -hx + 1, hy, PORTHOLE + 2)]);
 
   // the long table bolted to the floor, a bench either side
-  metal([box(110, 1.5, 22, -20, 15, 0), box(4, 14, 4, -70, 7, 0), box(4, 14, 4, 30, 7, 0)]);
-  metal([box(100, 1.5, 9, -20, 9, -20), box(100, 1.5, 9, -20, 9, 20), box(2, 9, 2, -65, 4.5, -20), box(2, 9, 2, 25, 4.5, -20), box(2, 9, 2, -65, 4.5, 20), box(2, 9, 2, 25, 4.5, 20)]);
+  const [tx, tl, tw] = [TABLE.x, TABLE.length, TABLE.width];
+  const [legs, bench] = [tl / 2 - 5, tl - 4];
+  metal([box(tl, 1.5, tw, tx, 15, 0), box(4, 14, 4, tx - legs, 7, 0), box(4, 14, 4, tx + legs, 7, 0)]);
+  metal([box(bench, 1.5, 9, tx, 9, -20), box(bench, 1.5, 9, tx, 9, 20), box(2, 9, 2, tx - legs, 4.5, -20), box(2, 9, 2, tx + legs, 4.5, -20), box(2, 9, 2, tx - legs, 4.5, 20), box(2, 9, 2, tx + legs, 4.5, 20)]);
   // mugs and a dented pot on the table
-  metal([new THREE.CylinderGeometry(1.4, 1.2, 3, 8).translate(-40, 17.2, 4).toNonIndexed(), new THREE.CylinderGeometry(1.4, 1.2, 3, 8).translate(-12, 17.2, -5).toNonIndexed(), new THREE.CylinderGeometry(5, 4.5, 6, 12).translate(-25, 18.7, 2).toNonIndexed()]);
+  metal([new THREE.CylinderGeometry(1.4, 1.2, 3, 8).translate(-36, 17.2, 4).toNonIndexed(), new THREE.CylinderGeometry(1.4, 1.2, 3, 8).translate(-12, 17.2, -5).toNonIndexed(), new THREE.CylinderGeometry(5, 4.5, 6, 12).translate(-25, 18.7, 2).toNonIndexed()]);
   // the counter along the wall: cupboards, its top, the hot plate glowing, pots on the shelf above
   metal([box(90, 18, 14, -20, 9, hz - 7), box(92, 1.5, 15, -20, 18.7, hz - 7.5), box(90, 1.2, 8, -20, 34, hz - 4)]);
   for (let k = 0; k < 4; k++) metal([new THREE.CylinderGeometry(3.4, 3, 5, 10).translate(-50 + k * 18, 37.2, hz - 4).toNonIndexed()]);
   // a ship's galley floats whatever is not held: lids on the mugs (each with its spout) and the pot,
   // its lid clamped, and a rail across the shelf that keeps the pots on it
   metal([
-    new THREE.CylinderGeometry(1.55, 1.55, 0.5, 8).translate(-40, 18.95, 4).toNonIndexed(),
-    new THREE.CylinderGeometry(0.25, 0.3, 1, 5).translate(-39.4, 19.6, 4).toNonIndexed(),
+    new THREE.CylinderGeometry(1.55, 1.55, 0.5, 8).translate(-36, 18.95, 4).toNonIndexed(),
+    new THREE.CylinderGeometry(0.25, 0.3, 1, 5).translate(-35.4, 19.6, 4).toNonIndexed(),
     new THREE.CylinderGeometry(1.55, 1.55, 0.5, 8).translate(-12, 18.95, -5).toNonIndexed(),
     new THREE.CylinderGeometry(0.25, 0.3, 1, 5).translate(-11.4, 19.6, -5).toNonIndexed(),
     new THREE.CylinderGeometry(5.3, 5.3, 0.7, 12).translate(-25, 22.05, 2).toNonIndexed(),
@@ -101,10 +111,10 @@ export function galley(): THREE.Group {
   const rota = new THREE.Mesh(new THREE.PlaneGeometry(16, 10).applyMatrix4(FACING_MINUS_X).translate(hx - 1.1, 30, -30), new THREE.MeshBasicMaterial({ map: screenTexture(['WATCH ROTA · RING 2', 'HEDDA     00-08', 'PIM       08-16', 'CLONE     16-24', 'HOLD 2KM OVER CLAIMS'], '#58c090'), toneMapped: false }));
   root.add(rota);
   // a lamp over the table on its short cable, and its warm light
-  metal([box(0.6, 12, 0.6, -20, hy * 2 - 6, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(-20, hy * 2 - 13, 0).toNonIndexed()]);
-  light([new THREE.SphereGeometry(2.4, 10, 6).translate(-20, hy * 2 - 15, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
+  metal([box(0.6, 12, 0.6, tx, hy * 2 - 6, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(tx, hy * 2 - 13, 0).toNonIndexed()]);
+  light([new THREE.SphereGeometry(2.4, 10, 6).translate(tx, hy * 2 - 15, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
   const lamp = new THREE.PointLight(0xffd9a8, LAMP_LIGHT, LAMP_REACH, 0);
-  lamp.position.set(-20, hy * 2 - 16, 0);
+  lamp.position.set(tx, hy * 2 - 16, 0);
   root.add(lamp);
   // the crew's sign over the counter, painted by hand (flat: either face, never both, so one pass)
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(60, 12), new THREE.MeshBasicMaterial({ map: signTexture('EAT · SLEEP · HAUL', '#4d91ff'), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));

@@ -32,6 +32,12 @@ const DESK = new THREE.Vector3(-380, 0, 0);
 const DESK_SIZE = new THREE.Vector3(22, 16, 48);
 /** Where the people stand in the office (units, in the cab's frame): Rask behind his desk, a visitor by the window. */
 export const SPOTS = { desk: new THREE.Vector3(-415, 0, 0), window: new THREE.Vector3(-400, 0, -52) } as const;
+/**
+ * Where his chair stands (units, in the cab's frame): pushed back behind him towards the window,
+ * since he stands to receive the clone in his magnetic boots (see view/stage), its seat clear of
+ * him; the chair 16 units across.
+ */
+const RASK_CHAIR = new THREE.Vector3(-434, 0, 0);
 /** How bright the lamp over the desk lights the room (three.js's intensity). */
 const LAMP_LIGHT = 2.5;
 /** How far the lamp's light reaches (units, 20 m): the office, not the yard. */
@@ -94,12 +100,12 @@ export function office(): THREE.Group {
   const { x, z } = DESK;
   const [dw, dh, dd] = [DESK_SIZE.x, DESK_SIZE.y, DESK_SIZE.z];
   plated([box(dw, 1.6, dd, x, dh, z), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z - dd / 2 + 7), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z + dd / 2 - 7), box(1, dh - 3, dd - 26, x + dw / 2 - 1, (dh - 3) / 2 + 1, z)], wood);
-  // his chair behind it, wide and padded, and two thin ones for whoever stands before him
+  // his chair behind him, wide and padded, and two thin ones for whoever stands before him
   const chair = (cx: number, cz: number, width: number, seat: number, turn: number) => {
     const parts = [box(width, 1.5, width, 0, 9, 0), box(width, seat, 1.5, 0, 9 + seat / 2, -width / 2), box(1.2, 9, 1.2, -width / 2 + 1, 4.5, -width / 2 + 1), box(1.2, 9, 1.2, width / 2 - 1, 4.5, -width / 2 + 1), box(1.2, 9, 1.2, -width / 2 + 1, 4.5, width / 2 - 1), box(1.2, 9, 1.2, width / 2 - 1, 4.5, width / 2 - 1)];
     return parts.map((part) => rotateY(part, turn).translate(cx, 0, cz));
   };
-  metal([...chair(SPOTS.desk.x - 6, 0, 16, 20, Math.PI / 2), ...chair(x + 26, -14, 10, 11, -Math.PI / 2), ...chair(x + 26, 14, 10, 11, -Math.PI / 2)]);
+  metal([...chair(RASK_CHAIR.x, RASK_CHAIR.z, 16, 20, Math.PI / 2), ...chair(x + 26, -14, 10, 11, -Math.PI / 2), ...chair(x + 26, 14, 10, 11, -Math.PI / 2)]);
   // filing cabinets along the wall, one drawer hanging open, and the safe in the corner by the lift
   const cabinets: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 6; k++) {
@@ -139,8 +145,8 @@ export function office(): THREE.Group {
   sign.position.set(back - 1, 72, 0);
   setRotation(sign, 0, -Math.PI / 2, 0);
   root.add(sign);
-  // the floor patched where the desk's chair has worn it through
-  plated([box(40, 0.8, 50, SPOTS.desk.x, 0.4, 0)], paint);
+  // the floor patched where he and his chair have worn it through
+  plated([box(40, 0.8, 50, (SPOTS.desk.x + RASK_CHAIR.x) / 2, 0.4, 0)], paint);
 
   root.position.set(CAB.x, CAB.y + FLOOR, CAB.z);
   root.updateMatrixWorld(true);

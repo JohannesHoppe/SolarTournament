@@ -4,7 +4,7 @@ import { rotateX, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
 import { type HullBox, type Pose, rayHull, touchHull } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
-import { boxUv } from '../view/surfaces';
+import { boxUv, industrialSurface, surfaced, tiledUv } from '../view/surfaces';
 
 /**
  * The working hulls of the Belt the campaign meets, built alike: a flat spine, a small cab at the
@@ -14,6 +14,10 @@ import { boxUv } from '../view/surfaces';
  * heaped with ore. The Tallymen's tug (Repo Men): a short spine, a winch drum on its stern
  * that reels in the cable of its harpoon, and the firm's paint.
  */
+
+/** The winch's cable: the seed of its steel's wear and its tile (units, 2 m). */
+const CABLE_SEED = 7620;
+const CABLE_TILE = 40;
 
 /** A kind of working hull: its spine's half length (units), how many hoppers it carries and what is heaped in them, a winch or not, its seed and its yards' paints. */
 interface HullKind {
@@ -182,7 +186,9 @@ function working(kind: HullKind): { root: THREE.Group; boxes: readonly HullBox[]
     const drum = rotateX(new THREE.CylinderGeometry(160, 160, 500, 16), Math.PI / 2).translate(WINCH.x, WINCH.y, WINCH.z);
     root.add(new THREE.Mesh(macroUv(boxUv(drum.toNonIndexed(), PLATING_TILE), 0.6), patchedPlating(PAINTS[0].key, PAINTS[0])));
     const wound = rotateX(new THREE.CylinderGeometry(170, 170, 380, 16, 1, true), Math.PI / 2).translate(WINCH.x, WINCH.y, WINCH.z);
-    root.add(new THREE.Mesh(wound, new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.6, metalness: 0.7 })));
+    // the cable in oily, scuffed steel (see industrialSurface), laid round the drum and along it
+    tiledUv(wound, 2 * Math.PI * 170, 380, CABLE_TILE);
+    root.add(new THREE.Mesh(wound, new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(CABLE_SEED), 0.6), color: 0x2a2826 })));
     for (const side of [-1, 1]) {
       const cheek = new THREE.Mesh(new THREE.BoxGeometry(260, 360, 30).translate(WINCH.x, WINCH.y - 60, side * 270), patchedPlating(PAINTS[0].key, PAINTS[0]));
       root.add(cheek);
