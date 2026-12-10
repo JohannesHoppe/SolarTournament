@@ -48,6 +48,21 @@ const LINK_SLACK = SETTLE_MS / 1000;
 const PEER_RESTART_GAP = 2;
 /** How often a settled browser checks its election against whom the others follow (s, see Session.reconcile). */
 const RECONCILE_SECONDS = 1;
+
+/** A group of the lead election: its lead, how many it is (the lead and its followers), when its lead claims to have joined (s). */
+type Group = { id: string; size: number; joined: number };
+
+/**
+ * Whether group `a` goes ahead of group `b` when the two meet (see Session.reconcile): the larger
+ * one, and of two alike the one whose lead claims to have joined more than RESTART_SLACK before
+ * the other's, else the one whose lead has the lower id, as two that joined at once settle it.
+ */
+function ahead(a: Group, b: Group): boolean {
+  if (a.size !== b.size) return a.size > b.size;
+  if (Math.abs(a.joined - b.joined) > RESTART_SLACK) return a.joined < b.joined;
+  return a.id < b.id;
+}
+
 /**
  * Seconds left in a round reported by a lead browser, at the least: the results after a round
  * last 12 s, a clock far below would hold everyone on the scoreboard.
@@ -904,73 +919,60 @@ export class Session {
    * of their own ahead of the lead the room follows, whatever age it claims; and a peer's vote
    * for itself does not count, so a single liar never gets a majority either.
    *
-   * A browser that leads with no trusted peer voting has only claims to go by. With no peer
-   * following it, it reached a running room late: it counts every vote, and when most of
-   * them follow another, it starts over behind them and follows that one, its place moved ahead of
-   * every peer it knows without believing the age it claims. With peers following it, it leads a
-   * group (the room's creator, whom every Host that came after it settled follows, or a group whose
-   * links to the room formed late): late ids voting for another never move it, however many; it
-   * gives way only to the lead of another group, a live peer that leads itself and that a live
-   * peer follows, which claims to have joined before it (more than RESTART_SLACK before, or within
-   * it with the lower id), and starts over behind that one as above. Both leads read the same two
-   * claims, so of two groups that met late the younger, its lead trusting no voter, takes the
-   * older's world, as the oldest leads where every link formed in time. Browsers that each lead alone (two that reached each
-   * other only after settling) have no vote between them: the one with the higher id steps back,
-   * as two that joined at once do, so they never play on in two worlds.
+   * A browser that leads compares its group with those of the other leads it first heard only after
+   * it settled and does not believe (one whose join it knows it elects by that, so two groups that
+   * lost each other and meet again follow the oldest): a group is a lead (a live peer that leads
+   * itself) and the live peers this browser hears follow it. The larger group leads; of two alike,
+   * the one whose lead claims to have joined more than RESTART_SLACK before the other's, else the
+   * one whose lead has the lower id (see ahead). When another group goes ahead of its own, it starts
+   * over behind that group's lead, which goes ahead of every peer it knows without believing the age
+   * it claims, and its followers, who trust its join, follow its vote there. Every follower's states
+   * go to everyone, so once the links between two groups have formed, both leads count both groups
+   * alike and read the same two claims: exactly one of them gives way, and two groups that met late
+   * (a partial mesh whose links between them formed only after both had settled, or a browser that
+   * settled alone and reached a running room later) play on in one world. While those links still
+   * form, a lead counts its own group whole and another only as far as it hears it, so it gives way
+   * only to a group truly no smaller than its own, and that group's lead never gives way to it. A
+   * lone lead is a group of one: two that reached each other only after settling settle it by their
+   * claims, then by their ids.
    *
-   * What a claim cannot prove stays open. Two groups that met late look alike to each of them as
-   * a room and an attacker's ids look to it (followers first, late voters for another later), and
-   * a join time and the number of ids are both free to forge; so a lead some trusted peer votes
-   * for never gives way to a late peer, and one that trusts no voter gives way to an older claim
-   * with one follower: a liar who claims an older join than the lead's and brings one more id to
-   * follow it takes the lead of a room whose lead trusts no voter (it heard none of the Hosts
-   * that follow it while it settled: all came more than SETTLE_MS after it), and a lower id or one
-   * more id takes it from a browser that leads alone, never from one where trusted peers vote. And
-   * a group whose lead some trusted peer votes for never gives way to a group that met it late:
-   * met by an older one, the two play on in two worlds.
+   * What a claim cannot prove stays open. Two groups that met late look to each of them as a room
+   * and an attacker's late ids look to it, and a join time and the number of ids are both free to
+   * forge. Late ids voting for another never move an election by votes, however many; but ids
+   * that follow a late lead are a group: an attacker with more ids than the room has members (its
+   * lead and the followers its lead hears), or as many with a claimed join older than the room
+   * lead's, takes the lead of any room, its lead stepping behind the attacker's and its Hosts
+   * following their lead.
    */
   private reconcile() {
     const votes = new Map<string, number>();
     const trustedVotes = new Map<string, number>();
-    let reporters = 0;
     let trustedReporters = 0;
-    let rival: string | null = null;
+    const rivals: string[] = [];
     for (const peer of this.peers) {
       const followed = this.follows.get(peer);
       if (!this.isLive(peer) || followed === undefined) continue;
-      // another browser that leads by itself
+      // another browser that leads by itself: the lead of another group
       if (followed === peer) {
-        if (rival === null || peer < rival) rival = peer;
+        rivals.push(peer);
         continue;
       }
-      reporters++;
       votes.set(followed, (votes.get(followed) ?? 0) + 1);
       if (this.late.has(peer) && !this.believed.has(peer)) continue;
       trustedReporters++;
       trustedVotes.set(followed, (trustedVotes.get(followed) ?? 0) + 1);
     }
-    // browsers that each lead alone, with nobody to vote between them, cannot tell an honest
-    // older one from a liar: they settle it as two that joined at once, the higher id steps back
-    if (reporters === 0 && rival !== null && this.isLead && rival < this.selfId) {
-      this.restart();
-      return;
-    }
     const lead = this.leadId;
-    // a lead whose join no voter can vouch for: all that follow it came after it settled
-    const untrusted = lead === this.selfId && trustedReporters === 0;
-    if (untrusted && votes.has(this.selfId)) {
-      // the lead of a group: it holds against any number of late ids voting for another, and
-      // gives way only to an older group, as the oldest leads where every link formed in time
-      const older = this.olderGroup(votes);
-      if (older !== null) this.stepBehind(older);
-      return;
+    if (lead === this.selfId) {
+      // two groups that met late: the larger leads, the other's lead starts over behind it
+      const larger = this.largerGroup(votes, rivals);
+      if (larger !== null) {
+        this.stepBehind(larger);
+        return;
+      }
     }
-    const best = this.majority(untrusted ? votes : trustedVotes, untrusted ? reporters : trustedReporters);
+    const best = this.majority(trustedVotes, trustedReporters);
     if (best === null || best === lead || best === this.selfId || !this.peers.includes(best) || !this.isLive(best)) return;
-    if (untrusted) {
-      this.stepBehind(best);
-      return;
-    }
     const claim = Math.min(this.claimed.get(best) ?? Infinity, this.peerJoinedAt.get(best) ?? Infinity);
     if (!Number.isFinite(claim)) return;
     this.linedUp.delete(best);
@@ -987,26 +989,24 @@ export class Session {
   }
 
   /**
-   * The lead of another group that is older than this browser: a live peer that leads itself, is
-   * followed by at least one live peer (`votes`), and claims to have joined more than
-   * RESTART_SLACK before this browser (or within it, with the lower id, as two that joined at
-   * once settle it); the oldest of them, or null. Both groups' leads read the same two claims, so
-   * exactly one of them gives way.
+   * The lead of another group that goes ahead of the own (see reconcile), or null: of the leads this
+   * browser first heard only after it settled and does not believe. A group is a lead and the live
+   * peers this browser hears follow it (`votes`); of two, the larger goes ahead, and of two alike
+   * the one whose lead claims to have joined more than RESTART_SLACK before the other's, else the
+   * one whose lead has the lower id. Of several ahead of the own, the one ahead of the others.
    */
-  private olderGroup(votes: Map<string, number>): string | null {
-    let older: string | null = null;
-    let olderJoined = Infinity;
-    for (const peer of votes.keys()) {
+  private largerGroup(votes: Map<string, number>, rivals: string[]): string | null {
+    const own: Group = { id: this.selfId, size: 1 + (votes.get(this.selfId) ?? 0), joined: this.startedAt };
+    let larger: Group | null = null;
+    for (const rival of rivals) {
+      // a lead whose join this browser knows is elected by it (see leadId): two groups that lost
+      // each other and meet again follow the oldest
+      if (!this.late.has(rival) || this.believed.has(rival)) continue;
       // a peer that names whom it follows has named its age with it (see receiveStates)
-      const joined = this.claimed.get(peer) ?? Infinity;
-      if (this.follows.get(peer) !== peer || !this.peers.includes(peer) || !this.isLive(peer)) continue;
-      const before = joined < this.startedAt - RESTART_SLACK || (joined <= this.startedAt + RESTART_SLACK && peer < this.selfId);
-      if (before && joined < olderJoined) {
-        older = peer;
-        olderJoined = joined;
-      }
+      const group = { id: rival, size: 1 + (votes.get(rival) ?? 0), joined: this.claimed.get(rival) ?? Infinity };
+      if (ahead(group, own) && (larger === null || ahead(group, larger))) larger = group;
     }
-    return older;
+    return larger?.id ?? null;
   }
 
   /**

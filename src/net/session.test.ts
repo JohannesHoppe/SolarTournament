@@ -166,20 +166,25 @@ describe('the lead browser', () => {
     expect(restarts).toBe(1);
   });
 
-  it('settles two browsers that each lead alone and meet only after settling: the higher id steps back', () => {
-    const higher = joined('z');
-    at(7);
-    higher.session.tick();
-    frames(higher.session, 7, 12, (time) => higher.transport.states('a', 20 + time, 'a', true));
-    expect(higher.session.isLead).toBe(false);
-    expect(higher.session.leadId).toBe('a');
-    at(0);
-    const lower = joined('a');
-    at(7);
-    lower.session.tick();
-    frames(lower.session, 7, 12, (time) => lower.transport.states('z', 20 + time, 'z', true));
-    expect(lower.session.leadId).toBe('a');
-    expect(lower.session.isLead).toBe(true);
+  it('settles two browsers that each lead alone and meet only after settling: the older claim leads, and of two within a second the lower id', () => {
+    /** This browser settles alone, then hears the other lead itself, claiming to have joined at `claim` s (this browser at 0 s); whom it elects. */
+    const meet = (self: string, other: string, claim: number) => {
+      at(0);
+      const { session, transport } = joined(self);
+      at(7);
+      session.tick();
+      frames(session, 7, 12, (time) => transport.states(other, time - claim, other, true));
+      return session.leadId;
+    };
+    // the other came 20 s before this browser, whatever the ids
+    expect(meet('z', 'a', -20)).toBe('a');
+    expect(meet('a', 'z', -20)).toBe('z');
+    // 3 s after it
+    expect(meet('a', 'z', 3)).toBe('a');
+    expect(meet('z', 'a', 3)).toBe('z');
+    // half a second after it: as two that joined at once, the lower id
+    expect(meet('z', 'a', 0.5)).toBe('a');
+    expect(meet('a', 'z', 0.5)).toBe('a');
   });
 
   it('is the one most of the others follow, for a newcomer a liar told it was older', () => {
@@ -536,12 +541,14 @@ describe('the lead browser of a room of several', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('is never a late peer that more late ids than there are Hosts say they follow, whatever age it claims', () => {
+  it("is never a late peer whose group of late ids is smaller than the room, or as large and claiming to be younger, whatever age it claims; a larger group takes it", () => {
+    // the room: its lead and the Hosts that follow it; the attacker's group: its lead and the ids that follow it
     for (const [hosts, sybils, age] of [
-      [3, 2, 1e6],
-      [3, 6, 1e6],
-      [3, 6, 0],
-      [5, 9, 1e6],
+      [3, 0, 1e6],
+      [3, 1, 1e6],
+      [3, 2, 0],
+      [5, 3, 1e6],
+      [5, 4, 0],
     ] as const) {
       for (const host of room(hostsOf(hosts), 25, { at: 10, age, sybils })) {
         expect(host.lead, `${hosts} Hosts, ${sybils} more ids, age ${age}`).toBe('ha');
@@ -549,14 +556,21 @@ describe('the lead browser of a room of several', () => {
         if (host.self !== 'ha') expect(host.round).toBe('ha');
       }
     }
+    // as large and claiming to be older, or larger: two groups that met late, and the room follows the other's lead
+    for (const [hosts, sybils, age] of [
+      [3, 2, 1e6],
+      [3, 3, 0],
+    ] as const) {
+      for (const host of room(hostsOf(hosts), 30, { at: 10, age, sybils })) expect(host.lead, `${hosts} Hosts, ${sybils} more ids, age ${age}`).toBe('za');
+    }
   });
 
-  it("is the room creator's, whom every later Host follows, when late ids vote for one of their own", () => {
+  it("is the room creator's, whom every later Host follows, against a group of late ids smaller than the room, or as large and younger", () => {
     for (const [hosts, sybils] of [
-      [[0, 10], 2],
-      [[0, 10], 3],
-      [[0, 10, 12], 3],
-      [[0, 10, 12], 5],
+      [[0, 10], 0],
+      [[0, 10], 1],
+      [[0, 10, 12], 1],
+      [[0, 10, 12], 2],
     ] as const) {
       const seats = hosts.map((time, i) => ({ id: `h${String.fromCharCode(97 + i)}`, at: time }));
       for (const host of room(seats, 40, { at: 22, age: 0, sybils })) {
@@ -566,29 +580,25 @@ describe('the lead browser of a room of several', () => {
     }
   });
 
-  it("is one for two groups that reached each other only late: the younger takes the older's world, whatever their ids and sizes", () => {
+  it('is one for two groups that reached each other only late: the larger leads, of two alike the older, whatever their ids', () => {
     // a room settles; a group comes later, its Hosts some seconds apart and linked to each other at
     // once, but to the room only from `reach` on (a partial mesh): two leads until they meet
     const seat = (id: string, time: number, reach?: Record<string, number>): Host => ({ id, at: time, reach });
     const late = (ids: string[], times: number[], reach: Record<string, number>) => ids.map((id, i) => seat(id, times[i], reach));
-    for (const [name, hosts] of [
-      ['three Hosts, then two', [...hostsOf(3), ...late(['xa', 'xb'], [10, 20], { ha: 30, hb: 35, hc: 40 })]],
-      ['three Hosts, then two of lower ids', [...hostsOf(3), ...late(['aa', 'ab'], [10, 20], { ha: 30, hb: 35, hc: 40 })]],
-      ['two Hosts, then three', [...hostsOf(2), ...late(['aa', 'ab', 'ac'], [10, 17, 24], { ha: 34, hb: 40 })]],
-      ['the creator and one Host, then two', [seat('ha', 0), seat('hb', 10), ...late(['aa', 'ab'], [20, 30], { ha: 40, hb: 44 })]],
+    for (const [name, hosts, lead, end] of [
+      ['three Hosts, then two', [...hostsOf(3), ...late(['xa', 'xb'], [10, 20], { ha: 30, hb: 35, hc: 40 })], 'ha', 65],
+      ['three Hosts, then two of lower ids', [...hostsOf(3), ...late(['aa', 'ab'], [10, 20], { ha: 30, hb: 35, hc: 40 })], 'ha', 65],
+      ['two Hosts, then three', [...hostsOf(2), ...late(['aa', 'ab', 'ac'], [10, 17, 24], { ha: 34, hb: 40 })], 'aa', 65],
+      ['the creator and one Host, then two', [seat('ha', 0), seat('hb', 10), ...late(['aa', 'ab'], [20, 30], { ha: 40, hb: 44 })], 'ha', 65],
+      // two creators half a second apart, each with a Host that came later: as two that joined at once, the lower id
+      ['two creators', [seat('ha', 0, { ga: 25, gb: 25 }), seat('hb', 10, { ga: 25, gb: 25 }), seat('ga', 0.5), seat('gb', 10.5)], 'ga', 50],
     ] as const) {
-      for (const host of room([...hosts], 65)) {
-        expect(host.lead, `${name}: ${host.self}`).toBe('ha');
-        if (host.self !== 'ha') expect(host.round, `${name}: ${host.self}`).toBe('ha');
-        // the room plays on; each of the group starts over at most once to take its world
-        expect(host.restarts, `${name}: ${host.self}`).toBeLessThanOrEqual(host.self.startsWith('h') ? 0 : 1);
+      for (const host of room([...hosts], end)) {
+        expect(host.lead, `${name}: ${host.self}`).toBe(lead);
+        if (host.self !== lead) expect(host.round, `${name}: ${host.self}`).toBe(lead);
+        // the group that leads plays on; each of the other starts over at most once to take its world
+        expect(host.restarts, `${name}: ${host.self}`).toBeLessThanOrEqual(host.self[0] === lead[0] ? 0 : 1);
       }
-    }
-    // two creators half a second apart, each with a Host that came later: as two that joined at once, the higher id gives way
-    const reach = { ga: 25, gb: 25 };
-    for (const host of room([seat('ha', 0, reach), seat('hb', 10, reach), seat('ga', 0.5), seat('gb', 10.5)], 50)) {
-      expect(host.lead, `two creators: ${host.self}`).toBe('ga');
-      expect(host.restarts, `two creators: ${host.self}`).toBeLessThanOrEqual(host.self.startsWith('h') ? 1 : 0);
     }
   });
 
