@@ -18,6 +18,9 @@ export const DECOY_BACK = 600;
 /** A probe carries this many, a clone holds at most this many. */
 export const DECOYS_PER_PROBE = 2;
 export const DECOYS_HELD = 3;
+/** A bot drops a decoy when a torpedo homing on it is within this share of the lure's reach (see Game.botDecoy), at this rate a second once it is: a Host who hears TORPEDO INBOUND, a moment late. */
+export const BOT_DECOY_AT = 0.6;
+const BOT_DECOY_RATE = 3;
 /** The decoy's size as a torpedo's seeker and fuse see it (units, 10 m), and as it glows. */
 const DECOY_RADIUS = 200;
 
@@ -72,6 +75,15 @@ export function lure(decoy: Decoy, torpedoes: readonly Torpedo[]): Torpedo | nul
     decoy.drawn = nearest;
   }
   return nearest;
+}
+
+/** Whether a bot holding a decoy drops one this step of `dt`: a torpedo homing on it within BOT_DECOY_AT of the lure's reach, a moment late (BOT_DECOY_RATE a second). */
+export function botDrops(ship: Ship, torpedoes: readonly Torpedo[], dt: number): boolean {
+  for (const torpedo of torpedoes) {
+    if (torpedo.target !== ship || torpedo.position.distanceTo(ship.flight.position) > DECOY_LURE * BOT_DECOY_AT) continue;
+    return Math.random() < dt * BOT_DECOY_RATE;
+  }
+  return false;
 }
 
 /** The decoys in flight: they drift and glow, and go out after DECOY_LIFE. */

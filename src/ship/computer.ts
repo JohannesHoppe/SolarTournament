@@ -3,6 +3,7 @@ import type { Controls } from '../input/input';
 import { MAIN_THRUST, MAX_SPEED, RCS_THRUST, type FlightModel } from './flight';
 import { atan2, hypot } from '../detmath';
 import { ringBand, ringRim } from '../world/gates';
+import type { AsteroidField, RayHit } from '../world/asteroids';
 
 /** The upright hold rolls at full rate from this roll error on (1/rad): firm, without overshooting. */
 const UPRIGHT_GAIN = 1.2;
@@ -30,6 +31,42 @@ const BRAKE_SETTLE = 300;
 /** The aim assist takes ships within this angle of the nose (rad, about 4°) and this distance (units, 2 km). */
 export const AIM_ASSIST_ANGLE = 0.07;
 export const AIM_ASSIST_RANGE = 40000;
+
+/** One more thing on the nose's line besides rock (see markOnLine): how far along it within `reach` it stops the line, its velocity into `velocity`, or null. */
+export type LineStop = (origin: THREE.Vector3, direction: THREE.Vector3, reach: number, velocity: THREE.Vector3) => number | null;
+/** A LineStop of something standing still, from how far along a line it stops it (or null). */
+export const standingStop =
+  (ray: (origin: THREE.Vector3, direction: THREE.Vector3, reach: number) => number | null): LineStop =>
+  (origin, direction, reach, velocity) => {
+    const at = ray(origin, direction, reach);
+    if (at !== null) velocity.set(0, 0, 0);
+    return at;
+  };
+const markHit: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
+
+/**
+ * What lies on the nose's line from `origin` along `direction` within `reach`, for the overdrive
+ * (see overdriveShove): the first of the field's rock and the `stops`, with how it moves there,
+ * else the point AIM_ASSIST_RANGE ahead at rest; into `mark`.
+ */
+export function markOnLine(field: AsteroidField, origin: THREE.Vector3, direction: THREE.Vector3, reach: number, stops: readonly LineStop[], mark: { position: THREE.Vector3; velocity: THREE.Vector3 }) {
+  mark.velocity.set(0, 0, 0);
+  let found = false;
+  const rock = field.raycast(origin, direction, reach, false, markHit);
+  if (rock) {
+    reach = rock.distance;
+    found = true;
+    if (rock.asteroid) field.surfaceVelocity(rock.asteroid, mark.position.copy(origin).addScaledVector(direction, reach), mark.velocity);
+  }
+  for (const stop of stops) {
+    const at = stop(origin, direction, reach, mark.velocity);
+    if (at === null) continue;
+    reach = at;
+    found = true;
+  }
+  mark.position.copy(origin).addScaledVector(direction, found ? reach : AIM_ASSIST_RANGE);
+  return mark;
+}
 /** How hard the aim assist pulls at most (0..1), and the steering gain it pulls with. */
 const AIM_ASSIST_STRENGTH = 0.85;
 const AIM_ASSIST_GAIN = 6;

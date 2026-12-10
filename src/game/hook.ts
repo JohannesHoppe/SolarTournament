@@ -49,6 +49,22 @@ const MARK_REACH = 400;
 export const HOOK_RECHARGE = 1.2;
 
 /**
+ * A bot hooks the ship it hunts when it lies dead ahead between BOT_HOOK_MIN (units, 150 m) and
+ * nine tenths of the hook's reach, with a chance of BOT_HOOK_RATE times its daring a second
+ * (Halley about once in five seconds of such a chance, Sputnik once in twenty, Laika never), reels it in for
+ * BOT_HOOK_HOLD seconds and lets go; its hook is ready again BOT_HOOK_PAUSE seconds after that.
+ * Far rarer than a Host can, and never in a race.
+ */
+export const BOT_HOOK_MIN = 3000;
+export const BOT_HOOK_RATE = 0.25;
+export const BOT_HOOK_HOLD = 1.5;
+export const BOT_HOOK_PAUSE = 10;
+/** Whether a bot of `daring`, going `ease` easy on a Host (see Game.ease), fires its hook this step of `dt` at the ship it hunts `distance` off, dead ahead (see BOT_HOOK_RATE). */
+export function botHooks(daring: number, ease: number, distance: number, dt: number): boolean {
+  return Math.random() < dt * BOT_HOOK_RATE * daring * (1 - ease) && distance >= BOT_HOOK_MIN && distance <= HOOK_RANGE * 0.9;
+}
+
+/**
  * Something else the harpoon bites, where it is (followed as it moves): a sponsor core of
  * Capture the Flag (its side), or a sponsor probe or a torpedo (side -1), which then hangs on
  * the rope as a body: the winch reels a probe in to the ship, which takes it on arrival.
