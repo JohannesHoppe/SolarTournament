@@ -4,7 +4,7 @@ import { cos, hypot, sin } from '../detmath';
 import { planOf, type SceneName } from './scenes';
 import { MISSIONS } from './missions';
 import { FlightSchool } from '../game/school';
-import { CAB } from '../world/office';
+import { CAB, ROOM } from '../world/office';
 import { GALLEY } from '../world/galley';
 import { GULLET } from '../world/gullet';
 import { CAB_RADIUS } from '../world/yard';
@@ -34,8 +34,10 @@ function expectPlan(scene: SceneName, inside: (point: THREE.Vector3) => boolean,
 }
 
 describe('the scenes in person', () => {
-  it("Rask's office: everyone inside the cab, the people a few meters off and facing the clone, the clone looking at Rask", () => {
-    expectPlan('office', (point) => hypot(point.x - CAB.x, point.z - CAB.z) < CAB_RADIUS - 40, 'rask');
+  it("Rask's office: everyone inside its room, the room inside the cab, the people a few meters off and facing the clone, the clone looking at Rask", () => {
+    expectPlan('office', (point) => point.x - CAB.x > ROOM.front && point.x - CAB.x < ROOM.back && Math.abs(point.z - CAB.z) < ROOM.side, 'rask');
+    // the room's corners inside the cab's glass
+    expect(hypot(ROOM.front, ROOM.side)).toBeLessThan(CAB_RADIUS - 6);
   });
 
   it('Patience’s galley: everyone inside the room, the people a few meters off and facing the clone, the clone looking at Hedda', () => {
@@ -60,6 +62,9 @@ describe('the scenes in person', () => {
     // the President stands on his dais, above the clone's floor
     const { people, eye } = planOf('ballroom');
     expect(people[0].at.y).toBeGreaterThan(eye.y - 34);
+    // its gold-coated glass lets only a trace of the sun's direct light in; every other set takes the sun as it is
+    expect(planOf('ballroom').sun).toBeLessThan(0.1);
+    for (const scene of ['office', 'galley', 'gullet'] as const) expect(planOf(scene).sun).toBeUndefined();
   });
 });
 

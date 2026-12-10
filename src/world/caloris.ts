@@ -18,12 +18,17 @@ import type { TracePlan } from './traces';
  * row on row, standing on end to face the sun on the horizon.
  */
 
-/** Caloris's plains: a warm grey, darker than the Moon's, lit faintly by the glare off the plain. */
-const MERCURY_TINT = 0xb4a898;
+/** Caloris's plains lit faintly by the glare off the plain. */
 const MERCURY_GLOW = 0x1c1a17;
 
-/** The ground of the field in its box's frame (`half` its half extents), on the relief world/mercury gives (see reliefGround). */
-export const mercuryGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, MERCURY_TINT, MERCURY_GLOW, { traces: MERCURY_TRACES });
+/** Caloris: the warm grey plain, darker than the Moon's, darker patches of the planet's low-reflectance crust in it. */
+const PLAIN = new THREE.Color(0.3, 0.28, 0.25);
+const DARK = new THREE.Color(0.14, 0.13, 0.13);
+const patches = new Noise(20103);
+const plainTone = (x: number, z: number, color: THREE.Color) => color.copy(PLAIN).lerp(DARK, THREE.MathUtils.smoothstep(patches.fractal(x / 120000, 0.2, z / 120000, 3), 0.1, 0.45));
+
+/** The ground of the field in its box's frame (`half` its half extents), on the relief world/mercury gives, in the plain's tones (see reliefGround). */
+export const mercuryGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, plainTone, MERCURY_GLOW, { traces: MERCURY_TRACES });
 
 /** The sun miners' camp the one site, worked for generations: their crawlers out to the solar fields, their sleds, their landers (see world/traces). */
 const MERCURY_TRACES: TracePlan = { seed: 4296, sites: [{ x: CAMP_AT.x, z: CAMP_AT.z, size: POST_SITE, busy: 0.7, pads: 2 }] };
@@ -82,13 +87,7 @@ function solarFields(): THREE.InstancedMesh {
   return mesh;
 }
 
-/** Caloris beyond the field: the warm grey plain, darker patches of the planet's low-reflectance crust in it. */
-const PLAIN = new THREE.Color(0.3, 0.28, 0.25);
-const DARK = new THREE.Color(0.14, 0.13, 0.13);
-const patches = new Noise(20103);
-
 /** The plain beyond the field's ground, out to its horizon some 25 km away, and the miners' solar fields on it, drawn behind everything. */
 export function caloris(): THREE.Group {
-  const paint = (x: number, z: number, color: THREE.Color) => color.copy(PLAIN).lerp(DARK, THREE.MathUtils.smoothstep(patches.fractal(x / 120000, 0.2, z / 120000, 3), 0.1, 0.45));
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, paint, MERCURY_GLOW).add(solarFields());
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, plainTone, MERCURY_GLOW).add(solarFields());
 }

@@ -2086,12 +2086,17 @@ export function marbleSurface(): Surface {
   return marble;
 }
 
+/** How much of its color a neon tube's glass shows in its white-hot core (see signTexture). */
+const TUBE_TINT = 0.45;
+
 /**
- * A lit sign: a sponsor's name in neon letters on a dark plate, framed. The letters at `dead`
- * (their indices in `text`) are tubes gone dark: grey glass, no glow.
+ * A lit sign: a sponsor's name in neon letters on a dark plate, framed, each tube a white core
+ * tinted by its gas (TUBE_TINT of `tint`) in a glow of `tint`. The letters at `dead` (their
+ * indices in `text`) are tubes gone dark: grey glass, no glow.
  */
 export function signTexture(text: string, tint: string, dead: readonly number[] = []): THREE.Texture {
   if (!drawable) return new THREE.Texture();
+  const tube = new THREE.Color('#fff6ec').lerp(new THREE.Color(tint), TUBE_TINT).getStyle();
   const [element, g] = canvas(512, 128);
   g.fillStyle = '#06070c';
   g.fillRect(0, 0, 512, 128);
@@ -2102,7 +2107,7 @@ export function signTexture(text: string, tint: string, dead: readonly number[] 
   g.textBaseline = 'middle';
   g.shadowColor = tint;
   g.shadowBlur = 18;
-  g.fillStyle = '#fff6ec';
+  g.fillStyle = tube;
   if (!dead.length) {
     g.textAlign = 'center';
     g.fillText(text, 256, 68, 470);
@@ -2115,7 +2120,7 @@ export function signTexture(text: string, tint: string, dead: readonly number[] 
   [...text].forEach((letter, i) => {
     const off = dead.includes(i);
     g.shadowBlur = off ? 0 : 18;
-    g.fillStyle = off ? '#2c2a2e' : '#fff6ec';
+    g.fillStyle = off ? '#2c2a2e' : tube;
     g.fillText(letter, x, 68);
     x += g.measureText(letter).width;
   });
@@ -2158,6 +2163,31 @@ export function propagandaTexture(slogan: string, ticker: string): THREE.Texture
   g.fillStyle = 'rgba(0, 0, 0, 0.35)';
   for (let y = 0; y < 288; y += 4) g.fillRect(0, y, 512, 2);
   g.drawImage(element, 0, 150, 512, 14, 23, 150, 512, 14);
+  return toTexture(element);
+}
+
+/**
+ * An old crew screen: `lines` of text in a fixed-width face, the first a title in a bar, glowing
+ * in `tint` on a dark picture with scanlines; drawn once, shown as light.
+ */
+export function screenTexture(lines: readonly string[], tint: string): THREE.Texture {
+  if (!drawable) return new THREE.Texture();
+  const [element, g] = canvas(320, 200);
+  g.fillStyle = '#030806';
+  g.fillRect(0, 0, 320, 200);
+  g.fillStyle = tint;
+  g.fillRect(0, 0, 320, 34);
+  g.font = 'bold 20px monospace';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#030806';
+  g.fillText(lines[0], 12, 18, 296);
+  g.fillStyle = tint;
+  g.shadowColor = tint;
+  g.shadowBlur = 6;
+  lines.slice(1).forEach((line, i) => g.fillText(line, 12, 58 + i * 30, 296));
+  g.shadowBlur = 0;
+  g.fillStyle = 'rgba(0, 0, 0, 0.4)';
+  for (let y = 0; y < 200; y += 3) g.fillRect(0, y, 320, 1);
   return toTexture(element);
 }
 

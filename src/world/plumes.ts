@@ -14,29 +14,28 @@ import { GROUND_HALF, groundRelief, PLUME_END, PLUME_REACH, PLUME_START, stripeR
  * behind everything.
  */
 
-/** Enceladus's ice: almost pure white, the brightest ground in the solar system, lit faintly by Saturn's glow. */
-const ENCELADUS_TINT = 0xf4f7fa;
+/** Enceladus's ice lit faintly by Saturn's glow. */
 const ENCELADUS_GLOW = 0x4a5058;
 
-/** The ground of the field in its box's frame (`half` its half extents), on the relief world/enceladus gives (see reliefGround). */
-export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, ENCELADUS_TINT, ENCELADUS_GLOW, { traces: ENCELADUS_TRACES });
+/** The ground of the field in its box's frame (`half` its half extents), on the relief world/enceladus gives, in the plain's tones (see reliefGround). */
+export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, ENCELADUS_GLOW, { traces: ENCELADUS_TRACES });
 
 /** Nobody stays at the Plumes, only a few lone lines of prints out on the plain (see world/traces): the plumes' snow falls on the south pole by a millimeter or so a year, burying an old landing site's ring within centuries: only fresh lines of prints, faint already. */
 const ENCELADUS_TRACES: TracePlan = { seed: 4297, sites: [], wilds: 2, landings: 0, weathering: 0.6 };
 
-/** Enceladus's colors beyond the field: the plain's white snow of fallen plume grains, the stripes' troughs a little blue and grey, where fresh ice and old dust show. */
-const SNOW = new THREE.Color(0.44, 0.46, 0.48);
-const TROUGH = new THREE.Color(0.26, 0.3, 0.36);
+/** Enceladus's colors: the plain's snow of fallen plume grains, almost pure white, the brightest ground in the solar system; the stripes' troughs a little blue and grey, where fresh ice and old dust show. */
+const SNOW = new THREE.Color(0.62, 0.64, 0.66);
+const TROUGH = new THREE.Color(0.3, 0.35, 0.42);
 const drifts = new Noise(10008);
+function iceTone(x: number, z: number, color: THREE.Color) {
+  color.copy(SNOW).multiplyScalar(0.92 + 0.08 * drifts.fractal(x / 30000, 0.2, z / 30000, 2));
+  // the troughs: below the plain, the bluer the deeper
+  color.lerp(TROUGH, Math.min(1, Math.max(0, -stripeRelief(x, z) / 2400)));
+}
 
 /** The polar plain beyond the field's ground, from 3.4 km out to its horizon some 20 km away, drawn behind everything; the plumes over the field. */
 export function enceladus(): THREE.Group {
-  const paint = (x: number, z: number, color: THREE.Color) => {
-    color.copy(SNOW).multiplyScalar(0.92 + 0.08 * drifts.fractal(x / 30000, 0.2, z / 30000, 2));
-    // the troughs: below the plain, the bluer the deeper
-    color.lerp(TROUGH, Math.min(1, Math.max(0, -stripeRelief(x, z) / 2400)));
-  };
-  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, paint, ENCELADUS_GLOW);
+  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, iceTone, ENCELADUS_GLOW);
 }
 
 /**
@@ -84,8 +83,8 @@ const jetVertex = /* glsl */ `
     float s = fract(seed.x + time * shape.w / shape.x);
     // spread over the jet's round section, winding slowly as it rises, bent along the wind
     float turn = seed.y * 6.2832 + s * 2.0;
-    float out = sqrt(seed.z) * mix(shape.y, shape.z, s) * 0.8;
-    vec3 at = vent + vec3(cos(turn) * out, s * shape.x, sin(turn) * out) + wind * s * s;
+    float spread = sqrt(seed.z) * mix(shape.y, shape.z, s) * 0.8;
+    vec3 at = vent + vec3(cos(turn) * spread, s * shape.x, sin(turn) * spread) + wind * s * s;
     vec4 view = modelViewMatrix * vec4(at, 1.0);
     gl_Position = projectionMatrix * view;
     vPuff = seed.w;

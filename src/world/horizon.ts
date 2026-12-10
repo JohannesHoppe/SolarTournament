@@ -23,6 +23,32 @@ export function behindAll<M extends THREE.Material>(material: M): M {
 }
 
 /**
+ * Clip depths of a body beyond the land (BEYOND_FROM and on, by BEYOND_SPAN): behind what is drawn
+ * behind all (the land beyond a place's ground hides it), in front of the sky at infinity (see
+ * atInfinity in world/starmap), which it hides.
+ */
+const BEYOND_FROM = 0.999992;
+const BEYOND_SPAN = 0.000007;
+
+/**
+ * A material of a body beyond the land (a giant planet and its ring over a moon), drawn behind
+ * all with the land in front of it, its own parts still in their order: its depth from `near` to
+ * `far` (units from the camera) spread over BEYOND_SPAN, so a ring's far side goes behind its
+ * planet and its near side across it. A see-through part must be drawn before the land, which
+ * writes no depth (a lower renderOrder).
+ */
+export function beyondAll<M extends THREE.Material>(material: M, near: number, far: number): M {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.beyond = { value: new THREE.Vector2(near, far) };
+    const depth = `gl_Position.z = gl_Position.w * (${BEYOND_FROM} + ${BEYOND_SPAN} * clamp((gl_Position.w - beyond.x) / (beyond.y - beyond.x), 0.0, 1.0));\n`;
+    const text = 'uniform vec2 beyond;\n' + shader.vertexShader;
+    const at = text.includes('#include <logdepthbuf_vertex>') ? text.indexOf('#include <logdepthbuf_vertex>') : text.lastIndexOf('}');
+    shader.vertexShader = text.slice(0, at) + depth + text.slice(at);
+  };
+  return material;
+}
+
+/**
  * A cratered plain's craters (the Moon's, Mercury's): `count` bowls seeded from `seed` over a
  * square `reach` on each side of the field's middle, `from` to `to` in radius (units), none within
  * `clear` of the middle; what they add to the ground's height at (x, z): each a bowl a fifth as

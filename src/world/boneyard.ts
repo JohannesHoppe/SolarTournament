@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import type { Relief, TemplateSet } from './asteroids';
-import { boxUv, hazardSurface, industrialSurface, STATION_TILE, stationSurface, surfaced, wornSurface } from '../view/surfaces';
+import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
 import { DEPOT } from '../ship/models';
 import { setFromEuler } from '../detthree';
@@ -400,7 +400,11 @@ function depotLooks() {
   const sign = new THREE.MeshStandardMaterial({ map: letteringTexture({ name: 'BAY 3' }, YARD_SEED + 7), transparent: true, opacity: 0.9, depthWrite: false, roughness: 0.85, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // cables of rubber gone grey and cracked
   const cable = new THREE.MeshStandardMaterial({ ...surfaced(steelSurface, 1), color: 0x2a2826, roughness: 1, metalness: 0 });
-  return { windows, hazard, pad, lamp, flood, beacon, light, glow, sign, cable };
+  // the cab's glass, dark and mirroring the sky
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.12, metalness: 0.7, envMap: shine(), envMapIntensity: 0.6 });
+  // RASK SALVAGE · EVERY BOLT A BARGAIN in orange neon, half its tubes dead
+  const raskSign = new THREE.MeshBasicMaterial({ map: signTexture('RASK SALVAGE · EVERY BOLT A BARGAIN', '#ff9d00', [1, 5, 9, 15, 16, 19, 22, 26, 29, 31, 33]), toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
+  return { windows, hazard, pad, lamp, flood, beacon, light, glow, sign, cable, glass, raskSign };
 }
 
 /** A lattice within a box along its long axis: four rails at its corners and braces between them every `step` units. */
@@ -654,7 +658,18 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       // Rask's office: a ring of glass under a plated dome, a floor below, an antenna and its beacon on top
       const floor = new THREE.CylinderGeometry(CAB_RADIUS, CAB_RADIUS * 0.8, half.y * 0.6, 32).translate(0, -half.y * 0.7, 0);
       group.add(new THREE.Mesh(macroUv(planarUv(floor), shift), platingOf(part)));
-      add([new THREE.CylinderGeometry(CAB_RADIUS - 6, CAB_RADIUS - 6, half.y * 0.9, 32, 1, true).translate(0, 0, 0)], looks.windows);
+      // the glass dark and mirroring the sky (from outside; the office's own window looks out through it, see world/office), framed by mullions every 10 m
+      add([new THREE.CylinderGeometry(CAB_RADIUS - 6, CAB_RADIUS - 6, half.y * 0.9, 32, 1, true)], looks.glass);
+      const mullions: THREE.BufferGeometry[] = [];
+      for (let k = 0; k < 32; k++) {
+        const a = (k / 32) * Math.PI * 2;
+        mullions.push(block(16, half.y * 0.9, 16, (CAB_RADIUS - 4) * cos(a), 0, (CAB_RADIUS - 4) * sin(a)));
+      }
+      add(mullions, steel);
+      add([new THREE.TorusGeometry(CAB_RADIUS - 2, 10, 6, 48).applyMatrix4(FLAT).translate(0, half.y * 0.45, 0), new THREE.TorusGeometry(CAB_RADIUS - 2, 10, 6, 48).applyMatrix4(FLAT).translate(0, -half.y * 0.45, 0)], steel);
+      // his sign on the dome's edge over the yard, half its tubes dead (docs/campaign/STORY.md): flat, either face, one pass
+      group.add(new THREE.Mesh(new THREE.PlaneGeometry(720, 180).applyMatrix4(FACING_OUT).translate(-CAB_RADIUS - 20, 200, 0), looks.raskSign));
+      add([-200, 200].flatMap((z) => [block(12, 110, 12, -CAB_RADIUS - 14, 150, z), block(70, 12, 12, -CAB_RADIUS + 15, 100, z)]), steel);
       const roof = new THREE.SphereGeometry(CAB_RADIUS, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).translate(0, half.y * 0.45, 0);
       group.add(new THREE.Mesh(macroUv(planarUv(roof), shift), platingOf(part)));
       add([block(20, 300, 20, CAB_RADIUS * 0.3, half.y + 300, 0), block(60, 60, 60, CAB_RADIUS * 0.3, half.y + 460, 0)], steel);
@@ -772,6 +787,16 @@ function groundPhoto(): THREE.Texture {
   return texture;
 }
 
+/**
+ * What groundMaterial's layers (the dust, the photograph twice over, the grime, measured in the
+ * browser from their textures, and the patches of dust and bare rock) leave of the light on
+ * average. A ground that takes the tone of the land beyond it (LAND_TONE, see reliefGround) shows
+ * that tone on average: its layers divided by this, their contrast held to LAYERS_CONTRAST of
+ * theirs, since the land beyond carries none of it and the two meet without a seam.
+ */
+const LAYERS_MEAN = 0.05;
+const LAYERS_CONTRAST = 0.4;
+
 /** The ground's fine detail (dust, grit and pebbles): one tile every DUST_TILE units (20 m). */
 export const DUST_TILE = 400;
 
@@ -882,7 +907,10 @@ export function groundMaterial(color: number, emissive: number, metalness: numbe
   vec3 middleValue = texture2D( middleMap, vAoMapUv * ${(MACRO_TILE / GROUND_TILE).toFixed(4)} ).rgb * 2.0;
   ${PATCH_GLSL.replace('GROUND_DUST_TILE', tile.toFixed(1)).replace('PLAIN_DUST', `vec3(${PLAIN_DUST.map((byte) => linearOf(byte).toFixed(4)).join(', ')})`)}
   diffuseColor.rgb *= middleValue;
-  diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).rgb;`,
+  diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).rgb;
+  #ifdef LAND_TONE
+  diffuseColor.rgb = mix( vec3( 1.0 ), diffuseColor.rgb / ${LAYERS_MEAN.toFixed(3)}, ${LAYERS_CONTRAST.toFixed(2)} );
+  #endif`,
       );
   };
   // one program for each scale the patches are read at
@@ -914,37 +942,50 @@ export function flatGrid(half: THREE.Vector3, cell: number): THREE.PlaneGeometry
 const RELIEF_CELL = 1500;
 
 /** What a place asks of its ground besides the relief and the tint (see reliefGround). */
+/** A ground's tone at (x, z), written into `color`. */
+export type Tone = (x: number, z: number, color: THREE.Color) => void;
+
 export interface ReliefGroundOptions {
   cell?: number;
-  shade?: (x: number, z: number, color: THREE.Color) => void;
+  shade?: Tone;
   traces?: TracePlan;
 }
+
 
 /**
  * A ground whose top is a relief (see Relief), in its box's frame (`half` its half extents): the
  * relief on a grid of `cell` (units, 75 m unless a place needs it finer), in groundMaterial's
  * layers in `color` lit a little by `emissive`; the yards' set gives the field the same relief
  * (RACK_RELIEFS in world/yard), so it collides as this very ground; `shade` gives each vertex a tone of its own over the tint.
+ * A `color` that is a Tone is the land's beyond the ground (the paint of moonBeyond in
+ * world/horizon), which the ground takes on average at every vertex, so the two meet without a
+ * seam.
  * Drawn in tiles that thin out their grid with distance (see world/groundlod); the collisions
  * always take the relief itself. On an airless world `traces` lays the traces people left on it
  * (see world/traces), on the ground as it is drawn.
  */
-export function reliefGround(half: THREE.Vector3, relief: Relief, color: number, emissive: number, { cell = RELIEF_CELL, shade, traces }: ReliefGroundOptions = {}): THREE.Group {
+export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, emissive: number, { cell = RELIEF_CELL, shade, traces }: ReliefGroundOptions = {}): THREE.Group {
+  const land = typeof color === 'function' ? color : undefined;
   const geometry = flatGrid(half, cell);
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) position.setY(i, Math.min(half.y, relief(position.getX(i), position.getZ(i))));
   geometry.computeVertexNormals();
-  const material = groundMaterial(color, emissive, 0.04);
-  // a ground of more than one tone: each vertex's own over the tint (Iapetus's two faces)
-  if (shade) {
+  const material = groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04);
+  // a ground of more than one tone: the land's at every vertex (its layers' detail over it, see
+  // LAYERS_MEAN), or each vertex's own over the tint (Valhalla's bare ice)
+  const tones = land ?? shade;
+  if (tones) {
     const tone = new THREE.Color();
     const colors = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i++) {
-      shade(position.getX(i), position.getZ(i), tone);
+      tones(position.getX(i), position.getZ(i), tone);
       tone.toArray(colors, i * 3);
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     material.vertexColors = true;
+  }
+  if (land) material.defines = { LAND_TONE: '' };
+  if (shade && !land) {
     // the faint glow takes the vertex's tone too: soot stays dark however the ice is lit
     const compile = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
