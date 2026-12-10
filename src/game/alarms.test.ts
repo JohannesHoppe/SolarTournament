@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { AlarmTones, Alarms, ESCAPE_REACTION, escapeLoad, WELL_CAUTION, WELL_CRITICAL, WELL_LOST, WELL_WARNING, wellEscape, wellLevel } from './alarms';
+import { AlarmTones, Alarms, ESCAPE_REACTION, escapeLoad, FIN_QUIET, FinCue, WELL_CAUTION, WELL_CRITICAL, WELL_LOST, WELL_WARNING, wellEscape, wellLevel } from './alarms';
 import { arenaById } from '../world/arenas';
+import { FIN_HOLD_SHARE } from '../world/air';
 import { MAIN_THRUST, MAX_SPEED, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_SECONDS } from '../ship/flight';
 
 /** One frame of the game's alarms: raise, rank, start the next. */
@@ -279,5 +280,55 @@ describe("the overdrive's last chance at a well", () => {
       if (rank[facingIn] > rank[facingAway]) later++;
     }
     expect(later).toBeGreaterThan(0);
+  });
+});
+
+describe('the fin alarm', () => {
+  const hold = 1200;
+  const lost = hold / Math.sqrt(FIN_HOLD_SHARE);
+
+  it('is quiet while the thrusters hold the nose with room to steer, a caution past that, a warning where the nose gets away', () => {
+    const cue = new FinCue();
+    expect(cue.update(hold * 0.99, hold)).toBeNull();
+    expect(cue.update(hold, hold)).toBeNull();
+    expect(cue.update(hold * 1.01, hold)).toBe('caution');
+    expect(cue.update(lost * 0.99, hold)).toBe('caution');
+    expect(cue.update(lost * 1.01, hold)).toBe('warning');
+    // out of the air, or with both fins, never
+    expect(cue.update(MAX_SPEED * 3, Infinity)).toBeNull();
+  });
+
+  it("asks for Nicole's line once a stretch, again only once the speed was back under the quiet share or out of the air", () => {
+    const cue = new FinCue();
+    let lines = 0;
+    const fly = (speed: number, limit = hold) => {
+      cue.update(speed, limit);
+      if (cue.due) {
+        lines++;
+        cue.said = true;
+      }
+    };
+    fly(hold * 1.2);
+    fly(lost * 1.1);
+    // eased off under the alarm's speed, but not under the quiet share: the same stretch
+    fly(hold * (FIN_QUIET + 0.05));
+    fly(hold * 1.2);
+    expect(lines).toBe(1);
+    // slowed well down: a new stretch, a new line
+    fly(hold * (FIN_QUIET - 0.05));
+    fly(hold * 1.2);
+    expect(lines).toBe(2);
+    // out of the air ends a stretch too
+    fly(hold * 1.2, Infinity);
+    fly(hold * 1.2);
+    expect(lines).toBe(3);
+  });
+
+  it('is due only while the cue is up, so a line Nicole could not say yet is tried again only then', () => {
+    const cue = new FinCue();
+    cue.update(hold * 1.1, hold);
+    expect(cue.due).toBe(true);
+    cue.update(hold * 0.95, hold);
+    expect(cue.due).toBe(false);
   });
 });
