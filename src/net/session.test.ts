@@ -477,9 +477,13 @@ function room(hosts: Host[], end: number, attack?: Attack) {
       leave() {},
     };
     const session = new (Session as unknown as new (transport: Transport, room: string) => Session)(transport, 'room');
-    // the field a lead hands a browser is not part of the election
-    (session as unknown as { synced: boolean }).synced = true;
-    session.onRestart = () => restarts.set(self, (restarts.get(self) ?? 0) + 1);
+    // the field a lead hands a browser is not part of the election: it has one from the start, and again at once after a start over
+    const synced = () => ((session as unknown as { synced: boolean }).synced = true);
+    synced();
+    session.onRestart = () => {
+      restarts.set(self, (restarts.get(self) ?? 0) + 1);
+      synced();
+    };
     session.onStates = (_states, round, from) => {
       if (round && from !== self) rounds.set(self, from);
     };
@@ -558,6 +562,26 @@ describe('the lead browser of a room of several', () => {
       for (const host of room(seats, 40, { at: 22, age: 0, sybils })) {
         expect(host.lead, `Hosts at ${hosts.join(', ')} s, ${sybils} more ids`).toBe('ha');
         expect(host.restarts).toBe(0);
+      }
+    }
+  });
+
+  it("is one for two groups that reached each other only late: the younger takes the older's world, whatever their ids and sizes", () => {
+    // a room settles; a group comes later, its Hosts some seconds apart and linked to each other at
+    // once, but to the room only from `reach` on (a partial mesh): two leads until they meet
+    const seat = (id: string, time: number, reach?: Record<string, number>): Host => ({ id, at: time, reach });
+    const late = (ids: string[], times: number[], reach: Record<string, number>) => ids.map((id, i) => seat(id, times[i], reach));
+    for (const [name, hosts] of [
+      ['three Hosts, then two', [...hostsOf(3), ...late(['xa', 'xb'], [10, 20], { ha: 30, hb: 35, hc: 40 })]],
+      ['three Hosts, then two of lower ids', [...hostsOf(3), ...late(['aa', 'ab'], [10, 20], { ha: 30, hb: 35, hc: 40 })]],
+      ['two Hosts, then three', [...hostsOf(2), ...late(['aa', 'ab', 'ac'], [10, 17, 24], { ha: 34, hb: 40 })]],
+      ['the creator and one Host, then two', [seat('ha', 0), seat('hb', 10), ...late(['aa', 'ab'], [20, 30], { ha: 40, hb: 44 })]],
+    ] as const) {
+      for (const host of room([...hosts], 65)) {
+        expect(host.lead, `${name}: ${host.self}`).toBe('ha');
+        if (host.self !== 'ha') expect(host.round, `${name}: ${host.self}`).toBe('ha');
+        // the room plays on; each of the group starts over at most once to take its world
+        expect(host.restarts, `${name}: ${host.self}`).toBeLessThanOrEqual(host.self.startsWith('h') ? 0 : 1);
       }
     }
   });
