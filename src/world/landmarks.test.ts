@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RING_LAYER, RING_SHEET } from './arenas';
-import { ringShare } from './landmarks';
+import { ringShare, signLight } from './landmarks';
 
 /** Both faces of the ring's slab together, as a camera at `height` sees them. */
 const total = (height: number) => ringShare(height, -1) + ringShare(height, 1);
@@ -34,5 +34,13 @@ describe("the Rings of Saturn's sheet", () => {
       expect(now).toBeCloseTo(total(-height), 12);
       last = now;
     }
+  });
+});
+
+describe("the junkyard's stuttering sign", () => {
+  it('goes dark on a few frames, and burns steady where motion is to be reduced', () => {
+    expect(signLight(0.01, false)).toBeLessThan(1);
+    expect(signLight(0.5, false)).toBe(1);
+    expect(signLight(0.01, true)).toBe(1);
   });
 });

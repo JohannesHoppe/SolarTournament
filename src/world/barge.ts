@@ -90,8 +90,11 @@ const ICE_TUG: HullKind = {
   ],
 };
 
-/** The barge's length (units): the escorts keep it in mind. */
-export const BARGE_LENGTH = 2 * (BARGE.spine + CAB_HALF.x + POD_HALF.x + BELL_LENGTH);
+/** From the barge's middle to its bow, the cab's front, and to its stern, the bells' ends (units, 146 m and 172 m). */
+export const BARGE_BOW = BARGE.spine + 2 * CAB_HALF.x;
+export const BARGE_STERN = BARGE.spine + 2 * POD_HALF.x + BELL_LENGTH;
+/** The barge's length (units, 318 m): the cab at the bow, the drive pod and its bells at the stern. */
+export const BARGE_LENGTH = BARGE_BOW + BARGE_STERN;
 /** The tug's winch: its drum's middle on the stern (in the tug's frame) and how far round it a beam strikes it (units, 25 m). */
 export const WINCH = new THREE.Vector3(TUG.spine + POD_HALF.x, POD_HALF.y + 180, 0);
 export const WINCH_REACH = 500;

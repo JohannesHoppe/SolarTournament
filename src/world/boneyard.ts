@@ -35,7 +35,7 @@ import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan } from './tr
 /**
  * How the Boneyard on Psyche looks (the campaign's first place; where things stand in
  * world/yard): racks of dead fighters, forty thousand hulls in the yard, of which the field holds
- * the rows around the yard office, and Psyche below, a metal world 226 km across. The racks are
+ * the rows around the yard office, and Psyche below, a metal world 222 km across. The racks are
  * field pieces of their own kind ('rack'), solid, colliding as their box.
  */
 

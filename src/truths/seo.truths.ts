@@ -1,12 +1,16 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { headersFile } from '../../tools/cloudflare/headers';
-import { I18N_TEXT, type Language, LANGUAGES, LEGAL_PAGE, NOT_FOR_SEARCH, type Page, PAGES, pageUrl, PREVIEW, PREVIEW_ALT, SITE, sitemap } from '../../tools/seo/pages';
+import { I18N_TEXT, type Language, LANGUAGES, type Page, PAGES, pageUrl, PREVIEW, PREVIEW_ALT, SITE, sitemap } from '../../tools/seo/pages';
+import { shellNotFound, shellPage } from '../../tools/shell/shell';
 import { pageLocale, pageText, setLocale } from '../i18n/i18n';
 import { pageHref } from '../i18n/links';
 import { ROOT, source, translator, written } from '../test/site';
 import { appliedHeaders } from './pagesheaders';
 import { ALL, type Truth } from './truth';
+
+/** A commit for the pages' foot, as the build names the one it builds. */
+const COMMIT = 'a'.repeat(40);
 
 const NAME: Record<Language, string> = { en: 'English', de: 'German', es: 'Spanish', fr: 'French' };
 /** Every page in every language, as the build writes it. */
@@ -186,11 +190,14 @@ export const TRUTHS: Truth[] = [
     source: 'Google, robots meta tag: "Any rule that can be used in a robots meta tag can also be specified as an X-Robots-Tag"; canonical: "Don\'t use the robots.txt file for canonicalization purposes. Google may still index URLs that are disallowed in robots.txt"',
     expected: { [ALL]: 'legal pages and 404 noindex, not in the sitemap; robots.txt disallows nothing' },
     check: () => {
-      const legal = ['impressum', 'datenschutz'].every((page) => source(page).includes(LEGAL_PAGE)) && NOT_FOR_SEARCH.includes('noindex');
-      const notFound = /<meta name="robots" content="noindex/.test(readFileSync(resolve(ROOT, 'public/404.html'), 'utf8'));
+      // the pages as the build's shell writes them (tools/shell/shell.ts), before Vite takes them
+      const noindex = (html: string) => /<head>[\s\S]*<meta name="robots" content="noindex[^"]*">[\s\S]*<\/head>/.test(html);
+      const legal = ['impressum', 'datenschutz'].every((page) => noindex(shellPage(source(page), `${page}.html`, COMMIT)));
+      const findable = PAGES.some((page) => noindex(shellPage(source(page), `${page}.html`, COMMIT)));
+      const notFound = noindex(shellNotFound(readFileSync(resolve(ROOT, 'public/404.html'), 'utf8'), COMMIT));
       const listed = /impressum|datenschutz|404/.test(sitemap());
       const blocked = /^Disallow:\s*\S/m.test(readFileSync(resolve(ROOT, 'public/robots.txt'), 'utf8'));
-      return `${legal && notFound ? 'legal pages and 404 noindex' : 'a page without noindex'}, ${listed ? 'in the sitemap' : 'not in the sitemap'}; robots.txt ${blocked ? 'disallows' : 'disallows nothing'}`;
+      return `${legal && notFound && !findable ? 'legal pages and 404 noindex' : findable ? 'a findable page noindex' : 'a page without noindex'}, ${listed ? 'in the sitemap' : 'not in the sitemap'}; robots.txt ${blocked ? 'disallows' : 'disallows nothing'}`;
     },
   },
   {

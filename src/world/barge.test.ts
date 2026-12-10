@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setFromAxisAngle } from '../detthree';
-import { BARGE_LENGTH, rayBarge, touchBarge } from './barge';
+import { barge, BARGE_BOW, BARGE_LENGTH, BARGE_STERN, rayBarge, touchBarge } from './barge';
 
 describe('the ore barge', () => {
   const pose = { position: new THREE.Vector3(1000, 2000, -500), quaternion: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), 0.7) };
@@ -27,5 +27,14 @@ describe('the ore barge', () => {
     expect(tries).toBeLessThan(10);
     expect(touchBarge(pose, inside, 340, normal)).toBe(false);
     expect(touchBarge(pose, pose.position.clone().add(new THREE.Vector3(0, BARGE_LENGTH, 0)), 340, normal)).toBe(false);
+  });
+
+  it('reaches as far to its bow and stern as its hull is built, the cab at the bow (−x) and the bells at the stern', () => {
+    const { boxes } = barge();
+    const bow = Math.min(...boxes.map((b) => b.center.x - b.half.x));
+    const stern = Math.max(...boxes.map((b) => b.center.x + b.half.x));
+    expect(bow).toBe(-BARGE_BOW);
+    expect(stern).toBe(BARGE_STERN);
+    expect(BARGE_LENGTH).toBe(stern - bow);
   });
 });

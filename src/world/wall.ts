@@ -84,12 +84,14 @@ export function inLight(point: THREE.Vector3, time: number): boolean {
   return false;
 }
 
-/** From a hull's middle to its bow or stern as the searchlights look for it (units, 120 m: the barge's). */
-export const HULL_REACH = 2400;
 const end = new THREE.Vector3();
 
-/** Whether a searchlight holds a hull of HULL_REACH, its middle at `middle` lying along `way` (a unit vector): its bow, middle or stern. */
-export function hullInLight(middle: THREE.Vector3, way: THREE.Vector3, time: number): boolean {
-  for (const along of [-HULL_REACH, 0, HULL_REACH]) if (inLight(end.copy(middle).addScaledVector(way, along), time)) return true;
+/**
+ * Whether a searchlight holds a hull at field time `time`: its middle at `middle`, its bow `bow`
+ * units ahead along `way` (a unit vector towards the bow) and its stern `stern` units behind;
+ * its bow, middle or stern.
+ */
+export function hullInLight(middle: THREE.Vector3, way: THREE.Vector3, time: number, bow: number, stern: number): boolean {
+  for (const along of [bow, 0, -stern]) if (inLight(end.copy(middle).addScaledVector(way, along), time)) return true;
   return false;
 }

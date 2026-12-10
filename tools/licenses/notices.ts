@@ -61,12 +61,49 @@ export function licenseText(dir: string, pkg: PackageJson, texts = TEXTS): strin
   throw new Error(`${pkg.name}@${pkg.version}: no license file in the package and none in tools/licenses/texts/; take it from the package's repository at that version`);
 }
 
+/** Where the site's code starts: each page's module script (`<script type="module" src="/…">` in the root's pages) and the server's functions (`functions/*.ts`). */
+export function siteEntries(root: string): string[] {
+  const pages = readdirSync(root).filter((name) => name.endsWith('.html'));
+  const scripts = pages.flatMap((page) => [...readFileSync(join(root, page), 'utf8').matchAll(/<script type="module" src="\/([^"]+)"/g)].map((match) => join(root, match[1])));
+  const functions = existsSync(join(root, 'functions')) ? readdirSync(join(root, 'functions')).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts')).map((name) => join(root, 'functions', name)) : [];
+  return [...scripts, ...functions];
+}
+
+/** A module's imports that end up in the bundle: static and dynamic ones and a worker's module (`new URL('…', import.meta.url)`), never `import type`, never in a comment. */
+const IMPORTS = /(?:^|[^.\w$])(?:import|export)\s+(?!type\s)(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\bnew URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g;
+const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
+
 /**
- * Every package the site may bundle: the runtime dependencies of `root`'s package.json and theirs,
- * as installed, by name. Development dependencies run only on the developer's machine and in the
- * build, and are not shipped.
+ * Every package the code reachable from `entries` imports, by name: the module graph the bundler
+ * follows, walked through our own TypeScript (an import by a computed name cannot be followed, and
+ * none of the site's own does so for a package).
  */
-export function shippedPackages(root: string, texts = TEXTS): Shipped[] {
+export function importedPackages(root: string, entries = siteEntries(root)): string[] {
+  const packages = new Set<string>();
+  const seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file) || !/\.[cm]?[jt]s$/.test(file) || !existsSync(file)) return;
+    seen.add(file);
+    for (const match of uncommented(readFileSync(file, 'utf8')).matchAll(IMPORTS)) {
+      const specifier = (match[1] ?? match[2] ?? match[3]).replace(/\?.*$/, '');
+      if (specifier.startsWith('.')) {
+        const path = join(dirname(file), specifier);
+        visit([path, `${path}.ts`, join(path, 'index.ts')].find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? path);
+      } else if (specifier.startsWith('/')) visit(join(root, specifier));
+      else if (!specifier.startsWith('node:')) packages.add(specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/'));
+    }
+  };
+  for (const entry of entries) visit(entry);
+  return [...packages].sort();
+}
+
+/**
+ * Every package the site may bundle: the runtime dependencies of `root`'s package.json and every
+ * package its code imports (`imported`, see importedPackages: a development dependency imported
+ * is bundled all the same), and theirs, as installed, by name. Development dependencies that no
+ * code of the site imports run only on the developer's machine and in the build, and are not shipped.
+ */
+export function shippedPackages(root: string, texts = TEXTS, imported = importedPackages(root)): Shipped[] {
   const found = new Map<string, Shipped>();
   const visit = (from: string, dependencies: Record<string, string> = {}) => {
     for (const name of Object.keys(dependencies)) {
@@ -77,7 +114,7 @@ export function shippedPackages(root: string, texts = TEXTS): Shipped[] {
       visit(dir, pkg.dependencies);
     }
   };
-  visit(root, readJson(join(root, 'package.json')).dependencies);
+  visit(root, { ...readJson(join(root, 'package.json')).dependencies, ...Object.fromEntries(imported.map((name) => [name, '*'])) });
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 

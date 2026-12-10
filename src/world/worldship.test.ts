@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { frosted, weldFrost } from './worldship';
+import { circuitLight, frosted, weldFrost } from './worldship';
 import { ARENAS } from './arenas';
 import { testField } from '../test/field';
 
@@ -53,5 +53,14 @@ describe("the world ship's frost", () => {
     // the half has drifted far, and the frost's way home takes every piece of it back to where it was laid out
     expect(pieces[0].object.position.distanceTo(laidOut[0])).toBeGreaterThan(1000);
     pieces.forEach((piece, i) => expect(piece.object.position.clone().applyMatrix4(home).distanceTo(laidOut[i])).toBeLessThan(1e-3));
+  });
+});
+
+describe("the world ship's failing windows", () => {
+  it('dip in their bursts, and burn steady where motion is to be reduced', () => {
+    const lights = Array.from({ length: 6000 }, (_, i) => circuitLight(i / 20, false));
+    expect(Math.min(...lights)).toBeLessThan(Math.max(...lights));
+    expect(new Set(Array.from({ length: 6000 }, (_, i) => circuitLight(i / 20, true))).size).toBe(1);
+    expect(circuitLight(0, true)).toBe(Math.max(...lights));
   });
 });
