@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
-import { assignTints, botTint, MAGPIE_SHIMMER, MAGPIE_TINT, SOVEREIGN_GOLD, SOVEREIGN_TINT, TINTS, TROPHY_MARKS } from './tints';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TEAM_TINTS } from '../game/flags';
+import { assignTints, botTint, loadTint, saveTint, shownTint, MAGPIE_SHIMMER, MAGPIE_TINT, SOVEREIGN_GOLD, SOVEREIGN_TINT, TINTS, TROPHY_MARKS } from './tints';
 import { BOT_NAMES } from '../music/lines';
 
 /** Hue (degrees), saturation and lightness of a hex color. */
@@ -67,5 +68,35 @@ describe('the tints of the Hosts in a round', () => {
   it('lets a Host keep its choice once every tint is taken', () => {
     const all = TINTS.map((_, i) => i);
     expect(assignTints([...all, 5])).toEqual([...all, 5]);
+  });
+});
+
+describe('the tint a Host keeps, and the one a ship is marked in', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("the browser keeps the Host's choice; none, an unreadable or an out-of-range one is Neon Pink, the last tint", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) });
+    expect(loadTint()).toBe(TINTS.length - 1);
+    saveTint(2);
+    expect(loadTint()).toBe(2);
+    for (const bad of ['-1', String(TINTS.length), '1.5', 'pink']) {
+      kept.set('solartournament.tint', bad);
+      expect(loadTint(), bad).toBe(TINTS.length - 1);
+    }
+    // with storage blocked nothing is kept and nothing breaks
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+    expect(() => saveTint(1)).not.toThrow();
+    expect(loadTint()).toBe(TINTS.length - 1);
+  });
+
+  it("in Capture the Flag a ship is marked in its side's color, out of it in its own tint", () => {
+    expect(shownTint({ team: -1, tint: '#123456' })).toBe('#123456');
+    expect(shownTint({ team: 0, tint: '#123456' })).toBe(TEAM_TINTS[0]);
+    expect(shownTint({ team: 1, tint: '#123456' })).toBe(TEAM_TINTS[1]);
+    expect(TEAM_TINTS[0]).not.toBe(TEAM_TINTS[1]);
   });
 });
