@@ -705,11 +705,10 @@ export const PEAK_LAPS = 2;
 const PEAK_RIVALS = 3;
 const PEAK_SKILL = 0.2;
 const PEAK_PODIUM = 2;
-export const PEAK_COURSE = Array.from({ length: PEAK_RINGS }, (_, k) => {
-  const angle = (k / PEAK_RINGS) * Math.PI * 2;
-  const x = cos(angle) * PEAK_REACH;
-  return point(x, VESTA_GROUND + RISE * x + PEAK_OVER, sin(angle) * PEAK_DEPTH);
-});
+const peak = groundLoop(PEAK_RINGS, [0, 0], PEAK_REACH, PEAK_DEPTH, PEAK_OVER, (x) => VESTA_GROUND + RISE * x);
+export const PEAK_COURSE = peak.course;
+/** Where the racers line up: on the ellipse a stretch before the first pipe, coming at its bore along the loop (a pipe is flown through along its axis, never from the side). */
+export const PEAK_START = peak.start;
 
 /**
  * A race of a mission against rivals (see Game.racers): `laps` laps through `marks` (each facing
@@ -3562,7 +3561,7 @@ export const MISSIONS: readonly Mission[] = [
   { id: 'claimSurvey', name: msg('Claim Survey'), drills: [onVesta(HEDDA.claimSurvey), claimSurvey, said(CAMPAIGN.claimSurveyDone, 'rheasilvia')], pay: 400, ratings: 20 },
   { id: 'cutAndHaul', name: msg('Cut and Haul'), drills: [onVesta(HEDDA.cutAndHaul), cutAndHaul, said(CAMPAIGN.cutAndHaulDone, 'rheasilvia')], pay: HAUL_ORE * ORE_PAY, ratings: 25 },
   { id: 'sawBrothers', name: msg('Saw Brothers'), drills: [onVesta(HEDDA.sawBrothers), onVesta(SAW.giggle), sawBrothers, said(SAW.lost, 'rheasilvia'), said(CAMPAIGN.sawBrothersDone, 'rheasilvia')], pay: 1200, ratings: 80 },
-  { id: 'peakRun', name: msg('The Peak Run'), drills: [onVesta(HEDDA.peakRun), peakRun, said(CAMPAIGN.peakRunDone, 'rheasilvia'), onVesta(PIM.thrusters)], pay: 800, ratings: 60, fit: fitThrusters },
+  { id: 'peakRun', name: msg('The Peak Run'), drills: [onVesta(HEDDA.peakRun), peakRun, said(CAMPAIGN.peakRunDone, 'rheasilvia'), onVesta(PIM.thrusters)], pay: 800, ratings: 60, fit: fitThrusters, start: PEAK_START },
   { id: 'practiceLog', name: msg('Practice Log'), drills: [practiceLog, said(CAMPAIGN.echoOne, 'rheasilvia'), said(CAMPAIGN.echoOneHeard, 'rheasilvia')], pay: 0, ratings: 20 },
   // chapter 3, Occator on Ceres: the Rockborn's capital, the market and the laser, the debt sold
   { id: 'occator', name: msg('Occator'), drills: [onCeres(HEDDA.occator), marketRun, said(CAMPAIGN.marketReached, 'occator')], pay: 0 },

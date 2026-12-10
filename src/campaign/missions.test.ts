@@ -11,7 +11,7 @@ import { testField } from '../test/field';
 import { flyRings, SHIP_RADIUS } from '../test/pilot';
 import { POST_AT, POST_HALF } from '../world/callisto';
 import { fluxStatic } from '../world/io';
-import { BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS } from './missions';
+import { BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS } from './missions';
 import { PSYCHE_FALL } from '../world/yard';
 import { bridgeTower, HATCH_HALF, LOG } from '../world/bridgetower';
 import { BOOST_RADIUS } from '../game/race';
@@ -37,8 +37,8 @@ const TERMINATOR_SECONDS = 300;
 const CLOUD_SECONDS = 300;
 
 /** A middling bot flies a mission's race (see flyRace): every lap through every mark, nothing missed, without a crash. */
-function expectRaced(arena: string, course: readonly THREE.Vector3[], laps: number, radius: number, seconds: number, from?: readonly [number, number, number]) {
-  const { flight, total } = flyRace(arena, course, laps, radius, seconds, from);
+function expectRaced(arena: string, course: readonly THREE.Vector3[], laps: number, radius: number, seconds: number, from?: readonly [number, number, number], marks: Marks = 'rings') {
+  const { flight, total } = flyRace(arena, course, laps, radius, seconds, from, marks);
   expect(flight.passed, `${flight.passed} of ${total} in ${flight.seconds.toFixed(0)} s`).toBe(total);
   expect(flight.missed).toBe(0);
   expect(flight.crashed).toBe(false);
@@ -77,12 +77,15 @@ function flyTrial(arena: string, course: readonly THREE.Vector3[], normals: read
 }
 const trialSide = new THREE.Vector3();
 
+/** What stands at a race's marks: rings of the Games, pipes or pairs of buoys (see missions, race); the rings' housings and the pipes' walls are solid all race long. */
+type Marks = 'rings' | 'pipes' | 'buoys';
+
 /**
  * A middling bot flies a mission's race at `arena`: every lap through every mark of `course`
- * (its openings `radius`), laid clear of rock as the game lays them, facing along the loop, from
- * the place's start or `from`; how it went.
+ * (its openings `radius`, `marks` standing there), laid clear of rock as the game lays them,
+ * facing along the loop, from the place's start or `from`; how it went.
  */
-function flyRace(arena: string, course: readonly THREE.Vector3[], laps: number, radius: number, seconds: number, from?: readonly [number, number, number]) {
+function flyRace(arena: string, course: readonly THREE.Vector3[], laps: number, radius: number, seconds: number, from?: readonly [number, number, number], marks: Marks = 'rings') {
   const field = testField(DETAIL);
   field.generate(arenaById(arena as never)!.layout);
   const count = course.length;
@@ -93,13 +96,13 @@ function flyRace(arena: string, course: readonly THREE.Vector3[], laps: number, 
   const normals = Array.from({ length: count * laps }, (_, i) => facings[i % count]);
   const line = new RacingLine(rings, true);
   const start = new THREE.Vector3(...(from ?? arenaById(arena as never)!.start!.at));
-  const flight = flyRings(field, { points, normals, radius, core: 0, line, open: false }, start, rings[0].clone().sub(start).normalize(), SKILL, RACE_SPEED, seconds);
+  const flight = flyRings(field, { points, normals, radius, core: 0, line, open: false, pipes: marks === 'pipes', bare: marks === 'buoys', loop: true }, start, rings[0].clone().sub(start).normalize(), SKILL, RACE_SPEED, seconds);
   return { flight, total: points.length };
 }
 
 describe('the races of the campaign', () => {
   it('the Peak Run on Rheasilvia is flown by a middling bot: both laps through the bore of every pipe round the claims, nothing missed, without a crash', () => {
-    const { flight, total } = flyRace('rheasilvia', PEAK_COURSE, PEAK_LAPS, PIPE_BORE, PEAK_SECONDS);
+    const { flight, total } = flyRace('rheasilvia', PEAK_COURSE, PEAK_LAPS, PIPE_BORE, PEAK_SECONDS, PEAK_START.at, 'pipes');
     expect(flight.passed, `${flight.passed} of ${total} in ${flight.seconds.toFixed(0)} s`).toBe(total);
     expect(flight.missed).toBe(0);
   });
@@ -209,8 +212,8 @@ describe('the races of the campaign', () => {
     expect(CLOUD_COURSE.filter((ring) => ring.y < DECK).length).toBe(CLOUD_COURSE.length / 2);
   });
 
-  it('the Flux Tube Race on Io is flown by a middling bot: both laps through every ring, past the flux tube, nothing missed, without a crash; one side of its loop runs where the link crackles', () => {
-    expectRaced('io', FLUX_COURSE, FLUX_LAPS, RING_RADIUS, FLUX_SECONDS, FLUX_START.at);
+  it('the Flux Tube Race on Io is flown by a middling bot: both laps between every pair of buoys, past the flux tube, nothing missed, without a crash; one side of its loop runs where the link crackles', () => {
+    expectRaced('io', FLUX_COURSE, FLUX_LAPS, RING_RADIUS, FLUX_SECONDS, FLUX_START.at, 'buoys');
     expect(Math.max(...FLUX_COURSE.map((ring) => fluxStatic(ring)))).toBeGreaterThan(0.3);
   });
 
