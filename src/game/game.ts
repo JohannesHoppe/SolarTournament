@@ -70,12 +70,12 @@ import { newRoom, roomFragment, roomFromFragment, roomLink, type Room } from '..
 import { cleanName } from '../net/validate';
 import { Space, SUN_DIRECTION } from '../world/space';
 import { copyGround, glide, groundBlow, outside as outsideOn } from '../world/hover';
-import { airAround, airBurn, airStep, altitudeIn, density, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
+import { airAround, airBurn, airStep, altitudeIn, density, finHold, FINS, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
 import { Belt, BELT_INNER } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, PIPE_BORE, PIPE_TUBE, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
+import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS, SponsorBreak } from './sponsors';
 import { Wrecks, WRECK_CRUMPLE, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -92,7 +92,7 @@ import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_BREAK, torpedoDamage, TORPEDO_SIGHT, TORPEDO_GONE_SLACK, TORPEDO_LAUNCH, TORPEDO_LIFETIME, TORPEDO_ARMING, TORPEDO_RADIUS, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { contents, fieldSolid, obstacleSolid, Probes, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
+import { contents, fieldSolid, obstacleSolid, Probes, packItems, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
@@ -126,6 +126,7 @@ import {
   escapeLoad,
   ESCAPE_EVERY,
   FIELD_CRITICAL,
+  FinCue,
   HEART_EXTREME,
   HEART_HULL,
   HEART_WELL,
@@ -1358,6 +1359,8 @@ export class Game implements OnlineGame {
   private airSaid = 0;
   /** Whether Nicole has warned of the clogged radiators this dive (see clogAlarm). */
   private clogSaid = false;
+  /** The own hull's cue while it flies too fast for its one fin in air, and whether Nicole said so this stretch (see finAlarm). */
+  private readonly finCue = new FinCue();
   /** How much the screen glows with a solar flare's heat and with the air's (0..1), the larger shown (see showFlare, airAlarm). */
   private flareGlow = 0;
   private airGlow = 0;
@@ -6190,7 +6193,7 @@ export class Game implements OnlineGame {
       if (racers.passed[i] >= total) racers.finished++;
       return;
     }
-    bot.through = { center: racers.rings[k], facing: racers.normals[k], radius: racers.radius, tube: racers.radius === PIPE_BORE ? PIPE_TUBE : undefined };
+    bot.through = markOpening(racers.rings[k], racers.normals[k], racers.radius);
     const ahead = racers.line.target(flight.position, k, flight.velocity.length(), this.field, this.botPoint(bot));
     bot.waypoint = approachGate(racers.rings[k], racers.normals[k], racers.radius, flight.position, flight.velocity, bot.ship.radius, ahead);
     bot.raceSpeed = raceSpeedOf(bot.skills);
@@ -6645,8 +6648,17 @@ export class Game implements OnlineGame {
     }
     const speed = me.flight.velocity.length();
     const heading = speed > 20 ? scratch.copy(me.flight.velocity).divideScalar(speed) : me.flight.forward(scratch);
-    this.guide.show(me.flight.position, heading, speed, me.flight, this.autopilot, line, this.field, next, missed, wallClock());
+    // a hull short of a fin: the line glows orange where it runs into air too thick for its speed (the fin alarm's)
+    const finless = this.field.air && me.perks.fins < FINS ? this.guideFinHold : null;
+    this.guide.show(me.flight.position, heading, speed, me.flight, this.autopilot, line, this.field, next, missed, wallClock(), finless);
   }
+
+  /** The fin alarm's speed at a point of the racing line for the own hull (see showGuide, world/air finHold), made once. */
+  private readonly guideFinHold = (point: THREE.Vector3) => {
+    const air = this.field.air;
+    const me = this.me;
+    return air && me ? finHold(altitudeIn(air, point), me.perks.fins, me.flight.thrusterFactor) : Infinity;
+  };
 
   /** The own racer's next gate in the HUD, with lap, gate and place; returns the gate for the crosshair. */
   private showRace(course: Course, me: Ship): THREE.Vector3 | null {
@@ -6815,14 +6827,17 @@ export class Game implements OnlineGame {
     this.airGlow = 0;
     if (!air || !me.alive) {
       this.airSaid = 0;
+      this.finCue.update(0, Infinity);
       return;
     }
     const altitude = altitudeIn(air, me.flight.position);
     up.subVectors(me.flight.position, air.center);
     this.clogAlarm(me, up);
+    const speed = throughAir(air, me.flight.position, me.flight.velocity, relative).length();
+    this.finAlarm(me, altitude, speed);
     // what the radiators shed beyond the reactor's waste heat a clog holds in is left for the air
     const cooling = Math.max(0, me.cooling - REACTOR_WASTE * me.clog);
-    if (heatInto(air, altitude, throughAir(air, me.flight.position, me.flight.velocity, relative).length(), me.clog) <= me.cooling) {
+    if (heatInto(air, altitude, speed, me.clog) <= me.cooling) {
       if (me.heat < AIR_COOL) this.airSaid = 0;
       return;
     }
@@ -6848,6 +6863,20 @@ export class Game implements OnlineGame {
     const level = me.clog >= CLOG_WARNING ? 'warning' : 'caution';
     this.alarms.raise({ id: 'clog', level, text: t('RADIATORS CLOGGED {n} %', { n: Math.round(me.clog * 100) }), direction: out });
     if (level === 'warning' && !this.clogSaid && this.speaker.say(COMPUTER.clog)) this.clogSaid = true;
+  }
+
+  /**
+   * A hull short of a fin flying faster through the air (`speed`, units/s) than its thrusters
+   * hold its nose with room to steer (see world/air, finHold, and FinCue): CAUTION, WARNING once
+   * the nose gets away, naming the speed to slow to; Nicole says it once a stretch.
+   */
+  private finAlarm(me: Ship, altitude: number, speed: number) {
+    const hold = finHold(altitude, me.perks.fins, me.flight.thrusterFactor);
+    const level = this.finCue.update(speed, hold);
+    if (!level) return;
+    this.alarms.raise({ id: 'fin', level, text: t('ONE FIN · SAFE {speed} m/s', { speed: Math.floor(hold * METERS_PER_UNIT) }) });
+    // a line Nicole could not say yet (she was speaking) is tried again the next frame
+    if (this.finCue.due && this.speaker.say(COMPUTER.finFast)) this.finCue.said = true;
   }
 
   /** Runs the flight school for this step: judges the drill, and leaves its marker and racing line for the HUD (see showSchoolHud). */
@@ -9172,6 +9201,8 @@ export class Game implements OnlineGame {
     if (victim.plating > 0) held.push('plating');
     if (victim.nova) held.push('nova');
     if (held.length && !this.school) this.probes.drop(victim.id, victim.deaths, held, victim.flight.position, victim.flight.velocity, this.time);
+    // told the room with the death below, so every browser drops the same probes
+    const heldPacked = packItems(victim.twin, victim.plating, victim.nova);
     victim.twin = false;
     victim.plating = 0;
     victim.nova = false;
@@ -9185,7 +9216,7 @@ export class Game implements OnlineGame {
       this.hearDebris(victim.flight.position, victim.radius);
     }
     // online, the owner of the victim announces the destruction; each peer scores its own ships
-    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast);
+    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast, heldPacked);
     // a nova's second kill comes out of the victim's pocket: whoever lets novas catch it again
     // and again goes below zero (each browser scores the victims it runs)
     if (scored && cause === 'nova' && victim.owner === null) {
