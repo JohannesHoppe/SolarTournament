@@ -78,7 +78,7 @@ import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
 import { Belt, BELT_INNER } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, PIPE_BORE, PIPE_TUBE, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
+import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS, SponsorBreak } from './sponsors';
 import { Wrecks, WRECK_CRUMPLE, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -95,7 +95,7 @@ import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_BREAK, torpedoDamage, TORPEDO_SIGHT, TORPEDO_GONE_SLACK, TORPEDO_LAUNCH, TORPEDO_LIFETIME, TORPEDO_ARMING, TORPEDO_RADIUS, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { contents, fieldSolid, obstacleSolid, Probes, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
+import { contents, fieldSolid, obstacleSolid, Probes, packItems, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
@@ -6211,7 +6211,7 @@ export class Game implements OnlineGame {
       if (racers.passed[i] >= total) racers.finished++;
       return;
     }
-    bot.through = { center: racers.rings[k], facing: racers.normals[k], radius: racers.radius, tube: racers.radius === PIPE_BORE ? PIPE_TUBE : undefined };
+    bot.through = markOpening(racers.rings[k], racers.normals[k], racers.radius);
     const ahead = racers.line.target(flight.position, k, flight.velocity.length(), this.field, this.botPoint(bot));
     bot.waypoint = approachGate(racers.rings[k], racers.normals[k], racers.radius, flight.position, flight.velocity, bot.ship.radius, ahead);
     bot.raceSpeed = raceSpeedOf(bot.skills);
@@ -9210,6 +9210,8 @@ export class Game implements OnlineGame {
     if (victim.plating > 0) held.push('plating');
     if (victim.nova) held.push('nova');
     if (held.length && !this.school) this.probes.drop(victim.id, victim.deaths, held, victim.flight.position, victim.flight.velocity, this.time);
+    // told the room with the death below, so every browser drops the same probes
+    const heldPacked = packItems(victim.twin, victim.plating, victim.nova);
     victim.twin = false;
     victim.plating = 0;
     victim.nova = false;
@@ -9223,7 +9225,7 @@ export class Game implements OnlineGame {
       this.hearDebris(victim.flight.position, victim.radius);
     }
     // online, the owner of the victim announces the destruction; each peer scores its own ships
-    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast);
+    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast, heldPacked);
     // a nova's second kill comes out of the victim's pocket: whoever lets novas catch it again
     // and again goes below zero (each browser scores the victims it runs)
     if (scored && cause === 'nova' && victim.owner === null) {

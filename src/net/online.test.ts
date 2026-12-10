@@ -105,6 +105,17 @@ describe("another browser's clone that died", () => {
     session.onDestroyed('p:other', null, 1, null, null, false, false, packItems(false, 0, true));
     expect(held).toEqual([packItems(false, 0, true)]);
   });
+
+  it('is told with what its clone held as it died, though the death has cleared it from the ship by then', () => {
+    // the game clears what the clone held before it tells the room (Game's death), so the message takes what it was handed
+    const victim = Object.assign(remoteShip('p:me', null as unknown as string), { owner: null, deaths: 1, twin: false, plating: 0, nova: false, flight: { position: new THREE.Vector3(), velocity: new THREE.Vector3() } });
+    const sent: number[] = [];
+    const { session } = online([victim]);
+    (session as unknown as { sendDestroyed: (...a: unknown[]) => void }).sendDestroyed = (...a) => void sent.push(a[7] as number);
+    const made = new Online(session, { roundId: 1, allShips: () => [victim] } as unknown as OnlineGame, true);
+    made.sendDestroyed(victim, null, false, false, packItems(true, 2, true));
+    expect(sent).toEqual([packItems(true, 2, true)]);
+  });
 });
 
 describe('the round state of another browser', () => {

@@ -18,13 +18,29 @@ import { msg, t, currentLocale } from '../i18n/i18n';
 /** A label's mark for a key bound by its place: the place's code, the key as a US keyboard prints it inside. */
 export const keySpan = (code: string) => `<span data-key="${code}">${code.slice(3)}</span>`;
 
-/** Where a key is, by a neighbour every layout below prints alike: for a place they print differently. */
+/** Where a key is, by a neighbour every layout below prints alike: for a place they print differently (the DJ's places by the right Shift, which every keyboard has beside them). */
 const PLACES: Readonly<Record<string, string>> = {
   KeyW: msg('key above S'),
   KeyA: msg('key left of S'),
   KeyZ: msg('key left of X'),
   KeyQ: msg('key right of Tab'),
+  Comma: msg('third key left of right Shift'),
+  Period: msg('second key left of right Shift'),
 };
+
+/**
+ * The DJ's keys, chosen for what they print (see input.ts): a label's mark for each (`SongBack`,
+ * `SongNext`), the character, and the place that stands in for it where the key printing it is
+ * one the game binds by its place (Dvorak prints , and . at the places of W and E, BÉPO at G and
+ * V): the place of the US , and . (`Comma`, `Period`), named as the Host's keyboard prints it.
+ */
+export const DJ_KEYS = {
+  SongBack: { print: ',', place: 'Comma' },
+  SongNext: { print: '.', place: 'Period' },
+} as const;
+export type DjKey = keyof typeof DJ_KEYS;
+/** A label's mark for a DJ's key, its character inside. */
+export const djSpan = (dj: DjKey) => `<span data-key="${dj}">${DJ_KEYS[dj].print}</span>`;
 
 /** The places a layout prints differently from the letter of its code (US QWERTY prints every letter at its code). */
 type Prints = Readonly<Record<string, string>>;
@@ -45,6 +61,9 @@ export const LAYOUTS: Readonly<Record<string, Prints>> = {
 
 /** The places the game binds and names in its labels. */
 export const PLACE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyQ', 'KeyE', 'KeyT', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyK', 'KeyP'] as const;
+const BY_PLACE: ReadonlySet<string> = new Set<string>(PLACE_KEYS);
+/** Every mark a label may carry: the places, the DJ's keys. */
+const MARKS = [...PLACE_KEYS, ...(Object.keys(DJ_KEYS) as DjKey[])];
 
 /** What a key printed, as a label shows it: a single character, letters in capitals; null for a key that prints none (Enter, a dead key). */
 const printOf = (key: string): string | null => ([...key].length === 1 && key.trim() ? key.toUpperCase() : null);
@@ -96,8 +115,23 @@ export class KeyLayout {
     return Object.values(LAYOUTS).filter((layout) => [...this.pressed].every(([code, print]) => !(code in layout) || layout[code] === print));
   }
 
-  /** A key's name in a label: what it prints, else what every layout in question prints there, else its place. */
+  /**
+   * Where the DJ's key `dj` lies: null while it is the key that prints its character (bound by
+   * what it prints, on every layout of LAYOUTS), else the place standing in for it (`Comma`,
+   * `Period`), once every key known to print the character is one the game binds by its place.
+   */
+  djPlace(dj: DjKey): string | null {
+    const { print, place } = DJ_KEYS[dj];
+    const codes = [...(this.mapped ?? []), ...this.pressed].filter(([, key]) => key === print).map(([code]) => code);
+    return codes.length && codes.every((code) => BY_PLACE.has(code)) ? place : null;
+  }
+
+  /** A key's name in a label: what it prints, else what every layout in question prints there, else its place; a DJ's key its character, or the name of the place standing in for it (see djPlace). */
   name(code: string): string {
+    if (code in DJ_KEYS) {
+      const place = this.djPlace(code as DjKey);
+      return place ? this.name(place) : DJ_KEYS[code as DjKey].print;
+    }
     const known = this.known(code);
     if (known) return known;
     const prints = new Set(this.candidates().map((layout) => layout[code]));
@@ -119,7 +153,7 @@ export class KeyLayout {
   }
 
   private signature(): string {
-    return PLACE_KEYS.map((code) => this.name(code)).join('|');
+    return MARKS.map((code) => this.name(code)).join('|');
   }
 
   private changed(before: string) {
