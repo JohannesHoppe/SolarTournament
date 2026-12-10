@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { describe, expect, it } from 'vitest';
-import { coursesFrom, DRILL, FlightSchool, judge, ringCourse, SCHOOL_COURSES } from './school';
+import { coursesFrom, DRILL, FlightSchool, judge, ringCourse, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText } from './school';
 import { ARENA_LIMIT } from '../world/arena';
 import { SCHOOL } from '../music/lines';
 
@@ -240,6 +240,22 @@ describe('judging a drill', () => {
       const out = { orbit: 'leaves', field: { well }, me: { flight: { position: new THREE.Vector3(0, 70000, 0) } } };
       expect(judged(DRILL.orbit, out, { points: [new THREE.Vector3(0, 69000, 0)], swept: 0 })).toBe(SCHOOL.again);
     });
+  });
+});
+
+describe('the drills reached as the browser keeps them', () => {
+  it('keeps each course at its drill by name and reads it back there, a course without one from its start', () => {
+    const steps = { basic: 3, tactician: FlightSchool.drillsOf('tactician') - 1 };
+    const text = schoolStepsText(steps);
+    expect(JSON.parse(text)).toEqual({ basic: FlightSchool.keep('basic', 3), tactician: 'closing' });
+    expect(schoolStepsFrom(text)).toEqual(steps);
+    expect(schoolStepsText({})).toBe('{}');
+  });
+
+  it('reads a drill kept by its old number or a name a course no longer has where it goes on, and nothing it cannot read', () => {
+    expect(schoolStepsFrom(JSON.stringify({ tactician: 3, gladiator: 'freeDrift' }))).toEqual({ tactician: FlightSchool.reached('tactician', 'slideShot'), gladiator: FlightSchool.reached('gladiator', 'slide') });
+    expect(schoolStepsFrom(JSON.stringify({ basic: 'nonsense', racer: -1, arsenal: 999, astronomer: 2 }))).toEqual({});
+    for (const text of [null, '{', 'null', '7']) expect(schoolStepsFrom(text)).toEqual({});
   });
 });
 

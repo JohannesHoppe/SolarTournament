@@ -18,6 +18,15 @@ describe('a lap time', () => {
   });
 });
 
+describe('the running lap', () => {
+  it('counts from the pink gate, and shows nothing before it', () => {
+    const timer = new LapTimer(null);
+    expect(timer.lapTime(5)).toBeNull();
+    timer.pass(0, 10);
+    expect(timer.lapTime(12.5)).toBe(2.5);
+  });
+});
+
 describe('the lap timer', () => {
   it('times laps from the pink gate round to the pink gate, and keeps the best', () => {
     const timer = new LapTimer(null);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { DECOY_LIFE, DECOY_LURE, Decoys } from './decoys';
+import { DECOY_BACK, DECOY_LIFE, DECOY_LURE, decoyLaunch, Decoys } from './decoys';
 import type { Ship } from '../ship/ship';
 import type { Torpedo } from './torpedoes';
 
@@ -58,5 +58,23 @@ describe('decoys', () => {
     torpedoes.push(late);
     decoys.update(0.1, DECOY_LIFE + 0.2, torpedoes);
     expect(late.target).toBe(owner);
+  });
+
+  it('drop off the stern, slower than the ship along its nose, and all go at a new round', () => {
+    const flying = {
+      radius: 340,
+      flight: { position: new THREE.Vector3(100, 0, 0), velocity: new THREE.Vector3(0, 0, -2000), forward: (out: THREE.Vector3) => out.set(0, 0, -1) },
+    } as unknown as Ship;
+    const at = new THREE.Vector3();
+    const velocity = new THREE.Vector3();
+    decoyLaunch(flying, at, velocity);
+    expect(at.toArray()).toEqual([100, 0, 340 * 1.5]);
+    expect(velocity.toArray()).toEqual([0, 0, -2000 + DECOY_BACK]);
+    const decoys = new Decoys(new THREE.Texture());
+    const one = decoys.drop('d1', ship('a'), at, velocity, 0, []);
+    decoys.drop('d2', ship('a'), at, velocity, 0, []);
+    decoys.clear();
+    expect(decoys.list).toEqual([]);
+    expect(one.alive).toBe(false);
   });
 });

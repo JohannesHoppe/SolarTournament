@@ -25,6 +25,10 @@ export default defineConfig({
         'src/world/fracture.worker.ts',
         'src/world/milkyway.worker.ts',
         'src/world/relief.worker.ts',
+        // the sponsor break's screen and the satire ad's card in the page's DOM, which Node has not;
+        // what they show (the waits, the sponsors, their texts) is in game/sponsors and game/satire-ads, tested
+        'src/game/sponsorbreak.ts',
+        'src/game/satire-show.ts',
       ],
       reporter: ['text-summary', 'json-summary'],
       reportsDirectory: 'test-results/coverage',

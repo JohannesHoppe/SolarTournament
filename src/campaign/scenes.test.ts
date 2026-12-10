@@ -50,6 +50,14 @@ describe('the scenes in person', () => {
     expect(planOf('sponsor').people.map((person) => person.who)).toEqual(['hedda', 'crisp']);
   });
 
+  it('Commissioner Quill’s and Spare’s visits: in Patience’s galley, each at the counter where Pim stands, the clone looking at Hedda', () => {
+    for (const [scene, guest] of [['visit', 'quill'], ['file', 'spare']] as const) {
+      expectPlan(scene, (point) => Math.abs(point.x - GALLEY.x) < 90 && Math.abs(point.z - GALLEY.z) < 60, 'hedda');
+      expect(planOf(scene).people.map((person) => person.who)).toEqual(['hedda', guest]);
+      expect(planOf(scene).people[1].at.toArray()).toEqual(planOf('galley').people[1].at.toArray());
+    }
+  });
+
   it('the Gullet: everyone inside the cave, Kesh behind her counter facing the clone, the clone looking at her; shut in the rock', () => {
     // the room: 14 m long, 9 m wide round its middle
     expectPlan('gullet', (point) => Math.abs(point.x - GULLET.x) < 140 && Math.abs(point.z - GULLET.z) < 90, 'kesh');
