@@ -1214,6 +1214,7 @@ export class Ship {
       return false;
     }
     this.previous.copy(this.flight.position);
+    this.flight.power = this.perks.drive;
     this.flight.driveFactor = this.driveOffline(now) ? 0 : this.drive * this.perks.drive;
     this.flight.thrusterFactor = (0.25 + 0.75 * this.thrusters) * this.perks.thrusters;
     this.vent(now);
