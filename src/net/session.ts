@@ -1000,8 +1000,10 @@ export class Session {
     let larger: Group | null = null;
     for (const rival of rivals) {
       // a lead whose join this browser knows is elected by it (see leadId): two groups that lost
-      // each other and meet again follow the oldest
-      if (!this.late.has(rival) || this.believed.has(rival)) continue;
+      // each other and meet again follow the oldest. A late lead whose claim the room's votes made
+      // it believe still meets this group as a group: leading itself, it claims a younger join than
+      // this browser's, and skipping it would leave the room split between the two
+      if (!this.late.has(rival)) continue;
       // a peer that names whom it follows has named its age with it (see receiveStates)
       const group = { id: rival, size: 1 + (votes.get(rival) ?? 0), joined: this.claimed.get(rival) ?? Infinity };
       if (ahead(group, own) && (larger === null || ahead(group, larger))) larger = group;

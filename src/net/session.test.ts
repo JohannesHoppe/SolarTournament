@@ -964,6 +964,15 @@ describe('the messages between two browsers', () => {
   /** A piece of the field shoved, as a ram, a knock or a strike tells of it. */
   const shoved = { id: '12', b: 4, p: [1, 2, 3], v: [4, 5, 6], q: [0, 0, 0, 1], s: [0, 0, 0, 0], c: KNOCKED };
 
+  /** What a lead sends of wreckage, the battleship and the field's shoved piece, one message of each. */
+  function sendHulls(session: Session) {
+    session.sendWreck('wreck.4');
+    session.sendFleetHit(3, 7, 'p:abc', 1, false);
+    session.sendRam(shoved, 7);
+    session.sendKnock(shoved, 7);
+    session.sendStrike(shoved, 7, 'p:abc');
+  }
+
   /** Two browsers in a room: `abc` came first and leads in the eyes of `zzz`, and what one sends the other gets (to it or to everyone). */
   function pair() {
     const a = joined('abc');
@@ -1008,11 +1017,7 @@ describe('the messages between two browsers', () => {
     };
     a.session.sendFire('p:abc', [1, 2, 3], [4, 5, 6]);
     a.session.sendHit('zzz', 'p:zzz', [1, 2, 3], [0, 0, 1], 'b:abc:2');
-    a.session.sendWreck('wreck.4');
-    a.session.sendFleetHit(3, 7, 'p:abc', 1, false);
-    a.session.sendRam(shoved, 7);
-    a.session.sendKnock(shoved, 7);
-    a.session.sendStrike(shoved, 7, 'p:abc');
+    sendHulls(a.session);
     a.session.sendFieldSync({ t: 12, i: 3, f: [] }, 7, [null, 5.5]);
     a.session.sendTorpedo('p:abc.1', 'p:abc', null, [1, 2, 3], [4, 5, 6]);
     a.session.sendTorpedoGone('p:abc.1', [7, 8, 9], null);
@@ -1227,11 +1232,7 @@ describe('the messages between two browsers', () => {
     a.session.sendFire('p:abc', [1, 2, 3], [4, 5, 6]);
     a.session.sendHit('fresh', 'p:fresh', [1, 2, 3], [0, 0, 1], 'p:abc');
     a.session.sendDestroyed('p:abc', null, 1, [0, 0, 0], [0, 0, 0], false);
-    a.session.sendWreck('wreck.4');
-    a.session.sendFleetHit(3, 7, 'p:abc', 1, false);
-    a.session.sendRam(shoved, 7);
-    a.session.sendKnock(shoved, 7);
-    a.session.sendStrike(shoved, 7, 'p:abc');
+    sendHulls(a.session);
     a.session.sendFieldSync({ t: 12, i: 3, f: [] }, 7, []);
     a.session.sendTorpedo('p:abc.1', 'p:abc', null, [1, 2, 3], [4, 5, 6]);
     a.session.sendTorpedoGone('p:abc.1', [7, 8, 9], null);

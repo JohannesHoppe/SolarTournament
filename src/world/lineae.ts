@@ -52,7 +52,7 @@ const SIDE_FROM = 0.5;
  * z the face looks along more, at the same scales (DUST_TILE, and MACRO_TILE for the photograph,
  * the grime and the patches on the second coordinates, see macroUv).
  */
-const SIDE_LAYERS = `
+const sideLayers = () => `
   vec3 iceNormal = normalize(vIceNormal);
   bool iceSide = iceNormal.y < ${SIDE_FROM.toFixed(2)};
   vec2 iceUv = iceSide ? (abs(iceNormal.x) > abs(iceNormal.z) ? vIcePos.zy : vIcePos.xy) / ${DUST_TILE.toFixed(1)} : vMapUv;
@@ -66,7 +66,7 @@ function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
     compile(shader, renderer);
     shader.vertexShader = `${ICE_VARYINGS}${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vIcePos = position;\n  vIceNormal = normal;')}`;
     // every layer read at the face's own coordinates (the dust's map, then the photograph, grime and patches)
-    const layered = shader.fragmentShader.replaceAll('vAoMapUv', 'iceAoUv').replaceAll('vMapUv', 'iceUv').replace('#include <map_fragment>', SIDE_LAYERS);
+    const layered = shader.fragmentShader.replaceAll('vAoMapUv', 'iceAoUv').replaceAll('vMapUv', 'iceUv').replace('#include <map_fragment>', sideLayers());
     shader.fragmentShader = `${ICE_VARYINGS}${layered.replace(
       '#include <color_fragment>',
       `diffuseColor.rgb = vec3(${ICE_FLOOR.toFixed(2)} + ${(1 - ICE_FLOOR).toFixed(2)} * dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));\n#include <color_fragment>`,

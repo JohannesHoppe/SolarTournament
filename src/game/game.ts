@@ -154,7 +154,7 @@ import { streakBonus, Streaks } from './streaks';
 import { devlog, type BlastEvent } from '../devlog';
 import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
-import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright } from '../ship/computer';
+import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
@@ -1573,7 +1573,7 @@ export class Game implements OnlineGame {
    * facings and the radius of their openings, the racing line round them, the laps; each rival's rings passed and the side of its
    * next ring's plane it was on; the rivals that finished.
    */
-  private racers: { bots: Bot[]; rings: THREE.Vector3[]; normals: THREE.Vector3[]; radius: number; line: RacingLine; laps: number; passed: number[]; sides: number[]; finished: number } | null = null;
+  private racers: { bots: Bot[]; rings: THREE.Vector3[]; normals: THREE.Vector3[]; radius: number; line: RacingLine; laps: number; passed: number[]; sides: number[]; openings: Opening[]; finished: number } | null = null;
   /** The pilot has been told to return to the field during this excursion. */
   private toldToReturn = false;
   /** Song of the running solo round. */
@@ -6125,7 +6125,7 @@ export class Game implements OnlineGame {
     this.removeJumpers();
     const bots: Bot[] = [];
     for (let i = 0; i < count; i++) {
-      const ship = this.addShip(`${prefix}${i}`, names[i % names.length], i % 2 ? 'alien' : 'human', false);
+      const ship = this.addShip(`${prefix}${this.jumperSerial++}`, names[i % names.length], i % 2 ? 'alien' : 'human', false);
       // brothers: one side, never at each other
       ship.team = JUMPER_TEAM;
       const bot = new Bot(ship, skillsFrom(Array.isArray(skill) ? (skill[i] ?? skill[skill.length - 1]) : (skill as Skill)));
@@ -6162,7 +6162,7 @@ export class Game implements OnlineGame {
       if (racers.passed[i] >= total) racers.finished++;
       return;
     }
-    bot.through = markOpening(racers.rings[k], racers.normals[k], racers.radius);
+    bot.through = markOpening(racers.rings[k], racers.normals[k], racers.radius, racers.openings[i]);
     const ahead = racers.line.target(flight.position, k, flight.velocity.length(), this.field, this.botPoint(bot));
     bot.waypoint = approachGate(racers.rings[k], racers.normals[k], racers.radius, flight.position, flight.velocity, bot.ship.radius, ahead);
     bot.raceSpeed = raceSpeedOf(bot.skills);
@@ -6181,7 +6181,7 @@ export class Game implements OnlineGame {
       ship.spawn(at, lookingAt(at, rings[0], upward.set(0, 1, 0)), this.time);
       ship.protectedUntil = this.time;
     }
-    this.racers = { bots, rings, normals, radius, line: new RacingLine(rings, true), laps, passed: bots.map(() => 0), sides: bots.map(() => NaN), finished: 0 };
+    this.racers = { bots, rings, normals, radius, line: new RacingLine(rings, true), laps, passed: bots.map(() => 0), sides: bots.map(() => NaN), openings: bots.map(() => ({ center: rings[0], facing: normals[0], radius })), finished: 0 };
   }
 
   private removeRacers() {
@@ -6200,6 +6200,9 @@ export class Game implements OnlineGame {
     this.wingman = null;
     if (this.me) this.me.team = -1;
   }
+
+  /** How many claim-jumpers, raiders and guards were sent so far: each gets an id of its own (`jumper0`, `jumper1` …), a wave in turns never taking a fallen one's, so no streak or wreck of one is taken for the next's. */
+  private jumperSerial = 0;
 
   private removeJumpers() {
     for (const bot of this.jumpers?.bots ?? []) this.removeShip(bot.ship);

@@ -76,38 +76,39 @@ describe('the keyboard', () => {
     ['US Dvorak', DVORAK, 'W', 'V'],
     ['French BÉPO', BEPO, 'G', 'H'],
   ] as const) {
-    it(`gives the DJ's songs on ${name} to the places of the US , and ., named as the keyboard prints them there, with the layout map`, () => {
-      const layout = new KeyLayout();
-      layout.learn(new Map(Object.entries(prints)));
-      const { press, actions } = keyboard(layout);
-      // the keys printing , and . do what their places do (Dvorak's E the overdrive, BÉPO's G the torpedo), never the DJ's songs
-      for (const code of ['KeyW', 'KeyE', 'KeyG', 'KeyV']) press(code, true, false, prints[code]);
-      expect(actions).toEqual(['overdrive', 'torpedo']);
+    /** The places of the US , and . pressed as the layout prints them give the DJ's songs, named as they print. */
+    const songsAtPlaces = (layout: KeyLayout, { press, actions }: ReturnType<typeof keyboard>) => {
       actions.length = 0;
       press('Comma', true, false, prints.Comma);
       press('Period', true, false, prints.Period);
       expect(actions).toEqual(['songBack', 'songNext']);
       expect(djKeys(layout)).toBe(`${back} / ${next}`);
+    };
+
+    it(`gives the DJ's songs on ${name} to the places of the US , and ., named as the keyboard prints them there, with the layout map`, () => {
+      const layout = new KeyLayout();
+      layout.learn(new Map(Object.entries(prints)));
+      const keys = keyboard(layout);
+      // the keys printing , and . do what their places do (Dvorak's E the overdrive, BÉPO's G the torpedo), never the DJ's songs
+      for (const code of ['KeyW', 'KeyE', 'KeyG', 'KeyV']) keys.press(code, true, false, prints[code]);
+      expect(keys.actions).toEqual(['overdrive', 'torpedo']);
+      songsAtPlaces(layout, keys);
     });
 
     it(`gives the DJ's songs on ${name} to the same places without a layout map, once the keys printing , and . were pressed`, () => {
       const layout = new KeyLayout();
-      const { press, actions } = keyboard(layout);
+      const keys = keyboard(layout);
       // nothing known yet: , and . are the keys printing them
       expect(djKeys(layout)).toBe(', / .');
       const comma = Object.keys(prints).find((code) => prints[code] === ',')!;
       const stop = Object.keys(prints).find((code) => prints[code] === '.')!;
-      press(comma, true, false, ',');
-      press(stop, true, false, '.');
-      expect(actions).not.toContain('songBack');
-      expect(actions).not.toContain('songNext');
-      actions.length = 0;
+      keys.press(comma, true, false, ',');
+      keys.press(stop, true, false, '.');
+      expect(keys.actions).not.toContain('songBack');
+      expect(keys.actions).not.toContain('songNext');
       // the places named by the right Shift until they are pressed, then as they print
       expect(djKeys(layout)).toBe('third key left of right Shift / second key left of right Shift');
-      press('Comma', true, false, prints.Comma);
-      press('Period', true, false, prints.Period);
-      expect(actions).toEqual(['songBack', 'songNext']);
-      expect(djKeys(layout)).toBe(`${back} / ${next}`);
+      songsAtPlaces(layout, keys);
     });
   }
 
