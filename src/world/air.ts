@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAX_SPEED, METERS_PER_UNIT } from '../ship/flight';
+import { MAX_SPEED, METERS_PER_UNIT, TURN_ACCELERATION } from '../ship/flight';
 import { exp, pow } from '../detmath';
 
 /**
@@ -367,6 +367,29 @@ export function finSpin(altitude: number, speed: number, fins: number, target: T
   const share = speed / MAX_SPEED;
   const pressure = density(altitude) * share * share * missing;
   return target.set(0, -FIN_YAW * pressure, FIN_ROLL * pressure);
+}
+
+/**
+ * The share of what its thrusters turn (TURN_ACCELERATION on each axis, times the flight
+ * model's thrusterFactor) a hull short of a fin may spend holding its nose against the air
+ * (see finHold): half, the other half left for steering.
+ */
+export const FIN_HOLD_SHARE = 0.5;
+
+/**
+ * The fastest a hull with `fins` flies at an altitude (units) with its thrusters at `thrusters`
+ * (the flight model's thrusterFactor) while the yaw finSpin forces on it takes no more than
+ * FIN_HOLD_SHARE of what they turn (units/s; Infinity with both fins or out of the air). The yaw
+ * grows with the square of the speed and is larger than the roll, so it binds; at
+ * finHold / sqrt(FIN_HOLD_SHARE) it takes all the thrusters have, and faster the nose gets away.
+ * The campaign's scrap (thrusters 0.5) at the deck: 61 m/s, its nose lost from 87 m/s; by
+ * Titan's sea, ten times as dense, 19 m/s and lost from 27 m/s; with Pim's welded thrusters
+ * (0.7) 72 and 23 m/s. The flight computer's fin alarm (Game.finAlarm) and the bots read it.
+ */
+export function finHold(altitude: number, fins: number, thrusters: number): number {
+  const pressure = density(altitude) * Math.max(0, FINS - fins);
+  if (!(pressure > 0)) return Infinity;
+  return MAX_SPEED * Math.sqrt((FIN_HOLD_SHARE * TURN_ACCELERATION * Math.max(0, thrusters)) / (FIN_YAW * pressure));
 }
 
 /** The haze's numbers for the shaders (see view/haze): extinction, scale heights, the clamp of the depth. */

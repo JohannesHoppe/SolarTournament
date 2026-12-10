@@ -20,7 +20,7 @@ import { ReferencePlane } from '../view/plane';
 import { OrbitPath } from '../view/orbitpath';
 import { referencesOf } from '../world/reference';
 import { lapClock, LapTimer, parseLaps } from './laps';
-import { aimHook, CABLE_BREAK, cableEnd, Cables, cablePull, clearOf, flightTime, floorOf, harpoonClosing, harpoonDamage, HOOK_RANGE, HOOK_RECHARGE, keepsHold, newTether, anchorPoint, pullOn, type Anchor, type Mark, type Tether } from './hook';
+import { aimHook, CABLE_BREAK, cableEnd, Cables, cablePull, clearOf, flightTime, floorOf, harpoonClosing, harpoonDamage, HOOK_RANGE, HOOK_RECHARGE, BOT_HOOK_HOLD, BOT_HOOK_MIN, BOT_HOOK_PAUSE, botHooks, keepsHold, newTether, anchorPoint, pullOn, type Anchor, type Mark, type Tether } from './hook';
 import { Hud, METERS_PER_UNIT, meters, type OnTarget, type TorpedoMark } from '../view/hud';
 import { STREAKS } from '../view/streaks';
 import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/radio';
@@ -38,9 +38,7 @@ import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, isEnter, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { fillSheet, SHEET_TABS } from '../input/sheet';
-import { DECOY_LURE, decoyLaunch, Decoys, DECOYS_HELD, DECOYS_PER_PROBE } from './decoys';
-/** A bot drops a decoy when a torpedo homing on it is within this share of the lure's reach (see botDecoy), at this rate a second once it is. */
-const BOT_DECOY_AT = 0.6;
+import { botDrops, decoyLaunch, Decoys, DECOYS_HELD, DECOYS_PER_PROBE } from './decoys';
 /** A hull gliding over a world's ground faster than this (units/s, 20 m/s) throws sparks, about GLIDE_SPARK_RATE bursts a second (see glideOver). */
 const GLIDE_SPARKS = 400;
 const GLIDE_SPARK_RATE = 6;
@@ -50,7 +48,6 @@ const GLIDE_SHOWN = 0.2;
 const DECOY_KICK = 0.4;
 /** Rivals' torpedoes are marked on screen within this range (units, 3 km: as far as a torpedo locks), in sight. */
 const TORPEDO_MARK_RANGE = LOCK_DISTANCE;
-const BOT_DECOY_RATE = 3;
 import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_SHAKE, BLACK_TREMOR, BOND_MAX, buySalvage, type Campaign, campaignFrom, complete, counterOf, flownAgain, freshRun, gold, goldOf, styleRatings, HABIT_NEAR, hasMedal, hullOf, isJob, keepsStep, master, medal, MEDAL_SHARE, PRINT_PRICE, pitNight, placeBet, printClone, buyRumor, settleBet, sideJobAt, trialPassed, MISSIONS, type Mission, type Module, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars, takeChip, takeTag } from '../campaign/campaign';
 import { scar, SCAR_EFFECTS, SCAR_KINDS, SCAR_NAMES, scarNumbers, scarOf, scarTier, stoneSeconds } from '../campaign/scars';
 import { salvageById, type Salvage } from '../campaign/salvage';
@@ -62,7 +59,7 @@ import { chipId, Hunt, type Find } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
 import { ARMOR_DAMAGE, detectable, firstHull, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, PLATE_POINTS, PLATES, RADIATE, Ship, SUN_ABSORB, type ShipState, type Zone } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
-import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
+import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
 import { ownerOf, Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import { assignTints, botTint, loadTint, saveTint, shownTint, TINTS, TROPHY_MARKS } from '../ship/tints';
 import { isLeadHost, Online, pingPeerOf, type OnlineGame } from '../net/online';
@@ -73,12 +70,12 @@ import { newRoom, roomFragment, roomFromFragment, roomLink, type Room } from '..
 import { cleanName } from '../net/validate';
 import { Space, SUN_DIRECTION } from '../world/space';
 import { copyGround, glide, groundBlow, outside as outsideOn } from '../world/hover';
-import { airAround, airBurn, airStep, altitudeIn, density, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
+import { airAround, airBurn, airStep, altitudeIn, density, finHold, FINS, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
 import { Belt, BELT_INNER } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, PIPE_BORE, PIPE_TUBE, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
+import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, type SchoolContext, type SchoolCourse } from './school';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS, SponsorBreak } from './sponsors';
 import { Wrecks, WRECK_CRUMPLE, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -95,7 +92,7 @@ import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_BREAK, torpedoDamage, TORPEDO_SIGHT, TORPEDO_GONE_SLACK, TORPEDO_LAUNCH, TORPEDO_LIFETIME, TORPEDO_ARMING, TORPEDO_RADIUS, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { contents, fieldSolid, obstacleSolid, Probes, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
+import { contents, fieldSolid, obstacleSolid, Probes, packItems, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
@@ -108,7 +105,7 @@ import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
 import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, takesStart, TRACK_RESPAWN_SECONDS, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, TORPEDO_HITS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
-import { ringReach, ringRim, touchRing } from '../world/gates';
+import { ringRay, ringReach, touchRing } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
 import { IMMOVABLE, MASS, massOf, share, type Body } from '../world/bodies';
@@ -127,7 +124,9 @@ import {
   Alarms,
   CRITICAL_GLITCHES,
   escapeLoad,
+  ESCAPE_EVERY,
   FIELD_CRITICAL,
+  FinCue,
   HEART_EXTREME,
   HEART_HULL,
   HEART_WELL,
@@ -152,7 +151,7 @@ import { streakBonus, Streaks } from './streaks';
 import { devlog, type BlastEvent } from '../devlog';
 import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
-import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright } from '../ship/computer';
+import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
@@ -271,17 +270,6 @@ const RACE_KILL_POINTS = 200;
 /** Points for shooting down a torpedo, and how often a bot with a lock fires one (per second). */
 const TORPEDO_DOWN_POINTS = 50;
 const BOT_TORPEDO_RATE = 0.08;
-/**
- * A bot hooks the ship it hunts when it lies dead ahead between BOT_HOOK_MIN (units, 150 m) and
- * nine tenths of the hook's reach, with a chance of BOT_HOOK_RATE times its daring a second
- * (Halley about once in five seconds of such a chance, Sputnik once in twenty, Laika never), reels it in for
- * BOT_HOOK_HOLD seconds and lets go; its hook is ready again BOT_HOOK_PAUSE seconds after that.
- * Far rarer than a Host can, and never in a race.
- */
-const BOT_HOOK_MIN = 3000;
-const BOT_HOOK_RATE = 0.25;
-const BOT_HOOK_HOLD = 1.5;
-const BOT_HOOK_PAUSE = 10;
 /** A bot of Capture the Flag fires its harpoon at a core it may take that lies this close to its nose's line (rad, about 3°; see Game.botHookCore). */
 const BOT_CORE_CONE = 0.05;
 /**
@@ -535,7 +523,6 @@ const KICK_FADE = 9;
  * BOOST_CAP (units/s, the limit plus one shove, 450 m/s), as a coil's throw never does. Bots use
  * it as Hosts do (see botBoost).
  */
-const OVERDRIVE_RECHARGE = 20;
 const BOOST_CAP = MAX_SPEED + OVERDRIVE_PUSH;
 /** A racing bot's line ahead is measured for its boost over this much to either side of each point (units, 60 m), as the racing line measures its bends (see botBoost). */
 const BEND_SPAN = 1200;
@@ -545,8 +532,6 @@ const BOOST_CLEAR = 8000;
 const boostHere = new THREE.Vector3();
 const boostAhead = new THREE.Vector3();
 const boostBeyond = new THREE.Vector3();
-/** The flight ahead of a well's alarm (see wellEscape) runs again this often (s): a fifth of a second late at most. */
-const ESCAPE_EVERY = 0.2;
 /**
  * The dodge (a thruster key tapped twice, LB): the maneuvering thrusters fire all at once at
  * overload, 60 m/s sideways or up or down within 0.31 s at 20 g (see DODGE_THRUST in ship/ship):
@@ -861,9 +846,6 @@ const BLANK_MISS = 0.07;
 const blankUp = new THREE.Vector3();
 const beamStart = new THREE.Vector3();
 const surface = new THREE.Vector3();
-const ringNormal = new THREE.Vector3();
-/** A beam is felt along for a ring's solid parts in steps this long (units, 2 m): thinner than its struts (3 m). */
-const RAY_STEP = 40;
 const cometHead = new THREE.Vector3();
 const cometVelocity = new THREE.Vector3();
 const cometOffset = new THREE.Vector3();
@@ -875,8 +857,6 @@ const cometCourse = new THREE.Vector3();
 const showerOffset = new THREE.Vector3();
 const showerWay = new THREE.Vector3();
 const showerRay: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
-/** A point a ring's housing is felt for at along a beam (see Game.ringRay). */
-const solidProbe = new THREE.Vector3();
 /** No sponsor cores, outside Capture the Flag (see Game.solids). */
 const NO_BALLS: readonly { position: THREE.Vector3; velocity: THREE.Vector3 }[] = [];
 /** Where the lead's battleship pushed a piece it rammed (see remoteRam). */
@@ -1379,6 +1359,8 @@ export class Game implements OnlineGame {
   private airSaid = 0;
   /** Whether Nicole has warned of the clogged radiators this dive (see clogAlarm). */
   private clogSaid = false;
+  /** The own hull's cue while it flies too fast for its one fin in air, and whether Nicole said so this stretch (see finAlarm). */
+  private readonly finCue = new FinCue();
   /** How much the screen glows with a solar flare's heat and with the air's (0..1), the larger shown (see showFlare, airAlarm). */
   private flareGlow = 0;
   private airGlow = 0;
@@ -6211,7 +6193,7 @@ export class Game implements OnlineGame {
       if (racers.passed[i] >= total) racers.finished++;
       return;
     }
-    bot.through = { center: racers.rings[k], facing: racers.normals[k], radius: racers.radius, tube: racers.radius === PIPE_BORE ? PIPE_TUBE : undefined };
+    bot.through = markOpening(racers.rings[k], racers.normals[k], racers.radius);
     const ahead = racers.line.target(flight.position, k, flight.velocity.length(), this.field, this.botPoint(bot));
     bot.waypoint = approachGate(racers.rings[k], racers.normals[k], racers.radius, flight.position, flight.velocity, bot.ship.radius, ahead);
     bot.raceSpeed = raceSpeedOf(bot.skills);
@@ -6666,8 +6648,17 @@ export class Game implements OnlineGame {
     }
     const speed = me.flight.velocity.length();
     const heading = speed > 20 ? scratch.copy(me.flight.velocity).divideScalar(speed) : me.flight.forward(scratch);
-    this.guide.show(me.flight.position, heading, speed, me.flight, this.autopilot, line, this.field, next, missed, wallClock());
+    // a hull short of a fin: the line glows orange where it runs into air too thick for its speed (the fin alarm's)
+    const finless = this.field.air && me.perks.fins < FINS ? this.guideFinHold : null;
+    this.guide.show(me.flight.position, heading, speed, me.flight, this.autopilot, line, this.field, next, missed, wallClock(), finless);
   }
+
+  /** The fin alarm's speed at a point of the racing line for the own hull (see showGuide, world/air finHold), made once. */
+  private readonly guideFinHold = (point: THREE.Vector3) => {
+    const air = this.field.air;
+    const me = this.me;
+    return air && me ? finHold(altitudeIn(air, point), me.perks.fins, me.flight.thrusterFactor) : Infinity;
+  };
 
   /** The own racer's next gate in the HUD, with lap, gate and place; returns the gate for the crosshair. */
   private showRace(course: Course, me: Ship): THREE.Vector3 | null {
@@ -6836,14 +6827,17 @@ export class Game implements OnlineGame {
     this.airGlow = 0;
     if (!air || !me.alive) {
       this.airSaid = 0;
+      this.finCue.update(0, Infinity);
       return;
     }
     const altitude = altitudeIn(air, me.flight.position);
     up.subVectors(me.flight.position, air.center);
     this.clogAlarm(me, up);
+    const speed = throughAir(air, me.flight.position, me.flight.velocity, relative).length();
+    this.finAlarm(me, altitude, speed);
     // what the radiators shed beyond the reactor's waste heat a clog holds in is left for the air
     const cooling = Math.max(0, me.cooling - REACTOR_WASTE * me.clog);
-    if (heatInto(air, altitude, throughAir(air, me.flight.position, me.flight.velocity, relative).length(), me.clog) <= me.cooling) {
+    if (heatInto(air, altitude, speed, me.clog) <= me.cooling) {
       if (me.heat < AIR_COOL) this.airSaid = 0;
       return;
     }
@@ -6869,6 +6863,20 @@ export class Game implements OnlineGame {
     const level = me.clog >= CLOG_WARNING ? 'warning' : 'caution';
     this.alarms.raise({ id: 'clog', level, text: t('RADIATORS CLOGGED {n} %', { n: Math.round(me.clog * 100) }), direction: out });
     if (level === 'warning' && !this.clogSaid && this.speaker.say(COMPUTER.clog)) this.clogSaid = true;
+  }
+
+  /**
+   * A hull short of a fin flying faster through the air (`speed`, units/s) than its thrusters
+   * hold its nose with room to steer (see world/air, finHold, and FinCue): CAUTION, WARNING once
+   * the nose gets away, naming the speed to slow to; Nicole says it once a stretch.
+   */
+  private finAlarm(me: Ship, altitude: number, speed: number) {
+    const hold = finHold(altitude, me.perks.fins, me.flight.thrusterFactor);
+    const level = this.finCue.update(speed, hold);
+    if (!level) return;
+    this.alarms.raise({ id: 'fin', level, text: t('ONE FIN · SAFE {speed} m/s', { speed: Math.floor(hold * METERS_PER_UNIT) }) });
+    // a line Nicole could not say yet (she was speaking) is tried again the next frame
+    if (this.finCue.due && this.speaker.say(COMPUTER.finFast)) this.finCue.said = true;
   }
 
   /** Runs the flight school for this step: judges the drill, and leaves its marker and racing line for the HUD (see showSchoolHud). */
@@ -7601,36 +7609,23 @@ export class Game implements OnlineGame {
     }
     const origin = me.nose(muzzle);
     const direction = me.flight.forward(forward);
-    mark.velocity.set(0, 0, 0);
-    let reach = this.field.air ? reachIn(this.field.air, origin, direction, SIGHT_DEPTH, LASER_RANGE) : LASER_RANGE;
-    let found = false;
-    const rock = this.field.raycast(origin, direction, reach, false, laserHit);
-    if (rock) {
-      reach = rock.distance;
-      found = true;
-      if (rock.asteroid) this.field.surfaceVelocity(rock.asteroid, mark.position.copy(origin).addScaledVector(direction, reach), mark.velocity);
-    }
-    const wreck = this.wrecks.raycast(origin, direction, reach);
-    if (wreck) {
-      reach = wreck.distance;
-      found = true;
-      mark.velocity.copy(wreck.wreck.velocity);
-    }
-    const hull = this.fleet?.raycast(origin, direction, reach, this.field.clock) ?? null;
-    if (hull) {
-      reach = hull.distance;
-      found = true;
-      mark.velocity.copy(this.fleet!.velocity);
-    }
-    const solid = this.solidRay(origin, direction, reach);
-    if (solid !== null) {
-      reach = solid;
-      found = true;
-      mark.velocity.set(0, 0, 0);
-    }
-    mark.position.copy(origin).addScaledVector(direction, found ? reach : AIM_ASSIST_RANGE);
-    return mark;
+    const reach = this.field.air ? reachIn(this.field.air, origin, direction, SIGHT_DEPTH, LASER_RANGE) : LASER_RANGE;
+    return markOnLine(this.field, origin, direction, reach, this.markStops, mark);
   }
+  /** What stops the overdrive's line besides rock (see crosshairMark): wreckage, the battleship, the other solids. */
+  private readonly markStops: LineStop[] = [
+    (origin, direction, reach, velocity) => {
+      const wreck = this.wrecks.raycast(origin, direction, reach);
+      if (wreck) velocity.copy(wreck.wreck.velocity);
+      return wreck?.distance ?? null;
+    },
+    (origin, direction, reach, velocity) => {
+      const hull = this.fleet?.raycast(origin, direction, reach, this.field.clock) ?? null;
+      if (hull) velocity.copy(this.fleet!.velocity);
+      return hull?.distance ?? null;
+    },
+    standingStop((origin, direction, reach) => this.solidRay(origin, direction, reach)),
+  ];
   private readonly markAhead = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
 
   /** E: the overdrive, a last resort, at whatever the crosshair shows; see OVERDRIVE_RECHARGE. */
@@ -7802,9 +7797,9 @@ export class Game implements OnlineGame {
       return;
     }
     if (this.flags && bot.waypoint && now >= bot.hookReadyAt && this.botHookCore(bot, this.flags, now)) return;
-    if (!target || bot === this.sparring?.bot || bot.waypoint || now < bot.hookReadyAt || Math.random() >= dt * BOT_HOOK_RATE * bot.skills.daring * (1 - bot.ease)) return;
+    if (!target || bot === this.sparring?.bot || bot.waypoint || now < bot.hookReadyAt) return;
     const distance = target.flight.position.distanceTo(ship.flight.position);
-    if (distance < BOT_HOOK_MIN || distance > HOOK_RANGE * 0.9 || aimHook(ship, this.field, this.ships)?.anchor.ship !== target) return;
+    if (!botHooks(bot.skills.daring, bot.ease, distance, dt) || aimHook(ship, this.field, this.ships)?.anchor.ship !== target) return;
     this.fireHook(ship);
     devlog?.add({ kind: 'act', t: now, ship: ship.name, act: 'hook', detail: target.name });
     bot.hookUntil = now + flightTime(distance) + BOT_HOOK_HOLD;
@@ -8189,15 +8184,11 @@ export class Game implements OnlineGame {
   }
 
   /**
-   * A bot with a decoy drops it when a torpedo homing on it comes within BOT_DECOY_AT (a share of
-   * DECOY_LURE), as a Host who hears TORPEDO INBOUND does, a moment late (BOT_DECOY_RATE a second).
+   * A bot with a decoy drops it when a torpedo homing on it comes close (see
+   * game/decoys, botDrops), as a Host who hears TORPEDO INBOUND does, a moment late.
    */
   private botDecoy(ship: Ship, dt: number) {
-    for (const torpedo of this.torpedoes.list) {
-      if (torpedo.target !== ship || torpedo.position.distanceTo(ship.flight.position) > DECOY_LURE * BOT_DECOY_AT) continue;
-      if (Math.random() < dt * BOT_DECOY_RATE) this.dropDecoy(ship);
-      return;
-    }
+    if (botDrops(ship, this.torpedoes.list, dt)) this.dropDecoy(ship);
   }
 
   /** Another browser's ship dropped a decoy: here too the torpedoes homing on it close by turn to it. */
@@ -9210,6 +9201,8 @@ export class Game implements OnlineGame {
     if (victim.plating > 0) held.push('plating');
     if (victim.nova) held.push('nova');
     if (held.length && !this.school) this.probes.drop(victim.id, victim.deaths, held, victim.flight.position, victim.flight.velocity, this.time);
+    // told the room with the death below, so every browser drops the same probes
+    const heldPacked = packItems(victim.twin, victim.plating, victim.nova);
     victim.twin = false;
     victim.plating = 0;
     victim.nova = false;
@@ -9223,7 +9216,7 @@ export class Game implements OnlineGame {
       this.hearDebris(victim.flight.position, victim.radius);
     }
     // online, the owner of the victim announces the destruction; each peer scores its own ships
-    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast);
+    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast, heldPacked);
     // a nova's second kill comes out of the victim's pocket: whoever lets novas catch it again
     // and again goes below zero (each browser scores the victims it runs)
     if (scored && cause === 'nova' && victim.owner === null) {
@@ -9428,7 +9421,7 @@ export class Game implements OnlineGame {
 
   /**
    * How far along a beam from `origin` along `direction` (within `max`) the first ring's housing
-   * lies (its band, housings and struts, felt for along the beam in steps of RAY_STEP where it
+   * lies (its band, housings and struts, felt for along the beam in steps (see world/gates, ringRay) where it
    * passes the ring): the race's gates, the bases, the flight school's rings still standing.
    */
   private ringsRay(origin: THREE.Vector3, direction: THREE.Vector3, max: number): number | null {
@@ -9440,8 +9433,8 @@ export class Game implements OnlineGame {
         found = true;
       }
     };
-    for (const ring of this.rings) take(this.ringRay(ring.center, ring.facing, ring.radius, origin, direction, best));
-    this.school?.eachRing((center, facing, radius) => take(this.ringRay(center, facing, radius, origin, direction, best)));
+    for (const ring of this.rings) take(ringRay(ring.center, ring.facing, ring.radius, origin, direction, best));
+    this.school?.eachRing((center, facing, radius) => take(ringRay(center, facing, radius, origin, direction, best)));
     return found ? best : null;
   }
 
@@ -9455,18 +9448,6 @@ export class Game implements OnlineGame {
     if (!comet || clock >= headEnd(comet)) return null;
     if (velocity) headVelocity(comet, clock, velocity);
     return headAt(comet, clock, out);
-  }
-
-  /** Where a beam first meets a ring's solid parts (see touchRing), felt for in steps of RAY_STEP through the ring's reach; null when it passes. */
-  private ringRay(center: THREE.Vector3, facing: THREE.Vector3, radius: number, origin: THREE.Vector3, direction: THREE.Vector3, max: number): number | null {
-    const reach = ringRim(radius).outer;
-    const enter = raySphere(origin, direction, center, reach);
-    if (enter === null || enter > max) return null;
-    const leave = Math.min(max, origin.distanceTo(center) + reach);
-    for (let along = enter; along <= leave; along += RAY_STEP) {
-      if (touchRing(center, facing, radius, solidProbe.copy(origin).addScaledVector(direction, along), RAY_STEP / 2, ringNormal)) return along;
-    }
-    return null;
   }
 
   /** Whether a sphere touches one of the solids of WRECK_GRINDS: what wreckage grinds to dust on besides rock and hull. */

@@ -3,6 +3,7 @@ import { type Well, wellPull, wellReach } from '../world/asteroids';
 import { FlightModel, MAIN_THRUST, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_SECONDS, overdriveShove, overdriveStep } from '../ship/flight';
 import type { Controls } from '../input/input';
 import { angleTo } from '../detthree';
+import { FIN_HOLD_SHARE } from '../world/air';
 
 /**
  * The flight computer's alarms, tiered like a fighter's master caution: CAUTION (something to
@@ -94,6 +95,35 @@ export class Alarms {
   /** Whether an alarm came up this frame or got worse. */
   rose(alarm: Alarm) {
     return alarm.was === null || ALARM_RANK[alarm.level] > ALARM_RANK[alarm.was];
+  }
+}
+
+/** The fin alarm's stretch (see FinCue) ends once the speed is under FIN_QUIET of the speed the thrusters hold. */
+export const FIN_QUIET = 0.9;
+
+/**
+ * The flight computer's cue for a hull short of a fin in air (see world/air, finHold): CAUTION
+ * while it flies faster than its thrusters hold its nose with half of them left to steer,
+ * WARNING (orange: slow down now) once faster than they hold it at all, where the nose gets
+ * away. Nicole's line comes once a stretch: a stretch ends once the speed is back under
+ * FIN_QUIET of the hold speed, or out of the air.
+ */
+export class FinCue {
+  /** The level of the last update, or null while the thrusters hold the nose with room to steer. */
+  level: AlarmLevel | null = null;
+  /** Whether Nicole has said her line this stretch. */
+  said = false;
+
+  /** The level at `speed` past a hull whose thrusters hold its nose up to `hold` (both units/s; Infinity out of the air or with both fins). */
+  update(speed: number, hold: number): AlarmLevel | null {
+    if (!(speed >= FIN_QUIET * hold)) this.said = false;
+    this.level = !(speed > hold) ? null : speed * speed * FIN_HOLD_SHARE > hold * hold ? 'warning' : 'caution';
+    return this.level;
+  }
+
+  /** Whether Nicole's line is due: the cue is up and she has not said it this stretch (mark it with `said` once she did). */
+  get due(): boolean {
+    return this.level !== null && !this.said;
   }
 }
 
@@ -220,6 +250,9 @@ export function wellEscape(well: Well, position: THREE.Vector3, velocity: THREE.
 
 /** The Host burns away from a well already when the drive is held with the nose within this of straight away (rad, 30°): the flight ahead burns on from the start. */
 export const BURNING_AWAY = Math.PI / 6;
+
+/** The flight ahead of a well's alarm (see wellEscape) runs again this often (s): a fifth of a second late at most. */
+export const ESCAPE_EVERY = 0.2;
 
 export type WellEscape = 'drive' | 'overdrive' | 'lost';
 

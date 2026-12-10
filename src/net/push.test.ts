@@ -26,6 +26,7 @@ import {
   type Target,
 } from '../../functions/push';
 import { freshKeys, fromBase64Url, toBase64Url } from './webpush';
+import type { D1Like } from '../../functions/push';
 import { pushText, snoozeUntil } from './pushtext';
 import { keyChanged, notifiedOn, OFF_CURVE, POINT, pushStore, sqliteD1, subscription, TEST_KEY } from '../test/push';
 
@@ -576,5 +577,141 @@ describe('from how many open tournaments a Host hears', () => {
     expect((await handle(store, { status: subscription(1).endpoint }, 0)).body).toEqual({ from: 2, snoozed: 0 });
     expect((await handle(store, { status: 'https://unknown' }, 0)).body).toEqual({ from: null, snoozed: 0 });
     expect(sum(days())).toBe(writes);
+  });
+});
+
+describe('the edges of /push', () => {
+  it('takes no subscription without both keys, or with an auth secret of another length than 16 bytes', async () => {
+    const { endpoint, keys } = subscription(1);
+    expect(await checkSubscription({ endpoint })).toBeNull();
+    expect(await checkSubscription({ endpoint, keys: { p256dh: keys.p256dh } })).toBeNull();
+    expect(await checkSubscription({ endpoint, keys: { ...keys, auth: toBase64Url(new Uint8Array(8)) } })).toBeNull();
+    expect(await checkSubscription({ endpoint, keys: { ...keys, auth: toBase64Url(new Uint8Array(17)) } })).toBeNull();
+  });
+
+  it('takes an IPv6 line by its first 64 bits however the zeros are left out, at either end', async () => {
+    const line = await sourceOf('2001:db8:0:1::', 'secret', '2026-11-10');
+    expect(await sourceOf('2001:db8:0:1:0:0:0:0', 'secret', '2026-11-10')).toBe(line);
+    expect(await sourceOf(' 2001:DB8:0:1::abcd ', 'secret', '2026-11-10')).toBe(line);
+    // the loopback's line is the zeros
+    expect(await sourceOf('::1', 'secret', '2026-11-10')).toBe(await sourceOf('0:0:0:0:ffff::', 'secret', '2026-11-10'));
+  });
+
+  it("carries a notification's next call on only while the day's budgets last", async () => {
+    const { store, spent } = pushStore();
+    for (let i = 0; i < PUSH_BATCH + 1; i++) await handle(store, { subscribe: subscription(i), locale: 'en' }, 0);
+    expect((await handle(store, { open: 'room-one-aaaaaa' }, 1000)).body).toEqual({ ok: true, more: true });
+    await spent('1970-01-01', DAILY_WRITES);
+    expect(await handle(store, { more: 1 }, 1001)).toEqual({ status: 503, body: { error: 'budget spent' } });
+    // the next day it goes on to the one left
+    expect((await handle(store, { more: 1 }, 86_400 + 1)).send).toHaveLength(1);
+  });
+
+  it('ends a notification whose subscribers left before its next call, and sends nothing more', async () => {
+    const { store } = pushStore();
+    for (let i = 0; i < PUSH_BATCH; i++) await handle(store, { subscribe: subscription(i), locale: 'en' }, 0);
+    // exactly a batch: more might be left, the next call finds out
+    expect((await handle(store, { open: 'room-one-aaaaaa' }, 1000)).body).toEqual({ ok: true, more: true });
+    const next = await handle(store, { more: 1 }, 1001);
+    expect(next).toEqual({ status: 200, body: { ok: true, more: false } });
+    expect((await handle(store, { more: 1 }, 1002)).body).toEqual({ ok: true, more: false });
+  });
+
+  it("sends each subscriber of a notification once when two calls carry it on at once", async () => {
+    const { store } = pushStore();
+    for (let i = 0; i < 2 * PUSH_BATCH + 1; i++) await handle(store, { subscribe: subscription(i), locale: 'en' }, 0);
+    await handle(store, { open: 'room-one-aaaaaa' }, 1000);
+    // a second call moves the notification on between the first call's look and its own move
+    let second: Awaited<ReturnType<typeof handle>> | null = null;
+    const racing = { ...store, advance: async (after: number, next: number) => ((second = await handle(store, { more: 1 }, 1001)), store.advance(after, next)) };
+    const first = await handle(racing, { more: 1 }, 1001);
+    expect(first).toEqual({ status: 200, body: { ok: true, more: true } });
+    expect(second!.send).toHaveLength(PUSH_BATCH);
+  });
+
+  it('sends a notification once when another call takes the gap between its look and its claim', async () => {
+    const { store } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
+    let other: Awaited<ReturnType<typeof handle>> | null = null;
+    const racing = { ...store, claim: async (now: number) => ((other = await handle(store, { open: 'room-two-bbbbbb' }, now, 'two')), store.claim(now)) };
+    const late = await handle(racing, { open: 'room-one-aaaaaa' }, 1000, 'one');
+    expect(other!.send).toHaveLength(1);
+    expect(late).toEqual({ status: 200, body: { ok: true } });
+  });
+
+  it("takes a migration another call ran at the same time, and no other error, for done", async () => {
+    const { db } = sqliteD1();
+    const raced = (message: string): D1Like => {
+      let calls = 0;
+      return { prepare: (query) => db.prepare(query), batch: async (statements) => (++calls === 3 ? Promise.reject(new Error(message)) : db.batch(statements)) };
+    };
+    expect((await migrate(raced('duplicate column name: snoozed'), TEST_KEY)).length).toBe(8);
+    await expect(migrate(raced('disk I/O error'), TEST_KEY)).rejects.toThrow('disk I/O error');
+  });
+
+  it('looks up no token and asks no push service for a notification to nobody', async () => {
+    const { store, queries } = pushStore();
+    await store.day('1970-01-01', 0);
+    const before = queries.length;
+    let posts = 0;
+    await sendAll(store, [], 1, await vapid(), 1000, async () => (posts++, new Response(null, { status: 201 })));
+    expect(posts).toBe(0);
+    expect(queries.slice(before).some((query) => query.includes('FROM tokens WHERE k ='))).toBe(false);
+  });
+
+  it("forgets nothing when a push service's answer cannot be read or the push cannot be sent, and logs it", async () => {
+    const { store, subs } = pushStore();
+    const targets: Target[] = [1, 2].map((n) => ({ ...subscription(n), locale: 'en', id: n }));
+    for (const kept of targets) await store.subscribe(kept, 'en', 1, 0);
+    const unreadable = new Response('x', { status: 500 });
+    vi.spyOn(unreadable, 'text').mockRejectedValue(new Error('reset'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const signer = await vapid();
+    await sendAll(store, targets, 1, signer, 1000, async (url) => (String(url).endsWith('/1') ? unreadable : Promise.reject(new Error('network down'))));
+    expect(logged.mock.calls.flat()).toEqual(expect.arrayContaining(['push: the push service answered 500', 'push: network down']));
+    logged.mockRestore();
+    expect(subs().size).toBe(2);
+  });
+
+  it("logs a day's budgets it could not count, and counts the next call afresh", async () => {
+    const d1 = sqliteD1();
+    let failing = true;
+    const db: D1Like = { prepare: (query) => d1.db.prepare(query), batch: async (statements) => (failing && statements.some((s) => (s as unknown as { query: string }).query.startsWith('INSERT INTO days')) ? Promise.reject(new Error('D1 overloaded')) : d1.db.batch(statements)) };
+    const { store, days } = pushStore(undefined, TEST_KEY, { ...d1, db });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await handle(store, { subscribe: subscription(1), locale: 'en' }, 0)).status).toBe(200);
+    expect(logged).toHaveBeenCalledWith("push: the day's budgets not counted: D1 overloaded");
+    logged.mockRestore();
+    expect(store.tally).toEqual({ writes: 0, reads: 0 });
+    failing = false;
+    await handle(store, { subscribe: subscription(2), locale: 'en' }, 0);
+    // only the second call's rows: the first one's were not counted twice
+    expect(days().get('1970-01-01')!.writes).toBeLessThan(20);
+  });
+
+  it('refuses a body by the length it states, before reading it, and takes a request without one as empty', async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({ pull: (controller) => (pulled++, controller.enqueue(new Uint8Array(10))) });
+    const stated = new Request('https://solartournament.games/push', { method: 'POST', body, headers: { 'content-length': String(MAX_BODY + 1) }, duplex: 'half' } as RequestInit);
+    expect(await bodyText(stated, MAX_BODY)).toBeNull();
+    expect(pulled).toBeLessThanOrEqual(1);
+    expect(await bodyText(new Request('https://solartournament.games/push', { method: 'POST' }), MAX_BODY)).toBe('');
+  });
+
+  it('names what of its setup is missing, and answers its key when a sweep fails', async () => {
+    const keys = await freshKeys();
+    const publicKey = toBase64Url(keys.publicKey);
+    const other = await freshKeys();
+    const get = (env: Record<string, unknown>) => onRequestGet({ env, request: new Request('https://solartournament.games/push'), waitUntil: () => {} });
+    const db = sqliteD1().db;
+    expect(await (await get({ PUSH_DB: db, VAPID_PUBLIC_KEY: publicKey })).json()).toEqual({ key: null, missing: 'private key' });
+    expect(await (await get({ PUSH_DB: db, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: toBase64Url(other.privateKey) })).json()).toEqual({ key: null, missing: 'a readable key pair' });
+    // a public key of another length than a P-256 point's is no pair
+    expect(await vapidOf({ VAPID_PUBLIC_KEY: toBase64Url(keys.publicKey.slice(0, 64)), VAPID_PRIVATE_KEY: toBase64Url(keys.privateKey) })).toBeNull();
+    const broken: D1Like = { prepare: (query) => db.prepare(query), batch: async () => Promise.reject(new Error('D1 is down')) };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await (await get({ PUSH_DB: broken, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: toBase64Url(keys.privateKey) })).json()).toEqual({ key: publicKey });
+    expect(logged).toHaveBeenCalledWith('push: D1 is down');
+    logged.mockRestore();
   });
 });

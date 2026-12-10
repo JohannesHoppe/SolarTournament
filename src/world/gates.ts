@@ -167,6 +167,35 @@ export function ringRim(radius: number): { inner: number; outer: number } {
   return { inner: radius + CLEARANCE, outer: solidParts(radius).reach };
 }
 
+/** A beam is felt along for a ring's solid parts in steps this long (units, 2 m): thinner than its struts (3 m). */
+const RAY_STEP = 40;
+const rayProbe = new THREE.Vector3();
+const rayNormal = new THREE.Vector3();
+const toCenter = new THREE.Vector3();
+
+/**
+ * Where a beam from `origin` along `direction` (unit length) first meets the solid parts of a ring
+ * (see touchRing) within `max`, felt for in steps of RAY_STEP through the ring's reach; null when
+ * it passes.
+ */
+export function ringRay(center: THREE.Vector3, facing: THREE.Vector3, radius: number, origin: THREE.Vector3, direction: THREE.Vector3, max: number): number | null {
+  const reach = ringRim(radius).outer;
+  // where the beam enters the sphere of the ring's reach, if it does within max
+  toCenter.subVectors(center, origin);
+  const along = toCenter.dot(direction);
+  const off = toCenter.lengthSq() - along * along;
+  if (off > reach * reach) return null;
+  const half = Math.sqrt(reach * reach - off);
+  if (along + half < 0) return null;
+  const enter = Math.max(0, along - half);
+  if (enter > max) return null;
+  const leave = Math.min(max, origin.distanceTo(center) + reach);
+  for (let at = enter; at <= leave; at += RAY_STEP) {
+    if (touchRing(center, facing, radius, rayProbe.copy(origin).addScaledVector(direction, at), RAY_STEP / 2, rayNormal)) return at;
+  }
+  return null;
+}
+
 /** A ring's band of housings about its axis (units), for a ring of opening `radius`: where it begins and ends across the axis, and how deep it is along it; written into `out`. */
 export function ringBand(radius: number, out: { inner: number; outer: number; depth: number }) {
   out.inner = radius + CLEARANCE;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { atan2, cos, hypot, sin } from '../detmath';
 import { COURIER_PLACES, MINING_PLACES, TARGET_ZONE, YARD_MIDDLE } from '../campaign/missions';
 import { GROUND, RACK_HEIGHT } from '../world/yard';
+import { LIGHT_STEP, WALL_TOP } from '../world/wall';
 import { MAX_HEAT } from '../ship/ship';
 import { LASER_RANGE } from '../ship/ship';
 import { HOOK_FLING } from '../game/school';
@@ -180,19 +181,48 @@ function burnAlong(world: JobWorld): Intent {
   return { through: true, goto: world.me.flight.position.clone().addScaledVector(world.me.flight.velocity, 3) };
 }
 
-/** On the hook of the comet (Ride the Comet): hooked from within reach, then held on to, swinging round it on the thrusters so the shed pieces miss. */
-const ride: Behavior = (world) => {
+/**
+ * On the hook of the comet (Ride the Comet): hooked from within reach, then held on to, the nose on
+ * the comet, sliding about it on the cable as a Host jinks: across the cable at RIDE_SLIDE, the way
+ * turned now and then (every RIDE_SWITCH seconds), so a piece aimed where the hull would drift
+ * meets empty space; never so fast that the swing's pull snaps the cable.
+ */
+const RIDE_SLIDE = 600;
+const RIDE_SWITCH = [1.5, 3] as const;
+const ride: Behavior = (world, pilot) => {
   const comet = world.waypoint;
   if (!comet) return { idle: true };
   const flight = world.me.flight;
+  const memo = pilot.memo as { comet?: THREE.Vector3; at?: number; drift?: THREE.Vector3; side?: THREE.Vector3; switchAt?: number };
+  // the comet's drift (Patience pushes it), read off its marker
+  memo.drift ??= new THREE.Vector3();
+  if (memo.comet && world.now > memo.at!) memo.drift.subVectors(comet, memo.comet).divideScalar(world.now - memo.at!);
+  memo.comet = comet.clone();
+  memo.at = world.now;
   const radius = rockAt(world, comet)?.radius ?? 2000;
   if (!world.hooked) {
     const reach = radius + HOOK_RANGE * 0.5;
     if (comet.distanceTo(flight.position) > reach) return { goto: comet.clone().add(aim.subVectors(flight.position, comet).setLength(reach * 0.9)), look: comet };
-    return { look: comet, hook: hookOn(world, comet, radius) };
+    return { look: comet, hook: hookOn(world, comet, radius), moving: memo.drift };
   }
-  return { look: comet, strafe: new THREE.Vector3(1, 0, 0) };
+  const cable = away.subVectors(flight.position, comet).normalize();
+  if (!memo.side || world.now > memo.switchAt!) {
+    // a new way across the cable, as the thumb falls
+    memo.side = randomAcross(cable);
+    memo.switchAt = world.now + between(RIDE_SWITCH);
+  }
+  // the way kept across the cable as the swing turns it
+  memo.side.addScaledVector(cable, -memo.side.dot(cable)).normalize();
+  world.note = `ride ${memo.side.toArray().map((v) => v.toFixed(1))}`;
+  return { goto: flight.position.clone().addScaledVector(memo.side, NEAR_POINT * 2), look: comet, cruise: RIDE_SLIDE, moving: memo.drift };
 };
+
+/** A random direction square to `axis` (unit length). */
+function randomAcross(axis: THREE.Vector3): THREE.Vector3 {
+  const out = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+  out.addScaledVector(axis, -out.dot(axis));
+  return out.lengthSq() < 1e-6 ? out.set(1, 0, 0).addScaledVector(axis, -axis.x).normalize() : out.normalize();
+}
 
 /** Scout One towed off the comet's route (The Feeders' Comet, the tow): hooked, then pulled away square to the route. */
 const TOW_ROUTE = new THREE.Vector3(-1, 0.15, -0.4).normalize();
@@ -249,7 +279,13 @@ const groove: Behavior = (world, pilot) => {
   return { goto: ahead, through: true, cruise: 900 };
 };
 
-/** Up into the bridge tower from its open bottom and through the hatch of every deck in turn (The Memorial). */
+/**
+ * Up into the bridge tower from its open bottom and through the hatch of every deck in turn (The
+ * Memorial); a guard in sight is shot first, outside the tower within CLIMB_FIGHT, inside it only
+ * one that comes within CLIMB_FIGHT_INSIDE, so the climb is never flown with a gun at its back.
+ */
+const CLIMB_FIGHT = 60000;
+const CLIMB_FIGHT_INSIDE = 20000;
 const climb: Behavior = (world, pilot) => {
   const attempt = world.attempt;
   const target = world.waypoint;
@@ -259,6 +295,12 @@ const climb: Behavior = (world, pilot) => {
   // the tower's middle from the hatches' world positions
   const base = target.clone().sub(next < HATCHES.length ? HATCHES[next] : new THREE.Vector3(0, (HATCHES.length + 0.5) * 1600, 0));
   const inside = Math.abs(flight.position.x - base.x) < TOWER_HALF && Math.abs(flight.position.z - base.z) < TOWER_HALF && flight.position.y > base.y - 400;
+  const reach = inside ? CLIMB_FIGHT_INSIDE : CLIMB_FIGHT;
+  const guard = world.hostiles.find((ship) => ship.flight.position.distanceTo(flight.position) < reach && world.field.lineOfSight(flight.position, ship.flight.position) && world.school.hullRay(flight.position, aim.subVectors(ship.flight.position, flight.position).normalize(), ship.flight.position.distanceTo(flight.position)) === null);
+  if (guard) {
+    world.note = `guard ${guard.name} first`;
+    return { fight: true, prey: guard };
+  }
   if (!inside) {
     const below = base.clone().add(new THREE.Vector3(HATCHES[0].x, -3000, 0));
     if (flight.position.distanceTo(below) > 800 && flight.position.y > base.y - 2000) return { goto: below, cruise: 1500 };
@@ -333,6 +375,37 @@ const jink: Behavior = (world, pilot) => {
 /** A point it flies for counts as reached within this (units, 150 m). */
 const NEAR_POINT = 3000;
 
+/**
+ * Leading Hedda's barge over the Solar Wall (Wall Run): the barge follows the hull's own way, so
+ * the Host lays that way where the searchlights' cones (the HUD draws them) never reach. Below
+ * the top edge's level a cone's lower rim stays above the lane, so the way runs under it to the
+ * wall; it climbs over the edge midway between two lights, where their cones, tilting at most
+ * some 23° along the wall, never turn; and down again under the cones on the far side, out
+ * until the barge is through. Slowly, so the way it lays is the way it means, point by point.
+ */
+const WALL_UNDER = 1500;
+const WALL_OVER = 650;
+const WALL_NEAR = 1200;
+const WALL_OUT = 8000;
+const WALL_RUN = 900;
+const WALL_POINT = 400;
+const WALL_WAY = [
+  new THREE.Vector3(-WALL_OUT, WALL_TOP - WALL_UNDER, LIGHT_STEP / 2),
+  new THREE.Vector3(-WALL_NEAR, WALL_TOP + WALL_OVER, LIGHT_STEP / 2),
+  new THREE.Vector3(WALL_NEAR, WALL_TOP + WALL_OVER, LIGHT_STEP / 2),
+  new THREE.Vector3(WALL_OUT, WALL_TOP - WALL_UNDER, LIGHT_STEP / 2),
+  new THREE.Vector3(WALL_OUT * 5, WALL_TOP - WALL_UNDER, LIGHT_STEP / 2),
+];
+const leadBarge: Behavior = (world, pilot) => {
+  if (!world.attempt?.live) return standard(world, pilot);
+  const memo = pilot.memo as { leg?: number };
+  memo.leg ??= 0;
+  const flight = world.me.flight;
+  if (memo.leg < WALL_WAY.length - 1 && flight.position.distanceTo(WALL_WAY[memo.leg]) < WALL_POINT) memo.leg++;
+  world.note = `wall leg ${memo.leg}`;
+  return { goto: WALL_WAY[memo.leg], cruise: WALL_RUN };
+};
+
 export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   liveTarget: { 1: jink },
   firstCut: { 1: mine },
@@ -347,6 +420,7 @@ export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   feedersComet: { 1: tow },
   lastOrbit: { 0: towInOrbit },
   theMemorial: { 1: climb },
+  wallRun: { 1: leadBarge },
   ...Object.fromEntries(COURIER_PLACES.map(([place]) => [`smuggle:${place}`, { 0: smuggle }])),
   ...Object.fromEntries(MINING_PLACES.map((place) => [`mining:${place}`, { 0: mine }])),
 };

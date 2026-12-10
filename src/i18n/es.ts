@@ -412,6 +412,7 @@ export const ES: Catalog = {
   'HULL HEAT · SAFE {speed} m/s': 'CALOR DEL CASCO · SEGURO {speed} m/s',
   'HULL HEAT · CLIMB OUT': 'CALOR DEL CASCO · SUBE',
   'RADIATORS CLOGGED {n} %': 'RADIADORES ATASCADOS {n} %',
+  'ONE FIN · SAFE {speed} m/s': 'UNA ALETA · SEGURO {speed} m/s',
   'CAUTION': 'PRECAUCIÓN',
   'WARNING': 'ALERTA',
   'CRITICAL': 'CRÍTICO',
@@ -529,7 +530,7 @@ export const ES: Catalog = {
   'D-pad left / right (paused)': 'Cruceta izquierda / derecha (en pausa)',
   'Only the game master picks the music': 'Solo el director de juego elige la música',
   "The Host who has been in the room longest is its game master: the HUD says so on their screen, and a star marks them in the standings. From the pause menu the game master can cut a round short for everyone and start a new one, in any arena and mode; everyone's points are paid out on a short scoreboard. The mode chosen holds for the rounds after it, the arenas go on in the room's order. When the game master leaves, the next Host in the room takes over.": 'El Host que lleva más tiempo en la sala es su director de juego: el HUD se lo dice en su pantalla, y una estrella lo marca en la clasificación. Desde el menú de pausa, el director de juego puede cortar una ronda para todos y empezar otra, en cualquier arena y modo; los puntos de todos se pagan en un marcador breve. El modo elegido sigue en las rondas siguientes, las arenas continúan en el orden de la sala. Cuando el director de juego se va, toma el relevo el siguiente Host de la sala.',
-  'The game master is the round\'s DJ too, the game master (and DJ): the two buttons on their radio box, or the keys , and . (in fullscreen too, where the mouse flies the ship), step the programme back to a song worth hearing again or forward to the next, and the plate Music (DJ) in the pause menu takes the words of a title. The same words always make the same song, so a title heard once plays again, for every Host at the same beat. The next round goes on with the programme from where the DJ left it.': 'El director de juego pone también la música de la ronda, como director de juego (y DJ): los dos botones de su radio, o las teclas , y . (también a pantalla completa, donde el ratón pilota la nave), llevan el programa atrás, a una canción que merece sonar otra vez, o adelante, a la siguiente, y la placa Música (DJ) del menú de pausa acepta las palabras de un título. Las mismas palabras dan siempre la misma canción, así que un título que sonó una vez vuelve a sonar, para todos los Hosts al mismo compás. La ronda siguiente continúa el programa donde lo dejó el DJ.',
+  'The game master is the round\'s DJ too, the game master (and DJ): the two buttons on their radio box, or the keys <span data-key="SongBack">,</span> and <span data-key="SongNext">.</span> (in fullscreen too, where the mouse flies the ship), step the programme back to a song worth hearing again or forward to the next, and the plate Music (DJ) in the pause menu takes the words of a title. The same words always make the same song, so a title heard once plays again, for every Host at the same beat. The next round goes on with the programme from where the DJ left it.': 'El director de juego pone también la música de la ronda, como director de juego (y DJ): los dos botones de su radio, o las teclas <span data-key="SongBack">,</span> y <span data-key="SongNext">.</span> (también a pantalla completa, donde el ratón pilota la nave), llevan el programa atrás, a una canción que merece sonar otra vez, o adelante, a la siguiente, y la placa Música (DJ) del menú de pausa acepta las palabras de un título. Las mismas palabras dan siempre la misma canción, así que un título que sonó una vez vuelve a sonar, para todos los Hosts al mismo compás. La ronda siguiente continúa el programa donde lo dejó el DJ.',
   "The standings (held with Tab, or shown between rounds) name each other Host's ping beside their name: in milliseconds, calm blue until it climbs, orange from {pingWarn} ms and red from {pingCritical} ms. A bot's ping always goes to the lead browser, the one that runs it; yours shows a dash, and so does a bot's while you lead. A small star marks the browser that leads: it runs the round and the bots.":
     'La clasificación (mantenida con Tab, o mostrada entre rondas) indica junto a cada nombre el ping a ese Host: en milisegundos, azul tranquilo mientras se mantiene bajo, naranja a partir de {pingWarn} ms y rojo a partir de {pingCritical} ms. El ping de un bot va siempre al navegador líder, el que lo controla; el tuyo muestra un guion, igual que el de un bot mientras tú lideras. Una pequeña estrella marca el navegador líder: dirige la ronda y los bots.',
   'Basic training': 'Entrenamiento básico',
@@ -793,6 +794,8 @@ export const ES: Catalog = {
   'key left of S': 'tecla a la izquierda de S',
   'key left of X': 'tecla a la izquierda de X',
   'key right of Tab': 'tecla a la derecha de Tab',
+  'third key left of right Shift': 'tercera tecla a la izquierda de Mayús derecha',
+  'second key left of right Shift': 'segunda tecla a la izquierda de Mayús derecha',
   'The buttons are named as on an Xbox pad, by where they sit: A the lowest of the four on the right, B the right one, X the left one, Y the top one. A gamepad works only where the browser knows its layout (the standard layout, as it maps the usual pads); a pad it does not know does nothing in the game.':
     'Los botones se llaman como en un mando de Xbox, por su sitio: A el más bajo de los cuatro de la derecha, B el de la derecha, X el de la izquierda, Y el de arriba. Un mando solo funciona donde el navegador conoce su disposición (la disposición estándar, a la que asigna los mandos habituales); un mando que no conoce no hace nada en el juego.',
   'Fire laser': 'Disparar el láser',
@@ -1102,6 +1105,7 @@ export const ES: Catalog = {
   'It is getting hot down there, sweetheart. Slow down, or climb before you boil over.': 'Ahí abajo se está poniendo caliente, cielo. Frena, o sube antes de que te desbordes.',
   'We are burning up! Climb, darling!': '¡Nos quemamos! ¡Sube, cariño!',
   'The clouds are clogging our radiators, sweetheart. Get out of them before the reactor cooks us.': 'Las nubes nos están atascando los radiadores, cielo. Sal de ellas antes de que el reactor nos cueza.',
+  'Too fast for one fin in this air, sweetheart. Ease off, or the nose gets away from us.': 'Demasiado rápido para una sola aleta con este aire, cielo. Afloja, o se nos escapa el morro.',
   'Now it gets really tight! Full burn, now!': '¡Ahora sí que se pone feo! ¡A fondo, ya!',
   'Overdrive, now!': '¡Overdrive, ya!',
   'I am sorry, love.': 'Lo siento, mi amor.',
