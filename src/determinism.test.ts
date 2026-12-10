@@ -12,6 +12,7 @@ import { Course } from './game/race';
 import { Probes } from './game/items';
 import { FlightModel } from './ship/flight';
 import { IDLE } from './input/input';
+import { longTest } from './test/timeout';
 
 /**
  * The shared world, bit for bit the same on every processor and system: every browser of a
@@ -88,7 +89,7 @@ function flown(): string {
 }
 
 describe('the shared world on every machine', () => {
-  it('plays every arena to the pinned bits', { timeout: 120_000 }, () => {
+  it('plays every arena to the pinned bits', { timeout: longTest(120_000) }, () => {
     const hashes: Record<string, string> = {};
     for (let i = 0; i < TOURNAMENT_ARENAS.length; i++) hashes[TOURNAMENT_ARENAS[i].id] = arenaWorld(i);
     expect(hashes).toEqual({

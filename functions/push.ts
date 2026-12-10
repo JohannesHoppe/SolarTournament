@@ -261,7 +261,7 @@ async function decide(store: PushStore, body: unknown, now: number, source: stri
   if ('open' in request) {
     // a room's code: six to 64 small letters, digits and dashes (roomCode in src/net/room.ts)
     if (typeof request.open !== 'string' || !/^[a-z0-9-]{6,64}$/.test(request.open)) return BAD;
-    const room = await roomKey(request.open);
+    const room = await roomKey(request.open, store.site);
     const look = await store.look(day, now, room, source);
     // a word said again at once changes nothing, and writes nothing
     if (look.before !== null && now - look.before < HEARD_EVERY) return OK;
@@ -334,9 +334,16 @@ export async function sourceOf(address: string | null, secret: string, day: stri
 
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-/** A room's code kept only as its hash (pseudonymous: the code itself is public in the lobby while the tournament is open): the database never holds a code to join by. */
-export async function roomKey(code: string): Promise<string> {
-  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.toLowerCase()))).slice(0, 12));
+/**
+ * A room's code kept only as its hash (pseudonymous: the code itself is public in the lobby while
+ * the tournament is open): the database never holds a code to join by. The hash is of the code
+ * and its site (production's of the code alone, as its rows have always been keyed), so the same
+ * code named on another site is another row: a word on the test stage never touches a running
+ * tournament of production, nor the other way round.
+ */
+export async function roomKey(code: string, site = PRODUCTION): Promise<string> {
+  const keyed = site === PRODUCTION ? code.toLowerCase() : `${site} ${code.toLowerCase()}`;
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(keyed))).slice(0, 12));
 }
 
 /** The state keys of a site's notification; production's kept under its name since the keys were first given one. */

@@ -7,6 +7,7 @@ import type { ShipType } from '../assets';
 import { shipState } from '../net/validate';
 import { Plausibility, TORPEDO_SLACK } from '../net/plausible';
 import { ONLINE_LOAD } from '../game/torpedoes';
+import { IDLE } from '../input/input';
 
 /** A ship with the state it sends and takes, but no model: what travels over the network and what an adopted bot keeps. */
 function ship(id: string): Ship {
@@ -139,6 +140,24 @@ describe("another browser's ship", () => {
       for (let t = 8; t < 11; t++) seen.applyState(shipState(owner.toState(t, true))!, t);
       expect(seen.outfits, type).toBe(3);
       expect(seen.perks.damage, type).toBeCloseTo(owner.perks.damage);
+    }
+  });
+
+  it('takes the state of a ship with a stronger drive burning in full: its throttle a share of its own drive, never past 1', () => {
+    const maxed = emptyHangar();
+    for (const hull of HANGAR_SHIPS) for (const upgrade of UPGRADES) maxed.levels[hull][upgrade.id] = LEVELS;
+    for (const perks of [perksOf(maxed, 'human', true), perksOf(maxed, 'human', false), perksOf(emptyHangar(), 'sovereign', true)]) {
+      expect(perks.drive).toBeGreaterThan(1);
+      const owner = Object.assign(ship('p:a'), { perks });
+      // as Ship.update sets it up: the drive's strength in driveFactor, told apart in power
+      owner.flight.power = perks.drive;
+      owner.flight.driveFactor = perks.drive;
+      // half a second: the drive at full burn, the ship still far under the speed limit
+      for (let t = 0; t < 30; t++) owner.flight.update(1 / 60, { ...IDLE, thrust: 1 }, new THREE.Vector3());
+      const state = owner.toState(0.5, true);
+      expect(state.th).toBeGreaterThan(0.99);
+      expect(state.th).toBeLessThanOrEqual(1);
+      expect(shipState(JSON.parse(JSON.stringify(state)))).not.toBeNull();
     }
   });
 

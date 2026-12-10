@@ -125,8 +125,8 @@ export const OVERHEAT_RESUME = 30;
  */
 const RADIATOR_GLOW = 0.25;
 const RADIATOR_LAG = 0.4;
-/** Minimum time between two shots (s), so a full bank fires as a quick burst. */
-const LASER_COOLDOWN = 0.18;
+/** Minimum time between two shots (s), so a full bank fires as a quick burst; a twin laser halves it. */
+export const LASER_COOLDOWN = 0.18;
 
 /** One standard gravity in units/s² (1 unit = 5 cm). */
 export const G = 9.81 / METERS_PER_UNIT;
@@ -1221,6 +1221,7 @@ export class Ship {
       return false;
     }
     this.previous.copy(this.flight.position);
+    this.flight.power = this.perks.drive;
     this.flight.driveFactor = this.driveOffline(now) ? 0 : this.drive * this.perks.drive;
     this.flight.thrusterFactor = (0.25 + 0.75 * this.thrusters) * this.perks.thrusters;
     this.vent(now);

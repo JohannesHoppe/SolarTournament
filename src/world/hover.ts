@@ -34,7 +34,7 @@ export const GROUND_SCRAPE = 0.1;
  * (critical at the ride height, 2√(2·fall/H) a second) takes that much speed per unit of height
  * over its reach of HOVER_REACH ride heights, and its push of fall·(H/h)² (HOVER_CLOSEST's 64
  * times the weight closest in) stores √(2·work) more. Europa's 0.13 g cushions 43 m/s, Psyche's
- * 0.015 g 14 m/s, Phobos's 0.0006 g 3 m/s. It holds alike against the ground's slopes and the
+ * 0.013 g 14 m/s, Phobos's 0.0006 g 3 m/s. It holds alike against the ground's slopes and the
  * walls of its canyons, whichever way the ground's normal points.
  */
 export function cushion(fall: number): number {
