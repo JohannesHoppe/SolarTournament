@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { openGame, play } from './game';
+import { hypot } from '../src/detmath';
 
 /** Joins a tournament of tabs in this browser (?local=1). */
 async function join(page: Page, room: string) {
@@ -258,7 +259,7 @@ test('two tabs agree on a tug of war between their ships on one rope', async ({ 
   const middle = (seen: Record<string, number[]>) => (seen[ids[0]][0] + seen[ids[1]][0]) / 2;
   expect(Math.abs(middle(onA) - 3000)).toBeLessThan(4000);
   expect(Math.abs(onA[ids[0]][0] - onA[ids[1]][0])).toBeLessThan(2000);
-  for (const id of ids) expect(Math.hypot(...onA[id].map((v, i) => v - onB[id][i]))).toBeLessThan(2000);
+  for (const id of ids) expect(hypot(onA[id][0] - onB[id][0], onA[id][1] - onB[id][1], onA[id][2] - onB[id][2])).toBeLessThan(2000);
   expect(errors).toEqual([]);
 });
 
@@ -370,7 +371,7 @@ test("two tabs of the President's Fleet see one battleship and count the same hi
   await play(b, 2);
   const where = (page: Page) => page.evaluate(() => window.game.fleet.position.toArray());
   const [atA, atB] = [await where(a), await where(b)];
-  expect(Math.hypot(atA[0] - atB[0], atA[1] - atB[1], atA[2] - atB[2])).toBeLessThan(2000);
+  expect(hypot(atA[0] - atB[0], atA[1] - atB[1], atA[2] - atB[2])).toBeLessThan(2000);
   // the clone 150 m above a part of the battleship, its nose on it, fires its laser or a
   // torpedo (null: neither, it is only put there); returns what the torpedo locked on. Coming from afar (`arrive`) it is put there
   // first and fires once the other tab has its states from there: a shot from where the others
@@ -575,7 +576,7 @@ test("two tabs agree again on a piece one of them moved alone, once the lead's s
   const apart = async () => {
     const [here, there] = [await at(a, id, later), await at(b, id, later)];
     if (!here || !there) return here === there ? 0 : Infinity;
-    return Math.hypot(here[0] - there[0], here[1] - there[1], here[2] - there[2]);
+    return hypot(here[0] - there[0], here[1] - there[1], here[2] - there[2]);
   };
   // the whole field comes round every 10 s
   await expect.poll(apart, { timeout: 25_000, intervals: [1000] }).toBeLessThan(1);
