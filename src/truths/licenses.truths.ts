@@ -365,7 +365,7 @@ export const TRUTHS: Truth[] = [
     id: 'LIC-31',
     requirement: 'the voice tools (espeak-ng GPL-3.0, Kokoro, Chatterbox) never shipped, only their output',
     source:
-      'https://www.gnu.org/licenses/gpl-faq.en.html#WhatCaseIsOutputGPL: "The output of a program is not, in general, covered by the copyright on the code of the program. … The exception would be when the program displays a full screen of text and/or art that comes from the program. Then the copyright on that text and/or art covers the output. Programs that output audio, such as video games, would also fit into this exception." espeak-ng builds recorded samples of its own (phsource/ufric/*.wav, GPL-3.0) into its speech: the radio\'s and the announcer\'s sprites may carry GPL-3.0 fragments (compatible with the AGPL; open for Johannes as to a relicensing)',
+      'https://www.gnu.org/licenses/gpl-faq.en.html#WhatCaseIsOutputGPL: "The output of a program is not, in general, covered by the copyright on the code of the program. … The exception would be when the program displays a full screen of text and/or art that comes from the program. Then the copyright on that text and/or art covers the output. Programs that output audio, such as video games, would also fit into this exception." espeak-ng builds recorded samples of its own (phsource/ufric/*.wav, GPL-3.0) into its speech, so the voice files carry GPL-3.0 sounds (see LIC-38)',
     expected: { [ALL]: 'no voice tool shipped' },
     check: () => {
       const tools = shippedPackages(ROOT).filter((p) => /espeak|kokoro|onnx|transformers|phonemizer/i.test(p.name));

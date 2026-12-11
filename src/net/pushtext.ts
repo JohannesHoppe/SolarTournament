@@ -1,4 +1,5 @@
 import { CATALOGS, msg, type Locale } from '../i18n/i18n';
+import { stem } from '../i18n/links';
 
 /** The highest number of open public tournaments a Host can ask to be told of (see functions/push.ts). */
 export const MAX_FROM = 3;
@@ -35,5 +36,6 @@ export interface PushText {
 /** The notification in a language (the one the Host played in when it subscribed), with how many public tournaments are open. */
 export function pushText(locale: Locale, open: number): PushText {
   const say = (text: string) => (locale === 'en' ? text : (CATALOGS[locale][text] ?? text));
-  return { title: open > 1 ? say(MANY).replace('{n}', String(open)) : say(ONE), body: say(BODY), url: '/#tournaments', actions: [{ action: 'hour', title: say(PAUSE_HOUR) }, { action: 'morning', title: say(PAUSE_MORNING) }] };
+  // the list on the game's address in the Host's language (/de for German), as every link within the site leads
+  return { title: open > 1 ? say(MANY).replace('{n}', String(open)) : say(ONE), body: say(BODY), url: `/${stem('index', locale)}#tournaments`, actions: [{ action: 'hour', title: say(PAUSE_HOUR) }, { action: 'morning', title: say(PAUSE_MORNING) }] };
 }

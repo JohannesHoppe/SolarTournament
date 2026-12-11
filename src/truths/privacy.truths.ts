@@ -360,11 +360,11 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'DS-25',
-    requirement: 'the notification says how many public tournaments are open, names no tournament, and opens the list',
-    source: 'datenschutz.html §6 ("Sie sagt, wie viele öffentliche Turniere gerade offen sind, nennt aber weder den Namen noch den Code eines Turniers; ein Tipp darauf öffnet die Liste der Turniere")',
-    expected: { [ALL]: 'the count, no tournament, opens /#tournaments' },
-    check: () => {
-      const text = pushText('de', 2);
+    requirement: 'the notification says how many public tournaments are open, names no tournament, and opens the list on the game’s address in the Host’s language',
+    source: 'datenschutz.html §6 ("Sie sagt, wie viele öffentliche Turniere gerade offen sind, nennt aber weder den Namen noch den Code eines Turniers; ein Tipp darauf öffnet die Liste der Turniere"); SEO-13: links within the site lead to the canonical address in the language read',
+    expected: { en: 'the count, no tournament, opens /#tournaments', de: 'the count, no tournament, opens /de#tournaments' },
+    check: (variant) => {
+      const text = pushText(variant as 'en' | 'de', 2);
       return `${text.title.includes('2') ? 'the count' : 'no count'}, ${Object.keys(text).join() === 'title,body,url,actions' ? 'no tournament' : 'more fields'}, opens ${text.url}`;
     },
   },

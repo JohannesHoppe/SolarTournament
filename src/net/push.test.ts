@@ -263,7 +263,8 @@ describe('the notification when a public tournament opens', () => {
     expect(pushText('de', 1).title).not.toBe(pushText('en', 1).title);
     expect(pushText('en', 3).title).toBe('3 public tournaments are open');
     expect(pushText('de', 2).title).toContain('2');
-    expect(pushText('fr', 1).url).toBe('/#tournaments');
+    expect(pushText('fr', 1).url).toBe('/fr#tournaments');
+    expect(pushText('en', 1).url).toBe('/#tournaments');
   });
 
   it('forgets a subscription nothing can be encrypted for, or that the push service says is gone, and keeps every other refusal, logging its reason', async () => {
