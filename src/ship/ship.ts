@@ -5,7 +5,7 @@ import { firing, NOZZLES, thrustersOf, type Thrusters } from './thrusters';
 import { showMagpie, THRUSTER_LAYOUTS } from './models';
 import { JOLT_TIME, MASS, type Body } from '../world/bodies';
 import { raySphere } from '../world/asteroids';
-import { CLOG_LOSS, REACTOR_WASTE } from '../world/air';
+import { CLOG_LOSS, FINS, REACTOR_WASTE } from '../world/air';
 import { ramDamage, type RamZone } from './impact';
 import { HULL_LENGTH } from './blow';
 import type { Controls } from '../input/input';
@@ -804,6 +804,9 @@ export class Ship {
     // the armor panels welded over the bare left flank, once fitted (see models, flankPanels)
     const panels = this.model.getObjectByName('panels');
     if (panels) panels.visible = !perks.bareFlank;
+    // the left fin Victory Cola welds on, once fitted (see models, colaFin)
+    const fin = this.model.getObjectByName('colaFin');
+    if (fin) fin.visible = perks.fins >= FINS;
     // the hull in its last stage, the Magpie, over all of it (see models, magpieHull)
     showMagpie(this.model, perks.magpie);
     const looks = (this.looks = shownLooks(this.type, perks));

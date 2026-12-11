@@ -876,17 +876,18 @@ test('Sponsor Night: Bellamy Crisp in Patience’s galley in the flesh, Hedda at
   expect(errors).toEqual([]);
 });
 
+/** Chapter 8 flown too: the hull with its hook and both fins, over Titan. */
+const CHAPTER_EIGHT = [...CHAPTER_SEVEN, 'hollowJack', 'harpoon', 'swingShift', 'sponsorNight'];
+const titanHull = (...done: string[]) => ({ ...chapterFive(...CHAPTER_EIGHT, ...done), parts: ['cutter', 'patch', 'thrusters', 'laser', 'stripped', 'drive', 'panels', 'hook', 'fin'] });
+
 test('chapter 9 opens on Titan: the Qualifying Heat lines up five rivals, Perihelion among them, at eight coils over and into the haze, the air the place’s own', async ({ page }) => {
   test.setTimeout(300_000);
-  const errors = await takeJobFrom(page, { ...chapterFive(...CHAPTER_SEVEN, 'hollowJack', 'harpoon', 'swingShift', 'sponsorNight'), parts: ['cutter', 'patch', 'thrusters', 'laser', 'stripped', 'drive', 'panels', 'hook'] });
+  const errors = await takeJobFrom(page, titanHull());
   await linedUp(page, 'titan', 1);
   expect(await page.evaluate(() => !!window.game.field.air)).toBe(true);
   expect(errors).toEqual([]);
 });
 
-/** Chapter 8 flown too: the hull with its hook, over Titan. */
-const CHAPTER_EIGHT = [...CHAPTER_SEVEN, 'hollowJack', 'harpoon', 'swingShift', 'sponsorNight'];
-const titanHull = (...done: string[]) => ({ ...chapterFive(...CHAPTER_EIGHT, ...done), parts: ['cutter', 'patch', 'thrusters', 'laser', 'stripped', 'drive', 'panels', 'hook'] });
 
 test('the Pit Fight sets five of the Circuit on each other and the Host in Titan’s haze, every ship for itself', async ({ page }) => {
   test.setTimeout(300_000);

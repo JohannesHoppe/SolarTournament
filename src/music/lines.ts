@@ -827,6 +827,7 @@ export const CAMPAIGN = {
   swingShift: 'The tug crews swing blocks of ice on their cables all day. Their drill, Host: hook a block, swing round it, and let go faster than sixty-five meters a second. Three times.',
   swingShiftDone: 'Three blocks, three swings. The tug crews clapped, Host. I think that was for us.',
   sponsored: 'Victory Cola, Host. Every round we fly sells a can now. I liked us better when nobody was watching.',
+  finFitted: 'Two fins again, Host. In thick air the nose holds now, at any speed. Whose logo is on the new one, I try not to look at.',
   harpoon: 'A piece of his wreck is drifting out of the yard, and his harpoon is still in it. Fly through it before it is gone, and it is ours.',
   harpoonLost: 'It has drifted out of the yard. We go back for it.',
   hook: 'A hook, Host. Hold the key, and it bites what is on our nose: rock, hull, a core. Swing round what it holds, and let go at the right moment.',
@@ -996,6 +997,7 @@ export const CRISP = {
   panic: "Those are not my bandits! That is not in the script! Somebody do something heroic! On camera!",
   after: "Real raiders! Real explosions! Nobody could have planned that. Well. Somebody could have. Ha!",
   deal: "Here's the deal, Host! Our probes in your rounds, our logo on your hull, our cola in your clones. Every win, a little fizz for us. Sign here. And here. Welcome to the family!",
+  fin: "Oh, and Host? One fin! On a Victory Cola racer! Not on our feed. Our mechanics welded you a new one while we talked. Red, with the logo. Aerodynamic excitement! You're welcome!",
 } as const;
 
 /**

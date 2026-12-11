@@ -933,7 +933,13 @@ const heatHeight = (x: number) => HEAT_LOW + ((HEAT_HIGH - HEAT_LOW) * (x / HEAT
 const heat = groundLoop(HEAT_RINGS, [0, 0], HEAT_REACH, HEAT_DEPTH, 0, heatHeight);
 export const HEAT_COURSE = heat.course;
 export const HEAT_START = heat.start;
-const CIRCUIT_RIVALS = { names: ['Perihelion', 'Vasquez', 'Fizz', 'Kade', 'Vega'], skills: [0.65, 0.45, 0.4, 0.4, 0.35] };
+/**
+ * The Circuit's field: Perihelion holding back on the sponsor's own Circuit, and four of its
+ * racers. A middling Host with both fins (Sponsor Night) won 1 of 4 seeds of the Qualifying Heat
+ * and 2 of 5 of the Final against 0.65 and 0.35 to 0.45, its clones shot down in the haze; at
+ * these skills 3 of 3 each.
+ */
+const CIRCUIT_RIVALS = { names: ['Perihelion', 'Vasquez', 'Fizz', 'Kade', 'Vega'], skills: [0.45, 0.35, 0.3, 0.3, 0.25] };
 
 const qualifyingHeat = race({
   line: CAMPAIGN.qualifyingHeat,
@@ -2849,6 +2855,16 @@ const harpoon: Drill = {
 /** Swing Shift (8.3): the tug yard's drill with the new hook, the flight school's (see DRILL.hook), three times: hook a block of ice, swing round it, let go fast enough. */
 const swingShift: Drill = { ...DRILL.hook, line: CAMPAIGN.swingShift, praise: undefined, arena: 'ganymede', reps: 3 };
 
+/**
+ * Sponsor Night (8.4): Victory Cola's mechanics weld the left fin the hull has lacked since the
+ * yard (a racer of theirs with one fin is not for their feed), free: two fins, so thick air no
+ * longer drags the nose round (see world/air finSpin) before the Circuit's races in Titan's haze
+ * and the Cloud Line under Venus's clouds.
+ */
+const fitFin = (campaign: Campaign) => {
+  if (!campaign.parts.includes('fin')) campaign.parts.push('fin');
+};
+
 /** The Harpoon: Jack's harpoon, fitted with a tug's winch as the Magpie's hook, at HOOK_PRICE. */
 const fitHook = (campaign: Campaign) => {
   if (campaign.parts.includes('hook')) return;
@@ -3756,9 +3772,12 @@ export const MISSIONS: readonly Mission[] = [
       climbOut('sponsor', msg('Patience holds over the tug yards. A shuttle in Victory Cola’s red has docked; your clone climbs up to the galley, where its man is waiting.'), 'ganymede'),
       inRoom(CRISP.hello, 'ganymede'),
       inRoom(CRISP.deal, 'ganymede'),
+      inRoom(CRISP.fin, 'ganymede'),
       climbIn(CAMPAIGN.sponsored, 'ganymede'),
+      said(CAMPAIGN.finFitted, 'ganymede'),
     ],
     pay: 0,
+    fit: fitFin,
   },
   // chapter 9, the Victory Cola Circuit over Kraken Mare on Titan, in the haze
   { id: 'qualifyingHeat', name: msg('Qualifying Heat'), drills: [said(HEDDA.titan, 'titan'), announcing(qualifyingHeat, ANNOUNCER_TITAN), said(CAMPAIGN.qualifyingHeatDone, 'titan')], pay: 4000, ratings: 400, start: HEAT_START },

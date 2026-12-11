@@ -57,12 +57,8 @@ const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
  */
 /** A job a middling bot loses on most seeds (see SEEDS), with what it was measured to win. */
 const lostMostly = (why: string, won: number, flown: number) => `${why}: ${won} of ${flown} seeds won when measured`;
-const RACE = 'the rivals shoot the leader’s drive and send torpedoes, and a death starts the race over (the balance runs allow a middling bot three deaths a race)';
 export const OUTMATCHED: Readonly<Record<string, string>> = {
   theMemorial: lostMostly('the simulated Host never finishes its climb through the tower’s hatches within the drill’s time, never killed on it (a guard of two of skill 0.3 changed nothing: 0 of 3)', 0, 3),
-  qualifyingHeat: lostMostly(`${RACE}; half of each lap in Titan’s haze, where a hull short of a fin holds its course only slowly (rivals of skill 0.2 to 0.45 changed nothing: 0 of 3)`, 0, 3),
-  circuitFinal: lostMostly(`${RACE}; as the Qualifying Heat, and only first home counts`, 0, 3),
-  cloudLine: lostMostly(`${RACE}; half of each lap under Venus’s acid clouds, where a hull short of a fin holds its course only slowly, as in the Qualifying Heat (rivals of skill 0.2 to 0.4 changed nothing: 0 of 3)`, 0, 3),
 };
 
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */

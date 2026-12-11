@@ -452,6 +452,19 @@ describe('the campaign Lot 7731', () => {
     expect(hull.cooling).toBe(1 - FIN_RADIATOR);
   });
 
+  it('has Victory Cola weld the left fin on at Sponsor Night, free: two fins and their radiators, before every race in thick air', () => {
+    const campaign = freshCampaign();
+    const coins = campaign.coins;
+    const night = MISSIONS.findIndex((mission) => mission.id === 'sponsorNight');
+    complete(campaign, MISSIONS[night]);
+    expect(campaign.parts).toEqual(['fin']);
+    expect(campaign.coins).toBe(coins);
+    const hull = hullOf(campaign);
+    expect([hull.fins, hull.cooling]).toEqual([2, 1]);
+    // the Circuit's races in Titan's haze and the Cloud Line under Venus's clouds come after it
+    for (const race of ['qualifyingHeat', 'circuitFinal', 'cloudLine']) expect(MISSIONS.findIndex((mission) => mission.id === race)).toBeGreaterThan(night);
+  });
+
   it('fits the mining cutter on the debt: a laser of short reach that runs hot', () => {
     const campaign = freshCampaign();
     const cutter = MISSIONS.find((mission) => mission.id === 'cutter')!;

@@ -914,6 +914,7 @@ export function scrapInterceptor(original: THREE.Object3D): THREE.Object3D {
   root.add(welds(THRUSTER_LAYOUTS.human));
   root.add(oldLivery());
   root.add(flankPanels());
+  root.add(colaFin());
   root.add(magpieHull());
   root.add(humanBoltOns(), ...marks(THRUSTER_LAYOUTS.human, driveBells([0, 0, 0], 0)));
   return root;
@@ -932,6 +933,8 @@ export function showMagpie(root: THREE.Object3D, magpie: boolean) {
   bird.visible = magpie;
   const panels = root.getObjectByName('panels');
   if (panels && magpie) panels.visible = false;
+  const fin = root.getObjectByName('colaFin');
+  if (fin && magpie) fin.visible = false;
 }
 
 /** The Magpie's paint, hand-brushed: matte black and chalk white as the bird is colored, the flip paint's dark teal under its shimmer, the reactor vents' straw and blue. */
@@ -1141,6 +1144,21 @@ function flankPanels(): THREE.Mesh {
   ];
   const mesh = coat({ parts, wear: PANELLED, seed: 7736 });
   mesh.name = 'panels';
+  mesh.visible = false;
+  return mesh;
+}
+
+/**
+ * The left fin Victory Cola's mechanics weld on at Sponsor Night (see Perks.fins): the right fin
+ * mirrored, new from a sponsor's stores in the brand's red with its name stencilled on, hardly
+ * worn yet; one mesh named `colaFin`, hidden while the hull has one fin.
+ */
+const COLA_RED = 0xb80d22;
+const COLA_FIN: Wear = { rust: 0, chips: 0.15, grime: 0.2, scratches: 0.25, seams: 0.5, stencils: ['VICTORY COLA', 'TASTE THE WIN'], roughness: 0.45, metalness: 0.2, relief: 'ribs' };
+
+function colaFin(): THREE.Mesh {
+  const mesh = coat({ parts: [pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), COLA_RED))[1]], wear: COLA_FIN, seed: 7737 });
+  mesh.name = 'colaFin';
   mesh.visible = false;
   return mesh;
 }
