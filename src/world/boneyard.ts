@@ -795,7 +795,8 @@ function groundPhoto(): THREE.Texture {
  * browser from their textures, and the patches of dust and bare rock) leave of the light on
  * average. A ground that takes the tone of the land beyond it (LAND_TONE, see reliefGround) shows
  * that tone on average: its layers divided by this, their contrast held to LAYERS_CONTRAST of
- * theirs, since the land beyond carries none of it and the two meet without a seam.
+ * theirs and easing out to none over the rim's fade (see landTone), since the land beyond carries
+ * none of it and the two meet without a seam.
  */
 const LAYERS_MEAN = 0.05;
 const LAYERS_CONTRAST = 0.4;
@@ -913,7 +914,9 @@ export function groundMaterial(color: number, emissive: number, metalness: numbe
   diffuseColor.rgb *= middleValue;
   diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).rgb;
   #ifdef LAND_TONE
-  diffuseColor.rgb = mix( vec3( 1.0 ), diffuseColor.rgb / ${LAYERS_MEAN.toFixed(3)}, ${LAYERS_CONTRAST.toFixed(2)} );
+  vec2 layersIn = min( vRimAt - RIM_MIN, RIM_MAX - vRimAt );
+  float layersRim = smoothstep( 0.0, RIM_FADE, min( layersIn.x, layersIn.y ) );
+  diffuseColor.rgb = mix( vec3( 1.0 ), diffuseColor.rgb / ${LAYERS_MEAN.toFixed(3)}, ${LAYERS_CONTRAST.toFixed(2)} * layersRim );
   #endif`,
       );
   };
