@@ -129,7 +129,21 @@ const SUBSCRIPTION_WORDS: Record<string, string> = {
   site: 'der Adresse, unter der du dich angemeldet hast',
   vapid: 'dem öffentlichen Schlüssel, mit dem diese Website ihre Benachrichtigungen unterschreibt',
   snoozed: 'den Zeitpunkt, bis zu dem du keine Benachrichtigung bekommst',
+  seen: 'dem Zeitpunkt, zu dem du zuletzt die Liste der Turniere geöffnet hast',
 };
+
+/** A subscription made at 0, the list of tournaments opened (or not) after 80 days, and a call of /push after 100: kept or deleted, and the count of all with it. */
+async function expiredBy(variant: string): Promise<string> {
+  if (variant === 'the policy') return named('Hast du die Liste der Turniere 90 Tage lang nicht geöffnet', 'lösche ich dein Abonnement auch');
+  const day = 24 * 60 * 60;
+  const { store, subs } = pushStore();
+  await handle(store, { subscribe: subscription(1), locale: 'de' }, 0);
+  if (variant === 'the list opened within 90 days') await handle(store, { status: subscription(1).endpoint }, 80 * day);
+  await handle(store, { open: 'kessler-s-revenge-k7m2pq' }, 100 * day);
+  const kept = subs().has(subscription(1).endpoint);
+  const total = (await store.known('2027-01-01', 100 * day, subscription(2).endpoint)).total;
+  return `${kept ? 'kept' : 'deleted'}, counted ${total}`;
+}
 
 const UNTESTABLE_P2P = 'a WebRTC connection between browsers runs only in a browser; checked by the browser tests (e2e, two tabs) and by hand against the policy when the network code changes';
 
@@ -289,7 +303,7 @@ export const TRUTHS: Truth[] = [
     id: 'DS-20',
     requirement: 'the policy names every column a subscription is kept with',
     source: 'datenschutz.html §6 ("schickt dessen Adresse und Schlüssel an diese Website, zusammen mit der Sprache … zusammen mit dem Zeitpunkt der Anmeldung, der Adresse, unter der du dich angemeldet hast … und dem öffentlichen Schlüssel")',
-    expected: { [ALL]: '9 columns, each named' },
+    expected: { [ALL]: '10 columns, each named' },
     check: async () => {
       const { store, subs } = pushStore();
       await handle(store, { subscribe: subscription(1), locale: 'de' }, 0);
@@ -500,5 +514,12 @@ export const TRUTHS: Truth[] = [
     source: 'datenschutz.html §3 ("Schrift, Musik, Stimmen, Grafiken und Programmcode liegen auf derselben Website und werden nicht von fremden Servern nachgeladen"); CLAUDE.md "Nothing is loaded from third-party servers at runtime"',
     expected: { [ALL]: 'same origin only' },
     external: 'the Content Security Policy (default-src self; connect-src self and the shipped relays) is written by vite.config.ts into the build’s _headers and served by Cloudflare; checked by a GET of the live site’s headers. Cloudflare’s own scripts on its pages (e-mail obfuscation) are kept off the contact address by DS-07',
+  },
+  {
+    id: 'DS-43',
+    requirement: 'a subscription whose Host has not opened the list of tournaments for 90 days (nor subscribed) is deleted by the next call of /push, the count of all taken down with it, and the policy says so',
+    source: 'datenschutz.html §6 ("Hast du die Liste der Turniere 90 Tage lang nicht geöffnet (ein Tipp auf eine Benachrichtigung öffnet sie), lösche ich dein Abonnement auch"); storage limitation, Art. 5 Abs. 1 lit. e DSGVO',
+    expected: { 'not opened for 90 days': 'deleted, counted 0', 'the list opened within 90 days': 'kept, counted 1', 'the policy': 'named' },
+    check: expiredBy,
   },
 ];

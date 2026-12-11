@@ -41,8 +41,9 @@
  * Costs: D1 has a daily allowance of rows written and rows read for the whole account; this
  * function counts what D1 reports of every statement it runs (rows_read, rows_written) and keeps
  * to DAILY_WRITES and DAILY_READS of them, refusing to write or to read much beyond (the game works
- * on without, the lobby needs none of this). Forgetting a subscription and the day's sweep of old
- * tournaments only delete, and run whatever the budgets. A call is one Worker invocation, which may
+ * on without, the lobby needs none of this). Forgetting a subscription and the sweep of old
+ * tournaments and of subscriptions not seen for SUBSCRIPTION_KEEP only delete, and run whatever the
+ * budgets. A call is one Worker invocation, which may
  * make SUBREQUESTS requests, D1's calls (a batch is one) and the pushes together.
  */
 import { pushRequest, fromBase64Url, toBase64Url, vapidToken, VAPID_TTL, type Subscription, type Vapid } from '../src/net/webpush';
@@ -94,6 +95,15 @@ export const PUSH_GAP = 15 * 60;
 export const SNOOZE_MAX = 36 * 60 * 60;
 /** Subscriptions kept at most, all sites together; beyond it a new one is refused. */
 export const MAX_SUBSCRIPTIONS = 5000;
+/**
+ * A subscription whose Host has not opened the list of tournaments for this long (s), nor
+ * subscribed, is deleted by the next call of /push, of any kind: 90 days. A subscription on an
+ * endpoint that never answers (a push service keeps it, or it was made up) would otherwise hold its
+ * place among the MAX_SUBSCRIPTIONS for good; a Host who taps a notification opens the list.
+ */
+export const SUBSCRIPTION_KEEP = 90 * 24 * 60 * 60;
+/** A subscription's last visit is written again only once it is this old (s): a day, so opening the list again and again writes nothing. */
+export const SEEN_EVERY = 24 * 60 * 60;
 /** Pushes sent in one call (see `more`): with the D1 calls around them, a call stays within SUBREQUESTS. */
 export const PUSH_BATCH = 25;
 /** A source (see sourceOf) whose other tournament was heard within this long (s) opens no new one: a Host plays one tournament at a time. */
@@ -225,6 +235,8 @@ async function decide(store: PushStore, body: unknown, now: number, source: stri
     const known = await store.known(day, now, request.status);
     // a subscription of another key holds nothing the push services take: the browser subscribes anew
     if (known.from === null || !known.current) return { status: 200, body: { from: null, snoozed: 0 } };
+    // the Host opened the list of tournaments: the subscription is kept SUBSCRIPTION_KEEP from now
+    if (canWrite(known.used)) await store.seen(request.status, now);
     return { status: 200, body: { from: known.from, snoozed: known.snoozed > now ? known.snoozed : 0 } };
   }
 
@@ -369,7 +381,7 @@ export async function migrate(db: D1Like, key: string): Promise<D1Result[]> {
   if (!KEY.test(key)) throw new Error('migrate: no VAPID public key');
   const made = await db.batch(
     [
-      `CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, locale TEXT NOT NULL, from_open INTEGER NOT NULL, created INTEGER NOT NULL, snoozed REAL NOT NULL DEFAULT 0, site TEXT NOT NULL DEFAULT '${PRODUCTION}', vapid TEXT NOT NULL DEFAULT '${key}')`,
+      `CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, locale TEXT NOT NULL, from_open INTEGER NOT NULL, created INTEGER NOT NULL, snoozed REAL NOT NULL DEFAULT 0, site TEXT NOT NULL DEFAULT '${PRODUCTION}', vapid TEXT NOT NULL DEFAULT '${key}', seen INTEGER NOT NULL DEFAULT 0)`,
       `CREATE TABLE IF NOT EXISTS tournaments (room TEXT PRIMARY KEY, heard INTEGER NOT NULL, source TEXT, site TEXT NOT NULL DEFAULT '${PRODUCTION}')`,
       'CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, writes INTEGER NOT NULL, reads INTEGER NOT NULL DEFAULT 0)',
       'CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value REAL NOT NULL)',
@@ -383,6 +395,7 @@ export async function migrate(db: D1Like, key: string): Promise<D1Result[]> {
     ['subscriptions', 'snoozed', 'REAL NOT NULL DEFAULT 0'],
     ['subscriptions', 'site', `TEXT NOT NULL DEFAULT '${PRODUCTION}'`],
     ['subscriptions', 'vapid', `TEXT NOT NULL DEFAULT '${key}'`],
+    ['subscriptions', 'seen', 'INTEGER NOT NULL DEFAULT 0'],
     ['tournaments', 'source', 'TEXT'],
     ['tournaments', 'site', `TEXT NOT NULL DEFAULT '${PRODUCTION}'`],
     ['days', 'reads', 'INTEGER NOT NULL DEFAULT 0'],
@@ -390,6 +403,9 @@ export async function migrate(db: D1Like, key: string): Promise<D1Result[]> {
   const statements = [
     ...columns.filter(([table, column]) => !has(table, column)).map(([table, column, type]) => `ALTER TABLE ${table} ADD COLUMN ${column} ${type}`),
     'CREATE INDEX IF NOT EXISTS subscriptions_site ON subscriptions (site)',
+    'CREATE INDEX IF NOT EXISTS subscriptions_seen ON subscriptions (seen)',
+    // a subscription kept before its last visit was: seen when it was made
+    'UPDATE subscriptions SET seen = created WHERE seen = 0',
     'CREATE INDEX IF NOT EXISTS tournaments_site ON tournaments (site, heard)',
     'CREATE INDEX IF NOT EXISTS tournaments_source ON tournaments (source, heard)',
     `UPDATE OR IGNORE state SET key = key || '@${PRODUCTION}' WHERE key IN (${STATE_KEYS.map((name) => `'${name}'`).join(', ')})`,
@@ -435,7 +451,14 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
   const at = (name: StateKey) => `${name}@${site}`;
 
   /** The tournaments gone for a day, deleted on every site: they and their sources are of no use any more. */
-  const sweep = (now: number): [string, ...unknown[]] => [`DELETE FROM tournaments WHERE site IN (${SITES.map((_, i) => `?${i + 2}`).join(', ')}) AND heard < ?1`, now - TOURNAMENT_KEEP, ...SITES];
+  const sweepTournaments = (now: number): [string, ...unknown[]] => [`DELETE FROM tournaments WHERE site IN (${SITES.map((_, i) => `?${i + 2}`).join(', ')}) AND heard < ?1`, now - TOURNAMENT_KEEP, ...SITES];
+  /** The subscriptions not seen for SUBSCRIPTION_KEEP, deleted on every site, the count taken down by as many (read by the index on `seen`: only the expired rows). */
+  const expire = (now: number): [string, ...unknown[]][] => [
+    ["UPDATE state SET value = value - (SELECT COUNT(*) FROM subscriptions WHERE seen < ?1) WHERE key = 'subscribers' AND EXISTS (SELECT 1 FROM subscriptions WHERE seen < ?1)", now - SUBSCRIPTION_KEEP],
+    ['DELETE FROM subscriptions WHERE seen < ?1', now - SUBSCRIPTION_KEEP],
+  ];
+  /** What every call deletes first: tournaments and subscriptions gone. Three statements, read by position before a call's own. */
+  const sweep = (now: number): [string, ...unknown[]][] => [sweepTournaments(now), ...expire(now)];
   const usedOf = (day: string): [string, ...unknown[]] => ['SELECT writes, reads FROM days WHERE day = ?1', day];
   const used = (rows: Record<string, unknown>[]): Used => ({ writes: Number(first<Used>(rows)?.writes ?? 0), reads: Number(first<Used>(rows)?.reads ?? 0) });
   const stateOf = (): [string, ...unknown[]] => [`SELECT key, value FROM state WHERE key IN (${STATE_KEYS.map((_, i) => `?${i + 1}`).join(', ')})`, ...STATE_KEYS.map(at)];
@@ -457,19 +480,19 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
     key,
     /** What D1 counted of the statements run since the last `account`. */
     tally,
-    /** Deletes the tournaments gone for a day (GET's call: it reads and writes nothing else). */
+    /** Deletes the tournaments gone for a day and the subscriptions not seen for SUBSCRIPTION_KEEP (GET's call: it reads and writes nothing else). */
     async sweep(now: number) {
-      await batch(sweep(now));
+      await batch(...sweep(now));
     },
     /** What the day has used, after the sweep. */
     async day(day: string, now: number): Promise<Used> {
-      const [, rows] = await batch(sweep(now), usedOf(day));
+      const [, , , rows] = await batch(...sweep(now), usedOf(day));
       return used(rows);
     },
     /** A tournament's word: when it was heard last, whether its source had another within SOURCE_GAP, the site's notification, the day's budgets. One call. */
     async look(day: string, now: number, room: string, source: string | null) {
-      const [, days, heard, busy, state] = await batch(
-        sweep(now),
+      const [, , , days, heard, busy, state] = await batch(
+        ...sweep(now),
         usedOf(day),
         ['SELECT heard FROM tournaments WHERE room = ?1 AND site = ?2', room, site],
         ['SELECT 1 AS busy FROM tournaments WHERE source = ?1 AND heard >= ?2 AND room <> ?3 LIMIT 1', source, now - SOURCE_GAP, room],
@@ -486,13 +509,13 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
     },
     /** A subscription as kept (null without one), whether it was made for the key in use, the count of all, the day's budgets. One call. */
     async known(day: string, now: number, endpoint: string) {
-      const [, days, kept, total] = await batch(sweep(now), usedOf(day), ['SELECT from_open, snoozed, vapid FROM subscriptions WHERE endpoint = ?1 AND site = ?2', endpoint, site], ["SELECT value FROM state WHERE key = 'subscribers'"]);
+      const [, , , days, kept, total] = await batch(...sweep(now), usedOf(day), ['SELECT from_open, snoozed, vapid FROM subscriptions WHERE endpoint = ?1 AND site = ?2', endpoint, site], ["SELECT value FROM state WHERE key = 'subscribers'"]);
       const row = first<{ from_open: number; snoozed: number; vapid: string }>(kept);
       return { used: used(days), from: row?.from_open ?? null, snoozed: row?.snoozed ?? 0, current: row?.vapid === key, total: Number(first<{ value: number }>(total)?.value ?? 0) };
     },
     /** The notification still going out and the day's budgets. One call. */
     async pending(day: string, now: number) {
-      const [, days, state] = await batch(sweep(now), usedOf(day), stateOf());
+      const [, , , days, state] = await batch(...sweep(now), usedOf(day), stateOf());
       return { used: used(days), pushing: pushingOf(state) };
     },
     /** Keeps a tournament as heard of now, from `source` (see sourceOf; null for none known). */
@@ -538,7 +561,7 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
       await batch(
         ["INSERT INTO state (key, value) SELECT 'subscribers', 1 WHERE NOT EXISTS (SELECT 1 FROM subscriptions WHERE endpoint = ?1) ON CONFLICT(key) DO UPDATE SET value = value + 1", subscription.endpoint],
         [
-          'INSERT INTO subscriptions (endpoint, p256dh, auth, locale, from_open, created, site, vapid) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, locale = ?4, from_open = ?5, vapid = ?8 WHERE site = ?7',
+          'INSERT INTO subscriptions (endpoint, p256dh, auth, locale, from_open, created, site, vapid, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?6) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, locale = ?4, from_open = ?5, vapid = ?8, seen = ?6 WHERE site = ?7',
           subscription.endpoint,
           subscription.keys.p256dh,
           subscription.keys.auth,
@@ -552,7 +575,11 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
     },
     /** Forgets subscriptions of this site (an endpoint not kept changes nothing), and sweeps. One call. */
     async forget(endpoints: string[], now: number) {
-      await batch(sweep(now), ...endpoints.flatMap(forgetting));
+      await batch(...sweep(now), ...endpoints.flatMap(forgetting));
+    },
+    /** Keeps the time the Host opened the list of tournaments, where the one kept is older than SEEN_EVERY (else it writes nothing). */
+    async seen(endpoint: string, now: number) {
+      await batch(['UPDATE subscriptions SET seen = ?3 WHERE endpoint = ?1 AND site = ?2 AND seen < ?4', endpoint, site, now, now - SEEN_EVERY]);
     },
     /** Pauses a subscription until `until` (0: no more). */
     async snooze(endpoint: string, until: number) {
@@ -782,7 +809,8 @@ export async function bodyText(request: Request, max: number): Promise<string | 
 
 /**
  * The public key to subscribe with, or null and what of the setup is missing (nothing secret);
- * only on the game's own domains. Every call sweeps the tournaments gone for a day.
+ * only on the game's own domains. Every call sweeps the tournaments gone for a day and the
+ * subscriptions not seen for SUBSCRIPTION_KEEP.
  */
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   if (!HOSTS.has(siteOf(request.url))) return json({ error: 'foreign site' }, 403);

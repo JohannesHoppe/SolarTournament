@@ -15,7 +15,9 @@ import {
   OPEN_HEARTBEAT,
   PUSH_GAP,
   sendAll,
+  SEEN_EVERY,
   SNOOZE_MAX,
+  SUBSCRIPTION_KEEP,
   SUBREQUESTS,
   TOURNAMENT_FORGET,
   TOURNAMENT_KEEP,
@@ -408,9 +410,10 @@ describe('the tables on a live database', () => {
     await migrate(db, TEST_KEY);
     await migrate(db, TEST_KEY);
     const { store, subs, rooms, days, state } = pushStore(undefined, TEST_KEY, { ...sqliteD1(), db, sql });
-    expect([...subs().values()].map((row) => [row.site, row.vapid, row.locale])).toEqual([
-      ['solartournament.games', TEST_KEY, 'de'],
-      ['solartournament.games', TEST_KEY, 'en'],
+    // a row kept before its last visit was counts as seen when it was made
+    expect([...subs().values()].map((row) => [row.site, row.vapid, row.locale, row.seen])).toEqual([
+      ['solartournament.games', TEST_KEY, 'de', 5],
+      ['solartournament.games', TEST_KEY, 'en', 6],
     ]);
     expect(rooms()).toEqual([{ room: 'abc', heard: 900, source: 'src', site: 'solartournament.games' }]);
     expect(days().get('1970-01-01')).toEqual({ day: '1970-01-01', writes: 40, reads: 0 });
@@ -570,7 +573,23 @@ describe('from how many open tournaments a Host hears', () => {
     expect((await handle(store, { snooze: subscription(1).endpoint, until: 9500 }, 9000)).status).toBe(503);
   });
 
-  it('says what a subscription chose, without writing', async () => {
+  it('keeps when the Host last opened the list at most once a day, and deletes a subscription not seen for SUBSCRIPTION_KEEP on any call, the count with it', async () => {
+    const { store, subs, state } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
+    await handle(store, { subscribe: subscription(2), locale: 'en' }, 0);
+    await handle(store, { status: subscription(1).endpoint }, SEEN_EVERY - 1);
+    expect(subs().get(subscription(1).endpoint)?.seen).toBe(0);
+    await handle(store, { status: subscription(1).endpoint }, SEEN_EVERY + 1);
+    expect(subs().get(subscription(1).endpoint)?.seen).toBe(SEEN_EVERY + 1);
+    await handle(store, { status: 'https://unknown' }, SUBSCRIPTION_KEEP + 2);
+    expect([...subs().keys()]).toEqual([subscription(1).endpoint]);
+    expect(state().get('subscribers')).toBe(1);
+    // subscribing again counts as a visit
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, SUBSCRIPTION_KEEP + 3);
+    expect(subs().get(subscription(1).endpoint)?.seen).toBe(SUBSCRIPTION_KEEP + 3);
+  });
+
+  it('says what a subscription chose, without writing within a day of its last visit', async () => {
     const { store, days } = pushStore();
     await handle(store, { subscribe: subscription(1), locale: 'en', from: 2 }, 0);
     const writes = sum(days());
