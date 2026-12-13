@@ -284,8 +284,17 @@ const groove: Behavior = (world, pilot) => {
  * Memorial); a guard in sight is shot first, outside the tower within CLIMB_FIGHT, inside it only
  * one that comes within CLIMB_FIGHT_INSIDE, so the climb is never flown with a gun at its back.
  */
-const CLIMB_FIGHT = 60000;
+const CLIMB_FIGHT = 20000;
 const CLIMB_FIGHT_INSIDE = 20000;
+/** Farther than this from the point under the tower's bottom (units, 150 m), the clone flies to it at speed. */
+const CLIMB_NEAR = 3000;
+/**
+ * Within this of an opening's middle across (units, 20 m), the clone rises into the tower or
+ * through a hatch, aiming for the middle 900 over it, so it is within 11 m of it in the hatch's
+ * plane, the hatch leaving 14.5 m beside a hull 31 m across; never closer than the flight's stop
+ * pad, at which the flight to the point under it comes to rest.
+ */
+const CLIMB_ALIGN = 400;
 const climb: Behavior = (world, pilot) => {
   const attempt = world.attempt;
   const target = world.waypoint;
@@ -303,13 +312,16 @@ const climb: Behavior = (world, pilot) => {
   }
   if (!inside) {
     const below = base.clone().add(new THREE.Vector3(HATCHES[0].x, -3000, 0));
-    if (flight.position.distanceTo(below) > 800 && flight.position.y > base.y - 2000) return { goto: below, cruise: 1500 };
+    // to the point under the open bottom first (at speed from wherever a fight left the clone),
+    // then straight up into it slowly, once the hull is under the opening's middle
+    const off = hypot(flight.position.x - below.x, flight.position.z - below.z);
+    if (off > CLIMB_ALIGN) return { goto: below, cruise: flight.position.distanceTo(below) > CLIMB_NEAR ? 1500 : 600 };
     return { goto: below.setY(base.y + 800), cruise: 300 };
   }
   if (next >= HATCHES.length) return { goto: target, cruise: 300 };
   const hatch = target;
   const under = hatch.clone().setY(hatch.y - 800);
-  if (flight.position.y < hatch.y - 500 && hypot(flight.position.x - hatch.x, flight.position.z - hatch.z) > 150) return { goto: under, cruise: 300 };
+  if (flight.position.y < hatch.y - 500 && hypot(flight.position.x - hatch.x, flight.position.z - hatch.z) > CLIMB_ALIGN) return { goto: under, cruise: 300 };
   return { goto: hatch.clone().setY(hatch.y + 900), cruise: 300 };
 };
 

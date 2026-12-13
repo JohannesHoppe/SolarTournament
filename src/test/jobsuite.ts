@@ -55,11 +55,7 @@ const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
  * pressing it, mostly to shots into its drive and reactor from the one behind it. A job won on
  * most seeds is judged like any other, however close (see SEEDS).
  */
-/** A job a middling bot loses on most seeds (see SEEDS), with what it was measured to win. */
-const lostMostly = (why: string, won: number, flown: number) => `${why}: ${won} of ${flown} seeds won when measured`;
-export const OUTMATCHED: Readonly<Record<string, string>> = {
-  theMemorial: lostMostly('the simulated Host never finishes its climb through the tower’s hatches within the drill’s time, never killed on it (a guard of two of skill 0.3 changed nothing: 0 of 3)', 0, 3),
-};
+export const OUTMATCHED: Readonly<Record<string, string>> = {};
 
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */
 const QUICK_KNOWN: readonly string[] = [];
