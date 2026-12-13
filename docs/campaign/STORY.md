@@ -1169,7 +1169,7 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 ### The Ballroom (chapter 19, built, the President in person)
 
-*The clamps hold the Magpie on the President's pad under the dome. The clone climbs down onto his floor: white and black marble inlaid with gold, a red carpet up to a round dais of three steps, gold columns with lamps, a chandelier, the Ballroom's name in orange neon, Earth through the gold-tinted glass, coated with gold as a visor is, so the low sun is no glare on the marble and the hall glows in its own lamps' light. On the dais the President in his current body, young, sprayed orange, his hair dyed gold; Commissioner Quill a step below him.*
+*The clamps hold the Magpie on the President's pad under the dome. The clone climbs down into his hall: a rotunda of ivory marble a hundred meters across, tall arched windows between fluted columns with gilded capitals, a coffered ceiling with a gold rosette in every coffer, crystal chandeliers with their candles lit, gold torchères before the windows, round tables laid in white damask with gold chairs for a banquet nobody has sat down to yet, a floor of ivory and honey marble inlaid with gold, a red carpet up to a round dais of three steps, the President's flags behind it, navy with the sun and stars in gold; through the windows the Moon's grey and, past the dome's gold-tinted glass, Earth. No sun falls in; the hall glows in its own lamps' light. On the dais the President in his current body, young, sprayed orange, his hair dyed gold; Commissioner Quill a step below him.*
 
 **PRESIDENT**: New Hosts! Tremendous Hosts. The best Hosts. I picked them myself. Nobody picks like me.
 

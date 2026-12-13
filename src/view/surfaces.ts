@@ -2027,15 +2027,16 @@ const MARBLE_TILES = 4;
 const MARBLE_SEAM = 3;
 
 /**
- * The President's floor, new as only what he owns is: slabs of white marble and black in a
- * checker, each with veins of its own, cut along strips of polished gold inlay, mirror-smooth.
+ * The President's floor, new as only what he owns is: slabs of ivory marble and honey-beige in a
+ * checker, each with veins of its own, cut along strips of polished gold inlay, polished to a sheen.
  * No wear, no grime, no scratch: nobody walks on it who would leave one.
  */
 export function marbleSurface(): Surface {
   if (marble) return marble;
   if (!drawable) return blankSurface();
   const r = new Randomizer(2584);
-  const { color, orm, bump } = blank({ roughness: 0.08, metalness: 0 });
+  // polished to a sheen that spreads a lamp's or the sun's reflection into a soft glow, never a glaring point
+  const { color, orm, bump } = blank({ roughness: 0.22, metalness: 0 });
   const g = color[1];
   const slab = SIZE / MARBLE_TILES;
   for (let row = 0; row < MARBLE_TILES; row++) {
@@ -2043,30 +2044,10 @@ export function marbleSurface(): Surface {
       const x = col * slab;
       const y = row * slab;
       const dark = (row + col) % 2 === 1;
-      g.fillStyle = dark ? '#1a1716' : '#ece6dc';
+      g.fillStyle = dark ? '#d6c6a4' : '#f2ede4';
       g.fillRect(x, y, slab, slab);
-      // the veins: thin wandering strokes across the slab, grey in white marble, gold-brown in black
-      g.save();
-      g.beginPath();
-      g.rect(x, y, slab, slab);
-      g.clip();
-      for (let v = 0; v < 5; v++) {
-        g.strokeStyle = dark ? `rgba(170, 130, 70, ${r.range(0.25, 0.6)})` : `rgba(90, 86, 84, ${r.range(0.2, 0.5)})`;
-        g.lineWidth = r.range(0.4, 1.6);
-        g.beginPath();
-        let vx = x + r.range(0, slab);
-        let vy = y;
-        g.moveTo(vx, vy);
-        while (vy < y + slab) {
-          const nx = vx + r.range(-10, 10);
-          const ny = vy + r.range(6, 16);
-          g.quadraticCurveTo(vx + r.range(-8, 8), (vy + ny) / 2, nx, ny);
-          vx = nx;
-          vy = ny;
-        }
-        g.stroke();
-      }
-      g.restore();
+      // the veins: thin wandering strokes across the slab, soft grey in the ivory, warm brown in the honey
+      veins(g, r, x, y, slab, 5, () => (dark ? `rgba(150, 110, 60, ${r.range(0.2, 0.45)})` : `rgba(120, 112, 104, ${r.range(0.15, 0.35)})`));
     }
   }
   // the gold inlay between the slabs: bright, metallic, a hair proud of the stone
@@ -2084,6 +2065,60 @@ export function marbleSurface(): Surface {
   }
   marble = textures(color[0], orm[0], bump[0]);
   return marble;
+}
+
+/** Marble's veins: `count` thin strokes wandering down a slab at (x, y) of `slab` px, each in a color `tone` gives. */
+function veins(g: CanvasRenderingContext2D, r: Randomizer, x: number, y: number, slab: number, count: number, tone: () => string) {
+  g.save();
+  g.beginPath();
+  g.rect(x, y, slab, slab);
+  g.clip();
+  for (let v = 0; v < count; v++) {
+    g.strokeStyle = tone();
+    g.lineWidth = r.range(0.4, 1.6);
+    g.beginPath();
+    let vx = x + r.range(0, slab);
+    let vy = y;
+    g.moveTo(vx, vy);
+    while (vy < y + slab) {
+      const nx = vx + r.range(-10, 10);
+      const ny = vy + r.range(6, 16);
+      g.quadraticCurveTo(vx + r.range(-8, 8), (vy + ny) / 2, nx, ny);
+      vx = nx;
+      vy = ny;
+    }
+    g.stroke();
+  }
+  g.restore();
+}
+
+let ivory: Surface | null = null;
+/** One tile of the ivory marble on a part (units, 4 m). */
+export const IVORY_TILE = 80;
+
+/**
+ * The President's ivory marble for walls, columns and ceilings (the Ballroom's, see world/hall):
+ * warm white stone with a faint cloud in it and soft grey veins, honed to a satin sheen, not a
+ * scratch on it. The tile wraps round without a seam (the veins run through it top to bottom).
+ */
+export function ivoryMarbleSurface(): Surface {
+  if (ivory) return ivory;
+  if (!drawable) return blankSurface();
+  const r = new Randomizer(2586);
+  const { color, orm, bump } = blank({ roughness: 0.22, metalness: 0 });
+  const g = color[1];
+  g.fillStyle = '#f4efe6';
+  g.fillRect(0, 0, SIZE, SIZE);
+  // the cloud: broad soft patches a shade warmer or cooler
+  for (let k = 0; k < 40; k++) {
+    g.fillStyle = r.nextFloat() < 0.5 ? 'rgba(232, 222, 204, 0.18)' : 'rgba(250, 248, 244, 0.2)';
+    g.beginPath();
+    g.ellipse(r.range(0, SIZE), r.range(0, SIZE), r.range(10, 40), r.range(6, 24), r.range(0, Math.PI), 0, Math.PI * 2);
+    g.fill();
+  }
+  veins(g, r, 0, 0, SIZE, 4, () => `rgba(140, 134, 128, ${r.range(0.12, 0.3)})`);
+  ivory = textures(color[0], orm[0], bump[0]);
+  return ivory;
 }
 
 /** How much of its color a neon tube's glass shows in its white-hot core (see signTexture). */

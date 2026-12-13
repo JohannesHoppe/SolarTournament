@@ -70,8 +70,8 @@ describe('the scenes in person', () => {
     // the President stands on his dais, above the clone's floor
     const { people, eye } = planOf('ballroom');
     expect(people[0].at.y).toBeGreaterThan(eye.y - 34);
-    // its gold-coated glass lets only a trace of the sun's direct light in; every other set takes the sun as it is
-    expect(planOf('ballroom').sun).toBeLessThan(0.1);
+    // the rotunda's walls and ceiling let none of the sun's direct light onto its floor; every other set takes the sun as it is
+    expect(planOf('ballroom').sun).toBe(0);
     for (const scene of ['office', 'galley', 'gullet'] as const) expect(planOf(scene).sun).toBeUndefined();
   });
 });

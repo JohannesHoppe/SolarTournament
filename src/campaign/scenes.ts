@@ -86,11 +86,13 @@ function filePlan(): ScenePlan {
 }
 
 /**
- * The share of the sun's direct light the Ballroom's dome lets through: its glass is coated with
- * gold as a helmet's visor is, a film that mirrors most of the light and lets a few percent pass,
- * so the low sun is no blinding glare on the polished floor and the hall is lit by its own lamps.
+ * The share of the sun's direct light that reaches the Ballroom's floor: none. The hall is a
+ * rotunda of marble walls under a coffered ceiling, inside the dome's gold-coated glass, and the
+ * low sun's light comes in by no window onto the floor (the sun's light shades every surface it
+ * faces, wall or no wall, so a share of it would shine on the floor through the walls); the hall
+ * is lit by its own chandeliers and torchères and the sky's light through its windows.
  */
-const DOME_SUN = 0.03;
+const DOME_SUN = 0;
 
 /** The Ballroom under its dome: the President on his dais, Quill at its foot, the clone on the carpet before it, looking up at him. */
 function ballroomPlan(): ScenePlan {
