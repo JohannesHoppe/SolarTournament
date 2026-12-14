@@ -1,7 +1,7 @@
 {
-  "updated": "2026-11-23",
+  "updated": "2026-12-14",
   "relays": [
-    "wss://cdn.satellite.earth",
+    "wss://bendernostur.duckdns.org:8443",
     "wss://nostr.christiansass.de",
     "wss://nostr.satoshisfrens.win",
     "wss://nostrcity-club.fly.dev",
@@ -10,8 +10,8 @@
     "wss://relay.ditto.pub",
     "wss://relay.flashapp.me",
     "wss://relay.nearhood.co.uk",
-    "wss://relay.nostr.com",
     "wss://relay.qstr.app",
+    "wss://testr.nymble.world",
     "wss://top.testrelay.top"
   ]
 }
