@@ -3,6 +3,7 @@ import { type Cast, castOf, clipKey } from '../music/lines';
 import { loadVoice } from '../music/voice';
 import { t } from '../i18n/i18n';
 import { tanh } from '../detmath';
+import { Spoken } from './spoken';
 
 /** A voice that failed to load is tried again after this long (ms), as the radio's. */
 const VOICE_RETRY_MS = 5000;
@@ -45,7 +46,7 @@ export class Speaker {
   /** The lines playing or waiting to play, by their source. */
   private readonly sources = new Map<AudioBufferSourceNode, string>();
   /** When each of the campaign's people's lines plays (the context's time, s), for whose mouth moves (see talking). */
-  private readonly spoken = new Map<AudioBufferSourceNode, { who: Cast; from: number; to: number }>();
+  private readonly spoken = new Spoken<AudioBufferSourceNode>();
   private busyUntil = 0;
   /** How urgent the line being said is (see say). */
   private saying: Urgency = 'chatter';
@@ -118,9 +119,7 @@ export class Speaker {
 
   /** Which of the campaign's people is saying a line right now, if one is (Nicole and the announcer are none of them). */
   talking(): Cast | null {
-    const now = this.context.currentTime;
-    for (const { who, from, to } of this.spoken.values()) if (now >= from && now < to) return who;
-    return null;
+    return this.spoken.at(this.context.currentTime);
   }
 
   /** Whether one of these lines is being said or waits to be said. */
@@ -176,10 +175,10 @@ export class Speaker {
       // a finished line leaves the list, so a long flight school does not pile them up
       source.onended = () => {
         this.sources.delete(source);
-        this.spoken.delete(source);
+        this.spoken.remove(source);
       };
       this.sources.set(source, line);
-      if (who) this.spoken.set(source, { who, from: position, to: position + clip[1] / rate });
+      if (who) this.spoken.add(source, who, position, position + clip[1] / rate);
       position += clip[1] / rate + 0.3;
     }
     if (said) {
