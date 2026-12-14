@@ -9,8 +9,8 @@ import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop
 import { cos, sin } from '../detmath';
 import { angleTo, randomDirection } from '../detthree';
 import { firstHull, LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
-import { bounceOff, impactDamage, ram, RAM_SAFE, SAFE_IMPACT } from '../ship/impact';
-import { shoveSpin } from '../ship/blow';
+import { ShipContacts, type ContactWorld } from '../game/contacts';
+import { NO_CABIN, NO_SPARKS } from '../game/ports';
 import { StrainHand } from '../ship/strainhand';
 import { ringRay } from '../world/gates';
 import { FlightSchool, type Attempt, type SchoolContext } from '../game/school';
@@ -29,7 +29,7 @@ import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
 import { ARENA_LIMIT } from '../world/arena';
 import { FIELD_RADIUS, raySphere, type AsteroidField, type RayHit } from '../world/asteroids';
 import { airStep, reachIn, SIGHT_DEPTH } from '../world/air';
-import { copyGround, glide, groundBlow, outside as outsideOn } from '../world/hover';
+import { copyGround, outside as outsideOn } from '../world/hover';
 import { IMMOVABLE, massOf, MASS, type Body } from '../world/bodies';
 import type { Claim } from '../world/mining';
 import { DETAIL } from '../world/rocks';
@@ -66,8 +66,6 @@ const SPARED_HULL = 30;
 const SHOWER_WEIGHT = 1.5;
 /** Rivals line up this far apart beside the start (see Game.spawnRacers). */
 const RIVAL_GAP = 1200;
-/** A bump slower than this only clunks (see Game.collideShips). */
-const SHOVE_SPEED = 100;
 /** The bots go easy on a Host who keeps dying (see Game.ease): up this much a death of the own clone to a killer, down this much a kill of the Host's, fading over EASE_FADE seconds. */
 const DEATH_EASE = 0.35;
 const KILL_EASE = 0.1;
@@ -132,13 +130,12 @@ const up = new THREE.Vector3(0, 1, 0);
 const gravity = new THREE.Vector3();
 const scratch = new THREE.Vector3();
 const scratch2 = new THREE.Vector3();
-const normal = new THREE.Vector3();
-const surface = new THREE.Vector3();
-const sweep = new THREE.Vector3();
-const apart = new THREE.Vector3();
 const facing = new THREE.Matrix4();
 const rayHit: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
 const sawHit: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
+/** A job's place has no wreckage the ships meet (see contactWorld), and nobody sees scrape marks. */
+const NO_WRECKS: ContactWorld['wrecks'] = { overlap: () => null, remove() {} };
+const NO_SCRAPES: ContactWorld['scrapes'] = { add() {} };
 
 /** A turn that looks from `eye` at `target`. */
 export const lookingAt = (eye: THREE.Vector3, target: THREE.Vector3, upward: THREE.Vector3 = up) => new THREE.Quaternion().setFromRotationMatrix(facing.lookAt(eye, target, upward));
@@ -194,6 +191,8 @@ export class JobWorld implements SchoolContext {
   /** Seconds the voice still speaks (see say). */
   private voice = 0;
   private readonly torpedoList: Torpedoes;
+  /** The ships against the place and each other, as the game runs them (see game/contacts). */
+  private readonly shipContacts: ShipContacts;
   /** Every hook out, by the ship that fired it: the own clone's and the bots' (see Game.tethers). */
   private readonly tethers = new Map<Ship, Tether>();
   private hookReadyAt = 0;
@@ -252,6 +251,8 @@ export class JobWorld implements SchoolContext {
     this.me = this.addShip('me', 'Host', 'magpie');
     this.me.outfit(hullOf(campaign));
     this.school = new FlightSchool(null, start, mission);
+    // nothing is shown, so no dice are thrown for the looks: Math.random is the pilots' hands', seeded per job
+    this.shipContacts = new ShipContacts(this.contactWorld(), NO_SPARKS, NO_CABIN, () => 1);
     this.enter(arenaById(this.school.arena ?? '') ?? DEFAULT_ARENA);
     this.respawn(this.me);
     this.autopilot = this.school.startsWithAutopilot;
@@ -299,9 +300,9 @@ export class JobWorld implements SchoolContext {
       if (bot && bot !== this.sparring?.bot && (bot.target || bot.siege) && ship.torpedoes > 0 && Math.random() < JOB_STEP * BOT_TORPEDO_RATE) this.fireTorpedo(ship);
       this.friction(ship);
       this.keepInArena(ship);
-      this.collide(ship);
+      this.shipContacts.collide(ship, JOB_STEP, now);
     }
-    this.collideShips();
+    this.shipContacts.collideShips(now);
     this.updateHooks();
     this.torpedoList.update(JOB_STEP, now, this.field, this.ships, (torpedo, hit) => this.detonate(torpedo, hit));
     this.decoyList.update(JOB_STEP, now, this.torpedoList.list);
@@ -502,64 +503,27 @@ export class JobWorld implements SchoolContext {
     if (!ship.alive) this.destroyed(ship, null, 'ministry');
   }
 
-  /** A ship against the well, rock (swept along its way), the drill's rings and hulls (see Game.collide). */
-  private collide(ship: Ship) {
-    const flight = ship.flight;
-    if (this.field.insideWell(flight.position, ship.radius)) {
-      ship.protectedUntil = Math.min(ship.protectedUntil, this.now);
-      if (ship.structural(Infinity, this.now) === 'destroyed') this.destroyed(ship, null, 'well');
-      return;
-    }
-    const moved = flight.position.distanceTo(ship.previous);
-    if (moved > ship.radius) {
-      sweep.subVectors(flight.position, ship.previous).divideScalar(moved);
-      const hit = this.field.raycast(ship.previous, sweep, moved, false, rayHit);
-      if (hit) flight.position.copy(ship.previous).addScaledVector(sweep, Math.max(0, hit.distance - 1));
-    }
-    const rock = this.field.overlap(flight.position, ship.radius);
-    if (rock && this.field.resolve(rock, flight.position, ship.radius, normal)) {
-      // a world's ground: the hull glides over it, and what the hover field left of its speed into it hurts as on rock (see Game.glideOver)
-      if (rock.ground) {
-        const into = groundBlow(glide(flight.velocity, normal, JOB_STEP), this.field.fall);
-        if (into >= SAFE_IMPACT && ship.structural(impactDamage(into), this.now) === 'destroyed') this.destroyed(ship, null, 'rock');
-        return;
-      }
-      this.field.surfaceVelocity(rock, scratch.copy(flight.position).addScaledVector(normal, -ship.radius), surface);
-      this.bounce(ship, surface, 'rock');
-    } else if (this.school.touchesRing(flight.position, ship.radius, normal)) this.bounce(ship, surface.set(0, 0, 0), 'gate');
-    else if (this.school.touchesHull(flight.position, ship.radius, normal)) this.bounce(ship, surface.set(0, 0, 0), 'hull');
-  }
-
-  /** A ship touched a surface moving at `moving` (`normal` outward): it bounces off, and an impact hurts (see Game.bounce). */
-  private bounce(ship: Ship, moving: THREE.Vector3, what: string) {
-    const approach = bounceOff(ship.flight.velocity, moving, normal);
-    if (approach < SAFE_IMPACT) return;
-    if (ship.structural(impactDamage(approach), this.now) === 'destroyed') this.destroyed(ship, null, what);
-  }
-
-  /** No hull passes through another: two ships in contact bounce apart, a shove spins them, a fast one rams (see Game.collideShips). */
-  private collideShips() {
-    const living = this.ships.filter((ship) => ship.alive);
-    living.forEach((a, i) => living.slice(i + 1).forEach((b) => this.contact(a, b)));
-  }
-
-  /** Two ships, `a` and `b`: pushed out of each other half each, bouncing as equal bodies, each rammed where the other struck it. */
-  private contact(a: Ship, b: Ship) {
-    if (!a.alive || !b.alive) return;
-    const overlap = a.radius + b.radius - apart.subVectors(b.flight.position, a.flight.position).length();
-    if (overlap <= 0) return;
-    if (apart.lengthSq() > 1e-12) apart.normalize();
-    else apart.set(0, 1, 0);
-    b.flight.position.addScaledVector(apart, overlap / 2);
-    a.flight.position.addScaledVector(apart, -overlap / 2);
-    const closing = ram(a.body, b.body, apart, true, true);
-    if (closing < SHOVE_SPEED) return;
-    // each struck from the other's side, its hull turned by where along it the blow lands (see ship/blow, Game.shoved)
-    shoveSpin(b.flight.toLocalDirection(apart, scratch), closing, b.flight.angularVelocity);
-    shoveSpin(a.flight.toLocalDirection(scratch2.copy(apart).negate(), scratch), closing, a.flight.angularVelocity);
-    if (closing < RAM_SAFE) return;
-    if (b.rammed(apart, closing, this.now).status === 'destroyed') this.destroyed(b, a, 'ram');
-    if (a.rammed(apart.negate(), closing, this.now).status === 'destroyed') this.destroyed(a, b, 'ram');
+  /**
+   * The job's place as the game's ship contacts see it (see game/contacts): its field, the
+   * drill's rings and moored hulls, its ships; no battleship, wreckage, race gates or other
+   * browser, and nobody watching (NO_SPARKS, NO_CABIN).
+   */
+  private contactWorld(): ContactWorld {
+    return {
+      field: this.field,
+      school: this.school,
+      wrecks: NO_WRECKS,
+      rings: [],
+      course: null,
+      fleet: null,
+      me: this.me,
+      ships: this.ships,
+      scrapes: NO_SCRAPES,
+      solids: { gateStruck: -1, touchesRing: (position, radius, normal) => this.school.touchesRing(position, radius, normal) },
+      online: null,
+      roundId: 0,
+      destroyed: (victim, killer, cause) => this.destroyed(victim, killer, cause ?? 'rock'),
+    };
   }
 
   /** A ship's laser fires along its nose: the first of rock, a hull or a drill's prop takes the beam (see Game.fireLaser; wreckage left out). */

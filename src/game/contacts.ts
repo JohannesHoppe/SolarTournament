@@ -12,7 +12,7 @@ import { blowSpin, blowState, KNOCKED, type Asteroid, type RayHit } from '../wor
 import { glide, groundBlow } from '../world/hover';
 import { onCore } from '../world/junk';
 import type { ScrapeMarks } from '../world/traces';
-import { WRECK_CRUMPLE } from '../world/wrecks';
+import { WRECK_CRUMPLE, type Wrecks } from '../world/wrecks';
 import { SHOVE_SPEED } from './deaths';
 import type { Fleet } from './fleet';
 import type { Cabin, Destroyed, Sparks } from './ports';
@@ -22,7 +22,8 @@ import type { RoundSolids, SolidsWorld } from './roundsolids';
  * Where a round's ships meet what they cannot pass through, read each time: the round replaces its
  * field's pieces, its battleship, school, course, rings and ship list, so nothing is kept.
  */
-export interface ContactWorld extends Pick<SolidsWorld, 'field' | 'school' | 'wrecks' | 'rings' | 'course'> {
+export interface ContactWorld extends Pick<SolidsWorld, 'field' | 'school' | 'rings' | 'course'> {
+  readonly wrecks: Pick<Wrecks, 'overlap' | 'remove'>;
   readonly fleet: Fleet | null;
   /** The own ship: its scrapes and glides are what the HUD and the hull's sound feel (see lastScrape). */
   readonly me: Ship | null;
@@ -92,6 +93,8 @@ export class ShipContacts {
     private readonly world: ContactWorld,
     private readonly sparks: Sparks,
     private readonly cabin: Cabin,
+    /** The dice of what is only shown (a glide's sparks): a world nobody watches passes its own, so the seeded dice of its pilots' hands go untouched. */
+    private readonly looks: () => number = Math.random,
   ) {}
 
   /** What the contacts keep of a ship goes with it. */
@@ -232,7 +235,7 @@ export class ShipContacts {
     }
     ship.syncTransform();
     const speed = ship.flight.velocity.length();
-    if (speed < GLIDE_SPARKS || Math.random() > dt * GLIDE_SPARK_RATE) return;
+    if (speed < GLIDE_SPARKS || this.looks() > dt * GLIDE_SPARK_RATE) return;
     this.sparks.sparks(scratch.copy(ship.flight.position).addScaledVector(normal, -ship.radius), SCRAPE_COLOR, 10 + speed * 0.01);
     if (ship.isLocal) this.cabin.play('explosion', { volume: Math.min(0.5, speed / 4000), rate: 2.2 });
   }
