@@ -14,6 +14,7 @@ Run in Blender: Blender -b --python rocketbox.py -- <who or moves> <avatars> <an
 import bpy, bmesh, glob, math, os, re, sys
 import numpy as np
 from mathutils import Quaternion, Vector
+from mathutils.kdtree import KDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bustfile
 
@@ -26,8 +27,8 @@ TEXTURE = 1024
 OLD_FACE = 'Male_Adult_03'
 # each person: the avatar; how much bigger it is printed (`grow`: Pim, a girl of fifteen, from a
 # child's avatar); its shape (`belly` and `chin` push out a stomach and a double chin by up to so
-# many meters, `broad` widens the torso and thickens the forearms by that share); the avatar's
-# parts it does not carry, by their material's name ending (`drop`); and its own colors over the
+# many meters, `broad` widens the torso and thickens the forearms by that share); its head shaved
+# at the sides to a strip on top (`shave`, see shave()); the avatar's parts it does not carry, by their material's name ending (`drop`); and its own colors over the
 # avatar's, by material (`dyes`, see dye())
 CAST = {
     'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.09, chin=0.018), dyes={'_body': [('pale', (0.84, 0.8, 0.66))], '_head': [('age', 0.6)]}),
@@ -37,9 +38,9 @@ CAST = {
     'spare': dict(avatar='Male_Adult_11'),
     'crisp': dict(avatar='Business_Male_05'),
     'president': dict(avatar='Business_Male_01', dyes={'_head': [('times', (1.12, 0.9, 0.72))]}),
-    'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), shape=dict(broad=0.08),
+    'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, depth=0.02),
                  dyes={'_body': [('hue', (40, 75), 0.35, (0.24, 0.15, 0.09), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24))],
-                       '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp')]}),
+                       '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.55)]}),
 }
 # the motions the people stand, listen and talk in, a woman's (f_) and a man's (m_), as Rocketbox
 # names them; which person takes which is the game's (src/view/stage.ts, MOTIONS)
@@ -141,6 +142,88 @@ def shape(form):
 
 if person.get('shape'):
     shape(person['shape'])
+
+
+def scalp_region(u, v):
+    """The scalp as the heads' shared map lays it out: above the atlas, the face up to over the brows and the forehead between the hair's two halves, the neck in front and the ears left out."""
+    face = ((np.abs(u - 0.5) < 0.2) & (v < 0.77)) | ((np.abs(u - 0.5) < 0.12) & (v < 0.845))
+    neck = (np.abs(u - 0.5) < 0.3) & (v < 0.5)
+    ears = (np.abs(np.abs(u - 0.5) - 0.25) < 0.05) & (v > 0.55) & (v < 0.72)
+    return (v >= 0.3) & ~face & ~neck & ~ears
+
+
+# the shaved sides of the head where its map holds them: the head's triangles, each corner its
+# (u, v), how far it lies on a shaved side (0 on the strip and on the face, 1 on a side) and how
+# far stubble grows there (none below the nape's hairline)
+SHAVED = []
+
+
+def shave(form):
+    """Shaves the head at the sides to a strip on top (Kesh): the avatar's hair is a shell over its skull, which is pulled in towards the skull by `depth` (m) outside the strip, `strip` m either side of the head's middle and higher than `low` m over the head's bone, eased in over 1.5 cm at the strip's edge and over 1.2 cm from the face, ears and neck so no step shows; SHAVED keeps where the sides lie on the map, for the stubble the dye lays there."""
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
+    mesh = body.data
+    # the hair's cards (a fringe swept over the brow, at the map's lower right) cut off with the rest
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    cards = bm.loops.layers.uv.active
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == slot
+                               and sum(l[cards].uv.x for l in f.loops) / len(f.loops) > 0.5 and sum(l[cards].uv.y for l in f.loops) / len(f.loops) < 0.3], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(mesh)
+    bm.free()
+    uv = mesh.uv_layers.active.data
+    to_world = body.matrix_world
+    to_local = to_world.inverted()
+    scalp, inner = {}, set()
+    for f in mesh.polygons:
+        if f.material_index != slot:
+            continue
+        for li in f.loop_indices:
+            u, v = uv[li].uv
+            vi = mesh.loops[li].vertex_index
+            scalp[vi] = scalp.get(vi, True) and bool(scalp_region(u, v))
+            if v < 0.3:
+                inner.add(vi)
+    # the skin around the scalp (the eyes and teeth inside the head left out)
+    skin = [vi for vi, s in scalp.items() if not s and vi not in inner]
+    rim = KDTree(len(skin))
+    for i, vi in enumerate(skin):
+        rim.insert(to_world @ mesh.vertices[vi].co, i)
+    rim.balance()
+    head = bone_at('Head')
+    points = {vi: to_world @ mesh.vertices[vi].co for vi, s in scalp.items() if s}
+    middle = (min(p.y for p in points.values()) + max(p.y for p in points.values())) / 2
+
+    def smooth(a, b, x):
+        t = min(1.0, max(0.0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+
+    side, shorn, stubble = {}, {}, {}
+    for vi in scalp:
+        if vi in inner:
+            continue
+        p = to_world @ mesh.vertices[vi].co
+        # the strip runs from the brow over the crown and ends above the back of the head
+        behind = smooth(-0.01, 0.03, p.y - middle)
+        side[vi] = max(smooth(form['strip'], form['strip'] + 0.015, abs(p.x - head.x)), behind * (1 - smooth(head.z + form['low'], head.z + form['low'] + 0.04, p.z)))
+        # the stubble on the sides down to the nape's hairline, and on the hair at the temples
+        # the map paints beside the face (off the scalp, never on the forehead)
+        temple = 1 if vi in points else smooth(0.055, 0.065, abs(p.x - head.x))
+        shorn[vi] = side[vi] * temple
+        stubble[vi] = shorn[vi] * smooth(head.z + 0.02, head.z + 0.05, p.z)
+        out = Vector((p.x - head.x, p.y - middle, 0))
+        if vi in points and out.length > 1e-6:
+            pull = form['depth'] * side[vi] * smooth(0, 0.012, rim.find(p)[2])
+            mesh.vertices[vi].co = to_local @ (p - out.normalized() * pull)
+    for f in mesh.polygons:
+        if f.material_index != slot:
+            continue
+        corners = [(*uv[li].uv, shorn.get(mesh.loops[li].vertex_index, 0.0), stubble.get(mesh.loops[li].vertex_index, 0.0)) for li in f.loop_indices]
+        SHAVED.extend((corners[0], corners[i], corners[i + 1]) for i in range(1, len(corners) - 1))
+
+
+if person.get('shave'):
+    shave(person['shave'])
 
 # stand on the floor, centred over the feet (the rest mesh, the rig moved)
 bpy.context.view_layer.update()
@@ -354,8 +437,8 @@ def head_regions(shape_):
     return u, v, atlas
 
 
-def hair_mask(rgb):
-    """The hair a head's map paints, told from the skin by its color: off the cheek's color, or yellower than it (fair hair is near a skin's light), and never on the face's middle below the brows; and the hair cards at the map's lower right."""
+def hair_mask(rgb, temples=False):
+    """The hair a head's map paints, told from the skin by its color: off the cheek's color, or yellower than it (fair hair is near a skin's light), and never on the face's middle below the brows (with `temples`, only its middle between the eyes' outer corners, so the hair at the temples counts); and the hair cards at the map's lower right."""
     u, v, atlas = head_regions(rgb.shape[:2])
     cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
     skin = np.median(rgb[cheek], axis=0)
@@ -364,14 +447,14 @@ def hair_mask(rgb):
     off = np.linalg.norm(rgb - skin, axis=-1)
     fair = (h - skin_hue > 9) & (h < 70) & (s > 0.2)
     # the face up to over the brows, and the neck below the ears in front, are skin
-    face = (np.abs(u - 0.5) < 0.2) & (v < 0.77)
+    face = (np.abs(u - 0.5) < (0.12 if temples else 0.2)) & (v < (0.9 if temples else 0.77))
     neck = (np.abs(u - 0.5) < 0.3) & (v < 0.5)
     cards = atlas & (u > 0.5) & (rgb.max(axis=-1) > 0.05)
     return (((off > 0.16) | fair) & ~atlas & ~face & ~neck & (rgb.max(axis=-1) > 0.05)) | cards
 
 
-def dye(img, how, head):
-    """Lays one of the person's colors over a texture: `times` multiplies each channel (the President's sprayed-on tan); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue and over a saturation (Kesh's vest a leather apron, her coverall a worn grey; Pim's shirt a work shirt), each keeping its light and dark; `grey` greys the hair by a share, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share."""
+def dye(img, how, head, before):
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on tan); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue and over a saturation (Kesh's vest a leather apron, her coverall a worn grey; Pim's shirt a work shirt), each keeping its light and dark; `grey` greys the hair by a share, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the scalp's skin and stubble, the dark color's and grey, at a density, where the avatar's hair covered the shaved sides (see shave)."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -397,21 +480,20 @@ def dye(img, how, head):
             # fair hair a head's map paints over its whole scalp, too near the skin's color to
             # be told from it: the scalp as the heads' shared map lays it out, ears left out
             u, v, atlas = head_regions(rgb.shape[:2])
-            ears = (np.abs(np.abs(u - 0.5) - 0.25) < 0.05) & (v > 0.55) & (v < 0.72)
-            mask |= ~atlas & ~((np.abs(u - 0.5) < 0.2) & (v < 0.77)) & ~((np.abs(u - 0.5) < 0.3) & (v < 0.5)) & ~ears & (rgb.max(axis=-1) > 0.05)
-            # and a fringe of it over the forehead, above the brows
-            h, s, _ = hsv(rgb)
-            cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
-            mask |= ~atlas & (v > 0.72) & (h - np.median(h[cheek]) > 6) & (s > 0.15)
+            mask |= scalp_region(u, v) & (rgb.max(axis=-1) > 0.05)
+            # never on the forehead below the hairline, which a fringe's shadow yellows
+            mask &= ~((np.abs(u - 0.5) < 0.12) & (v < 0.845))
         light = rgb.mean(axis=-1)
-        # the strands as the map draws them, their light against the hair's own mean
-        strand = np.clip((light - light[mask].mean()) / max(float(light[mask].std()), 1e-3), -2.5, 2.5)
+        # the strands as the map draws them, their light against the hair's own mean (for salt
+        # and pepper against the light around them, so a shadow painted into the hair stays grey)
+        mean = blur(light, max(2, rgb.shape[1] // 40)) if len(how) > 2 and how[2] else light[mask].mean()
+        strand = np.clip((light - mean) / max(float(light[mask].std()), 1e-3), -2.5, 2.5)
         # grey hair: silver strands, lighter and darker as they were
         white = np.clip(0.55 + 0.15 * strand, 0.15, 0.9)[..., None] * np.array([1.0, 0.99, 0.97], dtype=np.float32)
         if len(how) > 2 and how[2]:
             # salt and pepper: the dark color, its lighter strands grey, blended strand by strand
             pepper = np.array(how[2], dtype=np.float32) * np.clip(1 + 0.35 * strand, 0.4, 2)[..., None]
-            salt = np.clip(0.5 + 0.5 * strand, 0, 1)[..., None]
+            salt = np.clip(0.6 + 0.4 * strand, 0, 1)[..., None]
             white = pepper * (1 - salt) + white * salt
         # the hair's edge eased into the skin over a few pixels
         share = np.clip(blur(mask.astype(np.float32), 2) * 1.6 - 0.3, 0, 1)[..., None] * how[1]
@@ -432,9 +514,66 @@ def dye(img, how, head):
         grey = rgb.mean(axis=-1, keepdims=True)
         aged = (rgb * (1 - 0.2 * how[1]) + grey * 0.2 * how[1]) * detail[..., None] ** (2.4 * how[1])
         rgb[skin] = aged[skin]
+    elif kind == 'shave':
+        # the shaved sides: the scalp's skin, paler than the face's, and the stubble on it down
+        # to the nape's hairline, hair by hair the dark color or grey; bare skin below it
+        global SHAVED_SHARE
+        u, v, atlas = head_regions(rgb.shape[:2])
+        SHAVED_SHARE, grows = shaved(rgb.shape[:2], hair_mask(before, temples=True) | scalp_region(u, v))
+        side, grows = SHAVED_SHARE[..., None], grows[..., None]
+        cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
+        skin = np.median(rgb[cheek], axis=0)
+        scalp = skin * 0.6 + 0.4 * skin.mean()
+        rng = np.random.default_rng(7)
+        hairs = (rng.random(rgb.shape[:2]) < how[2])[..., None]
+        salt = rng.random(rgb.shape[:2])[..., None]
+        stubble = np.array(how[1], dtype=np.float32) * (1 - salt) + 0.6 * salt
+        bare = scalp * (0.9 + 0.1 * rng.random(rgb.shape[:2]))[..., None]
+        # the stubble's shadow over the side, the hairs on it
+        shorn = bare * (1 - 0.2 * grows) + stubble.mean() * 0.2 * grows
+        shorn = np.where(hairs, shorn * (1 - 0.75 * grows) + stubble * 0.75 * grows, shorn)
+        rgb[...] = rgb * (1 - side) + shorn * side
+        # the map's black between its parts filled from their edges a few pixels out, so the
+        # hairline the hair no longer hides draws no black seam
+        empty = rgb.max(axis=-1) < 0.02
+        r = max(2, rgb.shape[1] // 256)
+        weight = blur((~empty).astype(np.float32), r)
+        near = empty & (weight > 0.05)
+        for c in range(3):
+            rgb[..., c][near] = (blur(rgb[..., c] * ~empty, r) / np.maximum(weight, 1e-3))[near]
     np.minimum(rgb, 1.0, out=rgb)
     img.pixels.foreach_set(px.reshape(-1))
     img.update()
+
+
+def shaved(size, hair):
+    """How far each pixel of a head's map of `size` (rows, columns) lies on a shaved side and how far stubble grows there (see shave): SHAVED's triangles drawn into it (where the map lays two parts of the head over each other, the lesser share: the forehead's skin before the back's stubble), a clipper's sharp edge at the strip, only where the avatar's `hair` (a mask of the map) grew, its gaps closed; two arrays."""
+    h, w = size
+    share = np.full((2, h, w), np.inf, dtype=np.float32)
+    for tri in SHAVED:
+        t = np.array(tri, dtype=np.float32)
+        x, y = t[:, 0] * w - 0.5, t[:, 1] * h - 0.5
+        x0, x1 = max(0, int(np.floor(x.min()))), min(w - 1, int(np.ceil(x.max())))
+        y0, y1 = max(0, int(np.floor(y.min()))), min(h - 1, int(np.ceil(y.max())))
+        area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
+        if x1 < x0 or y1 < y0 or abs(area) < 1e-9:
+            continue
+        gy, gx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+        a = ((x[1] - gx) * (y[2] - gy) - (x[2] - gx) * (y[1] - gy)) / area
+        b = ((x[2] - gx) * (y[0] - gy) - (x[0] - gx) * (y[2] - gy)) / area
+        c = 1 - a - b
+        inside = (a > -1e-3) & (b > -1e-3) & (c > -1e-3)
+        for k in (0, 1):
+            at = share[k, gy[inside], gx[inside]]
+            share[k, gy[inside], gx[inside]] = np.minimum(at, (a * t[0, 2 + k] + b * t[1, 2 + k] + c * t[2, 2 + k])[inside])
+    share[np.isinf(share)] = 0
+    r = max(2, w // 128)
+    grown = np.clip(blur(hair.astype(np.float32), r) * 3 - 0.6, 0, 1)
+    return [blur(np.clip((s - 0.15) / 0.35, 0, 1) * grown, 1) for s in share]
+
+
+# the shaved sides' share of each pixel of the head's color map (see shaved), for its normal map
+SHAVED_SHARE = None
 
 
 def texture_of(avatar, end, kind):
@@ -456,8 +595,9 @@ for slot in body.material_slots:
     cut = end == '_opacity'
     if color_path:
         img = image(color_path, TEXTURE // 2 if cut else TEXTURE, True)
+        before = pixels(img)[..., :3].copy()
         for how in person.get('dyes', {}).get(end, []):
-            dye(img, how, end == '_head')
+            dye(img, how, end == '_head', before)
         save(img, f'{WHO}{end}', 'PNG' if cut else 'JPEG')
         tex = nodes.new('ShaderNodeTexImage')
         tex.image = img
@@ -471,6 +611,15 @@ for slot in body.material_slots:
     normal_path = texture(stem, 'normal')
     if normal_path and not cut:
         img = image(normal_path, TEXTURE // 2, False)
+        if end == '_head' and SHAVED_SHARE is not None:
+            # the shaved sides smooth, without the hair's strands in their relief
+            px = pixels(img)
+            rows = np.linspace(0, SHAVED_SHARE.shape[0] - 1, px.shape[0]).astype(int)
+            cols = np.linspace(0, SHAVED_SHARE.shape[1] - 1, px.shape[1]).astype(int)
+            side = SHAVED_SHARE[np.ix_(rows, cols)][..., None]
+            px[..., :3] = px[..., :3] * (1 - side) + np.array([0.5, 0.5, 1.0], dtype=np.float32) * side
+            img.pixels.foreach_set(px.reshape(-1))
+            img.update()
         save(img, f'{WHO}{end}_normal', 'JPEG')
         tex = nodes.new('ShaderNodeTexImage')
         tex.image = img
