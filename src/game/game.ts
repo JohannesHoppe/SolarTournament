@@ -57,7 +57,7 @@ import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaig
 import { CAMPAIGN_KEY, CHIPS, HUNT_PLACES, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { chipId, Hunt, type Find } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
-import { ARMOR_DAMAGE, detectable, firstHull, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, PLATE_POINTS, PLATES, RADIATE, Ship, SUN_ABSORB, type ShipState, type Zone } from '../ship/ship';
+import { ARMOR_DAMAGE, detectable, firstHull, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, PLATE_POINTS, PLATES, RADIATE, Ship, SUN_ABSORB, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
 import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
 import { ownerOf, Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -156,6 +156,7 @@ import { recorder, shipState, type FlightMode, type InputFrame } from '../record
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
+import { COMET_DEATHS, FLEET_DEATHS, HIT_WORDS, KILL_POINTS, KNOCKOUT_SECONDS, KNOCKOUTS, NOVA_KILL_CREDIT, RACE_KILL_POINTS, SHOVE_SPEED, WELL_DEATHS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 
@@ -268,8 +269,6 @@ const SCHOOL_LINE_MOVE = 200;
 const PLUME_MARGIN = 2000;
 /** What each event of Capture the Flag is worth to the ship that did it. */
 const FLAG_POINTS: Record<FlagEvent['kind'], number> = { grab: GRAB_POINTS, return: RETURN_POINTS, capture: CAPTURE_POINTS, drop: 0 };
-/** A kill in a race is worth less than in a deathmatch: the gates and the finish decide. */
-const RACE_KILL_POINTS = 200;
 /** Points for shooting down a torpedo, and how often a bot with a lock fires one (per second). */
 const TORPEDO_DOWN_POINTS = 50;
 const BOT_TORPEDO_RATE = 0.08;
@@ -344,8 +343,6 @@ const TORPEDO_MARKS: readonly (readonly [number, string])[] = [
 const TORPEDO_MARK_SECONDS = 2.2;
 /** Nicole's tips: while one is said, she does not cut it off with the call of a torpedo. */
 const TIP_LINES: ReadonlySet<string> = new Set(Object.values(TIPS));
-/** How a ship that touches an arena's massive body dies, for the sponsor break. */
-const WELL_DEATHS: Partial<Record<ArenaId, string>> = { giant: msg('Crushed in the depths'), hole: msg('Crossed the event horizon') };
 
 /** An arena on the solo menu and the game master's plate: its name and what it is like; a race world stands first and carries its mark (see RACE_WORLDS). */
 function arenaButton(arena: ArenaProfile): HTMLButtonElement {
@@ -389,14 +386,6 @@ const IDLE_GLITCH_MIN = 5;
 const IDLE_GLITCH_RANGE = 9;
 /** A probe another browser's ship took may lie this far beyond its reach here (units, 500 m, and half a second of the ship's flight): the taker is seen a moment late. */
 const PROBE_LAG = 10000;
-/** Points for destroying a ship: a kill is worth more than any rock. */
-const KILL_POINTS = 500;
-/**
- * A ship destroyed by a nova core counts as this many kills (and their points) for the holder,
- * because it is funny; the victim loses one kill and its points for it, so everyone has a
- * reason to get out of the blast radius fast.
- */
-const NOVA_KILL_CREDIT = 2;
 /** Each death of the Host by an enemy raises the bots' ease (see Bot.ease) by this much in a solo round; a kill by the Host lowers it by KILL_EASE. */
 /** A touch the clone feels in a scene in person (see SchoolContext.feel): how hard the link jolts (glitch strength) and for how long (s). */
 const FEEL_GLITCH = 0.3;
@@ -407,15 +396,6 @@ const INDOORS_SKY = 0.12;
 const AGONY_GLITCH = 0.85;
 const DEATH_EASE = 0.35;
 const KILL_EASE = 0.1;
-/**
- * A ship struck by another at this closing speed or more (units/s, 5 m/s) is shoved: a crash of
- * its within KNOCKOUT_SECONDS (s) is a knockout, the shover's kill. Three seconds carry a ship
- * shoved at 40 m/s some 120 m: into the rock beside the line, the housing of a gate, the hull.
- */
-const SHOVE_SPEED = 100;
-const KNOCKOUT_SECONDS = 3;
-/** The crashes a shove can end in: what a ship flies into, not what shoots it. */
-const KNOCKOUTS: ReadonlySet<DeathCause> = new Set<DeathCause>(['rock', 'wreck', 'ministry', 'well', 'air', 'sun', 'flare', 'comet']);
 /**
  * The longest step the round runs in (s): a longer frame is split into steps this short, so a
  * laser's cadence and a collision's sweep come out the same at 20 frames a
@@ -599,14 +579,6 @@ const BOOST_FOV = 9;
 const BOOST_FADE = 2.5;
 /** Hosts who ask for less motion get no camera shake. */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-/** What a landed hit says where it struck, by the zone it broke. */
-const HIT_WORDS: Record<Zone, string> = { reactor: msg('REACTOR'), drive: msg('DRIVE'), thrusters: msg('ARMOR'), armor: msg('ARMOR') };
-const ZONE_MESSAGES: Record<Zone, string> = {
-  reactor: msg('Reactor breach'),
-  drive: msg('Main drive damaged'),
-  thrusters: msg('Thrusters damaged'),
-  armor: msg('Armor hit'),
-};
 const BEST_SCORE_KEY = 'solartournament.best';
 /** What the Host owns: Solar Coins, the upgrades of its ships, the ship it flies (see game/hangar). */
 const HANGAR_KEY = 'solartournament.hangar';
@@ -650,29 +622,11 @@ const SOLO_NOTES: Record<RoundMode, string> = {
 const loadSolo = () => soloFrom(storageGet(SOLO_KEY));
 
 type State = 'menu' | 'playing' | 'paused' | 'results';
-/**
- * What killed a ship without a killer, where this browser saw it happen: a rock, wreckage, deep
- * space, the arena's massive body; or, with a killer, its nova core, its plume, its ram, or a
- * crash right after its shove (a knockout).
- */
 /** The link's static at its strongest (a share of a full glitch), and how long each frame's lingers (s): a flicker that follows the strength from frame to frame. */
 const STATIC_GLITCH = 0.7;
 const STATIC_SECONDS = 0.12;
 /** A hull worn down to this (of 100) by a raider who spares clones takes no more from him: he never finishes a clone (The Quiet Man). */
 const SPARED_HULL = 30;
-/** `ministry`: the Ministry's charge in every hull of the Games, gone off for a ship that stayed outside the arena (see Game.keepInArena). */
-type DeathCause = 'rock' | 'wreck' | 'ministry' | 'well' | 'air' | 'sun' | 'flare' | 'battery' | 'exhaust' | 'blast' | 'nova' | 'self' | 'plume' | 'shower' | 'comet' | 'ram' | 'knockout' | 'burnout' | null;
-/** How the President's battleship killed a ship, for the sponsor break. */
-const FLEET_DEATHS: Partial<Record<NonNullable<DeathCause>, string>> = {
-  battery: msg("Shot down by the President's battleship"),
-  exhaust: msg("Burned up in the battleship's drive plume"),
-  blast: msg('Taken along by the battleship'),
-};
-/** How a comet killed a ship: its head or its shower. */
-const COMET_DEATHS: Partial<Record<NonNullable<DeathCause>, string>> = {
-  comet: msg('Run down by a comet'),
-  shower: msg("Riddled by a comet's shower"),
-};
 /**
  * A comet's shower (see comet.ts) strikes a ship like a laser, armor or drive by where it comes
  * from, unless rock within SHOWER_COVER (units, 300 m) upstream of the ship stands in its way:
