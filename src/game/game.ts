@@ -94,7 +94,7 @@ import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_BREAK, torpedoDamage, TORPEDO_SIGHT, TORPEDO_GONE_SLACK, TORPEDO_LAUNCH, TORPEDO_LIFETIME, TORPEDO_ARMING, TORPEDO_RADIUS, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { contents, fieldSolid, obstacleSolid, Probes, packItems, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState, type Solid } from './items';
+import { contents, Probes, packItems, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
@@ -107,17 +107,17 @@ import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
 import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, takesStart, TRACK_RESPAWN_SECONDS, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, TORPEDO_HITS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
-import { ringRay, ringReach, touchRing } from '../world/gates';
+import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
 import { IMMOVABLE, MASS, massOf, share, type Body } from '../world/bodies';
 import { onCore } from '../world/junk';
-import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, headVelocity, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
+import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { CometView } from './cometview';
 import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
 import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, flareFront, flarePocket, isOut, standing } from './survival';
 import { FlareView } from '../world/flare';
-import { BEAM_STOPS, PROBE_BOUNCES, pushesOf, SLOT_BOUNCES, rayOf, SHOWER_BURSTS, solidTable, TORPEDO_FUSE, touchOf, WRECK_GRINDS } from './solids';
+import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -780,8 +780,6 @@ const cometCourse = new THREE.Vector3();
 const showerOffset = new THREE.Vector3();
 const showerWay = new THREE.Vector3();
 const showerRay: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
-/** No sponsor cores, outside Capture the Flag (see Game.solids). */
-const NO_BALLS: readonly { position: THREE.Vector3; velocity: THREE.Vector3 }[] = [];
 /** Where the lead's battleship pushed a piece it rammed (see remoteRam). */
 const rammedTo = new THREE.Vector3();
 /** A ship striking a piece of junk (see meetJunk): where it stands out of it, the point struck (in the world and in the piece's frame), the piece's velocity there before, the closing velocity, the piece as a body, its center's velocity after, the arm of the blow and the spin it leaves. */
@@ -1503,8 +1501,6 @@ export class Game implements OnlineGame {
   private recording: InputFrame | null = null;
   /** The rings of the round (see Bot.rings). */
   private rings: Ring[] = [];
-  /** The race's gate a ship touched last (see touchesRing), -1 for none: where a gate crash happened, for the log. */
-  private gateStruck = -1;
   /** The impact warning is on (the flight school watches it). */
   private impactAhead = false;
   /** The flight school's sparring bot, and whether it may fire. */
@@ -5275,12 +5271,12 @@ export class Game implements OnlineGame {
     this.selfDestructOwn(now);
     this.mineOwn(now, dt);
     this.updateHooks(dt);
-    this.wrecks.update(dt, now, this.field, this.grinds);
+    this.wrecks.update(dt, now, this.field, this.solids.grinds);
     this.scrapes.update(now);
     this.killcam.record(now, this.ships);
     this.replayEffects.update(dt);
     this.decoys.update(dt, now, this.torpedoes.list);
-    this.torpedoes.update(dt, now, this.field, this.ships, (torpedo, hit) => this.detonate(torpedo, hit), this.touchesSolid);
+    this.torpedoes.update(dt, now, this.field, this.ships, (torpedo, hit) => this.detonate(torpedo, hit), this.solids.touchesSolid);
     this.items(dt, now);
     this.closeCall(now);
     this.pilot(dt, now);
@@ -7554,7 +7550,7 @@ export class Game implements OnlineGame {
       if (hull) velocity.copy(this.fleet!.velocity);
       return hull?.distance ?? null;
     },
-    standingStop((origin, direction, reach) => this.solidRay(origin, direction, reach)),
+    standingStop((origin, direction, reach) => this.solids.ray(origin, direction, reach)),
   ];
   private readonly markAhead = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
 
@@ -8185,10 +8181,10 @@ export class Game implements OnlineGame {
     // the flight school shows only the probes its drills put out
     const seed = this.online ? textSeed(this.online.session.room) : this.soloSeed;
     if (!this.school && this.roundId >= 0) this.probes.schedule(seed, this.roundId, this.roundSeconds(), now, this.field, this.course?.points, this.venue.probeAt, this.course?.track);
-    const shared = (this.slotSolids ??= [fieldSolid(this.field), obstacleSolid(this.field), ...pushesOf(this.solids, SLOT_BOUNCES)]);
+    const shared = this.solids.slotSolids();
     // a probe a ship is about to fly through matches its velocity, so the ship docks it without a blow
     this.probes.dock(this.ships, dt);
-    this.probes.update(dt, now, this.field, (this.probeSolids ??= [...shared, ...pushesOf(this.solids, PROBE_BOUNCES.filter((kind) => !SLOT_BOUNCES.includes(kind)))]), shared);
+    this.probes.update(dt, now, this.field, this.solids.probeSolids(), shared);
     for (const ship of this.ships) {
       if (ship.owner !== null || !ship.alive || ship === this.drone || (this.spectating && ship === this.me)) continue;
       const probe = this.probes.touching(ship.flight.position, ship.radius);
@@ -8796,7 +8792,7 @@ export class Game implements OnlineGame {
   /**
    * Hitscan laser along the nose. The beam ends at the first thing in its path: a ship (of
    * either side), a torpedo, the battleship, a wreck or an asteroid, which takes one hit, or
-   * whatever else is solid (see solidRay); each is looked for only before the nearest found so far.
+   * whatever else is solid (see RoundSolids.ray); each is looked for only before the nearest found so far.
    */
   /** Whether a ship is a raider who spares clones (see jumpers, The Quiet Man). */
   private sparesClones(ship: Ship): boolean {
@@ -8859,7 +8855,7 @@ export class Game implements OnlineGame {
       beamLength = fleetHit.distance;
     }
     // and so does whatever else is solid: a ring's housing, a core, a probe, the comet's head
-    let blocked = this.solidRay(origin, direction, beamLength);
+    let blocked = this.solids.ray(origin, direction, beamLength);
     if (blocked !== null) {
       asteroidHit = wreckHit = struck = fleetHit = null;
       beamLength = blocked;
@@ -9189,9 +9185,9 @@ export class Game implements OnlineGame {
   /** Where a ship struck the gate it touched last, for the log: the gate, how far off its axis and its plane (m), and the angle of its flight to the axis (°). */
   private gateNote(ship: Ship): string {
     const course = this.course;
-    if (!course || this.gateStruck < 0) return '';
+    if (!course || this.solids.gateStruck < 0) return '';
     // a ring of the course on any way (see Course.allRings)
-    const i = this.gateStruck;
+    const i = this.solids.gateStruck;
     const ring = this.rings[i];
     const offset = scratch.subVectors(ship.flight.position, ring.center);
     const along = offset.dot(ring.facing);
@@ -9245,7 +9241,7 @@ export class Game implements OnlineGame {
       this.field.surfaceVelocity(asteroid, scratch.copy(flight.position).addScaledVector(normal, -ship.radius), surface);
       this.bounce(ship, surface, now, 'rock');
     } else if (this.fleet?.resolve(flight.position, ship.radius, this.field.clock, normal)) this.bounce(ship, this.fleet.velocity, now, 'hull');
-    else if (this.touchesRing(flight.position, ship.radius)) this.bounce(ship, STILL, now, 'gate');
+    else if (this.solids.touchesRing(flight.position, ship.radius, normal)) this.bounce(ship, STILL, now, 'gate');
     // a hull a drill moored (Patience in the campaign): a hull as the battleship's is
     else if (this.school?.touchesHull(flight.position, ship.radius, normal)) this.bounce(ship, STILL, now, 'hull');
   }
@@ -9320,96 +9316,41 @@ export class Game implements OnlineGame {
     if (status === 'destroyed') this.shipDestroyed(ship, null, 'rock', 'junk', closing);
   }
 
-  /** The solids besides the field and the battleship (see game/solids): every use below is taken from this one table. */
-  private readonly solids = solidTable({
-    rings: {
-      touch: (position, radius, out) => {
-        if (!this.touchesRing(position, radius)) return false;
-        out.copy(normal);
-        return true;
+  /** The round's solids besides the field and the battleship (see game/roundsolids), read where the round keeps them now. */
+  private readonly solids = new RoundSolids(this.solidsWorld());
+
+  /** Where the round's solids are, for RoundSolids: read through getters, since the round replaces them (built once). */
+  private solidsWorld(): SolidsWorld {
+    const game = this;
+    return {
+      get rings() {
+        return game.rings;
       },
-      ray: (origin, direction, max) => this.ringsRay(origin, direction, max),
-    },
-    cores: () => this.flags?.cores ?? NO_BALLS,
-    hulls: {
-      touch: (position, radius, out) => !!this.school?.touchesHull(position, radius, out),
-      ray: (origin, direction, max) => this.school?.hullRay(origin, direction, max) ?? null,
-    },
-    wreck: (position, radius) => this.wrecks.overlap(position, radius),
-    probes: () => this.probes.list,
-    torpedoes: () => this.torpedoes.list,
-    head: (out, velocity) => this.headNow(out, velocity),
-  });
-
-  /** What a probe bounces off: the field, the battleship, and the solids of PROBE_BOUNCES (see game/items, bounce). */
-  private probeSolids: readonly Solid[] | null = null;
-  /** What a probe's slot bounces off: the field, the rings and the battleship, which every browser has (nearly) alike (see Probes.update). */
-  private slotSolids: readonly Solid[] | null = null;
-
-  /** How far along a beam (within `max`) the first of the solids of BEAM_STOPS lies; null when none does (see fireLaser). */
-  private readonly solidRay = rayOf(this.solids, BEAM_STOPS);
-
-  /**
-   * How far along a beam from `origin` along `direction` (within `max`) the first ring's housing
-   * lies (its band, housings and struts, felt for along the beam in steps (see world/gates, ringRay) where it
-   * passes the ring): the race's gates, the bases, the flight school's rings still standing.
-   */
-  private ringsRay(origin: THREE.Vector3, direction: THREE.Vector3, max: number): number | null {
-    let best = max;
-    let found = false;
-    const take = (distance: number | null) => {
-      if (distance !== null && distance < best) {
-        best = distance;
-        found = true;
-      }
+      get school() {
+        return game.school;
+      },
+      get flags() {
+        return game.flags;
+      },
+      get wrecks() {
+        return game.wrecks;
+      },
+      get probes() {
+        return game.probes;
+      },
+      get torpedoes() {
+        return game.torpedoes;
+      },
+      get shower() {
+        return game.shower;
+      },
+      get field() {
+        return game.field;
+      },
+      get course() {
+        return game.course;
+      },
     };
-    for (const ring of this.rings) take(ringRay(ring.center, ring.facing, ring.radius, origin, direction, best));
-    this.school?.eachRing((center, facing, radius) => take(ringRay(center, facing, radius, origin, direction, best)));
-    return found ? best : null;
-  }
-
-  /**
-   * Where the comet's head is now (into `out`) while it flies whole, or null: solid as long as it
-   * lasts; its velocity into `velocity` when given (see headVelocity).
-   */
-  private headNow(out: THREE.Vector3, velocity?: THREE.Vector3): THREE.Vector3 | null {
-    const comet = this.shower?.comet;
-    const clock = this.field.clock;
-    if (!comet || clock >= headEnd(comet)) return null;
-    if (velocity) headVelocity(comet, clock, velocity);
-    return headAt(comet, clock, out);
-  }
-
-  /** Whether a sphere touches one of the solids of WRECK_GRINDS: what wreckage grinds to dust on besides rock and hull. */
-  private readonly grinds: (position: THREE.Vector3, radius: number) => boolean = touchOf(this.solids, WRECK_GRINDS);
-
-  private readonly fuse = touchOf(this.solids, TORPEDO_FUSE);
-
-  /**
-   * Whether a sphere touches one of the solids of TORPEDO_FUSE (a torpedo in flight only of
-   * another shooter than `skip`'s, whose salvo flies together): what sets off a torpedo where it
-   * flies, besides rock and hull.
-   */
-  private readonly touchesSolid = (position: THREE.Vector3, radius: number, skip: Torpedo | null = null): boolean => this.fuse(position, radius, undefined, skip?.shooter);
-
-  /** Whether a piece of the shower touches one of the solids of SHOWER_BURSTS, and where it bursts (into `at`). */
-  private readonly showerBursts = touchOf(this.solids, SHOWER_BURSTS);
-
-  /**
-   * Whether a ship touches the housings of a ring (see touchRing): a race's gates, the bases of
-   * Capture the Flag (both in `rings`), the flight school's rings still standing. Flying through
-   * is the point; flying into the coil is a crash. Moves the ship out and sets `normal` when it
-   * does, and `gateStruck` to the race's gate.
-   */
-  private touchesRing(position: THREE.Vector3, radius: number): boolean {
-    this.gateStruck = -1;
-    for (let i = 0; i < this.rings.length; i++) {
-      const ring = this.rings[i];
-      if (!touchRing(ring.center, ring.facing, ring.radius, position, radius, normal)) continue;
-      if (this.course) this.gateStruck = i;
-      return true;
-    }
-    return !!this.school?.touchesRing(position, radius, normal);
   }
 
   /**
@@ -9902,7 +9843,7 @@ export class Game implements OnlineGame {
       }
       break;
     }
-    return this.showerBursts(to, PIECE_RADIUS, at, undefined, this.showerNear);
+    return this.solids.showerBursts(to, PIECE_RADIUS, at, undefined, this.showerNear);
   };
 
   /**

@@ -374,7 +374,7 @@ export class JobWorld implements SchoolContext {
   private readonly markStops: readonly LineStop[] = [standingStop((origin, direction, reach) => this.solidAlong(origin, direction, reach))];
   private readonly markAhead = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
 
-  /** How far along a beam (within `max`) a drill's hull or a ring's housing stops it, or null (see Game.solidRay, ringsRay). */
+  /** How far along a beam (within `max`) a drill's hull or a ring's housing stops it, or null (see RoundSolids.ray, ringsRay). */
   private solidAlong(origin: THREE.Vector3, direction: THREE.Vector3, max: number): number | null {
     let best = this.school.hullRay(origin, direction, max);
     this.school.eachRing((center, facing, radius) => {
@@ -584,7 +584,7 @@ export class JobWorld implements SchoolContext {
       rock = struck = null;
       length = blocked;
     }
-    // the housings of the rings still standing stop it too (see Game.ringsRay)
+    // the housings of the rings still standing stop it too (see RoundSolids.ringsRay)
     let ring: number | null = null;
     this.school.eachRing((center, facing, radius) => {
       const at = ringRay(center, facing, radius, origin, direction, ring ?? length);

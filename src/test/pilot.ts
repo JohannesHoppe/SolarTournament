@@ -124,7 +124,7 @@ const coolingAt = (_field: AsteroidField, _position: THREE.Vector3) => RADIATE;
 /**
  * A ship flies a course of rings in a field, with the game's flight model, gravity, coils and
  * collisions with rock and with the rings' housings or the pipes' walls (it bounces off and the
- * hull takes what an impact does, see Game.touchesRing), and in a planet's air
+ * hull takes what an impact does, see RoundSolids.touchesRing), and in a planet's air
  * its drag and heat (the radiators shed what they can, what they cannot burns the hull, see
  * Game.friction), as `driver` commands it, until it passed every ring, was lost, or `limit`
  * seconds are up. The field's rocks move on with the time. Only this ship's flight counts: no
@@ -177,7 +177,7 @@ export function flyCourse(field: AsteroidField, rings: Rings, flight: FlightMode
       hull -= impactDamage(bounceOff(flight.velocity, surface, normal));
       if (hull <= 0) return result(true);
     }
-    // the housings of the rings still standing (all of them on a loop), or the pipes' walls, as the game's are solid (see Game.touchesRing)
+    // the housings of the rings still standing (all of them on a loop), or the pipes' walls, as the game's are solid (see RoundSolids.touchesRing)
     if (!touched && touchesMark(rings, rings.loop ? 0 : next, flight.position, normal)) {
       hull -= impactDamage(bounceOff(flight.velocity, ZERO, normal));
       housings++;
