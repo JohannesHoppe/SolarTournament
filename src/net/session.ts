@@ -241,7 +241,7 @@ export class Session {
   onRam: (state: ShovedState, round: number) => void = () => {};
   /** A piece of the field struck another or a ring in a round, as the lead browser decided: its motion since (see world/contacts). */
   onKnock: (state: ShovedState, round: number) => void = () => {};
-  /** A ship of another browser struck a piece of the Satellite Junkyard's junk in a round, as its browser decided: the piece's motion since (see Game.meetJunk). */
+  /** A ship of another browser struck a piece of the Satellite Junkyard's junk in a round, as its browser decided: the piece's motion since (see ShipContacts.meetJunk). */
   onStrike: (state: ShovedState, round: number, ship: string) => void = () => {};
   /** A slice of the lead browser's field in a round, with the field times its comets' heads broke up (null for one still whole, see world/fieldsync). */
   onFieldSync: (slice: FieldSlice, round: number, heads: (number | null)[]) => void = () => {};
@@ -826,7 +826,7 @@ export class Session {
     this.transport.send('fk', { m: state, n: round });
   }
 
-  /** The own `ship` struck a piece of junk in `round`: the piece's motion since (see Game.meetJunk). */
+  /** The own `ship` struck a piece of junk in `round`: the piece's motion since (see ShipContacts.meetJunk). */
   sendStrike(state: ShovedState, round: number, ship: string) {
     this.transport.send('fj', { m: state, n: round, s: ship });
   }

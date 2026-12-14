@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ARENAS, RING_SHEET } from './arenas';
 import { ARENA_LIMIT } from './arena';
-import { CRUMBLE_AFTER, CRUMBLE_SECONDS, fragmentSpeed, impostorDistance, IMPOSTOR_MIN, KNOCKED, SPIN_RATE, type AsteroidField, type FieldLayout } from './asteroids';
-import { testField } from '../test/field';
+import { CRUMBLE_AFTER, CRUMBLE_SECONDS, fragmentSpeed, impostorDistance, IMPOSTOR_MIN, KNOCKED, SPIN_RATE, type AsteroidField } from './asteroids';
+import { boxLayout, testField } from '../test/field';
 import { DETAIL } from './rocks';
 import { hillTide, hillTurn } from './orbits';
 import { cbrt, cos, sin } from '../detmath';
@@ -368,19 +368,7 @@ describe('the smallest pieces', () => {
 });
 
 describe('collision with a box piece', () => {
-  const layout: FieldLayout = {
-    key: 'test',
-    seed: 1,
-    kind: 'rock',
-    count: 0,
-    minScale: 1,
-    maxScale: 1,
-    radius: 1,
-    inner: 0,
-    spin: 0,
-    toughness: 800,
-    placements: [{ kind: 'hull', type: 0, scale: 1, position: new THREE.Vector3(), orientation: new THREE.Quaternion(), solid: true }],
-  };
+  const layout = boxLayout();
 
   it('pushes a sphere out through the nearest face', () => {
     const field = testField();

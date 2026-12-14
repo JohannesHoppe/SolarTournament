@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AsteroidField, FIELD_RADIUS, type Placement, type TemplateSet } from '../world/asteroids';
+import { AsteroidField, FIELD_RADIUS, type FieldLayout, type Placement, type TemplateSet } from '../world/asteroids';
 import { fractureSet } from '../world/fracture';
 import { RACK_BOXES, RACK_RELIEFS } from '../world/yard';
 import { createRocks, DETAIL, DISTANT_DETAIL, FAR_DETAIL } from '../world/rocks';
@@ -30,6 +30,26 @@ function box(half: THREE.Vector3): THREE.Group {
  * templates there are never changes how a job is flown.
  */
 const RACKS = RACK_BOXES.map(box);
+
+/**
+ * A layout of nothing but one hull box at the field's middle (in `testField`, half extents
+ * 1000 × 200 × 200 units), or a world's ground of that box (`ground`).
+ */
+export function boxLayout(key = 'test', ground = false): FieldLayout {
+  return {
+    key,
+    seed: 1,
+    kind: 'rock',
+    count: 0,
+    minScale: 1,
+    maxScale: 1,
+    radius: 1,
+    inner: 0,
+    spin: 0,
+    toughness: 800,
+    placements: [{ kind: 'hull', type: 0, scale: 1, position: new THREE.Vector3(), orientation: new THREE.Quaternion(), solid: true, ...(ground ? { ground } : {}) }],
+  };
+}
 
 /**
  * A field for tests: the real rock shapes (in low detail, so it builds fast, unless the test

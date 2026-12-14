@@ -7,7 +7,7 @@ import { Bloom } from '../view/bloom';
 import { Graphics } from '../view/graphics';
 import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quality } from '../view/quality';
 import type { Assets, ShipType } from '../assets';
-import { AsteroidField, blowSpin, blowState, FIELD_RADIUS, KNOCKED, raySphere } from '../world/asteroids';
+import { AsteroidField, FIELD_RADIUS, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
 import { allyInLine, Bot, BOOST_BEND, JINK_MEMORY, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, meanSkill, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, SIEGE_DISTANCE, skillsFrom, skillsOf, startTiming, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
 import { BOOST_RECHARGE } from '../ship/driveheat';
@@ -39,9 +39,8 @@ import { IDLE, Input, isEnter, type Action, type Command, type Controls, type De
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { fillSheet, SHEET_TABS } from '../input/sheet';
 import { botDrops, decoyLaunch, Decoys, DECOYS_HELD, DECOYS_PER_PROBE } from './decoys';
-/** A hull gliding over a world's ground faster than this (units/s, 20 m/s) throws sparks, about GLIDE_SPARK_RATE bursts a second (see glideOver). */
-const GLIDE_SPARKS = 400;
-const GLIDE_SPARK_RATE = 6;
+import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, STILL, type ContactWorld } from './contacts';
+import type { Cabin, Sparks } from './ports';
 /** The HOVER readout stays orange this long after the own hull last touched the ground (s, see showWorld). */
 const GLIDE_SHOWN = 0.2;
 /** A decoy dropped jolts the camera by this much (see kick): the clamp letting go is felt, far less than a hit. */
@@ -69,7 +68,7 @@ import { MAX_FROM, snoozeUntil } from '../net/pushtext';
 import { newRoom, roomFragment, roomFromFragment, roomLink, type Room } from '../net/room';
 import { cleanName } from '../net/validate';
 import { Space, SUN_DIRECTION } from '../world/space';
-import { copyGround, glide, groundBlow, outside as outsideOn } from '../world/hover';
+import { copyGround, groundBlow, outside as outsideOn } from '../world/hover';
 import { airAround, airBurn, airStep, altitudeIn, density, finHold, FINS, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
@@ -79,7 +78,7 @@ import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHO
 import { defaultRivals, soloFrom } from './solo';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS } from './sponsors';
 import { SponsorBreak } from './sponsorbreak';
-import { Wrecks, WRECK_CRUMPLE, type Wreck, type WreckState } from '../world/wrecks';
+import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
 import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, arenaByKey, arenaOfRound, FIGHT_WORLDS, PREVIEW_FROM, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
@@ -99,8 +98,7 @@ import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/a
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
 import { bendRadius, RacingLine } from './racingline';
-import { bounceOff, bump, feltBlow, impactDamage, meetPairs, ram, ramImpulse, RAM_SAFE, SAFE_IMPACT, strikeJunk } from '../ship/impact';
-import { shoveSpin } from '../ship/blow';
+import { feltBlow, SAFE_IMPACT } from '../ship/impact';
 import { blastOn, CHARGE_BLAST, CHARGE_FUSE, Charges } from './charges';
 import { blastBreaks, blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
@@ -111,7 +109,6 @@ import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
 import { IMMOVABLE, MASS, massOf, share, type Body } from '../world/bodies';
-import { onCore } from '../world/junk';
 import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { CometView } from './cometview';
 import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
@@ -156,7 +153,7 @@ import { recorder, shipState, type FlightMode, type InputFrame } from '../record
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
-import { COMET_DEATHS, FLEET_DEATHS, HIT_WORDS, KILL_POINTS, KNOCKOUT_SECONDS, KNOCKOUTS, NOVA_KILL_CREDIT, RACE_KILL_POINTS, SHOVE_SPEED, WELL_DEATHS, ZONE_MESSAGES, type DeathCause } from './deaths';
+import { COMET_DEATHS, FLEET_DEATHS, HIT_WORDS, KILL_POINTS, KNOCKOUT_SECONDS, KNOCKOUTS, NOVA_KILL_CREDIT, RACE_KILL_POINTS, WELL_DEATHS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 
@@ -716,7 +713,6 @@ const aimPoint = new THREE.Vector3();
 const toAim = new THREE.Vector3();
 const decoyAt = new THREE.Vector3();
 const decoyVelocity = new THREE.Vector3();
-const sweep = new THREE.Vector3();
 /** A ray's hit into the field, reused: one per place that casts every step, each read before that place casts again. */
 const rayHit = (): RayHit => ({ asteroid: null, distance: 0, center: new THREE.Vector3() });
 /** Where a bot under a burning sun comes at the battleship from, far on its shadow side, and a hold tried there (see siegePoint). */
@@ -727,7 +723,6 @@ const siegeFrom = new THREE.Vector3();
 /** The sides a bot under a burning sun reckons its siege from: the battleship's shadow side, and the sun's side, where a rock beside its lane may shade it (see siegePoint). */
 const SIEGE_SIDES = [-1, 1] as const;
 const siegeProbe = new THREE.Vector3();
-const sweepHit = rayHit();
 const impactHit = rayHit();
 /** Where the impact warning looks at the ground ahead, and the ground's normal there (see groundHurts). */
 const groundAt = new THREE.Vector3();
@@ -768,7 +763,6 @@ const beamEnd = new THREE.Vector3();
 const BLANK_MISS = 0.07;
 const blankUp = new THREE.Vector3();
 const beamStart = new THREE.Vector3();
-const surface = new THREE.Vector3();
 const cometHead = new THREE.Vector3();
 const cometVelocity = new THREE.Vector3();
 const cometOffset = new THREE.Vector3();
@@ -782,31 +776,6 @@ const showerWay = new THREE.Vector3();
 const showerRay: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
 /** Where the lead's battleship pushed a piece it rammed (see remoteRam). */
 const rammedTo = new THREE.Vector3();
-/** A ship striking a piece of junk (see meetJunk): where it stands out of it, the point struck (in the world and in the piece's frame), the piece's velocity there before, the closing velocity, the piece as a body, its center's velocity after, the arm of the blow and the spin it leaves. */
-const junkAt = new THREE.Vector3();
-const junkPoint = new THREE.Vector3();
-/** Where a ship's path this frame first met a piece (see collide). */
-const sweepAt = new THREE.Vector3();
-/** The ground's normal under a ship another browser runs (see scrapeRemote). */
-const remoteGround = new THREE.Vector3();
-/** A ship another browser runs is seen touching the ground within this much (units, 50 cm) more than its radius: its place comes eased in from the network, never pushed out of the ground as the ships run here are (see scrapeRemote). */
-const REMOTE_TOUCH = 10;
-const junkLocal = new THREE.Vector3();
-const junkBefore = new THREE.Vector3();
-const junkRelative = new THREE.Vector3();
-const junkBody = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), mass: 1 };
-const junkCenter = new THREE.Vector3();
-const junkArm = new THREE.Vector3();
-const junkSpin = new THREE.Vector3();
-/** The most a ship's strike sets a piece of junk tumbling (rad/s on top of its spin): a slow, visible turn, as a comet's shower or the battleship's ram leaves it. */
-const JUNK_TUMBLE = 0.6;
-/** The velocity of what does not move: a ring of the tournament holds its place. */
-const STILL = new THREE.Vector3();
-/** Two ships in contact: the way from the first to the second, and where they touch. */
-const ramApart = new THREE.Vector3();
-const ramPoint = new THREE.Vector3();
-/** A piece of wreckage as a body for a bump with a ship (see hitWreckage). */
-const wreckBody = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), mass: 1 };
 const VENT_COLOR = new THREE.Color(1, 0.6, 0.25);
 /** The beams of the flight school's gunner: red, the color of danger. */
 const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
@@ -819,7 +788,6 @@ const DRILL_HIT_GLITCH = 0.12;
 const DRILL_HIT_SECONDS = 0.06;
 /** A nozzle puffing less than this share of its full push shows nothing (see showJets). */
 const JET_SHOWN = 0.05;
-const SCRAPE_COLOR = new THREE.Color(1, 0.7, 0.3);
 /** The sparks of a hit the plating takes: the plating probe's blue. */
 const PLATING_COLOR = new THREE.Color(0.3, 0.57, 1);
 /** The sparks of a gate's coil firing: hot white. */
@@ -1233,10 +1201,6 @@ export class Game implements OnlineGame {
   private readonly closeCalls = new Set<string>();
   /** The rock the own ship is passing close by, and whether it touched it. */
   private closePass: { id: string; touched: boolean } | null = null;
-  /** When the own ship last touched a rock (game time, s). */
-  private lastScrape = -Infinity;
-  /** When the own hull last glided on a world's ground (see glideOver, feltNear). */
-  private lastGlide = -Infinity;
   /** How near the camera's pilot flies to something, 0..1, eased (see feltNear). */
   private near = 0;
   /** How far the chase camera looks down past the nose and leans with the ground (rad, eased; see GROUND_TILT). */
@@ -3107,7 +3071,7 @@ export class Game implements OnlineGame {
         const ship = this.ships.find((s) => s.id === flier.id);
         if (!ship) return;
         normal.copy(ship.flight.velocity).normalize().negate();
-        this.bounceHurts(ship, feltBlow(closing, ship.body.mass, mass), this.time, 'core');
+        this.shipContacts.bounceHurts(ship, feltBlow(closing, ship.body.mass, mass), this.time, 'core', normal);
       };
     }
     // the rings the bots steer clear of: the race's gates on every way, the bases
@@ -3907,7 +3871,7 @@ export class Game implements OnlineGame {
   private forgetShip(ship: Ship) {
     this.jinks.delete(ship);
     this.harpoonedAt.delete(ship);
-    this.piercing.delete(ship);
+    this.shipContacts.forget(ship);
     this.outAt.delete(ship);
     this.attackers.delete(ship);
     this.struck.delete(ship);
@@ -5128,7 +5092,7 @@ export class Game implements OnlineGame {
       if (ship.owner !== null) {
         if (ship.alive) this.outside(ship, dt, ship.pull);
         ship.updateRemote(dt, now);
-        if (ship.alive && this.scrapes.enabled && this.field.fall > 0) this.scrapeRemote(ship, now);
+        if (ship.alive && this.scrapes.enabled && this.field.fall > 0) this.shipContacts.scrapeRemote(ship, now);
         // the synced throttle is all the drive's trail needs
         if (ship.alive) this.exhaust(ship, dt);
         continue;
@@ -5258,13 +5222,13 @@ export class Game implements OnlineGame {
       // a rock between the ship and the sun shades it from the worst of the plasma; the own
       // pilot hears of it through the flare's alarm (see flareAlarm)
       if (this.survival && flareClearance(ship.flight.position, this.field.clock) < 0) this.burn(ship, ship.inShadow ? FLARE_SHADE : 1, FLARE_HEAT, FLARE_BURN, null, null, 'flare', dt, now);
-      this.collide(ship, dt, now);
+      this.shipContacts.collide(ship, dt, now);
       this.cometStrike(ship, now);
-      this.hitWreckage(ship, now);
+      this.shipContacts.hitWreckage(ship, now);
       this.scorch(ship, dt, now);
       this.exhaust(ship, dt);
     }
-    this.collideShips(now);
+    this.shipContacts.collideShips(now);
     if (this.flags) this.playFlags(this.flags, dt, now);
     if (this.fleet) this.playFleet(this.fleet, dt, now);
     this.hookOwn(now);
@@ -5920,7 +5884,7 @@ export class Game implements OnlineGame {
   }
 
   /**
-   * Another browser's `ship` struck a piece of junk (see meetJunk): the piece takes the motion
+   * Another browser's `ship` struck a piece of junk (see ShipContacts.meetJunk): the piece takes the motion
    * that browser gave it, if a ship of that mass could have given it there (see strikeShare); a
    * blow beyond is not taken, and the lead's sync of the field keeps the piece where the lead has it.
    */
@@ -8586,7 +8550,7 @@ export class Game implements OnlineGame {
       this.closePass = null;
       if (!pass.touched && !this.roundOver) this.payCloseCall(now);
     }
-    const touched = now - this.lastScrape < 0.1;
+    const touched = now - this.shipContacts.lastScrape < 0.1;
     if (near && this.closePass) this.closePass.touched ||= touched;
     if (!near || this.closePass || this.closeCalls.has(near.id) || flight.velocity.lengthSq() < CLOSE_CALL_SPEED * CLOSE_CALL_SPEED) return;
     this.closeCalls.add(near.id);
@@ -8681,7 +8645,7 @@ export class Game implements OnlineGame {
     const height = this.field.fall > 0 ? this.field.groundBelow(flight.position, worldNormal) : null;
     const hover = height !== null && height - ship.radius < HOVER_HEIGHT * HOVER_REACH ? height - ship.radius : null;
     const grip = gravity !== null || share !== null ? gripAt(flight.velocity.length(), flight, ship !== this.me || this.autopilot) / G : null;
-    this.hud.setWorld(gravity, share, hover, ship === this.me && this.time - this.lastGlide < GLIDE_SHOWN, grip);
+    this.hud.setWorld(gravity, share, hover, ship === this.me && this.time - this.shipContacts.lastGlide < GLIDE_SHOWN, grip);
   }
 
   /** The ground under the ship `outside` last reckoned, while it rides it (see world/hover). */
@@ -9182,20 +9146,6 @@ export class Game implements OnlineGame {
     } else if (victim !== this.drone) this.commentOnDeath(victim, killer, cause);
   }
 
-  /** Where a ship struck the gate it touched last, for the log: the gate, how far off its axis and its plane (m), and the angle of its flight to the axis (°). */
-  private gateNote(ship: Ship): string {
-    const course = this.course;
-    if (!course || this.solids.gateStruck < 0) return '';
-    // a ring of the course on any way (see Course.allRings)
-    const i = this.solids.gateStruck;
-    const ring = this.rings[i];
-    const offset = scratch.subVectors(ship.flight.position, ring.center);
-    const along = offset.dot(ring.facing);
-    const out = Math.sqrt(Math.max(0, offset.lengthSq() - along * along));
-    const angle = THREE.MathUtils.radToDeg(angleTo(ship.flight.velocity, ring.facing));
-    return `gate ${i} out ${Math.round(out * METERS_PER_UNIT)} m along ${Math.round(along * METERS_PER_UNIT)} m at ${Math.round(angle)}° next ${ship.gates % course.points.length}`;
-  }
-
   /** The skill of a bot (see meanSkill), null for a Host's ship. */
   private skillOf(ship: Ship): number | null {
     const bot = this.bots.find((b) => b.ship === ship);
@@ -9211,116 +9161,34 @@ export class Game implements OnlineGame {
     this.sound.play('explosion', { volume: 0.8 * (1 - distance / DEBRIS_HEARING), rate: 1.7 });
   }
 
-  /** Ship vs asteroid: the ship bounces off; fast impacts wreck the hull. */
-  private collide(ship: Ship, dt: number, now: number) {
-    const flight = ship.flight;
-    // the depths of a planet's air crush a ship, a black hole swallows it; no protection holds
-    if (this.field.insideWell(flight.position, ship.radius)) {
-      ship.protectedUntil = Math.min(ship.protectedUntil, now);
-      if (ship.structural(Infinity, now) === 'destroyed') this.shipDestroyed(ship, null, 'well');
-      return;
-    }
-    // a ship that moved farther than its radius this frame may have passed through a thin
-    // rock: the path is checked, and the ship stops where it first touched
-    const moved = flight.position.distanceTo(ship.previous);
-    if (moved > ship.radius) {
-      sweep.subVectors(flight.position, ship.previous).divideScalar(moved);
-      const hit = this.field.raycast(ship.previous, sweep, moved, false, sweepHit);
-      const at = hit && sweepAt.copy(ship.previous).addScaledVector(sweep, hit.distance);
-      // a sheet of junk the hull punches through stops nothing: it tears the plug out where it passed (see meetJunk)
-      if (hit && hit.asteroid?.junk && !this.junkCore(hit.asteroid, at!)) this.meetJunk(ship, hit.asteroid, now, at);
-      else if (hit) flight.position.copy(ship.previous).addScaledVector(sweep, Math.max(0, hit.distance - 1));
-    }
-    const asteroid = this.field.overlap(flight.position, ship.radius);
-    if (asteroid !== this.piercing.get(ship)) this.piercing.delete(ship);
-    if (asteroid?.junk) this.meetJunk(ship, asteroid, now);
-    else if (asteroid && this.field.resolve(asteroid, flight.position, ship.radius, normal)) {
-      // a world's ground: the hover field cushions the hull, which glides over it (see world/hover)
-      if (asteroid.ground) return this.glideOver(ship, dt, now);
-      // the rock's surface moves with its drift and its spin; the tip of a long rock sweeps fast
-      this.field.surfaceVelocity(asteroid, scratch.copy(flight.position).addScaledVector(normal, -ship.radius), surface);
-      this.bounce(ship, surface, now, 'rock');
-    } else if (this.fleet?.resolve(flight.position, ship.radius, this.field.clock, normal)) this.bounce(ship, this.fleet.velocity, now, 'hull');
-    else if (this.solids.touchesRing(flight.position, ship.radius, normal)) this.bounce(ship, STILL, now, 'gate');
-    // a hull a drill moored (Patience in the campaign): a hull as the battleship's is
-    else if (this.school?.touchesHull(flight.position, ship.radius, normal)) this.bounce(ship, STILL, now, 'hull');
-  }
-
-  /** The piece of junk each ship is punching through now (see meetJunk): its plug is torn out once as the hull enters, not again every frame inside. */
-  private readonly piercing = new Map<Ship, Asteroid>();
-
-  /** Whether a point on a piece of junk (in the world) lies on its core, which a hull strikes, rather than a sheet it punches through (see world/junk). */
-  private junkCore(piece: Asteroid, at: THREE.Vector3): boolean {
-    return onCore(piece.junk!.build, junkLocal.copy(at).applyMatrix4(piece.inverse));
-  }
-
-  /**
-   * A ship meets a piece of the Satellite Junkyard's junk (README, "The Satellite Junkyard"),
-   * this browser deciding for the ships it runs and telling the others the piece's motion since
-   * (message `fj`). On a sheet (a wing's panels, a fairing's shell, a stage's tank) the hull
-   * punches through: the plug it tears out takes the hull's speed, the ship losing its share and
-   * flying on, the piece taking the plug's momentum and a tumble from where it was struck, once
-   * as the hull enters. On a core (a satellite's bus, a stage's thrust frame, a stack) the two
-   * bump as bodies of their masses: the ship bounces and takes the blow its own share of the
-   * closing speed deals (a light satellite knocked away hurts little, a stack as rock does), and
-   * the piece flies off with its share.
-   */
-  private meetJunk(ship: Ship, piece: Asteroid, now: number, swept: THREE.Vector3 | null = null) {
-    const flight = ship.flight;
-    // where its path this frame crossed a sheet (`swept`: a ship faster than its radius a frame
-    // may pass a sheet between two frames), else where the hull touches the piece now
-    if (swept) junkPoint.copy(swept);
-    else {
-      junkAt.copy(flight.position);
-      if (!this.field.resolve(piece, junkAt, ship.radius, normal)) return;
-      junkPoint.copy(junkAt).addScaledVector(normal, -ship.radius);
-    }
-    const before = this.field.surfaceVelocity(piece, junkPoint, junkBefore);
-    junkBody.position.copy(junkPoint);
-    junkBody.velocity.copy(before);
-    junkBody.mass = this.field.bodyMass(piece);
-    const closing = junkRelative.subVectors(flight.velocity, before).length();
-    const core = this.junkCore(piece, junkPoint) && !swept;
-    if (core) flight.position.copy(junkAt);
-    const struck = strikeJunk(piece.junk!.build, junkLocal, ship.body, junkBody, normal, this.piercing.get(ship) === piece);
-    if (!struck) return;
-    if (!core) {
-      // through a sheet, once as the hull enters: torn panels flying, a crunch through the hull
-      this.piercing.set(ship, piece);
-      this.effects.sparks(junkPoint, SCRAPE_COLOR, 30 + closing * 0.03);
-      if (ship.isLocal) this.sound.play('explosion', { volume: Math.min(0.8, closing / 4000), rate: 2.6 });
-    }
-    const felt = struck.felt;
-    // the piece's motion since: its center taking the change, a tumble from where it was struck
-    const change = junkBefore.subVectors(junkBody.velocity, before);
-    const center = piece.object.position;
-    this.field.surfaceVelocity(piece, center, junkCenter).add(change);
-    blowSpin(piece, junkArm.subVectors(junkPoint, center), change, JUNK_TUMBLE, junkSpin);
-    const state = blowState(piece, this.field.clock, center, junkCenter, junkSpin, KNOCKED);
-    this.field.move(state);
-    this.online?.sendStrike(state, this.roundId, ship);
-    ship.syncTransform();
-    if (ship === this.me) this.lastScrape = now;
-    if (core) this.bounceHurts(ship, felt, now, 'junk');
-    else if (struck.dent > 0) this.sheetDent(ship, struck.dent, closing, now);
-  }
-
-  /** A plug torn out of a sheet of junk dents the armor of the nose (see sheetDamage): a scrape at a wing, a solid hit at a tank's walls. */
-  private sheetDent(ship: Ship, dent: number, closing: number, now: number) {
-    const status = ship.structural(dent, now);
-    if (ship.isLocal && status !== 'protected') {
-      this.hud.damaged();
-      this.hud.flashMessage(now, t('Impact at {speed} m/s', { speed: Math.round(closing * METERS_PER_UNIT) }), 1.5);
-      this.linkHit(Math.min(1, 0.2 + dent / 60), 0.4);
-    }
-    if (status === 'destroyed') this.shipDestroyed(ship, null, 'rock', 'junk', closing);
-  }
-
   /** The round's solids besides the field and the battleship (see game/roundsolids), read where the round keeps them now. */
-  private readonly solids = new RoundSolids(this.solidsWorld());
+  private readonly solids = new RoundSolids(this.roundWorld());
 
-  /** Where the round's solids are, for RoundSolids: read through getters, since the round replaces them (built once). */
-  private solidsWorld(): SolidsWorld {
+  /** What a blow or a beam shows in the world (see game/ports): the effects, built in the constructor, reached when shown. */
+  private readonly sparks: Sparks = {
+    sparks: (point, color, size) => this.effects.sparks(point, color, size),
+    explosion: (center, radius, drift) => this.effects.explosion(center, radius, drift),
+    debris: (point, normal, size) => this.effects.debris(point, normal, size),
+  };
+
+  /** What the own pilot sees, hears and feels of an event (see game/ports). */
+  private readonly cabin: Cabin = {
+    flash: (now, text, seconds) => this.hud.flashMessage(now, text, seconds),
+    damaged: () => this.hud.damaged(),
+    say: (lines, urgency) => this.speaker.say(lines, urgency),
+    linkHit: (strength, seconds) => this.linkHit(strength, seconds),
+    play: (name, options) => this.sound.play(name, options),
+    beep: (frequency, duration, volume, delay) => this.sound.beep(frequency, duration, volume, delay),
+    jolt: (amount) => {
+      this.kick = Math.min(2, this.kick + amount);
+    },
+  };
+
+  /** The ships this browser runs against the field, the hulls, the rings, wreckage and each other (see game/contacts). */
+  private readonly shipContacts = new ShipContacts(this.roundWorld(), this.sparks, this.cabin);
+
+  /** Where the round's solids and ships are, for RoundSolids and ShipContacts: read through getters, since the round replaces them (built once for each). */
+  private roundWorld(): SolidsWorld & ContactWorld {
     const game = this;
     return {
       get rings() {
@@ -9350,178 +9218,27 @@ export class Game implements OnlineGame {
       get course() {
         return game.course;
       },
+      get fleet() {
+        return game.fleet;
+      },
+      get me() {
+        return game.me;
+      },
+      get ships() {
+        return game.ships;
+      },
+      get online() {
+        return game.online;
+      },
+      get roundId() {
+        return game.roundId;
+      },
+      scrapes: this.scrapes,
+      get solids() {
+        return game.solids;
+      },
+      destroyed: (victim, killer, cause, what, impact, note) => this.shipDestroyed(victim, killer, cause, what, impact, note),
     };
-  }
-
-  /**
-   * A ship touched a world's ground (the outward `normal` of this frame): it glides over it, never
-   * bounced (see world/hover, glide); what the hover field left of its speed into the ground hurts
-   * as an impact on rock does, so a graze glides unharmed and a dive at speed crashes; fast along
-   * it, the hull's underside throws sparks and grinds through the hull.
-   */
-  private glideOver(ship: Ship, dt: number, now: number) {
-    const into = groundBlow(glide(ship.flight.velocity, normal, dt), this.field.fall);
-    if (ship === this.me) this.lastScrape = this.lastGlide = now;
-    this.scrapes.add(ship, scratch.copy(ship.flight.position).addScaledVector(normal, -ship.radius), normal, now, this.field.drawnGround(scratch));
-    if (into >= SAFE_IMPACT * 0.4) {
-      ship.syncTransform();
-      this.bounceHurts(ship, into, now, 'ground');
-      if (!ship.alive) return;
-    }
-    ship.syncTransform();
-    const speed = ship.flight.velocity.length();
-    if (speed < GLIDE_SPARKS || Math.random() > dt * GLIDE_SPARK_RATE) return;
-    this.effects.sparks(scratch.copy(ship.flight.position).addScaledVector(normal, -ship.radius), SCRAPE_COLOR, 10 + speed * 0.01);
-    if (ship.isLocal) this.sound.play('explosion', { volume: Math.min(0.5, speed / 4000), rate: 2.2 });
-  }
-
-  /** A ship another browser runs leaves its scrape marks here too, from where it is seen: wherever its hull touches a world's ground (looks only, nothing is sent for them). */
-  private scrapeRemote(ship: Ship, now: number) {
-    const height = this.field.groundBelow(ship.flight.position, remoteGround);
-    if (height === null || height > ship.radius + REMOTE_TOUCH) return;
-    this.scrapes.add(ship, scratch.copy(ship.flight.position).addScaledVector(remoteGround, -height), remoteGround, now, this.field.drawnGround(scratch));
-  }
-
-  /** A ship touched a surface (`what`: a rock, a battleship's hull, a gate) moving at `moving`, with the outward `normal` of this frame: it bounces off, scrapes, and an impact hurts. */
-  private bounce(ship: Ship, moving: THREE.Vector3, now: number, what: 'rock' | 'hull' | 'gate') {
-    const approach = bounceOff(ship.flight.velocity, moving, normal);
-    if (approach <= 0) return;
-    if (ship === this.me) this.lastScrape = now;
-    ship.syncTransform();
-    this.bounceHurts(ship, approach, now, what);
-  }
-
-  /** What a blow `approach` hard (units/s; against a body that gives way, the ship's own share of it) does to a ship struck on `what`, with the outward `normal` of this frame: sparks, a crash through the hull, and the impact's damage. */
-  private bounceHurts(ship: Ship, approach: number, now: number, what: 'rock' | 'hull' | 'gate' | 'junk' | 'core' | 'ground') {
-    if (approach < SAFE_IMPACT * 0.4) return;
-    this.effects.sparks(scratch.copy(ship.flight.position).addScaledVector(normal, -ship.radius), SCRAPE_COLOR, 40 + approach * 0.05);
-    if (ship.isLocal) this.sound.play('explosion', { volume: Math.min(1.4, approach / 800), rate: 1.9 });
-    if (approach < SAFE_IMPACT) return;
-    const status = ship.structural(impactDamage(approach), now);
-    if (ship.isLocal && status !== 'protected') {
-      this.hud.damaged();
-      this.hud.flashMessage(now, t('Impact at {speed} m/s', { speed: Math.round(approach * METERS_PER_UNIT) }), 1.5);
-      this.speaker.say(COMPUTER.impact, 'urgent');
-      this.linkHit(Math.min(1, 0.4 + (approach - SAFE_IMPACT) / 1000), 0.6);
-    }
-    if (status === 'destroyed') this.shipDestroyed(ship, null, 'rock', what, approach, devlog && what === 'gate' ? this.gateNote(ship) : undefined);
-  }
-
-  /**
-   * Ship vs ship: no hull passes through another. Two ships in contact (their hit spheres
-   * overlapping) are pushed apart and bounce off each other as two bodies of equal mass; a
-   * bump slower than RAM_SAFE only clunks, a faster one is a ram, and each ship takes damage
-   * where it was struck (see Ship.rammed): the armored nose little, the drive from behind a
-   * lot. Each browser decides for the ships it runs, from the closing speed both see alike, so
-   * neither ship is hurt twice; a ship a ram destroys counts as killed by the other.
-   */
-  private collideShips(now: number) {
-    this.ramNow = now;
-    meetPairs(this.ships, this.meetShips);
-  }
-
-  /** The field time of collideShips' pass, for meetShips (a method kept bound, no closure a frame). */
-  private ramNow = 0;
-
-  /** Two ships of collideShips' pass (see meetPairs) that may touch. */
-  private readonly meetShips = (a: Ship, b: Ship) => {
-    const now = this.ramNow;
-    ramApart.subVectors(b.flight.position, a.flight.position);
-    const distance = ramApart.length();
-    const reach = a.radius + b.radius;
-    if (distance >= reach) return;
-    if (distance > 1e-6) ramApart.divideScalar(distance);
-    else ramApart.set(0, 1, 0);
-    const ownA = a.owner === null;
-    const ownB = b.owner === null;
-    // out of each other, each owner its own half
-    const overlap = (reach - distance) / 2;
-    if (ownA) a.flight.position.addScaledVector(ramApart, -overlap);
-    if (ownB) b.flight.position.addScaledVector(ramApart, overlap);
-    const closing = ram(a.body, b.body, ramApart, ownA, ownB);
-    if (closing <= 0) return;
-    if (ownA) a.syncTransform();
-    if (ownB) b.syncTransform();
-    ramPoint.copy(a.flight.position).addScaledVector(ramApart, a.radius);
-    if (a.isLocal || b.isLocal) this.sound.play('explosion', { volume: Math.min(1.4, closing / 800), rate: closing < RAM_SAFE ? 2.4 : 1.6 });
-    const hullA = a.hull;
-    const hullB = b.hull;
-    if (closing >= SHOVE_SPEED) {
-      if (closing >= RAM_SAFE) this.effects.sparks(ramPoint, SCRAPE_COLOR, 60 + closing * 0.08);
-      // each struck from the other's side: b along the way from a, a along the way back
-      if (ownB) this.shoved(b, a, ramApart, closing, now);
-      if (ownA) this.shoved(a, b, ramApart.negate(), closing, now);
-    }
-    const outcome = closing < SHOVE_SPEED ? 'bump' : closing < RAM_SAFE ? 'shove' : 'ram';
-    devlog?.add({ kind: 'contact', t: now, a: a.name, b: b.name, closing: closing * METERS_PER_UNIT, impulse: ramImpulse(closing) * METERS_PER_UNIT, outcome, hullA: hullA - a.hull, hullB: hullB - b.hull });
-  };
-
-  /**
-   * A ship this browser runs was struck by `by`, shoved along `direction` at `closing` (units/s):
-   * it remembers who (see KNOCKOUT_SECONDS), its hull spins away from the blow, and above
-   * RAM_SAFE the blow hurts it where it landed.
-   */
-  private shoved(ship: Ship, by: Ship, direction: THREE.Vector3, closing: number, now: number) {
-    ship.shovedBy = by;
-    ship.shovedAt = now;
-    devlog?.add({ kind: 'shove', t: now, by: by.name, ship: ship.name, closing: closing * METERS_PER_UNIT });
-    // the blow turns the hull by where along it it lands (see ship/blow)
-    shoveSpin(ship.flight.toLocalDirection(direction, relative), closing, ship.flight.angularVelocity);
-    if (ship.isLocal) this.kick = Math.min(2, this.kick + closing / 600);
-    if (closing < RAM_SAFE) return;
-    const { status } = ship.rammed(direction, closing, now);
-    if (ship.isLocal && status !== 'protected') {
-      this.hud.damaged();
-      this.hud.flashMessage(now, t('Rammed by {name} at {speed} m/s', { name: by.name, speed: Math.round(closing * METERS_PER_UNIT) }), 1.5);
-      this.speaker.say(COMPUTER.impact, 'urgent');
-      this.linkHit(Math.min(1, 0.4 + (closing - RAM_SAFE) / 1500), 0.6);
-    }
-    if (status === 'destroyed') this.shipDestroyed(ship, by, 'ram');
-  }
-
-  /**
-   * Ship vs debris: the two bump as bodies of their masses (see world/bodies), the hull takes the
-   * blow its own share of the closing speed deals (see feltBlow: a plate of a few tonnes barely
-   * scratches a 60 t hull, the 24 t hulk at speed wrecks it), and a plate struck at WRECK_CRUMPLE
-   * or faster crumples and is gone on every browser.
-   */
-  private hitWreckage(ship: Ship, now: number) {
-    if (!ship.alive) return;
-    const reach = ship.radius * 0.8;
-    const wreck = this.wrecks.overlap(ship.flight.position, reach);
-    if (!wreck) return;
-    normal.subVectors(ship.flight.position, wreck.mesh.position);
-    const distance = normal.length();
-    if (distance > 1e-6) normal.divideScalar(distance);
-    else normal.set(0, 1, 0);
-    // out of the piece, the ship moved: the piece weighs a share of its mass at most
-    ship.flight.position.addScaledVector(normal, Math.max(0, reach + wreck.radius - distance));
-    wreckBody.position.copy(wreck.mesh.position);
-    wreckBody.velocity.copy(wreck.velocity);
-    wreckBody.mass = wreck.mass;
-    const impact = bump(ship.body, wreckBody, normal);
-    if (impact <= 0) return;
-    wreck.velocity.copy(wreckBody.velocity);
-    ship.syncTransform();
-    this.effects.sparks(scratch.copy(ship.flight.position).addScaledVector(normal, -ship.radius), SCRAPE_COLOR, 30 + impact * 0.05);
-    if (!wreck.hulk && impact >= WRECK_CRUMPLE) {
-      this.online?.sendWreck(wreck.id);
-      this.wrecks.remove(wreck);
-    }
-    const felt = feltBlow(impact, ship.body.mass, wreck.mass);
-    if (felt < SAFE_IMPACT) {
-      if (ship.isLocal) this.sound.play('explosion', { volume: Math.min(0.8, 0.2 + impact / 2000), rate: 2.4 });
-      return;
-    }
-    const status = ship.structural(impactDamage(felt), now);
-    if (ship.isLocal && status !== 'protected') {
-      this.sound.play('explosion', { volume: Math.min(1.4, 0.3 + impact / 1000), rate: 2.1 });
-      this.hud.damaged();
-      this.hud.flashMessage(now, t('Debris impact'), 1.2);
-      this.speaker.say(COMPUTER.debris);
-      this.linkHit(0.5, 0.35);
-    }
-    if (status === 'destroyed') this.shipDestroyed(ship, null, 'wreck', 'wreck', impact);
   }
 
   /**
@@ -10369,7 +10086,7 @@ export class Game implements OnlineGame {
     this.near += ((close ? 1 : ground) - this.near) * (1 - exp(-NEAR_EASE * dt));
     // the hover field carries within its reach (see world/hover)
     const riding = 1 - THREE.MathUtils.smoothstep(gap, HOVER_HEIGHT * (HOVER_REACH - 1), HOVER_HEIGHT * HOVER_REACH);
-    const gliding = me.alive && this.time - this.lastGlide < 0.1 ? 1 : 0;
+    const gliding = me.alive && this.time - this.shipContacts.lastGlide < 0.1 ? 1 : 0;
     const fast = Math.min(1, flight.velocity.length() / MAX_SPEED);
     if (me === this.me && this.state === 'playing') {
       const squeeze = close && this.field.air && altitudeIn(this.field.air, flight.position) < 0 ? 1 : 0;

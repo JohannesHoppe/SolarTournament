@@ -113,7 +113,7 @@ describe('the Satellite Junkyard’s junk', () => {
     for (let t = 0; t < 60; t++) for (const field of [lead, follower]) field.update(1 / 60);
     const piece = [...lead.asteroids.values()].find((a) => a.junk?.build.kind === 'satellite')!;
     expect(piece).toBeDefined();
-    // a ship at 200 m/s strikes its bus, as Game.meetJunk does on the striker's browser (the lead here)
+    // a ship at 200 m/s strikes its bus, as ShipContacts.meetJunk does on the striker's browser (the lead here)
     const point = piece.object.position.clone();
     const local = point.clone().applyMatrix4(piece.inverse);
     const ship: Body = { position: point.clone(), velocity: new THREE.Vector3(4000, 0, 0), mass: MASS.ship };

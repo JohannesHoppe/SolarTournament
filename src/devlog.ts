@@ -19,7 +19,7 @@ export interface DecisionEvent {
   reason: string;
 }
 
-/** Two ships touching (see Game.collideShips): how fast they closed, the impulse each took, and what came of it. */
+/** Two ships touching (see ShipContacts.collideShips): how fast they closed, the impulse each took, and what came of it. */
 export interface ContactEvent {
   kind: 'contact';
   t: number;
@@ -59,7 +59,7 @@ export interface DeathEvent {
   decisions: DecisionEvent[];
 }
 
-/** A shove (see Game.shoved): who struck whom how hard. A knockout shows as a death with cause "knockout". */
+/** A shove (see ShipContacts.shoved): who struck whom how hard. A knockout shows as a death with cause "knockout". */
 export interface ShoveEvent {
   kind: 'shove';
   t: number;

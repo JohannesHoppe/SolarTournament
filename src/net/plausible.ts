@@ -621,7 +621,7 @@ const STRIKE_BOUNCE = 1.3;
 
 /**
  * How close a strike of the Satellite Junkyard's junk another browser tells of (see
- * Game.meetJunk) comes to a lie (above 1: one this browser does not take): dated `age` (s) off
+ * ShipContacts.meetJunk) comes to a lie (above 1: one this browser does not take): dated `age` (s) off
  * this browser's field clock, no more than BLOW_AGE; the striking ship, as this browser has it,
  * no farther than AIM_SLACK from the piece's reach (`gap`); the piece, from where this browser
  * has it at the strike's field time (`before`), pushed to `after` no farther than KNOCK_PUSH; and

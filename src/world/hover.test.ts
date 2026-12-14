@@ -36,7 +36,7 @@ function clearOf(field: AsteroidField, at: THREE.Vector3): boolean {
 }
 
 /**
- * A ship flown for `seconds` as the game steps it (see Game.outside, Game.collide): the outside's
+ * A ship flown for `seconds` as the game steps it (see Game.outside, ShipContacts.collide): the outside's
  * pull and the hover field, its flight, then the ground it glides over or anything else it would
  * strike. Returns the heights of the hull's underside over the ground at each step and whether it
  * ever struck anything but ground.
