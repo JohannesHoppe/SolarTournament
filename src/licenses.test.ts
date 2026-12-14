@@ -25,6 +25,8 @@ write('node_modules/@echogarden/espeak-ng-emscripten/package.json', JSON.stringi
 write('node_modules/@echogarden/espeak-ng-emscripten/COPYING', 'GNU GENERAL PUBLIC LICENSE\nVersion 3\n');
 write('src/math.ts', '/**\n * Built after other work (see the notice: a comment opened with /*! below).\n */\n\n/*!\n * Old library: Copyright (C) 1993 Someone. Keep this notice.\n */\nexport const x = 1;\n');
 write('src/math.test.ts', '/*!\n * a test is never shipped\n */\n');
+// an asset's license the notices carry (ASSET_NOTICES)
+write('public/assets/people/LICENSE-rocketbox.txt', 'MIT License\n\nCopyright (c) Figures\n');
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -47,6 +49,8 @@ describe('the third-party notices', () => {
     const notices = thirdPartyNotices(root, texts);
     expect(notices).toContain('alpha 1.2.3 (MIT)\n\nCopyright (c) Alpha\nMIT text\n');
     expect(notices).toContain('Old library: Copyright (C) 1993 Someone.');
+    expect(notices).toContain('Microsoft Rocketbox');
+    expect(notices).toContain('Copyright (c) Figures');
     expect(notices).not.toContain('tool 1.0.0');
   });
 

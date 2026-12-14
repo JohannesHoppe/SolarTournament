@@ -44,6 +44,8 @@ export class Speaker {
   thin = false;
   /** The lines playing or waiting to play, by their source. */
   private readonly sources = new Map<AudioBufferSourceNode, string>();
+  /** When each of the campaign's people's lines plays (the context's time, s), for whose mouth moves (see talking). */
+  private readonly spoken = new Map<AudioBufferSourceNode, { who: Cast; from: number; to: number }>();
   private busyUntil = 0;
   /** How urgent the line being said is (see say). */
   private saying: Urgency = 'chatter';
@@ -114,6 +116,13 @@ export class Speaker {
     return this.context.currentTime < this.busyUntil;
   }
 
+  /** Which of the campaign's people is saying a line right now, if one is (Nicole and the announcer are none of them). */
+  talking(): Cast | null {
+    const now = this.context.currentTime;
+    for (const { who, from, to } of this.spoken.values()) if (now >= from && now < to) return who;
+    return null;
+  }
+
   /** Whether one of these lines is being said or waits to be said. */
   sayingAny(lines: ReadonlySet<string>): boolean {
     for (const line of this.sources.values()) if (lines.has(line)) return true;
@@ -165,8 +174,12 @@ export class Speaker {
       }
       source.start(position, clip[0], clip[1]);
       // a finished line leaves the list, so a long flight school does not pile them up
-      source.onended = () => this.sources.delete(source);
+      source.onended = () => {
+        this.sources.delete(source);
+        this.spoken.delete(source);
+      };
       this.sources.set(source, line);
+      if (who) this.spoken.set(source, { who, from: position, to: position + clip[1] / rate });
       position += clip[1] / rate + 0.3;
     }
     if (said) {
@@ -182,6 +195,7 @@ export class Speaker {
   stop() {
     for (const source of this.sources.keys()) source.stop();
     this.sources.clear();
+    this.spoken.clear();
     this.busyUntil = 0;
   }
 }

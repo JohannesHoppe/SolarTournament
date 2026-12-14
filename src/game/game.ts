@@ -5149,7 +5149,11 @@ export class Game implements OnlineGame {
     this.direct(now);
     const read = this.state === 'playing' ? this.input.read() : IDLE;
     // in a scene in person the Host's stick turns the clone's head, the ship waits in its clamps
-    if (this.stage) this.stage.turnHead(read.yaw, read.pitch, dt);
+    if (this.stage) {
+      this.stage.turnHead(read.yaw, read.pitch, dt);
+      // the people in the room move, whoever speaks talking with hands and jaw
+      this.stage.animate(dt, this.speaker.talking());
+    }
     const shaken = this.stage ? IDLE : this.time < this.tremorUntil ? this.tremble(read) : read;
     // a clone's hands under extreme g: the stick late and unsteady, as a bot's aim and reflexes are (see ship/strainhand)
     const hand = this.stage ? shaken : this.strainHand.step(shaken, me.alive ? me.extreme : 0, dt, Math.random, this.strained);

@@ -140,7 +140,7 @@ const RULE = '-'.repeat(78);
 
 /** The assets the site ships whose license asks for its notice in every copy, with the file in the repository that keeps the license's text. */
 export const ASSET_NOTICES = [
-  { what: 'The figures of the campaign\'s people in person (assets/people/<who>.glb): avatars of Microsoft Rocketbox, https://github.com/microsoft/Microsoft-Rocketbox (MIT)', file: 'public/assets/people/LICENSE-rocketbox.txt' },
+  { what: 'The figures of the campaign\'s people in person, their busts and their motions (assets/people/<who>.glb, <who>.bin, moves.glb): avatars and motions of Microsoft Rocketbox, https://github.com/microsoft/Microsoft-Rocketbox (MIT)', file: 'public/assets/people/LICENSE-rocketbox.txt' },
 ] as const;
 
 /** The notices file: our own code's notices, then every shipped package with its version, license and license text. */
