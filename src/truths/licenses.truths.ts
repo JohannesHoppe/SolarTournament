@@ -389,6 +389,19 @@ export const TRUTHS: Truth[] = [
     },
   },
   {
+    id: 'LIC-39',
+    requirement: 'the figures of the campaign’s people in person (Microsoft Rocketbox, MIT): its copyright and permission notice in every copy, credited on the site',
+    source:
+      'Microsoft-Rocketbox LICENSE.md: "Copyright (c) 2020 Microsoft … The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software."',
+    expected: { credits: 'Microsoft Rocketbox, Copyright (c) 2020 Microsoft, MIT License', notices: 'Rocketbox notice shipped' },
+    check: (variant) =>
+      variant === 'credits'
+        ? holds(credit('figures'), 'Microsoft Rocketbox', 'Copyright (c) 2020 Microsoft', 'MIT License')
+        : ['Copyright (c) 2020 Microsoft', 'The above copyright notice and this permission notice shall be included'].every((one) => thirdPartyNotices(ROOT).includes(one))
+          ? 'Rocketbox notice shipped'
+          : 'Rocketbox notice lost',
+  },
+  {
     id: 'LIC-32',
     requirement: "three.js (MIT): its '@license' notice kept in the bundles",
     source: 'node_modules/three/build/three.module.js:1-5: "@license Copyright 2010-2026 Three.js Authors SPDX-License-Identifier: MIT"',

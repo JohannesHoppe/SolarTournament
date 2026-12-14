@@ -138,6 +138,11 @@ export function ownNotices(root: string): { file: string; text: string }[] {
 
 const RULE = '-'.repeat(78);
 
+/** The assets the site ships whose license asks for its notice in every copy, with the file in the repository that keeps the license's text. */
+export const ASSET_NOTICES = [
+  { what: 'The figures of the campaign\'s people in person (assets/people/<who>.glb): avatars of Microsoft Rocketbox, https://github.com/microsoft/Microsoft-Rocketbox (MIT)', file: 'public/assets/people/LICENSE-rocketbox.txt' },
+] as const;
+
 /** The notices file: our own code's notices, then every shipped package with its version, license and license text. */
 export function thirdPartyNotices(root: string, texts = TEXTS): string {
   const own = ownNotices(root).map(({ file, text }) => `${RULE}\n${file}\n\n${text}\n`);
@@ -150,6 +155,8 @@ export function thirdPartyNotices(root: string, texts = TEXTS): string {
     ...own,
     '\nnpm packages bundled into the site:\n',
     ...packages,
+    '\nAssets of others the site ships under a license that asks for its notice:\n',
+    ...ASSET_NOTICES.map(({ what, file }) => `${RULE}\n${what}\n\n${readFileSync(join(root, file), 'utf8').trim()}\n`),
     `\n${voiceNotice(root)}`,
   ].join('\n');
 }
