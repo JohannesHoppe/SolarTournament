@@ -4,6 +4,8 @@ import { testField } from '../test/field';
 import { arenaById } from './arenas';
 import { CRUMBLE_AFTER, EASE_SECONDS, KNOCKED, type AsteroidField } from './asteroids';
 import { FieldContacts } from './contacts';
+import { FieldLink } from '../game/fieldlink';
+import { NO_SPARKS } from '../game/ports';
 import { EASE_REACH, fieldSlice, SYNC_EVERY, SYNC_SLICES, syncField } from './fieldsync';
 import { Randomizer } from '../random';
 import { fieldSync } from '../net/validate';
@@ -14,12 +16,21 @@ function stateOf(field: AsteroidField) {
   return [...field.asteroids.values()].map((a) => [a.id, a.hitPoints, ...a.object.position.toArray().map((x) => Math.round(x)), ...a.object.quaternion.toArray().map((x) => x.toFixed(3))].join(' ')).sort();
 }
 
-/** The lead meets its pieces, and the follower takes each knock as the game does (see FieldLink.remoteKnock): unless it is older than the piece's own motion. */
-function knock(lead: AsteroidField, follower: AsteroidField, contacts: FieldContacts) {
-  for (const state of contacts.run(lead)) {
-    const piece = follower.asteroids.get(state.id);
-    if (piece && state.b >= piece.born - 0.002) follower.move(state);
+/** A follower's link to the lead's field (see game/fieldlink), made once a field: no other browser, no battleship, no comets, nothing shown. */
+const links = new WeakMap<AsteroidField, FieldLink>();
+function linkOf(follower: AsteroidField): FieldLink {
+  let link = links.get(follower);
+  if (!link) {
+    link = new FieldLink({ time: 0, field: follower, fleet: null, online: null, roundId: -1, comets: [], shower: null, fieldContacts: new FieldContacts() }, NO_SPARKS, { hearDebris() {}, headBroke() {}, enterArena() {} });
+    links.set(follower, link);
   }
+  return link;
+}
+
+/** The lead meets its pieces, and the follower takes each knock as the game takes it (see FieldLink.remoteKnock): of its field, no older than the piece's own motion, within the bounds of knockShare. */
+function knock(lead: AsteroidField, follower: AsteroidField, contacts: FieldContacts) {
+  const link = linkOf(follower);
+  for (const state of contacts.run(lead)) link.remoteKnock(state, -1);
 }
 
 /** A whole cycle of the lead's slices, each a second of field time apart, taken by the follower (both fields running on). */
