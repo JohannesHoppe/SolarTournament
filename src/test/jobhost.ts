@@ -185,7 +185,7 @@ export class Pilot {
     if (speed > REST && world.school.hullRay(flight.position, local.copy(flight.velocity).divideScalar(speed), speed * HULL_WARNING + this.me.radius * 2) !== null) {
       return { ...hands, brake: true, controls: this.ease({ ...IDLE }, world.dt) };
     }
-    // a torpedo homing on it close by: a decoy dropped, if it holds one, as a bot does (see Game.botDecoy)
+    // a torpedo homing on it close by: a decoy dropped, if it holds one, as a bot does (see game/weapons, Weapons.botDecoy)
     const inbound = world.homing;
     if (inbound && this.me.decoys > 0 && world.now >= this.decoyNext && inbound.distanceTo(flight.position) < DECOY_LURE * BOT_DECOY_AT) {
       hands.decoy = true;

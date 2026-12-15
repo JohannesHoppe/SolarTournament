@@ -778,7 +778,7 @@ export class Session {
     this.transport.send('nv', { s: ship, p: position, t: +at.toFixed(3) });
   }
 
-  /** Tells everyone that a ship this browser runs dropped a decoy (see Game.dropDecoy). */
+  /** Tells everyone that a ship this browser runs dropped a decoy (see game/weapons, Weapons.dropDecoy). */
   sendDecoy(ship: string, position: Vec, velocity: Vec) {
     this.transport.send('dc', { s: ship, p: position, v: velocity });
   }

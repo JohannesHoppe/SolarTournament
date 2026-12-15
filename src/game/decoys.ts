@@ -18,7 +18,7 @@ export const DECOY_BACK = 600;
 /** A probe carries this many, a clone holds at most this many. */
 export const DECOYS_PER_PROBE = 2;
 export const DECOYS_HELD = 3;
-/** A bot drops a decoy when a torpedo homing on it is within this share of the lure's reach (see Game.botDecoy), at this rate a second once it is: a Host who hears TORPEDO INBOUND, a moment late. */
+/** A bot drops a decoy when a torpedo homing on it is within this share of the lure's reach (see game/weapons, Weapons.botDecoy), at this rate a second once it is: a Host who hears TORPEDO INBOUND, a moment late. */
 export const BOT_DECOY_AT = 0.6;
 const BOT_DECOY_RATE = 3;
 /** The decoy's size as a torpedo's seeker and fuse see it (units, 10 m), and as it glows. */

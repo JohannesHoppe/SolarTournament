@@ -38,13 +38,11 @@ import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, isEnter, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { fillSheet, SHEET_TABS } from '../input/sheet';
-import { botDrops, decoyLaunch, Decoys, DECOYS_HELD, DECOYS_PER_PROBE } from './decoys';
+import { Decoys, DECOYS_HELD, DECOYS_PER_PROBE } from './decoys';
 import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, STILL, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
 /** The HOVER readout stays orange this long after the own hull last touched the ground (s, see showWorld). */
 const GLIDE_SHOWN = 0.2;
-/** A decoy dropped jolts the camera by this much (see kick): the clamp letting go is felt, far less than a hit. */
-const DECOY_KICK = 0.4;
 /** Rivals' torpedoes are marked on screen within this range (units, 3 km: as far as a torpedo locks), in sight. */
 const TORPEDO_MARK_RANGE = LOCK_DISTANCE;
 import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_SHAKE, BLACK_TREMOR, BOND_MAX, buySalvage, type Campaign, campaignFrom, complete, counterOf, flownAgain, freshRun, gold, goldOf, styleRatings, HABIT_NEAR, hasMedal, hullOf, isJob, keepsStep, master, medal, MEDAL_SHARE, PRINT_PRICE, pitNight, placeBet, printClone, buyRumor, settleBet, sideJobAt, trialPassed, MISSIONS, type Mission, type Module, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars, takeChip, takeTag } from '../campaign/campaign';
@@ -92,7 +90,7 @@ import { clipType, recordClip } from '../view/clip';
 import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
-import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_BREAK, torpedoDamage, TORPEDO_SIGHT, TORPEDO_GONE_SLACK, TORPEDO_LAUNCH, TORPEDO_LIFETIME, TORPEDO_ARMING, TORPEDO_RADIUS, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
+import { LOCK_DISTANCE, TORPEDO_BREAK, TORPEDO_SIGHT, TORPEDO_ARMING, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
 import { contents, Probes, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
@@ -104,7 +102,7 @@ import { blastBreaks, blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
 import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, takesStart, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
-import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, TORPEDO_HITS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
+import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
@@ -116,6 +114,7 @@ import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_BURN, FLARE_END, FLARE_HEAT, 
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
+import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -267,8 +266,7 @@ const SCHOOL_LINE_MOVE = 200;
 const PLUME_MARGIN = 2000;
 /** What each event of Capture the Flag is worth to the ship that did it. */
 const FLAG_POINTS: Record<FlagEvent['kind'], number> = { grab: GRAB_POINTS, return: RETURN_POINTS, capture: CAPTURE_POINTS, drop: 0 };
-/** Points for shooting down a torpedo, and how often a bot with a lock fires one (per second). */
-const TORPEDO_DOWN_POINTS = 50;
+/** How often a bot with a lock fires a torpedo (per second). */
 const BOT_TORPEDO_RATE = 0.08;
 /** A bot of Capture the Flag fires its harpoon at a core it may take that lies this close to its nose's line (rad, about 3°; see Game.botHookCore). */
 const BOT_CORE_CONE = 0.05;
@@ -701,8 +699,6 @@ const relative = new THREE.Vector3();
 const closingVelocity = new THREE.Vector3();
 const aimPoint = new THREE.Vector3();
 const toAim = new THREE.Vector3();
-const decoyAt = new THREE.Vector3();
-const decoyVelocity = new THREE.Vector3();
 /** A ray's hit into the field, reused: one per place that casts every step, each read before that place casts again. */
 const rayHit = (): RayHit => ({ asteroid: null, distance: 0, center: new THREE.Vector3() });
 /** Where a bot under a burning sun comes at the battleship from, far on its shadow side, and a hold tried there (see siegePoint). */
@@ -774,8 +770,6 @@ const DRILL_HIT_GLITCH = 0.12;
 const DRILL_HIT_SECONDS = 0.06;
 /** A nozzle puffing less than this share of its full push shows nothing (see showJets). */
 const JET_SHOWN = 0.05;
-/** The sparks of a hit the plating takes: the plating probe's blue. */
-const PLATING_COLOR = new THREE.Color(0.3, 0.57, 1);
 /** The sparks of a gate's coil firing: hot white. */
 const BOOST_COLOR = new THREE.Color(1, 0.9, 0.75);
 
@@ -823,10 +817,6 @@ const jinkStep = new THREE.Vector3();
 const jinkPull = new THREE.Vector3();
 const jinkLine = new THREE.Vector3();
 const plumeAxis = new THREE.Vector3();
-/** A torpedo's velocity against the hull it hits (see applyTorpedoHit). */
-const closingOf = new THREE.Vector3();
-/** How far a torpedo's blast flashes and is heard from (units, 20 m: 100 kg of explosive going off in vacuum; looks and sound only). */
-const TORPEDO_FIREBALL = 400;
 /** Where the drive whose plume grills the own ship burns, for the alarm's arrow. */
 const plumeFrom = new THREE.Vector3();
 /** A comet's head rumbles on the hull within RUMBLE_REACH of it (units, 1.5 km), up to RUMBLE_RATE times a second right at it; a shower's knot strikes as hard as can be heard at GRIT_LOUDEST laser hits' worth. */
@@ -895,9 +885,8 @@ export class Game implements OnlineGame {
   private readonly replayEffects: Effects;
   private readonly killcam: KillCam;
   private readonly torpedoes: Torpedoes;
-  /** The decoys in flight (see game/decoys), and how many the own ship has dropped, for their ids. */
+  /** The decoys in flight (see game/decoys). */
   private readonly decoys: Decoys;
-  private decoysDropped = 0;
   /** The shells of novas going off (see novaBlast). */
   private readonly shockwaves: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; born: number }[] = [];
   private readonly shockwaveGeometry = new THREE.SphereGeometry(1, 48, 24);
@@ -1318,8 +1307,6 @@ export class Game implements OnlineGame {
   /** The running flight school, or null in a tournament round. */
   private school: FlightSchool | null = null;
   private schoolContext: SchoolContext | null = null;
-  /** Torpedoes the own pilot has shot down, for the flight school's drill. */
-  private torpedoesDown = 0;
   /** Rocks the own clone broke so far (the campaign's mining missions count them). */
   private rocksBroken = 0;
   /** The own clone's mining charges (see game/charges, mineOwn) and the lamps of those set. */
@@ -1352,8 +1339,6 @@ export class Game implements OnlineGame {
   private stageName: SceneName | null = null;
   /** The campaign's music as it stands: its track and since when (wall clock, s) it plays. */
   private mood = { key: '', since: 0 };
-  /** Torpedoes of the own pilot that hit a ship, for the flight school's drill. */
-  private torpedoesHit = 0;
   /** Dodges the own pilot has fired, for the flight school's drill. */
   private dodges = 0;
   /** The flight school's line to its marker (see lineTo). */
@@ -5154,7 +5139,7 @@ export class Game implements OnlineGame {
       // now and then (never the flight school's), unless one of its own side is in the way
       if (bot && !clamped && bot !== this.sparring?.bot && (bot.target || bot.siege) && ship.torpedoes > 0 && Math.random() < dt * BOT_TORPEDO_RATE) {
         // against the battleship every ship is on one side: whatever it locks on is a part
-        const lock = this.torpedoTarget(ship);
+        const lock = this.weapons.torpedoTarget(ship);
         const line = lock ? toAim.subVectors(lock.flight.position, ship.flight.position) : null;
         const reach = line ? line.length() : 0;
         if (lock && line && (!bot.target || lock === bot.target) && !allyInLine(ship, this.ships, this.field, ship.flight.position, line.divideScalar(Math.max(reach, 1)), reach, TORPEDO_CLEARANCE)) {
@@ -5164,7 +5149,7 @@ export class Game implements OnlineGame {
       }
       if (bot && !clamped) this.botHook(bot, dt, now);
       if (bot && !clamped && this.course && !this.school && this.roundMode === 'race') this.botBoost(bot, this.course, now);
-      if (bot && !clamped && ship.decoys > 0) this.botDecoy(ship, dt);
+      if (bot && !clamped && ship.decoys > 0) this.weapons.botDecoy(ship, dt);
       if (bot?.shove && !clamped) this.thrusterKick(ship, bot.shove);
       // the target drone keeps its drive turned to the pilot, wherever the pilot flies: the
       // drills train hitting the drive, not getting around the armor
@@ -5214,7 +5199,7 @@ export class Game implements OnlineGame {
     this.killcam.record(now, this.ships);
     this.replayEffects.update(dt);
     this.decoys.update(dt, now, this.torpedoes.list);
-    this.torpedoes.update(dt, now, this.field, this.ships, (torpedo, hit) => this.detonate(torpedo, hit), this.solids.touchesSolid);
+    this.torpedoes.update(dt, now, this.field, this.ships, this.weapons.detonate, this.solids.touchesSolid);
     this.items(dt, now);
     this.closeCall(now);
     this.pilot(dt, now);
@@ -7063,7 +7048,7 @@ export class Game implements OnlineGame {
         if (item === 'nova') game.me!.nova = true;
         else game.me!.torpedoes = Math.max(game.me!.torpedoes, DRILL_TORPEDOES);
       },
-      torpedoAt: (from) => this.drillTorpedo(from),
+      torpedoAt: (from) => this.weapons.drillTorpedo(from),
       get torpedoes() {
         return game.torpedoes.list.length;
       },
@@ -7183,10 +7168,10 @@ export class Game implements OnlineGame {
         return game.brokenId;
       },
       get torpedoesDown() {
-        return game.torpedoesDown;
+        return game.weapons.torpedoesDown;
       },
       get torpedoesHit() {
-        return game.torpedoesHit;
+        return game.weapons.torpedoesHit;
       },
       get tracked() {
         return game.torpedoes.list.some((torpedo) => torpedo.target === game.me);
@@ -7639,7 +7624,7 @@ export class Game implements OnlineGame {
       holder.protectedUntil = Math.min(holder.protectedUntil, now);
       if (holder.structural(Infinity, now) === 'destroyed') this.shipDestroyed(holder, null, 'self');
     }
-    for (const torpedo of [...this.torpedoes.list]) if (torpedo.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.blowUp(torpedo);
+    for (const torpedo of [...this.torpedoes.list]) if (torpedo.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.weapons.blowUp(torpedo);
     for (const wreck of [...this.wrecks.list]) if (wreck.mesh.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.shatterWreck(wreck);
     if (holder !== this.me) this.hud.flashMessage(now, t('SELF-DESTRUCT · {name}', { name: holder.name }), 2.5);
   }
@@ -8007,103 +7992,19 @@ export class Game implements OnlineGame {
     this.unhook(owner);
   }
 
-  /** G, D-pad up: a torpedo, at the ship closest to the nose when one is locked (see game/torpedoes). */
+  /** G, D-pad up: a torpedo, at the ship closest to the nose when one is locked (see game/weapons). */
   private fireTorpedo(ship: Ship) {
-    if (!ship.alive || ship.torpedoes <= 0) return;
-    ship.torpedoes--;
-    // firing ends the own spawn protection, as the laser does
-    ship.protectedUntil = Math.min(ship.protectedUntil, this.time);
-    const target = this.torpedoTarget(ship);
-    const id = `${ship.id}.${ship.torpedoesFired++}`;
-    const position = ship.nose(new THREE.Vector3());
-    const velocity = Torpedoes.launchVelocity(ship);
-    this.torpedoes.launch(id, ship, target, position, velocity, this.time, true);
-    this.online?.sendTorpedo(id, ship, target, position, velocity);
-    if (ship.isLocal) {
-      this.sound.play('laser', { volume: 0.9, rate: 0.45 });
-      this.hud.flashMessage(this.time, target ? t('Torpedo away · {name}', { name: target.name }) : t('Torpedo away · no lock'), 1.5);
-    }
+    this.weapons.fireTorpedo(ship);
   }
 
-  /**
-   * Z (the D-pad right, DECOY on touch): a ship this browser runs drops one of its decoys (see
-   * game/decoys); the torpedoes homing on it close by turn to it, and every browser is told.
-   */
+  /** Z (the D-pad right, DECOY on touch): a ship this browser runs drops one of its decoys (see game/weapons). */
   dropDecoy(ship: Ship) {
-    if (!ship.alive || ship.decoys <= 0) return;
-    ship.decoys--;
-    // a flare of heat: the ship shows on the sensors again (see Ship.silent)
-    ship.loudAt = this.time;
-    decoyLaunch(ship, decoyAt, decoyVelocity);
-    const id = `${ship.id}:d${++this.decoysDropped}`;
-    this.decoys.drop(id, ship, decoyAt, decoyVelocity, this.time, this.torpedoes.list);
-    this.online?.sendDecoy(ship, decoyAt, decoyVelocity);
-    if (ship.isLocal) {
-      this.hud.flashMessage(this.time, t('Decoy away'), 1.2);
-      // the clamp lets go: a clonk through the hull and a jolt the pilot feels
-      this.sound.play('clonk', { volume: 1.2 });
-      this.sound.beep(660, 0.08, 0.12, 0.12);
-      this.kick = Math.min(2, this.kick + DECOY_KICK);
-    }
+    this.weapons.dropDecoy(ship);
   }
 
-  /**
-   * A bot with a decoy drops it when a torpedo homing on it comes close (see
-   * game/decoys, botDrops), as a Host who hears TORPEDO INBOUND does, a moment late.
-   */
-  private botDecoy(ship: Ship, dt: number) {
-    if (botDrops(ship, this.torpedoes.list, dt)) this.dropDecoy(ship);
-  }
-
-  /** Another browser's ship dropped a decoy: here too the torpedoes homing on it close by turn to it. */
+  /** Another browser's ship dropped a decoy (see game/weapons). */
   remoteDecoy(ship: Ship, position: THREE.Vector3, velocity: THREE.Vector3) {
-    ship.loudAt = this.time;
-    this.decoys.drop(`${ship.id}:r${++this.decoysDropped}`, ship, position, velocity, this.time, this.torpedoes.list);
-  }
-
-  /** What a torpedo of `ship` would lock on: the ship or part of the battleship in sight closest to its nose (see LOCK_ANGLE). */
-  private torpedoTarget(ship: Ship): Homing | null {
-    let best: Homing | null = null;
-    let angle = LOCK_ANGLE;
-    const consider = (other: Homing) => {
-      const line = toAim.subVectors(other.flight.position, ship.flight.position);
-      if (line.length() > LOCK_DISTANCE) return;
-      // a ship running silent is found only up close (see Ship.silent)
-      if (other instanceof Ship && !detectable(other, ship.flight.position, this.time)) return;
-      const off = ship.flight.noseAngleTo(line);
-      if (off < angle && seesTarget(other, ship.flight.position, this.field)) {
-        best = other;
-        angle = off;
-      }
-    };
-    // the flight school's target drone too: its torpedo drill is about the lock
-    for (const other of this.ships) if (other !== ship && other.alive && !other.allyOf(ship)) consider(other);
-    for (const beacon of this.fleet?.beacons ?? []) if (beacon.alive) consider(beacon);
-    return best;
-  }
-
-  /** An own torpedo went off: on a ship (whose browser takes the damage), on the battleship, on a rock, or burnt out. */
-  private detonate(torpedo: Torpedo, hit: Ship | null) {
-    this.blowUp(torpedo);
-    // one taken on a hook is its holder's to tell of (see Torpedoes.FLING_CREDIT), and its kill
-    const holder = torpedo.holder ?? torpedo.flinger;
-    this.online?.sendTorpedoGone(torpedo.id, torpedo.position, null, holder);
-    const credit = creditOf(torpedo, this.time);
-    // every part of the battleship close to where it went off takes it
-    const parts = this.fleet ? this.fleet.blast(torpedo.position) : [];
-    for (const zone of parts) this.hitFleet(this.fleet!, zone, credit, torpedo.position, TORPEDO_HITS, 'torpedo');
-    if (devlog) {
-      const outcome = hit ? 'on a ship' : parts.length ? 'on a part' : this.time - torpedo.bornAt >= TORPEDO_LIFETIME ? 'burnt out' : this.fleet?.touches(torpedo.position, TORPEDO_RADIUS) ? 'on the hull' : 'on rock';
-      devlog.add({ kind: 'act', t: this.time, ship: torpedo.shooter.name, act: 'torpedo gone', detail: `${outcome}${torpedo.target ? '' : ', lock lost'}${torpedo.shooter.alive ? '' : ', shooter dead'}` });
-    }
-    if (!hit) return;
-    if (hit.owner === null) this.applyTorpedoHit(hit, credit, torpedo);
-    else this.online?.sendTorpedoHit(hit, credit, torpedo.id);
-    if (credit.isLocal) {
-      this.hud.hit();
-      this.landed(hit.flight.position, t('TORPEDO'));
-    }
-    if (credit === this.me && hit.allyOf(credit)) this.warnFriend(COMPUTER.friendHit);
+    this.weapons.remoteDecoy(ship, position, velocity);
   }
 
   /**
@@ -8283,7 +8184,7 @@ export class Game implements OnlineGame {
         this.hud.flashMessage(now, t('Sponsors thrilled · no ad · next clone ready'), 3);
       }
     }
-    for (const torpedo of [...this.torpedoes.list]) if (torpedo.position.distanceTo(position) < NOVA_RADIUS) this.blowUp(torpedo);
+    for (const torpedo of [...this.torpedoes.list]) if (torpedo.position.distanceTo(position) < NOVA_RADIUS) this.weapons.blowUp(torpedo);
     for (const wreck of [...this.wrecks.list]) if (wreck.mesh.position.distanceTo(position) < NOVA_RADIUS) this.shatterWreck(wreck);
     // whoever sees it is blinded for a moment, and hears its debris from far
     if (this.witnessBlast(position, NOVA_RADIUS * 3, 0.4)) {
@@ -8378,74 +8279,13 @@ export class Game implements OnlineGame {
     while (this.shockwaves.length) this.removeShockwave(0);
   }
 
-  /** A beam went through a torpedo: it goes off where it is, on every browser. */
-  private shootDown(torpedo: Torpedo, shooter: Ship) {
-    this.blowUp(torpedo);
-    if (shooter.owner !== null) return;
-    this.online?.sendTorpedoGone(torpedo.id, torpedo.position, shooter);
-    if (this.roundOver) return;
-    // the own torpedo shot down earns nothing, only a jeer
-    const own = torpedo.shooter === shooter;
-    if (!own) shooter.score += TORPEDO_DOWN_POINTS;
-    if (!shooter.isLocal) return;
-    if (own) {
-      this.hud.popup(this.camera, torpedo.position, t('OWN GOAL'), 'hit');
-      return;
-    }
-    this.torpedoesDown++;
-    this.hud.popup(this.camera, torpedo.position, t('TORPEDO DOWN +{points}', { points: TORPEDO_DOWN_POINTS }), 'points');
-    this.moment('interception');
-  }
-
-  /** A flight school drill's torpedo: from a ship (the drone), homing on the own pilot, launched straight at it as from a tube. */
-  private drillTorpedo(from: Ship) {
-    const me = this.me!;
-    const position = from.flight.position.clone();
-    const velocity = toAim.subVectors(me.flight.position, position).setLength(TORPEDO_LAUNCH).clone();
-    this.torpedoes.launch(`${from.id}.${from.torpedoesFired++}`, from, me, position, velocity, this.time, true);
-  }
-
-  private blowUp(torpedo: Torpedo) {
-    this.effects.explosion(torpedo.position, TORPEDO_FIREBALL, torpedo.velocity);
-    this.hearDebris(torpedo.position, TORPEDO_FIREBALL);
-    this.torpedoes.remove(torpedo);
-  }
-
-  /**
-   * A torpedo went off on a ship this browser runs, whichever side the shooter is on (friendly
-   * fire): its warhead and the energy of the speed the two closed at (see torpedoDamage), as the
-   * torpedo flew here.
-   */
+  /** A torpedo went off on a ship this browser runs (see game/weapons). */
   applyTorpedoHit(ship: Ship, shooter: Ship | null, torpedo: Torpedo) {
-    const now = this.time;
-    let damage = torpedoDamage(closingOf.subVectors(torpedo.velocity, ship.flight.velocity).length(), ship.body.mass);
-    // plating (an item) burns away first as far as it takes the blast (see PLATES)
-    if (ship.plating > 0 && now >= ship.protectedUntil) {
-      damage = ship.absorb(damage);
-      this.effects.sparks(ship.flight.position, PLATING_COLOR, 160);
-      if (ship.isLocal) this.hud.flashMessage(now, ship.plating ? t('Plating holds') : t('Plating gone'), 1.5);
-    }
-    const status = ship.structural(damage, now);
-    if (status === 'protected') return;
-    if (shooter?.isLocal) this.torpedoesHit++;
-    // the blast shakes the thrusters too
-    ship.thrusters = Math.max(0, ship.thrusters - 0.3);
-    if (ship.isLocal) {
-      if (shooter && shooter !== ship) this.attackers.attacked(shooter);
-      this.hud.damaged();
-      this.hud.flashMessage(now, t('Torpedo hit'), 1.5);
-      this.sound.play('explosion', { volume: 1.5, rate: 0.9 });
-      this.linkHit(0.9, 0.6);
-    }
-    if (status === 'destroyed') {
-      this.shipDestroyed(ship, shooter, null, 'torpedo');
-      // a streak's banner outranks the torpedo's
-      if (shooter && shooter === this.me && !ship.allyOf(shooter)) this.moment('torpedo');
-    }
+    this.weapons.applyTorpedoHit(ship, shooter, torpedo);
   }
 
   remoteTorpedo(id: string, shooter: Ship, target: Homing | null, position: THREE.Vector3, velocity: THREE.Vector3) {
-    this.torpedoes.launch(id, shooter, target, position, velocity, this.time, false);
+    this.weapons.remoteTorpedo(id, shooter, target, position, velocity);
   }
 
   recentTorpedo(id: string) {
@@ -8453,11 +8293,7 @@ export class Game implements OnlineGame {
   }
 
   remoteTorpedoGone(id: string, position: THREE.Vector3) {
-    const torpedo = this.torpedoes.find(id);
-    // it flies here too: a report from far off its course is no shot that downed it
-    if (!torpedo || torpedo.position.distanceTo(position) > TORPEDO_GONE_SLACK) return;
-    torpedo.position.copy(position);
-    this.blowUp(torpedo);
+    this.weapons.remoteTorpedoGone(id, position);
   }
 
   /** A thruster key tapped twice, or LB: the dodge; see DODGE_THRUST. */
@@ -8785,7 +8621,7 @@ export class Game implements OnlineGame {
     this.online?.sendFire(shooter, start, end);
     if (shooter.isLocal) this.sound.play('laser', { volume: 0.7 });
     // after the beam: the other browsers take a torpedo shot down only with the beam that did it
-    if (torpedoHit) this.shootDown(torpedoHit.torpedo, shooter);
+    if (torpedoHit) this.weapons.shootDown(torpedoHit.torpedo, shooter);
 
     // the ship the beam ended on: another peer simulates it and applies the damage, or this one
     if (struck && struck.owner !== null) {
@@ -9023,10 +8859,28 @@ export class Game implements OnlineGame {
   /** Who is shooting at the Host: marked on the HUD, named by Nicole (see game/laser). */
   private readonly attackers = new Attackers(this.roundWorld(), this.cabin);
 
-  /** Where the round's solids and ships are, for RoundSolids and ShipContacts: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld {
+  /** Torpedoes and decoys fired, dropped, set off and taken (see game/weapons). */
+  private readonly weapons = new Weapons(this.roundWorld(), this.sparks, this.cabin, {
+    hitFleet: (fleet, zone, shooter, point, count, weapon) => this.hitFleet(fleet, zone, shooter, point, count, weapon),
+    hearDebris: (position, size) => this.hearDebris(position, size),
+    hit: () => this.hud.hit(),
+    popup: (point, text, kind) => this.hud.popup(this.camera, point, text, kind),
+    landed: (point, word) => this.landed(point, word),
+    moment: (moment) => this.moment(moment),
+    warnFriend: (line) => this.warnFriend(line),
+    attacked: (shooter) => this.attackers.attacked(shooter),
+  });
+
+  /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld {
     const game = this;
     return {
+      get decoys() {
+        return game.decoys;
+      },
+      get roundOver() {
+        return game.roundOver;
+      },
       get rings() {
         return game.rings;
       },
@@ -9764,7 +9618,7 @@ export class Game implements OnlineGame {
   /** The ship whose range and closure rate the HUD shows: what a torpedo would lock on now, else the nearest rival in sight. */
   private cueTarget(subject: Ship): Ship | null {
     if (!subject.alive) return null;
-    const locked = this.torpedoTarget(subject);
+    const locked = this.weapons.torpedoTarget(subject);
     if (locked instanceof Ship) return locked;
     let nearest: Ship | null = null;
     let best = Infinity;
