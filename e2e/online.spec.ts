@@ -9,6 +9,30 @@ async function join(page: Page, room: string) {
   return errors;
 }
 
+/**
+ * A room code ending in `tag` whose first round of `mode` lies in an arena without a massive
+ * body. A clone left idle at the Event Horizon falls into the black hole, and one over Jupiter
+ * sinks into its air, within a minute or so of game time, and a Host's next clone waits for its
+ * boot button. A test that needs its clones alive once the tabs have joined (which takes the
+ * longer, the busier the machine) plays elsewhere.
+ */
+async function calmRoom(context: BrowserContext, tag: string, mode: string) {
+  const page = await context.newPage();
+  await page.goto('/about.html');
+  const code = await page.evaluate(
+    async ([path, tag, mode]) => {
+      const { arenaOfRound } = (await import(path)) as typeof import('../src/world/arenas');
+      for (let i = 0; ; i++) {
+        const code = `e2e-${Date.now().toString(36)}${i}${tag}`;
+        if (!arenaOfRound(code, 0, mode).layout.well) return code;
+      }
+    },
+    ['/src/world/arenas.ts', tag, mode] as const,
+  );
+  await page.close();
+  return code;
+}
+
 /** Two tabs of one tournament: the first leads, the second joins once the first runs; with the errors of both. */
 async function pair(context: BrowserContext, room: string) {
   const a = await context.newPage();
@@ -358,7 +382,8 @@ test('two tabs of Capture the Flag agree on the sides and on who has a core in t
 });
 
 test("two tabs of the President's Fleet see one battleship and count the same hits, a torpedo's too", async ({ context }) => {
-  const { a, b, errors } = await pair(context, `e2e-${Date.now().toString(36)}b&m=fleet&bots=0`);
+  // the first tab's clone waits by the battleship until it flies through the nova core
+  const { a, b, errors } = await pair(context, `${await calmRoom(context, 'b', 'fleet')}&m=fleet&bots=0`);
   // the batteries hold their fire on both tabs, each firing at its own view of the clones, which
   // sit right above them: the test counts hits, and a clone shot down could not fire the next
   // shot or fly through the core. The battleship comes in on the field time; both tabs wait for it
@@ -450,7 +475,8 @@ test("two tabs of the President's Fleet see one battleship and count the same hi
 test('a nova from a ship without a core never goes off; once is forgiven, and when it comes again and again two tabs name its Host a cheater and cast it out', async ({ context }) => {
   // three tabs take their time on a busy machine
   test.setTimeout(240_000);
-  const room = `e2e-${Date.now().toString(36)}n&bots=0`;
+  // a nova is judged only from a living ship (see Online's onNova): the cheating tab's clone has to live through the joins
+  const room = `${await calmRoom(context, 'n', 'deathmatch')}&bots=0`;
   const pages = [];
   const errors: string[] = [];
   for (const wait of [7, 9, 9]) {
@@ -468,13 +494,18 @@ test('a nova from a ship without a core never goes off; once is forgiven, and wh
     });
   }
   const victim = await a.evaluate(() => window.game.me.flight.position.toArray().map(Math.round));
-  // the cheating tab says its clone set off a core it never had, right at the other's ship
-  const nova = () =>
-    cheat.evaluate((at) => {
+  // the cheating tab says its clone set off a core it never had, right at the other's ship; the
+  // others judge it once they see that clone alive (a nova from a ship they do not see flying is
+  // dropped unjudged, see Online's onNova)
+  const cheating = await cheat.evaluate(() => window.game.me.id as string);
+  const nova = async () => {
+    for (const page of [a, b]) await page.waitForFunction((id) => window.game.ships.some((ship: { id: string; alive: boolean }) => ship.id === id && ship.alive), cheating, { timeout: 15_000 });
+    return cheat.evaluate((at) => {
       const game = window.game;
       game.online.session.sendNova(game.me.id, at, game.field.clock);
       return { name: game.me.name, id: game.me.id };
     }, victim);
+  };
   const { name, id: cheaterId } = await nova();
   await play(a, 1.5);
   // once is rejected, never reported: one odd event names nobody
