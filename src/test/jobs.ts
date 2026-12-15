@@ -1015,8 +1015,9 @@ export class JobWorld implements SchoolContext {
     else this.me.torpedoes = Math.max(this.me.torpedoes, DRILL_TORPEDOES);
   }
 
+  /** A drill's torpedo at the own clone, launched as the game launches it (see Weapons.drillTorpedo): from the drone straight at the clone, as out of a tube. */
   torpedoAt(from: Ship) {
-    this.torpedoList.launch(`${from.id}.${from.torpedoesFired++}`, from, this.me, from.nose(new THREE.Vector3()), Torpedoes.launchVelocity(from), this.now, true);
+    this.weapons.drillTorpedo(from);
   }
 
   get torpedoes() {
