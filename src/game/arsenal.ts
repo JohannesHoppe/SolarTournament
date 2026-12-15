@@ -77,7 +77,7 @@ export interface ArsenalCues extends Pick<WeaponCues, 'hitFleet' | 'hearDebris' 
   novaFlash(): void;
   /** The holder's next clone at once (see Game.respawn). */
   respawn(ship: Ship): void;
-  /** Every cable on the ship let go (see Game.dropCables). */
+  /** Every cable on the ship let go (see HookPlay.dropCables in game/hooks). */
   dropCables(ship: Ship): void;
   /** A piece of wreckage bursts (see Game.shatterWreck). */
   shatterWreck(wreck: Wreck): void;

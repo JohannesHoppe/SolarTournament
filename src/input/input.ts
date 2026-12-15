@@ -306,7 +306,7 @@ export class Input {
     return this.keys.has('KeyS') || this.touch.brake || this.padHeld(PAD.b);
   }
 
-  /** The hook's button is down: V, the right mouse button, the D-pad down, or HOOK on touch. Pressed it fires, pressed again it lets go (see Game.hookOwn). */
+  /** The hook's button is down: V, the right mouse button, the D-pad down, or HOOK on touch. Pressed it fires, pressed again it lets go (see HookPlay.hookOwn in game/hooks). */
   get hooking(): boolean {
     return this.keys.has('KeyV') || this.mouseHook || this.touch.hook || this.padHeld(PAD.down);
   }
