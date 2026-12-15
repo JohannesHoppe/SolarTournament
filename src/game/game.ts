@@ -25,7 +25,7 @@ import { FLING_STEER, HookPlay, type HookWorld } from './hooks';
 import { Hud, METERS_PER_UNIT, meters, type OnTarget, type TorpedoMark } from '../view/hud';
 import { STREAKS } from '../view/streaks';
 import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/radio';
-import { DJ_IDLE, DJ_TITLE_MAX, djFromWire, djNewRound, djSong, djStep, djTitle, djToWire, djTune, type DjState } from '../music/dj';
+import { DJ_IDLE, DJ_TITLE_MAX, djSong, djStep, djTitle, djTune, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
 import { CAMPAIGN, KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES, RASK, TIPS } from '../music/lines';
@@ -79,7 +79,7 @@ import { BOT_RESPAWN_SECONDS } from './sponsors';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
-import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, arenaOfRound, FIGHT_WORLDS, PREVIEW_FROM, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
+import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, PREVIEW_FROM, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
 import { JET_WELDS } from '../world/derelict';
 import { animateHull, setHullFrost } from '../world/worldship';
@@ -101,7 +101,7 @@ import { Charges } from './charges';
 import { blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
-import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
+import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
@@ -160,11 +160,7 @@ import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t }
 import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
-
-/** Online tournaments show the scoreboard this long before the next round starts. */
-const RESULTS_SECONDS = 12;
-/** A round the game master cuts short shows its scoreboard this long: long enough to read one's place, short since the Hosts just asked for the next (s). */
-const CUT_RESULTS_SECONDS = 3;
+import { RESULTS_SECONDS, Tournament, type TournamentWorld } from './tournament';
 /** The motion streaks follow the share of particles drawn, but keep at least this share of STREAKS: they say where the ship moves. */
 const STREAKS_LEAST = 0.75;
 /** The standings held open with Tab are written anew this often (s, real time). */
@@ -844,15 +840,9 @@ export class Game implements OnlineGame {
   private roomPublic = true;
   private roomBots = true;
   private roomMode: RoomMode = 'race';
-  /** What the game master chose on the plate of a new round; online the lead browser starts it once the scoreboard of the round cut short has been shown. */
-  private nextRound: { arena: ArenaId; mode: RoomMode } | null = null;
   /** The plate of a new round is open, with the choices on it. */
   private choosingRound = false;
   private roundChoice: { arena: ArenaId; mode: RoomMode } = { arena: DEFAULT_ARENA.id, mode: 'deathmatch' };
-  /** The round whose arena the game master chose, instead of the room's order. */
-  private pickedArena: { round: number; arena: ArenaId } | null = null;
-  /** The game master is cutting the running round short for a new one. */
-  private roundCut = false;
   /** This browser's Host was last told it is the game master. */
   private toldGameMaster = false;
   /** What the game master as the round's DJ put on air (see music/dj): online the lead browser's, followed by the others from its round state. */
@@ -879,10 +869,10 @@ export class Game implements OnlineGame {
   private handPickedUntil = -Infinity;
   /** The director's shot of the pilot: the chase camera, or a wide shot from the side. */
   private wideShot = false;
-  /** Number of the running online round; a new number resets the scores. */
-  roundId = 0;
-  /** The round this browser was in when it started over in the tournament (see rejoin), until it knows the round again. */
-  private rejoinedFrom: number | null = null;
+  /** Number of the running online round; a new number resets the scores (see game/tournament). */
+  get roundId() {
+    return this.tournament.roundId;
+  }
   private ships: Ship[] = [];
   private bots: Bot[] = [];
   /** Whose turn it is among the bots to look and decide (see bots, Turns). */
@@ -2960,24 +2950,6 @@ export class Game implements OnlineGame {
     this.fieldLink.restoreField(state);
   }
 
-  /** The arena of the running online round, from the room and the round number. */
-  private roundArena(): ArenaProfile {
-    const round = Math.max(0, this.roundId);
-    const picked = this.pickedArena?.round === round ? arenaById(this.pickedArena.arena) : undefined;
-    return picked ?? this.rotation(round);
-  }
-
-  /** The arena the room's rotation gives round `round` (see arenaOfRound): a deathmatch's place among the room's deathmatches is every round's in a room of them, every fifth's in a mixed one. */
-  private rotation(round: number): ArenaProfile {
-    const mode = this.room?.mode ?? 'deathmatch';
-    return arenaOfRound(this.online!.session.room, round, modeOfRound(mode, round), mode === 'mixed' ? Math.floor(round / ROUND_MODES.length) : round);
-  }
-
-  /** This browser's Host decides what is played: online the Host of the lead browser, alone the Host itself; the flight school has its own course. */
-  private get gameMaster() {
-    return !this.school && !this.trialOf && (!this.online || this.online.isLead);
-  }
-
   /** The plate of a new round: the arenas and the modes to choose from. */
   private buildNewRound() {
     $('new-round-arenas').append(
@@ -3045,11 +3017,7 @@ export class Game implements OnlineGame {
     $(open ? 'new-round-start' : 'resume').focus();
   }
 
-  /**
-   * Starts the round chosen on the plate. Alone at once. In a tournament the running round ends
-   * for everyone with a short scoreboard, by the lead's clock as a round decided early does, so
-   * every browser pays out its points; the next round then starts as any next round does.
-   */
+  /** Starts the round chosen on the plate: alone at once, in a tournament once the running round is cut short for everyone (see Tournament.choose). */
   private startChosenRound() {
     const { arena, mode } = this.roundChoice;
     if (!this.online) {
@@ -3059,12 +3027,7 @@ export class Game implements OnlineGame {
       this.startRound('solo');
       return;
     }
-    // the job of the lead browser may have gone to another while the plate was open
-    if (this.online.isLead) {
-      this.nextRound = { arena, mode };
-      this.roundCut = true;
-      this.setRoundEnd(Math.min(this.roundEndsAtWall - this.clock.now(), CUT_RESULTS_SECONDS - RESULTS_SECONDS));
-    }
+    this.tournament.choose({ arena, mode });
     this.resume();
   }
 
@@ -3090,14 +3053,14 @@ export class Game implements OnlineGame {
   private radioProgramme() {
     return {
       seed: this.online ? textSeed(this.online.session.room) : this.soloSeed,
-      round: this.roundId < 0 ? (this.rejoinedFrom ?? 0) : this.roundId,
+      round: this.tournament.programmeRound,
     };
   }
 
   /** The game master may play DJ now: in a round of its own deciding (not the flight school or the campaign), while it runs or its scoreboard shows. */
   private get djReady() {
     const inRound = this.state === 'playing' || this.state === 'results' || this.state === 'paused';
-    return this.gameMaster && inRound && Number.isFinite(this.roundEndsAtWall);
+    return this.tournament.gameMaster && inRound && Number.isFinite(this.roundEndsAtWall);
   }
 
   /** The DJ steps the programme one song forward or back; online the others follow from the lead's round state. */
@@ -3110,7 +3073,7 @@ export class Game implements OnlineGame {
   /** A key or button for the DJ's songs: the game master steps the programme; online, another Host is told who picks the music. */
   private djKey(by: 1 | -1) {
     if (this.djReady) this.djSkip(by);
-    else if (this.online && !this.gameMaster && this.state !== 'menu') this.hud.flashMessage(this.time, t('Only the game master picks the music'), 3);
+    else if (this.online && !this.tournament.gameMaster && this.state !== 'menu') this.hud.flashMessage(this.time, t('Only the game master picks the music'), 3);
   }
 
   /** The DJ tunes the radio to the title its words make (see djTitle): the same words always the same song. Returns whether the words were taken. */
@@ -3155,11 +3118,6 @@ export class Game implements OnlineGame {
     const venue = { arena: t(this.venue.name), tagline: t(this.venue.tagline), laps: course?.laps ?? LAPS, gates: course?.count ?? GATES };
     const race = course?.track ? t('{arena} · Race: {gates} gates from the start to the finish · {tagline}', venue) : t('{arena} · Race: {laps} laps through {gates} gates · {tagline}', venue);
     this.hud.flashMessage(this.time, this.roundMode === 'race' ? race : `${venue.arena} · ${venue.tagline}`, 5);
-  }
-
-  /** What an online round is, by the room's rule and the round number. */
-  private onlineRoundMode(): RoundMode {
-    return modeOfRound(this.room?.mode ?? 'deathmatch', Math.max(0, this.roundId));
   }
 
   /**
@@ -3447,14 +3405,13 @@ export class Game implements OnlineGame {
 
     this.clearShips();
     // the flight school trains in the default arena; a solo round is in the arena chosen; online the
-    // room and round decide, so a first round starts in the room's first arena (see arriveInRound)
-    this.roundId = mode === 'online' ? -1 : 0;
-    this.nextRound = this.pickedArena = null;
-    this.roundCut = this.toldGameMaster = false;
+    // room and round decide, so a first round starts in the room's first arena (see Tournament.sync)
+    this.tournament.reset(mode === 'online');
+    this.toldGameMaster = false;
     $('hud-room').classList.remove('game-master');
     // a solo round plays what the Host chose, in the arena chosen or one by chance
-    this.roundMode = mode === 'online' ? this.onlineRoundMode() : mode === 'solo' ? this.solo.mode : 'deathmatch';
-    if (mode === 'online') this.enterArena(this.rotation(0));
+    this.roundMode = mode === 'online' ? this.tournament.mode() : mode === 'solo' ? this.solo.mode : 'deathmatch';
+    if (mode === 'online') this.enterArena(this.tournament.rotation(0));
     // a mission of the campaign starts at the place of the drill it goes on from
     else if (mode === 'school' && this.mission) this.enterArena(arenaById(this.mission.drills[Math.min(this.missionStep(), this.mission.drills.length - 1)].arena ?? '') ?? DEFAULT_ARENA);
     else this.enterArena(mode === 'school' ? DEFAULT_ARENA : (arenasFor(this.solo.mode).find((a) => a.id === this.solo.arena) ?? chanceArena(this.solo.mode)));
@@ -3481,13 +3438,13 @@ export class Game implements OnlineGame {
     if (mode === 'solo') this.setBotCount(this.solo.rivals.length, [], this.solo.rivals);
     this.respawn(this.me);
 
-    // online the round is unknown until the lead browser tells it (see syncRound)
-    this.rejoinedFrom = null;
+    // online the round is unknown until the lead browser tells it (see Tournament.sync)
+    this.tournament.rejoinedFrom = null;
     this.resultsShownFor = null;
     this.soloSeed = 1 + Math.floor(Math.random() * 2147483000);
     // a round starts on the programme; online the lead browser's DJ is followed from its round state
     this.dj = { ...DJ_IDLE };
-    // online, the lead browser's clock decides (see leadRound and syncRound)
+    // online, the lead browser's clock decides (see Tournament.lead and Tournament.sync)
     this.clock.start(mode === 'solo');
     this.cockpit = false;
     this.flipping = false;
@@ -3530,7 +3487,7 @@ export class Game implements OnlineGame {
           return true;
         });
       if (!hint && launch) this.speaker.say(launch, 'urgent');
-      // online the round's mode is known once the lead tells it (see arriveInRound)
+      // online the round's mode is known once the lead tells it (see Tournament.sync)
       if (mode === 'solo') this.briefRound();
       this.broadcastOpened = false;
       this.cue(ARENA_TITLE_DELAY, () => this.announceArena());
@@ -3792,127 +3749,20 @@ export class Game implements OnlineGame {
   }
 
   rejoin() {
-    if (this.roundId >= 0) this.rejoinedFrom = this.roundId;
-    this.roundId = -1;
-    // the lead's clock may differ from the one this browser ran alone: its start comes with it
-    this.clock.restart();
+    this.tournament.rejoin();
   }
 
   syncRound(round: RoundState) {
-    // the room's modes are the lead's: a link or a lobby listing may have named others
-    if (round.m && this.room && round.m !== this.room.mode) this.room.mode = round.m;
-    // so is the choice of the game master, known before the arena is entered
-    if (round.a && round.id >= this.roundId) this.pickedArena = { round: round.id, arena: round.a };
-    if (round.id === this.roundId) this.roundCut = round.c === 1;
-    // the first round state a newcomer hears only tells it which round runs: its field is the
-    // lead's snapshot already (see Online's onSync), not a fresh one. A browser that started
-    // over in another round than its own leaves its own behind.
-    if (this.roundId < 0) {
-      if (this.rejoinedFrom !== null && this.rejoinedFrom !== round.id) this.clearRound();
-      // a newcomer's clone was printed before it knew the round's arena; one back in a newer
-      // round starts it afresh, wherever its clones flew in the old one
-      const fresh = this.rejoinedFrom !== round.id;
-      this.roundId = round.id;
-      this.rejoinedFrom = null;
-      this.arriveInRound(fresh);
-    } else if (round.id > this.roundId) {
-      // a new round only once the running one is over; a lead that counts rounds up before
-      // has nothing to say about this one, unless its game master chose the new round
-      if (!round.a && this.clock.early) return;
-      this.roundId = round.id;
-      this.startNextRound();
-    } else if (round.id < this.roundId) return;
-    // the radio plays what the lead's game master as DJ put on air
-    this.dj = djFromWire(round.d);
-    // the asteroids follow the lead browser's field time (see game/fieldlink)
-    this.fieldLink.followClock(round.field);
-    // the sides and cores of Capture the Flag are the lead's, and so is the President's
-    // battleship: followed before the clock, so a round the lead ends early (a side won, the
-    // battleship went down) is decided here too when its shortened clock arrives
-    if (round.f && this.flags) this.flags.follow(round.f, this.time);
-    if (round.b && this.fleet) this.fleetEvents(this.fleet.follow(round.b), null);
-    // the radio plays on this clock, so it follows the lead browser closely the same way
-    this.clock.follow(round.left);
+    this.tournament.sync(round);
   }
 
   leadRound(): RoundState {
-    // the first lead browser of a room starts the clock; a new one continues the synced clock,
-    // and one that started over without hearing another lead continues its own round
-    if (this.roundId < 0) {
-      this.roundId = this.rejoinedFrom ?? 0;
-      this.arriveInRound(false);
-    }
-    this.rejoinedFrom = null;
-    if (!Number.isFinite(this.roundEndsAtWall)) this.setRoundEnd(ROUND_SECONDS);
-    // the lead browser starts the next round once the scoreboard has been shown
-    if (this.clock.now() >= this.roundEndsAtWall + RESULTS_SECONDS) {
-      this.roundId++;
-      // the DJ's programme goes on from the new round's start
-      this.dj = djNewRound(this.dj);
-      // what the game master chose: the mode stays the room's rule from here on, the arena is this round's
-      if (this.nextRound) {
-        if (this.room) this.room.mode = this.nextRound.mode;
-        this.pickedArena = { round: this.roundId, arena: this.nextRound.arena };
-        this.nextRound = null;
-      }
-      this.startNextRound();
-      this.setRoundEnd(ROUND_SECONDS);
-    }
-    const left = this.clock.lead();
-    const round: RoundState = { id: this.roundId, left: +left.toFixed(3), field: +this.field.clock.toFixed(3), ...(this.room ? { m: this.room.mode } : {}), ...(this.pickedArena?.round === this.roundId ? { a: this.pickedArena.arena } : {}), ...(this.roundCut ? { c: 1 as const } : {}) };
-    if (this.flags) round.f = this.flags.toState();
-    if (this.fleet) round.b = this.fleet.toState();
-    const dj = djToWire(this.dj);
-    if (dj) round.d = dj;
-    return round;
+    return this.tournament.lead();
   }
 
-  /** Sets the end of the round on both clocks (see RoundClock.setEnd). */
-  private setRoundEnd(left: number) {
+  /** Sets the end of the round on both clocks (see RoundClock.setEnd); the browser tests cut a round short with it. */
+  setRoundEnd(left: number) {
     this.clock.setEnd(left);
-  }
-
-  /**
-   * Online: scores of the own ships start from zero, the scoreboard closes, the field and its
-   * wreckage come back fresh, as in a solo round.
-   */
-  private startNextRound() {
-    this.clock.arrive();
-    this.clearRound();
-    this.freshRound();
-    this.roundMode = this.onlineRoundMode();
-    this.enterArena(this.roundArena());
-    this.reprintOwn();
-    // the round's opening presents arena and field, and the announcer opens the broadcast
-    this.briefRound();
-    // the new round's start comes with its first clock (see RoundClock.followStart)
-    this.clock.restart();
-  }
-
-  /**
-   * Online, the round's arena is known: a browser whose field is another one moves there,
-   * and its ships with it, freshly printed, since where they flew may be rock in the new one.
-   * A newcomer's ships were printed before it knew the arena (`reprint`): they are printed
-   * again in it, on the grid in a race.
-   */
-  private arriveInRound(reprint: boolean) {
-    this.clock.arrive();
-    const arena = this.roundArena();
-    const mode = this.onlineRoundMode();
-    const sameField = this.field.layout?.key === arena.layout.key;
-    if (reprint) this.freshRound();
-    if (!sameField) {
-      this.roundMode = mode;
-      this.enterArena(arena);
-      this.announceArena();
-    } else if (mode !== this.roundMode) {
-      // the field is right (a snapshot built it, with the wreckage restored alongside); only the
-      // round's mode, and with it the course, changes
-      this.roundMode = mode;
-      this.enterArena(arena, this.field.snapshot(), true);
-    }
-    if (!sameField || reprint) this.reprintOwn();
-    this.briefRound();
   }
 
   /** What every round starts with on screen and in the cockpit: no replay, no old marks, free drift. */
@@ -3922,33 +3772,6 @@ export class Game implements OnlineGame {
     this.opening.reset();
     this.autopilot = false;
     this.attackers.clear();
-  }
-
-  /** Every ship this browser runs starts the arena with a fresh clone on its edge; a sponsor break in progress ends. */
-  private reprintOwn() {
-    for (const ship of this.ships) {
-      if (ship.owner !== null || ship === this.drone || (this.spectating && ship === this.me)) continue;
-      if (ship === this.me) this.endSponsorBreak();
-      this.respawn(ship);
-    }
-  }
-
-  /** Online: scores of the own ships start from zero, the scoreboard closes, the wreckage goes. */
-  private clearRound() {
-    // the own clone too while it watches: it starts the round it flies with nothing
-    for (const ship of this.ships) {
-      if (ship.owner !== null) continue;
-      ship.score = ship.kills = ship.deaths = ship.gates = ship.ways = 0;
-      ship.finish = ship.skipLap = -1;
-    }
-    // nothing of the round before runs on in this one (a battleship's sinking blast, the crowd)
-    this.cues.length = 0;
-    this.moments.reset();
-    this.streaks.reset();
-    this.wrecks.clear();
-    this.probes.reset();
-    this.roundCut = false;
-    $('results').hidden = true;
   }
 
   /** Spawns a ship on the edge of the field, facing the center, away from asteroids (see game/spawn); no cable comes along. */
@@ -4014,7 +3837,7 @@ export class Game implements OnlineGame {
   private pause() {
     // the handbook opens at the section of what is being flown (its sections are named after the modes)
     ($('pause-handbook') as HTMLAnchorElement).hash = this.school ? 'flying' : this.roundMode;
-    $('new-round-open').hidden = !this.gameMaster;
+    $('new-round-open').hidden = !this.tournament.gameMaster;
     $('dj-open').hidden = !this.djReady;
     this.setScreen('paused');
     // Enter resumes, so the keyboard's focus starts there too
@@ -4343,7 +4166,7 @@ export class Game implements OnlineGame {
     }
     $('results').hidden = this.state !== 'playing';
     const seconds = Math.ceil(Math.max(0, this.roundEndsAt + RESULTS_SECONDS - this.time));
-    const next = this.roundCut ? t('The game master (and DJ) ended the round · next round in {seconds} s', { seconds }) : t('Next round in {seconds} s', { seconds });
+    const next = this.tournament.roundCut ? t('The game master (and DJ) ended the round · next round in {seconds} s', { seconds }) : t('Next round in {seconds} s', { seconds });
     if ($('results-next').textContent !== next) $('results-next').textContent = next;
   }
 
@@ -7604,15 +7427,52 @@ export class Game implements OnlineGame {
   /** Where a new clone is printed (see game/spawn). */
   private readonly spawner = new Spawner(this.roundWorld());
 
+  /** The rounds of a tournament: which runs, its mode and arena, the lead's round state and arriving in it (see game/tournament). */
+  private readonly tournament = new Tournament(this.roundWorld(), this.clock, this.fieldLink, {
+    clearRound: () => {
+      this.cues.length = 0;
+      this.moments.reset();
+      this.streaks.reset();
+      this.wrecks.clear();
+      this.probes.reset();
+      $('results').hidden = true;
+    },
+    freshRound: () => this.freshRound(),
+    enter: (arena, mode, state, keepWreckage) => {
+      this.roundMode = mode;
+      this.enterArena(arena, state, keepWreckage);
+    },
+    announceArena: () => this.announceArena(),
+    briefRound: () => this.briefRound(),
+    respawn: (ship) => this.respawn(ship),
+    endSponsorBreak: () => this.endSponsorBreak(),
+    fleetEvents: (events) => this.fleetEvents(events, null),
+    dj: (dj) => {
+      this.dj = dj;
+    },
+  });
+
   /** The hooks out, by the ship that fired them (see game/hooks). */
   get tethers(): ReadonlyMap<Ship, Tether> {
     return this.hooks.tethers;
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld {
     const game = this;
     return {
+      get room() {
+        return game.room;
+      },
+      get trialOf() {
+        return game.trialOf;
+      },
+      get roundMode() {
+        return game.roundMode;
+      },
+      get dj() {
+        return game.dj;
+      },
       fieldContacts: this.contacts,
       outAt: this.outAt,
       get laps() {
