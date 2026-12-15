@@ -7,7 +7,7 @@ import { Bloom } from '../view/bloom';
 import { Graphics } from '../view/graphics';
 import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quality } from '../view/quality';
 import type { Assets, ShipType } from '../assets';
-import { AsteroidField, FIELD_RADIUS, raySphere } from '../world/asteroids';
+import { AsteroidField, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
 import { allyInLine, Bot, BOOST_BEND, JINK_MEMORY, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, SIEGE_DISTANCE, skillsFrom, skillsOf, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
 import { BOOST_RECHARGE } from '../ship/driveheat';
@@ -101,7 +101,7 @@ import { Charges } from './charges';
 import { blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
-import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, ROUND_MODES, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
+import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
@@ -119,6 +119,7 @@ import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsena
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
 import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
+import { lookingAt, Spawner, type SpawnWorld } from './spawn';
 import { DECIDED_SECONDS, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
@@ -137,11 +138,9 @@ import {
   HEART_WELL,
   HULL_CRITICAL,
   IMPACT_CRITICAL,
-  inGrip,
   SILENCE_BEFORE,
   SILENCE_COOLDOWN,
   SILENCE_SECONDS,
-  WELL_CAUTION,
   WELL_CRITICAL,
   WELL_GAUGE,
   WELL_RELEASE,
@@ -373,15 +372,6 @@ const ROMAN = ['', 'I', 'II', 'III'];
 const FLIP_SECONDS = Math.PI / MAX_TURN_RATE + 0.35;
 /** Without a rock or ship in the way, the crosshair shows the nose at this distance (units, 2 km). */
 const AIM_DEPTH = 40000;
-/** Random places on the edge of the field a respawn chooses from. */
-const SPAWN_CANDIDATES = 12;
-/** Where a clone is printed when no place in the field is clear: this share of the field's layout radius out, beyond its rocks, and never beyond 95 % of the arena's edge. */
-const SPAWN_BEYOND = 1.1;
-/** Where a world fought over finds no clear ground for a clone, it is printed at least this high over the ground (units, 100 m), at most four times as high, clear of its ridges. */
-const SPAWN_OVER_GROUND = 2000;
-/** Over a world fought over a clone is printed on the ground: level ground has its normal at least LEVEL up (about 14° of slope at most); and no clone is printed within PAD_CLEAR (units, 80 m) of another ship. */
-const LEVEL = 0.97;
-const PAD_CLEAR = 1600;
 /** Under an arena's edge of its own (see Bounds) a bot keeps within this share of its radius. */
 const BOUNDS_HOME = 0.85;
 /**
@@ -729,14 +719,10 @@ const GRIT_LOUDEST = 6;
 /** A plume this strong (0..1) on the own hull raises its alarm to a warning; weaker, a caution. */
 const PLUME_WARNING = 0.25;
 
-/** A solar flare's plasma center, the point of its front nearest the camera, an ember's drift, and the middle of a new clone's places. */
+/** A solar flare's plasma center, the point of its front nearest the camera and an ember's drift. */
 const flareAt = new THREE.Vector3();
 const frontPoint = new THREE.Vector3();
 const emberDrift = new THREE.Vector3();
-const spawnMiddle = new THREE.Vector3();
-const groundUp = new THREE.Vector3();
-/** A spot on the ground a clone may be printed on (see groundSpawn). */
-const groundSpot = new THREE.Vector3();
 
 /** Within this distance of a solar flare's front (units, 1 km) the camera sees embers blown off it. */
 const EMBER_REACH = 20000;
@@ -751,10 +737,8 @@ const crossingPoint = new THREE.Vector3();
 /** How fast an enemy crosses the own line of sight to it (see crossingTip). */
 const crossingAcross = new THREE.Vector3();
 
-/** The turn of a ship at `eye` that looks at `target`, `up` as up; a fresh quaternion for a new clone. */
 /** Where a flock's ship looks as it is set out (see SchoolContext.flock). */
 const flockAhead = new THREE.Vector3();
-const lookingAt = (eye: THREE.Vector3, target: THREE.Vector3, up: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(facing.lookAt(eye, target, up));
 
 /** How many clones a ship has left in Last Clone Standing, in words. */
 const clonesLeftText = (n: number) => (n === 1 ? t('{n} clone left', { n }) : t('{n} clones left', { n }));
@@ -3967,7 +3951,7 @@ export class Game implements OnlineGame {
     $('results').hidden = true;
   }
 
-  /** Spawns a ship on the edge of the field, facing the center, away from asteroids; no cable comes along. */
+  /** Spawns a ship on the edge of the field, facing the center, away from asteroids (see game/spawn); no cable comes along. */
   private respawn(ship: Ship) {
     this.dropCables(ship);
     // a back-room print boots ragged: its link glitching, its hands trembling (see campaign/campaign, BLACK_GLITCH)
@@ -3976,69 +3960,7 @@ export class Game implements OnlineGame {
       this.glitch.trigger(1, BLACK_GLITCH);
       this.tremorUntil = this.time + BLACK_TREMOR;
     }
-    const position = new THREE.Vector3();
-    const candidate = new THREE.Vector3();
-    let best = -Infinity;
-    const course = this.course;
-    if (course) {
-      // a racer starts on the grid before the first gate, and a new clone takes up the race
-      // where the last one died, facing the next gate; where the last one passed its last gate
-      // when that spot lies in rock, in a well or its grip, or out of the arena; on a track over a
-      // world always at the last gate passed, on the way it passed it on, along the track (see
-      // TRACK_RESPAWN_SPEED)
-      const spot = ship.flight.position;
-      const slot = Math.max(0, this.ships.indexOf(ship)) % 8;
-      if (!course.track && ship.gates > 0 && ship.outsideSince === null && !this.field.overlap(spot, ship.radius * 4) && !this.field.insideWell(spot, ship.radius * 40) && !inGrip(this.field.well, spot, WELL_CAUTION)) position.copy(spot);
-      else course.startOf(ship.gates, slot, position, ship.ways);
-      if (course.track) candidate.copy(position).add(course.startHeading(ship.gates, scratch, ship.ways));
-      else candidate.copy(course.points[course.nextGate(ship.gates)]);
-      best = 0;
-    }
-    // a place of the campaign prints the own clone where its story starts, facing on (see ArenaProfile.start)
-    const start = ship === this.me && !course ? (this.mission?.start ?? this.venue.start) : undefined;
-    if (start) {
-      position.set(...start.at);
-      candidate.set(...start.toward);
-      best = 0;
-    }
-    // of a dozen random places on the edge of the field (in Last Clone Standing around the middle
-    // of a solar flare's safe pocket and clear of its plasma; in Capture the Flag around the own
-    // side's base), clear of rock and of a massive body's grip (no alarm at the start), the one farthest from the nearest enemy, preferably hidden
-    // from every enemy behind the asteroids
-    const clock = this.field.clock;
-    const edge = this.survival ? Math.min(FIELD_RADIUS, flarePocket(clock, spawnMiddle) * FLARE_KEEP) : FIELD_RADIUS;
-    if (!this.survival) spawnMiddle.set(0, 0, 0);
-    const scorched = (point: THREE.Vector3) => this.survival && flareClearance(point, clock) < ship.radius * 10;
-    const base = this.flags && ship.team >= 0 ? this.flags.bases[ship.team] : null;
-    // over a world fought over, on the ground: on one of its pads, or on level ground at the field's edge (see groundSpawn)
-    const grounded = !course && !start && this.overWorld && this.groundSpawn(ship, position, edge);
-    if (grounded) best = 0;
-    for (let attempt = 0; attempt < SPAWN_CANDIDATES && !course && !start && !grounded; attempt++) {
-      if (base) randomDirection(candidate).multiplyScalar(BASE_RADIUS * (2 + Math.random() * 2)).add(base);
-      else this.edgePoint(candidate, edge);
-      if (this.field.overlap(candidate, ship.radius * 10) || this.field.insideWell(candidate, ship.radius * 40) || inGrip(this.field.well, candidate, WELL_CAUTION) || scorched(candidate)) continue;
-      const score = this.spawnScore(ship, candidate);
-      if (score > best) {
-        best = score;
-        position.copy(candidate);
-      }
-    }
-    // none clear (a dense field, a base among rocks): the first of more tries that is clear of
-    // rock, well and grip at all, and as a last resort the open space just beyond the field's rocks
-    for (let attempt = 0; attempt < SPAWN_CANDIDATES * 4 && best === -Infinity; attempt++) {
-      this.edgePoint(candidate, edge);
-      if (this.field.overlap(candidate, ship.radius * 2) || this.field.insideWell(candidate, ship.radius * 40) || inGrip(this.field.well, candidate, WELL_CAUTION) || scorched(candidate)) continue;
-      best = 0;
-      position.copy(candidate);
-    }
-    // (in Last Clone Standing the open space behind the field, away from the sun, which no flare reaches)
-    if (best === -Infinity && this.survival) position.copy(SUN_DIRECTION).multiplyScalar(-ARENA_LIMIT * 0.85);
-    else if (best === -Infinity) randomDirection(position).multiplyScalar(Math.min(ARENA_LIMIT * 0.95, (this.field.layout?.radius ?? FIELD_RADIUS) * SPAWN_BEYOND));
-    // over a world, facing the arena's middle at the clone's own height, level over the ground
-    if (!course && !start && this.overWorld) candidate.set(0, position.y, 0);
-    ship.spawn(position, lookingAt(position, course || start || this.overWorld ? candidate : spawnMiddle, UP), this.time);
-    // back in the race on a track: already flying along it at race speed
-    if (course?.track && ship.gates > 0) ship.flight.velocity.subVectors(candidate, position).setLength(TRACK_RESPAWN_SPEED);
+    this.spawner.place(ship);
     if (ship === this.me) {
       // the Host's mind locks onto the freshly printed clone: from here on we are the clone
       this.hud.flashMessage(this.time, t('Establishing live link to your clone…'), 2);
@@ -4047,79 +3969,6 @@ export class Game implements OnlineGame {
       this.glitch.trigger(0.9, 1.1);
       this.radio.setMuffled(false);
     }
-  }
-
-  /** How good a place `at` is for a new clone of `ship`: the farther from the nearest enemy the better (up to three field radii), and far worse where an enemy within lock range sees it; -Infinity where any other ship is within PAD_CLEAR (on top of a rival). */
-  private spawnScore(ship: Ship, at: THREE.Vector3): number {
-    let nearest = Infinity;
-    let seen = false;
-    for (const other of this.ships) {
-      if (other === ship || !other.alive) continue;
-      const distance = other.flight.position.distanceTo(at);
-      if (distance < PAD_CLEAR) return -Infinity;
-      if (other.allyOf(ship)) continue;
-      nearest = Math.min(nearest, distance);
-      seen ||= distance < LOCK_RANGE && this.field.lineOfSight(other.flight.position, at);
-    }
-    return Math.min(nearest, FIELD_RADIUS * 3) - (seen ? FIELD_RADIUS * 3 : 0);
-  }
-
-  /**
-   * Over a world fought over, a clone is printed on the ground (into `position`): of the arena's
-   * pads (see ArenaProfile.pads), or of SPAWN_CANDIDATES spots of level ground on the field's edge
-   * `edge` out (see levelGround), the best by spawnScore, its hull at the hover field's ride
-   * height over it, clear of anything solid. Returns false where none is.
-   */
-  private groundSpawn(ship: Ship, position: THREE.Vector3, edge: number): boolean {
-    const pads = this.venue.pads;
-    let best = -Infinity;
-    for (let i = 0; i < (pads?.length ?? SPAWN_CANDIDATES); i++) {
-      if (pads) groundSpot.copy(pads[i]);
-      else if (!this.levelGround(groundSpot, edge)) continue;
-      groundSpot.y += ship.radius + HOVER_HEIGHT;
-      if (this.field.overlap(groundSpot, ship.radius)) continue;
-      // ties (no enemy alive yet, as a round starts) go to a pad by chance
-      const score = this.spawnScore(ship, groundSpot) + Math.random();
-      if (score > best) {
-        best = score;
-        position.copy(groundSpot);
-      }
-    }
-    return best > -Infinity;
-  }
-
-  /** A spot of level ground (its normal at least LEVEL up) on the field's edge `edge` out (see edgePoint), into `out`; false where the ground there is steeper. */
-  private levelGround(out: THREE.Vector3, edge: number): boolean {
-    this.edgePoint(out, edge);
-    const height = this.field.groundBelow(out, groundUp);
-    if (height === null || groundUp.y < LEVEL) return false;
-    // straight down onto the ground at this very spot, where its normal was measured: the height is
-    // taken along the normal (the vertical drop times its upward share), and stepping along a tilted
-    // normal from high up would land tens of meters aside, off a chaos raft's edge into the air
-    // beside it or into the raft itself
-    out.y -= height / groundUp.y;
-    return true;
-  }
-
-  /** Whether the round is fought over a world (see FIGHT_WORLDS): its ground below, the arena's edge around it. */
-  private get overWorld() {
-    return FIGHT_WORLDS.includes(this.venue);
-  }
-
-  /**
-   * A place for a new clone on the field's edge `edge` away from spawnMiddle (units): anywhere
-   * round it in free space; over a world fought over on a ring around the arena's middle, low
-   * over the ground beneath (SPAWN_OVER_GROUND to four times that), never in it.
-   */
-  private edgePoint(point: THREE.Vector3, edge: number): THREE.Vector3 {
-    randomDirection(point);
-    if (!this.overWorld) return point.multiplyScalar(edge * (0.9 + Math.random() * 0.2)).add(spawnMiddle);
-    point.y = 0;
-    if (point.lengthSq() < 1e-6) point.set(1, 0, 0);
-    point.normalize().multiplyScalar(edge * (0.9 + Math.random() * 0.2));
-    const height = this.field.groundBelow(point, groundUp);
-    if (height !== null) point.y -= height - SPAWN_OVER_GROUND * (1 + Math.random() * 3);
-    return point;
   }
 
   /** Nicole's line at a moment that comes again and again, if she says one (see sound/chatter). */
@@ -4859,7 +4708,7 @@ export class Game implements OnlineGame {
         bot.homeAt = this.survival ? this.pocket : null;
         bot.flat = !!bounds;
         bot.roof = bounds?.ceiling ?? Infinity;
-        bot.glide = this.overWorld;
+        bot.glide = this.spawner.overWorld;
         // a mission's raiders keep to the place they raid (it has no edge, see keepInArena)
         if (this.jumpers?.bots.includes(bot)) bot.homeAt = this.jumpers.rig;
         bot.prey = null;
@@ -7752,13 +7601,16 @@ export class Game implements OnlineGame {
     popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
   });
 
+  /** Where a new clone is printed (see game/spawn). */
+  private readonly spawner = new Spawner(this.roundWorld());
+
   /** The hooks out, by the ship that fired them (see game/hooks). */
   get tethers(): ReadonlyMap<Ship, Tether> {
     return this.hooks.tethers;
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld {
     const game = this;
     return {
       fieldContacts: this.contacts,
@@ -7822,6 +7674,9 @@ export class Game implements OnlineGame {
       },
       get flags() {
         return game.flags;
+      },
+      get mission() {
+        return game.mission;
       },
       get wrecks() {
         return game.wrecks;
@@ -8074,7 +7929,7 @@ export class Game implements OnlineGame {
     const key = `${seed}.${this.roundId}.${this.venue.id}.${!!this.school}`;
     if (key !== this.cometsOfKey) {
       this.cometsOfKey = key;
-      this.comets = roundComets(seed, this.roundId, this.field.well, !!this.school || this.overWorld || RACE_WORLDS.includes(this.venue));
+      this.comets = roundComets(seed, this.roundId, this.field.well, !!this.school || this.spawner.overWorld || RACE_WORLDS.includes(this.venue));
     }
     const comet = cometAt(this.comets, clock);
     // the alarm follows only the comet that comes now

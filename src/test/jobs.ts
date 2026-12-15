@@ -700,7 +700,7 @@ export class JobWorld implements SchoolContext {
   }
 
   /**
-   * A clone printed: the own one where the job's story starts (see Game.respawn: the mission's
+   * A clone printed: the own one where the job's story starts (see Spawner.place in game/spawn: the mission's
    * start, else the place's), any other on the field's edge, clear of rock.
    */
   private respawn(ship: Ship) {
