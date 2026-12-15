@@ -8,10 +8,10 @@ import { BURNING_AWAY, ESCAPE_EVERY, escapeLoad, wellEscape, WELL_WARNING, type 
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { cos, sin } from '../detmath';
 import { angleTo, randomDirection } from '../detthree';
-import { firstHull, LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
+import { LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
 import { NO_CABIN, NO_SPARKS } from '../game/ports';
-import { laserStrike, onDrive, sparesClones, sparesDrives } from '../game/laser';
+import { laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type BeamWorld } from '../game/laser';
 import { StrainHand } from '../ship/strainhand';
 import { ringRay } from '../world/gates';
 import { FlightSchool, type Attempt, type SchoolContext } from '../game/school';
@@ -144,7 +144,12 @@ const gravity = new THREE.Vector3();
 const scratch = new THREE.Vector3();
 const scratch2 = new THREE.Vector3();
 const facing = new THREE.Matrix4();
-const rayHit: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
+/** A beam's muzzle, direction and end (see fireLaser). */
+const muzzle = new THREE.Vector3();
+const beamForward = new THREE.Vector3();
+const beamEnd = new THREE.Vector3();
+/** No wreckage stops a beam in a job's place (see beamWorld). */
+const NO_BEAM_WRECKS: BeamWorld['wrecks'] = { raycast: () => null };
 const sawHit: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
 /** A job's place has no wreckage the ships meet (see contactWorld), and nobody sees scrape marks. */
 const NO_WRECKS: ContactWorld['wrecks'] = { overlap: () => null, remove() {} };
@@ -245,7 +250,6 @@ export class JobWorld implements SchoolContext {
   /** The clone's mining charges (see game/charges). */
   readonly charges = new Charges();
   rigBeams = 0;
-  torpedoesDown = 0;
   dodges = 0;
   readonly brokenAt = new THREE.Vector3();
   brokenId = '';
@@ -437,6 +441,29 @@ export class JobWorld implements SchoolContext {
   }
 
   /**
+   * The round as the game's laser looks for a beam's end (see game/laser, BeamWorld): the job's
+   * field, ships, torpedoes and clock, the drill's hulls and rings as its solids (see solidAlong);
+   * no wreckage, no battleship.
+   */
+  private readonly beamWorld: BeamWorld = ((job: JobWorld) => ({
+    get field() {
+      return job.field;
+    },
+    wrecks: NO_BEAM_WRECKS,
+    get ships() {
+      return job.ships;
+    },
+    fleet: null,
+    solids: { ray: (origin, direction, max) => job.solidAlong(origin, direction, max) },
+    get torpedoes() {
+      return job.torpedoList;
+    },
+    get time() {
+      return job.now;
+    },
+  }))(this);
+
+  /**
    * What still gets the own ship out of a well, as the alarm calls it from WARNING on (see
    * Game.wellAlarm, game/alarms wellEscape): the drive alone, only the overdrive first, or
    * nothing; null while the well's load is under WARNING. Looked at every ESCAPE_EVERY seconds.
@@ -550,45 +577,19 @@ export class JobWorld implements SchoolContext {
     };
   }
 
-  /** A ship's laser fires along its nose: the first of rock, a hull or a drill's prop takes the beam (see Game.fireLaser; wreckage left out). */
+  /**
+   * A ship's laser fires along its nose, the beam ending where the game's laser ends it (see
+   * game/laser, traceBeam; Game.fireLaser): a torpedo before all else goes off and scores as the
+   * game scores it (see Weapons.shootDown), then a hull, a drill's prop or a ring's housing, then
+   * rock. A job's place has no wreckage or battleship.
+   */
   private fireLaser(shooter: Ship) {
     shooter.protectedUntil = Math.min(shooter.protectedUntil, this.now);
     // an actor's shot for the cameras flies wide and hurts nothing (see SchoolContext.blanks)
     if (this.jumpers?.blanks && this.isRaider(shooter)) return;
-    const origin = shooter.nose(new THREE.Vector3());
-    const direction = shooter.flight.forward(new THREE.Vector3());
-    const range = LASER_RANGE * shooter.perks.laserReach;
-    const reach = this.field.air ? reachIn(this.field.air, origin, direction, SIGHT_DEPTH, range) : range;
-    let rock = this.field.raycast(origin, direction, reach, false, rayHit);
-    let length = rock?.distance ?? reach;
-    const hull = firstHull(this.ships, shooter, origin, direction, length);
-    let struck = hull?.ship ?? null;
-    if (hull) {
-      rock = null;
-      length = hull.distance;
-    }
-    const blocked = this.school.hullRay(origin, direction, length);
-    if (blocked !== null) {
-      rock = struck = null;
-      length = blocked;
-    }
-    // the housings of the rings still standing stop it too (see RoundSolids.ringsRay)
-    let ring: number | null = null;
-    this.school.eachRing((center, facing, radius) => {
-      const at = ringRay(center, facing, radius, origin, direction, ring ?? length);
-      if (at !== null) ring = at;
-    });
-    if (ring !== null) {
-      rock = struck = null;
-      length = ring;
-    }
-    // a torpedo before all of it takes the beam and goes off
-    const torpedo = this.torpedoList.raycast(origin, direction, length, shooter, this.now);
-    if (torpedo) {
-      this.torpedoList.remove(torpedo.torpedo);
-      if (shooter === this.me) this.torpedoesDown++;
-      return;
-    }
+    const origin = shooter.nose(muzzle);
+    const direction = shooter.flight.forward(beamForward);
+    const { asteroidHit, struck, blocked, torpedoHit, length } = traceBeam(this.beamWorld, shooter, origin, direction);
     const raid = this.jumpers;
     if (raid && raid.rock === null && blocked !== null && this.isRaider(shooter)) {
       // the Loose fire harpoons at the tugs they raid, never beams
@@ -596,13 +597,14 @@ export class JobWorld implements SchoolContext {
         if (this.school.harpoonAlong(origin, direction, blocked + 1, shooter)) return;
       } else if (this.school.bargeRay(origin, direction, blocked + 1) !== null) raid.hits++;
     }
-    const end = origin.clone().addScaledVector(direction, length);
+    const end = beamEnd.copy(origin).addScaledVector(direction, length);
     if (blocked !== null && shooter === this.me) this.school.struck(end);
+    if (torpedoHit) this.weapons.shootDown(torpedoHit.torpedo, shooter);
     if (struck) this.laserHit(struck, origin, direction, shooter);
-    const asteroid = rock?.asteroid;
+    const asteroid = asteroidHit?.asteroid;
     if (!asteroid) return;
-    if (shooter === this.me && rock!.part) this.rigBeams++;
-    if (raid && rock!.part && asteroid.id === raid.rock && this.isRaider(shooter)) {
+    if (shooter === this.me && asteroidHit!.part) this.rigBeams++;
+    if (raid && asteroidHit!.part && asteroid.id === raid.rock && this.isRaider(shooter)) {
       raid.hits++;
       return;
     }
@@ -1019,6 +1021,11 @@ export class JobWorld implements SchoolContext {
 
   get torpedoes() {
     return this.torpedoList.list.length;
+  }
+
+  /** Torpedoes the own clone shot down, as the game's weapons count them (see Weapons.shootDown). */
+  get torpedoesDown() {
+    return this.weapons.torpedoesDown;
   }
 
   get torpedoesHit() {
