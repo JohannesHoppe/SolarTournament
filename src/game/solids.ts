@@ -42,7 +42,7 @@ export const SLOT_BOUNCES: readonly SolidKindName[] = ['ring'];
 
 /**
  * Where a laser's beam stops besides the field, the battleship and the ships. Wreckage and
- * torpedoes take the beam too, but the laser asks them itself (Game.fireLaser): a wreck stops it
+ * torpedoes take the beam too, but the laser asks them itself (game/laser, traceBeam): a wreck stops it
  * as rock does, a torpedo it reaches before all else is shot down.
  */
 export const BEAM_STOPS: readonly SolidKindName[] = ['ring', 'core', 'probe', 'head', 'hull'];

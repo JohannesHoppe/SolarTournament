@@ -46,7 +46,7 @@ export class RoundSolids {
   /** What a probe's slot bounces off: the field, the rings and the battleship, which every browser has (nearly) alike (see Probes.update). */
   private slotBounces: readonly Solid[] | null = null;
 
-  /** How far along a beam (within `max`) the first of the solids of BEAM_STOPS lies; null when none does (see fireLaser). */
+  /** How far along a beam (within `max`) the first of the solids of BEAM_STOPS lies; null when none does (see game/laser, traceBeam). */
   readonly ray;
 
   /** Whether a sphere touches one of the solids of WRECK_GRINDS: what wreckage grinds to dust on besides rock and hull. */

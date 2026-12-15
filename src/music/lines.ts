@@ -570,7 +570,7 @@ export const CHATTER = {
 export const ATTACKER_HOSTS = 8;
 
 /**
- * Nicole names the ship that is shooting at the Host, short and quick (see Game.attacked): a bot
+ * Nicole names the ship that is shooting at the Host, short and quick (see game/laser, Attackers): a bot
  * by its name, another Host by its number in the round.
  */
 export const ATTACKED = {

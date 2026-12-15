@@ -11,6 +11,7 @@ import { angleTo, randomDirection } from '../detthree';
 import { firstHull, LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
 import { NO_CABIN, NO_SPARKS } from '../game/ports';
+import { onDrive, sparesClones, sparesDrives, SPARED_HULL } from '../game/laser';
 import { StrainHand } from '../ship/strainhand';
 import { ringRay } from '../world/gates';
 import { FlightSchool, type Attempt, type SchoolContext } from '../game/school';
@@ -61,7 +62,6 @@ const AMBUSH_PREFIX = 'raider';
 const SAW_DISTANCE = 8000;
 const SAW_REACH = 200;
 const JUMPER_NOTICE = 16000;
-const SPARED_HULL = 30;
 /** A comet's shower strikes this much harder than a beam (see Game.pelt). */
 const SHOWER_WEIGHT = 1.5;
 /** Rivals line up this far apart beside the start (see Game.spawnRacers). */
@@ -838,19 +838,17 @@ export class JobWorld implements SchoolContext {
     return !!this.jumpers?.bots.some((bot) => bot.ship === ship);
   }
 
+  /** A raider who spares clones, one of the Loose who spare drives, and whether a ship's nose is on a drive, as the game's laser has them (see game/laser). */
   private spares(ship: Ship) {
-    return !!this.jumpers?.spares && this.isRaider(ship);
+    return sparesClones(this.jumpers, ship);
   }
 
   private harpooner(ship: Ship) {
-    return !!this.jumpers?.hooks && this.isRaider(ship);
+    return sparesDrives(this.jumpers, ship);
   }
 
-  /** Whether the first hull on a ship's nose shows it its drive. */
   private onDrive(shooter: Ship): boolean {
-    const direction = shooter.flight.forward(scratch2);
-    const hull = firstHull(this.ships, shooter, shooter.nose(scratch), direction, LASER_RANGE * shooter.perks.laserReach);
-    return !!hull?.ship && hull.ship.tailToward(direction);
+    return onDrive(this.ships, shooter);
   }
 
   /** A bot's step, with what the game tells it first on its turn (see Game.updateRound): a raider's saw; and a rival's ring, counted every step. */

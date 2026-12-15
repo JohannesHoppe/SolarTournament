@@ -27,7 +27,7 @@ import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/r
 import { DJ_IDLE, DJ_TITLE_MAX, djFromWire, djNewRound, djSong, djStep, djTitle, djToWire, djTune, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
-import { CAMPAIGN, KESH, COMPUTER, ATTACKED, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES, RASK, TIPS } from '../music/lines';
+import { CAMPAIGN, KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES, RASK, TIPS } from '../music/lines';
 import { Hologram } from '../view/hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from '../view/products';
 import { SCENE_MUSIC, type SceneName, stageOf } from '../campaign/scenes';
@@ -56,7 +56,7 @@ import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaig
 import { CAMPAIGN_KEY, CHIPS, HUNT_PLACES, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { chipId, Hunt, type Find } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
-import { ARMOR_DAMAGE, detectable, firstHull, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, PLATE_POINTS, PLATES, RADIATE, Ship, SUN_ABSORB, type ShipState } from '../ship/ship';
+import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, PLATE_POINTS, PLATES, RADIATE, Ship, SUN_ABSORB, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
 import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
 import { ownerOf, Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -115,6 +115,7 @@ import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POI
 import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, flareFront, flarePocket, isOut, standing } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
+import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -311,15 +312,6 @@ const BRAKE_STEER = 0.15;
 const BRAKE_AIM = 0.52;
 const BRAKE_TAKEOVER = 0.6;
 const BRAKE_HOME = 0.02;
-/**
- * Who is shooting at the Host (see Game.attacked): marked on the HUD for ATTACK_MEMORY seconds
- * after its hit; named by Nicole when it is more than ATTACK_UNSEEN (rad, about 35°) off the
- * nose, the same ship at most every ATTACK_REPEAT seconds, any at most every ATTACK_GAP.
- */
-const ATTACK_MEMORY = 5;
-const ATTACK_UNSEEN = 0.6;
-const ATTACK_REPEAT = 10;
-const ATTACK_GAP = 3;
 const homeTurn = { yaw: 0, pitch: 0, roll: 0, off: 0 };
 const returnAt = new THREE.Vector3();
 /** A torpedo homing on the own ship within this distance sets off TORPEDO INBOUND (units, 2 km); within TORPEDO_CRITICAL it is CRITICAL (units, 500 m). */
@@ -622,8 +614,6 @@ type State = 'menu' | 'playing' | 'paused' | 'results';
 /** The link's static at its strongest (a share of a full glitch), and how long each frame's lingers (s): a flicker that follows the strength from frame to frame. */
 const STATIC_GLITCH = 0.7;
 const STATIC_SECONDS = 0.12;
-/** A hull worn down to this (of 100) by a raider who spares clones takes no more from him: he never finishes a clone (The Quiet Man). */
-const SPARED_HULL = 30;
 /**
  * A comet's shower (see comet.ts) strikes a ship like a laser, armor or drive by where it comes
  * from, unless rock within SHOWER_COVER (units, 300 m) upstream of the ship stands in its way:
@@ -728,7 +718,6 @@ const impactHit = rayHit();
 const groundAt = new THREE.Vector3();
 const groundAhead = new THREE.Vector3();
 const aimHit = rayHit();
-const laserHit = rayHit();
 /** Scratch of a claim-jumper's sight of its rig and where it starts (see Game.sawPoint, spawnJumpers). */
 const sawHit = rayHit();
 const sawWay = new THREE.Vector3();
@@ -759,9 +748,6 @@ const rivalOffset = new THREE.Vector3();
 const rivalAt = new THREE.Vector3();
 /** A laser beam's ends, reused shot after shot. */
 const beamEnd = new THREE.Vector3();
-/** An actor's blank shot (see SchoolContext.blanks) flies BLANK_MISS (rad, some 4°) over the nose's line: wide of whatever it is aimed at. */
-const BLANK_MISS = 0.07;
-const blankUp = new THREE.Vector3();
 const beamStart = new THREE.Vector3();
 const cometHead = new THREE.Vector3();
 const cometVelocity = new THREE.Vector3();
@@ -1213,11 +1199,6 @@ export class Game implements OnlineGame {
    * ship had when it began (`brakeHome`); and whether its key was down last frame.
    */
   private brakePhase: 'off' | 'brake' | 'return' = 'off';
-  /** The ships that hit the own one and when (game time, s), the last of them, and the one Nicole last named and when (see attacked). */
-  private readonly attackers = new Map<Ship, number>();
-  private lastAttacker: Ship | null = null;
-  private namedAttacker: Ship | null = null;
-  private namedAt = -Infinity;
   private brakeHeld = false;
   /** Since when the self-destruct's button is held (game time, s), or null (see selfDestructOwn). */
   private selfDestructSince: number | null = null;
@@ -1479,7 +1460,7 @@ export class Game implements OnlineGame {
    * out), or guards of a hull (the Tallymen at their tug), who fight every ship they see, or the
    * Loose at a convoy of ice tugs (`hooks`), whose shots at it are harpoons; their bots, the
    * target's middle (moved with it), how far off it they hold, their hits on it so far; with
-   * `spares`, they never finish a clone (see SPARED_HULL).
+   * `spares`, they never finish a clone (see game/laser, SPARED_HULL).
    */
   private jumpers: { bots: Bot[]; rock: string | null; rig: THREE.Vector3; hold: number; hits: number; guard: boolean; hooks: boolean; spares: boolean; blanks: boolean } | null = null;
   /**
@@ -3868,7 +3849,7 @@ export class Game implements OnlineGame {
     this.harpoonedAt.delete(ship);
     this.shipContacts.forget(ship);
     this.outAt.delete(ship);
-    this.attackers.delete(ship);
+    this.attackers.forget(ship);
     this.struck.delete(ship);
   }
 
@@ -4216,8 +4197,6 @@ export class Game implements OnlineGame {
     this.resetOpening();
     this.autopilot = false;
     this.attackers.clear();
-    this.lastAttacker = this.namedAttacker = null;
-    this.namedAt = -Infinity;
   }
 
   /** The opening starts from nothing (see startCountdown): a round left during the last one's intro leaves none behind, and a browser that arrives during an opening sees the rest of it. */
@@ -5337,7 +5316,7 @@ export class Game implements OnlineGame {
       this.hud.updateReturnMark(this.camera, subject === me && this.brakePhase !== 'off' ? returnAt.set(0, 0, -1).applyQuaternion(this.brakeHome) : null);
       // a solar storm blinds the sensors, and a flight computer without the targeting module marks no ship
       const marking = !this.storming && this.aid('targeting');
-      this.hud.updateMarkers(this.camera, this.ships, subject, marking ? this.inSight : blind, marking ? this.cueTarget(subject) : null, subject === me ? this.attackerOf : undefined);
+      this.hud.updateMarkers(this.camera, this.ships, subject, marking ? this.inSight : blind, marking ? this.cueTarget(subject) : null, subject === me ? this.attackers.attackerOf : undefined);
       this.hud.updateTorpedoMarks(this.camera, marking ? this.markTorpedoes(subject) : NO_TORPEDO_MARKS);
     }
     // the fixed references' labels after the ships' names, keeping clear of them
@@ -8452,7 +8431,7 @@ export class Game implements OnlineGame {
     // the blast shakes the thrusters too
     ship.thrusters = Math.max(0, ship.thrusters - 0.3);
     if (ship.isLocal) {
-      if (shooter && shooter !== ship) this.attacked(shooter);
+      if (shooter && shooter !== ship) this.attackers.attacked(shooter);
       this.hud.damaged();
       this.hud.flashMessage(now, t('Torpedo hit'), 1.5);
       this.sound.play('explosion', { volume: 1.5, rate: 0.9 });
@@ -8748,28 +8727,22 @@ export class Game implements OnlineGame {
     }
   }
 
-  /**
-   * Hitscan laser along the nose. The beam ends at the first thing in its path: a ship (of
-   * either side), a torpedo, the battleship, a wreck or an asteroid, which takes one hit, or
-   * whatever else is solid (see RoundSolids.ray); each is looked for only before the nearest found so far.
-   */
-  /** Whether a ship is a raider who spares clones (see jumpers, The Quiet Man). */
+  /** Whether a ship is a raider who spares clones (see game/laser). */
   private sparesClones(ship: Ship): boolean {
-    return !!this.jumpers?.spares && this.jumpers.bots.some((bot) => bot.ship === ship);
+    return sparesClones(this.jumpers, ship);
   }
 
-  /** Whether a ship is one of the Loose harpooning a convoy (see jumpers, hooks): they spare the Magpie's drive, the drive of one of their own. */
+  /** Whether a ship is one of the Loose harpooning a convoy (see game/laser). */
   private sparesDrives(ship: Ship): boolean {
-    return !!this.jumpers?.hooks && this.jumpers.bots.some((bot) => bot.ship === ship);
+    return sparesDrives(this.jumpers, ship);
   }
 
-  /** Whether the first hull on a ship's nose within the laser's reach shows it its drive. */
+  /** Whether the first hull on a ship's nose within the laser's reach shows it its drive (see game/laser). */
   private onDrive(shooter: Ship): boolean {
-    const direction = shooter.flight.forward(forward);
-    const hull = firstHull(this.ships, shooter, shooter.nose(muzzle), direction, LASER_RANGE * shooter.perks.laserReach);
-    return !!hull?.ship && hull.ship.tailToward(direction);
+    return onDrive(this.ships, shooter);
   }
 
+  /** A ship fires its laser: its nova core goes off, or the beam ends where game/laser's traceBeam says and is shown, sent and its hit dealt. */
   private fireLaser(shooter: Ship) {
     shooter.loudAt = this.time;
     // shooting ends the own spawn protection: nobody fires from behind it
@@ -8786,45 +8759,12 @@ export class Game implements OnlineGame {
     const origin = shooter.nose(muzzle);
     const direction = shooter.flight.forward(forward);
     // an actor's shot for the cameras (see SchoolContext.blanks): wide of its mark, harmless
-    if (this.jumpers?.blanks && this.jumpers.bots.some((bot) => bot.ship === shooter)) {
-      direction.addScaledVector(shooter.flight.up(blankUp), BLANK_MISS).normalize();
+    if (blankShot(this.jumpers, shooter, direction)) {
       const start = shooter.muzzle(beamStart);
       this.effects.beam(start, beamEnd.copy(origin).addScaledVector(direction, LASER_RANGE), shooter.color);
       return;
     }
-    // in an arena's haze the beam scatters: it reaches as far as the eye sees (see world/air)
-    // a cutter reaches short (see Perks.laserReach)
-    const range = LASER_RANGE * shooter.perks.laserReach;
-    const reach = this.field.air ? reachIn(this.field.air, origin, direction, SIGHT_DEPTH, range) : range;
-    let asteroidHit = this.field.raycast(origin, direction, reach, false, laserHit);
-    let wreckHit = this.wrecks.raycast(origin, direction, asteroidHit?.distance ?? reach);
-    if (wreckHit) asteroidHit = null;
-    let beamLength = wreckHit?.distance ?? asteroidHit?.distance ?? reach;
-    // the first hull in the way takes the beam, whichever side its ship is on (friendly fire)
-    const hull = firstHull(this.ships, shooter, origin, direction, beamLength);
-    let struck = hull?.ship ?? null;
-    if (hull) {
-      asteroidHit = wreckHit = null;
-      beamLength = hull.distance;
-    }
-    // the President's battleship stops it: on its armor, or on a part it breaks
-    let fleetHit = this.fleet?.raycast(origin, direction, beamLength, this.field.clock) ?? null;
-    if (fleetHit) {
-      asteroidHit = wreckHit = struck = null;
-      beamLength = fleetHit.distance;
-    }
-    // and so does whatever else is solid: a ring's housing, a core, a probe, the comet's head
-    let blocked = this.solids.ray(origin, direction, beamLength);
-    if (blocked !== null) {
-      asteroidHit = wreckHit = struck = fleetHit = null;
-      beamLength = blocked;
-    }
-    // a torpedo before all of it takes the beam and goes off
-    const torpedoHit = this.torpedoes.raycast(origin, direction, beamLength, shooter, this.time);
-    if (torpedoHit) {
-      asteroidHit = wreckHit = struck = fleetHit = blocked = null;
-      beamLength = torpedoHit.distance;
-    }
+    const { asteroidHit, wreckHit, struck, fleetHit, blocked, torpedoHit, length: beamLength } = traceBeam(this.beamWorld, shooter, origin, direction);
     if (blocked !== null) this.effects.sparks(beamEnd.copy(origin).addScaledVector(direction, beamLength), shooter.color, 30);
     // a raider's beam on the hull it raids, the drill's barge, wears it down (see jumpers)
     const raid = this.jumpers;
@@ -8903,68 +8843,26 @@ export class Game implements OnlineGame {
   }
 
   /**
-   * A ship hit the own one (a beam, a torpedo): it is marked as an attacker on the HUD for
-   * ATTACK_MEMORY seconds (see attackerOf). Nicole names it ("Vega is shooting at you!", another
-   * Host by its number) when it is out of sight ahead (more than ATTACK_UNSEEN off the nose) or
-   * a new one, but the same ship at most every ATTACK_REPEAT seconds and any at most every
-   * ATTACK_GAP seconds. Whether she named it.
-   */
-  private attacked(shooter: Ship): boolean {
-    const now = this.time;
-    const me = this.me!;
-    this.attackers.set(shooter, now);
-    this.lastAttacker = shooter;
-    const seen = me.flight.noseAngleTo(scratch.subVectors(shooter.flight.position, me.flight.position)) < ATTACK_UNSEEN;
-    const fresh = shooter !== this.namedAttacker || now - this.namedAt > ATTACK_REPEAT;
-    if (seen || !fresh || now - this.namedAt < ATTACK_GAP) return false;
-    const line = shooter.kind === 'bot' ? ATTACKED.bot[shooter.name] : ATTACKED.host[this.hostNumber(shooter) - 1];
-    if (!line || !this.speaker.say(line, 'urgent')) return false;
-    this.namedAttacker = shooter;
-    this.namedAt = now;
-    return true;
-  }
-
-  /** Another Host's number in the round: its place among the Hosts besides the own one, in the order the round lists them. */
-  private hostNumber(ship: Ship): number {
-    let n = 0;
-    for (const other of this.ships) {
-      if (other === this.me || other.kind !== 'host') continue;
-      n++;
-      if (other === ship) return n;
-    }
-    return n;
-  }
-
-  /** How the HUD marks a ship that hit the own one (see attacked): the latest attacker, another within ATTACK_MEMORY seconds, or none. */
-  private readonly attackerOf = (ship: Ship): 'latest' | 'recent' | null => {
-    const at = this.attackers.get(ship);
-    if (at === undefined || this.time - at > ATTACK_MEMORY) return null;
-    return ship === this.lastAttacker ? 'latest' : 'recent';
-  };
-
-  /**
    * A laser beam struck a ship this browser simulates: damage, feedback, destruction, whichever
-   * side the shooter is on (friendly fire). Also called for beams from other peers.
+   * side the shooter is on (friendly fire). Also called for beams from other peers. What it does
+   * to the ship game/laser's laserStrike decides; this shows it.
    */
   applyLaserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, distance?: number, cause: DeathCause = null, weight = 1) {
     // where the beam meets the ship
     const along = distance ?? scratch.subVectors(ship.flight.position, origin).dot(direction);
-    // plating (an item) takes a hit into the drive: a plate burns away what the armor would lose (see PLATES)
-    if (ship.plating > 0 && ship.tailToward(direction) && ship.alive && this.time >= ship.protectedUntil) {
-      ship.absorb(ARMOR_DAMAGE * weight);
+    const { kind, status, zone, serious } = laserStrike(ship, origin, direction, shooter, this.time, weight, this.jumpers);
+    // plating (an item) took a hit into the drive
+    if (kind === 'plating') {
       this.effects.sparks(scratch.copy(origin).addScaledVector(direction, along), PLATING_COLOR, 80);
       if (ship.isLocal) this.hud.flashMessage(this.time, ship.plating ? t('Plating holds') : t('Plating gone'), 1.2);
       return;
     }
-    // a raider who spares clones (see jumpers) only scorches a hull he has worn down
-    if (shooter && ship.hull <= SPARED_HULL && this.sparesClones(shooter)) {
-      this.effects.sparks(scratch.copy(origin).addScaledVector(direction, along), shooter.color, 30);
+    // a raider who spares clones only scorches a hull he has worn down
+    if (kind === 'spared') {
+      this.effects.sparks(scratch.copy(origin).addScaledVector(direction, along), shooter!.color, 30);
       return;
     }
-    const { status, zone } = ship.laserHit(origin, direction, this.time, weight);
     if (status === 'protected') return;
-    // a hit into the drive hurts; the armor only scorches
-    const serious = zone === 'drive' || zone === 'reactor';
     // a bot hit in the drive turns to the shooter, from however far it fired
     if (shooter && serious) this.bots.find((bot) => bot.ship === ship)?.struck(shooter, this.time);
     this.effects.sparks(scratch.copy(origin).addScaledVector(direction, along), shooter?.color ?? SCRAPE_COLOR, 60);
@@ -8978,7 +8876,7 @@ export class Game implements OnlineGame {
       // a hit into the drive is told at once; the armor's scorch marks are chatter
       this.hud.damaged();
       this.hud.flashMessage(this.time, t(ZONE_MESSAGES[zone]), 1.5);
-      if (!(shooter && shooter !== ship && this.attacked(shooter))) this.speaker.say(COMPUTER[zone], serious ? 'urgent' : 'chatter');
+      if (!(shooter && shooter !== ship && this.attackers.attacked(shooter))) this.speaker.say(COMPUTER[zone], serious ? 'urgent' : 'chatter');
       this.sound.play('explosion', { volume: serious ? 1.2 : 0.6, rate: 1.5 });
       this.sound.beep(220, 0.25, 0.12);
       this.linkHit(zone === 'reactor' ? 1 : serious ? 0.7 : 0.3, serious ? 0.5 : 0.2);
@@ -9119,8 +9017,14 @@ export class Game implements OnlineGame {
   /** The ships this browser runs against the field, the hulls, the rings, wreckage and each other (see game/contacts). */
   private readonly shipContacts = new ShipContacts(this.roundWorld(), this.sparks, this.cabin);
 
+  /** Where a beam is looked for (see game/laser, traceBeam). */
+  private readonly beamWorld: BeamWorld = this.roundWorld();
+
+  /** Who is shooting at the Host: marked on the HUD, named by Nicole (see game/laser). */
+  private readonly attackers = new Attackers(this.roundWorld(), this.cabin);
+
   /** Where the round's solids and ships are, for RoundSolids and ShipContacts: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld {
     const game = this;
     return {
       get rings() {
@@ -9164,6 +9068,9 @@ export class Game implements OnlineGame {
       },
       get roundId() {
         return game.roundId;
+      },
+      get time() {
+        return game.time;
       },
       scrapes: this.scrapes,
       get solids() {
