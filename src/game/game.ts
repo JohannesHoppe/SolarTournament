@@ -9,7 +9,7 @@ import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quali
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField, FIELD_RADIUS, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { allyInLine, Bot, BOOST_BEND, JINK_MEMORY, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, meanSkill, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, SIEGE_DISTANCE, skillsFrom, skillsOf, startTiming, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
+import { allyInLine, Bot, BOOST_BEND, JINK_MEMORY, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, SIEGE_DISTANCE, skillsFrom, skillsOf, startTiming, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
 import { BOOST_RECHARGE } from '../ship/driveheat';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
@@ -76,7 +76,7 @@ import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../w
 import { Belt, BELT_INNER } from '../world/belt';
 import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
 import { defaultRivals, soloFrom } from './solo';
-import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS } from './sponsors';
+import { BOT_RESPAWN_SECONDS } from './sponsors';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -93,7 +93,7 @@ import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_BREAK, torpedoDamage, TORPEDO_SIGHT, TORPEDO_GONE_SLACK, TORPEDO_LAUNCH, TORPEDO_LIFETIME, TORPEDO_ARMING, TORPEDO_RADIUS, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { contents, Probes, packItems, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState } from './items';
+import { contents, Probes, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
@@ -103,7 +103,7 @@ import { blastOn, CHARGE_BLAST, CHARGE_FUSE, Charges } from './charges';
 import { blastBreaks, blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
-import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, takesStart, TRACK_RESPAWN_SECONDS, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
+import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, takesStart, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, TORPEDO_HITS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
@@ -146,14 +146,14 @@ import {
   type WellEscape,
 } from './alarms';
 import { MOMENTS, Moments, type Moment } from './moments';
-import { killScore } from './friendly';
-import { streakBonus, Streaks } from './streaks';
+import { Streaks } from './streaks';
+import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld } from './kills';
 import { devlog, type BlastEvent } from '../devlog';
 import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
-import { COMET_DEATHS, FLEET_DEATHS, HIT_WORDS, KILL_POINTS, KNOCKOUT_SECONDS, KNOCKOUTS, NOVA_KILL_CREDIT, RACE_KILL_POINTS, WELL_DEATHS, ZONE_MESSAGES, type DeathCause } from './deaths';
+import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 
@@ -3345,11 +3345,6 @@ export class Game implements OnlineGame {
   /** What an online round is, by the room's rule and the round number. */
   private onlineRoundMode(): RoundMode {
     return modeOfRound(this.room?.mode ?? 'deathmatch', Math.max(0, this.roundId));
-  }
-
-  /** Points for a kill: less in a race, where the gates and the finish decide. */
-  private killPoints() {
-    return this.roundMode === 'race' ? RACE_KILL_POINTS : KILL_POINTS;
   }
 
   /**
@@ -8998,20 +8993,14 @@ export class Game implements OnlineGame {
    */
   private shipDestroyed(victim: Ship, killer: Ship | null, cause: DeathCause = null, what?: string, impact = 0, note?: string) {
     if (victim === this.me) this.cleanRun = false;
-    // a crash soon after a shove is the shover's knockout; the victim's browser decides it
-    const shover = victim.shovedBy;
-    if (!killer && shover && victim.owner === null && KNOCKOUTS.has(cause) && this.time - victim.shovedAt <= KNOCKOUT_SECONDS) {
-      killer = shover;
-      what ??= cause ?? undefined;
-      cause = 'knockout';
-    }
+    ({ killer, cause, what } = attribute(victim, killer, cause, what, this.time));
     if (victim === this.me && this.campaignHull) this.cloneLost(cause, what);
     // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along
     if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') this.reactorBlast(victim);
     devlog?.death({
       t: Math.round(this.time * 10) / 10,
       ship: victim.name,
-      skill: this.skillOf(victim),
+      skill: skillOf(victim, this.bots),
       cause: cause === 'knockout' || cause === 'ram' || !what ? (cause ?? 'unknown') : what,
       into: cause === 'knockout' ? (what ?? null) : null,
       killer: killer?.name ?? null,
@@ -9021,9 +9010,7 @@ export class Game implements OnlineGame {
       impact: Math.round(impact * METERS_PER_UNIT),
       note: note ?? null,
     });
-    const fleetDeath = cause && FLEET_DEATHS[cause];
-    const cometDeath = cause && COMET_DEATHS[cause];
-    victim.respawnAt = this.time + (this.course?.track ? TRACK_RESPAWN_SECONDS : victim === this.me ? RESPAWN_SECONDS : BOT_RESPAWN_SECONDS);
+    victim.respawnAt = this.time + respawnDelay(!!this.course?.track, victim === this.me);
     if (victim.engineLight) victim.engineLight.intensity = 0;
     if (victim === this.me && killer && killer !== victim) {
       this.ease = Math.min(1, this.ease + DEATH_EASE);
@@ -9035,67 +9022,29 @@ export class Game implements OnlineGame {
     }
     if (killer === this.me && victim !== this.me) this.ease = Math.max(0, this.ease - KILL_EASE);
     if (victim === this.me) {
+      const line = t(deathLine(victim, killer, cause, this.venue));
       if (killer) {
         // the killer's name with its mark goes where the translation puts {name}
-        const line =
-          cause === 'nova'
-            ? t('Vaporized by the nova of {name}')
-            : cause === 'self'
-              ? t('Taken along by the self-destruct of {name}')
-            : cause === 'plume'
-              ? t('Grilled in the drive plume of {name}')
-              : cause === 'ram'
-                ? t('Rammed by {name}')
-                : cause === 'knockout'
-                  ? t('Knocked out by {name}')
-                  : killer.allyOf(victim)
-                    ? t('Friendly fire · shot down by {name}')
-                    : t('Shot down by {name}');
         const [before, after = ''] = line.split('{name}');
         this.deathCause = [before, ...markedName(killer.kind, killer.name), after];
-      } else if (cause === 'self') this.deathCause = t('Self-destructed');
-      else if (cause === 'burnout') this.deathCause = t('Boosted the drive to burnout');
-      else if (cause === 'well') this.deathCause = t(WELL_DEATHS[this.venue.id] ?? msg('Crashed'));
-      else if (cause === 'air') this.deathCause = t('Burned up in the clouds');
-      else if (cause === 'sun') this.deathCause = t('Burned up in the sunlight');
-      else if (cause === 'flare') this.deathCause = t('Burned up in the solar flare');
-      else if (fleetDeath || cometDeath) this.deathCause = t((fleetDeath || cometDeath)!);
-      else if (cause === 'ministry') this.deathCause = t('Blown up by the Ministry · left the field');
-      else this.deathCause = t('Crashed');
+      } else this.deathCause = line;
     }
     // a kill of the Host's own is bigger: more fire, a jolt, and the points where it happened
-    // a kill of the own side (friendly fire, a shove, a plume, a ram) costs the killer as much
-    // (see game/friendly); none counts after the round's end
-    const counts = !!killer && killer !== victim && !this.roundOver;
-    const teamKill = counts && killer!.allyOf(victim);
-    const scored = counts && !teamKill;
-    const ownKill = scored && killer?.isLocal === true && killer === this.me;
-    const credit = cause === 'nova' ? NOVA_KILL_CREDIT : 1;
-    // a kill of the other side by a ship this browser runs counts in its streak and earns its
-    // bonus (see game/streaks); a dead clone's streak is over
-    const streak = scored && killer!.owner === null ? this.streaks.kill(killer!.id, this.time) : 0;
-    const bonus = streakBonus(streak, this.killPoints(), cause === 'nova');
-    this.streaks.end(victim.id);
+    const points = killPoints(this.roundMode);
+    const score = judgeKill(victim, killer, cause, this.time, { roundOver: this.roundOver, own: this.me, killPoints: points, streaks: this.streaks });
+    const { ownKill, credit, streak, bonus } = score;
     this.effects.explosion(victim.flight.position, victim.radius * (ownKill ? 3 : 2), victim.flight.velocity.clone().multiplyScalar(0.3));
     if (ownKill) {
-      this.hud.popup(this.camera, victim.flight.position, credit > 1 ? t('Nova kill +{points}', { points: this.killPoints() * credit }) : `+${this.killPoints() + bonus}`, 'kill');
+      this.hud.popup(this.camera, victim.flight.position, credit > 1 ? t('Nova kill +{points}', { points: points * credit }) : `+${points + bonus}`, 'kill');
       this.kick = 2;
     }
-    // a reactor gone critical, a warhead, a self-destruct, the Ministry's charge or a nova blows the ship apart; anything else breaks it up slowly (see Wrecks.spawn)
-    const blast = this.remoteBlast ?? (cause === 'self' || cause === 'ministry' || cause === 'nova' || cause === 'blast' || cause === 'battery' || what === 'torpedo' || victim.drive <= 1e-6);
+    const blast = this.remoteBlast ?? blownApart(cause, what, victim.drive);
     this.remoteBlast = null;
     this.wrecks.spawn(victim.id, victim.deaths, victim.flight.position, victim.flight.velocity, victim.radius, this.time, blast);
-    // what the clone held flies out again, as probes for whoever gets there first
-    const held: ItemKind[] = [];
-    if (victim.twin) held.push('twin');
-    if (victim.plating > 0) held.push('plating');
-    if (victim.nova) held.push('nova');
-    if (held.length && !this.school) this.probes.drop(victim.id, victim.deaths, held, victim.flight.position, victim.flight.velocity, this.time);
-    // told the room with the death below, so every browser drops the same probes
-    const heldPacked = packItems(victim.twin, victim.plating, victim.nova);
-    victim.twin = false;
-    victim.plating = 0;
-    victim.nova = false;
+    // what the clone held flies out again, as probes for whoever gets there first; told the room
+    // with the death below, so every browser drops the same probes
+    const held = takeHeld(victim);
+    if (held.kinds.length && !this.school) this.probes.drop(victim.id, victim.deaths, held.kinds, victim.flight.position, victim.flight.velocity, this.time);
     if (victim.isLocal) {
       this.sound.play('explosion', { volume: 1.6, rate: 0.6 });
       // the clone dies: its link breaks down in a burst, its last picture rots, its radio fades out
@@ -9106,24 +9055,16 @@ export class Game implements OnlineGame {
       this.hearDebris(victim.flight.position, victim.radius);
     }
     // online, the owner of the victim announces the destruction; each peer scores its own ships
-    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast, heldPacked);
-    // a nova's second kill comes out of the victim's pocket: whoever lets novas catch it again
-    // and again goes below zero (each browser scores the victims it runs)
-    if (scored && cause === 'nova' && victim.owner === null) {
-      victim.kills--;
-      victim.score -= this.killPoints();
-    }
-    if (counts && killer && killer.owner === null) {
-      const points = killScore(teamKill, this.killPoints(), credit);
-      killer.score += points + bonus;
-      if (scored) killer.kills += credit;
-      if (scored && killer.isLocal) {
+    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast, held.packed);
+    const paid = payKill(victim, killer, cause, score, points);
+    if (paid !== null && killer) {
+      if (score.scored && killer.isLocal) {
         this.sound.beep(1320, 0.07, 0.15);
         this.sound.beep(1760, 0.12, 0.15, 0.09);
       }
       // the own pilot killed one of its own side: the points it costs, where it happened
-      if (teamKill && killer === this.me) {
-        this.hud.popup(this.camera, victim.flight.position, t('FRIENDLY FIRE {points}', { points }), 'hit');
+      if (score.teamKill && killer === this.me) {
+        this.hud.popup(this.camera, victim.flight.position, t('FRIENDLY FIRE {points}', { points: paid }), 'hit');
         this.hud.flashMessage(this.time, t('Friendly fire · {name} down', { name: victim.name }), 2);
         this.sound.beep(220, 0.25, 0.15);
       }
@@ -9134,22 +9075,13 @@ export class Game implements OnlineGame {
       const moment = this.moments.ownKill(victim.id, streak, cause === 'nova', this.time) ?? (cause === 'knockout' ? 'knockout' : null);
       if (moment) this.moment(moment, bonus);
     }
-    // remote ships do not report how they crashed: "Crash" covers rocks and wreckage alike
-    const killedBy =
-      cause === 'well' || cause === 'air' || cause === 'sun' ? t(this.venue.name) : cause === 'flare' ? t('Solar flare') : cause === 'burnout' ? t('Burnout') : fleetDeath ? t('Battleship') : cometDeath ? t('Comet') : cause === 'ministry' ? t('Ministry') : t('Crash');
-    this.hud.kill(this.time, killer ?? { kind: null, name: killedBy }, victim);
+    this.hud.kill(this.time, killer ?? { kind: null, name: t(killedBy(cause, this.venue)) }, victim);
     // the last clone of a ship in Last Clone Standing: out, and everyone hears it
     if (this.out(victim)) {
       this.outAt.set(victim, this.time);
       this.announce(pick(ANNOUNCER_OUT), victim, true);
       if (victim === this.me) this.speaker.say(COMPUTER.out, 'urgent');
     } else if (victim !== this.drone) this.commentOnDeath(victim, killer, cause);
-  }
-
-  /** The skill of a bot (see meanSkill), null for a Host's ship. */
-  private skillOf(ship: Ship): number | null {
-    const bot = this.bots.find((b) => b.ship === ship);
-    return bot ? meanSkill(bot.own) : null;
   }
 
   /** In vacuum an explosion is only heard when its debris rattles against the own hull. */

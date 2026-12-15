@@ -2,7 +2,7 @@
  * Kill streaks: kills of one ship close after each other make a streak (two a double kill, three
  * a triple, more a multi kill), and the crowd pays for the show: a streak's kills earn a bonus
  * on top of their points. Every ship alike, bots and other browsers' Hosts too; each browser
- * scores the ships it runs (see Game.shipDestroyed), so a remote victim's kill counts in its
+ * scores the ships it runs (see game/kills), so a remote victim's kill counts in its
  * killer's streak when its browser hears of it. A kill of the own side neither earns a bonus
  * nor counts in a streak, a streak ends with the killer's clone, and nothing counts after the
  * round's end. The own pilot's streak also makes its big moments (see game/moments).
