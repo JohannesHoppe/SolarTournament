@@ -24,7 +24,9 @@ import { readOrbit, orbitable, type OrbitState } from '../game/orbit';
 import { DRILL_TORPEDOES, Torpedoes } from '../game/torpedoes';
 import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
 import { BOT_GEAR, hullLooks } from '../game/hangar';
-import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS } from '../game/sponsors';
+import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
+import { KILL_POINTS, type DeathCause } from '../game/deaths';
+import { Streaks } from '../game/streaks';
 import { hullOf, spareSkills, type Campaign, type Choice, type Mission } from '../campaign/campaign';
 import type { SceneName } from '../campaign/scenes';
 import type { ItemKind } from '../game/items';
@@ -194,6 +196,8 @@ export class JobWorld implements SchoolContext {
   readonly bots = new Map<Ship, Bot>();
   /** Whose turn it is among the bots to look and decide (see ship/bots, Turns), dealt as the game deals them. */
   private readonly turns = new Turns();
+  /** Every ship's kills within a streak's gap, as the game counts them (see game/streaks). */
+  private readonly streaks = new Streaks();
   readonly me: Ship;
   readonly deaths: Deaths = { causes: {}, total: 0 };
   readonly assets = nodeAssets();
@@ -436,7 +440,7 @@ export class JobWorld implements SchoolContext {
       decoys: this.decoyList,
       online: null,
       roundOver: false,
-      destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? what ?? 'rock'),
+      destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? null, what),
     };
   }
 
@@ -573,7 +577,7 @@ export class JobWorld implements SchoolContext {
       solids: { gateStruck: -1, touchesRing: (position, radius, normal) => this.school.touchesRing(position, radius, normal) },
       online: null,
       roundId: 0,
-      destroyed: (victim, killer, cause) => this.destroyed(victim, killer, cause ?? 'rock'),
+      destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? null, what),
     };
   }
 
@@ -612,7 +616,7 @@ export class JobWorld implements SchoolContext {
 
   /** The clone's mining charges as the game runs them (see game/arsenal, Charging): set with the key held close to a rock, going off on their fuse, breaking rock and hurting a hull too close. */
   private newCharging(): Charging {
-    return new Charging({ ships: this.ships, field: this.field, charges: this.charges, alarms: { raise() {} }, destroyed: (victim, killer, cause) => this.destroyed(victim, killer, cause ?? 'rock') }, NO_SPARKS, NO_CABIN, {
+    return new Charging({ ships: this.ships, field: this.field, charges: this.charges, alarms: { raise() {} }, destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? null, what) }, NO_SPARKS, NO_CABIN, {
       hearDebris() {},
       broke: (rock) => {
         this.rocksBroken++;
@@ -637,7 +641,7 @@ export class JobWorld implements SchoolContext {
     if (kind !== 'hit' || status === 'protected') return;
     // a bot hit in the drive turns to the shooter
     if (shooter && serious) this.bots.get(ship)?.struck(shooter, this.now);
-    if (status === 'destroyed') this.destroyed(ship, shooter, shooter ? 'laser' : 'shower');
+    if (status === 'destroyed') this.destroyed(ship, shooter, shooter ? null : 'shower', 'laser');
   }
 
   /** A torpedo of a ship at the ship nearest its nose within the lock's cone (see Weapons.fireTorpedo, torpedoTarget). */
@@ -661,16 +665,23 @@ export class JobWorld implements SchoolContext {
   }
 
 
-  /** A ship lost: its killer's kill, its clone's wait (see Game.shipDestroyed). */
-  private destroyed(victim: Ship, killer: Ship | null, cause: string) {
-    // the game's waits (see game/sponsors): the Host's clone RESPAWN_SECONDS, a bot's after its ad as well
-    victim.respawnAt = this.now + (victim === this.me ? RESPAWN_SECONDS : BOT_RESPAWN_SECONDS);
-    if (killer && killer !== victim && !killer.allyOf(victim)) killer.kills++;
+  /**
+   * A ship lost, its kill judged and paid as the game's kill accounting does it (see game/kills;
+   * Game.shipDestroyed): a crash soon after a shove the shover's knockout, the kill counted for
+   * its killer, its clone's wait. The own clone's death is counted under what struck it (`cause`,
+   * else `what`): the place for a knockout too, since the clone crashed into it.
+   */
+  private destroyed(victim: Ship, killer: Ship | null, cause: DeathCause, what?: string) {
+    const struck = cause ?? what ?? 'rock';
+    ({ killer, cause } = attribute(victim, killer, cause, what, this.now));
+    victim.respawnAt = this.now + respawnDelay(false, victim === this.me);
     if (victim === this.me && killer && killer !== victim) this.ease = Math.min(1, this.ease + DEATH_EASE);
     if (killer === this.me && victim !== this.me) this.ease = Math.max(0, this.ease - KILL_EASE);
+    const score = judgeKill(victim, killer, cause, this.now, { roundOver: false, own: this.me, killPoints: KILL_POINTS, streaks: this.streaks });
+    payKill(victim, killer, cause, score, KILL_POINTS);
     if (victim === this.me) {
       this.deaths.total++;
-      this.deaths.causes[cause] = (this.deaths.causes[cause] ?? 0) + 1;
+      this.deaths.causes[struck] = (this.deaths.causes[struck] ?? 0) + 1;
     }
     // no cable survives a clone, its own nor one hooked on its hull (see Game.dropCables)
     this.dropCables(victim);
@@ -789,7 +800,7 @@ export class JobWorld implements SchoolContext {
         // the harpoon's bite takes its kinetic energy from a ship's hull (see Game.harpooned)
         const bitten = tether.anchor.ship;
         if (bitten?.alive && bitten.structural(harpoonDamage(harpoonClosing(owner, bitten)), this.now) === 'destroyed') {
-          this.destroyed(bitten, owner, 'harpoon');
+          this.destroyed(bitten, owner, null, 'harpoon');
           continue;
         }
       }
