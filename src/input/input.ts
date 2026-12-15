@@ -311,14 +311,14 @@ export class Input {
     return this.keys.has('KeyV') || this.mouseHook || this.touch.hook || this.padHeld(PAD.down);
   }
 
-  /** The self-destruct's button is held: B, the D-pad left, or SELF-DESTRUCT on touch; held long enough, it goes off (see Game.selfDestructOwn). */
+  /** The self-destruct's button is held: B, the D-pad left, or SELF-DESTRUCT on touch; held long enough, it goes off (see Arsenal.holdSelfDestruct). */
   get selfDestructing(): boolean {
     return this.keys.has('KeyB') || this.touch.selfDestruct || this.padHeld(PAD.left);
   }
 
   /**
    * The mining charge's button is held: K, the D-pad left, or CHARGE on touch; held close to a
-   * rock it sets one (see Game.mineOwn). Charges are carried only in the campaign's mining jobs,
+   * rock it sets one (see Charging.update). Charges are carried only in the campaign's mining jobs,
    * where the self-destruct never is, so the D-pad left serves both.
    */
   get charging(): boolean {

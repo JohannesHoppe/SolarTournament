@@ -15,7 +15,8 @@ import { onDrive, sparesClones, sparesDrives, SPARED_HULL } from '../game/laser'
 import { StrainHand } from '../ship/strainhand';
 import { ringRay } from '../world/gates';
 import { FlightSchool, type Attempt, type SchoolContext } from '../game/school';
-import { blastOn, Charges } from '../game/charges';
+import { Charges } from '../game/charges';
+import { Charging } from '../game/arsenal';
 import { approachGate, coilPush } from '../game/race';
 import { RacingLine } from '../game/racingline';
 import { aimHook, anchorPoint, BOT_HOOK_HOLD, BOT_HOOK_PAUSE, botHooks, CABLE_BREAK, cablePull, clearOf, flightTime, floorOf, harpoonClosing, harpoonDamage, HOOK_RANGE, HOOK_RECHARGE, newTether, pullOn, type Tether } from '../game/hook';
@@ -205,6 +206,8 @@ export class JobWorld implements SchoolContext {
   private readonly torpedoList: Torpedoes;
   /** Torpedoes and decoys fired, dropped and set off as the game does (see game/weapons): a hit by its warhead and closing speed, plating first. */
   private readonly weapons: Weapons;
+  /** The clone's mining charges, set and going off as the game's do (see game/arsenal, Charging). */
+  private readonly charging: Charging;
   /** The ships against the place and each other, as the game runs them (see game/contacts). */
   private readonly shipContacts: ShipContacts;
   /** Every hook out, by the ship that fired it: the own clone's and the bots' (see Game.tethers). */
@@ -264,6 +267,7 @@ export class JobWorld implements SchoolContext {
     this.me = this.addShip('me', 'Host', 'magpie');
     this.me.outfit(hullOf(campaign));
     this.weapons = new Weapons(this.weaponWorld(), NO_SPARKS, NO_CABIN, NO_CUES);
+    this.charging = this.newCharging();
     this.school = new FlightSchool(null, start, mission);
     // nothing is shown, so no dice are thrown for the looks: Math.random is the pilots' hands', seeded per job
     this.shipContacts = new ShipContacts(this.contactWorld(), NO_SPARKS, NO_CABIN, () => 1);
@@ -287,7 +291,7 @@ export class JobWorld implements SchoolContext {
     if (hands.torpedo && this.me.alive) this.fireTorpedo(this.me);
     if (hands.overdrive && this.me.alive && this.me.perks.overdrive && now >= this.me.overdriveReadyAt) this.shove(this.me);
     if (hands.decoy) this.weapons.dropDecoy(this.me);
-    this.mine(!!hands.charge && this.me.alive);
+    this.charging.update(this.me, this.now, JOB_STEP, !!hands.charge && this.me.alive);
     if (this.jumpers) pressOn(this.jumpers.bots, this.me);
     this.turns.deal([...this.bots.values()], JOB_STEP);
     for (const ship of [...this.ships]) {
@@ -604,24 +608,17 @@ export class JobWorld implements SchoolContext {
     }
   }
 
-  /** The clone's mining charges this step (see Game.mine): set with the key held close to a rock, going off on their fuse, breaking rock and hurting a hull too close. */
-  private mine(holding: boolean) {
-    const { blasts } = this.charges.update(this.now, JOB_STEP, holding, this.me.flight.position, this.me.radius, this.field);
-    for (const blast of blasts) {
-      if (blast.broken) {
+  /** The clone's mining charges as the game runs them (see game/arsenal, Charging): set with the key held close to a rock, going off on their fuse, breaking rock and hurting a hull too close. */
+  private newCharging(): Charging {
+    return new Charging({ ships: this.ships, field: this.field, charges: this.charges, alarms: { raise() {} }, destroyed: (victim, killer, cause) => this.destroyed(victim, killer, cause ?? 'rock') }, NO_SPARKS, NO_CABIN, {
+      hearDebris() {},
+      broke: (rock) => {
         this.rocksBroken++;
-        this.brokenAt.copy(blast.broken.object.position);
-        this.brokenId = blast.broken.id;
-        this.brokenReach = blast.broken.radius;
-      }
-      for (const ship of [...this.ships]) {
-        if (!ship.alive) continue;
-        const { hurt, shove } = blastOn(ship.flight.position.distanceTo(blast.position) - ship.radius);
-        if (!hurt) continue;
-        ship.flight.velocity.addScaledVector(scratch.subVectors(ship.flight.position, blast.position).normalize(), shove);
-        if (ship.structural(hurt, this.now) === 'destroyed') this.destroyed(ship, null, 'blast');
-      }
-    }
+        this.brokenAt.copy(rock.object.position);
+        this.brokenId = rock.id;
+        this.brokenReach = rock.radius;
+      },
+    });
   }
 
   mining(count: number) {

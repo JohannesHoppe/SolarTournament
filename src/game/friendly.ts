@@ -1,6 +1,6 @@
 /**
  * Friendly fire: a beam, a torpedo and a nova hurt a ship of the own side as any other (see
- * Game.fireLaser, Torpedoes.fused, Game.novaBlast). Killing one costs the killer what the kill
+ * Game.fireLaser, Torpedoes.fused, Arsenal.novaBlast). Killing one costs the killer what the kill
  * would have earned against the other side, a nova's double too, and the announcer scolds it
  * on air. It costs alike however the ally died by the killer (a shot, a torpedo, a nova, a
  * shove into a crash, a drive plume, a ram): the victim's browser tells the others who killed

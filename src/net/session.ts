@@ -259,7 +259,7 @@ export class Session {
   onProbe: (probe: string, ship: string, bucket: number) => void = () => {};
   /** A ship of another browser set off its nova core, here. */
   onNova: (ship: string, position: Vec, at: number) => void = () => {};
-  /** A ship of another browser blew itself up, here, at field time `at` (see Game.selfDestruct). */
+  /** A ship of another browser blew itself up, here, at field time `at` (see Arsenal.selfDestruct). */
   onSelfDestruct: (ship: string, position: Vec, at: number) => void = () => {};
   /** A ship of another browser dropped a decoy, here, flying so (see game/decoys). */
   onDecoy: (ship: string, position: Vec, velocity: Vec) => void = () => {};
@@ -783,7 +783,7 @@ export class Session {
     this.transport.send('dc', { s: ship, p: position, v: velocity });
   }
 
-  /** Tells everyone that a ship this browser runs blew itself up where it is, at field time `at` (s): every browser breaks the rock in its blast at that field time (see Game.selfDestruct, game/blasts). */
+  /** Tells everyone that a ship this browser runs blew itself up where it is, at field time `at` (s): every browser breaks the rock in its blast at that field time (see Arsenal.selfDestruct, game/blasts). */
   sendSelfDestruct(ship: string, position: Vec, at: number) {
     this.transport.send('sd', { s: ship, p: position, t: +at.toFixed(3) });
   }

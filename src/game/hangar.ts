@@ -88,7 +88,7 @@ export const GEAR: readonly Gear[] = [
   { id: 'selfDestruct', name: msg('Self-destruct'), note: msg('Takes a rival close by along'), price: 4000 },
 ];
 
-/** The self-destruct (see Game.selfDestructOwn): held this long (s) it goes off, and takes every ship within this (units, 60 m, about two ship lengths) along. */
+/** The self-destruct (see Arsenal.holdSelfDestruct): held this long (s) it goes off, and takes every ship within this (units, 60 m, about two ship lengths) along. */
 export const SELF_DESTRUCT_HOLD = 1;
 export const SELF_DESTRUCT_RADIUS = 1200;
 

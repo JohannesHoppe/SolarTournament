@@ -38,7 +38,7 @@ import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, isEnter, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { fillSheet, SHEET_TABS } from '../input/sheet';
-import { Decoys, DECOYS_HELD, DECOYS_PER_PROBE } from './decoys';
+import { Decoys } from './decoys';
 import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, STILL, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
 /** The HOVER readout stays orange this long after the own hull last touched the ground (s, see showWorld). */
@@ -54,7 +54,7 @@ import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaig
 import { CAMPAIGN_KEY, CHIPS, HUNT_PLACES, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { chipId, Hunt, type Find } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
-import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, PLATE_POINTS, PLATES, RADIATE, Ship, SUN_ABSORB, type ShipState } from '../ship/ship';
+import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, RADIATE, Ship, SUN_ABSORB, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
 import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
 import { ownerOf, Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -89,16 +89,16 @@ import { KillCam, REPLAY_SECONDS } from '../view/killcam';
 import { clipType, recordClip } from '../view/clip';
 import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
-import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS, sovereignEarned, UPGRADES, WALLET } from './hangar';
-import { LOCK_DISTANCE, TORPEDO_BREAK, TORPEDO_SIGHT, TORPEDO_ARMING, TORPEDOES, TORPEDOES_PER_PROBE, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { contents, Probes, unpackItems, PROBE_RADIUS, PROBE_STEADY, ITEM_NAMES, ITEM_HINTS, NOVA_RADIUS, placeBucket, SEALED_NAME, type Probe, type ItemKind, type ProbeState } from './items';
+import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, sovereignEarned, UPGRADES, WALLET } from './hangar';
+import { LOCK_DISTANCE, TORPEDO_BREAK, TORPEDO_SIGHT, TORPEDO_ARMING, TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
+import { Probes, unpackItems, PROBE_STEADY, NOVA_RADIUS, SEALED_NAME, type Probe, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
 import { bendRadius, RacingLine } from './racingline';
 import { feltBlow, SAFE_IMPACT } from '../ship/impact';
-import { blastOn, CHARGE_BLAST, CHARGE_FUSE, Charges } from './charges';
-import { blastBreaks, blastClock, blastEnergy, blastTime } from './blasts';
+import { Charges } from './charges';
+import { blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
 import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, takesStart, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
@@ -107,7 +107,7 @@ import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
 import { IMMOVABLE, MASS, massOf, share, type Body } from '../world/bodies';
-import { BLOCK_RADIUS, BLOCKS, breakHead, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
+import { BLOCK_RADIUS, BLOCKS, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { CometView } from './cometview';
 import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
 import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, flareFront, flarePocket, isOut, standing } from './survival';
@@ -115,6 +115,7 @@ import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
 import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
+import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -148,7 +149,7 @@ import {
 import { MOMENTS, Moments, type Moment } from './moments';
 import { Streaks } from './streaks';
 import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld } from './kills';
-import { devlog, type BlastEvent } from '../devlog';
+import { devlog } from '../devlog';
 import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
@@ -344,16 +345,9 @@ function arenaButton(arena: ArenaProfile): HTMLButtonElement {
 const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? pick(Math.random() < 0.5 ? FIGHT_WORLDS : ARENAS) : pick(arenasFor(mode)));
 /** A client's round clock jumps to the lead browser's when it is this far off (s), and drifts towards it otherwise. */
 const ROUND_SNAP = 0.25;
-/** A reactor gone critical (see Game.reactorBlast): how far it reaches (units, 60 m, as far as a self-destruct kills), its shove (units/s, 15 m/s) and the hull points it takes, at the hull. */
-const REACTOR_BLAST = 1200;
-const REACTOR_SHOVE = 300;
-const REACTOR_HURT = 10;
 /** A charge set: a lamp of the Rockborn's orange (units, 1.5 m across), plain light. */
 const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
 const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
-/** Where a charge is, and the way out of its blast (scratch). */
-const chargeAt = new THREE.Vector3();
-const chargeAway = new THREE.Vector3();
 /** A motion the lead gave a piece counts as older than the piece's own beyond this much field time (s): the field times travel to the millisecond. */
 const STALE_MOTION = 0.002;
 /** A lead browser's next round is taken this long (s) before the own clock ends the running one at the earliest: clocks drift a little, not by minutes. */
@@ -371,8 +365,6 @@ const LOUNGE_SEED = 1 + Math.floor(Math.random() * 2147483000);
 /** The idle link to the clone hangar glitches now and then, every 5 to 14 s. */
 const IDLE_GLITCH_MIN = 5;
 const IDLE_GLITCH_RANGE = 9;
-/** A probe another browser's ship took may lie this far beyond its reach here (units, 500 m, and half a second of the ship's flight): the taker is seen a moment late. */
-const PROBE_LAG = 10000;
 /** Each death of the Host by an enemy raises the bots' ease (see Bot.ease) by this much in a solo round; a kill by the Host lowers it by KILL_EASE. */
 /** A touch the clone feels in a scene in person (see SchoolContext.feel): how hard the link jolts (glitch strength) and for how long (s). */
 const FEEL_GLITCH = 0.3;
@@ -1189,8 +1181,6 @@ export class Game implements OnlineGame {
    */
   private brakePhase: 'off' | 'brake' | 'return' = 'off';
   private brakeHeld = false;
-  /** Since when the self-destruct's button is held (game time, s), or null (see selfDestructOwn). */
-  private selfDestructSince: number | null = null;
   private readonly brakeHome = new THREE.Quaternion();
   /** The flight computer's output, reused from frame to frame. */
   private readonly computed: Controls = { ...IDLE };
@@ -3908,12 +3898,7 @@ export class Game implements OnlineGame {
     this.wrecks.remove(wreck);
   }
 
-  /**
-   * The own clone's mining charges (see game/charges), carried only in the campaign's mining
-   * jobs: the charge's key held close to a rock sets one, its fuse runs out and it goes off,
-   * breaking the rock or wearing a big one down, and hurting and shoving every hull too close.
-   * The campaign is flown alone, so nothing of it goes to another browser.
-   */
+  /** The own clone's mining charges (see game/arsenal, Charging), carried only in the campaign's mining jobs; their touch button and lamps. */
   private mineOwn(now: number, dt: number) {
     const me = this.me;
     if (!me || !this.school) {
@@ -3922,46 +3907,17 @@ export class Game implements OnlineGame {
     }
     $('touch-charge').hidden = this.charges.carried === 0;
     const holding = this.state === 'playing' && me.alive && !this.stage && !this.clamped && this.input.charging;
-    const { placed, blasts } = this.charges.update(now, dt, holding, me.flight.position, me.radius, this.field);
-    if (placed) {
-      this.sound.play('clonk', { volume: 0.9, rate: 0.7 });
-      this.hud.flashMessage(now, t('Charge set · {s} s · get clear', { s: CHARGE_FUSE }), 2.5);
-    }
-    for (const blast of blasts) {
-      this.effects.explosion(blast.position, CHARGE_BLAST * 0.2, scratch.set(0, 0, 0));
-      this.hearDebris(blast.position, CHARGE_BLAST * 0.2);
-      if (blast.broken) {
-        this.rocksBroken++;
-        this.brokenAt.copy(blast.broken.object.position);
-        this.brokenId = blast.broken.id;
-        this.brokenReach = blast.broken.radius;
-        this.burstRock(blast.broken);
-        this.speaker.say(COMPUTER.asteroid);
-      }
-      for (const ship of [...this.ships]) {
-        if (!ship.alive || ship.owner !== null) continue;
-        const { hurt, shove } = blastOn(ship.flight.position.distanceTo(blast.position) - ship.radius);
-        if (!hurt) continue;
-        ship.flight.velocity.addScaledVector(scratch.subVectors(ship.flight.position, blast.position).normalize(), shove);
-        if (ship === me) {
-          this.hud.damaged();
-          this.linkHit(Math.min(1, hurt / 60), 0.5);
-        }
-        if (ship.structural(hurt, now) === 'destroyed') this.shipDestroyed(ship, null, 'blast');
-      }
-    }
-    // a charge ticking with the clone inside its blast: get clear
-    let nearest: THREE.Vector3 | null = null;
-    let left = Infinity;
-    for (const charge of this.charges.set) {
-      const where = this.charges.positionOf(charge, this.field, chargeAt);
-      if (where && where.distanceTo(me.flight.position) < CHARGE_BLAST + me.radius && charge.at - now < left) {
-        left = charge.at - now;
-        nearest = where;
-      }
-    }
-    if (nearest && me.alive) this.alarms.raise({ id: 'charge', level: 'warning', text: t('CHARGE · GET CLEAR'), direction: chargeAway.subVectors(me.flight.position, nearest), seconds: left });
+    this.charging.update(me, now, dt, holding);
     this.drawCharges(now);
+  }
+
+  /** A charge broke a rock: counted for the campaign's mining jobs, and it bursts (see SchoolContext.rocksBroken). */
+  private chargeBroke(rock: Asteroid) {
+    this.rocksBroken++;
+    this.brokenAt.copy(rock.object.position);
+    this.brokenId = rock.id;
+    this.brokenReach = rock.radius;
+    this.arsenal.burstRock(rock);
   }
 
   /** The charges set, each a small blinking lamp on its rock. */
@@ -3978,40 +3934,6 @@ export class Game implements OnlineGame {
       // it blinks faster as the fuse runs down
       lamp.visible = where !== null && Math.floor(now * (set[i].at - now < 2 ? 8 : 2)) % 2 === 0;
     }
-  }
-
-  /**
-   * The rock and ice a big blast of `energy` (J) at `position` breaks at field time `at` (see
-   * game/blasts), each bursting where it stood; the dev log names them.
-   */
-  private blastRock(position: THREE.Vector3, energy: number, at: number, cause: BlastEvent['cause']) {
-    const broken = blastBreaks(this.field, position, energy, at);
-    for (const rock of broken) this.burstRock(rock);
-    if (broken.length) devlog?.add({ kind: 'blast', t: Math.round(this.time * 10) / 10, cause, at, broken: broken.map((rock) => rock.id) });
-  }
-
-  /**
-   * A ship whose reactor went critical (its drive shot to nothing) goes up in a small blast of
-   * its own: every ship this browser runs within REACTOR_BLAST is shoved away by up to
-   * REACTOR_SHOVE and loses up to REACTOR_HURT hull points, both falling off with the distance.
-   */
-  private reactorBlast(victim: Ship) {
-    const now = this.time;
-    for (const ship of this.ships) {
-      if (ship === victim || ship.owner !== null || !ship.alive) continue;
-      const distance = ship.flight.position.distanceTo(victim.flight.position) - ship.radius;
-      if (distance >= REACTOR_BLAST) continue;
-      const near = 1 - Math.max(0, distance) / REACTOR_BLAST;
-      ship.flight.velocity.addScaledVector(scratch.subVectors(ship.flight.position, victim.flight.position).normalize(), REACTOR_SHOVE * near);
-      if (ship === this.me) this.kick = Math.min(2, this.kick + near);
-      if (ship.structural(REACTOR_HURT * near, now) === 'destroyed') this.shipDestroyed(ship, victim, 'blast');
-    }
-  }
-
-  /** A rock breaks apart, and the own pilot hears its debris. */
-  private burstRock(rock: Asteroid) {
-    this.effects.explosion(rock.object.position, rock.meanRadius * 0.6, rock.velocity);
-    this.hearDebris(rock.object.position, rock.meanRadius);
   }
 
   rejoin() {
@@ -5098,7 +5020,7 @@ export class Game implements OnlineGame {
         // a nova core close by, a battleship whose reactor went critical, the plume of one
         // hunting with its stern, a solar flare's front or a comet's route: away from it, out of
         // the plume to the side, away from the sun
-        const nova = this.novaNear(ship, NOVA_RADIUS * NOVA_FLEE)?.flight.position ?? null;
+        const nova = this.arsenal.novaNear(ship, NOVA_RADIUS * NOVA_FLEE)?.flight.position ?? null;
         const danger = nova ?? (this.fleet ? this.fleetDanger(ship, this.fleet) : this.flareNear(ship));
         bot.flee = danger ?? this.cometDanger(ship, COMET_WARNING * (1 - bot.skills.daring));
         // besieging the battleship from its hull's shade, the bot cools at its hold; else, hot in a burning sun, it makes for a rock's shadow
@@ -5943,7 +5865,7 @@ export class Game implements OnlineGame {
     this.effects.explosion(position, 12000, scratch.set(0, 0, 0));
     this.shockwave(position);
     this.radio.announce(pick(ANNOUNCER_FLEET.sunk), null);
-    this.blastRock(position, blastEnergy(SINK_BLAST), blastTime(at), 'sink');
+    this.arsenal.blastRock(position, blastEnergy(SINK_BLAST), blastTime(at), 'sink');
     for (const ship of [...this.ships]) {
       if (ship.owner !== null || ship === this.drone) continue;
       if (!this.roundOver) ship.score += SINK_POINTS;
@@ -5953,19 +5875,10 @@ export class Game implements OnlineGame {
       if (ship.structural(Infinity, now) === 'destroyed') this.shipDestroyed(ship, null, 'blast');
     }
     this.hud.flashMessage(now, t('Battleship down · the round is yours · +{points}', { points: SINK_POINTS }), DECIDED_SECONDS);
-    this.witnessBlast(position, SINK_BLAST * 3, 0.35);
+    this.arsenal.witnessBlast(position, SINK_BLAST * 3, 0.35);
     this.moment('sunk');
   }
 
-  /** A blast the camera sees within `reach` blinds the link for a moment and is heard from far, deeper the bigger it is (`rate`); returns whether it was seen. */
-  private witnessBlast(position: THREE.Vector3, reach: number, rate: number): boolean {
-    const seen = this.camera.position.distanceTo(position);
-    if (seen >= reach) return false;
-    this.linkHit(Math.max(0.4, 1 - seen / reach), 1);
-    this.kick = 2;
-    this.sound.play('explosion', { volume: 2, rate });
-    return true;
-  }
 
   /**
    * Where a claim-jumper saws at its rig (see jumpers): it holds SAW_DISTANCE off the rig on its
@@ -6200,7 +6113,7 @@ export class Game implements OnlineGame {
       const mark = this.probeMarks[i];
       const probe = this.probes.list[i];
       mark.position.copy(probe.position);
-      mark.label = probe.luck === null ? this.itemName(probe.kind) : t(SEALED_NAME);
+      mark.label = probe.luck === null ? this.arsenal.itemName(probe.kind) : t(SEALED_NAME);
       list.push(mark);
     }
     const holder = this.ships.find((ship) => ship.nova && ship.alive && ship !== subject);
@@ -7585,48 +7498,13 @@ export class Game implements OnlineGame {
     const decoy = $('touch-decoy');
     const decoys = me.alive && me.decoys > 0;
     if (decoy.hidden === decoys) decoy.hidden = !decoys;
-    if (!allowed || this.state !== 'playing' || !me.alive || this.spectating || this.clamped || this.stage || !this.input.selfDestructing) {
-      this.selfDestructSince = null;
-      return;
-    }
-    this.selfDestructSince ??= now;
-    const left = SELF_DESTRUCT_HOLD - (now - this.selfDestructSince);
-    if (left > 0) {
-      this.hud.flashMessage(now, t('Self-destruct in {s} s', { s: left.toFixed(1) }), 0.2);
-      return;
-    }
-    this.selfDestructSince = null;
-    const at = blastClock(this.field.clock);
-    this.online?.sendSelfDestruct(me, me.flight.position, at);
-    this.selfDestruct(me, me.flight.position, at);
+    const holding = allowed && this.state === 'playing' && me.alive && !this.spectating && !this.clamped && !this.stage && this.input.selfDestructing;
+    this.arsenal.holdSelfDestruct(me, now, holding);
   }
 
-  /**
-   * A self-destruct goes off where `holder` is: a small blast that destroys every ship this
-   * browser runs within SELF_DESTRUCT_RADIUS (a kill of the holder's) and the holder itself, a
-   * death of its own as a crash is, its sponsor break and all; the torpedoes and wreckage in it
-   * go too. Every browser hears of it and does the same for the ships it runs; the rock in it
-   * breaks at the sender's field time `at` (see game/blasts).
-   */
+  /** A self-destruct goes off where `holder` is (see game/arsenal). */
   selfDestruct(holder: Ship, position: THREE.Vector3, at: number) {
-    const now = this.time;
-    this.effects.explosion(position, holder.radius * 6, holder.flight.velocity);
-    this.shockwave(position);
-    this.blastRock(position, blastEnergy(SELF_DESTRUCT_RADIUS), blastTime(at), 'self');
-    for (const ship of [...this.ships]) {
-      if (ship === holder || ship.owner !== null || !ship.alive || ship.flight.position.distanceTo(position) > SELF_DESTRUCT_RADIUS) continue;
-      if (!this.field.lineOfSight(position, ship.flight.position, Infinity)) continue;
-      ship.protectedUntil = Math.min(ship.protectedUntil, now);
-      if (ship.structural(Infinity, now) === 'destroyed') this.shipDestroyed(ship, holder, 'self');
-    }
-    this.dropCables(holder);
-    if (holder.owner === null && holder.alive) {
-      holder.protectedUntil = Math.min(holder.protectedUntil, now);
-      if (holder.structural(Infinity, now) === 'destroyed') this.shipDestroyed(holder, null, 'self');
-    }
-    for (const torpedo of [...this.torpedoes.list]) if (torpedo.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.weapons.blowUp(torpedo);
-    for (const wreck of [...this.wrecks.list]) if (wreck.mesh.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.shatterWreck(wreck);
-    if (holder !== this.me) this.hud.flashMessage(now, t('SELF-DESTRUCT · {name}', { name: holder.name }), 2.5);
+    this.arsenal.selfDestruct(holder, position, at);
   }
 
   /**
@@ -8007,113 +7885,23 @@ export class Game implements OnlineGame {
     this.weapons.remoteDecoy(ship, position, velocity);
   }
 
-  /**
-   * The round's probes: the arena's show up on the round clock (the same on every browser),
-   * all of them drift, and a ship this browser runs that flies through one takes it.
-   */
+  /** The round's probes (see game/arsenal), the ships' pulse and the look of a nova core held. */
   private items(dt: number, now: number) {
     this.updateShockwaves();
     for (const ship of this.ships) ship.pulse(now);
     // the world looks different while the own clone holds a nova core
     const holding = !!this.me?.nova && this.me.alive;
     if (document.body.classList.contains('nova-held') !== holding) document.body.classList.toggle('nova-held', holding);
-    // the flight school shows only the probes its drills put out
-    const seed = this.online ? textSeed(this.online.session.room) : this.soloSeed;
-    if (!this.school && this.roundId >= 0) this.probes.schedule(seed, this.roundId, this.roundSeconds(), now, this.field, this.course?.points, this.venue.probeAt, this.course?.track);
-    const shared = this.solids.slotSolids();
-    // a probe a ship is about to fly through matches its velocity, so the ship docks it without a blow
-    this.probes.dock(this.ships, dt);
-    this.probes.update(dt, now, this.field, this.solids.probeSolids(), shared);
-    for (const ship of this.ships) {
-      if (ship.owner !== null || !ship.alive || ship === this.drone || (this.spectating && ship === this.me)) continue;
-      const probe = this.probes.touching(ship.flight.position, ship.radius);
-      if (probe) this.takeProbe(ship, probe);
-    }
+    this.arsenal.updateProbes(dt, now);
   }
 
-  private takeProbe(ship: Ship, probe: Probe) {
-    const bucket = this.bucketOf(ship);
-    this.probes.take(probe);
-    this.online?.sendProbe(probe.id, ship, bucket);
-    this.useItem(ship, contents(probe, bucket));
-  }
-
-  /** The third of the race a ship lies in (see placeBucket); outside a race the middle. */
-  private bucketOf(ship: Ship): number {
-    if (!this.course) return 1;
-    const standings = this.standings();
-    return placeBucket(standings.indexOf(ship), standings.length);
-  }
-
-  /** Torpedoes a probe carries here: the tournament's load (a trial of the campaign is a round of the Games), or a drill's lean one. */
-  private probeTorpedoes() {
-    return this.school ? DRILL_TORPEDOES : TORPEDOES_PER_PROBE;
-  }
-
-  /** An item's name as the HUD shows it, with the torpedoes a probe carries here. */
-  private itemName(kind: ItemKind) {
-    return t(ITEM_NAMES[kind], { n: this.probeTorpedoes() });
-  }
-
-  /** What an item does to the ship that took it. */
-  private useItem(ship: Ship, kind: ItemKind) {
-    switch (kind) {
-      case 'twin':
-        ship.twin = true;
-        break;
-      case 'plating':
-        ship.plating = PLATES;
-        ship.plateLeft = PLATE_POINTS;
-        break;
-      case 'torpedoes':
-        ship.torpedoes += this.probeTorpedoes();
-        break;
-      case 'overdrive':
-        ship.overdriveReadyAt = 0;
-        break;
-      case 'decoys':
-        ship.decoys = Math.min(DECOYS_HELD, ship.decoys + DECOYS_PER_PROBE);
-        break;
-      case 'repair':
-        ship.repair();
-        break;
-      case 'nova':
-        ship.nova = true;
-        // the core goes off on the next press of fire, not on fire held since before
-        ship.holdTrigger();
-        break;
-    }
-    if (ship.isLocal) {
-      this.hud.flashMessage(this.time, `${this.itemName(kind)} · ${t(ITEM_HINTS[kind])}`, kind === 'nova' ? 4 : 2.5);
-      if (kind === 'nova') this.speaker.say(COMPUTER.nova, 'urgent');
-      this.sound.beep(988, 0.07, 0.15);
-      this.sound.beep(1319, 0.07, 0.15, 0.07);
-      this.sound.beep(1976, 0.12, 0.15, 0.14);
-    }
-  }
-
-  /**
-   * Another browser's ship took a probe; an id no probe could have is ignored. A sealed probe
-   * holds what the taker's place made of it: the third the taker's browser names, unless it
-   * lies two thirds from where this browser sees the taker (standings differ by a little lag,
-   * not from first to last), then the third seen here.
-   */
+  /** Another browser's ship took a probe (see game/arsenal). */
   remoteProbe(id: string, ship: Ship | null, bucket: number, take = true): ItemKind | null | undefined {
-    const deathsOf = (s: string) => this.ships.find((other) => other.id === s)?.deaths ?? null;
-    const when = this.probes.plausible(id, this.roundId, deathsOf);
-    if (!when) return undefined;
-    const probe = take ? this.probes.takeId(id, this.time, when === 'soon') : this.probes.find(id);
-    if (!probe) return null;
-    const seen = ship ? this.bucketOf(ship) : 1;
-    return contents(probe, Math.abs(bucket - seen) <= 1 ? bucket : seen);
+    return this.arsenal.remoteProbe(id, ship, bucket, take);
   }
 
   probeWithin(id: string, ship: Ship): boolean {
-    const probe = this.probes.find(id);
-    // the taker flew through it on its own screen: here it may be a moment behind, at full
-    // speed, and the probe may still lie where a hook took it from (a cable this browser has
-    // not heard of yet), up to the hook's reach away
-    return !probe || probe.position.distanceTo(ship.flight.position) < HOOK_RANGE + PROBE_RADIUS + ship.radius + PROBE_LAG + ship.flight.velocity.length() * 0.5;
+    return this.arsenal.probeWithin(id, ship);
   }
 
   fleetZoneAt(zone: number): THREE.Vector3 | null {
@@ -8132,85 +7920,30 @@ export class Game implements OnlineGame {
   }
 
   probesTaken() {
-    return this.probes.takenIds();
+    return this.arsenal.probesTaken();
   }
 
   restoreProbes(taken: string[], probes: ProbeState[]) {
-    for (const id of taken) this.probes.takeId(id);
-    this.probes.restore(probes, this.time);
+    this.arsenal.restoreProbes(taken, probes);
   }
 
   probeSnapshot() {
-    return this.probes.snapshot(this.time);
+    return this.arsenal.probeSnapshot();
   }
 
-  /**
-   * A nova core goes off: a shockwave runs out to NOVA_RADIUS, and every ship this browser
-   * runs inside it is gone, whatever protects it and whichever side it is on (each browser
-   * destroys its own and says so, as with every death), together with torpedoes and wreckage
-   * there. The holder's clone burns up too and is printed again at once. A comet's head within
-   * its reach at the nova's field time `at` breaks into its blocks (see comet.ts, breakHead).
-   */
+  /** A nova core goes off (see game/arsenal). */
   novaBlast(holder: Ship, position: THREE.Vector3, at: number) {
-    const now = this.time;
-    this.effects.explosion(position, holder.radius * 12, holder.flight.velocity);
-    this.shockwave(position);
-    const comet = this.shower?.comet;
-    if (comet && breakHead(comet, at, position)) {
-      cometVelocity.subVectors(headAt(comet, at + 0.5, cometPiece), headAt(comet, at - 0.5, cometCover));
-      headAt(comet, at, cometHead);
-      this.effects.explosion(cometHead, HEAD_RADIUS * 2, cometVelocity);
-      this.hearDebris(cometHead, HEAD_RADIUS * 3);
-      if (holder === this.me) this.moment('shattered');
-    }
-    this.blastRock(position, blastEnergy(NOVA_RADIUS), blastTime(at), 'nova');
-    for (const ship of [...this.ships]) {
-      if (ship === holder || ship.owner !== null || !ship.alive || ship.flight.position.distanceTo(position) > NOVA_RADIUS) continue;
-      // rock between the core and a hull shields it, from the radiation as from the debris
-      if (!this.field.lineOfSight(position, ship.flight.position, Infinity)) continue;
-      ship.protectedUntil = Math.min(ship.protectedUntil, now);
-      if (ship.structural(Infinity, now) === 'destroyed') this.shipDestroyed(ship, holder, 'nova');
-    }
-    if (this.fleet?.present(this.field.clock)) this.novaOnFleet(this.fleet, holder, position);
-    // the holder's clone burns up in its own core, leaving nothing behind; no one is blamed for
-    // it, and the sponsors are so thrilled by the show that the next clone comes without an ad.
-    // Every browser hears of the nova and lets go of the cables on it, the hooks it runs
-    // telling the others
-    this.dropCables(holder);
-    if (holder.owner === null && holder.alive) {
-      this.respawn(holder);
-      if (holder === this.me) {
-        this.speaker.say(COMPUTER.novaReprint, 'urgent');
-        this.hud.flashMessage(now, t('Sponsors thrilled · no ad · next clone ready'), 3);
-      }
-    }
-    for (const torpedo of [...this.torpedoes.list]) if (torpedo.position.distanceTo(position) < NOVA_RADIUS) this.weapons.blowUp(torpedo);
-    for (const wreck of [...this.wrecks.list]) if (wreck.mesh.position.distanceTo(position) < NOVA_RADIUS) this.shatterWreck(wreck);
-    // whoever sees it is blinded for a moment, and hears its debris from far
-    if (this.witnessBlast(position, NOVA_RADIUS * 3, 0.4)) {
-      // the class goes once the flash has faded, or showing the HUD again would replay it
-      document.body.classList.remove('nova-flash');
-      void document.body.offsetWidth;
-      document.body.classList.add('nova-flash');
-      clearTimeout(this.novaFlashTimer);
-      this.novaFlashTimer = window.setTimeout(() => document.body.classList.remove('nova-flash'), NOVA_FLASH_MS);
-    }
-    if (holder !== this.me) this.hud.flashMessage(now, t('NOVA · {name}', { name: holder.name }), 2.5);
+    this.arsenal.novaBlast(holder, position, at);
   }
 
-  /**
-   * A nova core went off near the battleship: every part it reaches burns, the closer the
-   * fiercer, on every browser; the holder's browser counts the hits (see Fleet.novaHits) and
-   * tells every browser, as with a torpedo's.
-   */
-  private novaOnFleet(fleet: Fleet, holder: Ship, position: THREE.Vector3) {
-    for (const { zone, count } of fleet.novaHits(position)) {
-      const at = fleet.zoneAt(zone, new THREE.Vector3());
-      const share = count / fleet.hitsOf(zone);
-      this.effects.explosion(at, 400 + 800 * share, fleet.velocity);
-      this.effects.sparks(at, SCRAPE_COLOR, 60 + 120 * share);
-      if (holder.owner === null) this.hitFleet(fleet, zone, holder, at, count, 'nova');
-    }
+  /** The white flash of a nova seen close. */
+  private novaFlash() {
+    // the class goes once the flash has faded, or showing the HUD again would replay it
+    document.body.classList.remove('nova-flash');
+    void document.body.offsetWidth;
+    document.body.classList.add('nova-flash');
+    clearTimeout(this.novaFlashTimer);
+    this.novaFlashTimer = window.setTimeout(() => document.body.classList.remove('nova-flash'), NOVA_FLASH_MS);
   }
 
   /**
@@ -8219,7 +7952,7 @@ export class Game implements OnlineGame {
    * a holder comes close.
    */
   private novaAlarm(me: Ship) {
-    const holder = me.alive ? this.novaNear(me, NOVA_RADIUS * NOVA_FLEE) : null;
+    const holder = me.alive ? this.arsenal.novaNear(me, NOVA_RADIUS * NOVA_FLEE) : null;
     if (!holder) {
       this.novaWarned = null;
       return;
@@ -8230,21 +7963,6 @@ export class Game implements OnlineGame {
       this.novaWarned = holder;
       this.speaker.say(COMPUTER.novaNear, 'urgent');
     }
-  }
-
-  /** The nearest other ship within `range` that holds a nova core, if any. */
-  private novaNear(ship: Ship, range: number): Ship | null {
-    let best: Ship | null = null;
-    let distance = range;
-    for (const other of this.ships) {
-      if (other === ship || !other.alive || !other.nova) continue;
-      const d = other.flight.position.distanceTo(ship.flight.position);
-      if (d < distance) {
-        best = other;
-        distance = d;
-      }
-    }
-    return best;
   }
 
   /** The shell of a nova: a glowing sphere that runs out to NOVA_RADIUS and fades, its near and far side added in one pass. */
@@ -8730,7 +8448,7 @@ export class Game implements OnlineGame {
     ({ killer, cause, what } = attribute(victim, killer, cause, what, this.time));
     if (victim === this.me && this.campaignHull) this.cloneLost(cause, what);
     // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along
-    if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') this.reactorBlast(victim);
+    if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') this.arsenal.reactorBlast(victim);
     devlog?.death({
       t: Math.round(this.time * 10) / 10,
       ship: victim.name,
@@ -8871,10 +8589,50 @@ export class Game implements OnlineGame {
     attacked: (shooter) => this.attackers.attacked(shooter),
   });
 
+  /** Probes and items, novas, self-destructs, reactors gone critical and the big blasts' rock (see game/arsenal). */
+  private readonly arsenal = new Arsenal(this.roundWorld(), this.sparks, this.cabin, {
+    hitFleet: (fleet, zone, shooter, point, count, weapon) => this.hitFleet(fleet, zone, shooter, point, count, weapon),
+    hearDebris: (position, size) => this.hearDebris(position, size),
+    moment: (moment) => this.moment(moment),
+    shockwave: (position) => this.shockwave(position),
+    novaFlash: () => this.novaFlash(),
+    respawn: (ship) => this.respawn(ship),
+    dropCables: (ship) => this.dropCables(ship),
+    shatterWreck: (wreck) => this.shatterWreck(wreck),
+    blowUp: (torpedo) => this.weapons.blowUp(torpedo),
+    standings: () => this.standings(),
+  });
+
+  /** The own clone's mining charges in the campaign's mining jobs (see game/arsenal). */
+  private readonly charging = new Charging(this.roundWorld(), this.sparks, this.cabin, {
+    hearDebris: (position, size) => this.hearDebris(position, size),
+    broke: (rock) => this.chargeBroke(rock),
+  });
+
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld {
     const game = this;
     return {
+      get venue() {
+        return game.venue;
+      },
+      get drone() {
+        return game.drone;
+      },
+      get spectating() {
+        return game.spectating;
+      },
+      get seed() {
+        return game.online ? textSeed(game.online.session.room) : game.soloSeed;
+      },
+      get roundSeconds() {
+        return game.roundSeconds();
+      },
+      get eye() {
+        return game.camera.position;
+      },
+      charges: this.charges,
+      alarms: this.alarms,
       get decoys() {
         return game.decoys;
       },
@@ -9165,7 +8923,7 @@ export class Game implements OnlineGame {
     this.cometTail(me, dt);
     if (!flying) return;
     const whole = flying.broken === Infinity;
-    runDown(flying, this.field, clock, (rock) => this.burstRock(rock), (piece, point) => this.cometShove(piece, point));
+    runDown(flying, this.field, clock, (rock) => this.arsenal.burstRock(rock), (piece, point) => this.cometShove(piece, point));
     if (whole && flying.broken !== Infinity) this.headBroke(flying);
     // a core adrift in the head's way is lost to it (the lead browser decides, as for every core)
     if (this.flags && clock < headEnd(flying) && (!this.online || this.online.isLead)) this.flags.runDown(headAt(flying, clock, cometHead), HEAD_RADIUS);
@@ -9287,7 +9045,7 @@ export class Game implements OnlineGame {
     this.effects.explosion(cometHead, HEAD_RADIUS * 3, STILL);
     this.effects.debris(cometHead, normal.copy(courseAt(comet, at, cometCourse)).negate(), HEAD_RADIUS * 2);
     this.hearDebris(cometHead, HEAD_RADIUS * 4);
-    this.witnessBlast(cometHead, HEAD_RADIUS * 30, 1);
+    this.arsenal.witnessBlast(cometHead, HEAD_RADIUS * 30, 1);
   }
 
   /**
@@ -9347,7 +9105,7 @@ export class Game implements OnlineGame {
     this.effects.sparks(point, SCRAPE_COLOR, HEAD_RADIUS);
     this.effects.debris(point, normal.subVectors(point, piece.object.position).normalize(), HEAD_RADIUS);
     this.hearDebris(point, HEAD_RADIUS * 2);
-    this.witnessBlast(point, HEAD_RADIUS * 20, 0.6);
+    this.arsenal.witnessBlast(point, HEAD_RADIUS * 20, 0.6);
   }
 
   /**
