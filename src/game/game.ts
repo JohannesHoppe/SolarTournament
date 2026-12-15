@@ -935,8 +935,6 @@ export class Game implements OnlineGame {
   private roundCut = false;
   /** This browser's Host was last told it is the game master. */
   private toldGameMaster = false;
-  /** How the owner of a ship another browser runs saw it break up (see remoteDestroyed, Wrecks.spawn), for the wreckage spawned now; null for a ship this browser runs. */
-  private remoteBlast: boolean | null = null;
   /** What the game master as the round's DJ put on air (see music/dj): online the lead browser's, followed by the others from its round state. */
   private dj: DjState = { ...DJ_IDLE };
   /** The DJ's plate is open over the pause menu. */
@@ -3832,10 +3830,9 @@ export class Game implements OnlineGame {
     victim.deaths = deaths;
     if (position) victim.flight.position.copy(position);
     if (velocity) victim.flight.velocity.copy(velocity);
-    this.remoteBlast = blast;
     // a ship blown apart outside the arena with nobody's kill: the Ministry's charge, as its owner saw it
     const ministry = !killer && blast && !this.venue.open && outsideArena(victim.flight.position, this.venue.bounds);
-    this.shipDestroyed(victim, killer, nova && killer ? 'nova' : ministry ? 'ministry' : null, 'remote');
+    this.shipDestroyed(victim, killer, nova && killer ? 'nova' : ministry ? 'ministry' : null, 'remote', 0, undefined, blast);
   }
 
   remoteWreck(id: string) {
@@ -7962,9 +7959,12 @@ export class Game implements OnlineGame {
   /**
    * `cause` says what killed a ship without a killer, where this browser saw it happen; `what`
    * and `impact` (units/s) say it more closely for the development log (a laser, a torpedo; the
-   * rock, a battleship's hull or a gate struck, and how fast).
+   * rock, a battleship's hull or a gate struck, and how fast). `blast` says how the owner of a
+   * ship another browser runs saw it break up (see remoteDestroyed, Wrecks.spawn); null for a ship
+   * this browser runs, which this browser judges itself. It travels as an argument, since the
+   * reactor's blast below can destroy another ship before this one's wreckage is spawned.
    */
-  private shipDestroyed(victim: Ship, killer: Ship | null, cause: DeathCause = null, what?: string, impact = 0, note?: string) {
+  private shipDestroyed(victim: Ship, killer: Ship | null, cause: DeathCause = null, what?: string, impact = 0, note?: string, blast: boolean | null = null) {
     if (victim === this.me) this.cleanRun = false;
     ({ killer, cause, what } = attribute(victim, killer, cause, what, this.time));
     if (victim === this.me && this.campaignHull) this.cloneLost(cause, what);
@@ -8011,9 +8011,8 @@ export class Game implements OnlineGame {
       this.hud.popup(this.camera, victim.flight.position, credit > 1 ? t('Nova kill +{points}', { points: points * credit }) : `+${points + bonus}`, 'kill');
       this.kick = 2;
     }
-    const blast = this.remoteBlast ?? blownApart(cause, what, victim.drive);
-    this.remoteBlast = null;
-    this.wrecks.spawn(victim.id, victim.deaths, victim.flight.position, victim.flight.velocity, victim.radius, this.time, blast);
+    const apart = blast ?? blownApart(cause, what, victim.drive);
+    this.wrecks.spawn(victim.id, victim.deaths, victim.flight.position, victim.flight.velocity, victim.radius, this.time, apart);
     // what the clone held flies out again, as probes for whoever gets there first; told the room
     // with the death below, so every browser drops the same probes
     const held = takeHeld(victim);
@@ -8028,7 +8027,7 @@ export class Game implements OnlineGame {
       this.hearDebris(victim.flight.position, victim.radius);
     }
     // online, the owner of the victim announces the destruction; each peer scores its own ships
-    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', blast, held.packed);
+    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', apart, held.packed);
     const paid = payKill(victim, killer, cause, score, points);
     if (paid !== null && killer) {
       if (score.scored && killer.isLocal) {
