@@ -9,7 +9,7 @@ import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quali
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField, FIELD_RADIUS, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { allyInLine, Bot, BOOST_BEND, JINK_MEMORY, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, SIEGE_DISTANCE, skillsFrom, skillsOf, startTiming, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
+import { allyInLine, Bot, BOOST_BEND, JINK_MEMORY, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, SIEGE_DISTANCE, skillsFrom, skillsOf, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
 import { BOOST_RECHARGE } from '../ship/driveheat';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
@@ -101,7 +101,7 @@ import { Charges } from './charges';
 import { blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
-import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, takesStart, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
+import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
@@ -117,6 +117,8 @@ import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives,
 import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
+import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
+import { DECIDED_SECONDS, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -172,52 +174,8 @@ const PING_WARN_MS = 150;
 const PING_CRITICAL_MS = 2 * PING_WARN_MS;
 /** The Hosts' tints are settled anew this often (s, real time, see Game.tintShips). */
 const TINT_SECONDS = 0.5;
-/**
- * Once a round is decided before its time (every Host has finished the race, one ship is left
- * standing, a side has captured enough, the battleship went up), it ends this many seconds
- * later (s): time to see the own place.
- */
-const DECIDED_SECONDS = 5;
-/**
- * Online, a round is not decided in its first seconds (s): the other browsers' ships still carry
- * the last round's deaths and finishes until their first states of the new one arrive.
- */
-const DECIDE_GRACE = 3;
-/**
- * Every round but the flight school's opens as a show, on the round clock, the same on every
- * browser: INTRO_SECONDS of the camera flying in over the arena while the field is presented,
- * then a countdown of START_SECONDS with START_LIGHTS lights coming on one by one; at START_AT
- * the clamps let go (BURN! in a race, FIGHT! in every other mode). Until then the clamps hold
- * every ship (no drive, no thrusters, no laser, no torpedo, no overdrive, no hook), and a race's
- * time runs from that moment. A drive lit within START_WINDOW seconds before BURN!, or within
- * START_LATE seconds after it, makes a perfect start: a shove of BOOST_PUSH along the nose. A
- * drive lit earlier and still burning at BURN! stalls for FALSE_START_STALL seconds. A bot's
- * drive is judged alike, lit by its own timing (see startTiming).
- */
-const INTRO_SECONDS = 5;
-const START_SECONDS = 3;
-const START_AT = INTRO_SECONDS + START_SECONDS;
-const START_LIGHTS = 5;
-/** How loud the stadium is over the intro and at each number of the countdown (0 silent, 1 on its feet); at the start word it erupts. */
-const CROWD_INTRO = 0.3;
-const CROWD_COUNT: Record<number, number> = { 3: 0.45, 2: 0.65, 1: 0.85 };
-/** A smaller moment's cheer lasts this long (s), then the stadium settles back to its murmur (0..1). */
+/** A smaller moment's cheer lasts this long (s), then the stadium settles back to its murmur (see CROWD_MURMUR). */
 const CHEER_SECONDS = 1.5;
-const CROWD_MURMUR = 0.25;
-/** The countdown's state before its numbers: the intro is running (see startCountdown). */
-const INTRO_COUNT = START_SECONDS + 1;
-/**
- * The intro's camera (see introCamera) holds on the arena's landmark for this share of the
- * intro, drifting by INTRO_SWING (rad) around it over the whole intro, and then sweeps onto the
- * own ship.
- */
-const INTRO_HOLD = 0.3;
-const INTRO_SWING = 0.5;
-/** The start word shakes the camera like a kill (see KICK_SHAKE). */
-const START_KICK = 1.5;
-const START_WINDOW = 0.3;
-const START_LATE = 0.2;
-const FALSE_START_STALL = 1.5;
 /**
  * Solar storms in the corona arena: every STORM_PERIOD seconds of field time a storm of
  * STORM_SECONDS blinds the sensors (no markers, no lock warnings, bots see only within
@@ -335,13 +293,9 @@ function arenaButton(arena: ArenaProfile): HTMLButtonElement {
 
 /** A solo round's arena by chance: a deathmatch half the time over a world, as a tournament's (see arenaOfRound), every other mode one of its arenas. */
 const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? pick(Math.random() < 0.5 ? FIGHT_WORLDS : ARENAS) : pick(arenasFor(mode)));
-/** A client's round clock jumps to the lead browser's when it is this far off (s), and drifts towards it otherwise. */
-const ROUND_SNAP = 0.25;
 /** A charge set: a lamp of the Rockborn's orange (units, 1.5 m across), plain light. */
 const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
 const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
-/** A lead browser's next round is taken this long (s) before the own clock ends the running one at the earliest: clocks drift a little, not by minutes. */
-const ROUND_END_SLACK = 30;
 /** The announcer comments on a death at most this often (s). */
 const ANNOUNCER_COOLDOWN = 7;
 /** Nicole names the own passes and the lead at most this often (s of game time). */
@@ -826,8 +780,6 @@ const blind = () => false;
 /** No torpedo marked, while the sensors see none (see markTorpedoes). */
 const NO_TORPEDO_MARKS: readonly TorpedoMark[] = [];
 
-/** Real time in seconds; unlike game time it never slows down or pauses. */
-const wallClock = () => performance.now() / 1000;
 
 export class Game implements OnlineGame {
   readonly renderer: THREE.WebGLRenderer;
@@ -881,17 +833,17 @@ export class Game implements OnlineGame {
 
   private state: State = 'menu';
   time = 0;
-  private roundEndsAt = 0;
-  /** When the running round started (game time; see setRoundEnd). */
-  private roundStartedAt = 0;
-  /** The same moment on the round's real-time clock, once known (see followStart); null before a round's first clock. */
-  private roundStartWall: number | null = null;
-  /** Online: when this browser arrived in the running round (game time; see DECIDE_GRACE). */
-  private roundArrivedAt = -Infinity;
-  /** The same moment on the round's real-time clock (see setRoundEnd, roundClock). */
-  private roundEndsAtWall = 0;
-  /** How far a solo round's clock runs ahead of real time (s): the game time a time-lapse added, or a freeze held back (see roundClock). */
-  private lapse = 0;
+  /** When the running round ends (game time; see game/roundclock). */
+  private get roundEndsAt() {
+    return this.clock.endsAt;
+  }
+  private set roundEndsAt(at: number) {
+    this.clock.endsAt = at;
+  }
+  /** The same moment on the round's real-time clock. */
+  private get roundEndsAtWall() {
+    return this.clock.endsAtWall;
+  }
   /** Online tournament this browser takes part in, or null offline. */
   private online: Online | null = null;
   /** A tournament connection is being set up; every new start or leave counts up the attempt. */
@@ -1088,21 +1040,14 @@ export class Game implements OnlineGame {
   private kick = 0;
   /** Strength of the widened view after a coil boost, 0..1. */
   private boostKick = 0;
-  /** The number of a race's countdown last shown (0 once the race runs; see startCountdown). */
-  private countdown = 0;
-  /** The clamps of a round's opening hold every ship (see startCountdown). */
+  /** The number of a race's countdown last shown (0 once the race runs; see game/opening). */
+  get countdown() {
+    return this.opening.countdown;
+  }
+  /** The clamps of a round's opening hold every ship (see game/opening). */
   private clamped = false;
-  /** The start lights on (see startCountdown). */
-  private lightsOn = 0;
-  /** The round's intro is running, and whether the Host skipped it (the camera comes home then). */
-  private introOpen = false;
-  private introSkipped = false;
   /** The announcer has opened the broadcast of this round (the intro does; else a cue does, see startRound). */
   private broadcastOpened = false;
-  /** The own drive is lit, and since when (round time, s); the perfect start is still to be judged. */
-  private driveLit = false;
-  private driveLitAt = -Infinity;
-  private startOpen = false;
   /** What the race calls have said (see callRace): the leader, the last lap and the winner, the own place, when Nicole may name a pass again. */
   private leader: Ship | null = null;
   private lastLapCalled = false;
@@ -2746,7 +2691,7 @@ export class Game implements OnlineGame {
     if (inRound && Number.isFinite(this.roundEndsAtWall)) {
       // the programme's song of the round, or what the game master as DJ put on air, from when it began
       const { seed, round } = this.radioProgramme();
-      return { title: djSong(this.dj, seed, round, !!this.online), energy: 'round', elapsed: Math.max(0, this.roundElapsed() - this.dj.from), roundLength: ROUND_SECONDS };
+      return { title: djSong(this.dj, seed, round, !!this.online), energy: 'round', elapsed: Math.max(0, this.clock.elapsed() - this.dj.from), roundLength: ROUND_SECONDS };
     }
     return { title: titleFor(LOUNGE_SEED), energy: 'lounge', elapsed: wallClock() - this.loungeEpoch, roundLength: ROUND_SECONDS };
   }
@@ -2872,7 +2817,7 @@ export class Game implements OnlineGame {
         if (action === 'camera' && !this.watching()) this.cockpit = !this.cockpit;
         if (action === 'autopilot' && this.me?.alive && !this.stage) this.toggleAutopilot();
         // Enter skips a round's intro
-        if (action === 'confirm' && this.introOpen) this.skipIntro();
+        if (action === 'confirm' && this.opening.introOpen) this.opening.skipIntro();
         // the clamps of the opening hold the overdrive and the torpedoes too, and so does a scene
         // in person: the clone is out of the cockpit (see stage)
         if (action === 'overdrive' && !this.clamped && !this.stage) this.overdrive();
@@ -3156,7 +3101,7 @@ export class Game implements OnlineGame {
     if (this.online.isLead) {
       this.nextRound = { arena, mode };
       this.roundCut = true;
-      this.setRoundEnd(Math.min(this.roundEndsAtWall - this.roundClock(), CUT_RESULTS_SECONDS - RESULTS_SECONDS));
+      this.setRoundEnd(Math.min(this.roundEndsAtWall - this.clock.now(), CUT_RESULTS_SECONDS - RESULTS_SECONDS));
     }
     this.resume();
   }
@@ -3174,14 +3119,9 @@ export class Game implements OnlineGame {
     }
   }
 
-  /** Seconds into the round on the round clock, alike on every browser of a tournament (the radio's clock). */
-  private roundElapsed() {
-    return ROUND_SECONDS - (this.roundEndsAtWall - this.roundClock());
-  }
-
   /** When the DJ's song begins: now into the round, never before its start (a lead whose eased clock runs a little ahead would send a negative start the others refuse). */
   private djNow() {
-    return Math.max(0, this.roundElapsed());
+    return Math.max(0, this.clock.elapsed());
   }
 
   /** The radio's seed and round: the room's code online, the solo seed alone; a browser that started over plays on the round it was in until it hears the round again. */
@@ -3248,7 +3188,7 @@ export class Game implements OnlineGame {
 
   /** Shows where the round is played and what it is: the arena's name, a race's laps, what makes the arena special; the opening's intro card says it while it runs. */
   private announceArena() {
-    if (this.introOpen || (!this.school && Number.isFinite(this.roundEndsAt) && this.roundSeconds() < START_AT)) return;
+    if (this.opening.introOpen || (!this.school && Number.isFinite(this.roundEndsAt) && this.roundSeconds() < START_AT)) return;
     const course = this.course;
     const venue = { arena: t(this.venue.name), tagline: t(this.venue.tagline), laps: course?.laps ?? LAPS, gates: course?.count ?? GATES };
     const race = course?.track ? t('{arena} · Race: {gates} gates from the start to the finish · {tagline}', venue) : t('{arena} · Race: {laps} laps through {gates} gates · {tagline}', venue);
@@ -3266,7 +3206,7 @@ export class Game implements OnlineGame {
    * the battleship counts), so the scoreboard stays what was paid out.
    */
   private get roundOver() {
-    return this.time >= this.roundEndsAt;
+    return this.clock.over;
   }
 
   /** The running round is Last Clone Standing (see survival.ts). */
@@ -3557,7 +3497,7 @@ export class Game implements OnlineGame {
     else if (mode === 'school' && this.mission) this.enterArena(arenaById(this.mission.drills[Math.min(this.missionStep(), this.mission.drills.length - 1)].arena ?? '') ?? DEFAULT_ARENA);
     else this.enterArena(mode === 'school' ? DEFAULT_ARENA : (arenasFor(this.solo.mode).find((a) => a.id === this.solo.arena) ?? chanceArena(this.solo.mode)));
     this.hud.reset();
-    this.resetOpening();
+    this.opening.reset();
     $('hud-room').textContent = '';
 
     // the campaign flies its own hull (Lot 7731), never one of the Games
@@ -3586,9 +3526,7 @@ export class Game implements OnlineGame {
     // a round starts on the programme; online the lead browser's DJ is followed from its round state
     this.dj = { ...DJ_IDLE };
     // online, the lead browser's clock decides (see leadRound and syncRound)
-    this.roundStartWall = null;
-    if (mode === 'solo') this.setRoundEnd(ROUND_SECONDS);
-    else this.roundEndsAt = this.roundEndsAtWall = Infinity;
+    this.clock.start(mode === 'solo');
     this.cockpit = false;
     this.flipping = false;
     this.brakePhase = 'off';
@@ -3896,7 +3834,7 @@ export class Game implements OnlineGame {
     if (this.roundId >= 0) this.rejoinedFrom = this.roundId;
     this.roundId = -1;
     // the lead's clock may differ from the one this browser ran alone: its start comes with it
-    this.roundStartWall = null;
+    this.clock.restart();
   }
 
   syncRound(round: RoundState) {
@@ -3919,7 +3857,7 @@ export class Game implements OnlineGame {
     } else if (round.id > this.roundId) {
       // a new round only once the running one is over; a lead that counts rounds up before
       // has nothing to say about this one, unless its game master chose the new round
-      if (!round.a && this.roundClock() < this.roundEndsAtWall - ROUND_END_SLACK) return;
+      if (!round.a && this.clock.early) return;
       this.roundId = round.id;
       this.startNextRound();
     } else if (round.id < this.roundId) return;
@@ -3933,9 +3871,7 @@ export class Game implements OnlineGame {
     if (round.f && this.flags) this.flags.follow(round.f, this.time);
     if (round.b && this.fleet) this.fleetEvents(this.fleet.follow(round.b), null);
     // the radio plays on this clock, so it follows the lead browser closely the same way
-    const endsAt = this.roundClock() + round.left;
-    if (Math.abs(endsAt - this.roundEndsAtWall) > ROUND_SNAP || !Number.isFinite(this.roundEndsAtWall)) this.setRoundEnd(round.left);
-    else this.setRoundEnd(this.roundEndsAtWall + (endsAt - this.roundEndsAtWall) * 0.05 - this.roundClock());
+    this.clock.follow(round.left);
   }
 
   leadRound(): RoundState {
@@ -3948,7 +3884,7 @@ export class Game implements OnlineGame {
     this.rejoinedFrom = null;
     if (!Number.isFinite(this.roundEndsAtWall)) this.setRoundEnd(ROUND_SECONDS);
     // the lead browser starts the next round once the scoreboard has been shown
-    if (this.roundClock() >= this.roundEndsAtWall + RESULTS_SECONDS) {
+    if (this.clock.now() >= this.roundEndsAtWall + RESULTS_SECONDS) {
       this.roundId++;
       // the DJ's programme goes on from the new round's start
       this.dj = djNewRound(this.dj);
@@ -3961,10 +3897,7 @@ export class Game implements OnlineGame {
       this.startNextRound();
       this.setRoundEnd(ROUND_SECONDS);
     }
-    if (this.decided() && this.roundEndsAtWall - this.roundClock() > DECIDED_SECONDS) this.setRoundEnd(DECIDED_SECONDS);
-    const left = this.roundEndsAtWall - this.roundClock();
-    this.roundEndsAt = this.time + left;
-    this.followStart();
+    const left = this.clock.lead();
     const round: RoundState = { id: this.roundId, left: +left.toFixed(3), field: +this.field.clock.toFixed(3), ...(this.room ? { m: this.room.mode } : {}), ...(this.pickedArena?.round === this.roundId ? { a: this.pickedArena.arena } : {}), ...(this.roundCut ? { c: 1 as const } : {}) };
     if (this.flags) round.f = this.flags.toState();
     if (this.fleet) round.b = this.fleet.toState();
@@ -3973,39 +3906,9 @@ export class Game implements OnlineGame {
     return round;
   }
 
-  /**
-   * Sets the end of the round on both clocks. Online rounds run on real time, so a slow
-   * frame rate or a hidden tab does not hold them back; game time follows.
-   */
+  /** Sets the end of the round on both clocks (see RoundClock.setEnd). */
   private setRoundEnd(left: number) {
-    this.roundEndsAt = this.time + left;
-    this.roundEndsAtWall = this.roundClock() + left;
-    this.followStart();
-  }
-
-  /**
-   * The clock a round runs on: real time, so a slow frame rate does not stretch it. A solo
-   * round whose game time runs at another speed (the time-lapse of the balance runs, a freeze
-   * for a screenshot: see timeScale) runs with the game's time instead, its opening and its
-   * probes included, so a time-lapse plays the round as it is played.
-   */
-  private roundClock() {
-    return wallClock() + this.lapse;
-  }
-
-  /**
-   * The round started ROUND_SECONDS before its end, on the same real-time clock; once it is
-   * decided early it ends sooner, but keeps its start (race times and the probes count from
-   * there). Online the start is known from the round's first clock on: the lead's clock may
-   * smooth it by a jitter's worth (ROUND_SNAP), never jump it, so an end the lead brings forward
-   * (a race all finished, a side that won) never moves the race's time or the probes' schedule,
-   * even before this browser sees the round decided itself.
-   */
-  private followStart() {
-    const start = this.roundEndsAtWall - ROUND_SECONDS;
-    if (this.decided() || !takesStart(this.online !== null, this.roundStartWall, start, ROUND_SNAP)) return;
-    this.roundStartWall = start;
-    this.roundStartedAt = this.roundEndsAt - ROUND_SECONDS;
+    this.clock.setEnd(left);
   }
 
   /**
@@ -4013,7 +3916,7 @@ export class Game implements OnlineGame {
    * wreckage come back fresh, as in a solo round.
    */
   private startNextRound() {
-    this.roundArrivedAt = this.time;
+    this.clock.arrive();
     this.clearRound();
     this.freshRound();
     this.roundMode = this.onlineRoundMode();
@@ -4021,8 +3924,8 @@ export class Game implements OnlineGame {
     this.reprintOwn();
     // the round's opening presents arena and field, and the announcer opens the broadcast
     this.briefRound();
-    // the new round's start comes with its first clock (see followStart)
-    this.roundStartWall = null;
+    // the new round's start comes with its first clock (see RoundClock.followStart)
+    this.clock.restart();
   }
 
   /**
@@ -4032,7 +3935,7 @@ export class Game implements OnlineGame {
    * again in it, on the grid in a race.
    */
   private arriveInRound(reprint: boolean) {
-    this.roundArrivedAt = this.time;
+    this.clock.arrive();
     const arena = this.roundArena();
     const mode = this.onlineRoundMode();
     const sameField = this.field.layout?.key === arena.layout.key;
@@ -4055,16 +3958,9 @@ export class Game implements OnlineGame {
   private freshRound() {
     this.killcam.stop();
     this.hud.reset();
-    this.resetOpening();
+    this.opening.reset();
     this.autopilot = false;
     this.attackers.clear();
-  }
-
-  /** The opening starts from nothing (see startCountdown): a round left during the last one's intro leaves none behind, and a browser that arrives during an opening sees the rest of it. */
-  private resetOpening() {
-    this.countdown = 0;
-    this.lightsOn = 0;
-    this.introOpen = false;
   }
 
   /** Every ship this browser runs starts the arena with a fresh clone on its edge; a sponsor break in progress ends. */
@@ -4324,7 +4220,7 @@ export class Game implements OnlineGame {
 
   private resume() {
     // a solo round stood still during the pause; its real-time end moves on accordingly
-    if (!this.online && Number.isFinite(this.roundEndsAt)) this.setRoundEnd(this.roundEndsAt - this.time);
+    this.clock.resume();
     this.setScreen('playing');
   }
 
@@ -4674,7 +4570,7 @@ export class Game implements OnlineGame {
     this.holdUpright();
     const real = this.timer.getDelta();
     const dt = Math.min(real, 0.05) * this.timeScale;
-    if (this.timeScale !== 1 && !this.online) this.lapse += dt - real;
+    this.clock.lapsed(dt, real, this.timeScale);
     // a long frame (a slow device, a time-lapse) runs as several steps of at most MAX_STEP, so
     // shots, collisions and bots play the same game at any frame rate
     const steps = Math.max(1, Math.ceil(dt / MAX_STEP - 1e-9));
@@ -4888,10 +4784,7 @@ export class Game implements OnlineGame {
 
     // solo rounds run on real time too, like the radio, so a slow frame rate does not stretch
     // them and the finale of the music meets the end of the round
-    if (!this.online && Number.isFinite(this.roundEndsAtWall)) {
-      this.roundEndsAt = now + (this.roundEndsAtWall - this.roundClock());
-      this.followStart();
-    }
+    this.clock.tick();
 
     this.ease = Math.max(0, this.ease - dt / EASE_FADE);
     this.weather(dt, now);
@@ -4912,7 +4805,7 @@ export class Game implements OnlineGame {
     this.ignite(myControls);
     const dodge = this.input.takeDodge();
     if (dodge && this.state === 'playing' && !this.spectating && !this.stage) this.dodge(dodge);
-    const clamped = (this.clamped = this.startCountdown(myControls));
+    const clamped = (this.clamped = this.opening.step(myControls));
     // Last Clone Standing: the solar flare, the same on every browser by the field time
     this.showFlare(dt);
     this.playComet(dt, me);
@@ -5135,7 +5028,7 @@ export class Game implements OnlineGame {
       this.showGameMaster(this.online);
       if (now >= this.roundEndsAt) this.showOnlineResults();
     } else {
-      if (this.decided() && this.roundEndsAt - now > DECIDED_SECONDS) this.setRoundEnd(DECIDED_SECONDS);
+      this.clock.cutDecided();
       if (now >= this.roundEndsAt) this.endRound();
     }
   }
@@ -5213,37 +5106,6 @@ export class Game implements OnlineGame {
     this.showJets();
   }
 
-  /**
-   * The round is decided before its time: a race once every Host's clone has finished (bots do
-   * not hold it up; with every Host watching, once every bot has), Last Clone Standing once no more than one ship has a clone left, Capture
-   * the Flag once a side has captured enough, the President's Fleet once his battleship went up.
-   */
-  private decided() {
-    if (this.online && this.time - this.roundArrivedAt < DECIDE_GRACE) return false;
-    if (this.survival) {
-      const ships = this.standings();
-      return ships.length > 1 && standing(ships) <= 1;
-    }
-    if (this.flags) return this.flags.won;
-    if (this.fleet) return this.fleet.sunk(this.field.clock);
-    if (!this.course) return false;
-    // the Hosts who race: a watching Host is in the standings of no one (see standings), and a
-    // Host's ship without a clone and none coming races no more
-    let hosts = 0;
-    let racers = 0;
-    let racing = 0;
-    for (const ship of this.standings()) {
-      if (ship.kind === 'host' && !ship.alive && ship.respawnAt === Infinity) continue;
-      racers++;
-      if (ship.finish < 0) racing++;
-      if (ship.kind !== 'host') continue;
-      if (ship.finish < 0) return false;
-      hosts++;
-    }
-    // a race only bots fly (every Host watching) is decided once every racer has finished
-    return hosts > 0 || (racers > 0 && racing === 0);
-  }
-
   /** Last Clone Standing as it runs: the announcer and Nicole call the flare and the last one standing. */
   private callSurvival(me: Ship) {
     const clock = this.field.clock;
@@ -5256,7 +5118,7 @@ export class Game implements OnlineGame {
       }
     }
     const ships = this.standings();
-    if (!this.survivorCalled && this.decided()) {
+    if (!this.survivorCalled && this.clock.decided()) {
       this.survivorCalled = true;
       const last = ships.find((ship) => !isOut(ship));
       if (last) this.announce(pick(ANNOUNCER_SURVIVOR), last, true);
@@ -6034,57 +5896,11 @@ export class Game implements OnlineGame {
   }
 
   /**
-   * A round's opening on the round clock, the same on every browser (see INTRO_SECONDS): the
-   * intro, then 3, 2, 1 with the start lights, then BURN! or FIGHT!. Until then the clamps hold
-   * every ship (returns true while they do); online they hold until the lead's clock is known.
-   * The own drive lit just before BURN!, or just after it, makes a perfect start; lit too early
-   * and still burning, it stalls. A browser that comes in after the start sees none of it.
-   */
-  private startCountdown(controls: Controls): boolean {
-    if (this.school) {
-      this.countdown = 0;
-      this.endIntro();
-      return false;
-    }
-    if (!Number.isFinite(this.roundEndsAt)) return true;
-    const t = this.roundSeconds();
-    const count = t < INTRO_SECONDS ? INTRO_COUNT : Math.max(0, Math.ceil(START_AT - t));
-    const lit = controls.thrust > 0;
-    if (lit && !this.driveLit) this.driveLitAt = t;
-    this.driveLit = lit;
-    if (count !== this.countdown) {
-      if (count === INTRO_COUNT) this.startIntro();
-      else this.endIntro();
-      if (count > 0 && count < INTRO_COUNT) this.count(String(count), count === START_SECONDS);
-      // the start itself only for who saw the countdown run out, not for a late arrival
-      else if (count === 0 && this.countdown > 0 && t < START_AT + 1) this.go();
-      this.countdown = count;
-    }
-    // the lights come on one by one over the countdown and all go out at the start
-    const lights = count > 0 && count < INTRO_COUNT ? Math.min(START_LIGHTS, Math.floor(((t - INTRO_SECONDS) / START_SECONDS) * START_LIGHTS) + 1) : 0;
-    if (lights !== this.lightsOn) {
-      this.hud.setStartLights(lights, START_LIGHTS);
-      this.lightsOn = lights;
-    }
-    if (this.startOpen && count === 0) {
-      if (t > START_AT + START_LATE) this.startOpen = false;
-      else if (lit && this.driveLitAt >= START_AT) {
-        this.startOpen = false;
-        this.perfectStart(this.me!);
-      }
-    }
-    return count > 0;
-  }
-
-  /**
-   * The intro of a round: the camera flies in over the arena (see introCamera), the field is
-   * presented on a card, the stadium murmurs and the announcer opens the broadcast. Enter (A,
-   * a tap on the card) skips it: in a solo round the countdown comes at once, online only the
-   * camera comes home, as the round clock is everyone's.
+   * The intro of a round (see game/opening): the camera flies in over the arena (see
+   * introCamera), the field is presented on a card, the stadium murmurs and the announcer opens
+   * the broadcast. Enter (A, a tap on the card) skips it (see RoundOpening.skipIntro).
    */
   private startIntro() {
-    this.introSkipped = false;
-    this.introOpen = true;
     this.crowd.swell(CROWD_INTRO, 1.5);
     this.broadcastOpened = true;
     this.openBroadcast();
@@ -6095,52 +5911,8 @@ export class Game implements OnlineGame {
       tagline: t(this.venue.tagline),
       pilots: pilots.map((ship) => ({ name: ship.name, kind: ship.kind, tint: shownTint(ship), glow: ship.trophy?.glow ?? null, skills: ship.kind === 'bot' ? skillScales(skillsOf(ship.name)) : '', own: ship === this.me })),
       skip: t('Skip'),
-      onSkip: () => this.skipIntro(),
+      onSkip: () => this.opening.skipIntro(),
     });
-  }
-
-  /** The intro is over (its time ran out, or it was skipped): the card goes, the HUD comes back. */
-  private endIntro() {
-    if (!this.introOpen) return;
-    this.introOpen = false;
-    this.hud.hideIntro();
-  }
-
-  /** Enter during the intro: see startIntro. */
-  private skipIntro() {
-    if (!this.introOpen) return;
-    this.introSkipped = true;
-    this.endIntro();
-    if (this.online) return;
-    // a solo round moves its start back, so the countdown runs at once
-    const left = INTRO_SECONDS - this.roundSeconds();
-    if (left > 0) this.setRoundEnd(this.roundEndsAt - this.time - left);
-  }
-
-  /** BURN! or FIGHT!: the clamps let go; whose drive is lit is judged at once, the rest within START_LATE. */
-  private go() {
-    const me = this.me!;
-    this.count(this.course ? t('BURN!') : t('FIGHT!'), false, true);
-    this.startOpen = !!this.course && !this.spectating && me.alive;
-    if (this.startOpen && this.driveLit) {
-      this.startOpen = false;
-      if (this.driveLitAt >= START_AT - START_WINDOW) this.perfectStart(me);
-      else {
-        this.stall(me);
-        this.speaker.say(COMPUTER.falseStart, 'urgent');
-      }
-    }
-    if (!this.course) return;
-    // a bot lights its drive as a Host does, by its own timing: a perfect start within the
-    // window, a stall when too early, nothing when too late; with a ship of the row ahead on its
-    // nose's line it lights late on purpose, since the perfect start's shove would ram it
-    for (const bot of this.bots) {
-      if (bot.ship.owner !== null || !bot.ship.alive || bot === this.sparring?.bot) continue;
-      const lit = this.shipAhead(bot.ship) ? START_LATE + 1 : startTiming(bot.skills.reflexes, Math.random());
-      if (lit < -START_WINDOW) this.stall(bot.ship);
-      else if (lit <= START_LATE) this.perfectStart(bot.ship);
-      devlog?.add({ kind: 'act', t: this.time, ship: bot.ship.name, act: 'start', detail: lit < -START_WINDOW ? 'false start' : lit <= START_LATE ? 'perfect' : 'late' });
-    }
   }
 
   /**
@@ -6212,7 +5984,7 @@ export class Game implements OnlineGame {
 
   /** Seconds since the round started; 0 while an online round is not known yet. */
   roundSeconds() {
-    return Number.isFinite(this.roundEndsAt) ? Math.max(0, this.time - this.roundStartedAt) : 0;
+    return this.clock.seconds();
   }
 
   /**
@@ -6318,7 +6090,7 @@ export class Game implements OnlineGame {
 
   /** Seconds since BURN!: the race time every finish and lap is measured in. */
   raceSeconds() {
-    return this.roundSeconds() - START_AT;
+    return this.clock.raceSeconds();
   }
 
   /** The gates a racer passes from its first crossing of the start to the finish in the running round's race (see Course.finishGates); a loop's when no race runs. */
@@ -8143,16 +7915,37 @@ export class Game implements OnlineGame {
     },
   });
 
+  /** When the running round ends and started, on game time and on the round's real-time clock (see game/roundclock). */
+  private readonly clock = new RoundClock(this.roundWorld());
+
+  /** The round's opening: the intro, the countdown, the start lights and the start (see game/opening). */
+  private readonly opening = new RoundOpening(this.roundWorld(), this.clock, this.cabin, {
+    intro: () => this.startIntro(),
+    hideIntro: () => this.hud.hideIntro(),
+    count: (text, first, start) => this.count(text, first, start),
+    lights: (on, of) => this.hud.setStartLights(on, of),
+    perfectStart: (ship) => this.perfectStart(ship),
+    stall: (ship) => this.stall(ship),
+    shipAhead: (ship) => this.shipAhead(ship),
+  });
+
   /** The hooks out, by the ship that fired them (see game/hooks). */
   get tethers(): ReadonlyMap<Ship, Tether> {
     return this.hooks.tethers;
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld {
     const game = this;
     return {
       fieldContacts: this.contacts,
+      get survival() {
+        return game.survival;
+      },
+      get bots() {
+        return game.bots;
+      },
+      standings: () => this.standings(),
       get towDrone() {
         return game.school !== null && game.schoolContext?.towDrone === true;
       },
@@ -8992,7 +8785,7 @@ export class Game implements OnlineGame {
     // the chase camera follows the own ship, or the pilot a watching Host follows
     const me = this.subject();
     const flight = me.flight;
-    if (this.introOpen && !this.introSkipped && me === this.me && me.alive) {
+    if (this.opening.introOpen && !this.opening.introSkipped && me === this.me && me.alive) {
       this.introCamera(me);
     } else if (this.cockpit) {
       this.camera.position.copy(flight.position).addScaledVector(flight.forward(scratch), me.radius * 0.3);
