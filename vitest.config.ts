@@ -41,7 +41,7 @@ export default defineConfig({
         'functions/**': { statements: 99.3, branches: 95.2, functions: 100, lines: 99.2 },
         'src/*.ts': { statements: 60.8, branches: 62.2, functions: 44.5, lines: 62.3 },
         'src/campaign/**': { statements: 89.3, branches: 70.2, functions: 92.2, lines: 91.0 },
-        'src/game/**': { statements: 51.0, branches: 38.4, functions: 53.2, lines: 51.5 },
+        'src/game/**': { statements: 51.7, branches: 39.2, functions: 53.6, lines: 52.1 },
         'src/handbook/**': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/i18n/**': { statements: 67.6, branches: 66.1, functions: 76.7, lines: 64.4 },
         'src/input/**': { statements: 48.1, branches: 58.7, functions: 49.0, lines: 47.2 },

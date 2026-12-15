@@ -14,7 +14,7 @@ function stateOf(field: AsteroidField) {
   return [...field.asteroids.values()].map((a) => [a.id, a.hitPoints, ...a.object.position.toArray().map((x) => Math.round(x)), ...a.object.quaternion.toArray().map((x) => x.toFixed(3))].join(' ')).sort();
 }
 
-/** The lead meets its pieces, and the follower takes each knock as the game does (see Game.remoteKnock): unless it is older than the piece's own motion. */
+/** The lead meets its pieces, and the follower takes each knock as the game does (see FieldLink.remoteKnock): unless it is older than the piece's own motion. */
 function knock(lead: AsteroidField, follower: AsteroidField, contacts: FieldContacts) {
   for (const state of contacts.run(lead)) {
     const piece = follower.asteroids.get(state.id);

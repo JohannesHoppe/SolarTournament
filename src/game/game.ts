@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cos, exp, hypot, pow, sin } from '../detmath';
+import { cos, exp, pow, sin } from '../detmath';
 import { angleTo, applyAxisAngle, randomDirection, setFromAxisAngle, slerp } from '../detthree';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -78,7 +78,7 @@ import { BOT_RESPAWN_SECONDS } from './sponsors';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
-import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, arenaByKey, arenaOfRound, FIGHT_WORLDS, PREVIEW_FROM, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
+import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, arenaOfRound, FIGHT_WORLDS, PREVIEW_FROM, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
 import { JET_WELDS } from '../world/derelict';
 import { animateHull, setHullFrost } from '../world/worldship';
@@ -94,7 +94,6 @@ import { LOCK_DISTANCE, TORPEDO_BREAK, TORPEDO_SIGHT, TORPEDO_ARMING, TORPEDOES,
 import { Probes, unpackItems, PROBE_STEADY, NOVA_RADIUS, SEALED_NAME, type Probe, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
-import { knockShare, ramReach, ramShare, strikeShare, syncShare } from '../net/plausible';
 import { bendRadius, RacingLine } from './racingline';
 import { feltBlow, SAFE_IMPACT } from '../ship/impact';
 import { Charges } from './charges';
@@ -105,8 +104,8 @@ import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES,
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
-import { fieldSlice, SYNC_EVERY, SYNC_GRACE, SYNC_SLICES, syncField, type FieldSlice } from '../world/fieldsync';
-import { IMMOVABLE, MASS, massOf, share, type Body } from '../world/bodies';
+import type { FieldSlice } from '../world/fieldsync';
+import { IMMOVABLE, MASS, massOf, type Body } from '../world/bodies';
 import { BLOCK_RADIUS, BLOCKS, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { CometView } from './cometview';
 import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
@@ -116,6 +115,7 @@ import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
 import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
+import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -348,14 +348,8 @@ const ROUND_SNAP = 0.25;
 /** A charge set: a lamp of the Rockborn's orange (units, 1.5 m across), plain light. */
 const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
 const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
-/** A motion the lead gave a piece counts as older than the piece's own beyond this much field time (s): the field times travel to the millisecond. */
-const STALE_MOTION = 0.002;
 /** A lead browser's next round is taken this long (s) before the own clock ends the running one at the earliest: clocks drift a little, not by minutes. */
 const ROUND_END_SLACK = 30;
-/** Online, the asteroids jump to the lead browser's field time when they are this far off (s), and otherwise glide towards it. */
-const FIELD_SNAP = 0.5;
-/** A piece's motion from the lead, in its sync of the field or a snapshot, is taken only within the bounds of syncShare. */
-const takeMotion = (state: ShovedState) => syncShare(hypot(state.v[0], state.v[1], state.v[2]), state.s[3]) <= 1;
 /** The announcer comments on a death at most this often (s). */
 const ANNOUNCER_COOLDOWN = 7;
 /** Nicole names the own passes and the lead at most this often (s of game time). */
@@ -748,8 +742,6 @@ const cometCourse = new THREE.Vector3();
 const showerOffset = new THREE.Vector3();
 const showerWay = new THREE.Vector3();
 const showerRay: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
-/** Where the lead's battleship pushed a piece it rammed (see remoteRam). */
-const rammedTo = new THREE.Vector3();
 const VENT_COLOR = new THREE.Color(1, 0.6, 0.25);
 /** The beams of the flight school's gunner: red, the color of danger. */
 const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
@@ -3090,10 +3082,9 @@ export class Game implements OnlineGame {
     this.storming = false;
   }
 
-  /** The lead browser's field: built in the arena it names, which a joining browser may not know to be in yet. */
+  /** The lead browser's field (see game/fieldlink). */
   restoreField(state: FieldState) {
-    const arena = arenaByKey(state.k);
-    if (arena) this.enterArena(arena, state);
+    this.fieldLink.restoreField(state);
   }
 
   /** The arena of the running online round, from the room and the round number. */
@@ -3969,10 +3960,8 @@ export class Game implements OnlineGame {
     } else if (round.id < this.roundId) return;
     // the radio plays what the lead's game master as DJ put on air
     this.dj = djFromWire(round.d);
-    // the asteroids follow the lead browser's field time: jump when far off, otherwise smooth
-    // out the jitter of the network
-    const drift = round.field - this.field.clock;
-    this.field.setClock(Math.abs(drift) > FIELD_SNAP ? round.field : this.field.clock + drift * 0.1);
+    // the asteroids follow the lead browser's field time (see game/fieldlink)
+    this.fieldLink.followClock(round.field);
     // the sides and cores of Capture the Flag are the lead's, and so is the President's
     // battleship: followed before the clock, so a round the lead ends early (a side won, the
     // battleship went down) is decided here too when its shortened clock arrives
@@ -4734,7 +4723,7 @@ export class Game implements OnlineGame {
       if (running) this.updateRound(dt / steps);
       stepped ||= running;
       this.field.update(dt / steps);
-      if (running) this.knock();
+      if (running) this.fieldLink.knock();
       // after the contacts of the step, which still meet a piece up to the field time it crumbles
       for (const piece of this.field.crumble()) this.effects.crumble(piece.object.position, piece.meanRadius, piece.velocity);
     }
@@ -5550,11 +5539,7 @@ export class Game implements OnlineGame {
     if (!this.online || this.online.isLead) fleet.lead(dt, clock, this.ships, this.comets);
     else fleet.glide(dt);
     // what its hull rammed aside, for the other browsers
-    for (const state of fleet.rams) {
-      this.online?.sendRam(state, this.roundId);
-      this.scrape(fleet, state.id);
-    }
-    fleet.rams.length = 0;
+    this.fieldLink.rams(fleet);
     fleet.update(clock, now);
     this.settleBreaks(fleet);
     fleet.view(this.camera.position);
@@ -5699,124 +5684,24 @@ export class Game implements OnlineGame {
     if (this.fleet && round === this.roundId && !this.roundOver) this.fleetEvents(this.fleet.hit(zone, count, shooter.id), shooter);
   }
 
-  /**
-   * The field's pieces meet each other and the rings (see world/contacts): the lead browser, or
-   * a solo round, decides on the grid of field time and sends each motion it gave; the others
-   * take the lead's (see remoteKnock) and start afresh should they become the lead.
-   */
-  private knock() {
-    if (this.online && !this.online.isLead) {
-      this.contacts.reset();
-      return;
-    }
-    for (const state of this.contacts.run(this.field)) this.online?.sendKnock(state, this.roundId);
-    this.sendFieldSync();
-  }
-
-  /** The next slice of the lead's field it sends (see world/fieldsync), and the field time it is due. */
-  private syncSlice = 0;
-  private syncDue = 0;
-
-  /** The lead browser sends a slice of its field every SYNC_EVERY seconds of field time, the slices in turn, with when the round's comets' heads broke up. */
-  private sendFieldSync() {
-    const online = this.online;
-    const clock = this.field.clock;
-    if (!online || this.roundId < 0) return;
-    // a new round's field starts its clock over
-    if (this.syncDue - clock > SYNC_EVERY) this.syncDue = clock;
-    if (clock < this.syncDue) return;
-    this.syncDue = clock + SYNC_EVERY;
-    online.sendFieldSync(fieldSlice(this.field, this.syncSlice), this.roundId, this.comets.map((comet) => (comet.broken === Infinity ? null : comet.broken)));
-    this.syncSlice = (this.syncSlice + 1) % SYNC_SLICES;
-  }
-
-  /**
-   * A slice of the lead's field (see world/fieldsync): this browser sets its own to it, every
-   * motion within the bounds of syncShare, and its comets' heads to where the lead's broke up
-   * (one the lead has whole, broken here longer than SYNC_GRACE ago, flies on).
-   */
+  /** A slice of the lead's field (see game/fieldlink). */
   syncField(slice: FieldSlice, round: number, heads: (number | null)[]) {
-    if (this.online?.isLead || (this.roundId >= 0 && round !== this.roundId)) return;
-    const result = syncField(this.field, slice, takeMotion);
-    if (result.rebuilt || result.eased || result.set) devlog?.add({ kind: 'sync', t: this.time, slice: slice.i, ...result });
-    heads.forEach((at, i) => {
-      const comet = this.comets[i];
-      if (!comet) return;
-      if (at === null) {
-        if (comet.broken < slice.t - SYNC_GRACE) comet.broken = Infinity;
-      } else if (Math.abs(comet.broken - at) > 1e-3) {
-        const whole = comet.broken === Infinity;
-        comet.broken = at;
-        if (whole && this.shower?.comet === comet) this.headBroke(comet);
-      }
-    });
+    this.fieldLink.syncField(slice, round, heads);
   }
 
-  /** A piece of the field struck another or a ring as the lead decided: it takes the motion the lead gave it, if that lies close to where this browser has it (see knockShare). */
+  /** A piece of the field struck another or a ring as the lead decided (see game/fieldlink). */
   remoteKnock(state: ShovedState, round: number) {
-    const piece = this.field.asteroids.get(state.id);
-    if (!piece || !this.fieldMotion(piece, state, round)) return;
-    const before = this.field.positionOf(piece, state.b, scratch);
-    const age = state.b - this.field.clock;
-    // the cheap bounds first, the search for what it struck only for a blow they pass
-    if (knockShare(before, rammedTo.fromArray(state.p), hypot(state.v[0], state.v[1], state.v[2]), age, 0) > 1) return;
-    if (knockShare(before, rammedTo, 0, age, this.contacts.gap(this.field, piece, state.b)) > 1) return;
-    this.field.move(state);
+    this.fieldLink.remoteKnock(state, round);
   }
 
-  /**
-   * Another browser's `ship` struck a piece of junk (see ShipContacts.meetJunk): the piece takes the motion
-   * that browser gave it, if a ship of that mass could have given it there (see strikeShare); a
-   * blow beyond is not taken, and the lead's sync of the field keeps the piece where the lead has it.
-   */
+  /** Another browser's `ship` struck a piece of junk (see game/fieldlink). */
   remoteStrike(state: ShovedState, round: number, ship: Ship) {
-    const piece = this.field.asteroids.get(state.id);
-    if (!piece?.junk || !this.fieldMotion(piece, state, round)) return;
-    const before = this.field.positionOf(piece, state.b, scratch);
-    const gap = Math.max(0, ship.flight.position.distanceTo(before) - piece.radius - ship.radius);
-    const change = Math.max(0, hypot(state.v[0] - piece.velocity.x, state.v[1] - piece.velocity.y, state.v[2] - piece.velocity.z));
-    if (strikeShare(before, rammedTo.fromArray(state.p), change, share(this.field.bodyMass(piece), ship.body.mass), gap, state.b - this.field.clock) > 1) return;
-    this.field.move(state);
+    this.fieldLink.remoteStrike(state, round, ship);
   }
 
-  /**
-   * Whether a motion the lead gave a piece belongs to this browser's field: of its round (a
-   * newcomer that does not know the round yet takes it for the field it has, as a rock's break),
-   * and no older than the motion the piece has (a knock and a ram arriving out of order, or
-   * after a comet's shove here). What the order loses, the lead's sync of the field sets right
-   * (see syncField).
-   */
-  private fieldMotion(piece: Asteroid, state: ShovedState, round: number): boolean {
-    return (this.roundId < 0 || round === this.roundId) && state.b >= piece.born - STALE_MOTION;
-  }
-
-  /** The lead's battleship rammed a piece of the field: it takes the motion the lead gave it, if it lay at the hull as this browser sees them (see ramShare). */
+  /** The lead's battleship rammed a piece of the field (see game/fieldlink). */
   remoteRam(state: ShovedState, round: number) {
-    const fleet = this.fleet;
-    const piece = this.field.asteroids.get(state.id);
-    if (!fleet || !piece || !this.fieldMotion(piece, state, round)) return;
-    const before = this.field.positionOf(piece, state.b, scratch);
-    if (ramShare(before, rammedTo.fromArray(state.p), hypot(state.v[0], state.v[1], state.v[2]), fleet.position, ramReach(this.field, piece, state.b, before, fleet.position, fleet.reach), state.b - this.field.clock) > 1) return;
-    this.field.move(state);
-    this.scrape(fleet, state.id);
-  }
-
-  /** The battleship's armor grinds against a piece it rams: sparks and grit where the hull meets it on the way from the piece to its center, heard as debris is. */
-  private scrape(fleet: Fleet, id: string) {
-    const piece = this.field.asteroids.get(id);
-    if (!piece) return;
-    const center = piece.object.position;
-    rammedTo.subVectors(fleet.position, center);
-    const way = rammedTo.length();
-    if (way < 1) return;
-    rammedTo.divideScalar(way);
-    const hull = fleet.ray(center, rammedTo, way) ?? piece.meanRadius;
-    scratch.copy(center).addScaledVector(rammedTo, hull);
-    // as large as the piece, up to a big chunk's (100 m)
-    const size = Math.min(piece.meanRadius, 2000);
-    this.effects.sparks(scratch, SCRAPE_COLOR, size * 0.5);
-    this.effects.debris(scratch, rammedTo.negate(), size * 0.4);
-    this.hearDebris(scratch, size);
+    this.fieldLink.remoteRam(state, round);
   }
 
   /** A part of the battleship as a torpedo of another browser homes on it. */
@@ -8603,6 +8488,13 @@ export class Game implements OnlineGame {
     standings: () => this.standings(),
   });
 
+  /** The field between the browsers: knocks, the lead's sync, rams, junk struck and the field time followed (see game/fieldlink). */
+  private readonly fieldLink = new FieldLink(this.roundWorld(), this.sparks, {
+    hearDebris: (position, size) => this.hearDebris(position, size),
+    headBroke: (comet) => this.headBroke(comet),
+    enterArena: (arena, state) => this.enterArena(arena, state),
+  });
+
   /** The own clone's mining charges in the campaign's mining jobs (see game/arsenal). */
   private readonly charging = new Charging(this.roundWorld(), this.sparks, this.cabin, {
     hearDebris: (position, size) => this.hearDebris(position, size),
@@ -8610,9 +8502,13 @@ export class Game implements OnlineGame {
   });
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld {
     const game = this;
     return {
+      fieldContacts: this.contacts,
+      get comets() {
+        return game.comets;
+      },
       get venue() {
         return game.venue;
       },
