@@ -11,7 +11,7 @@ import { angleTo, randomDirection } from '../detthree';
 import { firstHull, LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
 import { NO_CABIN, NO_SPARKS } from '../game/ports';
-import { onDrive, sparesClones, sparesDrives, SPARED_HULL } from '../game/laser';
+import { laserStrike, onDrive, sparesClones, sparesDrives } from '../game/laser';
 import { StrainHand } from '../ship/strainhand';
 import { ringRay } from '../world/gates';
 import { FlightSchool, type Attempt, type SchoolContext } from '../game/school';
@@ -629,12 +629,12 @@ export class JobWorld implements SchoolContext {
     return this.charges.carried;
   }
 
-  /** A beam through a ship (see Game.applyLaserHit): a raider who spares clones only scorches a hull worn down. */
+  /** A beam through a ship, as the game's laser decides it (see game/laser, laserStrike; Game.applyLaserHit): plating first, a raider who spares clones only scorching a hull worn down. */
   private laserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, weight = 1) {
-    if (shooter && ship.hull <= SPARED_HULL && this.spares(shooter)) return;
-    const { status, zone } = ship.laserHit(origin, direction, this.now, weight);
-    if (status === 'protected') return;
-    if (shooter && (zone === 'drive' || zone === 'reactor')) this.bots.get(ship)?.struck(shooter, this.now);
+    const { kind, status, serious } = laserStrike(ship, origin, direction, shooter, this.now, weight, this.jumpers);
+    if (kind !== 'hit' || status === 'protected') return;
+    // a bot hit in the drive turns to the shooter
+    if (shooter && serious) this.bots.get(ship)?.struck(shooter, this.now);
     if (status === 'destroyed') this.destroyed(ship, shooter, shooter ? 'laser' : 'shower');
   }
 
