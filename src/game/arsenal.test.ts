@@ -462,11 +462,13 @@ describe('the campaign’s mining charges', () => {
     const later = { rock: 'a', local: new THREE.Vector3(100, 0, 0), at: NOW + 5 };
     const sooner = { rock: 'b', local: new THREE.Vector3(-100, 0, 0), at: NOW + 2 };
     const beyond = { rock: 'c', local: new THREE.Vector3(CHARGE_BLAST * 2, 0, 0), at: NOW + 1 };
-    const { me, raised, work } = charging({ placed: null, blasts: [] }, [beyond, later, sooner]);
-    work.update(me, NOW, 0.1, false);
-    expect(raised).toEqual([{ id: 'charge', level: 'warning', text: 'CHARGE · GET CLEAR', direction: new THREE.Vector3(100, 0, 0), seconds: 2 }]);
-    me.alive = false;
-    work.update(me, NOW, 0.1, false);
-    expect(raised).toHaveLength(1);
+    for (const order of [[beyond, later, sooner], [sooner, beyond, later], [later, sooner, beyond]]) {
+      const { me, raised, work } = charging({ placed: null, blasts: [] }, order);
+      work.update(me, NOW, 0.1, false);
+      expect(raised).toEqual([{ id: 'charge', level: 'warning', text: 'CHARGE · GET CLEAR', direction: new THREE.Vector3(100, 0, 0), seconds: 2 }]);
+      me.alive = false;
+      work.update(me, NOW, 0.1, false);
+      expect(raised).toHaveLength(1);
+    }
   });
 });

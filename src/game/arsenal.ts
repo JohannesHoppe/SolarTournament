@@ -413,6 +413,7 @@ export interface ChargeCues extends Pick<WeaponCues, 'hearDebris'> {
 }
 
 const chargeAt = new THREE.Vector3();
+const chargeFirst = new THREE.Vector3();
 const chargeAway = new THREE.Vector3();
 
 /**
@@ -456,16 +457,17 @@ export class Charging {
         if (ship.structural(hurt, now) === 'destroyed') world.destroyed(ship, null, 'blast');
       }
     }
-    // a charge ticking with the clone inside its blast: get clear
-    let nearest: THREE.Vector3 | null = null;
+    // a charge ticking with the clone inside its blast: get clear of the one going off first
+    // (kept in a scratch of its own, as the next charge's position overwrites chargeAt)
+    let first: THREE.Vector3 | null = null;
     let left = Infinity;
     for (const charge of world.charges.set) {
       const where = world.charges.positionOf(charge, world.field, chargeAt);
       if (where && where.distanceTo(me.flight.position) < CHARGE_BLAST + me.radius && charge.at - now < left) {
         left = charge.at - now;
-        nearest = where;
+        first = chargeFirst.copy(where);
       }
     }
-    if (nearest && me.alive) world.alarms.raise({ id: 'charge', level: 'warning', text: t('CHARGE · GET CLEAR'), direction: chargeAway.subVectors(me.flight.position, nearest), seconds: left });
+    if (first && me.alive) world.alarms.raise({ id: 'charge', level: 'warning', text: t('CHARGE · GET CLEAR'), direction: chargeAway.subVectors(me.flight.position, first), seconds: left });
   }
 }
