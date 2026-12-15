@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { textSeed } from '../random';
+import { outline } from './products';
 
 /**
  * Holograms: in 2584 a thing that is not there is shown as light. A projector disc at the
@@ -299,7 +300,7 @@ export class Hologram {
     this.stop();
     this.swing = swing;
     paint(this.uniforms, color);
-    this.object.add(new THREE.Mesh(model, this.surface), new THREE.LineSegments(new THREE.EdgesGeometry(model, 24), this.edges));
+    this.object.add(new THREE.Mesh(model, this.surface), new THREE.LineSegments(outline(model), this.edges));
     host.replaceChildren(this.canvas);
     this.drawn = -Infinity;
     this.frame = requestAnimationFrame(this.loop);

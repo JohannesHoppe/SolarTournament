@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { bustParts, fitted, PORTRAIT_TRIANGLES, PRODUCT_TRIANGLES, PRODUCTS, productModel, productSwing } from './products';
+import * as THREE from 'three';
+import { bustParts, fitted, outline, PORTRAIT_TRIANGLES, PRODUCT_TRIANGLES, PRODUCTS, productModel, productSwing } from './products';
 import { CAST_NAMES, type Cast } from '../music/lines';
 import { sponsorProducts } from '../game/satire-ads';
 import { HOLOGRAM_FPS, STILL_ANGLE, hologramState } from './hologram';
@@ -95,5 +96,40 @@ describe('the hologram', () => {
 
   it('flickers alike on every call', () => {
     expect(hologramState(12.34, false)).toEqual(hologramState(12.34, false));
+  });
+});
+
+describe("the hologram's lines", () => {
+  /** Two triangles folded along the x axis at a right angle, and a third lying flat beside the first: one crease, five open edges, one flat edge. */
+  const folded = () => {
+    const geometry = new THREE.BufferGeometry();
+    // prettier-ignore
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
+    return geometry;
+  };
+  const segments = (lines: THREE.BufferGeometry) => lines.attributes.position.count / 2;
+
+  it('a product: its creases and its open edges', () => {
+    expect(segments(outline(folded()))).toBe(6);
+  });
+
+  it("a person's bust: its creases only, never the cuts' open edges", () => {
+    const bust = folded();
+    bust.userData.cut = true;
+    const lines = outline(bust);
+    expect(segments(lines)).toBe(1);
+    const at = Array.from(lines.attributes.position.array);
+    expect(at).toEqual(expect.arrayContaining([0, 0, 0, 1, 0, 0]));
+  });
+
+  it('every bust from its file: fewer lines than drawing its open edges would', () => {
+    for (const who of Object.keys(CAST_NAMES) as Cast[]) {
+      const file = readFileSync(`public/assets/people/${who}.bin`);
+      const model = fitted(bustParts(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)));
+      const all = segments(outline(model));
+      model.userData.cut = true;
+      expect(segments(outline(model))).toBeLessThan(all);
+      model.dispose();
+    }
   });
 });

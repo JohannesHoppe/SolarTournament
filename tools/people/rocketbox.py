@@ -16,31 +16,56 @@ import numpy as np
 from mathutils import Quaternion, Vector
 from mathutils.kdtree import KDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bustfile
+import bustfile, dress
 
 args = sys.argv[sys.argv.index('--') + 1:]
 WHO, AVATARS, ANIMATIONS, OUT, REVIEW = args[:5]
 # the largest side of a color map (px): sharp enough a meter off, light enough for a phone; the
-# normal maps at half of it, the cut-out hair and lashes at half too
+# normal maps at half of it, the cut-out hair and lashes at half too (as PNG they weigh most), their
+# colors carried out under their cut (see bleed) so a card's edge shows no dark fringe
 TEXTURE = 1024
 # the old face whose wrinkles, spots and sag age a younger one (the heads' maps share one layout)
 OLD_FACE = 'Male_Adult_03'
-# each person: the avatar; how much bigger it is printed (`grow`: Pim, a girl of fifteen, from a
-# child's avatar); its shape (`belly` and `chin` push out a stomach and a double chin by up to so
-# many meters, `broad` widens the torso and thickens the forearms by that share); its head shaved
-# at the sides to a strip on top (`shave`, see shave()); the avatar's parts it does not carry, by their material's name ending (`drop`); and its own colors over the
-# avatar's, by material (`dyes`, see dye())
+# each person: the avatar; how much bigger it is printed (`grow`: Pim, a girl of fifteen, printed a
+# little smaller than the young woman's avatar, in its hoodie, shorts and trainers); its shape (see shape(): `belly` and `chin` push out
+# a stomach and a double chin by up to so many meters, `fat` lays that much on the neck, jowls,
+# arms and hips, `gaunt` hollows the cheeks by that much, `broad` widens the torso and thickens the
+# forearms by that share); its head shaved at the sides to a strip on top (`shave`, see shave());
+# the avatar's parts it does not carry, by their material's name ending (`drop`); its own colors
+# over the avatar's, by material (`dyes`, see dye()); how glossy its materials are where it differs
+# (`rough`: Rask's greasy skin, the elite's pressed cloth); and what it wears or carries built in
+# code (`dress`, see dress()). Under "Beauty belongs to the elite" (CLAUDE.md) the worn people's
+# clothes take dirt, stains and fading, the elite's a polish and gold.
 CAST = {
-    'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.09, chin=0.018), dyes={'_body': [('pale', (0.84, 0.8, 0.66))], '_head': [('age', 0.6)]}),
-    'pim': dict(avatar='Female_Child_01', grow=1.11, dyes={'_body': [('hue', (280, 345), 0.25, (0.24, 0.27, 0.22))]}),
-    'hedda': dict(avatar='Security_Female_01', drop=('_hat', '_pistol'), dyes={'_head': [('age', 1.0), ('grey', 0.9)], '_opacity': [('grey', 0.9)]}),
-    'quill': dict(avatar='Business_Female_04'),
-    'spare': dict(avatar='Male_Adult_11'),
-    'crisp': dict(avatar='Business_Male_05'),
-    'president': dict(avatar='Business_Male_01', dyes={'_head': [('times', (1.12, 0.9, 0.72))]}),
-    'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, depth=0.02),
-                 dyes={'_body': [('hue', (40, 75), 0.35, (0.24, 0.15, 0.09), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24))],
-                       '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.55)]}),
+    'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.1, chin=0.022, fat=0.012), rough={'_head': 0.38},
+                 dyes={'_body': [('pale', (0.8, 0.75, 0.58)), ('stains', [(0.36, 0.33, 0.07, 0.5), (0.47, 0.26, 0.06, 0.55), (0.07, 0.48, 0.06, 0.6), (0.93, 0.48, 0.06, 0.6), (0.5, 0.52, 0.05, 0.5), (0.4, 0.66, 0.07, 0.4)]), ('grime', 0.55, 11)],
+                       '_head': [('age', 0.75), ('tooth', (0.9, 0.6, 0.12))]},
+                 dress=dict(strand=(0.32, 0.27, 0.22), cigar=True)),
+    'pim': dict(avatar='Female_Adult_12', grow=0.96,
+                dyes={'_body': [('cover', (0.42, 0.45, 0.57, 0.6), (0.2, 0.21, 0.19)), ('hue', (90, 160), 0.3, (0.3, 0.32, 0.26)), ('hue', (250, 330), 0.25, (0.22, 0.2, 0.2)), ('grime', 0.85, 21),
+                                 ('spray', [(0.555, 0.43, 0.045, (0.95, 0.25, 0.65)), (0.5, 0.85, 0.06, (0.2, 0.85, 0.9)), (0.12, 0.43, 0.045, (0.98, 0.8, 0.1)), (0.87, 0.41, 0.04, (0.95, 0.25, 0.65))]), ('soot', 0.7, 22)],
+                      '_head': [('tint', (0.95, 0.22, 0.6), 'hair'), ('soot', 0.35, 23)], '_opacity': [('tint', (0.95, 0.22, 0.6), 'cards')]},
+                dress=dict(goggles=True)),
+    'hedda': dict(avatar='Security_Female_01', drop=('_hat', '_pistol'),
+                  dyes={'_body': [('stamp', (0.418, 0.718, 0.592, 0.786), (0.0, -0.085)), ('stamp', (0.372, 0.494, 0.443, 0.539), (0.0, -0.05)), ('grime', 0.55, 31)],
+                        '_head': [('age', 1.35), ('grey', 0.9)], '_opacity': [('grey', 0.9)]},
+                  shape=dict(fat=0.004)),
+    'quill': dict(avatar='Business_Female_04', rough={'_body': 0.62},
+                  dyes={'_body': [('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
+                  dress=dict(pin='ministry')),
+    'spare': dict(avatar='Construction_Male_05', drop=('_helmet',), shape=dict(gaunt=0.006),
+                  dyes={'_body': [('hue', (190, 240), 0.25, (0.19, 0.2, 0.18)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.2, 0.0, 0.33, 0.27)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.67, 0.0, 0.8, 0.27)), ('grime', 0.6, 51)], '_head': [('age', 0.35), ('soot', 0.25, 52)]}),
+    'crisp': dict(avatar='Business_Male_05', rough={'_body': 0.62},
+                  dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
+                  dress=dict(pin='cola')),
+    'president': dict(avatar='Business_Male_01', rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',),
+                      dyes={'_head': [('times', (1.3, 0.86, 0.5)), ('tint', (0.74, 0.55, 0.22), 'hair')],
+                            '_body': [('skin', (1.3, 0.86, 0.5)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
+                      dress=dict(pin='ministry', coif=(0.74, 0.55, 0.22))),
+    'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, stubble=0.002, hair=0.02, whole=1),
+                 dyes={'_body': [('stamp', (0.45, 0.525, 0.555, 0.59), (-0.1, 0.0)), ('hue', (40, 75), 0.35, (0.2, 0.22, 0.24), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24)), ('grime', 0.6, 41)],
+                       '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.7)]},
+                 dress=dict(apron=True)),
 }
 # the motions the people stand, listen and talk in, a woman's (f_) and a man's (m_), as Rocketbox
 # names them; which person takes which is the game's (src/view/stage.ts, MOTIONS)
@@ -52,8 +77,11 @@ ROUGHNESS = {'_head': 0.55, '_body': 0.8, '_opacity': 0.7}
 # only of head and neck so the see-through hologram shows no body under the clothes (m under the top)
 BUST_BOTTOM, BUST_NECK, BUST_HALF_WIDTH, BUST_TRIANGLES = 0.62, 0.3, 0.23, 3600
 # each material's glow and share of white in the hologram (see products.ts, part): skin, clothes,
-# hair and lashes, and the eyes, which the head's map holds at its lower left beside the teeth
-BUST_TONES = {'_head': (1.0, 0.0), '_body': (0.85, 0.0), '_opacity': (1.1, 0.1), 'eyes': (1.2, 0.2)}
+# hair and lashes, the eyes, which the head's map holds at its lower left beside the teeth (dimmer
+# than the skin, so a face reads as a face and not as two rings of light), and what is built in
+# code (see dressed()): the things that make a silhouette (a cigar, goggles, a pin) a little brighter
+BUST_TONES = {'_head': (1.0, 0.0), '_body': (0.85, 0.0), '_opacity': (1.1, 0.1), 'eyes': (0.6, 0.0),
+              '_strand': (1.1, 0.1), '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1)}
 
 MOVES_ONLY = WHO == 'moves'
 # the motions are carried over onto the first person's rig: a bone's whole turn is the same on every rig
@@ -80,10 +108,8 @@ for group in body.vertex_groups:
 rig.name = 'Bip01'
 textures = {os.path.basename(p).lower(): p for p in glob.glob(os.path.join(FOLDER, '**', '*.tga'), recursive=True)}
 
-# leave out what the person does not carry
-drop = person.get('drop', ())
-if drop:
-    gone = {i for i, slot in enumerate(body.material_slots) if slot.material and slot.material.name.endswith(drop)}
+def leave_out(gone):
+    """Takes the faces of the body's materials `gone` (their indices) out of it, and the materials too."""
     bm = bmesh.new()
     bm.from_mesh(body.data)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in gone], context='FACES')
@@ -92,6 +118,12 @@ if drop:
     bm.free()
     for i in sorted(gone, reverse=True):
         body.data.materials.pop(index=i)
+
+
+# leave out what the person does not carry
+drop = person.get('drop', ())
+if drop:
+    leave_out({i for i, slot in enumerate(body.material_slots) if slot.material and slot.material.name.endswith(drop)})
 
 if person.get('grow'):
     rig.scale *= person['grow']
@@ -103,18 +135,48 @@ def bone_at(name):
     return rig.matrix_world @ rig.data.bones[f'Bip01 {name}'].head_local
 
 
+def atlas_faces():
+    """The head material's faces whose map lies in its atlas at the lower left (the eyes, the teeth, the tongue), each with the middle (u, v) of its corners."""
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
+    uv = body.data.uv_layers.active.data
+    for f in body.data.polygons:
+        if f.material_index != slot:
+            continue
+        u = sum(uv[li].uv.x for li in f.loop_indices) / f.loop_total
+        v = sum(uv[li].uv.y for li in f.loop_indices) / f.loop_total
+        if v <= 0.4 and u <= 0.36:
+            yield f, u, v
+
+
+def face_marks():
+    """Where the face's parts lie in the rest pose (world space, m): the eyes' middles (the person's left first) and the mouth's (the teeth's), found by where the heads' shared map holds them (see atlas_part)."""
+    to_world = body.matrix_world
+    eyes, mouth = [], []
+    for f, u, v in atlas_faces():
+        (eyes if u > 0.2 and v < 0.16 else mouth).append(to_world @ f.center)
+    middle = bone_at('Head').x
+    left = [p for p in eyes if p.x > middle]
+    right = [p for p in eyes if p.x <= middle]
+    mean = lambda ps: sum(ps, Vector()) / len(ps)
+    return mean(left), mean(right), mean(mouth), mouth
+
+
 def shape(form):
-    """Pushes the rest mesh into the person's shape (see CAST), vertex by vertex by how much each follows the trunk's, neck's and forearms' bones."""
+    """Pushes the rest mesh into the person's shape (see CAST), vertex by vertex by how much each follows the trunk's, neck's, head's and limbs' bones and along its own normal: `belly` mostly forward and sagging a little, so the arms hanging at the sides stay clear of it; `fat` over the neck, the jowls, the upper arms, the hips and the thighs; `gaunt` hollows the cheeks under the cheekbones."""
     to_world = body.matrix_world
     to_local = to_world.inverted()
+    turn = to_world.to_3x3().normalized()
     names = {g.index: g.name.replace('Bip01 ', '') for g in body.vertex_groups}
     pelvis, spine1, spine2, neck, head = (bone_at(n) for n in ('Pelvis', 'Spine1', 'Spine2', 'Neck', 'Head'))
     navel = 0.35 * pelvis.z + 0.65 * spine1.z
     chin = head.z - 0.035
     forearms = [(bone_at(f'{s} Forearm'), bone_at(f'{s} Hand')) for s in ('L', 'R')]
+    left_eye, right_eye, mouth, _ = face_marks()
+    eye_z, face_x = (left_eye.z + right_eye.z) / 2, (left_eye.x + right_eye.x) / 2
     for v in body.data.vertices:
         w = {names[g.group]: g.weight for g in v.groups}
         p = to_world @ v.co
+        normal = (turn @ v.normal).normalized()
         out = Vector((p.x, p.y - spine1.y, 0))
         if out.length < 1e-6:
             continue
@@ -124,7 +186,22 @@ def shape(form):
         trunk = w.get('Pelvis', 0) + w.get('Spine', 0) + w.get('Spine1', 0) + 0.5 * w.get('Spine2', 0)
         push = Vector()
         if form.get('belly'):
-            push += out * form['belly'] * trunk * front * math.exp(-((p.z - navel) / 0.21) ** 2)
+            # forward far more than to the sides, and down a little below the navel
+            ahead = Vector((out.x * 0.4, out.y, -0.25 * max(0.0, navel - p.z) / 0.1))
+            push += ahead * form['belly'] * trunk * front * math.exp(-((p.z - navel) / 0.21) ** 2)
+        if form.get('fat'):
+            soft = 0.6 * w.get('Neck', 0) * (p.y < neck.y) + 0.8 * (w.get('L UpperArm', 0) + w.get('R UpperArm', 0)) + 0.4 * (w.get('L Forearm', 0) + w.get('R Forearm', 0))
+            soft += 0.9 * (w.get('L Thigh', 0) + w.get('R Thigh', 0)) * math.exp(-((p.z - pelvis.z + 0.08) / 0.18) ** 2)
+            soft += w.get('Pelvis', 0) * (1 - front) * 0.8
+            # the jowls: the head's skin below the mouth's corners and along the front of the jaw
+            # (the neck's front is the double chin's, `chin`); never behind the jaw's angle
+            jowl = w.get('Head', 0) * math.exp(-((p.z - (mouth.z - 0.02)) / 0.025) ** 2) * min(1.0, abs(p.x - face_x) / 0.035) * (p.y < mouth.y + 0.04)
+            push += normal * form['fat'] * (soft + 1.4 * jowl)
+        if form.get('gaunt'):
+            # under the cheekbones, between the eyes' height and the mouth's, beside the nose
+            across = abs(p.x - face_x)
+            cheek = w.get('Head', 0) * math.exp(-((p.z - (0.45 * eye_z + 0.55 * mouth.z)) / 0.018) ** 2) * math.exp(-((across - 0.045) / 0.015) ** 2) * (normal.y < 0.3)
+            push -= normal * form['gaunt'] * cheek
         if form.get('chin'):
             under = w.get('Neck', 0) + w.get('Head', 0)
             push += (out + Vector((0, 0, -0.4))) * form['chin'] * under * max(0.0, -out.y) * math.exp(-((p.z - chin) / 0.03) ** 2)
@@ -153,77 +230,310 @@ def scalp_region(u, v):
 
 
 # the shaved sides of the head where its map holds them: the head's triangles, each corner its
-# (u, v), how far it lies on a shaved side (0 on the strip and on the face, 1 on a side) and how
-# far stubble grows there (none below the nape's hairline)
+# (u, v), how far it lies on a shaved side (0 on the strip and on the face, 1 on a side), how far
+# behind the hairline over the brow (0 to 1) and where it lies (m); the head's bone (m); and the
+# cropped head laid onto it, its triangles' corners' (u, v) and places
 SHAVED = []
+SHAVED_HEAD = None
+CROPPED = None
+# a shaven head (Business_Male_04's): the skull under a shaved head's stubble, its map's skin for
+# the scalp's pores; and a head cropped short all over (Business_Male_05's): where stubble grows on
+# a scalp, its hairline soft at the temples, round the ears and down the nape, and its relief. The
+# heads' maps share one layout, so a point of the map is the same place on every head
+SKULL, CROP = 'Business_Male_04', 'Business_Male_05'
+
+
+def other_head(avatar):
+    """Another avatar's head as its map lays it out: the corners of its head's triangles, their (u, v) and where they lie from its head's bone (m), as arrays (n, 3, 2) and (n, 3, 3); the avatar is imported for it and removed again."""
+    before = set(bpy.data.objects)
+    meshes, armatures, materials = set(bpy.data.meshes), set(bpy.data.armatures), set(bpy.data.materials)
+    path = next(f for f in glob.glob(os.path.join(avatar_folder(avatar), '**', '*.fbx'), recursive=True) if 'facial' not in f)
+    bpy.ops.import_scene.fbx(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    arm = next(o for o in new if o.type == 'ARMATURE')
+    obj = max((o for o in new if o.type == 'MESH'), key=lambda o: len(o.data.polygons))
+    bone = next(b for b in arm.data.bones if b.name.endswith(' Head'))
+    origin = arm.matrix_world @ bone.head_local
+    slot = next(i for i, s in enumerate(obj.material_slots) if s.material and s.material.name.lower().endswith('_head'))
+    uv = obj.data.uv_layers.active.data
+    at = [obj.matrix_world @ v.co - origin for v in obj.data.vertices]
+    uvs, points = [], []
+    for f in obj.data.polygons:
+        if f.material_index != slot:
+            continue
+        loops = list(f.loop_indices)
+        for i in range(1, len(loops) - 1):
+            corners = (loops[0], loops[i], loops[i + 1])
+            uvs.append([tuple(uv[li].uv) for li in corners])
+            points.append([tuple(at[obj.data.loops[li].vertex_index]) for li in corners])
+    for o in new:
+        bpy.data.objects.remove(o)
+    for block, kept in ((bpy.data.meshes, meshes), (bpy.data.armatures, armatures), (bpy.data.materials, materials)):
+        for item in [b for b in block if b not in kept]:
+            block.remove(item)
+    return np.array(uvs), np.array(points)
+
+
+def at_uv(uvs, points, queries):
+    """The point of a head (other_head's arrays) at each (u, v) of `queries` (n, 2), within the triangle whose map holds it; NaN where none does."""
+    a, b, c = uvs[:, 0], uvs[:, 1], uvs[:, 2]
+    lo, hi = np.minimum(np.minimum(a, b), c), np.maximum(np.maximum(a, b), c)
+    ab, ac = b - a, c - a
+    det = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
+    out = np.full((len(queries), 3), np.nan)
+    for i, q in enumerate(queries):
+        k = np.flatnonzero((lo <= q).all(axis=1) & (hi >= q).all(axis=1) & (np.abs(det) > 1e-12))
+        if not len(k):
+            continue
+        aq = q - a[k]
+        s = (aq[:, 0] * ac[k, 1] - aq[:, 1] * ac[k, 0]) / det[k]
+        r = (ab[k, 0] * aq[:, 1] - ab[k, 1] * aq[:, 0]) / det[k]
+        inside = np.minimum(np.minimum(1 - s - r, s), r)
+        j = int(np.argmax(inside))
+        if inside[j] > -1e-3:
+            t = points[k[j]]
+            out[i] = t[0] * (1 - s[j] - r[j]) + t[1] * s[j] + t[2] * r[j]
+    return out
+
+
+def similarity(source, target):
+    """The turn, scale and shift that lay the points `source` best onto `target` (least squares), as a function of points."""
+    sc, tc = source.mean(axis=0), target.mean(axis=0)
+    a, b = source - sc, target - tc
+    u, s, vt = np.linalg.svd(a.T @ b)
+    flip = np.diag([1.0, 1.0, np.sign(np.linalg.det(u @ vt))])
+    turn = (u @ flip @ vt).T
+    scale = (s * np.diag(flip)).sum() / (a ** 2).sum()
+    return lambda p: (scale * (turn @ (p - sc).T)).T + tc
 
 
 def shave(form):
-    """Shaves the head at the sides to a strip on top (Kesh): the avatar's hair is a shell over its skull, which is pulled in towards the skull by `depth` (m) outside the strip, `strip` m either side of the head's middle and higher than `low` m over the head's bone, eased in over 1.5 cm at the strip's edge and over 1.2 cm from the face, ears and neck so no step shows; SHAVED keeps where the sides lie on the map, for the stubble the dye lays there."""
+    """Shaves the head at the sides to a strip on top (Kesh). The avatar's hair is a shell over its skull (the scalp of the heads' map and wherever the avatar's map paints hair), its swept fringe a flap of it: the flap is cut off and its gap closed with a patch. The shaven head's skull (SKULL) is laid under the shell, fitted on the face both heads share, and the shell drawn along its outward direction to `stubble` (m) over the skull on the sides, while the strip, `strip` m either side of the head's middle and reaching back to `low` m over the head's bone behind the crown, stands `hair` m high; a smooth minimum keeps whatever on the sides already lies closer, the strip's edge and its front over the brow ease in over 1.5 and 2.5 cm. The half the fringe covered (the other one is `whole`: +1 towards +x) takes the whole half's shell and heights across the middle, the heights are smoothed where the shell does not meet the skin, and the normals there follow the new shape. SHAVED keeps where everything lies on the map, for the dye (see dye's `shave`); CROPPED the cropped head (CROP) laid onto this one."""
     slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
     mesh = body.data
-    # the hair's cards (a fringe swept over the brow, at the map's lower right) cut off with the rest
+    to_world = body.matrix_world
+    to_local = to_world.inverted()
+    # the swept fringe, a flap of the shell whose map lies at the map's lower right, hangs from
+    # the shell where the strip's front is: it is cut off, and the gap it leaves closed with a
+    # patch, triangles split twice inside it, its map the part of the map the flap held (laid
+    # out from above); the patch is laid on the skull below
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    cards = bm.loops.layers.uv.active
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == slot
-                               and sum(l[cards].uv.x for l in f.loops) / len(f.loops) > 0.5 and sum(l[cards].uv.y for l in f.loops) / len(f.loops) < 0.3], context='FACES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    layer = bm.loops.layers.uv.active
+    patch = bm.faces.layers.int.new('patch')
+
+    def card(f):
+        return f.material_index == slot and all(l[layer].uv.x > 0.5 and l[layer].uv.y < 0.3 for l in f.loops)
+
+    cut = [f for f in bm.faces if card(f)]
+    edge = {v for f in cut for v in f.verts if not all(card(g) for g in v.link_faces)}
+    bmesh.ops.delete(bm, geom=cut, context='FACES')
+    gap = [e for e in bm.edges if len(e.link_faces) == 1 and all(v in edge for v in e.verts)]
+    made = bmesh.ops.holes_fill(bm, edges=gap, sides=0)['faces']
+    made = bmesh.ops.triangulate(bm, faces=made)['faces']
+    for f in made:
+        f.material_index = slot
+        f.smooth = True
+        f[patch] = 1
+    inside = [e for e in bm.edges if len(e.link_faces) == 2 and all(f[patch] for f in e.link_faces)]
+    bmesh.ops.subdivide_edges(bm, edges=inside, cuts=2, use_grid_fill=True)
+    made = [f for f in bm.faces if f[patch]]
+    at = [to_world @ v.co for f in made for v in f.verts]
+    lo, hi = Vector((min(p.x for p in at), min(p.y for p in at))), Vector((max(p.x for p in at), max(p.y for p in at)))
+    for f in made:
+        for l in f.loops:
+            p = to_world @ l.vert.co
+            l[layer].uv = (0.52 + 0.21 * (p.x - lo.x) / max(hi.x - lo.x, 1e-6), 0.02 + 0.26 * (p.y - lo.y) / max(hi.y - lo.y, 1e-6))
+    bm.verts.index_update()
+    flap = {v.index for f in made for v in f.verts}
+    bm.faces.layers.int.remove(patch)
     bm.to_mesh(mesh)
     bm.free()
     uv = mesh.uv_layers.active.data
-    to_world = body.matrix_world
-    to_local = to_world.inverted()
-    scalp, inner = {}, set()
+    # the shell is the scalp as the heads' map lays it out and wherever else the avatar's map
+    # paints hair (at the temples, in front of the ears, down the nape)
+    painted = hair_mask(pixels(image(texture(body.material_slots[slot].material.name.lower(), 'color'), TEXTURE, True))[..., :3], temples=True, nape=True)
+    painted = np.clip(blur(painted.astype(np.float32), max(2, painted.shape[1] // 128)) * 2.5 - 0.5, 0, 1)
+    h, w = painted.shape
+    scalp, inner, maps = {}, set(), {}
     for f in mesh.polygons:
         if f.material_index != slot:
             continue
         for li in f.loop_indices:
             u, v = uv[li].uv
             vi = mesh.loops[li].vertex_index
-            scalp[vi] = scalp.get(vi, True) and bool(scalp_region(u, v))
+            if u > 0.5 and v < 0.3:
+                scalp.setdefault(vi, True)
+                continue
+            scalp[vi] = scalp.get(vi, True) and bool(scalp_region(u, v) or painted[min(h - 1, int(v * h)), min(w - 1, int(u * w))] > 0.5)
+            maps.setdefault(vi, []).append((u, v))
             if v < 0.3:
                 inner.add(vi)
+    # the flap's own vertices, which hang free of the rest of the shell
+    hanging = {vi for vi in flap if vi not in maps}
+    world = {vi: to_world @ mesh.vertices[vi].co for vi in scalp}
+    # on the half the fringe covered, the map's skin reaches up under it: whatever lies across
+    # the head's middle from the whole half's shell is shell too
+    middle_x = bone_at('Head').x
+    outer = [vi for vi in scalp if vi not in inner]
+    every = KDTree(len(outer))
+    for i, vi in enumerate(outer):
+        every.insert(world[vi], i)
+    every.balance()
+    for vi in outer:
+        p = world[vi]
+        if not scalp[vi] and (p.x - middle_x) * form['whole'] < 0:
+            scalp[vi] = scalp[outer[every.find(Vector((2 * middle_x - p.x, p.y, p.z)))[1]]]
     # the skin around the scalp (the eyes and teeth inside the head left out)
     skin = [vi for vi, s in scalp.items() if not s and vi not in inner]
     rim = KDTree(len(skin))
     for i, vi in enumerate(skin):
-        rim.insert(to_world @ mesh.vertices[vi].co, i)
+        rim.insert(world[vi], i)
     rim.balance()
     head = bone_at('Head')
-    points = {vi: to_world @ mesh.vertices[vi].co for vi, s in scalp.items() if s}
-    middle = (min(p.y for p in points.values()) + max(p.y for p in points.values())) / 2
+    shell = [vi for vi, s in scalp.items() if s and vi not in inner]
+    middle = (min(world[vi].y for vi in shell if vi not in hanging) + max(world[vi].y for vi in shell if vi not in hanging)) / 2
+
+    # the shaven skull and the cropped head, each laid onto this head by the face their maps
+    # share with it (brows to chin)
+    face = [(vi, q) for vi, qs in maps.items() if vi not in inner for q in qs if abs(q[0] - 0.5) < 0.18 and 0.45 < q[1] < 0.76]
+    laid = {}
+    for avatar in (SKULL, CROP):
+        uvs, points = other_head(avatar)
+        theirs = at_uv(uvs, points, np.array([q for _, q in face]))
+        found = ~np.isnan(theirs[:, 0])
+        laid[avatar] = uvs, points, similarity(theirs[found], np.array([tuple(world[vi]) for (vi, _), ok in zip(face, found) if ok]))
+    global CROPPED
+    uvs, points, onto = laid[CROP]
+    CROPPED = uvs, onto(points.reshape(-1, 3)).reshape(points.shape)
+    uvs, points, onto = laid[SKULL]
+    asked = [(vi, q) for vi in shell for q in maps.get(vi, [])]
+    hits = at_uv(uvs, points, np.array([q for _, q in asked]))
+    sums = {}
+    for (vi, _), p in zip(asked, hits):
+        if not np.isnan(p[0]):
+            sums.setdefault(vi, []).append(p)
+    skull = {vi: Vector(onto(np.array(ps)).mean(axis=0)) for vi, ps in sums.items()}
+    # the shell's vertices its map does not find on the skull's take their neighbours' place; then
+    # the skull is smoothed (Taubin's two steps, so it does not shrink) over the shell's seams
+    near = {vi: set() for vi in shell}
+    rimmed = set()
+    for e in mesh.edges:
+        a, b = e.vertices
+        if a in near and b in near:
+            near[a].add(b)
+            near[b].add(a)
+        elif a in near or b in near:
+            rimmed.add(a if a in near else b)
+    while len(skull) < len(shell):
+        filled = {vi: sum((skull[n] for n in near[vi] if n in skull), Vector()) / k for vi in shell if vi not in skull for k in [sum(n in skull for n in near[vi])] if k}
+        if not filled:
+            break
+        skull.update(filled)
+    # the flap spread over the gap it hangs from, as a membrane held by its edge (each of its
+    # vertices at its neighbours' mean, over and over), then laid onto the skull's surface
+    for step in range(200):
+        skull.update({vi: sum((skull[n] for n in near[vi] if n in skull), Vector()) / k for vi in hanging if vi in skull for k in [sum(n in skull for n in near[vi])]})
+    if hanging:
+        n = 6
+        weights = np.array([(1 - (i + j) / n, i / n, j / n) for i in range(n + 1) for j in range(n + 1 - i)])
+        surface = onto(np.einsum('sk,tkd->tsd', weights, points).reshape(-1, 3))
+        tree = KDTree(len(surface))
+        for i, p in enumerate(surface):
+            tree.insert(p, i)
+        tree.balance()
+        # (a piece of it not joined to the shell laid onto the skull where it hangs)
+        skull.update({vi: tree.find(skull.get(vi, world[vi]))[0] for vi in hanging})
+    for step in range(16):
+        weight = 0.5 if step % 2 == 0 else -0.53
+        skull = {vi: p + (sum((skull[n] for n in near[vi] if n in skull), Vector()) / max(1, len(near[vi])) - p) * weight if near[vi] else p for vi, p in skull.items()}
+    centre = sum(skull.values(), Vector()) / len(skull)
+    global SHAVED_HEAD
+    SHAVED_HEAD = head
 
     def smooth(a, b, x):
         t = min(1.0, max(0.0, (x - a) / (b - a)))
         return t * t * (3 - 2 * t)
 
-    side, shorn, stubble = {}, {}, {}
+    def least(a, b, k=0.003):
+        """The smaller of a and b, eased over k (m)."""
+        return min(a, b) - k * math.log1p(math.exp(-abs(a - b) / k))
+
+    shorn, front, lowest = {}, {}, {}
     for vi in scalp:
         if vi in inner:
             continue
-        p = to_world @ mesh.vertices[vi].co
+        # the flap's own vertices lie where it was laid on the skull
+        p = skull[vi] if vi in hanging else world[vi]
         # the strip runs from the brow over the crown and ends above the back of the head
         behind = smooth(-0.01, 0.03, p.y - middle)
-        side[vi] = max(smooth(form['strip'], form['strip'] + 0.015, abs(p.x - head.x)), behind * (1 - smooth(head.z + form['low'], head.z + form['low'] + 0.04, p.z)))
-        # the stubble on the sides down to the nape's hairline, and on the hair at the temples
-        # the map paints beside the face (off the scalp, never on the forehead)
-        temple = 1 if vi in points else smooth(0.055, 0.065, abs(p.x - head.x))
-        shorn[vi] = side[vi] * temple
-        stubble[vi] = shorn[vi] * smooth(head.z + 0.02, head.z + 0.05, p.z)
-        out = Vector((p.x - head.x, p.y - middle, 0))
-        if vi in points and out.length > 1e-6:
-            pull = form['depth'] * side[vi] * smooth(0, 0.012, rim.find(p)[2])
-            mesh.vertices[vi].co = to_local @ (p - out.normalized() * pull)
+        shorn[vi] = side = max(smooth(form['strip'], form['strip'] + 0.015, abs(p.x - head.x)), behind * (1 - smooth(head.z + form['low'], head.z + form['low'] + 0.04, p.z)))
+        if vi not in skull:
+            continue
+        s = skull[vi]
+        out = (s - centre).normalized()
+        over = (p - s).dot(out)
+        # the strip's hair rises from the hairline over the brow, as far from it as on the half
+        # the fringe did not cover (`whole`, see dye), whose map's skin ends where the hair begins
+        whole = p if (p.x - head.x) * form['whole'] >= 0 else Vector((2 * head.x - p.x, p.y, p.z))
+        front[vi] = smooth(0, 0.025, rim.find(whole)[2])
+        top = form['stubble'] + (form['hair'] - form['stubble']) * front[vi]
+        target = form['stubble'] * side + top * (1 - side)
+        # the strip stands at its height (its hair combed up), the sides no farther out than their
+        # stubble, and whatever lies closer stays
+        keep = target if vi in hanging else target * (1 - side) + least(over, target) * side
+        mesh.vertices[vi].co = to_local @ (p - out * (over - keep))
+        if vi in hanging and near[vi]:
+            lowest[vi] = (s, out, form['stubble'])
+    # the patch's height over the skull eased into the shell's around it (each of its vertices at
+    # its neighbours' mean), never under the skull's stubble
+    height = {vi: (to_world @ mesh.vertices[vi].co - skull[vi]).dot((skull[vi] - centre).normalized()) for vi in near if vi in skull}
+    for step in range(40):
+        for vi, (s, out, least_) in lowest.items():
+            height[vi] = max(least_, sum(height[n] for n in near[vi] if n in height) / max(1, sum(n in height for n in near[vi])))
+    for vi, (s, out, least_) in lowest.items():
+        mesh.vertices[vi].co = to_local @ (s + out * height[vi])
+    # and every height over the skull smoothed (Taubin's two steps) where the shell does not meet
+    # the skin, so no step stands where the strip meets the sides or the patch the shell
+    height.update({vi: height[vi] for vi in lowest})
+    # the half the fringe covered as high over its skull as the other half across the middle
+    whole_half = [vi for vi in height if (skull[vi].x - head.x) * form['whole'] > 0]
+    across_ = KDTree(len(whole_half))
+    for i, vi in enumerate(whole_half):
+        across_.insert(skull[vi], i)
+    across_.balance()
+    for vi in height:
+        x = skull[vi].x - head.x
+        if x * form['whole'] < 0:
+            found = across_.find_n(Vector((head.x - x, skull[vi].y, skull[vi].z)), 4)
+            weight = [1 / (d + 1e-4) for _, _, d in found]
+            mirrored_ = sum(height[whole_half[i]] * w for (_, i, _), w in zip(found, weight)) / sum(weight)
+            ease = min(1.0, abs(x) / 0.008)
+            height[vi] = height[vi] * (1 - ease) + mirrored_ * ease
+    edge ={vi for vi in height if any(n not in height for n in near[vi]) or vi in rimmed}
+    for step in range(12):
+        weight = 0.5 if step % 2 == 0 else -0.53
+        height = {vi: h if vi in edge else h + (sum(height[n] for n in near[vi]) / len(near[vi]) - h) * weight for vi, h in height.items()}
+    for vi, h in height.items():
+        if vi in edge:
+            continue
+        out = (skull[vi] - centre).normalized()
+        p = to_world @ mesh.vertices[vi].co
+        mesh.vertices[vi].co = to_local @ (p + out * (h - (p - skull[vi]).dot(out)))
+    # the avatar's own normals where the shell moved, and round it, are its new shape's
+    mesh.update()
+    moved = {mesh.loops[li].vertex_index for f in mesh.polygons if any(mesh.loops[k].vertex_index in near for k in f.loop_indices) for li in f.loop_indices}
+    normals = [tuple(n.vector) for n in mesh.corner_normals]
+    for li, loop in enumerate(mesh.loops):
+        if loop.vertex_index in moved:
+            normals[li] = tuple(mesh.vertex_normals[loop.vertex_index].vector)
+    mesh.normals_split_custom_set(normals)
     for f in mesh.polygons:
         if f.material_index != slot:
             continue
-        corners = [(*uv[li].uv, shorn.get(mesh.loops[li].vertex_index, 0.0), stubble.get(mesh.loops[li].vertex_index, 0.0)) for li in f.loop_indices]
+        corners = [(*uv[li].uv, shorn.get(mesh.loops[li].vertex_index, 0.0), front.get(mesh.loops[li].vertex_index, 0.0), float(any(mesh.loops[k].vertex_index in hanging for k in f.loop_indices)), *(to_world @ mesh.vertices[mesh.loops[li].vertex_index].co)) for li in f.loop_indices]
         SHAVED.extend((corners[0], corners[i], corners[i + 1]) for i in range(1, len(corners) - 1))
 
-
-if person.get('shave'):
-    shave(person['shave'])
 
 # stand on the floor, centred over the feet (the rest mesh, the rig moved)
 bpy.context.view_layer.update()
@@ -421,6 +731,11 @@ def blur(a, r, axes=(0, 1)):
     return a
 
 
+def blur_rgb(rgb, r):
+    """blur() of each channel of an image (rows, columns, channels)."""
+    return np.stack([blur(rgb[..., c], r) for c in range(rgb.shape[-1])], axis=-1)
+
+
 def hsv(rgb):
     mx, mn = rgb.max(axis=-1), rgb.min(axis=-1)
     d = np.maximum(mx - mn, 1e-6)
@@ -437,8 +752,8 @@ def head_regions(shape_):
     return u, v, atlas
 
 
-def hair_mask(rgb, temples=False):
-    """The hair a head's map paints, told from the skin by its color: off the cheek's color, or yellower than it (fair hair is near a skin's light), and never on the face's middle below the brows (with `temples`, only its middle between the eyes' outer corners, so the hair at the temples counts); and the hair cards at the map's lower right."""
+def hair_mask(rgb, temples=False, nape=False):
+    """The hair a head's map paints, told from the skin by its color: off the cheek's color, or yellower than it (fair hair is near a skin's light), and never on the face's middle below the brows (with `temples`, only its middle between the eyes' outer corners, so the hair at the temples counts) nor on the neck below the ears (with `nape`, only its front, so the hair down the nape counts); and the hair cards at the map's lower right."""
     u, v, atlas = head_regions(rgb.shape[:2])
     cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
     skin = np.median(rgb[cheek], axis=0)
@@ -448,13 +763,82 @@ def hair_mask(rgb, temples=False):
     fair = (h - skin_hue > 9) & (h < 70) & (s > 0.2)
     # the face up to over the brows, and the neck below the ears in front, are skin
     face = (np.abs(u - 0.5) < (0.12 if temples else 0.2)) & (v < (0.9 if temples else 0.77))
-    neck = (np.abs(u - 0.5) < 0.3) & (v < 0.5)
+    neck = (np.abs(u - 0.5) < (0.2 if nape else 0.3)) & (v < 0.5)
     cards = atlas & (u > 0.5) & (rgb.max(axis=-1) > 0.05)
     return (((off > 0.16) | fair) & ~atlas & ~face & ~neck & (rgb.max(axis=-1) > 0.05)) | cards
 
 
+def skin_mask(rgb):
+    """The skin a body's map paints (the hands, bare arms, a neck in a collar's opening), told by its hue, saturation and light."""
+    h, s, light = hsv(rgb)
+    return (h > 5) & (h < 40) & (s > 0.15) & (s < 0.65) & (light > 0.22)
+
+
+def stamp(rgb, box, shift):
+    """Paints out a box (u0, v0, u1, v1) of a map (a print, a badge, a radio clipped on) with the cloth beside it, the box's content taken from `shift` (du, dv) away, eased in at its edges."""
+    h, w = rgb.shape[:2]
+    dy, dx = int(round(shift[1] * h)), int(round(shift[0] * w))
+    moved = np.roll(rgb, (-dy, -dx), axis=(0, 1))
+    u0, v0, u1, v1 = box
+    soft = dress.region((h, w), (u0 + 0.008, v0 + 0.008, u1 - 0.008, v1 - 0.008))[..., None]
+    rgb[...] = rgb * (1 - soft) + moved * soft
+
+
+def raster(tri, h, w, grow=0, slack=1e-3):
+    """The pixels of a map of h × w that a triangle (three corners whose first two values are (u, v)) covers, grown by `grow` pixels and by `slack` of its barycentric weights: their rows, columns and two of the weights (the third is what is left), or None where it covers none."""
+    t = np.array(tri, dtype=np.float32)
+    x, y = t[:, 0] * w - 0.5, t[:, 1] * h - 0.5
+    x0, x1 = max(0, int(np.floor(x.min())) - grow), min(w - 1, int(np.ceil(x.max())) + grow)
+    y0, y1 = max(0, int(np.floor(y.min())) - grow), min(h - 1, int(np.ceil(y.max())) + grow)
+    area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
+    if x1 < x0 or y1 < y0 or abs(area) < 1e-9:
+        return None
+    gy, gx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+    a = ((x[1] - gx) * (y[2] - gy) - (x[2] - gx) * (y[1] - gy)) / area
+    b = ((x[2] - gx) * (y[0] - gy) - (x[0] - gx) * (y[2] - gy)) / area
+    inside = (a > -slack) & (b > -slack) & (1 - a - b > -slack)
+    return gy[inside], gx[inside], a[inside], b[inside]
+
+
+def triangles_mask(size, triangles):
+    """The pixels of a map of `size` (rows, columns) that `triangles` (each three (u, v)) cover, grown by a pixel."""
+    h, w = size
+    out = np.zeros((h, w), bool)
+    for tri in triangles:
+        covered = raster(tri, h, w, grow=1, slack=0.1)
+        if covered is not None:
+            out[covered[0], covered[1]] = True
+    return out
+
+
+# the gold tooth's triangles on the head's map, each three (u, v) (see gold_tooth)
+TOOTH = []
+
+
+def gold_tooth():
+    """Finds one of the upper front teeth (the person's left incisor beside the middle): the mouth's faces (see face_marks) above the mouth's middle, most forward, a little left of it; keeps their corners' (u, v) in TOOTH."""
+    uv = body.data.uv_layers.active.data
+    to_world = body.matrix_world
+    _, _, mouth, _ = face_marks()
+    middle = bone_at('Head').x
+    teeth = []
+    for f, u, v in atlas_faces():
+        if u > 0.2 and v < 0.16:
+            continue
+        c = to_world @ f.center
+        if c.z > mouth.z - 0.004 and 0.003 < c.x - middle < 0.013:
+            teeth.append((c.y, f))
+    if not teeth:
+        return
+    front = min(y for y, _ in teeth)
+    for y, f in teeth:
+        if y < front + 0.004:
+            corners = [tuple(uv[li].uv) for li in f.loop_indices]
+            TOOTH.extend((corners[0], corners[i], corners[i + 1]) for i in range(1, len(corners) - 1))
+
+
 def dye(img, how, head, before):
-    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on tan); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue and over a saturation (Kesh's vest a leather apron, her coverall a worn grey; Pim's shirt a work shirt), each keeping its light and dark; `grey` greys the hair by a share, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the scalp's skin and stubble, the dark color's and grey, at a density, where the avatar's hair covered the shaved sides (see shave)."""
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -467,13 +851,81 @@ def dye(img, how, head, before):
             color = how[1]
         else:
             lo, hi = how[1]
-            mask = (h >= lo) & (h <= hi) & (s > how[2])
+            mask = ((h >= lo) & (h <= hi) if lo <= hi else (h >= lo) | (h <= hi)) & (s > how[2])
             color = how[3]
-            if len(how) > 4:
+            if len(how) > 4 and how[4]:
                 # the pale pixels among them too (a vest's reflective stripes), as far as `fill` px
                 mask |= (blur(mask.astype(np.float32), how[4]) > 0.2) & (s < 0.3) & (light > 0.3)
+            if len(how) > 5:
+                # only cloth: never skin, never the map's black between its parts; and only the
+                # dark cloth (a suit, not the shirt under it) or only within a box of the map
+                mask &= ~skin_mask(rgb) & (light > 0.02)
+                if how[5] == 'dark':
+                    mask &= light < 0.3
+                else:
+                    mask &= dress.region(rgb.shape[:2], how[5]) > 0.5
         if mask.any():
             rgb[mask] = np.array(color, dtype=np.float32) * (light[mask] / light[mask].mean())[:, None]
+    elif kind == 'cover':
+        # bare skin within a box covered by a garment worn under the clothes: a top's dark knit
+        skin = skin_mask(rgb) & (dress.region(rgb.shape[:2], how[1]) > 0.5)
+        knit = dress.noise(rgb.shape[0], rgb.shape[1], rgb.shape[1] / 3, 5)
+        rgb[skin] = np.array(how[2], dtype=np.float32) * (0.85 + 0.3 * knit[skin])[:, None]
+    elif kind == 'stamp':
+        stamp(rgb, how[1], how[2])
+    elif kind == 'grime':
+        cloth = (~skin_mask(rgb) & (rgb.max(axis=-1) > 0.02)).astype(np.float32)
+        dirty = rgb.copy()
+        dress.grime(dirty, how[1], how[2], how[3] if len(how) > 3 else None)
+        rgb[...] = rgb * (1 - cloth[..., None]) + dirty * cloth[..., None]
+    elif kind == 'soot':
+        # a welder's soot and a pilot's fatigue: dark smudges over skin and cloth alike
+        dirty = rgb.copy()
+        dress.grime(dirty, how[1], how[2], tint=(0.05, 0.045, 0.04))
+        rgb[...] = np.where((rgb.max(axis=-1) > 0.02)[..., None], dirty, rgb)
+    elif kind == 'stains':
+        cloth = (~skin_mask(rgb)).astype(np.float32)[..., None]
+        stained = rgb.copy()
+        dress.stains(stained, how[1], 7)
+        rgb[...] = rgb * (1 - cloth) + stained * cloth
+    elif kind == 'spray':
+        dress.spray(rgb, how[1], 9)
+    elif kind == 'skin':
+        skin = skin_mask(rgb)
+        rgb[skin] *= np.array(how[1], dtype=np.float32)
+    elif kind == 'tint':
+        # hair dyed a color, each strand keeping its light against the hair's mean: on a head's
+        # map the hair it paints, on a map of hair cards all of it (a box of it left out: lashes)
+        if how[2] == 'hair':
+            # the hair the map paints and the scalp under the cards (fair hair is too near the
+            # skin's color to be told from it), never the forehead nor the neck below the ears
+            u, v, atlas = head_regions(rgb.shape[:2])
+            cards = atlas & (u > 0.5) & (before.max(axis=-1) > 0.02)
+            forehead = (np.abs(u - 0.5) < 0.12) & (v < (how[3] if len(how) > 3 else 0.845))
+            mask = (((hair_mask(before, temples=True, nape=True) | scalp_region(u, v)) & (v > 0.56) & ~atlas) | cards) & ~forehead
+            # and a fringe the map paints over the forehead, above the brows: told by its hue,
+            # yellower than the skin's, or, dark, by its light, far under the skin's
+            hue, sat, light = hsv(before)
+            cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
+            mask |= ~atlas & (v > 0.77) & (((hue - np.median(hue[cheek]) > 7) & (hue < 70) & (sat > 0.2)) | (light < 0.55 * np.median(light[cheek])))
+        else:
+            # every texel a card shows, by its alpha: a strand painted near black too
+            mask = px[..., 3] > 0.02
+            if len(how) > 3:
+                mask &= dress.region(rgb.shape[:2], how[3]) < 0.5
+        # each strand lighter or darker by its light against the light around it, so dark hair
+        # and the skin a map paints under the cards take the same even color, never a blotch
+        light = rgb.mean(axis=-1)
+        strand = light - blur(light, max(2, rgb.shape[1] // 100))
+        strand /= max(float(strand[mask].std()), 1e-3)
+        share = np.clip(blur(mask.astype(np.float32), max(2, rgb.shape[1] // 250)) * 1.6 - 0.3, 0, 1)[..., None]
+        dyed = np.array(how[1], dtype=np.float32) * np.clip(1 + 0.15 * strand, 0.7, 1.3)[..., None]
+        rgb[...] = rgb * (1 - share) + dyed * share
+    elif kind == 'tooth':
+        # one of the upper front teeth gold (see TOOTH), its own shading kept
+        mask = triangles_mask(rgb.shape[:2], TOOTH)
+        light = rgb.mean(axis=-1)
+        rgb[mask] = np.array(how[1], dtype=np.float32) * np.clip(light[mask] / max(float(light[mask].mean()), 1e-3), 0.5, 1.5)[:, None]
     elif kind == 'grey':
         mask = hair_mask(rgb) if head else rgb.max(axis=-1) > 0.02
         if head and len(how) > 3:
@@ -484,9 +936,10 @@ def dye(img, how, head, before):
             # never on the forehead below the hairline, which a fringe's shadow yellows
             mask &= ~((np.abs(u - 0.5) < 0.12) & (v < 0.845))
         light = rgb.mean(axis=-1)
-        # the strands as the map draws them, their light against the hair's own mean (for salt
-        # and pepper against the light around them, so a shadow painted into the hair stays grey)
-        mean = blur(light, max(2, rgb.shape[1] // 40)) if len(how) > 2 and how[2] else light[mask].mean()
+        # the strands as the map draws them, their light against the light around them, so a
+        # shadow painted into the hair stays grey and a pale patch of it (a lighter band painted
+        # along a hairline) turns the hair's grey, never white
+        mean = blur(light, max(2, rgb.shape[1] // 40))
         strand = np.clip((light - mean) / max(float(light[mask].std()), 1e-3), -2.5, 2.5)
         # grey hair: silver strands, lighter and darker as they were
         white = np.clip(0.55 + 0.15 * strand, 0.15, 0.9)[..., None] * np.array([1.0, 0.99, 0.97], dtype=np.float32)
@@ -515,26 +968,117 @@ def dye(img, how, head, before):
         aged = (rgb * (1 - 0.2 * how[1]) + grey * 0.2 * how[1]) * detail[..., None] ** (2.4 * how[1])
         rgb[skin] = aged[skin]
     elif kind == 'shave':
-        # the shaved sides: the scalp's skin, paler than the face's, and the stubble on it down
-        # to the nape's hairline, hair by hair the dark color or grey; bare skin below it
-        global SHAVED_SHARE
+        # the shaved head (see shave): the strip's hair, eased in behind the hairline over the
+        # brow; everywhere else the head's own skin where its map shows it, else the skin nearest
+        # on the head, with the shaven head's pores (SKULL), and over it the stubble as thick as
+        # the cropped head (CROP) grows it where this head lies on it (see read_at), its hairline
+        # soft at the temples, round the ears and down the nape, hair by hair the dark color or
+        # grey by the cropped head's strands, covering at most a share; the half the fringe
+        # covered takes the whole half's colors, mirrored, where the fringe left its map wrong
+        global SHAVED_SHARE, SHAVED_AT
         u, v, atlas = head_regions(rgb.shape[:2])
-        SHAVED_SHARE, grows = shaved(rgb.shape[:2], hair_mask(before, temples=True) | scalp_region(u, v))
-        side, grows = SHAVED_SHARE[..., None], grows[..., None]
+        share, fade, patched, SHAVED_AT = shaved(rgb.shape[:2])
+        rim = fade.copy()
+        # the head's own part of the map and its fringe's, laid on the skull (see shave)
+        head = (~atlas | ((u > 0.5) & (v < 0.3))) & ~np.isnan(SHAVED_AT[..., 0])
+        r = max(2, rgb.shape[1] // 128)
+        # the hair the avatar's map paints, told by its color (its fair strands near the skin's
+        # color speckle the mask, so it is blurred and raised)
+        grown = hair_mask(before, temples=True) & head
+        # the front of the strip's half whose skin the fringe covered is the whole half's front
+        # (`whole`: +1 the head's left, towards +x) mirrored, eased over 8 mm across the head's
+        # middle and over 3 cm towards the crown, behind which each half keeps its own hair
+        across = np.nan_to_num(SHAVED_AT[..., 0] - SHAVED_HEAD.x)
+        ahead = np.clip(-np.nan_to_num(SHAVED_AT[..., 1] - SHAVED_HEAD.y) / 0.03, 0, 1)
+        take = np.clip(0.5 - person['shave']['whole'] * across / 0.008, 0, 1) * ahead * (head & (share < 1))
+        mirror = SHAVED_AT.copy()
+        mirror[..., 0] = 2 * SHAVED_HEAD.x - mirror[..., 0]
+        corners = np.array(SHAVED, dtype=np.float32)
+        # (the head itself without its patch, which takes its colors from it last)
+        corners = corners[corners[:, :, 4].max(axis=1) < 0.5]
+        mirrored = read_at(mirror, take > 0, np.concatenate([rgb, fade[..., None]], axis=-1), (corners[..., :2], corners[..., 5:]))
+        strip = rgb * (1 - take[..., None]) + mirrored[..., :3] * take[..., None]
+        # the hairline too, as the fringe's skin on the map reaches back farther on that half
+        fade = fade * (1 - take) + mirrored[..., 3] * take
+        light = strip.mean(axis=-1)
+        strand = light - blur(light, r)
+        strand = np.clip(strand / max(float(strand[grown].std()), 1e-3), -1, 1)
+        # the strip all hair behind its hairline, which its strands break up
+        hairline = np.clip((fade - 0.15) / 0.5 + 0.3 * strand, 0, 1)
+        on = ((1 - share) * hairline * head)[..., None]
+        # the skin under the hair: the head's own skin carried in from around it, with the
+        # shaven head's pores
+        shaven, crop = (pixels(head_map(avatar, 'color', img))[..., :3].mean(axis=-1) for avatar in (SKULL, CROP))
+        pores = np.clip(shaven / np.maximum(blur(shaven, r), 1e-3), 0.85, 1.15)[..., None]
+        # (the hair as the avatar painted it, and as the grey dye left it)
+        covered = np.clip(blur(((hair_mask(before, temples=True, nape=True) | hair_mask(rgb, temples=True, nape=True)) & head).astype(np.float32), r) * 2.5 - 0.5, 0, 1)
+        covered = np.maximum(covered, blur((scalp_region(u, v) & head).astype(np.float32), r))
+        # on the half the fringe covered, as far as on the other half (its map's skin under the
+        # fringe is lit otherwise)
+        bad = head & (across * person['shave']['whole'] < 0)
+        covered = np.maximum(covered, read_at(mirror, bad, covered[..., None], (corners[..., :2], corners[..., 5:]))[..., 0])[..., None]
+        known = (blur(covered[..., 0], 2 * r) < 0.02) & head & ~atlas
+        # (by where the pixels lie on the head, so the parts of the map meet without a seam: each
+        # the mean of the known skin nearest to it, by the square of the distance)
+        smooth_rgb = blur_rgb(rgb, r)
+        ks, kt = np.nonzero(known)
+        ks, kt = ks[::7], kt[::7]
+        skin_at = KDTree(len(ks))
+        for i, (a, b) in enumerate(zip(ks, kt)):
+            skin_at.insert(SHAVED_AT[a, b], i)
+        skin_at.balance()
+        colors = smooth_rgb[ks, kt]
+        scalp = rgb.copy()
+        rows, cols = np.nonzero(head & (covered[..., 0] > 0))
+        for a, b in zip(rows, cols):
+            found = skin_at.find_n(SHAVED_AT[a, b], 12)
+            weight = np.array([1 / (d * d + 1e-6) for _, _, d in found])
+            scalp[a, b] = (colors[[i for _, i, _ in found]] * weight[:, None]).sum(axis=0) / weight.sum()
+        scalp = blur_rgb(scalp, r) * pores
+        bare = rgb * (1 - covered) + scalp * covered
         cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
-        skin = np.median(rgb[cheek], axis=0)
-        scalp = skin * 0.6 + 0.4 * skin.mean()
-        rng = np.random.default_rng(7)
-        hairs = (rng.random(rgb.shape[:2]) < how[2])[..., None]
-        salt = rng.random(rgb.shape[:2])[..., None]
-        stubble = np.array(how[1], dtype=np.float32) * (1 - salt) + 0.6 * salt
-        bare = scalp * (0.9 + 0.1 * rng.random(rgb.shape[:2]))[..., None]
-        # the stubble's shadow over the side, the hairs on it
-        shorn = bare * (1 - 0.2 * grows) + stubble.mean() * 0.2 * grows
-        shorn = np.where(hairs, shorn * (1 - 0.75 * grows) + stubble * 0.75 * grows, shorn)
-        rgb[...] = rgb * (1 - side) + shorn * side
+        theirs = np.median(crop[cheek])
+        dark = np.percentile(crop[scalp_region(u, v)], 3)
+        grows = np.clip((theirs - blur(crop, r)) / max(theirs - dark, 1e-3), 0, 1)
+        lighter = crop - blur(crop, r)
+        lighter = np.clip(0.5 + lighter / max(float(lighter[scalp_region(u, v)].std()), 1e-3) * 0.3, 0, 1)
+        # the stubble's reach: about the hair the avatar had, eased out over a few centimeters
+        # so the cropped head's brows and beard stay off this face
+        reach = np.clip(blur(covered[..., 0], 4 * r) * 2, 0, 1)
+        density, salt = np.moveaxis(read_at(SHAVED_AT, head & (reach > 0.01), np.stack([grows, lighter], axis=-1), CROPPED), -1, 0)
+        # how thick it grows, eased over its hairline (the cropped head's own, and thinning out
+        # over 1.5 cm towards the skin of the face, ears and neck); the nape's hairline above the
+        # ears' lobes, and none in front of the ears below their tops, where a man's sideburns grow
+        at = np.nan_to_num(SHAVED_AT, nan=-9.0) - np.array(SHAVED_HEAD, dtype=np.float32)
+        nape = np.clip((at[..., 2] - 0.005) / 0.03, 0, 1)
+        burns = 1 - (1 - np.clip((at[..., 1] + 0.04) / 0.02, 0, 1)) * (1 - np.clip((at[..., 2] - 0.06) / 0.02, 0, 1))
+        thins = np.clip(blur(rim, r) / 0.6, 0, 1)
+        density = np.clip(blur(density, 2 * r) / 0.8, 0, 1) * (0.75 + 0.5 * salt) * how[2] * nape * burns * reach * thins
+        density = density[..., None]
+        salt = salt[..., None]
+        stubble = np.array(how[1], dtype=np.float32) * (1 - salt) + np.array([0.5, 0.49, 0.48], dtype=np.float32) * salt
+        shorn = bare * (1 - density) + stubble * density
+        rgb[head] = (shorn * (1 - on) + strip * on)[head]
+        # the patch where the fringe was (see shave): the other half of the head as laid above, mirrored
+        patch = head & (patched > 0.5)
+        rgb[patch] = read_at(mirror, patch, rgb.copy(), (corners[..., :2], corners[..., 5:]))[patch]
+        # and the front of that half above the brows, whose skin the fringe's shadow lights
+        # otherwise, eased in over 2 cm above the brows, and beside the eyes down to the ears' tops
+        brow = 0.105 - 0.05 * np.clip((np.abs(across) - 0.04) / 0.02, 0, 1)
+        above = np.clip((np.nan_to_num(SHAVED_AT[..., 2], nan=-9.0) - SHAVED_HEAD.z - brow) / 0.02, 0, 1)
+        front_half = (np.clip(0.5 - person['shave']['whole'] * across / 0.008, 0, 1) * ahead * above * (head & ~patch))[..., None]
+        rgb[...] = rgb * (1 - front_half) + read_at(mirror, front_half[..., 0] > 0, rgb.copy(), (corners[..., :2], corners[..., 5:])) * front_half
+        # the head's parts carried a few pixels out over their edges on the map, which the GPU
+        # reads into them when it filters
+        inside = head.astype(np.float32)
+        weight = blur(inside, 3)
+        edge = ~head & (weight > 0.01) & ~(atlas & ~((u > 0.5) & (v < 0.3)))
+        for c in range(3):
+            rgb[..., c][edge] = (blur(rgb[..., c] * inside, 3) / np.maximum(weight, 1e-6))[edge]
+        # where the hair's strands leave the relief (see the normal map)
+        SHAVED_SHARE = (1 - on[..., 0]) * covered[..., 0]
         # the map's black between its parts filled from their edges a few pixels out, so the
-        # hairline the hair no longer hides draws no black seam
+        # bared hairline draws no black seam
         empty = rgb.max(axis=-1) < 0.02
         r = max(2, rgb.shape[1] // 256)
         weight = blur((~empty).astype(np.float32), r)
@@ -546,40 +1090,139 @@ def dye(img, how, head, before):
     img.update()
 
 
-def shaved(size, hair):
-    """How far each pixel of a head's map of `size` (rows, columns) lies on a shaved side and how far stubble grows there (see shave): SHAVED's triangles drawn into it (where the map lays two parts of the head over each other, the lesser share: the forehead's skin before the back's stubble), a clipper's sharp edge at the strip, only where the avatar's `hair` (a mask of the map) grew, its gaps closed; two arrays."""
+def shaved(size):
+    """How far each pixel of a head's map of `size` (rows, columns) lies on a shaved side, how far behind the hairline over the brow, whether on the patch where the fringe was, and where it lies (see shave): SHAVED's triangles drawn into it (where the map lays two parts of the head over each other, the one of the lesser share: the forehead's skin before the back's stubble); an array of shares (the strip's edge sharpened), one of the hairline's fade, one of the patch and one of places (NaN where no triangle lies)."""
     h, w = size
-    share = np.full((2, h, w), np.inf, dtype=np.float32)
+    share = np.full((h, w), np.inf, dtype=np.float32)
+    where = np.full((h, w, 5), np.nan, dtype=np.float32)
     for tri in SHAVED:
         t = np.array(tri, dtype=np.float32)
-        x, y = t[:, 0] * w - 0.5, t[:, 1] * h - 0.5
-        x0, x1 = max(0, int(np.floor(x.min()))), min(w - 1, int(np.ceil(x.max())))
-        y0, y1 = max(0, int(np.floor(y.min()))), min(h - 1, int(np.ceil(y.max())))
-        area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
-        if x1 < x0 or y1 < y0 or abs(area) < 1e-9:
+        covered = raster(tri, h, w)
+        if covered is None:
             continue
-        gy, gx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
-        a = ((x[1] - gx) * (y[2] - gy) - (x[2] - gx) * (y[1] - gy)) / area
-        b = ((x[2] - gx) * (y[0] - gy) - (x[0] - gx) * (y[2] - gy)) / area
+        gy, gx, a, b = covered
         c = 1 - a - b
-        inside = (a > -1e-3) & (b > -1e-3) & (c > -1e-3)
-        for k in (0, 1):
-            at = share[k, gy[inside], gx[inside]]
-            share[k, gy[inside], gx[inside]] = np.minimum(at, (a * t[0, 2 + k] + b * t[1, 2 + k] + c * t[2, 2 + k])[inside])
-    share[np.isinf(share)] = 0
-    r = max(2, w // 128)
-    grown = np.clip(blur(hair.astype(np.float32), r) * 3 - 0.6, 0, 1)
-    return [blur(np.clip((s - 0.15) / 0.35, 0, 1) * grown, 1) for s in share]
+        theirs = a * t[0, 2] + b * t[1, 2] + c * t[2, 2]
+        less = theirs < share[gy, gx]
+        share[gy[less], gx[less]] = theirs[less]
+        where[gy[less], gx[less]] = (a[:, None] * t[0, 3:] + b[:, None] * t[1, 3:] + c[:, None] * t[2, 3:])[less]
+    share[np.isinf(share)] = 1
+    return blur(np.clip((share - 0.15) / 0.35, 0, 1), 1), np.nan_to_num(where[..., 0]), np.nan_to_num(where[..., 1]), where[..., 2:]
 
 
-# the shaved sides' share of each pixel of the head's color map (see shaved), for its normal map
-SHAVED_SHARE = None
+def read_at(where, mask, theirs, head):
+    """A head's map `theirs` (rows, columns, channels) read at the point of its surface nearest to each place of `where` (a head's map's places, see shaved) within `mask`, the head as its triangles' corners' (u, v) and places (`head`, see CROPPED): what that head shows where this one lies; zero elsewhere."""
+    uvs, points = head
+    # the head's triangles sampled every few millimeters, each sample with its (u, v)
+    n = 6
+    weights = np.array([(i / n, j / n) for i in range(n + 1) for j in range(n + 1 - i)], dtype=np.float32)
+    w3 = np.stack([1 - weights.sum(axis=1), weights[:, 0], weights[:, 1]], axis=1)
+    at = np.einsum('sk,tkd->tsd', w3, points).reshape(-1, 3)
+    uv = np.einsum('sk,tkd->tsd', w3, uvs).reshape(-1, 2)
+    tree = KDTree(len(at))
+    for i, p in enumerate(at):
+        tree.insert(p, i)
+    tree.balance()
+    rows, cols = np.nonzero(mask & ~np.isnan(where[..., 0]))
+    q = where[rows, cols]
+    tri = np.array([tree.find(p)[1] for p in q]) // len(weights)
+    # the point laid into its triangle's plane, its (u, v) by its barycentric weights there
+    a, b, c = points[tri, 0], points[tri, 1], points[tri, 2]
+    ab, ac, aq = b - a, c - a, q - a
+    d00, d01, d11 = (ab * ab).sum(1), (ab * ac).sum(1), (ac * ac).sum(1)
+    d20, d21 = (aq * ab).sum(1), (aq * ac).sum(1)
+    den = np.maximum(d00 * d11 - d01 * d01, 1e-12)
+    s = np.clip((d11 * d20 - d01 * d21) / den, 0, 1)
+    t = np.clip((d00 * d21 - d01 * d20) / den, 0, 1 - s)
+    uv = uvs[tri, 0] * (1 - s - t)[:, None] + uvs[tri, 1] * s[:, None] + uvs[tri, 2] * t[:, None]
+    h, w = theirs.shape[:2]
+    # read bilinearly
+    x, y = np.clip(uv[:, 0] * w - 0.5, 0, w - 1.001), np.clip(uv[:, 1] * h - 0.5, 0, h - 1.001)
+    x0, y0 = x.astype(int), y.astype(int)
+    fx, fy = (x - x0)[:, None], (y - y0)[:, None]
+    read = (theirs[y0, x0] * (1 - fx) + theirs[y0, x0 + 1] * fx) * (1 - fy) + (theirs[y0 + 1, x0] * (1 - fx) + theirs[y0 + 1, x0 + 1] * fx) * fy
+    out = np.zeros(mask.shape + theirs.shape[2:], dtype=np.float32)
+    out[rows, cols] = read
+    return out
+
+
+# the shaved sides' share of each pixel of the head's color map and where it lies (see shaved), for
+# its normal map
+SHAVED_SHARE = SHAVED_AT = None
 
 
 def texture_of(avatar, end, kind):
     """A texture of another avatar's (the old face), by its material's ending and its kind."""
     folder = avatar_folder(avatar)
     return next(p for p in sorted(glob.glob(os.path.join(folder, '**', '*.tga'), recursive=True)) if f'{end}_{kind}' in os.path.basename(p).lower())
+
+
+def head_map(avatar, kind, like):
+    """Another avatar's head map of a kind (`color`, `normal`) at the size of the image `like`."""
+    other = image(texture_of(avatar, '_head', kind), max(like.size), kind == 'color')
+    if tuple(other.size) != tuple(like.size):
+        other.scale(*like.size)
+    return other
+
+
+if person.get('shave'):
+    shave(person['shave'])
+if any(how[0] == 'tooth' for how in person.get('dyes', {}).get('_head', [])):
+    gold_tooth()
+
+
+def comb_normals():
+    """The hair cards' normals turned outwards from the middle of the head: an avatar's cards are turned every way, and one whose normal looks into the head is lit from inside and shows as a dark band across the hair; hair lit as one mass reads as hair."""
+    cards = {i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_opacity')}
+    if not cards:
+        return
+    mesh = body.data
+    to_world = body.matrix_world
+    to_local = to_world.to_3x3().inverted()
+    left_eye, right_eye, _, _ = face_marks()
+    middle = (left_eye + right_eye) / 2 + Vector((0, 0.09, 0.03))
+    # each card's front turned outwards too: a renderer turns the normal of a face seen from
+    # behind round, and would light it from inside again
+    keep = [tuple(n.vector) for n in mesh.corner_normals]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    middle_local = to_world.inverted() @ middle
+    inward = [f for f in bm.faces if f.material_index in cards and f.normal.dot(f.calc_center_median() - middle_local) < 0]
+    bmesh.ops.reverse_faces(bm, faces=inward, flip_multires=False)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    # the other faces keep their own normals (the reversed ones are set below anyway)
+    normals = [tuple(n.vector) for n in mesh.corner_normals]
+    if len(normals) == len(keep):
+        for f in mesh.polygons:
+            if f.material_index not in cards:
+                for li in f.loop_indices:
+                    normals[li] = keep[li]
+    for f in mesh.polygons:
+        if f.material_index in cards:
+            for li in f.loop_indices:
+                out = (to_world @ mesh.vertices[mesh.loops[li].vertex_index].co - middle).normalized()
+                normals[li] = tuple((to_local @ out).normalized())
+    mesh.normals_split_custom_set(normals)
+
+
+comb_normals()
+
+
+def bleed(img):
+    """Carries a cut-out map's colors a few pixels out under its transparent texels, so the GPU's filtering at a card's edge mixes in the hair's color and never the black around it."""
+    px = pixels(img)
+    solid = (px[..., 3] > 0.5).astype(np.float32)
+    rgb = px[..., :3]
+    for r in (2, 4, 8):
+        weight = blur(solid, r)
+        empty = (solid < 0.5) & (weight > 0.01)
+        for c in range(3):
+            rgb[..., c][empty] = (blur(rgb[..., c] * solid, r) / np.maximum(weight, 1e-6))[empty]
+        solid = np.maximum(solid, (weight > 0.01).astype(np.float32))
+    img.pixels.foreach_set(px.reshape(-1))
+    img.update()
 
 
 for slot in body.material_slots:
@@ -590,7 +1233,7 @@ for slot in body.material_slots:
     plain.use_nodes = True
     nodes, links = plain.node_tree.nodes, plain.node_tree.links
     bsdf = nodes['Principled BSDF']
-    bsdf.inputs['Roughness'].default_value = ROUGHNESS[end]
+    bsdf.inputs['Roughness'].default_value = person.get('rough', {}).get(end, ROUGHNESS[end])
     color_path = texture(stem, 'color')
     cut = end == '_opacity'
     if color_path:
@@ -598,6 +1241,8 @@ for slot in body.material_slots:
         before = pixels(img)[..., :3].copy()
         for how in person.get('dyes', {}).get(end, []):
             dye(img, how, end == '_head', before)
+        if cut:
+            bleed(img)
         save(img, f'{WHO}{end}', 'PNG' if cut else 'JPEG')
         tex = nodes.new('ShaderNodeTexImage')
         tex.image = img
@@ -612,12 +1257,27 @@ for slot in body.material_slots:
     if normal_path and not cut:
         img = image(normal_path, TEXTURE // 2, False)
         if end == '_head' and SHAVED_SHARE is not None:
-            # the shaved sides smooth, without the hair's strands in their relief
+            # the shaved sides in the cropped head's relief (CROP, read where this head lies on it,
+            # see read_at) eased most of the way to flat, without the hair's strands
             px = pixels(img)
             rows = np.linspace(0, SHAVED_SHARE.shape[0] - 1, px.shape[0]).astype(int)
             cols = np.linspace(0, SHAVED_SHARE.shape[1] - 1, px.shape[1]).astype(int)
             side = SHAVED_SHARE[np.ix_(rows, cols)][..., None]
-            px[..., :3] = px[..., :3] * (1 - side) + np.array([0.5, 0.5, 1.0], dtype=np.float32) * side
+            relief = read_at(SHAVED_AT[np.ix_(rows, cols)], side[..., 0] > 0, pixels(head_map(CROP, 'normal', img))[..., :3], CROPPED)
+            relief = relief * 0.3 + np.array([0.35, 0.35, 0.7], dtype=np.float32)
+            px[..., :3] = px[..., :3] * (1 - side) + relief * side
+            # the fringe's part of the map, which the patch takes (see shave), flat: its relief
+            # belongs to the fringe's shape
+            v_, u_ = (np.mgrid[0:px.shape[0], 0:px.shape[1]] + 0.5) / np.array(px.shape[:2])[:, None, None]
+            px[(u_ > 0.5) & (v_ < 0.3), :3] = (0.5, 0.5, 1.0)
+            img.pixels.foreach_set(px.reshape(-1))
+            img.update()
+        stamps = [how for how in person.get('dyes', {}).get(end, []) if how[0] == 'stamp']
+        if stamps:
+            # what is painted out of the colors is painted out of the relief too
+            px = pixels(img)
+            for how in stamps:
+                stamp(px[..., :3], how[1], how[2])
             img.pixels.foreach_set(px.reshape(-1))
             img.update()
         save(img, f'{WHO}{end}_normal', 'JPEG')
@@ -628,6 +1288,309 @@ for slot in body.material_slots:
         links.new(tex.outputs['Color'], bump.inputs['Color'])
         links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
     slot.material = plain
+
+def hit(tree, origin, direction):
+    """Where a ray from `origin` along `direction` first meets the body (place and normal), or None."""
+    at, normal, _, _ = tree.ray_cast(origin, direction.normalized(), 2.0)
+    return (at, normal) if at is not None else None
+
+
+def dressed(spec):
+    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `strand`, a few strands of greasy hair of its color combed over a bald head from its left side; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    tree, near, verts = dress.body_tree(body)
+    left_eye, right_eye, mouth, _ = face_marks()
+    head = bone_at('Head')
+    eye_z = (left_eye.z + right_eye.z) / 2
+    face_x = (left_eye.x + right_eye.x) / 2
+    crown = max((p for p, g in zip(verts, body.data.vertices) if any(body.vertex_groups[x.group].name == 'Bip01 Head' and x.weight > 0.5 for x in g.groups)), key=lambda p: p.z)
+    made, bust_only = [], []
+    head_only = lambda points: [{'Bip01 Head': 1.0}] * len(points)
+    if spec.get('strand'):
+        # a few long, thin strands of greasy hair (the color `strand` gives, the fringe's) combed
+        # from a parting low over the left ear across the top of the head and down its right side,
+        # each its own card of a few hairs, 1 to 2 mm wide, stuck together in clumps, tapering to a point at both ends, lying 1.5 mm over the scalp, wandering a
+        # little, ending at its own length, the bare scalp showing between them; each strand a
+        # cut through the skull from the left side over the top, sampled by rays towards the
+        # head's middle
+        mat = dress.material(f'{WHO}_strand', dress.strands(16, 256, 61, spec['strand'], grease=1.0, sparse=0.2, contrast=0.3), roughness=0.3, cut=True, save=save)
+        middle = Vector((face_x, 0.0, eye_z + 0.01))
+        rng = np.random.default_rng(61)
+        cols = 30
+        # in four clumps of two to four strands, as greasy hair combed over sticks together
+        bundles = [(crown.y - 0.08 + 0.055 * b / 3 + rng.uniform(-0.006, 0.006), int(rng.integers(2, 5))) for b in range(4)]
+        for k, (y_bundle, count) in enumerate((yb, n) for yb, n in bundles for _ in range(n)):
+            y0 = y_bundle + rng.uniform(-0.004, 0.004)
+            start, end = rng.uniform(-14, -2), rng.uniform(95, 150)
+            width = rng.uniform(0.001, 0.0022)
+            wander, phase = rng.uniform(0.002, 0.006), rng.uniform(0, 6.3)
+            line = []
+            for c in range(cols):
+                t = c / (cols - 1)
+                a = math.radians(start + (end - start) * t)
+                ray = Vector((math.cos(a), 0, math.sin(a)))
+                y = y0 + wander * math.sin(phase + 5 * t) + 0.012 * t
+                found = hit(tree, Vector((middle.x, y, middle.z)) + ray * 0.3, -ray)
+                if found and found[0].z > eye_z + 0.02:
+                    line.append((found[0] + found[1] * 0.0015, found[1], t))
+            if len(line) < 8:
+                continue
+            rows_ = []
+            for side in (-1, 1):
+                for i, (p, n, t) in enumerate(line):
+                    along = (line[min(len(line) - 1, i + 1)][0] - line[max(0, i - 1)][0]).normalized()
+                    # widest a third of the way along, a point at each end
+                    taper = math.sin(math.pi * (0.5 * t / 0.35 if t < 0.35 else 0.5 + 0.5 * (t - 0.35) / 0.65))
+                    rows_.append(p + along.cross(n).normalized() * side * width / 2 * max(0.08, taper))
+            faces, uvs = dress.grid_faces(2, len(line))
+            made.append(dress.mesh_object(f'strand{k}', rows_, faces, uvs, mat, head_only(rows_), away=Vector((middle.x, crown.y, middle.z))))
+    if spec.get('cigar'):
+        # in the left corner of the mouth, pointing forward, out and down, 14 cm long
+        corner = Vector((face_x + 0.022, mouth.y - 0.06, mouth.z + 0.004))
+        found = hit(tree, corner, Vector((0, 1, 0)))
+        start = (found[0] if found else Vector((corner.x, mouth.y - 0.01, corner.z))) + Vector((0, 0.012, 0))
+        axis = Vector((0.35, -0.9, -0.22)).normalized()
+        color, height = dress.tobacco(128, 512, 62)
+        mat = dress.material(f'{WHO}_cigar', color, height, strength=3, roughness=0.7, save=save)
+        v, f, uv = dress.tube(start, axis, 0.14, 0.0095, sides=14, rings=12, taper=0.08)
+        made.append(dress.mesh_object('cigar', v, f, uv, mat, head_only(v)))
+        bust_only.append(mat.name)
+    if spec.get('goggles'):
+        # pushed up off the eyes: the strap a thin elastic band lying on the head, round the
+        # forehead at the hairline and down behind over the widest of the skull, pressing the
+        # hair to it (the cards poke out over it); smoothed so it runs in one even curve
+        strap = []
+        for i in range(48):
+            a = 2 * math.pi * i / 48
+            z = eye_z + 0.068 - 0.07 * (1 - math.cos(a)) / 2
+            centre = Vector((face_x, head.y + 0.005, z))
+            ray = Vector((math.sin(a), -math.cos(a), 0))
+            found = hit(tree, centre + ray * 0.25, -ray)
+            if found:
+                strap.append([found[0], found[1].normalized(), a])
+        for _ in range(3):
+            strap = [[(strap[i - 1][0] + 2 * strap[i][0] + strap[(i + 1) % len(strap)][0]) / 4, ((strap[i - 1][1] + 2 * strap[i][1] + strap[(i + 1) % len(strap)][1]) / 4).normalized(), strap[i][2]] for i in range(len(strap))]
+        ring = [p + n * 0.0025 for p, n, _ in strap]
+        ring.append(ring[0])
+        normals = [n for _, n, _ in strap] + [strap[0][1]]
+        color, height = dress.fabric(64, 512, 63, (0.12, 0.13, 0.1), ribs=60)
+        mat = dress.material(f'{WHO}_strap', color, height, roughness=0.85, save=save)
+        v, f, uv = dress.solid_ribbon(ring, normals, 0.013, 0.0015)
+        made.append(dress.mesh_object('goggle-strap', v, f, uv, mat, head_only(v)))
+        color, height = dress.goggles_map(256, 512, 64)
+        rubber = dress.material(f'{WHO}_goggles', color, height, strength=2, roughness=0.55, metallic=0.3, save=save)
+        glass = dress.material(f'{WHO}_lens', color, height, strength=1, roughness=0.08, save=save)
+        # the two cups on the strap either side of the forehead's middle, tipped up against the
+        # head so their glass looks up at the ceiling, joined by a bridge of steel
+        centres = []
+        for side in (1, -1):
+            p, n, _ = min(strap, key=lambda s_: abs(((s_[2] - side * 0.34) + math.pi) % (2 * math.pi) - math.pi))
+            normal = (n + Vector((0, 0, 1.6))).normalized()
+            base = p + n * 0.004
+            v, f, uv = dress.tube(base, normal, 0.016, 0.02, sides=18, rings=2, cap=False, taper=-0.1)
+            made.append(dress.mesh_object(f'goggle-cup{side}', v, f, [(u * 0.5, w) for u, w in uv], rubber, head_only(v)))
+            v, f, uv = dress.disc(base + normal * 0.015, normal, 0.0215, 0.001)
+            made.append(dress.mesh_object(f'goggle-glass{side}', v, f, [(0.5 + 0.5 * u, w) for u, w in uv], glass, head_only(v)))
+            centres.append(base + normal * 0.008)
+        if len(centres) == 2:
+            v, f, uv = dress.tube(centres[0], centres[1] - centres[0], (centres[1] - centres[0]).length, 0.003, sides=8, rings=2)
+            made.append(dress.mesh_object('goggle-bridge', v, f, [(0.34 + 0.15 * u, w) for u, w in uv], rubber, head_only(v)))
+    if spec.get('coif'):
+        made.append(coif(tree, spec['coif'], face_x, eye_z, head_only))
+    if spec.get('pin'):
+        # on the left lapel, a hand's breadth below the collarbone
+        spine2 = bone_at('Spine2')
+        found = hit(tree, Vector((spine2.x + 0.085, spine2.y - 0.4, bone_at('Neck').z - 0.085)), Vector((0, 1, 0)))
+        if found:
+            if spec['pin'] == 'ministry':
+                color, height = dress.emblem(256, 256, 65, (0.8, 0.6, 0.22), (0.06, 0.08, 0.22))
+            else:
+                color, height = dress.wave_pin(256, 256, 66)
+            mat = dress.material(f'{WHO}_pin', color, height, strength=3, roughness=0.35, metallic=0.0, save=save)
+            v, f, uv = dress.disc(found[0] + found[1] * 0.001, found[1], 0.014, 0.003)
+            made.append(dress.mesh_object('pin', v, f, uv, mat, dress.weights_near(near, body, v, ['Bip01 Spine2', 'Bip01 Spine1'])))
+    if spec.get('apron'):
+        made.extend(apron(tree, near))
+    for obj in made:
+        obj.data.update()
+    dress.join(body, made)
+    return bust_only
+
+
+def coif(tree, color, face_x, eye_z, head_only):
+    """The President's hair, dyed gold and lacquered into one swept piece: a shell over his scalp from the hairline at the brow (raised into a swept front), above the ears and down to the nape, a smooth envelope over the head and the avatar's own hair on it, thickest on top and thinning to nothing at its hairline, parted on his left (a groove where the shell's ring begins and ends) and combed back from the brow, its strands running from the front to the back of the head and ending raggedly at the nape, smooth and glossy; skinned to the head."""
+    centre = Vector((face_x, bone_at('Head').y + 0.01, eye_z + 0.03))
+    parting = math.radians(60)
+    cols, rows = 73, 14
+
+    def limit(phi):
+        """How low the hair reaches at an angle round the head (0 the brow, +90 degrees his left): the brow's hairline, over the ears, the nape."""
+        front = (1 + math.cos(phi)) / 2
+        z = eye_z - 0.087 + 0.13 * front ** 2.5
+        # above the ears, which stay bare
+        return max(z, eye_z + 0.02) if abs(math.cos(phi)) < 0.35 else z
+
+    def ray_at(phi, theta):
+        return Vector((math.sin(phi) * math.sin(theta), -math.cos(phi) * math.sin(theta), math.cos(theta)))
+
+    # how far down each column reaches, down from the top until the hairline, eased round the head
+    phis = [parting - 2 * math.pi * c / (cols - 1) for c in range(cols)]
+    reach = []
+    for phi in phis:
+        theta = 0.0
+        for k in range(1, 121):
+            found = hit(tree, centre + ray_at(phi, math.radians(k)) * 0.3, -ray_at(phi, math.radians(k)))
+            if not found or found[0].z < limit(phi):
+                break
+            theta = math.radians(k)
+        reach.append(theta)
+    reach = [sum(reach[(c + d) % (cols - 1)] for d in range(-3, 4)) / 7 for c in range(cols)]
+    # the head (and the avatar's own hair on it) as far from the middle as it lies, then the
+    # smallest smooth shell over all of it: a lacquered coiffure hides every lump beneath it
+    raw = [[None] * rows for _ in range(cols)]
+    for c, phi in enumerate(phis):
+        for r in range(rows):
+            found = hit(tree, centre + ray_at(phi, reach[c] * r / (rows - 1)) * 0.3, -ray_at(phi, reach[c] * r / (rows - 1)))
+            raw[c][r] = (found[0] - centre).length if found else None
+    shell = [[x if x is not None else 0.0 for x in col] for col in raw]
+    for _ in range(12):
+        shell = [[max(shell[c][r], (shell[(c - 1) % (cols - 1)][r] + shell[(c + 1) % (cols - 1)][r] + shell[c][max(0, r - 1)] + shell[c][min(rows - 1, r + 1)]) / 4) for r in range(rows)] for c in range(cols)]
+    grid, ok = [], []
+    for c, phi in enumerate(phis):
+        for r in range(rows):
+            t = r / (rows - 1)
+            # thickest on top, nothing at the hairline; the front swept up off the brow; a groove
+            # at the parting
+            thick = 0.002 + 0.005 * (1 - t * t)
+            thick += 0.008 * math.exp(-((t - 0.72) / 0.18) ** 2) * max(0.0, math.cos(phi)) ** 2
+            thick *= min(1.0, (1 - t) / 0.12 + 0.15)
+            gap = min(c, cols - 1 - c) / (cols - 1) * 2 * math.pi
+            thick -= 0.004 * math.exp(-(gap / math.radians(5)) ** 2) * (t < 0.85)
+            # at the hairline back down onto the scalp itself
+            base = shell[c][r] if t < 0.9 or raw[c][r] is None else raw[c][r] + (shell[c][r] - raw[c][r]) * (1 - t) / 0.1
+            grid.append(centre + ray_at(phi, reach[c] * t) * (base + max(0.0008, thick)))
+            ok.append(raw[c][r] is not None)
+    faces, _ = dress.grid_faces(cols, rows, ok)
+    # combed back from the brow: the strands run from the front to the back of the head (u along
+    # it), side by side across it (v the way round over the top, from ear to ear), the picture
+    # repeated every 4 cm across; they end raggedly at the nape
+    def mapped(i):
+        p = grid[i] - centre
+        return (0.08 + 0.92 * min(1.0, max(0.0, (p.y + 0.12) / 0.24)), math.atan2(p.x, p.z + 0.03) * 0.1 / 0.04)
+    uvs = [mapped(i) for f in faces for i in f]
+    mat = dress.material(f'{WHO}_coif', dress.strands(256, 256, 81, color, spread=0.15, grease=0.6, contrast=0.3, edges=False), roughness=0.35, cut=True, save=save)
+    return dress.mesh_object('coif', grid, faces, uvs, mat, head_only(grid), away=centre)
+
+
+def apron(tree, near):
+    """Kesh's apron: a sheet of worn leather 2 cm off the body's front (clear of the vest's buckles and pockets under it) from the chest to above the knees, 24 cm wide at the bib and 40 cm below the waist, lying on the body down to the waist where it is tied and hanging straight down below it (across the legs) in a few soft folds, its sides falling back towards the body, 3.5 mm thick and thinner at its sides, with its neck strap and its waist ties of the same leather; skinned to the trunk's bones."""
+    pelvis, spine2, neck = bone_at('Pelvis'), bone_at('Spine2'), bone_at('Neck')
+    knee = bone_at('L Calf')
+    top, waist, bottom = spine2.z + 0.1, pelvis.z + 0.1, knee.z + 0.14
+    rows, cols = 30, 25
+    grid, ok, skin = [], [], []
+    column_front = [None] * cols
+    for r in range(rows):
+        z = top - (top - bottom) * r / (rows - 1)
+        half = 0.12 + (0.2 - 0.12) * min(1.0, max(0.0, (top - z) / (top - waist)))
+        row = []
+        for c in range(cols):
+            x = pelvis.x + half * (c / (cols - 1) * 2 - 1)
+            found = hit(tree, Vector((x, pelvis.y - 0.5, z)), Vector((0, 1, 0)))
+            y = found[0].y if found else None
+            skin.append(y)
+            # tied at the waist it lies on the body above it; below, it hangs, falling back
+            # towards the legs by no more than 3 mm a row
+            if column_front[c] is not None and (z < waist or y is None):
+                y = column_front[c] if y is None else min(y, column_front[c] + 0.003)
+            row.append(y)
+        # the sheet straight across: each point no farther back than the row's front past a hand's breadth
+        known = [y for y in row if y is not None]
+        if known:
+            lead = min(known)
+            row = [min(y if y is not None else lead + 0.03, lead + (0.03 if z > waist else 0.015)) for y in row]
+        for c in range(cols):
+            column_front[c] = row[c]
+            x = pelvis.x + half * (c / (cols - 1) * 2 - 1)
+            grid.append(Vector((x, row[c] - 0.02, z)))
+            ok.append(row[c] is not None)
+    # smoothed along each row and down each column, so the leather falls in a soft curve
+    for _ in range(3):
+        for i in range(len(grid)):
+            r, c = divmod(i, cols)
+            if 0 < c < cols - 1:
+                grid[i].y = min(grid[i].y, (grid[i - 1].y + grid[i + 1].y) / 2 + 0.002)
+    # the leather's drape: its sides falling back towards the body (never into it), and below the
+    # waist a few soft folds hanging down it
+    for i, p in enumerate(grid):
+        r, c = divmod(i, cols)
+        edge = abs(c / (cols - 1) * 2 - 1)
+        below = min(1.0, max(0.0, (waist - p.z) / 0.15))
+        p.y += 0.03 * edge ** 3 + 0.005 * math.sin(2 * math.pi * (p.x - pelvis.x) / 0.11 + 1.3) * below
+    # smoothed down each column, so no step stands where it leaves the body at the waist; never
+    # into the body
+    for _ in range(4):
+        ys = [p.y for p in grid]
+        for i, p in enumerate(grid):
+            r, c = divmod(i, cols)
+            if 0 < r < rows - 1:
+                p.y = (ys[i - cols] + 2 * ys[i] + ys[i + cols]) / 4
+    for i, p in enumerate(grid):
+        if skin[i] is not None:
+            p.y = min(p.y, skin[i] - 0.015)
+    faces, uvs = dress.grid_faces(rows, cols, ok)
+    uvs = [(u, 1 - v) for u, v in uvs]
+    # a slab of leather 3.5 mm thick in the middle, thinning to 1.5 mm at its sides
+    behind = [Vector((0, 0.0035 * (1 - 0.6 * abs(i % cols / (cols - 1) * 2 - 1) ** 2), 0)) for i in range(len(grid))]
+    verts, faces, uvs = dress.thicken(grid, faces, uvs, behind)
+    color, height = dress.leather(512, 384, 71)
+    leather = dress.material(f'{WHO}_apron', color, height, strength=3, roughness=0.55, save=save)
+    trunk = ['Bip01 Pelvis', 'Bip01 Spine', 'Bip01 Spine1', 'Bip01 Spine2']
+    # below the waist the leather goes a little with the thigh behind it, so a step never pushes
+    # a knee through it
+    weights = dress.weights_near(near, body, verts, trunk)
+    for w, p in zip(weights, verts):
+        below = min(1.0, max(0.0, (waist - p.z) / 0.2))
+        side = min(1.0, abs(p.x - pelvis.x) / 0.08)
+        if below * side > 0:
+            share = 0.45 * below * side
+            for k in w:
+                w[k] *= 1 - share
+            thigh = f"Bip01 {'L' if p.x > pelvis.x else 'R'} Thigh"
+            w[thigh] = w.get(thigh, 0) + share
+    sheet = dress.mesh_object('apron', verts, faces, uvs, leather, weights)
+    made = [sheet]
+    strap_color, strap_height = dress.leather(64, 512, 72, stitch=False)
+    strap = dress.material(f'{WHO}_apronstrap', strap_color, strap_height, strength=3, roughness=0.55, save=save)
+    # the neck strap: from the bib's top corners up and round the back of the neck
+    path = [grid[0] + Vector((0.01, 0, 0))]
+    for i in range(13):
+        a = math.pi + math.pi * i / 12
+        ray = Vector((math.cos(a), -math.sin(a), 0))
+        z = neck.z - 0.02 + 0.02 * math.sin(math.pi * i / 12)
+        found = hit(tree, Vector((neck.x, neck.y, z)) + ray * 0.3, -ray)
+        if found:
+            path.append(found[0] + ray * 0.006)
+    path.append(grid[cols - 1] + Vector((-0.01, 0, 0)))
+    normals = [((p - Vector((neck.x, neck.y, p.z))).normalized() if (p - Vector((neck.x, neck.y, p.z))).length > 1e-4 else Vector((0, -1, 0))) for p in path]
+    v, f, uv = dress.solid_ribbon(path, normals, 0.02, 0.003)
+    made.append(dress.mesh_object('apron-neck', v, f, uv, strap, dress.weights_near(near, body, v, ['Bip01 Neck', 'Bip01 Spine2'])))
+    # the waist ties: from under the sheet's sides (a little behind them, where the leather has
+    # fallen back to the body) round the back at the waist
+    tie = []
+    for i in range(17):
+        a = math.pi + 0.3 + (math.pi - 0.6) * i / 16
+        ray = Vector((math.cos(a), -math.sin(a), 0))
+        found = hit(tree, Vector((pelvis.x, pelvis.y, waist)) + ray * 0.4, -ray)
+        # on the waist, never on an arm hanging beside it
+        if found and (found[0] - Vector((pelvis.x, pelvis.y, waist))).length < 0.22:
+            tie.append(found[0] + ray * 0.006)
+    normals = [(p - Vector((pelvis.x, pelvis.y, p.z))).normalized() for p in tie]
+    v, f, uv = dress.solid_ribbon(tie, normals, 0.022, 0.003)
+    made.append(dress.mesh_object('apron-tie', v, f, uv, strap, dress.weights_near(near, body, v, trunk)))
+    return made
+
+
+BUST_ONLY = dressed(person['dress']) if person.get('dress') else []
 
 # the bust, from the rest pose (the arms out from the shoulders, cut away with them)
 os.makedirs(OUT, exist_ok=True)
@@ -656,6 +1619,10 @@ for index, end in enumerate(ends):
         if bustfile.cut(mesh, top - (BUST_NECK if tone == '_head' else BUST_BOTTOM), BUST_HALF_WIDTH, keep):
             parts.append((tone, BUST_TONES[tone], mesh))
 bustfile.write(os.path.join(OUT, f'{WHO}.bin'), parts, BUST_TRIANGLES)
+
+# what only the bust shows leaves the figure
+if BUST_ONLY:
+    leave_out({i for i, m in enumerate(body.data.materials) if m.name in BUST_ONLY})
 
 # pictures for review: standing and talking, from the front, the side and of the face
 os.makedirs(REVIEW, exist_ok=True)

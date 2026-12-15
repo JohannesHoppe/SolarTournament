@@ -461,11 +461,65 @@ export async function loadBust(who: Cast): Promise<void> {
   busts.set(who, await answer.arrayBuffer());
 }
 
-/** The bust of one of the campaign's people as their hologram shows them, built anew (its caller disposes it); null until it is fetched (see loadBust). */
+/** The bust of one of the campaign's people as their hologram shows them, built anew (its caller disposes it); null until it is fetched (see loadBust). Its open edges are cuts (the neck's skin under the collar, the arms', the chest's), never edges of the person (see outline). */
 export const portraitModel = (who: Cast): THREE.BufferGeometry | null => {
   const data = busts.get(who);
-  return data ? fitted(bustParts(data)) : null;
+  if (!data) return null;
+  const model = fitted(bustParts(data));
+  model.userData.cut = true;
+  return model;
 };
+
+/** How sharply two faces must meet for the hologram to draw their edge (degrees). */
+export const CREASE = 24;
+
+/**
+ * The lines a hologram draws over a model: where two of its faces meet at more than CREASE
+ * degrees, and, unless the model is a cut bust (see portraitModel), where a face has no neighbour.
+ * A bust's open edges are where the cut ran, and the eyes' and mouth's openings; drawn, they would
+ * ring the eyes, the neck and the arms' stumps with light.
+ */
+export function outline(model: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (!model.userData.cut) return new THREE.EdgesGeometry(model, CREASE);
+  const position = model.attributes.position;
+  const index = model.index;
+  const count = index ? index.count : position.count;
+  const limit = cos((CREASE * Math.PI) / 180);
+  // corners joined by where they lie, to a ten-thousandth of the unit box
+  const key = (i: number) => `${Math.round(position.getX(i) * 1e4)},${Math.round(position.getY(i) * 1e4)},${Math.round(position.getZ(i) * 1e4)}`;
+  const first = new Map<string, { normal: THREE.Vector3; a: number; b: number } | null>();
+  const lines: number[] = [];
+  const corner = [0, 0, 0];
+  const p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let t = 0; t < count; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      corner[k] = index ? index.getX(t + k) : t + k;
+      p[k].fromBufferAttribute(position, corner[k]);
+    }
+    const normal = new THREE.Vector3().subVectors(p[1], p[0]).cross(new THREE.Vector3().subVectors(p[2], p[0]));
+    if (normal.lengthSq() < 1e-20) continue;
+    normal.normalize();
+    const keys = corner.map(key);
+    for (let k = 0; k < 3; k++) {
+      const a = corner[k];
+      const b = corner[(k + 1) % 3];
+      const ka = keys[k];
+      const kb = keys[(k + 1) % 3];
+      if (ka === kb) continue;
+      const edge = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+      const other = first.get(edge);
+      if (other === undefined) first.set(edge, { normal, a, b });
+      else if (other !== null) {
+        if (other.normal.dot(normal) <= limit) lines.push(position.getX(a), position.getY(a), position.getZ(a), position.getX(b), position.getY(b), position.getZ(b));
+        // an edge three faces share is drawn at most once
+        first.set(edge, null);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+  return geometry;
+}
 /** A person faces the Host and only turns a little to and fro as they talk (rad). */
 export const PORTRAIT_SWING = 0.35;
 
