@@ -58,8 +58,8 @@ import { showShelf } from '../world/shelf';
 import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, RADIATE, Ship, SUN_ABSORB, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
 import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
-import { ownerOf, Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
-import { assignTints, botTint, loadTint, saveTint, shownTint, TINTS, TROPHY_MARKS } from '../ship/tints';
+import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
+import { botTint, loadTint, saveTint, shownTint, TINTS, TROPHY_MARKS } from '../ship/tints';
 import { isLeadHost, Online, pingPeerOf, type OnlineGame } from '../net/online';
 import { Lobby, type Listing } from '../net/lobby';
 import { OpenBeat, pausePush, pushKey, pushStatus, setPushFrom, subscribe as subscribePush, unsubscribe as unsubscribePush } from '../net/push';
@@ -75,7 +75,6 @@ import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../w
 import { Belt, BELT_INNER } from '../world/belt';
 import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
 import { defaultRivals, soloFrom } from './solo';
-import { BOT_RESPAWN_SECONDS } from './sponsors';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -92,7 +91,7 @@ import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { LOCK_DISTANCE, TORPEDO_BREAK, TORPEDO_SIGHT, TORPEDO_ARMING, TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { Probes, unpackItems, NOVA_RADIUS, SEALED_NAME, type ItemKind, type ProbeState } from './items';
+import { Probes, NOVA_RADIUS, SEALED_NAME, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
 import { bendRadius, RacingLine } from './racingline';
@@ -161,6 +160,7 @@ import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 import { RESULTS_SECONDS, Tournament, type TournamentWorld } from './tournament';
+import { Roster, type RosterWorld } from './roster';
 /** The motion streaks follow the share of particles drawn, but keep at least this share of STREAKS: they say where the ship moves. */
 const STREAKS_LEAST = 0.75;
 /** The standings held open with Tab are written anew this often (s, real time). */
@@ -168,8 +168,6 @@ const STANDINGS_REFRESH = 0.25;
 /** The standings' ping turns orange from this delay, and red from twice that (ms): only once it starts to matter. */
 const PING_WARN_MS = 150;
 const PING_CRITICAL_MS = 2 * PING_WARN_MS;
-/** The Hosts' tints are settled anew this often (s, real time, see Game.tintShips). */
-const TINT_SECONDS = 0.5;
 /** A smaller moment's cheer lasts this long (s), then the stadium settles back to its murmur (see CROWD_MURMUR). */
 const CHEER_SECONDS = 1.5;
 /**
@@ -873,8 +871,14 @@ export class Game implements OnlineGame {
   get roundId() {
     return this.tournament.roundId;
   }
-  private ships: Ship[] = [];
-  private bots: Bot[] = [];
+  /** The round's ships (see game/roster). */
+  private get ships() {
+    return this.roster.ships;
+  }
+  /** The bots this browser runs (see game/roster). */
+  private get bots() {
+    return this.roster.bots;
+  }
   /** Whose turn it is among the bots to look and decide (see bots, Turns). */
   private readonly turns = new Turns();
   private me: Ship | null = null;
@@ -961,7 +965,7 @@ export class Game implements OnlineGame {
     () => this.shareWhere(),
     (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.gulletOpen),
   );
-  /** The drive lights, always in the scene; ships borrow them (see lendLight). */
+  /** The drive lights, always in the scene; ships borrow them (see Roster.lend). */
   private readonly engineLights: THREE.PointLight[] = [];
   /** X is held: the flight computer turns the own ship towards `flipGoal`, fixed when the flip started. */
   private flipping = false;
@@ -1152,8 +1156,6 @@ export class Game implements OnlineGame {
   private screenSince = 0;
   /** When the standings held open with Tab are written next (real time, s). */
   private standingsAt = 0;
-  /** When the Hosts' tints are settled next (s, real time, see tintShips). */
-  private tintedAt = 0;
   /** The tint the Host chose in the menu, an index into TINTS. */
   private tint = loadTint();
   /** Online round whose scoreboard has been shown and announced. */
@@ -3346,14 +3348,7 @@ export class Game implements OnlineGame {
     this.probes.reset();
     this.wrecks.clear();
     this.hooks.clearHooks();
-    for (const ship of this.ships) {
-      this.returnLight(ship);
-      this.scene.remove(ship.root);
-      this.forgetShip(ship);
-      ship.dispose();
-    }
-    this.ships = [];
-    this.bots = [];
+    this.roster.clear();
     this.botPoints.clear();
     // the ships' ids come again in the next round (a solo round's 'me' and bots): nothing they
     // did is avenged or carries a streak there
@@ -3551,50 +3546,8 @@ export class Game implements OnlineGame {
     this.radio.announce(pick(arena ? [arena, ...ANNOUNCER_OPEN] : [...ANNOUNCER_OPEN]), null);
   }
 
-  /**
-   * Settles the tints of the round's Hosts (see assignTints) in the order they joined the
-   * tournament, so every browser comes to the same; the Sovereign and the bots keep their own.
-   * Join times settle over the first seconds in a room, so it runs again every TINT_SECONDS.
-   */
-  private tintShips(now: number) {
-    this.tintedAt = now + TINT_SECONDS;
-    const hosts = this.ships.filter((ship) => ship.kind === 'host' && !ship.trophy);
-    const session = this.online?.session;
-    if (session) hosts.sort((a, b) => session.joinedTime(ownerOf(a.id)) - session.joinedTime(ownerOf(b.id)) || (a.id < b.id ? -1 : 1));
-    assignTints(hosts.map((ship) => ship.wish)).forEach((index, i) => hosts[i].setTint(TINTS[index].hex));
-  }
-
   private addShip(id: string, name: string, type: ShipType, isLocal: boolean): Ship {
-    const ship = new Ship(id, name, type, this.assets, isLocal);
-    // a drill's ships carry its lean load (see DRILL_TORPEDOES)
-    if (this.school && !isLocal) {
-      ship.lean = true;
-      ship.torpedoes = DRILL_TORPEDOES;
-    }
-    this.ships.push(ship);
-    this.scene.add(ship.root);
-    this.lendLight(ship);
-    return ship;
-  }
-
-  /**
-   * Gives a ship one of the drive lights. The scene always holds the same number of lights,
-   * free ones dark, because a change in the number of lights makes three.js recompile every
-   * lit material, which stutters. So the lights stay children of the scene, never of a ship:
-   * a hidden ship (dead, watched from its cockpit) would take its light out of the count.
-   */
-  private lendLight(ship: Ship) {
-    const light = this.engineLights.find((l) => !this.ships.some((s) => s.engineLight === l));
-    if (!light) return;
-    ship.engineLight = light;
-    ship.syncTransform();
-  }
-
-  private returnLight(ship: Ship) {
-    const light = ship.engineLight;
-    if (!light) return;
-    light.intensity = 0;
-    ship.engineLight = null;
+    return this.roster.add(id, name, type, isLocal);
   }
 
   // ---- OnlineGame: what the online layer uses ----
@@ -3603,32 +3556,16 @@ export class Game implements OnlineGame {
     return this.ships;
   }
 
-  /** The ships this browser runs and reports; a watching Host's clone is not printed and not reported. */
   ownedShips() {
-    return this.ships.filter((ship) => ship.owner === null && !(this.spectating && ship === this.me));
+    return this.roster.owned();
   }
 
-  /** A ship another browser runs, from a state with its name and type (see ShipState). */
   addRemoteShip(state: ShipState, owner: string): Ship {
-    const ship = this.addShip(state.id, state.n!, state.k!, false);
-    ship.owner = owner;
-    ship.alive = false;
-    ship.root.visible = false;
-    ship.applyState(state, this.time);
-    return ship;
+    return this.roster.addRemote(state, owner);
   }
 
   removeShip(ship: Ship) {
-    // gone from every screen: no camera follows it, no torpedo homes on it, no cable holds it
-    ship.alive = false;
-    if (this.watchedShip === ship) this.watchedShip = null;
-    this.dropCables(ship);
-    this.returnLight(ship);
-    this.scene.remove(ship.root);
-    this.ships = this.ships.filter((s) => s !== ship);
-    this.bots = this.bots.filter((b) => b.ship !== ship);
-    this.forgetShip(ship);
-    ship.dispose();
+    this.roster.remove(ship);
   }
 
   /** What the round keeps of a ship by the ship itself goes with it, so a ship gone is not held. */
@@ -3641,30 +3578,8 @@ export class Game implements OnlineGame {
     this.struck.delete(ship);
   }
 
-  /**
-   * Adds or removes own bots until this browser runs `count` of them. The first new ones adopt
-   * the `heirs` (bots another browser ran, see Ship.adopt), which leave the scene in their favor.
-   */
   setBotCount(count: number, heirs: readonly Ship[] = [], wanted: readonly string[] = BOT_NAMES) {
-    while (this.bots.length > count) this.removeShip(this.bots[this.bots.length - 1].ship);
-    for (const heir of heirs) this.removeShip(heir);
-    const taken = new Set(this.ships.map((s) => s.name));
-    const names = wanted.filter((n) => !taken.has(n) && !heirs.some((heir) => heir.name === n));
-    for (let i = this.bots.length, next = 0, free = 0; i < count; i++) {
-      const id = this.online ? `b:${this.online.selfId}:${i}` : `bot${i}`;
-      const heir = heirs[next++];
-      const ship = heir
-        ? this.addShip(id, heir.name, heir.type, false)
-        : this.addShip(id, names[free++] ?? `Bot ${i + 1}`, i % 2 === 0 ? 'alien' : 'human', false);
-      // a bot that takes over a Host's Magpie flies it as the Magpie it is
-      ship.outfit(hullLooks(ship.type, BOT_GEAR));
-      this.bots.push(new Bot(ship, skillsOf(ship.name)));
-      if (!heir) this.respawn(ship);
-      else {
-        ship.adopt(heir, this.time, this.course ? this.course.lapOf(heir.gates) : -1);
-        if (!ship.alive) ship.respawnAt = this.time + BOT_RESPAWN_SECONDS;
-      }
-    }
+    this.roster.setBotCount(count, heirs, wanted);
   }
 
   showBeam(shooter: Ship, from: THREE.Vector3, to: THREE.Vector3) {
@@ -3676,19 +3591,7 @@ export class Game implements OnlineGame {
   }
 
   remoteDestroyed(victim: Ship, killer: Ship | null, deaths: number, position: THREE.Vector3 | null, velocity: THREE.Vector3 | null, nova: boolean, blast = false, held = 0) {
-    victim.alive = false;
-    // what its clone held as its owner saw it die, never what its last state here told: the
-    // same probes fly out on every browser (see Probes.drop)
-    ({ twin: victim.twin, plating: victim.plating, nova: victim.nova } = unpackItems(held));
-    victim.root.visible = false;
-    // the owner counted this death already; its wreckage is seeded with that count and flies
-    // from where the owner saw the ship break up, not from where it was predicted here
-    victim.deaths = deaths;
-    if (position) victim.flight.position.copy(position);
-    if (velocity) victim.flight.velocity.copy(velocity);
-    // a ship blown apart outside the arena with nobody's kill: the Ministry's charge, as its owner saw it
-    const ministry = !killer && blast && !this.venue.open && outsideArena(victim.flight.position, this.venue.bounds);
-    this.shipDestroyed(victim, killer, nova && killer ? 'nova' : ministry ? 'ministry' : null, 'remote', 0, undefined, blast);
+    this.roster.remoteDestroyed(victim, killer, deaths, position, velocity, nova, blast, held);
   }
 
   remoteWreck(id: string) {
@@ -4694,7 +4597,7 @@ export class Game implements OnlineGame {
     const now = this.time;
     const subject = this.subject();
     // its gauges too: the own clone is not printed while the Host watches
-    if (wallClock() >= this.tintedAt) this.tintShips(wallClock());
+    if (wallClock() >= this.roster.tintedAt) this.roster.tint(wallClock());
     // the mode's plate and where to fly, of the pilot on screen (a watching Host's too); only a
     // course of rings has its rings bracketed and its racing line (see showRace, showSchoolHud)
     this.hud.setGates(this.camera, null, null, 0);
@@ -7427,6 +7330,17 @@ export class Game implements OnlineGame {
   /** Where a new clone is printed (see game/spawn). */
   private readonly spawner = new Spawner(this.roundWorld());
 
+  /** The round's ships, the bots this browser runs and their drive lights (see game/roster). */
+  private readonly roster = new Roster(this.roundWorld(), this.scene, this.engineLights, {
+    respawn: (ship) => this.respawn(ship),
+    leaving: (ship) => {
+      if (this.watchedShip === ship) this.watchedShip = null;
+      this.dropCables(ship);
+    },
+    forget: (ship) => this.forgetShip(ship),
+    destroyed: (victim, killer, cause, blast) => this.shipDestroyed(victim, killer, cause, 'remote', 0, undefined, blast),
+  });
+
   /** The rounds of a tournament: which runs, its mode and arena, the lead's round state and arriving in it (see game/tournament). */
   private readonly tournament = new Tournament(this.roundWorld(), this.clock, this.fieldLink, {
     clearRound: () => {
@@ -7458,9 +7372,12 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld {
     const game = this;
     return {
+      get assets() {
+        return game.assets;
+      },
       get room() {
         return game.room;
       },

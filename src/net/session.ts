@@ -167,7 +167,7 @@ type SnapshotRest = { wrecks: WreckState[]; taken: string[]; probes: ProbeState[
 /**
  * The peer that runs a ship, read from its id: "p:<peer>" for a Host, "b:<peer>:<n>" for a bot,
  * null for any other. A bot's number is one of the lead's places, 0 to TOURNAMENT_SIZE - 1 without
- * leading zeros (see Game.setBotCount): a browser can name no more ships than it can run, so nothing it
+ * leading zeros (see Roster.setBotCount): a browser can name no more ships than it can run, so nothing it
  * sends makes the others keep a ship, or what they check of one, beyond those.
  */
 export function ownerOf(shipId: string): string | null {

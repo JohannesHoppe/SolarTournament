@@ -598,7 +598,7 @@ export class Ship {
   team = -1;
   /** Peer that simulates this ship in an online tournament; null when this browser does. */
   owner: string | null = null;
-  /** The drive's light on nearby rocks, lent by the game from a fixed pool (see Game.lendLight). */
+  /** The drive's light on nearby rocks, lent by the game from a fixed pool (see Roster.lend). */
   engineLight: THREE.PointLight | null = null;
   /**
    * How far the last step set this browser's prediction of a ship another peer simulates right
@@ -695,7 +695,7 @@ export class Ship {
 
   /**
    * Frees what the GPU holds for this ship alone once it has left the scene for good (see
-   * Game.removeShip): the materials it made or copied for itself (the trim's neon, the flame's
+   * Roster.remove): the materials it made or copied for itself (the trim's neon, the flame's
    * jets, the plume, the drives', the radiators', the nozzles' glow, the nova core's aura). The
    * hull's meshes, the jets' and plume's geometries and every texture are shared with the other
    * ships of their kind and stay.
@@ -714,7 +714,7 @@ export class Ship {
     return TROPHY_MARKS[this.type] ?? null;
   }
 
-  /** Marks the ship in a tint (a Host's in the round, see Game.tintShips); a trophy always wears its own. */
+  /** Marks the ship in a tint (a Host's in the round, see Roster.tint); a trophy always wears its own. */
   setTint(hex: string) {
     const tint = this.trophy?.tint ?? hex;
     if (tint === this.tint) return;
@@ -1049,7 +1049,7 @@ export class Ship {
         this.looksTold = state.lo!;
         this.outfit(unpackLooks(state.lo!, this.type));
       }
-      // the tint it chose; which one it flies in, the round decides (see Game.tintShips)
+      // the tint it chose; which one it flies in, the round decides (see Roster.tint)
       this.wish = state.co!;
       this.torpedoes = state.to!;
     }
@@ -1475,7 +1475,7 @@ export class Ship {
   syncTransform() {
     this.root.position.copy(this.flight.position);
     this.root.quaternion.copy(this.flight.orientation);
-    // the drive light hangs behind the nozzle, though it is not a child of the ship (see Game.lendLight)
+    // the drive light hangs behind the nozzle, though it is not a child of the ship (see Roster.lend)
     if (this.engineLight) this.toWorld(local.set(0, 0, ENGINE_LIGHT_OFFSET), this.engineLight.position);
   }
 
