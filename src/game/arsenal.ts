@@ -83,7 +83,7 @@ export interface ArsenalCues extends Pick<WeaponCues, 'hitFleet' | 'hearDebris' 
   shatterWreck(wreck: Wreck): void;
   /** A torpedo goes off where it is (see Weapons.blowUp). */
   blowUp(torpedo: Torpedo): void;
-  /** The round's ships in their order (see Game.standings). */
+  /** The round's ships in their order (see RacePlay.standings). */
   standings(): readonly Ship[];
 }
 

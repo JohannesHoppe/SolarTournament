@@ -43,7 +43,7 @@ export interface RoundClockWorld {
   readonly fleet: Pick<Fleet, 'sunk'> | null;
   readonly field: Pick<AsteroidField, 'clock'>;
   readonly course: object | null;
-  /** The round as it stands (see Game.standings). */
+  /** The round as it stands (see RacePlay.standings). */
   standings(): readonly Ship[];
 }
 

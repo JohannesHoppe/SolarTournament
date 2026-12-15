@@ -72,7 +72,7 @@ const LOOP_RUN = 16;
  * The gates are coils: a ship that flies through the inner third of a ring (BOOST_RADIUS,
  * 40 m from its center) is pulled through by the ring's magnetic field and leaves it
  * BOOST_PUSH faster (units/s, 40 m/s), along the way it went through, though never faster
- * than the tournament's limit plus that push (see Game.boost). Off-center the field would drag
+ * than the tournament's limit plus that push (see RacePlay.boost). Off-center the field would drag
  * the hull into the coil, so the ring only fires for a ship in its core.
  */
 export const BOOST_RADIUS = GATE_RADIUS / 3;

@@ -101,7 +101,7 @@ import { Charges } from './charges';
 import { blastClock, blastEnergy, blastTime } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
-import { approachGate, BOOST_PUSH, BOOST_RADIUS, coilPush, Course, FINISH_GATES, GATE_POINTS, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, PLACE_POINTS, ROUND_MODES, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
+import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, modeOfRound, pathCrossing, ROUND_MODES, TRACK_RESPAWN_SPEED, type RoomMode, type RoundMode } from './race';
 import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
@@ -118,6 +118,7 @@ import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
+import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
 import { DECIDED_SECONDS, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
@@ -445,15 +446,6 @@ const boostBeyond = new THREE.Vector3();
  */
 const DODGE_DRIFT = 1.2;
 const DODGE_RECHARGE = 1.5;
-/**
- * A close call: passing a rock faster than CLOSE_CALL_SPEED (units/s, 60 m/s) within
- * CLOSE_CALL_REACH ship radii of its surface, without touching it, earns CLOSE_CALL_POINTS.
- * The same rock pays again only once the ship has left it behind (CLOSE_CALL_CLEAR radii).
- */
-const CLOSE_CALL_SPEED = 1200;
-const CLOSE_CALL_REACH = 2.2;
-const CLOSE_CALL_CLEAR = 5;
-const CLOSE_CALL_POINTS = 25;
 /** The camera hangs back by this share of the ship radius at a full burn, and the view widens by SPEED_FOV degrees at the speed limit: speed is felt. */
 const DRIVE_LAG = 0.6;
 const SPEED_FOV = 10;
@@ -526,8 +518,6 @@ const schoolSteps = () => schoolStepsFrom(storageGet(SCHOOL_STEP_KEY));
 const keepSchoolSteps = (steps: Partial<Record<SchoolCourse, number>>) => storageSet(SCHOOL_STEP_KEY, schoolStepsText(steps));
 /** The solo round a Host chose last: mode, arena (none: by chance) and rivals. */
 const SOLO_KEY = 'solartournament.solo';
-/** The best lap of each arena's course: its time and splits (see game/laps). */
-const LAPS_KEY = 'solartournament.laps';
 
 const SOLO_NOTES: Record<RoundMode, string> = {
   race: msg('Three laps through eight gates. Killing your opponents is explicitly allowed.'),
@@ -700,8 +690,6 @@ const DRILL_HIT_GLITCH = 0.12;
 const DRILL_HIT_SECONDS = 0.06;
 /** A nozzle puffing less than this share of its full push shows nothing (see showJets). */
 const JET_SHOWN = 0.05;
-/** The sparks of a gate's coil firing: hot white. */
-const BOOST_COLOR = new THREE.Color(1, 0.9, 0.75);
 
 /** The solo plate's camera drifts around the chosen arena's landmark this fast (rad/s, a turn in about three and a half minutes). */
 const PREVIEW_DRIFT = 0.03;
@@ -767,10 +755,6 @@ const crossingAcross = new THREE.Vector3();
 /** Where a flock's ship looks as it is set out (see SchoolContext.flock). */
 const flockAhead = new THREE.Vector3();
 const lookingAt = (eye: THREE.Vector3, target: THREE.Vector3, up: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(facing.lookAt(eye, target, up));
-
-/** 1st, 2nd, 3rd, 4th … */
-const ordinal = (n: number) =>
-  n % 10 === 1 && n % 100 !== 11 ? t('{n}st', { n }) : n % 10 === 2 && n % 100 !== 12 ? t('{n}nd', { n }) : n % 10 === 3 && n % 100 !== 13 ? t('{n}rd', { n }) : t('{n}th', { n });
 
 /** How many clones a ship has left in Last Clone Standing, in words. */
 const clonesLeftText = (n: number) => (n === 1 ? t('{n} clone left', { n }) : t('{n} clones left', { n }));
@@ -1074,12 +1058,6 @@ export class Game implements OnlineGame {
   private burning = false;
   /** When the next dodge is ready (game time, s). */
   private dodgeReadyAt = 0;
-  /** When the own ship last got a close call (game time, s), and from which rock. */
-  private lastCloseCall = -Infinity;
-  /** Rocks that paid a close call and stay unpaid until the ship has left them behind. */
-  private readonly closeCalls = new Set<string>();
-  /** The rock the own ship is passing close by, and whether it touched it. */
-  private closePass: { id: string; touched: boolean } | null = null;
   /** How near the camera's pilot flies to something, 0..1, eased (see feltNear). */
   private near = 0;
   /** How far the chase camera looks down past the nose and leans with the ground (rad, eased; see GROUND_TILT). */
@@ -3537,8 +3515,7 @@ export class Game implements OnlineGame {
     this.dodgeReadyAt = 0;
     // taps from the menu ask for nothing
     this.input.takeDodge();
-    this.closeCalls.clear();
-    this.closePass = null;
+    this.race.reset();
     this.ease = 0;
     // a resumed flight school starts with the autopilot as the drills before left it
     if (this.school) this.autopilot = this.school.startsWithAutopilot;
@@ -4449,7 +4426,7 @@ export class Game implements OnlineGame {
     if (this.fleet) table.createCaption().textContent = this.fleet.down ? t('Battleship down · the Hosts win') : this.fleet.present(this.field.clock) ? t('The battleship got away · the President wins') : t('The battleship is coming');
     // a race ranks by the finish, Last Clone Standing by the clones left, a deathmatch by the
     // score (see standings), as it stands this moment
-    this.rankedAt = -1;
+    this.race.rerank();
     this.standings().forEach((ship, i) => {
       const row = table.insertRow();
       row.classList.toggle('me', ship === this.me);
@@ -4945,7 +4922,7 @@ export class Game implements OnlineGame {
       if (ship.update(dt, now, controls, gravity)) this.fireLaser(ship);
       if (!clamped) devlog?.strain(ship.name, ship.strain, dt);
       this.friction(ship, dt, now);
-      if (this.course && !this.roundOver) this.passGates(ship, this.course);
+      if (this.course && !this.roundOver) this.race.passGates(ship, this.course);
       this.keepInArena(ship, now);
       // a rock between the ship and the sun shades it from the worst of the plasma; the own
       // pilot hears of it through the flare's alarm (see flareAlarm)
@@ -4970,7 +4947,7 @@ export class Game implements OnlineGame {
     this.decoys.update(dt, now, this.torpedoes.list);
     this.torpedoes.update(dt, now, this.field, this.ships, this.weapons.detonate, this.solids.touchesSolid);
     this.items(dt, now);
-    this.closeCall(now);
+    this.race.closeCall(now);
     this.pilot(dt, now);
 
     if (me.alive) {
@@ -5837,65 +5814,6 @@ export class Game implements OnlineGame {
   }
 
   /**
-   * A ship this browser runs flew through its next gate: a gate's points, a lap, and after
-   * the last lap the finish, with the points of its place among those finished before it.
-   */
-  private passGates(ship: Ship, course: Course) {
-    if (!ship.alive || ship.finish >= 0) return;
-    // a gate counts on either way of a track's branch, and the way it was passed on is the racer's
-    // from there (see Course.branches)
-    const through = (at: number) => {
-      const off = course.crossing(at, ship.previous, ship.flight.position);
-      if (off !== null) ship.ways = course.passedOn(ship.ways, at, false);
-      if (off !== null || course.branchOf(at) < 0) return off;
-      const other = course.crossing(at, ship.previous, ship.flight.position, true);
-      if (other !== null) ship.ways = course.passedOn(ship.ways, at, true);
-      return other;
-    };
-    let gate = course.nextGate(ship.gates);
-    let off = through(gate);
-    // the gate after the next counts too while the lap's skip is not spent (see canSkip): the
-    // next one is left out, without its points
-    if (off === null && course.canSkip(ship.gates, ship.skipLap)) {
-      const after = (gate + 1) % course.count;
-      off = through(after);
-      if (off === null) return;
-      ship.skipLap = course.lapOf(ship.gates);
-      if (ship === this.me) {
-        this.timeLap(gate);
-        this.hud.flashMessage(this.time, course.track ? t('Gate {n} skipped · your one skip this race', { n: gate + 1 }) : t('Gate {n} skipped · your one skip this lap', { n: gate + 1 }), 2);
-      }
-      ship.gates++;
-      gate = after;
-    }
-    if (off === null) return;
-    if (off < BOOST_RADIUS) this.boost(ship, course, gate);
-    ship.gates++;
-    ship.score += GATE_POINTS;
-    if (ship === this.me) this.timeLap(gate);
-    if (ship.gates >= course.finishGates) {
-      ship.finish = +this.raceSeconds().toFixed(2);
-      // the standings with this finish in them
-      this.rankedAt = -1;
-      const place = this.standings().indexOf(ship);
-      ship.score += PLACE_POINTS[place] ?? 0;
-      if (ship === this.me) {
-        this.hud.flashMessage(this.time, t('Finished · {place} · +{points}', { place: ordinal(place + 1), points: PLACE_POINTS[place] ?? 0 }), 4);
-        this.fanfare();
-      }
-      return;
-    }
-    if (ship !== this.me) return;
-    this.sound.beep(1180, 0.06, 0.12);
-    // through the pink gate: a new lap begins (a track is one run)
-    if (!course.track && ship.gates > 1 && ship.gates % GATES === 1) {
-      const last = lapOf(ship.gates) === LAPS;
-      this.hud.flashMessage(this.time, last ? t('Last lap') : t('Lap {lap} of {laps}', { lap: lapOf(ship.gates), laps: LAPS }), 2);
-      if (last) this.speaker.say(COMPUTER.finalLap, 'urgent');
-    }
-  }
-
-  /**
    * The intro of a round (see game/opening): the camera flies in over the arena (see
    * introCamera), the field is presented on a card, the stadium murmurs and the announcer opens
    * the broadcast. Enter (A, a tap on the card) skips it (see RoundOpening.skipIntro).
@@ -5959,64 +5877,15 @@ export class Game implements OnlineGame {
     this.radio.announce(pick(ANNOUNCER_PERFECT), null);
   }
 
-  /**
-   * Through a gate's core: its coil pulls the ship through and lets it go BOOST_PUSH faster,
-   * the way it flew (see BOOST_RADIUS). The ring flashes for everyone on this browser; the own
-   * pilot feels the shove, hears the coil sing and sees the view widen.
-   */
-  private boost(ship: Ship, course: Course, gate: number) {
-    course.flash(gate, this.time);
-    this.coilPush(ship, course.gateNormal(gate, ship.ways));
-  }
-
-  /** A coil throws a ship on along an axis, the way it flies along it (see BOOST_PUSH); the flight school's coils too. */
-  private coilPush(ship: Ship, axis: THREE.Vector3) {
-    // the coil's field runs at the tournament's limit plus its push: it pushes no ship beyond that
-    coilPush(ship.flight.velocity, axis, MAX_SPEED);
-    if (ship !== this.me) return;
-    this.boostKick = 1;
-    this.effects.sparks(ship.flight.position, BOOST_COLOR, 120);
-    this.sound.play('boost', { volume: 1.3 });
-    this.sound.beep(1568, 0.05, 0.1);
-    this.sound.beep(2093, 0.09, 0.1, 0.06);
-    this.hud.flashMessage(this.time, t('Coil boost'), 1);
-  }
-
   /** Seconds since the round started; 0 while an online round is not known yet. */
   roundSeconds() {
     return this.clock.seconds();
   }
 
-  /**
-   * The round as it stands: in a race who finished, by the time it took, then who is racing,
-   * by the gates passed; in Last Clone Standing who has the most clones left, and among those
-   * out, who held out longest. Otherwise, and among equals, the score decides.
-   */
+  /** The round as it stands (see RacePlay.standings). */
   private standings(): readonly Ship[] {
-    // asked for many times a frame: ranked once per frame into the same list
-    if (this.rankedAt === this.time && this.rankedOf === this.ships && this.rankedCount === this.ships.length) return this.ranked;
-    this.rankedAt = this.time;
-    this.rankedOf = this.ships;
-    this.rankedCount = this.ships.length;
-    const list = this.ranked;
-    list.length = 0;
-    for (const ship of this.ships) if (ship !== this.drone && !(this.spectating && ship === this.me)) list.push(ship);
-    return list.sort(this.rank);
+    return this.race.standings();
   }
-
-  /** The order of the standings (see standings). */
-  private readonly rank = (a: Ship, b: Ship) => {
-    const finished = (ship: Ship) => (ship.finish >= 0 ? ship.finish : Infinity);
-    const lost = (ship: Ship) => (this.survival ? Math.min(ship.deaths, CLONES) : 0);
-    const held = (ship: Ship) => this.outAt.get(ship) ?? Infinity;
-    return finished(a) - finished(b) || b.gates - a.gates || lost(a) - lost(b) || held(b) - held(a) || b.score - a.score;
-  };
-
-  /** The standings of this frame (see standings): the list, when, of which list of ships (removing one replaces it) and of how many it was ranked. */
-  private readonly ranked: Ship[] = [];
-  private rankedAt = -1;
-  private rankedOf: Ship[] | null = null;
-  private rankedCount = -1;
 
   /** The next ring of a course in the HUD: its brackets, the ring after it, and where the own flight crosses its plane (see Hud.setGates). */
   private markRings(me: Ship, next: THREE.Vector3 | null, normal: THREE.Vector3 | null, after: THREE.Vector3 | null, radius: number) {
@@ -6098,25 +5967,6 @@ export class Game implements OnlineGame {
     return this.course?.finishGates ?? FINISH_GATES;
   }
 
-  /**
-   * The own racer flew through gate `gate` of the lap: the split against the best lap, or the
-   * lap's time; a new best lap is kept in this browser.
-   */
-  private timeLap(gate: number) {
-    const event = this.laps?.pass(gate, this.raceSeconds());
-    if (!event || event.kind === 'start') return;
-    const delta = event.delta === null ? '' : ` · ${event.delta < 0 ? '−' : '+'}${Math.abs(event.delta).toFixed(2)}`;
-    if (event.kind === 'split') {
-      this.hud.split(this.time, `${t('Gate {n}', { n: event.gate + 1 })} · ${lapClock(event.split)}${delta}`, event.delta === null ? null : event.delta < 0);
-      return;
-    }
-    const lap = this.course?.track ? t('Run {time}', { time: lapClock(event.time) }) : t('Lap {time}', { time: lapClock(event.time) });
-    this.hud.split(this.time, event.best ? t('{lap} · new best', { lap }) : `${lap}${delta}`, event.best || (event.delta === null ? null : false), 4);
-    if (!event.best) return;
-    const laps = parseLaps(storageGet(LAPS_KEY));
-    laps[this.venue.id] = this.laps!.best!;
-    storageSet(LAPS_KEY, JSON.stringify(laps));
-  }
 
   /**
    * Solar storms (see STORM_PERIOD): the sensors go blind, the link to the clone crackles.
@@ -6578,7 +6428,7 @@ export class Game implements OnlineGame {
         this.glitch.trigger(FEEL_GLITCH, FEEL_SECONDS);
         this.sound.beep(90, 0.18, 0.25);
       },
-      boost: (through) => this.coilPush(this.me!, through),
+      boost: (through) => this.race.coilPush(this.me!, through),
       arm: (item) => {
         if (item === 'nova') game.me!.nova = true;
         else game.me!.torpedoes = Math.max(game.me!.torpedoes, DRILL_TORPEDOES);
@@ -7349,43 +7199,6 @@ export class Game implements OnlineGame {
     this.burning = burning;
   }
 
-  /** Passing a rock close and fast pays (see CLOSE_CALL_SPEED); a touch does not. */
-  private closeCall(now: number) {
-    const me = this.me!;
-    if (!me.alive || this.school) {
-      this.closePass = null;
-      return;
-    }
-    const flight = me.flight;
-    for (const id of this.closeCalls) {
-      const rock = this.field.asteroids.get(id);
-      if (!rock || rock.object.position.distanceTo(flight.position) > rock.radius + me.radius * CLOSE_CALL_CLEAR) this.closeCalls.delete(id);
-    }
-    const near = this.field.overlap(flight.position, me.radius * CLOSE_CALL_REACH);
-    const pass = this.closePass;
-    if (pass && near?.id !== pass.id) {
-      // the pass is over: it pays if it was fast and never touched the rock
-      this.closePass = null;
-      if (!pass.touched && !this.roundOver) this.payCloseCall(now);
-    }
-    const touched = now - this.shipContacts.lastScrape < 0.1;
-    if (near && this.closePass) this.closePass.touched ||= touched;
-    if (!near || this.closePass || this.closeCalls.has(near.id) || flight.velocity.lengthSq() < CLOSE_CALL_SPEED * CLOSE_CALL_SPEED) return;
-    this.closeCalls.add(near.id);
-    this.closePass = { id: near.id, touched };
-  }
-
-  private payCloseCall(now: number) {
-    const me = this.me!;
-    const flight = me.flight;
-    if (now - this.lastCloseCall < 0.5) return;
-    this.lastCloseCall = now;
-    me.score += CLOSE_CALL_POINTS;
-    this.hud.popup(this.camera, scratch.copy(flight.position).addScaledVector(flight.forward(forward), me.radius * 4), t('CLOSE CALL +{points}', { points: CLOSE_CALL_POINTS }), 'points');
-    this.sound.beep(1180, 0.05, 0.12);
-    this.sound.beep(1570, 0.08, 0.12, 0.06);
-  }
-
   /** The recorder's step (see recorder.ts): the own ship and the Host's hand before the flight computer. */
   private record(hand: Readonly<Controls>, dt: number) {
     const flight = this.me!.flight;
@@ -7929,16 +7742,33 @@ export class Game implements OnlineGame {
     shipAhead: (ship) => this.shipAhead(ship),
   });
 
+  /** The gates passed, the own laps, the standings and the close calls (see game/raceplay). */
+  private readonly race = new RacePlay(this.roundWorld(), this.clock, this.sparks, this.cabin, {
+    fanfare: () => this.fanfare(),
+    boostKick: () => {
+      this.boostKick = 1;
+    },
+    split: (now, text, ahead, seconds) => this.hud.split(now, text, ahead, seconds),
+    popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
+  });
+
   /** The hooks out, by the ship that fired them (see game/hooks). */
   get tethers(): ReadonlyMap<Ship, Tether> {
     return this.hooks.tethers;
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld {
     const game = this;
     return {
       fieldContacts: this.contacts,
+      outAt: this.outAt,
+      get laps() {
+        return game.laps;
+      },
+      get lastScrape() {
+        return game.shipContacts.lastScrape;
+      },
       get survival() {
         return game.survival;
       },
