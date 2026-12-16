@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { ShipType } from '../assets';
 import type { DeathCause } from '../game/deaths';
 import type { Cabin, Destroyed, Sparks } from '../game/ports';
+import { Fleet } from '../game/fleet';
 import { Ship } from '../ship/ship';
 import { nodeAssets } from './jobs';
 
@@ -58,4 +59,16 @@ export interface Death {
 export function destroyedLog(): { destroyed: Destroyed; deaths: Death[] } {
   const deaths: Death[] = [];
   return { deaths, destroyed: (victim, killer, cause, what, impact, note) => void deaths.push({ victim, killer, cause, what, impact, note }) };
+}
+
+/** A battleship in the arena, its bow along -z at the center, unturned, come and in the fight from field time 0. */
+export function battleship(): Fleet {
+  const fleet = new Fleet(7);
+  fleet.arrivesAt = 0;
+  fleet.position.set(0, 0, 0);
+  fleet.quaternion.identity();
+  fleet.velocity.set(0, 0, 0);
+  fleet.root.updateMatrixWorld();
+  fleet.update(1, 0);
+  return fleet;
 }

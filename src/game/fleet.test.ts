@@ -10,6 +10,7 @@ import { NOVA_RADIUS, PROBE_RADIUS, Probes } from './items';
 import { Bot, evenSkills, NOVA_SIEGE, SIEGE_DISTANCE } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import { driftProbes, testField } from '../test/field';
+import { battleship } from '../test/round';
 import { arenaById, ARENAS, RING_SHEET, type ArenaProfile } from '../world/arenas';
 import { DISTANT_DETAIL } from '../world/rocks';
 import { HULL_BOXES } from '../world/shapes';
@@ -20,18 +21,6 @@ import { Human, SEEDS, SPREAD } from '../test/human';
 import { SHIP_RADIUS, startFlight, STEP } from '../test/pilot';
 import { ramReach, ramShare } from '../net/plausible';
 import { altitudeIn } from '../world/air';
-
-/** A battleship in the arena, its bow along -z at the center, unturned. */
-function battleship() {
-  const fleet = new Fleet(7);
-  fleet.arrivesAt = 0;
-  fleet.position.set(0, 0, 0);
-  fleet.quaternion.identity();
-  fleet.velocity.set(0, 0, 0);
-  fleet.root.updateMatrixWorld();
-  fleet.update(1, 0);
-  return fleet;
-}
 
 const zonesOf = (fleet: Fleet, kind: string) => fleet.zones.flatMap((zone, i) => (zone.kind === kind ? [i] : []));
 const breakAll = (fleet: Fleet, zones: number[]) => zones.flatMap((zone) => Array.from({ length: fleet.hitsOf(zone) }, () => fleet.hit(zone)).flat());

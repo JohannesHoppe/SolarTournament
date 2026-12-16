@@ -9,7 +9,7 @@ import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quali
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { allyInLine, Bot, BOOST_BEND, JINK_MEMORY, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, SIEGE_DISTANCE, skillsFrom, skillsOf, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
+import { allyInLine, Bot, BOOST_BEND, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, skillsFrom, skillsOf, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
 import { BOOST_RECHARGE } from '../ship/driveheat';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
@@ -55,7 +55,7 @@ import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaig
 import { CAMPAIGN_KEY, CHIPS, HUNT_PLACES, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { chipId, Hunt, type Find } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
-import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, RADIATE, Ship, SUN_ABSORB, type ShipState } from '../ship/ship';
+import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, Ship, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
 import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -97,11 +97,11 @@ import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlar
 import { bendRadius, RacingLine } from './racingline';
 import { feltBlow, SAFE_IMPACT } from '../ship/impact';
 import { Charges } from './charges';
-import { blastClock, blastEnergy, blastTime } from './blasts';
+import { blastClock } from './blasts';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
 import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
-import { BATTERY_DAMAGE, BATTERY_RANGE, batteryChance, Fleet, FLEET_HIT_POINTS, PLUME_BURN as FLEET_PLUME_BURN, PLUME_HEAT as FLEET_PLUME_HEAT, SINK_BLAST, SINK_POINTS, SINK_SECONDS, ZONE_NAMES, ZONE_POINTS, type FleetEvent, type FleetWeapon } from './fleet';
+import { Fleet } from './fleet';
 import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
@@ -120,8 +120,9 @@ import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, 
 import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
 import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
 import { fanfare, FLAG_RAID_SPEED, FlagPlay, flagScore, type FlagWorld } from './flagplay';
+import { FleetPlay, type FleetWorld } from './fleetplay';
 import { lookingAt, Spawner, type SpawnWorld } from './spawn';
-import { DECIDED_SECONDS, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
+import { RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach, type Tip } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -196,8 +197,6 @@ const MODE_NAMES: Record<RoomMode, string> = {
   fleet: msg("The President's Fleet"),
   mixed: msg('Every mode in turn'),
 };
-/** The beams of the President's batteries: red, the regime's neon. */
-const BATTERY_COLOR = new THREE.Color(1, 0.1, 0.15);
 /** Against the President's battleships bots range out this far (units), to its orbit beyond the rocks. */
 const FLEET_HOME = ARENA_LIMIT * 0.95;
 /** The flight school's line to a marker shows from this far off it (units, 100 m). */
@@ -206,8 +205,6 @@ const SCHOOL_LINE_MIN = 2000;
 const CROSSING_HORIZON = 12;
 /** The flight school's line is laid anew from the pilot whenever its marker moved this far (units, 10 m), so it keeps pointing at a ship or torpedo on the move. */
 const SCHOOL_LINE_MOVE = 200;
-/** Bots keep this far clear of the plume of a battleship hunting with its stern (units, 100 m). */
-const PLUME_MARGIN = 2000;
 /** How often a bot with a lock fires a torpedo (per second). */
 const BOT_TORPEDO_RATE = 0.08;
 /**
@@ -223,14 +220,6 @@ const NOVA_FLEE = 1.5;
 const NOVA_FLASH_MS = 1600;
 /** An idle bot goes for a probe within this distance (units, 1.5 km). */
 const PROBE_LURE = 30000;
-/** A bot the sun burns (see Game.shadeFor) heads for a rock's shadow once its heat passes SHADE_HOT (of 100), to a point SHADE_OFF (units, 75 m) beyond the rock's far side from the sun, and stays until it has cooled to SHADE_COOL. */
-const SHADE_HOT = 70;
-const SHADE_COOL = 25;
-const SHADE_OFF = 1500;
-/** A bot besieging the battleship under a burning sun takes the shadow of a rock within SHADE_FIGHT (units, 1 km, its reach to fire) of the part it attacks before a nearer one, and fights on from there while it sees the part (see Game.shadeFor). */
-const SHADE_FIGHT = 20000;
-/** How far off the battleship along the sun a bot under a burning sun reckons its siege from (units, 50 km): its shadow side. */
-const SHADE_FAR = 1000000;
 /** Nicole tells the own pilot to take cover from a sun that burns once it has heated the hull this far (of 100), early in a round (see Coach, its tip `sun`). */
 const SUN_TIP_HEAT = 25;
 /**
@@ -595,14 +584,6 @@ const aimPoint = new THREE.Vector3();
 const toAim = new THREE.Vector3();
 /** A ray's hit into the field, reused: one per place that casts every step, each read before that place casts again. */
 const rayHit = (): RayHit => ({ asteroid: null, distance: 0, center: new THREE.Vector3() });
-/** Where a bot under a burning sun comes at the battleship from, far on its shadow side, and a hold tried there (see siegePoint). */
-const siegeShade = new THREE.Vector3();
-/** Scratch: a rock's shadow spot reckoned in Game.shadeFor. */
-const shadeSpot = new THREE.Vector3();
-const siegeFrom = new THREE.Vector3();
-/** The sides a bot under a burning sun reckons its siege from: the battleship's shadow side, and the sun's side, where a rock beside its lane may shade it (see siegePoint). */
-const SIEGE_SIDES = [-1, 1] as const;
-const siegeProbe = new THREE.Vector3();
 const impactHit = rayHit();
 /** Where the impact warning looks at the ground ahead, and the ground's normal there (see groundHurts). */
 const groundAt = new THREE.Vector3();
@@ -684,14 +665,6 @@ const skillScales = (skills: Skills) =>
 /** A sum of Solar Coins as the Host's language writes it (1,000 / 1.000 / 1 000). */
 const coinText = (coins: number) => coins.toLocaleString(currentLocale());
 
-/** The part of the battleship the HUD marks, how far a battery's beam misses, and the point of the plume a bot flies away from. */
-const fleetGoal = new THREE.Vector3();
-const missBy = new THREE.Vector3();
-/** A ship's change of motion across the line to the battleship, gravity's pull and that line (see trackJinks, fireBattery). */
-const jinkStep = new THREE.Vector3();
-const jinkPull = new THREE.Vector3();
-const jinkLine = new THREE.Vector3();
-const plumeAxis = new THREE.Vector3();
 /** Where the drive whose plume grills the own ship burns, for the alarm's arrow. */
 const plumeFrom = new THREE.Vector3();
 /** A comet's head rumbles on the hull within RUMBLE_REACH of it (units, 1.5 km), up to RUMBLE_RATE times a second right at it; a shower's knot strikes as hard as can be heard at GRIT_LOUDEST laser hits' worth. */
@@ -834,10 +807,8 @@ export class Game implements OnlineGame {
   private roundMode: RoundMode = 'deathmatch';
   private course: Course | null = null;
   private flags: Flags | null = null;
-  /** The President's battleship in his Fleet, whether its coming has been announced, and the phase it was in. */
+  /** The President's battleship in his Fleet. */
   private fleet: Fleet | null = null;
-  private fleetCalled = false;
-  private fleetPhase = 1;
   /** A point of its own each bot steers by: where a raider swings out before it dives through a core (see FlagPlay.raidPoint), the part of a battleship it attacks. */
   private readonly botPoints = new Map<Bot, THREE.Vector3>();
   /** The tournament was full: the own Host watches a pilot (Tab switches, see watchNext) instead of flying. */
@@ -1226,8 +1197,6 @@ export class Game implements OnlineGame {
   private wasVenting = false;
   /** The heat sink's share last shown beside SILENT RUNNING (%). */
   private sinkShown = -1;
-  /** Every ship as the battleship's fire control tracks it: its velocity a step ago and how hard it jinks (see trackJinks). */
-  private readonly jinks = new Map<Ship, { velocity: THREE.Vector3; jink: number }>();
   /** The own laps in a race, against the best lap of the arena. */
   private laps: LapTimer | null = null;
   private readonly radio: Radio;
@@ -2876,8 +2845,7 @@ export class Game implements OnlineGame {
     this.fleet?.setSun(arena.sunlight, this.space.sunDirection);
     // its hull hides what is behind it and stops torpedoes
     this.field.obstacle = this.fleet;
-    this.fleetCalled = false;
-    this.fleetPhase = 1;
+    this.fleetPlay.reset();
     // against the President every ship is on one side; a mission's raiders and wingman keep theirs
     // through a drill's change of arena
     for (const ship of this.ships) if (!this.mission || (ship.team !== JUMPER_TEAM && ship.team !== ALLY_TEAM)) ship.team = this.fleet ? 0 : -1;
@@ -3537,7 +3505,7 @@ export class Game implements OnlineGame {
 
   /** What the round keeps of a ship by the ship itself goes with it, so a ship gone is not held. */
   private forgetShip(ship: Ship) {
-    this.jinks.delete(ship);
+    this.fleetPlay.forget(ship);
     this.hooks.forget(ship);
     this.shipContacts.forget(ship);
     this.outAt.delete(ship);
@@ -4381,11 +4349,11 @@ export class Game implements OnlineGame {
         // hunting with its stern, a solar flare's front or a comet's route: away from it, out of
         // the plume to the side, away from the sun
         const nova = this.arsenal.novaNear(ship, NOVA_RADIUS * NOVA_FLEE)?.flight.position ?? null;
-        const danger = nova ?? (this.fleet ? this.fleetDanger(ship, this.fleet) : this.lastStanding.flee(ship));
+        const danger = nova ?? (this.fleet ? this.fleetPlay.danger(ship, this.fleet) : this.lastStanding.flee(ship));
         bot.flee = danger ?? this.cometDanger(ship, COMET_WARNING * (1 - bot.skills.daring));
         // besieging the battleship from its hull's shade, the bot cools at its hold; else, hot in a burning sun, it makes for a rock's shadow
         const holdShaded = !!this.fleet && !!bot.siege && this.field.blocked(bot.siegeHold, this.space.sunDirection, LASER_RANGE, true);
-        bot.shade = holdShaded ? null : this.shadeFor(ship, bot.shade, bot.siege, bot.siegeClear);
+        bot.shade = holdShaded ? null : this.fleetPlay.shade(ship, bot.shade, bot.siege, bot.siegeClear);
         if (devlog) bot.fleeFrom = nova ? 'nova' : danger ? (this.fleet ? 'battleship' : 'flare') : bot.flee ? 'comet' : '';
         // a bot goes out to the President's battleship on its orbit beyond the rocks, and keeps
         // to a solar flare's safe pocket; a racer follows the course out as far as it reaches (see Course.home)
@@ -4399,7 +4367,7 @@ export class Game implements OnlineGame {
         // a mission's raiders keep to the place they raid (it has no edge, see keepInArena)
         if (this.jumpers?.bots.includes(bot)) bot.homeAt = this.jumpers.rig;
         bot.prey = null;
-        bot.siege = this.fleet ? this.siegePoint(bot, this.fleet) : this.jumpers?.bots.includes(bot) && !this.jumpers.guard ? this.sawPoint(bot, this.jumpers) : null;
+        bot.siege = this.fleet ? this.fleetPlay.siege(bot, this.fleet) : this.jumpers?.bots.includes(bot) && !this.jumpers.guard ? this.sawPoint(bot, this.jumpers) : null;
         // a race at the bot's own pace, by how good it is; a raid in Capture the Flag at the raiders'
         bot.raceSpeed = this.flags ? FLAG_RAID_SPEED : raceSpeedOf(bot.skills);
         if (this.flags) this.flagPlay.role(bot, this.flags);
@@ -4471,7 +4439,7 @@ export class Game implements OnlineGame {
     }
     this.shipContacts.collideShips(now);
     if (this.flags) this.flagPlay.play(this.flags, dt, now);
-    if (this.fleet) this.playFleet(this.fleet, dt, now);
+    if (this.fleet) this.fleetPlay.play(this.fleet, dt, now);
     this.hookOwn(now);
     this.selfDestructOwn(now);
     this.mineOwn(now, dt);
@@ -4562,7 +4530,7 @@ export class Game implements OnlineGame {
     // the mode's plate and where to fly, of the pilot on screen (a watching Host's too); only a
     // course of rings has its rings bracketed and its racing line (see showRace, showSchoolHud)
     this.hud.setGates(this.camera, null, null, 0);
-    const waypoint = this.school ? this.showSchoolHud(me) : this.course ? this.showRace(this.course, subject) : this.flags ? this.flagPlay.show(this.flags, subject) : this.fleet ? this.showFleet(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
+    const waypoint = this.school ? this.showSchoolHud(me) : this.course ? this.showRace(this.course, subject) : this.flags ? this.flagPlay.show(this.flags, subject) : this.fleet ? this.fleetPlay.show(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
     if (!this.course && !this.school) this.guide.hide();
     if (me.alive && this.state === 'playing') this.aimCrosshair(waypoint);
     this.hud.showCrosshair(me.alive);
@@ -4672,160 +4640,14 @@ export class Game implements OnlineGame {
     return approachGate(course.gatePoint(next, ship.ways), course.gateNormal(next, ship.ways), GATE_RADIUS, ship.flight.position, ship.flight.velocity, ship.radius, waypoint);
   }
 
-  /**
-   * The President's Fleet as it runs: the lead browser (or a solo round) flies the battleship,
-   * the others glide after it; every browser fires its batteries, burns the ships it runs in
-   * its plume, and calls what it does.
-   */
-  private playFleet(fleet: Fleet, dt: number, now: number) {
-    const clock = this.field.clock;
-    for (const ship of this.ships) ship.team = 0;
-    if (!this.online || this.online.isLead) fleet.lead(dt, clock, this.ships, this.comets);
-    else fleet.glide(dt);
-    // what its hull rammed aside, for the other browsers
-    this.fieldLink.rams(fleet);
-    fleet.update(clock, now);
-    this.settleBreaks(fleet);
-    fleet.view(this.camera.position);
-    const held = fleet.held;
-    this.trackJinks(fleet, dt);
-    for (const { zone, shot } of fleet.firing(clock)) this.fireBattery(fleet, zone, shot);
-    if (devlog && fleet.held > held) devlog.add({ kind: 'fleet', t: Math.round(this.time), event: 'shot', ship: 'held', part: 'battery', zone: -1, weapon: null, count: fleet.held - held });
-    // what the sun burnt into its parts and its rams broke of them (the lead's count, which the others take from its state)
-    this.unshot(fleet, fleet.burns, 'sun');
-    this.unshot(fleet, fleet.rammed, 'ram');
-    for (const ship of this.ships) {
-      if (ship.owner !== null || !ship.alive) continue;
-      const plume = fleet.plumeAt(ship.flight.position, ship.radius);
-      if (plume <= 0) continue;
-      this.burn(ship, plume, FLEET_PLUME_HEAT, FLEET_PLUME_BURN, null, null, 'exhaust', dt, now);
-      if (ship === this.me) this.plumeAlarm(plume, t("BATTLESHIP'S PLUME · GET OUT"), fleet.root.position);
-    }
-    if (fleet.present(clock) && !this.fleetCalled) {
-      this.fleetCalled = true;
-      this.radio.announce(pick(ANNOUNCER_FLEET.arrives), null);
-      this.speaker.say(COMPUTER.battleship, 'urgent');
-      this.hud.flashMessage(now, t('Battleship · take out its batteries'), 4);
-    }
-    // the battleship's phases, called once each, wherever the hits that changed it came from
-    if (fleet.present(clock) && fleet.phase > this.fleetPhase) {
-      this.fleetPhase = fleet.phase;
-      this.radio.announce(fleet.phase === 2 ? ANNOUNCER_FLEET.plume : ANNOUNCER_FLEET.open, null);
-      this.speaker.say(fleet.phase === 2 ? COMPUTER.fleetPlume : COMPUTER.reactorOpen, 'urgent');
-    }
-  }
-
-  /**
-   * The points for breaking a part (ZONE_POINTS), once its breaker is decided (see Fleet.settle):
-   * the lead browser, or a solo round, by the order its hits came in, every other browser by
-   * the lead's word; each browser pays the ships it runs.
-   */
-  private settleBreaks(fleet: Fleet) {
-    for (const { zone, by } of fleet.settle(!this.online || this.online.isLead)) {
-      const ship = this.ships.find((s) => s.id === by);
-      if (!ship || ship.owner !== null || this.roundOver) continue;
-      const kind = fleet.zones[zone].kind;
-      ship.score += ZONE_POINTS[kind];
-      if (ship.isLocal) this.hud.popup(this.camera, fleet.zoneAt(zone), `+${ZONE_POINTS[kind]}`, 'points');
-    }
-  }
-
-  /** Hits on the battleship's parts without a shooter (pairs of part and hits: the sun's burns, its rams), counted and the list emptied. */
-  private unshot(fleet: Fleet, hits: number[], weapon: 'sun' | 'ram') {
-    for (let i = 0; i < hits.length; i += 2) {
-      const zone = hits[i];
-      devlog?.add({ kind: 'fleet', t: Math.round(this.time), event: 'hit', ship: null, part: fleet.zones[zone].kind, zone, weapon, count: hits[i + 1] });
-      this.fleetEvents(fleet.hit(zone, hits[i + 1]), null);
-    }
-    hits.length = 0;
-  }
-
-  /**
-   * The batteries' fire control tracks every ship: how hard it changes its motion across the
-   * line to the battleship (units/s², smoothed over JINK_MEMORY as a bot senses its target's,
-   * see batteryChance), gravity's share taken out, which the fire control reckons with.
-   */
-  private trackJinks(fleet: Fleet, dt: number) {
-    if (dt <= 0) return;
-    for (const ship of this.ships) {
-      const track = this.jinks.get(ship);
-      if (!track) {
-        this.jinks.set(ship, { velocity: ship.flight.velocity.clone(), jink: 0 });
-        continue;
-      }
-      // the change of its velocity in the step, what gravity gave it taken out, across the line to the battleship
-      jinkStep.subVectors(ship.flight.velocity, track.velocity);
-      track.velocity.copy(ship.flight.velocity);
-      if (!ship.alive) {
-        track.jink = 0;
-        continue;
-      }
-      jinkStep.addScaledVector(this.field.gravity(ship.flight.position, jinkPull), -dt);
-      jinkLine.subVectors(ship.flight.position, fleet.position).normalize();
-      jinkStep.addScaledVector(jinkLine, -jinkStep.dot(jinkLine));
-      track.jink += (jinkStep.length() / dt - track.jink) * (1 - exp(-dt / JINK_MEMORY));
-    }
-  }
-
-  /**
-   * A battery fires at the nearest ship it sees in range. Whether it hits follows from the
-   * shot's number and the target's jinking, the swing of its line of sight and its distance
-   * (see batteryChance), much the same on every browser; the browser that runs the target takes
-   * the damage.
-   */
+  /** A battery fires (see game/fleetplay): reached through the object, since a browser test replaces it. */
   private fireBattery(fleet: Fleet, zone: number, shot: number) {
-    const origin = fleet.zoneAt(zone, muzzle);
-    let target: Ship | null = null;
-    let distance = BATTERY_RANGE;
-    for (const ship of this.ships) {
-      if (!ship.alive || this.time < ship.protectedUntil) continue;
-      const d = ship.flight.position.distanceTo(origin);
-      if (d < distance && fleet.sees(zone, ship.flight.position, this.field)) {
-        target = ship;
-        distance = d;
-      }
-    }
-    if (!target) return;
-    fleet.shotHeat(zone);
-    devlog?.add({ kind: 'fleet', t: Math.round(this.time), event: 'shot', ship: fleet.sunlit[zone] ? 'sun' : 'shade', part: 'battery', zone, weapon: null, count: 1 });
-    const roll = hash(textSeed(target.id), shot, zone) / 0x100000000;
-    // the swing of its line of sight: its velocity against the battleship's, across the line, over the distance
-    jinkLine.subVectors(target.flight.position, origin).divideScalar(Math.max(distance, 1));
-    jinkStep.subVectors(target.flight.velocity, fleet.velocity);
-    const crossing = jinkStep.addScaledVector(jinkLine, -jinkStep.dot(jinkLine)).length() / Math.max(distance, 1);
-    const hit = roll < batteryChance(this.jinks.get(target)?.jink ?? 0, crossing, distance);
-    const end = scratch.copy(target.flight.position);
-    // a miss goes past the target, by a few of its radii
-    if (!hit) end.add(missBy.set(hash(shot, zone, 1) / 0x100000000 - 0.5, hash(shot, zone, 2) / 0x100000000 - 0.5, hash(shot, zone, 3) / 0x100000000 - 0.5).setLength(target.radius * 4));
-    this.effects.beam(origin, end, BATTERY_COLOR);
-    this.killcam.recordBeam(this.time, origin, end, BATTERY_COLOR);
-    if (!hit || target.owner !== null) return;
-    this.applyLaserHit(target, origin, forward.subVectors(end, origin).normalize(), null, distance, 'battery');
-    if (target.alive && target.structural(BATTERY_DAMAGE, this.time) === 'destroyed') this.shipDestroyed(target, null, 'battery');
+    this.fleetPlay.fireBattery(fleet, zone, shot);
   }
 
-  /**
-   * An own ship's laser (one hit), torpedo (TORPEDO_HITS) or nova core (by its distance, see
-   * Fleet.novaHits) hit a part of the battleship: every browser counts it; the shooter scores
-   * each hit the part counts (see Fleet.counted) and the part it breaks.
-   */
-  private hitFleet(fleet: Fleet, zone: number, shooter: Ship, point: THREE.Vector3, count = 1, weapon: FleetWeapon = 'laser') {
-    this.effects.sparks(point, shooter.color, 60);
-    if (this.roundOver) return;
-    this.online?.sendFleetHit(zone, this.roundId, shooter, count, weapon === 'nova');
-    shooter.score += FLEET_HIT_POINTS * fleet.counted(zone, count);
-    devlog?.add({ kind: 'fleet', t: this.time, event: 'hit', ship: shooter.name, part: fleet.zones[zone].kind, zone, weapon, count });
-    if (shooter.isLocal) {
-      this.hud.hit();
-      this.sound.beep(1320, 0.06);
-      this.landed(point, t(ZONE_NAMES[fleet.zones[zone].kind]).toUpperCase());
-    }
-    this.fleetEvents(fleet.hit(zone, count, shooter.id), shooter);
-  }
-
+  /** Another browser's ship hit a part of the battleship (see game/fleetplay). */
   remoteFleetHit(zone: number, round: number, shooter: Ship, count: number) {
-    // a hit of another round was on another battleship
-    if (this.fleet && round === this.roundId && !this.roundOver) this.fleetEvents(this.fleet.hit(zone, count, shooter.id), shooter);
+    this.fleetPlay.remoteHit(zone, round, shooter, count);
   }
 
   /** A slice of the lead's field (see game/fieldlink). */
@@ -4851,61 +4673,6 @@ export class Game implements OnlineGame {
   /** A part of the battleship as a torpedo of another browser homes on it. */
   beacon(id: string): Homing | null {
     return this.fleet?.beacons.find((beacon) => beacon.id === id) ?? null;
-  }
-
-  /** What a bot of the President's Fleet flies away from: the battleship going up close by, or the plume of one hunting with its stern. */
-  private fleetDanger(ship: Ship, fleet: Fleet): THREE.Vector3 | null {
-    if (fleet.dying(this.field.clock)) return ship.flight.position.distanceTo(fleet.position) < SINK_BLAST * 1.5 ? fleet.position : null;
-    return fleet.plumeNear(ship.flight.position, ship.radius + PLUME_MARGIN, plumeAxis);
-  }
-
-  /** What the battleship's hits set off: a part breaking (its points settled by the lead's word, see settleBreaks), a new phase, the ship going down. */
-  private fleetEvents(events: FleetEvent[], shooter: Ship | null) {
-    const fleet = this.fleet!;
-    for (const event of events) {
-      if (event.kind === 'broken') {
-        const kind = fleet.zones[event.zone].kind;
-        devlog?.add({ kind: 'fleet', t: Math.round(this.time), event: 'broken', ship: shooter?.name ?? null, part: kind, zone: event.zone, weapon: null, count: 0 });
-        this.effects.explosion(event.position, 1500, fleet.velocity);
-        this.hearDebris(event.position, 1500);
-        this.hud.flashMessage(this.time, t('{part} destroyed', { part: t(ZONE_NAMES[kind]) }), 2);
-      } else if (event.kind === 'sunk') {
-        // the reactor goes critical; SINK_SECONDS later the battleship goes up
-        const position = event.position.clone();
-        const fallback = this.field.clock + SINK_SECONDS;
-        devlog?.add({ kind: 'fleet', t: Math.round(this.time), event: 'sunk', ship: shooter?.name ?? null, part: 'reactor', zone: -1, weapon: null, count: 0 });
-        this.speaker.say(COMPUTER.reactorCritical, 'urgent');
-        this.hud.flashMessage(this.time, t('Reactor critical · get clear · {distance}', { distance: meters(SINK_BLAST) }), SINK_SECONDS);
-        // where and when the lead's battleship went down, as its state told it by then
-        this.cue(SINK_SECONDS, () => {
-          const blast = this.fleet?.goesUp() ?? { position, at: fallback };
-          this.sinkBlast(blast.position, blast.at);
-        });
-      }
-    }
-  }
-
-  /**
-   * The battleship goes up: every ship this browser runs within SINK_BLAST goes with it, and
-   * every ship it runs scores the sinking; the rock in it breaks at field time `at`.
-   */
-  private sinkBlast(position: THREE.Vector3, at: number) {
-    const now = this.time;
-    this.effects.explosion(position, 12000, scratch.set(0, 0, 0));
-    this.shockwave(position);
-    this.radio.announce(pick(ANNOUNCER_FLEET.sunk), null);
-    this.arsenal.blastRock(position, blastEnergy(SINK_BLAST), blastTime(at), 'sink');
-    for (const ship of [...this.ships]) {
-      if (ship.owner !== null || ship === this.drone) continue;
-      if (!this.roundOver) ship.score += SINK_POINTS;
-      if (!ship.alive || ship.flight.position.distanceTo(position) > SINK_BLAST) continue;
-      if (!this.field.lineOfSight(position, ship.flight.position, Infinity)) continue;
-      ship.protectedUntil = Math.min(ship.protectedUntil, now);
-      if (ship.structural(Infinity, now) === 'destroyed') this.shipDestroyed(ship, null, 'blast');
-    }
-    this.hud.flashMessage(now, t('Battleship down · the round is yours · +{points}', { points: SINK_POINTS }), DECIDED_SECONDS);
-    this.arsenal.witnessBlast(position, SINK_BLAST * 3, 0.35);
-    this.moment('sunk');
   }
 
 
@@ -5026,71 +4793,6 @@ export class Game implements OnlineGame {
   private removeJumpers() {
     for (const bot of this.jumpers?.bots ?? []) this.removeShip(bot.ship);
     this.jumpers = null;
-  }
-
-  /** The part of the battleship a bot attacks: the nearest it can hurt; none while the battleship is away. */
-  private siegePoint(bot: Bot, fleet: Fleet): THREE.Vector3 | null {
-    if (!fleet.present(this.field.clock)) return null;
-    // under a sun that burns, the nearest part it can hold off in shade (the hull's own, coming at it
-    // from its shadow side, or a rock's beside its lane, coming at it from the sun's side), out of
-    // its drive plume and in sight of the part
-    const burns = bot.ship.sunlight * SUN_ABSORB > RADIATE;
-    // and once the reactor is open, it alone: only it sinks the ship, and time out in such a sun is
-    // too dear to spend on the drives
-    const core = burns && fleet.phase === 3 ? (part: number) => fleet.zones[part].kind === 'reactor' : undefined;
-    let zone = -1;
-    let from: THREE.Vector3 = bot.ship.flight.position;
-    if (burns) {
-      let nearest = Infinity;
-      for (const side of SIEGE_SIDES) {
-        const point = siegeShade.copy(fleet.position).addScaledVector(this.space.sunDirection, side * SHADE_FAR);
-        const shaded = (part: number) => (!core || core(part)) && this.field.blocked(fleet.siegeFrom(part, point, SIEGE_DISTANCE, siegeProbe), this.space.sunDirection, LASER_RANGE, true) && fleet.plumeAt(siegeProbe, bot.ship.radius) === 0 && fleet.inSight(part, siegeProbe, this.field);
-        const found = fleet.nearestZone(bot.ship.flight.position, shaded);
-        if (found < 0) continue;
-        const distance = fleet.siegeFrom(found, point, SIEGE_DISTANCE, siegeProbe).distanceTo(bot.ship.flight.position);
-        if (distance < nearest) {
-          nearest = distance;
-          zone = found;
-          from = siegeFrom.copy(point);
-        }
-      }
-    }
-    if (zone < 0) {
-      zone = fleet.nearestZone(bot.ship.flight.position, core);
-      from = bot.ship.flight.position;
-    }
-    if (zone < 0) return null;
-    // where it shows itself, and whether it does from where the bot is, as a pilot sees it
-    fleet.siegeFrom(zone, from, SIEGE_DISTANCE, bot.siegeHold);
-    bot.siegeClear = fleet.inSight(zone, bot.ship.flight.position, this.field);
-    return fleet.zoneAt(zone, this.botPoint(bot));
-  }
-
-  /** The President's Fleet in the HUD: the battleship, what is left of it, and where to fly; returns that point for the crosshair. */
-  private showFleet(fleet: Fleet, me: Ship): THREE.Vector3 | null {
-    const clock = this.field.clock;
-    const step = t(MODE_NAMES.fleet);
-    if (!fleet.present(clock)) {
-      this.hud.setWaypoint(this.camera, null);
-      const text = fleet.down
-        ? fleet.sunk(clock)
-          ? t('Battleship down · the Hosts win')
-          : t('Reactor critical · get clear')
-        : t('The battleship comes in {seconds} s', { seconds: Math.max(0, Math.ceil(fleet.arrivesAt - clock)) });
-      this.hud.setSchool({ step, text, keys: [] });
-      return null;
-    }
-    const total = (kind: string) => fleet.zones.filter((zone) => zone.kind === kind).length;
-    const parts = { batteries: fleet.batteries, allBatteries: total('battery'), drives: fleet.drives, allDrives: total('drive') };
-    const text =
-      fleet.phase === 3
-        ? t('Sink it before the time runs out · batteries {batteries}/{allBatteries} · drives {drives}/{allDrives} · reactor open', parts)
-        : t('Sink it before the time runs out · batteries {batteries}/{allBatteries} · drives {drives}/{allDrives} · reactor sealed', parts);
-    this.hud.setSchool({ step, text, keys: [] });
-    const zone = fleet.nearestZone(me.flight.position);
-    const goal = zone < 0 ? fleet.position : fleet.zoneAt(zone, fleetGoal);
-    this.hud.setWaypoint(this.camera, goal, zone < 0 ? t('Battleship') : t(ZONE_NAMES[fleet.zones[zone].kind]));
-    return goal;
   }
 
   /** The radar's marks: the field's center, in a race the next gate of the ship it shows, and what each mode adds. */
@@ -6385,11 +6087,11 @@ export class Game implements OnlineGame {
   }
 
   fleetZoneAt(zone: number): THREE.Vector3 | null {
-    return this.fleet?.present(this.field.clock) && zone < this.fleet.zones.length ? this.fleet.zoneAt(zone, new THREE.Vector3()) : null;
+    return this.fleetPlay.zoneAt(zone);
   }
 
   fleetNovaHit(zone: number, distance: number): number {
-    return this.fleet && zone < this.fleet.zones.length ? this.fleet.novaHit(zone, distance) : 0;
+    return this.fleetPlay.novaHit(zone, distance);
   }
 
   /** Several browsers found a Host cheating: everyone is told. */
@@ -6808,7 +6510,7 @@ export class Game implements OnlineGame {
       }
     }
     if (fleetHit) {
-      if (fleetHit.zone >= 0) this.hitFleet(this.fleet!, fleetHit.zone, shooter, end);
+      if (fleetHit.zone >= 0) this.fleetPlay.hit(this.fleet!, fleetHit.zone, shooter, end);
       else this.effects.sparks(end, shooter.color, 30);
     }
 
@@ -7024,7 +6726,7 @@ export class Game implements OnlineGame {
 
   /** Torpedoes and decoys fired, dropped, set off and taken (see game/weapons). */
   private readonly weapons = new Weapons(this.roundWorld(), this.sparks, this.cabin, {
-    hitFleet: (fleet, zone, shooter, point, count, weapon) => this.hitFleet(fleet, zone, shooter, point, count, weapon),
+    hitFleet: (fleet, zone, shooter, point, count, weapon) => this.fleetPlay.hit(fleet, zone, shooter, point, count, weapon),
     hearDebris: (position, size) => this.hearDebris(position, size),
     hit: () => this.hud.hit(),
     popup: (point, text, kind) => this.hud.popup(this.camera, point, text, kind),
@@ -7036,7 +6738,7 @@ export class Game implements OnlineGame {
 
   /** Probes and items, novas, self-destructs, reactors gone critical and the big blasts' rock (see game/arsenal). */
   private readonly arsenal = new Arsenal(this.roundWorld(), this.sparks, this.cabin, {
-    hitFleet: (fleet, zone, shooter, point, count, weapon) => this.hitFleet(fleet, zone, shooter, point, count, weapon),
+    hitFleet: (fleet, zone, shooter, point, count, weapon) => this.fleetPlay.hit(fleet, zone, shooter, point, count, weapon),
     hearDebris: (position, size) => this.hearDebris(position, size),
     moment: (moment) => this.moment(moment),
     shockwave: (position) => this.shockwave(position),
@@ -7112,11 +6814,38 @@ export class Game implements OnlineGame {
     captured: (ship) => this.announce(pick(ANNOUNCER_CAPTURE), ship, true),
     cheer: () => this.sayChatter('captured'),
     moment: () => this.moment('capture'),
-    plate: (step, text, goal, label) => {
-      this.hud.setWaypoint(this.camera, goal, label);
-      this.hud.setSchool({ step, text, keys: [] });
-    },
+    plate: (step, text, goal, label) => this.plate(step, text, goal, label),
   });
+
+  /** The President's Fleet: the battleship flown or followed, its batteries, plume, hits, phases and sinking, the bots' siege and shade, the plate (see game/fleetplay). */
+  private readonly fleetPlay = new FleetPlay(this.roundWorld(), this.sparks, this.cabin, {
+    rams: (fleet) => this.fieldLink.rams(fleet),
+    beam: (origin, end, color) => {
+      this.effects.beam(origin, end, color);
+      this.killcam.recordBeam(this.time, origin, end, color);
+    },
+    laserHit: (ship, origin, direction, distance) => this.applyLaserHit(ship, origin, direction, null, distance, 'battery'),
+    burn: (ship, strength, heat, hull, dt, now) => this.burn(ship, strength, heat, hull, null, null, 'exhaust', dt, now),
+    plumeAlarm: (strength, text, drive) => this.plumeAlarm(strength, text, drive),
+    announce: (lines) => this.radio.announce(typeof lines === 'string' ? lines : pick(lines), null),
+    popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
+    hit: () => this.hud.hit(),
+    landed: (point, word) => this.landed(point, word),
+    hearDebris: (position, size) => this.hearDebris(position, size),
+    cue: (seconds, run) => this.cue(seconds, run),
+    shockwave: (position) => this.shockwave(position),
+    blastRock: (position, energy, at, cause) => this.arsenal.blastRock(position, energy, at, cause),
+    witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
+    moment: (moment) => this.moment(moment),
+    distance: (units) => meters(units),
+    plate: (step, text, goal, label) => this.plate(step, text, goal, label),
+  });
+
+  /** A mode's plate on the HUD and the waypoint where to fly (null: none). */
+  private plate(step: string, text: string, goal: THREE.Vector3 | null, label?: string) {
+    this.hud.setWaypoint(this.camera, goal, label);
+    this.hud.setSchool({ step, text, keys: [] });
+  }
 
   /** Where a new clone is printed (see game/spawn). */
   private readonly spawner = new Spawner(this.roundWorld());
@@ -7151,7 +6880,7 @@ export class Game implements OnlineGame {
     briefRound: () => this.briefRound(),
     respawn: (ship) => this.respawn(ship),
     endSponsorBreak: () => this.endSponsorBreak(),
-    fleetEvents: (events) => this.fleetEvents(events, null),
+    fleetEvents: (events) => this.fleetPlay.events(events, null),
     dj: (dj) => {
       this.dj = dj;
     },
@@ -7163,9 +6892,13 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld {
     const game = this;
     return {
+      get sunDirection() {
+        return game.space.sunDirection;
+      },
+      fireBattery: (fleet, zone, shot) => this.fireBattery(fleet, zone, shot),
       get assets() {
         return game.assets;
       },
@@ -7297,36 +7030,6 @@ export class Game implements OnlineGame {
    * laser or drive, a nova core, a torpedo, a nose on the own ship, the field's edge, a
    * gravity well and a failing hull, besides whatever other parts of the game raised.
    */
-  /**
-   * Where a ship sunlight burns (its radiators cannot shed the sun's heat, the Corona's, see
-   * Ship.sunExcess) finds shade: SHADE_OFF beyond the far side of the rock nearest it from the sun,
-   * once its heat passes SHADE_HOT in the sun, and kept (`seeking`, the point it had) until it has
-   * cooled to SHADE_COOL in the shadow; null otherwise. A bot besieging a part of the battleship
-   * (`part`) takes the shadow of a rock within SHADE_FIGHT of it before a nearer one, and stays
-   * in that shadow past cooling while it sees the part from there (`clear`): cover it fights from.
-   */
-  private shadeFor(ship: Ship, seeking: THREE.Vector3 | null, part: THREE.Vector3 | null = null, clear = false): THREE.Vector3 | null {
-    if (ship.sunlight * SUN_ABSORB <= RADIATE) return null;
-    const cover = !!seeking && !!part && clear && seeking.distanceTo(part) < SHADE_FIGHT;
-    if (!cover && (seeking ? ship.heat < SHADE_COOL : ship.inShadow || ship.heat < SHADE_HOT)) return null;
-    if (cover) return seeking;
-    const into = seeking ?? new THREE.Vector3();
-    let nearest: { radius: number; object: THREE.Object3D } | null = null;
-    let best = Infinity;
-    for (const rock of this.field.asteroids.values()) {
-      if (rock.ground) continue;
-      // a rock whose shadow reaches the part attacked counts as nearer than any other
-      const spot = shadeSpot.copy(rock.object.position).addScaledVector(this.space.sunDirection, -(rock.radius + SHADE_OFF));
-      const distance = spot.distanceToSquared(ship.flight.position) - (part && spot.distanceTo(part) < SHADE_FIGHT ? SHADE_FAR * SHADE_FAR : 0);
-      if (distance < best) {
-        best = distance;
-        nearest = rock;
-      }
-    }
-    if (!nearest) return null;
-    return into.copy(nearest.object.position).addScaledVector(this.space.sunDirection, -(nearest.radius + SHADE_OFF));
-  }
-
   /** Whether a ship at `position` flying along `heading` at `speed` meets the world's ground `distance` ahead hard enough to hurt: faster into it than the hover field's cushion and what rock forgives (see world/hover, groundBlow). */
   private groundHurts(position: THREE.Vector3, heading: THREE.Vector3, speed: number, distance: number): boolean {
     const at = groundAt.copy(position).addScaledVector(heading, distance);
@@ -7631,7 +7334,7 @@ export class Game implements OnlineGame {
       fleet.rammedAt = clock;
       if (fleet.present(clock)) {
         this.hud.flashMessage(this.time, t('The comet rams the battleship'), 3);
-        this.fleetEvents(fleet.sink(), null);
+        this.fleetPlay.events(fleet.sink(), null);
       }
     }
     if (whole && comet.broken !== Infinity) this.headBroke(comet);

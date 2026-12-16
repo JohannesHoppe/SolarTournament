@@ -44,7 +44,7 @@ export interface WeaponWorld {
 
 /** What only the game does with a weapon's outcome: the battleship's hits, the HUD's marks, the broadcast's moments, Nicole's word on friendly fire and the attacker she names. */
 export interface WeaponCues {
-  /** An own ship's torpedo hit a part of the battleship (see Game.hitFleet). */
+  /** An own ship's torpedo hit a part of the battleship (see FleetPlay.hit). */
   hitFleet(fleet: Fleet, zone: number, shooter: Ship, point: THREE.Vector3, count: number, weapon: FleetWeapon): void;
   /** In vacuum an explosion is only heard when its debris rattles against the own hull. */
   hearDebris(position: THREE.Vector3, size: number): void;

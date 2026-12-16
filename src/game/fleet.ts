@@ -1729,7 +1729,7 @@ export class Fleet implements Obstacle {
     for (const zone of this.blast(point)) this.rammed.push(zone, hits);
   }
 
-  /** The hits rams dealt the parts since last asked (pairs of part and hits; see bruise), for the game to count as hits without a shooter (see Game.playFleet). */
+  /** The hits rams dealt the parts since last asked (pairs of part and hits; see bruise), for the game to count as hits without a shooter (see FleetPlay.play). */
   readonly rammed: number[] = [];
 
   /** A piece takes a blow of the hull (see shove): its center's velocity changes by `change`, it is pushed `push` along `normal`, and it tumbles from `point` by at most `tumble` (rad/s); the lead tells the other browsers. */
@@ -1818,7 +1818,7 @@ export class Fleet implements Obstacle {
    * The part to go for from a point, or -1: the nearest battery while one stands (they fire,
    * and they open the reactor), then the nearest drive or the reactor. Bots aim at it, and the
    * HUD marks it. With `accept`, only a part it accepts (a bot keeping to the hull's shade, see
-   * Game.siegePoint).
+   * FleetPlay.siege).
    */
   nearestZone(from: THREE.Vector3, accept?: (zone: number) => boolean): number {
     let best = -1;
@@ -1934,7 +1934,7 @@ export class Fleet implements Obstacle {
     }
   }
 
-  /** The hits the sun burnt into parts since last asked (pairs of part and hits), for the game to count as hits without a shooter (see Game.playFleet). */
+  /** The hits the sun burnt into parts since last asked (pairs of part and hits), for the game to count as hits without a shooter (see FleetPlay.play). */
   readonly burns: number[] = [];
 
   /**
