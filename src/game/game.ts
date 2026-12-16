@@ -109,7 +109,7 @@ import { MASS } from '../world/bodies';
 import { BLOCK_RADIUS, BLOCKS, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { CometView } from './cometview';
 import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
-import { CLONES, clonesLeft, FLARE_APPROACH, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, flareFront, flarePocket, isOut, standing } from './survival';
+import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, isOut } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
@@ -118,6 +118,7 @@ import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsena
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
 import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
+import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
 import { lookingAt, Spawner, type SpawnWorld } from './spawn';
 import { DECIDED_SECONDS, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { markedName, markLead, swatch } from '../view/marks';
@@ -720,12 +721,6 @@ const emberDrift = new THREE.Vector3();
 
 /** Within this distance of a solar flare's front (units, 1 km) the camera sees embers blown off it. */
 const EMBER_REACH = 20000;
-/** Within this distance of the front (units, 400 m) a bot flies away from it before anything else. */
-const FLARE_FLEE = 8000;
-/** Within this distance of the front (units, 600 m: about 20 s of its advance) the own pilot hears its WARNING. */
-const FLARE_WARNING = 12000;
-/** The Host's screen glows with the flare's heat from this distance outside the front (units, 300 m) to full inside it. */
-const FLARE_GLOW = 6000;
 
 const crossingPoint = new THREE.Vector3();
 /** How fast an enemy crosses the own line of sight to it (see crossingTip). */
@@ -735,7 +730,6 @@ const crossingAcross = new THREE.Vector3();
 const flockAhead = new THREE.Vector3();
 
 /** How many clones a ship has left in Last Clone Standing, in words. */
-const clonesLeftText = (n: number) => (n === 1 ? t('{n} clone left', { n }) : t('{n} clones left', { n }));
 
 /** The sensors see nothing (a solar storm). */
 const blind = () => false;
@@ -1018,14 +1012,8 @@ export class Game implements OnlineGame {
   private nextPlaceCall = 0;
   /** The radio is opened up for the own last lap. */
   private pushed = false;
-  /** What Last Clone Standing has said: the flare coming, the last one standing. */
-  private flareCalled = false;
-  private survivorCalled = false;
   /** The solar flare's plasma as the screen shows it. */
   private readonly flare = new FlareView();
-  /** The flare's safe pocket this frame (see flarePocket): its middle and radius (units). */
-  private readonly pocket = new THREE.Vector3();
-  private pocketRadius = ARENA_LIMIT;
   /** When each ship lost its last clone (game time, s): who held out longer places higher. */
   private readonly outAt = new Map<Ship, number>();
   /** The velocity of the ship the camera rides with, for the dust's streaks; null without one. */
@@ -1074,8 +1062,7 @@ export class Game implements OnlineGame {
   private clogSaid = false;
   /** The own hull's cue while it flies too fast for its one fin in air, and whether Nicole said so this stretch (see finAlarm). */
   private readonly finCue = new FinCue();
-  /** How much the screen glows with a solar flare's heat and with the air's (0..1), the larger shown (see showFlare, airAlarm). */
-  private flareGlow = 0;
+  /** How much the screen glows with the air's heat (0..1; a solar flare's is SurvivalPlay.glow), the larger of the two shown (see airAlarm). */
   private airGlow = 0;
   /** Whether the air's wind and plasma may be sounding (see airWeather, quietAir): only then are they turned down. */
   private airHeard = false;
@@ -2914,11 +2901,9 @@ export class Game implements OnlineGame {
     this.laps = kept && this.course ? new LapTimer(kept[arena.id] ?? null, this.course.count, this.course.track) : null;
     this.leader = null;
     this.lastLapCalled = this.winCalled = false;
-    this.flareCalled = this.survivorCalled = false;
+    this.lastStanding.reset();
     this.outAt.clear();
     this.flare.hide();
-    this.pocket.set(0, 0, 0);
-    this.pocketRadius = ARENA_LIMIT;
     this.place = -1;
     if (state) this.field.restore(state, arena.layout, takeMotion);
     // the field's pieces bounce off the rings as they do off each other
@@ -3136,14 +3121,9 @@ export class Game implements OnlineGame {
     return this.roundMode === 'survival';
   }
 
-  /** A ship that lost its last clone in Last Clone Standing: no clone of it is printed again this round. */
-  private out(ship: Ship) {
-    return this.survival && isOut(ship);
-  }
-
-  /** The own Host watches the others instead of flying: the tournament is full, or its last clone is dead. */
+  /** The own Host watches the others instead of flying: the tournament is full, or its last clone is dead (see SurvivalPlay.watching). */
   private watching() {
-    return this.spectating || (!!this.me && this.out(this.me));
+    return this.lastStanding.watching();
   }
 
 
@@ -4379,7 +4359,7 @@ export class Game implements OnlineGame {
       }
       if (!ship.alive) {
         // a mission's claim-jumper (or race rival) shot down stays down
-        if (now < ship.respawnAt || ship === this.drone || ship === this.sparring?.bot.ship || ship === this.wingman?.ship || this.jumpers?.bots.some((b) => b.ship === ship) || this.racers?.bots.some((b) => b.ship === ship) || this.out(ship)) continue;
+        if (now < ship.respawnAt || ship === this.drone || ship === this.sparring?.bot.ship || ship === this.wingman?.ship || this.jumpers?.bots.some((b) => b.ship === ship) || this.racers?.bots.some((b) => b.ship === ship) || this.lastStanding.out(ship)) continue;
         // the last clone, no printer: black first, then the attempt again (see Drill.lastClone)
         if (ship === me && this.school?.lastClone && !this.noClone) {
           this.noClone = true;
@@ -4420,7 +4400,7 @@ export class Game implements OnlineGame {
         // hunting with its stern, a solar flare's front or a comet's route: away from it, out of
         // the plume to the side, away from the sun
         const nova = this.arsenal.novaNear(ship, NOVA_RADIUS * NOVA_FLEE)?.flight.position ?? null;
-        const danger = nova ?? (this.fleet ? this.fleetDanger(ship, this.fleet) : this.flareNear(ship));
+        const danger = nova ?? (this.fleet ? this.fleetDanger(ship, this.fleet) : this.lastStanding.flee(ship));
         bot.flee = danger ?? this.cometDanger(ship, COMET_WARNING * (1 - bot.skills.daring));
         // besieging the battleship from its hull's shade, the bot cools at its hold; else, hot in a burning sun, it makes for a rock's shadow
         const holdShaded = !!this.fleet && !!bot.siege && this.field.blocked(bot.siegeHold, this.space.sunDirection, LASER_RANGE, true);
@@ -4430,8 +4410,8 @@ export class Game implements OnlineGame {
         // to a solar flare's safe pocket; a racer follows the course out as far as it reaches (see Course.home)
         // under an edge of its own over a world, the bot keeps inside it across the ground and under its ceiling
         const bounds = this.venue.bounds;
-        bot.home = bounds ? bounds.radius * BOUNDS_HOME : this.fleet ? FLEET_HOME : this.survival ? Math.min(HOME_RADIUS, this.pocketRadius * FLARE_KEEP) : this.course ? this.course.home : HOME_RADIUS;
-        bot.homeAt = this.survival ? this.pocket : null;
+        bot.home = bounds ? bounds.radius * BOUNDS_HOME : this.fleet ? FLEET_HOME : this.survival ? Math.min(HOME_RADIUS, this.lastStanding.pocketRadius * FLARE_KEEP) : this.course ? this.course.home : HOME_RADIUS;
+        bot.homeAt = this.survival ? this.lastStanding.pocket : null;
         bot.flat = !!bounds;
         bot.roof = bounds?.ceiling ?? Infinity;
         bot.glide = this.spawner.overWorld;
@@ -4500,7 +4480,7 @@ export class Game implements OnlineGame {
       if (this.course && !this.roundOver) this.race.passGates(ship, this.course);
       this.keepInArena(ship, now);
       // a rock between the ship and the sun shades it from the worst of the plasma; the own
-      // pilot hears of it through the flare's alarm (see flareAlarm)
+      // pilot hears of it through the flare's alarm (see SurvivalPlay.alarm)
       if (this.survival && flareClearance(ship.flight.position, this.field.clock) < 0) this.burn(ship, ship.inShadow ? FLARE_SHADE : 1, FLARE_HEAT, FLARE_BURN, null, null, 'flare', dt, now);
       this.shipContacts.collide(ship, dt, now);
       this.cometStrike(ship, now);
@@ -4541,7 +4521,7 @@ export class Game implements OnlineGame {
     this.flags?.view(this.camera, subject, this.cockpit, dt);
     // the drill judged and the calls of the mode, every step; what the HUD shows of them, once a frame (see presentRound)
     if (this.school) this.teach(dt, myControls);
-    else if (this.survival) this.callSurvival(me);
+    else if (this.survival) this.lastStanding.call(me);
     const racing = !!this.course && !this.school && !this.clamped;
     if (racing) this.callRace(subject);
     this.pushRadio(racing && !this.spectating && me.finish < 0 && this.course!.finalStretch(me.gates));
@@ -4601,7 +4581,7 @@ export class Game implements OnlineGame {
     // the mode's plate and where to fly, of the pilot on screen (a watching Host's too); only a
     // course of rings has its rings bracketed and its racing line (see showRace, showSchoolHud)
     this.hud.setGates(this.camera, null, null, 0);
-    const waypoint = this.school ? this.showSchoolHud(me) : this.course ? this.showRace(this.course, subject) : this.flags ? this.showFlags(this.flags, subject) : this.fleet ? this.showFleet(this.fleet, subject) : this.survival ? this.showSurvival(me, subject) : null;
+    const waypoint = this.school ? this.showSchoolHud(me) : this.course ? this.showRace(this.course, subject) : this.flags ? this.showFlags(this.flags, subject) : this.fleet ? this.showFleet(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
     if (!this.course && !this.school) this.guide.hide();
     if (me.alive && this.state === 'playing') this.aimCrosshair(waypoint);
     this.hud.showCrosshair(me.alive);
@@ -4658,70 +4638,22 @@ export class Game implements OnlineGame {
     this.showJets();
   }
 
-  /** Last Clone Standing as it runs: the announcer and Nicole call the flare and the last one standing. */
-  private callSurvival(me: Ship) {
-    const clock = this.field.clock;
-    if (!this.flareCalled && clock >= FLARE_START) {
-      this.flareCalled = true;
-      // a Host who joins long after it started is not told again
-      if (clock < FLARE_START + 5) {
-        this.radio.announce(ANNOUNCER_FLARE, null);
-        this.speaker.say(COMPUTER.flare, 'urgent');
-      }
-    }
-    const ships = this.standings();
-    if (!this.survivorCalled && this.clock.decided()) {
-      this.survivorCalled = true;
-      const last = ships.find((ship) => !isOut(ship));
-      if (last) this.announce(pick(ANNOUNCER_SURVIVOR), last, true);
-      if (last === me) this.speaker.say(COMPUTER.survivor, 'urgent');
-    }
-  }
-
   /**
-   * Last Clone Standing in the HUD: the clones left, who still stands and the flare (how far the
-   * front is from the pilot on screen, or how deep it is in the plasma), the safe pocket marked
-   * once the flare comes. Returns the pocket's middle for the crosshair, or null before the flare.
-   */
-  private showSurvival(me: Ship, subject: Ship): THREE.Vector3 | null {
-    const clock = this.field.clock;
-    const ships = this.standings();
-    const step = isOut(me) ? t('Out · {place}', { place: ordinal(ships.indexOf(me) + 1) }) : t('Last Clone Standing · {left}', { left: clonesLeftText(clonesLeft(me)) });
-    const clearance = flareClearance(subject.flight.position, clock);
-    const reach = { meters: Math.round(Math.abs(clearance) * METERS_PER_UNIT) };
-    const flare =
-      clock < FLARE_START
-        ? t('solar flare in {seconds} s', { seconds: Math.ceil(FLARE_START - clock) })
-        : clearance < 0
-          ? t('in the flare, {meters} m deep · away from the sun', reach)
-          : t('flare front {meters} m away', reach);
-    this.hud.setSchool({ step, text: t('{n} of {total} standing · {flare}', { n: standing(ships), total: ships.length, flare }), keys: [] });
-    const pocket = clock >= FLARE_START ? this.pocket : null;
-    this.hud.setWaypoint(this.camera, pocket, t('Safe zone'));
-    return pocket;
-  }
-
-  /**
-   * The solar flare of Last Clone Standing on screen, from the field time alone: the plasma
-   * coming at the arena and eating into it, the sun swelling and burning white-hot, embers blown
-   * off the front near the camera, the Host's screen glowing with the heat; and the safe pocket
-   * for whoever keeps to it. Outside Last Clone Standing it shows nothing.
+   * The solar flare of Last Clone Standing on screen, from the field time alone (see
+   * SurvivalPlay.flare, which keeps the safe pocket and the screen's glow): the plasma coming at
+   * the arena and eating into it, the sun swelling and burning white-hot, embers blown off the
+   * front near the camera. Outside Last Clone Standing it shows nothing.
    */
   private showFlare(dt: number) {
-    const clock = this.field.clock;
-    const coming = FLARE_START - FLARE_APPROACH;
-    if (!this.survival || clock < coming) {
+    // it flares up over its approach, and the sun heats up until the front stops
+    const strength = this.lastStanding.flare(this.subject());
+    if (strength === null) {
       this.flare.hide();
       this.space.flare(0);
-      this.flareGlow = 0;
-      this.pocket.set(0, 0, 0);
-      this.pocketRadius = ARENA_LIMIT;
       return;
     }
-    this.pocketRadius = flarePocket(clock, this.pocket);
+    const clock = this.field.clock;
     flareCenter(clock, flareAt);
-    // it flares up over its approach, and the sun heats up until the front stops
-    const strength = THREE.MathUtils.smoothstep(clock, coming, FLARE_START);
     this.flare.show(flareAt, strength, this.time, this.camera.position);
     this.space.flare(strength * (0.6 + 0.4 * THREE.MathUtils.smoothstep(clock, FLARE_START, FLARE_END)));
     // the front's point nearest the camera, and embers blown off it towards the far side
@@ -4733,16 +4665,6 @@ export class Game implements OnlineGame {
       randomDirection(scratch).multiplyScalar(EMBER_REACH * 0.4 * Math.random()).add(frontPoint);
       this.effects.ember(scratch, emberDrift, 120 + Math.random() * 200);
     }
-    const subject = this.subject();
-    const clearance = subject.alive ? flareClearance(subject.flight.position, clock) : FLARE_GLOW;
-    this.flareGlow = strength * (1 - THREE.MathUtils.smoothstep(clearance, -FLARE_GLOW, FLARE_GLOW));
-  }
-
-  /** The point a bot flies away from when a solar flare's front is close: the plasma's center out towards the sun. */
-  private flareNear(ship: Ship): THREE.Vector3 | null {
-    if (!this.survival) return null;
-    const clock = this.field.clock;
-    return flareClearance(ship.flight.position, clock) < FLARE_FLEE ? flareCenter(clock, flareAt) : null;
   }
 
   /**
@@ -5359,7 +5281,7 @@ export class Game implements OnlineGame {
       const [front, pocket] = this.flareMarks;
       const center = flareCenter(this.field.clock, flareAt);
       front.position.subVectors(subject.flight.position, center).setLength(FLARE_RADIUS).add(center);
-      pocket.position.copy(this.pocket);
+      pocket.position.copy(this.lastStanding.pocket);
       list.push(front, pocket);
     }
     if (this.shower) {
@@ -7209,7 +7131,7 @@ export class Game implements OnlineGame {
     }
     this.hud.kill(this.time, killer ?? { kind: null, name: t(killedBy(cause, this.venue)) }, victim);
     // the last clone of a ship in Last Clone Standing: out, and everyone hears it
-    if (this.out(victim)) {
+    if (this.lastStanding.out(victim)) {
       this.outAt.set(victim, this.time);
       this.announce(pick(ANNOUNCER_OUT), victim, true);
       if (victim === this.me) this.speaker.say(COMPUTER.out, 'urgent');
@@ -7327,6 +7249,17 @@ export class Game implements OnlineGame {
     popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
   });
 
+  /** Last Clone Standing: who is out, the calls, the plate, the flare's pocket, glow and alarm (see game/survivalplay). */
+  private readonly lastStanding = new SurvivalPlay(this.roundWorld(), this.clock, this.cabin, {
+    flareCalled: () => this.radio.announce(ANNOUNCER_FLARE, null),
+    survivor: (ship) => this.announce(pick(ANNOUNCER_SURVIVOR), ship, true),
+    plate: (step, text, pocket) => {
+      this.hud.setSchool({ step, text, keys: [] });
+      this.hud.setWaypoint(this.camera, pocket, t('Safe zone'));
+    },
+    distance: (units) => meters(units),
+  });
+
   /** Where a new clone is printed (see game/spawn). */
   private readonly spawner = new Spawner(this.roundWorld());
 
@@ -7372,7 +7305,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld {
     const game = this;
     return {
       get assets() {
@@ -7583,9 +7516,9 @@ export class Game implements OnlineGame {
     // extreme g, past what a seasoned clone flies through: its hands go late and unsteady (see ship/strainhand)
     if (me.alive && me.extreme > 0) alarms.raise({ id: 'gload', level: 'caution', text: t('G-LOAD · HANDS UNSTEADY') });
     this.cometAlarm(me);
-    this.flareAlarm(me);
+    this.lastStanding.alarm(me);
     this.airAlarm(me);
-    this.hud.setFlareHeat(Math.max(this.flareGlow, this.airGlow));
+    this.hud.setFlareHeat(Math.max(this.lastStanding.glow, this.airGlow));
     if (me.alive && me.outsideSince !== null) {
       // the field's edge: back towards its center before the Ministry's charge goes off
       const left = this.school ? null : Math.max(0, ARENA_GRACE - (now - me.outsideSince));
@@ -7988,26 +7921,6 @@ export class Game implements OnlineGame {
     const direction = relative.subVectors(headAt(comet, Math.min(clock, headEnd(comet)), cometHead), me.flight.position);
     if (this.shower?.comet === comet && this.cometDanger(me)) this.alarms.raise({ id: 'comet', level: 'critical', text: t('COMET SHOWER · NOSE INTO IT OR TAKE COVER'), direction });
     else if (clock < comet.at) this.alarms.raise({ id: 'comet', level: 'warning', text: t('COMET INBOUND'), direction, seconds: clock < comet.edge ? comet.edge - clock : null });
-  }
-
-  /**
-   * A solar flare as an alarm pointing away from the sun: WARNING while its front is within
-   * FLARE_WARNING of the own clone, counting down to when it arrives; CRITICAL in its plasma,
-   * saying so when a rock shades the clone.
-   */
-  private flareAlarm(me: Ship) {
-    if (!this.survival || !me.alive) return;
-    const clock = this.field.clock;
-    const clearance = flareClearance(me.flight.position, clock);
-    if (clearance > FLARE_WARNING) return;
-    const away = relative.copy(SUN_DIRECTION).negate();
-    if (clearance < 0) {
-      this.alarms.raise({ id: 'flare', level: 'critical', text: me.inShadow ? t('SOLAR FLARE · SHADED · AWAY FROM THE SUN') : t('SOLAR FLARE · AWAY FROM THE SUN'), direction: away });
-      return;
-    }
-    // how fast the front comes on (units/s): nothing once it holds
-    const closing = flareFront(clock) - flareFront(clock + 1);
-    this.alarms.raise({ id: 'flare', level: 'warning', text: t('FLARE FRONT · {distance}', { distance: meters(clearance) }), direction: away, seconds: closing > 0 ? clearance / closing : null });
   }
 
   /** A tip of the fight from Nicole, while it is still due (see Coach); the flight school teaches on its own. */
