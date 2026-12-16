@@ -19,7 +19,7 @@ import { Charges } from '../game/charges';
 import { Charging } from '../game/arsenal';
 import { approachGate, coilPush } from '../game/race';
 import { RacingLine } from '../game/racingline';
-import { aimHook, anchorPoint, BOT_HOOK_HOLD, BOT_HOOK_PAUSE, botHooks, CABLE_BREAK, cablePull, clearOf, flightTime, floorOf, harpoonClosing, harpoonDamage, HOOK_RANGE, HOOK_RECHARGE, newTether, pullOn, type Tether } from '../game/hook';
+import { FLING_STEER, HookPlay, type HookWorld } from '../game/hooks';
 import { readOrbit, orbitable, type OrbitState } from '../game/orbit';
 import { DRILL_TORPEDOES, Torpedoes } from '../game/torpedoes';
 import { BOT_TORPEDO_RATE, Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
@@ -35,7 +35,7 @@ import { ARENA_LIMIT } from '../world/arena';
 import { FIELD_RADIUS, raySphere, type AsteroidField, type RayHit } from '../world/asteroids';
 import { airStep, reachIn, SIGHT_DEPTH } from '../world/air';
 import { copyGround, outside as outsideOn } from '../world/hover';
-import { IMMOVABLE, massOf, MASS, type Body } from '../world/bodies';
+import { MASS } from '../world/bodies';
 import type { Claim } from '../world/mining';
 import { DETAIL } from '../world/rocks';
 import { FieldContacts } from '../world/contacts';
@@ -48,8 +48,8 @@ import { SHIP_RADIUS } from './pilot';
  * keeps of the game: the place's real field (its gravity, air and ground), the ships as the game's
  * Ship with the flight model, the clone's hull and the campaign's parts, every other ship flown by
  * a Bot of ship/bots as the game sets it up (drones, sparring bots, raiders, rivals, wingmen),
- * lasers along the nose through rock, hulls and the drill's props, torpedoes, the own hook on rock
- * and ship, the orbit readout. What it leaves out is said where it is left out.
+ * lasers along the nose through rock, hulls and the drill's props, torpedoes, the hooks as the
+ * game plays them (game/hooks), the orbit readout. What it leaves out is said where it is left out.
  */
 
 /** The simulation steps at 30 frames a second, a slow browser's rate (the game's longest step). */
@@ -152,6 +152,8 @@ const sawHit: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3(
 /** A job's place has no wreckage the ships meet (see contactWorld), and nobody sees scrape marks. */
 const NO_WRECKS: ContactWorld['wrecks'] = { overlap: () => null, remove() {} };
 const NO_SCRAPES: ContactWorld['scrapes'] = { add() {} };
+/** A job's place has no sponsor probes for a hook to bite (see hookWorld). */
+const NO_PROBES: HookWorld['probes'] = { list: [], find: () => null, hook() {}, letGo() {} };
 
 /** A turn that looks from `eye` at `target`. */
 export const lookingAt = (eye: THREE.Vector3, target: THREE.Vector3, upward: THREE.Vector3 = up) => new THREE.Quaternion().setFromRotationMatrix(facing.lookAt(eye, target, upward));
@@ -215,9 +217,8 @@ export class JobWorld implements SchoolContext {
   private readonly charging: Charging;
   /** The ships against the place and each other, as the game runs them (see game/contacts). */
   private readonly shipContacts: ShipContacts;
-  /** Every hook out, by the ship that fired it: the own clone's and the bots' (see Game.tethers). */
-  private readonly tethers = new Map<Ship, Tether>();
-  private hookReadyAt = 0;
+  /** Every hook out, the own clone's and the bots', fired, biting, pulling and let go as the game plays them (see game/hooks). */
+  private readonly hooks: HookPlay;
   private jumpers: Raiders | null = null;
   private racers: Rivals | null = null;
   private sparring: { bot: Bot; armed: boolean } | null = null;
@@ -272,6 +273,7 @@ export class JobWorld implements SchoolContext {
     this.me.outfit(hullOf(campaign));
     this.weapons = new Weapons(this.weaponWorld(), NO_SPARKS, NO_CABIN, NO_CUES);
     this.charging = this.newCharging();
+    this.hooks = new HookPlay(this.hookWorld(), NO_SPARKS, NO_CABIN, { brace() {} });
     this.school = new FlightSchool(null, start, mission);
     // nothing is shown, so no dice are thrown for the looks: Math.random is the pilots' hands', seeded per job
     this.shipContacts = new ShipContacts(this.contactWorld(), NO_SPARKS, NO_CABIN, () => 1);
@@ -291,7 +293,6 @@ export class JobWorld implements SchoolContext {
     this.selfDestructing = hands.selfDestruct;
     this.braking = hands.brake && this.me.alive;
     const mine = this.flightComputer(hands);
-    if (hands.hook && this.me.alive) this.pressHook();
     if (hands.torpedo && this.me.alive) this.weapons.fireTorpedo(this.me);
     if (hands.overdrive && this.me.alive && this.me.perks.overdrive && now >= this.me.overdriveReadyAt) this.shove(this.me);
     if (hands.decoy) this.weapons.dropDecoy(this.me);
@@ -305,7 +306,7 @@ export class JobWorld implements SchoolContext {
       }
       const bot = this.bots.get(ship);
       const thought = bot ? this.think(bot) : null;
-      if (bot) this.botHook(bot);
+      if (bot) this.hooks.botHook(bot, JOB_STEP, now);
       // the target drone keeps its drive turned to the pilot (see Game.updateRound)
       if (ship === this.drone && this.me.alive) ship.flight.orientation.setFromRotationMatrix(facing.lookAt(this.me.flight.position, ship.flight.position, this.me.flight.up(scratch)));
       // in a scene in person the hull waits in its clamps
@@ -325,7 +326,9 @@ export class JobWorld implements SchoolContext {
       this.shipContacts.collide(ship, JOB_STEP, now);
     }
     this.shipContacts.collideShips(now);
-    this.updateHooks();
+    // the own hook's key pressed this step: it fires, or lets go (see Game.hookOwn)
+    if (hands.hook && this.me.alive && !this.scene) this.hooks.press(now);
+    this.hooks.updateHooks(JOB_STEP);
     this.torpedoList.update(JOB_STEP, now, this.field, this.ships, this.weapons.detonate);
     this.decoyList.update(JOB_STEP, now, this.torpedoList.list);
     this.teach();
@@ -346,8 +349,11 @@ export class JobWorld implements SchoolContext {
     // a clone's hands under extreme g: the stick late and unsteady (see ship/strainhand, Game.updateRound)
     hands = { ...hands, controls: this.strainHand.step(hands.controls, this.me.alive ? this.me.extreme : 0, JOB_STEP, Math.random, this.strained) };
     if (hands.brake) return this.brakeComputer.fly(flight, hands.controls, this.me.drive * this.me.perks.drive, this.computed);
+    // flung off the hook, the flight computer turns the nose onto the new course unless the Host steers, and the autopilot leaves the swing alone (see Game's flight computer)
+    const flung = this.now < this.hooks.flungUntil && this.me.alive;
     // with the autopilot the ship flies where its nose points, unless the drill's drift is the point or the hook holds (see Game.trimDrift)
-    const out = !this.autopilot || this.keepDrift || this.tethers.has(this.me) ? Object.assign(this.computed, hands.controls) : flyByNose(flight, hands.controls, this.outside(this.me, gravity), this.computed, this.ground);
+    const out = !this.autopilot || flung || this.keepDrift || this.hooks.tethers.has(this.me) ? Object.assign(this.computed, hands.controls) : flyByNose(flight, hands.controls, this.outside(this.me, gravity), this.computed, this.ground);
+    if (flung && Math.abs(hands.controls.yaw) + Math.abs(hands.controls.pitch) < FLING_STEER && flight.velocity.lengthSq() > 1) flight.steer(flight.velocity, 3, out);
     // the gate assist off the rings' housings and into the next ring or pipe (see Game.gateAssist)
     return this.assistAim(gateAssist(flight, this.school.rings, this.school.nextOpening, this.me.radius, keepUpright(flight, out)));
   }
@@ -496,7 +502,7 @@ export class JobWorld implements SchoolContext {
 
   /** The drill for this step, as the game's teach(): the context filled in, the arena changed where the drill flies elsewhere. */
   private teach() {
-    const own = this.tethers.get(this.me);
+    const own = this.hooks.tethers.get(this.me);
     this.hooked = !!own?.anchor && own.flying <= 0;
     this.hookedShip = this.hooked ? (own!.anchor!.ship ?? null) : null;
     this.hookedRock = this.hooked ? (own!.anchor!.rock ?? null) : null;
@@ -520,7 +526,7 @@ export class JobWorld implements SchoolContext {
 
   /** The place's field, generated anew (see Game.enterArena). */
   private enter(arena: ArenaProfile) {
-    for (const owner of [...this.tethers.keys()]) this.unhook(owner);
+    this.hooks.clearHooks();
     this.venue = arena;
     this.field.generate(arena.layout);
     this.contacts.reset();
@@ -659,7 +665,7 @@ export class JobWorld implements SchoolContext {
       this.deaths.causes[struck] = (this.deaths.causes[struck] ?? 0) + 1;
     }
     // no cable survives a clone, its own nor one hooked on its hull (see Game.dropCables)
-    this.dropCables(victim);
+    this.hooks.dropCables(victim);
   }
 
   /** A dead ship's next clone (see Game.updateRound): the own one at the job's start; the drill's drone, sparring bot, wingman and raiders stay down. */
@@ -679,7 +685,7 @@ export class JobWorld implements SchoolContext {
    * start, else the place's), any other on the field's edge, clear of rock.
    */
   private respawn(ship: Ship) {
-    this.dropCables(ship);
+    this.hooks.dropCables(ship);
     const start = ship === this.me ? (this.mission.start ?? this.venue.start) : undefined;
     const at = new THREE.Vector3();
     const toward = new THREE.Vector3();
@@ -696,110 +702,38 @@ export class JobWorld implements SchoolContext {
     if (ship === this.me && this.field.overlap(at, ship.radius)) this.buried++;
   }
 
-  // ---- the hooks (see Game.hookOwn, botHook, fireHook, updateHooks): on rock and on ships, none of the cores, probes or torpedoes ----
-
-  private pressHook() {
-    if (this.tethers.has(this.me)) {
-      this.unhook(this.me);
-      return;
-    }
-    if (this.now < this.hookReadyAt || !this.me.perks.hook) return;
-    this.fireHook(this.me);
-  }
-
-  /** A ship's harpoon fired along its nose at whatever it bites (see aimHook). */
-  private fireHook(ship: Ship) {
-    // a target drone is no ship to hook, unless the drill has it there to be towed
-    const aim = aimHook(ship, this.field, this.ships.filter((other) => other !== this.drone || this.towDrone));
-    const end = aim ? aim.at : ship.nose(new THREE.Vector3()).addScaledVector(ship.flight.forward(scratch), HOOK_RANGE);
-    this.tethers.set(ship, newTether(ship, aim?.anchor ?? null, flightTime(aim?.distance ?? HOOK_RANGE), end, 0, new THREE.Line()));
-  }
-
-  /** A hook lets go; the own one is ready again after HOOK_RECHARGE. */
-  private unhook(ship: Ship) {
-    if (!this.tethers.delete(ship)) return;
-    if (ship === this.me) this.hookReadyAt = this.now + HOOK_RECHARGE;
-  }
-
-  /** No cable survives a ship's clone: its own, nor one hooked on its hull (see Game.dropCables). */
-  private dropCables(ship: Ship) {
-    this.unhook(ship);
-    for (const [owner, { anchor }] of this.tethers) if (anchor?.ship === ship) this.unhook(owner);
-  }
-
   /**
-   * A bot's hook (see Game.botHook): now and then it hooks the ship it hunts, dead ahead within
-   * reach, reels it in for a moment and lets go; only a bot that carries the hook (a leader
-   * armed with BOT_GEAR), never the sparring bot.
+   * The round as the game's hooks read it (see game/hooks, HookWorld): the job's clock, ships,
+   * field and torpedoes, the drill's drone and sparring bot; no cores, probes or other browser,
+   * and the campaign lends no hook (its ship has what it was fitted with).
    */
-  private botHook(bot: Bot) {
-    const ship = bot.ship;
-    if (!ship.perks.hook || !ship.alive) return;
-    const tether = this.tethers.get(ship);
-    if (tether) {
-      const hooked = tether.anchor?.ship;
-      if (this.now >= bot.hookUntil || (hooked && !hooked.alive)) this.unhook(ship);
-      return;
-    }
-    const target = bot.target;
-    if (!target || bot === this.sparring?.bot || bot.waypoint || this.now < bot.hookReadyAt) return;
-    const distance = target.flight.position.distanceTo(ship.flight.position);
-    if (!botHooks(bot.skills.daring, bot.ease, distance, JOB_STEP) || aimHook(ship, this.field, this.ships)?.anchor.ship !== target) return;
-    this.fireHook(ship);
-    bot.hookUntil = this.now + flightTime(distance) + BOT_HOOK_HOLD;
-    bot.hookReadyAt = bot.hookUntil + BOT_HOOK_PAUSE;
-  }
-
-  private readonly bite = new THREE.Vector3();
-  private readonly rockBody: Body & { mass: number } = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), mass: IMMOVABLE };
-  private readonly hookBefore = new THREE.Vector3();
-
-  /** Every hook out: a harpoon bites when it arrives, a cable pulls its owner and a ship it holds (both run here), and snaps past its breaking load. */
-  private updateHooks() {
-    for (const tether of [...this.tethers.values()]) {
-      const owner = tether.owner;
-      if (!owner.alive) {
-        this.unhook(owner);
-        continue;
-      }
-      const fresh = tether.flying > 0 && (tether.flying -= JOB_STEP) <= 0;
-      if (tether.flying > 0) continue;
-      const at = tether.anchor ? anchorPoint(tether.anchor, this.bite) : null;
-      if (!at || !tether.anchor) {
-        this.unhook(owner);
-        continue;
-      }
-      if (fresh) {
-        tether.cable.follow(this.field, at, owner.flight.position, false);
-        tether.length = tether.cable.length(at, owner.flight.position);
-        // the harpoon's bite takes its kinetic energy from a ship's hull (see Game.harpooned)
-        const bitten = tether.anchor.ship;
-        if (bitten?.alive && bitten.structural(harpoonDamage(harpoonClosing(owner, bitten)), this.now) === 'destroyed') {
-          this.destroyed(bitten, owner, null, 'harpoon');
-          continue;
-        }
-      }
-      if (!tether.cable.follow(this.field, at, owner.flight.position, !fresh)) {
-        this.unhook(owner);
-        continue;
-      }
-      const target = tether.anchor.ship;
-      const rock = tether.anchor.rock;
-      if (!target) {
-        this.rockBody.mass = rock && !rock.junk ? massOf(rock) : IMMOVABLE;
-        this.rockBody.position.copy(at);
-        if (rock) this.field.surfaceVelocity(rock, at, this.rockBody.velocity);
-        else this.rockBody.velocity.set(0, 0, 0);
-      }
-      const path = tether.cable.path(true);
-      const floor = path ? clearOf(owner, path.nearRock) : floorOf(owner, tether.anchor);
-      this.hookBefore.copy(owner.flight.velocity);
-      const length = pullOn(owner.body, target ? target.body : this.rockBody, tether.length, true, floor, MAX_SPEED + 800, JOB_STEP, target ? 'moved' : 'fixed', path, path ? clearOf(owner, path.farRock) : 0);
-      // past its breaking load the cable snaps, as in the game (see CABLE_BREAK)
-      tether.pull = cablePull(tether.pull, this.hookBefore, owner.flight.velocity, owner.body.mass, JOB_STEP);
-      if (length === null || tether.pull > CABLE_BREAK) this.unhook(owner);
-      else tether.length = length;
-    }
+  private hookWorld(): HookWorld {
+    const job = this;
+    return {
+      get time() {
+        return job.now;
+      },
+      me: this.me,
+      ships: this.ships,
+      get field() {
+        return job.field;
+      },
+      flags: null,
+      probes: NO_PROBES,
+      torpedoes: this.torpedoList,
+      online: null,
+      get drone() {
+        return job.drone;
+      },
+      get towDrone() {
+        return job.towDrone;
+      },
+      get sparring() {
+        return job.sparring?.bot ?? null;
+      },
+      lendsHook: false,
+      destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? null, what),
+    };
   }
 
   // ---- the drill's ships (see the Game's spawnDrone, spawnSparring, spawnJumpers, spawnRacers, wingman, flock) ----
@@ -819,7 +753,8 @@ export class JobWorld implements SchoolContext {
     const i = this.ships.indexOf(ship);
     if (i >= 0) this.ships.splice(i, 1);
     this.bots.delete(ship);
-    this.dropCables(ship);
+    this.hooks.dropCables(ship);
+    this.hooks.forget(ship);
   }
 
   private addBot(id: string, name: string, type: 'human' | 'alien', skills: Skills): Bot {
@@ -1232,7 +1167,7 @@ export class JobWorld implements SchoolContext {
 
   /** Whether the own hook is out (flying or holding): the HUD draws its cable. */
   get hookOut(): boolean {
-    return this.tethers.has(this.me);
+    return this.hooks.tethers.has(this.me);
   }
 
   /** The nearest torpedo homing on the own ship, if any (the lock warning shows where it comes from). */
