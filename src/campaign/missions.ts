@@ -881,7 +881,8 @@ const stickneyGrand = race({
  * plain (FLUX_REACH by FLUX_DEPTH about FLUX_MIDDLE), each FLUX_OVER over the ground beneath it,
  * one side of it running past the flux tube: the nearer, the more the link crackles (see
  * fluxStatic). FLUX_LAPS laps against Perihelion and four of the miners; home among the first
- * FLUX_PODIUM.
+ * FLUX_PODIUM. Perihelion hunts the Host's clone all race, his laser and torpedoes its only
+ * killer: at 0.65 a Host of middling skill won 13 of 28 seeds, at 0.6 16 of 23, at 0.55 16 of 19.
  */
 export const FLUX_RINGS = 8;
 const FLUX_REACH = 22000;
@@ -903,7 +904,7 @@ const fluxRace = race({
   pipes: null,
   // the sulfur miners' own race: their beacon buoys, not the Ministry's rings
   buoys: true,
-  rivals: { names: ['Perihelion', 'Brimstone', 'Cinder', 'Kade', 'Moth'], skills: [0.65, 0.4, 0.35, 0.35, 0.3] },
+  rivals: { names: ['Perihelion', 'Brimstone', 'Cinder', 'Kade', 'Moth'], skills: [0.55, 0.4, 0.35, 0.35, 0.3] },
   podium: FLUX_PODIUM,
   mark: msg('Lap {lap}/{laps} · beacons {n}/{total}'),
 });
@@ -2295,8 +2296,9 @@ const HAZE_PLACES: readonly ArenaId[] = ['titan'];
  * Callisto's second and third (0.35 and 0.4, escorts of 0.2 and 0.25): at the tiers' own 3 of 9
  * and 5 of 11; with their escorts 1 of 4 and 2 of 5; with one escort 3 of 3 (4 of 6 on seven) and
  * 4 of 6. Europa's second and third (0.4 and 0.45, one escort of 0.15 and 0.2): at the tiers' own
- * 3 of 9 and 0 of 3; as eased 4 of 4 and 4 of 5. Io's second (0.45, one escort of 0.3): at the
- * tier's own 3 of 7, as eased 4 of 7; its third (0.45 alone, with the hook): at the tier's own
+ * 3 of 9 and 0 of 3; as eased 4 of 4 and 4 of 5. Io's second (0.4, one escort of 0.3): at the
+ * tier's own 3 of 7, at 0.45 with one escort of 0.3 16 of 25, with one of 0.2 16 of 24, at 0.4
+ * (one escort of 0.3) 16 of 22; its third (0.45 alone, with the hook): at the tier's own
  * 0 of 3, with two escorts of 0.3 1 of 4, with one 4 of 7 and 2 of 5, with one of 0.2 1 of 5,
  * alone 4 of 5. Titan's second and third (0.45, escorts of 0.3, one fewer in the haze): at the
  * tiers' own 3 of 7 and 0 of 3; as eased 3 of 4 and 4 of 4. Iapetus's second (0.45, one escort of
@@ -2319,7 +2321,7 @@ const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: nu
   phobos: [{ target: 0.1, skill: 0.1 }, { target: 0.15, skill: 0.1 }, { target: 0.2, skill: 0.15, escorts: 1 }],
   callisto: [{ target: 0.3, skill: 0.2 }, { target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.25, escorts: 0 }],
   europa: [{ target: 0.35, skill: 0.2 }, { target: 0.4, skill: 0.15, escorts: 1 }, { target: 0.45, skill: 0.2, escorts: 1 }],
-  io: [{ target: 0.4, skill: 0.35, escorts: 0 }, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 0 }],
+  io: [{ target: 0.4, skill: 0.35, escorts: 0 }, { target: 0.4, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 0 }],
   ganymede: [null, null, { target: 0.45, skill: 0.3 }],
   titan: [null, { target: 0.45, skill: 0.3 }, { target: 0.45, skill: 0.3, escorts: 2 }],
   iapetus: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 2 }],
