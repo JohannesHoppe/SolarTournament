@@ -16,7 +16,7 @@ import { StrainHand } from '../ship/strainhand';
 import { ringRay } from '../world/gates';
 import { FlightSchool, type Attempt, type SchoolContext } from '../game/school';
 import { Charges } from '../game/charges';
-import { Charging } from '../game/arsenal';
+import { Charging, reactorBlast } from '../game/arsenal';
 import { approachGate, coilPush } from '../game/race';
 import { RacingLine } from '../game/racingline';
 import { FLING_STEER, HookPlay, type HookWorld } from '../game/hooks';
@@ -655,6 +655,8 @@ export class JobWorld implements SchoolContext {
   private destroyed(victim: Ship, killer: Ship | null, cause: DeathCause, what?: string) {
     const struck = cause ?? what ?? 'rock';
     ({ killer, cause } = attribute(victim, killer, cause, what, this.now));
+    // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along (see Game.shipDestroyed)
+    if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') reactorBlast(this.reactorWorld, NO_CABIN, victim);
     victim.respawnAt = this.now + respawnDelay(false, victim === this.me);
     if (victim === this.me && killer && killer !== victim) this.ease = Math.min(1, this.ease + DEATH_EASE);
     if (killer === this.me && victim !== this.me) this.ease = Math.max(0, this.ease - KILL_EASE);
@@ -667,6 +669,20 @@ export class JobWorld implements SchoolContext {
     // no cable survives a clone, its own nor one hooked on its hull (see Game.dropCables)
     this.hooks.dropCables(victim);
   }
+
+  /** The job's ships a reactor gone critical reaches, on its clock (see game/arsenal, reactorBlast). */
+  private readonly reactorWorld = ((job: JobWorld) => ({
+    get time() {
+      return job.now;
+    },
+    get me() {
+      return job.me;
+    },
+    get ships() {
+      return job.ships;
+    },
+    destroyed: (victim: Ship, killer: Ship | null, cause?: DeathCause, what?: string) => job.destroyed(victim, killer, cause ?? null, what),
+  }))(this);
 
   /** A dead ship's next clone (see Game.updateRound): the own one at the job's start; the drill's drone, sparring bot, wingman and raiders stay down. */
   private reprint(ship: Ship) {

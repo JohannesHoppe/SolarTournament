@@ -350,23 +350,9 @@ export class Arsenal {
     if (holder !== world.me) this.cabin.flash(now, t('SELF-DESTRUCT · {name}', { name: holder.name }), 2.5);
   }
 
-  /**
-   * A ship whose reactor went critical (its drive shot to nothing) goes up in a small blast of
-   * its own: every ship this browser runs within REACTOR_BLAST is shoved away by up to
-   * REACTOR_SHOVE and loses up to REACTOR_HURT hull points, both falling off with the distance.
-   */
+  /** A ship whose reactor went critical goes up in a small blast of its own (see reactorBlast). */
   reactorBlast(victim: Ship) {
-    const world = this.world;
-    const now = world.time;
-    for (const ship of world.ships) {
-      if (ship === victim || ship.owner !== null || !ship.alive) continue;
-      const distance = ship.flight.position.distanceTo(victim.flight.position) - ship.radius;
-      if (distance >= REACTOR_BLAST) continue;
-      const near = 1 - Math.max(0, distance) / REACTOR_BLAST;
-      ship.flight.velocity.addScaledVector(away.subVectors(ship.flight.position, victim.flight.position).normalize(), REACTOR_SHOVE * near);
-      if (ship === world.me) this.cabin.jolt(near);
-      if (ship.structural(REACTOR_HURT * near, now) === 'destroyed') world.destroyed(ship, victim, 'blast');
-    }
+    reactorBlast(this.world, this.cabin, victim);
   }
 
   /**
@@ -394,6 +380,25 @@ export class Arsenal {
     this.cabin.jolt(2);
     this.cabin.play('explosion', { volume: 2, rate });
     return true;
+  }
+}
+
+/**
+ * A ship whose reactor went critical (its drive shot to nothing) goes up in a small blast of its
+ * own: every ship this browser runs within REACTOR_BLAST is shoved away by up to REACTOR_SHOVE and
+ * loses up to REACTOR_HURT hull points, both falling off with the distance; a kill is the blown
+ * ship's. Shared by the game (Arsenal.reactorBlast) and the job harness.
+ */
+export function reactorBlast(world: Pick<ArsenalWorld, 'time' | 'me' | 'ships' | 'destroyed'>, cabin: Pick<Cabin, 'jolt'>, victim: Ship) {
+  const now = world.time;
+  for (const ship of world.ships) {
+    if (ship === victim || ship.owner !== null || !ship.alive) continue;
+    const distance = ship.flight.position.distanceTo(victim.flight.position) - ship.radius;
+    if (distance >= REACTOR_BLAST) continue;
+    const near = 1 - Math.max(0, distance) / REACTOR_BLAST;
+    ship.flight.velocity.addScaledVector(away.subVectors(ship.flight.position, victim.flight.position).normalize(), REACTOR_SHOVE * near);
+    if (ship === world.me) cabin.jolt(near);
+    if (ship.structural(REACTOR_HURT * near, now) === 'destroyed') world.destroyed(ship, victim, 'blast');
   }
 }
 
