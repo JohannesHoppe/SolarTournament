@@ -327,7 +327,7 @@ describe('the races of the campaign', () => {
         const next = (k + 1) % count;
         if (k + 1 >= count * FLUX_LAPS) return;
         const host = school.nextOpening;
-        // a rival that passed as many marks flies for this one (see Game.raceRival)
+        // a rival that passed as many marks flies for this one (see BotBrief.raceRival)
         const bot = markOpening(racers.rings[next], racers.normals[next], racers.radius);
         expect(host, `lap ${lap}, mark ${next}`).not.toBeNull();
         expect(host!.center.equals(bot.center)).toBe(true);

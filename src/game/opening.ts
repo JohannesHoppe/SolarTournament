@@ -77,7 +77,7 @@ export interface OpeningCues {
   perfectStart(ship: Ship): void;
   /** A false start: the drive stalls (see Game.stall). */
   stall(ship: Ship): void;
-  /** A ship of the row ahead lies on this ship's nose's line (see Game.shipAhead). */
+  /** A ship of the row ahead lies on this ship's nose's line (see game/botbrief, shipAhead). */
   shipAhead(ship: Ship): boolean;
 }
 

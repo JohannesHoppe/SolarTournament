@@ -4,12 +4,12 @@ import type { Online } from '../net/online';
 import type { Bot } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import { boxLayout } from '../test/field';
-import { destroyedLog, recordingCabin, recordingSparks, shipFor, testField, type Call } from '../test/round';
+import { destroyedLog, probeAt, recordingCabin, recordingSparks, shipFor, testField, type Call } from '../test/round';
 import type { Flags } from './flags';
 import { BOT_GEAR, STOCK } from './hangar';
 import { BOT_HOOK_HOLD, BOT_HOOK_PAUSE, CABLE_BREAK, flightTime, HOOK_RANGE, HOOK_RECHARGE, type Mark } from './hook';
 import { BOT_CORE_CONE, FLING_SECONDS, HookPlay, type HookWorld } from './hooks';
-import { Probes, type Probe } from './items';
+import { Probes } from './items';
 import { Torpedoes } from './torpedoes';
 
 const NOW = 100;
@@ -25,11 +25,6 @@ afterEach(() => {
   for (const torpedo of [...torpedoes.list]) torpedoes.remove(torpedo);
   vi.restoreAllMocks();
 });
-
-/** A sponsor probe at `position`, as the round's probes keep it. */
-function probeAt(id: string, position: THREE.Vector3): Probe {
-  return { id, kind: 'shield', luck: null, position: position.clone(), velocity: new THREE.Vector3(), mass: 50, slot: position.clone(), slotVelocity: new THREE.Vector3(), holder: null, astray: false } as unknown as Probe;
-}
 
 /** Capture the Flag's sides as the hook meets them: the cores `marks` it may bite, the lead's claims kept, a core in sight unless `blind`. */
 function flagsOf(marks: Mark[], blind = false) {

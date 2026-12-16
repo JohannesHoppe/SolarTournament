@@ -284,19 +284,9 @@ export class Arsenal {
     }
   }
 
-  /** The nearest other ship within `range` that holds a nova core, if any. */
+  /** The nearest other ship of the round within `range` that holds a nova core, if any (see novaNear). */
   novaNear(ship: Ship, range: number): Ship | null {
-    let best: Ship | null = null;
-    let distance = range;
-    for (const other of this.world.ships) {
-      if (other === ship || !other.alive || !other.nova) continue;
-      const d = other.flight.position.distanceTo(ship.flight.position);
-      if (d < distance) {
-        best = other;
-        distance = d;
-      }
-    }
-    return best;
+    return novaNear(this.world.ships, ship, range);
   }
 
   /**
@@ -381,6 +371,21 @@ export class Arsenal {
     this.cabin.play('explosion', { volume: 2, rate });
     return true;
   }
+}
+
+/** The nearest other ship of `ships` within `range` that holds a nova core, if any: what a bot flees and the own alarm warns of. */
+export function novaNear(ships: readonly Ship[], ship: Ship, range: number): Ship | null {
+  let best: Ship | null = null;
+  let distance = range;
+  for (const other of ships) {
+    if (other === ship || !other.alive || !other.nova) continue;
+    const d = other.flight.position.distanceTo(ship.flight.position);
+    if (d < distance) {
+      best = other;
+      distance = d;
+    }
+  }
+  return best;
 }
 
 /**

@@ -1,6 +1,7 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { ShipType } from '../assets';
 import type { DeathCause } from '../game/deaths';
+import type { Probe } from '../game/items';
 import type { Cabin, Destroyed, Sparks } from '../game/ports';
 import { Fleet } from '../game/fleet';
 import { Ship } from '../ship/ship';
@@ -59,6 +60,11 @@ export interface Death {
 export function destroyedLog(): { destroyed: Destroyed; deaths: Death[] } {
   const deaths: Death[] = [];
   return { deaths, destroyed: (victim, killer, cause, what, impact, note) => void deaths.push({ victim, killer, cause, what, impact, note }) };
+}
+
+/** A sponsor probe at `position`, as the round's probes keep it. */
+export function probeAt(id: string, position: THREE.Vector3): Probe {
+  return { id, kind: 'shield', luck: null, position: position.clone(), velocity: new THREE.Vector3(), mass: 50, slot: position.clone(), slotVelocity: new THREE.Vector3(), holder: null, astray: false } as unknown as Probe;
 }
 
 /** A battleship in the arena, its bow along -z at the center, unturned, come and in the fight from field time 0. */

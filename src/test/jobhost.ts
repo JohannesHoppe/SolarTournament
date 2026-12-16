@@ -489,7 +489,7 @@ export class Pilot {
     if (best === Infinity) this.via.copy(from).addScaledVector(upward, DETOURS[1]);
   }
 
-  /** A racer through a course of rings (or pipes, of `radius`), as the game's rivals fly theirs (see Game.raceRival, test/pilot flyRings). */
+  /** A racer through a course of rings (or pipes, of `radius`), as the game's rivals fly theirs (see BotBrief.raceRival, test/pilot flyRings). */
   private race(world: JobWorld, { points, normals, next, radius, closed }: NonNullable<Intent['race']>): Controls {
     const key = `${points.length}:${points[0].x}:${points[0].z}`;
     if (this.memo.course !== key) {

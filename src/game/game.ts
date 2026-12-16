@@ -9,7 +9,7 @@ import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quali
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { Bot, BOOST_BEND, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, skillsFrom, skillsOf, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
+import { Bot, BOT_NAMES, evenSkills, pressOn, skillsFrom, skillsOf, Turns, type Ring, type Skill, type Skills } from '../ship/bots';
 import { BOOST_RECHARGE } from '../ship/driveheat';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
@@ -57,7 +57,7 @@ import { chipId, Hunt, type Find } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
 import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, noseOn, Ship, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
-import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_PUSH, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
+import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAIN_THRUST, MAX_SPEED, MAX_TURN_RATE, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import { botTint, loadTint, saveTint, shownTint, TINTS, TROPHY_MARKS } from '../ship/tints';
 import { isLeadHost, Online, pingPeerOf, type OnlineGame } from '../net/online';
@@ -73,7 +73,7 @@ import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
+import { COURSE_NAMES, coursesFrom, FlightSchool, RING_RADIUS, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
 import { defaultRivals, soloFrom } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
@@ -94,32 +94,33 @@ import { LOCK_DISTANCE, TORPEDO_BREAK, TORPEDO_SIGHT, TORPEDO_ARMING, TORPEDOES,
 import { Probes, NOVA_RADIUS, SEALED_NAME, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState, Well } from '../world/asteroids';
 import { type Orbit, OrbitCalls, orbitable, type OrbitState, readOrbit, wellAlarmLevel } from './orbit';
-import { bendRadius, RacingLine } from './racingline';
+import { RacingLine } from './racingline';
 import { feltBlow, SAFE_IMPACT } from '../ship/impact';
 import { Charges } from './charges';
 import { blastClock } from './blasts';
 import { setGlint } from '../ship/models';
-import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
+import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
 import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
 import { MASS } from '../world/bodies';
-import { COMET_WARNING, headAt, headEnd } from './comet';
+import { headAt, headEnd } from './comet';
 import { CometView } from './cometview';
 import { CometPlay, type CometWorld } from './cometplay';
 import { Environment, outside as outsideOn, underDeck, type EnvironmentWorld } from './environment';
 import { BASE_RADIUS, Flags, TEAM_NAMES, TEAM_TINTS } from './flags';
-import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, isOut } from './survival';
+import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, isOut } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
-import { BOT_TORPEDO_RATE, PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
+import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
+import { aimGate, BOOST_CAP, BotBrief, missedGate, NOVA_FLEE, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
 import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
 import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
-import { fanfare, FLAG_RAID_SPEED, FlagPlay, flagScore, type FlagWorld } from './flagplay';
+import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
 import { lookingAt, Spawner, type SpawnWorld } from './spawn';
 import { RoundClock, wallClock, type RoundClockWorld } from './roundclock';
@@ -157,7 +158,7 @@ import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payK
 import { devlog } from '../devlog';
 import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
-import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
+import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
 import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
@@ -190,8 +191,6 @@ const MODE_NAMES: Record<RoomMode, string> = {
   fleet: msg("The President's Fleet"),
   mixed: msg('Every mode in turn'),
 };
-/** Against the President's battleships bots range out this far (units), to its orbit beyond the rocks. */
-const FLEET_HOME = ARENA_LIMIT * 0.95;
 /** The flight school's line to a marker shows from this far off it (units, 100 m). */
 const SCHOOL_LINE_MIN = 2000;
 /** The HUD marks where the own flight crosses the next ring's plane when it gets there within this time (s). */
@@ -206,11 +205,8 @@ const SCHOOL_LINE_MOVE = 200;
  * NOVA_FLEE radii.
  */
 const NOVA_EXPANSION = 0.8;
-const NOVA_FLEE = 1.5;
 /** The white flash of a nova seen close lasts this long (ms), as the animation nova-flash in style.css. */
 const NOVA_FLASH_MS = 1600;
-/** An idle bot goes for a probe within this distance (units, 1.5 km). */
-const PROBE_LURE = 30000;
 /** Nicole tells the own pilot to take cover from a sun that burns once it has heated the hull this far (of 100), early in a round (see Coach, its tip `sun`). */
 const SUN_TIP_HEAT = 25;
 /**
@@ -334,8 +330,6 @@ const ROMAN = ['', 'I', 'II', 'III'];
 const FLIP_SECONDS = Math.PI / MAX_TURN_RATE + 0.35;
 /** Without a rock or ship in the way, the crosshair shows the nose at this distance (units, 2 km). */
 const AIM_DEPTH = 40000;
-/** Under an arena's edge of its own (see Bounds) a bot keeps within this share of its radius. */
-const BOUNDS_HOME = 0.85;
 /**
  * Nicole's free drift tip in a deathmatch (see crossingTip): an enemy within CROSSING_RANGE
  * (units, 500 m), more than CROSSING_ANGLE (rad, 60°) off the own nose and crossing faster than
@@ -365,28 +359,6 @@ const CINEMA_DRIFT = 0.25;
 /** A landed hit jolts the camera by this share of the ship radius (a kill by twice that), fading at KICK_FADE (1/s). */
 const KICK_SHAKE = 0.06;
 const KICK_FADE = 9;
-/**
- * The overdrive (E): the drive's reactor dumps everything into one shove (OVERDRIVE_PUSH,
- * 200 m/s), past the tournament's limit, that puts the ship onto the crosshair's line: a ram
- * course at whatever lies there (see crosshairMark, overdriveShove). It reaches the hull over
- * OVERDRIVE_SECONDS, about 25 g that press the clone hard into its seat (see Ship.felt), and
- * leaves the main drive glowing: no thrust for
- * OVERDRIVE_DRIVE_COOLDOWN seconds, while the thrusters still turn the ship and the laser
- * still fires. It needs OVERDRIVE_RECHARGE seconds before it fires again. In a race it is a boost
- * with a risk instead (see ship/driveheat): it recharges in BOOST_RECHARGE, the drive burns on,
- * every shove heats it, and past its limit it burns out; and it never takes a ship faster than
- * BOOST_CAP (units/s, the limit plus one shove, 450 m/s), as a coil's throw never does. Bots use
- * it as Hosts do (see botBoost).
- */
-const BOOST_CAP = MAX_SPEED + OVERDRIVE_PUSH;
-/** A racing bot's line ahead is measured for its boost over this much to either side of each point (units, 60 m), as the racing line measures its bends (see botBoost). */
-const BEND_SPAN = 1200;
-const BOOST_NOSE_COS = cos(BOOST_NOSE);
-/** A racing bot never boosts with a ship this close ahead on its nose's line (units, 400 m: two seconds of the shove's gain), within twice their hit radii of it. */
-const BOOST_CLEAR = 8000;
-const boostHere = new THREE.Vector3();
-const boostAhead = new THREE.Vector3();
-const boostBeyond = new THREE.Vector3();
 /**
  * The dodge (a thruster key tapped twice, LB): the maneuvering thrusters fire all at once at
  * overload, 60 m/s sideways or up or down within 0.31 s at 20 g (see DODGE_THRUST in ship/ship):
@@ -557,19 +529,10 @@ const impactHit = rayHit();
 const groundAt = new THREE.Vector3();
 const groundAhead = new THREE.Vector3();
 const aimHit = rayHit();
-/** Scratch of a claim-jumper's sight of its rig and where it starts (see Game.sawPoint, spawnJumpers). */
-const sawHit = rayHit();
-const sawWay = new THREE.Vector3();
+/** Where a claim-jumper starts (see spawnJumpers). */
 const jumperAt = new THREE.Vector3();
-/**
- * A claim-jumper (see Game.jumpers) holds SAW_DISTANCE off its rig (units, 400 m) and takes it
- * for in sight when its rock is the first thing within SAW_REACH (units, 10 m) past the rig's
- * middle; it heeds a ship only within JUMPER_NOTICE of it (units, 800 m) and saws on until one
- * comes that close.
- */
+/** A claim-jumper (see Game.jumpers) holds SAW_DISTANCE off its rig (units, 400 m); what it sees and heeds there, see game/botbrief. */
 const SAW_DISTANCE = 8000;
-const SAW_REACH = 200;
-const JUMPER_NOTICE = 16000;
 /** The claim-jumpers' side (see Ship.team): the three brothers fight together, the Host stays on none. */
 const JUMPER_TEAM = 1;
 /** The ids of the raiders that turn up in an ambush, apart from the actors' they shoot down (`jumper0` …), so no streak or wreck of one is taken for the other's. */
@@ -583,7 +546,6 @@ const NO_CLONE_SECONDS = 4;
 /** A mission's race rivals (see Game.racers): their names, the Rockborn kids', and how far apart they start beside the Host (units, 60 m). */
 const RIVAL_NAMES = ['Nix', 'Bean', 'Spark'];
 const RIVAL_GAP = 1200;
-const rivalOffset = new THREE.Vector3();
 const rivalAt = new THREE.Vector3();
 /** A laser beam's ends, reused shot after shot. */
 const beamEnd = new THREE.Vector3();
@@ -755,8 +717,6 @@ export class Game implements OnlineGame {
   private flags: Flags | null = null;
   /** The President's battleship in his Fleet. */
   private fleet: Fleet | null = null;
-  /** A point of its own each bot steers by: where a raider swings out before it dives through a core (see FlagPlay.raidPoint), the part of a battleship it attacks. */
-  private readonly botPoints = new Map<Bot, THREE.Vector3>();
   /** The tournament was full: the own Host watches a pilot (Tab switches, see watchNext) instead of flying. */
   private spectating = false;
   /** The pilot the watching Host follows, when the director cut to it, and until when a pilot picked by hand holds. */
@@ -1172,13 +1132,13 @@ export class Game implements OnlineGame {
    * target's middle (moved with it), how far off it they hold, their hits on it so far; with
    * `spares`, they never finish a clone (see game/laser, SPARED_HULL).
    */
-  private jumpers: { bots: Bot[]; rock: string | null; rig: THREE.Vector3; hold: number; hits: number; guard: boolean; hooks: boolean; spares: boolean; blanks: boolean } | null = null;
+  private jumpers: Raiders | null = null;
   /**
    * A mission's race (see campaign/missions, The Peak Run): its rival bots, the rings and their
    * facings and the radius of their openings, the racing line round them, the laps; each rival's rings passed and the side of its
    * next ring's plane it was on; the rivals that finished.
    */
-  private racers: { bots: Bot[]; rings: THREE.Vector3[]; normals: THREE.Vector3[]; radius: number; line: RacingLine; laps: number; passed: number[]; sides: number[]; openings: Opening[]; finished: number } | null = null;
+  private racers: Rivals | null = null;
   /** The pilot has been told to return to the field during this excursion. */
   private toldToReturn = false;
   /** Song of the running solo round. */
@@ -3219,7 +3179,7 @@ export class Game implements OnlineGame {
     this.wrecks.clear();
     this.hooks.clearHooks();
     this.roster.clear();
-    this.botPoints.clear();
+    this.botBrief.clear();
     // the ships' ids come again in the next round (a solo round's 'me' and bots): nothing they
     // did is avenged or carries a streak there
     this.moments.reset();
@@ -4262,72 +4222,9 @@ export class Game implements OnlineGame {
       }
       let bot: Bot | null = null;
       for (const b of this.bots) if (b.ship === ship) bot = b;
-      const turn = !!bot && this.turns.has(bot);
-      if (bot) {
-        bot.ease = this.online ? 0 : this.ease;
-        // at a branch of a track, the way its daring takes (see RISKY_DARING)
-        if (this.course?.branches) ship.ways = this.course.choose(ship.ways, ship.gates, bot.skills.daring >= RISKY_DARING, ship.flight.position);
-      }
-      // what a bot looks at and is told of, on its turn alone: it decides on nothing else
-      if (bot && turn) {
-        // a racing bot flies the course until it has finished, then it only fights
-        // along the ideal line, bowed around the rock as it lies now
-        // a race's gates, the bases of Capture the Flag, or the rings of a mission's race still standing
-        bot.rings = this.rings.length || !this.school ? this.rings : this.school.rings;
-        const aim = this.course && ship.finish < 0 ? this.aimGate(ship, this.course) : -1;
-        bot.through = this.course && aim >= 0 ? this.rings[this.course.ringIndex(aim, ship.ways)] : null;
-        bot.waypoint = this.course && aim >= 0 ? this.approach(this.course, ship, this.course.lineOf(ship.ways).target(ship.flight.position, aim, ship.flight.velocity.length(), this.field, this.botPoint(bot))) : null;
-        // a probe it sees, as a Host's eyes would, not one behind rock
-        bot.lure = this.probes.nearest(ship.flight.position, PROBE_LURE, this.field)?.position ?? null;
-        // a nova core close by, a battleship whose reactor went critical, the plume of one
-        // hunting with its stern, a solar flare's front or a comet's route: away from it, out of
-        // the plume to the side, away from the sun
-        const nova = this.arsenal.novaNear(ship, NOVA_RADIUS * NOVA_FLEE)?.flight.position ?? null;
-        const danger = nova ?? (this.fleet ? this.fleetPlay.danger(ship, this.fleet) : this.lastStanding.flee(ship));
-        bot.flee = danger ?? this.cometPlay.danger(ship, COMET_WARNING * (1 - bot.skills.daring));
-        // besieging the battleship from its hull's shade, the bot cools at its hold; else, hot in a burning sun, it makes for a rock's shadow
-        const holdShaded = !!this.fleet && !!bot.siege && this.field.blocked(bot.siegeHold, this.space.sunDirection, LASER_RANGE, true);
-        bot.shade = holdShaded ? null : this.fleetPlay.shade(ship, bot.shade, bot.siege, bot.siegeClear);
-        if (devlog) bot.fleeFrom = nova ? 'nova' : danger ? (this.fleet ? 'battleship' : 'flare') : bot.flee ? 'comet' : '';
-        // a bot goes out to the President's battleship on its orbit beyond the rocks, and keeps
-        // to a solar flare's safe pocket; a racer follows the course out as far as it reaches (see Course.home)
-        // under an edge of its own over a world, the bot keeps inside it across the ground and under its ceiling
-        const bounds = this.venue.bounds;
-        bot.home = bounds ? bounds.radius * BOUNDS_HOME : this.fleet ? FLEET_HOME : this.survival ? Math.min(HOME_RADIUS, this.lastStanding.pocketRadius * FLARE_KEEP) : this.course ? this.course.home : HOME_RADIUS;
-        bot.homeAt = this.survival ? this.lastStanding.pocket : null;
-        bot.flat = !!bounds;
-        bot.roof = bounds?.ceiling ?? Infinity;
-        bot.glide = this.spawner.overWorld;
-        // a mission's raiders keep to the place they raid (it has no edge, see keepInArena)
-        if (this.jumpers?.bots.includes(bot)) bot.homeAt = this.jumpers.rig;
-        bot.prey = null;
-        bot.siege = this.fleet ? this.fleetPlay.siege(bot, this.fleet) : this.jumpers?.bots.includes(bot) && !this.jumpers.guard ? this.sawPoint(bot, this.jumpers) : null;
-        // a race at the bot's own pace, by how good it is; a raid in Capture the Flag at the raiders'
-        bot.raceSpeed = this.flags ? FLAG_RAID_SPEED : raceSpeedOf(bot.skills);
-        if (this.flags) this.flagPlay.role(bot, this.flags);
-      }
-      // a mission's rival races its rings, counting them every step
-      if (bot && this.racers?.bots.includes(bot)) this.raceRival(bot, this.racers);
-      // a claim-jumper keeps sawing until a ship comes within JUMPER_NOTICE of it; then it fights
-      const thought = bot ? bot.think(now, this.jumpers?.bots.includes(bot) && !this.jumpers.guard ? this.noticed(ship) : this.ships, this.field, turn) : null;
-      // the flight school's unarmed sparring bot only flies
-      if (thought && bot === this.sparring?.bot && !this.sparring.armed) thought.fire = false;
-      // a bot with a nova core saves it for a crowd of rivals or the battleship's parts, with
-      // none of its own side near, and sets it off on less the longer it holds it
-      if (bot) bot.novaSince = ship.nova ? Math.min(bot.novaSince, now) : Infinity;
-      if (bot && thought?.fire && ship.nova) {
-        const siege = this.fleet?.present(this.field.clock) ? this.fleet.novaDamage(ship.flight.position) : 0;
-        if (!novaWorth(ship, this.ships, NOVA_RADIUS, now - bot.novaSince, siege)) thought.fire = false;
-      }
-      // a bot with its target locked, or a part of the battleship it attacks, sends a torpedo
-      // now and then (never the flight school's), unless one of its own side is in the way
-      if (bot && !clamped && bot !== this.sparring?.bot && (bot.target || bot.siege) && ship.torpedoes > 0 && Math.random() < dt * BOT_TORPEDO_RATE) {
-        if (this.weapons.botTorpedo(bot)) devlog?.add({ kind: 'act', t: now, ship: ship.name, act: 'torpedo', detail: bot.target?.name ?? 'battleship' });
-      }
-      if (bot && !clamped) this.hooks.botHook(bot, dt, now);
-      if (bot && !clamped && this.course && !this.school && this.roundMode === 'race') this.botBoost(bot, this.course, now);
-      if (bot && !clamped && ship.decoys > 0) this.weapons.botDecoy(ship, dt);
-      if (bot?.shove && !clamped) this.thrusterKick(ship, bot.shove);
+      // what a bot is told on its turn, what it thinks every step, and what it does besides flying (see game/botbrief)
+      const thought = bot ? this.botBrief.think(bot, this.turns.has(bot), now) : null;
+      if (bot) this.botBrief.act(bot, clamped, dt, now);
       // the target drone keeps its drive turned to the pilot, wherever the pilot flies: the
       // drills train hitting the drive, not getting around the armor
       if (ship === this.drone && me.alive) ship.flight.orientation.setFromRotationMatrix(facing.lookAt(me.flight.position, ship.flight.position, me.flight.up(upward)));
@@ -4543,28 +4440,9 @@ export class Game implements OnlineGame {
     }
   }
 
-  /** The point of its own a bot steers by (see botPoints). */
+  /** The point of its own a bot steers by (see game/botbrief). */
   private botPoint(bot: Bot) {
-    return this.botPoints.get(bot) ?? this.botPoints.set(bot, new THREE.Vector3()).get(bot)!;
-  }
-
-  /** Whether a racer is past its next gate's plane without having gone through it, and still moving away from it. */
-  private missedGate(ship: Ship, course: Course): boolean {
-    const next = course.nextGate(ship.gates);
-    const normal = course.gateNormal(next, ship.ways);
-    return scratch.subVectors(ship.flight.position, course.gatePoint(next, ship.ways)).dot(normal) > GATE_RADIUS && ship.flight.velocity.dot(normal) > 0;
-  }
-
-  /** The gate a racer flies for: its next, or, past that one with the lap's skip still to spend (see canSkip), the one after it. */
-  private aimGate(ship: Ship, course: Course): number {
-    const next = course.nextGate(ship.gates);
-    return course.canSkip(ship.gates, ship.skipLap) && this.missedGate(ship, course) ? (next + 1) % course.count : next;
-  }
-
-  /** Where a racer flies for near the gate it aims at, clear of the coil's housings (see approachGate). */
-  private approach(course: Course, ship: Ship, waypoint: THREE.Vector3): THREE.Vector3 {
-    const next = this.aimGate(ship, course);
-    return approachGate(course.gatePoint(next, ship.ways), course.gateNormal(next, ship.ways), GATE_RADIUS, ship.flight.position, ship.flight.velocity, ship.radius, waypoint);
+    return this.botBrief.point(bot);
   }
 
   /** A battery fires (see game/fleetplay): reached through the object, since a browser test replaces it. */
@@ -4604,34 +4482,8 @@ export class Game implements OnlineGame {
 
 
   /**
-   * Where a claim-jumper saws at its rig (see jumpers): it holds SAW_DISTANCE off the rig on its
-   * own side, and has it in sight when the first thing its beam would meet is the rig's rock.
-   */
-  private sawPoint(bot: Bot, jumpers: { rock: string | null; rig: THREE.Vector3; hold: number }): THREE.Vector3 {
-    const from = bot.ship.flight.position;
-    bot.siegeHold.subVectors(from, jumpers.rig).normalize().multiplyScalar(jumpers.hold).add(jumpers.rig);
-    sawWay.subVectors(jumpers.rig, from);
-    const distance = sawWay.length();
-    const first = this.field.raycast(from, sawWay.divideScalar(Math.max(distance, 1)), distance + SAW_REACH, false, sawHit);
-    // a rig: its rock is the first thing in the way; a hull of the drill's: no rock before it
-    bot.siegeClear = jumpers.rock !== null ? first?.asteroid?.id === jumpers.rock : !first;
-    return jumpers.rig;
-  }
-
-  /** The ships a claim-jumper heeds: itself, and the others within JUMPER_NOTICE of it. */
-  private noticed(jumper: Ship): Ship[] {
-    // one list for every raider's thought, filled anew each time: a bot keeps none of it
-    const near = this.noticedShips;
-    near.length = 0;
-    for (const ship of this.ships) if (ship === jumper || ship.flight.position.distanceTo(jumper.flight.position) < JUMPER_NOTICE) near.push(ship);
-    return near;
-  }
-
-  private readonly noticedShips: Ship[] = [];
-
-  /**
    * Raiders at a target (see jumpers): `count` bots of `skill` named from `names` around it,
-   * `hold` off it, each firing at it while no ship comes near (see sawPoint); `rock` the rock a
+   * `hold` off it, each firing at it while no ship comes near (see BotBrief.sawPoint); `rock` the rock a
    * rig stands on, or null for a hull of the drill's; `guard`: guarding it instead.
    */
   private spawnJumpers(rock: string | null, rig: THREE.Vector3, count: number, skill: Skill | readonly Skill[], names: readonly string[] = ['Saw'], hold = SAW_DISTANCE, guard = false, hooks = false, prefix = 'jumper') {
@@ -4650,35 +4502,6 @@ export class Game implements OnlineGame {
       ship.protectedUntil = this.time;
     }
     this.jumpers = { bots, rock, rig: rig.clone(), hold, hits: 0, guard, hooks, spares: false, blanks: false };
-  }
-
-  /**
-   * A mission's rival in its race (see racers): it flies the racing line to its next ring and
-   * through it, counts a ring when it crosses the ring's plane inside it, and once it has flown
-   * every lap it is done and loiters.
-   */
-  private raceRival(bot: Bot, racers: NonNullable<Game['racers']>) {
-    const i = racers.bots.indexOf(bot);
-    const total = racers.rings.length * racers.laps;
-    if (racers.passed[i] >= total) {
-      bot.through = bot.waypoint = null;
-      return;
-    }
-    const k = racers.passed[i] % racers.rings.length;
-    const flight = bot.ship.flight;
-    const side = rivalOffset.subVectors(flight.position, racers.rings[k]).dot(racers.normals[k]);
-    const before = racers.sides[i];
-    racers.sides[i] = side;
-    if (Number.isFinite(before) && before < 0 !== side < 0 && rivalOffset.addScaledVector(racers.normals[k], -side).length() < racers.radius) {
-      racers.passed[i]++;
-      racers.sides[i] = NaN;
-      if (racers.passed[i] >= total) racers.finished++;
-      return;
-    }
-    bot.through = markOpening(racers.rings[k], racers.normals[k], racers.radius, racers.openings[i]);
-    const ahead = racers.line.target(flight.position, k, flight.velocity.length(), this.field, this.botPoint(bot));
-    bot.waypoint = approachGate(racers.rings[k], racers.normals[k], racers.radius, flight.position, flight.velocity, bot.ship.radius, ahead);
-    bot.raceSpeed = raceSpeedOf(bot.skills);
   }
 
   /** A mission's rivals at the start of their race (see racers): `count` bots of `skill` (or each of its own `skills`) named from `names`, beside `start`, facing the first of the openings (`radius` theirs). */
@@ -4730,7 +4553,7 @@ export class Game implements OnlineGame {
     const course = this.course;
     if (course && subject.finish < 0) {
       const gate = this.marks[1];
-      const next = this.aimGate(subject, course);
+      const next = aimGate(subject, course);
       gate.position.copy(course.gatePoint(next, subject.ways));
       gate.label = t('Gate {n}', { n: next + 1 });
       list.push(gate);
@@ -4897,9 +4720,9 @@ export class Game implements OnlineGame {
     if (me.alive) me.ways = course.heading(me.ways, me.gates, me.flight.position, me.flight.velocity);
     // past its next gate with the lap's skip still to spend, the racer flies on for the one after
     // it (see canSkip); past it with the skip spent, it has to turn back
-    const next = this.aimGate(me, course);
+    const next = aimGate(me, course);
     const skipping = next !== course.nextGate(me.gates);
-    const missed = !skipping && this.missedGate(me, course);
+    const missed = !skipping && missedGate(me, course);
     course.highlight(next, this.time);
     const gate = { n: next + 1, gates: course.count };
     const label = missed ? t('Missed · turn back') : course.isFinish(next, lap) ? t('Finish') : next === 0 ? (me.gates === 0 ? t('Start') : t('Lap')) : t('Gate {n}/{gates}', gate);
@@ -5688,7 +5511,7 @@ export class Game implements OnlineGame {
     const me = this.me!;
     const school = this.school;
     const rings = this.rings.length || !school ? this.rings : school.rings;
-    const aim = this.course && !school && me.finish < 0 ? this.aimGate(me, this.course) : -1;
+    const aim = this.course && !school && me.finish < 0 ? aimGate(me, this.course) : -1;
     const through = school ? school.nextOpening : this.course && aim >= 0 ? this.rings[this.course.ringIndex(aim, me.ways)] : null;
     return gateAssist(me.flight, rings, through, me.radius, out);
   }
@@ -5820,46 +5643,6 @@ export class Game implements OnlineGame {
   private overdrive() {
     const me = this.me!;
     if (me.alive && me.perks.overdrive && this.time >= me.overdriveReadyAt) this.shove(me, this.crosshairMark());
-  }
-
-  /** Whether a ship lies on `ship`'s nose's line close ahead (see BOOST_CLEAR), where a shove along the nose would ram it. */
-  private shipAhead(ship: Ship): boolean {
-    const flight = ship.flight;
-    const nose = flight.forward(forward);
-    for (const other of this.ships) {
-      if (other === ship || !other.alive) continue;
-      const ahead = boostHere.copy(other.flight.position).sub(flight.position).dot(nose);
-      if (ahead > 0 && ahead < BOOST_CLEAR && boostHere.addScaledVector(nose, -ahead).length() < (ship.radius + other.radius) * 2) return true;
-    }
-    return false;
-  }
-
-  /**
-   * A racing bot's boost (see wantsBoost): ready, its nose on its flight and on its line ahead,
-   * the line straight for BOOST_LOOK seconds at the boost's top speed (its bends measured over
-   * BEND_SPAN either way, as the racing line's are), the drive's heat to spare; it shoves along
-   * its nose, as a Host does, and keeps the speed a while.
-   */
-  private botBoost(bot: Bot, course: Course, now: number) {
-    const ship = bot.ship;
-    const flight = ship.flight;
-    const speed = flight.velocity.length();
-    if (!ship.alive || ship.finish >= 0 || !ship.perks.overdrive || now < ship.overdriveReadyAt || speed < 1) return;
-    const line = course.lineOf(ship.ways);
-    const s = line.progress(flight.position, course.nextGate(ship.gates), 0);
-    const nose = flight.forward(forward);
-    const along = line.clear(s + BEND_SPAN, this.field, boostAhead).sub(line.clear(s, this.field, boostHere)).normalize();
-    const aligned = nose.dot(flight.velocity) > BOOST_NOSE_COS * speed && nose.dot(along) > BOOST_NOSE_COS;
-    if (!aligned || !wantsBoost(bot.skills.daring, true, true, speed, ship.driveHeat.read(now))) return;
-    // never into a ship on the nose's line close ahead (the grid's row in front at the start): the shove would ram it
-    if (this.shipAhead(ship)) return;
-    let straight = true;
-    for (let at = s + BEND_SPAN; at < s + BOOST_LOOK * BOOST_CAP && straight; at += BEND_SPAN) {
-      straight = bendRadius(line.clear(at - BEND_SPAN, this.field, boostHere), line.clear(at, this.field, boostAhead), line.clear(at + BEND_SPAN, this.field, boostBeyond)) >= BOOST_BEND;
-    }
-    if (!straight) return;
-    this.shove(ship, null);
-    bot.boostUntil = now + BOOST_KEEP;
   }
 
   /**
@@ -6608,7 +6391,7 @@ export class Game implements OnlineGame {
     lights: (on, of) => this.hud.setStartLights(on, of),
     perfectStart: (ship) => this.perfectStart(ship),
     stall: (ship) => this.stall(ship),
-    shipAhead: (ship) => this.shipAhead(ship),
+    shipAhead: (ship) => shipAhead(ship, this.ships),
   });
 
   /** The gates passed, the own laps, the standings and the close calls (see game/raceplay). */
@@ -6693,6 +6476,19 @@ export class Game implements OnlineGame {
     glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
   });
 
+  /** What each bot this browser runs is told, thinks and does besides flying (see game/botbrief). */
+  private readonly botBrief = new BotBrief(this.roundWorld(), {
+    arsenal: this.arsenal,
+    fleetPlay: this.fleetPlay,
+    lastStanding: this.lastStanding,
+    cometPlay: this.cometPlay,
+    flagPlay: this.flagPlay,
+    weapons: this.weapons,
+    hooks: this.hooks,
+    thrusterKick: (ship, direction) => this.thrusterKick(ship, direction),
+    shove: (ship, mark) => this.shove(ship, mark),
+  });
+
   /** A mode's plate on the HUD and the waypoint where to fly (null: none). */
   private plate(step: string, text: string, goal: THREE.Vector3 | null, label?: string) {
     this.hud.setWaypoint(this.camera, goal, label);
@@ -6744,9 +6540,21 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld {
     const game = this;
     return {
+      get sparringArmed() {
+        return !!game.sparring?.armed;
+      },
+      get ease() {
+        return game.ease;
+      },
+      get jumpers() {
+        return game.jumpers;
+      },
+      get racers() {
+        return game.racers;
+      },
       get overWorld() {
         return game.spawner.overWorld;
       },
