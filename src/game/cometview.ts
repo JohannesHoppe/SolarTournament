@@ -42,7 +42,7 @@ import {
  * game/comet.
  */
 
-/** The tails fade out within this distance of the camera (units, from 150 m to 1.5 km): from inside a tail the dust is too thin to see, it is felt instead (see Game.cometTail). */
+/** The tails fade out within this distance of the camera (units, from 150 m to 1.5 km): from inside a tail the dust is too thin to see, it is felt instead (see CometPlay.tail). */
 const TAIL_NEAR: readonly [number, number] = [3000, 30000];
 /** Each piece of the shower glints in the sunlight this large (units, 20 m across), at least GLINT_PIXELS on screen however far off, so the swarm shows as the danger it is. */
 const GLINT = 400;

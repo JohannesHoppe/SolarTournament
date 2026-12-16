@@ -184,7 +184,7 @@ export interface Comet {
    * battleship (a body of ice and dust some 140 m across meeting a hull of over a million tonnes
    * at 600 m/s bursts: each kilogram of it brings 180 kJ, far more than holds a loose body
    * together; its shards spray off the armor and are gone in the flash, and the battleship goes
-   * down, see Game.playComet), on a piece of the field heavier than itself (see runDown), or in a
+   * down, see CometPlay.play), on a piece of the field heavier than itself (see runDown), or in a
    * nova core's blast (see breakHead). Its shower flies on, each piece stopped by what it meets.
    */
   broken: number;
@@ -480,7 +480,7 @@ export class Shower {
     return this.stopped[i] === 1 || time - this.behind[i] / COMET_SPEED >= this.comet.swallowed;
   }
 
-  /** The pieces that burst on the battleship's hull, as this browser saw it (see Game.playComet): a piece of rock and ice at 600 m/s goes to dust on armor. */
+  /** The pieces that burst on the battleship's hull, as this browser saw it (see CometPlay.play): a piece of rock and ice at 600 m/s goes to dust on armor. */
   readonly stopped = new Uint8Array(SHOWER_PIECES);
 
   /** Piece `i` burst on the battleship's hull. */

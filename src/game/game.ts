@@ -28,7 +28,7 @@ import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/r
 import { DJ_IDLE, DJ_TITLE_MAX, djSong, djStep, djTitle, djTune, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
-import { CAMPAIGN, KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES, RASK, TIPS } from '../music/lines';
+import { CAMPAIGN, KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES, RASK, TIPS } from '../music/lines';
 import { Hologram } from '../view/hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from '../view/products';
 import { SCENE_MUSIC, type SceneName, stageOf } from '../campaign/scenes';
@@ -40,7 +40,7 @@ import { IDLE, Input, isEnter, type Action, type Command, type Controls, type De
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { fillSheet, SHEET_TABS } from '../input/sheet';
 import { Decoys } from './decoys';
-import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, STILL, type ContactWorld } from './contacts';
+import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
 /** The HOVER readout stays orange this long after the own hull last touched the ground (s, see showWorld). */
 const GLIDE_SHOWN = 0.2;
@@ -102,13 +102,13 @@ import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
 import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
 import { Fleet } from './fleet';
-import { ringReach } from '../world/gates';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
 import { MASS } from '../world/bodies';
-import { BLOCK_RADIUS, BLOCKS, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
+import { COMET_WARNING, headAt, headEnd } from './comet';
 import { CometView } from './cometview';
-import { BASE_RADIUS, CORE_REACH, Flags, TEAM_NAMES, TEAM_TINTS } from './flags';
+import { CometPlay, type CometWorld } from './cometplay';
+import { BASE_RADIUS, Flags, TEAM_NAMES, TEAM_TINTS } from './flags';
 import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, isOut } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
@@ -495,31 +495,8 @@ type State = 'menu' | 'playing' | 'paused' | 'results';
 /** The link's static at its strongest (a share of a full glitch), and how long each frame's lingers (s): a flicker that follows the strength from frame to frame. */
 const STATIC_GLITCH = 0.7;
 const STATIC_SECONDS = 0.12;
-/**
- * A comet's shower (see comet.ts) strikes a ship like a laser, armor or drive by where it comes
- * from, unless rock within SHOWER_COVER (units, 300 m) upstream of the ship stands in its way:
- * cover behind an asteroid is the best answer, the armored nose turned into it the next. Each
- * knot of grit weighs as many laser hits as its energy at the speed between it and the ship
- * (see comet.ts, knotWeight): about 3 for a ship at rest (6 hull on the armor, 0.6 of the thrust
- * in the drive), so two knots into the drive send its reactor critical. A drill of the campaign
- * pelting a hull with grit (see JobContext.pelt) strikes PELT_WEIGHT laser hits a grain.
- */
-const SHOWER_COVER = 6000;
+/** A drill of the campaign pelting a hull with grit (see JobContext.pelt) strikes PELT_WEIGHT laser hits a grain, as a knot of a comet's shower does (see game/cometplay). */
 const PELT_WEIGHT = 1.5;
-/** The share of a shower's pieces bursting on armor, rock or anything else solid that throws sparks (the rest go to dust unseen, so a swarm's worth does not fill the screen). */
-const SHOWER_SPARKS = 0.25;
-/** How far a well bends a comet's route off its course over the swarm's length, at most (units, 300 m: the black hole's pull, see Comets in the README): what may stand in its way is looked for this much wider. */
-const SHOWER_BEND = 6000;
-/** A bot this close to a comet's route (units, 500 m beyond the swarm's width) as the head nears or the swarm passes flies away from it, sideways. */
-const COMET_DANGER = 10000;
-/**
- * In a comet's tail (see Game.cometTail), deepest on its axis at the head: bursts of dust
- * patter on the hull about TAIL_PATTER times a second, the link crackles about TAIL_STATIC
- * times a second, with a glitch of TAIL_GLITCH strength (a slight one: a hit is 0.4 and more).
- */
-const TAIL_PATTER = 25;
-const TAIL_STATIC = 1.5;
-const TAIL_GLITCH = 0.15;
 /**
  * Flying through a ring's layer of ice grains (see ArenaProfile.grains, Game.hullPatter): grains
  * patter on the hull about GRAIN_PATTER times a second at GRAIN_PATTER_SPEED (units/s, 100 m/s)
@@ -620,17 +597,6 @@ const rivalAt = new THREE.Vector3();
 /** A laser beam's ends, reused shot after shot. */
 const beamEnd = new THREE.Vector3();
 const beamStart = new THREE.Vector3();
-const cometHead = new THREE.Vector3();
-const cometVelocity = new THREE.Vector3();
-const cometOffset = new THREE.Vector3();
-const cometPiece = new THREE.Vector3();
-const cometCover = new THREE.Vector3();
-const cometRelative = new THREE.Vector3();
-const cometAway = new THREE.Vector3();
-const cometCourse = new THREE.Vector3();
-const showerOffset = new THREE.Vector3();
-const showerWay = new THREE.Vector3();
-const showerRay: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
 const VENT_COLOR = new THREE.Color(1, 0.6, 0.25);
 /** The beams of the flight school's gunner: red, the color of danger. */
 const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
@@ -667,10 +633,6 @@ const coinText = (coins: number) => coins.toLocaleString(currentLocale());
 
 /** Where the drive whose plume grills the own ship burns, for the alarm's arrow. */
 const plumeFrom = new THREE.Vector3();
-/** A comet's head rumbles on the hull within RUMBLE_REACH of it (units, 1.5 km), up to RUMBLE_RATE times a second right at it; a shower's knot strikes as hard as can be heard at GRIT_LOUDEST laser hits' worth. */
-const RUMBLE_REACH = 30000;
-const RUMBLE_RATE = 6;
-const GRIT_LOUDEST = 6;
 /** A plume this strong (0..1) on the own hull raises its alarm to a warning; weaker, a caution. */
 const PLUME_WARNING = 0.25;
 
@@ -1075,17 +1037,6 @@ export class Game implements OnlineGame {
   /** The comet of the round as the scene shows it, and on the radar. */
   private readonly cometView = new CometView();
   private readonly cometMark: RadarMark = { position: new THREE.Vector3(), label: t('Comet'), color: '#bfe6ff' };
-  /** The comets of the round (see roundComets), and of which room, round, arena and venue they are. */
-  private comets: Comet[] = [];
-  private cometsOfKey = '';
-  /** The comet the flight computer has warned of while it comes, and the one whose shower flies now. */
-  private cometCalled: Comet | null = null;
-  /** The comet whose tail the own clone has been told is harmless, and whether it is in a tail now. */
-  private tailCalled: Comet | null = null;
-  private inTail = false;
-  private shower: Shower | null = null;
-  /** The pieces of the shower that already struck each ship: one strikes a ship once. */
-  private readonly struck = new Map<Ship, Uint8Array>();
   /** The ship holding a nova core, in white, so everyone sees where not to be. */
   private readonly novaMark: RadarMark = { position: new THREE.Vector3(), label: t('NOVA'), color: '#ffffff' };
   /** A solar flare: the nearest point of its front in the sun's orange, the safe pocket in the information blue. */
@@ -3308,8 +3259,7 @@ export class Game implements OnlineGame {
       this.schoolContext = null;
     }
     // the comet called belongs to the round that ends: the next venue's field time starts over
-    this.cometCalled = null;
-    this.tailCalled = null;
+    this.cometPlay.endRound();
   }
 
   /**
@@ -3510,7 +3460,7 @@ export class Game implements OnlineGame {
     this.shipContacts.forget(ship);
     this.outAt.delete(ship);
     this.attackers.forget(ship);
-    this.struck.delete(ship);
+    this.cometPlay.forget(ship);
   }
 
   setBotCount(count: number, heirs: readonly Ship[] = [], wanted: readonly string[] = BOT_NAMES) {
@@ -4289,7 +4239,7 @@ export class Game implements OnlineGame {
     const clamped = (this.clamped = this.opening.step(myControls));
     // Last Clone Standing: the solar flare, the same on every browser by the field time
     this.showFlare(dt);
-    this.playComet(dt, me);
+    this.cometPlay.play(dt, me);
     this.hullPatter(me, dt);
     this.watchHabits(me, dt);
     // a mission's raiders: two press the fight, the rest held back (see bots, pressOn)
@@ -4350,7 +4300,7 @@ export class Game implements OnlineGame {
         // the plume to the side, away from the sun
         const nova = this.arsenal.novaNear(ship, NOVA_RADIUS * NOVA_FLEE)?.flight.position ?? null;
         const danger = nova ?? (this.fleet ? this.fleetPlay.danger(ship, this.fleet) : this.lastStanding.flee(ship));
-        bot.flee = danger ?? this.cometDanger(ship, COMET_WARNING * (1 - bot.skills.daring));
+        bot.flee = danger ?? this.cometPlay.danger(ship, COMET_WARNING * (1 - bot.skills.daring));
         // besieging the battleship from its hull's shade, the bot cools at its hold; else, hot in a burning sun, it makes for a rock's shadow
         const holdShaded = !!this.fleet && !!bot.siege && this.field.blocked(bot.siegeHold, this.space.sunDirection, LASER_RANGE, true);
         bot.shade = holdShaded ? null : this.fleetPlay.shade(ship, bot.shade, bot.siege, bot.siegeClear);
@@ -4432,7 +4382,7 @@ export class Game implements OnlineGame {
       // pilot hears of it through the flare's alarm (see SurvivalPlay.alarm)
       if (this.survival && flareClearance(ship.flight.position, this.field.clock) < 0) this.burn(ship, ship.inShadow ? FLARE_SHADE : 1, FLARE_HEAT, FLARE_BURN, null, null, 'flare', dt, now);
       this.shipContacts.collide(ship, dt, now);
-      this.cometStrike(ship, now);
+      this.cometPlay.strike(ship, now);
       this.shipContacts.hitWreckage(ship, now);
       this.scorch(ship, dt, now);
       this.exhaust(ship, dt);
@@ -4829,8 +4779,8 @@ export class Game implements OnlineGame {
       pocket.position.copy(this.lastStanding.pocket);
       list.push(front, pocket);
     }
-    if (this.shower) {
-      headAt(this.shower.comet, Math.min(this.field.clock, headEnd(this.shower.comet)), this.cometMark.position);
+    if (this.cometPlay.shower) {
+      headAt(this.cometPlay.shower.comet, Math.min(this.field.clock, headEnd(this.cometPlay.shower.comet)), this.cometMark.position);
       list.push(this.cometMark);
     }
     // torpedoes in flight, in red
@@ -6753,7 +6703,7 @@ export class Game implements OnlineGame {
   /** The field between the browsers: knocks, the lead's sync, rams, junk struck and the field time followed (see game/fieldlink). */
   private readonly fieldLink = new FieldLink(this.roundWorld(), this.sparks, {
     hearDebris: (position, size) => this.hearDebris(position, size),
-    headBroke: (comet) => this.headBroke(comet),
+    headBroke: (comet) => this.cometPlay.headBroke(comet),
     enterArena: (arena, state) => this.enterArena(arena, state),
   });
 
@@ -6841,6 +6791,26 @@ export class Game implements OnlineGame {
     plate: (step, text, goal, label) => this.plate(step, text, goal, label),
   });
 
+  /** The round's comets: the warning, the shower and its head meeting what is solid, the tail felt, what strikes a ship, what a bot flees, the alarm (see game/cometplay). */
+  private readonly cometPlay = new CometPlay(this.roundWorld(), this.sparks, this.cabin, {
+    announce: (lines) => this.radio.announce(pick(lines), null),
+    show: (shower, clock) => {
+      this.cometView.setDetail(this.graphics.look.rocks);
+      this.cometView.update(shower, clock, this.camera.position);
+      this.hang(this.cometView.root, this.cometView.root.visible);
+    },
+    feel: (point) => this.cometView.feel(point, this.riding),
+    drum: (strength) => this.sound.drum(strength),
+    patter: (strength) => this.sound.patter(strength),
+    grit: (strength) => this.sound.grit(strength),
+    glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
+    burstRock: (rock) => this.arsenal.burstRock(rock),
+    fleetEvents: (events) => this.fleetPlay.events(events, null),
+    hearDebris: (position, size) => this.hearDebris(position, size),
+    witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
+    laserHit: (ship, from, direction, weight) => this.applyLaserHit(ship, from, direction, null, undefined, 'shower', weight),
+  });
+
   /** A mode's plate on the HUD and the waypoint where to fly (null: none). */
   private plate(step: string, text: string, goal: THREE.Vector3 | null, label?: string) {
     this.hud.setWaypoint(this.camera, goal, label);
@@ -6892,9 +6862,12 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld {
     const game = this;
     return {
+      get overWorld() {
+        return game.spawner.overWorld;
+      },
       get sunDirection() {
         return game.space.sunDirection;
       },
@@ -6940,7 +6913,7 @@ export class Game implements OnlineGame {
         return !!game.school && !game.mission;
       },
       get comets() {
-        return game.comets;
+        return game.cometPlay.comets;
       },
       get venue() {
         return game.venue;
@@ -6990,7 +6963,7 @@ export class Game implements OnlineGame {
         return game.torpedoes;
       },
       get shower() {
-        return game.shower;
+        return game.cometPlay.shower;
       },
       get field() {
         return game.field;
@@ -7077,7 +7050,7 @@ export class Game implements OnlineGame {
     if (me.alive && me.driveOffline(now)) alarms.raise({ id: 'drive', level: 'caution', text: t('DRIVE OVERHEATED') });
     // extreme g, past what a seasoned clone flies through: its hands go late and unsteady (see ship/strainhand)
     if (me.alive && me.extreme > 0) alarms.raise({ id: 'gload', level: 'caution', text: t('G-LOAD · HANDS UNSTEADY') });
-    this.cometAlarm(me);
+    this.cometPlay.alarm(me);
     this.lastStanding.alarm(me);
     this.airAlarm(me);
     this.hud.setFlareHeat(Math.max(this.lastStanding.glow, this.airGlow));
@@ -7191,195 +7164,6 @@ export class Game implements OnlineGame {
   private readonly sayOrbit = (line: 'ready' | 'stable') => this.speaker.say(line === 'ready' ? COMPUTER.orbitReady : COMPUTER.orbitStable);
 
   /**
-   * The comet of the round (see comet.ts): its route, the warning before it comes, its shower
-   * shown at the field time and its head running down the rock in its way. The flight school and
-   * a world fought over see none (see roundComets), so nothing there warns of one either.
-   */
-  private playComet(dt: number, me: Ship) {
-    const clock = this.field.clock;
-    const seed = this.online ? textSeed(this.online.session.room) : this.soloSeed;
-    const key = `${seed}.${this.roundId}.${this.venue.id}.${!!this.school}`;
-    if (key !== this.cometsOfKey) {
-      this.cometsOfKey = key;
-      this.comets = roundComets(seed, this.roundId, this.field.well, !!this.school || this.spawner.overWorld || RACE_WORLDS.includes(this.venue));
-    }
-    const comet = cometAt(this.comets, clock);
-    // the alarm follows only the comet that comes now
-    if (!comet) this.cometCalled = null;
-    // the warning, once, as the head nears the arena's edge
-    if (comet && comet !== this.cometCalled && clock >= comet.edge - COMET_WARNING && clock < comet.at) {
-      this.cometCalled = comet;
-      this.speaker.say(COMPUTER.comet, 'urgent');
-      this.radio.announce(pick(ANNOUNCER_COMET), null);
-      this.hud.flashMessage(this.time, t('Comet inbound · take cover behind a rock, or turn your nose into its shower'), 5);
-      this.sound.beep(980, 0.3, 0.2);
-    }
-    const flying = comet && clock >= cometStart(comet) && clock <= cometEnd(comet) ? comet : null;
-    if (this.shower?.comet !== flying) {
-      this.shower = flying ? new Shower(flying) : null;
-      this.struck.clear();
-    }
-    this.cometView.setDetail(this.graphics.look.rocks);
-    this.cometView.update(this.shower, clock, this.camera.position);
-    this.hang(this.cometView.root, this.cometView.root.visible);
-    this.cometTail(me, dt);
-    if (!flying) return;
-    const whole = flying.broken === Infinity;
-    runDown(flying, this.field, clock, (rock) => this.arsenal.burstRock(rock), (piece, point) => this.cometShove(piece, point));
-    if (whole && flying.broken !== Infinity) this.headBroke(flying);
-    // a core adrift in the head's way is lost to it (the lead browser decides, as for every core)
-    if (this.flags && clock < headEnd(flying) && (!this.online || this.online.isLead)) this.flags.runDown(headAt(flying, clock, cometHead), HEAD_RADIUS);
-    if (this.shower) this.showerMeetsSolids(flying, this.shower, clock, dt);
-    const fleet = this.fleet;
-    if (fleet) this.cometMeetsFleet(flying, fleet, clock, dt);
-  }
-
-  /**
-   * The shower bursts on what stands in its way (see meetSolids): the field's pieces near the
-   * swarm (swept along each piece's way since the last step, so none slips through a thin piece
-   * of junk), the rings, wreckage and the sponsor cores, sparks flying as on the battleship's
-   * armor. Each browser sees it for the ships it runs; rock is cover from the swarm.
-   */
-  private showerMeetsSolids(comet: Comet, shower: Shower, clock: number, dt: number) {
-    const rocks = this.showerRocks;
-    rocks.length = 0;
-    headAt(comet, clock, cometHead);
-    courseAt(comet, clock, cometCourse);
-    // the swarm trails the head along its course; a well bends the route by a few hundred meters
-    const margin = COMET_SPEED * dt * 2 + SHOWER_BEND;
-    for (const rock of this.field.asteroids.values()) {
-      showerOffset.subVectors(rock.object.position, cometHead);
-      const along = showerOffset.dot(cometCourse);
-      if (along > rock.radius + margin || along < -(SHOWER_LENGTH + rock.radius + margin)) continue;
-      if (showerOffset.addScaledVector(cometCourse, -along).length() > SHOWER_WIDE + PIECE_RADIUS + rock.radius + margin) continue;
-      rocks.push(rock);
-    }
-    // the solids a piece is held against besides the field's: only those near the swarm are looked at, for each of its 2,000 knots
-    this.showerMargin = margin;
-    const near = this.showerNear;
-    near.ring = near.wreck = near.core = false;
-    for (const ring of this.rings) if (this.nearShower(ring.center, ringReach(ring.radius))) near.ring = true;
-    this.school?.eachRing(this.markRingNear);
-    for (const wreck of this.wrecks.list) if (this.nearShower(wreck.mesh.position, wreck.radius + PIECE_RADIUS)) near.wreck = true;
-    if (this.flags) for (const core of this.flags.cores) if (this.nearShower(core.position, CORE_REACH + PIECE_RADIUS)) near.core = true;
-    meetSolids(shower, clock, dt, this.showerHit, (point) => {
-      if (Math.random() < SHOWER_SPARKS) this.effects.sparks(point, SCRAPE_COLOR, PIECE_RADIUS * 4);
-    });
-    // the blocks of a head a nova broke burst on what they meet, as the head would
-    if (!comet.burst) return;
-    for (let i = 0; i < BLOCKS; i++) {
-      if (!shower.blockAt(i, clock, cometPiece) || !shower.blockAt(i, clock - dt, cometCover)) continue;
-      if (!this.showerHit(cometCover, cometPiece, cometOffset)) continue;
-      shower.blockStop(i);
-      this.effects.explosion(cometOffset, BLOCK_RADIUS * 3, STILL);
-      this.hearDebris(cometOffset, BLOCK_RADIUS * 6);
-    }
-  }
-
-  /** Whether something of `reach` around `center` may touch the swarm this step (the swarm as showerMeetsSolids lays it out). */
-  private nearShower(center: THREE.Vector3, reach: number): boolean {
-    showerOffset.subVectors(center, cometHead);
-    const along = showerOffset.dot(cometCourse);
-    if (along > reach + this.showerMargin || along < -(SHOWER_LENGTH + reach + this.showerMargin)) return false;
-    return showerOffset.addScaledVector(cometCourse, -along).length() <= SHOWER_WIDE + PIECE_RADIUS + reach + this.showerMargin;
-  }
-
-  private readonly markRingNear = (center: THREE.Vector3, _facing: THREE.Vector3, radius: number) => {
-    if (this.nearShower(center, ringReach(radius))) this.showerNear.ring = true;
-  };
-
-  /** The field's pieces near the comet's swarm this step (see showerMeetsSolids). */
-  private readonly showerRocks: Asteroid[] = [];
-  /** Whether any ring, wreck or core lies near the swarm this step (see showerMeetsSolids): else none is looked at. */
-  private showerMargin = 0;
-  private readonly showerNear: Record<'ring' | 'wreck' | 'core', boolean> = { ring: false, wreck: false, core: false };
-
-  /** Whether a piece of the shower meets something solid on its way from `from` to `to`, and where (into `at`). */
-  private readonly showerHit = (from: THREE.Vector3, to: THREE.Vector3, at: THREE.Vector3): boolean => {
-    const way = from.distanceTo(to);
-    showerWay.subVectors(to, from).divideScalar(Math.max(way, 1e-6));
-    for (const rock of this.showerRocks) {
-      // the point of its way nearest the rock's center, against the rock's reach
-      const along = THREE.MathUtils.clamp(showerOffset.subVectors(rock.object.position, from).dot(showerWay), 0, way);
-      if (showerOffset.addScaledVector(showerWay, -along).length() > rock.radius + PIECE_RADIUS) continue;
-      const hit = way > 1 ? this.field.raycast(from, showerWay, way, false, showerRay) : null;
-      if (hit) {
-        at.copy(from).addScaledVector(showerWay, hit.distance);
-        return true;
-      }
-      if (this.field.overlap(to, PIECE_RADIUS)) {
-        at.copy(to);
-        return true;
-      }
-      break;
-    }
-    return this.solids.showerBursts(to, PIECE_RADIUS, at, undefined, this.showerNear);
-  };
-
-  /**
-   * A comet meets the President's battleship: its head breaks up on the hull (see Comet.broken)
-   * where the lead browser's battleship meets it (a solo round's own), as the lead says, and the
-   * battleship that did not get out of its way goes down (the lead browser decides); each piece
-   * of its shower bursts where it meets the hull, so the hull is cover from it.
-   */
-  private cometMeetsFleet(comet: Comet, fleet: Fleet, clock: number, dt: number) {
-    const whole = comet.broken === Infinity;
-    const told = fleet.rammedAt;
-    if (told !== null && told >= cometStart(comet) && told <= cometEnd(comet)) comet.broken = told;
-    const sparks = (point: THREE.Vector3) => {
-      if (Math.random() < SHOWER_SPARKS) this.effects.sparks(point, SCRAPE_COLOR, PIECE_RADIUS * 4);
-    };
-    // only the lead's battleship ends the head: each browser glides its own a little apart
-    if (meetObstacle(comet, this.shower, fleet, clock, dt, sparks, !this.online || this.online.isLead)) {
-      fleet.rammedAt = clock;
-      if (fleet.present(clock)) {
-        this.hud.flashMessage(this.time, t('The comet rams the battleship'), 3);
-        this.fleetPlay.events(fleet.sink(), null);
-      }
-    }
-    if (whole && comet.broken !== Infinity) this.headBroke(comet);
-  }
-
-  /** A comet's head broke up on the battleship: a flash and its shards where it struck. */
-  private headBroke(comet: Comet) {
-    const at = comet.broken;
-    headAt(comet, at, cometHead);
-    this.effects.explosion(cometHead, HEAD_RADIUS * 3, STILL);
-    this.effects.debris(cometHead, normal.copy(courseAt(comet, at, cometCourse)).negate(), HEAD_RADIUS * 2);
-    this.hearDebris(cometHead, HEAD_RADIUS * 4);
-    this.arsenal.witnessBlast(cometHead, HEAD_RADIUS * 30, 1);
-  }
-
-  /**
-   * The own clone in a comet's tail (see CometView.feel): harmless dust and gas, felt all the
-   * same. The dust patters on the hull, the link crackles now and then, the dust streaks past;
-   * the first time in a comet's tail the flight computer says it is harmless, so the Host keeps
-   * fearing the shower and not the tail.
-   */
-  private cometTail(me: Ship, dt: number) {
-    const depth = this.cometView.feel(me.alive && !this.spectating ? me.flight.position : null, this.riding);
-    const inside = depth > 0;
-    if (inside && !this.inTail) {
-      this.linkHit(TAIL_GLITCH, 0.25);
-      const comet = this.shower?.comet ?? null;
-      if (comet !== this.tailCalled) {
-        this.tailCalled = comet;
-        this.hud.flashMessage(this.time, t('Comet tail · only dust and gas, harmless'), 3);
-      }
-    }
-    this.inTail = inside;
-    // the head passing close: its coma's dust drums on the hull
-    const comet = this.shower?.comet;
-    if (comet && me.alive && this.field.clock <= headEnd(comet)) {
-      const near = 1 - headAt(comet, this.field.clock, cometHead).distanceTo(me.flight.position) / RUMBLE_REACH;
-      if (near > 0 && Math.random() < dt * RUMBLE_RATE * near) this.sound.drum(near);
-    }
-    if (!inside) return;
-    if (Math.random() < dt * TAIL_PATTER * depth) this.sound.patter(depth);
-    if (Math.random() < dt * TAIL_STATIC * depth) this.glitch.trigger(TAIL_GLITCH * (0.5 + Math.random() * 0.5), 0.05 + Math.random() * 0.1);
-  }
-
-  /**
    * The own clone flying through something thin and harmless that patters on the hull: a ring's
    * layer of ice grains, the ice crystals escaping at the derelict's break, Enceladus's plumes, the dust a drill hole
    * blows (see Mining.dustAt). The thicker it is and the faster the ship flies, the more.
@@ -7399,90 +7183,6 @@ export class Game implements OnlineGame {
     if (thick <= 0) return;
     const pace = Math.min(1, me.flight.velocity.length() / fullSpeed);
     if (Math.random() < dt * rate * thick * pace) this.sound.patter(loudness * thick * pace);
-  }
-
-  /** The comet's head strikes a piece of the wreck's hull and shoves it: a flash, sparks and debris where it struck, heard as far as debris is. */
-  private cometShove(piece: Asteroid, point: THREE.Vector3) {
-    this.effects.explosion(point, HEAD_RADIUS * 1.5, piece.velocity);
-    this.effects.sparks(point, SCRAPE_COLOR, HEAD_RADIUS);
-    this.effects.debris(point, normal.subVectors(point, piece.object.position).normalize(), HEAD_RADIUS);
-    this.hearDebris(point, HEAD_RADIUS * 2);
-    this.arsenal.witnessBlast(point, HEAD_RADIUS * 20, 0.6);
-  }
-
-  /**
-   * The comet meets a ship this browser runs: its head runs it down, whatever protects it, and
-   * each piece of its shower that comes within reach strikes it once, as a laser would, from
-   * where it comes; rock just upstream of the ship takes the piece instead.
-   */
-  private cometStrike(ship: Ship, now: number) {
-    const shower = this.shower;
-    if (!shower || !ship.alive) return;
-    const comet = shower.comet;
-    const clock = this.field.clock;
-    const position = ship.flight.position;
-    if (clock < headEnd(comet) && position.distanceTo(headAt(comet, clock, cometHead)) < HEAD_RADIUS + ship.radius) {
-      ship.protectedUntil = Math.min(ship.protectedUntil, now);
-      if (ship.structural(Infinity, now) === 'destroyed') this.shipDestroyed(ship, null, 'comet');
-      return;
-    }
-    // the blocks of a head a nova broke run a ship down as the head would
-    if (comet.burst) {
-      for (let i = 0; i < BLOCKS; i++) {
-        if (!shower.blockAt(i, clock, cometPiece) || cometPiece.distanceTo(position) >= BLOCK_RADIUS + ship.radius) continue;
-        ship.protectedUntil = Math.min(ship.protectedUntil, now);
-        if (ship.structural(Infinity, now) === 'destroyed') this.shipDestroyed(ship, null, 'comet');
-        return;
-      }
-    }
-    // beside the swarm, ahead of it or behind it: nothing to strike
-    const when = routeNearest(comet, position, clock - SHOWER_LENGTH / COMET_SPEED, clock, cometOffset);
-    if (cometOffset.distanceTo(position) > SHOWER_WIDE + PIECE_RADIUS + ship.radius) return;
-    let struck = this.struck.get(ship);
-    if (!struck) this.struck.set(ship, (struck = new Uint8Array(SHOWER_PIECES)));
-    // the pieces come along the route, as fast as the head flew there
-    courseAt(comet, when, cometCourse);
-    cometVelocity.subVectors(headAt(comet, when + 0.5, cometPiece), headAt(comet, when - 0.5, cometCover));
-    const near = (ship.radius + PIECE_RADIUS) * (ship.radius + PIECE_RADIUS);
-    for (let i = 0; i < SHOWER_PIECES; i++) {
-      if (struck[i] || shower.gone(i, clock) || shower.pieceAt(i, clock, cometPiece).distanceToSquared(position) > near) continue;
-      struck[i] = 1;
-      // only rock gives cover, haze does not
-      if (!this.field.lineOfSight(cometCover.copy(position).addScaledVector(cometCourse, -SHOWER_COVER), position, Infinity)) continue;
-      cometRelative.subVectors(cometVelocity, ship.flight.velocity);
-      const weight = knotWeight(cometRelative.length());
-      cometRelative.normalize();
-      // the grit sprays off the hull where it strikes
-      this.effects.sparks(cometCover.copy(cometPiece).lerp(position, 0.6), SCRAPE_COLOR, PIECE_RADIUS * 2);
-      // and cracks through the plates, heard in the own cockpit
-      if (ship === this.me) this.sound.grit(Math.min(1, weight / GRIT_LOUDEST));
-      this.applyLaserHit(ship, cometPiece, cometRelative, null, undefined, 'shower', weight);
-      if (!ship.alive) return;
-    }
-  }
-
-  /**
-   * For a ship close to a comet's route as its head nears (`heed` seconds ahead at most) or its
-   * shower passes: the point of the route nearest it, to fly away from; else null. A bot heeds
-   * the head the more briefly the more daring it is (COMET_WARNING at daring 0, none at 1): a
-   * daring one fights on until the swarm is upon it, and may be caught in it.
-   */
-  private cometDanger(ship: Ship, heed = COMET_WARNING): THREE.Vector3 | null {
-    const comet = this.shower?.comet ?? null;
-    if (!comet) return null;
-    const clock = this.field.clock;
-    routeNearest(comet, ship.flight.position, clock - (SHOWER_LENGTH + COMET_DANGER) / COMET_SPEED, clock + heed, cometAway);
-    return cometAway.distanceTo(ship.flight.position) > SHOWER_WIDE + COMET_DANGER ? null : cometAway;
-  }
-
-  /** The comet as an alarm towards its head: WARNING from the flight computer's call until the head passes, counting down to the arena's edge; CRITICAL while the own pilot is in its way. */
-  private cometAlarm(me: Ship) {
-    const comet = this.cometCalled;
-    const clock = this.field.clock;
-    if (!comet || !me.alive || clock > cometEnd(comet)) return;
-    const direction = relative.subVectors(headAt(comet, Math.min(clock, headEnd(comet)), cometHead), me.flight.position);
-    if (this.shower?.comet === comet && this.cometDanger(me)) this.alarms.raise({ id: 'comet', level: 'critical', text: t('COMET SHOWER · NOSE INTO IT OR TAKE COVER'), direction });
-    else if (clock < comet.at) this.alarms.raise({ id: 'comet', level: 'warning', text: t('COMET INBOUND'), direction, seconds: clock < comet.edge ? comet.edge - clock : null });
   }
 
   /** A tip of the fight from Nicole, while it is still due (see Coach); the flight school teaches on its own. */

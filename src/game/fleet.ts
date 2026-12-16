@@ -769,7 +769,7 @@ export class Fleet implements Obstacle {
   private readonly spin = new THREE.Vector3();
   /**
    * The field time a comet's head broke up on its hull, as the lead browser decided it (see
-   * Game.playComet), or null: every browser breaks the head there, also one whose battleship,
+   * CometPlay.play), or null: every browser breaks the head there, also one whose battleship,
    * gliding after the lead's, it only grazed or missed.
    */
   rammedAt: number | null = null;

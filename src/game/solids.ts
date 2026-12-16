@@ -59,7 +59,7 @@ export const TORPEDO_FUSE: readonly SolidKindName[] = ['ring', 'core', 'head', '
 
 /**
  * What a piece of the comet's shower bursts on besides the field's pieces near the swarm and the
- * battleship (see Game.showerMeetsSolids). Not its own comet's head, which leads the swarm; the
+ * battleship (see CometPlay.meetSolids). Not its own comet's head, which leads the swarm; the
  * probes and torpedoes it passes stay whole, as the README's list of what it bursts on says.
  */
 export const SHOWER_BURSTS: readonly SolidKindName[] = ['ring', 'wreck', 'core', 'hull'];
@@ -215,7 +215,7 @@ const touchedAt = new THREE.Vector3();
 /**
  * Whether a sphere touches any of `kinds` (see SolidKind.touch), the first of them in their order
  * setting `at`; with `only`, just the kinds it marks true are looked at (those a caller knows to
- * lie near, see Game.showerMeetsSolids).
+ * lie near, see CometPlay.meetSolids).
  */
 export function touchOf(table: SolidTable, kinds: readonly SolidKindName[]) {
   const touches = opsOf(table, kinds, 'touch');

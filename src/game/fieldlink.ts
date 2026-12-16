@@ -51,7 +51,7 @@ export interface FieldLinkWorld {
 
 /** What only the game does with the field's link: debris heard, a comet's head breaking up, an arena entered. */
 export interface FieldLinkCues extends Pick<WeaponCues, 'hearDebris'> {
-  /** A comet's head broke up on the battleship (see Game.headBroke). */
+  /** A comet's head broke up on the battleship (see CometPlay.headBroke). */
   headBroke(comet: Comet): void;
   /** Builds the arena from the lead's field (see Game.enterArena). */
   enterArena(arena: ArenaProfile, state: FieldState): void;

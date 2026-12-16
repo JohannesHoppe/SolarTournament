@@ -138,7 +138,7 @@ export interface SchoolContext {
   announce(line: string): void;
   /** The running time trial was flown within its gold time (see Drill.gold): the job's gold is won once the mission is done. */
   goldTime(): void;
-  /** A piece of a comet's shower strikes a hull at `at`, flying along `direction` (the own unless `ship` names another, a drill's Scout One): as hard as a piece of the Games' shower (see Game.cometStrike). */
+  /** A piece of a comet's shower strikes a hull at `at`, flying along `direction` (the own unless `ship` names another, a drill's Scout One): as hard as a piece of the Games' shower (see CometPlay.strike). */
   pelt(at: THREE.Vector3, direction: THREE.Vector3, ship?: Ship): void;
   /** The raiders spawned last fight each other too, every ship for itself (the Pit Fight). */
   brawl(): void;
