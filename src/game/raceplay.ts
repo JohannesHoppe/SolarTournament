@@ -64,7 +64,7 @@ export interface RaceWorld {
 
 /** What only the game shows of a race: the fanfare at the finish, the view widening on a coil's shove, a lap's split, a close call's points. */
 export interface RaceCues {
-  /** The own racer finished (see Game.fanfare). */
+  /** The own racer finished (see flagplay, fanfare). */
   fanfare(): void;
   /** A coil threw the own ship on: the view widens. */
   boostKick(): void;

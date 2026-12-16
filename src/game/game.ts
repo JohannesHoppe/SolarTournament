@@ -20,7 +20,7 @@ import { ReferencePlane } from '../view/plane';
 import { OrbitPath } from '../view/orbitpath';
 import { referencesOf } from '../world/reference';
 import { lapClock, LapTimer, parseLaps } from './laps';
-import { HOOK_RANGE, type Tether } from './hook';
+import type { Tether } from './hook';
 import { FLING_STEER, HookPlay, type HookWorld } from './hooks';
 import { Hud, METERS_PER_UNIT, meters, type OnTarget, type TorpedoMark } from '../view/hud';
 import { STREAKS } from '../view/streaks';
@@ -108,7 +108,7 @@ import type { FieldSlice } from '../world/fieldsync';
 import { MASS } from '../world/bodies';
 import { BLOCK_RADIUS, BLOCKS, COMET_SPEED, COMET_WARNING, cometAt, cometEnd, cometStart, courseAt, headAt, headEnd, HEAD_RADIUS, knotWeight, meetObstacle, meetSolids, PIECE_RADIUS, roundComets, routeNearest, runDown, Shower, SHOWER_LENGTH, SHOWER_PIECES, SHOWER_WIDE, type Comet } from './comet';
 import { CometView } from './cometview';
-import { BASE_RADIUS, CAPTURE_POINTS, CORE_REACH, Flags, GRAB_POINTS, RETURN_POINTS, TEAM_NAMES, TEAM_TINTS, type FlagEvent } from './flags';
+import { BASE_RADIUS, CORE_REACH, Flags, TEAM_NAMES, TEAM_TINTS } from './flags';
 import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, isOut } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
@@ -119,6 +119,7 @@ import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
 import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
 import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
+import { fanfare, FLAG_RAID_SPEED, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { lookingAt, Spawner, type SpawnWorld } from './spawn';
 import { DECIDED_SECONDS, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { markedName, markLead, swatch } from '../view/marks';
@@ -197,18 +198,6 @@ const MODE_NAMES: Record<RoomMode, string> = {
 };
 /** The beams of the President's batteries: red, the regime's neon. */
 const BATTERY_COLOR = new THREE.Color(1, 0.1, 0.15);
-/**
- * Bots of Capture the Flag: one in FLAG_GUARDS of each side guards its base and hunts a thief
- * of its core, the others raid. They fly for a core at FLAG_RAID_SPEED (units/s, 120 m/s),
- * slow enough to turn for home, and home at FLAG_HOME_SPEED (220 m/s), close to the limit.
- */
-const FLAG_GUARDS = 3;
-const FLAG_RAID_SPEED = 2400;
-const FLAG_HOME_SPEED = 4400;
-/** A carrier whose flight is more than this off the way home (rad, about 35°) eases off to FLAG_RAID_SPEED for the turn, so the core in tow does not whip around. */
-const FLAG_TOW_TURN = 0.6;
-/** A raider swings out this far beyond the other side's base, and as far to one side, before it dives through the core (units, 200 m). */
-const FLAG_SWING = 4000;
 /** Against the President's battleships bots range out this far (units), to its orbit beyond the rocks. */
 const FLEET_HOME = ARENA_LIMIT * 0.95;
 /** The flight school's line to a marker shows from this far off it (units, 100 m). */
@@ -219,8 +208,6 @@ const CROSSING_HORIZON = 12;
 const SCHOOL_LINE_MOVE = 200;
 /** Bots keep this far clear of the plume of a battleship hunting with its stern (units, 100 m). */
 const PLUME_MARGIN = 2000;
-/** What each event of Capture the Flag is worth to the ship that did it. */
-const FLAG_POINTS: Record<FlagEvent['kind'], number> = { grab: GRAB_POINTS, return: RETURN_POINTS, capture: CAPTURE_POINTS, drop: 0 };
 /** How often a bot with a lock fires a torpedo (per second). */
 const BOT_TORPEDO_RATE = 0.08;
 /**
@@ -851,7 +838,7 @@ export class Game implements OnlineGame {
   private fleet: Fleet | null = null;
   private fleetCalled = false;
   private fleetPhase = 1;
-  /** A point of its own each bot steers by: where a raider swings out before it dives through a core (see raidPoint), the part of a battleship it attacks. */
+  /** A point of its own each bot steers by: where a raider swings out before it dives through a core (see FlagPlay.raidPoint), the part of a battleship it attacks. */
   private readonly botPoints = new Map<Bot, THREE.Vector3>();
   /** The tournament was full: the own Host watches a pilot (Tab switches, see watchNext) instead of flying. */
   private spectating = false;
@@ -3976,7 +3963,7 @@ export class Game implements OnlineGame {
     const heads = ['#', t('Host'), race && t('Race'), survival && t('Clones'), flags && t('Side'), t('Kills'), t('Deaths'), t('Score'), online && t('Ping')];
     table.innerHTML = `<tr>${heads.map((head) => (head ? `<th>${head}</th>` : '')).join('')}</tr>`;
     // Capture the Flag names the sides' captures above the pilots
-    if (flags) table.createCaption().textContent = flags.leading >= 0 ? t('{score} · {side} leads', { score: this.flagScore(), side: t(TEAM_NAMES[flags.leading]) }) : this.flagScore();
+    if (flags) table.createCaption().textContent = flags.leading >= 0 ? t('{score} · {side} leads', { score: flagScore(flags), side: t(TEAM_NAMES[flags.leading]) }) : flagScore(flags);
     // the President's Fleet: who won, the Hosts or the President
     if (this.fleet) table.createCaption().textContent = this.fleet.down ? t('Battleship down · the Hosts win') : this.fleet.present(this.field.clock) ? t('The battleship got away · the President wins') : t('The battleship is coming');
     // a race ranks by the finish, Last Clone Standing by the clones left, a deathmatch by the
@@ -4016,12 +4003,6 @@ export class Game implements OnlineGame {
     reading.className = 'ping' + (ms >= PING_CRITICAL_MS ? ' critical' : ms >= PING_WARN_MS ? ' warn' : '');
     reading.textContent = t('{ms} ms', { ms: Math.round(ms) });
     return reading;
-  }
-
-  /** The captures of Capture the Flag, both sides named: Orange 2 : 1 Blue. */
-  private flagScore() {
-    const [orange, blue] = this.flags!.captures;
-    return `${t(TEAM_NAMES[0])} ${orange} : ${blue} ${t(TEAM_NAMES[1])}`;
   }
 
   /** Tab held in a round: the standings over the running game, refreshed a few times a second. */
@@ -4421,7 +4402,7 @@ export class Game implements OnlineGame {
         bot.siege = this.fleet ? this.siegePoint(bot, this.fleet) : this.jumpers?.bots.includes(bot) && !this.jumpers.guard ? this.sawPoint(bot, this.jumpers) : null;
         // a race at the bot's own pace, by how good it is; a raid in Capture the Flag at the raiders'
         bot.raceSpeed = this.flags ? FLAG_RAID_SPEED : raceSpeedOf(bot.skills);
-        if (this.flags) this.flagRole(bot, this.flags);
+        if (this.flags) this.flagPlay.role(bot, this.flags);
       }
       // a mission's rival races its rings, counting them every step
       if (bot && this.racers?.bots.includes(bot)) this.raceRival(bot, this.racers);
@@ -4489,7 +4470,7 @@ export class Game implements OnlineGame {
       this.exhaust(ship, dt);
     }
     this.shipContacts.collideShips(now);
-    if (this.flags) this.playFlags(this.flags, dt, now);
+    if (this.flags) this.flagPlay.play(this.flags, dt, now);
     if (this.fleet) this.playFleet(this.fleet, dt, now);
     this.hookOwn(now);
     this.selfDestructOwn(now);
@@ -4581,7 +4562,7 @@ export class Game implements OnlineGame {
     // the mode's plate and where to fly, of the pilot on screen (a watching Host's too); only a
     // course of rings has its rings bracketed and its racing line (see showRace, showSchoolHud)
     this.hud.setGates(this.camera, null, null, 0);
-    const waypoint = this.school ? this.showSchoolHud(me) : this.course ? this.showRace(this.course, subject) : this.flags ? this.showFlags(this.flags, subject) : this.fleet ? this.showFleet(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
+    const waypoint = this.school ? this.showSchoolHud(me) : this.course ? this.showRace(this.course, subject) : this.flags ? this.flagPlay.show(this.flags, subject) : this.fleet ? this.showFleet(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
     if (!this.course && !this.school) this.guide.hide();
     if (me.alive && this.state === 'playing') this.aimCrosshair(waypoint);
     this.hud.showCrosshair(me.alive);
@@ -4667,115 +4648,6 @@ export class Game implements OnlineGame {
     }
   }
 
-  /**
-   * Capture the Flag as it runs: the lead browser (or a solo round) applies the rules, every
-   * browser moves the cores, takes the sides and hears the events; a ship that gets its first
-   * side is printed at its base.
-   */
-  private playFlags(flags: Flags, dt: number, now: number) {
-    const ships = this.standings();
-    if (!this.roundOver && (!this.online || this.online.isLead)) flags.lead(ships, now);
-    flags.update(dt, ships, now);
-    for (const ship of this.ships) {
-      const team = flags.teamOf(ship.id);
-      if (team === ship.team) continue;
-      const fresh = ship.team < 0;
-      ship.team = team;
-      if (!fresh || team < 0 || !ship.alive) continue;
-      // every browser sees the side given, and lets go of the cables on the clone printed anew
-      this.dropCables(ship);
-      if (ship.owner === null) this.respawn(ship);
-    }
-    for (const event of flags.takeEvents()) this.flagEvent(event);
-  }
-
-  /** Something happened to a core: points for the own ship that did it (each browser scores its own), and word of it. */
-  private flagEvent(event: FlagEvent) {
-    const ship = event.ship ? (this.ships.find((s) => s.id === event.ship) ?? null) : null;
-    if (ship && ship.owner === null) ship.score += FLAG_POINTS[event.kind];
-    const me = this.me!;
-    const ours = event.team === me.team;
-    const named = { side: t(TEAM_NAMES[event.team]) };
-    const who = ship === me ? t('You') : (ship?.name ?? t('Someone'));
-    const now = this.time;
-    if (ship === me && FLAG_POINTS[event.kind]) this.hud.popup(this.camera, me.flight.position, `+${FLAG_POINTS[event.kind]}`, 'points');
-    if (event.kind === 'grab') {
-      const took = ours ? t('{who} took your core', { who }) : t('{who} took the {side} core', { who, ...named });
-      this.hud.flashMessage(now, ship === me ? t('You have their core · bring it home') : took, 3);
-      if (ship === me) this.speaker.say(COMPUTER.coreGrabbed, 'urgent');
-      else if (ours) this.speaker.say(COMPUTER.coreTaken, 'urgent');
-    } else if (event.kind === 'drop') {
-      // a carrier still alive lost it because its tow cable snapped
-      if (ship === me && me.alive) this.hooks.snapCue();
-      else this.hud.flashMessage(now, ours ? t('Your core adrift') : t('{side} core adrift', named), 2);
-    } else if (event.kind === 'return') {
-      const home = ours ? t('Your core back home') : t('{side} core back home', named);
-      this.hud.flashMessage(now, ship ? `${home} · ${who}` : home, 2);
-    } else {
-      const side = 1 - event.team;
-      this.hud.flashMessage(now, t('{side} captures · {score}', { side: t(TEAM_NAMES[side]), score: this.flagScore() }), 4);
-      if (ship) this.announce(pick(ANNOUNCER_CAPTURE), ship, true);
-      if (side === me.team) this.sayChatter('captured');
-      else this.speaker.say(COMPUTER.theyCaptured, 'urgent');
-      if (ship === me) this.moment('capture');
-      this.fanfare();
-    }
-  }
-
-  /** Two rising beeps for a capture and a finish. */
-  private fanfare() {
-    this.sound.beep(1320, 0.1, 0.18);
-    this.sound.beep(1760, 0.2, 0.18, 0.12);
-  }
-
-  /**
-   * What a bot of Capture the Flag does: with the other side's core in tow it flies home, through
-   * the middle of its base's ring and on until the core on its cable is through (see
-   * Flags.homeRun); its
-   * own core adrift it fetches; every other bot goes for the other side's core, the rest guard
-   * the base or escort a carrier of their own. A thief of the own core is hunted by the guards.
-   */
-  private flagRole(bot: Bot, flags: Flags) {
-    const ship = bot.ship;
-    const side = ship.team;
-    if (side < 0) return;
-    const own = flags.cores[side];
-    const theirs = flags.cores[1 - side];
-    if (theirs.carrier === ship.id) {
-      bot.waypoint = flags.homeRun(side, ship, this.botPoint(bot));
-      // the core on its rope would whip around in a tight turn: it eases off until it is round
-      const turn = angleTo(ship.flight.velocity, toAim.subVectors(bot.waypoint, ship.flight.position));
-      bot.raceSpeed = turn > FLAG_TOW_TURN ? FLAG_RAID_SPEED : FLAG_HOME_SPEED;
-      return;
-    }
-    // every FLAG_GUARDS-th bot of a side guards (counted by hand: this runs on every bot's turn)
-    let rank = 0;
-    for (const other of this.bots) {
-      if (other === bot) break;
-      if (other.ship.team === side) rank++;
-    }
-    const guard = rank % FLAG_GUARDS === 0;
-    if (own.carrier && guard) {
-      bot.prey = null;
-      for (const s of this.ships) if (s.id === own.carrier) bot.prey = s;
-    }
-    if (!own.home && !own.carrier) bot.waypoint = own.position;
-    else if (!guard && !theirs.carrier) bot.waypoint = theirs.home ? this.raidPoint(bot, theirs.position) : theirs.position;
-    else bot.lure = theirs.carrier ? theirs.position : flags.bases[side];
-  }
-
-  /**
-   * A raider does not fly straight at a core at home: it would have to turn around under the
-   * guards' fire. It swings out beyond the base first, off to one side, and dives through the
-   * core from there, already on its way home.
-   */
-  private raidPoint(bot: Bot, core: THREE.Vector3): THREE.Vector3 {
-    const out = bot.ship.flight.position.length() > core.length() + FLAG_SWING / 2;
-    if (out) return core;
-    scratch.set(0, 1, 0).cross(core).setLength(FLAG_SWING);
-    return this.botPoint(bot).copy(core).setLength(core.length() + FLAG_SWING).add(scratch);
-  }
-
   /** The point of its own a bot steers by (see botPoints). */
   private botPoint(bot: Bot) {
     return this.botPoints.get(bot) ?? this.botPoints.set(bot, new THREE.Vector3()).get(bot)!;
@@ -4798,35 +4670,6 @@ export class Game implements OnlineGame {
   private approach(course: Course, ship: Ship, waypoint: THREE.Vector3): THREE.Vector3 {
     const next = this.aimGate(ship, course);
     return approachGate(course.gatePoint(next, ship.ways), course.gateNormal(next, ship.ways), GATE_RADIUS, ship.flight.position, ship.flight.velocity, ship.radius, waypoint);
-  }
-
-  /** Capture the Flag in the HUD: the score, the own side, both cores, and where to fly; returns that point for the crosshair. */
-  private showFlags(flags: Flags, me: Ship): THREE.Vector3 | null {
-    const step = t('Capture the Flag · {score}', { score: this.flagScore() });
-    const side = me.team;
-    if (side < 0) {
-      this.hud.setWaypoint(this.camera, null);
-      this.hud.setSchool({ step, text: t('Waiting for a side…'), keys: [] });
-      return null;
-    }
-    const own = flags.cores[side];
-    const theirs = flags.cores[1 - side];
-    const where = (core: (typeof flags.cores)[number]) =>
-      core.home ? t('at home') : !core.carrier ? t('adrift') : core.carrier === me.id ? t('in your tow') : t('with {name}', { name: this.ships.find((s) => s.id === core.carrier)?.name ?? t('someone') });
-    let goal = theirs.position;
-    let label = t('Their core');
-    if (theirs.carrier === me.id) {
-      goal = flags.bases[side];
-      label = own.home ? t('Home') : t('Home · get your core back first');
-    } else if (!own.home) {
-      goal = own.position;
-      label = own.carrier ? t('Thief') : t('Your core');
-    }
-    // a core the hook may bite from here: the harpoon takes it from afar
-    if (me.alive && flags.hookable(me).some((mark) => mark.position === goal) && me.flight.position.distanceTo(goal) < HOOK_RANGE) label = goal === own.position ? t('Your core · in hook range') : t('Their core · in hook range');
-    this.hud.setWaypoint(this.camera, goal, label);
-    this.hud.setSchool({ step, text: t('You fly for {side} · your core {own} · theirs {theirs}', { side: t(TEAM_NAMES[side]), own: where(own), theirs: where(theirs) }), keys: [] });
-    return goal;
   }
 
   /**
@@ -7241,7 +7084,7 @@ export class Game implements OnlineGame {
 
   /** The gates passed, the own laps, the standings and the close calls (see game/raceplay). */
   private readonly race = new RacePlay(this.roundWorld(), this.clock, this.sparks, this.cabin, {
-    fanfare: () => this.fanfare(),
+    fanfare: () => fanfare(this.cabin),
     boostKick: () => {
       this.boostKick = 1;
     },
@@ -7258,6 +7101,21 @@ export class Game implements OnlineGame {
       this.hud.setWaypoint(this.camera, pocket, t('Safe zone'));
     },
     distance: (units) => meters(units),
+  });
+
+  /** Capture the Flag: the lead's rules run, the sides taken, the events scored and told, each bot's role, the plate (see game/flagplay). */
+  private readonly flagPlay = new FlagPlay(this.roundWorld(), this.cabin, {
+    dropCables: (ship) => this.dropCables(ship),
+    respawn: (ship) => this.respawn(ship),
+    popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
+    snapped: () => this.hooks.snapCue(),
+    captured: (ship) => this.announce(pick(ANNOUNCER_CAPTURE), ship, true),
+    cheer: () => this.sayChatter('captured'),
+    moment: () => this.moment('capture'),
+    plate: (step, text, goal, label) => {
+      this.hud.setWaypoint(this.camera, goal, label);
+      this.hud.setSchool({ step, text, keys: [] });
+    },
   });
 
   /** Where a new clone is printed (see game/spawn). */
@@ -7305,7 +7163,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld {
     const game = this;
     return {
       get assets() {
@@ -7338,6 +7196,7 @@ export class Game implements OnlineGame {
         return game.bots;
       },
       standings: () => this.standings(),
+      botPoint: (bot) => this.botPoint(bot),
       get towDrone() {
         return game.school !== null && game.schoolContext?.towDrone === true;
       },
