@@ -7,18 +7,22 @@ import { GATE_RADIUS } from '../game/race';
 import { debrisSet } from '../world/shapes';
 import type { JunkBuild } from '../world/junk';
 import { hypot, pow } from '../detmath';
-import { FlightModel, MAIN_THRUST, MAX_SPEED, RCS_THRUST } from './flight';
+import { FlightModel, MAIN_THRUST, MAX_SPEED, RCS_THRUST, type Ground } from './flight';
 import { firstHull, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, noseOn, Ship, SILENT_AFTER, SILENT_RANGE, SINK_FILL, strainAfter } from './ship';
 import { junkField, testField } from '../test/field';
 import type { Asteroid, AsteroidField } from '../world/asteroids';
 import { arenaById } from '../world/arenas';
 import { Randomizer } from '../random';
-import { airBurn, altitudeIn, clogging, dragOn, heatInto, safeSpeed } from '../world/air';
+import { airBurn, altitudeIn, clogging, heatInto, safeSpeed } from '../world/air';
 import { glide, outside } from '../world/hover';
+import { outside as pullOutside } from '../game/environment';
 
 /** A ship's hit radius (units, 17 m), as the game's hulls have it. */
 const RADIUS = 340;
 const STEP = 1 / 30;
+/** What pulls and brakes a ship from outside each step, as the game reckons it (see game/environment, outside): the field's gravity, an air's drag and lift, the hover field over a world's ground. */
+const under: Ground = { normal: new THREE.Vector3(), gap: 0 };
+const pulled = (f: AsteroidField, ship: Ship, target: THREE.Vector3) => pullOutside(f, ship, STEP, target, under);
 
 /** A ship with the game's rules for sides and its tail, but no model: the bots only read its flight and state. */
 function ship(name: string, position: THREE.Vector3, facing: THREE.Vector3): Ship {
@@ -393,12 +397,11 @@ describe("bots in Jupiter's air, by what a Host's HUD shows", () => {
     const radius = jupiter.air!.radius;
     return at(x * 20, Math.sqrt(pow(radius - depth * 20, 2) - pow(x * 20, 2)) - radius);
   };
-  /** The bot flies its ship `seconds` under the field's gravity and its air's drag (see Game.outside), `each` called after every step. */
+  /** The bot flies its ship `seconds` under the field's gravity and its air's drag (see game/environment, outside), `each` called after every step. */
   const fly = (f: AsteroidField, me: Ship, bot: Bot, seconds: number, each = () => {}) => {
     const outside = new THREE.Vector3();
     for (let t = 0; t < seconds; t += STEP) {
-      f.gravity(me.flight.position, outside);
-      dragOn(f.air!, me.flight.position, me.flight.velocity, STEP, outside);
+      pulled(f, me, outside);
       me.flight.update(STEP, bot.think(t, [me], f), outside);
       each();
     }
@@ -415,9 +418,8 @@ describe("bots in Jupiter's air, by what a Host's HUD shows", () => {
     let fastest = 0;
     let burnt = 0;
     for (let t = 0; t < 60; t += STEP) {
-      // the game's rules (see Game.outside, Game.friction): gravity and drag, the clouds' shade, the air's heat
-      f.gravity(me.flight.position, outside);
-      dragOn(f.air!, me.flight.position, me.flight.velocity, STEP, outside);
+      // the game's rules (see game/environment, outside and Environment.friction): what pulls from outside, the clouds' shade, the air's heat
+      pulled(f, me, outside);
       me.inShadow = altitudeIn(f.air!, me.flight.position) < 0;
       me.flight.update(STEP, bot.think(t, [me], f), outside);
       // the air's heat alone, with clean radiators: their clogging has a test of its own
@@ -519,8 +521,7 @@ describe("bots in Jupiter's air, by what a Host's HUD shows", () => {
     let hunted = false;
     const outside = new THREE.Vector3();
     for (let t = 0; t < 20; t += STEP) {
-      f.gravity(high.flight.position, outside);
-      dragOn(f.air!, high.flight.position, high.flight.velocity, STEP, outside);
+      pulled(f, high, outside);
       high.flight.update(STEP, hunter.think(t, [high, rival], f), outside);
       hunted ||= hunter.target === rival;
       lowest = Math.min(lowest, altitudeIn(f.air!, high.flight.position));
@@ -537,8 +538,7 @@ describe("bots in Jupiter's air, by what a Host's HUD shows", () => {
     const outside = new THREE.Vector3();
     const flyWith = (me: Ship, bot: Bot, others: Ship[], seconds: number, each: (t: number) => void = () => {}) => {
       for (let t = 0; t < seconds; t += STEP) {
-        f.gravity(me.flight.position, outside);
-        dragOn(f.air!, me.flight.position, me.flight.velocity, STEP, outside);
+        pulled(f, me, outside);
         me.flight.update(STEP, bot.think(t, [me, ...others], f), outside);
         each(t);
       }
@@ -577,8 +577,7 @@ describe("bots in Jupiter's air, by what a Host's HUD shows", () => {
         bot.struck(shooter, t);
         const altitude = altitudeIn(f.air!, me.flight.position);
         me.clog = clogging(me.clog, altitude, STEP);
-        f.gravity(me.flight.position, outside);
-        dragOn(f.air!, me.flight.position, me.flight.velocity, STEP, outside);
+        pulled(f, me, outside);
         me.flight.update(STEP, bot.think(t, [me], f), outside);
         if (altitude > 0 && left === Infinity) left = t;
       }
@@ -607,8 +606,7 @@ describe("bots in Jupiter's air, by what a Host's HUD shows", () => {
       const shooter = ship('Halley', deep(150, -2000), at(1));
       for (let t = 0; t < 4; t += STEP) {
         bot.struck(shooter, t);
-        f.gravity(me.flight.position, outside);
-        dragOn(f.air!, me.flight.position, me.flight.velocity, STEP, outside);
+        pulled(f, me, outside);
         me.flight.update(STEP, bot.think(t, [me], f), outside);
       }
       return altitudeIn(f.air!, me.flight.position) - altitudeIn(f.air!, deep(150));
@@ -648,7 +646,7 @@ describe('bots near the black hole, by their escape gauge', () => {
     const outside = new THREE.Vector3();
     let nearest = Infinity;
     for (let t = 0; t < seconds; t += STEP) {
-      f.gravity(me.flight.position, outside);
+      pulled(f, me, outside);
       me.flight.update(STEP, bot.think(t, [me], f), outside);
       nearest = Math.min(nearest, me.flight.position.distanceTo(well.position) - well.radius);
     }

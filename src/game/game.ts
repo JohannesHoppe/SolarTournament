@@ -67,12 +67,12 @@ import { MAX_FROM, snoozeUntil } from '../net/pushtext';
 import { newRoom, roomFragment, roomFromFragment, roomLink, type Room } from '../net/room';
 import { cleanName } from '../net/validate';
 import { Space, SUN_DIRECTION } from '../world/space';
-import { copyGround, groundBlow, outside as outsideOn } from '../world/hover';
-import { airAround, airBurn, airStep, altitudeIn, density, finHold, FINS, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
+import { groundBlow } from '../world/hover';
+import { airAround, altitudeIn, density, finHold, FINS, heatInto, REACTOR_WASTE, LOCK_DEPTH, RADAR_DEPTH, reachIn, safeSpeed, SIGHT_DEPTH, throughAir, upIn } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
-import { Arena, ARENA_GRACE, ARENA_LIMIT, outsideArena, type Bounds } from '../world/arena';
-import { Belt, BELT_INNER } from '../world/belt';
+import { Arena, ARENA_GRACE, ARENA_LIMIT, type Bounds } from '../world/arena';
+import { Belt } from '../world/belt';
 import { COURSE_NAMES, coursesFrom, FlightSchool, markOpening, RING_RADIUS, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
 import { defaultRivals, soloFrom } from './solo';
 import { SponsorBreak } from './sponsorbreak';
@@ -98,7 +98,6 @@ import { bendRadius, RacingLine } from './racingline';
 import { feltBlow, SAFE_IMPACT } from '../ship/impact';
 import { Charges } from './charges';
 import { blastClock } from './blasts';
-import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
 import { setGlint } from '../ship/models';
 import { approachGate, BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
 import { Fleet } from './fleet';
@@ -108,6 +107,7 @@ import { MASS } from '../world/bodies';
 import { COMET_WARNING, headAt, headEnd } from './comet';
 import { CometView } from './cometview';
 import { CometPlay, type CometWorld } from './cometplay';
+import { Environment, outside as outsideOn, underDeck, type EnvironmentWorld } from './environment';
 import { BASE_RADIUS, Flags, TEAM_NAMES, TEAM_TINTS } from './flags';
 import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance, isOut } from './survival';
 import { FlareView } from '../world/flare';
@@ -173,13 +173,6 @@ const PING_WARN_MS = 150;
 const PING_CRITICAL_MS = 2 * PING_WARN_MS;
 /** A smaller moment's cheer lasts this long (s), then the stadium settles back to its murmur (see CROWD_MURMUR). */
 const CHEER_SECONDS = 1.5;
-/**
- * Solar storms in the corona arena: every STORM_PERIOD seconds of field time a storm of
- * STORM_SECONDS blinds the sensors (no markers, no lock warnings, bots see only within
- * STORM_SIGHT). The field time is shared, so a storm hits every browser at once.
- */
-const STORM_PERIOD = 50;
-const STORM_SECONDS = 8;
 /**
  * The director of a watching Host's broadcast (see Game.direct) holds a pilot at least
  * DIRECTOR_HOLD seconds, cuts only to one clearly more in the thick of it (the followed one
@@ -629,11 +622,6 @@ const skillScales = (skills: Skills) =>
 /** A sum of Solar Coins as the Host's language writes it (1,000 / 1.000 / 1 000). */
 const coinText = (coins: number) => coins.toLocaleString(currentLocale());
 
-/** Where the drive whose plume grills the own ship burns, for the alarm's arrow. */
-const plumeFrom = new THREE.Vector3();
-/** A plume this strong (0..1) on the own hull raises its alarm to a warning; weaker, a caution. */
-const PLUME_WARNING = 0.25;
-
 /** A solar flare's plasma center, the point of its front nearest the camera and an ember's drift. */
 const flareAt = new THREE.Vector3();
 const frontPoint = new THREE.Vector3();
@@ -700,8 +688,6 @@ export class Game implements OnlineGame {
   /** The light that reaches a sheet of cloud this deep (units) under the deck (see world/jupiter). */
   private readonly sheetLight = (depth: number) => skyLight(-depth);
   private readonly lensing = new Lensing();
-  /** A solar storm blinds the sensors (see STORM_PERIOD). */
-  private storming = false;
   private readonly sponsors = new SponsorBreak();
   private readonly hud = new Hud();
   private readonly input: Input;
@@ -2833,7 +2819,7 @@ export class Game implements OnlineGame {
       this.torpedoes.clear();
       this.decoys.clear();
     }
-    this.storming = false;
+    this.environment.storming = false;
   }
 
   /** The lead browser's field (see game/fieldlink). */
@@ -4216,7 +4202,7 @@ export class Game implements OnlineGame {
     this.clock.tick();
 
     this.ease = Math.max(0, this.ease - dt / EASE_FADE);
-    this.weather(dt, now);
+    this.environment.weather(dt, now);
     this.direct(now);
     const read = this.state === 'playing' ? this.input.read() : IDLE;
     // in a scene in person the Host's stick turns the clone's head, the ship waits in its clamps
@@ -4247,7 +4233,7 @@ export class Game implements OnlineGame {
     // removing a ship replaces the list, so the loop safely runs over the list it started with
     for (const ship of this.ships) {
       if (ship.owner !== null) {
-        if (ship.alive) this.outside(ship, dt, ship.pull);
+        if (ship.alive) outsideOn(this.field, ship, dt, ship.pull, this.hoverUnder);
         ship.updateRemote(dt, now);
         if (ship.alive && this.scrapes.enabled && this.field.fall > 0) this.shipContacts.scrapeRemote(ship, now);
         // the synced throttle is all the drive's trail needs
@@ -4358,24 +4344,24 @@ export class Game implements OnlineGame {
       }
       // a dodge under way pushes over its fraction of a second (see DODGE_THRUST)
       if (!clamped) ship.dodgeStep(dt);
-      this.outside(ship, dt, gravity);
+      outsideOn(this.field, ship, dt, gravity, this.hoverUnder);
       if (clamped) gravity.set(0, 0, 0);
       // under a planet's cloud deck the clouds hide the sun, as a rock does
       // a rock's shadow and the battleship's hull's (the field's obstacle) alike
-      ship.inShadow = this.underDeck(ship.flight.position) || this.field.blocked(ship.flight.position, this.space.sunDirection, LASER_RANGE, true);
+      ship.inShadow = underDeck(this.field, ship.flight.position) || this.field.blocked(ship.flight.position, this.space.sunDirection, LASER_RANGE, true);
       ship.sunlight = this.venue.sunlight;
       if (ship.update(dt, now, controls, gravity)) this.fireLaser(ship);
       if (!clamped) devlog?.strain(ship.name, ship.strain, dt);
-      this.friction(ship, dt, now);
+      this.environment.friction(ship, dt, now);
       if (this.course && !this.roundOver) this.race.passGates(ship, this.course);
-      this.keepInArena(ship, now);
+      this.environment.keepInArena(ship, now);
       // a rock between the ship and the sun shades it from the worst of the plasma; the own
       // pilot hears of it through the flare's alarm (see SurvivalPlay.alarm)
-      if (this.survival && flareClearance(ship.flight.position, this.field.clock) < 0) this.burn(ship, ship.inShadow ? FLARE_SHADE : 1, FLARE_HEAT, FLARE_BURN, null, null, 'flare', dt, now);
+      if (this.survival && flareClearance(ship.flight.position, this.field.clock) < 0) this.environment.burn(ship, ship.inShadow ? FLARE_SHADE : 1, FLARE_HEAT, FLARE_BURN, null, null, 'flare', dt, now);
       this.shipContacts.collide(ship, dt, now);
       this.cometPlay.strike(ship, now);
       this.shipContacts.hitWreckage(ship, now);
-      this.scorch(ship, dt, now);
+      this.environment.scorch(ship, dt, now);
       this.exhaust(ship, dt);
     }
     this.shipContacts.collideShips(now);
@@ -4491,7 +4477,7 @@ export class Game implements OnlineGame {
       this.hud.updateVelocityMarkers(this.camera, subject, subject === me, !this.autopilot);
       this.hud.updateReturnMark(this.camera, subject === me && this.brakePhase !== 'off' ? returnAt.set(0, 0, -1).applyQuaternion(this.brakeHome) : null);
       // a solar storm blinds the sensors, and a flight computer without the targeting module marks no ship
-      const marking = !this.storming && this.aid('targeting');
+      const marking = !this.environment.storming && this.aid('targeting');
       this.hud.updateMarkers(this.camera, this.ships, subject, marking ? this.inSight : blind, marking ? this.cueTarget(subject) : null, subject === me ? this.attackers.attackerOf : undefined);
       this.hud.updateTorpedoMarks(this.camera, marking ? this.markTorpedoes(subject) : NO_TORPEDO_MARKS);
     }
@@ -4501,7 +4487,7 @@ export class Game implements OnlineGame {
     // Nicole's own voice only once the campaign gives it back (see Speaker.thin), and only if the Host keeps it clean
     this.speaker.thin = !this.aid('voice') || (!!this.school?.mission && this.campaign.crackle);
     if ($('radar').hidden === radar) $('radar').hidden = !radar;
-    if (radar && !this.bench.has('radar')) this.radar.update(wallClock(), subject, this.ships, this.field, this.sensed, this.radarMarks(subject), this.storming);
+    if (radar && !this.bench.has('radar')) this.radar.update(wallClock(), subject, this.ships, this.field, this.sensed, this.radarMarks(subject), this.environment.storming);
     // in a planet's air the horizon is the planet's, from the ship's place (see world/air)
     const air = airAround(this.field.air, subject.flight.position);
     if (!this.bench.has('attitude')) this.hud.updateAttitude(this.camera, subject.alive, this.input.touchActive, air ? upIn(air, subject.flight.position, skyUp) : null);
@@ -4950,21 +4936,6 @@ export class Game implements OnlineGame {
     return this.course?.finishGates ?? FINISH_GATES;
   }
 
-
-  /**
-   * Solar storms (see STORM_PERIOD): the sensors go blind, the link to the clone crackles.
-   * The storm follows the shared field time, so it hits every Host at once.
-   */
-  private weather(dt: number, now: number) {
-    const storm = this.venue.storms && this.field.clock % STORM_PERIOD > STORM_PERIOD - STORM_SECONDS;
-    if (storm && !this.storming) {
-      this.hud.flashMessage(now, t('SOLAR STORM · SENSORS BLIND'), STORM_SECONDS);
-      this.linkHit(0.6, 1.2);
-    }
-    this.storming = storm;
-    for (const bot of this.bots) bot.blind = storm;
-    if (storm && Math.random() < dt * 2) this.glitch.trigger(0.25 + Math.random() * 0.35, 0.1 + Math.random() * 0.3);
-  }
 
   /**
    * A planet's air around the camera, once a frame (see airScene), and what the own pilot hears
@@ -6185,6 +6156,7 @@ export class Game implements OnlineGame {
   /** The recorder's step (see recorder.ts): the own ship and the Host's hand before the flight computer. */
   private record(hand: Readonly<Controls>, dt: number) {
     const flight = this.me!.flight;
+    outsideOn(this.field, this.me!, dt, gravity, this.hoverUnder);
     this.recording = {
       t: this.time,
       dt,
@@ -6192,7 +6164,7 @@ export class Game implements OnlineGame {
       controls: { ...hand },
       pointer: this.input.pointer,
       out: { ...IDLE },
-      gravity: this.outside(this.me!, dt, gravity).toArray(),
+      gravity: gravity.toArray(),
       ...shipState(flight),
       drive: flight.driveFactor,
       thrusters: flight.thrusterFactor,
@@ -6229,20 +6201,12 @@ export class Game implements OnlineGame {
       this.flightMode = 'swing';
       return out;
     }
-    const pull = this.outside(me, MAX_STEP, gravity);
-    return flyByNose(me.flight, controls, pull, out, this.hoverGround);
+    const ground = outsideOn(this.field, me, MAX_STEP, gravity, this.hoverUnder);
+    return flyByNose(me.flight, controls, gravity, out, ground);
   }
+  /** The ground under the own ship while it rides it (see game/environment, outside). */
+  private readonly hoverUnder: Ground = { normal: new THREE.Vector3(), gap: 0 };
 
-  /**
-   * What pulls and brakes a ship from outside over a step of `dt` (units/s²): the field's gravity,
-   * the hover field over a world's ground, and the drag of an arena's air (see world/hover);
-   * `hoverGround` the ground while the ship rides it.
-   */
-  private outside(ship: Ship, dt: number, target: THREE.Vector3): THREE.Vector3 {
-    const ground = outsideOn(this.field, ship.flight.position, ship.flight.velocity, ship.radius, dt, target, ship.flight);
-    this.hoverGround = ground ? copyGround(ground, this.hoverUnder) : null;
-    return target;
-  }
   /**
    * The flight computer's readouts of a world for the ship the camera follows, only where they
    * act: GRAV while a world or a massive body pulls, AIR while there is air (its density as a
@@ -6260,84 +6224,6 @@ export class Game implements OnlineGame {
     const hover = height !== null && height - ship.radius < HOVER_HEIGHT * HOVER_REACH ? height - ship.radius : null;
     const grip = gravity !== null || share !== null ? gripAt(flight.velocity.length(), flight, ship !== this.me || this.autopilot) / G : null;
     this.hud.setWorld(gravity, share, hover, ship === this.me && this.time - this.shipContacts.lastGlide < GLIDE_SHOWN, grip);
-  }
-
-  /** The ground under the ship `outside` last reckoned, while it rides it (see world/hover). */
-  private hoverGround: Ground | null = null;
-  private readonly hoverUnder: Ground = { normal: new THREE.Vector3(), gap: 0 };
-
-  /** Whether a point lies under the cloud deck of an arena's air. */
-  private underDeck(position: THREE.Vector3): boolean {
-    return !!this.field.air && altitudeIn(this.field.air, position) < 0;
-  }
-
-  /**
-   * The air of an arena heats a ship this browser runs by its speed and depth (see world/air):
-   * the heat goes into its radiators as the laser's does (see world/air, airBurn), and what the full
-   * radiators cannot shed burns the hull. Under the deck the clouds clog its radiators, and the
-   * reactor's waste heat builds up in them (see world/air, clogging). A clone that burns up counts
-   * as a knockout of whoever shoved it last (see KNOCKOUTS).
-   */
-  private friction(ship: Ship, dt: number, now: number) {
-    // sunlight its radiators cannot shed (the Corona's, out of a shadow) fills them and burns the hull as the air's heat does
-    const sun = ship.alive ? ship.sunExcess * dt : 0;
-    if (sun > 0 && ship.structural(airBurn(ship, sun, dt, MAX_HEAT), now) === 'destroyed') {
-      this.shipDestroyed(ship, null, 'sun');
-      return;
-    }
-    const air = this.field.air;
-    if (!air || !ship.alive) {
-      ship.finSpin.set(0, 0, 0);
-      return;
-    }
-    const burn = airStep(ship, air, dt, MAX_HEAT);
-    if (burn > 0 && ship.structural(burn, now) === 'destroyed') this.shipDestroyed(ship, null, 'air');
-  }
-
-  /**
-   * A ship this browser runs inside another's drive plume (see PLUME_REACH) gets grilled: its
-   * radiators take the heat, its hull burns, and a clone that burns up counts as a kill of the
-   * ship that burned. The flight school has no plumes: its drills chase drives on purpose.
-   */
-  private scorch(ship: Ship, dt: number, now: number) {
-    if (this.school || !ship.alive) return;
-    let hottest = 0;
-    let burner: Ship | null = null;
-    for (const other of this.ships) {
-      if (other === ship || !other.alive) continue;
-      // behind the other's drive, along its axis, inside the cone the plume spreads to (see ship/plume)
-      const strength = plumeStrength(other.flight.position, other.flight.forward(forward).negate(), other.flight.throttle, ship.flight.position, ship.radius, other.perks.drive);
-      if (strength > hottest) {
-        hottest = strength;
-        burner = other;
-      }
-    }
-    if (!burner) return;
-    this.burn(ship, hottest, PLUME_HEAT, PLUME_BURN, null, burner, 'plume', dt, now);
-    if (ship === this.me) this.plumeAlarm(hottest, t('DRIVE PLUME · {name} · GET OUT', { name: burner.name }), burner.flight.position);
-  }
-
-  /** The own ship in a drive's plume (see view/plume, where it glows): a caution, a warning where it burns hard, its arrow towards the drive. */
-  private plumeAlarm(strength: number, text: string, drive: THREE.Vector3) {
-    const me = this.me!;
-    this.alarms.raise({ id: 'plume', level: strength >= PLUME_WARNING ? 'warning' : 'caution', text, direction: plumeFrom.subVectors(drive, me.flight.position) });
-  }
-
-  /**
-   * Hot plasma on the hull (a drive plume, a solar flare): `heat` and `hull` per second at full
-   * `strength`, a word for the own pilot (a text marked with msg(), the killer as {name}; none
-   * where an alarm says it), and the killer and cause should the ship break up.
-   */
-  private burn(ship: Ship, strength: number, heat: number, hull: number, message: string | null, killer: Ship | null, cause: DeathCause, dt: number, now: number) {
-    if (!ship.alive) return;
-    ship.heat = Math.min(MAX_HEAT, ship.heat + heat * strength * dt);
-    if (ship.heat >= MAX_HEAT) ship.overheated = true;
-    const status = ship.structural(hull * strength * dt, now);
-    if (ship.isLocal) {
-      if (message) this.hud.flashMessage(now, killer ? t(message, { name: killer.name }) : t(message), 0.2);
-      if (Math.random() < dt * 6) this.linkHit(0.2 + 0.4 * strength, 0.15);
-    }
-    if (status === 'destroyed') this.shipDestroyed(ship, killer, cause);
   }
 
   /** Drive trail, thruster puffs, and venting holes in damaged hulls. */
@@ -6766,8 +6652,8 @@ export class Game implements OnlineGame {
       this.killcam.recordBeam(this.time, origin, end, color);
     },
     laserHit: (ship, origin, direction, distance) => this.applyLaserHit(ship, origin, direction, null, distance, 'battery'),
-    burn: (ship, strength, heat, hull, dt, now) => this.burn(ship, strength, heat, hull, null, null, 'exhaust', dt, now),
-    plumeAlarm: (strength, text, drive) => this.plumeAlarm(strength, text, drive),
+    burn: (ship, strength, heat, hull, dt, now) => this.environment.burn(ship, strength, heat, hull, null, null, 'exhaust', dt, now),
+    plumeAlarm: (strength, text, drive) => this.environment.plumeAlarm(strength, text, drive),
     announce: (lines) => this.radio.announce(typeof lines === 'string' ? lines : pick(lines), null),
     popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
     hit: () => this.hud.hit(),
@@ -6800,6 +6686,11 @@ export class Game implements OnlineGame {
     hearDebris: (position, size) => this.hearDebris(position, size),
     witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
     laserHit: (ship, from, direction, weight) => this.applyLaserHit(ship, from, direction, null, undefined, 'shower', weight),
+  });
+
+  /** The sun's and an air's heat, the drive plumes, the Ministry's charge at the arena's edge and the solar storms (see game/environment). */
+  private readonly environment = new Environment(this.roundWorld(), this.sparks, this.cabin, {
+    glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
   });
 
   /** A mode's plate on the HUD and the waypoint where to fly (null: none). */
@@ -6853,7 +6744,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld {
     const game = this;
     return {
       get overWorld() {
@@ -7257,7 +7148,7 @@ export class Game implements OnlineGame {
   private lockWarning() {
     const me = this.me!;
     // a solar storm blinds the sensors that would see a nose on the own ship, and a flight computer without the threat module never reads them
-    if (!me.alive || this.storming || !this.aid('threat')) {
+    if (!me.alive || this.environment.storming || !this.aid('threat')) {
       this.hud.setLock('', null);
       return;
     }
@@ -7295,7 +7186,7 @@ export class Game implements OnlineGame {
     const plane = this.plane;
     plane.clearDrops();
     if (shown) {
-      if (!this.storming) for (const ship of this.ships) if (ship !== subject && ship.alive && this.inSight(ship)) plane.drop(ship.flight.position, this.camera);
+      if (!this.environment.storming) for (const ship of this.ships) if (ship !== subject && ship.alive && this.inSight(ship)) plane.drop(ship.flight.position, this.camera);
       if (this.course && !this.school) for (const ring of this.rings) plane.drop(ring.center, this.camera);
       if (waypoint) plane.drop(waypoint, this.camera);
     }
@@ -7383,30 +7274,6 @@ export class Game implements OnlineGame {
       }
     }
     this.hud.setCrosshair(this.camera, aimPoint.copy(flight.position).addScaledVector(direction, depth));
-  }
-
-  /**
-   * Space has no walls, so the Games keep their own: every hull of the Games carries the
-   * Ministry's charge, armed the moment it leaves the arena and set off once it has stayed out
-   * ARENA_GRACE (s), or once it reaches the belt beyond; the flight school's trainers arm it only
-   * there. It blows the ship apart, as a self-destruct does, and harms nothing around it.
-   */
-  private keepInArena(ship: Ship, now: number) {
-    if (!ship.alive) return;
-    // a place of the campaign has no edge: space goes on, empty, as far as a ship cares to fly
-    if (this.venue.open || !outsideArena(ship.flight.position, this.venue.bounds)) {
-      ship.outsideSince = null;
-      return;
-    }
-    ship.outsideSince ??= now;
-    // the belt beyond is scenery: a ship that reaches it before its time is up is blown there;
-    // the flight school gives its pilot all the time it takes to find back
-    if ((this.school || now - ship.outsideSince < ARENA_GRACE) && ship.flight.position.length() < BELT_INNER) return;
-    ship.structural(Infinity, now);
-    if (!ship.alive) {
-      this.effects.explosion(ship.flight.position, ship.radius * 4, ship.flight.velocity);
-      this.shipDestroyed(ship, null, 'ministry');
-    }
   }
 
   private updateCamera(dt: number) {

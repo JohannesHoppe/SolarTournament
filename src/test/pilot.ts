@@ -5,7 +5,7 @@ import { FlightModel, MAX_SPEED } from '../ship/flight';
 import type { Controls } from '../input/input';
 import { bounceOff, impactDamage } from '../ship/impact';
 import { MAX_HEAT, MAX_HULL, RADIATE, type Ship } from '../ship/ship';
-import { airBurn, airHeat, altitudeIn } from '../world/air';
+import { airStep, type AirHull } from '../world/air';
 import { glide, groundBlow, outside } from '../world/hover';
 import { approachGate, coilPush, ringCrossing } from '../game/race';
 import { PIPE_TUBE, touchPipe } from '../game/school';
@@ -126,7 +126,7 @@ const coolingAt = (_field: AsteroidField, _position: THREE.Vector3) => RADIATE;
  * collisions with rock and with the rings' housings or the pipes' walls (it bounces off and the
  * hull takes what an impact does, see RoundSolids.touchesRing), and in a planet's air
  * its drag and heat (the radiators shed what they can, what they cannot burns the hull, see
- * Game.friction), as `driver` commands it, until it passed every ring, was lost, or `limit`
+ * Environment.friction in game/environment), as `driver` commands it, until it passed every ring, was lost, or `limit`
  * seconds are up. The field's rocks move on with the time. Only this ship's flight counts: no
  * other ships. `onMiss` hears of every miss; `each` sees the flight after every step and ends it
  * by returning true; `hot`, if given, holds the hull's heat as it goes (a racing bot reads it).
@@ -139,6 +139,8 @@ export function flyCourse(field: AsteroidField, rings: Rings, flight: FlightMode
   const surface = new THREE.Vector3();
   const offs: number[] = [];
   let hull = MAX_HULL;
+  // the hull's radiators as the air reads them (see world/air, AirHull): their heat, their crust of cloud, the fins' turn
+  const radiators: AirHull = { flight, perks: STOCK, finSpin: new THREE.Vector3(), clog: 0, heat: hot.heat, overheated: false, cooling: coolingAt(field, flight.position) };
   let seconds = 0;
   let missed = 0;
   let housings = 0;
@@ -153,12 +155,12 @@ export function flyCourse(field: AsteroidField, rings: Rings, flight: FlightMode
     seconds += STEP;
     if (field.insideWell(flight.position, SHIP_RADIUS)) return result(true);
     if (field.air) {
-      // the radiators shed, then the air heats, as the game steps a ship (see Ship.update, Game.friction)
-      const radiators = { heat: Math.max(0, hot.heat - coolingAt(field, flight.position) * STEP), overheated: false, cooling: coolingAt(field, flight.position) };
-      // cold air carries heat off (see world/air, airStep), hot air fills the radiators and burns what they cannot hold
-      const heat = airHeat(field.air, altitudeIn(field.air, flight.position), flight.velocity.length()) * STEP;
-      if (heat < 0) radiators.heat = Math.max(0, radiators.heat + heat);
-      else hull -= airBurn(radiators, heat, STEP, MAX_HEAT);
+      // the radiators shed, then the air heats them by the speed through it, clogs them under a
+      // deck that clogs, and burns what they cannot hold, as the game steps a ship (see
+      // Ship.update, Environment.friction in game/environment, world/air airStep)
+      radiators.heat = Math.max(0, hot.heat - radiators.cooling * STEP);
+      radiators.overheated = false;
+      hull -= airStep(radiators, field.air, STEP, MAX_HEAT);
       hot.heat = radiators.heat;
       if (hull <= 0) return result(true);
     }

@@ -8,7 +8,7 @@ import { BURNING_AWAY, ESCAPE_EVERY, escapeLoad, wellEscape, WELL_WARNING, type 
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { cos, sin } from '../detmath';
 import { angleTo } from '../detthree';
-import { LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
+import { LASER_RANGE, Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
 import { NO_CABIN, NO_SPARKS } from '../game/ports';
 import { laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type BeamWorld } from '../game/laser';
@@ -28,14 +28,13 @@ import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { Spawner } from '../game/spawn';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
 import { Streaks } from '../game/streaks';
+import { Environment, outside, type EnvironmentWorld } from '../game/environment';
 import { hullOf, spareSkills, type Campaign, type Choice, type Mission } from '../campaign/campaign';
 import type { SceneName } from '../campaign/scenes';
 import type { ItemKind } from '../game/items';
 import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
-import { ARENA_LIMIT } from '../world/arena';
 import { raySphere, type AsteroidField, type RayHit } from '../world/asteroids';
-import { airStep, reachIn, SIGHT_DEPTH } from '../world/air';
-import { copyGround, outside as outsideOn } from '../world/hover';
+import { reachIn, SIGHT_DEPTH } from '../world/air';
 import { MASS } from '../world/bodies';
 import type { Claim } from '../world/mining';
 import { DETAIL } from '../world/rocks';
@@ -220,6 +219,8 @@ export class JobWorld implements SchoolContext {
   private readonly shipContacts: ShipContacts;
   /** Every hook out, the own clone's and the bots', fired, biting, pulling and let go as the game plays them (see game/hooks). */
   private readonly hooks: HookPlay;
+  /** The sun's and an air's heat and the Ministry's charge at an arena's edge, as the game's are (see game/environment). */
+  private readonly environment = new Environment(this.environmentWorld(), NO_SPARKS, NO_CABIN, { glitch() {} }, () => 1);
   private jumpers: Raiders | null = null;
   private racers: Rivals | null = null;
   private sparring: { bot: Bot; armed: boolean } | null = null;
@@ -314,7 +315,7 @@ export class JobWorld implements SchoolContext {
       const steered = ship === this.me ? (this.scene ? IDLE : mine) : (thought ?? IDLE);
       const holds = steered.fire && ((this.spares(ship) && !this.onDrive(ship)) || (this.harpooner(ship) && this.onDrive(ship)));
       const controls = holds ? { ...steered, fire: false } : steered;
-      this.outside(ship, gravity);
+      outside(this.field, ship, JOB_STEP, gravity, this.under);
       ship.sunlight = this.venue.sunlight;
       // a bot with a decoy drops it at a torpedo homing on it (see Weapons.botDecoy)
       if (bot && ship.decoys > 0) this.weapons.botDecoy(ship, JOB_STEP);
@@ -322,8 +323,8 @@ export class JobWorld implements SchoolContext {
       if (ship.overdriveLeft > 0) ship.overdriveLeft = overdriveStep(ship.flight.velocity, ship.overdrivePending, ship.overdriveLeft, JOB_STEP);
       if (ship.update(JOB_STEP, now, controls, gravity)) this.fireLaser(ship);
       if (bot && bot !== this.sparring?.bot && (bot.target || bot.siege) && ship.torpedoes > 0 && Math.random() < JOB_STEP * BOT_TORPEDO_RATE) this.weapons.botTorpedo(bot);
-      this.friction(ship);
-      this.keepInArena(ship);
+      this.environment.friction(ship, JOB_STEP, now);
+      this.environment.keepInArena(ship, now);
       this.shipContacts.collide(ship, JOB_STEP, now);
     }
     this.shipContacts.collideShips(now);
@@ -353,7 +354,7 @@ export class JobWorld implements SchoolContext {
     // flung off the hook, the flight computer turns the nose onto the new course unless the Host steers, and the autopilot leaves the swing alone (see Game's flight computer)
     const flung = this.now < this.hooks.flungUntil && this.me.alive;
     // with the autopilot the ship flies where its nose points, unless the drill's drift is the point or the hook holds (see Game.trimDrift)
-    const out = !this.autopilot || flung || this.keepDrift || this.hooks.tethers.has(this.me) ? Object.assign(this.computed, hands.controls) : flyByNose(flight, hands.controls, this.outside(this.me, gravity), this.computed, this.ground);
+    const out = !this.autopilot || flung || this.keepDrift || this.hooks.tethers.has(this.me) ? Object.assign(this.computed, hands.controls) : flyByNose(flight, hands.controls, gravity, this.computed, outside(this.field, this.me, JOB_STEP, gravity, this.under));
     if (flung && Math.abs(hands.controls.yaw) + Math.abs(hands.controls.pitch) < FLING_STEER && flight.velocity.lengthSq() > 1) flight.steer(flight.velocity, 3, out);
     // the gate assist off the rings' housings and into the next ring or pipe (see Game.gateAssist)
     return this.assistAim(gateAssist(flight, this.school.rings, this.school.nextOpening, this.me.radius, keepUpright(flight, out)));
@@ -533,32 +534,36 @@ export class JobWorld implements SchoolContext {
     this.contacts.reset();
   }
 
-  /** What pulls and brakes a ship: the field's gravity, the hover field over a world's ground and an air's drag (see Game.outside); `ground` the ground while the ship rides it. */
-  private outside(ship: Ship, target: THREE.Vector3) {
-    const under = outsideOn(this.field, ship.flight.position, ship.flight.velocity, ship.radius, JOB_STEP, target, ship.flight);
-    this.ground = under ? copyGround(under, this.under) : null;
-    return target;
-  }
-  private ground: Ground | null = null;
+  /** The ground under the own ship while it rides it (see game/environment, outside). */
   private readonly under: Ground = { normal: new THREE.Vector3(), gap: 0 };
 
-  /** A planet's air heats a ship by its speed and depth; what the radiators cannot shed burns the hull (see Game.friction). */
-  private friction(ship: Ship) {
-    const air = this.field.air;
-    if (!air || !ship.alive) {
-      ship.finSpin.set(0, 0, 0);
-      return;
-    }
-    const burn = airStep(ship, air, JOB_STEP, MAX_HEAT);
-    if (burn > 0 && ship.structural(burn, this.now) === 'destroyed') this.destroyed(ship, null, 'air');
-  }
-
-  /** A place of the campaign has no edge; an arena of the Games blows a ship far out with the Ministry's charge (see Game.keepInArena, the school's patience). */
-  private keepInArena(ship: Ship) {
-    if (!ship.alive || this.venue.open || ship.flight.position.length() < ARENA_LIMIT) return;
-    if (ship.flight.position.length() < ARENA_LIMIT * 4) return;
-    ship.structural(Infinity, this.now);
-    if (!ship.alive) this.destroyed(ship, null, 'ministry');
+  /**
+   * The job's place as the game's surroundings read it (see game/environment): its field, venue
+   * and ships, the drill's school (no plumes, all the time to find back into an arena); a death
+   * counted under what dealt it, nothing shown and no alarm raised.
+   */
+  private environmentWorld(): EnvironmentWorld {
+    const job = this;
+    return {
+      get me() {
+        return job.me;
+      },
+      get field() {
+        return job.field;
+      },
+      get venue() {
+        return job.venue;
+      },
+      get school() {
+        return job.school;
+      },
+      ships: this.ships,
+      get bots() {
+        return [...job.bots.values()];
+      },
+      alarms: { raise() {} },
+      destroyed: (victim, killer, cause) => this.destroyed(victim, killer, cause ?? null),
+    };
   }
 
   /**

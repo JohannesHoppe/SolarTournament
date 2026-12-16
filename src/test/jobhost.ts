@@ -380,7 +380,7 @@ export class Pilot {
     want.add(this.goalVelocity);
     error.subVectors(want, flight.velocity);
     world.field.gravity(flight.position, gravity);
-    // the air's drag pulls as gravity does, and its lift bends the flight (see Game.outside)
+    // the air's drag pulls as gravity does, and its lift bends the flight (see outside in game/environment)
     flight.airDensity = densityIn(air, flight.position);
     if (air) dragOn(air, flight.position, flight.velocity, world.dt, gravity);
     // the push it wants: the difference taken out within a second or two, gravity held against

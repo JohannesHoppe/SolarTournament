@@ -6,7 +6,7 @@ import type { ArenaId } from '../world/arenas';
  * What killed a ship without a killer, where this browser saw it happen: a rock, wreckage, deep
  * space, the arena's massive body; or, with a killer, its nova core, its plume, its ram, or a
  * crash right after its shove (a knockout).
- * `ministry`: the Ministry's charge in every hull of the Games, gone off for a ship that stayed outside the arena (see Game.keepInArena).
+ * `ministry`: the Ministry's charge in every hull of the Games, gone off for a ship that stayed outside the arena (see Environment.keepInArena in game/environment).
  */
 export type DeathCause = 'rock' | 'wreck' | 'ministry' | 'well' | 'air' | 'sun' | 'flare' | 'battery' | 'exhaust' | 'blast' | 'nova' | 'self' | 'plume' | 'shower' | 'comet' | 'ram' | 'knockout' | 'burnout' | null;
 

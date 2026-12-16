@@ -80,9 +80,9 @@ export interface FleetCues {
   beam(origin: THREE.Vector3, end: THREE.Vector3, color: THREE.Color): void;
   /** A battery's beam hit a ship this browser runs (see Game.applyLaserHit). */
   laserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, distance: number): void;
-  /** Hot plasma on a hull: `heat` and `hull` per second at full `strength` (see Game.burn). */
+  /** Hot plasma on a hull: `heat` and `hull` per second at full `strength` (see Environment.burn in game/environment). */
   burn(ship: Ship, strength: number, heat: number, hull: number, dt: number, now: number): void;
-  /** The own ship in the plume (see Game.plumeAlarm). */
+  /** The own ship in the plume (see Environment.plumeAlarm in game/environment). */
   plumeAlarm(strength: number, text: string, drive: THREE.Vector3): void;
   /** The announcer calls a line, or one of several. */
   announce(lines: string | readonly string[]): void;

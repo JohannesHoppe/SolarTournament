@@ -407,7 +407,7 @@ export interface AirHull {
 }
 
 /**
- * A step of `dt` seconds of a ship in an air (see Game.friction): the turn the air forces on a
+ * A step of `dt` seconds of a ship in an air (see Environment.friction in game/environment): the turn the air forces on a
  * hull short of a fin (into its finSpin), the clouds clogging its radiators, the air's heat and
  * the clog's waste heat into them; returns the hull points burnt (see airBurn), `full` the
  * radiators' limit.

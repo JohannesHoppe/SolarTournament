@@ -132,7 +132,7 @@ export interface ArenaProfile {
   layout: FieldLayout;
   /** The sunlight at the arena (W/m²), by its distance from the sun: 1,361 at Earth's, 50 at Jupiter's, 15 at Saturn's, 4.2 million at the Corona's 3.9 solar radii; a sunlit hull takes in a sliver of it (see ship/ship, SUN_ABSORB). */
   sunlight: number;
-  /** Solar storms blind the sensors now and then (see Game.storm). */
+  /** Solar storms blind the sensors now and then (see game/environment, STORM_PERIOD). */
   storms: boolean;
   /** The sun: how large it shows, how bright it shines, its color, and where it stands if not in SUN_DIRECTION (a place's own, Caloris's on its horizon), with the ground the real sky is turned to there (see world/starmap's skyTurn). */
   sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3; ground?: Ground };
