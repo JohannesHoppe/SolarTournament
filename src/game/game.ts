@@ -9,7 +9,7 @@ import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quali
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { allyInLine, Bot, BOOST_BEND, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, skillsFrom, skillsOf, TORPEDO_CLEARANCE, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
+import { Bot, BOOST_BEND, BOOST_KEEP, BOOST_LOOK, BOOST_NOSE, BOT_NAMES, evenSkills, HOME_RADIUS, novaWorth, pressOn, raceSpeedOf, RISKY_DARING, skillsFrom, skillsOf, Turns, wantsBoost, type Ring, type Skill, type Skills } from '../ship/bots';
 import { BOOST_RECHARGE } from '../ship/driveheat';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
@@ -113,7 +113,7 @@ import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_KEEP, FLAR
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
-import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
+import { BOT_TORPEDO_RATE, PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
@@ -205,8 +205,6 @@ const SCHOOL_LINE_MIN = 2000;
 const CROSSING_HORIZON = 12;
 /** The flight school's line is laid anew from the pilot whenever its marker moved this far (units, 10 m), so it keeps pointing at a ship or torpedo on the move. */
 const SCHOOL_LINE_MOVE = 200;
-/** How often a bot with a lock fires a torpedo (per second). */
-const BOT_TORPEDO_RATE = 0.08;
 /**
  * A nova core destroys every other ship within NOVA_RADIUS (units, 800 m) of its holder, its
  * own side's too, and takes the battleship's parts it reaches (see Fleet.novaHits); its shell
@@ -4338,14 +4336,7 @@ export class Game implements OnlineGame {
       // a bot with its target locked, or a part of the battleship it attacks, sends a torpedo
       // now and then (never the flight school's), unless one of its own side is in the way
       if (bot && !clamped && bot !== this.sparring?.bot && (bot.target || bot.siege) && ship.torpedoes > 0 && Math.random() < dt * BOT_TORPEDO_RATE) {
-        // against the battleship every ship is on one side: whatever it locks on is a part
-        const lock = this.weapons.torpedoTarget(ship);
-        const line = lock ? toAim.subVectors(lock.flight.position, ship.flight.position) : null;
-        const reach = line ? line.length() : 0;
-        if (lock && line && (!bot.target || lock === bot.target) && !allyInLine(ship, this.ships, this.field, ship.flight.position, line.divideScalar(Math.max(reach, 1)), reach, TORPEDO_CLEARANCE)) {
-          this.fireTorpedo(ship);
-          devlog?.add({ kind: 'act', t: now, ship: ship.name, act: 'torpedo', detail: bot.target?.name ?? 'battleship' });
-        }
+        if (this.weapons.botTorpedo(bot)) devlog?.add({ kind: 'act', t: now, ship: ship.name, act: 'torpedo', detail: bot.target?.name ?? 'battleship' });
       }
       if (bot && !clamped) this.hooks.botHook(bot, dt, now);
       if (bot && !clamped && this.course && !this.school && this.roundMode === 'race') this.botBoost(bot, this.course, now);

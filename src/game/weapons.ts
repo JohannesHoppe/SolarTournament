@@ -3,6 +3,7 @@ import { devlog } from '../devlog';
 import { t } from '../i18n/i18n';
 import { COMPUTER } from '../music/lines';
 import type { Online } from '../net/online';
+import { allyInLine, TORPEDO_CLEARANCE, type Bot } from '../ship/bots';
 import { detectable, Ship } from '../ship/ship';
 import type { AsteroidField } from '../world/asteroids';
 import { botDrops, decoyLaunch, type Decoys } from './decoys';
@@ -21,6 +22,8 @@ import { creditOf, LOCK_ANGLE, LOCK_DISTANCE, seesTarget, TORPEDO_GONE_SLACK, TO
 
 /** Points for shooting down a torpedo. */
 export const TORPEDO_DOWN_POINTS = 50;
+/** How often a bot with a lock fires a torpedo (per second; see botTorpedo). */
+export const BOT_TORPEDO_RATE = 0.08;
 /** A decoy dropped jolts the camera by this much (see Cabin.jolt): the clamp letting go is felt, far less than a hit. */
 export const DECOY_KICK = 0.4;
 /** How far a torpedo's blast flashes and is heard from (units, 20 m: 100 kg of explosive going off in vacuum; looks and sound only). */
@@ -99,6 +102,22 @@ export class Weapons {
       this.cabin.play('laser', { volume: 0.9, rate: 0.45 });
       this.cabin.flash(this.world.time, target ? t('Torpedo away · {name}', { name: target.name }) : t('Torpedo away · no lock'), 1.5);
     }
+  }
+
+  /**
+   * A bot with its target locked, or a part of the battleship it attacks, sends a torpedo (the
+   * caller throws the dice, BOT_TORPEDO_RATE): only at the ship it hunts, when the lock holds it,
+   * and never with one of its own side in the way. Whether it fired.
+   */
+  botTorpedo(bot: Bot): boolean {
+    const ship = bot.ship;
+    // against the battleship every ship is on one side: whatever it locks on is a part
+    const lock = this.torpedoTarget(ship);
+    const line = lock ? toAim.subVectors(lock.flight.position, ship.flight.position) : null;
+    const reach = line ? line.length() : 0;
+    if (!(lock && line && (!bot.target || lock === bot.target) && !allyInLine(ship, this.world.ships, this.world.field, ship.flight.position, line.divideScalar(Math.max(reach, 1)), reach, TORPEDO_CLEARANCE))) return false;
+    this.fireTorpedo(ship);
+    return true;
   }
 
   /**

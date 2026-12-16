@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cos, sin } from '../detmath';
 import { COMPUTER } from '../music/lines';
+import type { Bot } from '../ship/bots';
 import { SILENT_RANGE, type Ship } from '../ship/ship';
 import type { AsteroidField } from '../world/asteroids';
 import { destroyedLog, recordingCabin, recordingSparks, shipFor, type Call } from '../test/round';
@@ -153,6 +154,34 @@ describe('firing a torpedo', () => {
     weapons.fireTorpedo(bot);
     expect(torpedoes.list).toHaveLength(1);
     expect(cabin.calls).toEqual([]);
+  });
+
+  it('a bot fires only at the ship it hunts, when the lock holds it, and never with one of its own side in the way', () => {
+    const { me, weapons, ahead } = round();
+    me.torpedoes = 4;
+    const hunted = ahead('hunted', 20000, 0.1);
+    const bot = { ship: me, target: null as Ship | null } as unknown as Bot;
+    // no lock, no torpedo
+    hunted.alive = false;
+    expect(weapons.botTorpedo(bot)).toBe(false);
+    hunted.alive = true;
+    // the lock on another than the ship it hunts
+    const nearer = ahead('nearer', 10000);
+    bot.target = hunted;
+    expect(weapons.botTorpedo(bot)).toBe(false);
+    nearer.alive = false;
+    // one of its own side in the line
+    const ally = ahead('ally', 8000, 0.1);
+    ally.team = me.team = 1;
+    expect(weapons.botTorpedo(bot)).toBe(false);
+    expect(torpedoes.list).toHaveLength(0);
+    ally.alive = false;
+    expect(weapons.botTorpedo(bot)).toBe(true);
+    expect(torpedoes.list[0].target).toBe(hunted);
+    // a bot laying siege to the battleship hunts no ship: whatever it locks on
+    bot.target = null;
+    expect(weapons.botTorpedo(bot)).toBe(true);
+    expect(me.torpedoes).toBe(2);
   });
 
   it('a drill’s torpedo flies from the drone straight at the own pilot as out of a tube', () => {

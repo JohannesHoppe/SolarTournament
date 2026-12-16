@@ -22,7 +22,7 @@ import { RacingLine } from '../game/racingline';
 import { aimHook, anchorPoint, BOT_HOOK_HOLD, BOT_HOOK_PAUSE, botHooks, CABLE_BREAK, cablePull, clearOf, flightTime, floorOf, harpoonClosing, harpoonDamage, HOOK_RANGE, HOOK_RECHARGE, newTether, pullOn, type Tether } from '../game/hook';
 import { readOrbit, orbitable, type OrbitState } from '../game/orbit';
 import { DRILL_TORPEDOES, Torpedoes } from '../game/torpedoes';
-import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
+import { BOT_TORPEDO_RATE, Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
 import { BOT_GEAR, hullLooks } from '../game/hangar';
 import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
@@ -76,8 +76,6 @@ const KILL_EASE = 0.1;
 const EASE_FADE = 90;
 /** The simulated Host stays at the Gullet's plate this long (s) before it leaves by it. */
 const GULLET_STAY = 3;
-/** Bots send a torpedo at a locked target this often a second (see Game, BOT_TORPEDO_RATE), within this cone and reach. */
-const BOT_TORPEDO_RATE = 0.08;
 /** Nothing of a weapon's outcome is shown or said: nobody watches a job (see game/weapons, WeaponCues). */
 const NO_CUES: WeaponCues = {
   hitFleet() {},
@@ -89,8 +87,6 @@ const NO_CUES: WeaponCues = {
   warnFriend() {},
   attacked() {},
 };
-const LOCK_ANGLE = 0.3;
-const LOCK_DISTANCE = 60000;
 
 /** A ship's model for Node: a collider box as big as the game's hulls (hit radius SHIP_RADIUS), with the parts a Ship looks for. */
 function hullModel(): THREE.Object3D {
@@ -296,7 +292,7 @@ export class JobWorld implements SchoolContext {
     this.braking = hands.brake && this.me.alive;
     const mine = this.flightComputer(hands);
     if (hands.hook && this.me.alive) this.pressHook();
-    if (hands.torpedo && this.me.alive) this.fireTorpedo(this.me);
+    if (hands.torpedo && this.me.alive) this.weapons.fireTorpedo(this.me);
     if (hands.overdrive && this.me.alive && this.me.perks.overdrive && now >= this.me.overdriveReadyAt) this.shove(this.me);
     if (hands.decoy) this.weapons.dropDecoy(this.me);
     this.charging.update(this.me, this.now, JOB_STEP, !!hands.charge && this.me.alive);
@@ -323,7 +319,7 @@ export class JobWorld implements SchoolContext {
       // an overdrive's shove under way reaches the hull over its seconds (see Game.shove)
       if (ship.overdriveLeft > 0) ship.overdriveLeft = overdriveStep(ship.flight.velocity, ship.overdrivePending, ship.overdriveLeft, JOB_STEP);
       if (ship.update(JOB_STEP, now, controls, gravity)) this.fireLaser(ship);
-      if (bot && bot !== this.sparring?.bot && (bot.target || bot.siege) && ship.torpedoes > 0 && Math.random() < JOB_STEP * BOT_TORPEDO_RATE) this.fireTorpedo(ship);
+      if (bot && bot !== this.sparring?.bot && (bot.target || bot.siege) && ship.torpedoes > 0 && Math.random() < JOB_STEP * BOT_TORPEDO_RATE) this.weapons.botTorpedo(bot);
       this.friction(ship);
       this.keepInArena(ship);
       this.shipContacts.collide(ship, JOB_STEP, now);
@@ -643,27 +639,6 @@ export class JobWorld implements SchoolContext {
     if (shooter && serious) this.bots.get(ship)?.struck(shooter, this.now);
     if (status === 'destroyed') this.destroyed(ship, shooter, shooter ? null : 'shower', 'laser');
   }
-
-  /** A torpedo of a ship at the ship nearest its nose within the lock's cone (see Weapons.fireTorpedo, torpedoTarget). */
-  private fireTorpedo(ship: Ship) {
-    if (!ship.alive || ship.torpedoes <= 0) return;
-    let target: Ship | null = null;
-    let angle = LOCK_ANGLE;
-    for (const other of this.ships) {
-      if (other === ship || !other.alive || other.allyOf(ship) || other.protectedUntil > this.now) continue;
-      const line = scratch.subVectors(other.flight.position, ship.flight.position);
-      const off = ship.flight.noseAngleTo(line);
-      if (line.length() < LOCK_DISTANCE && off < angle && this.field.lineOfSight(ship.flight.position, other.flight.position)) {
-        target = other;
-        angle = off;
-      }
-    }
-    if (!target && ship !== this.me) return;
-    ship.torpedoes--;
-    ship.protectedUntil = Math.min(ship.protectedUntil, this.now);
-    this.torpedoList.launch(`${ship.id}.${ship.torpedoesFired++}`, ship, target, ship.nose(new THREE.Vector3()), Torpedoes.launchVelocity(ship), this.now, true);
-  }
-
 
   /**
    * A ship lost, its kill judged and paid as the game's kill accounting does it (see game/kills;
