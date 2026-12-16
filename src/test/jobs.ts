@@ -7,7 +7,7 @@ import { Decoys } from '../game/decoys';
 import { BURNING_AWAY, ESCAPE_EVERY, escapeLoad, wellEscape, WELL_WARNING, type WellEscape } from '../game/alarms';
 import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { cos, sin } from '../detmath';
-import { angleTo, randomDirection } from '../detthree';
+import { angleTo } from '../detthree';
 import { LASER_RANGE, MAX_HEAT, Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
 import { NO_CABIN, NO_SPARKS } from '../game/ports';
@@ -25,6 +25,7 @@ import { DRILL_TORPEDOES, Torpedoes } from '../game/torpedoes';
 import { BOT_TORPEDO_RATE, Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
 import { BOT_GEAR, hullLooks } from '../game/hangar';
 import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
+import { Spawner } from '../game/spawn';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
 import { Streaks } from '../game/streaks';
 import { hullOf, spareSkills, type Campaign, type Choice, type Mission } from '../campaign/campaign';
@@ -32,7 +33,7 @@ import type { SceneName } from '../campaign/scenes';
 import type { ItemKind } from '../game/items';
 import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
 import { ARENA_LIMIT } from '../world/arena';
-import { FIELD_RADIUS, raySphere, type AsteroidField, type RayHit } from '../world/asteroids';
+import { raySphere, type AsteroidField, type RayHit } from '../world/asteroids';
 import { airStep, reachIn, SIGHT_DEPTH } from '../world/air';
 import { copyGround, outside as outsideOn } from '../world/hover';
 import { MASS } from '../world/bodies';
@@ -697,26 +698,41 @@ export class JobWorld implements SchoolContext {
   }
 
   /**
-   * A clone printed: the own one where the job's story starts (see Spawner.place in game/spawn: the mission's
-   * start, else the place's), any other on the field's edge, clear of rock.
+   * A clone printed where the game prints it (see game/spawn, Spawner.place): the own one where the
+   * job's story starts (the mission's start, else the place's), any other on the field's edge
+   * clear of rock and wells, far from its enemies and hidden from them; no cable comes along.
    */
   private respawn(ship: Ship) {
     this.hooks.dropCables(ship);
-    const start = ship === this.me ? (this.mission.start ?? this.venue.start) : undefined;
-    const at = new THREE.Vector3();
-    const toward = new THREE.Vector3();
-    if (start) {
-      at.set(...start.at);
-      toward.set(...start.toward);
-    } else {
-      for (let i = 0; i < 24; i++) {
-        randomDirection(at).multiplyScalar(FIELD_RADIUS);
-        if (!this.field.overlap(at, ship.radius * 10) && !this.field.insideWell(at, ship.radius * 40)) break;
-      }
-    }
-    ship.spawn(at, lookingAt(at, toward), this.now);
-    if (ship === this.me && this.field.overlap(at, ship.radius)) this.buried++;
+    this.spawner.place(ship);
+    if (ship === this.me && this.field.overlap(ship.flight.position, ship.radius)) this.buried++;
   }
+
+  /** The job's place as a new clone's place reads it (see game/spawn, SpawnWorld): no course, flare or sides. */
+  private readonly spawner = ((job: JobWorld) =>
+    new Spawner({
+      get time() {
+        return job.now;
+      },
+      get me() {
+        return job.me;
+      },
+      get ships() {
+        return job.ships;
+      },
+      course: null,
+      get field() {
+        return job.field;
+      },
+      get venue() {
+        return job.venue;
+      },
+      get mission() {
+        return job.mission;
+      },
+      survival: false,
+      flags: null,
+    }))(this);
 
   /**
    * The round as the game's hooks read it (see game/hooks, HookWorld): the job's clock, ships,

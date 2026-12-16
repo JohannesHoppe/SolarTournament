@@ -40,10 +40,10 @@ const JOB_TIMEOUT = 600_000;
 export const SEEDS = Math.max(1, Number(process.env.SEEDS ?? 5));
 /**
  * A close job whose verdict flips between runs gets more seeds here (its id: how many), never an
- * exemption: those won by only 3 of 4 or 3 of 5 seeds when measured, and won again on seven.
+ * exemption: those won by only 3 of 4 or 3 of 5 seeds when measured (firstDeath 2 of its first 5, 12 of 15), and won again on seven.
  */
 const SEEDS_OF: Readonly<Record<string, number>> = Object.fromEntries(
-  ['ambush:eris', 'ambush:lantern', 'hollowJack', 'bounty:callisto:1', 'bounty:enceladus:2', 'bounty:enceladus:3', 'bounty:ganymede:2', 'bounty:granary:3', 'bounty:iapetus:1', 'bounty:io:2', 'bounty:lantern:2', 'bounty:pluto:3', 'bounty:triton:3'].map((id) => [id, 7]),
+  ['ambush:eris', 'ambush:lantern', 'hollowJack', 'firstDeath', 'bounty:callisto:1', 'bounty:enceladus:2', 'bounty:enceladus:3', 'bounty:ganymede:2', 'bounty:granary:3', 'bounty:iapetus:1', 'bounty:io:2', 'bounty:lantern:2', 'bounty:pluto:3', 'bounty:triton:3'].map((id) => [id, 7]),
 );
 
 /**
