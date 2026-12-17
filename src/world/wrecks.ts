@@ -434,7 +434,7 @@ export class Wrecks {
 
   /**
    * A mesh in each of a wreck's materials, never drawn: the game compiles their shaders with the
-   * round's (see Game.warmShaders), so the first ship to break up does not stall a frame.
+   * round's (see Render.warmShaders in view/render), so the first ship to break up does not stall a frame.
    */
   samples(): THREE.Group {
     const box = new THREE.BoxGeometry(1, 1, 1);

@@ -444,7 +444,7 @@ export class Torpedoes {
 
   constructor(private readonly effects: Effects) {}
 
-  /** A torpedo that never flies, in its materials, for the shaders compiled with the round's (see Game.warmShaders), so the first launch does not stall a frame. */
+  /** A torpedo that never flies, in its materials, for the shaders compiled with the round's (see Render.warmShaders in view/render), so the first launch does not stall a frame. */
   samples(): THREE.Object3D {
     return new THREE.Mesh(this.geometry, this.material);
   }

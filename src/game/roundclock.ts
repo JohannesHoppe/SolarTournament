@@ -36,6 +36,9 @@ export const ROUND_END_SLACK = 30;
  */
 export const MAX_STEP = 1 / 30;
 
+/** How many steps of at most MAX_STEP a frame of `dt` seconds runs as: at least one, and a whole number of MAX_STEP never one more for rounding's sake. */
+export const steps = (dt: number) => Math.max(1, Math.ceil(dt / MAX_STEP - 1e-9));
+
 /** Real time in seconds; unlike game time it never slows down or pauses. */
 export const wallClock = () => performance.now() / 1000;
 

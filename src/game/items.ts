@@ -272,7 +272,7 @@ export class Probes {
     for (const kind of KINDS) this.beacons.set(kind, nearDim(new THREE.MeshBasicMaterial({ color: new THREE.Color(COLORS[kind]).multiplyScalar(2.5), toneMapped: false })));
   }
 
-  /** A probe's parts in every one of its materials, never shown, for the shaders compiled with the round's (see Game.warmShaders), so the first probe to show up does not stall a frame. */
+  /** A probe's parts in every one of its materials, never shown, for the shaders compiled with the round's (see Render.warmShaders in view/render), so the first probe to show up does not stall a frame. */
   samples(): THREE.Group {
     const { body, wing } = this.parts;
     const neons = [this.sealed, ...this.beacons.values()].map((neon) => new THREE.Mesh(body, neon));

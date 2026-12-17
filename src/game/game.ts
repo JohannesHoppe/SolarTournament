@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { exp, pow } from '../detmath';
 import { randomDirection } from '../detthree';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Bloom } from '../view/bloom';
 import { Graphics } from '../view/graphics';
-import { TIER_RUNGS, type BenchFeature, type Look } from '../view/quality';
+import type { BenchFeature, Look } from '../view/quality';
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField } from '../world/asteroids';
 import { Sound } from '../sound/audio';
@@ -27,7 +26,7 @@ import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
 import { COMPUTER, ANNOUNCER_CAPTURE, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_START, ANNOUNCER_SURVIVOR, type Cast, CAST_NAMES } from '../music/lines';
 import { loadBust } from '../view/products';
-import { type SceneName, stageOf } from '../campaign/scenes';
+import type { SceneName } from '../campaign/scenes';
 import type { Stage } from '../view/stage';
 import { Speaker } from '../sound/speaker';
 import { textSeed } from '../music/songs';
@@ -39,7 +38,6 @@ import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, type ContactWorld } from './c
 import type { Cabin, Sparks } from './ports';
 import { BLACK_GLITCH, BLACK_TREMOR, hullOf, spareSkills } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
-import { showShelf } from '../world/shelf';
 import { LASER_RANGE, Ship, type ShipState } from '../ship/ship';
 import { Director, type DirectorWorld } from './director';
 import { Broadcast, type BroadcastWorld } from './broadcast';
@@ -62,8 +60,6 @@ import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
 import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, type ArenaId, type ArenaProfile } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
-import { JET_WELDS } from '../world/derelict';
-import { animateHull, setHullFrost } from '../world/worldship';
 import { Mining } from '../world/mining';
 import { Lensing } from '../view/lensing';
 import { Radar } from '../view/radar';
@@ -79,7 +75,6 @@ import { RacingLine } from './racingline';
 import { feltBlow } from '../ship/impact';
 import { Charges } from './charges';
 import { blastClock } from './blasts';
-import { setGlint } from '../ship/models';
 import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, LAPS, type RoundMode } from './race';
 import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
@@ -106,7 +101,7 @@ import { Spawner, type SpawnWorld } from './spawn';
 import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, type ActorContext, type DrillWorld, type FindWorld } from '../campaign/drillhost';
 import { skillScales } from '../campaign/texts';
 import { CampaignRun, lacking, type RunWorld } from '../campaign/run';
-import { MAX_STEP, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
+import { RoundClock, steps, wallClock, type RoundClockWorld } from './roundclock';
 import { Helm, type HelmCues, type HelmWorld } from './helm';
 import { markedName } from '../view/marks';
 import { Coach } from './coach';
@@ -131,6 +126,7 @@ import { TournamentsPlate, type TournamentsWorld } from '../view/tournaments';
 import { Board, type BoardWorld } from '../view/board';
 import { RoundPlate, SchoolPlate, SoloPlate, type PlateWorld, type RoundPlateWorld } from '../view/plates';
 import { invitedRoom, Menu, type MenuWorld, type State } from '../view/menu';
+import { Render, type RenderWorld } from '../view/render';
 import { Roster, type RosterWorld } from './roster';
 /** The flight school's line to a marker shows from this far off it (units, 100 m). */
 const SCHOOL_LINE_MIN = 2000;
@@ -287,8 +283,10 @@ const EMBER_REACH = 20000;
 
 
 export class Game implements OnlineGame {
+  /** The picture: the renderer, the composer's passes, the scene drawn once a frame (see view/render). */
+  private readonly render: Render;
   readonly renderer: THREE.WebGLRenderer;
-  private readonly composer: EffectComposer;
+  readonly composer: EffectComposer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 10, CAMERA_FAR);
   private readonly space = new Space();
@@ -556,8 +554,6 @@ export class Game implements OnlineGame {
   /** The picture has to be drawn again even in a still pause (see frame). */
   private redraw = true;
   private glitched = false;
-  /** Counts frames on the medium tier, where shadows are still on but a device may be weak (see paint): the sun's shadow map is refreshed only every other one, since what casts it barely moves between two frames. */
-  private shadowFrame = 0;
   private readonly glitch = new Glitch();
   private readonly datamosh = new Datamosh(this.camera);
   private readonly bloom = new Bloom(this.output);
@@ -642,30 +638,45 @@ export class Game implements OnlineGame {
     private readonly assets: Assets,
     private readonly sound: Sound,
   ) {
-    // no multisampled canvas: the composer draws the scene into its own targets and only puts
-    // the finished picture on the canvas, so the canvas's samples would smooth nothing
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    // draw calls and triangles count for the whole frame, all passes together (see paint)
-    this.renderer.info.autoReset = false;
-    container.append(this.renderer.domElement);
-
-    this.composer = new EffectComposer(this.renderer);
-    // the scene's depth stays readable, so the black hole's lens bends only what lies behind it
-    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) target.depthTexture = new THREE.DepthTexture(1, 1);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(this.lensing.pass);
-    // the flight computer's lines in space go straight into the display, after the lens: it bends
-    // the picture of space, never the HUD (they are drawn over everything, so they need no depth)
-    const hud = new RenderPass(this.hudScene, this.camera);
-    hud.clear = false;
-    this.composer.addPass(hud);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(this.output);
-    this.composer.addPass(this.datamosh);
-    this.composer.addPass(this.glitch.pass);
+    // the parts built further down are read when drawn
+    const game = this;
+    this.render = new Render(container, this.roundWorld(), {
+      scene: this.scene,
+      camera: this.camera,
+      hudScene: this.hudScene,
+      lensing: this.lensing,
+      bloom: this.bloom,
+      output: this.output,
+      datamosh: this.datamosh,
+      glitch: this.glitch,
+      space: this.space,
+      arena: this.arena,
+      mining: this.mining,
+      hud: this.hud,
+      guide: this.guide,
+      cometView: this.cometView,
+      wrecks: this.wrecks,
+      probes: this.probes,
+      haze: this.haze,
+      sound,
+      get landmarks() {
+        return game.landmarks;
+      },
+      get graphics() {
+        return game.graphics;
+      },
+      get effects() {
+        return game.effects;
+      },
+      get belt() {
+        return game.belt;
+      },
+      get torpedoes() {
+        return game.torpedoes;
+      },
+    });
+    this.renderer = this.render.renderer;
+    this.composer = this.render.composer;
     this.glitch.onStatic = (strength) => this.sound.crackle(strength);
     this.radio = new Radio(sound.context, sound.headset, (song) => this.menu.announceSong(song), (spoken, delay) => this.subtitle(spoken, delay));
     this.crowd = new Crowd(sound.context, this.radio.input);
@@ -699,7 +710,7 @@ export class Game implements OnlineGame {
     this.killcam = new KillCam(this.replayEffects);
     this.torpedoes = new Torpedoes(this.effects);
     this.decoys = new Decoys(assets.textures.glow);
-    // the comet hangs in the scene only while one flies, the belt and the Belt's mining only in their arenas (see hang)
+    // the comet hangs in the scene only while one flies, the belt and the Belt's mining only in their arenas (see Render.hang)
     this.scene.add(this.torpedoes.group, this.decoys.group, this.probes.group, this.guide.ribbon, this.hooks.cables.group, this.hunt.group);
     this.hudScene.add(this.plane.group, this.orbitPath.line);
     this.scene.add(this.space.sky, this.space.dust, this.space.streaks, this.arena.mesh, this.landmarks.group, this.flare.mesh, this.space.lights, this.field.group, this.wrecks.group, this.scrapes.mesh, this.effects.group, this.reentry.group);
@@ -1050,17 +1061,6 @@ export class Game implements OnlineGame {
   }
 
   /**
-   * Hangs `object` in the scene while it is `shown`, else takes it out, kept built: what belongs
-   * to another place or to a moment that has not come (the belt, the Belt's mining, a comet) is
-   * in no scene, since three.js updates the matrix of every object in the scene every frame,
-   * drawn or hidden (see Landmarks.show, which does the same for the arenas' scenery).
-   */
-  private hang(object: THREE.Object3D, shown: boolean) {
-    if (!shown) this.scene.remove(object);
-    else if (object.parent !== this.scene) this.scene.add(object);
-  }
-
-  /**
    * Builds an arena: its field, its sun and scenery. A field restored from a snapshot is
    * built by the snapshot (see restoreField) and only takes the rest here; `keepWreckage`
    * keeps the wreckage and torpedoes in flight, for the same arena rebuilt with another course.
@@ -1068,7 +1068,6 @@ export class Game implements OnlineGame {
   private enterArena(arena: ArenaProfile, state?: FieldState, keepWreckage = false) {
     // the rocks a hook held are gone with the field
     this.hooks.clearHooks();
-    this.shadersWarm = false;
     this.venue = arena;
     this.marks.enterArena(arena);
     devlog?.begin(this.roundMode, arena.id);
@@ -1076,7 +1075,7 @@ export class Game implements OnlineGame {
     this.field.generate(arena.layout);
     // the Belt's rigs and buoys stand on their rocks before a course or a lane is laid out around them
     this.mining.dress(arena.id === 'belt' || arena.id === 'rheasilvia' ? this.field : null);
-    this.hang(this.mining.group, this.mining.group.visible);
+    this.render.hang(this.mining.group, this.mining.group.visible);
     // a race's course is laid out in the field as generated, the same on every browser
     if (this.course) {
       this.scene.remove(this.course.root);
@@ -1132,20 +1131,9 @@ export class Game implements OnlineGame {
     // the field's pieces bounce off the rings as they do off each other
     this.contacts.fixtures = this.rings.map((ring) => ringFixture(ring.center, ring.facing, ring.radius));
     this.contacts.reset();
-    this.space.setSun(arena.sun);
-    this.space.setMood(arena.mood);
-    this.output.set(arena.mood.grade);
-    setGlint(arena.sun.intensity);
-    this.landmarks.show(arena);
-    setHullFrost(arena.id === 'derelict');
-    // a planet's air: its haze in every shader that draws the world (see view/haze)
-    const air = arena.layout.air ?? null;
-    this.scene.fog = air ? this.haze.fog : null;
-    this.haze.setAir(air, arena.hazeLight?.deck ?? this.landmarks.jupiter.deckLight, arena.hazeLight?.deep ?? this.landmarks.jupiter.deepLight);
-    this.hang(this.belt.group, arena.id === 'belt');
-    this.mining.setSun(arena.sun.color, arena.sun.intensity);
+    this.render.scenery(arena);
     // hulls leave their scrape marks on airless ground only, as the traces people left lie there alone (see world/traces)
-    this.scrapes.enabled = !air;
+    this.scrapes.enabled = !arena.layout.air;
     if (!keepWreckage) {
       this.scrapes.clear();
       this.wrecks.clear();
@@ -1194,21 +1182,10 @@ export class Game implements OnlineGame {
    * (nothing is projected on a clone's eyes), the people's lines said in the room; null climbs back in.
    */
   private setStage(name: SceneName | null) {
-    if (this.stage) {
-      this.stage.remove();
-      this.stage = null;
-    }
+    this.stage = this.render.stage(this.stage, name, this.campaign.done, this.campaign.tags.length);
     this.speaker.inPerson = !!name;
     this.stageName = name;
-    if (name) {
-      // Patience's galley keeps on its shelf what the jobs done have left, and a tag for every black box found
-      showShelf(this.campaign.done, this.campaign.tags.length);
-      this.stage = stageOf(name);
-      this.scene.add(this.stage.root);
-    }
     this.hud.inPerson(!!this.stage);
-    // the reference plane's grid and the drop lines are the flight computer's too
-    this.hudScene.visible = !this.stage;
   }
 
   private showMenu() {
@@ -1640,24 +1617,10 @@ export class Game implements OnlineGame {
     this.setScreen('results');
   }
 
+  /** The picture sized to the window (see view/render), drawn again even in a still pause. */
   private resize() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    // a zoom or another screen changes the pixel ratio as well, and so does the picture's quality
-    this.renderer.setPixelRatio(this.graphics.pixelRatio);
-    this.composer.setPixelRatio(this.renderer.getPixelRatio());
-    this.renderer.setSize(width, height);
-    this.composer.setSize(width, height);
-    this.hud.setViewport(width, height, this.renderer.getPixelRatio());
-    this.guide.setViewport(width, height);
+    this.render.resize();
     this.redraw = true;
-    this.glitch.setSize(width * this.renderer.getPixelRatio(), height * this.renderer.getPixelRatio());
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.effects.setViewport(height * this.renderer.getPixelRatio(), this.camera.fov);
-    this.cometView.setViewport(height * this.renderer.getPixelRatio());
-    this.landmarks.setViewport(height * this.renderer.getPixelRatio());
-    this.mining.setViewport(height * this.renderer.getPixelRatio());
   }
 
   private frame() {
@@ -1692,17 +1655,17 @@ export class Game implements OnlineGame {
     this.clock.lapsed(dt, real, this.timeScale);
     // a long frame (a slow device, a time-lapse) runs as several steps of at most MAX_STEP, so
     // shots, collisions and bots play the same game at any frame rate
-    const steps = Math.max(1, Math.ceil(dt / MAX_STEP - 1e-9));
+    const count = steps(dt);
     this.crowd.air(this.stadiumOnAir());
     let stepped = false;
-    for (let i = 0; i < steps; i++) {
+    for (let i = 0; i < count; i++) {
       // an online tournament does not stop for one pilot's pause menu
       const running = this.state === 'playing' || (this.state === 'paused' && !!this.online);
       if (this.state === 'paused' && !running) break;
-      this.time += dt / steps;
-      if (running) this.updateRound(dt / steps);
+      this.time += dt / count;
+      if (running) this.updateRound(dt / count);
       stepped ||= running;
-      this.field.update(dt / steps);
+      this.field.update(dt / count);
       if (running) this.fieldLink.knock();
       // after the contacts of the step, which still meet a piece up to the field time it crumbles
       for (const piece of this.field.crumble()) this.effects.crumble(piece.object.position, piece.meanRadius, piece.velocity);
@@ -1770,126 +1733,9 @@ export class Game implements OnlineGame {
     }
     // the air's scenery follows the kill cam's eye (the next frame lays it out for the cockpit's again)
     if (replaying) this.airScene();
-    this.paint();
+    this.render.paint();
     if (replaying) this.killcam.restore();
     return true;
-  }
-
-  private readonly halves = JET_WELDS.map(() => new THREE.Matrix4());
-
-  /** The derelict's mist leaves the torn ends where the halves of the hull have drifted to. */
-  private moveBreak() {
-    JET_WELDS.forEach((weld, i) => {
-      if (!this.field.weldMotion(weld, this.halves[i])) this.halves[i].identity();
-    });
-    this.landmarks.moveBreak(this.halves);
-    this.meetDead();
-  }
-
-  private readonly meetScratch = new THREE.Vector3();
-
-  /**
-   * Every ship this browser sees meets the derelict's dead (see Derelict.meet): a body it touches
-   * is knocked away. Looks only: a ship run here keeps its speed but for the body's share, one
-   * another browser runs is not touched, and the own pilot hears a soft knock through the hull.
-   */
-  private meetDead() {
-    if (this.state !== 'playing') return;
-    for (const ship of this.ships) {
-      if (!ship.alive) continue;
-      const velocity = ship.owner === null ? ship.flight.velocity : this.meetScratch.copy(ship.flight.velocity);
-      const closing = this.landmarks.meetDead(ship.flight.position, velocity, ship.radius, this.field.clock);
-      if (closing > 0 && ship === this.me) this.sound.play('clonk', { volume: Math.min(0.6, 0.15 + closing / 6000), rate: 0.45 });
-    }
-  }
-
-  /** Draws the scene as the camera sees it: the sky around it, the arena's edge, its landmarks, a black hole's lens. */
-  private paint() {
-    this.space.follow(this.camera, this.state === 'menu' ? null : this.rig.riding);
-    // over a world's ground, kilometers past the shadow map's reach, the map follows the eye
-    this.space.shadowAround(this.field.grounded ? this.camera.position : null);
-    this.arena.mesh.visible = !this.venue.open;
-    this.arena.shape(this.venue.bounds ?? null);
-    this.arena.update(this.state !== 'menu' && this.me?.alive ? this.me.flight.position : null);
-    this.landmarks.update(this.field.clock, this.state !== 'menu' && this.me?.alive ? this.me.flight.position : null);
-    if (this.venue.id === 'derelict') this.moveBreak();
-    this.mining.update(this.field, this.field.clock);
-    this.landmarks.follow(this.camera, this.state === 'menu' ? null : this.rig.riding);
-    if (this.venue.id === 'derelict') animateHull(this.field.clock);
-    const well = this.field.well;
-    // the scene is drawn into the composer's read buffer, which the lens reads right after
-    this.lensing.update(this.camera, this.venue.id === 'hole' && well && !this.bench.has('lens') ? well.position : null, well?.radius ?? 0, this.composer.readBuffer.depthTexture);
-    this.renderer.info.reset();
-    this.updateShadowMap();
-    if (!this.shadersWarm) this.warmShaders();
-    if (!this.bench.size) {
-      this.composer.render();
-      return;
-    }
-    // the benchmark hides what it measures for this one picture
-    const hidden = this.benchHidden().filter((object) => object.visible);
-    for (const object of hidden) object.visible = false;
-    if (this.bench.has('post')) this.renderer.render(this.scene, this.camera);
-    else this.composer.render();
-    for (const object of hidden) object.visible = true;
-  }
-
-  /**
-   * On the medium tier (shadows still on, a device that may still be weak), the sun's shadow
-   * map is refreshed only every other frame: a rock's spin and a ship's flight barely change
-   * its shadows between two frames, so the saved pass goes unseen. A frame without the map (the
-   * first, or after it changed size) always refreshes it: without one, whatever takes the sun's
-   * shadows fails to draw. Elsewhere the renderer refreshes it itself (the default), including
-   * during the benchmark, which measures features one frame at a time.
-   */
-  private updateShadowMap() {
-    const medium = !this.bench.size && this.graphics.look.shadows > 0 && this.graphics.rung >= TIER_RUNGS.medium;
-    this.renderer.shadowMap.autoUpdate = !medium;
-    if (!medium) return;
-    this.shadowFrame = (this.shadowFrame + 1) % 2;
-    this.renderer.shadowMap.needsUpdate = this.shadowFrame === 0 || !this.space.hasShadowMap;
-  }
-
-  /** Whether the shaders of everything the arena may show are compiled (see warmShaders). */
-  private shadersWarm = false;
-
-  /**
-   * Compiles the shaders of everything in the scene, hidden or not (a drive's plume before it
-   * burns), and of a wreck's, a torpedo's and a probe's materials before the first of them is
-   * there, as the scene's own pass draws them, in the background where the browser compiles in
-   * parallel: compiled at first sight, a shader stalls its frame (a drive's plume took a second in
-   * the test browser at a race's start, a wreck's tens of milliseconds at the first kill, a
-   * torpedo's or a probe's 10 to 20 ms). Once an arena is entered, before its first picture. A
-   * comet hangs in the scene only while it flies (see hang), so it is hung in for this.
-   */
-  private warmShaders() {
-    this.shadersWarm = true;
-    const samples = new THREE.Group().add(this.wrecks.samples(), this.torpedoes.samples(), this.probes.samples());
-    const comet = this.cometView.root.parent ? null : this.cometView.root;
-    this.scene.add(samples, ...(comet ? [comet] : []));
-    const target = this.renderer.getRenderTarget();
-    // the scene is drawn into the composer's buffers, untouched by the tone mapping: the shaders compiled for them
-    this.renderer.setRenderTarget(this.composer.readBuffer);
-    void this.renderer.compileAsync(this.scene, this.camera);
-    this.renderer.setRenderTarget(target);
-    this.scene.remove(samples, ...(comet ? [comet] : []));
-  }
-
-  /** The parts of the scene the benchmark switched off. */
-  private benchHidden(): THREE.Object3D[] {
-    const parts: Partial<Record<BenchFeature, THREE.Object3D[]>> = {
-      field: [this.field.group],
-      ground: this.field.groundObjects(),
-      belt: [this.belt.group],
-      landmark: [this.landmarks.group, this.mining.group],
-      sky: [this.space.sky],
-      dust: [this.space.dust, this.space.streaks],
-      particles: [this.effects.group],
-      ships: this.ships.map((ship) => ship.root),
-      wrecks: [this.wrecks.group],
-      guide: [this.guide.ribbon],
-    };
-    return [...this.bench].flatMap((feature) => parts[feature] ?? []);
   }
 
   private updateRound(dt: number) {
@@ -3261,7 +3107,7 @@ export class Game implements OnlineGame {
     show: (shower, clock) => {
       this.cometView.setDetail(this.graphics.look.rocks);
       this.cometView.update(shower, clock, this.camera.position);
-      this.hang(this.cometView.root, this.cometView.root.visible);
+      this.render.hang(this.cometView.root, this.cometView.root.visible);
     },
     feel: (point) => this.cometView.feel(point, this.rig.riding),
     drum: (strength) => this.sound.drum(strength),
@@ -3399,7 +3245,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld {
     const game = this;
     return {
       get storming() {
@@ -3436,6 +3282,9 @@ export class Game implements OnlineGame {
         return game.rig.near;
       },
       bench: this.bench,
+      get riding() {
+        return game.rig.riding;
+      },
       get tethers() {
         return game.tethers;
       },

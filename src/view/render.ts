@@ -1,0 +1,321 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import type { CometView } from '../game/cometview';
+import type { Probes } from '../game/items';
+import type { Torpedoes } from '../game/torpedoes';
+import type { Ship } from '../ship/ship';
+import { setGlint } from '../ship/models';
+import type { Sound } from '../sound/audio';
+import type { Arena } from '../world/arena';
+import type { ArenaProfile } from '../world/arenas';
+import type { AsteroidField } from '../world/asteroids';
+import type { Belt } from '../world/belt';
+import { JET_WELDS } from '../world/derelict';
+import type { Landmarks } from '../world/landmarks';
+import type { Mining } from '../world/mining';
+import { showShelf } from '../world/shelf';
+import type { Space } from '../world/space';
+import { animateHull, setHullFrost } from '../world/worldship';
+import type { Wrecks } from '../world/wrecks';
+import { stageOf, type SceneName } from '../campaign/scenes';
+import type { Bloom } from './bloom';
+import type { Datamosh } from './datamosh';
+import type { Effects } from './effects';
+import type { Glitch } from './glitch';
+import type { GradedOutputPass } from './grade';
+import type { Graphics } from './graphics';
+import type { GuideLine } from './guide';
+import type { Haze } from './haze';
+import type { Hud } from './hud';
+import type { Lensing } from './lensing';
+import { TIER_RUNGS, type BenchFeature } from './quality';
+import type { Stage } from './stage';
+
+/** What the picture reads of the round each frame, through getters: the round replaces its ships and arena. */
+export interface RenderWorld {
+  readonly state: string;
+  readonly me: Ship | null;
+  readonly ships: Ship[];
+  readonly venue: ArenaProfile;
+  readonly field: AsteroidField;
+  /** The velocity the camera rides along with, low over a world's ground (see view/camera), or null. */
+  readonly riding: THREE.Vector3 | null;
+  /** What the benchmark leaves out or keeps on (see bench.ts). */
+  readonly bench: ReadonlySet<BenchFeature>;
+}
+
+/** The scene, its passes and everything the picture draws or lays out; read when drawn, some built after the renderer. */
+export interface RenderParts {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  /** The flight computer's lines in space, drawn after the lens. */
+  readonly hudScene: THREE.Scene;
+  readonly lensing: Lensing;
+  readonly bloom: Bloom;
+  readonly output: GradedOutputPass;
+  readonly datamosh: Datamosh;
+  readonly glitch: Glitch;
+  readonly space: Space;
+  readonly arena: Arena;
+  readonly landmarks: Landmarks;
+  readonly mining: Mining;
+  readonly graphics: Graphics;
+  readonly hud: Hud;
+  readonly guide: GuideLine;
+  readonly effects: Effects;
+  readonly cometView: CometView;
+  readonly belt: Belt;
+  readonly wrecks: Wrecks;
+  readonly torpedoes: Torpedoes;
+  readonly probes: Probes;
+  readonly haze: Haze;
+  readonly sound: Sound;
+}
+
+/**
+ * The picture: the WebGL renderer and the composer's passes (the scene, the black hole's lens, the
+ * flight computer's lines after it, the bloom, the output's grade, the datamosh and the glitch),
+ * the picture's size, the scene drawn once a frame with what it lays out first (the sky and its
+ * shadow map around the eye, the arena's edge, the landmarks, the derelict's break and its dead,
+ * the Belt's mining, the lens), the sun's shadow map refreshed every other frame on the medium
+ * tier, the shaders compiled before an arena's first picture, what the benchmark hides, an
+ * arena's sun, mood, haze and scenery, and a scene in person's set. WebGL only.
+ */
+export class Render {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly composer: EffectComposer;
+  /** Whether the shaders of everything the arena may show are compiled (see warmShaders). */
+  private shadersWarm = false;
+  /** Counts frames on the medium tier, where shadows are still on but a device may be weak (see paint): the sun's shadow map is refreshed only every other one, since what casts it barely moves between two frames. */
+  private shadowFrame = 0;
+  private readonly halves = JET_WELDS.map(() => new THREE.Matrix4());
+  private readonly meetScratch = new THREE.Vector3();
+
+  constructor(
+    container: HTMLElement,
+    private readonly world: RenderWorld,
+    private readonly parts: RenderParts,
+  ) {
+    const { scene, camera, hudScene, lensing, bloom, output, datamosh, glitch } = parts;
+    // no multisampled canvas: the composer draws the scene into its own targets and only puts
+    // the finished picture on the canvas, so the canvas's samples would smooth nothing
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // draw calls and triangles count for the whole frame, all passes together (see paint)
+    this.renderer.info.autoReset = false;
+    container.append(this.renderer.domElement);
+
+    this.composer = new EffectComposer(this.renderer);
+    // the scene's depth stays readable, so the black hole's lens bends only what lies behind it
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) target.depthTexture = new THREE.DepthTexture(1, 1);
+    this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(lensing.pass);
+    // the flight computer's lines in space go straight into the display, after the lens: it bends
+    // the picture of space, never the HUD (they are drawn over everything, so they need no depth)
+    const hud = new RenderPass(hudScene, camera);
+    hud.clear = false;
+    this.composer.addPass(hud);
+    this.composer.addPass(bloom);
+    this.composer.addPass(output);
+    this.composer.addPass(datamosh);
+    this.composer.addPass(glitch.pass);
+  }
+
+  /**
+   * Hangs `object` in the scene while it is `shown`, else takes it out, kept built: what belongs
+   * to another place or to a moment that has not come (the belt, the Belt's mining, a comet) is
+   * in no scene, since three.js updates the matrix of every object in the scene every frame,
+   * drawn or hidden (see Landmarks.show, which does the same for the arenas' scenery).
+   */
+  hang(object: THREE.Object3D, shown: boolean) {
+    const scene = this.parts.scene;
+    if (!shown) scene.remove(object);
+    else if (object.parent !== scene) scene.add(object);
+  }
+
+  /** The picture sized to the window, at the pixel ratio the picture's quality asks for, and everything drawn by the screen's size told it. */
+  resize() {
+    const { graphics, hud, guide, glitch, camera, effects, cometView, landmarks, mining } = this.parts;
+    const renderer = this.renderer;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    // a zoom or another screen changes the pixel ratio as well, and so does the picture's quality
+    renderer.setPixelRatio(graphics.pixelRatio);
+    this.composer.setPixelRatio(renderer.getPixelRatio());
+    renderer.setSize(width, height);
+    this.composer.setSize(width, height);
+    hud.setViewport(width, height, renderer.getPixelRatio());
+    guide.setViewport(width, height);
+    glitch.setSize(width * renderer.getPixelRatio(), height * renderer.getPixelRatio());
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    effects.setViewport(height * renderer.getPixelRatio(), camera.fov);
+    cometView.setViewport(height * renderer.getPixelRatio());
+    landmarks.setViewport(height * renderer.getPixelRatio());
+    mining.setViewport(height * renderer.getPixelRatio());
+  }
+
+  /**
+   * An arena's look as it is entered: its sun and mood, the output's grade, the glint of polished
+   * gold, its scenery, the derelict's frost, a planet's haze in every shader that draws the world,
+   * the belt hung in its arena alone, the Belt's mining in its sunlight; its shaders compiled
+   * before its first picture.
+   */
+  scenery(arena: ArenaProfile) {
+    const { space, output, landmarks, scene, haze, belt, mining } = this.parts;
+    this.shadersWarm = false;
+    space.setSun(arena.sun);
+    space.setMood(arena.mood);
+    output.set(arena.mood.grade);
+    setGlint(arena.sun.intensity);
+    landmarks.show(arena);
+    setHullFrost(arena.id === 'derelict');
+    // a planet's air: its haze in every shader that draws the world (see view/haze)
+    const air = arena.layout.air ?? null;
+    scene.fog = air ? haze.fog : null;
+    haze.setAir(air, arena.hazeLight?.deck ?? landmarks.jupiter.deckLight, arena.hazeLight?.deep ?? landmarks.jupiter.deepLight);
+    this.hang(belt.group, arena.id === 'belt');
+    mining.setSun(arena.sun.color, arena.sun.intensity);
+  }
+
+  /**
+   * The set of a scene in person `name` put into the world in place of `stage` (null: the clone
+   * climbs back in), with Patience's galley's shelf of what the jobs `done` have left and a tag for
+   * each of the `tags` black boxes found; the flight computer's lines in space only in the
+   * cockpit. Returns the set now in the world.
+   */
+  stage(stage: Stage | null, name: SceneName | null, done: readonly string[], tags: number): Stage | null {
+    if (stage) stage.remove();
+    let set: Stage | null = null;
+    if (name) {
+      // Patience's galley keeps on its shelf what the jobs done have left, and a tag for every black box found
+      showShelf(done, tags);
+      set = stageOf(name);
+      this.parts.scene.add(set.root);
+    }
+    // the reference plane's grid and the drop lines are the flight computer's too
+    this.parts.hudScene.visible = !set;
+    return set;
+  }
+
+  /** The derelict's mist leaves the torn ends where the halves of the hull have drifted to. */
+  private moveBreak() {
+    const field = this.world.field;
+    JET_WELDS.forEach((weld, i) => {
+      if (!field.weldMotion(weld, this.halves[i])) this.halves[i].identity();
+    });
+    this.parts.landmarks.moveBreak(this.halves);
+    this.meetDead();
+  }
+
+  /**
+   * Every ship this browser sees meets the derelict's dead (see Derelict.meet): a body it touches
+   * is knocked away. Looks only: a ship run here keeps its speed but for the body's share, one
+   * another browser runs is not touched, and the own pilot hears a soft knock through the hull.
+   */
+  private meetDead() {
+    const world = this.world;
+    if (world.state !== 'playing') return;
+    for (const ship of world.ships) {
+      if (!ship.alive) continue;
+      const velocity = ship.owner === null ? ship.flight.velocity : this.meetScratch.copy(ship.flight.velocity);
+      const closing = this.parts.landmarks.meetDead(ship.flight.position, velocity, ship.radius, world.field.clock);
+      if (closing > 0 && ship === world.me) this.parts.sound.play('clonk', { volume: Math.min(0.6, 0.15 + closing / 6000), rate: 0.45 });
+    }
+  }
+
+  /** Draws the scene as the camera sees it: the sky around it, the arena's edge, its landmarks, a black hole's lens. */
+  paint() {
+    const { state, me, venue, field, riding, bench } = this.world;
+    const { space, camera, arena, landmarks, mining, lensing, scene } = this.parts;
+    space.follow(camera, state === 'menu' ? null : riding);
+    // over a world's ground, kilometers past the shadow map's reach, the map follows the eye
+    space.shadowAround(field.grounded ? camera.position : null);
+    arena.mesh.visible = !venue.open;
+    arena.shape(venue.bounds ?? null);
+    arena.update(state !== 'menu' && me?.alive ? me.flight.position : null);
+    landmarks.update(field.clock, state !== 'menu' && me?.alive ? me.flight.position : null);
+    if (venue.id === 'derelict') this.moveBreak();
+    mining.update(field, field.clock);
+    landmarks.follow(camera, state === 'menu' ? null : riding);
+    if (venue.id === 'derelict') animateHull(field.clock);
+    const well = field.well;
+    // the scene is drawn into the composer's read buffer, which the lens reads right after
+    lensing.update(camera, venue.id === 'hole' && well && !bench.has('lens') ? well.position : null, well?.radius ?? 0, this.composer.readBuffer.depthTexture);
+    this.renderer.info.reset();
+    this.updateShadowMap();
+    if (!this.shadersWarm) this.warmShaders();
+    if (!bench.size) {
+      this.composer.render();
+      return;
+    }
+    // the benchmark hides what it measures for this one picture
+    const hidden = this.benchHidden().filter((object) => object.visible);
+    for (const object of hidden) object.visible = false;
+    if (bench.has('post')) this.renderer.render(scene, camera);
+    else this.composer.render();
+    for (const object of hidden) object.visible = true;
+  }
+
+  /**
+   * On the medium tier (shadows still on, a device that may still be weak), the sun's shadow
+   * map is refreshed only every other frame: a rock's spin and a ship's flight barely change
+   * its shadows between two frames, so the saved pass goes unseen. A frame without the map (the
+   * first, or after it changed size) always refreshes it: without one, whatever takes the sun's
+   * shadows fails to draw. Elsewhere the renderer refreshes it itself (the default), including
+   * during the benchmark, which measures features one frame at a time.
+   */
+  private updateShadowMap() {
+    const graphics = this.parts.graphics;
+    const medium = !this.world.bench.size && graphics.look.shadows > 0 && graphics.rung >= TIER_RUNGS.medium;
+    this.renderer.shadowMap.autoUpdate = !medium;
+    if (!medium) return;
+    this.shadowFrame = (this.shadowFrame + 1) % 2;
+    this.renderer.shadowMap.needsUpdate = this.shadowFrame === 0 || !this.parts.space.hasShadowMap;
+  }
+
+  /**
+   * Compiles the shaders of everything in the scene, hidden or not (a drive's plume before it
+   * burns), and of a wreck's, a torpedo's and a probe's materials before the first of them is
+   * there, as the scene's own pass draws them, in the background where the browser compiles in
+   * parallel: compiled at first sight, a shader stalls its frame (a drive's plume took a second in
+   * the test browser at a race's start, a wreck's tens of milliseconds at the first kill, a
+   * torpedo's or a probe's 10 to 20 ms). Once an arena is entered, before its first picture. A
+   * comet hangs in the scene only while it flies (see hang), so it is hung in for this.
+   */
+  private warmShaders() {
+    const { scene, camera, wrecks, torpedoes, probes, cometView } = this.parts;
+    this.shadersWarm = true;
+    const samples = new THREE.Group().add(wrecks.samples(), torpedoes.samples(), probes.samples());
+    const comet = cometView.root.parent ? null : cometView.root;
+    scene.add(samples, ...(comet ? [comet] : []));
+    const target = this.renderer.getRenderTarget();
+    // the scene is drawn into the composer's buffers, untouched by the tone mapping: the shaders compiled for them
+    this.renderer.setRenderTarget(this.composer.readBuffer);
+    void this.renderer.compileAsync(scene, camera);
+    this.renderer.setRenderTarget(target);
+    scene.remove(samples, ...(comet ? [comet] : []));
+  }
+
+  /** The parts of the scene the benchmark switched off. */
+  private benchHidden(): THREE.Object3D[] {
+    const { field, ships, bench } = this.world;
+    const { belt, landmarks, mining, space, effects, wrecks, guide } = this.parts;
+    const parts: Partial<Record<BenchFeature, THREE.Object3D[]>> = {
+      field: [field.group],
+      ground: field.groundObjects(),
+      belt: [belt.group],
+      landmark: [landmarks.group, mining.group],
+      sky: [space.sky],
+      dust: [space.dust, space.streaks],
+      particles: [effects.group],
+      ships: ships.map((ship) => ship.root),
+      wrecks: [wrecks.group],
+      guide: [guide.ribbon],
+    };
+    return [...bench].flatMap((feature) => parts[feature] ?? []);
+  }
+}

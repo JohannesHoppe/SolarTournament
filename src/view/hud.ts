@@ -69,7 +69,7 @@ const OBSTACLE_MS = 500;
 /** How long a fresh clone's projection takes to draw itself (s); style.css staggers its pieces within it. */
 const BOOT_SECONDS = 1.2;
 export { METERS_PER_UNIT };
-/** The size of the window, as Game.resize last set it: reading it from the window after the HUD wrote to the page would force a layout. */
+/** The size of the window, as Render.resize (view/render) last set it: reading it from the window after the HUD wrote to the page would force a layout. */
 const viewport = { width: window.innerWidth, height: window.innerHeight };
 /** The Host asked the system for reduced motion: the motion streaks stand still. */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

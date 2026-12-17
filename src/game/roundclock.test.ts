@@ -4,7 +4,19 @@ import type { Ship } from '../ship/ship';
 import { shipFor } from '../test/round';
 import { CLONES } from './survival';
 import { START_AT } from './opening';
-import { DECIDE_GRACE, DECIDED_SECONDS, ROUND_END_SLACK, ROUND_SNAP, RoundClock, wallClock } from './roundclock';
+import { DECIDE_GRACE, DECIDED_SECONDS, MAX_STEP, ROUND_END_SLACK, ROUND_SNAP, RoundClock, steps, wallClock } from './roundclock';
+
+describe('a frame split into steps', () => {
+  it('runs a frame as steps of at most MAX_STEP, at least one, a whole number of MAX_STEP never one more', () => {
+    expect(steps(0)).toBe(1);
+    expect(steps(MAX_STEP / 2)).toBe(1);
+    expect(steps(MAX_STEP)).toBe(1);
+    expect(steps(2 * MAX_STEP)).toBe(2);
+    expect(steps(0.05)).toBe(2);
+    expect(steps(0.05 * 8)).toBe(12);
+    for (const dt of [0.001, 0.017, 0.033, 0.05, 0.4]) expect(dt / steps(dt)).toBeLessThanOrEqual(MAX_STEP + 1e-12);
+  });
+});
 
 /** A round's world as the clock reads it, every part of it set by the test, and a wall clock the test moves. */
 function round(online = false) {
