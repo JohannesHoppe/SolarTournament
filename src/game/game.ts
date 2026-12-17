@@ -27,7 +27,7 @@ import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/r
 import { DJ_IDLE, DJ_TITLE_MAX, djSong, djStep, djTitle, djTune, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
-import { CAMPAIGN, KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES, RASK } from '../music/lines';
+import { CAMPAIGN, KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES } from '../music/lines';
 import { Hologram } from '../view/hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from '../view/products';
 import { SCENE_MUSIC, type SceneName, stageOf } from '../campaign/scenes';
@@ -45,14 +45,14 @@ import type { Cabin, Sparks } from './ports';
 const GLIDE_SHOWN = 0.2;
 /** Rivals' torpedoes are marked on screen within this range (units, 3 km: as far as a torpedo locks), in sight. */
 const TORPEDO_MARK_RANGE = LOCK_DISTANCE;
-import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, BOND_MAX, buySalvage, type Campaign, campaignFrom, complete, counterOf, flownAgain, freshRun, gold, goldOf, styleRatings, HABIT_NEAR, hasMedal, hullOf, isJob, keepsStep, master, medal, MEDAL_SHARE, PRINT_PRICE, pitNight, placeBet, printClone, buyRumor, settleBet, sideJobAt, trialPassed, MISSIONS, type Mission, type Module, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars, takeChip, takeTag } from '../campaign/campaign';
+import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, BOND_MAX, buySalvage, type Campaign, campaignFrom, complete, counterOf, flownAgain, freshRun, gold, goldOf, styleRatings, hasMedal, hullOf, isJob, keepsStep, master, medal, MEDAL_SHARE, PRINT_PRICE, pitNight, placeBet, printClone, buyRumor, settleBet, sideJobAt, trialPassed, MISSIONS, type Mission, type Module, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars } from '../campaign/campaign';
 import { scar, SCAR_EFFECTS, SCAR_KINDS, SCAR_NAMES, scarNumbers, scarOf, scarTier } from '../campaign/scars';
 import { salvageById, type Salvage } from '../campaign/salvage';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
 import { ambushAt, firstJobAt, freeFlight, GALLEY_VISIT, pitWaves, wantedFriends, wantedName } from '../campaign/missions';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaign/gullet';
-import { CAMPAIGN_KEY, CHIPS, HUNT_PLACES, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
-import { chipId, Hunt, type Find } from '../campaign/hunt';
+import { CAMPAIGN_KEY, HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
+import { Hunt } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
 import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, Ship, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
@@ -120,7 +120,8 @@ import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay
 import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
 import { Spawner, type SpawnWorld } from './spawn';
-import { ALLY_TEAM, DrillActors, JUMPER_TEAM, lendActors, type ActorContext, type DrillWorld } from '../campaign/drillhost';
+import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, type ActorContext, type DrillWorld, type FindWorld } from '../campaign/drillhost';
+import { coinText } from '../campaign/texts';
 import { MAX_STEP, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { Helm, type HelmCues, type HelmWorld } from './helm';
 import { markedName, markLead, swatch } from '../view/marks';
@@ -460,8 +461,6 @@ const skillScales = (skills: Skills) =>
     return `<span class="skill" aria-label="${t('{skill} {pips} of 5', { skill: label, pips })}"><span>${label}</span><span class="pips">${'<i class="on"></i>'.repeat(pips)}${'<i></i>'.repeat(5 - pips)}</span></span>`;
   }).join('')}</span>`;
 
-/** A sum of Solar Coins as the Host's language writes it (1,000 / 1.000 / 1 000). */
-const coinText = (coins: number) => coins.toLocaleString(currentLocale());
 
 /** A solar flare's plasma center, the point of its front nearest the camera and an ember's drift. */
 const flareAt = new THREE.Vector3();
@@ -642,32 +641,8 @@ export class Game implements OnlineGame {
   private gulletLeft = false;
   /** The black boxes and data chips of the place flown at in the campaign (see campaign/hunt), and those Nicole has named on this visit to it. */
   private readonly hunt = new Hunt();
-  private readonly pinged = new Set<string>();
   /** A data chip's track the campaign plays from `since` (wall clock, s) in place of the mood's (see musicCue); null for none. */
   private chipTrack: { title: string; since: number } | null = null;
-
-  /** The Host's habits are counted (see campaign/campaign, Habits): in a mission's fight against raiders who fire in earnest, until Blackout is done. */
-  private get learning(): boolean {
-    return !!this.school?.mission && !!this.jumpers && !this.jumpers.blanks && !this.campaign.done.includes('blackout');
-  }
-
-  /** A beam of the Host's in a fight: a shot, and a hit if it ended on a raider. Kept with the campaign's next change. */
-  private countShot(struck: Ship | null) {
-    if (!this.learning) return;
-    const habits = this.campaign.habits;
-    habits.shots++;
-    if (struck && this.jumpers!.bots.some((bot) => bot.ship === struck)) habits.hits++;
-  }
-
-  /** The seconds of fight while a raider is alive, and those of them with the nearest within HABIT_NEAR. Kept with the campaign's next change. */
-  private watchHabits(me: Ship | null, dt: number) {
-    if (!me?.alive || this.state !== 'playing' || !this.learning) return;
-    let nearest = Infinity;
-    for (const bot of this.jumpers!.bots) if (bot.ship.alive) nearest = Math.min(nearest, bot.ship.flight.position.distanceTo(me.flight.position));
-    if (nearest === Infinity) return;
-    this.campaign.habits.fight += dt;
-    if (nearest < HABIT_NEAR) this.campaign.habits.near += dt;
-  }
 
   /** Changes the campaign and keeps it. */
   private keepCampaign(change: (campaign: Campaign) => void) {
@@ -1399,7 +1374,7 @@ export class Game implements OnlineGame {
       return !!first && campaign.done.includes(first.id);
     });
     const hidden = (place: HuntPlace) => {
-      const tags = { n: this.tagsAt(place), total: TAGS_PER_PLACE };
+      const tags = { n: this.finds.tagsAt(place), total: TAGS_PER_PLACE };
       return campaign.chips.includes(place) ? t('Black boxes {n}/{total} · chip found', tags) : t('Black boxes {n}/{total} · chip not found', tags);
     };
     const visits = campaign.done.includes('rheasilvia') ? [job(GALLEY_VISIT, t('Climb up and look round: the shelf keeps what the road has left, the rail a tag for every black box found.'))] : [];
@@ -2964,7 +2939,7 @@ export class Game implements OnlineGame {
     this.flyingAgain = false;
     // the finds of a place stay out there, and a chip's track ends with the job
     this.hunt.leave();
-    this.pingedAt = null;
+    this.finds.leave();
     this.chipTrack = null;
     this.showCaller(null);
     this.showQuality();
@@ -3995,7 +3970,7 @@ export class Game implements OnlineGame {
     this.showFlare(dt);
     this.cometPlay.play(dt, me);
     this.hullPatter(me, dt);
-    this.watchHabits(me, dt);
+    if (this.state === 'playing') this.actors.watchHabits(this.campaign, !!this.school?.mission, me, dt);
     // a mission's raiders: two press the fight, the rest held back (see bots, pressOn)
     this.actors.press(me);
     // the bots whose turn it is to look and decide this step (see bots, Turns)
@@ -4704,7 +4679,7 @@ export class Game implements OnlineGame {
       return;
     }
     const me = this.me!;
-    this.seekFinds(me);
+    this.finds.seek(me);
     // a hit on the own hull, and the run is no master's (see campaign/campaign, master)
     if (me.alive && me.hull < MAX_HULL) this.untouched = false;
     // in person the people stand in the room: no hologram calls in
@@ -4716,58 +4691,6 @@ export class Game implements OnlineGame {
     this.schoolTrack = school.track ?? (waypoint && me.flight.position.distanceTo(waypoint) > SCHOOL_LINE_MIN ? this.lineTo(me, waypoint) : null);
   }
 
-  /**
-   * The black boxes and data chips of the place a job of the campaign is flown at (see
-   * campaign/hunt), in the cockpit only: Nicole names the nearest within its ping once a visit, and
-   * the hull takes what it flies within reach of. A black box's last words go up on screen, its
-   * place's last one brings the families' reward over Rask's comm; a chip's track plays next.
-   */
-  private seekFinds(me: Ship) {
-    const place = this.mission && !this.stage && isHuntPlace(this.venue.id) ? this.venue.id : null;
-    // each find named once a visit: a scene in person on the way (no place) keeps what was named
-    if (place && place !== this.pingedAt) {
-      this.pinged.clear();
-      this.pingedAt = place;
-    }
-    const found = (id: string) => this.campaign.tags.includes(id) || this.campaign.chips.some((chip) => chipId(chip) === id);
-    const { near, take } = this.hunt.update(place, this.field, found, me.alive ? me.flight.position : null, this.time);
-    if (near && !this.pinged.has(near.id) && this.speaker.say(near.kind === 'tag' ? CAMPAIGN.blackBoxPing : CAMPAIGN.chipPing, 'chatter')) this.pinged.add(near.id);
-    if (take && place) this.takeFind(take, place);
-  }
-
-  /** The place of the visit whose finds Nicole has named (see seekFinds). */
-  private pingedAt: HuntPlace | null = null;
-
-  /** A find taken: kept with the campaign, and what it holds shown, played or paid. */
-  private takeFind(find: Find, place: HuntPlace) {
-    this.pinged.add(find.id);
-    this.sound.beep(1320, 0.12, 0.15);
-    if (find.kind === 'chip') {
-      this.keepCampaign((campaign) => takeChip(campaign, place));
-      this.speaker.say(CAMPAIGN.chipTaken, 'urgent');
-      showRecorded('Radio 2584', t('Found on a data chip: {title}', { title: CHIPS[place] }), 8);
-      this.chipTrack = { title: CHIPS[place], since: wallClock() };
-      return;
-    }
-    let paid: ReturnType<typeof takeTag> = null;
-    this.keepCampaign((campaign) => (paid = takeTag(campaign, find.id)));
-    const { tag } = tagOf(find.id)!;
-    this.speaker.say(CAMPAIGN.blackBoxTaken, 'urgent');
-    showRecorded(`${tag.name} · ${t(tag.role)}`, t(tag.words), 10);
-    const reward = paid as ReturnType<typeof takeTag>;
-    if (!reward?.complete) {
-      this.hud.flashMessage(this.time, t('Black box {n} of {total} here', { n: this.tagsAt(place), total: TAGS_PER_PLACE }), 3);
-      return;
-    }
-    // the families' reward, over Rask's comm once Nicole has said her line
-    this.speaker.say(RASK.families, 'lesson');
-    this.hud.flashMessage(this.time, this.campaign.held ? t('The families pay {kept} ☉.', { kept: coinText(reward.kept) }) : t('The families pay {kept} ☉ for you, {cut} ☉ for the yard.', { kept: coinText(reward.kept), cut: coinText(reward.cut) }), 5);
-  }
-
-  /** How many of a place's black boxes the campaign has found. */
-  private tagsAt(place: HuntPlace): number {
-    return Array.from({ length: TAGS_PER_PLACE }, (_, index) => tagId(place, index)).filter((id) => this.campaign.tags.includes(id)).length;
-  }
 
   /** The flight school in the HUD, as the frame's last step left it (see teach): its plate, marker, rings and racing line; returns the marker for the crosshair. */
   private showSchoolHud(me: Ship): THREE.Vector3 | null {
@@ -5313,7 +5236,7 @@ export class Game implements OnlineGame {
       }
     } else if (struck) this.applyLaserHit(struck, origin, direction, shooter, beamLength);
     if (struck && shooter === this.me && struck.allyOf(shooter)) this.warnFriend(COMPUTER.friendHit);
-    if (shooter === this.me) this.countShot(struck);
+    if (shooter === this.me) this.actors.countShot(this.campaign, !!this.school?.mission, struck);
 
     // a beam holes a plate and shoves it, its next shatters it; the hulk takes a burst
     if (wreckHit) {
@@ -5529,8 +5452,16 @@ export class Game implements OnlineGame {
     },
   };
 
+  /** The black boxes and data chips of the place a job is flown at, named and taken (see campaign/drillhost, Finds). */
+  private readonly finds = new Finds(this.roundWorld(), this.hunt, this.cabin, {
+    recorded: (speaker, words, seconds) => showRecorded(speaker, words, seconds),
+    playChip: (title) => {
+      this.chipTrack = { title, since: wallClock() };
+    },
+  });
+
   /** The ships this browser runs against the field, the hulls, the rings, wreckage and each other (see game/contacts). */
-  private readonly shipContacts = new ShipContacts(this.roundWorld(), this.sparks, this.cabin);
+  private readonly shipContacts =new ShipContacts(this.roundWorld(), this.sparks, this.cabin);
 
   /** Where a beam is looked for (see game/laser, traceBeam). */
   private readonly beamWorld: BeamWorld = this.roundWorld();
@@ -5789,7 +5720,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld {
     const game = this;
     return {
       get autopilot() {
@@ -5861,6 +5792,10 @@ export class Game implements OnlineGame {
       addShip: (id, name, type) => this.addShip(id, name, type, false),
       enlist: (bot) => void this.bots.push(bot),
       removeShip: (ship) => this.removeShip(ship),
+      get inPerson() {
+        return !!game.stage;
+      },
+      keepCampaign: (change) => this.keepCampaign(change),
       get lendsHook() {
         return !!game.school && !game.mission;
       },
@@ -6007,7 +5942,7 @@ export class Game implements OnlineGame {
       this.fleetReference.position.copy(this.fleet.position);
       references.push(this.fleetReference);
     }
-    // the campaign's finds within their ping (see seekFinds)
+    // the campaign's finds within their ping (see campaign/drillhost, Finds)
     if (this.school) for (const reference of this.hunt.references) references.push(reference);
     this.hud.setReferences(this.camera, subject, references);
   }

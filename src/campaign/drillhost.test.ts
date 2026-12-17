@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { Bot } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import { MASS } from '../world/bodies';
-import { destroyedLog, shipFor, type Call } from '../test/round';
-import { ALLY_TEAM, DrillActors, JUMPER_TEAM, lendActors, SAW_DISTANCE, type ActorContext } from './drillhost';
+import { CAMPAIGN, RASK } from '../music/lines';
+import { destroyedLog, recordingCabin, shipFor, testField, type Call } from '../test/round';
+import { freshCampaign, HABIT_NEAR, MISSIONS, type Campaign, type Mission } from './campaign';
+import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, SAW_DISTANCE, type ActorContext } from './drillhost';
+import { CHIPS, FAMILIES_PAY, tagId } from './finds';
+import { chipId, type Find } from './hunt';
+import { coinText } from './texts';
 
 /** A round in Node as the drill's people read it: its clock, the own clone, the ships and bots they add, the deaths and the gunner's shots. */
 function drill(type: 'human' | 'alien' = 'human') {
@@ -277,5 +282,114 @@ describe('the flight school\'s context', () => {
     context.removeBot();
     context.removeDrone();
     expect([context.drone, context.bot, actors.jumpers, actors.racers, actors.ally]).toEqual([null, null, null, null, null]);
+  });
+});
+
+describe('the Host\'s habits', () => {
+  it('are counted only in a mission\'s fight against raiders who fire in earnest, until Blackout is done', () => {
+    const { actors, me } = drill();
+    const campaign = freshCampaign();
+    actors.countShot(campaign, true, null);
+    actors.watchHabits(campaign, true, me, 1);
+    expect(actors.learning(campaign, true)).toBe(false);
+    actors.spawnJumpers(null, new THREE.Vector3(0, 0, -HABIT_NEAR / 2), 1, 0.5, ['Saw'], 0);
+    const raider = actors.jumpers!.bots[0].ship;
+    expect([actors.learning(campaign, true), actors.learning(campaign, false)]).toEqual([true, false]);
+    actors.countShot(campaign, true, raider);
+    actors.countShot(campaign, true, me);
+    actors.countShot(campaign, false, raider);
+    actors.watchHabits(campaign, true, me, 2);
+    raider.flight.position.set(0, 0, -HABIT_NEAR * 2);
+    actors.watchHabits(campaign, true, me, 3);
+    actors.watchHabits(campaign, true, null, 5);
+    raider.alive = false;
+    actors.watchHabits(campaign, true, me, 7);
+    expect(campaign.habits).toMatchObject({ shots: 2, hits: 1, fight: 5, near: 2 });
+    actors.blanks();
+    expect(actors.learning(campaign, true)).toBe(false);
+    actors.jumpers!.blanks = false;
+    campaign.done.push('blackout');
+    expect(actors.learning(campaign, true)).toBe(false);
+  });
+});
+
+describe('the campaign\'s finds', () => {
+  /** A place's finds as the hunt hands them, the campaign kept, and what the cabin and screen were told. */
+  function seeking() {
+    const me = shipFor('me', 'human', true);
+    me.spawn(new THREE.Vector3(), new THREE.Quaternion(), 0);
+    const campaign = freshCampaign();
+    const world = { mission: MISSIONS[0] as Mission | null, inPerson: false, venue: { id: 'boneyard' }, field: testField(), time: 3, campaign, kept: 0, keepCampaign: (change: (c: Campaign) => void) => (change(campaign), world.kept++) };
+    const hunt = { places: [] as (string | null)[], hand: { near: null as Find | null, take: null as Find | null }, seen: [] as boolean[] };
+    const cabin = recordingCabin();
+    const shown: Call[] = [];
+    const finds = new Finds(
+      world,
+      {
+        update: (place, _field, found, at) => {
+          hunt.places.push(place);
+          hunt.seen.push(found(tagId('boneyard', 0)), found(chipId('boneyard')), at !== null);
+          return hunt.hand;
+        },
+      },
+      cabin,
+      { recorded: (speaker, words, seconds) => void shown.push(['recorded', speaker, words, seconds]), playChip: (title) => void shown.push(['chip', title]) },
+    );
+    const find = (id: string, kind: 'tag' | 'chip'): Find => ({ id, kind, position: new THREE.Vector3() });
+    return { me, campaign, world, hunt, cabin, shown, finds, find };
+  }
+
+  it('names the nearest once a visit and only at a hunt place in the cockpit of a job', () => {
+    const { me, world, hunt, cabin, finds, find } = seeking();
+    hunt.hand.near = find(tagId('boneyard', 0), 'tag');
+    finds.seek(me);
+    finds.seek(me);
+    expect(cabin.calls.filter((call) => call[0] === 'say')).toEqual([['say', CAMPAIGN.blackBoxPing, 'chatter']]);
+    // a scene in person on the way keeps what was named; the next visit names it again
+    world.inPerson = true;
+    finds.seek(me);
+    world.inPerson = false;
+    finds.seek(me);
+    finds.leave();
+    hunt.hand.near = find(chipId('boneyard'), 'chip');
+    me.alive = false;
+    finds.seek(me);
+    world.venue = { id: 'nowhere' };
+    finds.seek(me);
+    world.mission = null;
+    finds.seek(me);
+    expect(hunt.places).toEqual(['boneyard', 'boneyard', null, 'boneyard', 'boneyard', null, null]);
+    expect(cabin.calls.filter((call) => call[0] === 'say').map((call) => call[1])).toEqual([CAMPAIGN.blackBoxPing, CAMPAIGN.chipPing]);
+    expect(hunt.seen.slice(-3)).toEqual([false, false, false]);
+  });
+
+  it('keeps a chip and plays its track, a black box its last words, and a place\'s last pays the families', () => {
+    const { me, campaign, world, hunt, cabin, shown, finds, find } = seeking();
+    hunt.hand.take = find(chipId('boneyard'), 'chip');
+    finds.seek(me);
+    expect(campaign.chips).toEqual(['boneyard']);
+    expect(shown).toEqual([['recorded', 'Radio 2584', `Found on a data chip: ${CHIPS.boneyard}`, 8], ['chip', CHIPS.boneyard]]);
+    expect(cabin.calls).toEqual([['beep', 1320, 0.12, 0.15, undefined], ['say', CAMPAIGN.chipTaken, 'urgent']]);
+    // the hunt is told what is found
+    finds.seek(me);
+    expect(hunt.seen.slice(-3)).toEqual([false, true, true]);
+    cabin.calls.length = 0;
+    hunt.hand.take = find(tagId('boneyard', 0), 'tag');
+    finds.seek(me);
+    expect([finds.tagsAt('boneyard'), world.kept]).toEqual([1, 3]);
+    expect(cabin.calls.at(-1)).toEqual(['flash', 3, 'Black box 1 of 3 here', 3]);
+    expect(shown.at(-1)![0]).toBe('recorded');
+    campaign.held = true;
+    hunt.hand.take = find(tagId('boneyard', 1), 'tag');
+    finds.seek(me);
+    hunt.hand.take = find(tagId('boneyard', 2), 'tag');
+    finds.seek(me);
+    expect(cabin.calls.slice(-2)).toEqual([['say', RASK.families, 'lesson'], ['flash', 3, `The families pay ${coinText(FAMILIES_PAY)} ☉.`, 5]]);
+    // under the yard's debt, the yard takes its cut
+    const other = seeking();
+    other.campaign.tags.push(tagId('boneyard', 0), tagId('boneyard', 1));
+    other.hunt.hand.take = other.find(tagId('boneyard', 2), 'tag');
+    other.finds.seek(other.me);
+    expect(other.cabin.calls.at(-1)![2]).toMatch(/^The families pay .* ☉ for you, .* ☉ for the yard\.$/);
   });
 });

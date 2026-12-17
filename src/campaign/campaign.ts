@@ -397,7 +397,7 @@ export function medal(campaign: Campaign, mission: Mission, clean: boolean): num
 
 /**
  * How the Host fights in the campaign, counted in every fight against a mission's raiders until
- * Blackout is done (see Game.watchHabits), the minute the clone that is to become Spare is lost at
+ * Blackout is done (see campaign/drillhost, DrillActors.watchHabits), the minute the clone that is to become Spare is lost at
  * Io: its beams fired at them and the hits among them, the seconds of fight (a raider alive) and
  * those of them with the nearest raider within HABIT_NEAR. Spare remembers all of it (see spareSkills).
  */

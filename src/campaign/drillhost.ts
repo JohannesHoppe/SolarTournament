@@ -4,10 +4,15 @@ import { t } from '../i18n/i18n';
 import { Bot, evenSkills, pressOn, skillsFrom, type Skill } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import { MASS } from '../world/bodies';
-import { raySphere } from '../world/asteroids';
+import { raySphere, type AsteroidField } from '../world/asteroids';
 import type { Raiders, Rivals } from '../game/botbrief';
 import { BOT_GEAR, hullLooks } from '../game/hangar';
-import type { Destroyed } from '../game/ports';
+import type { Cabin, Destroyed } from '../game/ports';
+import { CAMPAIGN, RASK } from '../music/lines';
+import { HABIT_NEAR, takeChip, takeTag, type Campaign, type Mission } from './campaign';
+import { CHIPS, isHuntPlace, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from './finds';
+import { chipId, type Find, type Hunt } from './hunt';
+import { coinText } from './texts';
 import { RacingLine } from '../game/racingline';
 import type { SchoolContext } from '../game/school';
 import { lookingAt } from '../game/spawn';
@@ -99,6 +104,29 @@ export class DrillActors {
     this.ally = null;
     this.jumpers = null;
     this.racers = null;
+  }
+
+  /** The Host's habits are counted (see campaign/campaign, Habits): in a mission's fight (`mission`) against raiders who fire in earnest, until Blackout is done. */
+  learning(campaign: Campaign, mission: boolean): boolean {
+    return mission && !!this.jumpers && !this.jumpers.blanks && !campaign.done.includes('blackout');
+  }
+
+  /** A beam of the Host's in a fight: a shot, and a hit if it ended on a raider. Kept with the campaign's next change. */
+  countShot(campaign: Campaign, mission: boolean, struck: Ship | null) {
+    if (!this.learning(campaign, mission)) return;
+    const habits = campaign.habits;
+    habits.shots++;
+    if (struck && this.jumpers!.bots.some((bot) => bot.ship === struck)) habits.hits++;
+  }
+
+  /** The seconds of fight while a raider is alive, and those of them with the nearest within HABIT_NEAR. Kept with the campaign's next change. */
+  watchHabits(campaign: Campaign, mission: boolean, me: Ship | null, dt: number) {
+    if (!me?.alive || !this.learning(campaign, mission)) return;
+    let nearest = Infinity;
+    for (const bot of this.jumpers!.bots) if (bot.ship.alive) nearest = Math.min(nearest, bot.ship.flight.position.distanceTo(me.flight.position));
+    if (nearest === Infinity) return;
+    campaign.habits.fight += dt;
+    if (nearest < HABIT_NEAR) campaign.habits.near += dt;
   }
 
   /** A ship of the drill's shot down stays down: the drone, the sparring bot, the wingman, a raider, a race rival. */
@@ -330,6 +358,94 @@ export class DrillActors {
       ship.flight.position.copy(at);
       ship.flight.velocity.copy(velocity);
     });
+  }
+}
+
+/** The round as the campaign's finds read it: the job in hand (null: none), whether the clone stands in a scene in person, the place, its field, the clock and the campaign, changed and kept through `keepCampaign`. */
+export interface FindWorld {
+  readonly mission: Mission | null;
+  readonly inPerson: boolean;
+  readonly venue: { readonly id: string };
+  readonly field: AsteroidField;
+  readonly time: number;
+  readonly campaign: Campaign;
+  keepCampaign(change: (campaign: Campaign) => void): void;
+}
+
+/** What only the game shows of a find: its words up on screen as a recording (see music/transmission, showRecorded), and a chip's track to play from now. */
+export interface FindCues {
+  recorded(speaker: string, words: string, seconds: number): void;
+  playChip(title: string): void;
+}
+
+/**
+ * The black boxes and data chips of the place a job of the campaign is flown at (see
+ * campaign/hunt), in the cockpit only: Nicole names the nearest within its ping once a visit, and
+ * the hull takes what it flies within reach of. A black box's last words go up on screen, its
+ * place's last one brings the families' reward over Rask's comm; a chip's track plays next.
+ */
+export class Finds {
+  /** The finds Nicole has named on this visit, and the place of the visit. */
+  private readonly pinged = new Set<string>();
+  private pingedAt: HuntPlace | null = null;
+
+  constructor(
+    private readonly world: FindWorld,
+    private readonly hunt: Pick<Hunt, 'update'>,
+    private readonly cabin: Cabin,
+    private readonly cues: FindCues,
+  ) {}
+
+  /** The visit over (a job left for the menu): the next one names its finds again. */
+  leave() {
+    this.pingedAt = null;
+  }
+
+  /** One step of the own clone `me` at the place: the nearest find named, the one within reach taken. */
+  seek(me: Ship) {
+    const world = this.world;
+    const place = world.mission && !world.inPerson && isHuntPlace(world.venue.id) ? world.venue.id : null;
+    // each find named once a visit: a scene in person on the way (no place) keeps what was named
+    if (place && place !== this.pingedAt) {
+      this.pinged.clear();
+      this.pingedAt = place;
+    }
+    const found = (id: string) => world.campaign.tags.includes(id) || world.campaign.chips.some((chip) => chipId(chip) === id);
+    const { near, take } = this.hunt.update(place, world.field, found, me.alive ? me.flight.position : null, world.time);
+    if (near && !this.pinged.has(near.id) && this.cabin.say(near.kind === 'tag' ? CAMPAIGN.blackBoxPing : CAMPAIGN.chipPing, 'chatter')) this.pinged.add(near.id);
+    if (take && place) this.take(take, place);
+  }
+
+  /** A find taken: kept with the campaign, and what it holds shown, played or paid. */
+  private take(find: Find, place: HuntPlace) {
+    const world = this.world;
+    this.pinged.add(find.id);
+    this.cabin.beep(1320, 0.12, 0.15);
+    if (find.kind === 'chip') {
+      world.keepCampaign((campaign) => takeChip(campaign, place));
+      this.cabin.say(CAMPAIGN.chipTaken, 'urgent');
+      this.cues.recorded('Radio 2584', t('Found on a data chip: {title}', { title: CHIPS[place] }), 8);
+      this.cues.playChip(CHIPS[place]);
+      return;
+    }
+    let paid: ReturnType<typeof takeTag> = null;
+    world.keepCampaign((campaign) => (paid = takeTag(campaign, find.id)));
+    const { tag } = tagOf(find.id)!;
+    this.cabin.say(CAMPAIGN.blackBoxTaken, 'urgent');
+    this.cues.recorded(`${tag.name} · ${t(tag.role)}`, t(tag.words), 10);
+    const reward = paid as ReturnType<typeof takeTag>;
+    if (!reward?.complete) {
+      this.cabin.flash(world.time, t('Black box {n} of {total} here', { n: this.tagsAt(place), total: TAGS_PER_PLACE }), 3);
+      return;
+    }
+    // the families' reward, over Rask's comm once Nicole has said her line
+    this.cabin.say(RASK.families, 'lesson');
+    this.cabin.flash(world.time, world.campaign.held ? t('The families pay {kept} ☉.', { kept: coinText(reward.kept) }) : t('The families pay {kept} ☉ for you, {cut} ☉ for the yard.', { kept: coinText(reward.kept), cut: coinText(reward.cut) }), 5);
+  }
+
+  /** How many of a place's black boxes the campaign has found. */
+  tagsAt(place: HuntPlace): number {
+    return Array.from({ length: TAGS_PER_PLACE }, (_, index) => tagId(place, index)).filter((id) => this.world.campaign.tags.includes(id)).length;
   }
 }
 
