@@ -28,7 +28,7 @@ const SIGHT_RANGE = 70000;
  * CAMERA_FOV high and at 16:9 about 102° wide, from where the camera hangs behind and above the
  * ship (CHASE_DISTANCE, CHASE_HEIGHT; a ship beside the hull at a shove's reach still shows),
  * widened by VIEW_MARGIN (rad, 15°) on every side: the picture widens by up to 17° with speed
- * and a full burn (see Game.updateCamera), and the eye catches what moves just past the screen's
+ * and a full burn (see CameraRig.updateCamera), and the eye catches what moves just past the screen's
  * edge. Within it the bot sees ship by ship, past rock or not; outside it only what its last
  * glance at the radar and the arrows at the screen's edge showed (see GLANCE_SLOW).
  */

@@ -209,7 +209,7 @@ export class Sound {
   }
 
   /**
-   * The hull low over a world's ground (see Game.feltNear): `rush` 0..1, the hover field's
+   * The hull low over a world's ground (see CameraRig.feltNear): `rush` 0..1, the hover field's
    * buffeting rung through the plates (and in air the squeeze of a close pass), `pitch` 0..1 the
    * speed (a deep drone slow, a hiss at the speed limit); `grind` 0..1 the hull gliding on the
    * ground, its plates scraping over it, louder the faster.

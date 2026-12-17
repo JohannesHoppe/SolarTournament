@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { cos, exp, pow, sin } from '../detmath';
-import { applyAxisAngle, randomDirection, setFromAxisAngle, slerp } from '../detthree';
+import { exp, pow } from '../detmath';
+import { randomDirection } from '../detthree';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { Bloom } from '../view/bloom';
@@ -78,7 +78,7 @@ import { defaultRivals, soloFrom } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
-import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, PREVIEW_FROM, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
+import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
 import { JET_WELDS } from '../world/derelict';
 import { animateHull, setHullFrost } from '../world/worldship';
@@ -116,8 +116,8 @@ import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
 import { aimGate, BotBrief, missedGate, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
-import { CROWD_COUNT, CROWD_INTRO, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
-import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
+import { CROWD_COUNT, CROWD_INTRO, FALSE_START_STALL, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
+import { LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
 import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
 import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
@@ -136,7 +136,8 @@ import { Streaks } from './streaks';
 import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld } from './kills';
 import { devlog } from '../devlog';
 import { recorder, shipState, type InputFrame } from '../recorder';
-import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
+import { CAMERA_FOV } from '../view/chase';
+import { CameraRig, type CameraWorld } from '../view/camera';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
 import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
@@ -244,48 +245,6 @@ const AIM_DEPTH = 40000;
  * and moons are drawn on the sky within it (see world/jupiter).
  */
 const CAMERA_FAR = 700000;
-/** A full burn widens the view by this much (degrees) and shakes the chase camera by this share of the ship radius: the drive is felt. */
-const DRIVE_FOV_KICK = 7;
-const DRIVE_SHAKE = 0.012;
-/**
- * Cinema mode (see setCinema): the chase camera hangs CINEMA_DISTANCE ship radii farther
- * back, follows and turns at CINEMA_SOFTNESS of its usual speed, and drifts around the ship by a
- * ship radius sideways and a quarter up and down, slowly (CINEMA_DRIFT, rad/s).
- */
-const CINEMA_DISTANCE = 1.4;
-const CINEMA_SOFTNESS = 0.3;
-const CINEMA_DRIFT = 0.25;
-/** A landed hit jolts the camera by this share of the ship radius (a kill by twice that), fading at KICK_FADE (1/s). */
-const KICK_SHAKE = 0.06;
-const KICK_FADE = 9;
-/** The camera hangs back by this share of the ship radius at a full burn, and the view widens by SPEED_FOV degrees at the speed limit: speed is felt. */
-const DRIVE_LAG = 0.6;
-const SPEED_FOV = 10;
-/**
- * Speed felt low over things (see feltNear): the nearness is full within NEAR_FULL of a world's
- * ground (units, 5 m: the ride height) and gone beyond NEAR_REACH (units, 100 m), and full within
- * CLOSE_CALL_REACH ship radii of anything of the field; it eases in and out at NEAR_EASE (1/s).
- * Near, the view widens by NEAR_FOV more degrees at the speed limit and the motion streaks thicken
- * (see view/streaks). Riding the hover field the camera trembles in its buffeting by HOVER_SHAKE
- * of the ship radius at the speed limit, by SCRAPE_SHAKE more while the hull glides on the ground.
- */
-const NEAR_FULL = 100;
-const NEAR_REACH = 2000;
-const NEAR_EASE = 4;
-const NEAR_FOV = 6;
-const HOVER_SHAKE = 0.012;
-const SCRAPE_SHAKE = 0.03;
-/**
- * Low over a world's ground (as near as the nearness above: full within 5 m, gone by 100 m) the
- * chase camera looks GROUND_TILT down past the nose (rad, 5°), so the ground and the horizon fill
- * the picture instead of the sky over the nose, and leans with a banked ground by GROUND_LEAN of
- * the ground's tilt across the ship, at most LEAN_MOST (rad, 10°); both ease in and out at
- * GROUND_LOOK_EASE (1/s). In free space the camera looks along the nose.
- */
-const GROUND_TILT = 0.087;
-const GROUND_LEAN = 0.35;
-const LEAN_MOST = 0.17;
-const GROUND_LOOK_EASE = 2;
 /**
  * The hover field lifts the ground's dust under a hull riding it faster than GLIDE_SPARKS: up to
  * LIFT_DUST puffs a second from LIFT_FULL on (units/s, 50 m/s) at the ride height, fewer higher up,
@@ -297,9 +256,6 @@ const LIFT_FULL = 1000;
 const LIFT_RISE = 200;
 const LIFT_SEEN = 80000;
 const LIFT_COLOR = new THREE.Color(0.32, 0.3, 0.27);
-/** A gate's coil boost (see race.ts) widens the view by BOOST_FOV degrees for a moment, fading at BOOST_FADE (1/s) (the clone feels the coil's throw as a jolt, see Ship.felt). */
-const BOOST_FOV = 9;
-const BOOST_FADE = 2.5;
 /** Hosts who ask for less motion get no camera shake. */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const BEST_SCORE_KEY = 'solartournament.best';
@@ -383,25 +339,11 @@ const up = new THREE.Vector3();
 /** A planet's up at the watched ship, for the attitude in its air. */
 const skyUp = new THREE.Vector3();
 const muzzle = new THREE.Vector3();
-const cameraGoal = new THREE.Vector3();
-const introTarget = new THREE.Vector3();
-const introFrom = new THREE.Vector3();
-const introUp = new THREE.Vector3();
-const look = new THREE.Matrix4();
-const aim = new THREE.Quaternion();
 const gravity = new THREE.Vector3();
 const normal = new THREE.Vector3();
-/** The ground's normal under a ship for the looks and sound of flying low (see feltNear, liftDust), and a dust puff's spread and motion. */
+/** The ground's normal under a ship for the dust it lifts (see liftDust), and a dust puff's spread and motion. */
 const feltNormal = new THREE.Vector3();
 const dustSpread = new THREE.Vector3();
-/** The chase camera's turn from the nose over a world's ground (see GROUND_TILT), and what it is built of. */
-const groundLook = new THREE.Quaternion();
-const groundLean = new THREE.Quaternion();
-const shipTurn = new THREE.Quaternion();
-const cameraAim = new THREE.Quaternion();
-const leanNormal = new THREE.Vector3();
-const ACROSS = new THREE.Vector3(1, 0, 0);
-const ALONG = new THREE.Vector3(0, 0, 1);
 const dustVelocity = new THREE.Vector3();
 const relative = new THREE.Vector3();
 const aimPoint = new THREE.Vector3();
@@ -428,11 +370,6 @@ const DRILL_HIT_SECONDS = 0.06;
 /** A nozzle puffing less than this share of its full push shows nothing (see showJets). */
 const JET_SHOWN = 0.05;
 
-/** The solo plate's camera drifts around the chosen arena's landmark this fast (rad/s, a turn in about three and a half minutes). */
-const PREVIEW_DRIFT = 0.03;
-/** It shows the landmark this share of the screen's width left of the middle, beside the plate. */
-const PREVIEW_SHIFT = 0.3;
-const UP = new THREE.Vector3(0, 1, 0);
 
 
 /** A solar flare's plasma center, the point of its front nearest the camera and an ember's drift. */
@@ -585,8 +522,6 @@ export class Game implements OnlineGame {
   private readonly turns = new Turns();
   private me: Ship | null = null;
   private cockpit = false;
-  /** Cinema mode is on (see setCinema). */
-  private cinema = false;
   /**
    * What the Host owns (see game/hangar) and the courses of the flight school it completed (see
    * readEarned), the ship it flies, the ship on show above the logo, and whether the hangar's
@@ -672,8 +607,6 @@ export class Game implements OnlineGame {
   private friendWarnedAt = -Infinity;
   /** Strength of the camera jolt after the own laser hit something, 0..2. */
   private kick = 0;
-  /** Strength of the widened view after a coil boost, 0..1. */
-  private boostKick = 0;
   /** The number of a race's countdown last shown (0 once the race runs; see game/opening). */
   get countdown() {
     return this.opening.countdown;
@@ -684,15 +617,6 @@ export class Game implements OnlineGame {
   private readonly flare = new FlareView();
   /** When each ship lost its last clone (game time, s): who held out longer places higher. */
   private readonly outAt = new Map<Ship, number>();
-  /** The velocity of the ship the camera rides with, for the dust's streaks; null without one. */
-  private riding: THREE.Vector3 | null = null;
-  /** Whether the menu went to the arena the solo plate showed (see updateMenuCamera): the menu goes back to its own once the plate shows none. */
-  private previewing = false;
-  /** How near the camera's pilot flies to something, 0..1, eased (see feltNear). */
-  private near = 0;
-  /** How far the chase camera looks down past the nose and leans with the ground (rad, eased; see GROUND_TILT). */
-  private groundTilt = 0;
-  private groundLean = 0;
   /**
    * The own clone's alarms, raised anew every frame (see game/alarms.ts); any part of the game
    * raises its own danger here, and the HUD and the headset show the worst.
@@ -2052,8 +1976,8 @@ export class Game implements OnlineGame {
     if (state !== this.state) this.screenSince = performance.now();
     this.redraw = true;
     this.state = state;
-    // the solo plate's view beside it (see updateMenuCamera) ends with the menu
-    if (state !== 'menu') this.endPreview();
+    // the solo plate's view beside it (see CameraRig.updateMenuCamera) ends with the menu
+    if (state !== 'menu') this.rig.endPreview();
     $('menu').hidden = state !== 'menu';
     $('crest').hidden = state !== 'menu';
     $('pause').hidden = state !== 'paused';
@@ -2574,7 +2498,7 @@ export class Game implements OnlineGame {
   private startRound(mode: 'solo' | 'school' | 'online') {
     if (this.input.touchActive) this.enterFullscreen();
     // every round starts with its HUD: cinema mode is the round's, never carried into the next
-    if (this.cinema) this.setCinema(false);
+    if (this.rig.cinema) this.setCinema(false);
     this.showLinkLost(false);
     $('no-clone').hidden = true;
     this.noClone = false;
@@ -3283,7 +3207,7 @@ export class Game implements OnlineGame {
       this.effects.inAir = !!this.field.air;
       this.effects.update(dt);
     }
-    if (this.state === 'menu' || this.state === 'results') this.updateMenuCamera();
+    if (this.state === 'menu' || this.state === 'results') this.rig.updateMenuCamera();
     this.airWeather(dt);
     // the ship on show, while the menu or the hangar shows it
     if (this.state === 'menu' && !this.choosingSolo && !this.choosingSchool && !this.browsing && !this.bench.has('showcase')) this.showcase?.render(wallClock());
@@ -3371,7 +3295,7 @@ export class Game implements OnlineGame {
 
   /** Draws the scene as the camera sees it: the sky around it, the arena's edge, its landmarks, a black hole's lens. */
   private paint() {
-    this.space.follow(this.camera, this.state === 'menu' ? null : this.riding);
+    this.space.follow(this.camera, this.state === 'menu' ? null : this.rig.riding);
     // over a world's ground, kilometers past the shadow map's reach, the map follows the eye
     this.space.shadowAround(this.field.grounded ? this.camera.position : null);
     this.arena.mesh.visible = !this.venue.open;
@@ -3380,7 +3304,7 @@ export class Game implements OnlineGame {
     this.landmarks.update(this.field.clock, this.state !== 'menu' && this.me?.alive ? this.me.flight.position : null);
     if (this.venue.id === 'derelict') this.moveBreak();
     this.mining.update(this.field, this.field.clock);
-    this.landmarks.follow(this.camera, this.state === 'menu' ? null : this.riding);
+    this.landmarks.follow(this.camera, this.state === 'menu' ? null : this.rig.riding);
     if (this.venue.id === 'derelict') animateHull(this.field.clock);
     const well = this.field.well;
     // the scene is drawn into the composer's read buffer, which the lens reads right after
@@ -3694,7 +3618,7 @@ export class Game implements OnlineGame {
     const air = airAround(this.field.air, subject.flight.position);
     if (!this.bench.has('attitude')) this.hud.updateAttitude(this.camera, subject.alive, this.input.touchActive, air ? upIn(air, subject.flight.position, skyUp) : null);
     // the motion streaks, fewer on a cheaper picture (see view/streaks)
-    if (!this.bench.has('streaks')) this.hud.updateStreaks(now, this.camera, subject.flight.velocity, subject.alive, Math.round(STREAKS * Math.max(STREAKS_LEAST, this.graphics.look.particles)), this.near);
+    if (!this.bench.has('streaks')) this.hud.updateStreaks(now, this.camera, subject.flight.velocity, subject.alive, Math.round(STREAKS * Math.max(STREAKS_LEAST, this.graphics.look.particles)), this.rig.near);
     this.hud.setAutopilot(this.autopilot);
     this.hud.setOverdrive(Math.max(0, me.overdriveReadyAt - now));
     // a race's boost heats the drive: its gauge, orange where one more shove would burn it out
@@ -3852,7 +3776,7 @@ export class Game implements OnlineGame {
 
   /**
    * The intro of a round (see game/opening): the camera flies in over the arena (see
-   * introCamera), the field is presented on a card, the stadium murmurs and the announcer opens
+   * CameraRig.introCamera), the field is presented on a card, the stadium murmurs and the announcer opens
    * the broadcast. Enter (A, a tap on the card) skips it (see RoundOpening.skipIntro).
    */
   private startIntro() {
@@ -3882,7 +3806,7 @@ export class Game implements OnlineGame {
       if (this.school) return;
       this.crowd.erupt();
       this.kick = Math.max(this.kick, START_KICK);
-      this.boostKick = 1;
+      this.rig.boostKick = 1;
       this.glitch.trigger(0.25, 0.25);
       return;
     }
@@ -3904,7 +3828,7 @@ export class Game implements OnlineGame {
   private perfectStart(ship: Ship) {
     ship.flight.velocity.addScaledVector(ship.flight.forward(forward), BOOST_PUSH);
     if (ship !== this.me) return;
-    this.boostKick = 1;
+    this.rig.boostKick = 1;
     this.sound.play('boost', { volume: 1.1, rate: 0.8 });
     this.hud.flashMessage(this.time, t('Perfect start'), 1.5);
     this.speaker.say(COMPUTER.perfectStart, 'urgent');
@@ -4924,6 +4848,16 @@ export class Game implements OnlineGame {
 
   /** The ships this browser runs against the field, the hulls, the rings, wreckage and each other (see game/contacts). */
   private readonly shipContacts =new ShipContacts(this.roundWorld(), this.sparks, this.cabin);
+  /** The camera: the chase camera, the cockpit's view, the intro's flight, the menu's drift (see view/camera); its tremble's directions by Math.random, looks only. */
+  private readonly rig = new CameraRig(this.camera, this.roundWorld(), {
+    subject: () => this.subject(),
+    ground: (rush, speed, grind) => this.sound.setGround(rush, speed, grind),
+    viewport: (fov) => this.effects.setViewport(window.innerHeight * this.renderer.getPixelRatio(), fov),
+    aspect: () => window.innerWidth / window.innerHeight,
+    canvas: () => this.renderer.domElement,
+    enterArena: (arena) => this.enterArena(arena),
+    cinema: (on) => void document.body.classList.toggle('cinema', on),
+  }, Math.random);
 
   /** Where a beam is looked for (see game/laser, traceBeam). */
   private readonly beamWorld: BeamWorld = this.roundWorld();
@@ -4995,7 +4929,7 @@ export class Game implements OnlineGame {
   private readonly race = new RacePlay(this.roundWorld(), this.clock, this.sparks, this.cabin, {
     fanfare: () => fanfare(this.cabin),
     boostKick: () => {
-      this.boostKick = 1;
+      this.rig.boostKick = 1;
     },
     split: (now, text, ahead, seconds) => this.hud.split(now, text, ahead, seconds),
     popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
@@ -5056,7 +4990,7 @@ export class Game implements OnlineGame {
       this.cometView.update(shower, clock, this.camera.position);
       this.hang(this.cometView.root, this.cometView.root.visible);
     },
-    feel: (point) => this.cometView.feel(point, this.riding),
+    feel: (point) => this.cometView.feel(point, this.rig.riding),
     drum: (strength) => this.sound.drum(strength),
     patter: (strength) => this.sound.patter(strength),
     grit: (strength) => this.sound.grit(strength),
@@ -5192,9 +5126,36 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld {
     const game = this;
     return {
+      get cockpit() {
+        return game.cockpit;
+      },
+      get introFlying() {
+        return game.opening.introOpen && !game.opening.introSkipped;
+      },
+      get wideShot() {
+        return game.watching() && game.director.wideShot;
+      },
+      get lastGlide() {
+        return game.shipContacts.lastGlide;
+      },
+      get choosingSolo() {
+        return game.choosingSolo;
+      },
+      get soloArena() {
+        return game.solo.arena;
+      },
+      get reducedMotion() {
+        return reducedMotion.matches;
+      },
+      get kick() {
+        return game.kick;
+      },
+      set kick(kick) {
+        game.kick = kick;
+      },
       get autopilot() {
         return game.autopilot;
       },
@@ -5408,7 +5369,7 @@ export class Game implements OnlineGame {
     }
     const aim = this.me?.alive ? aimPoint : this.camera.getWorldDirection(scratch).multiplyScalar(AIM_DEPTH).add(this.camera.position);
     // cinema mode shows nothing but the picture, the grid neither
-    plane.update(shown && !this.cinema, subject.flight.position, this.camera, aim, window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
+    plane.update(shown && !this.rig.cinema, subject.flight.position, this.camera, aim, window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
     if (!hud) return;
     this.hud.setAltitude(subject, airAround(this.field.air, subject.flight.position));
     this.showWorld(subject);
@@ -5492,114 +5453,14 @@ export class Game implements OnlineGame {
     this.hud.setCrosshair(this.camera, aimPoint.copy(flight.position).addScaledVector(direction, depth));
   }
 
+  /** The camera this frame (see view/camera); called through the object, so a browser test can hold it still. */
   private updateCamera(dt: number) {
-    // the chase camera follows the own ship, or the pilot a watching Host follows
-    const me = this.subject();
-    const flight = me.flight;
-    if (this.opening.introOpen && !this.opening.introSkipped && me === this.me && me.alive) {
-      this.introCamera(me);
-    } else if (this.cockpit) {
-      this.camera.position.copy(flight.position).addScaledVector(flight.forward(scratch), me.radius * 0.3);
-      this.camera.quaternion.copy(flight.orientation);
-    } else if (this.watching() && this.director.wideShot && me !== this.me) {
-      // the director's wide shot: off to the side and behind, the pilot in the frame
-      flight.toWorld(cameraGoal.set(me.radius * 6, me.radius * 2.5, me.radius * 5), cameraGoal);
-      this.camera.position.lerp(cameraGoal, 1 - exp(-CAMERA_FOLLOW * 0.4 * dt));
-      look.lookAt(this.camera.position, flight.position, flight.up(scratch));
-      slerp(this.camera.quaternion, aim.setFromRotationMatrix(look), 1 - exp(-CAMERA_TURN * 0.5 * dt));
-    } else {
-      // a burn presses the ship ahead of the camera, which hangs back a little; in cinema mode
-      // it hangs farther back, follows softer and drifts slowly around the ship
-      const lag = me.alive ? flight.throttle * DRIVE_LAG : 0;
-      const film = this.cinema ? 1 : 0;
-      const drift = this.time * CINEMA_DRIFT;
-      flight.toWorld(cameraGoal.set(film * me.radius * sin(drift), me.radius * (CHASE_HEIGHT + film * (0.35 + 0.25 * cos(drift * 0.7))), me.radius * (CHASE_DISTANCE + film * CINEMA_DISTANCE + lag)), cameraGoal);
-      const soft = this.cinema ? CINEMA_SOFTNESS : 1;
-      this.camera.position.lerp(cameraGoal, 1 - exp(-CAMERA_FOLLOW * soft * dt));
-      // along the nose, over a world's ground a little down past it and leaning with the ground (see GROUND_TILT)
-      setFromAxisAngle(groundLook, ACROSS, -this.groundTilt).multiply(setFromAxisAngle(groundLean, ALONG, this.groundLean));
-      slerp(this.camera.quaternion, cameraAim.copy(flight.orientation).multiply(groundLook), 1 - exp(-CAMERA_TURN * soft * dt));
-    }
-    this.riding = me.alive ? flight.velocity : null;
-    // the drive kicks: the view widens while it burns and with speed, and the chase camera trembles
-    const burn = me.alive ? flight.throttle : 0;
-    const fast = me.alive ? Math.min(1, flight.velocity.length() / MAX_SPEED) : 0;
-    const buffet = this.feltNear(me, dt) * fast;
-    const fov = this.camera.fov + (CAMERA_FOV + DRIVE_FOV_KICK * burn + (SPEED_FOV + NEAR_FOV * this.near) * fast + BOOST_FOV * this.boostKick - this.camera.fov) * (1 - exp(-6 * dt));
-    this.boostKick *= exp(-BOOST_FADE * dt);
-    if (Math.abs(fov - this.camera.fov) > 0.01) this.setFov(fov);
-    if (!this.cockpit && !reducedMotion.matches) {
-      if (burn > 0.05) this.camera.position.add(randomDirection(scratch).multiplyScalar(me.radius * DRIVE_SHAKE * burn));
-      // the hover field's buffeting over the ground, harder while the hull glides on it
-      if (buffet > 0.01) this.camera.position.add(randomDirection(scratch).multiplyScalar(me.radius * buffet));
-      // a jolt for every hit the own laser lands, bigger for a kill; it fades in a fraction of a second
-      if (this.kick > 0.01) this.camera.position.add(randomDirection(scratch).multiplyScalar(me.radius * KICK_SHAKE * this.kick));
-    }
-    this.kick *= exp(-KICK_FADE * dt);
-    // the HUD projects with this frame's camera, not the one of the last rendered frame
-    this.camera.updateMatrixWorld();
+    this.rig.updateCamera(dt);
   }
 
-  /**
-   * Cinema mode, for our own recordings and trailers, never a Host's option: switched from the
-   * console in development (`game.setCinema(true)`). The whole HUD, the grid, the radio's title and
-   * the subtitles step aside (body.cinema), and the chase camera hangs farther back, follows
-   * softer and drifts a little (see updateCamera); every round starts without it.
-   */
+  /** Cinema mode for our own recordings and trailers (see CameraRig.setCinema). */
   setCinema(on: boolean) {
-    this.cinema = on;
-    document.body.classList.toggle('cinema', on);
-  }
-
-
-  /**
-   * The intro's flight (see startIntro): it opens on the arena's landmark as the menu shows it,
-   * drifting around it, and sweeps down onto the own ship, ending exactly where the chase camera
-   * sits, so the round takes over without a cut.
-   */
-  private introCamera(me: Ship) {
-    const progress = THREE.MathUtils.clamp(this.roundSeconds() / INTRO_SECONDS, 0, 1);
-    const at = introTarget.fromArray(this.venue.preview?.at ?? [0, 0, 0]);
-    const from = applyAxisAngle(introFrom.fromArray(this.venue.preview?.from ?? PREVIEW_FROM).sub(at), UP, (progress - 0.5) * INTRO_SWING).add(at);
-    const flight = me.flight;
-    flight.toWorld(cameraGoal.set(0, me.radius * 0.75, me.radius * 2.6), cameraGoal);
-    // the first part on the landmark, then the sweep, slow at both ends
-    const sweep = THREE.MathUtils.smootherstep(progress, INTRO_HOLD, 1);
-    this.camera.position.copy(from).lerp(cameraGoal, sweep);
-    const target = at.lerp(scratch.copy(cameraGoal).addScaledVector(flight.forward(forward), me.radius * 10), sweep);
-    look.lookAt(this.camera.position, target, flight.up(introUp).multiplyScalar(sweep).addScaledVector(UP, 1 - sweep));
-    this.camera.quaternion.setFromRotationMatrix(look);
-  }
-
-  /**
-   * How near the camera's pilot `me` flies to something, eased into `near` over `dt` (see
-   * NEAR_FULL): a world's ground under it, or anything of the field within CLOSE_CALL_REACH ship
-   * radii. The own hull hears it (see Sound.setGround): the hover field's rush while it rides the
-   * field, in air the squeeze of a close pass by anything, the grind while the hull glides on the
-   * ground; in vacuum a rock passed close is not heard. Returns the camera's tremble in the hover
-   * field's buffeting as a share of the ship radius at the speed limit (see HOVER_SHAKE).
-   */
-  private feltNear(me: Ship, dt: number): number {
-    const flight = me.flight;
-    const height = me.alive && this.field.fall > 0 ? this.field.groundBelow(flight.position, feltNormal) : null;
-    const gap = height === null ? Infinity : height - me.radius;
-    const ground = 1 - THREE.MathUtils.smoothstep(gap, NEAR_FULL, NEAR_REACH);
-    // the chase camera looks down past the nose over the ground, and leans as the ground banks across the ship
-    const across = height === null ? 0 : leanNormal.copy(feltNormal).applyQuaternion(shipTurn.copy(flight.orientation).invert()).x;
-    const ease = 1 - exp(-GROUND_LOOK_EASE * dt);
-    this.groundTilt += (ground * GROUND_TILT - this.groundTilt) * ease;
-    this.groundLean += (ground * THREE.MathUtils.clamp(-across * GROUND_LEAN, -LEAN_MOST, LEAN_MOST) - this.groundLean) * ease;
-    const close = me.alive && !!this.field.overlap(flight.position, me.radius * CLOSE_CALL_REACH);
-    this.near += ((close ? 1 : ground) - this.near) * (1 - exp(-NEAR_EASE * dt));
-    // the hover field carries within its reach (see world/hover)
-    const riding = 1 - THREE.MathUtils.smoothstep(gap, HOVER_HEIGHT * (HOVER_REACH - 1), HOVER_HEIGHT * HOVER_REACH);
-    const gliding = me.alive && this.time - this.shipContacts.lastGlide < 0.1 ? 1 : 0;
-    const fast = Math.min(1, flight.velocity.length() / MAX_SPEED);
-    if (me === this.me && this.state === 'playing') {
-      const squeeze = close && this.field.air && altitudeIn(this.field.air, flight.position) < 0 ? 1 : 0;
-      this.sound.setGround(Math.max(riding, squeeze) * fast, fast, gliding * Math.min(1, fast * 2));
-    } else this.sound.setGround(0, 0, 0);
-    return HOVER_SHAKE * riding + SCRAPE_SHAKE * gliding;
+    this.rig.setCinema(on);
   }
 
   /**
@@ -5627,54 +5488,5 @@ export class Game implements OnlineGame {
         this.effects.soot(scratch, dustVelocity, 2 + Math.random(), ship.radius * 0.5, ship.radius * 3, LIFT_COLOR);
       }
     }
-  }
-
-  /** A new field of view: the particles keep their size in the world with it. */
-  private setFov(fov: number) {
-    this.camera.fov = fov;
-    this.camera.updateProjectionMatrix();
-    this.effects.setViewport(window.innerHeight * this.renderer.getPixelRatio(), fov);
-  }
-
-  /**
-   * Ends the solo plate's view beside it (see updateMenuCamera): the camera shows the whole
-   * picture again, in the picture's own shape (cutting a view from a wider one sets the
-   * camera's aspect to the wider one's, and clearing the cut leaves it there).
-   */
-  private endPreview() {
-    if (!this.camera.view?.enabled) return;
-    this.camera.aspect = window.innerWidth / window.innerHeight;
-    this.camera.clearViewOffset();
-  }
-
-  private updateMenuCamera() {
-    this.riding = null;
-    if (this.camera.fov !== CAMERA_FOV) this.setFov(CAMERA_FOV);
-    // the solo plate shows the arena chosen on it: the menu goes there, and the camera drifts
-    // slowly around its landmark (see ArenaProfile.preview), the rocks turning as in a round
-    const chosen = this.choosingSolo && this.state === 'menu' && this.solo.arena ? arenaById(this.solo.arena) : undefined;
-    if (chosen) {
-      if (chosen !== this.venue) this.enterArena(chosen);
-      this.previewing = true;
-      const at = scratch.fromArray(chosen.preview?.at ?? [0, 0, 0]);
-      this.camera.position.fromArray(chosen.preview?.from ?? PREVIEW_FROM).sub(at);
-      applyAxisAngle(this.camera.position, UP, this.time * PREVIEW_DRIFT).add(at);
-      this.camera.lookAt(at);
-      // the landmark beside the plate, not behind it: the picture is cut from a wider one
-      const { width, height } = this.renderer.domElement;
-      const shift = width * PREVIEW_SHIFT;
-      this.camera.setViewOffset(width + 2 * shift, height, 2 * shift, 0, width, height);
-      return;
-    }
-    // the plate closed, or shows "By chance": the menu leaves the arena it showed (a planet's haze,
-    // its sky and its color with it) for its own
-    if (this.previewing) {
-      this.previewing = false;
-      if (this.state === 'menu' && this.venue !== DEFAULT_ARENA) this.enterArena(DEFAULT_ARENA);
-    }
-    this.endPreview();
-    const t = this.time * 0.08;
-    this.camera.position.set(0, 0, 0);
-    this.camera.lookAt(cos(t), sin(t * 0.7) * 0.2, sin(t));
   }
 }

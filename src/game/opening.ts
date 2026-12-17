@@ -30,13 +30,13 @@ export const CROWD_MURMUR = 0.25;
 /** The countdown's state before its numbers: the intro is running (see RoundOpening.step). */
 export const INTRO_COUNT = START_SECONDS + 1;
 /**
- * The intro's camera (see Game.introCamera) holds on the arena's landmark for this share of the
+ * The intro's camera (see CameraRig.introCamera) holds on the arena's landmark for this share of the
  * intro, drifting by INTRO_SWING (rad) around it over the whole intro, and then sweeps onto the
  * own ship.
  */
 export const INTRO_HOLD = 0.3;
 export const INTRO_SWING = 0.5;
-/** The start word shakes the camera like a kill (see Game's KICK_SHAKE). */
+/** The start word shakes the camera like a kill (see KICK_SHAKE in view/camera). */
 export const START_KICK = 1.5;
 export const START_WINDOW = 0.3;
 export const START_LATE = 0.2;

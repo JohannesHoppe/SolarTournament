@@ -81,9 +81,9 @@ const wreckBody = { position: new THREE.Vector3(), velocity: new THREE.Vector3()
  * each other. What the pilot sees and feels of it goes out through the ports (see game/ports).
  */
 export class ShipContacts {
-  /** When the own ship last touched rock, junk, the ground, a hull or a ring (game time, s; see Game.feltNear). */
+  /** When the own ship last touched rock, junk, the ground, a hull or a ring (game time, s; see CameraRig.feltNear). */
   lastScrape = -Infinity;
-  /** When the own hull last glided on a world's ground (see glideOver, Game.feltNear). */
+  /** When the own hull last glided on a world's ground (see glideOver, CameraRig.feltNear). */
   lastGlide = -Infinity;
 
   /** The piece of junk each ship is punching through now (see meetJunk): its plug is torn out once as the hull enters, not again every frame inside. */

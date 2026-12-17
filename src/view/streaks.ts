@@ -19,7 +19,7 @@ import { hypot } from '../detmath';
 /** The dashes on screen at once, on the full picture, away from anything. */
 export const STREAKS = 20;
 /**
- * Low over a world's ground or close past anything (`near` 1, see Game.feltNear), the world
+ * Low over a world's ground or close past anything (`near` 1, see CameraRig.feltNear), the world
  * streams past near the window: up to NEAR_MORE times as many dashes, flowing up to NEAR_FLOW
  * times as fast.
  */
