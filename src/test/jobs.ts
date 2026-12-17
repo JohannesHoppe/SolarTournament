@@ -3,13 +3,13 @@ import type { Assets } from '../assets';
 import { IDLE, type Controls, type Device } from '../input/input';
 import { Bot, evenSkills, pressOn, Turns, skillsFrom, type Skill, type Skills } from '../ship/bots';
 import { BotBrief, type BriefParts, type BriefWorld, type Raiders, type Rivals } from '../game/botbrief';
-import { flyByNose, MAIN_THRUST, MAX_SPEED, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
+import { MAIN_THRUST, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Decoys } from '../game/decoys';
 import { BURNING_AWAY, ESCAPE_EVERY, escapeLoad, wellEscape, WELL_WARNING, type WellEscape } from '../game/alarms';
-import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, Brake, gateAssist, keepUpright } from '../ship/computer';
+import { Helm, type HelmCues, type HelmWorld } from '../game/helm';
 import { cos, sin } from '../detmath';
 import { angleTo } from '../detthree';
-import { LASER_RANGE, Ship } from '../ship/ship';
+import { Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
 import { NO_CABIN, NO_SPARKS } from '../game/ports';
 import { laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type BeamWorld } from '../game/laser';
@@ -20,9 +20,9 @@ import { Charges } from '../game/charges';
 import { Charging, novaNear, reactorBlast } from '../game/arsenal';
 import { coilPush } from '../game/race';
 import { RacingLine } from '../game/racingline';
-import { FLING_STEER, HookPlay, type HookWorld } from '../game/hooks';
+import { HookPlay, type HookWorld } from '../game/hooks';
 import { readOrbit, orbitable, type OrbitState } from '../game/orbit';
-import { DRILL_TORPEDOES, Torpedoes } from '../game/torpedoes';
+import { DRILL_TORPEDOES, Torpedoes, type Torpedo } from '../game/torpedoes';
 import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
 import { BOT_GEAR, hullLooks } from '../game/hangar';
 import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
@@ -35,7 +35,6 @@ import type { SceneName } from '../campaign/scenes';
 import type { ItemKind } from '../game/items';
 import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
 import { raySphere, type AsteroidField } from '../world/asteroids';
-import { reachIn, SIGHT_DEPTH } from '../world/air';
 import { MASS } from '../world/bodies';
 import type { Claim } from '../world/mining';
 import { DETAIL } from '../world/rocks';
@@ -108,13 +107,13 @@ export function nodeAssets(): Assets {
 /** What a simulated Host does with its hands this step: the stick, drive and thrusters, and the keys a drill may ask for. */
 export interface Hands {
   controls: Controls;
-  /** The brake held (the flight computer flips and burns to rest). */
+  /** The brake's key held: pressed, the flight computer's brake flips and burns to rest, then turns back (see Helm.brakeManeuver). */
   brake: boolean;
   /** The hook's key pressed this step (a toggle: fire, or let go). */
   hook: boolean;
   /** The self-destruct's key held. */
   selfDestruct: boolean;
-  /** The overdrive's key pressed this step (see Game.overdrive). */
+  /** The overdrive's key pressed this step (see Helm.overdrive). */
   overdrive?: boolean;
   /** The decoy's key pressed this step (see Weapons.dropDecoy). */
   decoy?: boolean;
@@ -212,7 +211,9 @@ export class JobWorld implements SchoolContext {
   private sparring: { bot: Bot; armed: boolean } | null = null;
   private wingmanBot: Bot | null = null;
   private readonly flockShips: Ship[] = [];
-  private readonly brake = { held: false };
+  /** The own ship's flight computer, the game's (see game/helm), and the brake's key as the Host's hands hold it this step. */
+  private readonly helm: Helm;
+  private brakeKey = false;
   private noClone = false;
   /** How often the own clone was printed inside a piece of the field. */
   buried = 0;
@@ -227,7 +228,12 @@ export class JobWorld implements SchoolContext {
   hookedRock: SchoolContext['hookedRock'] = null;
   impactAhead = false;
   orbit: OrbitState | null = null;
-  autopilot = false;
+  get autopilot() {
+    return this.helm.autopilot;
+  }
+  set autopilot(on: boolean) {
+    this.helm.autopilot = on;
+  }
   keepDrift = false;
   towDrone = false;
   cockpit = false;
@@ -262,6 +268,7 @@ export class JobWorld implements SchoolContext {
     this.weapons = new Weapons(this.weaponWorld(), NO_SPARKS, NO_CABIN, NO_CUES);
     this.charging = this.newCharging();
     this.hooks = new HookPlay(this.hookWorld(), NO_SPARKS, NO_CABIN, { brace() {} });
+    this.helm = new Helm(this.helmWorld(), this.hooks, NO_SPARKS, NO_CABIN, this.helmCues());
     this.brief = new BotBrief(this.briefWorld(), {
       arsenal: { novaNear: (ship, range) => novaNear(this.ships, ship, range) },
       fleetPlay: NO_FLEET,
@@ -270,8 +277,7 @@ export class JobWorld implements SchoolContext {
       flagPlay: NO_FLAGS,
       weapons: this.weapons,
       hooks: this.hooks,
-      thrusterKick: (ship, direction) => ship.kickJets(scratch.set(direction.x, direction.y, 0)),
-      shove: (ship) => this.shove(ship),
+      helm: this.helm,
     });
     this.school = new FlightSchool(null, start, mission);
     // nothing is shown, so no dice are thrown for the looks: Math.random is the pilots' hands', seeded per job
@@ -290,10 +296,11 @@ export class JobWorld implements SchoolContext {
     this.ease = Math.max(0, this.ease - JOB_STEP / EASE_FADE);
     const hands: Hands = this.me.alive && !this.scene ? this.host(this) : { controls: IDLE, brake: false, hook: false, selfDestruct: false, torpedo: false };
     this.selfDestructing = hands.selfDestruct;
-    this.braking = hands.brake && this.me.alive;
     const mine = this.flightComputer(hands);
+    // braking as the game's drills read it: the brake's switch on and braking (see Helm.brakeManeuver)
+    this.braking = this.helm.brakePhase === 'brake';
     if (hands.torpedo && this.me.alive) this.weapons.fireTorpedo(this.me);
-    if (hands.overdrive && this.me.alive && this.me.perks.overdrive && now >= this.me.overdriveReadyAt) this.shove(this.me);
+    if (hands.overdrive) this.helm.overdrive();
     if (hands.decoy) this.weapons.dropDecoy(this.me);
     this.charging.update(this.me, this.now, JOB_STEP, !!hands.charge && this.me.alive);
     if (this.jumpers) pressOn(this.jumpers.bots, this.me);
@@ -317,7 +324,7 @@ export class JobWorld implements SchoolContext {
       ship.dodgeStep(JOB_STEP);
       outside(this.field, ship, JOB_STEP, gravity, this.under);
       ship.sunlight = this.venue.sunlight;
-      // an overdrive's shove under way reaches the hull over its seconds (see Game.shove)
+      // an overdrive's shove under way reaches the hull over its seconds (see Helm.shove)
       if (ship.overdriveLeft > 0) ship.overdriveLeft = overdriveStep(ship.flight.velocity, ship.overdrivePending, ship.overdriveLeft, JOB_STEP);
       if (ship.update(JOB_STEP, now, controls, gravity)) this.fireLaser(ship);
       this.environment.friction(ship, JOB_STEP, now);
@@ -338,69 +345,19 @@ export class JobWorld implements SchoolContext {
   }
   private readonly contacts = new FieldContacts();
 
-  /** The flight computer of the own ship, as the game's: the brake while held, else the stick as the Host gives it (the simulated Host flies in free drift, see Host). */
+  /** The flight computer of the own ship, the game's (see game/helm): the Host's stick through its hands under g, its brake key as the game's switch (the simulated Host flies in free drift, see Host). */
   private flightComputer(hands: Hands): Controls {
     // the autopilot's key, pressed where the Host wants it otherwise
     if (hands.autopilot !== undefined && hands.autopilot !== this.autopilot) this.setAutopilot(hands.autopilot);
-    if (!this.brake.held && hands.brake) this.brakeComputer.release();
-    this.brake.held = hands.brake;
-    const flight = this.me.flight;
+    this.brakeKey = hands.brake;
     // a clone's hands under extreme g: the stick late and unsteady (see ship/strainhand, Game.updateRound)
-    hands = { ...hands, controls: this.strainHand.step(hands.controls, this.me.alive ? this.me.extreme : 0, JOB_STEP, Math.random, this.strained) };
-    if (hands.brake) return this.brakeComputer.fly(flight, hands.controls, this.me.drive * this.me.perks.drive, this.computed);
-    // flung off the hook, the flight computer turns the nose onto the new course unless the Host steers, and the autopilot leaves the swing alone (see Game's flight computer)
-    const flung = this.now < this.hooks.flungUntil && this.me.alive;
-    // with the autopilot the ship flies where its nose points, unless the drill's drift is the point or the hook holds (see Game.trimDrift)
-    const out = !this.autopilot || flung || this.keepDrift || this.hooks.tethers.has(this.me) ? Object.assign(this.computed, hands.controls) : flyByNose(flight, hands.controls, gravity, this.computed, outside(this.field, this.me, JOB_STEP, gravity, this.under));
-    if (flung && Math.abs(hands.controls.yaw) + Math.abs(hands.controls.pitch) < FLING_STEER && flight.velocity.lengthSq() > 1) flight.steer(flight.velocity, 3, out);
-    // the gate assist off the rings' housings and into the next ring or pipe (see Game.gateAssist)
-    return this.assistAim(gateAssist(flight, this.school.rings, this.school.nextOpening, this.me.radius, keepUpright(flight, out)));
+    return this.helm.fly(this.strainHand.step(hands.controls, this.me.alive ? this.me.extreme : 0, JOB_STEP, Math.random, this.strained));
   }
 
-  /** The game's aim assist for the Host (see Game.assistAim, aimTarget): a ship of another side in sight close to the nose pulls it on. */
-  private assistAim(out: Controls): Controls {
-    const best = this.aimTarget();
-    return best ? assistAim(this.me.flight, scratch.subVectors(best.flight.position, this.me.flight.position), out) : out;
+  /** What the aim assist holds (see Helm.aimTarget): a ship of another side or a rival's torpedo in sight closest to the nose within its cone and reach. */
+  aimTarget(): Ship | Torpedo | null {
+    return this.helm.aimTarget();
   }
-
-  /** What the aim assist holds (see Game.aimTarget): the ship of another side in sight closest to the nose within its cone and reach. */
-  aimTarget(): Ship | null {
-    const flight = this.me.flight;
-    let best: Ship | null = null;
-    let angle = AIM_ASSIST_ANGLE;
-    for (const ship of this.ships) {
-      if (ship === this.me || !ship.alive || ship.allyOf(this.me)) continue;
-      const line = scratch.subVectors(ship.flight.position, flight.position);
-      const off = flight.noseAngleTo(line);
-      if (off < angle && line.length() <= AIM_ASSIST_RANGE && this.field.lineOfSight(flight.position, ship.flight.position)) {
-        best = ship;
-        angle = off;
-      }
-    }
-    return best;
-  }
-
-  /**
-   * What the overdrive flies at (see Game.crosshairMark): what the aim assist holds, else the first
-   * of rock, a drill's hull or a ring's housing on the nose's line within the laser's reach, else
-   * the point AIM_ASSIST_RANGE ahead at rest.
-   */
-  crosshairMark(): { position: THREE.Vector3; velocity: THREE.Vector3 } {
-    const mark = this.markAhead;
-    const target = this.aimTarget();
-    if (target) {
-      mark.position.copy(target.flight.position);
-      mark.velocity.copy(target.flight.velocity);
-      return mark;
-    }
-    const origin = this.me.nose(scratch);
-    const direction = this.me.flight.forward(scratch2);
-    const reach = this.field.air ? reachIn(this.field.air, origin, direction, SIGHT_DEPTH, LASER_RANGE) : LASER_RANGE;
-    return markOnLine(this.field, origin, direction, reach, this.markStops, mark);
-  }
-  /** A drill's hull or a ring's housing stops the overdrive's line too, standing still. */
-  private readonly markStops: readonly LineStop[] = [standingStop((origin, direction, reach) => this.solidAlong(origin, direction, reach))];
-  private readonly markAhead = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
 
   /** How far along a beam (within `max`) a drill's hull or a ring's housing stops it, or null (see RoundSolids.ray, ringsRay). */
   private solidAlong(origin: THREE.Vector3, direction: THREE.Vector3, max: number): number | null {
@@ -412,13 +369,58 @@ export class JobWorld implements SchoolContext {
     return best;
   }
 
-  /** A ship's overdrive (see Game.shove, the flight school's: no race's boost): its shove onto the crosshair's line, the drive cold after it. */
-  private shove(ship: Ship) {
-    ship.overdriveReadyAt = this.now + OVERDRIVE_RECHARGE;
-    overdriveShove(ship.flight, ship === this.me ? this.crosshairMark() : null, ship.overdrivePending);
-    ship.overdriveLeft = OVERDRIVE_SECONDS;
-    ship.overdriveCap = Infinity;
-    ship.overheatDrive(this.now + OVERDRIVE_DRIVE_COOLDOWN);
+  /**
+   * The round as the game's flight computer reads it (see game/helm): the job's ship, field,
+   * torpedoes and clock, the drill's rings, hulls and the opening flown for next; no course, no
+   * wreckage, no battleship.
+   */
+  private helmWorld(): HelmWorld {
+    const job = this;
+    return {
+      get me() {
+        return job.me;
+      },
+      get ships() {
+        return job.ships;
+      },
+      get field() {
+        return job.field;
+      },
+      get torpedoes() {
+        return job.torpedoList;
+      },
+      get time() {
+        return job.now;
+      },
+      roundMode: 'deathmatch',
+      course: null,
+      rings: [],
+      get school() {
+        return job.school;
+      },
+      wrecks: NO_BEAM_WRECKS,
+      fleet: null,
+      solids: { ray: (origin, direction, max) => job.solidAlong(origin, direction, max) },
+      destroyed: (victim, killer, cause, what) => job.destroyed(victim, killer, cause ?? null, what),
+    };
+  }
+
+  /** The Host's keys as the flight computer reads them: the brake's key as the hands hold it, no flip; a drill's drift; nothing shown. */
+  private helmCues(): HelmCues {
+    const job = this;
+    return {
+      playing: true,
+      get brakeKey() {
+        return job.brakeKey;
+      },
+      flipKey: false,
+      get keepDrift() {
+        return job.keepDrift;
+      },
+      flashCourse() {},
+      trail() {},
+      aimed() {},
+    };
   }
 
   private readonly decoyList = new Decoys(new THREE.Texture());
@@ -493,11 +495,8 @@ export class JobWorld implements SchoolContext {
     const burning = me.flight.throttle > 0.5 && angleTo(nose, scratch2.subVectors(me.flight.position, well.position)) < BURNING_AWAY;
     this.escape = wellEscape(well, me.flight.position, me.flight.velocity, nose, drive, me.driveColdFor(this.now), burning, me.perks.overdrive && this.now >= me.overdriveReadyAt);
   }
-  /** The brake as the game's flight computer flies it while the Host holds it: a flip and a burn against the flight to rest. */
-  private readonly brakeComputer = new Brake();
   private readonly strainHand = new StrainHand();
   private readonly strained: Controls = { ...IDLE };
-  private readonly computed: Controls = { ...IDLE };
 
   /** The drill for this step, as the game's teach(): the context filled in, the arena changed where the drill flies elsewhere. */
   private teach() {

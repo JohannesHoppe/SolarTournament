@@ -16,6 +16,7 @@ import type { Flags } from './flags';
 import { FLAG_RAID_SPEED, type FlagPlay } from './flagplay';
 import type { Fleet } from './fleet';
 import type { FleetPlay } from './fleetplay';
+import type { Helm } from './helm';
 import type { HookPlay } from './hooks';
 import { NOVA_RADIUS, type Probes } from './items';
 import { approachGate, GATE_RADIUS, type Course, type RoundMode } from './race';
@@ -175,10 +176,8 @@ export interface BriefParts {
   readonly flagPlay: Pick<FlagPlay, 'role'>;
   readonly weapons: Pick<Weapons, 'botTorpedo' | 'botDecoy'>;
   readonly hooks: Pick<HookPlay, 'botHook'>;
-  /** A ship kicks its thrusters, sideways or up or down in its own frame (see Helm.thrusterKick in game/helm). */
-  thrusterKick(ship: Ship, direction: { x: number; y: number }): void;
-  /** A ship's overdrive fires along its nose (see Helm.shove in game/helm). */
-  shove(ship: Ship, mark: null): void;
+  /** A ship kicks its thrusters, sideways or up or down in its own frame, and its overdrive fires along its nose (see game/helm). */
+  readonly helm: Pick<Helm, 'thrusterKick' | 'shove'>;
 }
 
 /**
@@ -296,7 +295,7 @@ export class BotBrief {
     if (!clamped) this.parts.hooks.botHook(bot, dt, now);
     if (!clamped && world.course && !world.school && world.roundMode === 'race') this.boost(bot, world.course, now);
     if (!clamped && ship.decoys > 0) this.parts.weapons.botDecoy(ship, dt);
-    if (bot.shove && !clamped) this.parts.thrusterKick(ship, bot.shove);
+    if (bot.shove && !clamped) this.parts.helm.thrusterKick(ship, bot.shove);
   }
 
   /**
@@ -324,7 +323,7 @@ export class BotBrief {
       straight = bendRadius(line.clear(at - BEND_SPAN, field, boostHere), line.clear(at, field, boostAhead), line.clear(at + BEND_SPAN, field, boostBeyond)) >= BOOST_BEND;
     }
     if (!straight) return;
-    this.parts.shove(ship, null);
+    this.parts.helm.shove(ship, null);
     bot.boostUntil = now + BOOST_KEEP;
   }
 

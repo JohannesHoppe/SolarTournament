@@ -85,8 +85,10 @@ function briefing(over: Partial<{ -readonly [K in keyof BriefWorld]: BriefWorld[
     flagPlay: { role: (subject: Bot) => void calls.push(['role', subject.ship.id]) },
     weapons: { botTorpedo: (subject: Bot) => (calls.push(['torpedo', subject.ship.id]), true), botDecoy: (subject: Ship) => void calls.push(['decoy', subject.id]) },
     hooks: { botHook: (subject: Bot) => void calls.push(['hook', subject.ship.id]) },
-    thrusterKick: (subject: Ship, direction: { x: number; y: number }) => void calls.push(['kick', subject.id, direction.x, direction.y]),
-    shove: (subject: Ship) => void calls.push(['shove', subject.id]),
+    helm: {
+      thrusterKick: (subject: Ship, direction: { x: number; y: number }) => void calls.push(['kick', subject.id, direction.x, direction.y]),
+      shove: (subject: Ship) => void calls.push(['shove', subject.id]),
+    },
   } satisfies BriefParts;
   const dice = { next: 0.99 };
   const brief = new BotBrief(world, parts, () => dice.next);

@@ -5903,6 +5903,9 @@ export class Game implements OnlineGame {
     glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
   });
 
+  /** The own ship's flight computer, and every ship's shove and thruster kick (see game/helm). */
+  private readonly helm = new Helm(this.roundWorld(), this.hooks, this.sparks, this.cabin, this.helmCues());
+
   /** What each bot this browser runs is told, thinks and does besides flying (see game/botbrief). */
   private readonly botBrief = new BotBrief(this.roundWorld(), {
     arsenal: this.arsenal,
@@ -5912,12 +5915,8 @@ export class Game implements OnlineGame {
     flagPlay: this.flagPlay,
     weapons: this.weapons,
     hooks: this.hooks,
-    thrusterKick: (ship, direction) => this.helm.thrusterKick(ship, direction),
-    shove: (ship, mark) => this.helm.shove(ship, mark),
+    helm: this.helm,
   });
-
-  /** The own ship's flight computer, and every ship's shove and thruster kick (see game/helm). */
-  private readonly helm = new Helm(this.roundWorld(), this.hooks, this.sparks, this.cabin, this.helmCues());
 
   /** What the flight computer reads of the Host's hands and the round, and what only the game shows of it (see game/helm). */
   private helmCues(): HelmCues {
