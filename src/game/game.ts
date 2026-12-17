@@ -23,17 +23,17 @@ import type { Tether } from './hook';
 import { HookPlay, type HookWorld } from './hooks';
 import { Hud, METERS_PER_UNIT, meters, type TorpedoMark } from '../view/hud';
 import { STREAKS } from '../view/streaks';
-import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/radio';
-import { DJ_IDLE, DJ_TITLE_MAX, djSong, djStep, djTitle, djTune, type DjState } from '../music/dj';
+import { bindVolume, Radio, type MusicCue } from '../music/radio';
+import { DJ_IDLE, DJ_TITLE_MAX, djSong, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
-import { KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES } from '../music/lines';
+import { KESH, COMPUTER, ANNOUNCER_CAPTURE, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_START, ANNOUNCER_SURVIVOR, type Cast, CAST_COLORS, CAST_NAMES } from '../music/lines';
 import { Hologram } from '../view/hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from '../view/products';
-import { SCENE_MUSIC, type SceneName, stageOf } from '../campaign/scenes';
+import { type SceneName, stageOf } from '../campaign/scenes';
 import type { Stage } from '../view/stage';
 import { Speaker } from '../sound/speaker';
-import { hash, ROUND_SECONDS, textSeed, titleFor, type Song } from '../music/songs';
+import { ROUND_SECONDS, textSeed, type Song } from '../music/songs';
 import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, isEnter, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
@@ -45,7 +45,7 @@ import type { Cabin, Sparks } from './ports';
 const GLIDE_SHOWN = 0.2;
 /** Rivals' torpedoes are marked on screen within this range (units, 3 km: as far as a torpedo locks), in sight. */
 const TORPEDO_MARK_RANGE = LOCK_DISTANCE;
-import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, buySalvage, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, PRINT_PRICE, placeBet, buyRumor, sideJobAt, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars } from '../campaign/campaign';
+import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, buySalvage, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, PRINT_PRICE, placeBet, buyRumor, sideJobAt, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, rankOf, ratingsOf, sideTrips, spareSkills, bars } from '../campaign/campaign';
 import { SCAR_KINDS, scarTier } from '../campaign/scars';
 import { salvageById, type Salvage } from '../campaign/salvage';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
@@ -56,6 +56,7 @@ import { Hunt } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
 import { detectable, G, LASER_RANGE, MAX_HEAT, Ship, type ShipState } from '../ship/ship';
 import { Director, type DirectorWorld } from './director';
+import { Broadcast, type BroadcastWorld } from './broadcast';
 import { StrainHand } from '../ship/strainhand';
 import { gripAt, HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -115,7 +116,7 @@ import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
 import { aimGate, BotBrief, missedGate, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
-import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
+import { CROWD_COUNT, CROWD_INTRO, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
 import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
 import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
 import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
@@ -130,7 +131,7 @@ import { markedName, markLead, swatch } from '../view/marks';
 import { Coach } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
 import { Alarms } from './alarms';
-import { MOMENTS, Moments, type Moment } from './moments';
+import { Moments, type Moment } from './moments';
 import { Streaks } from './streaks';
 import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld } from './kills';
 import { devlog } from '../devlog';
@@ -149,8 +150,6 @@ const STANDINGS_REFRESH = 0.25;
 /** The standings' ping turns orange from this delay, and red from twice that (ms): only once it starts to matter. */
 const PING_WARN_MS = 150;
 const PING_CRITICAL_MS = 2 * PING_WARN_MS;
-/** A smaller moment's cheer lasts this long (s), then the stadium settles back to its murmur (see CROWD_MURMUR). */
-const CHEER_SECONDS = 1.5;
 /** The modes as the list of tournaments names them. */
 const MODE_NAMES: Record<RoomMode, string> = {
   deathmatch: msg('Deathmatch'),
@@ -192,12 +191,6 @@ const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? 
 /** A charge set: a lamp of the Rockborn's orange (units, 1.5 m across), plain light. */
 const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
 const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
-/** The announcer comments on a death at most this often (s). */
-const ANNOUNCER_COOLDOWN = 7;
-/** Nicole names the own passes and the lead at most this often (s of game time). */
-const PLACE_CALL_COOLDOWN = 4;
-/** Song of the menu, a new one each time the page opens (this browser's own, never shared). The flight school plays no music, so Nicole is heard clearly. */
-const LOUNGE_SEED = 1 + Math.floor(Math.random() * 2147483000);
 /** The idle link to the clone hangar glitches now and then, every 5 to 14 s. */
 const IDLE_GLITCH_MIN = 5;
 const IDLE_GLITCH_RANGE = 9;
@@ -559,10 +552,12 @@ export class Game implements OnlineGame {
   /** This browser's Host was last told it is the game master. */
   private toldGameMaster = false;
   /** What the game master as the round's DJ put on air (see music/dj): online the lead browser's, followed by the others from its round state. */
-  private dj: DjState = { ...DJ_IDLE };
+  private get dj(): DjState {
+    return this.broadcast.dj;
+  }
   /** The DJ's plate is open over the pause menu. */
   private choosingSong = false;
-  /** The radio shows the game master's buttons (see djReady). */
+  /** The radio shows the game master's buttons (see Broadcast.djReady). */
   private djDeck = false;
   /** What the running round is, its course when it is a race, its bases and cores in Capture the Flag. */
   private roundMode: RoundMode = 'deathmatch';
@@ -625,8 +620,6 @@ export class Game implements OnlineGame {
   private gulletLeft = false;
   /** The black boxes and data chips of the place flown at in the campaign (see campaign/hunt), and those Nicole has named on this visit to it. */
   private readonly hunt = new Hunt();
-  /** A data chip's track the campaign plays from `since` (wall clock, s) in place of the mood's (see musicCue); null for none. */
-  private chipTrack: { title: string; since: number } | null = null;
 
   /** The browser keeps values no Host can own: the screen says what it thinks of that, and nothing is kept over them. */
   private tampered = false;
@@ -687,16 +680,6 @@ export class Game implements OnlineGame {
   }
   /** The clamps of a round's opening hold every ship (see game/opening). */
   private clamped = false;
-  /** The announcer has opened the broadcast of this round (the intro does; else a cue does, see startRound). */
-  private broadcastOpened = false;
-  /** What the race calls have said (see callRace): the leader, the last lap and the winner, the own place, when Nicole may name a pass again. */
-  private leader: Ship | null = null;
-  private lastLapCalled = false;
-  private winCalled = false;
-  private place = -1;
-  private nextPlaceCall = 0;
-  /** The radio is opened up for the own last lap. */
-  private pushed = false;
   /** The solar flare's plasma as the screen shows it. */
   private readonly flare = new FlareView();
   /** When each ship lost its last clone (game time, s): who held out longer places higher. */
@@ -804,13 +787,9 @@ export class Game implements OnlineGame {
   private stage: Stage | null = null;
   /** The scene in person the clone stands in, if any (its music, see SCENE_MUSIC). */
   private stageName: SceneName | null = null;
-  /** The campaign's music as it stands: its track and since when (wall clock, s) it plays. */
-  private mood = { key: '', since: 0 };
   /** The flight school's line to its marker (see lineTo). */
   private schoolLine: { line: RacingLine; next: number; to: THREE.Vector3 } | null = null;
   private novaFlashTimer = 0;
-  /** Things to say and show a little after a round started (see cue). */
-  private readonly cues: { at: number; run: () => void }[] = [];
   /** Speed of game time; 0 freezes the simulation while rendering continues. */
   timeScale = 1;
   /** The picture has to be drawn again even in a still pause (see frame). */
@@ -863,6 +842,8 @@ export class Game implements OnlineGame {
   private readonly crowd: Crowd;
   /** The flight computer's voice: reads out what the screen shows. */
   private readonly speaker: Speaker;
+  /** The round's broadcast: the announcer, the crowd, what the radio plays, the cues on the round's clock (see game/broadcast). */
+  private readonly broadcast: Broadcast;
   /** Nicole's briefings and tips in real rounds. */
   private readonly coach = new Coach();
   /** Nicole's chatter at the moments that come again and again: varied, seldom praise, often silent (see sound/chatter). */
@@ -909,14 +890,8 @@ export class Game implements OnlineGame {
   private toldToReturn = false;
   /** Song of the running solo round. */
   private soloSeed = 1;
-  /** Clock of the lounge song in the menu (s). */
-  private readonly loungeEpoch = wallClock();
   private nextIdleGlitch = 0;
   private radioTitleTimer = 0;
-  /** Real time before which the announcer stays quiet (s). */
-  private nextAnnouncement = 0;
-  /** The name the announcer's current line is about, for the subtitle. */
-  private announcedName: string | null = null;
 
   constructor(
     container: HTMLElement,
@@ -951,6 +926,16 @@ export class Game implements OnlineGame {
     this.radio = new Radio(sound.context, sound.headset, (song) => this.announceSong(song), (spoken, delay) => this.subtitle(spoken, delay));
     this.crowd = new Crowd(sound.context, this.radio.input);
     this.speaker = new Speaker(sound.context, sound.headset);
+    this.broadcast = new Broadcast(
+      this.roundWorld(),
+      { clock: this.clock, tournament: this.tournament, radio: this.radio, crowd: this.crowd, coach: this.coach, run: this.run },
+      this.cabin,
+      {
+        chatter: (moment, urgency) => this.sayChatter(moment, urgency),
+        banner: (text, rank, note) => this.hud.banner(this.time, text, rank, note),
+        renderDj: () => this.renderDj(),
+      },
+    );
     this.speaker.prepare();
 
     this.scene.background = this.background;
@@ -1913,118 +1898,12 @@ export class Game implements OnlineGame {
 
   /** Whatever the radio says also runs across the screen, in neon, while it is spoken. */
   private subtitle(spoken: Spoken, delay: number) {
-    showTransmission(spoken, delay, this.radio.song?.title ?? null, this.announcedName);
+    showTransmission(spoken, delay, this.radio.song?.title ?? null, this.broadcast.announcedName);
   }
 
-  /**
-   * The announcer revels in every death: a line about the victim, the president's joy or
-   * the dead "alien". Not every death, and never two comments on top of each other.
-   */
-  private commentOnDeath(victim: Ship, killer: Ship | null, cause: DeathCause) {
-    // the flight school is on no broadcast; a death the announcer has no line for goes uncommented
-    if (this.school || (!killer && cause !== 'rock' && cause !== 'comet' && cause !== 'ministry')) return;
-    if (wallClock() < this.nextAnnouncement) return;
-    const roll = hash(textSeed(victim.id), victim.deaths, 7);
-    // a kill of the own side he never lets pass: he scolds the killer
-    if (killer && killer !== victim && killer.allyOf(victim)) {
-      this.announce(ANNOUNCER_TEAM_KILL[(roll >>> 4) % ANNOUNCER_TEAM_KILL.length], killer);
-      return;
-    }
-    if (roll % 10 >= 7) return;
-    const lines = cause === 'comet' ? ANNOUNCER_COMET_KILL : cause === 'ministry' ? ANNOUNCER_MINISTRY : victim.type === 'alien' && roll % 2 === 0 ? ANNOUNCER_ALIEN : killer ? ANNOUNCER_KILL : ANNOUNCER_ROCK;
-    this.announce(lines[(roll >>> 4) % lines.length], victim);
-  }
-
-  /**
-   * The announcer says a line about a pilot, unless it spoke a moment ago; `always` lines (the
-   * last lap, the winner) are said anyway. Bots have rendered names; the clone of a human Host
-   * is spoken as "pilot" and shown in the subtitle.
-   */
-  private announce(line: string, about: Ship, always = false) {
-    const now = wallClock();
-    if (!always && now < this.nextAnnouncement) return;
-    this.nextAnnouncement = now + ANNOUNCER_COOLDOWN;
-    const spoken = about.name.toLowerCase();
-    this.announcedName = about.name;
-    this.radio.announce(line, ANNOUNCER_NAMES.includes(spoken) ? spoken : null);
-  }
-
-  /**
-   * What a race is worth saying while it runs: the announcer calls a new leader and the
-   * leader's last lap, Nicole tells the own pilot its passes and the lead, and the own last
-   * lap opens up the radio.
-   */
-  private callRace(me: Ship) {
-    const standings = this.standings();
-    const leader = standings[0] ?? null;
-    if (leader && leader !== this.leader && leader.gates > 0 && leader.finish < 0) {
-      if (this.leader) this.announce(pick(ANNOUNCER_LEAD), leader);
-      this.leader = leader;
-    }
-    // a track over a world is one run: no last lap to call
-    if (leader && !this.lastLapCalled && leader.finish < 0 && this.course && !this.course.track && lapOf(leader.gates) === LAPS) {
-      this.lastLapCalled = true;
-      this.announce(pick(ANNOUNCER_LAST_LAP), leader, true);
-    }
-    if (leader && !this.winCalled && leader.finish >= 0) {
-      this.winCalled = true;
-      this.announce(pick(ANNOUNCER_WIN), leader, true);
-    }
-    const racing = me.alive && me.finish < 0 && me.gates > 0 && !this.spectating;
-    const place = standings.indexOf(me);
-    const now = this.time;
-    if (racing && this.place >= 0 && place !== this.place && now >= this.nextPlaceCall) {
-      const moment: ChatterMoment = place === 0 ? 'lead' : this.place === 0 ? 'lostLead' : place < this.place ? 'passed' : 'passedBy';
-      this.sayChatter(moment, 'chatter');
-      this.nextPlaceCall = now + PLACE_CALL_COOLDOWN;
-      if (place < this.place) this.moment(place === 0 ? 'lead' : 'pass');
-    }
-    this.place = racing ? place : -1;
-  }
-
-  /** The own last lap of a race opens up the radio (see Radio.push); anything else leaves it as it is. */
-  private pushRadio(on: boolean) {
-    if (on === this.pushed) return;
-    this.pushed = on;
-    this.radio.push(on);
-  }
-
-  /**
-   * What the radio plays now. A tournament round has its own song on the round clock: online,
-   * the room and round number pick it, so every pilot hears the same song at the same beat; the
-   * game master as DJ steps it through the programme or tunes it to a title (see music/dj).
-   * The menu plays a calm song on a local clock; the flight school plays nothing (null), so
-   * Nicole has the cockpit to herself; the campaign plays its music by situation (campaignMood),
-   * each track from its start when the situation turns.
-   */
+  /** What the radio plays now (see Broadcast.musicCue). */
   private musicCue(): MusicCue | null {
-    if (this.school) {
-      const mood = this.campaignMood();
-      if (!mood || !this.mission) return null;
-      // a data chip's track, once found, from its start to its end, unless a scene has music of its own
-      const chip = this.chipTrack;
-      if (chip && !this.stageName && wallClock() - chip.since < ROUND_SECONDS) return { title: chip.title, energy: 'round', elapsed: wallClock() - chip.since, roundLength: ROUND_SECONDS, voiceless: true };
-      const title = this.stageName ? `${this.mission.name} · ${this.stageName}` : this.mission.name;
-      const key = `${title}:${mood}`;
-      if (key !== this.mood.key) this.mood = { key, since: wallClock() };
-      const sound = PLACE_MUSIC[this.venue.id];
-      return moodCue(mood, title, wallClock() - this.mood.since, ROUND_SECONDS, sound && (mood === 'fight' ? sound.fight : sound.calm));
-    }
-    const inRound = this.state === 'playing' || this.state === 'results' || (this.state === 'paused' && !!this.online);
-    if (inRound && Number.isFinite(this.roundEndsAtWall)) {
-      // the programme's song of the round, or what the game master as DJ put on air, from when it began
-      const { seed, round } = this.radioProgramme();
-      return { title: djSong(this.dj, seed, round, !!this.online), energy: 'round', elapsed: Math.max(0, this.clock.elapsed() - this.dj.from), roundLength: ROUND_SECONDS };
-    }
-    return { title: titleFor(LOUNGE_SEED), energy: 'lounge', elapsed: wallClock() - this.loungeEpoch, roundLength: ROUND_SECONDS };
-  }
-
-  /** The campaign's music now: a scene's, else the drill's, else its mission's (calm without); none in the flight school. */
-  private campaignMood(): Mood | null {
-    if (!this.mission || !this.school) return null;
-    if (this.stageName) return SCENE_MUSIC[this.stageName];
-    const drill = this.school.music;
-    return drill === undefined ? (this.mission.music ?? 'calm') : drill;
+    return this.broadcast.musicCue();
   }
 
   /** A blow to the clone shakes the link to it: the picture breaks up, the radio drops out. */
@@ -2072,7 +1951,7 @@ export class Game implements OnlineGame {
       // the gamepad's d-pad flies the ship (hook, decoy, self-destruct) and works the radio only off the flight
       if (this.input.device === 'gamepad' && this.state === 'playing') return;
       if (action === 'radio') this.toggleRadio();
-      else this.djKey(action === 'songNext' ? 1 : -1);
+      else this.broadcast.djKey(action === 'songNext' ? 1 : -1);
       return;
     }
     // F1 lays the controls over any screen, the running game included
@@ -2201,7 +2080,7 @@ export class Game implements OnlineGame {
     if (state === 'menu' || state === 'results') {
       this.datamosh.stop();
       this.guide.hide();
-      this.pushRadio(false);
+      this.broadcast.pushRadio(false);
     }
   }
 
@@ -2280,12 +2159,10 @@ export class Game implements OnlineGame {
     const kept = this.course ? parseLaps(storageGet(LAPS_KEY)) : null;
     if (kept) storageSet(LAPS_KEY, JSON.stringify(kept));
     this.laps = kept && this.course ? new LapTimer(kept[arena.id] ?? null, this.course.count, this.course.track) : null;
-    this.leader = null;
-    this.lastLapCalled = this.winCalled = false;
+    this.broadcast.newRace();
     this.lastStanding.reset();
     this.outAt.clear();
     this.flare.hide();
-    this.place = -1;
     if (state) this.field.restore(state, arena.layout, takeMotion);
     // the field's pieces bounce off the rings as they do off each other
     this.contacts.fixtures = this.rings.map((ring) => ringFixture(ring.center, ring.facing, ring.radius));
@@ -2341,8 +2218,8 @@ export class Game implements OnlineGame {
     $('new-round-start').addEventListener('click', () => this.startChosenRound());
     $('new-round-back').addEventListener('click', () => this.showNewRound(false));
     $('dj-open').addEventListener('click', () => this.showDj(true));
-    $('dj-back').addEventListener('click', () => this.djSkip(-1));
-    $('dj-next').addEventListener('click', () => this.djSkip(1));
+    $('dj-back').addEventListener('click', () => this.broadcast.djSkip(-1));
+    $('dj-next').addEventListener('click', () => this.broadcast.djSkip(1));
     $('dj-play').addEventListener('click', () => this.playDjWords());
     // Enter in the title words plays them at once, however soon after the plate opened (the game's confirm waits out a key held from before)
     $('dj-words').addEventListener('keydown', (event) => {
@@ -2351,8 +2228,8 @@ export class Game implements OnlineGame {
       this.playDjWords();
     });
     $('dj-close').addEventListener('click', () => this.showDj(false));
-    $('np-back').addEventListener('click', () => this.djSkip(-1));
-    $('np-next').addEventListener('click', () => this.djSkip(1));
+    $('np-back').addEventListener('click', () => this.broadcast.djSkip(-1));
+    $('np-next').addEventListener('click', () => this.broadcast.djSkip(1));
   }
 
   /** Marks the choices on the plate of a new round. */
@@ -2412,47 +2289,6 @@ export class Game implements OnlineGame {
     }
   }
 
-  /** When the DJ's song begins: now into the round, never before its start (a lead whose eased clock runs a little ahead would send a negative start the others refuse). */
-  private djNow() {
-    return Math.max(0, this.clock.elapsed());
-  }
-
-  /** The radio's seed and round: the room's code online, the solo seed alone; a browser that started over plays on the round it was in until it hears the round again. */
-  private radioProgramme() {
-    return {
-      seed: this.online ? textSeed(this.online.session.room) : this.soloSeed,
-      round: this.tournament.programmeRound,
-    };
-  }
-
-  /** The game master may play DJ now: in a round of its own deciding (not the flight school or the campaign), while it runs or its scoreboard shows. */
-  private get djReady() {
-    const inRound = this.state === 'playing' || this.state === 'results' || this.state === 'paused';
-    return this.tournament.gameMaster && inRound && Number.isFinite(this.roundEndsAtWall);
-  }
-
-  /** The DJ steps the programme one song forward or back; online the others follow from the lead's round state. */
-  private djSkip(by: 1 | -1) {
-    if (!this.djReady) return;
-    this.dj = djStep(this.dj, by, this.djNow());
-    this.renderDj();
-  }
-
-  /** A key or button for the DJ's songs: the game master steps the programme; online, another Host is told who picks the music. */
-  private djKey(by: 1 | -1) {
-    if (this.djReady) this.djSkip(by);
-    else if (this.online && !this.tournament.gameMaster && this.state !== 'menu') this.hud.flashMessage(this.time, t('Only the game master picks the music'), 3);
-  }
-
-  /** The DJ tunes the radio to the title its words make (see djTitle): the same words always the same song. Returns whether the words were taken. */
-  private djPlay(words: string): boolean {
-    const title = djTitle(words);
-    if (!this.djReady || title === null) return false;
-    this.dj = djTune(this.dj, title, this.djNow());
-    this.renderDj();
-    return true;
-  }
-
   /** The DJ's plate over the pause menu: what is on air, back and forward, and title words to type. */
   private showDj(open: boolean) {
     this.choosingSong = open;
@@ -2466,14 +2302,14 @@ export class Game implements OnlineGame {
 
   /** What the DJ's plate says is on air. */
   private renderDj() {
-    const { seed, round } = this.radioProgramme();
+    const { seed, round } = this.broadcast.radioProgramme();
     $('dj-on-air').textContent = djSong(this.dj, seed, round, !!this.online);
   }
 
   /** Plays the words typed on the DJ's plate, or says what the radio takes. */
   private playDjWords() {
     const words = $<HTMLInputElement>('dj-words');
-    if (this.djPlay(words.value)) {
+    if (this.broadcast.djPlay(words.value)) {
       words.value = '';
       $('dj-note').textContent = '';
     } else $('dj-note').textContent = t('Letters, digits, spaces, hyphens and apostrophes, at most {n} characters', { n: DJ_TITLE_MAX });
@@ -2677,7 +2513,7 @@ export class Game implements OnlineGame {
     // the finds of a place stay out there, and a chip's track ends with the job
     this.hunt.leave();
     this.finds.leave();
-    this.chipTrack = null;
+    this.broadcast.chipTrack = null;
     this.showCaller(null);
     this.showQuality();
     this.leaveOnline();
@@ -2701,7 +2537,7 @@ export class Game implements OnlineGame {
   private clearShips() {
     this.killcam.stop();
     this.clearShockwaves();
-    this.cues.length = 0;
+    this.broadcast.clearCues();
     this.torpedoes.clear();
     this.decoys.clear();
     this.charges.arm(0);
@@ -2792,7 +2628,7 @@ export class Game implements OnlineGame {
     this.resultsShownFor = null;
     this.soloSeed = 1 + Math.floor(Math.random() * 2147483000);
     // a round starts on the programme; online the lead browser's DJ is followed from its round state
-    this.dj = { ...DJ_IDLE };
+    this.broadcast.dj = { ...DJ_IDLE };
     // online, the lead browser's clock decides (see Tournament.lead and Tournament.sync)
     this.clock.start(mode === 'solo');
     this.cockpit = false;
@@ -2834,66 +2670,18 @@ export class Game implements OnlineGame {
         });
       if (!hint && launch) this.speaker.say(launch, 'urgent');
       // online the round's mode is known once the lead tells it (see Tournament.sync)
-      if (mode === 'solo') this.briefRound();
-      this.broadcastOpened = false;
-      this.cue(ARENA_TITLE_DELAY, () => this.announceArena());
-      this.cue(ANNOUNCER_OPEN_DELAY, () => !this.broadcastOpened && this.openBroadcast());
+      if (mode === 'solo') this.broadcast.briefRound();
+      this.broadcast.opened = false;
+      this.broadcast.cue(ARENA_TITLE_DELAY, () => this.announceArena());
+      this.broadcast.cue(ANNOUNCER_OPEN_DELAY, () => !this.broadcast.opened && this.broadcast.openBroadcast());
     }
     // cues of this round run on its own clock: a pause holds them, clearShips drops them
-    if (hint) this.cue(2.2, () => this.hud.flashMessage(this.time, t('The ship turns towards the mouse pointer'), 4));
+    if (hint) this.broadcast.cue(2.2, () => this.hud.flashMessage(this.time, t('The ship turns towards the mouse pointer'), 4));
   }
 
-  /** A round of a known mode begins: every tip may come once more, and the first round of a mode opens with its briefing, after whatever Nicole is saying. */
-  private briefRound() {
-    this.coach.newRound();
-    this.coach.give(this.roundMode, (line) => this.speaker.say(line, 'lesson'));
-  }
-
-  /**
-   * A big moment of the own pilot (see game/moments.ts): its banner above the crosshair, the
-   * crowd (on its feet for the biggest, a cheer that settles again for the rest) and, for the
-   * biggest, the announcer; a streak's `bonus` (points, see game/streaks) beneath the banner.
-   * Not in the flight school, which is on no broadcast.
-   */
+  /** A big moment of the own pilot (see Broadcast.moment). */
   private moment(moment: Moment, bonus = 0) {
-    if (!this.me) return;
-    const { banner, crowd, lines, rank } = MOMENTS[moment];
-    // in a job of the campaign a moment earns ratings from style (see campaign/campaign, styleRatings), once
-    if (this.school) {
-      const ratings = this.run.style(rank);
-      if (ratings === null) return;
-      this.hud.banner(this.time, t(banner), rank, t('+{ratings} ratings', { ratings }));
-      return;
-    }
-    this.hud.banner(this.time, t(banner), rank, bonus > 0 ? t('Streak bonus +{points}', { points: bonus }) : '');
-    if (crowd >= 1) this.crowd.erupt();
-    else {
-      this.crowd.swell(crowd, 0.2, CHEER_SECONDS);
-      this.cue(CHEER_SECONDS, () => this.crowd.swell(CROWD_MURMUR, 2));
-    }
-    if (lines) this.announce(pick(lines), this.me);
-  }
-
-  /** Runs `run` this many seconds of round time from now. */
-  private cue(seconds: number, run: () => void) {
-    this.cues.push({ at: this.time + seconds, run });
-  }
-
-  /** The cues that are due (see cue). */
-  private runCues() {
-    for (let i = this.cues.length - 1; i >= 0; i--) {
-      if (this.time < this.cues[i].at) continue;
-      const { run } = this.cues[i];
-      this.cues.splice(i, 1);
-      run();
-    }
-  }
-
-  /** The announcer opens the broadcast from the arena of the round. */
-  private openBroadcast() {
-    // a place of the campaign has no line of its own: no broadcast greets it
-    const arena = (ANNOUNCER_ARENA as Partial<Record<ArenaId, string>>)[this.venue.id];
-    this.radio.announce(pick(arena ? [arena, ...ANNOUNCER_OPEN] : [...ANNOUNCER_OPEN]), null);
+    this.broadcast.moment(moment, bonus);
   }
 
   private addShip(id: string, name: string, type: ShipType, isLocal: boolean): Ship {
@@ -3091,7 +2879,7 @@ export class Game implements OnlineGame {
     // the handbook opens at the section of what is being flown (its sections are named after the modes)
     ($('pause-handbook') as HTMLAnchorElement).hash = this.school ? 'flying' : this.roundMode;
     $('new-round-open').hidden = !this.tournament.gameMaster;
-    $('dj-open').hidden = !this.djReady;
+    $('dj-open').hidden = !this.broadcast.djReady;
     this.setScreen('paused');
     // Enter resumes, so the keyboard's focus starts there too
     $('resume').focus();
@@ -3504,7 +3292,7 @@ export class Game implements OnlineGame {
     if (cue) this.radio.setCue(cue);
     else if (this.radio.playing) this.radio.stop();
     // the game master's buttons on the radio: back and forward through the programme
-    const deck = this.djReady;
+    const deck = this.broadcast.djReady;
     if (deck !== this.djDeck) {
       this.djDeck = deck;
       $('now-playing').classList.toggle('dj', deck);
@@ -3673,7 +3461,7 @@ export class Game implements OnlineGame {
   private updateRound(dt: number) {
     const me = this.me!;
     const now = this.time;
-    this.runCues();
+    this.broadcast.runCues();
 
     // solo rounds run on real time too, like the radio, so a slow frame rate does not stretch
     // them and the finale of the music meets the end of the round
@@ -3813,8 +3601,8 @@ export class Game implements OnlineGame {
     if (this.school) this.teach(dt, myControls);
     else if (this.survival) this.lastStanding.call(me);
     const racing = !!this.course && !this.school && !this.clamped;
-    if (racing) this.callRace(subject);
-    this.pushRadio(racing && !this.spectating && me.finish < 0 && this.course!.finalStretch(me.gates));
+    if (racing) this.broadcast.callRace(subject);
+    this.broadcast.pushRadio(racing && !this.spectating && me.finish < 0 && this.course!.finalStretch(me.gates));
     // the trigger pulled with the nose on a ship of the own side: Nicole warns
     if (me.alive && this.helm.onTarget === 'friend' && myControls.fire) this.warnFriend(COMPUTER.friend);
 
@@ -4069,8 +3857,8 @@ export class Game implements OnlineGame {
    */
   private startIntro() {
     this.crowd.swell(CROWD_INTRO, 1.5);
-    this.broadcastOpened = true;
-    this.openBroadcast();
+    this.broadcast.opened = true;
+    this.broadcast.openBroadcast();
     const pilots = this.standings().filter((ship) => ship !== this.drone);
     this.hud.showIntro({
       title: t(MODE_NAMES[this.roundMode]),
@@ -5063,9 +4851,9 @@ export class Game implements OnlineGame {
     // the last clone of a ship in Last Clone Standing: out, and everyone hears it
     if (this.lastStanding.out(victim)) {
       this.outAt.set(victim, this.time);
-      this.announce(pick(ANNOUNCER_OUT), victim, true);
+      this.broadcast.announce(pick(ANNOUNCER_OUT), victim, true);
       if (victim === this.me) this.speaker.say(COMPUTER.out, 'urgent');
-    } else if (victim !== this.drone) this.commentOnDeath(victim, killer, cause);
+    } else if (victim !== this.drone) this.broadcast.commentOnDeath(victim, killer, cause);
   }
 
   /** In vacuum an explosion is only heard when its debris rattles against the own hull. */
@@ -5130,7 +4918,7 @@ export class Game implements OnlineGame {
   private readonly finds = new Finds(this.roundWorld(), this.hunt, this.cabin, {
     recorded: (speaker, words, seconds) => showRecorded(speaker, words, seconds),
     playChip: (title) => {
-      this.chipTrack = { title, since: wallClock() };
+      this.broadcast.chipTrack = { title, since: wallClock() };
     },
   });
 
@@ -5216,7 +5004,7 @@ export class Game implements OnlineGame {
   /** Last Clone Standing: who is out, the calls, the plate, the flare's pocket, glow and alarm (see game/survivalplay). */
   private readonly lastStanding = new SurvivalPlay(this.roundWorld(), this.clock, this.cabin, {
     flareCalled: () => this.radio.announce(ANNOUNCER_FLARE, null),
-    survivor: (ship) => this.announce(pick(ANNOUNCER_SURVIVOR), ship, true),
+    survivor: (ship) => this.broadcast.announce(pick(ANNOUNCER_SURVIVOR), ship, true),
     plate: (step, text, pocket) => {
       this.hud.setSchool({ step, text, keys: [] });
       this.hud.setWaypoint(this.camera, pocket, t('Safe zone'));
@@ -5230,7 +5018,7 @@ export class Game implements OnlineGame {
     respawn: (ship) => this.respawn(ship),
     popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
     snapped: () => this.hooks.snapCue(),
-    captured: (ship) => this.announce(pick(ANNOUNCER_CAPTURE), ship, true),
+    captured: (ship) => this.broadcast.announce(pick(ANNOUNCER_CAPTURE), ship, true),
     cheer: () => this.sayChatter('captured'),
     moment: () => this.moment('capture'),
     plate: (step, text, goal, label) => this.plate(step, text, goal, label),
@@ -5251,7 +5039,7 @@ export class Game implements OnlineGame {
     hit: () => this.hud.hit(),
     landed: (point, word) => this.landed(point, word),
     hearDebris: (position, size) => this.hearDebris(position, size),
-    cue: (seconds, run) => this.cue(seconds, run),
+    cue: (seconds, run) => this.broadcast.cue(seconds, run),
     shockwave: (position) => this.shockwave(position),
     blastRock: (position, energy, at, cause) => this.arsenal.blastRock(position, energy, at, cause),
     witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
@@ -5376,7 +5164,7 @@ export class Game implements OnlineGame {
   /** The rounds of a tournament: which runs, its mode and arena, the lead's round state and arriving in it (see game/tournament). */
   private readonly tournament = new Tournament(this.roundWorld(), this.clock, this.fieldLink, {
     clearRound: () => {
-      this.cues.length = 0;
+      this.broadcast.clearCues();
       this.moments.reset();
       this.streaks.reset();
       this.wrecks.clear();
@@ -5389,12 +5177,12 @@ export class Game implements OnlineGame {
       this.enterArena(arena, state, keepWreckage);
     },
     announceArena: () => this.announceArena(),
-    briefRound: () => this.briefRound(),
+    briefRound: () => this.broadcast.briefRound(),
     respawn: (ship) => this.respawn(ship),
     endSponsorBreak: () => this.endSponsorBreak(),
     fleetEvents: (events) => this.fleetPlay.events(events, null),
     dj: (dj) => {
-      this.dj = dj;
+      this.broadcast.dj = dj;
     },
   });
 
@@ -5404,7 +5192,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld {
     const game = this;
     return {
       get autopilot() {
@@ -5450,6 +5238,15 @@ export class Game implements OnlineGame {
       },
       get roundMode() {
         return game.roundMode;
+      },
+      get state() {
+        return game.state;
+      },
+      get stageName() {
+        return game.stageName;
+      },
+      get roundEndsAtWall() {
+        return game.roundEndsAtWall;
       },
       get dj() {
         return game.dj;

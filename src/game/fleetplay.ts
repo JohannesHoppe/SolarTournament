@@ -102,7 +102,7 @@ export interface FleetCues {
   blastRock(position: THREE.Vector3, energy: number, at: number, cause: BlastEvent['cause']): void;
   /** The own pilot sees a big blast (see Arsenal.witnessBlast). */
   witnessBlast(position: THREE.Vector3, reach: number, rate: number): void;
-  /** The own pilot's big moment (see Game.moment). */
+  /** The own pilot's big moment (see Broadcast.moment). */
   moment(moment: Moment): void;
   /** A distance as the HUD writes it. */
   distance(units: number): string;

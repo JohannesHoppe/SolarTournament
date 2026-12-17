@@ -68,7 +68,7 @@ export interface FlagCues {
   captured(ship: Ship): void;
   /** The own side captured: Nicole's chatter. */
   cheer(): void;
-  /** The own pilot captured: the moment for the broadcast (see Game.moment). */
+  /** The own pilot captured: the moment for the broadcast (see Broadcast.moment). */
   moment(): void;
   /** The mode's plate on the HUD and the waypoint where to fly (null: none). */
   plate(step: string, text: string, goal: THREE.Vector3 | null, label?: string): void;
