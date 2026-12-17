@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { Bloom } from '../view/bloom';
 import { Graphics } from '../view/graphics';
-import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quality } from '../view/quality';
+import { TIER_RUNGS, type BenchFeature, type Look } from '../view/quality';
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField } from '../world/asteroids';
 import { Sound } from '../sound/audio';
@@ -21,31 +21,23 @@ import { LapTimer, parseLaps } from './laps';
 import type { Tether } from './hook';
 import { HookPlay, type HookWorld } from './hooks';
 import { Hud, METERS_PER_UNIT, meters } from '../view/hud';
-import { bindVolume, Radio, type MusicCue } from '../music/radio';
-import { DJ_IDLE, DJ_TITLE_MAX, djSong, type DjState } from '../music/dj';
+import { Radio, type MusicCue } from '../music/radio';
+import { DJ_IDLE, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
-import { KESH, COMPUTER, ANNOUNCER_CAPTURE, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_START, ANNOUNCER_SURVIVOR, type Cast, CAST_COLORS, CAST_NAMES } from '../music/lines';
-import { Hologram } from '../view/hologram';
-import { loadBust, PORTRAIT_SWING, portraitModel } from '../view/products';
+import { COMPUTER, ANNOUNCER_CAPTURE, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_START, ANNOUNCER_SURVIVOR, type Cast, CAST_NAMES } from '../music/lines';
+import { loadBust } from '../view/products';
 import { type SceneName, stageOf } from '../campaign/scenes';
 import type { Stage } from '../view/stage';
 import { Speaker } from '../sound/speaker';
-import { textSeed, type Song } from '../music/songs';
+import { textSeed } from '../music/songs';
 import { showRecorded, showTransmission } from '../music/transmission';
-import { IDLE, Input, isEnter, type Action, type Command, type Controls, type Device } from '../input/input';
+import { IDLE, Input, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
-import { fillSheet, SHEET_TABS } from '../input/sheet';
 import { Decoys } from './decoys';
 import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, buySalvage, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, PRINT_PRICE, placeBet, buyRumor, sideJobAt, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, rankOf, ratingsOf, sideTrips, spareSkills, bars } from '../campaign/campaign';
-import { SCAR_KINDS, scarTier } from '../campaign/scars';
-import { salvageById, type Salvage } from '../campaign/salvage';
-import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
-import { ambushAt, firstJobAt, freeFlight, GALLEY_VISIT, wantedFriends, wantedName } from '../campaign/missions';
-import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaign/gullet';
-import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
+import { BLACK_GLITCH, BLACK_TREMOR, hullOf, spareSkills } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
 import { LASER_RANGE, Ship, type ShipState } from '../ship/ship';
@@ -54,22 +46,21 @@ import { Broadcast, type BroadcastWorld } from './broadcast';
 import { StrainHand } from '../ship/strainhand';
 import { HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
-import { botTint, shownTint, TINTS } from '../ship/tints';
+import { shownTint, TINTS } from '../ship/tints';
 import { Online, type OnlineGame } from '../net/online';
-import { roomFragment, roomFromFragment, roomLink, type Room } from '../net/room';
-import { cleanName } from '../net/validate';
+import { roomFragment, roomLink, type Room } from '../net/room';
 import { Space, SUN_DIRECTION } from '../world/space';
 import { altitudeIn, density } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
-import { COURSE_NAMES, FlightSchool, keepSchoolSteps, SCHOOL_COURSES, schoolSteps, type SchoolContext, type SchoolCourse } from './school';
-import { defaultRivals, keepSolo, loadSolo } from './solo';
+import { FlightSchool, keepSchoolSteps, schoolSteps, type SchoolContext, type SchoolCourse } from './school';
+import { defaultRivals, type SoloChoice } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
-import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile } from '../world/arenas';
+import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, type ArenaId, type ArenaProfile } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
 import { JET_WELDS } from '../world/derelict';
 import { animateHull, setHullFrost } from '../world/worldship';
@@ -89,7 +80,7 @@ import { feltBlow } from '../ship/impact';
 import { Charges } from './charges';
 import { blastClock } from './blasts';
 import { setGlint } from '../ship/models';
-import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, LAPS, ROUND_MODES, type RoomMode, type RoundMode } from './race';
+import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, LAPS, type RoundMode } from './race';
 import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
@@ -98,7 +89,7 @@ import { CometPlay, type CometWorld } from './cometplay';
 import { Environment, outside as outsideOn, underDeck, type EnvironmentWorld } from './environment';
 import { Warnings, type WarningWorld } from './warnings';
 import { BASE_RADIUS, Flags } from './flags';
-import { CLONES, clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance } from './survival';
+import { clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
@@ -113,11 +104,11 @@ import { fanfare, FlagPlay, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
 import { Spawner, type SpawnWorld } from './spawn';
 import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, type ActorContext, type DrillWorld, type FindWorld } from '../campaign/drillhost';
-import { coinText, salvageText, scarText, skillScales } from '../campaign/texts';
+import { skillScales } from '../campaign/texts';
 import { CampaignRun, lacking, type RunWorld } from '../campaign/run';
 import { MAX_STEP, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { Helm, type HelmCues, type HelmWorld } from './helm';
-import { markedName, swatch } from '../view/marks';
+import { markedName } from '../view/marks';
 import { Coach } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
 import { Alarms } from './alarms';
@@ -130,14 +121,16 @@ import { CAMERA_FOV } from '../view/chase';
 import { CameraRig, type CameraWorld } from '../view/camera';
 import { RoundMarks, type MarkWorld } from './marks';
 import { RoundHud, type RoundHudWorld } from '../view/roundhud';
-import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
+import { t } from '../i18n/i18n';
 import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
-import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 import { MODE_NAMES, roomLine, Tournament, type TournamentWorld } from './tournament';
 import { HangarPlate, type HangarPlateWorld } from '../view/hangarplate';
 import { Scoreboard, type ScoreboardWorld } from '../view/scoreboard';
 import { TournamentsPlate, type TournamentsWorld } from '../view/tournaments';
+import { Board, type BoardWorld } from '../view/board';
+import { RoundPlate, SchoolPlate, SoloPlate, type PlateWorld, type RoundPlateWorld } from '../view/plates';
+import { invitedRoom, Menu, type MenuWorld, type State } from '../view/menu';
 import { Roster, type RosterWorld } from './roster';
 /** The flight school's line to a marker shows from this far off it (units, 100 m). */
 const SCHOOL_LINE_MIN = 2000;
@@ -153,15 +146,6 @@ const SCHOOL_LINE_MOVE = 200;
 const NOVA_EXPANSION = 0.8;
 /** The white flash of a nova seen close lasts this long (ms), as the animation nova-flash in style.css. */
 const NOVA_FLASH_MS = 1600;
-
-/** An arena on the solo menu and the game master's plate: its name and what it is like; a race world stands first and carries its mark (see RACE_WORLDS). */
-function arenaButton(arena: ArenaProfile): HTMLButtonElement {
-  const raced = RACE_WORLDS.includes(arena);
-  const mark = raced ? `<span class="race-world">${t('Race world')}</span>` : '';
-  const button = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `${mark}${t(arena.name)}<small>${t(arena.tagline)}</small>` });
-  button.classList.toggle('raced', raced);
-  return button;
-}
 
 /** A solo round's arena by chance: a deathmatch half the time over a world, as a tournament's (see arenaOfRound), every other mode one of its arenas. */
 const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? pick(Math.random() < 0.5 ? FIGHT_WORLDS : ARENAS) : pick(arenasFor(mode)));
@@ -200,8 +184,6 @@ const FRIEND_WARNING = 15;
 const EASE_FADE = 90;
 /** Explosions closer than this pelt the own hull with audible debris. */
 const DEBRIS_HEARING = 6000;
-/** Confirm presses are ignored this long after a screen changes (ms). */
-const CONFIRM_LOCK_MS = 600;
 /** Drive lights in the scene: one for every place of a tournament, and one more for a watching Host's clone. */
 const ENGINE_LIGHTS = TOURNAMENT_SIZE + 1;
 /**
@@ -230,28 +212,8 @@ const LIFT_SEEN = 80000;
 const LIFT_COLOR = new THREE.Color(0.32, 0.3, 0.27);
 /** Hosts who ask for less motion get no camera shake. */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const CALLSIGN_KEY = 'solartournament.callsign';
 /** How often the hangar's and the completed courses' entries are looked at for a change made in the own tab, which raises no storage event (ms). */
 const EARNED_WATCH_MS = 2000;
-/** What each course of the flight school teaches, on its button. */
-const SCHOOL_NOTES: Record<SchoolCourse, string> = {
-  basic: msg('Turn, aim, burn and brake. Start here.'),
-  racer: msg('Rings, coils and the perfect start.'),
-  gladiator: msg('The laser, free drift and the dogfight.'),
-  arsenal: msg('Torpedoes, overdrive, probes, the hook on a ship and the nova core.'),
-  tactician: msg('Win the dogfight: dodge, turn, fire in bursts, take cover.'),
-};
-
-/** What each mode of a solo round is, under the solo plate's modes. */
-const SOLO_NOTES: Record<RoundMode, string> = {
-  race: msg('Three laps through eight gates. Killing your opponents is explicitly allowed.'),
-  deathmatch: msg('For the hard pilots: five minutes, every clone for itself.'),
-  survival: msg('{clones} clones each. A solar flare sweeps in from the sun and drives everyone to the far side. The last clone standing wins.'),
-  flag: msg('Orange against Blue, bots on both sides. Steal their sponsor core, bring it home, keep yours.'),
-  fleet: msg('The President wants blood and sends a battleship into the ring. Because he can. Everyone against it: sink it before the time runs out.'),
-};
-
-type State = 'menu' | 'playing' | 'paused' | 'results';
 /** The link's static at its strongest (a share of a full glitch), and how long each frame's lingers (s): a flicker that follows the strength from frame to frame. */
 const STATIC_GLITCH = 0.7;
 const STATIC_SECONDS = 0.12;
@@ -277,8 +239,6 @@ const DUST_PATTER = 18;
 const DUST_PATTER_SPEED = 1000;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-/** The label of a menu mode button: the text of its first line, without the Enter key. */
-const modeName = (id: string) => $(id).querySelector<HTMLElement>('.mode-label')!;
 
 /** One of several lines, at random; only the local voice says it. */
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -394,29 +354,23 @@ export class Game implements OnlineGame {
   private joinAttempt = 0;
   /** The tournament this browser is in: its code, name and rules (see net/room). */
   private room: Room | null = null;
-  /** The choices of a solo round are open. */
-  private choosingSolo = false;
-  /** The flight school's plate is open, and the course it starts. */
-  private choosingSchool = false;
-  private schoolCourse: SchoolCourse = 'basic';
-  private solo = loadSolo();
+  /** The plate of a solo round's choices (see view/plates). */
+  private readonly soloPlate = new SoloPlate(this.roundWorld(), () => this.startRound('solo'));
+  /** The solo round chosen (see SoloPlate). */
+  private get solo() {
+    return this.soloPlate.solo;
+  }
+  private set solo(choice: SoloChoice) {
+    this.soloPlate.solo = choice;
+  }
   /** The list of tournaments, the form that starts one, and the lobby (see view/tournaments). */
   private readonly tournaments = new TournamentsPlate(this.roundWorld(), {
     goOnline: (room, created) => void this.goOnline(room, created),
   });
-  /** The plate of a new round is open, with the choices on it. */
-  private choosingRound = false;
-  private roundChoice: { arena: ArenaId; mode: RoomMode } = { arena: DEFAULT_ARENA.id, mode: 'deathmatch' };
-  /** This browser's Host was last told it is the game master. */
-  private toldGameMaster = false;
   /** What the game master as the round's DJ put on air (see music/dj): online the lead browser's, followed by the others from its round state. */
   private get dj(): DjState {
     return this.broadcast.dj;
   }
-  /** The DJ's plate is open over the pause menu. */
-  private choosingSong = false;
-  /** The radio shows the game master's buttons (see Broadcast.djReady). */
-  private djDeck = false;
   /** What the running round is, its course when it is a race, its bases and cores in Capture the Flag. */
   private roundMode: RoundMode = 'deathmatch';
   private course: Course | null = null;
@@ -453,7 +407,7 @@ export class Game implements OnlineGame {
       $('tampered').hidden = !cheated;
       if (cheated || !this.showcase) return;
       this.hangarPlate.render();
-      this.showSchoolProgress();
+      this.schoolPlate.showProgress();
     },
   });
   /** What the Host owns (see Earned). */
@@ -479,15 +433,18 @@ export class Game implements OnlineGame {
   private noClone = false;
   /** The timer that ends a link lost in a drill (see the school context's linkLost), cleared when another starts. */
   private linkLostTimer = 0;
-  /** The campaign's job board is open (see showBoard). */
-  private atBoard = false;
-  /** The Gullet's plate is shown over the scene in person (see showGullet), and the Host left by it since it was shown. */
-  private gulletOpen = false;
-  private gulletLeft = false;
   /** The black boxes and data chips of the place flown at in the campaign (see campaign/hunt), and those Nicole has named on this visit to it. */
   private readonly hunt = new Hunt();
   /** The ship on show above the logo, the Host's tint and the hangar's plate (see view/hangarplate). */
   private readonly hangarPlate = new HangarPlate(this.owned, this.roundWorld());
+  /** The flight school's plate (see view/plates). */
+  private readonly schoolPlate = new SchoolPlate(this.roundWorld(), this.owned, (course) => this.startSchool(course));
+  /** The campaign's job board, the Gullet's plate and a caller's hologram (see view/board); built in the constructor, with the speaker and the input. */
+  private readonly board: Board;
+  /** The plates over the pause menu: a new round and the DJ's (see view/plates); built in the constructor, with the broadcast. */
+  private readonly roundPlate: RoundPlate;
+  /** The menu, the radio's box, the controls sheet and the screens (see view/menu); built in the constructor, with the plates. */
+  private readonly menu: Menu;
   /** The ship on show above the logo (see view/showcase), once the menu is built. */
   private get showcase() {
     return this.hangarPlate.showcase;
@@ -507,7 +464,7 @@ export class Game implements OnlineGame {
   private readonly share = new ShareButton(
     $('now-playing'),
     () => this.shareWhere(),
-    (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.gulletOpen),
+    (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.board.gulletOpen),
   );
   /** The drive lights, always in the scene; ships borrow them (see Roster.lend). */
   private readonly engineLights: THREE.PointLight[] = [];
@@ -527,8 +484,10 @@ export class Game implements OnlineGame {
   }
   /** How much the bots go easy on the Host in a solo round, 0..1 (see DEATH_EASE). */
   private ease = 0;
-  /** Who calls the ship as a hologram right now (see showCaller). */
-  private caller: Cast | null = null;
+  /** Who calls the ship as a hologram right now (see Board.showCaller). */
+  get caller() {
+    return this.board.caller;
+  }
   /** The flight school's marker as the frame's last step left it (see teach), or null; the screen shows it once a frame (see RoundHud.school). */
   private schoolMark: THREE.Vector3 | null = null;
   /** The racing line the flight school's HUD draws to its marker or through its rings, as the frame's last step left it (see teach), or null. */
@@ -567,8 +526,6 @@ export class Game implements OnlineGame {
   private readonly cometView = new CometView();
   /** How the own clone died last, for the sponsor break. */
   private deathCause: string | (string | Node)[] = t('Your clone is dead');
-  /** When the current screen (menu, playing, paused, results) came up (performance.now, ms). */
-  private screenSince = 0;
   /** The running flight school, or null in a tournament round. */
   private school: FlightSchool | null = null;
   private schoolContext: SchoolContext | null = null;
@@ -679,7 +636,6 @@ export class Game implements OnlineGame {
   /** Song of the running solo round. */
   private soloSeed = 1;
   private nextIdleGlitch = 0;
-  private radioTitleTimer = 0;
 
   constructor(
     container: HTMLElement,
@@ -711,7 +667,7 @@ export class Game implements OnlineGame {
     this.composer.addPass(this.datamosh);
     this.composer.addPass(this.glitch.pass);
     this.glitch.onStatic = (strength) => this.sound.crackle(strength);
-    this.radio = new Radio(sound.context, sound.headset, (song) => this.announceSong(song), (spoken, delay) => this.subtitle(spoken, delay));
+    this.radio = new Radio(sound.context, sound.headset, (song) => this.menu.announceSong(song), (spoken, delay) => this.subtitle(spoken, delay));
     this.crowd = new Crowd(sound.context, this.radio.input);
     this.speaker = new Speaker(sound.context, sound.headset);
     this.broadcast = new Broadcast(
@@ -721,7 +677,7 @@ export class Game implements OnlineGame {
       {
         chatter: (moment, urgency) => this.sayChatter(moment, urgency),
         banner: (text, rank, note) => this.hud.banner(this.time, text, rank, note),
-        renderDj: () => this.renderDj(),
+        renderDj: () => this.roundPlate.renderDj(),
       },
     );
     this.speaker.prepare();
@@ -755,6 +711,34 @@ export class Game implements OnlineGame {
 
     this.input = new Input(this.renderer.domElement);
     this.input.onAction((action) => this.onAction(action));
+    this.board = new Board(this.roundWorld(), { run: this.run, finds: this.finds, speaker: this.speaker, input: this.input, hangar: this.hangarPlate });
+    this.roundPlate = new RoundPlate(this.roundWorld(), this.broadcast, {
+      solo: (arena, mode) => {
+        this.scoreboard.render();
+        this.solo.arena = arena;
+        this.solo.mode = mode === 'mixed' ? this.solo.mode : mode;
+        this.startRound('solo');
+      },
+      choose: (next) => {
+        this.tournament.choose(next);
+        this.resume();
+      },
+      flash: (text, seconds) => this.hud.flashMessage(this.time, text, seconds),
+    });
+    this.menu = new Menu(
+      this.roundWorld(),
+      { input: this.input, radio: this.radio, broadcast: this.broadcast, graphics: this.graphics, owned: this.owned, run: this.run, tournaments: this.tournaments, solo: this.soloPlate, school: this.schoolPlate, hangar: this.hangarPlate, board: this.board, round: this.roundPlate },
+      {
+        openOnline: () => this.openOnline(),
+        launchSolo: () => this.startRound('solo'),
+        startSchool: (course) => this.startSchool(course),
+        resume: () => this.resume(),
+        endRound: () => this.endRound(),
+        showMenu: () => this.showMenu(),
+        pause: () => this.pause(),
+        lacking: () => this.lacking(),
+      },
+    );
     this.roundHud = new RoundHud(
       this.roundWorld(),
       { hud: this.hud, camera: this.camera, renderer: this.renderer, guide: this.guide, plane: this.plane, radar: this.radar, marks: this.marks, speaker: this.speaker, sound: this.sound, effects: this.effects, input: this.input, graphics: this.graphics, hooks: this.hooks, helm: this.helm, attackers: this.attackers },
@@ -796,141 +780,27 @@ export class Game implements OnlineGame {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
+  /** The menu and its plates, bound in the page's order. */
   private bindMenu() {
-    const callsign = $<HTMLInputElement>('callsign');
-    callsign.value = storageGet(CALLSIGN_KEY) ?? '';
-    callsign.placeholder = t('Host');
-    // the languages, each named in itself
-    $('languages').append(
-      ...LOCALES.map((locale) => {
-        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: LOCALE_NAMES[locale], lang: locale });
-        button.classList.toggle('selected', locale === currentLocale());
-        button.addEventListener('click', () => chooseLocale(locale));
-        return button;
-      }),
-    );
-    // the picture's quality: auto (the governor) or a tier pinned by hand
-    $('quality').append(
-      ...(['auto', ...TIERS] as const).map((choice) => {
-        const button = Object.assign(document.createElement('button'), { type: 'button' });
-        button.dataset.value = choice;
-        button.addEventListener('click', () => {
-          this.graphics.choose(choice);
-          this.showQuality();
-        });
-        return button;
-      }),
-    );
-    this.showQuality();
+    this.menu.bindSettings();
     // the Host's tint, the ship on show above the logo, and the hangar
     this.hangarPlate.bind(this.assets, this.graphics);
-    // the modes to choose from, for a solo round and for a room, each a button with its name
-    for (const [choice, modes] of [['solo-mode', ROUND_MODES], ['room-mode', [...ROUND_MODES, 'mixed']], ['new-round-mode', [...ROUND_MODES, 'mixed']]] as const) {
-      document.querySelector(`[data-choice="${choice}"]`)!.append(
-        ...modes.map((mode) => {
-          const button = Object.assign(document.createElement('button'), { type: 'button', textContent: t(MODE_NAMES[mode]) });
-          button.dataset.value = mode;
-          button.classList.toggle('selected', mode === this.tournaments.roomMode);
-          return button;
-        }),
-      );
-    }
-    $('start').addEventListener('click', () => this.showSolo(true));
-    this.buildSolo();
-    $('school').addEventListener('click', () => this.showSchool(true));
-    $('school-back').addEventListener('click', () => this.showSchool(false));
-    this.buildSchool();
-    $('online').addEventListener('click', () => this.openOnline());
-    // the campaign is in the making: playable on the address with ?campaign while it is built
-    if (new URLSearchParams(location.search).has('campaign')) $<HTMLButtonElement>('campaign').disabled = false;
-    $('campaign').addEventListener('click', () => this.showBoard(true));
-    $('board-back').addEventListener('click', () => this.showBoard(false));
-    $('gullet-leave').addEventListener('click', () => this.leaveGullet());
-    // Nicole's voice clean or through the old board's crackle, once her own is back (see Campaign.crackle)
-    $('board-voice').addEventListener('click', () => {
-      this.run.keep((campaign) => (campaign.crackle = !campaign.crackle));
-      this.showVoiceChoice();
-    });
-    // PrintMe's counter or its back room for the next clones (see campaign/campaign, PRINT_PRICE)
-    $('board-print').addEventListener('click', () => {
-      this.run.keep((campaign) => (campaign.blackPrint = !campaign.blackPrint));
-      this.showPrintChoice();
-    });
+    this.menu.bindModes(this.tournaments.roomMode);
+    this.soloPlate.bind();
+    this.schoolPlate.bind();
+    this.menu.bindOnline();
+    this.board.bind();
     this.tournaments.bind();
-    $('resume').addEventListener('click', () => this.resume());
-    $('quit').addEventListener('click', () => this.endRound());
-    this.buildControlsSheet();
+    this.menu.bindPause();
     this.hangarPlate.placePadControls();
     window.matchMedia(TITLE_WIDE).addEventListener('change', () => this.hangarPlate.placePadControls());
-    this.buildNewRound();
-    $('again').addEventListener('click', () => this.showMenu());
-    $('invite').addEventListener('click', () => void this.share.share());
-    $('radio').addEventListener('click', () => this.toggleRadio());
-    // the radio page opens in this tab, so the game is left and only the radio page plays; a
-    // click on the title while a round is flown (a shot aimed into the corner) pauses the round
-    // instead, and from the pause menu the click leaves
-    $('now-playing-link').addEventListener('click', (event) => {
-      if (this.state !== 'playing' || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      event.preventDefault();
-      this.pause();
-    });
-    bindVolume($<HTMLInputElement>('radio-volume'));
-    // the slider hands the focus back once let go, so Enter and Space go to the game again
-    $('radio-volume').addEventListener('change', () => $('radio-volume').blur());
-    for (const id of ['fullscreen', 'fullscreen-pause']) {
-      $(id).hidden = !document.fullscreenEnabled;
-      $(id).addEventListener('click', () => this.toggleFullscreen());
-    }
-    document.addEventListener('fullscreenchange', () => {
-      for (const id of ['fullscreen', 'fullscreen-pause']) $(id).textContent = document.fullscreenElement ? t('Leave fullscreen') : t('Fullscreen');
-    });
-    this.showRadioState();
-
-    if (this.invitedRoom()) modeName('online').textContent = t('Join tournament');
-    this.markLeadMode();
+    this.roundPlate.bind();
+    this.menu.bindRadio(() => void this.share.share());
   }
 
-  /**
-   * The main action of the menu, started by Enter: joining when invited, the flight school
-   * until its basic training is complete, then the solo round.
-   */
-  private leadMode(): 'online' | 'school' | 'start' {
-    if (this.invitedRoom()) return 'online';
-    return this.owned.coursesDone.has('basic') ? 'start' : 'school';
-  }
-
-  /** The flight school's plate: one button per course, each with a way to start it over. */
-  private buildSchool() {
-    for (const course of SCHOOL_COURSES) {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'mode', id: `school-${course}` });
-      button.innerHTML = `<span class="mode-name"><span class="mode-label">${t(COURSE_NAMES[course])}</span></span><span class="mode-note"></span>`;
-      button.addEventListener('click', () => this.startSchool(course));
-      const reset = Object.assign(document.createElement('button'), { type: 'button', className: 'quiet', textContent: t('Start {course} over', { course: t(COURSE_NAMES[course]) }) });
-      reset.addEventListener('click', () => {
-        const steps = schoolSteps();
-        delete steps[course];
-        keepSchoolSteps(steps);
-        this.showSchoolProgress();
-      });
-      $('school-courses').append(button, reset);
-    }
-  }
-
-  private showSchool(open: boolean) {
-    this.choosingSchool = open;
-    $('menu').hidden = open || this.state !== 'menu';
-    $('school-plate').hidden = !open;
-    if (open) $(`school-${this.nextCourse()}`).focus();
-  }
-
-  /** The course Enter starts on the school's plate: the first one not completed, or the basic training again. */
-  private nextCourse(): SchoolCourse {
-    const done = this.owned.coursesDone;
-    return SCHOOL_COURSES.find((course) => !done.has(course)) ?? 'basic';
-  }
-
+  /** A course of the flight school starts. */
   private startSchool(course: SchoolCourse) {
-    this.schoolCourse = course;
+    this.schoolPlate.course = course;
     this.run.mission = null;
     this.startRound('school');
   }
@@ -942,185 +812,14 @@ export class Game implements OnlineGame {
     return lacking(perks, me ? this.hookCarried(me) : perks.hook, this.charges);
   }
 
-  /** The campaign's button says where the story stands: the next mission and the wallet, or that all that is built is flown. */
-  private showCampaign() {
-    const button = $<HTMLButtonElement>('campaign');
-    if (button.disabled) return;
-    const next = nextMission(this.campaign);
-    const note = button.querySelector<HTMLElement>('.mode-note')!;
-    const where = next && { mission: t(next.name), coins: coinText(this.campaign.coins), bond: coinText(this.campaign.bond), rank: t(rankOf(this.campaign.ratings)) };
-    note.textContent = where
-      ? this.campaign.held
-        ? t('Next: {mission} · {coins} ☉ · debt held · {rank}', where)
-        : t('Next: {mission} · {coins} ☉ · you owe {bond} ☉ · {rank}', where)
-      : t('All that is built is flown. More of the story is in the making.');
-  }
-
   /** A ship has the hook: gear bought in the hangar, or lent by the flight school for its drills (never in a mission of the campaign, whose ship has what it was fitted with). */
   private hookCarried(ship: Ship): boolean {
     return this.hooks.carried(ship);
   }
 
-  /**
-   * The campaign's job board, where the story stands between its jobs: the place, the wallet,
-   * the debt and the rank, the next job (Enter takes it), the jobs done to fly again for nothing,
-   * and what the hull and Nicole have come to.
-   */
+  /** The campaign's job board, opened or closed (see view/board); the browser tests open it. */
   private showBoard(open: boolean) {
-    this.atBoard = open;
-    $('menu').hidden = open || this.state !== 'menu';
-    $('board').hidden = !open;
-    // Pim's pad: Lot 7731 stands on it as far as it is fitted while the board is open, the ship of the Games again after
-    if (!open) {
-      this.hangarPlate.render();
-      return;
-    }
-    const campaign = this.campaign;
-    this.showcase?.show('magpie', hullOf(campaign), false);
-    const next = nextMission(campaign);
-    // where the next job goes on: the drill reached in it, as the Host comes back to it
-    const place = arenaById(next?.drills[Math.min(this.campaign.step, next.drills.length - 1)].arena ?? next?.drills[0].arena ?? [...MISSIONS].reverse().find(keepsStep)?.drills[0].arena ?? '');
-    $('board-place').textContent = place ? t(place.name) : '';
-    const wallet = { coins: coinText(campaign.coins), bond: coinText(campaign.bond), rank: t(rankOf(campaign.ratings)) };
-    $('board-wallet').textContent = campaign.held ? t('{coins} ☉ in the wallet · your debt of {bond} ☉ is held, nobody takes a cut · {rank}', wallet) : t('{coins} ☉ in the wallet · you owe {bond} ☉ · {rank}', wallet);
-    const job = (mission: Mission, note: string) => {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'mode' });
-      button.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
-      button.querySelector('.mode-label')!.textContent = t(mission.name);
-      button.querySelector('.mode-note')!.textContent = note;
-      button.addEventListener('click', () => this.run.startMission(mission));
-      return button;
-    };
-    const goldNote = (mission: Mission) => {
-      const time = goldOf(mission);
-      return time === null ? '' : ` ${t('Gold time: {seconds} s, for {bonus} ☉.', { seconds: time, bonus: coinText(Math.round(mission.pay * MEDAL_SHARE)) })}`;
-    };
-    const pays = (mission: Mission) => (mission.pay ? t('Pays {pay} ☉ before the yard’s cut, {ratings} ratings.', { pay: coinText(mission.pay), ratings: ratingsOf(mission, campaign) }) + goldNote(mission) : t('Pays nothing.'));
-    $('board-next').replaceChildren(next ? job(next, campaign.step ? `${pays(next)} ${t('Taken up where you left it.')}` : pays(next)) : Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('All that is built is flown. More of the story is in the making.') }));
-    // the bars the Host can go to in person, whenever and however often it likes (see Mission.bar)
-    const inPerson = bars(campaign);
-    $('board-bar-label').hidden = !inPerson.length;
-    $('board-bar').replaceChildren(...inPerson.map((mission) => job(mission, t(mission.bar!))));
-    const trips = sideTrips(campaign);
-    $('board-side-label').hidden = !trips.length;
-    // a side job names its place, for every place has its own
-    const placeOf = (mission: Mission) => t(arenaById(sideJobAt(mission)!)!.name);
-    const tripNote = (mission: Mission) =>
-      mission.courier
-        ? `${t('Six beacons in order against the clock.')} ${pays(mission)}`
-        : mission.ambush
-          ? `${[t('A bandit on a client’s lane.'), t('Two bandits on a client’s lane.'), t('Three bandits on a client’s lane.')][ambushAt(mission.ambush).bandits - 1]} ${pays(mission)}`
-          : mission.mining
-            ? `${t('Rock broken and its ore flown in against the clock.')} ${pays(mission)}`
-            : mission.bounty
-              ? `${wantedFriends(mission) ? t('Wanted: {name}, and friends.', { name: wantedName(mission) }) : t('Wanted: {name}.', { name: wantedName(mission) })} ${pays(mission)}`
-              : mission.smuggle
-                ? `${t('Cargo past two Ministry patrols, running silent.')} ${pays(mission)}`
-                : `${pays(mission)} ${t('A side trip: fly it whenever you like.')}`;
-    // the side trips first, then the side jobs place by place, each place under its name
-    const places = [...new Set(trips.map((mission) => sideJobAt(mission)).filter((place) => place !== null))];
-    $('board-side').replaceChildren(
-      ...trips.filter((mission) => !sideJobAt(mission)).map((mission) => job(mission, tripNote(mission))),
-      ...places.map((place) => {
-        const group = Object.assign(document.createElement('div'), { className: 'board-group' });
-        group.append(Object.assign(document.createElement('p'), { className: 'plate-label', textContent: t('At {place}:', { place: t(arenaById(place)!.name) }) }), ...trips.filter((mission) => sideJobAt(mission) === place).map((mission) => job(mission, tripNote(mission))));
-        return group;
-      }),
-    );
-    // a free flight at every place the story has reached, with what it still hides; and Patience's galley once she has taken the Host aboard
-    const reached = HUNT_PLACES.filter((place) => {
-      const first = firstJobAt(place);
-      return !!first && campaign.done.includes(first.id);
-    });
-    const hidden = (place: HuntPlace) => {
-      const tags = { n: this.finds.tagsAt(place), total: TAGS_PER_PLACE };
-      return campaign.chips.includes(place) ? t('Black boxes {n}/{total} · chip found', tags) : t('Black boxes {n}/{total} · chip not found', tags);
-    };
-    const visits = campaign.done.includes('rheasilvia') ? [job(GALLEY_VISIT, t('Climb up and look round: the shelf keeps what the road has left, the rail a tag for every black box found.'))] : [];
-    $('board-free-label').hidden = !reached.length;
-    $('board-free').replaceChildren(
-      ...reached.map((place) => {
-        const button = job(freeFlight(place), `${hidden(place)}. ${t('No clock, nothing to fail; the pause menu brings you back.')}`);
-        button.querySelector('.mode-label')!.textContent = t('Free flight: {place}', { place: t(arenaById(place)!.name) });
-        return button;
-      }),
-      ...visits,
-    );
-    $('board-finds').hidden = !reached.length;
-    $('board-finds').textContent = t('Black boxes {n}/{total} · data chips {chips}/{places}', { n: campaign.tags.length, total: TAG_IDS.length, chips: campaign.chips.length, places: HUNT_PLACES.length });
-    const done = MISSIONS.filter((mission) => campaign.done.includes(mission.id));
-    $('board-done-label').hidden = !done.length;
-    const again = (mission: Mission) => {
-      const bonus = coinText(Math.round(mission.pay * MEDAL_SHARE));
-      // a side job's client pays again; any other job only its medals
-      const note = sideJobAt(mission)
-        ? `${t('Flown again, the client pays {fee} ☉.', { fee: coinText(Math.round(mission.pay * AGAIN_SHARE)) })} ${campaign.medals.includes(mission.id) ? t('★ Medal: flown clean.') : t('Its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus })}`
-        : !hasMedal(mission)
-          ? t('Flown again, it pays nothing.')
-          : campaign.medals.includes(mission.id)
-            ? t('Flown again, it pays nothing. ★ Medal: flown clean.')
-            : t('Flown again, it pays only its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus });
-      const mastery = !hasMedal(mission) ? '' : campaign.masters.includes(mission.id) ? ` ${t('★ Master: clean, untouched and in time.')}` : ` ${t('Master: {bonus} ☉ for a run clean, untouched and in time.', { bonus })}`;
-      const time = goldOf(mission);
-      if (time === null) return note + mastery;
-      return (campaign.golds.includes(mission.id) ? `${note} ${t('★ Gold time: {seconds} s, flown.', { seconds: time })}` : `${note}${goldNote(mission)}`) + mastery;
-    };
-    $('board-done').replaceChildren(...done.map((mission) => job(mission, sideJobAt(mission) ? `${t('At {place}.', { place: placeOf(mission) })} ${again(mission)}` : again(mission))));
-    const parts = campaign.parts.map((part) => t(PART_NAMES[part]));
-    const modules = campaign.modules.map((module) => t(MODULE_NAMES[module]));
-    $('board-ship').textContent = `${parts.length ? t('Fitted: {parts}.', { parts: parts.join(', ') }) : t('Nothing fitted yet: no laser, no torpedoes, a cracked drive bell, one fin.')} ${modules.length ? t('Nicole’s modules: {modules}.', { modules: modules.join(', ') }) : t('Nicole is a salvaged unit, none of her modules installed.')}`;
-    this.showRecord();
-    this.showCounter();
-    this.showPrintChoice();
-    this.showVoiceChoice();
-    (next ? $('board-next').querySelector('button')! : $('board-back')).focus();
-  }
-
-  /** The job board's scars and standing: what the Host learned dying, and who counts the Host as theirs (see campaign/scars, campaign/standing). */
-  private showRecord() {
-    const campaign = this.campaign;
-    const scars = SCAR_KINDS.filter((kind) => scarTier(campaign.scars[kind])).map((kind) => scarText(kind, scarTier(campaign.scars[kind])));
-    const standing = PEOPLES.filter((people) => standingTier(campaign.standing[people])).map((people) => t('{people}: {tier}', { people: t(PEOPLE_NAMES[people]), tier: t(STANDING_NAMES[standingTier(campaign.standing[people])]) }));
-    $('board-record').hidden = !scars.length && !standing.length;
-    $('board-record').textContent = [...scars, standing.length ? t('Standing: {list}.', { list: standing.join(', ') }) : ''].filter(Boolean).join(' ');
-  }
-
-  /** Rask's counter on the job board: the racks' parts on offer and the peoples' own, each with what it changes and its price (see campaign/salvage). */
-  private showCounter() {
-    const campaign = this.campaign;
-    const offer = counterOf(campaign);
-    $('board-counter-label').hidden = !offer.length && !campaign.salvage.length;
-    const fitted = campaign.salvage.map((id) => salvageById(id)!);
-    const part = (salvage: Salvage) => {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'mode' });
-      button.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
-      button.querySelector('.mode-label')!.textContent = t(salvage.name);
-      const replaces = fitted.find((other) => other.slot === salvage.slot);
-      button.querySelector('.mode-note')!.textContent = [t(salvage.story), salvageText(salvage), t('{price} ☉ from the wallet.', { price: coinText(salvage.price) }), replaces ? t('Replaces {part}.', { part: t(replaces.name) }) : ''].filter(Boolean).join(' ');
-      button.disabled = campaign.coins < salvage.price;
-      button.addEventListener('click', () => {
-        let bought = false;
-        this.run.keep((kept) => (bought = buySalvage(kept, salvage.id)));
-        if (bought) this.showBoard(true);
-      });
-      return button;
-    };
-    const holding = fitted.length ? Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('From the racks: {parts}.', { parts: fitted.map((salvage) => t(salvage.name)).join(', ') }) }) : null;
-    $('board-counter').replaceChildren(...offer.map(part), ...(holding ? [holding] : []));
-  }
-
-  /** The job board's choice of where the next clones are printed (see Campaign.blackPrint). */
-  private showPrintChoice() {
-    $('board-print').textContent = this.campaign.blackPrint
-      ? t('Prints: PrintMe’s back room, {price} ☉ a clone, booted ragged', { price: BLACK_PRINT_PRICE })
-      : t('Prints: PrintMe’s counter, {price} ☉ a clone', { price: PRINT_PRICE });
-  }
-
-  /** The job board's choice of Nicole's voice, once her own is back (see Campaign.crackle). */
-  private showVoiceChoice() {
-    const button = $('board-voice');
-    button.hidden = !this.campaign.modules.includes('voice');
-    button.textContent = this.campaign.crackle ? t('Nicole’s voice: through the old board’s crackle') : t('Nicole’s voice: her own, clean');
+    this.board.show(open);
   }
 
   /** The own clone's hands under g (see ship/strainhand), and the stick they give, filled anew each step. */
@@ -1129,116 +828,9 @@ export class Game implements OnlineGame {
   /** The controls of a raider holding its fire, filled anew each step. */
   private readonly heldFire: Controls = { ...IDLE };
 
-  /**
-   * The flight school says where a Host left off in each course, with a way to start it over,
-   * and a course once completed says so for good: a Host who made it through keeps the badge.
-   * The menu's button sums it up.
-   */
-  private showSchoolProgress() {
-    const steps = schoolSteps();
-    const done = this.owned.coursesDone;
-    for (const course of SCHOOL_COURSES) {
-      const button = $(`school-${course}`);
-      const step = steps[course] ?? 0;
-      const cleared = done.has(course);
-      const note = button.querySelector<HTMLElement>('.mode-note')!;
-      const drill = { n: step + 1, total: FlightSchool.drillsOf(course) };
-      if (step > 0) note.textContent = cleared ? t('Continue at drill {n} of {total}. Completed before.', drill) : t('Continue at drill {n} of {total}.', drill);
-      else note.textContent = cleared ? t('✓ Completed.') : t(SCHOOL_NOTES[course]);
-      button.classList.toggle('cleared', cleared);
-      (button.nextElementSibling as HTMLElement).hidden = step <= 0;
-      button.classList.toggle('primary', course === this.nextCourse() && !cleared);
-    }
-    const cleared = SCHOOL_COURSES.filter((course) => done.has(course)).length;
-    const note = $('school').querySelector<HTMLElement>('.mode-note')!;
-    note.textContent =
-      cleared === SCHOOL_COURSES.length ? t('✓ All courses completed.') : cleared ? t('✓ {n} of {total} courses completed.', { n: cleared, total: SCHOOL_COURSES.length }) : t('Learn to fly. Training clones are free.');
-    $('school').classList.toggle('cleared', cleared > 0);
-  }
-
-  private markLeadMode() {
-    const lead = this.leadMode();
-    for (const id of ['school', 'start', 'online'] as const) {
-      $(id).classList.toggle('primary', id === lead);
-      $(id).querySelector('kbd')?.remove();
-    }
-    $(lead).querySelector('.mode-name')!.append(Object.assign(document.createElement('kbd'), { textContent: 'Enter' }));
-  }
-
-  /**
-   * The room of an invitation link (#t=code&n=name…). It travels in the fragment, so it never
-   * reaches the web server's logs or another site's Referer header.
-   */
-  private invitedRoom(): Room | null {
-    return roomFromFragment(location.hash);
-  }
-
-  /** The plate of a solo round's choices: mode, arena and rivals, kept in this browser. */
-  private buildSolo() {
-    const choose = (element: HTMLButtonElement, apply: () => void) =>
-      element.addEventListener('click', () => {
-        apply();
-        keepSolo(this.solo);
-        this.renderSolo();
-      });
-    const button = (html: string, apply: () => void) => {
-      const element = Object.assign(document.createElement('button'), { type: 'button', innerHTML: html });
-      choose(element, apply);
-      return element;
-    };
-    for (const mode of document.querySelectorAll<HTMLButtonElement>('[data-choice="solo-mode"] button[data-value]')) choose(mode, () => (this.solo.mode = mode.dataset.value as RoundMode));
-    $('solo-arenas').append(
-      button(t('By chance'), () => (this.solo.arena = null)),
-      ...TOURNAMENT_ARENAS.map((arena) => {
-        const element = arenaButton(arena);
-        choose(element, () => (this.solo.arena = arena.id));
-        return element;
-      }),
-    );
-    $('solo-bots').append(
-      ...BOT_NAMES.map((name) =>
-        button(`${swatch(botTint(name)).outerHTML}${name}${skillScales(skillsOf(name))}`, () => {
-          const rivals = this.solo.rivals;
-          if (rivals.includes(name)) rivals.splice(rivals.indexOf(name), 1);
-          else if (rivals.length < TOURNAMENT_SIZE - 1) rivals.push(name);
-        }),
-      ),
-    );
-    $('solo-launch').addEventListener('click', () => this.startRound('solo'));
-    $('solo-back').addEventListener('click', () => this.showSolo(false));
-    this.renderSolo();
-  }
-
-  /** Marks the solo round's choices. */
-  private renderSolo() {
-    const { mode, arena, rivals } = this.solo;
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-choice="solo-mode"] button[data-value]')) button.classList.toggle('selected', button.dataset.value === mode);
-    $('solo-mode-note').textContent = t(SOLO_NOTES[mode], { clones: CLONES });
-    // a race world is flown by races alone, a world fought over by deathmatches alone
-    [...$('solo-arenas').children].forEach((b, i) => {
-      b.classList.toggle('selected', i === 0 ? arena === null : TOURNAMENT_ARENAS[i - 1].id === arena);
-      if (i > 0) (b as HTMLElement).hidden = !arenasFor(mode).includes(TOURNAMENT_ARENAS[i - 1]);
-    });
-    [...$('solo-bots').children].forEach((b, i) => {
-      const chosen = rivals.includes(BOT_NAMES[i]);
-      b.classList.toggle('selected', chosen);
-      b.setAttribute('aria-pressed', String(chosen));
-    });
-    $('solo-bot-count').textContent = rivals.length ? `· ${rivals.length}` : t('· none: alone against the clock');
-  }
-
-  private showSolo(open: boolean) {
-    this.choosingSolo = open;
-    $('menu').hidden = open || this.state !== 'menu';
-    $('solo').hidden = !open;
-    // the seal steps back for the arena the plate shows
-    $('crest').hidden = open || this.state !== 'menu';
-    if (open) $('solo-launch').focus();
-  }
-
   /** The menu's online button: straight into the invited tournament, else the list of tournaments. */
   private openOnline() {
-    const invited = this.invitedRoom();
+    const invited = invitedRoom();
     if (invited) void this.goOnline(invited, false);
     else this.tournaments.show(true);
   }
@@ -1248,12 +840,9 @@ export class Game implements OnlineGame {
     if (this.connecting) return;
     this.connecting = true;
     // still inside the click: later, after connecting, the browser would refuse
-    if (this.input.touchActive) this.enterFullscreen();
+    if (this.input.touchActive) this.menu.enterFullscreen();
     const attempt = ++this.joinAttempt;
-    const button = $<HTMLButtonElement>('online');
-    button.disabled = true;
-    modeName('online').textContent = t('Connecting…');
-    this.notice('');
+    this.menu.connecting(true);
     let session: Session | null = null;
     try {
       history.replaceState(null, '', `${location.pathname}${location.search}${roomFragment(room)}`);
@@ -1275,42 +864,12 @@ export class Game implements OnlineGame {
       // a session that never got going is left at once, so no relay stays connected
       if (this.online) this.showMenu();
       else session?.leave();
-      this.notice(t('Could not connect to the tournament. Try again in a moment.'));
+      this.menu.notice(t('Could not connect to the tournament. Try again in a moment.'));
       this.speaker.say(COMPUTER.noLink, 'urgent');
     } finally {
       this.connecting = false;
-      button.disabled = false;
-      modeName('online').textContent = this.invitedRoom() ? t('Join tournament') : t('Online tournament');
-      this.markLeadMode();
+      this.menu.connecting(false);
     }
-  }
-
-  /**
-   * Fullscreen: the browser's bars cost a phone much of its screen. On touch devices a round
-   * goes fullscreen by itself, in landscape where the browser allows it to hold it; the menu
-   * and the pause menu have a button for everyone. Browsers without fullscreen for pages
-   * (the iPhone's) get it by adding the game to the home screen (manifest.webmanifest).
-   */
-  private enterFullscreen() {
-    const root = document.documentElement;
-    if (document.fullscreenElement || !root.requestFullscreen) return;
-    root
-      .requestFullscreen({ navigationUI: 'hide' })
-      .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
-      .catch(() => {
-        // not allowed here, or no orientation lock: the game plays on as it is
-      });
-  }
-
-  private toggleFullscreen() {
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    else this.enterFullscreen();
-  }
-
-  /** A line in the menu for what went wrong; empty hides it. */
-  private notice(text: string) {
-    $('menu-notice').textContent = text;
-    $('menu-notice').hidden = !text;
   }
 
   /**
@@ -1394,7 +953,7 @@ export class Game implements OnlineGame {
    */
   private shareWhere(): ShareWhere {
     if (this.online && this.room) return { name: this.room.name, public: this.room.public, link: roomLink(this.room, `${location.origin}${location.pathname}${location.search}`) };
-    if (this.state === 'menu') return this.choosingSchool ? 'school' : this.choosingSolo ? 'solo' : 'menu';
+    if (this.state === 'menu') return this.schoolPlate.open ? 'school' : this.soloPlate.open ? 'solo' : 'menu';
     return this.school ? 'school' : 'solo';
   }
 
@@ -1410,30 +969,7 @@ export class Game implements OnlineGame {
     this.room = null;
     this.tournaments.update();
     history.replaceState(null, '', `${location.pathname}${location.search}`);
-    modeName('online').textContent = t('Online tournament');
-  }
-
-  private toggleRadio() {
-    this.radio.toggle();
-    this.showRadioState();
-  }
-
-  private showRadioState() {
-    $('radio').classList.toggle('off', !this.radio.enabled);
-    $('now-playing').classList.toggle('off', !this.radio.enabled);
-    if (!this.radio.enabled) $('radio-title').textContent = t('Radio off');
-    else if (this.radio.song) $('radio-title').textContent = this.radio.song.title;
-  }
-
-  /** Now playing: the title (the track's seed) stays in view; a new one lights up for a few seconds. */
-  private announceSong(song: Song) {
-    $('radio-title').textContent = song.title;
-    $('radio-style').textContent = `${song.flavor} · ${song.bpm} bpm`;
-    $<HTMLAnchorElement>('now-playing-link').href = `${pageHref('radio', currentLocale(), builtSite())}?title=${encodeURIComponent(song.title)}`;
-    const box = $('now-playing');
-    box.classList.add('fresh');
-    clearTimeout(this.radioTitleTimer);
-    this.radioTitleTimer = window.setTimeout(() => box.classList.remove('fresh'), 6000);
+    this.menu.leftOnline();
   }
 
   /** Whatever the radio says also runs across the screen, in neon, while it is spoken. */
@@ -1452,165 +988,54 @@ export class Game implements OnlineGame {
     this.radio.dropout(0.05 + 0.2 * strength);
   }
 
-  /** The controls sheet's tabs (one per device), its close button and the pause menu's way to it. */
-  private buildControlsSheet() {
-    const tabs = $('quicksheet-tabs');
-    for (const [device, name] of SHEET_TABS) {
-      const tab = document.createElement('button');
-      tab.type = 'button';
-      tab.setAttribute('role', 'tab');
-      tab.dataset.device = device;
-      tab.textContent = t(name);
-      tab.addEventListener('click', () => this.showControlsSheet(true, device));
-      tabs.append(tab);
-    }
-    $('quicksheet-close').addEventListener('click', () => this.showControlsSheet(false));
-    $('pause-controls').addEventListener('click', () => this.showControlsSheet(true));
+  /** Shows the controls sheet at a device's tab, or hides it (see view/menu); the browser tests open it. */
+  private showControlsSheet(open: boolean, device?: Device) {
+    this.menu.showControlsSheet(open, device);
   }
 
-  /** Shows the controls sheet at a device's tab (the one the Host steered with last), or hides it. */
-  private showControlsSheet(open: boolean, device: Device = this.input.device) {
-    const sheet = $('quicksheet');
-    sheet.hidden = !open;
-    if (!open) return;
-    const tabs = $('quicksheet-tabs').children as HTMLCollectionOf<HTMLElement>;
-    for (let i = 0; i < tabs.length; i++) {
-      const tab = tabs[i];
-      // in the language chosen now
-      tab.textContent = t(SHEET_TABS[i][1]);
-      const selected = tab.dataset.device === device;
-      tab.classList.toggle('selected', selected);
-      tab.setAttribute('aria-selected', String(selected));
-    }
-    fillSheet($('quicksheet-list'), device, this.lacking());
-    sheet.dataset.device = device;
-  }
-
+  /** What a key or button does: the menu's screens through view/menu, a round flown here. */
   private onAction(action: Action) {
-    if (action === 'radio' || action === 'songBack' || action === 'songNext') {
-      // the gamepad's d-pad flies the ship (hook, decoy, self-destruct) and works the radio only off the flight
-      if (this.input.device === 'gamepad' && this.state === 'playing') return;
-      if (action === 'radio') this.toggleRadio();
-      else this.broadcast.djKey(action === 'songNext' ? 1 : -1);
+    if (this.menu.act(action)) return;
+    // in the Gullet Escape leaves by its plate, as its button does; nothing else is asked of a key there
+    if (this.board.gulletOpen) {
+      if (action === 'pause' || action === 'back') this.board.leaveGullet();
       return;
     }
-    // F1 lays the controls over any screen, the running game included
-    if (action === 'help') {
-      this.showControlsSheet($('quicksheet').hidden !== false);
+    if (action === 'pause') this.pause();
+    // in the sponsor break the kill cam runs behind the ad: Enter boots the clone
+    if (this.sponsors.visible) {
+      if (action === 'confirm') this.sponsors.confirm();
       return;
     }
-    // a confirm right after a screen change is a key or button still held from before (the
-    // fire button A, Enter for the last screen), not a choice on the new screen
-    if (action === 'confirm' && performance.now() - this.screenSince < CONFIRM_LOCK_MS) return;
-    switch (this.state) {
-      case 'menu':
-        // on the list of tournaments Enter starts one and Escape goes back
-        if (this.tournaments.browsing) {
-          if (action === 'confirm') this.tournaments.create();
-          if (action === 'back' || action === 'pause') this.tournaments.show(false);
-          break;
-        }
-        // on the solo round's choices Enter launches it and Escape goes back
-        if (this.choosingSolo) {
-          if (action === 'confirm') this.startRound('solo');
-          if (action === 'back' || action === 'pause') this.showSolo(false);
-          break;
-        }
-        if (this.hangarPlate.open) {
-          if (action === 'back' || action === 'pause') this.hangarPlate.show(false);
-          break;
-        }
-        // on the campaign's job board Enter takes the next job
-        if (this.atBoard) {
-          if (action === 'confirm') this.run.startMission();
-          if (action === 'back' || action === 'pause') this.showBoard(false);
-          break;
-        }
-        // on the flight school's plate Enter starts the next course
-        if (this.choosingSchool) {
-          if (action === 'confirm') this.startSchool(this.nextCourse());
-          if (action === 'back' || action === 'pause') this.showSchool(false);
-          break;
-        }
-        if (action === 'confirm') {
-          const lead = this.leadMode();
-          if (lead === 'online') this.openOnline();
-          else if (lead === 'school') this.showSchool(true);
-          else this.showSolo(true);
-        }
-        break;
-      case 'playing':
-        // in the Gullet Escape leaves by its plate, as its button does; nothing else is asked of a key there
-        if (this.gulletOpen) {
-          if (action === 'pause' || action === 'back') this.leaveGullet();
-          break;
-        }
-        if (action === 'pause') this.pause();
-        // in the sponsor break the kill cam runs behind the ad: Enter boots the clone
-        if (this.sponsors.visible) {
-          if (action === 'confirm') this.sponsors.confirm();
-          break;
-        }
-        if (this.killcam.active) {
-          if (action === 'confirm') this.killcam.stop();
-          break;
-        }
-        // a watching Host has no cockpit of its own
-        if (action === 'camera' && !this.watching()) this.cockpit = !this.cockpit;
-        if (action === 'autopilot' && this.me?.alive && !this.stage) this.helm.toggleAutopilot();
-        // Enter skips a round's intro
-        if (action === 'confirm' && this.opening.introOpen) this.opening.skipIntro();
-        // the clamps of the opening hold the overdrive and the torpedoes too, and so does a scene
-        // in person: the clone is out of the cockpit (see stage)
-        if (action === 'overdrive' && !this.clamped && !this.stage) this.helm.overdrive();
-        if (action === 'torpedo' && !this.spectating && this.me && !this.clamped && !this.stage) this.fireTorpedo(this.me);
-        if (action === 'decoy' && !this.spectating && this.me && !this.clamped && !this.stage) this.dropDecoy(this.me);
-        if (action === 'watch' && this.watching()) this.director.watchNext();
-        break;
-      case 'paused':
-        // on the plate of a new round Enter starts it and Escape goes back
-        if (this.choosingRound) {
-          if (action === 'confirm') this.startChosenRound();
-          if (action === 'back' || action === 'pause') this.showNewRound(false);
-          break;
-        }
-        // on the DJ's plate Escape goes back (Enter in its title words plays them, see buildNewRound)
-        if (this.choosingSong) {
-          if (action === 'back' || action === 'pause') this.showDj(false);
-          break;
-        }
-        if (action === 'confirm' || action === 'pause' || action === 'back') this.resume();
-        if (action === 'quit') this.endRound();
-        break;
-      case 'results':
-        if (action === 'confirm' || action === 'back') this.showMenu();
-        break;
+    if (this.killcam.active) {
+      if (action === 'confirm') this.killcam.stop();
+      return;
     }
+    // a watching Host has no cockpit of its own
+    if (action === 'camera' && !this.watching()) this.cockpit = !this.cockpit;
+    if (action === 'autopilot' && this.me?.alive && !this.stage) this.helm.toggleAutopilot();
+    // Enter skips a round's intro
+    if (action === 'confirm' && this.opening.introOpen) this.opening.skipIntro();
+    // the clamps of the opening hold the overdrive and the torpedoes too, and so does a scene
+    // in person: the clone is out of the cockpit (see stage)
+    if (action === 'overdrive' && !this.clamped && !this.stage) this.helm.overdrive();
+    if (action === 'torpedo' && !this.spectating && this.me && !this.clamped && !this.stage) this.fireTorpedo(this.me);
+    if (action === 'decoy' && !this.spectating && this.me && !this.clamped && !this.stage) this.dropDecoy(this.me);
+    if (action === 'watch' && this.watching()) this.director.watchNext();
   }
 
   private setScreen(state: State) {
-    if (state !== this.state) this.screenSince = performance.now();
+    this.menu.screen(state, this.state);
     this.redraw = true;
     this.state = state;
     // the solo plate's view beside it (see CameraRig.updateMenuCamera) ends with the menu
     if (state !== 'menu') this.rig.endPreview();
-    $('menu').hidden = state !== 'menu';
-    $('crest').hidden = state !== 'menu';
-    $('pause').hidden = state !== 'paused';
-    $('new-round').hidden = true;
-    this.choosingRound = false;
-    $('dj').hidden = true;
-    this.choosingSong = false;
-    $('results').hidden = state !== 'results';
-    // a phone held upright is asked to turn sideways while a round is flown (see #turn-phone)
-    document.body.classList.toggle('playing', state === 'playing');
-    $('invite').hidden = !this.online;
     this.share.close();
     // the A button that changed the screen does not also fire
     this.input.holdFire();
     if (state !== 'playing') this.sponsors.hide();
     this.hud.show(state === 'playing');
-    this.input.steerWithMouse(state === 'playing' && !this.gulletOpen);
+    this.input.steerWithMouse(state === 'playing' && !this.board.gulletOpen);
     if (state !== 'playing') {
       this.sound.setEngine(0, 0);
       this.sound.setGround(0, 0, 0);
@@ -1735,126 +1160,6 @@ export class Game implements OnlineGame {
     this.fieldLink.restoreField(state);
   }
 
-  /** The plate of a new round: the arenas and the modes to choose from. */
-  private buildNewRound() {
-    $('new-round-arenas').append(
-      ...TOURNAMENT_ARENAS.map((arena) => {
-        const button = arenaButton(arena);
-        button.dataset.value = arena.id;
-        button.addEventListener('click', () => {
-          this.roundChoice.arena = arena.id;
-          this.renderNewRound();
-        });
-        return button;
-      }),
-    );
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-choice="new-round-mode"] button[data-value]')) {
-      button.addEventListener('click', () => {
-        this.roundChoice.mode = button.dataset.value as RoomMode;
-        this.renderNewRound();
-      });
-    }
-    $('new-round-open').addEventListener('click', () => this.showNewRound(true));
-    $('new-round-start').addEventListener('click', () => this.startChosenRound());
-    $('new-round-back').addEventListener('click', () => this.showNewRound(false));
-    $('dj-open').addEventListener('click', () => this.showDj(true));
-    $('dj-back').addEventListener('click', () => this.broadcast.djSkip(-1));
-    $('dj-next').addEventListener('click', () => this.broadcast.djSkip(1));
-    $('dj-play').addEventListener('click', () => this.playDjWords());
-    // Enter in the title words plays them at once, however soon after the plate opened (the game's confirm waits out a key held from before)
-    $('dj-words').addEventListener('keydown', (event) => {
-      if (!isEnter(event.code) || event.isComposing) return;
-      event.stopPropagation();
-      this.playDjWords();
-    });
-    $('dj-close').addEventListener('click', () => this.showDj(false));
-    $('np-back').addEventListener('click', () => this.broadcast.djSkip(-1));
-    $('np-next').addEventListener('click', () => this.broadcast.djSkip(1));
-  }
-
-  /** Marks the choices on the plate of a new round. */
-  private renderNewRound() {
-    // a race world is flown by races alone, a world fought over by deathmatches alone: for another mode its choice goes back to the first arena of free space
-    const offered = arenasFor(this.roundChoice.mode);
-    if (!offered.some((a) => a.id === this.roundChoice.arena)) this.roundChoice.arena = offered[0].id;
-    const { arena, mode } = this.roundChoice;
-    [...$('new-round-arenas').children].forEach((b, i) => {
-      b.classList.toggle('selected', TOURNAMENT_ARENAS[i].id === arena);
-      (b as HTMLElement).hidden = !offered.includes(TOURNAMENT_ARENAS[i]);
-    });
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-choice="new-round-mode"] button[data-value]')) {
-      button.classList.toggle('selected', button.dataset.value === mode);
-      // every mode in turn is a rule of a tournament's rounds
-      if (button.dataset.value === 'mixed') button.hidden = !this.online;
-    }
-  }
-
-  /** Opens the plate of a new round on what is played now, or goes back to the pause menu. */
-  private showNewRound(open: boolean) {
-    this.choosingRound = open;
-    $('new-round').hidden = !open;
-    $('pause').hidden = open;
-    if (open) {
-      this.roundChoice = { arena: this.venue.id, mode: this.online ? (this.room?.mode ?? this.roundMode) : this.roundMode };
-      $('new-round-note').textContent = this.online ? t('You are the game master (and DJ): the round is cut short for every Host, its points paid out as usual.') : t('The round so far is paid out as usual.');
-      this.renderNewRound();
-    }
-    $(open ? 'new-round-start' : 'resume').focus();
-  }
-
-  /** Starts the round chosen on the plate: alone at once, in a tournament once the running round is cut short for everyone (see Tournament.choose). */
-  private startChosenRound() {
-    const { arena, mode } = this.roundChoice;
-    if (!this.online) {
-      this.scoreboard.render();
-      this.solo.arena = arena;
-      this.solo.mode = mode === 'mixed' ? this.solo.mode : mode;
-      this.startRound('solo');
-      return;
-    }
-    this.tournament.choose({ arena, mode });
-    this.resume();
-  }
-
-  /** The HUD says who decides: it names the game master on this browser, and the pause menu offers a new round only there. */
-  private showGameMaster(online: Online) {
-    if (online.isLead === this.toldGameMaster) return;
-    this.toldGameMaster = online.isLead;
-    $('new-round-open').hidden = !online.isLead;
-    $('hud-room').classList.toggle('game-master', online.isLead);
-    if (online.isLead) this.hud.flashMessage(this.time, t('You are the game master (and DJ): the pause menu starts a new round, with any arena and mode, and picks the music'), 8);
-    else {
-      if (this.choosingRound) this.showNewRound(false);
-      if (this.choosingSong) this.showDj(false);
-    }
-  }
-
-  /** The DJ's plate over the pause menu: what is on air, back and forward, and title words to type. */
-  private showDj(open: boolean) {
-    this.choosingSong = open;
-    $('dj').hidden = !open;
-    $('pause').hidden = open;
-    $<HTMLInputElement>('dj-words').value = '';
-    $('dj-note').textContent = '';
-    if (open) this.renderDj();
-    $(open ? 'dj-words' : 'resume').focus();
-  }
-
-  /** What the DJ's plate says is on air. */
-  private renderDj() {
-    const { seed, round } = this.broadcast.radioProgramme();
-    $('dj-on-air').textContent = djSong(this.dj, seed, round, !!this.online);
-  }
-
-  /** Plays the words typed on the DJ's plate, or says what the radio takes. */
-  private playDjWords() {
-    const words = $<HTMLInputElement>('dj-words');
-    if (this.broadcast.djPlay(words.value)) {
-      words.value = '';
-      $('dj-note').textContent = '';
-    } else $('dj-note').textContent = t('Letters, digits, spaces, hyphens and apostrophes, at most {n} characters', { n: DJ_TITLE_MAX });
-  }
-
   /** Shows where the round is played and what it is: the arena's name, a race's laps, what makes the arena special; the opening's intro card says it while it runs. */
   private announceArena() {
     if (this.opening.introOpen || (!this.school && Number.isFinite(this.roundEndsAt) && this.roundSeconds() < START_AT)) return;
@@ -1883,17 +1188,6 @@ export class Game implements OnlineGame {
     return this.lastStanding.watching();
   }
 
-
-  /** The quality's buttons: the choice lit, auto naming the tier the governor is on. */
-  private showQuality() {
-    const choice: Quality['choice'] = this.graphics.quality.choice;
-    for (const button of $('quality').querySelectorAll<HTMLButtonElement>('button')) {
-      const value = button.dataset.value as Quality['choice'];
-      button.classList.toggle('selected', value === choice);
-      button.textContent = value === 'auto' ? (choice === 'auto' ? t('Auto: {tier}', { tier: t(TIER_NAMES[this.graphics.tier]) }) : t('Auto')) : t(TIER_NAMES[value]);
-    }
-  }
-
   /**
    * The clone climbs out of the cockpit into a scene in person (see campaign/scenes): the set and
    * the people put into the world, the camera its eyes, the HUD but its panel of what is said off
@@ -1917,135 +1211,6 @@ export class Game implements OnlineGame {
     this.hudScene.visible = !this.stage;
   }
 
-  /**
-   * The Gullet's plate over the scene in person (see campaign/missions, the Gullet): what the bar
-   * offers (`#gullet-offers`) and the way out (Leave, Escape). While it is shown the mouse is a
-   * pointer for it; the keys and a gamepad's stick still turn the clone's head.
-   */
-  private showGullet(open: boolean) {
-    if (open) this.gulletLeft = false;
-    this.gulletOpen = open;
-    $('gullet').hidden = !open;
-    this.input.steerWithMouse(this.state === 'playing' && !open);
-    if (open) {
-      this.showGulletOffers();
-      $('gullet-leave').focus();
-    }
-  }
-
-  /**
-   * What Kesh offers on the Gullet's plate (see campaign/gullet): a bet in her book on a job done
-   * with a gold time (the job, then the stake; with one placed, the job to fly now), a rumor for a
-   * drink, and the Pit downstairs with its record.
-   */
-  private showGulletOffers(word = '') {
-    const campaign = this.campaign;
-    const button = (label: string, note: string, act: () => void, disabled = false) => {
-      const element = Object.assign(document.createElement('button'), { type: 'button', className: 'mode', disabled });
-      element.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
-      element.querySelector('.mode-label')!.textContent = label;
-      element.querySelector('.mode-note')!.textContent = note;
-      element.addEventListener('click', act);
-      return element;
-    };
-    const fly = (mission: Mission) => {
-      this.showGullet(false);
-      this.run.startMission(mission);
-    };
-    const offers: HTMLElement[] = [];
-    const bet = campaign.bet;
-    const betOn = bet ? MISSIONS.find((mission) => mission.id === bet.mission)! : null;
-    if (bet && betOn) {
-      offers.push(button(t('Fly your bet: {mission}', { mission: t(betOn.name) }), t('{stake} ☉ in Kesh’s book. Inside the gold time of {seconds} s she pays {coins} ☉.', { stake: coinText(bet.stake), seconds: goldOf(betOn)!, coins: coinText(bet.stake * BET_ODDS) }), () => fly(betOn)));
-    } else {
-      const timed = MISSIONS.filter((mission) => campaign.done.includes(mission.id) && goldOf(mission) !== null);
-      if (timed.length) {
-        const select = Object.assign(document.createElement('select'), { id: 'gullet-bet-job' });
-        select.setAttribute('aria-label', t('The job to bet on'));
-        for (const mission of timed) select.append(Object.assign(document.createElement('option'), { value: mission.id, textContent: [t(mission.name), sideJobAt(mission) ? t(arenaById(sideJobAt(mission)!)!.name) : '', t('gold {seconds} s', { seconds: goldOf(mission)! })].filter(Boolean).join(' · ') }));
-        const stakes = Object.assign(document.createElement('div'), { className: 'gullet-stakes' });
-        for (const stake of BET_STAKES) {
-          const chip = Object.assign(document.createElement('button'), { type: 'button', textContent: `${coinText(stake)} ☉`, disabled: campaign.coins < stake });
-          chip.addEventListener('click', () => {
-            const mission = MISSIONS.find((m) => m.id === select.value)!;
-            let placed = false;
-            this.run.keep((kept) => (placed = placeBet(kept, mission, stake)));
-            if (!placed) return;
-            this.speaker.say(KESH.betTaken, 'lesson');
-            this.showGulletOffers();
-          });
-          stakes.append(chip);
-        }
-        const label = Object.assign(document.createElement('p'), { className: 'plate-label', textContent: t('A bet in Kesh’s book: inside the gold time she pays double') });
-        offers.push(label, select, stakes);
-      }
-    }
-    const rumorsLeft = campaign.rumors < RUMORS.length;
-    offers.push(
-      button(
-        t('A rumor for a drink'),
-        rumorsLeft ? t('{price} ☉. Kesh hears what the jobs under the counter are before the people trust you with them.', { price: RUMOR_PRICE }) : t('Kesh has told you all she knows.'),
-        () => {
-          let told: string | null = null;
-          this.run.keep((kept) => (told = buyRumor(kept)));
-          if (!told) return;
-          this.speaker.say(KESH.rumor, 'lesson');
-          this.showGulletOffers(told);
-        },
-        !rumorsLeft || campaign.coins < RUMOR_PRICE,
-      ),
-    );
-    if (word) offers.push(Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t(word) }));
-    const pit = MISSIONS.find((mission) => mission.pit)!;
-    offers.push(
-      button(
-        t('Down to the Pit'),
-        `${t('Wave after wave, one clone, {purse} ☉ cash a wave.', { purse: PIT_PURSE })} ${campaign.pit ? t('Record: {waves} waves.', { waves: campaign.pit }) : ''}`.trim(),
-        () => {
-          this.speaker.say(KESH.pit, 'lesson');
-          fly(pit);
-        },
-      ),
-    );
-    $('gullet-offers').replaceChildren(...offers);
-  }
-
-  /** The Host leaves the Gullet by its plate: the mission's drill waiting in the bar is done (see SchoolContext.gulletLeft). */
-  private leaveGullet() {
-    if (!this.gulletOpen) return;
-    this.gulletLeft = true;
-    this.showGullet(false);
-  }
-
-  /**
-   * One of the campaign's people calls the ship: their bust as a hologram in the comm panel,
-   * their name under it, while their line stands; null ends the call.
-   */
-  private showCaller(who: Cast | null) {
-    if (who === this.caller) return;
-    this.caller = who;
-    const panel = $('comm');
-    const hologram = Hologram.shared();
-    panel.hidden = !who || !hologram;
-    if (!who || !hologram) {
-      if (hologram && panel.contains(hologram.canvas)) hologram.stop();
-      return;
-    }
-    panel.querySelector<HTMLElement>('.comm-name')!.textContent = t(CAST_NAMES[who]);
-    const model = portraitModel(who);
-    if (model) hologram.show(panel.querySelector<HTMLElement>('.comm-show')!, model, CAST_COLORS[who], PORTRAIT_SWING);
-    // a bust not fetched yet: the name stands, the hologram comes on once it is there
-    else
-      loadBust(who).then(
-        () => {
-          if (this.caller !== who) return;
-          this.caller = null;
-          this.showCaller(who);
-        },
-        (error) => console.warn('Bust failed', error),
-      );
-  }
-
   private showMenu() {
     // a mission or a trial's round left for the menu ends there (see endRound, CampaignRun.judgeTrial),
     // so no round after it spawns at its start
@@ -2054,18 +1219,17 @@ export class Game implements OnlineGame {
     this.hunt.leave();
     this.finds.leave();
     this.broadcast.chipTrack = null;
-    this.showCaller(null);
-    this.showQuality();
+    this.board.showCaller(null);
+    this.menu.showQuality();
     this.leaveOnline();
     this.clearShips();
     // the hangar is no race: no gates behind the menu
     this.roundMode = 'deathmatch';
     this.enterArena(DEFAULT_ARENA);
-    const best = this.owned.best;
-    $('best-score').textContent = best ? t('Personal best: {points} pts', { points: best }) : '';
-    this.showSchoolProgress();
-    this.showCampaign();
-    this.markLeadMode();
+    this.menu.showBest(this.owned.best);
+    this.schoolPlate.showProgress();
+    this.board.showCampaign();
+    this.menu.markLeadMode();
     // a clone that died last leaves no muffled radio behind in the hangar
     this.radio.setMuffled(false);
     // the broadcast has left the stadium, a cheer of the round's end included
@@ -2095,7 +1259,7 @@ export class Game implements OnlineGame {
     this.director.forget();
     // the clone climbs back in: no scene outlives its round, nor the Gullet's plate
     this.setStage(null);
-    if (this.gulletOpen) this.showGullet(false);
+    if (this.board.gulletOpen) this.board.showGullet(false);
     if (this.school) {
       this.speaker.stop();
       this.scene.remove(this.school.root);
@@ -2112,7 +1276,7 @@ export class Game implements OnlineGame {
    * tournament (where the lead browser adds bots for free places).
    */
   private startRound(mode: 'solo' | 'school' | 'online') {
-    if (this.input.touchActive) this.enterFullscreen();
+    if (this.input.touchActive) this.menu.enterFullscreen();
     // every round starts with its HUD: cinema mode is the round's, never carried into the next
     if (this.rig.cinema) this.setCinema(false);
     this.showLinkLost(false);
@@ -2120,20 +1284,16 @@ export class Game implements OnlineGame {
     this.noClone = false;
     // a back-room print's trembling ends with its round
     this.tremorUntil = -Infinity;
-    // cleaned as every peer cleans it, so no callsign leaves nothing visible
-    const callsign = cleanName($<HTMLInputElement>('callsign').value) || 'Host';
-    $<HTMLInputElement>('callsign').value = callsign;
-    storageSet(CALLSIGN_KEY, callsign);
+    const callsign = this.menu.callsign();
     if (mode !== 'online') this.leaveOnline();
-    if (this.choosingSolo) this.showSolo(false);
-    if (this.choosingSchool) this.showSchool(false);
+    if (this.soloPlate.open) this.soloPlate.show(false);
+    if (this.schoolPlate.open) this.schoolPlate.show(false);
 
     this.clearShips();
     // the flight school trains in the default arena; a solo round is in the arena chosen; online the
     // room and round decide, so a first round starts in the room's first arena (see Tournament.sync)
     this.tournament.reset(mode === 'online');
-    this.toldGameMaster = false;
-    $('hud-room').classList.remove('game-master');
+    this.roundPlate.forgetGameMaster();
     // a solo round plays what the Host chose, in the arena chosen or one by chance
     this.roundMode = mode === 'online' ? this.tournament.mode() : mode === 'solo' ? this.solo.mode : 'deathmatch';
     if (mode === 'online') this.enterArena(this.tournament.rotation(0));
@@ -2156,7 +1316,7 @@ export class Game implements OnlineGame {
     $('hud-overdrive').parentElement!.hidden = !this.me.perks.overdrive;
     $('hud-torpedo').parentElement!.hidden = TORPEDOES + this.me.perks.torpedoes <= 0;
     this.school =
-      mode !== 'school' ? null : this.mission ? new FlightSchool(null, this.run.missionStep(), this.mission) : new FlightSchool(this.schoolCourse, schoolSteps()[this.schoolCourse] ?? 0);
+      mode !== 'school' ? null : this.mission ? new FlightSchool(null, this.run.missionStep(), this.mission) : new FlightSchool(this.schoolPlate.course, schoolSteps()[this.schoolPlate.course] ?? 0);
     if (this.school) this.scene.add(this.school.root);
     // the flight school has no radio (the campaign has, its music by situation, and its volume); the share button stays in its corner
     $('now-playing').classList.toggle('silent', mode === 'school' && !this.mission);
@@ -2418,8 +1578,7 @@ export class Game implements OnlineGame {
   private pause() {
     // the handbook opens at the section of what is being flown (its sections are named after the modes)
     ($('pause-handbook') as HTMLAnchorElement).hash = this.school ? 'flying' : this.roundMode;
-    $('new-round-open').hidden = !this.tournament.gameMaster;
-    $('dj-open').hidden = !this.broadcast.djReady;
+    this.roundPlate.offer(this.tournament.gameMaster, this.broadcast.djReady);
     this.setScreen('paused');
     // Enter resumes, so the keyboard's focus starts there too
     $('resume').focus();
@@ -2565,18 +1724,13 @@ export class Game implements OnlineGame {
     if (this.state === 'menu' || this.state === 'results') this.rig.updateMenuCamera();
     this.airWeather(dt);
     // the ship on show, while the menu or the hangar shows it
-    if (this.state === 'menu' && !this.choosingSolo && !this.choosingSchool && !this.tournaments.browsing && !this.bench.has('showcase')) this.showcase?.render(wallClock());
+    if (this.state === 'menu' && !this.soloPlate.open && !this.schoolPlate.open && !this.tournaments.browsing && !this.bench.has('showcase')) this.showcase?.render(wallClock());
 
     const cue = this.musicCue();
     if (cue) this.radio.setCue(cue);
     else if (this.radio.playing) this.radio.stop();
     // the game master's buttons on the radio: back and forward through the programme
-    const deck = this.broadcast.djReady;
-    if (deck !== this.djDeck) {
-      this.djDeck = deck;
-      $('now-playing').classList.toggle('dj', deck);
-      $('dj-open').hidden = !deck;
-    }
+    this.roundPlate.deck(this.broadcast.djReady);
     if (this.state === 'menu' || this.state === 'paused' || this.sponsors.visible) {
       // the idle link flickers now and then
       const now = performance.now() / 1000;
@@ -2911,7 +2065,7 @@ export class Game implements OnlineGame {
       // the room code is in the invite link; the HUD names the tournament, how many Hosts fly and why the relay is missing, if it is
       const room = roomLine(this.room, this.online.pilots, this.online.session.relayOff, this.online.isLead);
       if ($('hud-room').textContent !== room) $('hud-room').textContent = room;
-      this.showGameMaster(this.online);
+      this.roundPlate.showGameMaster(this.online.isLead);
       if (now >= this.roundEndsAt) this.scoreboard.showOnlineResults(this.state === 'playing');
     } else {
       this.clock.cutDecided();
@@ -3210,7 +2364,7 @@ export class Game implements OnlineGame {
       keepSchoolSteps({ ...schoolSteps(), [course]: undefined });
       // back on the school's plate: the next course is a key away
       this.showMenu();
-      this.showSchool(true);
+      this.schoolPlate.show(true);
       this.schoolMark = this.schoolTrack = null;
       return;
     }
@@ -3218,7 +2372,7 @@ export class Game implements OnlineGame {
     this.finds.seek(me);
     this.run.watch(me);
     // in person the people stand in the room: no hologram calls in
-    this.showCaller(me.alive && !this.stage ? school.caller : null);
+    this.board.showCaller(me.alive && !this.stage ? school.caller : null);
     this.schoolMark = waypoint;
     // a ring course has its racing line, as a race does; any other marker a line to it, from
     // where the pilot was in the step the marker came up
@@ -3304,9 +2458,9 @@ export class Game implements OnlineGame {
       },
       claims: () => this.mining.claims(this.field),
       stage: (name) => this.setStage(name),
-      gulletPlate: (open) => this.showGullet(open),
+      gulletPlate: (open) => this.board.showGullet(open),
       get gulletLeft() {
-        return game.gulletLeft;
+        return game.board.gulletLeft;
       },
       get gulletRegular() {
         return game.campaign.gullet;
@@ -3944,7 +3098,7 @@ export class Game implements OnlineGame {
       this.solo = chosen;
     },
     closeBoard: () => {
-      if (this.atBoard) this.showBoard(false);
+      if (this.board.open) this.showBoard(false);
     },
     fetchCast: () => {
       for (const who of Object.keys(CAST_NAMES) as Cast[]) loadBust(who).catch((error) => console.warn('Bust failed', error));
@@ -3954,7 +3108,7 @@ export class Game implements OnlineGame {
     },
     showMenu: () => this.showMenu(),
     showBoard: (open) => this.showBoard(open),
-    notice: (text) => this.notice(text),
+    notice: (text) => this.menu.notice(text),
   });
 
   /** The black boxes and data chips of the place a job is flown at, named and taken (see campaign/drillhost, Finds). */
@@ -4245,7 +3399,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld {
     const game = this;
     return {
       get storming() {
@@ -4311,7 +3465,7 @@ export class Game implements OnlineGame {
         return game.shipContacts.lastGlide;
       },
       get choosingSolo() {
-        return game.choosingSolo;
+        return game.soloPlate.open;
       },
       get soloArena() {
         return game.solo.arena;

@@ -4966,7 +4966,7 @@ button.quiet:focus-visible {
   pointer-events: none;
 }
 
-/* a caller of the campaign as a hologram over the console (see Game.showCaller): left of the middle, under the school's panel */
+/* a caller of the campaign as a hologram over the console (see Board.showCaller in view/board): left of the middle, under the school's panel */
 #comm {
   position: absolute;
   left: 16px;
