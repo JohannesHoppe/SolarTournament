@@ -12,14 +12,14 @@ export const RCS_THRUST = 2000;
 /** Tournament rule: no ship's own push makes it faster than this (units/s, 250 m/s); the flight computer cuts any push of drive and thrusters beyond it. Gravity is no push of the ship's and pulls it past. */
 export const MAX_SPEED = 5000;
 /**
- * The overdrive's shove (units/s, 200 m/s): past the tournament's limit, see Game.overdrive. Rammed
+ * The overdrive's shove (units/s, 200 m/s): past the tournament's limit, see Helm.overdrive in game/helm. Rammed
  * from behind at that much faster, a drive or a flank goes down and the rammer's armored nose holds
  * (see impact's RAM_ZONE).
  */
 export const OVERDRIVE_PUSH = 4000;
 /** After the overdrive the main drive glows and gives no thrust for this long (s). */
 export const OVERDRIVE_DRIVE_COOLDOWN = 4;
-/** The overdrive fires again this long after it fired (s; a race's boost recharges faster, see Game.shove). */
+/** The overdrive fires again this long after it fired (s; a race's boost recharges faster, see Helm.shove in game/helm). */
 export const OVERDRIVE_RECHARGE = 20;
 /**
  * Rotation rates the flight computer allows (rad/s) and how fast the thrusters reach them

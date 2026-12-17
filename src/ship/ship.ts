@@ -536,7 +536,7 @@ export class Ship {
   /** When its overdrive can fire again (game time, s), and the drive's heat gauge of a race's boost (see ship/driveheat); kept by the browser that runs it. */
   overdriveReadyAt = 0;
   readonly driveHeat = new DriveHeat();
-  /** An overdrive's shove under way (see flight's overdriveStep): what is left of it (units/s), the seconds it still takes, and the speed it never takes the ship past (units/s; a race's boost, see Game.shove). */
+  /** An overdrive's shove under way (see flight's overdriveStep): what is left of it (units/s), the seconds it still takes, and the speed it never takes the ship past (units/s; a race's boost, see Helm.shove in game/helm). */
   readonly overdrivePending = new THREE.Vector3();
   overdriveLeft = 0;
   overdriveCap = Infinity;

@@ -23,7 +23,7 @@ export interface Sample {
 /**
  * The own ship as the game flies it, without the game: the flight model, and the autopilot (or,
  * in free drift, the Host's controls straight to the ship; the brake while it is held), as
- * Game.flightComputer does. No gravity unless a test sets it.
+ * the game's flight computer flies them (see Helm.fly in game/helm). No gravity unless a test sets it.
  */
 export class Cockpit {
   readonly flight = new FlightModel();

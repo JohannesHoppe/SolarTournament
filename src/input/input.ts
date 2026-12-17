@@ -351,7 +351,7 @@ export class Input {
     const out = this.controls;
     out.yaw = clamp(keyAxis(keys, 'ArrowRight', 'ArrowLeft') + this.mouseStick.x + stick(pad, 0) + touch.turn.x) * aim;
     out.pitch = clamp(keyAxis(keys, 'ArrowUp', 'ArrowDown') + this.mouseStick.y + stick(pad, 1) + touch.turn.y) * aim;
-    // the pilot does not roll: the flight computer keeps the ship upright (see Game.flightComputer)
+    // the pilot does not roll: the flight computer keeps the ship upright (see Helm.fly in game/helm)
     out.roll = 0;
     out.thrust = Math.max(keys.has('KeyW') || touch.drive ? 1 : 0, button(pad, PAD.rt));
     out.strafeX = clamp(keyAxis(keys, 'KeyD', 'KeyA') + stick(pad, 2) + touch.push.x);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cos, exp, pow, sin } from '../detmath';
-import { angleTo, applyAxisAngle, randomDirection, setFromAxisAngle, slerp } from '../detthree';
+import { applyAxisAngle, randomDirection, setFromAxisAngle, slerp } from '../detthree';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { Bloom } from '../view/bloom';
@@ -10,7 +10,6 @@ import type { Assets, ShipType } from '../assets';
 import { AsteroidField, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
 import { Bot, BOT_NAMES, evenSkills, pressOn, skillsFrom, skillsOf, Turns, type Ring, type Skill, type Skills } from '../ship/bots';
-import { BOOST_RECHARGE } from '../ship/driveheat';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
 import { GradedOutputPass } from '../view/grade';
@@ -21,8 +20,8 @@ import { OrbitPath } from '../view/orbitpath';
 import { referencesOf } from '../world/reference';
 import { lapClock, LapTimer, parseLaps } from './laps';
 import type { Tether } from './hook';
-import { FLING_STEER, HookPlay, type HookWorld } from './hooks';
-import { Hud, METERS_PER_UNIT, meters, type OnTarget, type TorpedoMark } from '../view/hud';
+import { HookPlay, type HookWorld } from './hooks';
+import { Hud, METERS_PER_UNIT, meters, type TorpedoMark } from '../view/hud';
 import { STREAKS } from '../view/streaks';
 import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/radio';
 import { DJ_IDLE, DJ_TITLE_MAX, djSong, djStep, djTitle, djTune, type DjState } from '../music/dj';
@@ -46,7 +45,7 @@ import type { Cabin, Sparks } from './ports';
 const GLIDE_SHOWN = 0.2;
 /** Rivals' torpedoes are marked on screen within this range (units, 3 km: as far as a torpedo locks), in sight. */
 const TORPEDO_MARK_RANGE = LOCK_DISTANCE;
-import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_SHAKE, BLACK_TREMOR, BOND_MAX, buySalvage, type Campaign, campaignFrom, complete, counterOf, flownAgain, freshRun, gold, goldOf, styleRatings, HABIT_NEAR, hasMedal, hullOf, isJob, keepsStep, master, medal, MEDAL_SHARE, PRINT_PRICE, pitNight, placeBet, printClone, buyRumor, settleBet, sideJobAt, trialPassed, MISSIONS, type Mission, type Module, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars, takeChip, takeTag } from '../campaign/campaign';
+import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, BOND_MAX, buySalvage, type Campaign, campaignFrom, complete, counterOf, flownAgain, freshRun, gold, goldOf, styleRatings, HABIT_NEAR, hasMedal, hullOf, isJob, keepsStep, master, medal, MEDAL_SHARE, PRINT_PRICE, pitNight, placeBet, printClone, buyRumor, settleBet, sideJobAt, trialPassed, MISSIONS, type Mission, type Module, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars, takeChip, takeTag } from '../campaign/campaign';
 import { scar, SCAR_EFFECTS, SCAR_KINDS, SCAR_NAMES, scarNumbers, scarOf, scarTier } from '../campaign/scars';
 import { salvageById, type Salvage } from '../campaign/salvage';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
@@ -57,7 +56,7 @@ import { chipId, Hunt, type Find } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
 import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, Ship, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
-import { flyByNose, gripAt, HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, OVERDRIVE_DRIVE_COOLDOWN, OVERDRIVE_RECHARGE, OVERDRIVE_SECONDS, overdriveShove, overdriveStep, type Ground } from '../ship/flight';
+import { gripAt, HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import { botTint, loadTint, saveTint, shownTint, TINTS, TROPHY_MARKS } from '../ship/tints';
 import { isLeadHost, Online, pingPeerOf, type OnlineGame } from '../net/online';
@@ -67,7 +66,7 @@ import { MAX_FROM, snoozeUntil } from '../net/pushtext';
 import { newRoom, roomFragment, roomFromFragment, roomLink, type Room } from '../net/room';
 import { cleanName } from '../net/validate';
 import { Space, SUN_DIRECTION } from '../world/space';
-import { airAround, altitudeIn, density, finHold, FINS, RADAR_DEPTH, reachIn, SIGHT_DEPTH, upIn } from '../world/air';
+import { airAround, altitudeIn, density, finHold, FINS, RADAR_DEPTH, upIn } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, ARENA_LIMIT, type Bounds } from '../world/arena';
@@ -89,7 +88,7 @@ import { clipType, recordClip } from '../view/clip';
 import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, sovereignEarned, UPGRADES, WALLET } from './hangar';
-import { LOCK_DISTANCE, TORPEDO_SIGHT, TORPEDO_ARMING, TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
+import { LOCK_DISTANCE, TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
 import { Probes, NOVA_RADIUS, SEALED_NAME, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState } from '../world/asteroids';
 import { RacingLine } from './racingline';
@@ -113,7 +112,7 @@ import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
 import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
-import { aimGate, BOOST_CAP, BotBrief, missedGate, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
+import { aimGate, BotBrief, missedGate, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, CROWD_MURMUR, FALSE_START_STALL, INTRO_HOLD, INTRO_SECONDS, INTRO_SWING, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
@@ -122,7 +121,8 @@ import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay
 import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
 import { lookingAt, Spawner, type SpawnWorld } from './spawn';
-import { RoundClock, wallClock, type RoundClockWorld } from './roundclock';
+import { MAX_STEP, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
+import { Helm, type HelmCues, type HelmWorld } from './helm';
 import { markedName, markLead, swatch } from '../view/marks';
 import { Coach } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -131,9 +131,8 @@ import { MOMENTS, Moments, type Moment } from './moments';
 import { Streaks } from './streaks';
 import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld } from './kills';
 import { devlog } from '../devlog';
-import { recorder, shipState, type FlightMode, type InputFrame } from '../recorder';
+import { recorder, shipState, type InputFrame } from '../recorder';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
-import { AIM_ASSIST_ANGLE, AIM_ASSIST_RANGE, assistAim, markOnLine, standingStop, type LineStop, BRAKE_BURN_ANGLE, BRAKE_REST, Brake, gateAssist, keepUpright } from '../ship/computer';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
 import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
@@ -182,17 +181,6 @@ const SCHOOL_LINE_MOVE = 200;
 const NOVA_EXPANSION = 0.8;
 /** The white flash of a nova seen close lasts this long (ms), as the animation nova-flash in style.css. */
 const NOVA_FLASH_MS = 1600;
-/**
- * The brake as a switch (see Game.brakeManeuver): steering past BRAKE_STEER (stick, both axes)
- * during the brake gives the Host the nose, the drive burning only while it points within BRAKE_AIM
- * (rad, 30°) of against the flight; steering past BRAKE_TAKEOVER during the turn back breaks it
- * off; the turn back is done within BRAKE_HOME (rad, about a degree) of the attitude remembered.
- */
-const BRAKE_STEER = 0.15;
-const BRAKE_AIM = 0.52;
-const BRAKE_TAKEOVER = 0.6;
-const BRAKE_HOME = 0.02;
-const homeTurn = { yaw: 0, pitch: 0, roll: 0, off: 0 };
 const returnAt = new THREE.Vector3();
 
 /** An arena on the solo menu and the game master's plate: its name and what it is like; a race world stands first and carries its mark (see RACE_WORLDS). */
@@ -228,12 +216,6 @@ const INDOORS_SKY = 0.12;
 const AGONY_GLITCH = 0.85;
 const DEATH_EASE = 0.35;
 const KILL_EASE = 0.1;
-/**
- * The longest step the round runs in (s): a longer frame is split into steps this short, so a
- * laser's cadence and a collision's sweep come out the same at 20 frames a
- * second or in a time-lapse as at 60, and the bots take their turns by the step (see bots, Turns).
- */
-const MAX_STEP = 1 / 30;
 /** Under a planet's cloud deck that is the haze's light, darkening towards its depths' over this depth (units, 1.2 km; see view/haze). */
 const BACKGROUND_DEPTH = 24000;
 /**
@@ -290,17 +272,6 @@ const CINEMA_DRIFT = 0.25;
 /** A landed hit jolts the camera by this share of the ship radius (a kill by twice that), fading at KICK_FADE (1/s). */
 const KICK_SHAKE = 0.06;
 const KICK_FADE = 9;
-/**
- * The dodge (a thruster key tapped twice, LB): the maneuvering thrusters fire all at once at
- * overload, 60 m/s sideways or up or down within 0.31 s at 20 g (see DODGE_THRUST in ship/ship):
- * strong enough to leave a line of fire, and to throw the ship back onto a racing line after a
- * missed ring. The autopilot lets the drift be for DODGE_DRIFT seconds, so the ship plainly leaves
- * the line of fire (about 60 m, nearly two ship lengths, before the autopilot takes the drift
- * out), and the thrusters need DODGE_RECHARGE seconds before the next one. It presses the clone
- * against the side of its seat at 20 g (see Ship.felt).
- */
-const DODGE_DRIFT = 1.2;
-const DODGE_RECHARGE = 1.5;
 /** The camera hangs back by this share of the ship radius at a full burn, and the view widens by SPEED_FOV degrees at the speed limit: speed is felt. */
 const DRIVE_LAG = 0.6;
 const SPEED_FOV = 10;
@@ -435,7 +406,6 @@ const introUp = new THREE.Vector3();
 const look = new THREE.Matrix4();
 const aim = new THREE.Quaternion();
 const gravity = new THREE.Vector3();
-const retrograde = new THREE.Vector3();
 const normal = new THREE.Vector3();
 /** The ground's normal under a ship for the looks and sound of flying low (see feltNear, liftDust), and a dust puff's spread and motion. */
 const feltNormal = new THREE.Vector3();
@@ -451,7 +421,6 @@ const ALONG = new THREE.Vector3(0, 0, 1);
 const dustVelocity = new THREE.Vector3();
 const relative = new THREE.Vector3();
 const aimPoint = new THREE.Vector3();
-const toAim = new THREE.Vector3();
 /** A ray's hit into the field, reused: one per place that casts every step, each read before that place casts again. */
 const rayHit = (): RayHit => ({ asteroid: null, distance: 0, center: new THREE.Vector3() });
 const aimHit = rayHit();
@@ -749,27 +718,25 @@ export class Game implements OnlineGame {
   );
   /** The drive lights, always in the scene; ships borrow them (see Roster.lend). */
   private readonly engineLights: THREE.PointLight[] = [];
-  /** X is held: the flight computer turns the own ship towards `flipGoal`, fixed when the flip started. */
-  private flipping = false;
-  private readonly flipGoal = new THREE.Vector3();
-  /** The nose points at the flip's goal (it beeps once when it gets there). */
-  private flipAligned = false;
-  /**
-   * The autopilot flies the own ship where its nose points (see flyByNose); in free drift the
-   * input turns the nose and nothing else, and the ship slides on. On at the start of a round; T
-   * switches to free drift and back at once.
-   */
-  private autopilot = false;
+  /** The autopilot flies the own ship where its nose points; free drift without it (see game/helm). */
+  get autopilot() {
+    return this.helm.autopilot;
+  }
+  set autopilot(on: boolean) {
+    this.helm.autopilot = on;
+  }
+  /** The brake as a switch: off, braking, or turning back to the attitude it began in (see game/helm). */
+  get brakePhase() {
+    return this.helm.brakePhase;
+  }
+  set brakePhase(phase: 'off' | 'brake' | 'return') {
+    this.helm.brakePhase = phase;
+  }
   /** How much the bots go easy on the Host in a solo round, 0..1 (see DEATH_EASE). */
   private ease = 0;
-  /** The nose is on a ship: the laser would hit now (see assistAim). */
-  private onTarget: OnTarget | null = null;
-  /** The rival torpedo the aim assist holds, and the one the laser would hit now (see aimTarget): their marks turn orange. */
-  private aimLock: Torpedo | null = null;
   /** The torpedoes marked this frame, and the records they are kept in (see markTorpedoes). */
   private readonly torpedoMarkList: TorpedoMark[] = [];
   private readonly torpedoMarkPool: TorpedoMark[] = [];
-  private shotLock: Torpedo | null = null;
   /** When the on-target tick last sounded (see ON_TARGET_TICK). */
   private onTargetTickAt = -Infinity;
   /** The flight school's marker as the frame's last step left it (see teach), or null; the screen shows it once a frame (see showSchoolHud). */
@@ -808,26 +775,11 @@ export class Game implements OnlineGame {
   private riding: THREE.Vector3 | null = null;
   /** Whether the menu went to the arena the solo plate showed (see updateMenuCamera): the menu goes back to its own once the plate shows none. */
   private previewing = false;
-  /** The own drive burned in the last frame (see ignite). */
-  private burning = false;
-  /** When the next dodge is ready (game time, s). */
-  private dodgeReadyAt = 0;
   /** How near the camera's pilot flies to something, 0..1, eased (see feltNear). */
   private near = 0;
   /** How far the chase camera looks down past the nose and leans with the ground (rad, eased; see GROUND_TILT). */
   private groundTilt = 0;
   private groundLean = 0;
-  /** The brake (it beeps once at rest). */
-  private readonly brake = new Brake();
-  /**
-   * The brake as a switch (see brakeManeuver): off, braking, or turning back to the attitude the
-   * ship had when it began (`brakeHome`); and whether its key was down last frame.
-   */
-  private brakePhase: 'off' | 'brake' | 'return' = 'off';
-  private brakeHeld = false;
-  private readonly brakeHome = new THREE.Quaternion();
-  /** The flight computer's output, reused from frame to frame. */
-  private readonly computed: Controls = { ...IDLE };
   /**
    * The own clone's alarms, raised anew every frame (see game/alarms.ts); any part of the game
    * raises its own danger here, and the HUD and the headset show the worst.
@@ -935,8 +887,6 @@ export class Game implements OnlineGame {
   private stageName: SceneName | null = null;
   /** The campaign's music as it stands: its track and since when (wall clock, s) it plays. */
   private mood = { key: '', since: 0 };
-  /** Dodges the own pilot has fired, for the flight school's drill. */
-  private dodges = 0;
   /** The flight school's line to its marker (see lineTo). */
   private schoolLine: { line: RacingLine; next: number; to: THREE.Vector3 } | null = null;
   /** Target drone of the flight school. */
@@ -1008,8 +958,7 @@ export class Game implements OnlineGame {
   readonly log = devlog;
   /** The input recorder (see recorder.ts): `game.recorder` in the console; null in production. */
   readonly recorder = recorder;
-  /** What the flight computer flew the own ship by in the last step, for the recorder. */
-  private flightMode: FlightMode = 'dead';
+  /** The recorder's step under way (see record), null between steps. */
   private recording: InputFrame | null = null;
   /** The rings of the round (see Bot.rings). */
   private rings: Ring[] = [];
@@ -1629,20 +1578,10 @@ export class Game implements OnlineGame {
     return paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
   }
 
-  /** The Host's stick through a back-room clone's trembling hands (see campaign/campaign, BLACK_SHAKE). */
-  private tremble(read: Readonly<Controls>): Controls {
-    const shake = () => (Math.random() * 2 - 1) * BLACK_SHAKE;
-    const hand = Object.assign(this.trembled, read);
-    hand.yaw = Math.max(-1, Math.min(1, read.yaw + shake()));
-    hand.pitch = Math.max(-1, Math.min(1, read.pitch + shake()));
-    return hand;
-  }
-
-  /** The controls of a trembling hand (see tremble) and of a raider holding its fire, filled anew each step. */
-  private readonly trembled: Controls = { ...IDLE };
   /** The own clone's hands under g (see ship/strainhand), and the stick they give, filled anew each step. */
   private readonly strainHand = new StrainHand();
   private readonly strained: Controls = { ...IDLE };
+  /** The controls of a raider holding its fire, filled anew each step. */
   private readonly heldFire: Controls = { ...IDLE };
 
   /**
@@ -2502,12 +2441,12 @@ export class Game implements OnlineGame {
         }
         // a watching Host has no cockpit of its own
         if (action === 'camera' && !this.watching()) this.cockpit = !this.cockpit;
-        if (action === 'autopilot' && this.me?.alive && !this.stage) this.toggleAutopilot();
+        if (action === 'autopilot' && this.me?.alive && !this.stage) this.helm.toggleAutopilot();
         // Enter skips a round's intro
         if (action === 'confirm' && this.opening.introOpen) this.opening.skipIntro();
         // the clamps of the opening hold the overdrive and the torpedoes too, and so does a scene
         // in person: the clone is out of the cockpit (see stage)
-        if (action === 'overdrive' && !this.clamped && !this.stage) this.overdrive();
+        if (action === 'overdrive' && !this.clamped && !this.stage) this.helm.overdrive();
         if (action === 'torpedo' && !this.spectating && this.me && !this.clamped && !this.stage) this.fireTorpedo(this.me);
         if (action === 'decoy' && !this.spectating && this.me && !this.clamped && !this.stage) this.dropDecoy(this.me);
         if (action === 'watch' && this.watching()) this.watchNext();
@@ -3166,13 +3105,10 @@ export class Game implements OnlineGame {
     // online, the lead browser's clock decides (see Tournament.lead and Tournament.sync)
     this.clock.start(mode === 'solo');
     this.cockpit = false;
-    this.flipping = false;
-    this.brakePhase = 'off';
+    this.helm.reset();
     this.kick = 0;
-    this.autopilot = false;
     for (const ship of this.ships) ship.overdriveReadyAt = 0;
     this.hooks.readyAt = 0;
-    this.dodgeReadyAt = 0;
     // taps from the menu ask for nothing
     this.input.takeDodge();
     this.race.reset();
@@ -4066,13 +4002,13 @@ export class Game implements OnlineGame {
       // the people in the room move, whoever speaks talking with hands and jaw
       this.stage.animate(dt, this.speaker.talking());
     }
-    const shaken = this.stage ? IDLE : this.time < this.tremorUntil ? this.tremble(read) : read;
+    const shaken = this.stage ? IDLE : this.time < this.tremorUntil ? this.helm.tremble(read) : read;
     // a clone's hands under extreme g: the stick late and unsteady, as a bot's aim and reflexes are (see ship/strainhand)
     const hand = this.stage ? shaken : this.strainHand.step(shaken, me.alive ? me.extreme : 0, dt, Math.random, this.strained);
     if (recorder) this.record(hand, dt);
-    const myControls = this.flightComputer(hand);
+    const myControls = this.helm.fly(hand);
     if (recorder) this.recorded(myControls);
-    this.ignite(myControls);
+    this.helm.ignite(myControls);
     const dodge = this.input.takeDodge();
     if (dodge && this.state === 'playing' && !this.spectating && !this.stage) this.dodge(dodge);
     const clamped = (this.clamped = this.opening.step(myControls));
@@ -4194,7 +4130,7 @@ export class Game implements OnlineGame {
     if (racing) this.callRace(subject);
     this.pushRadio(racing && !this.spectating && me.finish < 0 && this.course!.finalStretch(me.gates));
     // the trigger pulled with the nose on a ship of the own side: Nicole warns
-    if (me.alive && this.onTarget === 'friend' && myControls.fire) this.warnFriend(COMPUTER.friend);
+    if (me.alive && this.helm.onTarget === 'friend' && myControls.fire) this.warnFriend(COMPUTER.friend);
 
     const outside = me.alive && me.outsideSince !== null;
     if (!outside) this.toldToReturn = false;
@@ -4207,10 +4143,10 @@ export class Game implements OnlineGame {
     } else if (outside) {
       this.hud.flashMessage(now, this.school ? t('Return to the field') : t('Return to the field — charge in {seconds}s', { seconds: Math.max(0, ARENA_GRACE - (now - me.outsideSince!)).toFixed(1) }), 0.2);
       if (!this.toldToReturn) this.toldToReturn = this.speaker.say(this.school ? COMPUTER.arena : COMPUTER.charge, 'urgent');
-    } else if (this.flipping) {
-      this.hud.flashMessage(now, this.flipAligned ? t('Flipped · drive brakes') : t('Flip'), 0.2);
+    } else if (this.helm.flipping) {
+      this.hud.flashMessage(now, this.helm.flipAligned ? t('Flipped · drive brakes') : t('Flip'), 0.2);
     } else if (this.brakePhase !== 'off' && me.alive) {
-      this.hud.flashMessage(now, this.brakePhase === 'return' ? t('Back on target') : this.brake.rested ? t('At rest') : t('Braking'), 0.2);
+      this.hud.flashMessage(now, this.brakePhase === 'return' ? t('Back on target') : this.helm.brake.rested ? t('At rest') : t('Braking'), 0.2);
     } else if (me.mending && me.alive) {
       this.hud.flashMessage(now, t('Nanobots repairing'), 0.2);
     }
@@ -4254,7 +4190,7 @@ export class Game implements OnlineGame {
     if (me.alive && this.state === 'playing') this.aimCrosshair(waypoint);
     this.hud.showCrosshair(me.alive);
     // without the targeting module the crosshair never knows a hull under it
-    const onTarget = me.alive && this.aid('targeting') ? this.onTarget : null;
+    const onTarget = me.alive && this.aid('targeting') ? this.helm.onTarget : null;
     // the nose comes onto a hull: a short tick, as the crosshair turns orange; onto a ship of
     // the own side no tick, the crosshair crossed out (see Hud.setOnTarget)
     if (onTarget && onTarget !== 'friend' && onTarget !== 'friend-torpedo' && !this.hud.onTarget && now - this.onTargetTickAt > ON_TARGET_TICK) {
@@ -4267,7 +4203,7 @@ export class Game implements OnlineGame {
       this.hud.update(now, Math.max(0, this.roundEndsAt - now), subject, !this.school);
       // the velocity markers first: the names at the screen's edge keep clear of the Course arrow
       this.hud.updateVelocityMarkers(this.camera, subject, subject === me, !this.autopilot);
-      this.hud.updateReturnMark(this.camera, subject === me && this.brakePhase !== 'off' ? returnAt.set(0, 0, -1).applyQuaternion(this.brakeHome) : null);
+      this.hud.updateReturnMark(this.camera, subject === me && this.brakePhase !== 'off' ? returnAt.set(0, 0, -1).applyQuaternion(this.helm.brakeHome) : null);
       // a solar storm blinds the sensors, and a flight computer without the targeting module marks no ship
       const marking = !this.environment.storming && this.aid('targeting');
       this.hud.updateMarkers(this.camera, this.ships, subject, marking ? this.inSight : blind, marking ? this.cueTarget(subject) : null, subject === me ? this.attackers.attackerOf : undefined);
@@ -4957,7 +4893,7 @@ export class Game implements OnlineGame {
       orbit: null,
       autopilot: false,
       setAutopilot: (on) => {
-        if (this.autopilot !== on) this.toggleAutopilot();
+        if (this.autopilot !== on) this.helm.toggleAutopilot();
       },
       keepDrift: false,
       towDrone: false,
@@ -5171,7 +5107,7 @@ export class Game implements OnlineGame {
         return game.torpedoes.list.some((torpedo) => torpedo.target === game.me);
       },
       get dodges() {
-        return game.dodges;
+        return game.helm.dodges;
       },
       spawnProbe: (position, kind) => {
         // a probe of its own each time: one taken is never shown again; it waits where it is
@@ -5228,282 +5164,6 @@ export class Game implements OnlineGame {
     this.sparring = { bot, armed };
     ship.spawn(position, lookingAt(position, me.flight.position, me.flight.up(upward)), this.time);
     ship.protectedUntil = this.time;
-  }
-
-  /**
-   * The brake, a switch like the hook, so the hands stay free: pressed, it remembers the ship's
-   * whole attitude and brakes (see flightComputer); pressed again, or at rest, it turns the ship
-   * back to that attitude, so the Host looks exactly where it looked before; pressed during the
-   * turn back, it brakes again towards the same attitude. The drive (W) breaks the whole maneuver
-   * off at once, and so does steering past BRAKE_TAKEOVER during the turn back: the Host has the
-   * nose then. Returns the phase this frame.
-   */
-  private brakeManeuver(controls: Readonly<Controls>): 'off' | 'brake' | 'return' {
-    const me = this.me!;
-    const live = this.state === 'playing' && me.alive;
-    const held = live && !this.stage && this.input.braking;
-    const pressed = held && !this.brakeHeld;
-    this.brakeHeld = held;
-    if (!live) return (this.brakePhase = 'off');
-    if (pressed) {
-      if (this.brakePhase === 'off') this.brakeHome.copy(me.flight.orientation);
-      this.brakePhase = this.brakePhase === 'brake' ? 'return' : 'brake';
-    }
-    if (this.brakePhase !== 'off' && controls.thrust > 0) this.brakePhase = 'off';
-    if (this.brakePhase === 'brake' && this.brake.rested) this.brakePhase = 'return';
-    if (this.brakePhase === 'return' && Math.abs(controls.yaw) + Math.abs(controls.pitch) > BRAKE_TAKEOVER) this.brakePhase = 'off';
-    return this.brakePhase;
-  }
-
-  /**
-   * The own ship's flight computer. The brake (see brakeManeuver) turns the ship about flat and
-   * burns against the flight with the full drive until the Host ends it or the ship is at rest;
-   * the Host may steer meanwhile (to shoot, say), the drive burning only while the nose points
-   * within BRAKE_AIM of against the flight, and let go of the stick the brake turns the nose back
-   * against it; then the flight computer turns the ship back to the attitude it had. While the
-   * flip is held, it only turns the nose against the flight and keeps it there; the pilot's drive
-   * pushes once the nose points the right way. Otherwise it keeps the ship upright and, with the
-   * autopilot, flies the ship where its nose points (see flyByNose).
-   */
-  private flightComputer(controls: Readonly<Controls>): Controls {
-    const me = this.me!;
-    const flight = me.flight;
-    const phase = this.brakeManeuver(controls);
-    if (phase === 'brake') {
-      this.flightMode = 'brake';
-      this.flipping = false;
-      this.aimTarget();
-      const rested = this.brake.rested;
-      const out = this.brake.fly(flight, controls, me.drive, this.computed);
-      if (this.brake.rested && !rested) this.sound.beep(660, 0.08);
-      if (Math.abs(controls.yaw) + Math.abs(controls.pitch) > BRAKE_STEER) {
-        // the Host steers: the nose is the Host's, and the drive only burns against the flight
-        out.yaw = controls.yaw;
-        out.pitch = controls.pitch;
-        if (flight.noseAngleTo(retrograde.copy(flight.velocity).negate()) > BRAKE_AIM) out.thrust = 0;
-        return this.assistAim(out);
-      }
-      // the nose held against the flight, and the aim assist on a rival there: a ship on the tail
-      // lies a few degrees off the line the brake flips onto, and a pointer that close to the
-      // center is no steering yet (BRAKE_STEER)
-      return this.assistAim(out);
-    }
-    this.brake.release();
-    if (phase === 'return') {
-      this.flightMode = 'brake';
-      this.flipping = false;
-      this.aimTarget();
-      const turn = flight.attitude(this.brakeHome, 2.5, homeTurn);
-      const out = Object.assign(this.computed, controls, { yaw: turn.yaw, pitch: turn.pitch, roll: turn.roll, thrust: 0 });
-      if (turn.off < BRAKE_HOME) {
-        this.brakePhase = 'off';
-        this.sound.beep(880, 0.06);
-      }
-      return out;
-    }
-    const flipping = this.state === 'playing' && this.input.flipping && me.alive && !this.stage;
-    if (!flipping) {
-      this.flipping = false;
-      // flung off the hook: the flight computer turns the nose onto the new course, unless the
-      // pilot steers, and the autopilot does not brake the swing meanwhile
-      const flung = this.time < this.hooks.flungUntil && me.alive;
-      // in free drift the pointer turns the nose and the ship slides on
-      this.flightMode = !me.alive ? 'dead' : !this.autopilot ? 'free' : flung ? 'swing' : 'autopilot';
-      const out = this.autopilot && me.alive && !flung ? this.trimDrift(controls) : Object.assign(this.computed, controls);
-      if (flung && Math.abs(controls.yaw) + Math.abs(controls.pitch) < FLING_STEER && flight.velocity.lengthSq() > 1) flight.steer(flight.velocity, 3, out);
-      return this.assistAim(me.alive ? this.gateAssist(keepUpright(flight, out)) : keepUpright(flight, out));
-    }
-    this.flightMode = 'flip';
-    if (!this.flipping) {
-      // the goal is fixed when the flip starts: against the flight, or straight behind the nose
-      // at rest; so a burn held past standstill speeds the ship up backwards instead of flipping again
-      this.flipping = true;
-      this.flipAligned = false;
-      if (flight.velocity.lengthSq() > BRAKE_REST * BRAKE_REST) this.flipGoal.copy(flight.velocity).negate().normalize();
-      else flight.forward(this.flipGoal).negate();
-    }
-    this.aimTarget();
-    const aligned = flight.noseAngleTo(this.flipGoal) < BRAKE_BURN_ANGLE;
-    if (aligned && !this.flipAligned) this.sound.beep(660, 0.08);
-    this.flipAligned = aligned;
-    // a flat turn, the ship held upright meanwhile (see FlightModel.flip)
-    const out = keepUpright(flight, flight.flip(this.flipGoal, 3, Object.assign(this.computed, controls)));
-    // the drive only pushes once the nose points the right way, never sideways during the turn
-    out.thrust = aligned ? controls.thrust : 0;
-    return out;
-  }
-
-  /**
-   * The gate assist of the own ship (see ship/computer gateAssist): off the housings of the rings
-   * standing (a race's gates, Capture the Flag's bases, a ring course's rings) and into the one it
-   * flies for next (a race's gate it aims at, a ring course's next ring or pipe), as every bot's
-   * flight computer has it.
-   */
-  private gateAssist(out: Controls): Controls {
-    const me = this.me!;
-    const school = this.school;
-    const rings = this.rings.length || !school ? this.rings : school.rings;
-    const aim = this.course && !school && me.finish < 0 ? aimGate(me, this.course) : -1;
-    const through = school ? school.nextOpening : this.course && aim >= 0 ? this.rings[this.course.ringIndex(aim, me.ways)] : null;
-    return gateAssist(me.flight, rings, through, me.radius, out);
-  }
-
-  /**
-   * Aim assist: a ship or a rival's torpedo in sight within AIM_ASSIST_ANGLE of the nose pulls the nose onto it,
-   * the firmer the closer it already is, and the less the pilot steers away. The bots aim
-   * with a computer too; the pilot still pulls the trigger. Sets `onTarget` to what the laser
-   * would hit now.
-   */
-  private assistAim(out: Controls): Controls {
-    const target = this.aimTarget();
-    if (!target) return out;
-    const flight = this.me!.flight;
-    toAim.subVectors(target instanceof Ship ? target.flight.position : target.position, flight.position);
-    if (this.recording) this.recording.aim = toAim.toArray();
-    return assistAim(flight, toAim, out);
-  }
-
-  /**
-   * The ship or rival torpedo in sight closest to the nose within AIM_ASSIST_ANGLE, not of the own
-   * side, or null (`aimLock` the torpedo, when it is one); sets `onTarget` to what the laser would
-   * hit now: the closest hull, whoever's, in sight within the laser's reach whose radius covers
-   * the nose, as the laser's own hit test sees it, or a torpedo nearer than that hull, which the
-   * beam takes first. Only the nose counts, never the pointer.
-   * It runs while the brake or the flip turns the nose too, so the crosshair always tells.
-   */
-  private aimTarget(): Ship | Torpedo | null {
-    const me = this.me!;
-    const flight = me.flight;
-    this.onTarget = null;
-    this.aimLock = null;
-    this.shotLock = null;
-    if (!me.alive) return null;
-    const nose = flight.forward(forward);
-    let target: Ship | Torpedo | null = null;
-    let angle = AIM_ASSIST_ANGLE;
-    // the hull the laser would hit: the nose within its radius as seen from here, the closest
-    let hit: Ship | null = null;
-    let hitRange = LASER_RANGE;
-    for (const ship of this.ships) {
-      if (ship === me || !ship.alive) continue;
-      const line = toAim.subVectors(ship.flight.position, flight.position);
-      const range = line.length();
-      if (range > LASER_RANGE) continue;
-      const off = angleTo(nose, line);
-      const onHull = off < ship.radius / Math.max(range, 1) && range < hitRange;
-      // the assist never pulls the nose onto the own side, though the laser hits it as any other
-      const assist = off < angle && range <= AIM_ASSIST_RANGE && !ship.allyOf(me);
-      if ((!onHull && !assist) || !this.field.lineOfSight(flight.position, ship.flight.position)) continue;
-      if (onHull) {
-        hit = ship;
-        hitRange = range;
-      }
-      if (assist) {
-        target = ship;
-        angle = off;
-      }
-    }
-    if (hit) this.onTarget = hit.allyOf(me) ? 'friend' : hit.tailToward(toAim.subVectors(hit.flight.position, flight.position)) ? 'drive' : 'armor';
-    // a torpedo is taken like a ship: the laser sets it off, so the assist pulls onto a rival's
-    let shot: Torpedo | null = null;
-    for (const torpedo of this.torpedoes.list) {
-      // the own torpedo leaving the tube is not hit by the own laser (see Torpedoes.raycast)
-      if (torpedo.shooter === me && this.time - torpedo.bornAt < TORPEDO_ARMING) continue;
-      const line = toAim.subVectors(torpedo.position, flight.position);
-      const range = line.length();
-      if (range > LASER_RANGE) continue;
-      const off = angleTo(nose, line);
-      const onIt = off < TORPEDO_SIGHT / Math.max(range, 1) && range < hitRange;
-      const rival = torpedo.shooter !== me && !torpedo.shooter.allyOf(me);
-      const assist = rival && off < angle && range <= AIM_ASSIST_RANGE;
-      if ((!onIt && !assist) || !this.field.lineOfSight(flight.position, torpedo.position)) continue;
-      if (onIt) {
-        shot = torpedo;
-        hitRange = range;
-      }
-      if (assist) {
-        target = torpedo;
-        angle = off;
-      }
-    }
-    if (shot) {
-      this.onTarget = shot.shooter === me || shot.shooter.allyOf(me) ? 'friend-torpedo' : 'torpedo';
-      if (this.onTarget === 'torpedo') this.shotLock = shot;
-    }
-    if (target && !(target instanceof Ship)) this.aimLock = target;
-    return target;
-  }
-
-  /**
-   * What the overdrive flies at (see overdriveShove): whatever the aim assist holds (a ship or a
-   * torpedo), else the first thing the laser would hit on the nose's line (rock, ice, junk,
-   * wreckage, the battleship, a ring and the other solids), with how it moves there, else the
-   * point AIM_ASSIST_RANGE ahead, at rest. So after the shove the ship flies where the crosshair shows.
-   */
-  private crosshairMark(): { position: THREE.Vector3; velocity: THREE.Vector3 } {
-    const me = this.me!;
-    const mark = this.markAhead;
-    const target = this.aimTarget();
-    if (target) {
-      const flight = target instanceof Ship ? target.flight : target;
-      mark.position.copy(flight.position);
-      mark.velocity.copy(flight.velocity);
-      return mark;
-    }
-    const origin = me.nose(muzzle);
-    const direction = me.flight.forward(forward);
-    const reach = this.field.air ? reachIn(this.field.air, origin, direction, SIGHT_DEPTH, LASER_RANGE) : LASER_RANGE;
-    return markOnLine(this.field, origin, direction, reach, this.markStops, mark);
-  }
-  /** What stops the overdrive's line besides rock (see crosshairMark): wreckage, the battleship, the other solids. */
-  private readonly markStops: LineStop[] = [
-    (origin, direction, reach, velocity) => {
-      const wreck = this.wrecks.raycast(origin, direction, reach);
-      if (wreck) velocity.copy(wreck.wreck.velocity);
-      return wreck?.distance ?? null;
-    },
-    (origin, direction, reach, velocity) => {
-      const hull = this.fleet?.raycast(origin, direction, reach, this.field.clock) ?? null;
-      if (hull) velocity.copy(this.fleet!.velocity);
-      return hull?.distance ?? null;
-    },
-    standingStop((origin, direction, reach) => this.solids.ray(origin, direction, reach)),
-  ];
-  private readonly markAhead = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
-
-  /** E: the overdrive, a last resort, at whatever the crosshair shows; see OVERDRIVE_RECHARGE. */
-  private overdrive() {
-    const me = this.me!;
-    if (me.alive && me.perks.overdrive && this.time >= me.overdriveReadyAt) this.shove(me, this.crosshairMark());
-  }
-
-  /**
-   * A ship's overdrive fires (see OVERDRIVE_RECHARGE): its shove onto the line to `mark` (null: along
-   * the nose), and in a race the boost's heat and its cap (see BOOST_CAP), and a burnout past the
-   * gauge's limit: the drive dark, the hull hurt.
-   */
-  private shove(ship: Ship, mark: { position: THREE.Vector3; velocity: THREE.Vector3 } | null) {
-    const race = this.roundMode === 'race' && !this.school;
-    ship.overdriveReadyAt = this.time + (race ? BOOST_RECHARGE : OVERDRIVE_RECHARGE);
-    // the shove onto the line, through the drive over OVERDRIVE_SECONDS (see overdriveSteps),
-    // which the clone feels as it comes
-    overdriveShove(ship.flight, mark, ship.overdrivePending);
-    ship.overdriveLeft = OVERDRIVE_SECONDS;
-    ship.overdriveCap = race ? Math.max(ship.flight.velocity.length(), BOOST_CAP) : Infinity;
-    if (!race) ship.overheatDrive(this.time + OVERDRIVE_DRIVE_COOLDOWN);
-    const burnt = race && ship.driveHeat.shove(this.time);
-    devlog?.add({ kind: 'act', t: this.time, ship: ship.name, act: 'overdrive', detail: race ? `heat ${Math.round(ship.driveHeat.read(this.time))}${burnt ? ' burnt out' : ''}` : '' });
-    this.effects.engineTrail(ship.toWorld(scratch.set(0, 0, ship.radius * 0.9)), ship.toWorld(relative.set(0, 0, ship.radius * 4)), ship.flight.velocity, 1, ship.flameLook.trail);
-    if (ship === this.me) {
-      this.kick = 2;
-      this.sound.play('explosion', { volume: 1.4, rate: 0.7 });
-      this.hud.flashMessage(this.time, burnt ? t('Drive burned out') : t('Overdrive'), burnt ? 2 : 1.2);
-    }
-    if (!burnt) return;
-    // past the gauge's limit the drive burns out: dark for a while, the hull hurt (see Ship.burnOut)
-    this.effects.sparks(ship.toWorld(scratch.set(0, 0, ship.radius * 0.9)), PLATING_COLOR, 60);
-    if (ship === this.me) this.sound.beep(220, 0.3, 0.2);
-    if (ship.burnOut(this.time) === 'destroyed') this.shipDestroyed(ship, null, 'burnout');
   }
 
   /** V, the right mouse button: the own hook fires or lets go (see game/hooks); not in the clamps of a round's opening. */
@@ -5704,21 +5364,9 @@ export class Game implements OnlineGame {
     this.weapons.remoteTorpedoGone(id, position);
   }
 
-  /** A thruster key tapped twice, or LB: the dodge; see DODGE_THRUST. */
+  /** A thruster key tapped twice, or LB: the dodge (see game/helm). */
   private dodge(direction: { x: number; y: number }) {
-    const me = this.me!;
-    if (!me.alive || !me.perks.dodge || this.time < this.dodgeReadyAt) return;
-    this.dodgeReadyAt = this.time + DODGE_RECHARGE;
-    this.dodges++;
-    this.thrusterKick(me, direction);
-    this.kick = Math.min(2, this.kick + 0.8);
-    this.sound.play('explosion', { volume: 0.5, rate: 2.6 });
-  }
-
-  /** A ship kicks its thrusters, sideways or up or down in its own frame: the dodge, and a bot's shove (see Bot.shove). */
-  private thrusterKick(ship: Ship, direction: { x: number; y: number }) {
-    // it pushes over its fraction of a second (see Ship.dodgeStep), a damaged thruster weaker
-    ship.kickJets(scratch.set(direction.x, direction.y, 0));
+    this.helm.dodge(direction);
   }
 
   /**
@@ -5738,17 +5386,6 @@ export class Game implements OnlineGame {
     }
   }
 
-  /** The drive lights: the first moment of a burn is felt, with a jolt and a thump through the hull. */
-  private ignite(controls: Readonly<Controls>) {
-    const me = this.me!;
-    const burning = me.alive && controls.thrust > 0.5 && !me.driveOffline(this.time) && !me.flight.limited;
-    if (burning && !this.burning) {
-      this.kick = Math.min(2, this.kick + 0.35);
-      this.sound.play('explosion', { volume: 0.45, rate: 0.45 });
-    }
-    this.burning = burning;
-  }
-
   /** The recorder's step (see recorder.ts): the own ship and the Host's hand before the flight computer. */
   private record(hand: Readonly<Controls>, dt: number) {
     const flight = this.me!.flight;
@@ -5756,7 +5393,7 @@ export class Game implements OnlineGame {
     this.recording = {
       t: this.time,
       dt,
-      mode: this.flightMode,
+      mode: this.helm.flightMode,
       controls: { ...hand },
       pointer: this.input.pointer,
       out: { ...IDLE },
@@ -5771,36 +5408,13 @@ export class Game implements OnlineGame {
   private recorded(out: Readonly<Controls>) {
     const frame = this.recording;
     if (!frame) return;
-    frame.mode = this.flightMode;
+    frame.mode = this.helm.flightMode;
     frame.out = { ...out };
     recorder?.add(frame);
     this.recording = null;
   }
 
-  /** T: the autopilot on or off. */
-  private toggleAutopilot() {
-    this.autopilot = !this.autopilot;
-    // nose and flight part from here on: the Course marker shows where the ship really flies
-    if (!this.autopilot) this.hud.flashCourse();
-    this.sound.beep(this.autopilot ? 880 : 440, 0.08);
-  }
-
-  /**
-   * The autopilot: the ship flies where its nose points (see flyByNose). Right after a dodge and
-   * on a swing the drift is the point: the input turns the nose as in free drift; so it is in a
-   * flight school drill that asks for it (the hook's drift past its rock, see Drill.keepsDrift).
-   */
-  private trimDrift(controls: Readonly<Controls>): Controls {
-    const out = Object.assign(this.computed, controls);
-    const me = this.me!;
-    if (this.time < this.dodgeReadyAt - DODGE_RECHARGE + DODGE_DRIFT || this.tethers.has(me) || (this.school && this.schoolContext?.keepDrift)) {
-      this.flightMode = 'swing';
-      return out;
-    }
-    const ground = outsideOn(this.field, me, MAX_STEP, gravity, this.hoverUnder);
-    return flyByNose(me.flight, controls, gravity, out, ground);
-  }
-  /** The ground under the own ship while it rides it (see game/environment, outside). */
+  /** The ground under a ship while it rides it (see game/environment, outside). */
   private readonly hoverUnder: Ground = { normal: new THREE.Vector3(), gap: 0 };
 
   /**
@@ -6298,9 +5912,36 @@ export class Game implements OnlineGame {
     flagPlay: this.flagPlay,
     weapons: this.weapons,
     hooks: this.hooks,
-    thrusterKick: (ship, direction) => this.thrusterKick(ship, direction),
-    shove: (ship, mark) => this.shove(ship, mark),
+    thrusterKick: (ship, direction) => this.helm.thrusterKick(ship, direction),
+    shove: (ship, mark) => this.helm.shove(ship, mark),
   });
+
+  /** The own ship's flight computer, and every ship's shove and thruster kick (see game/helm). */
+  private readonly helm = new Helm(this.roundWorld(), this.hooks, this.sparks, this.cabin, this.helmCues());
+
+  /** What the flight computer reads of the Host's hands and the round, and what only the game shows of it (see game/helm). */
+  private helmCues(): HelmCues {
+    const game = this;
+    return {
+      get playing() {
+        return game.state === 'playing';
+      },
+      get brakeKey() {
+        return !game.stage && game.input.braking;
+      },
+      get flipKey() {
+        return !game.stage && game.input.flipping;
+      },
+      get keepDrift() {
+        return game.schoolContext?.keepDrift === true;
+      },
+      flashCourse: () => this.hud.flashCourse(),
+      trail: (ship) => this.effects.engineTrail(ship.toWorld(scratch.set(0, 0, ship.radius * 0.9)), ship.toWorld(relative.set(0, 0, ship.radius * 4)), ship.flight.velocity, 1, ship.flameLook.trail),
+      aimed: (line) => {
+        if (this.recording) this.recording.aim = line.toArray();
+      },
+    };
+  }
 
   /** The own clone's alarms, heartbeat, orbit readout and Nicole's tips of the fight (see game/warnings). */
   private readonly warnings = new Warnings(
@@ -6372,7 +6013,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld {
     const game = this;
     return {
       get autopilot() {
@@ -6595,7 +6236,7 @@ export class Game implements OnlineGame {
   /**
    * The rivals' torpedoes the HUD marks for `subject`: in sight within TORPEDO_MARK_RANGE, in
    * their shooter's tint, locked while the own ship's aim assist holds one or the laser would hit
-   * it (see aimTarget). The marks are reused from frame to frame.
+   * it (see Helm.aimTarget). The marks are reused from frame to frame.
    */
   private markTorpedoes(subject: Ship): readonly TorpedoMark[] {
     const marks = this.torpedoMarkList;
@@ -6608,7 +6249,7 @@ export class Game implements OnlineGame {
       const mark = (this.torpedoMarkPool[marks.length] ??= { position: new THREE.Vector3(), tint: '', locked: false });
       mark.position.copy(torpedo.position);
       mark.tint = shownTint(torpedo.shooter);
-      mark.locked = subject === this.me && (torpedo === this.aimLock || torpedo === this.shotLock);
+      mark.locked = subject === this.me && (torpedo === this.helm.aimLock || torpedo === this.helm.shotLock);
       marks.push(mark);
     }
     return marks;

@@ -243,7 +243,7 @@ export function racer(field: AsteroidField, rings: Rings, flight: FlightModel, c
   let pedal: Pedal = 'coast';
   let glance = 0;
   let wanted = cruise;
-  // the marks, as the game's flight computer knows them: the rings standing and the one it flies for (a pipe only as that one, see Game.gateAssist)
+  // the marks, as the game's flight computer knows them: the rings standing and the one it flies for (a pipe only as that one, see Helm.gateAssist in game/helm)
   const openings: Opening[] = marksOf(rings);
   const standing = rings.pipes ? [] : openings;
   return (flight, next, _seconds, gravity) => {

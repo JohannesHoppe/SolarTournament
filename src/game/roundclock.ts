@@ -29,6 +29,13 @@ export const ROUND_SNAP = 0.25;
 /** A lead browser's next round is taken this long (s) before the own clock ends the running one at the earliest: clocks drift a little, not by minutes. */
 export const ROUND_END_SLACK = 30;
 
+/**
+ * The longest step the round runs in (s): a longer frame is split into steps this short, so a
+ * laser's cadence and a collision's sweep come out the same at 20 frames a
+ * second or in a time-lapse as at 60, and the bots take their turns by the step (see bots, Turns).
+ */
+export const MAX_STEP = 1 / 30;
+
 /** Real time in seconds; unlike game time it never slows down or pauses. */
 export const wallClock = () => performance.now() / 1000;
 

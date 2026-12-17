@@ -855,7 +855,7 @@ export class Hud {
    * screen, an arrow at the screen's edge pointing to it, named like a ship's (see placeNames),
    * the line running to that arrow. Called before updateMarkers, which places the arrow's name.
    */
-  /** The point on the sky the brake turns the nose back to ("Target", see Game.brakeManeuver), or none (`direction` null). */
+  /** The point on the sky the brake turns the nose back to ("Target", see Helm.brakeManeuver in game/helm), or none (`direction` null). */
   updateReturnMark(camera: THREE.Camera, direction: THREE.Vector3 | null) {
     placeVelocityMarker(this.returnMark, camera, direction ?? ahead, 1, !!direction);
   }

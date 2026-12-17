@@ -175,9 +175,9 @@ export interface BriefParts {
   readonly flagPlay: Pick<FlagPlay, 'role'>;
   readonly weapons: Pick<Weapons, 'botTorpedo' | 'botDecoy'>;
   readonly hooks: Pick<HookPlay, 'botHook'>;
-  /** A ship kicks its thrusters, sideways or up or down in its own frame (see Game.thrusterKick). */
+  /** A ship kicks its thrusters, sideways or up or down in its own frame (see Helm.thrusterKick in game/helm). */
   thrusterKick(ship: Ship, direction: { x: number; y: number }): void;
-  /** A ship's overdrive fires along its nose (see Game.shove). */
+  /** A ship's overdrive fires along its nose (see Helm.shove in game/helm). */
   shove(ship: Ship, mark: null): void;
 }
 

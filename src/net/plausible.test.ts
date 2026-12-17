@@ -427,7 +427,7 @@ describe('the standing of another browser\'s ship', () => {
     field.generate(crack.layout);
     const course = new Course(field, crack.layout.seed);
     expect(course.branches).toBeGreaterThan(0);
-    // the limit plus an overdrive's shove, the fastest a race's boost takes a ship (see Game.shove)
+    // the limit plus an overdrive's shove, the fastest a race's boost takes a ship (see Helm.shove in game/helm)
     const fastest = MAX_SPEED + OVERDRIVE_PUSH;
     for (let ways = 0; ways < 1 << course.branches; ways++) {
       const line = course.lineOf(ways);

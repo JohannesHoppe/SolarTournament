@@ -114,7 +114,7 @@ describe('a simulated Host in open space', () => {
       let slip = 0;
       let overLimit = 0;
       for (let t = 0; t < 20; t += STEP) {
-        // as Game.flightComputer: the autopilot, then the upright hold
+        // as Helm.fly (game/helm): the autopilot, then the upright hold
         flyByNose(flight, controls, gravity, out);
         keepUpright(flight, out);
         flight.update(STEP, out, gravity);

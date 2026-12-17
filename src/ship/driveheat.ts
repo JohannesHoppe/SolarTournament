@@ -1,5 +1,5 @@
 /**
- * The overdrive in a race: a boost with a risk (see Game.overdrive). It recharges in
+ * The overdrive in a race: a boost with a risk (see Helm.overdrive in game/helm). It recharges in
  * BOOST_RECHARGE seconds (s, 8) instead of the 20 of every other mode, and the main drive keeps
  * burning after it; instead every shove heats the drive by BOOST_HEAT on a gauge of its own (40
  * of BURNOUT_HEAT, 100), which sheds DRIVE_HEAT_SHED a second (1). Past BURNOUT_HEAT the drive
