@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
-import { describe, expect, it } from 'vitest';
-import { coursesFrom, DRILL, FlightSchool, judge, ringCourse, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText } from './school';
+import { describe, expect, it, vi } from 'vitest';
+import { memoryStorage } from '../test/storage';
+import { coursesFrom, DRILL, FlightSchool, judge, keepSchoolSteps, ringCourse, SCHOOL_COURSES, SCHOOL_STEP_KEY, schoolSteps, schoolStepsFrom, schoolStepsText } from './school';
 import { ARENA_LIMIT } from '../world/arena';
 import { SCHOOL } from '../music/lines';
 
@@ -250,6 +251,14 @@ describe('the drills reached as the browser keeps them', () => {
     expect(JSON.parse(text)).toEqual({ basic: FlightSchool.keep('basic', 3), tactician: 'closing' });
     expect(schoolStepsFrom(text)).toEqual(steps);
     expect(schoolStepsText({})).toBe('{}');
+  });
+
+  it('keeps them in the browser under SCHOOL_STEP_KEY, a course started over or complete with none', () => {
+    const storage = memoryStorage();
+    expect(schoolSteps()).toEqual({});
+    keepSchoolSteps({ racer: 2, basic: undefined });
+    expect([JSON.parse(storage.get(SCHOOL_STEP_KEY)!), schoolSteps()]).toEqual([{ racer: FlightSchool.keep('racer', 2) }, { racer: 2 }]);
+    vi.unstubAllGlobals();
   });
 
   it('reads a drill kept by its old number or a name a course no longer has where it goes on, and nothing it cannot read', () => {

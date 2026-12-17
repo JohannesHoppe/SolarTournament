@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOT_GEAR, buy, buyGear, complete, emptyHangar, HANGAR_SHIPS, hangarFrom, keepable, LEVELS, MAGPIE_LOOKS, MAX_LOOKS, fitsLooks, shownLooks, stepsOf, nextPrice, ONLINE_LEVEL, packLooks, payOut, perksOf, PLATING_STEP, sovereignEarned, STOCK, unpackLooks, UPGRADES, WALLET } from './hangar';
+import { memoryStorage } from '../test/storage';
+import { BOT_GEAR, buy, buyGear, complete, Earned, emptyHangar, HANGAR_KEY, HANGAR_SHIPS, hangarFrom, keepable, LEVELS, MAGPIE_LOOKS, MAX_LOOKS, fitsLooks, SCHOOL_DONE_KEY, shownLooks, stepsOf, nextPrice, ONLINE_LEVEL, packLooks, payOut, perksOf, PLATING_STEP, sovereignEarned, STOCK, unpackLooks, UPGRADES, WALLET } from './hangar';
 
 /** A hangar with every upgrade of both interceptors bought. */
 function maxed() {
@@ -135,7 +136,7 @@ describe('the hangar', () => {
     expect(perksOf(emptyHangar(), 'magpie', true)).toEqual({ ...perksOf(emptyHangar(), 'sovereign', true), ...MAGPIE_LOOKS });
     expect(unpackLooks(packLooks(magpie), 'magpie')).toMatchObject(MAGPIE_LOOKS);
     expect(unpackLooks(packLooks(magpie), 'human').magpie).toBe(false);
-    // kept as the ship flown; whether it is earned the campaign says (see Game.magpieEarned)
+    // kept as the ship flown; whether it is earned the campaign says (see Earned.magpieEarned)
     const hangar = emptyHangar();
     hangar.ship = 'magpie';
     expect(hangarFrom(JSON.stringify(hangar)).hangar.ship).toBe('magpie');
@@ -231,5 +232,81 @@ describe('the hangar as the browser keeps it', () => {
   it('is no edit any more once it is put back', () => {
     expect(kept({ ...emptyHangar(), coins: WALLET * 10 }).cheated).toBe(true);
     expect(kept({ ...emptyHangar(), coins: 300 })).toMatchObject({ cheated: false, hangar: { coins: 300 } });
+  });
+});
+
+describe('what the Host has earned, as the browser keeps it', () => {
+  const storage = memoryStorage();
+  /** What the Host has earned, the campaign done or not; every read kept as `cheated` in `reads`. */
+  function earned(campaignDone = false) {
+    const reads: boolean[] = [];
+    const owned = new Earned({ magpieDone: () => campaignDone, read: (cheated) => void reads.push(cheated) });
+    return { owned, reads };
+  }
+
+  it('reads the hangar, the courses completed and the ship flown; the Magpie only once the campaign is done', () => {
+    storage.clear();
+    const { owned, reads } = earned();
+    owned.read();
+    expect([owned.hangar, owned.coursesDone.size, owned.tampered, reads]).toEqual([emptyHangar(), 0, false, [false]]);
+    storage.set(HANGAR_KEY, JSON.stringify({ ...emptyHangar(), coins: 900, ship: 'magpie' }));
+    storage.set(SCHOOL_DONE_KEY, JSON.stringify(['basic', 'racer']));
+    owned.read();
+    expect([owned.hangar.coins, owned.selectedShip, owned.shipShown, [...owned.coursesDone]]).toEqual([900, 'human', 'human', ['basic', 'racer']]);
+    const done = earned(true).owned;
+    done.read();
+    expect([done.selectedShip, done.magpieEarned(), done.earned('magpie'), done.earned('sovereign'), done.earned('alien')]).toEqual(['magpie', true, true, false, true]);
+  });
+
+  it('names a hangar a hand edited and keeps nothing over it, until it is put back', () => {
+    storage.clear();
+    storage.set(HANGAR_KEY, JSON.stringify({ ...emptyHangar(), coins: 500 }));
+    const { owned, reads } = earned();
+    owned.read();
+    storage.set(HANGAR_KEY, JSON.stringify({ ...emptyHangar(), coins: WALLET * 10 }));
+    owned.watch();
+    // what was read before stays in use
+    expect([owned.tampered, owned.hangar.coins, reads]).toEqual([true, 500, [false, true]]);
+    owned.hangar.coins = 700;
+    owned.keep(HANGAR_KEY);
+    expect(JSON.parse(storage.get(HANGAR_KEY)!).coins).toBe(WALLET * 10);
+    // the courses are kept all the same
+    owned.coursesDone.add('basic');
+    owned.keep(SCHOOL_DONE_KEY);
+    expect(storage.get(SCHOOL_DONE_KEY)).toBe('["basic"]');
+    storage.set(HANGAR_KEY, JSON.stringify({ ...emptyHangar(), coins: 300 }));
+    owned.watch();
+    expect([owned.tampered, owned.hangar.coins]).toEqual([false, 300]);
+    // nothing changed: nothing is read again
+    owned.watch();
+    expect(reads).toHaveLength(3);
+  });
+
+  it('steps through the ships on show and flies the one that is earned, kept', () => {
+    storage.clear();
+    const { owned } = earned();
+    owned.read();
+    expect(owned.turn(1)).toBe(true);
+    expect([owned.shipShown, owned.selectedShip, JSON.parse(storage.get(HANGAR_KEY)!).ship]).toEqual(['alien', 'alien', 'alien']);
+    // the Sovereign and the Magpie are shown, never flown, before they are won
+    expect(owned.turn(1)).toBe(false);
+    expect(owned.turn(1)).toBe(false);
+    expect([owned.shipShown, owned.selectedShip]).toEqual(['magpie', 'alien']);
+    expect(owned.turn(1)).toBe(true);
+    expect(owned.turn(-1)).toBe(false);
+    expect(owned.shipShown).toBe('magpie');
+  });
+
+  it('settles a round of the Games: a new best kept, its points paid out unless the Host only watched, nothing for training', () => {
+    storage.clear();
+    const { owned } = earned();
+    owned.read();
+    expect(owned.best).toBe(0);
+    expect(owned.settle(120, false, false)).toBe(0);
+    expect(owned.best).toBe(0);
+    expect(owned.settle(120, true, false)).toBe(120);
+    expect([owned.best, owned.hangar.coins, JSON.parse(storage.get(HANGAR_KEY)!).coins]).toEqual([120, 120, 120]);
+    expect(owned.settle(80, true, true)).toBe(0);
+    expect([owned.best, owned.hangar.coins]).toEqual([120, 120]);
   });
 });

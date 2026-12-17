@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultRivals, SOLO_DEFAULT, soloFrom } from './solo';
+import { memoryStorage } from '../test/storage';
+import { defaultRivals, keepSolo, loadSolo, SOLO_DEFAULT, SOLO_KEY, soloFrom } from './solo';
 import { BOT_NAMES } from '../ship/bots';
 import { TOURNAMENT_SIZE } from '../net/session';
 import { DEFAULT_ARENA } from '../world/arenas';
@@ -37,5 +38,13 @@ describe('the solo round a Host chose', () => {
     soloFrom(null).rivals.pop();
     soloFrom('{').rivals.pop();
     expect(defaultRivals()).toHaveLength(TOURNAMENT_SIZE - 1);
+  });
+
+  it('is kept in the browser under SOLO_KEY and read back from there', () => {
+    const storage = memoryStorage();
+    expect(loadSolo()).toEqual(soloFrom(null));
+    const choice = { mode: 'survival' as const, arena: null, rivals: ['Kessler'] };
+    keepSolo(choice);
+    expect([JSON.parse(storage.get(SOLO_KEY)!), loadSolo()]).toEqual([choice, choice]);
   });
 });

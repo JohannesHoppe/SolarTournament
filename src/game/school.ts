@@ -23,6 +23,7 @@ import { MAIN_THRUST, MAX_SPEED, METERS_PER_UNIT } from '../ship/flight';
 import type { ItemKind } from './items';
 import { HOOK_RANGE } from './hook';
 import { msg, t } from '../i18n/i18n';
+import { storageGet, storageSet } from '../storage';
 import type { ArenaId } from '../world/arenas';
 import type { OrbitState } from './orbit';
 import type { AlarmRaise } from './alarms';
@@ -1616,6 +1617,15 @@ export function schoolStepsText(steps: Partial<Record<SchoolCourse, number>>): s
   for (const course of SCHOOL_COURSES) if (steps[course] !== undefined) kept[course] = FlightSchool.keep(course, steps[course]);
   return JSON.stringify(kept);
 }
+
+/** The drill a Host has reached in each course, so a reload continues there; a course's entry goes when it is complete or started over. */
+export const SCHOOL_STEP_KEY = 'solartournament.school-step';
+
+/** The drill a Host has reached in each course, kept by its name (see schoolStepsFrom). */
+export const schoolSteps = () => schoolStepsFrom(storageGet(SCHOOL_STEP_KEY));
+
+/** Keeps the drill a Host has reached in each course, by its name; a course without one has none kept. */
+export const keepSchoolSteps = (steps: Partial<Record<SchoolCourse, number>>) => storageSet(SCHOOL_STEP_KEY, schoolStepsText(steps));
 
 /**
  * The drills of each course, in the order a Host needs them, all in free drift, as every round

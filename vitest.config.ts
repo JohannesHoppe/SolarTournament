@@ -34,6 +34,11 @@ export default defineConfig({
         // the round's HUD written to the page's DOM, its canvases and the WebGL scene, which Node has not;
         // what it marks (the ships in sight, the radar's marks, the crosshair, the references, the readouts, a race's plate) is in game/marks, tested
         'src/view/roundhud.ts',
+        // the menu's screens written to the page's DOM, which Node has not: the ship on show and the hangar, the standings
+        // and the scoreboard, the list of tournaments and its lobby; what they say and keep is in game/hangar and game/tournament, tested
+        'src/view/hangarplate.ts',
+        'src/view/scoreboard.ts',
+        'src/view/tournaments.ts',
       ],
       reporter: ['text-summary', 'json-summary'],
       reportsDirectory: 'test-results/coverage',
@@ -43,8 +48,8 @@ export default defineConfig({
       thresholds: {
         'functions/**': { statements: 99.3, branches: 95.2, functions: 100, lines: 99.2 },
         'src/*.ts': { statements: 60.8, branches: 62.2, functions: 44.5, lines: 62.3 },
-        'src/campaign/**': { statements: 90.8, branches: 75.6, functions: 93.9, lines: 92.2 },
-        'src/game/**': { statements: 73.9, branches: 70.3, functions: 63.3, lines: 74.3 },
+        'src/campaign/**': { statements: 90.9, branches: 75.6, functions: 93.9, lines: 92.3 },
+        'src/game/**': { statements: 76.4, branches: 73.0, functions: 66.0, lines: 76.8 },
         'src/handbook/**': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/i18n/**': { statements: 67.6, branches: 66.1, functions: 76.7, lines: 64.4 },
         'src/input/**': { statements: 48.1, branches: 58.7, functions: 49.0, lines: 47.2 },

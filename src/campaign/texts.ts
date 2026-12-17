@@ -1,5 +1,6 @@
 import { currentLocale, msg, t } from '../i18n/i18n';
 import type { Skills } from '../ship/bots';
+import type { Salvage } from './salvage';
 import { SCAR_EFFECTS, type SCAR_KINDS, SCAR_NAMES, scarNumbers } from './scars';
 import { PEOPLE_NAMES, type PEOPLES, STANDING_NAMES } from './standing';
 
@@ -32,6 +33,14 @@ export function medalText(bonus: number): string {
 /** What the screen says of a gold time won (see campaign/campaign, gold): its bonus as kept. */
 export function goldText(bonus: number): string {
   return t('Gold time. {bonus} ☉ bonus.', { bonus: coinText(bonus) });
+}
+
+/** What a part off Rask's counter changes, in words: each share as a percentage (the torpedoes as a count), plus for the better, minus for the worse (see campaign/salvage). */
+export function salvageText(salvage: Pick<Salvage, 'change'>): string {
+  const words = { laserReach: msg('laser reach'), laserHeat: msg('laser heat'), drive: msg('drive'), thrusters: msg('thrusters'), damage: msg('damage taken'), cooling: msg('cooling'), torpedoes: msg('torpedoes') } as const;
+  return (Object.entries(salvage.change) as [keyof typeof words, number][])
+    .map(([key, value]) => (key === 'torpedoes' ? t('{sign}{n} {what}', { sign: value > 0 ? '+' : '−', n: Math.abs(value), what: t(words[key]) }) : t('{sign}{n} % {what}', { sign: value > 0 ? '+' : '−', n: Math.round(Math.abs(value) * 100), what: t(words[key]) })))
+    .join(', ');
 }
 
 /** A bot's skills as small scales of five pips each, for the solo plate: what it can, at a glance. */

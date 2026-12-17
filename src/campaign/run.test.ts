@@ -6,7 +6,7 @@ import type { Ship } from '../ship/ship';
 import { recordingCabin, shipFor, type Call } from '../test/round';
 import { BLACK_PRINT_PRICE, BOND_MAX, goldOf, hasMedal, hullOf, MEDAL_SHARE, MISSIONS, nextMission, PRINT_PRICE, rankOf, sideJobAt, styleRatings, type Mission } from './campaign';
 import { CampaignRun, lacking, type RunWorld } from './run';
-import { coinText, goldText, masterText, medalText, scarText, skillScales, standingText } from './texts';
+import { coinText, goldText, masterText, medalText, salvageText, scarText, skillScales, standingText } from './texts';
 
 const byId = (id: string) => MISSIONS.find((mission) => mission.id === id)!;
 /** A job with a medal and a gold time to win, and a side job that pays a fee flown again. */
@@ -59,6 +59,12 @@ describe('the campaign texts', () => {
     expect(scales).toContain('aria-label="Daring 0 of 5"');
     expect(scales.match(/<i class="on"><\/i>/g)).toHaveLength(7);
     expect(scales.match(/<i><\/i>/g)).toHaveLength(8);
+  });
+
+  it('words what a part off Rask’s counter changes, each share signed, the torpedoes counted', () => {
+    expect(salvageText({ change: { laserReach: 0.1, laserHeat: 0.25 } })).toBe('+10 % laser reach, +25 % laser heat');
+    expect(salvageText({ change: { damage: -0.08, torpedoes: -2 } })).toBe('−8 % damage taken, −2 torpedoes');
+    expect(salvageText({ change: {} })).toBe('');
   });
 });
 

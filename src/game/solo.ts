@@ -2,6 +2,7 @@ import { ROUND_MODES, type RoundMode } from './race';
 import { BOT_NAMES } from '../ship/bots';
 import { TOURNAMENT_SIZE } from '../net/session';
 import { DEFAULT_ARENA, TOURNAMENT_ARENAS, type ArenaId } from '../world/arenas';
+import { storageGet, storageSet } from '../storage';
 
 /** What a solo round plays: a race unless the Host asks for another mode, its arena (the default arena unless the Host asks for another; null: by chance), and the bots it flies against: a full grid unless the Host picks fewer (the rivals chosen set how fast and how hard it is). */
 export type SoloChoice = { mode: RoundMode; arena: ArenaId | null; rivals: string[] };
@@ -24,3 +25,12 @@ export function soloFrom(text: string | null): SoloChoice {
     return { ...SOLO_DEFAULT, rivals: defaultRivals() };
   }
 }
+
+/** The solo round a Host chose last: mode, arena (none: by chance) and rivals. */
+export const SOLO_KEY = 'solartournament.solo';
+
+/** The solo choice kept in this browser (see soloFrom). */
+export const loadSolo = () => soloFrom(storageGet(SOLO_KEY));
+
+/** Keeps the solo choice in this browser. */
+export const keepSolo = (choice: SoloChoice) => storageSet(SOLO_KEY, JSON.stringify(choice));

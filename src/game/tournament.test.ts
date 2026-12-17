@@ -8,9 +8,32 @@ import { arenaById, arenaOfRound, ARENAS, FIGHT_WORLDS, type ArenaProfile } from
 import type { FieldState } from '../world/asteroids';
 import type { FlagsState } from './flags';
 import type { FleetEvent, FleetState } from './fleet';
-import { ROUND_MODES, type RoomMode } from './race';
+import { TEAM_TINTS } from './flags';
+import { GATES, LAPS, ROUND_MODES, type RoomMode, type RoundMode } from './race';
 import { ROUND_END_SLACK, RoundClock } from './roundclock';
-import { CUT_RESULTS_SECONDS, RESULTS_SECONDS, Tournament, type TournamentWorld } from './tournament';
+import { CLONES } from './survival';
+import type { Listing } from '../net/lobby';
+import { TOURNAMENT_SIZE } from '../net/session';
+import {
+  announcing,
+  CUT_RESULTS_SECONDS,
+  fillListing,
+  listingRow,
+  lobbyWanted,
+  MODE_NAMES,
+  PING_CRITICAL_MS,
+  PING_WARN_MS,
+  pingReading,
+  RESULTS_SECONDS,
+  roomLine,
+  roomNote,
+  standingsCaption,
+  standingsCells,
+  standingsHeads,
+  Tournament,
+  type StandingsRound,
+  type TournamentWorld,
+} from './tournament';
 
 type World = { -readonly [K in keyof TournamentWorld]: TournamentWorld[K] };
 
@@ -331,5 +354,95 @@ describe('the lead browser', () => {
     world.online = null;
     tour.choose({ arena: 'belt', mode: 'race' });
     expect(tour.roundCut).toBe(false);
+  });
+});
+
+describe('a tournament on the list and the HUD', () => {
+  const listing = (hosts: number, bots: boolean, left: number): Listing => ({ code: 'ROOM42', name: 'Room', hosts, bots, mode: 'flag', left });
+
+  it('names every mode of a room', () => {
+    for (const mode of [...ROUND_MODES, 'mixed'] as RoomMode[]) expect(MODE_NAMES[mode]).toBeTruthy();
+    expect(new Set(Object.values(MODE_NAMES)).size).toBe(ROUND_MODES.length + 1);
+  });
+
+  it('says what a kind of tournament means: who finds it, whether bots fly, what its rounds are', () => {
+    const note = roomNote(true, true, 'race');
+    expect(note).toContain('Listed here for every Host');
+    expect(note).toContain(`Bots fill the ${TOURNAMENT_SIZE} places`);
+    expect(note).toContain(`${LAPS} laps through ${GATES} gates`);
+    expect(note).toMatch(/The link works for good/);
+    expect(roomNote(false, false, 'survival')).toMatch(/^Not listed: .* No bots: only Hosts fly\. Every round Last Clone Standing: 3 clones each/);
+    const rounds = (['deathmatch', 'flag', 'fleet', 'mixed'] as RoomMode[]).map((mode) => roomNote(true, true, mode));
+    expect(new Set(rounds).size).toBe(4);
+  });
+
+  it('lists a tournament with its mode, Hosts, bots and time left, and watches once every place is a Host’s', () => {
+    expect(listingRow(listing(2, true, 125.9))).toEqual({ meta: `Capture the Flag · 2 of ${TOURNAMENT_SIZE} Hosts · bots · 2:05 left`, join: 'Join' });
+    expect(listingRow(listing(TOURNAMENT_SIZE, false, -3))).toEqual({ meta: `Capture the Flag · ${TOURNAMENT_SIZE} of ${TOURNAMENT_SIZE} Hosts · 0:00 left`, join: 'Watch' });
+  });
+
+  it('opens the lobby while the list is shown or this browser leads a public tournament, and announces it as it stands', () => {
+    const room: Room = { code: 'ROOM42', name: 'Room', public: true, bots: true, mode: 'race' };
+    expect(announcing({ isLead: true }, room)).toBe(true);
+    expect(announcing({ isLead: false }, room)).toBe(false);
+    expect(announcing({ isLead: true }, { public: false })).toBe(false);
+    expect(announcing(null, room)).toBe(false);
+    expect([lobbyWanted(true, false), lobbyWanted(false, true), lobbyWanted(false, false)]).toEqual([true, true, false]);
+    const kept = listing(0, false, 0);
+    expect(fillListing(kept, room, 3, 250, 100)).toBe(kept);
+    expect(kept).toEqual({ code: 'ROOM42', name: 'Room', hosts: 3, bots: true, mode: 'race', left: 150 });
+    // a round not known yet: a whole round left
+    expect(fillListing(kept, room, 3, Infinity, 100).left).toBe(ROUND_SECONDS);
+  });
+
+  it('names the tournament on the HUD: its Hosts, a relay that is off, the game master', () => {
+    expect(roomLine({ name: 'Room' }, 1, null, false)).toBe('Room · 1 Host');
+    expect(roomLine(null, 3, null, false)).toBe('Online · 3 Hosts');
+    expect(roomLine({ name: 'Room' }, 2, 'no TURN', true)).toBe('Room · 2 Hosts · Relay off: no TURN · You are the game master (and DJ)');
+  });
+
+  it('reads a Host’s ping, orange from PING_WARN_MS and red from PING_CRITICAL_MS, none for this browser’s own ships', () => {
+    const pings: Record<string, number | null> = { a: 40.4, b: PING_WARN_MS, c: PING_CRITICAL_MS, d: null };
+    const online = { selfId: 'self', session: { pingTo: (peer: string) => pings[peer] } };
+    expect(pingReading(online, { id: 'p:a' })).toEqual({ text: '40 ms', level: '' });
+    expect(pingReading(online, { id: 'p:b' })?.level).toBe('warn');
+    expect(pingReading(online, { id: 'p:c' })?.level).toBe('critical');
+    expect(pingReading(online, { id: 'p:d' })).toBeNull();
+    expect(pingReading(online, { id: 'p:self' })).toBeNull();
+  });
+});
+
+describe('the standings', () => {
+  const round = (roundMode: RoundMode, more: Partial<StandingsRound> = {}): StandingsRound => ({ roundMode, flags: null, fleet: null, clock: 0, course: null, online: false, ...more });
+  const racer = (finish: number, gates: number, team = -1, deaths = 0) => ({ finish, gates, team, deaths });
+
+  it('shows the mode’s own column, and the ping in a tournament', () => {
+    expect(standingsHeads(round('deathmatch'))).toEqual(['#', 'Host', 'Kills', 'Deaths', 'Score']);
+    expect(standingsHeads(round('race', { online: true }))).toEqual(['#', 'Host', 'Race', 'Kills', 'Deaths', 'Score', 'Ping']);
+    expect(standingsHeads(round('survival'))).toContain('Clones');
+    expect(standingsHeads(round('flag', { flags: { captures: [0, 0], leading: -1 } }))).toContain('Side');
+  });
+
+  it('says above the pilots how the sides stand, and who won against the battleship', () => {
+    expect(standingsCaption(round('deathmatch'))).toBeNull();
+    expect(standingsCaption(round('flag', { flags: { captures: [2, 1], leading: 0 } }))).toBe('Orange 2 : 1 Blue · Orange leads');
+    expect(standingsCaption(round('flag', { flags: { captures: [1, 1], leading: -1 } }))).toBe('Orange 1 : 1 Blue');
+    const fleet = (down: boolean, comes: number) => ({ down, present: (clock: number) => clock >= comes && !down });
+    expect(standingsCaption(round('fleet', { fleet: fleet(true, 0) }))).toBe('Battleship down · the Hosts win');
+    expect(standingsCaption(round('fleet', { fleet: fleet(false, 0), clock: 10 }))).toBe('The battleship got away · the President wins');
+    expect(standingsCaption(round('fleet', { fleet: fleet(false, 20), clock: 10 }))).toBe('The battleship is coming');
+  });
+
+  it('gives each ship its finish, gate or lap, its clones left and its side', () => {
+    const race = round('race');
+    expect(standingsCells(racer(83.26, 0), race).race).toBe('83.3 s');
+    expect(standingsCells(racer(-1, GATES + 2), race).race).toBe(`Lap 2/${LAPS}`);
+    expect(standingsCells(racer(-1, 5), round('race', { course: { track: true, count: 12 } })).race).toBe('Gate 5/12');
+    expect(standingsCells(racer(-1, 5), round('deathmatch'))).toEqual({ race: null, clones: null, side: null });
+    expect(standingsCells(racer(-1, 0, -1, 1), round('survival')).clones).toBe(`${CLONES - 1} left`);
+    expect(standingsCells(racer(-1, 0, -1, CLONES), round('survival')).clones).toBe('Out');
+    const flag = round('flag', { flags: { captures: [0, 0], leading: -1 } });
+    expect(standingsCells(racer(-1, 0, 1), flag).side).toEqual({ text: 'Blue', color: TEAM_TINTS[1] });
+    expect(standingsCells(racer(-1, 0, -1), flag).side).toEqual({ text: '–', color: '' });
   });
 });

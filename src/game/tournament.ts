@@ -1,20 +1,138 @@
+import { msg, t } from '../i18n/i18n';
 import { djFromWire, djNewRound, djToWire, type DjState } from '../music/dj';
 import { ROUND_SECONDS } from '../music/songs';
-import type { RoundState } from '../net/session';
+import type { Listing } from '../net/lobby';
+import { pingPeerOf } from '../net/online';
+import { TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import type { Room } from '../net/room';
 import type { Ship } from '../ship/ship';
 import { arenaById, arenaOfRound, type ArenaId, type ArenaProfile } from '../world/arenas';
 import type { AsteroidField, FieldState } from '../world/asteroids';
 import type { FieldLink } from './fieldlink';
-import type { Flags } from './flags';
+import { TEAM_NAMES, TEAM_TINTS, type Flags } from './flags';
+import { flagScore } from './flagplay';
 import type { Fleet, FleetEvent } from './fleet';
-import { modeOfRound, ROUND_MODES, type RoomMode, type RoundMode } from './race';
+import { GATES, lapOf, LAPS, modeOfRound, ROUND_MODES, type Course, type RoomMode, type RoundMode } from './race';
 import type { RoundClock } from './roundclock';
+import { CLONES, clonesLeft, isOut } from './survival';
 
 /** Online tournaments show the scoreboard this long before the next round starts (s). */
 export const RESULTS_SECONDS = 12;
 /** A round the game master cuts short shows its scoreboard this long: long enough to read one's place, short since the Hosts just asked for the next (s). */
 export const CUT_RESULTS_SECONDS = 3;
+/** The standings' ping turns orange from this delay, and red from twice that (ms): only once it starts to matter. */
+export const PING_WARN_MS = 150;
+export const PING_CRITICAL_MS = 2 * PING_WARN_MS;
+
+/** The modes as the list of tournaments, the form that starts one and a round's intro card name them. */
+export const MODE_NAMES: Record<RoomMode, string> = {
+  deathmatch: msg('Deathmatch'),
+  race: msg('Race'),
+  survival: msg('Last Clone Standing'),
+  flag: msg('Capture the Flag'),
+  fleet: msg("The President's Fleet"),
+  mixed: msg('Every mode in turn'),
+};
+
+/** A line under the form's switches: what the chosen kind of tournament means (who finds it, whether bots fly, what its rounds are). */
+export function roomNote(listed: boolean, bots: boolean, mode: RoomMode): string {
+  const who = listed ? t('Listed here for every Host; anyone can join or watch.') : t('Not listed: only who has your invite link finds it.');
+  const fill = bots ? t("Bots fill the {places} places; every Host who joins takes a bot's place.", { places: TOURNAMENT_SIZE }) : t('No bots: only Hosts fly.');
+  const rounds = {
+    deathmatch: () => t('Every round a deathmatch.'),
+    race: () => t('Every round a race, lasers on: {laps} laps through {gates} gates in free space, or over a world from the start to the finish.', { laps: LAPS, gates: GATES }),
+    survival: () => t('Every round Last Clone Standing: {clones} clones each, a solar flare sweeping in from the sun.', { clones: CLONES }),
+    flag: () => t('Every round Capture the Flag: Orange against Blue, Hosts spread over both sides.'),
+    fleet: () => t("Every round the President's Fleet: every Host and bot together against one of his battleships."),
+    mixed: () => t('Every mode in turn, starting with a deathmatch.'),
+  }[mode]();
+  return `${who} ${fill} ${rounds} ${t('The link works for good: whoever follows it later starts the tournament again.')}`;
+}
+
+/** A public tournament's row in the list: its mode, its Hosts of the places, its bots and the time left; and its button, which watches once every place is a Host's. */
+export function listingRow(listing: Listing): { meta: string; join: string } {
+  const minutes = Math.max(0, Math.floor(listing.left / 60));
+  const seconds = String(Math.max(0, Math.floor(listing.left % 60))).padStart(2, '0');
+  const facts = { mode: t(MODE_NAMES[listing.mode]), hosts: listing.hosts, places: TOURNAMENT_SIZE, left: `${minutes}:${seconds}` };
+  const meta = listing.bots ? t('{mode} · {hosts} of {places} Hosts · bots · {left} left', facts) : t('{mode} · {hosts} of {places} Hosts · {left} left', facts);
+  return { meta, join: listing.hosts >= TOURNAMENT_SIZE ? t('Watch') : t('Join') };
+}
+
+/** This browser announces its tournament in the lobby: online, public, and leading it. */
+export const announcing = (online: { readonly isLead: boolean } | null, room: Pick<Room, 'public'> | null) => !!online && !!room?.public && online.isLead;
+
+/**
+ * The lobby is open while the list of tournaments is shown, or while this browser leads a
+ * public tournament and announces it; otherwise it is closed and talks to no relay.
+ */
+export const lobbyWanted = (browsing: boolean, announces: boolean) => browsing || announces;
+
+/** The own public tournament as the lobby announces it, brought up to date in `listing` (one listing, kept and sent as it stands): its room, the Hosts flying, the round's time left (a whole round while it is not known). */
+export function fillListing(listing: Listing, room: Room, hosts: number, endsAt: number, now: number): Listing {
+  listing.code = room.code;
+  listing.name = room.name;
+  listing.hosts = hosts;
+  listing.bots = room.bots;
+  listing.mode = room.mode;
+  listing.left = Number.isFinite(endsAt) ? endsAt - now : ROUND_SECONDS;
+  return listing;
+}
+
+/** The HUD's line on the tournament (its code is in the invite link): its name, how many Hosts fly, why the relay is missing if it is, and whether this browser is the game master. */
+export function roomLine(room: Pick<Room, 'name'> | null, hosts: number, relayOff: string | null, lead: boolean): string {
+  const pilots = { name: room?.name ?? t('Online'), n: hosts };
+  const line = pilots.n === 1 ? t('{name} · {n} Host', pilots) : t('{name} · {n} Hosts', pilots);
+  const relayed = relayOff ? t('{hosts} · Relay off: {reason}', { hosts: line, reason: t(relayOff) }) : line;
+  return lead ? t('{room} · You are the game master (and DJ)', { room: relayed }) : relayed;
+}
+
+/**
+ * A Host's reading in the standings' ping column: its browser's measured delay (a bot's, the
+ * lead's, since the lead runs it), and whether it shows orange or red, once it grows enough to
+ * matter; null (a dash) for this own browser (and, while it leads, its own bots), and before the
+ * first pong has come back.
+ */
+export function pingReading(online: { readonly selfId: string; readonly session: { pingTo(peer: string): number | null } }, ship: Pick<Ship, 'id'>): { text: string; level: '' | 'warn' | 'critical' } | null {
+  const peer = pingPeerOf(ship.id, online.selfId);
+  const ms = peer === null ? null : online.session.pingTo(peer);
+  if (ms === null) return null;
+  return { text: t('{ms} ms', { ms: Math.round(ms) }), level: ms >= PING_CRITICAL_MS ? 'critical' : ms >= PING_WARN_MS ? 'warn' : '' };
+}
+
+/** The round as its standings show it: the mode's columns, the sides, the battleship and the race's course. */
+export interface StandingsRound {
+  readonly roundMode: RoundMode;
+  readonly flags: Pick<Flags, 'captures' | 'leading'> | null;
+  readonly fleet: Pick<Fleet, 'down' | 'present'> | null;
+  /** The field's time, when the battleship comes (see Fleet.present). */
+  readonly clock: number;
+  readonly course: Pick<Course, 'track' | 'count'> | null;
+  /** A tournament: the Hosts' ping. */
+  readonly online: boolean;
+}
+
+/** The standings' heads: the place, the Host, the mode's own column (a race's, the clones left, the side), kills, deaths, score and, in a tournament, the ping. */
+export function standingsHeads(round: StandingsRound): string[] {
+  const heads = ['#', t('Host'), round.roundMode === 'race' && t('Race'), round.roundMode === 'survival' && t('Clones'), round.flags && t('Side'), t('Kills'), t('Deaths'), t('Score'), round.online && t('Ping')];
+  return heads.filter((head): head is string => !!head);
+}
+
+/** What the standings say above the pilots: Capture the Flag the sides' captures, the President's Fleet who won; nothing in another mode. */
+export function standingsCaption(round: StandingsRound): string | null {
+  const { flags, fleet } = round;
+  if (fleet) return fleet.down ? t('Battleship down · the Hosts win') : fleet.present(round.clock) ? t('The battleship got away · the President wins') : t('The battleship is coming');
+  if (flags) return flags.leading >= 0 ? t('{score} · {side} leads', { score: flagScore(flags), side: t(TEAM_NAMES[flags.leading]) }) : flagScore(flags);
+  return null;
+}
+
+/** A ship's cells in the standings of the mode's own column: a race's finish, gate or lap, the clones left, the side in its color (null where the mode has no such column). */
+export function standingsCells(ship: Pick<Ship, 'finish' | 'gates' | 'team' | 'deaths'>, round: StandingsRound): { race: string | null; clones: string | null; side: { text: string; color: string } | null } {
+  const course = round.course;
+  const race = round.roundMode !== 'race' ? null : ship.finish >= 0 ? t('{time} s', { time: ship.finish.toFixed(1) }) : course?.track ? t('Gate {n}/{gates}', { n: ship.gates, gates: course.count }) : t('Lap {lap}/{laps}', { lap: lapOf(ship.gates), laps: LAPS });
+  const clones = round.roundMode !== 'survival' ? null : isOut(ship) ? t('Out') : t('{n} left', { n: clonesLeft(ship) });
+  const side = round.flags ? { text: TEAM_NAMES[ship.team] ? t(TEAM_NAMES[ship.team]) : '–', color: TEAM_TINTS[ship.team] ?? '' } : null;
+  return { race, clones, side };
+}
 
 /** The round as the tournament reads it each time: the round replaces its field, sides, battleship and ships. */
 export interface TournamentWorld {

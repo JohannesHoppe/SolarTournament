@@ -1,5 +1,7 @@
 import type { ShipType } from '../assets';
 import { msg } from '../i18n/i18n';
+import { storageGet, storageSet } from '../storage';
+import { coursesFrom, type SchoolCourse } from './school';
 
 /**
  * The hangar: Solar Coins, the currency of the United Solar States, and what a Host buys with
@@ -338,7 +340,7 @@ export function hangarFrom(text: string | null): KeptHangar {
       }
     }
   } else if (gear !== undefined) unreadable.push('gear');
-  // the Magpie is the campaign's to give (see Game.magpieEarned), which the hangar does not hold
+  // the Magpie is the campaign's to give (see Earned.magpieEarned), which the hangar does not hold
   if (ship === 'human' || ship === 'alien' || ship === 'magpie') hangar.ship = ship;
   // the Sovereign is judged only on steps read in full: an unreadable step is no reason to call anyone a cheater
   else if (ship === 'sovereign' && !kept.cheated) {
@@ -391,6 +393,112 @@ export function payOut(hangar: Hangar, points: number): number {
   const coins = Math.max(0, Math.min(Math.floor(points * COINS_PER_POINT), WALLET - hangar.coins));
   hangar.coins += coins;
   return coins;
+}
+
+/** What the Host owns: Solar Coins, the upgrades of its ships, the ship it flies (see hangarFrom). */
+export const HANGAR_KEY = 'solartournament.hangar';
+/** The flight school's courses a Host has completed (a list); once the basic training is among them, the menu leads with the solo round. */
+export const SCHOOL_DONE_KEY = 'solartournament.school';
+/** The Host's best score of a round of the Games. */
+export const BEST_SCORE_KEY = 'solartournament.best';
+/** The ships on show above the logo, in the order the arrows step through them. */
+const SHOWN: readonly TournamentShip[] = ['human', 'alien', 'sovereign', 'magpie'];
+
+/** What only the game answers or shows of what the Host has earned. */
+export interface EarnedCues {
+  /** The campaign is done (its last mission flown): the Magpie is the Host's. */
+  magpieDone(): boolean;
+  /** The kept entries were read: `cheated`, they hold what no Host can own and were not taken. */
+  read(cheated: boolean): void;
+}
+
+/**
+ * What the Host has earned as the browser keeps it: the hangar, the courses of the flight school
+ * completed, the best score, and the ship flown and the one on show. A value only a hand puts
+ * there (see hangarFrom) is named on screen and not used: the game goes on with what it last read
+ * (stock, when it read nothing yet), until the entry holds possible values again or is cleared;
+ * nothing is kept over a hangar a hand edited. What cannot be read counts as stock, with a
+ * warning in development only.
+ */
+export class Earned {
+  hangar = emptyHangar();
+  coursesDone = new Set<SchoolCourse>();
+  /** The browser keeps values no Host can own: the screen says what it thinks of that, and nothing is kept over them. */
+  tampered = false;
+  /** The ship the Host flies, and the one on show above the logo. */
+  selectedShip: TournamentShip = 'human';
+  shipShown: TournamentShip = 'human';
+  /** The hangar's and the completed courses' entries as last read, so a change to them is noticed. */
+  private kept: [string | null, string | null] = [null, null];
+
+  constructor(private readonly cues: EarnedCues) {}
+
+  /** Reads the hangar and the completed courses as the browser keeps them. */
+  read() {
+    this.kept = [storageGet(HANGAR_KEY), storageGet(SCHOOL_DONE_KEY)];
+    const { hangar, cheated, unreadable } = hangarFrom(this.kept[0]);
+    const courses = coursesFrom(this.kept[1]);
+    if (import.meta.env.DEV && unreadable.length > 0) console.warn(`unreadable in ${HANGAR_KEY}, taken as stock: ${unreadable.join(', ')}`);
+    if (import.meta.env.DEV && !courses) console.warn(`${SCHOOL_DONE_KEY} unreadable, taken as no course`);
+    this.coursesDone = courses ?? new Set();
+    this.tampered = cheated;
+    if (!cheated) {
+      this.hangar = hangar;
+      if (hangar.ship === 'magpie' && !this.magpieEarned()) hangar.ship = 'human';
+      this.selectedShip = this.shipShown = hangar.ship;
+    }
+    this.cues.read(cheated);
+  }
+
+  /** Reads the kept entries again when they changed since (another tab, or a hand). */
+  watch() {
+    if (storageGet(HANGAR_KEY) !== this.kept[0] || storageGet(SCHOOL_DONE_KEY) !== this.kept[1]) this.read();
+  }
+
+  /** Keeps the hangar (put right, see keepable) or the completed courses; never over a hangar a hand edited, which is named first and stays until the Host puts it right. */
+  keep(key: typeof HANGAR_KEY | typeof SCHOOL_DONE_KEY) {
+    this.watch();
+    if (this.tampered && key === HANGAR_KEY) return;
+    storageSet(key, key === HANGAR_KEY ? JSON.stringify(keepable(this.hangar)) : JSON.stringify([...this.coursesDone]));
+    this.kept = [storageGet(HANGAR_KEY), storageGet(SCHOOL_DONE_KEY)];
+  }
+
+  /** The Magpie is the Host's for the Games once the campaign is done (its last mission flown). */
+  magpieEarned() {
+    return this.cues.magpieDone();
+  }
+
+  /** Whether the Host has earned a ship: the interceptors always, the trophies once won. */
+  earned(ship: TournamentShip) {
+    return ship === 'sovereign' ? sovereignEarned(this.hangar) : ship === 'magpie' ? this.magpieEarned() : true;
+  }
+
+  /** The next (`step` 1) or the previous (-1) ship on show; one that is earned becomes the ship the Host flies, kept. Returns whether it did. */
+  turn(step: number): boolean {
+    this.shipShown = SHOWN[(SHOWN.indexOf(this.shipShown) + step + SHOWN.length) % SHOWN.length];
+    if (!this.earned(this.shipShown)) return false;
+    this.selectedShip = this.hangar.ship = this.shipShown;
+    this.keep(HANGAR_KEY);
+    return true;
+  }
+
+  /** The best score a round of the Games has brought. */
+  get best() {
+    return Number(storageGet(BEST_SCORE_KEY) ?? 0);
+  }
+
+  /**
+   * A round of the Games ends with `score` for the own clone: a new best is kept, and its points
+   * are paid out in coins and kept unless the Host only watched. A round that `counts` not (the
+   * flight school's training, a trial of the campaign, which pays in the campaign's own coin)
+   * brings neither. Returns the coins paid.
+   */
+  settle(score: number, counts: boolean, watched: boolean): number {
+    if (counts && score > this.best) storageSet(BEST_SCORE_KEY, String(score));
+    const coins = counts && !watched ? payOut(this.hangar, score) : 0;
+    if (coins > 0) this.keep(HANGAR_KEY);
+    return coins;
+  }
 }
 
 /** Torpedoes a clone carries beyond the standard load for the steps of its tubes: two at the first step and two more at the third. */
