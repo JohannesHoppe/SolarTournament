@@ -212,7 +212,7 @@ export class Helm {
       this.flipping = false;
       this.aimTarget();
       const rested = this.brake.rested;
-      const out = this.brake.fly(flight, controls, me.drive, this.computed);
+      const out = this.brake.fly(flight, controls, me.drive * me.perks.drive, this.computed);
       if (this.brake.rested && !rested) this.cabin.beep(660, 0.08);
       if (Math.abs(controls.yaw) + Math.abs(controls.pitch) > BRAKE_STEER) {
         // the Host steers: the nose is the Host's, and the drive only burns against the flight

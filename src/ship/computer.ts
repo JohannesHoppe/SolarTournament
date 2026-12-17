@@ -13,7 +13,7 @@ const UPRIGHT_FREE = 0.9;
 /** The brake burns once the nose is this close to retrograde (rad); the flip lets the drive fire there too. */
 export const BRAKE_BURN_ANGLE = 0.2;
 /** The brake eases the burn over the last BRAKE_EASE seconds of full thrust (s). */
-const BRAKE_EASE = 0.3;
+export const BRAKE_EASE = 0.3;
 /** Below this speed the brake counts the ship as at rest (units/s, 1 m/s). */
 export const BRAKE_REST = 20;
 /** Once at rest, the brake only burns again above this speed (units/s, 2 m/s). */
@@ -273,7 +273,7 @@ export class Brake {
 
   /**
    * Writes the commands for one step into `out`, from the Host's `controls` and the health of
-   * the drive (`drive`, 0..1: a damaged drive pushes less, so the burn eases off later).
+   * the drive (`drive`: its health times the hangar's step, as FlightModel.driveFactor carries it; a damaged drive pushes less, so the burn eases off later; an upgraded one pushes more, so it eases off sooner).
    */
   fly(flight: FlightModel, controls: Readonly<Controls>, drive: number, out: Controls): Controls {
     const speed = flight.velocity.length();

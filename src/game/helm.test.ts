@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { BLACK_SHAKE } from '../campaign/campaign';
 import { IDLE, type Controls } from '../input/input';
 import type { Ring } from '../ship/bots';
-import { AIM_ASSIST_RANGE, type Opening } from '../ship/computer';
+import { AIM_ASSIST_RANGE, BRAKE_EASE, BRAKE_REST, type Opening } from '../ship/computer';
 import { BOOST_RECHARGE, BURNOUT_DAMAGE } from '../ship/driveheat';
-import { OVERDRIVE_RECHARGE } from '../ship/flight';
+import { MAIN_THRUST, OVERDRIVE_RECHARGE } from '../ship/flight';
 import { MAX_HULL, type Ship } from '../ship/ship';
 import { destroyedLog, emptyField, recordingCabin, recordingSparks, shipFor } from '../test/round';
 import { DEFAULT_ARENA } from '../world/arenas';
 import { angleTo, setFromAxisAngle } from '../detthree';
 import { BOOST_CAP } from './botbrief';
+import { DRIVE_STEP, LEVELS, STOCK } from './hangar';
 import { BRAKE_AIM, BRAKE_HOME, BRAKE_STEER, BRAKE_TAKEOVER, DODGE_DRIFT, DODGE_RECHARGE, Helm, type HelmCues, type HelmWorld } from './helm';
 import type { Course } from './race';
 import { TORPEDO_ARMING, type Torpedo } from './torpedoes';
@@ -71,6 +72,36 @@ function helm(speed = 0) {
 const beeps = (calls: readonly (readonly unknown[])[]) => calls.filter((call) => call[0] === 'beep').map((call) => call[1]);
 
 describe('the brake as a switch', () => {
+  it.each([
+    ['a stock drive', STOCK.drive],
+    ['a drive upgraded to its last step', 1 + DRIVE_STEP * LEVELS],
+  ])('eases the burn with %s as the drive pushes, and comes to rest without reversing', (_name, power) => {
+    const c = helm(3000);
+    c.me.outfit({ ...STOCK, drive: power });
+    // the drive the ship flies with, as Ship.update sets it (its health times the hangar's step)
+    c.me.flight.power = power;
+    c.me.flight.driveFactor = c.me.drive * power;
+    const ahead = new THREE.Vector3(0, 0, -1);
+    c.cues.brakeKey = true;
+    c.step();
+    c.cues.brakeKey = false;
+    // while the burn eases (the throttle below full), the drive takes out the flight's speed
+    // over BRAKE_EASE seconds: its deceleration times BRAKE_EASE is the speed itself
+    const eased: number[] = [];
+    let least = Infinity;
+    for (let i = 0; i < 60 * 20 && !c.computer.brake.rested; i++) {
+      const speed = c.me.flight.velocity.length();
+      const out = c.step();
+      least = Math.min(least, c.me.flight.velocity.dot(ahead));
+      if (out.thrust > 0.05 && out.thrust < 0.95) eased.push((out.thrust * MAIN_THRUST * c.me.flight.driveFactor * BRAKE_EASE) / speed);
+    }
+    expect(c.computer.brake.rested).toBe(true);
+    expect(eased.length).toBeGreaterThan(5);
+    for (const share of eased) expect(share).toBeCloseTo(1, 1);
+    // never pushed back against where it flew
+    expect(least).toBeGreaterThan(-BRAKE_REST);
+  });
+
   it('brakes on a press, turns back to the attitude it began in at rest, and is off then', () => {
     const c = helm(3000);
     const start = c.me.flight.orientation.clone();
