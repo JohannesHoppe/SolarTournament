@@ -9,7 +9,7 @@ import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quali
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { Bot, BOT_NAMES, skillsOf, Turns, type Ring, type Skills } from '../ship/bots';
+import { Bot, BOT_NAMES, skillsOf, Turns, type Ring } from '../ship/bots';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
 import { GradedOutputPass } from '../view/grade';
@@ -27,7 +27,7 @@ import { bindVolume, moodCue, Radio, type Mood, type MusicCue } from '../music/r
 import { DJ_IDLE, DJ_TITLE_MAX, djSong, djStep, djTitle, djTune, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
-import { CAMPAIGN, KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES } from '../music/lines';
+import { KESH, COMPUTER, ANNOUNCER_ALIEN, ANNOUNCER_ARENA, ANNOUNCER_CAPTURE, ANNOUNCER_COMET_KILL, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_KILL, ANNOUNCER_LAST_LAP, ANNOUNCER_LEAD, ANNOUNCER_MINISTRY, ANNOUNCER_NAMES, ANNOUNCER_OPEN, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_ROCK, ANNOUNCER_START, ANNOUNCER_SURVIVOR, ANNOUNCER_TEAM_KILL, ANNOUNCER_WIN, type Cast, CAST_COLORS, CAST_NAMES } from '../music/lines';
 import { Hologram } from '../view/hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from '../view/products';
 import { SCENE_MUSIC, type SceneName, stageOf } from '../campaign/scenes';
@@ -45,16 +45,16 @@ import type { Cabin, Sparks } from './ports';
 const GLIDE_SHOWN = 0.2;
 /** Rivals' torpedoes are marked on screen within this range (units, 3 km: as far as a torpedo locks), in sight. */
 const TORPEDO_MARK_RANGE = LOCK_DISTANCE;
-import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, BOND_MAX, buySalvage, type Campaign, campaignFrom, complete, counterOf, flownAgain, freshRun, gold, goldOf, styleRatings, hasMedal, hullOf, isJob, keepsStep, master, medal, MEDAL_SHARE, PRINT_PRICE, pitNight, placeBet, printClone, buyRumor, settleBet, sideJobAt, trialPassed, MISSIONS, type Mission, type Module, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars } from '../campaign/campaign';
-import { scar, SCAR_EFFECTS, SCAR_KINDS, SCAR_NAMES, scarNumbers, scarOf, scarTier } from '../campaign/scars';
+import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, buySalvage, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, PRINT_PRICE, placeBet, buyRumor, sideJobAt, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, PLACE_MUSIC, rankOf, ratingsOf, sideTrips, spareSkills, bars } from '../campaign/campaign';
+import { SCAR_KINDS, scarTier } from '../campaign/scars';
 import { salvageById, type Salvage } from '../campaign/salvage';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
-import { ambushAt, firstJobAt, freeFlight, GALLEY_VISIT, pitWaves, wantedFriends, wantedName } from '../campaign/missions';
+import { ambushAt, firstJobAt, freeFlight, GALLEY_VISIT, wantedFriends, wantedName } from '../campaign/missions';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaign/gullet';
-import { CAMPAIGN_KEY, HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
+import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { Hunt } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
-import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, MAX_HULL, Ship, type ShipState } from '../ship/ship';
+import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, Ship, type ShipState } from '../ship/ship';
 import { StrainHand } from '../ship/strainhand';
 import { gripAt, HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -121,7 +121,8 @@ import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
 import { Spawner, type SpawnWorld } from './spawn';
 import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, type ActorContext, type DrillWorld, type FindWorld } from '../campaign/drillhost';
-import { coinText } from '../campaign/texts';
+import { coinText, scarText, skillScales } from '../campaign/texts';
+import { CampaignRun, lacking, type RunWorld } from '../campaign/run';
 import { MAX_STEP, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { Helm, type HelmCues, type HelmWorld } from './helm';
 import { markedName, markLead, swatch } from '../view/marks';
@@ -249,8 +250,6 @@ const ENGINE_LIGHTS = TOURNAMENT_SIZE + 1;
  */
 const ANNOUNCER_OPEN_DELAY = 7;
 const ARENA_TITLE_DELAY = 4.5;
-/** A scar's tier as the screen numbers it. */
-const ROMAN = ['', 'I', 'II', 'III'];
 /** Without a rock or ship in the way, the crosshair shows the nose at this distance (units, 2 km). */
 const AIM_DEPTH = 40000;
 /**
@@ -448,18 +447,6 @@ const PREVIEW_DRIFT = 0.03;
 /** It shows the landmark this share of the screen's width left of the middle, beside the plate. */
 const PREVIEW_SHIFT = 0.3;
 const UP = new THREE.Vector3(0, 1, 0);
-/** A bot's skills as small scales of five pips each, for the solo plate: what it can, at a glance. */
-const SKILL_NAMES: [keyof Skills, string][] = [
-  ['aim', msg('Aim')],
-  ['reflexes', msg('Reflexes')],
-  ['daring', msg('Daring')],
-];
-const skillScales = (skills: Skills) =>
-  `<span class="skills">${SKILL_NAMES.map(([key, name]) => {
-    const pips = Math.round(skills[key] * 5);
-    const label = t(name);
-    return `<span class="skill" aria-label="${t('{skill} {pips} of 5', { skill: label, pips })}"><span>${label}</span><span class="pips">${'<i class="on"></i>'.repeat(pips)}${'<i></i>'.repeat(5 - pips)}</span></span>`;
-  }).join('')}</span>`;
 
 
 /** A solar flare's plasma center, the point of its front nearest the camera and an ember's drift. */
@@ -623,15 +610,23 @@ export class Game implements OnlineGame {
    */
   private hangar = emptyHangar();
   private coursesDone = new Set<SchoolCourse>();
-  /** The campaign as the browser keeps it, and the mission of it flown now (null: none). */
-  private campaign = campaignFrom(storageGet(CAMPAIGN_KEY));
-  private mission: Mission | null = null;
-  /** The mission whose trial round is being flown (see Mission.trial), its drills done. */
-  private trialOf: Mission | null = null;
+  /** The campaign as the browser keeps it (see campaign/run). */
+  private get campaign() {
+    return this.run.campaign;
+  }
+  /** The mission of the campaign flown now (null: none). */
+  private get mission() {
+    return this.run.mission;
+  }
+  /** What the running mission's pay is cut by, and the ratings its moments earned from style (see campaign/run). */
+  get missionFine() {
+    return this.run.missionFine;
+  }
+  get missionStyle() {
+    return this.run.missionStyle;
+  }
   /** The last clone dead and the screen black (see Drill.lastClone). */
   private noClone = false;
-  /** The mission flown is one done before, flown again for nothing: it keeps no drill reached and runs on into no other. */
-  private flyingAgain = false;
   /** The timer that ends a link lost in a drill (see the school context's linkLost), cleared when another starts. */
   private linkLostTimer = 0;
   /** The campaign's job board is open (see showBoard). */
@@ -644,16 +639,6 @@ export class Game implements OnlineGame {
   /** A data chip's track the campaign plays from `since` (wall clock, s) in place of the mood's (see musicCue); null for none. */
   private chipTrack: { title: string; since: number } | null = null;
 
-  /** Changes the campaign and keeps it. */
-  private keepCampaign(change: (campaign: Campaign) => void) {
-    change(this.campaign);
-    storageSet(CAMPAIGN_KEY, JSON.stringify(this.campaign));
-  }
-
-  /** Whether the own flight computer has a module (see campaign/campaign, Module): every one but in a mission of the campaign, where Nicole has only those installed. */
-  private aid(module: Module): boolean {
-    return !this.school?.mission || this.campaign.modules.includes(module);
-  }
   /** The browser keeps values no Host can own: the screen says what it thinks of that, and nothing is kept over them. */
   private tampered = false;
   /** The hangar's and the completed courses' entries as last read, so a change to them is noticed. */
@@ -818,21 +803,10 @@ export class Game implements OnlineGame {
   private readonly chargeLamps: THREE.Mesh[] = [];
   /** The own clone's beams that struck what stands on a rock, a rig or a buoy, so far (see SchoolContext.rigBeams). */
   private rigBeams = 0;
-  /** What the running mission's pay is cut by, as its attempt stands (see SchoolContext.fine). */
-  private missionFine = 0;
-  /** The ratings the running mission's moments earned from style so far (see campaign/campaign, styleRatings). */
-  private missionStyle = 0;
-  /** The running mission is flown clean so far: from its first drill, not one clone lost (see campaign/campaign, medal). */
-  private cleanRun = false;
-  /** The running mission is flown untouched so far: not one hit on the own hull (see campaign/campaign, master). */
-  private untouched = false;
-  /** The own ship flies the campaign's hull this round (a mission's drills or a trial's round): its clones lost count as scars and cost their print (see cloneLost). */
+  /** The own ship flies the campaign's hull this round (a mission's drills or a trial's round): its clones lost count as scars and cost their print (see CampaignRun.cloneLost). */
   private campaignHull = false;
-  /** The next own clone comes from PrintMe's back room (see campaign/campaign, BLACK_GLITCH); its hands tremble until `tremorUntil` (game time). */
-  private blackPrinted = false;
+  /** A back-room print's hands tremble until `tremorUntil` (game time; see CampaignRun.blackPrinted). */
   private tremorUntil = -Infinity;
-  /** The running mission's time trial was flown within its gold time (see campaign/campaign, gold). */
-  private goldRun = false;
   /** Where the own clone last broke a rock (the campaign's ore glints spring from it), which piece it was and how far it reached. */
   private readonly brokenAt = new THREE.Vector3();
   private brokenId = '';
@@ -1128,12 +1102,12 @@ export class Game implements OnlineGame {
     $('gullet-leave').addEventListener('click', () => this.leaveGullet());
     // Nicole's voice clean or through the old board's crackle, once her own is back (see Campaign.crackle)
     $('board-voice').addEventListener('click', () => {
-      this.keepCampaign((campaign) => (campaign.crackle = !campaign.crackle));
+      this.run.keep((campaign) => (campaign.crackle = !campaign.crackle));
       this.showVoiceChoice();
     });
     // PrintMe's counter or its back room for the next clones (see campaign/campaign, PRINT_PRICE)
     $('board-print').addEventListener('click', () => {
-      this.keepCampaign((campaign) => (campaign.blackPrint = !campaign.blackPrint));
+      this.run.keep((campaign) => (campaign.blackPrint = !campaign.blackPrint));
       this.showPrintChoice();
     });
     $('room-create').addEventListener('click', () => this.createTournament());
@@ -1257,30 +1231,15 @@ export class Game implements OnlineGame {
 
   private startSchool(course: SchoolCourse) {
     this.schoolCourse = course;
-    this.mission = null;
+    this.run.mission = null;
     this.startRound('school');
   }
 
-  /**
-   * What the controls sheet shows grey and struck through: what the ship flown now lacks (in the
-   * menu, the ship picked as the hangar fits it): gear not bought, or what the campaign's hull is
-   * not fitted with yet; mining charges only in a job that hands them out, once all are set, since
-   * nowhere else can a Host have them.
-   */
+  /** What the controls sheet shows struck through (see campaign/run, lacking): the ship flown now, or in the menu the ship picked as the hangar fits it. */
   private lacking(): Set<Command> {
     const me = this.state !== 'menu' ? this.me : null;
     const perks = me?.perks ?? perksOf(this.hangar, this.selectedShip, false);
-    const hook = me ? this.hookCarried(me) : perks.hook;
-    const missing: [Command, boolean][] = [
-      ['fire', !perks.laser],
-      ['dodge', !perks.dodge],
-      ['overdrive', !perks.overdrive],
-      ['torpedo', TORPEDOES + perks.torpedoes <= 0],
-      ['hook', !hook],
-      ['selfDestruct', !perks.selfDestruct],
-      ['charge', this.charges.issued > 0 && this.charges.carried === 0],
-    ];
-    return new Set(missing.filter(([, lacks]) => lacks).map(([command]) => command));
+    return lacking(perks, me ? this.hookCarried(me) : perks.hook, this.charges);
   }
 
   /** The campaign's button says where the story stands: the next mission and the wallet, or that all that is built is flown. */
@@ -1329,7 +1288,7 @@ export class Game implements OnlineGame {
       button.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
       button.querySelector('.mode-label')!.textContent = t(mission.name);
       button.querySelector('.mode-note')!.textContent = note;
-      button.addEventListener('click', () => this.startMission(mission));
+      button.addEventListener('click', () => this.run.startMission(mission));
       return button;
     };
     const goldNote = (mission: Mission) => {
@@ -1420,7 +1379,7 @@ export class Game implements OnlineGame {
   /** The job board's scars and standing: what the Host learned dying, and who counts the Host as theirs (see campaign/scars, campaign/standing). */
   private showRecord() {
     const campaign = this.campaign;
-    const scars = SCAR_KINDS.filter((kind) => scarTier(campaign.scars[kind])).map((kind) => this.scarText(kind, scarTier(campaign.scars[kind])));
+    const scars = SCAR_KINDS.filter((kind) => scarTier(campaign.scars[kind])).map((kind) => scarText(kind, scarTier(campaign.scars[kind])));
     const standing = PEOPLES.filter((people) => standingTier(campaign.standing[people])).map((people) => t('{people}: {tier}', { people: t(PEOPLE_NAMES[people]), tier: t(STANDING_NAMES[standingTier(campaign.standing[people])]) }));
     $('board-record').hidden = !scars.length && !standing.length;
     $('board-record').textContent = [...scars, standing.length ? t('Standing: {list}.', { list: standing.join(', ') }) : ''].filter(Boolean).join(' ');
@@ -1441,7 +1400,7 @@ export class Game implements OnlineGame {
       button.disabled = campaign.coins < salvage.price;
       button.addEventListener('click', () => {
         let bought = false;
-        this.keepCampaign((kept) => (bought = buySalvage(kept, salvage.id)));
+        this.run.keep((kept) => (bought = buySalvage(kept, salvage.id)));
         if (bought) this.showBoard(true);
       });
       return button;
@@ -1472,145 +1431,11 @@ export class Game implements OnlineGame {
     button.textContent = this.campaign.crackle ? t('Nicole’s voice: through the old board’s crackle') : t('Nicole’s voice: her own, clean');
   }
 
-  /**
-   * Flies a mission of the campaign: the next one from the drill the Host reached in it, or one
-   * done before from its start, for nothing (see campaign/campaign); on the flight school's
-   * machinery.
-   */
-  private startMission(mission = nextMission(this.campaign)) {
-    if (!mission) return;
-    this.flyingAgain = this.campaign.done.includes(mission.id);
-    if (this.atBoard) this.showBoard(false);
-    // the people who call in, fetched ahead of their first call
-    for (const who of Object.keys(CAST_NAMES) as Cast[]) loadBust(who).catch((error) => console.warn('Bust failed', error));
-    this.mission = mission;
-    // a bet in Kesh's book on another job is lost the moment a job is taken (see campaign/gullet)
-    if (isJob(mission) && this.campaign.bet && this.campaign.bet.mission !== mission.id) this.keepCampaign((campaign) => settleBet(campaign, mission, false));
-    // clean only from its first drill; what the job came to before the Host left it holds (see Campaign.run)
-    this.cleanRun = this.missionStep() === 0;
-    this.untouched = this.cleanRun;
-    const run = this.missionStep() > 0 ? this.campaign.run : freshRun();
-    this.missionFine = run.fine;
-    this.goldRun = run.gold;
-    this.missionStyle = run.style;
-    this.trialOf = null;
-    this.startRound('school');
-  }
-
-  /**
-   * A trial's round (see Mission.trial): a solo round of its mode in its arena against the Games'
-   * default rivals, in the campaign's hull; the Host's own choice of a solo round is left as it was.
-   */
-  private startTrial(mission: Mission) {
-    // a round of the Games hides no finds: the last place's are taken out of the scene
-    this.hunt.leave();
-    const trial = mission.trial!;
-    const chosen = this.solo;
-    this.trialOf = mission;
-    this.schoolMark = this.schoolTrack = null;
-    this.solo = { mode: trial.mode, arena: trial.arena, rivals: defaultRivals() };
-    this.startRound('solo');
-    this.solo = chosen;
-  }
-
-  /**
-   * A trial's round over (see Mission.trial): flown to its end and passed, the mission is done and
-   * paid as any other (nothing when flown again); else it waits on the job board to be flown again.
-   * What the results screen says of it.
-   */
-  private judgeTrial(): string {
-    const mission = this.trialOf!;
-    const trial = mission.trial!;
-    this.trialOf = this.mission = null;
-    const me = this.me!;
-    const passed = this.time >= this.roundEndsAt && trialPassed(trial, { place: this.standings().indexOf(me) + 1, sideLeads: !!this.flags && this.flags.leading === me.team, battleshipDown: !!this.fleet?.down });
-    if (!passed) return t('{mission} failed. It waits on the job board.', { mission: t(mission.name) });
-    if (this.flyingAgain) {
-      this.flyingAgain = false;
-      // flown again, it turns Rask's counter as every job does (see Campaign.flown)
-      this.keepCampaign((campaign) => flownAgain(campaign, mission));
-      return t('{mission} done.', { mission: t(mission.name) });
-    }
-    let paid: ReturnType<typeof complete> = { kept: 0, cut: 0, ratings: 0, rank: null, standing: null };
-    this.keepCampaign((campaign) => (paid = complete(campaign, mission, 0)));
-    const done = t('{mission} done: {kept} ☉ for you, {ratings} ratings.', { mission: t(mission.name), kept: coinText(paid.kept), ratings: paid.ratings });
-    return paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
-  }
-
   /** The own clone's hands under g (see ship/strainhand), and the stick they give, filled anew each step. */
   private readonly strainHand = new StrainHand();
   private readonly strained: Controls = { ...IDLE };
   /** The controls of a raider holding its fire, filled anew each step. */
   private readonly heldFire: Controls = { ...IDLE };
-
-  /**
-   * The campaign's own clone lost (see campaign/scars, campaign/campaign printClone): the death
-   * counted towards its scar, the next clone's print paid, the hull outfitted with what the Host
-   * learned, and a back-room print booted ragged when it comes.
-   */
-  private cloneLost(cause: DeathCause, what: string | undefined) {
-    let scarred: ReturnType<typeof scar> = null;
-    let print = { paid: 0, owed: 0 };
-    // the Pit's clone is the night's one: none printed after it (see endPit)
-    const printing = !this.mission?.pit;
-    this.keepCampaign((campaign) => {
-      scarred = scar(campaign.scars, scarOf(cause, what));
-      if (printing) print = printClone(campaign);
-    });
-    this.blackPrinted = printing && this.campaign.blackPrint;
-    this.me!.outfit(hullOf(this.campaign));
-    const printed = !printing ? '' : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
-    if (!scarred) {
-      if (printed) this.hud.flashMessage(this.time, printed, 3);
-      return;
-    }
-    const { kind, tier } = scarred as NonNullable<ReturnType<typeof scar>>;
-    this.speaker.say(CAMPAIGN.scar);
-    this.hud.flashMessage(this.time, `${this.scarText(kind, tier)} ${printed}`.trim(), 5);
-  }
-
-  /** A scar at its tier in words: its name, the tier and what it does (see campaign/scars). */
-  private scarText(kind: (typeof SCAR_KINDS)[number], tier: number): string {
-    return t('Scar: {scar} {tier}, {effect}.', { scar: t(SCAR_NAMES[kind]), tier: ROMAN[tier], effect: t(SCAR_EFFECTS[kind], { ...scarNumbers(kind, tier), seconds: coinText(scarNumbers(kind, tier).seconds) }) });
-  }
-
-  /** A night in the Pit over (see campaign/gullet, pitNight): paid, its record kept, and the board again. */
-  private endPit() {
-    let night = { purse: 0, record: false };
-    const waves = pitWaves();
-    this.keepCampaign((campaign) => (night = pitNight(campaign, waves)));
-    if (night.record) this.speaker.say(KESH.pitRecord);
-    this.mission = null;
-    this.schoolMark = this.schoolTrack = null;
-    this.showMenu();
-    this.showBoard(true);
-    this.notice(night.record ? t('The Pit: {waves} waves, a new record. {purse} ☉ from Kesh’s purse.', { waves, purse: coinText(night.purse) }) : t('The Pit: {waves} waves. {purse} ☉ from Kesh’s purse.', { waves, purse: coinText(night.purse) }));
-  }
-
-  /** What the screen says of a master's run (see campaign/campaign, master) and its bonus as kept. */
-  private masterText(bonus: number): string {
-    return t('Master: clean, untouched and in time. {bonus} ☉ bonus.', { bonus: coinText(bonus) });
-  }
-
-  /** What the screen says of a people's standing newly reached (see campaign/standing), or nothing. */
-  private standingText(reached: { people: (typeof PEOPLES)[number]; tier: number } | null): string {
-    return reached ? t('{people} count you as {tier}.', { people: t(PEOPLE_NAMES[reached.people]), tier: t(STANDING_NAMES[reached.tier]) }) : '';
-  }
-
-  /** What the screen says of a medal won (see campaign/campaign, medal): the clean run and its bonus as kept. */
-  private medalText(bonus: number): string {
-    return t('Medal: flown clean, not one clone lost. {bonus} ☉ bonus.', { bonus: coinText(bonus) });
-  }
-
-  /** What the screen says of a gold time won (see campaign/campaign, gold): its bonus as kept. */
-  private goldText(bonus: number): string {
-    return t('Gold time. {bonus} ☉ bonus.', { bonus: coinText(bonus) });
-  }
-
-  /** The drill a mission of the campaign starts at: where the Host left the story's next one, a mission flown again from its start. */
-  private missionStep(): number {
-    return this.flyingAgain || (this.mission && !keepsStep(this.mission)) ? 0 : this.campaign.step;
-  }
 
   /**
    * The flight school says where a Host left off in each course, with a way to start it over,
@@ -2365,7 +2190,7 @@ export class Game implements OnlineGame {
         }
         // on the campaign's job board Enter takes the next job
         if (this.atBoard) {
-          if (action === 'confirm') this.startMission();
+          if (action === 'confirm') this.run.startMission();
           if (action === 'back' || action === 'pause') this.showBoard(false);
           break;
         }
@@ -2836,7 +2661,7 @@ export class Game implements OnlineGame {
     };
     const fly = (mission: Mission) => {
       this.showGullet(false);
-      this.startMission(mission);
+      this.run.startMission(mission);
     };
     const offers: HTMLElement[] = [];
     const bet = campaign.bet;
@@ -2855,7 +2680,7 @@ export class Game implements OnlineGame {
           chip.addEventListener('click', () => {
             const mission = MISSIONS.find((m) => m.id === select.value)!;
             let placed = false;
-            this.keepCampaign((kept) => (placed = placeBet(kept, mission, stake)));
+            this.run.keep((kept) => (placed = placeBet(kept, mission, stake)));
             if (!placed) return;
             this.speaker.say(KESH.betTaken, 'lesson');
             this.showGulletOffers();
@@ -2873,7 +2698,7 @@ export class Game implements OnlineGame {
         rumorsLeft ? t('{price} ☉. Kesh hears what the jobs under the counter are before the people trust you with them.', { price: RUMOR_PRICE }) : t('Kesh has told you all she knows.'),
         () => {
           let told: string | null = null;
-          this.keepCampaign((kept) => (told = buyRumor(kept)));
+          this.run.keep((kept) => (told = buyRumor(kept)));
           if (!told) return;
           this.speaker.say(KESH.rumor, 'lesson');
           this.showGulletOffers(told);
@@ -2933,10 +2758,9 @@ export class Game implements OnlineGame {
   }
 
   private showMenu() {
-    // a mission or a trial's round left for the menu ends there (see endRound, judgeTrial),
+    // a mission or a trial's round left for the menu ends there (see endRound, CampaignRun.judgeTrial),
     // so no round after it spawns at its start
-    this.trialOf = this.mission = null;
-    this.flyingAgain = false;
+    this.run.leave();
     // the finds of a place stay out there, and a chip's track ends with the job
     this.hunt.leave();
     this.finds.leave();
@@ -3025,14 +2849,14 @@ export class Game implements OnlineGame {
     this.roundMode = mode === 'online' ? this.tournament.mode() : mode === 'solo' ? this.solo.mode : 'deathmatch';
     if (mode === 'online') this.enterArena(this.tournament.rotation(0));
     // a mission of the campaign starts at the place of the drill it goes on from
-    else if (mode === 'school' && this.mission) this.enterArena(arenaById(this.mission.drills[Math.min(this.missionStep(), this.mission.drills.length - 1)].arena ?? '') ?? DEFAULT_ARENA);
+    else if (mode === 'school' && this.mission) this.enterArena(arenaById(this.mission.drills[Math.min(this.run.missionStep(), this.mission.drills.length - 1)].arena ?? '') ?? DEFAULT_ARENA);
     else this.enterArena(mode === 'school' ? DEFAULT_ARENA : (arenasFor(this.solo.mode).find((a) => a.id === this.solo.arena) ?? chanceArena(this.solo.mode)));
     this.hud.reset();
     this.opening.reset();
     $('hud-room').textContent = '';
 
     // the campaign flies its own hull (Lot 7731), never one of the Games
-    const campaignHull = (this.campaignHull = !!this.mission && (mode === 'school' || !!this.trialOf));
+    const campaignHull = (this.campaignHull = !!this.mission && (mode === 'school' || !!this.run.trialOf));
     this.me = this.addShip(this.online ? `p:${this.online.selfId}` : 'me', callsign, campaignHull ? 'magpie' : this.selectedShip, true);
     this.me.wish = this.tint;
     this.me.setTint(TINTS[this.tint].hex);
@@ -3043,7 +2867,7 @@ export class Game implements OnlineGame {
     $('hud-overdrive').parentElement!.hidden = !this.me.perks.overdrive;
     $('hud-torpedo').parentElement!.hidden = TORPEDOES + this.me.perks.torpedoes <= 0;
     this.school =
-      mode !== 'school' ? null : this.mission ? new FlightSchool(null, this.missionStep(), this.mission) : new FlightSchool(this.schoolCourse, schoolSteps()[this.schoolCourse] ?? 0);
+      mode !== 'school' ? null : this.mission ? new FlightSchool(null, this.run.missionStep(), this.mission) : new FlightSchool(this.schoolCourse, schoolSteps()[this.schoolCourse] ?? 0);
     if (this.school) this.scene.add(this.school.root);
     // the flight school has no radio (the campaign has, its music by situation, and its volume); the share button stays in its corner
     $('now-playing').classList.toggle('silent', mode === 'school' && !this.mission);
@@ -3123,9 +2947,8 @@ export class Game implements OnlineGame {
     const { banner, crowd, lines, rank } = MOMENTS[moment];
     // in a job of the campaign a moment earns ratings from style (see campaign/campaign, styleRatings), once
     if (this.school) {
-      if (!this.mission || this.flyingAgain) return;
-      const ratings = styleRatings(rank, this.mission);
-      this.missionStyle += ratings;
+      const ratings = this.run.style(rank);
+      if (ratings === null) return;
       this.hud.banner(this.time, t(banner), rank, t('+{ratings} ratings', { ratings }));
       return;
     }
@@ -3295,8 +3118,8 @@ export class Game implements OnlineGame {
   private respawn(ship: Ship) {
     this.dropCables(ship);
     // a back-room print boots ragged: its link glitching, its hands trembling (see campaign/campaign, BLACK_GLITCH)
-    if (ship === this.me && this.blackPrinted && this.campaignHull) {
-      this.blackPrinted = false;
+    if (ship === this.me && this.run.blackPrinted && this.campaignHull) {
+      this.run.blackPrinted = false;
       this.glitch.trigger(1, BLACK_GLITCH);
       this.tremorUntil = this.time + BLACK_TREMOR;
     }
@@ -3401,20 +3224,17 @@ export class Game implements OnlineGame {
     // a flight with no end of its own (a free flight, the galley) is left for the job board
     // a night in the Pit left: Kesh pays the waves cleared, as when its clone falls
     if (this.school && this.mission?.pit) {
-      this.endPit();
+      this.run.endPit();
       return;
     }
     if (this.school && this.mission?.open) {
-      this.mission = null;
-      this.schoolMark = this.schoolTrack = null;
-      this.showMenu();
-      this.showBoard(true);
+      this.run.toBoard();
       return;
     }
     // a round flown to its end is cheered; one left from the pause menu is not
     if (this.time >= this.roundEndsAt) this.crowd.finale();
     this.renderScoreboard();
-    $('results-next').textContent = this.trialOf ? this.judgeTrial() : '';
+    $('results-next').textContent = this.run.trialOf ? this.run.judgeTrial() : '';
     $('again').innerHTML = `${t('Back to hangar')} <kbd>Enter</kbd>`;
     this.sayChatter('roundOver');
     this.setScreen('results');
@@ -3427,8 +3247,8 @@ export class Game implements OnlineGame {
     if (this.fleet?.present(this.field.clock)) this.radio.announce(ANNOUNCER_FLEET.escaped, null);
     // training points from the flight school are no personal best, and pay no coins
     // nor is a trial of the campaign, which pays in the campaign's own coin
-    if (me && !this.school && !this.trialOf && me.score > Number(storageGet(BEST_SCORE_KEY) ?? 0)) storageSet(BEST_SCORE_KEY, String(me.score));
-    const coins = me && !this.school && !this.trialOf && !this.spectating ? payOut(this.hangar, me.score) : 0;
+    if (me && !this.school && !this.run.trialOf && me.score > Number(storageGet(BEST_SCORE_KEY) ?? 0)) storageSet(BEST_SCORE_KEY, String(me.score));
+    const coins = me && !this.school && !this.run.trialOf && !this.spectating ? payOut(this.hangar, me.score) : 0;
     if (coins > 0) this.saveHangar();
     $('results-coins').textContent = coins > 0 ? t('+{coins} Solar Coins · {total} in the hangar', { coins: coinText(coins), total: coinText(this.hangar.coins) }) : '';
   }
@@ -4143,7 +3963,7 @@ export class Game implements OnlineGame {
     if (me.alive && this.state === 'playing') this.aimCrosshair(waypoint);
     this.hud.showCrosshair(me.alive);
     // without the targeting module the crosshair never knows a hull under it
-    const onTarget = me.alive && this.aid('targeting') ? this.helm.onTarget : null;
+    const onTarget = me.alive && this.run.aid('targeting') ? this.helm.onTarget : null;
     // the nose comes onto a hull: a short tick, as the crosshair turns orange; onto a ship of
     // the own side no tick, the crosshair crossed out (see Hud.setOnTarget)
     if (onTarget && onTarget !== 'friend' && onTarget !== 'friend-torpedo' && !this.hud.onTarget && now - this.onTargetTickAt > ON_TARGET_TICK) {
@@ -4158,15 +3978,15 @@ export class Game implements OnlineGame {
       this.hud.updateVelocityMarkers(this.camera, subject, subject === me, !this.autopilot);
       this.hud.updateReturnMark(this.camera, subject === me && this.brakePhase !== 'off' ? returnAt.set(0, 0, -1).applyQuaternion(this.helm.brakeHome) : null);
       // a solar storm blinds the sensors, and a flight computer without the targeting module marks no ship
-      const marking = !this.environment.storming && this.aid('targeting');
+      const marking = !this.environment.storming && this.run.aid('targeting');
       this.hud.updateMarkers(this.camera, this.ships, subject, marking ? this.inSight : blind, marking ? this.cueTarget(subject) : null, subject === me ? this.attackers.attackerOf : undefined);
       this.hud.updateTorpedoMarks(this.camera, marking ? this.markTorpedoes(subject) : NO_TORPEDO_MARKS);
     }
     // the fixed references' labels after the ships' names, keeping clear of them
     this.orient(subject, waypoint);
-    const radar = this.aid('radar');
+    const radar = this.run.aid('radar');
     // Nicole's own voice only once the campaign gives it back (see Speaker.thin), and only if the Host keeps it clean
-    this.speaker.thin = !this.aid('voice') || (!!this.school?.mission && this.campaign.crackle);
+    this.speaker.thin = !this.run.aid('voice') || (!!this.school?.mission && this.campaign.crackle);
     if ($('radar').hidden === radar) $('radar').hidden = !radar;
     if (radar && !this.bench.has('radar')) this.radar.update(wallClock(), subject, this.ships, this.field, this.sensed, this.radarMarks(subject), this.environment.storming);
     // in a planet's air the horizon is the planet's, from the ship's place (see world/air)
@@ -4411,7 +4231,7 @@ export class Game implements OnlineGame {
 
   /** The racing line from a ship on to gate `next` of an ideal line: it leaves along the flight, or along the nose of a ship that hardly moves. */
   private showGuide(me: Ship, line: RacingLine, next: number, missed: boolean) {
-    if (!this.aid('racingLine')) {
+    if (!this.run.aid('racingLine')) {
       this.guide.hide();
       return;
     }
@@ -4577,7 +4397,7 @@ export class Game implements OnlineGame {
     }
     // a night in the Pit ends with its clone: Kesh's purse for the waves cleared, the record kept, back to the board
     if (this.mission?.pit && !this.me!.alive) {
-      this.endPit();
+      this.run.endPit();
       return;
     }
     const step = school.stepIndex;
@@ -4586,88 +4406,10 @@ export class Game implements OnlineGame {
     if (school.stepIndex !== step) {
       this.sound.beep(880, 0.1, 0.15);
       if (course) keepSchoolSteps({ ...schoolSteps(), [course]: school.stepIndex });
-      else if (!this.flyingAgain && (!this.mission || keepsStep(this.mission))) {
-        this.keepCampaign((campaign) => {
-          campaign.step = school.stepIndex;
-          campaign.run = { fine: this.missionFine, style: this.missionStyle, gold: this.goldRun };
-        });
-      }
+      else this.run.reached(school.stepIndex);
     }
-    // a trial's drills done: its round is flown next (see Mission.trial, endRound)
-    if (school.finished && this.mission?.trial && !this.trialOf) {
-      this.startTrial(this.mission);
-      return;
-    }
-    // a visit to a bar over (see Mission.bar): nothing paid or counted, back to the job board
-    if (school.finished && this.mission?.bar) {
-      this.mission = null;
-      this.schoolMark = this.schoolTrack = null;
-      this.showMenu();
-      this.showBoard(true);
-      return;
-    }
-    // a mission flown again done: nothing paid but its medals (a side job its fee), back to the job board
-    if (school.finished && this.mission && this.flyingAgain) {
-      const mission = this.mission;
-      let bonus: number | null = null;
-      let golden: number | null = null;
-      let mastered: number | null = null;
-      let fee: ReturnType<typeof flownAgain> = { kept: 0, cut: 0, standing: null };
-      let bet: number | null = null;
-      this.keepCampaign((campaign) => {
-        bonus = medal(campaign, mission, this.cleanRun);
-        golden = gold(campaign, mission, this.goldRun);
-        mastered = master(campaign, mission, this.cleanRun, this.untouched, this.goldRun);
-        fee = flownAgain(campaign, mission, this.missionFine);
-        bet = settleBet(campaign, mission, this.goldRun);
-      });
-      this.flyingAgain = false;
-      this.mission = null;
-      this.schoolMark = this.schoolTrack = null;
-      this.showMenu();
-      this.showBoard(true);
-      const paid = fee.kept + fee.cut ? (this.campaign.held ? t('{mission} done again: {kept} ☉ for you.', { mission: t(mission.name), kept: coinText(fee.kept) }) : t('{mission} done again: {kept} ☉ for you, {cut} ☉ for the yard.', { mission: t(mission.name), kept: coinText(fee.kept), cut: coinText(fee.cut) })) : '';
-      const won = [paid, bonus !== null ? this.medalText(bonus) : '', golden !== null ? this.goldText(golden) : '', mastered !== null ? this.masterText(mastered) : '', this.standingText(fee.standing), bet === null ? '' : bet ? t('Kesh pays your bet: {coins} ☉.', { coins: coinText(bet) }) : t('No gold: the book keeps your stake.')].filter(Boolean).join(' ');
-      if (won) this.notice(won);
-      if (bet !== null) this.speaker.say(bet ? KESH.betWon : KESH.betLost);
-      return;
-    }
-    // a mission of the campaign done: paid (its medal too, if flown clean), and back to the menu
-    if (school.finished && this.mission) {
-      const mission = this.mission;
-      let paid: ReturnType<typeof complete> = { kept: 0, cut: 0, ratings: 0, rank: null, standing: null };
-      let bonus: number | null = null;
-      let golden: number | null = null;
-      let mastered: number | null = null;
-      this.keepCampaign((campaign) => {
-        paid = complete(campaign, mission, this.missionFine, this.missionStyle);
-        bonus = medal(campaign, mission, this.cleanRun);
-        golden = gold(campaign, mission, this.goldRun);
-        mastered = master(campaign, mission, this.cleanRun, this.untouched, this.goldRun);
-      });
-      this.missionFine = 0;
-      this.cleanRun = true;
-      this.untouched = true;
-      this.goldRun = false;
-      this.missionStyle = 0;
-      // the story runs on into its next mission without the menu, from the pad; the menu only
-      // once all that is built is flown, and the job board after a side trip
-      this.mission = mission.side ? null : nextMission(this.campaign);
-      this.schoolMark = this.schoolTrack = null;
-      if (this.mission) this.startRound('school');
-      else this.showMenu();
-      if (mission.side) this.showBoard(true);
-      const done =
-        paid.kept + paid.cut === 0
-          ? t('{mission} done.', { mission: t(mission.name) })
-          : this.campaign.held
-            ? t('{mission} done: {kept} ☉ for you, {ratings} ratings.', { mission: t(mission.name), kept: coinText(paid.kept), ratings: paid.ratings })
-            : t('{mission} done: {kept} ☉ for you, {cut} ☉ for the yard, {ratings} ratings. You still owe {bond} ☉.', { mission: t(mission.name), kept: coinText(paid.kept), cut: coinText(paid.cut), ratings: paid.ratings, bond: coinText(this.campaign.bond) });
-      const ranked = paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
-      this.notice([ranked, bonus !== null ? this.medalText(bonus) : '', golden !== null ? this.goldText(golden) : '', mastered !== null ? this.masterText(mastered) : '', this.standingText(paid.standing)].filter(Boolean).join(' '));
-      this.schoolMark = this.schoolTrack = null;
-      return;
-    }
+    // a mission's drills done: its trial, the board, or paid and on into the next (see campaign/run)
+    if (school.finished && this.run.finish()) return;
     if (school.finished && course) {
       this.coursesDone.add(course);
       this.keepEarned(SCHOOL_DONE_KEY);
@@ -4680,8 +4422,7 @@ export class Game implements OnlineGame {
     }
     const me = this.me!;
     this.finds.seek(me);
-    // a hit on the own hull, and the run is no master's (see campaign/campaign, master)
-    if (me.alive && me.hull < MAX_HULL) this.untouched = false;
+    this.run.watch(me);
     // in person the people stand in the room: no hologram calls in
     this.showCaller(me.alive && !this.stage ? school.caller : null);
     this.schoolMark = waypoint;
@@ -4759,10 +4500,9 @@ export class Game implements OnlineGame {
         this.sound.beep(330, 0.3, 0.2, 0.14);
         this.sound.crackle(1);
       },
-      fine: (coins) => (this.missionFine = coins),
+      fine: (coins) => this.run.fine(coins),
       alarm: (report) => this.alarms.raise(report),
-      // a new print on the campaign's debt (see campaign/campaign), as far as the debt may grow
-      owe: (coins) => this.keepCampaign((campaign) => (campaign.bond = Math.min(BOND_MAX, campaign.bond + coins))),
+      owe: (coins) => this.run.owe(coins),
       get selfDestructing() {
         return game.input.selfDestructing;
       },
@@ -4791,7 +4531,7 @@ export class Game implements OnlineGame {
       get gulletRegular() {
         return game.campaign.gullet;
       },
-      visitGullet: () => this.keepCampaign((campaign) => (campaign.gullet = true)),
+      visitGullet: () => this.run.visitGullet(),
       // a touch the clone feels streams into the Host: a jolt in the link, a dull thump
       feel: () => {
         this.glitch.trigger(FEEL_GLITCH, FEEL_SECONDS);
@@ -4819,17 +4559,12 @@ export class Game implements OnlineGame {
         return spareSkills(game.campaign.habits);
       },
       announce: (line) => this.radio.announce(line, null),
-      goldTime: () => {
-        this.goldRun = true;
-      },
+      goldTime: () => this.run.goldTime(),
       pelt: (at, direction, ship) => {
         const hull = ship ?? game.me;
         if (hull?.alive) this.applyLaserHit(hull, at, direction, null, undefined, 'shower', PELT_WEIGHT);
       },
-      choose: (choice) =>
-        this.keepCampaign((campaign) => {
-          if (!campaign.choices.includes(choice)) campaign.choices.push(choice);
-        }),
+      choose: (choice) => this.run.choose(choice),
       get brokenAt() {
         return game.brokenAt;
       },
@@ -5329,9 +5064,9 @@ export class Game implements OnlineGame {
    * reactor's blast below can destroy another ship before this one's wreckage is spawned.
    */
   private shipDestroyed(victim: Ship, killer: Ship | null, cause: DeathCause = null, what?: string, impact = 0, note?: string, blast: boolean | null = null) {
-    if (victim === this.me) this.cleanRun = false;
+    if (victim === this.me) this.run.cleanRun = false;
     ({ killer, cause, what } = attribute(victim, killer, cause, what, this.time));
-    if (victim === this.me && this.campaignHull) this.cloneLost(cause, what);
+    if (victim === this.me && this.campaignHull) this.run.cloneLost(cause, what);
     // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along
     if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') this.arsenal.reactorBlast(victim);
     devlog?.death({
@@ -5451,6 +5186,32 @@ export class Game implements OnlineGame {
       this.kick = Math.min(2, this.kick + amount);
     },
   };
+
+  /** The campaign as it is flown: as the browser keeps it, the mission flown now and how its run stands (see campaign/run). */
+  private readonly run = new CampaignRun(this.roundWorld(), this.cabin, {
+    fly: () => this.startRound('school'),
+    flyTrial: (trial) => {
+      // a round of the Games hides no finds: the last place's are taken out of the scene
+      this.hunt.leave();
+      const chosen = this.solo;
+      this.schoolMark = this.schoolTrack = null;
+      this.solo = { mode: trial.mode, arena: trial.arena, rivals: defaultRivals() };
+      this.startRound('solo');
+      this.solo = chosen;
+    },
+    closeBoard: () => {
+      if (this.atBoard) this.showBoard(false);
+    },
+    fetchCast: () => {
+      for (const who of Object.keys(CAST_NAMES) as Cast[]) loadBust(who).catch((error) => console.warn('Bust failed', error));
+    },
+    clearSchoolHud: () => {
+      this.schoolMark = this.schoolTrack = null;
+    },
+    showMenu: () => this.showMenu(),
+    showBoard: (open) => this.showBoard(open),
+    notice: (text) => this.notice(text),
+  });
 
   /** The black boxes and data chips of the place a job is flown at, named and taken (see campaign/drillhost, Finds). */
   private readonly finds = new Finds(this.roundWorld(), this.hunt, this.cabin, {
@@ -5720,7 +5481,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld {
     const game = this;
     return {
       get autopilot() {
@@ -5732,7 +5493,7 @@ export class Game implements OnlineGame {
       get campaign() {
         return game.campaign;
       },
-      aid: (module) => this.aid(module),
+      aid: (module) => this.run.aid(module),
       get sparringArmed() {
         return !!game.actors.sparring?.armed;
       },
@@ -5759,7 +5520,10 @@ export class Game implements OnlineGame {
         return game.room;
       },
       get trialOf() {
-        return game.trialOf;
+        return game.run.trialOf;
+      },
+      get roundEndsAt() {
+        return game.roundEndsAt;
       },
       get roundMode() {
         return game.roundMode;
@@ -5795,7 +5559,7 @@ export class Game implements OnlineGame {
       get inPerson() {
         return !!game.stage;
       },
-      keepCampaign: (change) => this.keepCampaign(change),
+      keepCampaign: (change) => this.run.keep(change),
       get lendsHook() {
         return !!game.school && !game.mission;
       },

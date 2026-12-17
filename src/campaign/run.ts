@@ -1,0 +1,345 @@
+import { t } from '../i18n/i18n';
+import type { Command } from '../input/input';
+import { MAX_HULL, type Ship } from '../ship/ship';
+import { storageGet, storageSet } from '../storage';
+import type { DeathCause } from '../game/deaths';
+import type { Perks } from '../game/hangar';
+import type { Cabin } from '../game/ports';
+import { TORPEDOES } from '../game/torpedoes';
+import { CAMPAIGN, KESH } from '../music/lines';
+import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, pitNight, printClone, settleBet, styleRatings, trialPassed } from './campaign';
+import { CAMPAIGN_KEY } from './finds';
+import { pitWaves } from './missions';
+import { scar, scarOf } from './scars';
+import { coinText, goldText, masterText, medalText, scarText, standingText } from './texts';
+
+/** The round as the campaign's run reads it: the own clone, the clock and the round's end, how the round stands, and the flight school flown. */
+export interface RunWorld {
+  readonly me: Ship | null;
+  readonly time: number;
+  readonly roundEndsAt: number;
+  readonly flags: { readonly leading: number } | null;
+  readonly fleet: { readonly down: boolean } | null;
+  standings(): readonly Ship[];
+  /** The flight school flown now, with the mission it flies (null: a course), or null in a round of the Games. */
+  readonly school: { readonly mission: object | null } | null;
+}
+
+/** What only the game does around the campaign's run: rounds, the menu, the job board and its notices. */
+export interface RunCues {
+  /** A round of the flight school, the mission's drills (see Game.startRound). */
+  fly(): void;
+  /** A trial's round: a solo round of its mode in its arena against the Games' default rivals, the Host's own choice of a solo round kept (see Mission.trial). */
+  flyTrial(trial: NonNullable<Mission['trial']>): void;
+  /** The job board shut, if it is open. */
+  closeBoard(): void;
+  /** The people who call in, fetched ahead of their first call. */
+  fetchCast(): void;
+  /** The flight school's marker and line gone from the HUD. */
+  clearSchoolHud(): void;
+  showMenu(): void;
+  showBoard(open: boolean): void;
+  notice(text: string): void;
+}
+
+/**
+ * Lot 7731 as it is flown: the campaign as the browser keeps it, the mission flown now and how its
+ * run stands (clean, untouched, in gold time, its fine and its ratings from style), a trial's
+ * round judged, a clone lost scarred and printed again, a night in the Pit paid, and a mission
+ * done paid with its medals and the story run on (see campaign/campaign).
+ */
+export class CampaignRun {
+  /** The campaign as the browser keeps it. */
+  readonly campaign = campaignFrom(storageGet(CAMPAIGN_KEY));
+  /** The mission flown now (null: none). */
+  mission: Mission | null = null;
+  /** The mission whose trial round is being flown (see Mission.trial), its drills done. */
+  trialOf: Mission | null = null;
+  /** The mission flown is one done before, flown again for nothing: it keeps no drill reached and runs on into no other. */
+  flyingAgain = false;
+  /** What the running mission's pay is cut by, as its attempt stands (see SchoolContext.fine). */
+  missionFine = 0;
+  /** The ratings the running mission's moments earned from style so far (see campaign/campaign, styleRatings). */
+  missionStyle = 0;
+  /** The running mission is flown clean so far: from its first drill, not one clone lost (see campaign/campaign, medal). */
+  cleanRun = false;
+  /** The running mission is flown untouched so far: not one hit on the own hull (see campaign/campaign, master). */
+  untouched = false;
+  /** The running mission's time trial was flown within its gold time (see campaign/campaign, gold). */
+  goldRun = false;
+  /** The next own clone comes from PrintMe's back room (see campaign/campaign, BLACK_GLITCH). */
+  blackPrinted = false;
+
+  constructor(
+    private readonly world: RunWorld,
+    private readonly cabin: Cabin,
+    private readonly cues: RunCues,
+  ) {}
+
+  /** Changes the campaign and keeps it. */
+  keep(change: (campaign: Campaign) => void) {
+    change(this.campaign);
+    storageSet(CAMPAIGN_KEY, JSON.stringify(this.campaign));
+  }
+
+  /** Whether the own flight computer has a module (see campaign/campaign, Module): every one but in a mission of the campaign, where Nicole has only those installed. */
+  aid(module: Module): boolean {
+    return !this.world.school?.mission || this.campaign.modules.includes(module);
+  }
+
+  /** The drill a mission of the campaign starts at: where the Host left the story's next one, a mission flown again from its start. */
+  missionStep(): number {
+    return this.flyingAgain || (this.mission && !keepsStep(this.mission)) ? 0 : this.campaign.step;
+  }
+
+  /**
+   * Flies a mission of the campaign: the next one from the drill the Host reached in it, or one
+   * done before from its start, for nothing (see campaign/campaign); on the flight school's
+   * machinery.
+   */
+  startMission(mission = nextMission(this.campaign)) {
+    if (!mission) return;
+    this.flyingAgain = this.campaign.done.includes(mission.id);
+    this.cues.closeBoard();
+    this.cues.fetchCast();
+    this.mission = mission;
+    // a bet in Kesh's book on another job is lost the moment a job is taken (see campaign/gullet)
+    if (isJob(mission) && this.campaign.bet && this.campaign.bet.mission !== mission.id) this.keep((campaign) => settleBet(campaign, mission, false));
+    // clean only from its first drill; what the job came to before the Host left it holds (see Campaign.run)
+    this.cleanRun = this.missionStep() === 0;
+    this.untouched = this.cleanRun;
+    const run = this.missionStep() > 0 ? this.campaign.run : freshRun();
+    this.missionFine = run.fine;
+    this.goldRun = run.gold;
+    this.missionStyle = run.style;
+    this.trialOf = null;
+    this.cues.fly();
+  }
+
+  /** A trial's round (see Mission.trial), flown in the campaign's hull. */
+  startTrial(mission: Mission) {
+    this.trialOf = mission;
+    this.cues.flyTrial(mission.trial!);
+  }
+
+  /**
+   * A trial's round over (see Mission.trial): flown to its end and passed, the mission is done and
+   * paid as any other (nothing when flown again); else it waits on the job board to be flown again.
+   * What the results screen says of it.
+   */
+  judgeTrial(): string {
+    const mission = this.trialOf!;
+    const trial = mission.trial!;
+    this.trialOf = this.mission = null;
+    const me = this.world.me!;
+    const passed = this.world.time >= this.world.roundEndsAt && trialPassed(trial, { place: this.world.standings().indexOf(me) + 1, sideLeads: !!this.world.flags && this.world.flags.leading === me.team, battleshipDown: !!this.world.fleet?.down });
+    if (!passed) return t('{mission} failed. It waits on the job board.', { mission: t(mission.name) });
+    if (this.flyingAgain) {
+      this.flyingAgain = false;
+      // flown again, it turns Rask's counter as every job does (see Campaign.flown)
+      this.keep((campaign) => flownAgain(campaign, mission));
+      return t('{mission} done.', { mission: t(mission.name) });
+    }
+    let paid: ReturnType<typeof complete> = { kept: 0, cut: 0, ratings: 0, rank: null, standing: null };
+    this.keep((campaign) => (paid = complete(campaign, mission, 0)));
+    const done = t('{mission} done: {kept} ☉ for you, {ratings} ratings.', { mission: t(mission.name), kept: coinText(paid.kept), ratings: paid.ratings });
+    return paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
+  }
+
+  /**
+   * The campaign's own clone lost (see campaign/scars, campaign/campaign printClone): the death
+   * counted towards its scar, the next clone's print paid, the hull outfitted with what the Host
+   * learned, and a back-room print booted ragged when it comes.
+   */
+  cloneLost(cause: DeathCause, what: string | undefined) {
+    let scarred: ReturnType<typeof scar> = null;
+    let print = { paid: 0, owed: 0 };
+    // the Pit's clone is the night's one: none printed after it (see endPit)
+    const printing = !this.mission?.pit;
+    this.keep((campaign) => {
+      scarred = scar(campaign.scars, scarOf(cause, what));
+      if (printing) print = printClone(campaign);
+    });
+    this.blackPrinted = printing && this.campaign.blackPrint;
+    this.world.me!.outfit(hullOf(this.campaign));
+    const printed = !printing ? '' : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
+    if (!scarred) {
+      if (printed) this.cabin.flash(this.world.time, printed, 3);
+      return;
+    }
+    const { kind, tier } = scarred as NonNullable<ReturnType<typeof scar>>;
+    this.cabin.say(CAMPAIGN.scar);
+    this.cabin.flash(this.world.time, `${scarText(kind, tier)} ${printed}`.trim(), 5);
+  }
+
+  /** The mission left for the job board: nothing paid or counted, the menu and the board open. */
+  toBoard() {
+    this.mission = null;
+    this.cues.clearSchoolHud();
+    this.cues.showMenu();
+    this.cues.showBoard(true);
+  }
+
+  /** A night in the Pit over (see campaign/gullet, pitNight): paid, its record kept, and the board again. */
+  endPit() {
+    let night = { purse: 0, record: false };
+    const waves = pitWaves();
+    this.keep((campaign) => (night = pitNight(campaign, waves)));
+    if (night.record) this.cabin.say(KESH.pitRecord);
+    this.toBoard();
+    this.cues.notice(night.record ? t('The Pit: {waves} waves, a new record. {purse} ☉ from Kesh’s purse.', { waves, purse: coinText(night.purse) }) : t('The Pit: {waves} waves. {purse} ☉ from Kesh’s purse.', { waves, purse: coinText(night.purse) }));
+  }
+
+  /** The menu: a mission or a trial's round left for it ends there, so no round after it spawns at its start. */
+  leave() {
+    this.trialOf = this.mission = null;
+    this.flyingAgain = false;
+  }
+
+  /** The drill a mission reached, kept with what its run came to, unless the mission keeps no drill reached (see keepsStep). */
+  reached(step: number) {
+    if (!this.flyingAgain && (!this.mission || keepsStep(this.mission))) {
+      this.keep((campaign) => {
+        campaign.step = step;
+        campaign.run = { fine: this.missionFine, style: this.missionStyle, gold: this.goldRun };
+      });
+    }
+  }
+
+  /** A hit on the own hull, and the run is no master's (see campaign/campaign, master). */
+  watch(me: Ship) {
+    if (me.alive && me.hull < MAX_HULL) this.untouched = false;
+  }
+
+  /** The ratings a moment of a job earns from style (see campaign/campaign, styleRatings), counted; null where none are earned (no mission, or one flown again). */
+  style(rank: number): number | null {
+    if (!this.mission || this.flyingAgain) return null;
+    const ratings = styleRatings(rank, this.mission);
+    this.missionStyle += ratings;
+    return ratings;
+  }
+
+  /** What the running mission's pay is cut by now (see SchoolContext.fine). */
+  fine(coins: number) {
+    this.missionFine = coins;
+  }
+
+  /** A new print on the campaign's debt (see campaign/campaign), as far as the debt may grow. */
+  owe(coins: number) {
+    this.keep((campaign) => (campaign.bond = Math.min(BOND_MAX, campaign.bond + coins)));
+  }
+
+  /** The running mission's time trial flown within its gold time. */
+  goldTime() {
+    this.goldRun = true;
+  }
+
+  /** A choice the story asked of the Host, kept once. */
+  choose(choice: Choice) {
+    this.keep((campaign) => {
+      if (!campaign.choices.includes(choice)) campaign.choices.push(choice);
+    });
+  }
+
+  /** The Host has been to the Gullet. */
+  visitGullet() {
+    this.keep((campaign) => (campaign.gullet = true));
+  }
+
+  /**
+   * The flight school's drills of a mission all done: a trial's round flown next, a visit to a bar
+   * ended, a mission flown again paid its medals (a side job its fee), or a mission done paid and
+   * the story run on; whether a mission was flown (false: a course of the flight school).
+   */
+  finish(): boolean {
+    // a trial's drills done: its round is flown next (see Mission.trial, endRound)
+    if (this.mission?.trial && !this.trialOf) {
+      this.startTrial(this.mission);
+      return true;
+    }
+    // a visit to a bar over (see Mission.bar): nothing paid or counted, back to the job board
+    if (this.mission?.bar) {
+      this.toBoard();
+      return true;
+    }
+    // a mission flown again done: nothing paid but its medals (a side job its fee), back to the job board
+    if (this.mission && this.flyingAgain) {
+      const mission = this.mission;
+      let bonus: number | null = null;
+      let golden: number | null = null;
+      let mastered: number | null = null;
+      let fee: ReturnType<typeof flownAgain> = { kept: 0, cut: 0, standing: null };
+      let bet: number | null = null;
+      this.keep((campaign) => {
+        bonus = medal(campaign, mission, this.cleanRun);
+        golden = gold(campaign, mission, this.goldRun);
+        mastered = master(campaign, mission, this.cleanRun, this.untouched, this.goldRun);
+        fee = flownAgain(campaign, mission, this.missionFine);
+        bet = settleBet(campaign, mission, this.goldRun);
+      });
+      this.flyingAgain = false;
+      this.toBoard();
+      const paid = fee.kept + fee.cut ? (this.campaign.held ? t('{mission} done again: {kept} ☉ for you.', { mission: t(mission.name), kept: coinText(fee.kept) }) : t('{mission} done again: {kept} ☉ for you, {cut} ☉ for the yard.', { mission: t(mission.name), kept: coinText(fee.kept), cut: coinText(fee.cut) })) : '';
+      const won = [paid, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(fee.standing), bet === null ? '' : bet ? t('Kesh pays your bet: {coins} ☉.', { coins: coinText(bet) }) : t('No gold: the book keeps your stake.')].filter(Boolean).join(' ');
+      if (won) this.cues.notice(won);
+      if (bet !== null) this.cabin.say(bet ? KESH.betWon : KESH.betLost);
+      return true;
+    }
+    // a mission of the campaign done: paid (its medal too, if flown clean), and back to the menu
+    if (this.mission) {
+      const mission = this.mission;
+      let paid: ReturnType<typeof complete> = { kept: 0, cut: 0, ratings: 0, rank: null, standing: null };
+      let bonus: number | null = null;
+      let golden: number | null = null;
+      let mastered: number | null = null;
+      this.keep((campaign) => {
+        paid = complete(campaign, mission, this.missionFine, this.missionStyle);
+        bonus = medal(campaign, mission, this.cleanRun);
+        golden = gold(campaign, mission, this.goldRun);
+        mastered = master(campaign, mission, this.cleanRun, this.untouched, this.goldRun);
+      });
+      this.missionFine = 0;
+      this.cleanRun = true;
+      this.untouched = true;
+      this.goldRun = false;
+      this.missionStyle = 0;
+      // the story runs on into its next mission without the menu, from the pad; the menu only
+      // once all that is built is flown, and the job board after a side trip
+      this.mission = mission.side ? null : nextMission(this.campaign);
+      this.cues.clearSchoolHud();
+      if (this.mission) this.cues.fly();
+      else this.cues.showMenu();
+      if (mission.side) this.cues.showBoard(true);
+      const done =
+        paid.kept + paid.cut === 0
+          ? t('{mission} done.', { mission: t(mission.name) })
+          : this.campaign.held
+            ? t('{mission} done: {kept} ☉ for you, {ratings} ratings.', { mission: t(mission.name), kept: coinText(paid.kept), ratings: paid.ratings })
+            : t('{mission} done: {kept} ☉ for you, {cut} ☉ for the yard, {ratings} ratings. You still owe {bond} ☉.', { mission: t(mission.name), kept: coinText(paid.kept), cut: coinText(paid.cut), ratings: paid.ratings, bond: coinText(this.campaign.bond) });
+      const ranked = paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
+      this.cues.notice([ranked, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(paid.standing)].filter(Boolean).join(' '));
+      this.cues.clearSchoolHud();
+      return true;
+    }
+    return false;
+  }
+}
+
+/**
+ * What the controls sheet shows grey and struck through: what the ship flown now lacks (in the
+ * menu, the ship picked as the hangar fits it): gear not bought, or what the campaign's hull is
+ * not fitted with yet; mining charges only in a job that hands them out, once all are set, since
+ * nowhere else can a Host have them.
+ */
+export function lacking(perks: Perks, hook: boolean, charges: { readonly issued: number; readonly carried: number }): Set<Command> {
+  const missing: [Command, boolean][] = [
+    ['fire', !perks.laser],
+    ['dodge', !perks.dodge],
+    ['overdrive', !perks.overdrive],
+    ['torpedo', TORPEDOES + perks.torpedoes <= 0],
+    ['hook', !hook],
+    ['selfDestruct', !perks.selfDestruct],
+    ['charge', charges.issued > 0 && charges.carried === 0],
+  ];
+  return new Set(missing.filter(([, lacks]) => lacks).map(([command]) => command));
+}

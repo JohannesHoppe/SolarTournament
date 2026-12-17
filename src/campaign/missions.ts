@@ -2452,7 +2452,7 @@ function smuggling(arena: ArenaId): Drill {
  * The Pit under the Gullet (docs/campaign/STORY.md, "The Pit"): waves of the Pit's fighters (see
  * campaign/gullet, pitWave) over the crater floor before Occator's terrace, round the courier
  * course's fourth beacon, every one against the Host, each wave spawned once the last is down;
- * the night ends when the clone does (see Game.cloneLost), its waves cleared counted by pitCleared.
+ * the night ends when the clone does (see CampaignRun.cloneLost), its waves cleared counted by pitCleared.
  */
 const PIT_FIGHTERS = ['Gristle', 'Molar', 'Nine Lives', 'Cinder', 'Ratchet'];
 let pitCleared = 0;

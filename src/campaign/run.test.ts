@@ -1,0 +1,361 @@
+import { describe, expect, it } from 'vitest';
+import { t } from '../i18n/i18n';
+import { CAMPAIGN, KESH } from '../music/lines';
+import { BOT_GEAR, STOCK } from '../game/hangar';
+import type { Ship } from '../ship/ship';
+import { recordingCabin, shipFor, type Call } from '../test/round';
+import { BLACK_PRINT_PRICE, BOND_MAX, goldOf, hasMedal, hullOf, MEDAL_SHARE, MISSIONS, nextMission, PRINT_PRICE, rankOf, sideJobAt, styleRatings, type Mission } from './campaign';
+import { CampaignRun, lacking, type RunWorld } from './run';
+import { coinText, goldText, masterText, medalText, scarText, skillScales, standingText } from './texts';
+
+const byId = (id: string) => MISSIONS.find((mission) => mission.id === id)!;
+/** A job with a medal and a gold time to win, and a side job that pays a fee flown again. */
+const golden = MISSIONS.find((mission) => hasMedal(mission) && goldOf(mission) !== null && !mission.side)!;
+const sideJob = MISSIONS.find((mission) => mission.side && sideJobAt(mission) && mission.pay > 0 && hasMedal(mission))!;
+
+/** The campaign's run in Node: its round as the run reads it, the cabin it speaks through and the game's cues it gives, in order. */
+function flown() {
+  const me = shipFor('me', 'human', true);
+  const world: { -readonly [K in keyof RunWorld]: RunWorld[K] } & { place: number } = {
+    me,
+    time: 300,
+    roundEndsAt: 300,
+    flags: null,
+    fleet: null,
+    place: 1,
+    standings: () => [...Array<Ship>(world.place - 1).fill(shipFor('rival')), me],
+    school: null,
+  };
+  const cabin = recordingCabin();
+  const cues: Call[] = [];
+  const run = new CampaignRun(world, cabin, {
+    fly: () => void cues.push(['fly', run.mission?.id]),
+    flyTrial: (trial) => void cues.push(['flyTrial', trial.mode]),
+    closeBoard: () => void cues.push(['closeBoard']),
+    fetchCast: () => void cues.push(['fetchCast']),
+    clearSchoolHud: () => void cues.push(['clearSchoolHud']),
+    showMenu: () => void cues.push(['showMenu']),
+    showBoard: (open) => void cues.push(['showBoard', open]),
+    notice: (text) => void cues.push(['notice', text]),
+  });
+  return { me, world, cabin, cues, run, campaign: run.campaign };
+}
+
+describe('the campaign texts', () => {
+  it('words a scar, a medal, a gold time, a master and a standing with their bonuses', () => {
+    expect(scarText('stone', 2)).toBe('Scar: Stone Memory II, the impact warning 1 s earlier.');
+    expect(scarText('flinch', 1)).toBe('Scar: Flinch I, every hit 3 % softer.');
+    expect(medalText(1250)).toBe(`Medal: flown clean, not one clone lost. ${coinText(1250)} ☉ bonus.`);
+    expect(goldText(75)).toBe('Gold time. 75 ☉ bonus.');
+    expect(masterText(75)).toBe('Master: clean, untouched and in time. 75 ☉ bonus.');
+    expect(standingText({ people: 'rockborn', tier: 1 })).toBe('the Rockborn count you as Known.');
+    expect(standingText(null)).toBe('');
+  });
+
+  it('scales a bot’s skills in five pips each', () => {
+    const scales = skillScales({ aim: 0.4, reflexes: 1, daring: 0 });
+    expect(scales).toContain('aria-label="Aim 2 of 5"');
+    expect(scales).toContain('aria-label="Reflexes 5 of 5"');
+    expect(scales).toContain('aria-label="Daring 0 of 5"');
+    expect(scales.match(/<i class="on"><\/i>/g)).toHaveLength(7);
+    expect(scales.match(/<i><\/i>/g)).toHaveLength(8);
+  });
+});
+
+describe('what the controls sheet strikes through', () => {
+  it('names the gear a ship lacks, and the charges only once a job’s are all set', () => {
+    expect(lacking(STOCK, false, { issued: 0, carried: 0 })).toEqual(new Set(['hook', 'selfDestruct']));
+    expect(lacking({ ...STOCK, ...BOT_GEAR, selfDestruct: true }, true, { issued: 3, carried: 1 })).toEqual(new Set());
+    expect(lacking({ ...STOCK, laser: false, dodge: false, overdrive: false, torpedoes: -99 }, true, { issued: 3, carried: 0 })).toEqual(new Set(['fire', 'dodge', 'overdrive', 'torpedo', 'selfDestruct', 'charge']));
+  });
+});
+
+describe('the campaign as it is flown', () => {
+  it('flies the story’s next mission from its start, clean, the board shut and the cast fetched first', () => {
+    const { run, cues } = flown();
+    run.startMission();
+    expect(run.mission?.id).toBe(MISSIONS[0].id);
+    expect([run.flyingAgain, run.cleanRun, run.untouched, run.missionStep(), run.trialOf]).toEqual([false, true, true, 0, null]);
+    expect(cues).toEqual([['closeBoard'], ['fetchCast'], ['fly', MISSIONS[0].id]]);
+  });
+
+  it('takes a job up where the Host left it, with what its run came to, and never clean', () => {
+    const { run, campaign } = flown();
+    campaign.step = 2;
+    campaign.run = { fine: 50, style: 15, gold: true };
+    run.startMission();
+    expect(run.missionStep()).toBe(2);
+    expect([run.cleanRun, run.untouched, run.missionFine, run.missionStyle, run.goldRun]).toEqual([false, false, 50, 15, true]);
+  });
+
+  it('flies a job done before again from its start, and loses a bet on another job the moment one is taken', () => {
+    const { run, campaign } = flown();
+    campaign.step = 2;
+    campaign.done.push(golden.id);
+    campaign.bet = { mission: MISSIONS[1].id, stake: 100 };
+    run.startMission(golden);
+    expect([run.flyingAgain, run.missionStep(), run.cleanRun]).toEqual([true, 0, true]);
+    expect(campaign.bet).toBeNull();
+    run.leave();
+    expect([run.mission, run.trialOf, run.flyingAgain]).toEqual([null, null, false]);
+  });
+
+  it('does nothing once all that is built is flown', () => {
+    const { run, campaign, cues } = flown();
+    campaign.done.push(...MISSIONS.map((mission) => mission.id));
+    expect(nextMission(campaign)).toBeNull();
+    run.startMission();
+    expect([run.mission, cues]).toEqual([null, []]);
+  });
+
+  it('lends the flight computer every module but in a mission, where Nicole has only those installed', () => {
+    const { run, world, campaign } = flown();
+    expect(run.aid('radar')).toBe(true);
+    world.school = { mission: null };
+    expect(run.aid('radar')).toBe(true);
+    world.school = { mission: MISSIONS[0] };
+    expect(run.aid('radar')).toBe(false);
+    campaign.modules.push('radar');
+    expect(run.aid('radar')).toBe(true);
+  });
+
+  it('keeps the drill a job reached with its run, but none of a side job or a job flown again', () => {
+    const { run, campaign } = flown();
+    run.mission = MISSIONS[1];
+    run.missionFine = 20;
+    run.goldRun = true;
+    run.reached(3);
+    expect([campaign.step, campaign.run]).toEqual([3, { fine: 20, style: 0, gold: true }]);
+    run.mission = sideJob;
+    run.reached(5);
+    run.mission = MISSIONS[1];
+    run.flyingAgain = true;
+    run.reached(6);
+    expect(campaign.step).toBe(3);
+  });
+
+  it('counts a hit on the own hull against a master’s run, and style’s ratings only in a job flown for the first time', () => {
+    const { run, me } = flown();
+    run.untouched = true;
+    run.watch(me);
+    expect(run.untouched).toBe(true);
+    me.hull -= 1;
+    run.watch(me);
+    expect(run.untouched).toBe(false);
+    expect(run.style(2)).toBeNull();
+    run.mission = byId('pilotEpisode');
+    expect(run.style(2)).toBe(styleRatings(2, run.mission));
+    expect(run.missionStyle).toBe(styleRatings(2, run.mission));
+    run.flyingAgain = true;
+    expect(run.style(2)).toBeNull();
+  });
+
+  it('keeps what a drill hands the campaign: the fine, the debt up to its cap, a gold time, a choice once, the Gullet', () => {
+    const { run, campaign } = flown();
+    run.fine(70);
+    run.goldTime();
+    run.owe(500);
+    expect([run.missionFine, run.goldRun, campaign.bond]).toEqual([70, true, 25_500]);
+    run.owe(BOND_MAX);
+    expect(campaign.bond).toBe(BOND_MAX);
+    run.choose('quietManSpared');
+    run.choose('quietManSpared');
+    expect(campaign.choices).toEqual(['quietManSpared']);
+    run.visitGullet();
+    expect(campaign.gullet).toBe(true);
+  });
+});
+
+describe('a clone of the campaign lost', () => {
+  it('is printed again at PrintMe’s counter, from the wallet', () => {
+    const { run, campaign, cabin } = flown();
+    campaign.coins = 100;
+    run.cloneLost(null, undefined);
+    expect(campaign.coins).toBe(100 - PRINT_PRICE);
+    expect([run.blackPrinted, cabin.calls]).toEqual([false, [['flash', 300, `Next clone printed: ${PRINT_PRICE} ☉.`, 3]]]);
+  });
+
+  it('puts what the wallet lacks on the debt, and boots a back-room print ragged', () => {
+    const { run, campaign, cabin } = flown();
+    campaign.blackPrint = true;
+    campaign.coins = 4;
+    run.cloneLost(null, undefined);
+    expect([campaign.coins, campaign.bond, run.blackPrinted]).toEqual([0, 25_000 + BLACK_PRINT_PRICE - 4, true]);
+    expect(cabin.calls).toEqual([['flash', 300, `Next clone printed: 4 ☉ paid, ${BLACK_PRINT_PRICE - 4} ☉ on the debt.`, 3]]);
+  });
+
+  it('deepens a scar, said and shown with the print, and outfits the hull with it', () => {
+    const { run, campaign, cabin, me } = flown();
+    campaign.coins = 100;
+    campaign.scars.flinch = 2;
+    const before = me.perks.damage;
+    run.cloneLost(null, 'laser');
+    expect(campaign.scars.flinch).toBe(3);
+    expect(cabin.calls).toEqual([
+      ['say', CAMPAIGN.scar, undefined],
+      ['flash', 300, `Scar: Flinch I, every hit 3 % softer. Next clone printed: ${PRINT_PRICE} ☉.`, 5],
+    ]);
+    expect(me.perks).toEqual(hullOf(campaign));
+    expect(me.perks.damage).toBeLessThan(before);
+  });
+
+  it('is the night’s one in the Pit: none printed after it, a scar still shown', () => {
+    const { run, campaign, cabin } = flown();
+    run.mission = byId('pit');
+    campaign.coins = 100;
+    run.cloneLost(null, undefined);
+    expect([campaign.coins, cabin.calls]).toEqual([100, []]);
+    campaign.scars.stone = 2;
+    run.cloneLost('rock', undefined);
+    expect(cabin.calls).toEqual([
+      ['say', CAMPAIGN.scar, undefined],
+      ['flash', 300, 'Scar: Stone Memory I, the impact warning 0.5 s earlier.', 5],
+    ]);
+  });
+});
+
+describe('a mission’s end', () => {
+  it('pays a night in the Pit and leaves for the board', () => {
+    const { run, cues, cabin } = flown();
+    run.mission = byId('pit');
+    run.endPit();
+    expect(run.mission).toBeNull();
+    expect(cabin.calls).toEqual([]);
+    expect(cues).toEqual([['clearSchoolHud'], ['showMenu'], ['showBoard', true], ['notice', 'The Pit: 0 waves. 0 ☉ from Kesh’s purse.']]);
+  });
+
+  it('is nothing for a course of the flight school', () => {
+    const { run, cues } = flown();
+    expect(run.finish()).toBe(false);
+    expect(cues).toEqual([]);
+  });
+
+  it('flies a trial’s round once its drills are done, and judges it by its place at the round’s end', () => {
+    const { run, cues, world, campaign } = flown();
+    const trial = byId('trialRace');
+    run.mission = trial;
+    expect(run.finish()).toBe(true);
+    expect([run.trialOf, cues]).toEqual([trial, [['flyTrial', 'race']]]);
+    world.place = trial.trial!.podium + 1;
+    expect(run.judgeTrial()).toBe(`${nameOf(trial)} failed. It waits on the job board.`);
+    expect([run.trialOf, run.mission, campaign.done]).toEqual([null, null, []]);
+  });
+
+  it('pays a trial passed, and only turns the counter of one flown again', () => {
+    const { run, world, campaign } = flown();
+    const trial = byId('trialDeathmatch');
+    run.trialOf = trial;
+    world.place = trial.trial!.podium;
+    const passed = run.judgeTrial();
+    expect(passed.startsWith(`${nameOf(trial)} done: ${coinText(campaign.coins)} ☉ for you, `)).toBe(true);
+    expect(campaign.done).toEqual([trial.id]);
+    const flownBefore = campaign.flown;
+    run.trialOf = trial;
+    run.flyingAgain = true;
+    expect(run.judgeTrial()).toBe(`${nameOf(trial)} done.`);
+    expect([campaign.flown, run.flyingAgain]).toEqual([flownBefore + 1, false]);
+    run.trialOf = trial;
+    world.time = 100;
+    expect(run.judgeTrial()).toBe(`${nameOf(trial)} failed. It waits on the job board.`);
+  });
+
+  it('judges Capture the Flag by the side leading and the President’s Fleet by the battleship down', () => {
+    const { run, world, me } = flown();
+    me.team = 1;
+    run.trialOf = byId('trialFlag');
+    world.flags = { leading: 0 };
+    expect(run.judgeTrial()).toContain('failed');
+    run.trialOf = byId('trialFlag');
+    world.flags = { leading: 1 };
+    expect(run.judgeTrial()).not.toContain('failed');
+    run.trialOf = byId('trialCarrier');
+    world.fleet = { down: false };
+    expect(run.judgeTrial()).toContain('failed');
+    run.trialOf = byId('trialCarrier');
+    world.fleet = { down: true };
+    expect(run.judgeTrial()).not.toContain('failed');
+  });
+
+  it('ends a visit to a bar on the board, nothing paid', () => {
+    const { run, cues, campaign } = flown();
+    run.mission = byId('gullet');
+    expect(run.finish()).toBe(true);
+    expect([run.mission, campaign.coins, cues]).toEqual([null, 0, [['clearSchoolHud'], ['showMenu'], ['showBoard', true]]]);
+  });
+
+  it('pays a job flown again only its medals, and Kesh the bet on its gold time', () => {
+    const { run, cues, cabin, campaign } = flown();
+    campaign.done.push(golden.id);
+    campaign.held = true;
+    campaign.bet = { mission: golden.id, stake: 100 };
+    run.mission = golden;
+    run.flyingAgain = true;
+    run.cleanRun = run.untouched = run.goldRun = true;
+    expect(run.finish()).toBe(true);
+    const bonus = Math.round(golden.pay * MEDAL_SHARE);
+    expect([run.mission, run.flyingAgain, campaign.medals, campaign.golds, campaign.masters]).toEqual([null, false, [golden.id], [golden.id], [golden.id]]);
+    expect(cues.slice(0, 3)).toEqual([['clearSchoolHud'], ['showMenu'], ['showBoard', true]]);
+    expect(cues[3]).toEqual(['notice', [medalText(bonus), goldText(bonus), masterText(bonus), `Kesh pays your bet: ${coinText(campaign.coins - 3 * bonus)} ☉.`].join(' ')]);
+    expect(cabin.calls).toEqual([['say', KESH.betWon, undefined]]);
+  });
+
+  it('pays a side job flown again its fee, its yard’s cut named, and a lost bet', () => {
+    const { run, cues, cabin, campaign } = flown();
+    campaign.done.push(sideJob.id);
+    campaign.medals.push(sideJob.id);
+    campaign.masters.push(sideJob.id);
+    campaign.bet = { mission: sideJob.id, stake: 100 };
+    run.mission = sideJob;
+    run.flyingAgain = true;
+    run.finish();
+    const notice = cues.find(([cue]) => cue === 'notice')![1] as string;
+    expect(notice).toMatch(new RegExp(`^${nameOf(sideJob)} done again: [\\d,]+ ☉ for you, [\\d,]+ ☉ for the yard\\.`));
+    expect(notice).toContain('No gold: the book keeps your stake.');
+    expect(cabin.calls).toEqual([['say', KESH.betLost, undefined]]);
+  });
+
+  it('says nothing of a job flown again that won nothing', () => {
+    const { run, cues, cabin, campaign } = flown();
+    campaign.done.push(MISSIONS[0].id);
+    run.mission = MISSIONS[0];
+    run.flyingAgain = true;
+    run.finish();
+    expect(cues).toEqual([['clearSchoolHud'], ['showMenu'], ['showBoard', true]]);
+    expect(cabin.calls).toEqual([]);
+  });
+
+  it('pays a job done with its medal, and runs the story on into the next mission', () => {
+    const { run, cues, campaign } = flown();
+    const job = MISSIONS[1];
+    run.mission = job;
+    run.cleanRun = true;
+    run.missionFine = 30;
+    expect(run.finish()).toBe(true);
+    expect([run.mission?.id, run.missionFine, run.cleanRun, run.untouched, run.goldRun, run.missionStyle]).toEqual([MISSIONS[0].id, 0, true, true, false, 0]);
+    expect(campaign.done).toEqual([job.id]);
+    expect(cues[0]).toEqual(['clearSchoolHud']);
+    expect(cues[1]).toEqual(['fly', MISSIONS[0].id]);
+    expect(cues[2][1]).toMatch(new RegExp(`^${nameOf(job)} done: [\\d,]+ ☉ for you, [\\d,]+ ☉ for the yard, \\d+ ratings\\. You still owe [\\d,]+ ☉\\. Medal: flown clean`));
+    expect(cues[3]).toEqual(['clearSchoolHud']);
+  });
+
+  it('pays a job done under the benefactor without the yard’s cut, a job of no pay as done, and the menu once all is flown', () => {
+    const { run, cues, campaign } = flown();
+    campaign.done.push(...MISSIONS.filter((mission) => !mission.side && mission !== MISSIONS[1]).map((mission) => mission.id));
+    campaign.held = true;
+    run.mission = MISSIONS[1];
+    run.finish();
+    expect(run.mission).toBeNull();
+    expect(cues[1]).toEqual(['showMenu']);
+    expect(cues[2][1]).toMatch(new RegExp(`^${nameOf(MISSIONS[1])} done: [\\d,]+ ☉ for you, \\d+ ratings\\.`));
+    cues.length = 0;
+    run.mission = byId('mercuryEcho');
+    run.finish();
+    expect(cues).toEqual([['clearSchoolHud'], ['showMenu'], ['showBoard', true], ['notice', `${nameOf(byId('mercuryEcho'))} done. The feeds rank you: ${t(rankOf(campaign.ratings))}.`], ['clearSchoolHud']]);
+  });
+});
+
+/** A mission's name as the Host reads it (English in Node). */
+function nameOf(mission: Mission) {
+  return t(mission.name);
+}

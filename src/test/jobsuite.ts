@@ -154,7 +154,7 @@ export function flyJobs(from: number, to: number) {
       // STRICT=1 holds every job to winning, the outmatched too (to see which of them a change has made winnable)
       const outmatched = process.env.STRICT ? undefined : OUTMATCHED[mission.id];
       // a trial's round is a whole round of the Games after its drills, flown by the balance runs
-      // a night in the Pit is never done: it ends when the clone does (see Game.cloneLost)
+      // a night in the Pit is never done: it ends when the clone does (see CampaignRun.cloneLost)
       const endless = !!mission.pit;
       const name = `${mission.id}${mission.trial ? ' (its drills)' : ''}${endless ? ' (flown; never done: the night ends with the clone)' : outmatched ? ` (flown; not won by a middling bot: ${outmatched})` : ''}`;
       it(name, () => {
