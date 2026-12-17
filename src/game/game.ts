@@ -54,7 +54,8 @@ import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaig
 import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { Hunt } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
-import { detectable, G, LASER_RANGE, LOCK_RANGE, MAX_HEAT, Ship, type ShipState } from '../ship/ship';
+import { detectable, G, LASER_RANGE, MAX_HEAT, Ship, type ShipState } from '../ship/ship';
+import { Director, type DirectorWorld } from './director';
 import { StrainHand } from '../ship/strainhand';
 import { gripAt, HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -150,14 +151,6 @@ const PING_WARN_MS = 150;
 const PING_CRITICAL_MS = 2 * PING_WARN_MS;
 /** A smaller moment's cheer lasts this long (s), then the stadium settles back to its murmur (see CROWD_MURMUR). */
 const CHEER_SECONDS = 1.5;
-/**
- * The director of a watching Host's broadcast (see Game.direct) holds a pilot at least
- * DIRECTOR_HOLD seconds, cuts only to one clearly more in the thick of it (the followed one
- * counts DIRECTOR_STICK times), and takes over again DIRECTOR_PAUSE seconds after Tab.
- */
-const DIRECTOR_HOLD = 6;
-const DIRECTOR_STICK = 1.3;
-const DIRECTOR_PAUSE = 10;
 /** The modes as the list of tournaments names them. */
 const MODE_NAMES: Record<RoomMode, string> = {
   deathmatch: msg('Deathmatch'),
@@ -577,14 +570,10 @@ export class Game implements OnlineGame {
   private flags: Flags | null = null;
   /** The President's battleship in his Fleet. */
   private fleet: Fleet | null = null;
-  /** The tournament was full: the own Host watches a pilot (Tab switches, see watchNext) instead of flying. */
-  private spectating = false;
-  /** The pilot the watching Host follows, when the director cut to it, and until when a pilot picked by hand holds. */
-  private watchedShip: Ship | null = null;
-  private cutAt = -Infinity;
-  private handPickedUntil = -Infinity;
-  /** The director's shot of the pilot: the chase camera, or a wide shot from the side. */
-  private wideShot = false;
+  /** The tournament was full: the own Host watches a pilot (see game/director) instead of flying. */
+  private get spectating() {
+    return this.director.spectating;
+  }
   /** Number of the running online round; a new number resets the scores (see game/tournament). */
   get roundId() {
     return this.tournament.roundId;
@@ -1856,17 +1845,7 @@ export class Game implements OnlineGame {
    * tournament (Tab switches) until a place comes free, then it is printed and flies.
    */
   spectate(watching: boolean) {
-    const me = this.me!;
-    this.spectating = watching;
-    if (watching) {
-      me.alive = false;
-      me.root.visible = false;
-      me.respawnAt = Infinity;
-      this.cockpit = false;
-      this.endSponsorBreak();
-    } else {
-      this.respawn(me);
-    }
+    this.director.spectate(watching);
   }
 
   /** A sponsor break in progress ends without booting a clone; HUD and mouse come back. */
@@ -1879,75 +1858,9 @@ export class Game implements OnlineGame {
     }
   }
 
-  /** The pilot a watching Host follows (see direct). */
-  private watched(): Ship | null {
-    // a ship that left the tournament is no longer among the ships, though its clone was alive
-    return this.watchedShip?.alive && this.ships.includes(this.watchedShip) ? this.watchedShip : null;
-  }
-
-  /** The ship the screen shows: the pilot a watching Host follows, else the own one. */
+  /** The ship the screen shows: the pilot a watching Host follows, else the own one (see game/director). */
   private subject(): Ship {
-    return (this.watching() ? this.watched() : null) ?? this.me!;
-  }
-
-  /** Tab while watching: the pilot after the one on screen, held for a while. */
-  private watchNext() {
-    const pilots = this.ships.filter((ship) => ship !== this.me && ship.alive);
-    if (!pilots.length) return;
-    const current = this.watched();
-    this.watchedShip = pilots[(current ? pilots.indexOf(current) + 1 : 0) % pilots.length];
-    this.cutAt = this.time;
-    this.handPickedUntil = this.time + DIRECTOR_PAUSE;
-  }
-
-  /**
-   * The director of the broadcast a watching Host sees: it follows the pilot in the thick of
-   * it (another ship close, one on its tail, its nose on an enemy, its hull battered) and cuts
-   * to another only after a while, or at once when the followed one dies. Tab picks the next
-   * pilot by hand; the director takes over again after a while without a key.
-   */
-  private direct(now: number) {
-    if (!this.watching()) return;
-    if (!this.ships.some((ship) => ship !== this.me && ship.alive)) {
-      this.watchedShip = null;
-      return;
-    }
-    // a pilot picked by hand holds a while, as long as its clone lives
-    if (now < this.handPickedUntil && this.watched()) return;
-    const current = this.watched();
-    if (current && now - this.cutAt < DIRECTOR_HOLD) return;
-    let best = current;
-    let bestScore = current ? this.drama(current) * DIRECTOR_STICK : -Infinity;
-    for (const ship of this.ships) {
-      if (ship === this.me || !ship.alive) continue;
-      const score = this.drama(ship);
-      if (score > bestScore) {
-        best = ship;
-        bestScore = score;
-      }
-    }
-    if (best !== current) {
-      this.watchedShip = best;
-      this.cutAt = now;
-      // every other cut is a wide shot
-      this.wideShot = !this.wideShot;
-    }
-  }
-
-  /** How much a pilot is in the thick of it, for the director. */
-  private drama(ship: Ship): number {
-    let nearest = Infinity;
-    let threat = 0;
-    for (const other of this.ships) {
-      if (other === ship || !other.alive || (this.spectating && other === this.me)) continue;
-      const line = relative.subVectors(other.flight.position, ship.flight.position);
-      const distance = line.length();
-      nearest = Math.min(nearest, distance);
-      // its nose on another ship, or another's nose on it from behind
-      if (distance < LOCK_RANGE && ship.flight.noseAngleTo(line) < 0.2) threat += 1;
-      if (distance < LOCK_RANGE && other.flight.noseAngleTo(line.negate()) < 0.2) threat += ship.tailToward(line) ? 2 : 1;
-    }
-    return 20000 / (nearest + 2000) + threat + (1 - ship.hull / 100) + (this.course ? ship.gates / this.course.count : 0);
+    return this.director.subject();
   }
 
   /**
@@ -1965,7 +1878,7 @@ export class Game implements OnlineGame {
     // a connection still being set up is dropped when it arrives
     this.joinAttempt++;
     // the own clone watches only in a tournament (or the benchmark's round): it flies the next
-    this.spectating = false;
+    this.director.spectating = false;
     if (!this.online) return;
     this.online.leave();
     this.online = null;
@@ -2233,7 +2146,7 @@ export class Game implements OnlineGame {
         if (action === 'overdrive' && !this.clamped && !this.stage) this.helm.overdrive();
         if (action === 'torpedo' && !this.spectating && this.me && !this.clamped && !this.stage) this.fireTorpedo(this.me);
         if (action === 'decoy' && !this.spectating && this.me && !this.clamped && !this.stage) this.dropDecoy(this.me);
-        if (action === 'watch' && this.watching()) this.watchNext();
+        if (action === 'watch' && this.watching()) this.director.watchNext();
         break;
       case 'paused':
         // on the plate of a new round Enter starts it and Escape goes back
@@ -2803,7 +2716,7 @@ export class Game implements OnlineGame {
     this.streaks.reset();
     this.me = null;
     this.actors.clear();
-    this.watchedShip = null;
+    this.director.forget();
     // the clone climbs back in: no scene outlives its round, nor the Gullet's plate
     this.setStage(null);
     if (this.gulletOpen) this.showGullet(false);
@@ -3768,7 +3681,7 @@ export class Game implements OnlineGame {
 
     this.ease = Math.max(0, this.ease - dt / EASE_FADE);
     this.environment.weather(dt, now);
-    this.direct(now);
+    this.director.direct(now);
     const read = this.state === 'playing' ? this.input.read() : IDLE;
     // in a scene in person the Host's stick turns the clone's head, the ship waits in its clamps
     if (this.stage) {
@@ -3909,7 +3822,7 @@ export class Game implements OnlineGame {
     if (!outside) this.toldToReturn = false;
     if (this.spectating) {
       const watched =
-        subject === me ? t('the field') : now < this.handPickedUntil ? t('{name} (your pick)', { name: subject.name }) : t('{name} (live, the director cuts)', { name: subject.name });
+        subject === me ? t('the field') : now < this.director.handPickedUntil ? t('{name} (your pick)', { name: subject.name }) : t('{name} (live, the director cuts)', { name: subject.name });
       this.hud.flashMessage(now, t('Tournament full · watching {watched} · Tab: next pilot · you fly as soon as a place is free', { watched }), 0.2);
     } else if (this.watching()) {
       this.hud.flashMessage(now, t('Out · watching {watched} · Tab: next pilot', { watched: subject === me ? t('the field') : subject.name }), 0.2);
@@ -5439,11 +5352,21 @@ export class Game implements OnlineGame {
   /** Where a new clone is printed (see game/spawn). */
   private readonly spawner = new Spawner(this.roundWorld());
 
+  /** The broadcast a watching Host sees: the own clone set aside, the pilot followed (see game/director). */
+  private readonly director = new Director(this.roundWorld(), {
+    watching: () => this.watching(),
+    standDown: () => {
+      this.cockpit = false;
+      this.endSponsorBreak();
+    },
+    respawn: (ship) => this.respawn(ship),
+  });
+
   /** The round's ships, the bots this browser runs and their drive lights (see game/roster). */
   private readonly roster = new Roster(this.roundWorld(), this.scene, this.engineLights, {
     respawn: (ship) => this.respawn(ship),
     leaving: (ship) => {
-      if (this.watchedShip === ship) this.watchedShip = null;
+      this.director.forget(ship);
       this.dropCables(ship);
     },
     forget: (ship) => this.forgetShip(ship),
@@ -5481,7 +5404,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld {
     const game = this;
     return {
       get autopilot() {
@@ -5781,7 +5704,7 @@ export class Game implements OnlineGame {
     } else if (this.cockpit) {
       this.camera.position.copy(flight.position).addScaledVector(flight.forward(scratch), me.radius * 0.3);
       this.camera.quaternion.copy(flight.orientation);
-    } else if (this.watching() && this.wideShot && me !== this.me) {
+    } else if (this.watching() && this.director.wideShot && me !== this.me) {
       // the director's wide shot: off to the side and behind, the pilot in the frame
       flight.toWorld(cameraGoal.set(me.radius * 6, me.radius * 2.5, me.radius * 5), cameraGoal);
       this.camera.position.lerp(cameraGoal, 1 - exp(-CAMERA_FOLLOW * 0.4 * dt));
