@@ -385,7 +385,7 @@ button.primary .mode-note {
  * Under the title screen's pad: the ship on show, its name and the arrows that change it, and
  * the way into the hangar, shown with the menu and in the hangar (where the hangar's own button
  * steps aside), on a wide screen, where the pad stands left of the menu. On a narrow one the
- * menu's plate covers the pad, and the game puts them back onto the plates (Game.placePadControls).
+ * menu's plate covers the pad, and the game puts them back onto the plates (HangarPlate.placePadControls in view/hangarplate).
  */
 #pad-controls {
   display: none;

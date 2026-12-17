@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { exp, pow } from '../detmath';
-import { randomDirection } from '../detthree';
 import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Bloom } from '../view/bloom';
 import { Graphics } from '../view/graphics';
@@ -34,7 +32,7 @@ import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
-import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, type ContactWorld } from './contacts';
+import { SCRAPE_COLOR, ShipContacts, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
 import { BLACK_GLITCH, BLACK_TREMOR, hullOf, spareSkills } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
@@ -42,14 +40,13 @@ import { LASER_RANGE, Ship, type ShipState } from '../ship/ship';
 import { Director, type DirectorWorld } from './director';
 import { Broadcast, type BroadcastWorld } from './broadcast';
 import { StrainHand } from '../ship/strainhand';
-import { HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
+import { overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import { shownTint, TINTS } from '../ship/tints';
 import { Online, type OnlineGame } from '../net/online';
 import { roomFragment, roomLink, type Room } from '../net/room';
-import { Space, SUN_DIRECTION } from '../world/space';
-import { altitudeIn, density } from '../world/air';
-import { Haze, installHaze, skyLight } from '../view/haze';
+import { Space } from '../world/space';
+import { Haze, installHaze } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
@@ -69,7 +66,7 @@ import { TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { Earned, HANGAR_KEY, perksOf, SCHOOL_DONE_KEY } from './hangar';
 import { TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { Probes, NOVA_RADIUS, type ItemKind, type ProbeState } from './items';
+import { Probes, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, ShovedState } from '../world/asteroids';
 import { RacingLine } from './racingline';
 import { feltBlow } from '../ship/impact';
@@ -84,7 +81,7 @@ import { CometPlay, type CometWorld } from './cometplay';
 import { Environment, outside as outsideOn, underDeck, type EnvironmentWorld } from './environment';
 import { Warnings, type WarningWorld } from './warnings';
 import { BASE_RADIUS, Flags } from './flags';
-import { clonesLeft, FLARE_BURN, FLARE_END, FLARE_HEAT, FLARE_RADIUS, FLARE_SHADE, FLARE_START, flareCenter, flareClearance } from './survival';
+import { clonesLeft, FLARE_BURN, FLARE_HEAT, FLARE_SHADE, flareClearance } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
@@ -127,53 +124,26 @@ import { Board, type BoardWorld } from '../view/board';
 import { RoundPlate, SchoolPlate, SoloPlate, type PlateWorld, type RoundPlateWorld } from '../view/plates';
 import { invitedRoom, Menu, type MenuWorld, type State } from '../view/menu';
 import { Render, type RenderWorld } from '../view/render';
+import { RoundFx, type RoundFxWorld } from '../view/roundfx';
 import { Roster, type RosterWorld } from './roster';
 /** The flight school's line to a marker shows from this far off it (units, 100 m). */
 const SCHOOL_LINE_MIN = 2000;
 /** The flight school's line is laid anew from the pilot whenever its marker moved this far (units, 10 m), so it keeps pointing at a ship or torpedo on the move. */
 const SCHOOL_LINE_MOVE = 200;
-/**
- * A nova core destroys every other ship within NOVA_RADIUS (units, 800 m) of its holder, its
- * own side's too, and takes the battleship's parts it reaches (see Fleet.novaHits); its shell
- * runs out there in NOVA_EXPANSION seconds. A bot that holds one sets it off where it is worth
- * it with none of its own side inside (see novaWorth), and bots flee a nova holder within
- * NOVA_FLEE radii.
- */
-const NOVA_EXPANSION = 0.8;
-/** The white flash of a nova seen close lasts this long (ms), as the animation nova-flash in style.css. */
-const NOVA_FLASH_MS = 1600;
 
 /** A solo round's arena by chance: a deathmatch half the time over a world, as a tournament's (see arenaOfRound), every other mode one of its arenas. */
 const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? pick(Math.random() < 0.5 ? FIGHT_WORLDS : ARENAS) : pick(arenasFor(mode)));
-/** A charge set: a lamp of the Rockborn's orange (units, 1.5 m across), plain light. */
-const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
-const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
 /** The idle link to the clone hangar glitches now and then, every 5 to 14 s. */
 const IDLE_GLITCH_MIN = 5;
 const IDLE_GLITCH_RANGE = 9;
-/** Each death of the Host by an enemy raises the bots' ease (see Bot.ease) by this much in a solo round; a kill by the Host lowers it by KILL_EASE. */
 /** A touch the clone feels in a scene in person (see SchoolContext.feel): how hard the link jolts (glitch strength) and for how long (s). */
 const FEEL_GLITCH = 0.3;
 const FEEL_SECONDS = 0.5;
-/** The share of the sky's light left in a scene in person shut in rock (see ScenePlan.indoors): a trace, so a corner no lamp reaches is dark, never black. The sun's is none. */
-const INDOORS_SKY = 0.12;
 /** How hard pain the clone lives through breaks the link's picture up (see SchoolContext.agony): far harder than a touch (FEEL_GLITCH). */
 const AGONY_GLITCH = 0.85;
+/** Each death of the Host by an enemy raises the bots' ease (see Bot.ease) by DEATH_EASE in a solo round; a kill by the Host lowers it by KILL_EASE. */
 const DEATH_EASE = 0.35;
 const KILL_EASE = 0.1;
-/** Under a planet's cloud deck that is the haze's light, darkening towards its depths' over this depth (units, 1.2 km; see view/haze). */
-const BACKGROUND_DEPTH = 24000;
-/**
- * In a planet's air (see airWeather): sound runs at SOUND_SPEED (units/s, 900 m/s, as in cold
- * hydrogen and helium); thunder is at its loudest THUNDER_LOUD close by and a quarter of that at
- * THUNDER_REACH (units, 1 km, also how far its crack carries); the wind roars at full strength
- * once the air's push on the hull (density times speed squared) is WIND_FULL of its push at the
- * deck at the speed limit.
- */
-const SOUND_SPEED = 18000;
-const THUNDER_LOUD = 1;
-const THUNDER_REACH = 20000;
-const WIND_FULL = 0.8;
 /** Nicole warns of friendly fire (a trigger pulled with the nose on a ship of the own side, or a hit on one) at most this often (s). */
 const FRIEND_WARNING = 15;
 /** The ease fades away over this many seconds of game time. */
@@ -195,17 +165,6 @@ const ARENA_TITLE_DELAY = 4.5;
  * and moons are drawn on the sky within it (see world/jupiter).
  */
 const CAMERA_FAR = 700000;
-/**
- * The hover field lifts the ground's dust under a hull riding it faster than GLIDE_SPARKS: up to
- * LIFT_DUST puffs a second from LIFT_FULL on (units/s, 50 m/s) at the ride height, fewer higher up,
- * rising at LIFT_RISE (units/s, 10 to 40 m/s) and left behind the ship, for ships within LIFT_SEEN of
- * the camera (units, 4 km), in LIFT_COLOR (looks only).
- */
-const LIFT_DUST = 60;
-const LIFT_FULL = 1000;
-const LIFT_RISE = 200;
-const LIFT_SEEN = 80000;
-const LIFT_COLOR = new THREE.Color(0.32, 0.3, 0.27);
 /** Hosts who ask for less motion get no camera shake. */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 /** How often the hangar's and the completed courses' entries are looked at for a change made in the own tab, which raises no storage event (ms). */
@@ -215,24 +174,6 @@ const STATIC_GLITCH = 0.7;
 const STATIC_SECONDS = 0.12;
 /** A drill of the campaign pelting a hull with grit (see JobContext.pelt) strikes PELT_WEIGHT laser hits a grain, as a knot of a comet's shower does (see game/cometplay). */
 const PELT_WEIGHT = 1.5;
-/**
- * Flying through a ring's layer of ice grains (see ArenaProfile.grains, Game.hullPatter): grains
- * patter on the hull about GRAIN_PATTER times a second at GRAIN_PATTER_SPEED (units/s, 100 m/s)
- * and faster, the fewer the slower the ship flies and the nearer the layer's faces.
- */
-const GRAIN_PATTER = 12;
-const GRAIN_PATTER_SPEED = 2000;
-/** The mist of ice crystals at the derelict's break (see world/derelict) patters on the hull about MIST_PATTER times a second where it is thickest, at GRAIN_PATTER_SPEED and faster. */
-const MIST_PATTER = 15;
-/** Enceladus's plumes (see world/enceladus) patter on the hull about PLUME_PATTER times a second at a plume's foot, at GRAIN_PATTER_SPEED and faster. */
-const PLUME_PATTER = 20;
-/**
- * Flying through the dust a drill hole blows on the Belt's rocks (see Mining.dustAt, Game.hullPatter):
- * it patters on the hull about DUST_PATTER times a second in the heart of a plume at
- * DUST_PATTER_SPEED (units/s, 50 m/s) and faster, the fewer the thinner the dust and the slower the ship.
- */
-const DUST_PATTER = 18;
-const DUST_PATTER_SPEED = 1000;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -240,15 +181,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const scratch = new THREE.Vector3();
 const forward = new THREE.Vector3();
-/** Up from a planet's center, through the camera or a ship (see airWeather). */
-const up = new THREE.Vector3();
 const muzzle = new THREE.Vector3();
 const gravity = new THREE.Vector3();
 const normal = new THREE.Vector3();
-/** The ground's normal under a ship for the dust it lifts (see liftDust), and a dust puff's spread and motion. */
-const feltNormal = new THREE.Vector3();
-const dustSpread = new THREE.Vector3();
-const dustVelocity = new THREE.Vector3();
 const relative = new THREE.Vector3();
 /** What a raider holding its fire changes of its controls (see sparesClones). */
 const NO_FIRE = { fire: false } as const;
@@ -257,7 +192,6 @@ const NO_CLONE_SECONDS = 4;
 /** A laser beam's ends, reused shot after shot. */
 const beamEnd = new THREE.Vector3();
 const beamStart = new THREE.Vector3();
-const VENT_COLOR = new THREE.Color(1, 0.6, 0.25);
 /** The beams of the flight school's gunner: red, the color of danger. */
 const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
 /**
@@ -268,23 +202,11 @@ const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
 const DRILL_HIT_GLITCH = 0.12;
 const DRILL_HIT_SECONDS = 0.06;
 
-
-
-/** A solar flare's plasma center, the point of its front nearest the camera and an ember's drift. */
-const flareAt = new THREE.Vector3();
-const frontPoint = new THREE.Vector3();
-const emberDrift = new THREE.Vector3();
-
-/** Within this distance of a solar flare's front (units, 1 km) the camera sees embers blown off it. */
-const EMBER_REACH = 20000;
-
-/** How many clones a ship has left in Last Clone Standing, in words. */
-
-
-
 export class Game implements OnlineGame {
   /** The picture: the renderer, the composer's passes, the scene drawn once a frame (see view/render). */
   private readonly render: Render;
+  /** The round's looks and the air's sounds besides the HUD: novas, charges' lamps, the flare, exhaust, dust, patter, a planet's air (see view/roundfx). */
+  private readonly fx: RoundFx;
   readonly renderer: THREE.WebGLRenderer;
   readonly composer: EffectComposer;
   private readonly scene = new THREE.Scene();
@@ -303,9 +225,6 @@ export class Game implements OnlineGame {
   private readonly torpedoes: Torpedoes;
   /** The decoys in flight (see game/decoys). */
   private readonly decoys: Decoys;
-  /** The shells of novas going off (see novaBlast). */
-  private readonly shockwaves: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; born: number }[] = [];
-  private readonly shockwaveGeometry = new THREE.SphereGeometry(1, 48, 24);
   /** The item probes of the round (see game/items). */
   private readonly probes = new Probes();
   /** The last picture was the kill cam's. */
@@ -320,12 +239,8 @@ export class Game implements OnlineGame {
   readonly mining = new Mining();
   /** The haze of an arena's air in the picture (see view/haze). */
   readonly haze = new Haze();
-  /** What the screen shows where nothing is drawn: the arena's space (see Space.setMood), or under a planet's cloud deck its haze (see airWeather). */
-  private readonly background = new THREE.Color();
   /** Tone mapping, the arena's color grade and the screen's encoding, in one pass (see view/grade). */
   private readonly output = new GradedOutputPass();
-  /** The light that reaches a sheet of cloud this deep (units) under the deck (see world/jupiter). */
-  private readonly sheetLight = (depth: number) => skyLight(-depth);
   private readonly lensing = new Lensing();
   private readonly sponsors = new SponsorBreak();
   private readonly hud = new Hud();
@@ -509,8 +424,6 @@ export class Game implements OnlineGame {
    * raises its own danger here, and the HUD and the headset show the worst.
    */
   readonly alarms = new Alarms();
-  /** Whether the air's wind and plasma may be sounding (see airWeather, quietAir): only then are they turned down. */
-  private airHeard = false;
   private readonly radar = new Radar($<HTMLCanvasElement>('radar'));
   /** What the round's screen marks: the ships in sight, the radar's marks, the crosshair, the references, the readouts (see game/marks). */
   private readonly marks = new RoundMarks(this.roundWorld(), {
@@ -529,9 +442,8 @@ export class Game implements OnlineGame {
   private schoolContext: SchoolContext | null = null;
   /** Rocks the own clone broke so far (the campaign's mining missions count them). */
   private rocksBroken = 0;
-  /** The own clone's mining charges (see game/charges, mineOwn) and the lamps of those set. */
+  /** The own clone's mining charges (see game/charges, mineOwn). */
   private readonly charges = new Charges();
-  private readonly chargeLamps: THREE.Mesh[] = [];
   /** The own clone's beams that struck what stands on a rock, a rig or a buoy, so far (see SchoolContext.rigBeams). */
   private rigBeams = 0;
   /** The own ship flies the campaign's hull this round (a mission's drills or a trial's round): its clones lost count as scars and cost their print (see CampaignRun.cloneLost). */
@@ -548,7 +460,6 @@ export class Game implements OnlineGame {
   private stageName: SceneName | null = null;
   /** The flight school's line to its marker (see lineTo). */
   private schoolLine: { line: RacingLine; next: number; to: THREE.Vector3 } | null = null;
-  private novaFlashTimer = 0;
   /** Speed of game time; 0 freezes the simulation while rendering continues. */
   timeScale = 1;
   /** The picture has to be drawn again even in a still pause (see frame). */
@@ -693,7 +604,26 @@ export class Game implements OnlineGame {
     );
     this.speaker.prepare();
 
-    this.scene.background = this.background;
+    this.fx = new RoundFx(this.roundWorld(), {
+      scene: this.scene,
+      camera: this.camera,
+      space: this.space,
+      mining: this.mining,
+      haze: this.haze,
+      flare: this.flare,
+      sound,
+      charges: this.charges,
+      get landmarks() {
+        return game.landmarks;
+      },
+      get effects() {
+        return game.effects;
+      },
+      get reentry() {
+        return game.reentry;
+      },
+    });
+    this.scene.background = this.fx.background;
     // the haze of an arena's air goes into the shaders before any compiles (see view/haze)
     installHaze();
     this.field = new AsteroidField(assets.fieldSets);
@@ -781,7 +711,7 @@ export class Game implements OnlineGame {
       // silent until the tab is back (the next frame sounds them again)
       this.sound.setEngine(0, 0);
       this.sound.setGround(0, 0, 0);
-      this.quietAir();
+      this.fx.quietAir();
       this.crowd.air(false);
       if (this.state === 'playing' && !this.online) this.pause();
     });
@@ -1217,7 +1147,7 @@ export class Game implements OnlineGame {
 
   private clearShips() {
     this.killcam.stop();
-    this.clearShockwaves();
+    this.fx.clearShockwaves();
     this.broadcast.clearCues();
     this.torpedoes.clear();
     this.decoys.clear();
@@ -1438,7 +1368,7 @@ export class Game implements OnlineGame {
     $('touch-charge').hidden = this.charges.carried === 0;
     const holding = this.state === 'playing' && me.alive && !this.stage && !this.clamped && this.input.charging;
     this.charging.update(me, now, dt, holding);
-    this.drawCharges(now);
+    this.fx.drawCharges(now);
   }
 
   /** A charge broke a rock: counted for the campaign's mining jobs, and it bursts (see SchoolContext.rocksBroken). */
@@ -1448,22 +1378,6 @@ export class Game implements OnlineGame {
     this.brokenId = rock.id;
     this.brokenReach = rock.radius;
     this.arsenal.burstRock(rock);
-  }
-
-  /** The charges set, each a small blinking lamp on its rock. */
-  private drawCharges(now: number) {
-    const set = this.school ? this.charges.set : [];
-    while (this.chargeLamps.length < set.length) {
-      const lamp = new THREE.Mesh(CHARGE_LAMP_SHAPE, CHARGE_LAMP_LIGHT);
-      this.scene.add(lamp);
-      this.chargeLamps.push(lamp);
-    }
-    for (let i = 0; i < this.chargeLamps.length; i++) {
-      const lamp = this.chargeLamps[i];
-      const where = i < set.length ? this.charges.positionOf(set[i], this.field, lamp.position) : null;
-      // it blinks faster as the fuse runs down
-      lamp.visible = where !== null && Math.floor(now * (set[i].at - now < 2 ? 8 : 2)) % 2 === 0;
-    }
   }
 
   rejoin() {
@@ -1685,7 +1599,7 @@ export class Game implements OnlineGame {
       this.effects.update(dt);
     }
     if (this.state === 'menu' || this.state === 'results') this.rig.updateMenuCamera();
-    this.airWeather(dt);
+    this.fx.airWeather(dt);
     // the ship on show, while the menu or the hangar shows it
     if (this.state === 'menu' && !this.soloPlate.open && !this.schoolPlate.open && !this.tournaments.browsing && !this.bench.has('showcase')) this.showcase?.render(wallClock());
 
@@ -1732,7 +1646,7 @@ export class Game implements OnlineGame {
       this.hud.show(!replaying && this.state === 'playing' && !this.sponsors.visible);
     }
     // the air's scenery follows the kill cam's eye (the next frame lays it out for the cockpit's again)
-    if (replaying) this.airScene();
+    if (replaying) this.fx.airScene();
     this.render.paint();
     if (replaying) this.killcam.restore();
     return true;
@@ -1768,9 +1682,9 @@ export class Game implements OnlineGame {
     if (dodge && this.state === 'playing' && !this.spectating && !this.stage) this.dodge(dodge);
     const clamped = (this.clamped = this.opening.step(myControls));
     // Last Clone Standing: the solar flare, the same on every browser by the field time
-    this.showFlare(dt);
+    this.fx.showFlare(dt, this.lastStanding.flare(this.subject()));
     this.cometPlay.play(dt, me);
-    this.hullPatter(me, dt);
+    this.fx.hullPatter(me, dt);
     if (this.state === 'playing') this.actors.watchHabits(this.campaign, !!this.school?.mission, me, dt);
     // a mission's raiders: two press the fight, the rest held back (see bots, pressOn)
     this.actors.press(me);
@@ -1783,7 +1697,7 @@ export class Game implements OnlineGame {
         ship.updateRemote(dt, now);
         if (ship.alive && this.scrapes.enabled && this.field.fall > 0) this.shipContacts.scrapeRemote(ship, now);
         // the synced throttle is all the drive's trail needs
-        if (ship.alive) this.exhaust(ship, dt);
+        if (ship.alive) this.fx.exhaust(ship, dt);
         continue;
       }
       if (!ship.alive) {
@@ -1844,7 +1758,7 @@ export class Game implements OnlineGame {
       this.cometPlay.strike(ship, now);
       this.shipContacts.hitWreckage(ship, now);
       this.environment.scorch(ship, dt, now);
-      this.exhaust(ship, dt);
+      this.fx.exhaust(ship, dt);
     }
     this.shipContacts.collideShips(now);
     if (this.flags) this.flagPlay.play(this.flags, dt, now);
@@ -1871,7 +1785,7 @@ export class Game implements OnlineGame {
     }
 
     this.updateCamera(dt);
-    this.liftDust(dt);
+    this.fx.liftDust(dt);
     me.root.visible = me.alive && !this.cockpit;
     // a watching Host sees the tournament through the pilot it follows
     const subject = this.subject();
@@ -1937,35 +1851,6 @@ export class Game implements OnlineGame {
     const waypoint = this.school ? this.roundHud.school(me) : this.course ? this.roundHud.race(this.course, subject) : this.flags ? this.flagPlay.show(this.flags, subject) : this.fleet ? this.fleetPlay.show(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
     if (!this.course && !this.school) this.guide.hide();
     this.roundHud.present(me, subject, waypoint);
-  }
-
-  /**
-   * The solar flare of Last Clone Standing on screen, from the field time alone (see
-   * SurvivalPlay.flare, which keeps the safe pocket and the screen's glow): the plasma coming at
-   * the arena and eating into it, the sun swelling and burning white-hot, embers blown off the
-   * front near the camera. Outside Last Clone Standing it shows nothing.
-   */
-  private showFlare(dt: number) {
-    // it flares up over its approach, and the sun heats up until the front stops
-    const strength = this.lastStanding.flare(this.subject());
-    if (strength === null) {
-      this.flare.hide();
-      this.space.flare(0);
-      return;
-    }
-    const clock = this.field.clock;
-    flareCenter(clock, flareAt);
-    this.flare.show(flareAt, strength, this.time, this.camera.position);
-    this.space.flare(strength * (0.6 + 0.4 * THREE.MathUtils.smoothstep(clock, FLARE_START, FLARE_END)));
-    // the front's point nearest the camera, and embers blown off it towards the far side
-    const eye = this.camera.position;
-    frontPoint.subVectors(eye, flareAt).setLength(FLARE_RADIUS).add(flareAt);
-    const near = eye.distanceTo(flareAt) - FLARE_RADIUS;
-    if (Math.abs(near) < EMBER_REACH && Math.random() < dt * 40 * strength) {
-      emberDrift.copy(SUN_DIRECTION).multiplyScalar(-1500 - Math.random() * 1500);
-      randomDirection(scratch).multiplyScalar(EMBER_REACH * 0.4 * Math.random()).add(frontPoint);
-      this.effects.ember(scratch, emberDrift, 120 + Math.random() * 200);
-    }
   }
 
   /** The point of its own a bot steers by (see game/botbrief). */
@@ -2097,73 +1982,6 @@ export class Game implements OnlineGame {
     return this.course?.finishGates ?? FINISH_GATES;
   }
 
-
-  /**
-   * A planet's air around the camera, once a frame (see airScene), and what the own pilot hears
-   * of the air outside: the wind by its push on the hull, thunder after lightning, coming as fast
-   * as sound runs through hydrogen (SOUND_SPEED), only while the own ship is in the air.
-   */
-  private airWeather(dt: number) {
-    const struck = this.airScene();
-    const air = this.field.air;
-    const jupiter = this.landmarks.jupiter;
-    if (!air) {
-      this.quietAir();
-      return;
-    }
-    // the own ship in the air hears it: none in the menu, none for a dead clone
-    const me = this.state === 'playing' ? this.me : null;
-    const inAir = !!me?.alive && altitudeIn(air, me.flight.position) < 0;
-    if (!me || !inAir) {
-      this.quietAir();
-      return;
-    }
-    this.airHeard = true;
-    const speed = me.flight.velocity.length() / MAX_SPEED;
-    this.sound.setPlasma(this.reentry.plasmaOf(me), this.reentry.burning(me), dt);
-    this.sound.setWind(Math.min(1, (density(altitudeIn(air, me.flight.position)) * speed * speed) / WIND_FULL), Math.min(1, speed));
-    if (struck) {
-      const distance = jupiter.strikePoint.distanceTo(me.flight.position);
-      this.sound.thunder(Math.min(1, THUNDER_LOUD / pow(1 + distance / THUNDER_REACH, 2)), distance / SOUND_SPEED, exp(-distance / THUNDER_REACH));
-    }
-  }
-
-  /**
-   * A planet's air as the camera sees it where it is now (see world/jupiter, view/haze): the
-   * sheets of cloud, the sky and the lightning; the sun's and the sky's light as the haze lets
-   * them through; where nothing is drawn, the deep haze's color under the deck. Laid out again
-   * for the kill cam's eye while it replays. Returns whether a strike of lightning began.
-   */
-  private airScene(): boolean {
-    const air = this.field.air;
-    const jupiter = this.landmarks.jupiter;
-    // a room shut in rock: no sun, a trace of the sky, no weather; a hall under glass: what of the sun the glass lets through
-    if (this.stage && (this.stage.indoors || this.stage.sun < 1)) {
-      this.space.shade(this.stage.indoors ? 0 : this.stage.sun, this.stage.indoors ? INDOORS_SKY : 1, null, null);
-      this.background.copy(this.space.background);
-      return false;
-    }
-    if (!air) {
-      this.space.shade(1, 1, null, null);
-      this.background.copy(this.space.background);
-      return false;
-    }
-    const eye = this.camera.position;
-    const shade = this.haze.shadeAt(eye, this.space.sunDirection.dot(up.subVectors(eye, air.center).normalize()));
-    this.space.shade(shade.sun, shade.sky, jupiter.deckLight, jupiter.deepLight);
-    const depth = altitudeIn(air, eye);
-    if (depth < 0) this.background.copy(jupiter.deepLight).lerp(jupiter.deckLight, exp(depth / BACKGROUND_DEPTH));
-    else this.background.copy(this.space.background);
-    return jupiter.update(this.field.clock, eye, this.sheetLight);
-  }
-
-  /** Turns the air's wind and plasma down, once: not again every frame while nothing sounds. */
-  private quietAir() {
-    if (!this.airHeard) return;
-    this.airHeard = false;
-    this.sound.setWind(0, 0);
-    this.sound.setPlasma(0, false, 0);
-  }
 
   /** Runs the flight school for this step: judges the drill, and leaves its marker and racing line for the HUD (see RoundHud.school). */
   private teach(dt: number, controls: Controls) {
@@ -2471,7 +2289,7 @@ export class Game implements OnlineGame {
 
   /** The round's probes (see game/arsenal), the ships' pulse and the look of a nova core held. */
   private items(dt: number, now: number) {
-    this.updateShockwaves();
+    this.fx.updateShockwaves();
     for (const ship of this.ships) ship.pulse(now);
     // the world looks different while the own clone holds a nova core
     const holding = !!this.me?.nova && this.me.alive;
@@ -2518,48 +2336,6 @@ export class Game implements OnlineGame {
   /** A nova core goes off (see game/arsenal). */
   novaBlast(holder: Ship, position: THREE.Vector3, at: number) {
     this.arsenal.novaBlast(holder, position, at);
-  }
-
-  /** The white flash of a nova seen close. */
-  private novaFlash() {
-    // the class goes once the flash has faded, or showing the HUD again would replay it
-    document.body.classList.remove('nova-flash');
-    void document.body.offsetWidth;
-    document.body.classList.add('nova-flash');
-    clearTimeout(this.novaFlashTimer);
-    this.novaFlashTimer = window.setTimeout(() => document.body.classList.remove('nova-flash'), NOVA_FLASH_MS);
-  }
-
-  /** The shell of a nova: a glowing sphere that runs out to NOVA_RADIUS and fades, its near and far side added in one pass. */
-  private shockwave(position: THREE.Vector3) {
-    const mesh = new THREE.Mesh(this.shockwaveGeometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.6).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false }));
-    mesh.position.copy(position);
-    this.scene.add(mesh);
-    this.shockwaves.push({ mesh, born: this.time });
-  }
-
-  private updateShockwaves() {
-    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
-      const { mesh, born } = this.shockwaves[i];
-      const t = (this.time - born) / NOVA_EXPANSION;
-      if (t >= 1) {
-        this.removeShockwave(i);
-        continue;
-      }
-      mesh.scale.setScalar(NOVA_RADIUS * Math.sqrt(t));
-      mesh.material.opacity = 0.6 * (1 - t);
-    }
-  }
-
-  private removeShockwave(index: number) {
-    const { mesh } = this.shockwaves[index];
-    this.scene.remove(mesh);
-    mesh.material.dispose();
-    this.shockwaves.splice(index, 1);
-  }
-
-  private clearShockwaves() {
-    while (this.shockwaves.length) this.removeShockwave(0);
   }
 
   /** A torpedo went off on a ship this browser runs (see game/weapons). */
@@ -2614,33 +2390,6 @@ export class Game implements OnlineGame {
 
   /** The ground under a ship while it rides it (see game/environment, outside). */
   private readonly hoverUnder: Ground = { normal: new THREE.Vector3(), gap: 0 };
-
-  /** Drive trail, thruster puffs, and venting holes in damaged hulls. */
-  private exhaust(ship: Ship, dt: number) {
-    const flight = ship.flight;
-    if (flight.throttle > 0.3) {
-      // the exhaust is laid along the nozzle's path since the last frame, without gaps
-      const nozzle = ship.toWorld(scratch.set(0, 0, ship.radius * 0.9), scratch);
-      if (!ship.trailing) ship.trailFrom.copy(nozzle);
-      this.effects.engineTrail(ship.trailFrom, nozzle, flight.velocity, flight.throttle, ship.flameLook.trail);
-      ship.trailFrom.copy(nozzle);
-      ship.trailing = true;
-    } else {
-      ship.trailing = false;
-    }
-    // the maneuvering thrusters' nozzles that push and turn the ship (see ship/thrusters); drawn
-    // once a frame by RoundMarks.jets
-    ship.fireJets(dt, this.time);
-    for (const hole of ship.holes) {
-      const strength = ship.ventStrength(hole, this.time);
-      const position = ship.toWorld(hole.point, scratch);
-      if (Math.random() < dt * 40 * strength) {
-        relative.copy(hole.vent).applyQuaternion(flight.orientation).multiplyScalar(900 * strength).add(flight.velocity);
-        this.effects.puff(position, relative, ship.radius * 0.15 * (0.5 + strength));
-      }
-      if (Math.random() < dt * 1.5) this.effects.sparks(position, VENT_COLOR, 12);
-    }
-  }
 
   /** Whether a ship is a raider who spares clones (see game/laser). */
   private sparesClones(ship: Ship): boolean {
@@ -3001,8 +2750,8 @@ export class Game implements OnlineGame {
     hitFleet: (fleet, zone, shooter, point, count, weapon) => this.fleetPlay.hit(fleet, zone, shooter, point, count, weapon),
     hearDebris: (position, size) => this.hearDebris(position, size),
     moment: (moment) => this.moment(moment),
-    shockwave: (position) => this.shockwave(position),
-    novaFlash: () => this.novaFlash(),
+    shockwave: (position) => this.fx.shockwave(position),
+    novaFlash: () => this.fx.novaFlash(),
     respawn: (ship) => this.respawn(ship),
     dropCables: (ship) => this.dropCables(ship),
     shatterWreck: (wreck) => this.shatterWreck(wreck),
@@ -3093,7 +2842,7 @@ export class Game implements OnlineGame {
     landed: (point, word) => this.landed(point, word),
     hearDebris: (position, size) => this.hearDebris(position, size),
     cue: (seconds, run) => this.broadcast.cue(seconds, run),
-    shockwave: (position) => this.shockwave(position),
+    shockwave: (position) => this.fx.shockwave(position),
     blastRock: (position, energy, at, cause) => this.arsenal.blastRock(position, energy, at, cause),
     witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
     moment: (moment) => this.moment(moment),
@@ -3245,7 +2994,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
     const game = this;
     return {
       get storming() {
@@ -3419,6 +3168,9 @@ export class Game implements OnlineGame {
       get inPerson() {
         return !!game.stage;
       },
+      get stage() {
+        return game.stage;
+      },
       keepCampaign: (change) => this.run.keep(change),
       get lendsHook() {
         return !!game.school && !game.mission;
@@ -3508,28 +3260,6 @@ export class Game implements OnlineGame {
     };
   }
 
-  /**
-   * The own clone flying through something thin and harmless that patters on the hull: a ring's
-   * layer of ice grains, the ice crystals escaping at the derelict's break, Enceladus's plumes, the dust a drill hole
-   * blows (see Mining.dustAt). The thicker it is and the faster the ship flies, the more.
-   */
-  private hullPatter(me: Ship, dt: number) {
-    if (!me.alive || this.spectating) return;
-    const position = me.flight.position;
-    const layer = this.venue.grains;
-    if (layer) this.patter(me, dt, 1 - THREE.MathUtils.smoothstep(Math.abs(position.y), 0.8 * layer, layer), GRAIN_PATTER, GRAIN_PATTER_SPEED, 0.5);
-    this.patter(me, dt, this.landmarks.mistAt(position), MIST_PATTER, GRAIN_PATTER_SPEED, 0.4);
-    this.patter(me, dt, this.landmarks.plumeAt(position), PLUME_PATTER, GRAIN_PATTER_SPEED, 0.5);
-    this.patter(me, dt, this.mining.dustAt(position), DUST_PATTER, DUST_PATTER_SPEED, 0.6);
-  }
-
-  /** Patter on the hull out of a cloud `thick` (0..1): `rate` bursts a second at `fullSpeed` and faster, as loud as `loudness` there. */
-  private patter(me: Ship, dt: number, thick: number, rate: number, fullSpeed: number, loudness: number) {
-    if (thick <= 0) return;
-    const pace = Math.min(1, me.flight.velocity.length() / fullSpeed);
-    if (Math.random() < dt * rate * thick * pace) this.sound.patter(loudness * thick * pace);
-  }
-
   /** The camera this frame (see view/camera); called through the object, so a browser test can hold it still. */
   private updateCamera(dt: number) {
     this.rig.updateCamera(dt);
@@ -3540,30 +3270,4 @@ export class Game implements OnlineGame {
     this.rig.setCinema(on);
   }
 
-  /**
-   * The hover field lifts the ground's dust under every hull riding it fast (see LIFT_DUST), for
-   * the ships within LIFT_SEEN of the camera: a cloud swept up behind the ship, settling slowly.
-   */
-  private liftDust(dt: number) {
-    if (this.field.fall <= 0) return;
-    const reach = HOVER_HEIGHT * HOVER_REACH;
-    for (const ship of this.ships) {
-      if (!ship.alive) continue;
-      const flight = ship.flight;
-      const speed = flight.velocity.length();
-      if (speed < GLIDE_SPARKS || flight.position.distanceToSquared(this.camera.position) > LIFT_SEEN * LIFT_SEEN) continue;
-      const height = this.field.groundBelow(flight.position, feltNormal);
-      if (height === null) continue;
-      const gap = Math.max(0, height - ship.radius);
-      if (gap >= reach) continue;
-      const rate = LIFT_DUST * (1 - gap / reach) * Math.min(1, speed / LIFT_FULL);
-      for (let left = rate * dt; left > 0; left--) {
-        if (left < 1 && Math.random() >= left) break;
-        scratch.copy(flight.position).addScaledVector(feltNormal, -(gap + ship.radius));
-        scratch.addScaledVector(randomDirection(dustSpread), ship.radius * 0.5);
-        dustVelocity.copy(flight.velocity).multiplyScalar(0.1).addScaledVector(feltNormal, LIFT_RISE * (1 + Math.random() * 3)).addScaledVector(randomDirection(dustSpread), LIFT_RISE * 2);
-        this.effects.soot(scratch, dustVelocity, 2 + Math.random(), ship.radius * 0.5, ship.radius * 3, LIFT_COLOR);
-      }
-    }
-  }
 }

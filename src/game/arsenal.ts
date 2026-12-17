@@ -71,7 +71,7 @@ export interface ArsenalWorld {
 
 /** What only the game does with a blast or an item: the nova's shell and flash, the clone printed again, the cables let go, a ship's standings, wreckage and torpedoes going up. */
 export interface ArsenalCues extends Pick<WeaponCues, 'hitFleet' | 'hearDebris' | 'moment'> {
-  /** The shell of a nova or a big blast running out (see Game.shockwave). */
+  /** The shell of a nova or a big blast running out (see RoundFx.shockwave in view/roundfx). */
   shockwave(position: THREE.Vector3): void;
   /** The white flash of a nova seen close. */
   novaFlash(): void;

@@ -96,7 +96,7 @@ export interface FleetCues {
   hearDebris(position: THREE.Vector3, size: number): void;
   /** Runs `run` this many seconds of round time from now. */
   cue(seconds: number, run: () => void): void;
-  /** The shell of a blast (see Game.shockwave). */
+  /** The shell of a blast (see RoundFx.shockwave in view/roundfx). */
   shockwave(position: THREE.Vector3): void;
   /** The rock a big blast breaks (see Arsenal.blastRock). */
   blastRock(position: THREE.Vector3, energy: number, at: number, cause: BlastEvent['cause']): void;
