@@ -143,7 +143,7 @@ export interface SchoolContext {
   pelt(at: THREE.Vector3, direction: THREE.Vector3, ship?: Ship): void;
   /** The raiders spawned last fight each other too, every ship for itself (the Pit Fight). */
   brawl(): void;
-  /** The raiders spawned last are actors: their shots fly wide and hurt nothing (the Plume Yacht's staged bandits). */
+  /** The raiders spawned last are actors: their shots fly wide and hurt nothing, and their tubes are empty (the Plume Yacht's staged bandits). */
   blanks(): void;
   /** New raiders at the same target (as spawnJumpers with no rock) shoot the ones there down and take their place (the Plume Yacht's real raiders and its actors). */
   ambush(count: number, skill: number, names: readonly string[], hold: number): void;

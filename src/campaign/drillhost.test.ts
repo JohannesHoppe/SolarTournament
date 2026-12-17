@@ -89,9 +89,12 @@ describe('a mission\'s raiders', () => {
     expect(actors.jumperNear(raid.bots[0].ship.flight.position, 1)).toBe(false);
     actors.brawl();
     expect(raid.bots.map((bot) => bot.ship.team)).toEqual([-1, -1]);
+    expect(raid.bots.every((bot) => bot.ship.torpedoes > 0)).toBe(true);
     actors.blanks();
     actors.spareClones();
     expect([raid.blanks, raid.spares]).toEqual([true, true]);
+    // actors fire no torpedo: a homing one cannot fly wide
+    expect(raid.bots.map((bot) => bot.ship.torpedoes)).toEqual([0, 0]);
     const to = new THREE.Vector3(7, 8, 9);
     actors.moveJumpers(to);
     expect(raid.rig.toArray()).toEqual([7, 8, 9]);

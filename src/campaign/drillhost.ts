@@ -246,7 +246,10 @@ export class DrillActors {
   }
 
   blanks() {
-    if (this.jumpers) this.jumpers.blanks = true;
+    if (!this.jumpers) return;
+    this.jumpers.blanks = true;
+    // a torpedo homes on what it locked and cannot be fired wide: the actors' tubes are empty
+    for (const bot of this.jumpers.bots) bot.ship.torpedoes = 0;
   }
 
   armLeader() {
