@@ -117,7 +117,7 @@ export interface SchoolContext {
   readonly chargesLeft: number;
   /** The pilot's beams that struck what stands on a rock (a rig, a buoy) so far. */
   readonly rigBeams: number;
-  /** Raiders at a target (see Game.jumpers): claim-jumpers at the rig of the rock `rock` (its middle `rig`), or with no rock at a hull of the drill's; `count` bots of `skill` (or each its own of `skill`, those past its end its last) named from `names`, holding `hold` off it, firing at it while no ship comes near; with `guard`, guarding it instead, fighting every ship they see; with `hooks`, their shots at a convoy of ice tugs are harpoons (see Markers.hook). */
+  /** Raiders at a target (see campaign/drillhost, DrillActors.jumpers): claim-jumpers at the rig of the rock `rock` (its middle `rig`), or with no rock at a hull of the drill's; `count` bots of `skill` (or each its own of `skill`, those past its end its last) named from `names`, holding `hold` off it, firing at it while no ship comes near; with `guard`, guarding it instead, fighting every ship they see; with `hooks`, their shots at a convoy of ice tugs are harpoons (see Markers.hook). */
   spawnJumpers(rock: string | null, rig: THREE.Vector3, count: number, skill: Skill | readonly Skill[], names?: readonly string[], hold?: number, guard?: boolean, hooks?: boolean): void;
   /** Moves the raiders' target (a hull of the drill's that flies) to `to`. */
   moveJumpers(to: THREE.Vector3): void;
@@ -160,7 +160,7 @@ export interface SchoolContext {
   choose(choice: Choice): void;
   /** Whether the raider named first (a bounty's target, see spawnJumpers) is shot down. */
   readonly leaderDown: boolean;
-  /** A race against `count` rivals of `skill` (or each of its own `skills`) named from `names` through openings of `radius` at `rings` (facing `normals`), `laps` laps, from beside `start` (see Game.racers). */
+  /** A race against `count` rivals of `skill` (or each of its own `skills`) named from `names` through openings of `radius` at `rings` (facing `normals`), `laps` laps, from beside `start` (see campaign/drillhost, DrillActors.racers). */
   spawnRacers(rings: THREE.Vector3[], normals: THREE.Vector3[], radius: number, laps: number, count: number, skill: number, start: THREE.Vector3, names?: readonly string[], skills?: readonly number[]): void;
   removeRacers(): void;
   /** The rivals that have flown every lap. */

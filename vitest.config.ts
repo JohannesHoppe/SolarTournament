@@ -40,8 +40,8 @@ export default defineConfig({
       thresholds: {
         'functions/**': { statements: 99.3, branches: 95.2, functions: 100, lines: 99.2 },
         'src/*.ts': { statements: 60.8, branches: 62.2, functions: 44.5, lines: 62.3 },
-        'src/campaign/**': { statements: 89.3, branches: 70.2, functions: 92.2, lines: 91.0 },
-        'src/game/**': { statements: 68, branches: 62.5, functions: 60.3, lines: 68.3 },
+        'src/campaign/**': { statements: 90.0, branches: 72.3, functions: 93.0, lines: 91.6 },
+        'src/game/**': { statements: 68.8, branches: 63.1, functions: 61.5, lines: 69.1 },
         'src/handbook/**': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/i18n/**': { statements: 67.6, branches: 66.1, functions: 76.7, lines: 64.4 },
         'src/input/**': { statements: 48.1, branches: 58.7, functions: 49.0, lines: 47.2 },

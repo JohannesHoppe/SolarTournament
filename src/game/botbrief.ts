@@ -72,7 +72,7 @@ const sawWay = new THREE.Vector3();
 const rivalOffset = new THREE.Vector3();
 
 /**
- * A mission's raiders at a target (claim-jumpers at a rig, an ambush's, see Game.spawnJumpers):
+ * A mission's raiders at a target (claim-jumpers at a rig, an ambush's, see campaign/drillhost, DrillActors.spawnJumpers):
  * their bots, the rock their rig stands on (null: a hull of the drill's), the target, how far off
  * it they hold, the hits they landed, whether they guard it instead, whether they hook, and
  * whether they spare clones or fire blanks.
@@ -90,7 +90,7 @@ export interface Raiders {
 }
 
 /**
- * A mission's rivals in their race (see Game.spawnRacers): their bots, the rings and their
+ * A mission's rivals in their race (see campaign/drillhost, DrillActors.spawnRacers): their bots, the rings and their
  * normals, the rings' radius, the racing line through them, the laps, each rival's rings passed,
  * the side of its next ring it was on last step, its opening, and how many have finished.
  */

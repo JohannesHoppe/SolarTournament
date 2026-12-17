@@ -679,7 +679,7 @@ const turnsWear = (ctx: SchoolContext, a: Attempt) => a.jinks + ctx.rigWear;
 /**
  * Saw Brothers (2.3): JUMPERS claim-jumpers of JUMPER_SKILL saw at the rig nearest the place's
  * middle, one brother at a time while the others watch, the next taking the saw once the one
- * at it is down (see inTurns, and Game.jumpers: he holds off it and fires at it until a ship
+ * at it is down (see inTurns, and DrillActors.jumpers: he holds off it and fires at it until a ship
  * comes near, then fights); JUMPERS_DOWN of them shot down wins, and the third runs; the rig
  * falls at RIG_FALLS hits of theirs, and the attempt starts over. Measured against a Host of
  * middling skill (see src/test/jobsuite), with the cutter: all three at once sawed the rig off
@@ -731,7 +731,7 @@ const sawBrothers: Drill = {
  * The Peak Run (2.4): the Rockborn kids' race through PEAK_RINGS sections of an old ore line's
  * pipe (see Markers.pipe), hung on an ellipse round the claims (PEAK_REACH and PEAK_DEPTH its half
  * axes), PEAK_OVER above the flank, PEAK_LAPS laps against PEAK_RIVALS rivals of PEAK_SKILL (see
- * Game.racers); a pipe counts flown through its bore, either way. In the first PEAK_PODIUM it wins;
+ * DrillActors.racers); a pipe counts flown through its bore, either way. In the first PEAK_PODIUM it wins;
  * later, the attempt starts over. Against a Host of middling skill (see src/test/jobsuite), a
  * rival's shove spinning the hull off its line: home in the first two won 2 of 5 seeds, in the
  * first three 3 of 3.
@@ -750,7 +750,7 @@ export const PEAK_COURSE = peak.course;
 export const PEAK_START = peak.start;
 
 /**
- * A race of a mission against rivals (see Game.racers): `laps` laps through `marks` (each facing
+ * A race of a mission against rivals (see DrillActors.racers): `laps` laps through `marks` (each facing
  * along the loop, from the mark before it to the mark after it), pipes of PIPE_BORE standing on
  * `ground` (a height by x), rings of the Games of RING_RADIUS, or with `buoys` a pair of beacon
  * buoys a mark (the opening between them as wide as a ring's, BUOY_GATE of RING_RADIUS off its
@@ -1868,7 +1868,7 @@ const fitPlatingTwo = (campaign: Campaign) => {
 /**
  * Debt Day (4.2): Ma Tally's collectors, COLLECTORS of skill COLLECTOR_SKILL, come for the hull over
  * Phobos's grooves beyond Stickney's rim one after another, the next once the one before is down
- * (see inTurns), fighting every ship they see (guards of the drill's point, see Game.jumpers);
+ * (see inTurns), fighting every ship they see (guards of the drill's point, see DrillActors.jumpers);
  * all of them shot down, and a Navy cutter hails (the next lines): the debt is bought, and from
  * then on the benefactor holds it (see Campaign.held). Measured against a Host of middling skill
  * (see src/test/jobsuite): six of 0.35 at once, four of them to shoot down, won none of 2 seeds;
@@ -1926,7 +1926,7 @@ const grooveShoot: Drill = {
 /**
  * Pilot Episode (5.1): Lanes Watch's first show. The Tallyman Red Ledger and his two wingmen, of
  * skill BOUNTY_SKILL, fight every ship they see over Valhalla's craters (guards of BOUNTY_FIELD,
- * see Game.jumpers); Red Ledger shot down ends it, his wingmen only in the way.
+ * see DrillActors.jumpers); Red Ledger shot down ends it, his wingmen only in the way.
  */
 const BOUNTY_NAMES = ['Red Ledger', 'Carbon', 'Copy'];
 /** Measured against a Host of middling skill (see src/test/jobsuite): at 0.2 it won 1 of 4 seeds, at 0.1 6 of 8. */

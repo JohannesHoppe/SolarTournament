@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import type { Assets } from '../assets';
 import { IDLE, type Controls, type Device } from '../input/input';
-import { Bot, evenSkills, pressOn, Turns, skillsFrom, type Skill, type Skills } from '../ship/bots';
-import { BotBrief, type BriefParts, type BriefWorld, type Raiders, type Rivals } from '../game/botbrief';
+import { Turns, type Bot, type Skills } from '../ship/bots';
+import { BotBrief, type BriefParts, type BriefWorld } from '../game/botbrief';
+import { DrillActors, lendActors, type ActorContext, type DrillWorld } from '../campaign/drillhost';
 import { MAIN_THRUST, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Decoys } from '../game/decoys';
 import { BURNING_AWAY, ESCAPE_EVERY, escapeLoad, wellEscape, WELL_WARNING, type WellEscape } from '../game/alarms';
 import { Helm, type HelmCues, type HelmWorld } from '../game/helm';
-import { cos, sin } from '../detmath';
 import { angleTo } from '../detthree';
 import { Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
@@ -19,12 +19,10 @@ import { FlightSchool, type Attempt, type SchoolContext } from '../game/school';
 import { Charges } from '../game/charges';
 import { Charging, novaNear, reactorBlast } from '../game/arsenal';
 import { coilPush } from '../game/race';
-import { RacingLine } from '../game/racingline';
 import { HookPlay, type HookWorld } from '../game/hooks';
 import { readOrbit, orbitable, type OrbitState } from '../game/orbit';
 import { DRILL_TORPEDOES, Torpedoes, type Torpedo } from '../game/torpedoes';
 import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
-import { BOT_GEAR, hullLooks } from '../game/hangar';
 import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { Spawner } from '../game/spawn';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
@@ -34,8 +32,7 @@ import { hullOf, spareSkills, type Campaign, type Choice, type Mission } from '.
 import type { SceneName } from '../campaign/scenes';
 import type { ItemKind } from '../game/items';
 import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
-import { raySphere, type AsteroidField } from '../world/asteroids';
-import { MASS } from '../world/bodies';
+import type { AsteroidField } from '../world/asteroids';
 import type { Claim } from '../world/mining';
 import { DETAIL } from '../world/rocks';
 import { FieldContacts } from '../world/contacts';
@@ -59,15 +56,8 @@ const WORD_SECONDS = 0.38;
 const LINE_MIN = 1.5;
 /** The last clone's death goes black this long before the attempt starts over (see Drill.lastClone). */
 const NO_CLONE_SECONDS = 4;
-/** The game's sides and numbers for raiders (see Game.jumpers): the side they fight on, how far off their target they hold. */
-const JUMPER_TEAM = 1;
-const ALLY_TEAM = 2;
-const AMBUSH_PREFIX = 'raider';
-const SAW_DISTANCE = 8000;
 /** A comet's shower strikes this much harder than a beam (see Game.pelt). */
 const SHOWER_WEIGHT = 1.5;
-/** Rivals line up this far apart beside the start (see Game.spawnRacers). */
-const RIVAL_GAP = 1200;
 /** The bots go easy on a Host who keeps dying (see Game.ease): up this much a death of the own clone to a killer, down this much a kill of the Host's, fading over EASE_FADE seconds. */
 const DEATH_EASE = 0.35;
 const KILL_EASE = 0.1;
@@ -135,11 +125,9 @@ export interface Deaths {
   total: number;
 }
 
-const up = new THREE.Vector3(0, 1, 0);
 const gravity = new THREE.Vector3();
 const scratch = new THREE.Vector3();
 const scratch2 = new THREE.Vector3();
-const facing = new THREE.Matrix4();
 /** A beam's muzzle, direction and end (see fireLaser). */
 const muzzle = new THREE.Vector3();
 const beamForward = new THREE.Vector3();
@@ -151,9 +139,6 @@ const NO_WRECKS: ContactWorld['wrecks'] = { overlap: () => null, remove() {} };
 const NO_SCRAPES: ContactWorld['scrapes'] = { add() {} };
 /** A job's place has no sponsor probes for a hook to bite (see hookWorld). */
 const NO_PROBES: HookWorld['probes'] = { list: [], find: () => null, hook() {}, letGo() {} };
-
-/** A turn that looks from `eye` at `target`. */
-export const lookingAt = (eye: THREE.Vector3, target: THREE.Vector3, upward: THREE.Vector3 = up) => new THREE.Quaternion().setFromRotationMatrix(facing.lookAt(eye, target, upward));
 
 /** A job's place has no sponsor probes to lure a bot (see briefWorld). */
 const NO_LURE: BriefWorld['probes'] = { nearest: () => null };
@@ -168,8 +153,10 @@ const NO_SUN = new THREE.Vector3(1, 0, 0);
 /**
  * One job of the campaign in flight: its place's field, the own clone in the campaign's hull, the
  * drill's ships, and the flight school running the job's drills, stepped JOB_STEP at a time. It is
- * the drills' SchoolContext, filled in each step as the game's teach() does.
+ * the drills' SchoolContext, filled in each step as the game's teach() does; the drill's people
+ * in it are the game's (see campaign/drillhost, lendActors).
  */
+export interface JobWorld extends ActorContext {}
 export class JobWorld implements SchoolContext {
   readonly field: AsteroidField;
   readonly school: FlightSchool;
@@ -206,11 +193,8 @@ export class JobWorld implements SchoolContext {
   private readonly brief: BotBrief;
   /** The sun's and an air's heat and the Ministry's charge at an arena's edge, as the game's are (see game/environment). */
   private readonly environment = new Environment(this.environmentWorld(), NO_SPARKS, NO_CABIN, { glitch() {} }, () => 1);
-  private jumpers: Raiders | null = null;
-  private racers: Rivals | null = null;
-  private sparring: { bot: Bot; armed: boolean } | null = null;
-  private wingmanBot: Bot | null = null;
-  private readonly flockShips: Ship[] = [];
+  /** The drill's people, set out and taken away as the game's are (see campaign/drillhost); nobody sees a gunner's shot. */
+  private readonly actors = new DrillActors(this.drillWorld(), { gunnerShot() {} });
   /** The own ship's flight computer, the game's (see game/helm), and the brake's key as the Host's hands hold it this step. */
   private readonly helm: Helm;
   private brakeKey = false;
@@ -240,7 +224,6 @@ export class JobWorld implements SchoolContext {
   device: Device = 'keyboard';
   now = 0;
   dt = JOB_STEP;
-  drone: Ship | null = null;
   rocksBroken = 0;
   /** The clone's mining charges (see game/charges). */
   readonly charges = new Charges();
@@ -279,6 +262,7 @@ export class JobWorld implements SchoolContext {
       hooks: this.hooks,
       helm: this.helm,
     });
+    lendActors(this, this.actors);
     this.school = new FlightSchool(null, start, mission);
     // nothing is shown, so no dice are thrown for the looks: Math.random is the pilots' hands', seeded per job
     this.shipContacts = new ShipContacts(this.contactWorld(), NO_SPARKS, NO_CABIN, () => 1);
@@ -303,7 +287,7 @@ export class JobWorld implements SchoolContext {
     if (hands.overdrive) this.helm.overdrive();
     if (hands.decoy) this.weapons.dropDecoy(this.me);
     this.charging.update(this.me, this.now, JOB_STEP, !!hands.charge && this.me.alive);
-    if (this.jumpers) pressOn(this.jumpers.bots, this.me);
+    this.actors.press(this.me);
     this.turns.deal([...this.bots.values()], JOB_STEP);
     for (const ship of [...this.ships]) {
       if (!ship.alive) {
@@ -314,8 +298,8 @@ export class JobWorld implements SchoolContext {
       // what a bot is told on its turn, what it thinks and what it does besides flying, as the game runs it (see game/botbrief)
       const thought = bot ? this.brief.think(bot, this.turns.has(bot), now) : null;
       if (bot) this.brief.act(bot, false, JOB_STEP, now);
-      // the target drone keeps its drive turned to the pilot (see Game.updateRound)
-      if (ship === this.drone && this.me.alive) ship.flight.orientation.setFromRotationMatrix(facing.lookAt(this.me.flight.position, ship.flight.position, this.me.flight.up(scratch)));
+      // the target drone keeps its drive turned to the pilot (see DrillActors.turnDrone)
+      this.actors.turnDrone(ship, this.me);
       // in a scene in person the hull waits in its clamps
       const steered = ship === this.me ? (this.scene ? IDLE : mine) : (thought ?? IDLE);
       const holds = steered.fire && ((this.spares(ship) && !this.onDrive(ship)) || (this.harpooner(ship) && this.onDrive(ship)));
@@ -594,12 +578,13 @@ export class JobWorld implements SchoolContext {
   private fireLaser(shooter: Ship) {
     shooter.protectedUntil = Math.min(shooter.protectedUntil, this.now);
     // an actor's shot for the cameras flies wide and hurts nothing (see SchoolContext.blanks)
-    if (this.jumpers?.blanks && this.isRaider(shooter)) return;
+    const raid = this.actors.jumpers;
+    const raider = this.actors.isRaider(shooter);
+    if (raid?.blanks && raider) return;
     const origin = shooter.nose(muzzle);
     const direction = shooter.flight.forward(beamForward);
     const { asteroidHit, struck, blocked, torpedoHit, length } = traceBeam(this.beamWorld, shooter, origin, direction);
-    const raid = this.jumpers;
-    if (raid && raid.rock === null && blocked !== null && this.isRaider(shooter)) {
+    if (raid && raid.rock === null && blocked !== null && raider) {
       // the Loose fire harpoons at the tugs they raid, never beams
       if (raid.hooks) {
         if (this.school.harpoonAlong(origin, direction, blocked + 1, shooter)) return;
@@ -612,7 +597,7 @@ export class JobWorld implements SchoolContext {
     const asteroid = asteroidHit?.asteroid;
     if (!asteroid) return;
     if (shooter === this.me && asteroidHit!.part) this.rigBeams++;
-    if (raid && asteroidHit!.part && asteroid.id === raid.rock && this.isRaider(shooter)) {
+    if (raid && asteroidHit!.part && asteroid.id === raid.rock && raider) {
       raid.hits++;
       return;
     }
@@ -641,7 +626,7 @@ export class JobWorld implements SchoolContext {
 
   /** A beam through a ship, as the game's laser decides it (see game/laser, laserStrike; Game.applyLaserHit): plating first, a raider who spares clones only scorching a hull worn down. */
   private laserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, weight = 1) {
-    const { kind, status, serious } = laserStrike(ship, origin, direction, shooter, this.now, weight, this.jumpers);
+    const { kind, status, serious } = laserStrike(ship, origin, direction, shooter, this.now, weight, this.actors.jumpers);
     if (kind !== 'hit' || status === 'protected') return;
     // a bot hit in the drive turns to the shooter
     if (shooter && serious) this.bots.get(ship)?.struck(shooter, this.now);
@@ -686,9 +671,9 @@ export class JobWorld implements SchoolContext {
     destroyed: (victim: Ship, killer: Ship | null, cause?: DeathCause, what?: string) => job.destroyed(victim, killer, cause ?? null, what),
   }))(this);
 
-  /** A dead ship's next clone (see Game.updateRound): the own one at the job's start; the drill's drone, sparring bot, wingman and raiders stay down. */
+  /** A dead ship's next clone (see Game.updateRound): the own one at the job's start; the drill's people stay down (see DrillActors.staysDown). */
   private reprint(ship: Ship) {
-    if (this.now < ship.respawnAt || ship === this.drone || ship === this.sparring?.bot.ship || ship === this.wingmanBot?.ship || this.isRaider(ship) || this.flockShips.includes(ship)) return;
+    if (this.now < ship.respawnAt || this.actors.staysDown(ship)) return;
     if (ship === this.me && this.school.lastClone && !this.noClone) {
       this.noClone = true;
       ship.respawnAt = this.now + NO_CLONE_SECONDS;
@@ -762,14 +747,31 @@ export class JobWorld implements SchoolContext {
         return job.towDrone;
       },
       get sparring() {
-        return job.sparring?.bot ?? null;
+        return job.actors.sparring?.bot ?? null;
       },
       lendsHook: false,
       destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? null, what),
     };
   }
 
-  // ---- the drill's ships (see the Game's spawnDrone, spawnSparring, spawnJumpers, spawnRacers, wingman, flock) ----
+  // ---- the drill's ships (see campaign/drillhost) ----
+
+  /** The job as the drill's people read it (see DrillActors): its clock, own clone and ships; a death counted as the job counts it. */
+  private drillWorld(): DrillWorld {
+    const job = this;
+    return {
+      get time() {
+        return job.now;
+      },
+      get me() {
+        return job.me;
+      },
+      addShip: (id, name, type) => this.addShip(id, name, type),
+      removeShip: (ship) => this.removeShip(ship),
+      enlist: (bot) => void this.bots.set(bot.ship, bot),
+      destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? null, what),
+    };
+  }
 
   private addShip(id: string, name: string, type: 'human' | 'alien' | 'magpie'): Ship {
     const ship = new Ship(id === 'me' ? id : `${id}#${++this.shipCount}`, name, type, this.assets, id === 'me');
@@ -790,24 +792,13 @@ export class JobWorld implements SchoolContext {
     this.hooks.forget(ship);
   }
 
-  private addBot(id: string, name: string, type: 'human' | 'alien', skills: Skills): Bot {
-    const ship = this.addShip(id, name, type);
-    const bot = new Bot(ship, skills);
-    this.bots.set(ship, bot);
-    return bot;
-  }
-
-  private isRaider(ship: Ship) {
-    return !!this.jumpers?.bots.some((bot) => bot.ship === ship);
-  }
-
   /** A raider who spares clones, one of the Loose who spare drives, and whether a ship's nose is on a drive, as the game's laser has them (see game/laser). */
   private spares(ship: Ship) {
-    return sparesClones(this.jumpers, ship);
+    return sparesClones(this.actors.jumpers, ship);
   }
 
   private harpooner(ship: Ship) {
-    return sparesDrives(this.jumpers, ship);
+    return sparesDrives(this.actors.jumpers, ship);
   }
 
   private onDrive(shooter: Ship): boolean {
@@ -843,16 +834,16 @@ export class JobWorld implements SchoolContext {
       online: null,
       roundMode: 'deathmatch',
       get jumpers() {
-        return job.jumpers;
+        return job.actors.jumpers;
       },
       get racers() {
-        return job.racers;
+        return job.actors.racers;
       },
       get sparring() {
-        return job.sparring?.bot ?? null;
+        return job.actors.sparring?.bot ?? null;
       },
       get sparringArmed() {
-        return !!job.sparring?.armed;
+        return !!job.actors.sparring?.armed;
       },
       get ease() {
         return job.ease;
@@ -868,48 +859,10 @@ export class JobWorld implements SchoolContext {
 
   readyOverdrive() {}
 
-  spawnDrone(position: THREE.Vector3, velocity: THREE.Vector3, name = 'Target drone', mass: number = MASS.ship) {
-    this.drone ??= this.addShip('drone', name, 'alien');
-    if (!this.ships.includes(this.drone)) this.ships.push(this.drone);
-    this.drone.name = name;
-    this.drone.body.mass = mass;
-    this.drone.spawn(position, lookingAt(this.me.flight.position, position, this.me.flight.up(scratch)), this.now);
-    this.drone.flight.velocity.copy(velocity);
-    this.drone.protectedUntil = this.now;
-  }
-
-  removeDrone() {
-    if (this.drone) this.removeShip(this.drone);
-    this.drone = null;
-  }
-
   /** How often the drills cleared the wreckage (the headless world keeps none; see SchoolContext.clearWreckage). */
   wreckageCleared = 0;
   clearWreckage() {
     this.wreckageCleared++;
-  }
-
-  get bot() {
-    return this.sparring?.bot.ship ?? null;
-  }
-
-  spawnBot(position: THREE.Vector3, armed: boolean, skill: number) {
-    this.removeBot();
-    const bot = this.addBot('sparring', 'Sparring bot', 'alien', evenSkills(skill));
-    bot.armed = armed;
-    this.sparring = { bot, armed };
-    bot.ship.spawn(position, lookingAt(position, this.me.flight.position), this.now);
-    bot.ship.protectedUntil = this.now;
-  }
-
-  removeBot() {
-    if (this.sparring) this.removeShip(this.sparring.bot.ship);
-    this.sparring = null;
-  }
-
-  /** A gunner's shot for show (see Game.drillShot): whether it passed the own hull. */
-  fireAt(from: THREE.Vector3, through: THREE.Vector3): boolean {
-    return raySphere(from, scratch.subVectors(through, from).normalize(), this.me.flight.position, this.me.radius) !== null;
   }
 
   fine(coins: number) {
@@ -983,75 +936,8 @@ export class JobWorld implements SchoolContext {
     return this.torpedoList.list.some((torpedo) => torpedo.target === this.me);
   }
 
-  spawnJumpers(rock: string | null, rig: THREE.Vector3, count: number, skill: Skill | readonly Skill[], names: readonly string[] = ['Saw'], hold = SAW_DISTANCE, guard = false, hooks = false, prefix = 'jumper') {
-    this.removeJumpers();
-    const bots: Bot[] = [];
-    for (let i = 0; i < count; i++) {
-      const bot = this.addBot(`${prefix}${i}`, names[i % names.length], i % 2 ? 'alien' : 'human', skillsFrom(Array.isArray(skill) ? (skill[i] ?? skill[skill.length - 1]) : (skill as Skill)));
-      bot.ship.team = JUMPER_TEAM;
-      const angle = (i / count) * Math.PI * 2;
-      const at = new THREE.Vector3(cos(angle) * hold, hold * 0.5, sin(angle) * hold).add(rig);
-      bot.ship.spawn(at, lookingAt(at, rig), this.now);
-      bot.ship.protectedUntil = this.now;
-      bots.push(bot);
-    }
-    this.jumpers = { bots, rock, rig: rig.clone(), hold, hits: 0, guard, hooks, spares: false, blanks: false };
-  }
-
-  moveJumpers(to: THREE.Vector3) {
-    this.jumpers?.rig.copy(to);
-  }
-
-  removeJumpers() {
-    for (const bot of this.jumpers?.bots ?? []) this.removeShip(bot.ship);
-    this.jumpers = null;
-  }
-
-  get jumpersDown() {
-    return this.jumpers?.bots.filter((bot) => !bot.ship.alive).length ?? 0;
-  }
-
-  get rigWear() {
-    return this.jumpers?.hits ?? 0;
-  }
-
-  wingman(name: string, skill: Skill, at: THREE.Vector3) {
-    this.removeWingman();
-    const bot = this.addBot('wingman', name, 'human', skillsFrom(skill));
-    this.wingmanBot = bot;
-    bot.ship.team = this.me.team = ALLY_TEAM;
-    bot.ship.spawn(at, lookingAt(at, this.me.flight.position), this.now);
-    bot.ship.protectedUntil = this.now;
-  }
-
-  removeWingman() {
-    if (this.wingmanBot) this.removeShip(this.wingmanBot.ship);
-    this.wingmanBot = null;
-    this.me.team = -1;
-  }
-
   get spare(): Skills {
     return spareSkills(this.campaign.habits);
-  }
-
-  flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3) {
-    for (const gone of this.flockShips.splice(positions.length)) this.removeShip(gone);
-    for (let i = this.flockShips.length; i < positions.length; i++) {
-      // in formation, never a target
-      const ship = this.addShip(`flock${i}`, names[i % names.length], i % 2 ? 'alien' : 'human');
-      ship.spawn(positions[i], lookingAt(positions[i], scratch.copy(positions[i]).add(velocity)), this.now);
-      ship.protectedUntil = Infinity;
-      this.flockShips.push(ship);
-    }
-    this.flockShips.forEach((ship, i) => {
-      ship.flight.position.copy(positions[i]);
-      ship.flight.velocity.copy(velocity);
-    });
-  }
-
-  armLeader() {
-    const leader = this.jumpers?.bots[0]?.ship;
-    leader?.outfit(hullLooks(leader.type, BOT_GEAR));
   }
 
   announce() {}
@@ -1065,78 +951,8 @@ export class JobWorld implements SchoolContext {
     if (hull.alive) this.laserHit(hull, at, direction, null, SHOWER_WEIGHT);
   }
 
-  brawl() {
-    for (const bot of this.jumpers?.bots ?? []) bot.ship.team = -1;
-  }
-
-  blanks() {
-    if (this.jumpers) this.jumpers.blanks = true;
-  }
-
-  ambush(count: number, skill: number, names: readonly string[], hold: number) {
-    const actors = this.jumpers?.bots.map((bot) => bot.ship) ?? [];
-    const rig = this.jumpers?.rig ?? new THREE.Vector3();
-    this.jumpers = null;
-    this.spawnJumpers(null, rig, count, skill, names, hold, false, false, AMBUSH_PREFIX);
-    const raiders = this.jumpers!.bots;
-    actors.forEach((actor, i) => {
-      if (actor.alive) raiders[i % raiders.length].ship.kills++;
-      this.removeShip(actor);
-    });
-  }
-
-  get jumperKills() {
-    return this.jumpers?.bots.map((bot) => bot.ship.kills) ?? [];
-  }
-
-  get leaderHull() {
-    return this.jumpers?.bots[0]?.ship.hull ?? 0;
-  }
-
-  spareClones() {
-    if (this.jumpers) this.jumpers.spares = true;
-  }
-
-  standDown(to: THREE.Vector3) {
-    if (!this.jumpers) return;
-    this.jumpers.guard = false;
-    this.jumpers.rig.copy(to);
-    this.jumpers.hold = 0;
-  }
-
-  jumperNear(point: THREE.Vector3, reach: number) {
-    return !!this.jumpers?.bots.some((bot) => bot.ship.alive && bot.ship.flight.position.distanceTo(point) < reach);
-  }
-
   choose(choice: Choice) {
     if (!this.choices.includes(choice)) this.choices.push(choice);
-  }
-
-  get leaderDown() {
-    return !!this.jumpers && !this.jumpers.bots[0].ship.alive;
-  }
-
-  spawnRacers(rings: THREE.Vector3[], normals: THREE.Vector3[], radius: number, laps: number, count: number, skill: number, start: THREE.Vector3, names: readonly string[] = ['Nix', 'Bean', 'Spark'], skills?: readonly number[]) {
-    this.removeRacers();
-    // beside the start, to either side in turn, each facing the first ring
-    const grid = lookingAt(start, rings[0]);
-    const bots = Array.from({ length: count }, (_, i) => {
-      const bot = this.addBot(`racer${i}`, names[i % names.length], i % 2 ? 'human' : 'alien', evenSkills(skills?.[i] ?? skill));
-      const at = new THREE.Vector3((i % 2 ? 1 : -1) * (i + 1) * RIVAL_GAP, 0, 0).applyQuaternion(grid).add(start);
-      bot.ship.spawn(at, lookingAt(at, rings[0]), this.now);
-      bot.ship.protectedUntil = this.now;
-      return bot;
-    });
-    this.racers = { bots, rings, normals, radius, line: new RacingLine(rings, true), laps, passed: new Array(count).fill(0), sides: new Array(count).fill(NaN), openings: bots.map(() => ({ center: rings[0], facing: normals[0], radius })), finished: 0 };
-  }
-
-  removeRacers() {
-    for (const bot of this.racers?.bots ?? []) this.removeShip(bot.ship);
-    this.racers = null;
-  }
-
-  get racersFinished() {
-    return this.racers?.finished ?? 0;
   }
 
   /** Probes are not in any job (see Game.spawnProbe); one asked for waits where it is put. */
@@ -1183,7 +999,7 @@ export class JobWorld implements SchoolContext {
 
   /** The ships a drill holds in formation (the Parade's clones, a smuggling run's patrols), as the Host sees them. */
   get formation(): readonly Ship[] {
-    return this.flockShips;
+    return this.actors.flockShips;
   }
 
   /** Whether the own hook is out (flying or holding): the HUD draws its cable. */
@@ -1200,13 +1016,14 @@ export class JobWorld implements SchoolContext {
 
   /** The ships of the drill around the own one that are against it: the raiders and an armed sparring bot, alive. */
   get hostiles(): Ship[] {
-    const raid = this.jumpers?.blanks ? [] : (this.jumpers?.bots ?? []);
-    return [...raid, ...(this.sparring?.armed ? [this.sparring.bot] : [])].map((bot) => bot.ship).filter((ship) => ship.alive && !ship.allyOf(this.me));
+    const { jumpers, sparring } = this.actors;
+    const raid = jumpers?.blanks ? [] : (jumpers?.bots ?? []);
+    return [...raid, ...(sparring?.armed ? [sparring.bot] : [])].map((bot) => bot.ship).filter((ship) => ship.alive && !ship.allyOf(this.me));
   }
 
   /** The rivals of a mission's race, alive: they race and shoot whoever is ahead of them, as the Host may them. */
   get rivals(): Ship[] {
-    return (this.racers?.bots ?? []).map((bot) => bot.ship).filter((ship) => ship.alive);
+    return (this.actors.racers?.bots ?? []).map((bot) => bot.ship).filter((ship) => ship.alive);
   }
 
   /** The rings or pipes of the running attempt, as the Host sees them set out in space (the race's marks, a time trial's coils), with where it counts from. */

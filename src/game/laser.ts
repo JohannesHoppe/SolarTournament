@@ -91,7 +91,7 @@ export function traceBeam(world: BeamWorld, shooter: Ship, origin: THREE.Vector3
 }
 
 /**
- * A mission's raiders as the laser sees them (see Game.jumpers): their bots; whether they spare
+ * A mission's raiders as the laser sees them (see campaign/drillhost, DrillActors.jumpers): their bots; whether they spare
  * clones (The Quiet Man), harpoon a convoy and spare drives (the Loose), or fire blanks for the cameras.
  */
 export interface Raid {

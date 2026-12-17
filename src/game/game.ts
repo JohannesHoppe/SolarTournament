@@ -9,7 +9,7 @@ import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quali
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField, raySphere } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { Bot, BOT_NAMES, evenSkills, pressOn, skillsFrom, skillsOf, Turns, type Ring, type Skill, type Skills } from '../ship/bots';
+import { Bot, BOT_NAMES, skillsOf, Turns, type Ring, type Skills } from '../ship/bots';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
 import { GradedOutputPass } from '../view/grade';
@@ -87,7 +87,7 @@ import { KillCam, REPLAY_SECONDS } from '../view/killcam';
 import { clipType, recordClip } from '../view/clip';
 import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
-import { BOT_GEAR, buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, hullLooks, keepable, LEVELS, nextPrice, payOut, perksOf, sovereignEarned, UPGRADES, WALLET } from './hangar';
+import { buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, keepable, LEVELS, nextPrice, payOut, perksOf, sovereignEarned, UPGRADES, WALLET } from './hangar';
 import { LOCK_DISTANCE, TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
 import { Probes, NOVA_RADIUS, SEALED_NAME, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, RayHit, ShovedState } from '../world/asteroids';
@@ -100,7 +100,6 @@ import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, path
 import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
-import { MASS } from '../world/bodies';
 import { headAt, headEnd } from './comet';
 import { CometView } from './cometview';
 import { CometPlay, type CometWorld } from './cometplay';
@@ -120,7 +119,8 @@ import { CLOSE_CALL_REACH, LAPS_KEY, ordinal, RacePlay, type RaceWorld } from '.
 import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
 import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
-import { lookingAt, Spawner, type SpawnWorld } from './spawn';
+import { Spawner, type SpawnWorld } from './spawn';
+import { ALLY_TEAM, DrillActors, JUMPER_TEAM, lendActors, type ActorContext, type DrillWorld } from '../campaign/drillhost';
 import { MAX_STEP, RoundClock, wallClock, type RoundClockWorld } from './roundclock';
 import { Helm, type HelmCues, type HelmWorld } from './helm';
 import { markedName, markLead, swatch } from '../view/marks';
@@ -392,12 +392,10 @@ const scratch = new THREE.Vector3();
 const worldPull = new THREE.Vector3();
 const worldNormal = new THREE.Vector3();
 const forward = new THREE.Vector3();
-const upward = new THREE.Vector3();
 /** Up from a planet's center, through the camera or a ship (see airWeather). */
 const up = new THREE.Vector3();
 /** A planet's up at the watched ship, for the attitude in its air. */
 const skyUp = new THREE.Vector3();
-const facing = new THREE.Matrix4();
 const muzzle = new THREE.Vector3();
 const cameraGoal = new THREE.Vector3();
 const introTarget = new THREE.Vector3();
@@ -424,24 +422,10 @@ const aimPoint = new THREE.Vector3();
 /** A ray's hit into the field, reused: one per place that casts every step, each read before that place casts again. */
 const rayHit = (): RayHit => ({ asteroid: null, distance: 0, center: new THREE.Vector3() });
 const aimHit = rayHit();
-/** Where a claim-jumper starts (see spawnJumpers). */
-const jumperAt = new THREE.Vector3();
-/** A claim-jumper (see Game.jumpers) holds SAW_DISTANCE off its rig (units, 400 m); what it sees and heeds there, see game/botbrief. */
-const SAW_DISTANCE = 8000;
-/** The claim-jumpers' side (see Ship.team): the three brothers fight together, the Host stays on none. */
-const JUMPER_TEAM = 1;
-/** The ids of the raiders that turn up in an ambush, apart from the actors' they shoot down (`jumper0` …), so no streak or wreck of one is taken for the other's. */
-const AMBUSH_PREFIX = 'raider';
 /** What a raider holding its fire changes of its controls (see sparesClones). */
 const NO_FIRE = { fire: false } as const;
-/** The side the Host and a mission's wingman fly on (see SchoolContext.wingman), apart from the raiders'. */
-const ALLY_TEAM = 2;
 /** How long the screen stays black when the last clone dies, with no printer for the next (see Drill.lastClone; s). */
 const NO_CLONE_SECONDS = 4;
-/** A mission's race rivals (see Game.racers): their names, the Rockborn kids', and how far apart they start beside the Host (units, 60 m). */
-const RIVAL_NAMES = ['Nix', 'Bean', 'Spark'];
-const RIVAL_GAP = 1200;
-const rivalAt = new THREE.Vector3();
 /** A laser beam's ends, reused shot after shot. */
 const beamEnd = new THREE.Vector3();
 const beamStart = new THREE.Vector3();
@@ -488,9 +472,6 @@ const emberDrift = new THREE.Vector3();
 const EMBER_REACH = 20000;
 
 const crossingPoint = new THREE.Vector3();
-
-/** Where a flock's ship looks as it is set out (see SchoolContext.flock). */
-const flockAhead = new THREE.Vector3();
 
 /** How many clones a ship has left in Last Clone Standing, in words. */
 
@@ -889,8 +870,6 @@ export class Game implements OnlineGame {
   private mood = { key: '', since: 0 };
   /** The flight school's line to its marker (see lineTo). */
   private schoolLine: { line: RacingLine; next: number; to: THREE.Vector3 } | null = null;
-  /** Target drone of the flight school. */
-  private drone: Ship | null = null;
   private novaFlashTimer = 0;
   /** Things to say and show a little after a round started (see cue). */
   private readonly cues: { at: number; run: () => void }[] = [];
@@ -962,27 +941,32 @@ export class Game implements OnlineGame {
   private recording: InputFrame | null = null;
   /** The rings of the round (see Bot.rings). */
   private rings: Ring[] = [];
-  /** The flight school's sparring bot, and whether it may fire. */
-  private sparring: { bot: Bot; armed: boolean } | null = null;
-  /** A drill's flock (see SchoolContext.flock): ships held where the drill puts them, flying no will of their own (the Parade's other new Hosts' clones). */
-  private flockShips: Ship[] = [];
-  /** A mission's wingman (see SchoolContext.wingman): a bot on the Host's side, ALLY_TEAM, no clone after its death. */
-  private wingman: Bot | null = null;
-  /**
-   * A mission's raiders at a target (see campaign/missions): the Saw Brothers sawing at a rig
-   * (`rock` the rock it stands on), or scrappers at an ore barge (no rock: the hull the drill set
-   * out), or guards of a hull (the Tallymen at their tug), who fight every ship they see, or the
-   * Loose at a convoy of ice tugs (`hooks`), whose shots at it are harpoons; their bots, the
-   * target's middle (moved with it), how far off it they hold, their hits on it so far; with
-   * `spares`, they never finish a clone (see game/laser, SPARED_HULL).
-   */
-  private jumpers: Raiders | null = null;
-  /**
-   * A mission's race (see campaign/missions, The Peak Run): its rival bots, the rings and their
-   * facings and the radius of their openings, the racing line round them, the laps; each rival's rings passed and the side of its
-   * next ring's plane it was on; the rivals that finished.
-   */
-  private racers: Rivals | null = null;
+  /** The people a drill sets out: the target drone, the sparring bot, a mission's raiders, race rivals, wingman and flock (see campaign/drillhost). */
+  private readonly actors = new DrillActors(this.roundWorld(), {
+    gunnerShot: (from, to, hit) => {
+      this.effects.beam(from, to, DRILL_GUNNER_COLOR);
+      if (!hit) return;
+      this.effects.sparks(hit, DRILL_GUNNER_COLOR, 40);
+      this.glitch.trigger(DRILL_HIT_GLITCH, DRILL_HIT_SECONDS);
+      this.sound.beep(220, 0.1, 0.2);
+    },
+  });
+  /** The flight school's target drone (see DrillActors). */
+  get drone(): Ship | null {
+    return this.actors.drone;
+  }
+  /** A drill's flock (see DrillActors.flockShips). */
+  get flockShips(): readonly Ship[] {
+    return this.actors.flockShips;
+  }
+  /** A mission's raiders at a target (see DrillActors.jumpers). */
+  get jumpers(): Raiders | null {
+    return this.actors.jumpers;
+  }
+  /** A mission's race rivals (see DrillActors.racers). */
+  get racers(): Rivals | null {
+    return this.actors.racers;
+  }
   /** The pilot has been told to return to the field during this excursion. */
   private toldToReturn = false;
   /** Song of the running solo round. */
@@ -3019,13 +3003,8 @@ export class Game implements OnlineGame {
     this.moments.reset();
     this.streaks.reset();
     this.me = null;
-    this.drone = null;
-    this.flockShips = [];
+    this.actors.clear();
     this.watchedShip = null;
-    this.sparring = null;
-    this.wingman = null;
-    this.jumpers = null;
-    this.racers = null;
     // the clone climbs back in: no scene outlives its round, nor the Gullet's plate
     this.setStage(null);
     if (this.gulletOpen) this.showGullet(false);
@@ -4018,7 +3997,7 @@ export class Game implements OnlineGame {
     this.hullPatter(me, dt);
     this.watchHabits(me, dt);
     // a mission's raiders: two press the fight, the rest held back (see bots, pressOn)
-    if (this.jumpers) pressOn(this.jumpers.bots, me);
+    this.actors.press(me);
     // the bots whose turn it is to look and decide this step (see bots, Turns)
     this.turns.deal(this.bots, dt);
     // removing a ship replaces the list, so the loop safely runs over the list it started with
@@ -4033,7 +4012,7 @@ export class Game implements OnlineGame {
       }
       if (!ship.alive) {
         // a mission's claim-jumper (or race rival) shot down stays down
-        if (now < ship.respawnAt || ship === this.drone || ship === this.sparring?.bot.ship || ship === this.wingman?.ship || this.jumpers?.bots.some((b) => b.ship === ship) || this.racers?.bots.some((b) => b.ship === ship) || this.lastStanding.out(ship)) continue;
+        if (now < ship.respawnAt || this.actors.staysDown(ship) || this.lastStanding.out(ship)) continue;
         // the last clone, no printer: black first, then the attempt again (see Drill.lastClone)
         if (ship === me && this.school?.lastClone && !this.noClone) {
           this.noClone = true;
@@ -4056,9 +4035,8 @@ export class Game implements OnlineGame {
       // what a bot is told on its turn, what it thinks every step, and what it does besides flying (see game/botbrief)
       const thought = bot ? this.botBrief.think(bot, this.turns.has(bot), now) : null;
       if (bot) this.botBrief.act(bot, clamped, dt, now);
-      // the target drone keeps its drive turned to the pilot, wherever the pilot flies: the
-      // drills train hitting the drive, not getting around the armor
-      if (ship === this.drone && me.alive) ship.flight.orientation.setFromRotationMatrix(facing.lookAt(me.flight.position, ship.flight.position, me.flight.up(upward)));
+      // the target drone keeps its drive turned to the pilot (see DrillActors.turnDrone)
+      this.actors.turnDrone(ship, me);
       // in the clamps of a round's opening the ship is held: no push, no pull, no shot
       if (clamped) ship.flight.velocity.set(0, 0, 0);
       const steered = clamped ? IDLE : ship === me ? myControls : (thought ?? IDLE);
@@ -4311,69 +4289,9 @@ export class Game implements OnlineGame {
     return this.fleet?.beacons.find((beacon) => beacon.id === id) ?? null;
   }
 
-
-  /**
-   * Raiders at a target (see jumpers): `count` bots of `skill` named from `names` around it,
-   * `hold` off it, each firing at it while no ship comes near (see BotBrief.sawPoint); `rock` the rock a
-   * rig stands on, or null for a hull of the drill's; `guard`: guarding it instead.
-   */
-  private spawnJumpers(rock: string | null, rig: THREE.Vector3, count: number, skill: Skill | readonly Skill[], names: readonly string[] = ['Saw'], hold = SAW_DISTANCE, guard = false, hooks = false, prefix = 'jumper') {
-    this.removeJumpers();
-    const bots: Bot[] = [];
-    for (let i = 0; i < count; i++) {
-      const ship = this.addShip(`${prefix}${this.jumperSerial++}`, names[i % names.length], i % 2 ? 'alien' : 'human', false);
-      // brothers: one side, never at each other
-      ship.team = JUMPER_TEAM;
-      const bot = new Bot(ship, skillsFrom(Array.isArray(skill) ? (skill[i] ?? skill[skill.length - 1]) : (skill as Skill)));
-      this.bots.push(bot);
-      bots.push(bot);
-      const angle = (i / count) * Math.PI * 2;
-      const at = jumperAt.set(cos(angle) * hold, hold * 0.5, sin(angle) * hold).add(rig);
-      ship.spawn(at, lookingAt(at, rig, upward.set(0, 1, 0)), this.time);
-      ship.protectedUntil = this.time;
-    }
-    this.jumpers = { bots, rock, rig: rig.clone(), hold, hits: 0, guard, hooks, spares: false, blanks: false };
-  }
-
-  /** A mission's rivals at the start of their race (see racers): `count` bots of `skill` (or each of its own `skills`) named from `names`, beside `start`, facing the first of the openings (`radius` theirs). */
-  private spawnRacers(rings: THREE.Vector3[], normals: THREE.Vector3[], radius: number, laps: number, count: number, skill: number, start: THREE.Vector3, names: readonly string[] = RIVAL_NAMES, skills?: readonly number[]) {
-    this.removeRacers();
-    const bots: Bot[] = [];
-    for (let i = 0; i < count; i++) {
-      const ship = this.addShip(`racer${i}`, names[i % names.length], i % 2 ? 'human' : 'alien', false);
-      const bot = new Bot(ship, evenSkills(skills?.[i] ?? skill));
-      this.bots.push(bot);
-      bots.push(bot);
-      const at = rivalAt.set((i + 1) * RIVAL_GAP * (i % 2 ? 1 : -1), 0, 0).applyQuaternion(lookingAt(start, rings[0], upward.set(0, 1, 0))).add(start);
-      ship.spawn(at, lookingAt(at, rings[0], upward.set(0, 1, 0)), this.time);
-      ship.protectedUntil = this.time;
-    }
-    this.racers = { bots, rings, normals, radius, line: new RacingLine(rings, true), laps, passed: bots.map(() => 0), sides: bots.map(() => NaN), openings: bots.map(() => ({ center: rings[0], facing: normals[0], radius })), finished: 0 };
-  }
-
-  private removeRacers() {
-    for (const bot of this.racers?.bots ?? []) this.removeShip(bot.ship);
-    this.racers = null;
-  }
-
   /** The white of a cut link over the picture, with its words (see SchoolContext.linkLost), or gone. */
   private showLinkLost(on: boolean) {
     $('link-lost').hidden = !on;
-  }
-
-  /** The wingman gone, and the Host on no side again. */
-  private removeWingman() {
-    if (this.wingman) this.removeShip(this.wingman.ship);
-    this.wingman = null;
-    if (this.me) this.me.team = -1;
-  }
-
-  /** How many claim-jumpers, raiders and guards were sent so far: each gets an id of its own (`jumper0`, `jumper1` …), a wave in turns never taking a fallen one's, so no streak or wreck of one is taken for the next's. */
-  private jumperSerial = 0;
-
-  private removeJumpers() {
-    for (const bot of this.jumpers?.bots ?? []) this.removeShip(bot.ship);
-    this.jumpers = null;
   }
 
   /** The radar's marks: the field's center, in a race the next gate of the ship it shows, and what each mode adds. */
@@ -4876,7 +4794,7 @@ export class Game implements OnlineGame {
   /** What the flight school sees of the game; created once, the values of each step are filled in by teach(). */
   private createSchoolContext(): SchoolContext {
     const game = this;
-    return {
+    return lendActors<Omit<SchoolContext, keyof ActorContext>>({
       get me() {
         return game.me!;
       },
@@ -4905,23 +4823,7 @@ export class Game implements OnlineGame {
       field: this.field,
       now: 0,
       dt: 0,
-      get drone() {
-        return game.drone;
-      },
-      spawnDrone: (position, velocity, name, mass) => this.spawnDrone(position, velocity, name, mass),
-      removeDrone: () => {
-        if (this.drone) this.removeShip(this.drone);
-        this.drone = null;
-      },
       clearWreckage: () => this.wrecks.clear(),
-      get bot() {
-        return game.sparring?.bot.ship ?? null;
-      },
-      spawnBot: (position, armed, skill) => this.spawnSparring(position, armed, skill),
-      removeBot: () => {
-        if (this.sparring) this.removeShip(this.sparring.bot.ship);
-        this.sparring = null;
-      },
       get speaking() {
         return game.speaker.speaking;
       },
@@ -4934,7 +4836,6 @@ export class Game implements OnlineGame {
         this.sound.beep(330, 0.3, 0.2, 0.14);
         this.sound.crackle(1);
       },
-      fireAt: (from, through) => this.drillShot(from, through),
       fine: (coins) => (this.missionFine = coins),
       alarm: (report) => this.alarms.raise(report),
       // a new print on the campaign's debt (see campaign/campaign), as far as the debt may grow
@@ -4991,59 +4892,8 @@ export class Game implements OnlineGame {
       get rigBeams() {
         return game.rigBeams;
       },
-      spawnJumpers: (rock, rig, count, skill, names, hold, guard, hooks) => this.spawnJumpers(rock, rig, count, skill, names, hold, guard, hooks),
-      moveJumpers: (to) => game.jumpers?.rig.copy(to),
-      removeJumpers: () => this.removeJumpers(),
-      spawnRacers: (rings, normals, radius, laps, count, skill, start, names, skills) => this.spawnRacers(rings, normals, radius, laps, count, skill, start, names, skills),
-      removeRacers: () => this.removeRacers(),
-      get racersFinished() {
-        return game.racers?.finished ?? 0;
-      },
-      get jumpersDown() {
-        return game.jumpers?.bots.filter((b) => !b.ship.alive).length ?? 0;
-      },
-      get rigWear() {
-        return game.jumpers?.hits ?? 0;
-      },
-      brawl: () => {
-        for (const bot of game.jumpers?.bots ?? []) bot.ship.team = -1;
-      },
-      blanks: () => {
-        if (game.jumpers) game.jumpers.blanks = true;
-      },
-      wingman: (name, skill, at) => {
-        this.removeWingman();
-        const me = game.me!;
-        const ship = this.addShip('wingman', name, 'human', false);
-        const bot = new Bot(ship, skillsFrom(skill));
-        this.bots.push(bot);
-        this.wingman = bot;
-        ship.team = me.team = ALLY_TEAM;
-        ship.spawn(at, lookingAt(at, me.flight.position, me.flight.up(upward)), this.time);
-        ship.protectedUntil = this.time;
-      },
-      removeWingman: () => this.removeWingman(),
       get spare() {
         return spareSkills(game.campaign.habits);
-      },
-      flock: (positions, names, velocity) => {
-        while (this.flockShips.length > positions.length) this.removeShip(this.flockShips.pop()!);
-        positions.forEach((at, i) => {
-          let ship = this.flockShips[i];
-          if (!ship) {
-            ship = this.addShip(`flock${i}`, names[i % names.length], i % 2 ? 'alien' : 'human', false);
-            ship.spawn(at, lookingAt(at, flockAhead.copy(at).add(velocity), upward.set(0, 1, 0)), this.time);
-            // in formation, never a target
-            ship.protectedUntil = Infinity;
-            this.flockShips.push(ship);
-          }
-          ship.flight.position.copy(at);
-          ship.flight.velocity.copy(velocity);
-        });
-      },
-      armLeader: () => {
-        const leader = game.jumpers?.bots[0]?.ship;
-        leader?.outfit(hullLooks(leader.type, BOT_GEAR));
       },
       announce: (line) => this.radio.announce(line, null),
       goldTime: () => {
@@ -5053,41 +4903,10 @@ export class Game implements OnlineGame {
         const hull = ship ?? game.me;
         if (hull?.alive) this.applyLaserHit(hull, at, direction, null, undefined, 'shower', PELT_WEIGHT);
       },
-      ambush: (count, skill, names, hold) => {
-        const actors = game.jumpers?.bots.map((bot) => bot.ship) ?? [];
-        const rig = game.jumpers?.rig ?? new THREE.Vector3();
-        // the actors stay out of the new raiders' removal: they go down to them instead
-        game.jumpers = null;
-        this.spawnJumpers(null, rig, count, skill, names, hold, false, false, AMBUSH_PREFIX);
-        const raiders = game.jumpers!.bots;
-        actors.forEach((actor, i) => {
-          if (actor.alive) this.shipDestroyed(actor, raiders[i % raiders.length].ship, null, 'laser');
-          this.removeShip(actor);
-        });
-      },
-      get jumperKills() {
-        return game.jumpers?.bots.map((bot) => bot.ship.kills) ?? [];
-      },
-      get leaderHull() {
-        return game.jumpers?.bots[0]?.ship.hull ?? 0;
-      },
-      spareClones: () => {
-        if (game.jumpers) game.jumpers.spares = true;
-      },
-      standDown: (to) => {
-        if (!game.jumpers) return;
-        game.jumpers.guard = false;
-        game.jumpers.rig.copy(to);
-        game.jumpers.hold = 0;
-      },
-      jumperNear: (point, reach) => !!game.jumpers?.bots.some((bot) => bot.ship.alive && bot.ship.flight.position.distanceTo(point) < reach),
       choose: (choice) =>
         this.keepCampaign((campaign) => {
           if (!campaign.choices.includes(choice)) campaign.choices.push(choice);
         }),
-      get leaderDown() {
-        return !!game.jumpers && !game.jumpers.bots[0].ship.alive;
-      },
       get brokenAt() {
         return game.brokenAt;
       },
@@ -5121,49 +4940,7 @@ export class Game implements OnlineGame {
       countdown: (text, start) => this.count(text, false, start),
       perfectStart: () => this.perfectStart(this.me!),
       stall: () => this.stall(this.me!),
-    };
-  }
-
-  /**
-   * A flight school gunner's shot: a red beam from a point through another and on. It costs
-   * no hull; a beam that passes the own ship closer than its radius sparks on it and shakes
-   * the link, so the pilot sees a jink that came too late.
-   */
-  private drillShot(from: THREE.Vector3, through: THREE.Vector3): boolean {
-    const me = this.me!;
-    const direction = forward.subVectors(through, from).normalize();
-    const end = aimPoint.copy(from).addScaledVector(direction, from.distanceTo(through) * 2);
-    this.effects.beam(from, end, DRILL_GUNNER_COLOR);
-    const distance = raySphere(from, direction, me.flight.position, me.radius);
-    if (distance === null) return false;
-    this.effects.sparks(scratch.copy(from).addScaledVector(direction, distance), DRILL_GUNNER_COLOR, 40);
-    this.glitch.trigger(DRILL_HIT_GLITCH, DRILL_HIT_SECONDS);
-    this.sound.beep(220, 0.1, 0.2);
-    return true;
-  }
-
-  /** A defenseless target for the flight school, its drive towards the pilot: the one place a laser hurts. */
-  private spawnDrone(position: THREE.Vector3, velocity: THREE.Vector3, name = t('Target drone'), mass: number = MASS.ship) {
-    const me = this.me!;
-    this.drone ??= this.addShip('drone', name, me.type === 'human' ? 'alien' : 'human', false);
-    this.drone.name = name;
-    this.drone.body.mass = mass;
-    this.drone.spawn(position, lookingAt(me.flight.position, position, me.flight.up(upward)), this.time);
-    this.drone.flight.velocity.copy(velocity);
-    this.drone.protectedUntil = this.time;
-  }
-
-  /** The flight school's sparring bot, facing the pilot; an unarmed one only flies. */
-  private spawnSparring(position: THREE.Vector3, armed: boolean, skill: number) {
-    const me = this.me!;
-    if (this.sparring) this.removeShip(this.sparring.bot.ship);
-    const ship = this.addShip('sparring', t('Sparring bot'), me.type === 'human' ? 'alien' : 'human', false);
-    const bot = new Bot(ship, evenSkills(skill));
-    bot.armed = armed;
-    this.bots.push(bot);
-    this.sparring = { bot, armed };
-    ship.spawn(position, lookingAt(position, me.flight.position, me.flight.up(upward)), this.time);
-    ship.protectedUntil = this.time;
+    }, this.actors);
   }
 
   /** V, the right mouse button: the own hook fires or lets go (see game/hooks); not in the clamps of a round's opening. */
@@ -6012,7 +5789,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld {
     const game = this;
     return {
       get autopilot() {
@@ -6026,7 +5803,7 @@ export class Game implements OnlineGame {
       },
       aid: (module) => this.aid(module),
       get sparringArmed() {
-        return !!game.sparring?.armed;
+        return !!game.actors.sparring?.armed;
       },
       get ease() {
         return game.ease;
@@ -6079,8 +5856,11 @@ export class Game implements OnlineGame {
         return game.school !== null && game.schoolContext?.towDrone === true;
       },
       get sparring() {
-        return game.sparring?.bot ?? null;
+        return game.actors.sparring?.bot ?? null;
       },
+      addShip: (id, name, type) => this.addShip(id, name, type, false),
+      enlist: (bot) => void this.bots.push(bot),
+      removeShip: (ship) => this.removeShip(ship),
       get lendsHook() {
         return !!game.school && !game.mission;
       },
