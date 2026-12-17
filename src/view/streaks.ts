@@ -13,7 +13,7 @@ import { hypot } from '../detmath';
  * fewer, shorter dashes pointing along the flow, redrawn only as the flow turns.
  *
  * One canvas over the picture, cleared only where the last frame drew; the dashes' count follows
- * the picture's quality (see Game.presentRound).
+ * the picture's quality (see RoundHud.present).
  */
 
 /** The dashes on screen at once, on the full picture, away from anything. */

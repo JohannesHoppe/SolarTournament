@@ -384,7 +384,7 @@ export class Hud {
     setClass(this.crosshair, 'on-friend', hit === 'friend' || hit === 'friend-torpedo');
   }
 
-  /** The crosshair and the hit marker sit where the nose points (see Game.aimCrosshair). */
+  /** The crosshair and the hit marker sit where the nose points (see RoundMarks.crosshair). */
   setCrosshair(camera: THREE.Camera, point: THREE.Vector3) {
     pin(this.hitmarker, camera, point);
     const at = pin(this.crosshair, camera, point);

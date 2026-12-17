@@ -204,7 +204,7 @@ function jetPoints() {
 
 /**
  * The maneuvering thrusters' hot jets: laid anew every frame at the mouths of the nozzles
- * that fire (see Game.showJets), a short plume of points widening away from the mouth, so they
+ * that fire (see RoundMarks.jets), a short plume of points widening away from the mouth, so they
  * sit on the hull however fast it flies and never flicker. One draw call for all ships, with the
  * particles' shaders.
  */

@@ -7,7 +7,7 @@ import { Bloom } from '../view/bloom';
 import { Graphics } from '../view/graphics';
 import { TIER_NAMES, TIER_RUNGS, TIERS, type BenchFeature, type Look, type Quality } from '../view/quality';
 import type { Assets, ShipType } from '../assets';
-import { AsteroidField, raySphere } from '../world/asteroids';
+import { AsteroidField } from '../world/asteroids';
 import { Sound } from '../sound/audio';
 import { Bot, BOT_NAMES, skillsOf, Turns, type Ring } from '../ship/bots';
 import { Effects } from '../view/effects';
@@ -17,12 +17,10 @@ import { Datamosh } from '../view/datamosh';
 import { GuideLine } from '../view/guide';
 import { ReferencePlane } from '../view/plane';
 import { OrbitPath } from '../view/orbitpath';
-import { referencesOf } from '../world/reference';
-import { lapClock, LapTimer, parseLaps } from './laps';
+import { LapTimer, parseLaps } from './laps';
 import type { Tether } from './hook';
 import { HookPlay, type HookWorld } from './hooks';
-import { Hud, METERS_PER_UNIT, meters, type TorpedoMark } from '../view/hud';
-import { STREAKS } from '../view/streaks';
+import { Hud, METERS_PER_UNIT, meters } from '../view/hud';
 import { bindVolume, Radio, type MusicCue } from '../music/radio';
 import { DJ_IDLE, DJ_TITLE_MAX, djSong, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
@@ -41,10 +39,6 @@ import { fillSheet, SHEET_TABS } from '../input/sheet';
 import { Decoys } from './decoys';
 import { GLIDE_SPARKS, SCRAPE_COLOR, ShipContacts, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
-/** The HOVER readout stays orange this long after the own hull last touched the ground (s, see showWorld). */
-const GLIDE_SHOWN = 0.2;
-/** Rivals' torpedoes are marked on screen within this range (units, 3 km: as far as a torpedo locks), in sight. */
-const TORPEDO_MARK_RANGE = LOCK_DISTANCE;
 import { AGAIN_SHARE, BLACK_GLITCH, BLACK_PRINT_PRICE, BLACK_TREMOR, buySalvage, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, PRINT_PRICE, placeBet, buyRumor, sideJobAt, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, rankOf, ratingsOf, sideTrips, spareSkills, bars } from '../campaign/campaign';
 import { SCAR_KINDS, scarTier } from '../campaign/scars';
 import { salvageById, type Salvage } from '../campaign/salvage';
@@ -54,11 +48,11 @@ import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaig
 import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { Hunt } from '../campaign/hunt';
 import { showShelf } from '../world/shelf';
-import { detectable, G, LASER_RANGE, MAX_HEAT, Ship, type ShipState } from '../ship/ship';
+import { LASER_RANGE, Ship, type ShipState } from '../ship/ship';
 import { Director, type DirectorWorld } from './director';
 import { Broadcast, type BroadcastWorld } from './broadcast';
 import { StrainHand } from '../ship/strainhand';
-import { gripAt, HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
+import { HOVER_HEIGHT, HOVER_REACH, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import { botTint, loadTint, saveTint, shownTint, TINTS, TROPHY_MARKS } from '../ship/tints';
 import { isLeadHost, Online, pingPeerOf, type OnlineGame } from '../net/online';
@@ -68,41 +62,40 @@ import { MAX_FROM, snoozeUntil } from '../net/pushtext';
 import { newRoom, roomFragment, roomFromFragment, roomLink, type Room } from '../net/room';
 import { cleanName } from '../net/validate';
 import { Space, SUN_DIRECTION } from '../world/space';
-import { airAround, altitudeIn, density, finHold, FINS, RADAR_DEPTH, upIn } from '../world/air';
+import { altitudeIn, density } from '../world/air';
 import { Haze, installHaze, skyLight } from '../view/haze';
 import { Reentry } from '../view/reentry';
-import { Arena, ARENA_GRACE, ARENA_LIMIT, type Bounds } from '../world/arena';
+import { Arena, ARENA_GRACE, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
-import { COURSE_NAMES, coursesFrom, FlightSchool, RING_RADIUS, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
+import { COURSE_NAMES, coursesFrom, FlightSchool, SCHOOL_COURSES, schoolStepsFrom, schoolStepsText, type SchoolContext, type SchoolCourse } from './school';
 import { defaultRivals, soloFrom } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
-import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
+import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, RACE_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
 import { JET_WELDS } from '../world/derelict';
 import { animateHull, setHullFrost } from '../world/worldship';
 import { Mining } from '../world/mining';
 import { Lensing } from '../view/lensing';
-import { Radar, type RadarMark } from '../view/radar';
+import { Radar } from '../view/radar';
 import { KillCam, REPLAY_SECONDS } from '../view/killcam';
 import { clipType, recordClip } from '../view/clip';
 import { Showcase, TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { buy, buyGear, emptyHangar, type TournamentShip, GEAR, hangarFrom, keepable, LEVELS, nextPrice, payOut, perksOf, sovereignEarned, UPGRADES, WALLET } from './hangar';
-import { LOCK_DISTANCE, TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
-import { Probes, NOVA_RADIUS, SEALED_NAME, type ItemKind, type ProbeState } from './items';
-import type { Asteroid, FieldState, RayHit, ShovedState } from '../world/asteroids';
+import { TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
+import { Probes, NOVA_RADIUS, type ItemKind, type ProbeState } from './items';
+import type { Asteroid, FieldState, ShovedState } from '../world/asteroids';
 import { RacingLine } from './racingline';
 import { feltBlow } from '../ship/impact';
 import { Charges } from './charges';
 import { blastClock } from './blasts';
 import { setGlint } from '../ship/models';
-import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, pathCrossing, ROUND_MODES, type RoomMode, type RoundMode } from './race';
+import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, lapOf, LAPS, ROUND_MODES, type RoomMode, type RoundMode } from './race';
 import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
-import { headAt, headEnd } from './comet';
 import { CometView } from './cometview';
 import { CometPlay, type CometWorld } from './cometplay';
 import { Environment, outside as outsideOn, underDeck, type EnvironmentWorld } from './environment';
@@ -113,11 +106,11 @@ import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
 import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
-import { aimGate, BotBrief, missedGate, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
+import { BotBrief, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
 import { CROWD_COUNT, CROWD_INTRO, FALSE_START_STALL, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
-import { LAPS_KEY, ordinal, RacePlay, type RaceWorld } from './raceplay';
+import { LAPS_KEY, RacePlay, type RaceWorld } from './raceplay';
 import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
 import { fanfare, FlagPlay, flagScore, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
@@ -138,14 +131,14 @@ import { devlog } from '../devlog';
 import { recorder, shipState, type InputFrame } from '../recorder';
 import { CAMERA_FOV } from '../view/chase';
 import { CameraRig, type CameraWorld } from '../view/camera';
+import { RoundMarks, type MarkWorld } from './marks';
+import { RoundHud, type RoundHudWorld } from '../view/roundhud';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, msg, t } from '../i18n/i18n';
 import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
 import { pageHref } from '../i18n/links';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 import { RESULTS_SECONDS, Tournament, type TournamentWorld } from './tournament';
 import { Roster, type RosterWorld } from './roster';
-/** The motion streaks follow the share of particles drawn, but keep at least this share of STREAKS: they say where the ship moves. */
-const STREAKS_LEAST = 0.75;
 /** The standings held open with Tab are written anew this often (s, real time). */
 const STANDINGS_REFRESH = 0.25;
 /** The standings' ping turns orange from this delay, and red from twice that (ms): only once it starts to matter. */
@@ -162,8 +155,6 @@ const MODE_NAMES: Record<RoomMode, string> = {
 };
 /** The flight school's line to a marker shows from this far off it (units, 100 m). */
 const SCHOOL_LINE_MIN = 2000;
-/** The HUD marks where the own flight crosses the next ring's plane when it gets there within this time (s). */
-const CROSSING_HORIZON = 12;
 /** The flight school's line is laid anew from the pilot whenever its marker moved this far (units, 10 m), so it keeps pointing at a ship or torpedo on the move. */
 const SCHOOL_LINE_MOVE = 200;
 /**
@@ -176,7 +167,6 @@ const SCHOOL_LINE_MOVE = 200;
 const NOVA_EXPANSION = 0.8;
 /** The white flash of a nova seen close lasts this long (ms), as the animation nova-flash in style.css. */
 const NOVA_FLASH_MS = 1600;
-const returnAt = new THREE.Vector3();
 
 /** An arena on the solo menu and the game master's plate: its name and what it is like; a race world stands first and carries its mark (see RACE_WORLDS). */
 function arenaButton(arena: ArenaProfile): HTMLButtonElement {
@@ -220,8 +210,6 @@ const THUNDER_REACH = 20000;
 const WIND_FULL = 0.8;
 /** Nicole warns of friendly fire (a trigger pulled with the nose on a ship of the own side, or a hit on one) at most this often (s). */
 const FRIEND_WARNING = 15;
-/** The on-target tick sounds at most this often (s), so a nose on the edge of a hull does not chatter. */
-const ON_TARGET_TICK = 0.25;
 /** The ease fades away over this many seconds of game time. */
 const EASE_FADE = 90;
 /** Explosions closer than this pelt the own hull with audible debris. */
@@ -237,8 +225,6 @@ const ENGINE_LIGHTS = TOURNAMENT_SIZE + 1;
  */
 const ANNOUNCER_OPEN_DELAY = 7;
 const ARENA_TITLE_DELAY = 4.5;
-/** Without a rock or ship in the way, the crosshair shows the nose at this distance (units, 2 km). */
-const AIM_DEPTH = 40000;
 /**
  * The camera sees this far (units, 35 km): the horizon of Jupiter's cloud deck, 40 km in
  * radius, lies up to 17 km off for a ship at the arena's edge (see arenas.ts), and its auroras
@@ -330,14 +316,9 @@ const modeName = (id: string) => $(id).querySelector<HTMLElement>('.mode-label')
 /** One of several lines, at random; only the local voice says it. */
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const scratch = new THREE.Vector3();
-/** The pull and the ground's normal the world's readouts take (see showWorld). */
-const worldPull = new THREE.Vector3();
-const worldNormal = new THREE.Vector3();
 const forward = new THREE.Vector3();
 /** Up from a planet's center, through the camera or a ship (see airWeather). */
 const up = new THREE.Vector3();
-/** A planet's up at the watched ship, for the attitude in its air. */
-const skyUp = new THREE.Vector3();
 const muzzle = new THREE.Vector3();
 const gravity = new THREE.Vector3();
 const normal = new THREE.Vector3();
@@ -346,10 +327,6 @@ const feltNormal = new THREE.Vector3();
 const dustSpread = new THREE.Vector3();
 const dustVelocity = new THREE.Vector3();
 const relative = new THREE.Vector3();
-const aimPoint = new THREE.Vector3();
-/** A ray's hit into the field, reused: one per place that casts every step, each read before that place casts again. */
-const rayHit = (): RayHit => ({ asteroid: null, distance: 0, center: new THREE.Vector3() });
-const aimHit = rayHit();
 /** What a raider holding its fire changes of its controls (see sparesClones). */
 const NO_FIRE = { fire: false } as const;
 /** How long the screen stays black when the last clone dies, with no printer for the next (see Drill.lastClone; s). */
@@ -367,8 +344,6 @@ const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
  */
 const DRILL_HIT_GLITCH = 0.12;
 const DRILL_HIT_SECONDS = 0.06;
-/** A nozzle puffing less than this share of its full push shows nothing (see showJets). */
-const JET_SHOWN = 0.05;
 
 
 
@@ -380,14 +355,8 @@ const emberDrift = new THREE.Vector3();
 /** Within this distance of a solar flare's front (units, 1 km) the camera sees embers blown off it. */
 const EMBER_REACH = 20000;
 
-const crossingPoint = new THREE.Vector3();
-
 /** How many clones a ship has left in Last Clone Standing, in words. */
 
-/** The sensors see nothing (a solar storm). */
-const blind = () => false;
-/** No torpedo marked, while the sensors see none (see markTorpedoes). */
-const NO_TORPEDO_MARKS: readonly TorpedoMark[] = [];
 
 
 export class Game implements OnlineGame {
@@ -592,14 +561,9 @@ export class Game implements OnlineGame {
   }
   /** How much the bots go easy on the Host in a solo round, 0..1 (see DEATH_EASE). */
   private ease = 0;
-  /** The torpedoes marked this frame, and the records they are kept in (see markTorpedoes). */
-  private readonly torpedoMarkList: TorpedoMark[] = [];
-  private readonly torpedoMarkPool: TorpedoMark[] = [];
-  /** When the on-target tick last sounded (see ON_TARGET_TICK). */
-  private onTargetTickAt = -Infinity;
-  /** The flight school's marker as the frame's last step left it (see teach), or null; the screen shows it once a frame (see showSchoolHud). */
   /** Who calls the ship as a hologram right now (see showCaller). */
   private caller: Cast | null = null;
+  /** The flight school's marker as the frame's last step left it (see teach), or null; the screen shows it once a frame (see RoundHud.school). */
   private schoolMark: THREE.Vector3 | null = null;
   /** The racing line the flight school's HUD draws to its marker or through its rings, as the frame's last step left it (see teach), or null. */
   private schoolTrack: { line: RacingLine; next: number } | null = null;
@@ -624,61 +588,17 @@ export class Game implements OnlineGame {
   readonly alarms = new Alarms();
   /** Whether the air's wind and plasma may be sounding (see airWeather, quietAir): only then are they turned down. */
   private airHeard = false;
-  /** Whether the camera sees a ship past the asteroids, for the HUD markers. */
-  // the HUD marks a ship its sensors find: in sight, and not running silent beyond SILENT_RANGE (see Ship.silent)
-  private readonly inSight = (ship: Ship) => detectable(ship, this.camera.position, this.time) && this.cameraSees(ship);
-  /**
-   * The line of sight from the camera to a ship (see AsteroidField.lineOfSight), cast once for as
-   * long as neither the camera, the ship nor the field's clock moved: a frame asks it of every
-   * ship three times (its marker, its drop line, the range cue).
-   */
-  private cameraSees(ship: Ship): boolean {
-    const memo = this.sightMemo;
-    const eye = this.camera.position;
-    if (memo.clock !== this.field.clock || !memo.eye.equals(eye)) {
-      memo.clock = this.field.clock;
-      memo.eye.copy(eye);
-      memo.stamp++;
-    }
-    const position = ship.flight.position;
-    let kept = memo.ships.get(ship);
-    if (kept && kept.stamp === memo.stamp && kept.at.equals(position)) return kept.seen;
-    if (!kept) memo.ships.set(ship, (kept = { stamp: 0, at: new THREE.Vector3(), seen: false }));
-    kept.stamp = memo.stamp;
-    kept.at.copy(position);
-    kept.seen = this.field.lineOfSight(eye, position);
-    return kept.seen;
-  }
-  private readonly sightMemo = { clock: NaN, stamp: 0, eye: new THREE.Vector3(), ships: new WeakMap<Ship, { stamp: number; at: THREE.Vector3; seen: boolean }>() };
-  /** Whether the own ship's sensors see a ship past the asteroids (and through the haze, see world/air), for the radar. */
-  private readonly sensed = (ship: Ship) => detectable(ship, this.subject().flight.position, this.time) && this.field.lineOfSight(this.subject().flight.position, ship.flight.position, RADAR_DEPTH);
   private readonly radar = new Radar($<HTMLCanvasElement>('radar'));
-  /** The radar's marks besides ships and rocks, reused from frame to frame. */
-  private readonly marks: RadarMark[] = [
-    { position: new THREE.Vector3(), label: t('Center'), color: '#4d91ff' },
-    { position: new THREE.Vector3(), label: '', color: '#ff9d00' },
-  ];
-  private readonly torpedoMarks: RadarMark[] = Array.from({ length: 16 }, () => ({ position: new THREE.Vector3(), label: t('Torpedo'), color: '#ff3b30' }));
-  private readonly probeMarks: RadarMark[] = Array.from({ length: 12 }, () => ({ position: new THREE.Vector3(), label: '', color: '#3dff9a' }));
-  /** Capture the Flag: each side's base and core, in its color. */
-  private readonly flagMarks: RadarMark[] = TEAM_NAMES.flatMap((name, team) => [
-    { position: new THREE.Vector3(), label: t('{side} base', { side: t(name) }), color: TEAM_TINTS[team] },
-    { position: new THREE.Vector3(), label: t('{side} core', { side: t(name) }), color: TEAM_TINTS[team] },
-  ]);
-  /** The President's battleship, in the regime's red. */
-  private readonly fleetMark: RadarMark = { position: new THREE.Vector3(), label: t('Battleship'), color: '#ff2a3a' };
-  /** The comet of the round as the scene shows it, and on the radar. */
+  /** What the round's screen marks: the ships in sight, the radar's marks, the crosshair, the references, the readouts (see game/marks). */
+  private readonly marks = new RoundMarks(this.roundWorld(), {
+    subject: () => this.subject(),
+    torpedoTarget: (ship) => this.weapons.torpedoTarget(ship),
+    itemName: (kind) => this.arsenal.itemName(kind),
+  });
+  /** What the round's screen shows of it once a frame (see view/roundhud); built in the constructor, with the renderer and the input. */
+  private readonly roundHud: RoundHud;
+  /** The comet of the round as the scene shows it. */
   private readonly cometView = new CometView();
-  private readonly cometMark: RadarMark = { position: new THREE.Vector3(), label: t('Comet'), color: '#bfe6ff' };
-  /** The ship holding a nova core, in white, so everyone sees where not to be. */
-  private readonly novaMark: RadarMark = { position: new THREE.Vector3(), label: t('NOVA'), color: '#ffffff' };
-  /** A solar flare: the nearest point of its front in the sun's orange, the safe pocket in the information blue. */
-  private readonly flareMarks: RadarMark[] = [
-    { position: new THREE.Vector3(), label: t('Flare'), color: '#ff9d00' },
-    { position: new THREE.Vector3(), label: t('Safe zone'), color: '#4d91ff' },
-  ];
-  /** The marks the radar shows this frame (see radarMarks). */
-  private readonly shownMarks: RadarMark[] = [];
   /** How the own clone died last, for the sponsor break. */
   private deathCause: string | (string | Node)[] = t('Your clone is dead');
   /** When the current screen (menu, playing, paused, results) came up (performance.now, ms). */
@@ -737,28 +657,12 @@ export class Game implements OnlineGame {
   lastFrameMs = 0;
   /** The racing line to the next gate. */
   private readonly guide = new GuideLine();
-  /** The reference plane's grid and the drop lines to it (see orient). */
+  /** The reference plane's grid and the drop lines to it (see RoundHud.orient). */
   private readonly plane = new ReferencePlane();
   /** The flight computer's lines in space (the reference plane, the orbit), drawn after the lens (see the composer). */
   private readonly hudScene = new THREE.Scene();
   /** The orbit the readout sees, drawn into space (see view/orbitpath). */
   private readonly orbitPath = new OrbitPath();
-  /** The sun as a fixed reference: always in the same direction, far beyond the arena. */
-  private readonly sunReference: Reference = { glyph: 'sun', label: msg('Sun'), position: new THREE.Vector3(), distance: false };
-  /** The bases of Capture the Flag and the President's battleship as fixed references. */
-  private readonly baseReferences: Reference[] = [
-    { glyph: 'base', label: msg('Orange base'), position: new THREE.Vector3(), distance: true },
-    { glyph: 'base', label: msg('Blue base'), position: new THREE.Vector3(), distance: true },
-  ];
-  private readonly fleetReference: Reference = { glyph: 'battleship', label: msg('Battleship'), position: new THREE.Vector3(), distance: true };
-  /** The arena's own fixed references, its center among them (see referencesOf). */
-  private arenaReferences: Reference[] = referencesOf(DEFAULT_ARENA);
-  /** The fixed references the HUD marks this frame (see orient). */
-  private readonly shownReferences: Reference[] = [];
-  /** Whether the own ship's heat sink vented last frame (see Ship.venting). */
-  private wasVenting = false;
-  /** The heat sink's share last shown beside SILENT RUNNING (%). */
-  private sinkShown = -1;
   /** The own laps in a race, against the best lap of the arena. */
   private laps: LapTimer | null = null;
   private readonly radio: Radio;
@@ -891,6 +795,11 @@ export class Game implements OnlineGame {
 
     this.input = new Input(this.renderer.domElement);
     this.input.onAction((action) => this.onAction(action));
+    this.roundHud = new RoundHud(
+      this.roundWorld(),
+      { hud: this.hud, camera: this.camera, renderer: this.renderer, guide: this.guide, plane: this.plane, radar: this.radar, marks: this.marks, speaker: this.speaker, sound: this.sound, effects: this.effects, input: this.input, graphics: this.graphics, hooks: this.hooks, helm: this.helm, attackers: this.attackers },
+      { aid: (module) => this.run.aid(module) },
+    );
     this.readEarned();
     // another tab changed what is kept, or the Host did by hand (no event in the own tab: looked at every two seconds)
     window.addEventListener('storage', (event) => {
@@ -2029,7 +1938,7 @@ export class Game implements OnlineGame {
     this.hooks.clearHooks();
     this.shadersWarm = false;
     this.venue = arena;
-    this.arenaReferences = referencesOf(arena);
+    this.marks.enterArena(arena);
     devlog?.begin(this.roundMode, arena.id);
     recorder?.clear();
     this.field.generate(arena.layout);
@@ -3576,68 +3485,15 @@ export class Game implements OnlineGame {
    */
   private presentRound() {
     const me = this.me!;
-    const now = this.time;
     const subject = this.subject();
     // its gauges too: the own clone is not printed while the Host watches
     if (wallClock() >= this.roster.tintedAt) this.roster.tint(wallClock());
     // the mode's plate and where to fly, of the pilot on screen (a watching Host's too); only a
-    // course of rings has its rings bracketed and its racing line (see showRace, showSchoolHud)
+    // course of rings has its rings bracketed and its racing line (see view/roundhud)
     this.hud.setGates(this.camera, null, null, 0);
-    const waypoint = this.school ? this.showSchoolHud(me) : this.course ? this.showRace(this.course, subject) : this.flags ? this.flagPlay.show(this.flags, subject) : this.fleet ? this.fleetPlay.show(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
+    const waypoint = this.school ? this.roundHud.school(me) : this.course ? this.roundHud.race(this.course, subject) : this.flags ? this.flagPlay.show(this.flags, subject) : this.fleet ? this.fleetPlay.show(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
     if (!this.course && !this.school) this.guide.hide();
-    if (me.alive && this.state === 'playing') this.aimCrosshair(waypoint);
-    this.hud.showCrosshair(me.alive);
-    // without the targeting module the crosshair never knows a hull under it
-    const onTarget = me.alive && this.run.aid('targeting') ? this.helm.onTarget : null;
-    // the nose comes onto a hull: a short tick, as the crosshair turns orange; onto a ship of
-    // the own side no tick, the crosshair crossed out (see Hud.setOnTarget)
-    if (onTarget && onTarget !== 'friend' && onTarget !== 'friend-torpedo' && !this.hud.onTarget && now - this.onTargetTickAt > ON_TARGET_TICK) {
-      this.onTargetTickAt = now;
-      this.sound.beep(1760, 0.03, 0.07);
-    }
-    this.hud.setOnTarget(onTarget);
-    // (the benchmark leaves out the HUD, the radar or the attitude to see what each costs)
-    if (!this.bench.has('hud')) {
-      this.hud.update(now, Math.max(0, this.roundEndsAt - now), subject, !this.school);
-      // the velocity markers first: the names at the screen's edge keep clear of the Course arrow
-      this.hud.updateVelocityMarkers(this.camera, subject, subject === me, !this.autopilot);
-      this.hud.updateReturnMark(this.camera, subject === me && this.brakePhase !== 'off' ? returnAt.set(0, 0, -1).applyQuaternion(this.helm.brakeHome) : null);
-      // a solar storm blinds the sensors, and a flight computer without the targeting module marks no ship
-      const marking = !this.environment.storming && this.run.aid('targeting');
-      this.hud.updateMarkers(this.camera, this.ships, subject, marking ? this.inSight : blind, marking ? this.cueTarget(subject) : null, subject === me ? this.attackers.attackerOf : undefined);
-      this.hud.updateTorpedoMarks(this.camera, marking ? this.markTorpedoes(subject) : NO_TORPEDO_MARKS);
-    }
-    // the fixed references' labels after the ships' names, keeping clear of them
-    this.orient(subject, waypoint);
-    const radar = this.run.aid('radar');
-    // Nicole's own voice only once the campaign gives it back (see Speaker.thin), and only if the Host keeps it clean
-    this.speaker.thin = !this.run.aid('voice') || (!!this.school?.mission && this.campaign.crackle);
-    if ($('radar').hidden === radar) $('radar').hidden = !radar;
-    if (radar && !this.bench.has('radar')) this.radar.update(wallClock(), subject, this.ships, this.field, this.sensed, this.radarMarks(subject), this.environment.storming);
-    // in a planet's air the horizon is the planet's, from the ship's place (see world/air)
-    const air = airAround(this.field.air, subject.flight.position);
-    if (!this.bench.has('attitude')) this.hud.updateAttitude(this.camera, subject.alive, this.input.touchActive, air ? upIn(air, subject.flight.position, skyUp) : null);
-    // the motion streaks, fewer on a cheaper picture (see view/streaks)
-    if (!this.bench.has('streaks')) this.hud.updateStreaks(now, this.camera, subject.flight.velocity, subject.alive, Math.round(STREAKS * Math.max(STREAKS_LEAST, this.graphics.look.particles)), this.rig.near);
-    this.hud.setAutopilot(this.autopilot);
-    this.hud.setOverdrive(Math.max(0, me.overdriveReadyAt - now));
-    // a race's boost heats the drive: its gauge, orange where one more shove would burn it out
-    this.hud.setDriveHeat(this.roundMode === 'race' && !this.school && me.perks.overdrive ? me.driveHeat.read(now) : null, me.driveHeat.burns(now));
-    const hook = this.tethers.get(me);
-    this.hud.setHook(hook && hook.flying <= 0 && hook.anchor ? hook.length * METERS_PER_UNIT : null, Math.max(0, this.hooks.readyAt - now), this.hookCarried(me));
-    this.hud.setArsenal(me.torpedoes, me.twin, me.plating, me.nova, me.decoys);
-    this.hud.setKeys(this.input.device);
-    // the own ship runs silent: the sensors find it only up close (see Ship.silent)
-    const silent = me.alive && me.silent(this.time);
-    if ($('hud-silent').hidden === silent) $('hud-silent').hidden = !silent;
-    // how full its heat sink is (see SINK_SECONDS)
-    const sink = Math.round((me.sink / MAX_HEAT) * 100);
-    if (silent && sink !== this.sinkShown) $('hud-sink').textContent = `${(this.sinkShown = sink)} %`;
-    // its heat sink ran full: it vents, and every sensor sees it again
-    if (me.venting && !this.wasVenting) this.hud.flashMessage(now, t('Heat sink full · venting'), 2);
-    this.wasVenting = me.venting;
-    this.hud.setStrain(me.alive ? me.strain : 0);
-    this.showJets();
+    this.roundHud.present(me, subject, waypoint);
   }
 
   /**
@@ -3714,66 +3570,6 @@ export class Game implements OnlineGame {
     $('link-lost').hidden = !on;
   }
 
-  /** The radar's marks: the field's center, in a race the next gate of the ship it shows, and what each mode adds. */
-  private radarMarks(subject: Ship): RadarMark[] {
-    const list = this.shownMarks;
-    list.length = 0;
-    list.push(this.marks[0]);
-    const course = this.course;
-    if (course && subject.finish < 0) {
-      const gate = this.marks[1];
-      const next = aimGate(subject, course);
-      gate.position.copy(course.gatePoint(next, subject.ways));
-      gate.label = t('Gate {n}', { n: next + 1 });
-      list.push(gate);
-    }
-    // the bases, and the cores away from home
-    this.flags?.cores.forEach((core, team) => {
-      const [base, mark] = [this.flagMarks[team * 2], this.flagMarks[team * 2 + 1]];
-      base.position.copy(this.flags!.bases[team]);
-      list.push(base);
-      if (core.home) return;
-      mark.position.copy(core.position);
-      list.push(mark);
-    });
-    if (this.fleet?.present(this.field.clock)) {
-      this.fleetMark.position.copy(this.fleet.position);
-      list.push(this.fleetMark);
-    }
-    // a solar flare: where its front is nearest, and the safe pocket
-    if (this.flare.mesh.visible) {
-      const [front, pocket] = this.flareMarks;
-      const center = flareCenter(this.field.clock, flareAt);
-      front.position.subVectors(subject.flight.position, center).setLength(FLARE_RADIUS).add(center);
-      pocket.position.copy(this.lastStanding.pocket);
-      list.push(front, pocket);
-    }
-    if (this.cometPlay.shower) {
-      headAt(this.cometPlay.shower.comet, Math.min(this.field.clock, headEnd(this.cometPlay.shower.comet)), this.cometMark.position);
-      list.push(this.cometMark);
-    }
-    // torpedoes in flight, in red
-    for (let i = 0; i < this.torpedoes.list.length && i < this.torpedoMarks.length; i++) {
-      const mark = this.torpedoMarks[i];
-      mark.position.copy(this.torpedoes.list[i].position);
-      list.push(mark);
-    }
-    // probes, in green, with what is inside
-    for (let i = 0; i < this.probes.list.length && i < this.probeMarks.length; i++) {
-      const mark = this.probeMarks[i];
-      const probe = this.probes.list[i];
-      mark.position.copy(probe.position);
-      mark.label = probe.luck === null ? this.arsenal.itemName(probe.kind) : t(SEALED_NAME);
-      list.push(mark);
-    }
-    const holder = this.ships.find((ship) => ship.nova && ship.alive && ship !== subject);
-    if (holder) {
-      this.novaMark.position.copy(holder.flight.position);
-      list.push(this.novaMark);
-    }
-    return list;
-  }
-
   /**
    * The intro of a round (see game/opening): the camera flies in over the arena (see
    * CameraRig.introCamera), the field is presented on a card, the stadium murmurs and the announcer opens
@@ -3846,76 +3642,6 @@ export class Game implements OnlineGame {
   /** The round as it stands (see RacePlay.standings). */
   private standings(): readonly Ship[] {
     return this.race.standings();
-  }
-
-  /** The next ring of a course in the HUD: its brackets, the ring after it, and where the own flight crosses its plane (see Hud.setGates). */
-  private markRings(me: Ship, next: THREE.Vector3 | null, normal: THREE.Vector3 | null, after: THREE.Vector3 | null, radius: number) {
-    const off = next && normal && me.alive ? pathCrossing(me.flight.position, me.flight.velocity, next, normal, CROSSING_HORIZON, crossingPoint) : null;
-    this.hud.setGates(this.camera, next, after, radius, off === null ? null : crossingPoint, off !== null && off < radius);
-  }
-
-  /** The racing line from a ship on to gate `next` of an ideal line: it leaves along the flight, or along the nose of a ship that hardly moves. */
-  private showGuide(me: Ship, line: RacingLine, next: number, missed: boolean) {
-    if (!this.run.aid('racingLine')) {
-      this.guide.hide();
-      return;
-    }
-    const speed = me.flight.velocity.length();
-    const heading = speed > 20 ? scratch.copy(me.flight.velocity).divideScalar(speed) : me.flight.forward(scratch);
-    // a hull short of a fin: the line glows orange where it runs into air too thick for its speed (the fin alarm's)
-    const finless = this.field.air && me.perks.fins < FINS ? this.guideFinHold : null;
-    this.guide.show(me.flight.position, heading, speed, me.flight, this.autopilot, line, this.field, next, missed, wallClock(), finless);
-  }
-
-  /** The fin alarm's speed at a point of the racing line for the own hull (see showGuide, world/air finHold), made once. */
-  private readonly guideFinHold = (point: THREE.Vector3) => {
-    const air = this.field.air;
-    const me = this.me;
-    return air && me ? finHold(altitudeIn(air, point), me.perks.fins, me.flight.thrusterFactor) : Infinity;
-  };
-
-  /** The own racer's next gate in the HUD, with lap, gate and place; returns the gate for the crosshair. */
-  private showRace(course: Course, me: Ship): THREE.Vector3 | null {
-    const place = ordinal(this.standings().indexOf(me) + 1);
-    if (me.finish >= 0) {
-      course.highlight(-1, this.time);
-      this.guide.hide();
-      this.hud.setWaypoint(this.camera, null);
-      this.hud.setSchool({ step: t('Finished · {place}', { place }), text: t('{time} s. Now hunt the others.', { time: me.finish.toFixed(1) }), keys: [] });
-      return null;
-    }
-    const lap = course.lapOf(me.gates);
-    // coming up to a branch, the way the flight heads for is the one the line and the marks show
-    if (me.alive) me.ways = course.heading(me.ways, me.gates, me.flight.position, me.flight.velocity);
-    // past its next gate with the lap's skip still to spend, the racer flies on for the one after
-    // it (see canSkip); past it with the skip spent, it has to turn back
-    const next = aimGate(me, course);
-    const skipping = next !== course.nextGate(me.gates);
-    const missed = !skipping && missedGate(me, course);
-    course.highlight(next, this.time);
-    const gate = { n: next + 1, gates: course.count };
-    const label = missed ? t('Missed · turn back') : course.isFinish(next, lap) ? t('Finish') : next === 0 ? (me.gates === 0 ? t('Start') : t('Lap')) : t('Gate {n}/{gates}', gate);
-    const point = course.gatePoint(next, me.ways);
-    this.hud.setWaypoint(this.camera, point, label);
-    // a track's finish has no gate after it
-    this.markRings(me, point, course.gateNormal(next, me.ways), course.track && next + 1 >= course.count ? null : course.gatePoint((next + 1) % course.count, me.ways), GATE_RADIUS);
-    if (me.alive) this.showGuide(me, course.lineOf(me.ways), next, missed);
-    else this.guide.hide();
-    // the running lap's clock, and the best lap of this arena to beat
-    const lapTime = this.laps?.lapTime(this.raceSeconds());
-    const best = this.laps?.best ? ` · ${t('best {time}', { time: lapClock(this.laps.best.time) })}` : '';
-    const timing = lapTime != null ? ` · ${lapClock(lapTime)}${best}` : '';
-    const text = missed
-      ? t('Missed gate {n}: turn back and fly through it', gate)
-      : skipping
-        ? course.track
-          ? t('Missed gate {missed}: fly on through gate {n}, your one skip this race', { missed: course.nextGate(me.gates) + 1, n: next + 1 })
-          : t('Missed gate {missed}: fly on through gate {n}, your one skip this lap', { missed: course.nextGate(me.gates) + 1, n: next + 1 })
-        : course.splits(next)
-          ? `${t('Gate {n} of {gates} · two ways, either counts', gate)}${timing}`
-          : `${t('Gate {n} of {gates}', gate)}${timing}`;
-    this.hud.setSchool({ step: course.track ? t('Race · {place}', { place }) : t('Race · lap {lap}/{laps} · {place}', { lap, laps: course.laps, place }), text, keys: [] });
-    return point;
   }
 
   /** Seconds since BURN!: the race time every finish and lap is measured in. */
@@ -3996,7 +3722,7 @@ export class Game implements OnlineGame {
     this.sound.setPlasma(0, false, 0);
   }
 
-  /** Runs the flight school for this step: judges the drill, and leaves its marker and racing line for the HUD (see showSchoolHud). */
+  /** Runs the flight school for this step: judges the drill, and leaves its marker and racing line for the HUD (see RoundHud.school). */
   private teach(dt: number, controls: Controls) {
     const school = this.school!;
     const context = (this.schoolContext ??= this.createSchoolContext());
@@ -4057,20 +3783,6 @@ export class Game implements OnlineGame {
     this.schoolTrack = school.track ?? (waypoint && me.flight.position.distanceTo(waypoint) > SCHOOL_LINE_MIN ? this.lineTo(me, waypoint) : null);
   }
 
-
-  /** The flight school in the HUD, as the frame's last step left it (see teach): its plate, marker, rings and racing line; returns the marker for the crosshair. */
-  private showSchoolHud(me: Ship): THREE.Vector3 | null {
-    const school = this.school!;
-    // a mission that just ran on into the next has no context yet: the Host's device as it is
-    const device = this.schoolContext?.device ?? this.input.device;
-    this.hud.setSchool(school.status(device));
-    this.hud.setWaypoint(this.camera, this.schoolMark, school.mark);
-    this.markRings(me, school.nextRing, school.nextNormal, school.ringAfter, RING_RADIUS);
-    const track = this.schoolTrack;
-    if (track && me.alive) this.showGuide(me, track.line, track.next, false);
-    else this.guide.hide();
-    return this.schoolMark;
-  }
 
   /** The flight school's line to a marker: from where the pilot was when the marker came up (or last moved by SCHOOL_LINE_MOVE), ending at it. */
   private lineTo(me: Ship, waypoint: THREE.Vector3): { line: RacingLine; next: number } {
@@ -4429,23 +4141,6 @@ export class Game implements OnlineGame {
     this.helm.dodge(direction);
   }
 
-  /**
-   * The hot jets from every living ship's firing nozzles (see Ship.fireJets), white-hot and rose,
-   * short, laid anew each frame at the nozzles' mouths, so they stay on the hull however it moves.
-   */
-  private showJets() {
-    for (const ship of this.ships) {
-      if (!ship.alive || !ship.root.visible) continue;
-      const { nozzles } = ship.nozzles;
-      for (let i = 0; i < nozzles.length; i++) {
-        const strength = ship.jets[i];
-        if (strength < JET_SHOWN) continue;
-        const mouth = ship.toWorld(nozzles[i].mouth, scratch);
-        this.effects.jet(mouth, relative.copy(nozzles[i].exhaust).applyQuaternion(ship.flight.orientation), strength, ship.flameLook.jet, ship.puffScale);
-      }
-    }
-  }
-
   /** The recorder's step (see recorder.ts): the own ship and the Host's hand before the flight computer. */
   private record(hand: Readonly<Controls>, dt: number) {
     const flight = this.me!.flight;
@@ -4477,25 +4172,6 @@ export class Game implements OnlineGame {
   /** The ground under a ship while it rides it (see game/environment, outside). */
   private readonly hoverUnder: Ground = { normal: new THREE.Vector3(), gap: 0 };
 
-  /**
-   * The flight computer's readouts of a world for the ship the camera follows, only where they
-   * act: GRAV while a world or a massive body pulls, AIR while there is air (its density as a
-   * share of the density under the cloud deck), HOVER while the hover field carries the ship
-   * (orange while the hull scrapes the ground), and GRIP with any of them, the hardest turn the
-   * ship flies now (see gripAt).
-   */
-  private showWorld(ship: Ship) {
-    const flight = ship.flight;
-    const pulled = this.field.fall > 0 || !!this.field.well || this.field.columns.length > 0;
-    const gravity = pulled ? this.field.gravity(flight.position, worldPull).length() / G : null;
-    const air = airAround(this.field.air, flight.position);
-    const share = air ? density(altitudeIn(air, flight.position)) : null;
-    const height = this.field.fall > 0 ? this.field.groundBelow(flight.position, worldNormal) : null;
-    const hover = height !== null && height - ship.radius < HOVER_HEIGHT * HOVER_REACH ? height - ship.radius : null;
-    const grip = gravity !== null || share !== null ? gripAt(flight.velocity.length(), flight, ship !== this.me || this.autopilot) / G : null;
-    this.hud.setWorld(gravity, share, hover, ship === this.me && this.time - this.shipContacts.lastGlide < GLIDE_SHOWN, grip);
-  }
-
   /** Drive trail, thruster puffs, and venting holes in damaged hulls. */
   private exhaust(ship: Ship, dt: number) {
     const flight = ship.flight;
@@ -4510,7 +4186,7 @@ export class Game implements OnlineGame {
       ship.trailing = false;
     }
     // the maneuvering thrusters' nozzles that push and turn the ship (see ship/thrusters); drawn
-    // once a frame by showJets
+    // once a frame by RoundMarks.jets
     ship.fireJets(dt, this.time);
     for (const hole of ship.holes) {
       const strength = ship.ventStrength(hole, this.time);
@@ -5126,9 +4802,59 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld {
     const game = this;
     return {
+      get storming() {
+        return game.environment.storming;
+      },
+      get flaring() {
+        return game.flare.mesh.visible;
+      },
+      get pocket() {
+        return game.lastStanding.pocket;
+      },
+      get aimLock() {
+        return game.helm.aimLock;
+      },
+      get shotLock() {
+        return game.helm.shotLock;
+      },
+      get finds() {
+        return game.hunt.references;
+      },
+      get raceSeconds() {
+        return game.raceSeconds();
+      },
+      get brakePhase() {
+        return game.brakePhase;
+      },
+      get replaying() {
+        return game.replaying;
+      },
+      get cinema() {
+        return game.rig.cinema;
+      },
+      get near() {
+        return game.rig.near;
+      },
+      bench: this.bench,
+      get tethers() {
+        return game.tethers;
+      },
+      get crackle() {
+        return game.campaign.crackle;
+      },
+      get schoolMark() {
+        return game.schoolMark;
+      },
+      get schoolTrack() {
+        return game.schoolTrack;
+      },
+      // a mission that just ran on into the next has no context yet: the Host's device as it is
+      get schoolDevice() {
+        return game.schoolContext?.device ?? game.input.device;
+      },
       get cockpit() {
         return game.cockpit;
       },
@@ -5349,108 +5075,6 @@ export class Game implements OnlineGame {
     if (thick <= 0) return;
     const pace = Math.min(1, me.flight.velocity.length() / fullSpeed);
     if (Math.random() < dt * rate * thick * pace) this.sound.patter(loudness * thick * pace);
-  }
-
-  /**
-   * The flight computer's aids to orientation (see world/reference): the reference plane's grid,
-   * drop lines to it from the other ships in sight, the course's rings and the waypoint, the
-   * height and the climb, and the fixed references (the field's center, the sun, the arena's big
-   * things, the bases and the battleship). The benchmark's HUD left out leaves them out too.
-   */
-  private orient(subject: Ship, waypoint: THREE.Vector3 | null) {
-    const hud = !this.bench.has('hud');
-    const shown = hud && subject.alive && this.state === 'playing' && !this.replaying;
-    const plane = this.plane;
-    plane.clearDrops();
-    if (shown) {
-      if (!this.environment.storming) for (const ship of this.ships) if (ship !== subject && ship.alive && this.inSight(ship)) plane.drop(ship.flight.position, this.camera);
-      if (this.course && !this.school) for (const ring of this.rings) plane.drop(ring.center, this.camera);
-      if (waypoint) plane.drop(waypoint, this.camera);
-    }
-    const aim = this.me?.alive ? aimPoint : this.camera.getWorldDirection(scratch).multiplyScalar(AIM_DEPTH).add(this.camera.position);
-    // cinema mode shows nothing but the picture, the grid neither
-    plane.update(shown && !this.rig.cinema, subject.flight.position, this.camera, aim, window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
-    if (!hud) return;
-    this.hud.setAltitude(subject, airAround(this.field.air, subject.flight.position));
-    this.showWorld(subject);
-    const references = this.shownReferences;
-    references.length = 0;
-    for (const reference of this.arenaReferences) references.push(reference);
-    // the sun lies beyond everything: its mark points along its direction from wherever the camera is
-    this.sunReference.position.copy(this.space.sunDirection).multiplyScalar(ARENA_LIMIT * 100).add(this.camera.position);
-    references.push(this.sunReference);
-    for (let team = 0; this.flags && team < this.baseReferences.length; team++) {
-      this.baseReferences[team].position.copy(this.flags.bases[team]);
-      references.push(this.baseReferences[team]);
-    }
-    if (this.fleet?.present(this.field.clock)) {
-      this.fleetReference.position.copy(this.fleet.position);
-      references.push(this.fleetReference);
-    }
-    // the campaign's finds within their ping (see campaign/drillhost, Finds)
-    if (this.school) for (const reference of this.hunt.references) references.push(reference);
-    this.hud.setReferences(this.camera, subject, references);
-  }
-
-  /**
-   * The rivals' torpedoes the HUD marks for `subject`: in sight within TORPEDO_MARK_RANGE, in
-   * their shooter's tint, locked while the own ship's aim assist holds one or the laser would hit
-   * it (see Helm.aimTarget). The marks are reused from frame to frame.
-   */
-  private markTorpedoes(subject: Ship): readonly TorpedoMark[] {
-    const marks = this.torpedoMarkList;
-    marks.length = 0;
-    if (!subject.alive) return marks;
-    for (const torpedo of this.torpedoes.list) {
-      if (torpedo.shooter === subject || torpedo.shooter.allyOf(subject)) continue;
-      if (torpedo.position.distanceToSquared(subject.flight.position) > TORPEDO_MARK_RANGE * TORPEDO_MARK_RANGE) continue;
-      if (!this.field.lineOfSight(this.camera.position, torpedo.position)) continue;
-      const mark = (this.torpedoMarkPool[marks.length] ??= { position: new THREE.Vector3(), tint: '', locked: false });
-      mark.position.copy(torpedo.position);
-      mark.tint = shownTint(torpedo.shooter);
-      mark.locked = subject === this.me && (torpedo === this.helm.aimLock || torpedo === this.helm.shotLock);
-      marks.push(mark);
-    }
-    return marks;
-  }
-
-  /** The ship whose range and closure rate the HUD shows: what a torpedo would lock on now, else the nearest rival in sight. */
-  private cueTarget(subject: Ship): Ship | null {
-    if (!subject.alive) return null;
-    const locked = this.weapons.torpedoTarget(subject);
-    if (locked instanceof Ship) return locked;
-    let nearest: Ship | null = null;
-    let best = Infinity;
-    for (const ship of this.ships) {
-      if (ship === subject || !ship.alive || ship.allyOf(subject)) continue;
-      const distance = ship.flight.position.distanceToSquared(subject.flight.position);
-      if (distance < best && this.inSight(ship)) {
-        nearest = ship;
-        best = distance;
-      }
-    }
-    return nearest;
-  }
-
-  /**
-   * The crosshair shows where the nose points, at the depth that matters: a flight school
-   * marker's distance, or what the laser would hit. The chase camera sits above and behind
-   * the ship and trails its turns, so the plain screen center would be off by degrees up close.
-   */
-  private aimCrosshair(waypoint: THREE.Vector3 | null) {
-    const me = this.me!;
-    const flight = me.flight;
-    const direction = flight.forward(forward);
-    let depth = waypoint ? waypoint.distanceTo(flight.position) : (this.field.raycast(flight.position, direction, AIM_DEPTH, false, aimHit)?.distance ?? AIM_DEPTH);
-    if (!waypoint) {
-      depth = this.wrecks.raycast(flight.position, direction, depth)?.distance ?? depth;
-      for (const ship of this.ships) {
-        if (ship === me || !ship.alive) continue;
-        const distance = raySphere(flight.position, direction, ship.flight.position, ship.radius);
-        if (distance !== null && distance < depth) depth = distance;
-      }
-    }
-    this.hud.setCrosshair(this.camera, aimPoint.copy(flight.position).addScaledVector(direction, depth));
   }
 
   /** The camera this frame (see view/camera); called through the object, so a browser test can hold it still. */
