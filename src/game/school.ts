@@ -1401,7 +1401,7 @@ export const DRILL = {
   },
   // the overdrive's one real use in a well: a drive shot down to RESCUE_DRIVE, burning flat out
   // away from the black hole and still falling in, where the drive's whole push no longer gets
-  // out and the overdrive's kick still does; Nicole calls it (see Game.wellAlarm)
+  // out and the overdrive's kick still does; Nicole calls it (see game/warnings, Warnings.wellAlarm)
   rescue: {
     line: SCHOOL.rescue,
     praise: SCHOOL_PRAISE.rescue,

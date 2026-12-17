@@ -470,7 +470,7 @@ export class JobWorld implements SchoolContext {
 
   /**
    * What still gets the own ship out of a well, as the alarm calls it from WARNING on (see
-   * Game.wellAlarm, game/alarms wellEscape): the drive alone, only the overdrive first, or
+   * Warnings.wellAlarm in game/warnings, game/alarms wellEscape): the drive alone, only the overdrive first, or
    * nothing; null while the well's load is under WARNING. Looked at every ESCAPE_EVERY seconds.
    */
   escape: WellEscape | null = null;
@@ -515,7 +515,7 @@ export class JobWorld implements SchoolContext {
     this.waypoint = this.school.update(this);
   }
 
-  /** The orbit readout as the HUD shows it (see Game.wellAlarm): only with Nicole's wells module, near a well an orbit fits about. */
+  /** The orbit readout as the HUD shows it (see Warnings.wellAlarm in game/warnings): only with Nicole's wells module, near a well an orbit fits about. */
   private readOrbit(): OrbitState | null {
     const well = this.field.well;
     if (!this.me.alive || !well || !this.campaign.modules.includes('wells') || !orbitable(well)) return null;

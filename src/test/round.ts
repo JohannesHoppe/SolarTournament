@@ -5,11 +5,35 @@ import type { Probe } from '../game/items';
 import type { Cabin, Destroyed, Sparks } from '../game/ports';
 import { Fleet } from '../game/fleet';
 import { Ship } from '../ship/ship';
+import { PLACES, type ArenaProfile } from '../world/arenas';
+import type { AsteroidField } from '../world/asteroids';
+import { testField } from './field';
 import { nodeAssets } from './jobs';
 
-export { testField } from './field';
+export { testField };
 
 const assets = nodeAssets();
+
+/** A field of the arena's layout, its rock cleared away. */
+export function emptyField(arena: ArenaProfile): AsteroidField {
+  const field = testField();
+  field.generate(arena.layout);
+  field.asteroids.clear();
+  return field;
+}
+
+/** The first place of the campaign whose ground holds a ship down (a moon's, see world/hover). */
+export const groundPlace = (): ArenaProfile => PLACES.find((p) => (p.layout.fall ?? 0) > 0 && p.layout.placements?.some((piece) => piece.ground))!;
+
+/** A point over a field's ground near its middle, searched on a grid of 100 m at y 0, set in `at`; the ground's height under it (null: none found) and its normal in `normal`. */
+export function overGround(field: AsteroidField, at: THREE.Vector3, normal: THREE.Vector3): number | null {
+  let height: number | null = null;
+  for (let k = 0; k < 400 && height === null; k++) {
+    at.set((k % 20) * 2000 - 20000, 0, Math.floor(k / 20) * 2000 - 20000);
+    height = field.groundBelow(at, normal);
+  }
+  return height;
+}
 
 /** A ship of a round in Node: a Host's (`local`) or one another browser or a bot runs. */
 export function shipFor(id: string, type: ShipType = 'human', local = false): Ship {

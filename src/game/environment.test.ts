@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_SPEED, type Ground } from '../ship/flight';
 import { PLUME_BURN, PLUME_HEAT } from '../ship/plume';
 import { MAX_HEAT, MAX_HULL, type Ship } from '../ship/ship';
-import { destroyedLog, recordingCabin, recordingSparks, shipFor, testField, type Call } from '../test/round';
+import { destroyedLog, emptyField, groundPlace, overGround, recordingCabin, recordingSparks, shipFor, type Call } from '../test/round';
 import { ARENA_GRACE, ARENA_LIMIT } from '../world/arena';
 import { arenaById, DEFAULT_ARENA, PLACES, type ArenaProfile } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
@@ -14,14 +14,6 @@ import { Environment, outside, PLUME_WARNING, STORM_PERIOD, STORM_SECONDS, under
 
 const giant = arenaById('giant')!;
 const corona = arenaById('corona')!;
-
-/** A field of the arena's layout, its rock cleared away. */
-function emptyField(arena: ArenaProfile): AsteroidField {
-  const field = testField();
-  field.generate(arena.layout);
-  field.asteroids.clear();
-  return field;
-}
 
 /** The surroundings of a round the test sets: the own Host's ship and a rival's, one bot, what they raised, showed, said and who died. */
 function surroundings(venue: ArenaProfile = DEFAULT_ARENA, field: AsteroidField = { clock: 0, air: null } as unknown as AsteroidField) {
@@ -67,16 +59,11 @@ describe('what pulls from outside', () => {
   });
 
   it('hands back the ground the ship rides, copied into `under`', () => {
-    const place = PLACES.find((p) => (p.layout.fall ?? 0) > 0 && p.layout.placements?.some((piece) => piece.ground))!;
-    const field = emptyField(place);
+    const field = emptyField(groundPlace());
     const ship = shipFor('me');
     const normal = new THREE.Vector3();
     // over the ground somewhere near the field's middle, low enough for the hover field to carry it
-    let height: number | null = null;
-    for (let k = 0; k < 400 && height === null; k++) {
-      ship.flight.position.set((k % 20) * 2000 - 20000, 0, Math.floor(k / 20) * 2000 - 20000);
-      height = field.groundBelow(ship.flight.position, normal);
-    }
+    const height = overGround(field, ship.flight.position, normal);
     expect(height).not.toBeNull();
     ship.flight.position.addScaledVector(normal, ship.radius + 100 - height!);
     const under: Ground = { normal: new THREE.Vector3(), gap: 0 };

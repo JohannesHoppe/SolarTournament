@@ -384,7 +384,7 @@ export const FIN_HOLD_SHARE = 0.5;
  * finHold / sqrt(FIN_HOLD_SHARE) it takes all the thrusters have, and faster the nose gets away.
  * The campaign's scrap (thrusters 0.5) at the deck: 61 m/s, its nose lost from 87 m/s; by
  * Titan's sea, ten times as dense, 19 m/s and lost from 27 m/s; with Pim's welded thrusters
- * (0.7) 72 and 23 m/s. The flight computer's fin alarm (Game.finAlarm) and the bots read it.
+ * (0.7) 72 and 23 m/s. The flight computer's fin alarm (game/warnings, Warnings.finAlarm) and the bots read it.
  */
 export function finHold(altitude: number, fins: number, thrusters: number): number {
   const pressure = density(altitude) * Math.max(0, FINS - fins);

@@ -1127,7 +1127,7 @@ export class Bot {
   }
 
   /**
-   * In a planet's air the bot reads what a Host's HUD shows (see Game.airAlarm): the speed at its
+   * In a planet's air the bot reads what a Host's HUD shows (see game/warnings, Warnings.airAlarm): the speed at its
    * depth where the air heats the hull as fast as it cools, AIR_MARGIN of which is the most it
    * wants (`airLimit`, set here and held in think after every other wish), and the hull heat
    * alarm, on which it climbs out of the air with its drive (returns true then); a hull short of a
