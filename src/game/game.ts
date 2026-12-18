@@ -404,6 +404,9 @@ export class Game implements OnlineGame {
   get rocksBroken() {
     return this.teacher.rocksBroken;
   }
+  set rocksBroken(rocks: number) {
+    this.teacher.rocksBroken = rocks;
+  }
   get brokenAt() {
     return this.teacher.brokenAt;
   }
