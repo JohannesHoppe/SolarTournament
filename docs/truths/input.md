@@ -32,7 +32,7 @@ A label variant "Firefox, Safari" is the Host without a layout map who has flown
 | GP-10 | button 10 | button 10 is the "Left stick pressed button" | "10 Left stick pressed button" | `fine aim` | `PAD.leftStick`, `Input.read` |
 | GP-11 | button 11 | button 11 is the "Right stick pressed button" | "11 Right stick pressed button" | `autopilot` | `PAD.rightStick`, `PAD_ACTIONS` |
 | GP-12 | button 12 | button 12 is the "Top button in left cluster" | "12 Top button in left cluster" | `torpedo` | `PAD.up`, `PAD_ACTIONS` |
-| GP-13 | button 13 | button 13 is the "Bottom button in left cluster" | "13 Bottom button in left cluster" | `hook, radio` | `PAD.down`, `Input.hooking`; `Game.onAction` takes the radio only off the flight |
+| GP-13 | button 13 | button 13 is the "Bottom button in left cluster" | "13 Bottom button in left cluster" | `hook, radio` | `PAD.down`, `Input.hooking`; `Menu.act` (src/view/menu.ts) takes the radio only off the flight |
 | GP-14 | button 14 | button 14 is the "Left button in left cluster" | "14 Left button in left cluster" | `charge, self-destruct, songBack` | `PAD.left`, `Input.selfDestructing`, `Input.charging` |
 | GP-15 | button 15 | button 15 is the "Right button in left cluster" | "15 Right button in left cluster" | `decoy, songNext` | `PAD.right`, `PAD_ACTIONS` |
 | GP-16 | button 16 | button 16 is the "Center button in center cluster" | "16 Center button in center cluster" | `nothing` | unbound (`PAD`) |
