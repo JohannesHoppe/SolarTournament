@@ -12,8 +12,8 @@ import { streakBonus, type Streaks } from './streaks';
 /**
  * Kill accounting: whom a ship's death is put down to, what the kill is worth and to whom, how
  * long its next clone waits, how it goes (blown apart or broken up), what it held, and the words
- * for it. Game.shipDestroyed reads these in its order and does what they say; every browser
- * scores the ships it runs.
+ * for it, and how easy the bots go on the Host. Combat.shipDestroyed (game/combat) reads these in
+ * its order and does what they say; every browser scores the ships it runs.
  */
 
 /** Whom a death is put down to: its killer, its cause and what struck it. */
@@ -183,4 +183,26 @@ export function payKill(victim: Ship, killer: Ship | null, cause: DeathCause, sc
   killer.score += paid + score.bonus;
   if (score.scored) killer.kills += score.credit;
   return paid;
+}
+
+/** Each death of the Host by an enemy raises the bots' ease (see Bot.ease) by DEATH_EASE in a solo round; a kill by the Host lowers it by KILL_EASE. */
+export const DEATH_EASE = 0.35;
+export const KILL_EASE = 0.1;
+/** The ease fades away over this many seconds of game time. */
+export const EASE_FADE = 90;
+
+/** How much the bots go easy on the Host, 0..1 (see DEATH_EASE): the game's and the job harness's alike. */
+export class Ease {
+  level = 0;
+
+  /** Time passes: the ease fades. */
+  fade(dt: number) {
+    this.level = Math.max(0, this.level - dt / EASE_FADE);
+  }
+
+  /** A ship died: the Host's clone to a killer raises the ease, a kill by the Host lowers it. */
+  died(victim: Ship, killer: Ship | null, own: Ship | null) {
+    if (victim === own && killer && killer !== victim) this.level = Math.min(1, this.level + DEATH_EASE);
+    if (killer === own && victim !== own) this.level = Math.max(0, this.level - KILL_EASE);
+  }
 }

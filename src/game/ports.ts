@@ -32,7 +32,7 @@ export interface Cabin {
   jolt(amount: number): void;
 }
 
-/** A ship this browser runs broke up (see Game.shipDestroyed). */
+/** A ship this browser runs broke up (see Combat.shipDestroyed). */
 export type Destroyed = (victim: Ship, killer: Ship | null, cause?: DeathCause, what?: string, impact?: number, note?: string) => void;
 
 /** Sparks that show nothing: for a world nobody watches (the job harness, a test). */

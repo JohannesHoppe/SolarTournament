@@ -311,6 +311,48 @@ export class Menu {
     $('pause-controls').addEventListener('click', () => this.showControlsSheet(true));
   }
 
+  /** An open controls sheet names its keys anew, at the tab it shows (the keyboard's layout became known or changed). */
+  relabelSheet() {
+    const sheet = $('quicksheet');
+    if (!sheet.hidden) this.showControlsSheet(true, sheet.dataset.device as Device);
+  }
+
+  /** The overlay naming a hangar edited by hand (see game/hangar, Earned), shown or gone. */
+  tampered(cheated: boolean) {
+    $('tampered').hidden = !cheated;
+  }
+
+  /** The radio's box silent (the flight school has no radio); the share button stays in its corner. */
+  silent(on: boolean) {
+    $('now-playing').classList.toggle('silent', on);
+  }
+
+  /** The pause menu's handbook link opens at `section` (the handbook's sections are named after the modes). */
+  handbookAt(section: string) {
+    ($('pause-handbook') as HTMLAnchorElement).hash = section;
+  }
+
+  /** Enter resumes, so the keyboard's focus starts on the pause menu's resume button. */
+  focusResume() {
+    $('resume').focus();
+  }
+
+  /** The scoreboard's line on what comes next (a trial's verdict) and its button back to the hangar. */
+  results(next: string) {
+    $('results-next').textContent = next;
+    $('again').innerHTML = `${t('Back to hangar')} <kbd>Enter</kbd>`;
+  }
+
+  /** Whether the scoreboard is on screen. */
+  get resultsShown(): boolean {
+    return $('results').hidden !== true;
+  }
+
+  /** The scoreboard taken off the screen (a new round of the tournament). */
+  hideResults() {
+    $('results').hidden = true;
+  }
+
   /** Shows the controls sheet at a device's tab (the one the Host steered with last), or hides it. */
   showControlsSheet(open: boolean, device: Device = this.parts.input.device) {
     const sheet = $('quicksheet');

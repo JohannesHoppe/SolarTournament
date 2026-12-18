@@ -6,7 +6,7 @@ import type { Ship } from '../ship/ship';
 import { shipFor } from '../test/round';
 import { COMET_DEATHS, FLEET_DEATHS, KILL_POINTS, KNOCKOUT_SECONDS, KNOCKOUTS, NOVA_KILL_CREDIT, RACE_KILL_POINTS, WELL_DEATHS, type DeathCause } from './deaths';
 import { unpackItems } from './items';
-import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld, type KillRules } from './kills';
+import { attribute, blownApart, DEATH_EASE, deathLine, Ease, EASE_FADE, judgeKill, KILL_EASE, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld, type KillRules } from './kills';
 import { TRACK_RESPAWN_SECONDS } from './race';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS } from './sponsors';
 import { STREAK_SECONDS, Streaks } from './streaks';
@@ -191,5 +191,30 @@ describe('the words for a death', () => {
     const victim = shipFor('victim');
     const all = CAUSES.flatMap((cause) => [deathLine(victim, killer, cause, hole), deathLine(victim, null, cause, hole), killedBy(cause, hole)]);
     for (const text of all) expect(DE[text], text).toBeTruthy();
+  });
+});
+
+describe('how easy the bots go on the Host', () => {
+  it('rises with each death of the own clone to a killer, up to 1, falls with its kills, and fades', () => {
+    const own = shipFor('me');
+    const bot = shipFor('bot1');
+    const ease = new Ease();
+    ease.died(own, bot, own);
+    expect(ease.level).toBe(DEATH_EASE);
+    for (let i = 0; i < 5; i++) ease.died(own, bot, own);
+    expect(ease.level).toBe(1);
+    ease.died(bot, own, own);
+    expect(ease.level).toBeCloseTo(1 - KILL_EASE, 12);
+    // a crash of its own, a bot killing a bot: no change
+    ease.died(own, null, own);
+    ease.died(own, own, own);
+    ease.died(bot, shipFor('bot2'), own);
+    expect(ease.level).toBeCloseTo(1 - KILL_EASE, 12);
+    ease.fade(EASE_FADE / 2);
+    expect(ease.level).toBeCloseTo(0.5 - KILL_EASE, 12);
+    ease.fade(EASE_FADE);
+    expect(ease.level).toBe(0);
+    ease.died(bot, own, own);
+    expect(ease.level).toBe(0);
   });
 });

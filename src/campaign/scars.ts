@@ -45,7 +45,7 @@ export const SCAR_EFFECTS: Record<Scar, string> = {
   undertow: msg('the drive {percent} % harder'),
 };
 
-/** The scar a clone's death counts towards: by what killed it (the game's cause of death, see Game.shipDestroyed, and what struck it), or null for one that teaches nothing (the arena's edge). */
+/** The scar a clone's death counts towards: by what killed it (the game's cause of death, see Combat.shipDestroyed, and what struck it), or null for one that teaches nothing (the arena's edge). */
 export function scarOf(cause: string | null, what: string | undefined): Scar | null {
   switch (cause) {
     case 'rock':

@@ -5,25 +5,9 @@ import { angleTo } from '../detthree';
 import { ATTACKED } from '../music/lines';
 import { ARMOR_DAMAGE, LASER_RANGE, MAX_HULL, type Ship } from '../ship/ship';
 import { reachIn, SIGHT_DEPTH } from '../world/air';
-import type { Asteroid, RayHit } from '../world/asteroids';
 import { TITAN_AIR } from '../world/titan';
-import type { Wreck } from '../world/wrecks';
-import { recordingCabin, shipFor } from '../test/round';
-import type { Torpedo } from './torpedoes';
+import { beamRock as rock, beamWorld, recordingCabin, shipFor } from '../test/round';
 import { ATTACK_GAP, ATTACK_MEMORY, ATTACK_REPEAT, Attackers, BLANK_MISS, blankShot, laserStrike, onDrive, SPARED_HULL, sparesClones, sparesDrives, traceBeam, type BeamWorld, type Raid } from './laser';
-
-/** Distances (units) along the beam at which each kind of thing lies; absent, none lies on it. */
-interface Layout {
-  rock?: number;
-  wreck?: number;
-  fleet?: number;
-  solid?: number;
-  torpedo?: number;
-}
-
-const rock = { id: 'rock' } as unknown as Asteroid;
-const wreck = { id: 1 } as unknown as Wreck;
-const torpedo = { id: 't' } as unknown as Torpedo;
 
 /** A shooter at the origin and the line along its nose. */
 function shooting(id = 'shooter') {
@@ -31,38 +15,6 @@ function shooting(id = 'shooter') {
   const origin = shooter.flight.position.clone();
   const direction = shooter.flight.forward(new THREE.Vector3());
   return { shooter, origin, direction };
-}
-
-/**
- * A round whose field, wreckage, battleship, solids and torpedoes lie on the beam where `layout`
- * puts them, each answering only within the distance it is asked for; `asked` keeps that distance.
- */
-function beamWorld(layout: Layout, ships: Ship[] = [], air = false) {
-  const asked: Record<string, number> = {};
-  const within = (name: keyof Layout, max: number) => {
-    asked[name] = max;
-    const at = layout[name];
-    return at !== undefined && at <= max ? at : null;
-  };
-  const world: BeamWorld = {
-    field: {
-      air: air ? TITAN_AIR : null,
-      clock: 7,
-      raycast: (_o, _d, max, _obstacles, into) => {
-        const at = within('rock', max);
-        if (at === null) return null;
-        Object.assign(into as RayHit, { asteroid: rock, distance: at });
-        return into ?? null;
-      },
-    },
-    wrecks: { raycast: (_o, _d, max) => ((at) => (at === null ? null : { wreck, distance: at }))(within('wreck', max)) },
-    ships,
-    fleet: { raycast: (_o, _d, max) => ((at) => (at === null ? null : { distance: at, zone: 2 }))(within('fleet', max)) },
-    solids: { ray: (_o, _d, max) => within('solid', max) },
-    torpedoes: { raycast: (_o, _d, max) => ((at) => (at === null ? null : { torpedo, distance: at }))(within('torpedo', max)) },
-    time: 3,
-  };
-  return { world, asked };
 }
 
 /** A ship `distance` (units) ahead on the line, flying the shooter's way: its tail towards the shooter. */

@@ -30,6 +30,11 @@ import { STREAKS } from './streaks';
 const STREAKS_LEAST = 0.75;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+/** An element shown or hidden, written only when that changes. */
+const shown = (id: string, on: boolean) => {
+  const element = $(id);
+  if (element.hidden === on) element.hidden = !on;
+};
 const scratch = new THREE.Vector3();
 /** Where the brake's turn about ends, for the HUD's return mark. */
 const returnAt = new THREE.Vector3();
@@ -64,7 +69,7 @@ export interface RoundHudWorld {
   readonly tethers: ReadonlyMap<Ship, Tether>;
   /** Nicole keeps a crackle in the campaign (see Campaign.crackle). */
   readonly crackle: boolean;
-  /** The flight school's marker and the racing line its HUD draws, as the frame's last step left them (see Game.teach), and the device its plate names keys for. */
+  /** The flight school's marker and the racing line its HUD draws, as the frame's last step left them (see Teacher.teach), and the device its plate names keys for. */
   readonly schoolMark: THREE.Vector3 | null;
   readonly schoolTrack: { readonly line: RacingLine; readonly next: number } | null;
   readonly schoolDevice: Device;
@@ -105,6 +110,8 @@ export interface RoundHudCues {
 export class RoundHud {
   /** The heat sink's share last shown beside SILENT RUNNING (%). */
   private sinkShown = -1;
+  /** The timer that ends a link lost in a drill (see loseLink). */
+  private linkLostTimer = 0;
 
   constructor(
     private readonly world: RoundHudWorld,
@@ -249,7 +256,53 @@ export class RoundHud {
     return point;
   }
 
-  /** The flight school in the HUD, as the frame's last step left it (see Game.teach): its plate, marker, rings and racing line; returns the marker for the crosshair. */
+  /** The black screen when the last clone dies with no printer for the next (see game/shipstep), or gone. */
+  noClone(on: boolean) {
+    $('no-clone').hidden = !on;
+  }
+
+  /** The tournament's line on the HUD (see game/tournament, roomLine), written only when it changed. */
+  room(text: string) {
+    const room = $('hud-room');
+    if (room.textContent !== text) room.textContent = text;
+  }
+
+  /** The HUD shows only what the ship has: no overdrive's readout on a hull without one, no tubes' without torpedoes. */
+  gauges(overdrive: boolean, torpedoes: boolean) {
+    $('hud-overdrive').parentElement!.hidden = !overdrive;
+    $('hud-torpedo').parentElement!.hidden = !torpedoes;
+  }
+
+  /** The touch buttons of the gear a ship carries: the self-destruct, the hook, the decoys; each written only when it changes. */
+  gear(selfDestruct: boolean, hook: boolean, decoy: boolean) {
+    shown('touch-selfDestruct', selfDestruct);
+    shown('touch-hook', hook);
+    shown('touch-decoy', decoy);
+  }
+
+  /** The mining charges' touch button (see game/charges). */
+  charges(on: boolean) {
+    $('touch-charge').hidden = !on;
+  }
+
+  /** The world looks different while the own clone holds a nova core. */
+  novaHeld(holding: boolean) {
+    if (document.body.classList.contains('nova-held') !== holding) document.body.classList.toggle('nova-held', holding);
+  }
+
+  /** The white of a cut link over the picture, with its words (see SchoolContext.linkLost), or gone. */
+  showLinkLost(on: boolean) {
+    $('link-lost').hidden = !on;
+  }
+
+  /** The link lost for `seconds`: the white over the picture, gone after them; a new loss restarts the clock. */
+  loseLink(seconds: number) {
+    this.showLinkLost(true);
+    window.clearTimeout(this.linkLostTimer);
+    this.linkLostTimer = window.setTimeout(() => this.showLinkLost(false), seconds * 1000);
+  }
+
+  /** The flight school in the HUD, as the frame's last step left it (see Teacher.teach): its plate, marker, rings and racing line; returns the marker for the crosshair. */
   school(me: Ship): THREE.Vector3 | null {
     const world = this.world;
     const school = world.school!;

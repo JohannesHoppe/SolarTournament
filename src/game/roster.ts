@@ -40,7 +40,7 @@ export interface RosterCues {
   leaving(ship: Ship): void;
   /** What the round keeps of a ship by the ship itself goes with it, so a ship gone is not held. */
   forget(ship: Ship): void;
-  /** A ship another browser runs broke up (see Game.shipDestroyed). */
+  /** A ship another browser runs broke up (see Combat.shipDestroyed). */
   destroyed(victim: Ship, killer: Ship | null, cause: DeathCause | null, blast: boolean): void;
 }
 
