@@ -29,8 +29,13 @@ const WALL_DEPTH = 40000;
 
 /** Spacing of the grid lines on the arena's edge: 600 m, wide enough not to distract. */
 const GRID_SPACING = 12000;
-/** Inside, the grid shows up within this distance of the pilot (units); on an edge of its own over a world, which runs close by everywhere, only within BOUNDS_REACH (300 m), as the pilot comes near it. */
-const GRID_REACH = 30000;
+/**
+ * Inside, the grid shows only within this distance of the camera (units, 1 km: the last 30 % of
+ * the sphere's radius), from nothing to full as the edge comes near, so the sky of the field
+ * stays clean; on an edge of its own over a world, which runs close by everywhere, only within
+ * BOUNDS_REACH (300 m).
+ */
+const GRID_REACH = 20000;
 const BOUNDS_REACH = 6000;
 
 const vertex = /* glsl */ `
@@ -44,8 +49,10 @@ const vertex = /* glsl */ `
 
 // Lines where the sphere cuts the planes of a world-space grid, as wide on screen as the flight
 // computer's lines in space (lineWidth device pixels, see view/wide) at any distance. Inside the
-// arena they light up only near the pilot, so the middle of the field stays clean; outside the
-// whole edge shows, so the way back is always in sight.
+// arena they show only near the camera, faded in from nothing, so the field's sky stays clean;
+// outside the whole edge shows, so the way back is always in sight. They stay behind the hulls
+// and rocks in front of them; what shows lies near the camera, in front of the black hole, whose
+// lens bends only what lies behind it.
 const fragment = /* glsl */ `
   uniform float lineWidth;
   uniform float spacing;
@@ -63,13 +70,13 @@ const fragment = /* glsl */ `
     float grid = clamp(0.5 * lineWidth + 0.5 - min(min(line.x, line.y), line.z), 0.0, 1.0);
     if (grid <= 0.0) discard;
     float near = 1.0 - smoothstep(0.0, reach, distance(vWorld, cameraPosition));
-    float strength = mix(0.03 + 0.5 * near, 0.14 + 0.5 * near, outside);
+    float strength = 0.5 * near + 0.14 * outside;
     vec3 color = mix(inColor, outColor, outside);
     gl_FragColor = vec4(color * grid * strength, 1.0);
   }
 `;
 
-/** The arena's edge: a thin grid on the sphere a ship must not leave for long, or on the wall and lid of an edge of its own over a world. */
+/** The arena's edge as the flight computer shows it: a thin grid on the sphere a ship must not leave for long, or on the wall and lid of an edge of its own over a world. */
 export class Arena {
   readonly mesh: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;

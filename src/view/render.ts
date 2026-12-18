@@ -43,6 +43,10 @@ export interface RenderWorld {
   readonly riding: THREE.Vector3 | null;
   /** What the benchmark leaves out or keeps on (see bench.ts). */
   readonly bench: ReadonlySet<BenchFeature>;
+  /** Cinema mode is on: nothing but the picture (see CameraRig.setCinema). */
+  readonly cinema: boolean;
+  /** The kill cam replays a death this picture. */
+  readonly replaying: boolean;
 }
 
 /** The scene, its passes and everything the picture draws or lays out; read when drawn, some built after the renderer. */
@@ -234,7 +238,9 @@ export class Render {
     space.follow(camera, state === 'menu' ? null : riding);
     // over a world's ground, kilometers past the shadow map's reach, the map follows the eye
     space.shadowAround(field.grounded ? camera.position : null);
-    arena.mesh.visible = !venue.open;
+    // the edge's grid is the flight computer's: in a round's cockpit only, never on the menu's
+    // backdrop, in cinema mode or in the kill cam's replay
+    arena.mesh.visible = !venue.open && (state === 'playing' || state === 'paused') && !this.world.cinema && !this.world.replaying;
     arena.shape(venue.bounds ?? null);
     arena.update(state !== 'menu' && me?.alive ? me.flight.position : null);
     landmarks.update(field.clock, state !== 'menu' && me?.alive ? me.flight.position : null);
