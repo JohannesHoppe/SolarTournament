@@ -24,14 +24,18 @@
   /*
    * The HUD is the flight computer's projection on the glass, in one color: azure lines and
    * letters with a soft glow, a dark hairline under each so they stay readable over a sunlit
-   * rock; orange only where the pilot has to act now (a drive in the crosshair, a hit, a
-   * warning), red where the ship itself is in danger.
+   * rock, a planet's haze or the sun; orange only where the pilot has to act now (a drive in
+   * the crosshair, a hit, a warning), red where the ship itself is in danger. A label is
+   * written in the readable azure (--hud), never in the dim one: the dim shade is for lines and
+   * for what is not ready yet. Behind a block of readouts lies a faint dark scrim (--hud-scrim)
+   * with soft edges, no box, so the letters keep their contrast on a bright sky.
    */
   --hud: #4d91ff;
   --hud-bright: #d6e5ff;
   --hud-dim: rgba(77, 145, 255, 0.55);
   --hud-faint: rgba(77, 145, 255, 0.18);
-  --hud-text-glow: 0 0 2px rgba(2, 3, 10, 0.95), 0 0 6px rgba(0, 98, 255, 0.8);
+  --hud-text-glow: 0 0 1px rgba(2, 3, 10, 0.95), 0 0 2px rgba(2, 3, 10, 0.9), 0 0 4px rgba(2, 3, 10, 0.6), 0 0 8px rgba(0, 98, 255, 0.55);
+  --hud-scrim: radial-gradient(closest-side, rgba(2, 3, 10, 0.42), rgba(2, 3, 10, 0.26) 55%, transparent);
   --hud-line-glow: 0 0 1px rgba(2, 3, 10, 0.9), 0 0 6px rgba(0, 98, 255, 0.7);
   --hud-act-glow: 0 0 2px rgba(2, 3, 10, 0.95), 0 0 8px rgba(255, 157, 0, 0.85);
   --font-numbers: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
@@ -1341,13 +1345,24 @@ body.touch #hud-message {
   border-top: 1px solid var(--hud-faint);
 }
 
+/* the faint dark scrim behind a block of readouts, reaching a little beyond it (see --hud-scrim) */
+.hud-bottom::before,
+#hud-altitude::before {
+  content: '';
+  position: absolute;
+  inset: -14px -28px;
+  z-index: -1;
+  background: var(--hud-scrim);
+  pointer-events: none;
+}
+
 .gauge {
   display: flex;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
   font-size: 0.75rem;
-  color: var(--hud-dim);
+  color: var(--hud);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -2496,7 +2511,6 @@ body.touch #school-panel {
   width: 16px;
   height: 16px;
   margin: -8px 0 0 -8px;
-  opacity: 0.8;
 }
 
 .reference::before,
@@ -2515,7 +2529,6 @@ body.touch #school-panel {
   top: auto;
   bottom: calc(100% + 5px);
   font-size: 0.62rem;
-  color: var(--hud-dim);
 }
 
 .reference.offscreen .hud-label {
@@ -2657,7 +2670,7 @@ body.touch #school-panel {
   font-family: var(--font-numbers);
   font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
-  color: var(--hud-dim);
+  color: var(--hud);
   text-shadow: var(--hud-text-glow);
   pointer-events: none;
 }
