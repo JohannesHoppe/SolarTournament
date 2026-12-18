@@ -365,7 +365,7 @@ describe('the standing of another browser\'s ship', () => {
   });
 
   it('takes in full the streaks of a Host who kills everyone, again and again', () => {
-    // the game's scoring of a ship's kills (see Game.shipDestroyed)
+    // the game's scoring of a ship's kills (see Combat.shipDestroyed)
     const streaks = new Streaks();
     let score = 0;
     const kill = (at: number, nova = false) => {

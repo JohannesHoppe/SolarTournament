@@ -59,7 +59,7 @@ export const BOT_HOOK_MIN = 3000;
 export const BOT_HOOK_RATE = 0.25;
 export const BOT_HOOK_HOLD = 1.5;
 export const BOT_HOOK_PAUSE = 10;
-/** Whether a bot of `daring`, going `ease` easy on a Host (see Game.ease), fires its hook this step of `dt` at the ship it hunts `distance` off, dead ahead (see BOT_HOOK_RATE). */
+/** Whether a bot of `daring`, going `ease` easy on a Host (see game/kills, Ease), fires its hook this step of `dt` at the ship it hunts `distance` off, dead ahead (see BOT_HOOK_RATE). */
 export function botHooks(daring: number, ease: number, distance: number, dt: number): boolean {
   return Math.random() < dt * BOT_HOOK_RATE * daring * (1 - ease) && distance >= BOT_HOOK_MIN && distance <= HOOK_RANGE * 0.9;
 }

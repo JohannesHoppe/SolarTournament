@@ -78,7 +78,7 @@ export interface FleetCues {
   rams(fleet: Fleet): void;
   /** A battery's beam on screen and in the kill cam. */
   beam(origin: THREE.Vector3, end: THREE.Vector3, color: THREE.Color): void;
-  /** A battery's beam hit a ship this browser runs (see Game.applyLaserHit). */
+  /** A battery's beam hit a ship this browser runs (see Combat.applyLaserHit). */
   laserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, distance: number): void;
   /** Hot plasma on a hull: `heat` and `hull` per second at full `strength` (see Environment.burn in game/environment). */
   burn(ship: Ship, strength: number, heat: number, hull: number, dt: number, now: number): void;
@@ -90,9 +90,9 @@ export interface FleetCues {
   popup(point: THREE.Vector3, text: string): void;
   /** The own pilot's hit marker. */
   hit(): void;
-  /** The word of a hit where it landed (see Game.landed). */
+  /** The word of a hit where it landed (see Combat.landed). */
   landed(point: THREE.Vector3, word: string): void;
-  /** An explosion's debris on the own hull (see Game.hearDebris). */
+  /** An explosion's debris on the own hull (see Combat.hearDebris). */
   hearDebris(position: THREE.Vector3, size: number): void;
   /** Runs `run` this many seconds of round time from now. */
   cue(seconds: number, run: () => void): void;

@@ -12,7 +12,7 @@ import type { Torpedo, Torpedoes } from './torpedoes';
 /**
  * The laser's rules: where a beam ends (`traceBeam`), what it does to the ship it ends on
  * (`laserStrike`), the raiders of a mission who spare a clone or a drive or only fire blanks, and
- * who is shooting at the Host (`Attackers`). Game.fireLaser and Game.applyLaserHit show and send
+ * who is shooting at the Host (`Attackers`). Combat.fireLaser and Combat.applyLaserHit (game/combat) show and send
  * what these decide, in their order.
  */
 

@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import type { ShipType } from '../assets';
 import type { DeathCause } from '../game/deaths';
 import type { Probe } from '../game/items';
+import type { BeamWorld } from '../game/laser';
 import type { Cabin, Destroyed, Sparks } from '../game/ports';
+import type { Torpedo } from '../game/torpedoes';
 import { Fleet } from '../game/fleet';
 import { Ship } from '../ship/ship';
 import { PLACES, type ArenaProfile } from '../world/arenas';
-import type { AsteroidField } from '../world/asteroids';
+import type { Asteroid, AsteroidField, RayHit } from '../world/asteroids';
+import { TITAN_AIR } from '../world/titan';
+import type { Wreck } from '../world/wrecks';
 import { testField } from './field';
 import { nodeAssets } from './jobs';
 
@@ -89,6 +93,54 @@ export function destroyedLog(): { destroyed: Destroyed; deaths: Death[] } {
 /** A sponsor probe at `position`, as the round's probes keep it. */
 export function probeAt(id: string, position: THREE.Vector3): Probe {
   return { id, kind: 'shield', luck: null, position: position.clone(), velocity: new THREE.Vector3(), mass: 50, slot: position.clone(), slotVelocity: new THREE.Vector3(), holder: null, astray: false } as unknown as Probe;
+}
+
+/** Distances (units) along a beam at which each kind of thing lies; absent, none lies on it (see beamWorld). */
+export interface Layout {
+  rock?: number;
+  wreck?: number;
+  fleet?: number;
+  solid?: number;
+  torpedo?: number;
+  /** The rock's hit is on what stands on it (a rig, a buoy; see RayHit.part). */
+  part?: boolean;
+}
+
+/** What a beam of `beamWorld` meets: a rock at (0, 0, -20000), a wreck, a torpedo. */
+export const beamRock = { id: 'rock', object: { position: new THREE.Vector3(0, 0, -20000) } } as unknown as Asteroid;
+export const beamWreck = { id: 1 } as unknown as Wreck;
+export const beamTorpedo = { id: 't' } as unknown as Torpedo;
+
+/**
+ * A round whose field, wreckage, battleship (its part 2), solids and torpedoes lie on a beam where
+ * `layout` puts them, each answering only within the distance it is asked for; `asked` keeps that distance.
+ */
+export function beamWorld(layout: Layout, ships: Ship[] = [], air = false) {
+  const asked: Record<string, number> = {};
+  const within = (name: Exclude<keyof Layout, 'part'>, max: number) => {
+    asked[name] = max;
+    const at = layout[name];
+    return at !== undefined && at <= max ? at : null;
+  };
+  const world: BeamWorld = {
+    field: {
+      air: air ? TITAN_AIR : null,
+      clock: 7,
+      raycast: (_o, _d, max, _obstacles, into) => {
+        const at = within('rock', max);
+        if (at === null) return null;
+        Object.assign(into as RayHit, { asteroid: beamRock, distance: at, part: layout.part });
+        return into ?? null;
+      },
+    },
+    wrecks: { raycast: (_o, _d, max) => ((at) => (at === null ? null : { wreck: beamWreck, distance: at }))(within('wreck', max)) },
+    ships,
+    fleet: { raycast: (_o, _d, max) => ((at) => (at === null ? null : { distance: at, zone: 2 }))(within('fleet', max)) },
+    solids: { ray: (_o, _d, max) => within('solid', max) },
+    torpedoes: { raycast: (_o, _d, max) => ((at) => (at === null ? null : { torpedo: beamTorpedo, distance: at }))(within('torpedo', max)) },
+    time: 3,
+  };
+  return { world, asked };
 }
 
 /** A battleship in the arena, its bow along -z at the center, unturned, come and in the fight from field time 0. */

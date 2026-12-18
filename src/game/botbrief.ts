@@ -163,7 +163,7 @@ export interface BriefWorld {
   /** The flight school's sparring bot, and whether it may fire. */
   readonly sparring: Bot | null;
   readonly sparringArmed: boolean;
-  /** How easy the bots go on a Host who keeps dying (see Game.ease). */
+  /** How easy the bots go on a Host who keeps dying (see game/kills, Ease). */
   readonly ease: number;
 }
 

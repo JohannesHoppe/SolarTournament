@@ -17,7 +17,7 @@ import { OrbitPath } from '../view/orbitpath';
 import { LapTimer, parseLaps } from './laps';
 import type { Tether } from './hook';
 import { HookPlay, type HookWorld } from './hooks';
-import { Hud, METERS_PER_UNIT, meters } from '../view/hud';
+import { Hud, meters } from '../view/hud';
 import { Radio, type MusicCue } from '../music/radio';
 import { DJ_IDLE, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
@@ -32,11 +32,11 @@ import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
-import { SCRAPE_COLOR, ShipContacts, type ContactWorld } from './contacts';
+import { ShipContacts, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
 import { BLACK_GLITCH, BLACK_TREMOR, hullOf, spareSkills } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
-import { LASER_RANGE, Ship, type ShipState } from '../ship/ship';
+import { Ship, type ShipState } from '../ship/ship';
 import { Director, type DirectorWorld } from './director';
 import { Broadcast, type BroadcastWorld } from './broadcast';
 import { StrainHand } from '../ship/strainhand';
@@ -71,7 +71,6 @@ import type { Asteroid, FieldState, ShovedState } from '../world/asteroids';
 import { RacingLine } from './racingline';
 import { feltBlow } from '../ship/impact';
 import { Charges } from './charges';
-import { blastClock } from './blasts';
 import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, LAPS, type RoundMode } from './race';
 import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
@@ -84,8 +83,9 @@ import { BASE_RADIUS, Flags } from './flags';
 import { clonesLeft, FLARE_BURN, FLARE_HEAT, FLARE_SHADE, flareClearance } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
-import { Attackers, blankShot, laserStrike, onDrive, sparesClones, sparesDrives, traceBeam, type AttackWorld, type BeamWorld } from './laser';
-import { PLATING_COLOR, Weapons, type WeaponWorld } from './weapons';
+import { Attackers, onDrive, sparesClones, sparesDrives, type AttackWorld } from './laser';
+import { Weapons, type WeaponWorld } from './weapons';
+import { Combat, type CombatWorld } from './combat';
 import { BotBrief, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
 import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
@@ -106,7 +106,7 @@ import { Chatter, type ChatterMoment } from '../sound/chatter';
 import { Alarms } from './alarms';
 import { Moments, type Moment } from './moments';
 import { Streaks } from './streaks';
-import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld } from './kills';
+import { Ease } from './kills';
 import { devlog } from '../devlog';
 import { recorder, shipState, type InputFrame } from '../recorder';
 import { CAMERA_FOV } from '../view/chase';
@@ -114,7 +114,7 @@ import { CameraRig, type CameraWorld } from '../view/camera';
 import { RoundMarks, type MarkWorld } from './marks';
 import { RoundHud, type RoundHudWorld } from '../view/roundhud';
 import { t } from '../i18n/i18n';
-import { HIT_WORDS, ZONE_MESSAGES, type DeathCause } from './deaths';
+import type { DeathCause } from './deaths';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
 import { MODE_NAMES, roomLine, Tournament, type TournamentWorld } from './tournament';
 import { HangarPlate, type HangarPlateWorld } from '../view/hangarplate';
@@ -141,15 +141,6 @@ const FEEL_GLITCH = 0.3;
 const FEEL_SECONDS = 0.5;
 /** How hard pain the clone lives through breaks the link's picture up (see SchoolContext.agony): far harder than a touch (FEEL_GLITCH). */
 const AGONY_GLITCH = 0.85;
-/** Each death of the Host by an enemy raises the bots' ease (see Bot.ease) by DEATH_EASE in a solo round; a kill by the Host lowers it by KILL_EASE. */
-const DEATH_EASE = 0.35;
-const KILL_EASE = 0.1;
-/** Nicole warns of friendly fire (a trigger pulled with the nose on a ship of the own side, or a hit on one) at most this often (s). */
-const FRIEND_WARNING = 15;
-/** The ease fades away over this many seconds of game time. */
-const EASE_FADE = 90;
-/** Explosions closer than this pelt the own hull with audible debris. */
-const DEBRIS_HEARING = 6000;
 /** Drive lights in the scene: one for every place of a tournament, and one more for a watching Host's clone. */
 const ENGINE_LIGHTS = TOURNAMENT_SIZE + 1;
 /**
@@ -181,7 +172,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const scratch = new THREE.Vector3();
 const forward = new THREE.Vector3();
-const muzzle = new THREE.Vector3();
 const gravity = new THREE.Vector3();
 const normal = new THREE.Vector3();
 const relative = new THREE.Vector3();
@@ -189,9 +179,6 @@ const relative = new THREE.Vector3();
 const NO_FIRE = { fire: false } as const;
 /** How long the screen stays black when the last clone dies, with no printer for the next (see Drill.lastClone; s). */
 const NO_CLONE_SECONDS = 4;
-/** A laser beam's ends, reused shot after shot. */
-const beamEnd = new THREE.Vector3();
-const beamStart = new THREE.Vector3();
 /** The beams of the flight school's gunner: red, the color of danger. */
 const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
 /**
@@ -395,8 +382,8 @@ export class Game implements OnlineGame {
   set brakePhase(phase: 'off' | 'brake' | 'return') {
     this.helm.brakePhase = phase;
   }
-  /** How much the bots go easy on the Host in a solo round, 0..1 (see DEATH_EASE). */
-  private ease = 0;
+  /** How much the bots go easy on the Host in a solo round (see game/kills, Ease). */
+  private readonly ease = new Ease();
   /** Who calls the ship as a hologram right now (see Board.showCaller). */
   get caller() {
     return this.board.caller;
@@ -405,8 +392,6 @@ export class Game implements OnlineGame {
   private schoolMark: THREE.Vector3 | null = null;
   /** The racing line the flight school's HUD draws to its marker or through its rings, as the frame's last step left it (see teach), or null. */
   private schoolTrack: { line: RacingLine; next: number } | null = null;
-  /** When Nicole last warned of friendly fire (see FRIEND_WARNING). */
-  private friendWarnedAt = -Infinity;
   /** Strength of the camera jolt after the own laser hit something, 0..2. */
   private kick = 0;
   /** The number of a race's countdown last shown (0 once the race runs; see game/opening). */
@@ -435,8 +420,6 @@ export class Game implements OnlineGame {
   private readonly roundHud: RoundHud;
   /** The comet of the round as the scene shows it. */
   private readonly cometView = new CometView();
-  /** How the own clone died last, for the sponsor break. */
-  private deathCause: string | (string | Node)[] = t('Your clone is dead');
   /** The running flight school, or null in a tournament round. */
   private school: FlightSchool | null = null;
   private schoolContext: SchoolContext | null = null;
@@ -444,8 +427,10 @@ export class Game implements OnlineGame {
   private rocksBroken = 0;
   /** The own clone's mining charges (see game/charges, mineOwn). */
   private readonly charges = new Charges();
-  /** The own clone's beams that struck what stands on a rock, a rig or a buoy, so far (see SchoolContext.rigBeams). */
-  private rigBeams = 0;
+  /** The own clone's beams that struck what stands on a rock, a rig or a buoy, so far (see game/combat). */
+  get rigBeams() {
+    return this.combat.rigBeams;
+  }
   /** The own ship flies the campaign's hull this round (a mission's drills or a trial's round): its clones lost count as scars and cost their print (see CampaignRun.cloneLost). */
   private campaignHull = false;
   /** A back-room print's hands tremble until `tremorUntil` (game time; see CampaignRun.blackPrinted). */
@@ -1246,7 +1231,7 @@ export class Game implements OnlineGame {
     // taps from the menu ask for nothing
     this.input.takeDodge();
     this.race.reset();
-    this.ease = 0;
+    this.ease.level = 0;
     // a resumed flight school starts with the autopilot as the drills before left it
     if (this.school) this.autopilot = this.school.startsWithAutopilot;
     // and a mission resumed in a scene in person starts in its room, the clone out of the cockpit
@@ -1444,7 +1429,7 @@ export class Game implements OnlineGame {
     const kills = n === 1 ? t('{n} kill', { n }) : t('{n} kills', { n });
     const lost = me.deaths === 1 ? t('{n} clone lost', { n: me.deaths }) : t('{n} clones lost', { n: me.deaths });
     const clones = this.survival ? `${lost} · ${clonesLeftText(clonesLeft(me))}` : lost;
-    this.sponsors.show(this.deathCause, t('This round: {kills} · {points} pts · {clones}', { kills, points: me.score, clones }), () => {
+    this.sponsors.show(this.combat.deathCause,t('This round: {kills} · {points} pts · {clones}', { kills, points: me.score, clones }), () => {
       this.sayChatter('reprint');
       this.killcam.stop();
       this.hud.show(true);
@@ -1661,7 +1646,7 @@ export class Game implements OnlineGame {
     // them and the finale of the music meets the end of the round
     this.clock.tick();
 
-    this.ease = Math.max(0, this.ease - dt / EASE_FADE);
+    this.ease.fade(dt);
     this.environment.weather(dt, now);
     this.director.direct(now);
     const read = this.state === 'playing' ? this.input.read() : IDLE;
@@ -1793,7 +1778,7 @@ export class Game implements OnlineGame {
     if (racing) this.broadcast.callRace(subject);
     this.broadcast.pushRadio(racing && !this.spectating && me.finish < 0 && this.course!.finalStretch(me.gates));
     // the trigger pulled with the nose on a ship of the own side: Nicole warns
-    if (me.alive && this.helm.onTarget === 'friend' && myControls.fire) this.warnFriend(COMPUTER.friend);
+    if (me.alive && this.helm.onTarget === 'friend' && myControls.fire) this.combat.warnFriend(COMPUTER.friend);
 
     const outside = me.alive && me.outsideSince !== null;
     if (!outside) this.toldToReturn = false;
@@ -2231,12 +2216,6 @@ export class Game implements OnlineGame {
     this.hooks.dropCables(ship);
   }
 
-  /** Nicole warns of friendly fire, at most every FRIEND_WARNING seconds and never in the flight school. */
-  private warnFriend(line: string) {
-    if (this.school || this.time - this.friendWarnedAt < FRIEND_WARNING) return;
-    if (this.speaker.say(line, 'urgent')) this.friendWarnedAt = this.time;
-  }
-
   /** A ship of another browser hooked a probe (see game/hooks). */
   remoteProbeHook(owner: Ship, id: string, length: number) {
     this.hooks.remoteProbeHook(owner, id, length);
@@ -2401,255 +2380,19 @@ export class Game implements OnlineGame {
     return onDrive(this.ships, shooter);
   }
 
-  /** A ship fires its laser: its nova core goes off, or the beam ends where game/laser's traceBeam says and is shown, sent and its hit dealt. */
-  private fireLaser(shooter: Ship) {
-    shooter.loudAt = this.time;
-    // shooting ends the own spawn protection: nobody fires from behind it
-    shooter.protectedUntil = Math.min(shooter.protectedUntil, this.time);
-    // with a nova core, the next shot is the nova
-    if (shooter.nova) {
-      shooter.nova = false;
-      const position = shooter.flight.position.clone();
-      const at = blastClock(this.field.clock);
-      this.online?.sendNova(shooter, position, at);
-      this.novaBlast(shooter, position, at);
-      return;
-    }
-    const origin = shooter.nose(muzzle);
-    const direction = shooter.flight.forward(forward);
-    // an actor's shot for the cameras (see SchoolContext.blanks): wide of its mark, harmless
-    if (blankShot(this.jumpers, shooter, direction)) {
-      const start = shooter.muzzle(beamStart);
-      this.effects.beam(start, beamEnd.copy(origin).addScaledVector(direction, LASER_RANGE), shooter.color);
-      return;
-    }
-    const { asteroidHit, wreckHit, struck, fleetHit, blocked, torpedoHit, length: beamLength } = traceBeam(this.beamWorld, shooter, origin, direction);
-    if (blocked !== null) this.effects.sparks(beamEnd.copy(origin).addScaledVector(direction, beamLength), shooter.color, 30);
-    // a raider's beam on the hull it raids, the drill's barge, wears it down (see jumpers)
-    const raid = this.jumpers;
-    if (raid && raid.rock === null && blocked !== null && raid.bots.some((b) => b.ship === shooter)) {
-      // the Loose fire harpoons, never beams, at the tugs they raid: the cable holds the tug (see Markers.hook)
-      if (raid.hooks) {
-        if (this.school?.harpoonAlong(origin, direction, blocked + 1, shooter)) return;
-      } else if (this.school?.bargeRay(origin, direction, blocked + 1) !== null) raid.hits++;
-    }
-
-    // the beam's ends are copied wherever they are kept (the effects, the kill cam, the message)
-    const end = beamEnd.copy(origin).addScaledVector(direction, beamLength);
-    // the Host's beam on a hull the drill set out: the drill hears where it ended (a tug's winch)
-    if (blocked !== null && shooter === this.me) this.school?.struck(end);
-    const start = shooter.muzzle(beamStart);
-    this.effects.beam(start, end, shooter.color);
-    this.killcam.recordBeam(this.time, start, end, shooter.color);
-    this.online?.sendFire(shooter, start, end);
-    if (shooter.isLocal) this.sound.play('laser', { volume: 0.7 });
-    // after the beam: the other browsers take a torpedo shot down only with the beam that did it
-    if (torpedoHit) this.weapons.shootDown(torpedoHit.torpedo, shooter);
-
-    // the ship the beam ended on: another peer simulates it and applies the damage, or this one
-    if (struck && struck.owner !== null) {
-      if (this.time >= struck.protectedUntil) {
-        this.online?.sendHit(struck, origin, direction, shooter);
-        this.effects.sparks(end, shooter.color, 60);
-        if (shooter.isLocal) {
-          this.hud.hit();
-          this.sound.beep(1320);
-          this.landed(end, t(struck.tailToward(direction) ? HIT_WORDS.drive : HIT_WORDS.armor), struck.tailToward(direction));
-        }
-      }
-    } else if (struck) this.applyLaserHit(struck, origin, direction, shooter, beamLength);
-    if (struck && shooter === this.me && struck.allyOf(shooter)) this.warnFriend(COMPUTER.friendHit);
-    if (shooter === this.me) this.actors.countShot(this.campaign, !!this.school?.mission, struck);
-
-    // a beam holes a plate and shoves it, its next shatters it; the hulk takes a burst
-    if (wreckHit) {
-      this.effects.sparks(end, shooter.color, 40);
-      if (this.wrecks.hit(wreckHit.wreck, direction)) {
-        this.online?.sendWreck(wreckHit.wreck.id);
-        this.shatterWreck(wreckHit.wreck);
-      }
-    }
-    if (fleetHit) {
-      if (fleetHit.zone >= 0) this.fleetPlay.hit(this.fleet!, fleetHit.zone, shooter, end);
-      else this.effects.sparks(end, shooter.color, 30);
-    }
-
-    // a beam into the well's body (a planet's clouds, a black hole) is simply gone
-    const asteroid = asteroidHit?.asteroid;
-    if (asteroid) {
-      // a beam on a rig or a buoy, not on the rock it stands on (the campaign fines it)
-      if (shooter === this.me && asteroidHit!.part) this.rigBeams++;
-      // a claim-jumper's beam on the rig it saws at wears the rig down, never the rock (see jumpers)
-      const jumpers = this.jumpers;
-      if (jumpers && asteroidHit!.part && asteroid.id === jumpers.rock && jumpers.bots.some((b) => b.ship === shooter)) {
-        jumpers.hits++;
-        this.effects.sparks(end, shooter.color, 40);
-        return;
-      }
-      // the beam only scorches rock: sparks and a spray of grit where it burns in, nothing
-      // breaks (the Games' rock is the sponsors', and only a comet's head or the Rockborn's
-      // charges break it, see game/charges)
-      normal.subVectors(end, asteroid.object.position).normalize();
-      this.effects.sparks(end, shooter.color, 40);
-      this.effects.debris(end, normal, 120);
-    }
+  /** A ship fires its laser (see game/combat). */
+  fireLaser(shooter: Ship) {
+    this.combat.fireLaser(shooter);
   }
 
-  /** Feedback for a hit the own laser landed: a word where it struck, and a jolt for one that hurt. */
-  private landed(point: THREE.Vector3, word: string, hurt = true) {
-    this.hud.popup(this.camera, point, word, hurt ? 'hit' : 'armor');
-    if (hurt) this.kick = Math.min(2, this.kick + 0.5);
-  }
-
-  /**
-   * A laser beam struck a ship this browser simulates: damage, feedback, destruction, whichever
-   * side the shooter is on (friendly fire). Also called for beams from other peers. What it does
-   * to the ship game/laser's laserStrike decides; this shows it.
-   */
+  /** A laser beam struck a ship this browser simulates (see game/combat). */
   applyLaserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, distance?: number, cause: DeathCause = null, weight = 1) {
-    // where the beam meets the ship
-    const along = distance ?? scratch.subVectors(ship.flight.position, origin).dot(direction);
-    const { kind, status, zone, serious } = laserStrike(ship, origin, direction, shooter, this.time, weight, this.jumpers);
-    // plating (an item) took a hit into the drive
-    if (kind === 'plating') {
-      this.effects.sparks(scratch.copy(origin).addScaledVector(direction, along), PLATING_COLOR, 80);
-      if (ship.isLocal) this.hud.flashMessage(this.time, ship.plating ? t('Plating holds') : t('Plating gone'), 1.2);
-      return;
-    }
-    // a raider who spares clones only scorches a hull he has worn down
-    if (kind === 'spared') {
-      this.effects.sparks(scratch.copy(origin).addScaledVector(direction, along), shooter!.color, 30);
-      return;
-    }
-    if (status === 'protected') return;
-    // a bot hit in the drive turns to the shooter, from however far it fired
-    if (shooter && serious) this.bots.find((bot) => bot.ship === ship)?.struck(shooter, this.time);
-    this.effects.sparks(scratch.copy(origin).addScaledVector(direction, along), shooter?.color ?? SCRAPE_COLOR, 60);
-    if (shooter?.isLocal) {
-      this.hud.hit();
-      // the drive rings out, the armor only clinks
-      this.sound.beep(zone === 'reactor' ? 1760 : serious ? 1320 : 660, serious ? 0.08 : 0.04);
-      this.landed(scratch, t(HIT_WORDS[zone]), serious);
-    }
-    if (ship.isLocal) {
-      // a hit into the drive is told at once; the armor's scorch marks are chatter
-      this.hud.damaged();
-      this.hud.flashMessage(this.time, t(ZONE_MESSAGES[zone]), 1.5);
-      if (!(shooter && shooter !== ship && this.attackers.attacked(shooter))) this.speaker.say(COMPUTER[zone], serious ? 'urgent' : 'chatter');
-      this.sound.play('explosion', { volume: serious ? 1.2 : 0.6, rate: 1.5 });
-      this.sound.beep(220, 0.25, 0.12);
-      this.linkHit(zone === 'reactor' ? 1 : serious ? 0.7 : 0.3, serious ? 0.5 : 0.2);
-    }
-    if (status === 'destroyed') this.shipDestroyed(ship, shooter, cause, cause ?? 'laser');
+    this.combat.applyLaserHit(ship, origin, direction, shooter, distance, cause, weight);
   }
 
-  /**
-   * `cause` says what killed a ship without a killer, where this browser saw it happen; `what`
-   * and `impact` (units/s) say it more closely for the development log (a laser, a torpedo; the
-   * rock, a battleship's hull or a gate struck, and how fast). `blast` says how the owner of a
-   * ship another browser runs saw it break up (see remoteDestroyed, Wrecks.spawn); null for a ship
-   * this browser runs, which this browser judges itself. It travels as an argument, since the
-   * reactor's blast below can destroy another ship before this one's wreckage is spawned.
-   */
-  private shipDestroyed(victim: Ship, killer: Ship | null, cause: DeathCause = null, what?: string, impact = 0, note?: string, blast: boolean | null = null) {
-    if (victim === this.me) this.run.cleanRun = false;
-    ({ killer, cause, what } = attribute(victim, killer, cause, what, this.time));
-    if (victim === this.me && this.campaignHull) this.run.cloneLost(cause, what);
-    // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along
-    if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') this.arsenal.reactorBlast(victim);
-    devlog?.death({
-      t: Math.round(this.time * 10) / 10,
-      ship: victim.name,
-      skill: skillOf(victim, this.bots),
-      cause: cause === 'knockout' || cause === 'ram' || !what ? (cause ?? 'unknown') : what,
-      into: cause === 'knockout' ? (what ?? null) : null,
-      killer: killer?.name ?? null,
-      range: killer ? Math.round(killer.flight.position.distanceTo(victim.flight.position) * METERS_PER_UNIT) : null,
-      position: [Math.round(victim.flight.position.x * METERS_PER_UNIT), Math.round(victim.flight.position.y * METERS_PER_UNIT), Math.round(victim.flight.position.z * METERS_PER_UNIT)],
-      speed: Math.round(victim.flight.velocity.length() * METERS_PER_UNIT),
-      impact: Math.round(impact * METERS_PER_UNIT),
-      note: note ?? null,
-    });
-    victim.respawnAt = this.time + respawnDelay(!!this.course?.track, victim === this.me);
-    if (victim.engineLight) victim.engineLight.intensity = 0;
-    if (victim === this.me && killer && killer !== victim) {
-      this.ease = Math.min(1, this.ease + DEATH_EASE);
-      // the moments before the kill, again, in slow motion, from behind the shooter; not on a track, where the next clone is back at once
-      if (!this.school && this.state === 'playing' && !this.course?.track) {
-        this.killcam.start(killer, victim, this.time);
-        this.hud.flashMessage(this.time, t('Kill cam · {name} · Enter skips', { name: killer.name }), 3);
-      }
-    }
-    if (killer === this.me && victim !== this.me) this.ease = Math.max(0, this.ease - KILL_EASE);
-    if (victim === this.me) {
-      const line = t(deathLine(victim, killer, cause, this.venue));
-      if (killer) {
-        // the killer's name with its mark goes where the translation puts {name}
-        const [before, after = ''] = line.split('{name}');
-        this.deathCause = [before, ...markedName(killer.kind, killer.name), after];
-      } else this.deathCause = line;
-    }
-    // a kill of the Host's own is bigger: more fire, a jolt, and the points where it happened
-    const points = killPoints(this.roundMode);
-    const score = judgeKill(victim, killer, cause, this.time, { roundOver: this.roundOver, own: this.me, killPoints: points, streaks: this.streaks });
-    const { ownKill, credit, streak, bonus } = score;
-    this.effects.explosion(victim.flight.position, victim.radius * (ownKill ? 3 : 2), victim.flight.velocity.clone().multiplyScalar(0.3));
-    if (ownKill) {
-      this.hud.popup(this.camera, victim.flight.position, credit > 1 ? t('Nova kill +{points}', { points: points * credit }) : `+${points + bonus}`, 'kill');
-      this.kick = 2;
-    }
-    const apart = blast ?? blownApart(cause, what, victim.drive);
-    this.wrecks.spawn(victim.id, victim.deaths, victim.flight.position, victim.flight.velocity, victim.radius, this.time, apart);
-    // what the clone held flies out again, as probes for whoever gets there first; told the room
-    // with the death below, so every browser drops the same probes
-    const held = takeHeld(victim);
-    if (held.kinds.length && !this.school) this.probes.drop(victim.id, victim.deaths, held.kinds, victim.flight.position, victim.flight.velocity, this.time);
-    if (victim.isLocal) {
-      this.sound.play('explosion', { volume: 1.6, rate: 0.6 });
-      // the clone dies: its link breaks down in a burst, its last picture rots, its radio fades out
-      this.glitch.trigger(0.7, 0.5);
-      this.datamosh.trigger();
-      this.radio.setMuffled(true);
-    } else {
-      this.hearDebris(victim.flight.position, victim.radius);
-    }
-    // online, the owner of the victim announces the destruction; each peer scores its own ships
-    if (victim.owner === null) this.online?.sendDestroyed(victim, killer, cause === 'nova', apart, held.packed);
-    const paid = payKill(victim, killer, cause, score, points);
-    if (paid !== null && killer) {
-      if (score.scored && killer.isLocal) {
-        this.sound.beep(1320, 0.07, 0.15);
-        this.sound.beep(1760, 0.12, 0.15, 0.09);
-      }
-      // the own pilot killed one of its own side: the points it costs, where it happened
-      if (score.teamKill && killer === this.me) {
-        this.hud.popup(this.camera, victim.flight.position, t('FRIENDLY FIRE {points}', { points: paid }), 'hit');
-        this.hud.flashMessage(this.time, t('Friendly fire · {name} down', { name: victim.name }), 2);
-        this.sound.beep(220, 0.25, 0.15);
-      }
-    }
-    // an own side's killer is no one to take revenge on
-    if (victim === this.me) this.moments.died(killer && killer !== victim && !killer.allyOf(victim) ? killer.id : null);
-    if (ownKill) {
-      const moment = this.moments.ownKill(victim.id, streak, cause === 'nova', this.time) ?? (cause === 'knockout' ? 'knockout' : null);
-      if (moment) this.moment(moment, bonus);
-    }
-    this.hud.kill(this.time, killer ?? { kind: null, name: t(killedBy(cause, this.venue)) }, victim);
-    // the last clone of a ship in Last Clone Standing: out, and everyone hears it
-    if (this.lastStanding.out(victim)) {
-      this.outAt.set(victim, this.time);
-      this.broadcast.announce(pick(ANNOUNCER_OUT), victim, true);
-      if (victim === this.me) this.speaker.say(COMPUTER.out, 'urgent');
-    } else if (victim !== this.drone) this.broadcast.commentOnDeath(victim, killer, cause);
-  }
-
-  /** In vacuum an explosion is only heard when its debris rattles against the own hull. */
-  private hearDebris(position: THREE.Vector3, size: number) {
-    const me = this.me;
-    if (!me?.alive) return;
-    const distance = Math.max(0, position.distanceTo(me.flight.position) - size);
-    if (distance > DEBRIS_HEARING) return;
-    this.sound.play('explosion', { volume: 0.8 * (1 - distance / DEBRIS_HEARING), rate: 1.7 });
+  /** A ship broke up (see game/combat); the browser tests destroy ships with it. */
+  shipDestroyed(victim: Ship, killer: Ship | null, cause: DeathCause = null, what?: string, impact = 0, note?: string, blast: boolean | null = null) {
+    this.combat.shipDestroyed(victim, killer, cause, what, impact, note, blast);
   }
 
   /** The round's solids besides the field and the battleship (see game/roundsolids), read where the round keeps them now. */
@@ -2722,28 +2465,25 @@ export class Game implements OnlineGame {
     cinema: (on) => void document.body.classList.toggle('cinema', on),
   }, Math.random);
 
-  /** Where a beam is looked for (see game/laser, traceBeam). */
-  private readonly beamWorld: BeamWorld = this.roundWorld();
-
   /** Who is shooting at the Host: marked on the HUD, named by Nicole (see game/laser). */
   private readonly attackers = new Attackers(this.roundWorld(), this.cabin);
 
   /** Torpedoes and decoys fired, dropped, set off and taken (see game/weapons). */
   private readonly weapons = new Weapons(this.roundWorld(), this.sparks, this.cabin, {
     hitFleet: (fleet, zone, shooter, point, count, weapon) => this.fleetPlay.hit(fleet, zone, shooter, point, count, weapon),
-    hearDebris: (position, size) => this.hearDebris(position, size),
+    hearDebris: (position, size) => this.combat.hearDebris(position, size),
     hit: () => this.hud.hit(),
     popup: (point, text, kind) => this.hud.popup(this.camera, point, text, kind),
-    landed: (point, word) => this.landed(point, word),
+    landed: (point, word) => this.combat.landed(point, word),
     moment: (moment) => this.moment(moment),
-    warnFriend: (line) => this.warnFriend(line),
+    warnFriend: (line) => this.combat.warnFriend(line),
     attacked: (shooter) => this.attackers.attacked(shooter),
   });
 
   /** Probes and items, novas, self-destructs, reactors gone critical and the big blasts' rock (see game/arsenal). */
   private readonly arsenal = new Arsenal(this.roundWorld(), this.sparks, this.cabin, {
     hitFleet: (fleet, zone, shooter, point, count, weapon) => this.fleetPlay.hit(fleet, zone, shooter, point, count, weapon),
-    hearDebris: (position, size) => this.hearDebris(position, size),
+    hearDebris: (position, size) => this.combat.hearDebris(position, size),
     moment: (moment) => this.moment(moment),
     shockwave: (position) => this.fx.shockwave(position),
     novaFlash: () => this.fx.novaFlash(),
@@ -2756,14 +2496,14 @@ export class Game implements OnlineGame {
 
   /** The field between the browsers: knocks, the lead's sync, rams, junk struck and the field time followed (see game/fieldlink). */
   private readonly fieldLink = new FieldLink(this.roundWorld(), this.sparks, {
-    hearDebris: (position, size) => this.hearDebris(position, size),
+    hearDebris: (position, size) => this.combat.hearDebris(position, size),
     headBroke: (comet) => this.cometPlay.headBroke(comet),
     enterArena: (arena, state) => this.enterArena(arena, state),
   });
 
   /** The own clone's mining charges in the campaign's mining jobs (see game/arsenal). */
   private readonly charging = new Charging(this.roundWorld(), this.sparks, this.cabin, {
-    hearDebris: (position, size) => this.hearDebris(position, size),
+    hearDebris: (position, size) => this.combat.hearDebris(position, size),
     broke: (rock) => this.chargeBroke(rock),
   });
 
@@ -2834,8 +2574,8 @@ export class Game implements OnlineGame {
     announce: (lines) => this.radio.announce(typeof lines === 'string' ? lines : pick(lines), null),
     popup: (point, text) => this.hud.popup(this.camera, point, text, 'points'),
     hit: () => this.hud.hit(),
-    landed: (point, word) => this.landed(point, word),
-    hearDebris: (position, size) => this.hearDebris(position, size),
+    landed: (point, word) => this.combat.landed(point, word),
+    hearDebris: (position, size) => this.combat.hearDebris(position, size),
     cue: (seconds, run) => this.broadcast.cue(seconds, run),
     shockwave: (position) => this.fx.shockwave(position),
     blastRock: (position, energy, at, cause) => this.arsenal.blastRock(position, energy, at, cause),
@@ -2860,10 +2600,39 @@ export class Game implements OnlineGame {
     glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
     burstRock: (rock) => this.arsenal.burstRock(rock),
     fleetEvents: (events) => this.fleetPlay.events(events, null),
-    hearDebris: (position, size) => this.hearDebris(position, size),
+    hearDebris: (position, size) => this.combat.hearDebris(position, size),
     witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
     laserHit: (ship, from, direction, weight) => this.applyLaserHit(ship, from, direction, null, undefined, 'shower', weight),
   });
+
+  /** A laser's shot and a ship's death, in their order (see game/combat). */
+  private readonly combat = new Combat(
+    this.roundWorld(),
+    { run: this.run, arsenal: this.arsenal, weapons: this.weapons, fleetPlay: this.fleetPlay, actors: this.actors, attackers: this.attackers, moments: this.moments, streaks: this.streaks, lastStanding: this.lastStanding, ease: this.ease },
+    this.sparks,
+    this.cabin,
+    {
+      beam: (start, end, color) => {
+        this.effects.beam(start, end, color);
+        this.killcam.recordBeam(this.time, start, end, color);
+      },
+      blank: (start, end, color) => this.effects.beam(start, end, color),
+      hit: () => this.hud.hit(),
+      popup: (point, text, kind) => this.hud.popup(this.camera, point, text, kind),
+      shatterWreck: (wreck) => this.shatterWreck(wreck),
+      replay: (killer, victim) => this.killcam.start(killer, victim, this.time),
+      cloneDied: () => {
+        this.glitch.trigger(0.7, 0.5);
+        this.datamosh.trigger();
+        this.radio.setMuffled(true);
+      },
+      named: (kind, name) => markedName(kind, name),
+      kill: (killer, victim) => this.hud.kill(this.time, killer, victim),
+      moment: (moment, bonus) => this.moment(moment, bonus),
+      out: (victim) => this.broadcast.announce(pick(ANNOUNCER_OUT), victim, true),
+      commentOnDeath: (victim, killer, cause) => this.broadcast.commentOnDeath(victim, killer, cause),
+    },
+  );
 
   /** The sun's and an air's heat, the drive plumes, the Ministry's charge at the arena's edge and the solar storms (see game/environment). */
   private readonly environment = new Environment(this.roundWorld(), this.sparks, this.cabin, {
@@ -2989,7 +2758,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & BeamWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & CombatWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
     const game = this;
     return {
       get storming() {
@@ -3086,7 +2855,7 @@ export class Game implements OnlineGame {
         return !!game.actors.sparring?.armed;
       },
       get ease() {
-        return game.ease;
+        return game.ease.level;
       },
       get jumpers() {
         return game.jumpers;

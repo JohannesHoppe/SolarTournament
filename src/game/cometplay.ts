@@ -101,11 +101,11 @@ export interface CometCues {
   burstRock(rock: Asteroid): void;
   /** What the comet's ram sets off on the battleship (see FleetPlay.events). */
   fleetEvents(events: FleetEvent[]): void;
-  /** An explosion's debris on the own hull (see Game.hearDebris). */
+  /** An explosion's debris on the own hull (see Combat.hearDebris). */
   hearDebris(position: THREE.Vector3, size: number): void;
   /** The own pilot sees a big blast (see Arsenal.witnessBlast). */
   witnessBlast(position: THREE.Vector3, reach: number, rate: number): void;
-  /** A knot of the shower strikes a ship this browser runs, `weight` laser hits from `from` along `direction` (see Game.applyLaserHit). */
+  /** A knot of the shower strikes a ship this browser runs, `weight` laser hits from `from` along `direction` (see Combat.applyLaserHit). */
   laserHit(ship: Ship, from: THREE.Vector3, direction: THREE.Vector3, weight: number): void;
 }
 

@@ -23,7 +23,7 @@ import { HookPlay, type HookWorld } from '../game/hooks';
 import type { OrbitState } from '../game/orbit';
 import { DRILL_TORPEDOES, Torpedoes, type Torpedo } from '../game/torpedoes';
 import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
-import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
+import { attribute, Ease, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { Spawner } from '../game/spawn';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
 import { Streaks } from '../game/streaks';
@@ -59,10 +59,6 @@ const LINE_MIN = 1.5;
 const NO_CLONE_SECONDS = 4;
 /** A comet's shower strikes this much harder than a beam (see PELT_WEIGHT and the school context's pelt in game/game, Game.createSchoolContext). */
 const SHOWER_WEIGHT = 1.5;
-/** The bots go easy on a Host who keeps dying (see Game.ease): up this much a death of the own clone to a killer, down this much a kill of the Host's, fading over EASE_FADE seconds. */
-const DEATH_EASE = 0.35;
-const KILL_EASE = 0.1;
-const EASE_FADE = 90;
 /** The simulated Host stays at the Gullet's plate this long (s) before it leaves by it. */
 const GULLET_STAY = 3;
 /** Nothing of a weapon's outcome is shown or said: nobody watches a job (see game/weapons, WeaponCues). */
@@ -200,7 +196,8 @@ export class JobWorld implements SchoolContext {
   private noClone = false;
   /** How often the own clone was printed inside a piece of the field. */
   buried = 0;
-  private ease = 0;
+  /** How easy the bots go on the Host, as the game reckons it (see game/kills, Ease). */
+  private readonly ease = new Ease();
   private shipCount = 0;
 
   // what the drills read and set (see SchoolContext)
@@ -276,7 +273,7 @@ export class JobWorld implements SchoolContext {
   step() {
     const now = (this.now += JOB_STEP);
     this.voice = Math.max(0, this.voice - JOB_STEP);
-    this.ease = Math.max(0, this.ease - JOB_STEP / EASE_FADE);
+    this.ease.fade(JOB_STEP);
     const hands: Hands = this.me.alive && !this.scene ? this.host(this) : { controls: IDLE, brake: false, hook: false, selfDestruct: false, torpedo: false };
     this.selfDestructing = hands.selfDestruct;
     const mine = this.flightComputer(hands);
@@ -550,7 +547,7 @@ export class JobWorld implements SchoolContext {
 
   /**
    * A ship's laser fires along its nose, the beam ending where the game's laser ends it (see
-   * game/laser, traceBeam; Game.fireLaser): a torpedo before all else goes off and scores as the
+   * game/laser, traceBeam; Combat.fireLaser): a torpedo before all else goes off and scores as the
    * game scores it (see Weapons.shootDown), then a hull, a drill's prop or a ring's housing, then
    * rock. A job's place has no wreckage or battleship.
    */
@@ -603,7 +600,7 @@ export class JobWorld implements SchoolContext {
     return this.charges.carried;
   }
 
-  /** A beam through a ship, as the game's laser decides it (see game/laser, laserStrike; Game.applyLaserHit): plating first, a raider who spares clones only scorching a hull worn down. */
+  /** A beam through a ship, as the game's laser decides it (see game/laser, laserStrike; Combat.applyLaserHit): plating first, a raider who spares clones only scorching a hull worn down. */
   private laserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, weight = 1) {
     const { kind, status, serious } = laserStrike(ship, origin, direction, shooter, this.now, weight, this.actors.jumpers);
     if (kind !== 'hit' || status === 'protected') return;
@@ -614,18 +611,17 @@ export class JobWorld implements SchoolContext {
 
   /**
    * A ship lost, its kill judged and paid as the game's kill accounting does it (see game/kills;
-   * Game.shipDestroyed): a crash soon after a shove the shover's knockout, the kill counted for
+   * Combat.shipDestroyed): a crash soon after a shove the shover's knockout, the kill counted for
    * its killer, its clone's wait. The own clone's death is counted under what struck it (`cause`,
    * else `what`): the place for a knockout too, since the clone crashed into it.
    */
   private destroyed(victim: Ship, killer: Ship | null, cause: DeathCause, what?: string) {
     const struck = cause ?? what ?? 'rock';
     ({ killer, cause } = attribute(victim, killer, cause, what, this.now));
-    // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along (see Game.shipDestroyed)
+    // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along (see Combat.shipDestroyed)
     if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') reactorBlast(this.reactorWorld, NO_CABIN, victim);
     victim.respawnAt = this.now + respawnDelay(false, victim === this.me);
-    if (victim === this.me && killer && killer !== victim) this.ease = Math.min(1, this.ease + DEATH_EASE);
-    if (killer === this.me && victim !== this.me) this.ease = Math.max(0, this.ease - KILL_EASE);
+    this.ease.died(victim, killer, this.me);
     const score = judgeKill(victim, killer, cause, this.now, { roundOver: false, own: this.me, killPoints: KILL_POINTS, streaks: this.streaks });
     payKill(victim, killer, cause, score, KILL_POINTS);
     if (victim === this.me) {
@@ -825,7 +821,7 @@ export class JobWorld implements SchoolContext {
         return !!job.actors.sparring?.armed;
       },
       get ease() {
-        return job.ease;
+        return job.ease.level;
       },
     };
   }
