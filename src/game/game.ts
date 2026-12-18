@@ -34,7 +34,7 @@ import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
 import { ShipContacts, type ContactWorld } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { BLACK_GLITCH, BLACK_TREMOR, hullOf, spareSkills } from '../campaign/campaign';
+import { BLACK_GLITCH, BLACK_TREMOR, hullOf } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
 import { Director, type DirectorWorld } from './director';
@@ -50,7 +50,7 @@ import { Haze, installHaze } from '../view/haze';
 import { Reentry } from '../view/reentry';
 import { Arena, ARENA_GRACE, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
-import { FlightSchool, keepSchoolSteps, schoolSteps, type SchoolContext, type SchoolCourse } from './school';
+import { FlightSchool, schoolSteps, type SchoolCourse } from './school';
 import { defaultRivals, type SoloChoice } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
@@ -65,7 +65,7 @@ import { clipType, recordClip } from '../view/clip';
 import { TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { Earned, HANGAR_KEY, perksOf, SCHOOL_DONE_KEY } from './hangar';
-import { TORPEDOES, DRILL_TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
+import { TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
 import { Probes, type ItemKind, type ProbeState } from './items';
 import type { Asteroid, FieldState, ShovedState } from '../world/asteroids';
 import { RacingLine } from './racingline';
@@ -95,7 +95,7 @@ import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay
 import { fanfare, FlagPlay, type FlagWorld } from './flagplay';
 import { FleetPlay, type FleetWorld } from './fleetplay';
 import { Spawner, type SpawnWorld } from './spawn';
-import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, type ActorContext, type DrillWorld, type FindWorld } from '../campaign/drillhost';
+import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, type DrillWorld, type FindWorld } from '../campaign/drillhost';
 import { skillScales } from '../campaign/texts';
 import { CampaignRun, lacking, type RunWorld } from '../campaign/run';
 import { RoundClock, steps, wallClock, type RoundClockWorld } from './roundclock';
@@ -126,21 +126,13 @@ import { invitedRoom, Menu, type MenuWorld, type State } from '../view/menu';
 import { Render, type RenderWorld } from '../view/render';
 import { RoundFx, type RoundFxWorld } from '../view/roundfx';
 import { Roster, type RosterWorld } from './roster';
-/** The flight school's line to a marker shows from this far off it (units, 100 m). */
-const SCHOOL_LINE_MIN = 2000;
-/** The flight school's line is laid anew from the pilot whenever its marker moved this far (units, 10 m), so it keeps pointing at a ship or torpedo on the move. */
-const SCHOOL_LINE_MOVE = 200;
+import { Teacher, type TeachWorld } from './teacher';
 
 /** A solo round's arena by chance: a deathmatch half the time over a world, as a tournament's (see arenaOfRound), every other mode one of its arenas. */
 const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? pick(Math.random() < 0.5 ? FIGHT_WORLDS : ARENAS) : pick(arenasFor(mode)));
 /** The idle link to the clone hangar glitches now and then, every 5 to 14 s. */
 const IDLE_GLITCH_MIN = 5;
 const IDLE_GLITCH_RANGE = 9;
-/** A touch the clone feels in a scene in person (see SchoolContext.feel): how hard the link jolts (glitch strength) and for how long (s). */
-const FEEL_GLITCH = 0.3;
-const FEEL_SECONDS = 0.5;
-/** How hard pain the clone lives through breaks the link's picture up (see SchoolContext.agony): far harder than a touch (FEEL_GLITCH). */
-const AGONY_GLITCH = 0.85;
 /** Drive lights in the scene: one for every place of a tournament, and one more for a watching Host's clone. */
 const ENGINE_LIGHTS = TOURNAMENT_SIZE + 1;
 /**
@@ -160,11 +152,6 @@ const CAMERA_FAR = 700000;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 /** How often the hangar's and the completed courses' entries are looked at for a change made in the own tab, which raises no storage event (ms). */
 const EARNED_WATCH_MS = 2000;
-/** The link's static at its strongest (a share of a full glitch), and how long each frame's lingers (s): a flicker that follows the strength from frame to frame. */
-const STATIC_GLITCH = 0.7;
-const STATIC_SECONDS = 0.12;
-/** A drill of the campaign pelting a hull with grit (see SchoolContext.pelt) strikes PELT_WEIGHT laser hits a grain, as a knot of a comet's shower does (see game/cometplay). */
-const PELT_WEIGHT = 1.5;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -331,8 +318,6 @@ export class Game implements OnlineGame {
   }
   /** The last clone dead and the screen black (see Drill.lastClone). */
   private noClone = false;
-  /** The timer that ends a link lost in a drill (see the school context's linkLost), cleared when another starts. */
-  private linkLostTimer = 0;
   /** The black boxes and data chips of the place flown at in the campaign (see campaign/hunt), and those Nicole has named on this visit to it. */
   private readonly hunt = new Hunt();
   /** The ship on show above the logo, the Host's tint and the hangar's plate (see view/hangarplate). */
@@ -388,10 +373,6 @@ export class Game implements OnlineGame {
   get caller() {
     return this.board.caller;
   }
-  /** The flight school's marker as the frame's last step left it (see teach), or null; the screen shows it once a frame (see RoundHud.school). */
-  private schoolMark: THREE.Vector3 | null = null;
-  /** The racing line the flight school's HUD draws to its marker or through its rings, as the frame's last step left it (see teach), or null. */
-  private schoolTrack: { line: RacingLine; next: number } | null = null;
   /** Strength of the camera jolt after the own laser hit something, 0..2. */
   private kick = 0;
   /** The number of a race's countdown last shown (0 once the race runs; see game/opening). */
@@ -422,9 +403,15 @@ export class Game implements OnlineGame {
   private readonly cometView = new CometView();
   /** The running flight school, or null in a tournament round. */
   private school: FlightSchool | null = null;
-  private schoolContext: SchoolContext | null = null;
-  /** Rocks the own clone broke so far (the campaign's mining missions count them). */
-  private rocksBroken = 0;
+  /** The flight school as the round runs it: the drills' context, its marker and line, the rock the own clone broke (see game/teacher); built in the constructor, with the speaker, the input and the board. */
+  private readonly teacher: Teacher;
+  /** Rocks the own clone broke so far, and where it broke the last (see game/teacher). */
+  get rocksBroken() {
+    return this.teacher.rocksBroken;
+  }
+  get brokenAt() {
+    return this.teacher.brokenAt;
+  }
   /** The own clone's mining charges (see game/charges, mineOwn). */
   private readonly charges = new Charges();
   /** The own clone's beams that struck what stands on a rock, a rig or a buoy, so far (see game/combat). */
@@ -435,16 +422,10 @@ export class Game implements OnlineGame {
   private campaignHull = false;
   /** A back-room print's hands tremble until `tremorUntil` (game time; see CampaignRun.blackPrinted). */
   private tremorUntil = -Infinity;
-  /** Where the own clone last broke a rock (the campaign's ore glints spring from it), which piece it was and how far it reached. */
-  private readonly brokenAt = new THREE.Vector3();
-  private brokenId = '';
-  private brokenReach = 0;
   /** The scene in person the clone stands in (see campaign/scenes), or null in the cockpit. */
   private stage: Stage | null = null;
   /** The scene in person the clone stands in, if any (its music, see SCENE_MUSIC). */
   private stageName: SceneName | null = null;
-  /** The flight school's line to its marker (see lineTo). */
-  private schoolLine: { line: RacingLine; next: number; to: THREE.Vector3 } | null = null;
   /** Speed of game time; 0 freezes the simulation while rendering continues. */
   timeScale = 1;
   /** The picture has to be drawn again even in a still pause (see frame). */
@@ -669,6 +650,27 @@ export class Game implements OnlineGame {
       this.roundWorld(),
       { hud: this.hud, camera: this.camera, renderer: this.renderer, guide: this.guide, plane: this.plane, radar: this.radar, marks: this.marks, speaker: this.speaker, sound: this.sound, effects: this.effects, input: this.input, graphics: this.graphics, hooks: this.hooks, helm: this.helm, attackers: this.attackers },
       { aid: (module) => this.run.aid(module) },
+    );
+    this.teacher = new Teacher(
+      this.roundWorld(),
+      { run: this.run, helm: this.helm, warnings: this.warnings, actors: this.actors, weapons: this.weapons, race: this.race, finds: this.finds, owned: this.owned, charges: this.charges, mining: this.mining, alarms: this.alarms, combat: this.combat, voice: this.speaker, input: this.input, board: this.board },
+      this.cabin,
+      {
+        glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
+        crackle: (strength) => this.sound.crackle(strength),
+        loseLink: (seconds) => this.roundHud.loseLink(seconds),
+        enterArena: (arena) => this.enterArena(arena),
+        respawn: (ship) => this.respawn(ship),
+        schoolPlate: () => {
+          this.showMenu();
+          this.schoolPlate.show(true);
+        },
+        stage: (name) => this.setStage(name),
+        announce: (line) => this.radio.announce(line, null),
+        countdown: (text, start) => this.count(text, false, start),
+        perfectStart: (ship) => this.perfectStart(ship),
+        stall: (ship) => this.stall(ship),
+      },
     );
     this.owned.read();
     // another tab changed what is kept, or the Host did by hand (no event in the own tab: looked at every two seconds)
@@ -1157,7 +1159,7 @@ export class Game implements OnlineGame {
       this.scene.remove(this.school.root);
       this.school.dispose();
       this.school = null;
-      this.schoolContext = null;
+      this.teacher.forget();
     }
     // the comet called belongs to the round that ends: the next venue's field time starts over
     this.cometPlay.endRound();
@@ -1171,7 +1173,7 @@ export class Game implements OnlineGame {
     if (this.input.touchActive) this.menu.enterFullscreen();
     // every round starts with its HUD: cinema mode is the round's, never carried into the next
     if (this.rig.cinema) this.setCinema(false);
-    this.showLinkLost(false);
+    this.roundHud.showLinkLost(false);
     $('no-clone').hidden = true;
     this.noClone = false;
     // a back-room print's trembling ends with its round
@@ -1358,10 +1360,7 @@ export class Game implements OnlineGame {
 
   /** A charge broke a rock: counted for the campaign's mining jobs, and it bursts (see SchoolContext.rocksBroken). */
   private chargeBroke(rock: Asteroid) {
-    this.rocksBroken++;
-    this.brokenAt.copy(rock.object.position);
-    this.brokenId = rock.id;
-    this.brokenReach = rock.radius;
+    this.teacher.broke(rock);
     this.arsenal.burstRock(rock);
   }
 
@@ -1772,7 +1771,7 @@ export class Game implements OnlineGame {
     // a core keeps clear of the view on the pilot and its crosshair
     this.flags?.view(this.camera, subject, this.cockpit, dt);
     // the drill judged and the calls of the mode, every step; what the HUD shows of them, once a frame (see presentRound)
-    if (this.school) this.teach(dt, myControls);
+    if (this.school) this.teacher.teach(dt, myControls);
     else if (this.survival) this.lastStanding.call(me);
     const racing = !!this.course && !this.school && !this.clamped;
     if (racing) this.broadcast.callRace(subject);
@@ -1873,11 +1872,6 @@ export class Game implements OnlineGame {
     return this.fleet?.beacons.find((beacon) => beacon.id === id) ?? null;
   }
 
-  /** The white of a cut link over the picture, with its words (see SchoolContext.linkLost), or gone. */
-  private showLinkLost(on: boolean) {
-    $('link-lost').hidden = !on;
-  }
-
   /**
    * The intro of a round (see game/opening): the camera flies in over the arena (see
    * CameraRig.introCamera), the field is presented on a card, the stadium murmurs and the announcer opens
@@ -1960,223 +1954,6 @@ export class Game implements OnlineGame {
   /** The gates a racer passes from its first crossing of the start to the finish in the running round's race (see Course.finishGates); a loop's when no race runs. */
   get finishGates(): number {
     return this.course?.finishGates ?? FINISH_GATES;
-  }
-
-
-  /** Runs the flight school for this step: judges the drill, and leaves its marker and racing line for the HUD (see RoundHud.school). */
-  private teach(dt: number, controls: Controls) {
-    const school = this.school!;
-    const context = (this.schoolContext ??= this.createSchoolContext());
-    context.controls = controls;
-    context.braking = this.brakePhase === 'brake';
-    const hook = this.tethers.get(this.me!);
-    context.hooked = !!hook?.anchor && hook.flying <= 0;
-    context.hookedShip = context.hooked ? (hook!.anchor!.ship ?? null) : null;
-    context.hookedRock = context.hooked ? (hook!.anchor!.rock ?? null) : null;
-    context.autopilot = this.autopilot;
-    context.cockpit = this.cockpit;
-    context.impactAhead = this.warnings.impactAhead;
-    context.device = this.input.device;
-    context.now = this.time;
-    context.dt = dt;
-    context.orbit = this.warnings.orbitState;
-    // a drill flown in another arena (the orbit's at the Event Horizon): the Host's link goes to a
-    // clone printed there, out of the well's grip, and back home after it
-    const arena = school.arena ? arenaById(school.arena)! : DEFAULT_ARENA;
-    if (arena !== this.venue) {
-      this.enterArena(arena);
-      if (this.me!.alive) this.respawn(this.me!);
-    }
-    // a night in the Pit ends with its clone: Kesh's purse for the waves cleared, the record kept, back to the board
-    if (this.mission?.pit && !this.me!.alive) {
-      this.run.endPit();
-      return;
-    }
-    const step = school.stepIndex;
-    const waypoint = school.update(context);
-    const course = school.course;
-    if (school.stepIndex !== step) {
-      this.sound.beep(880, 0.1, 0.15);
-      if (course) keepSchoolSteps({ ...schoolSteps(), [course]: school.stepIndex });
-      else this.run.reached(school.stepIndex);
-    }
-    // a mission's drills done: its trial, the board, or paid and on into the next (see campaign/run)
-    if (school.finished && this.run.finish()) return;
-    if (school.finished && course) {
-      this.owned.coursesDone.add(course);
-      this.owned.keep(SCHOOL_DONE_KEY);
-      keepSchoolSteps({ ...schoolSteps(), [course]: undefined });
-      // back on the school's plate: the next course is a key away
-      this.showMenu();
-      this.schoolPlate.show(true);
-      this.schoolMark = this.schoolTrack = null;
-      return;
-    }
-    const me = this.me!;
-    this.finds.seek(me);
-    this.run.watch(me);
-    // in person the people stand in the room: no hologram calls in
-    this.board.showCaller(me.alive && !this.stage ? school.caller : null);
-    this.schoolMark = waypoint;
-    // a ring course has its racing line, as a race does; any other marker a line to it, from
-    // where the pilot was in the step the marker came up
-    if (!waypoint) this.schoolLine = null;
-    this.schoolTrack = school.track ?? (waypoint && me.flight.position.distanceTo(waypoint) > SCHOOL_LINE_MIN ? this.lineTo(me, waypoint) : null);
-  }
-
-
-  /** The flight school's line to a marker: from where the pilot was when the marker came up (or last moved by SCHOOL_LINE_MOVE), ending at it. */
-  private lineTo(me: Ship, waypoint: THREE.Vector3): { line: RacingLine; next: number } {
-    if (!this.schoolLine || this.schoolLine.to.distanceTo(waypoint) > SCHOOL_LINE_MOVE) {
-      this.schoolLine = { line: new RacingLine([waypoint], false, me.flight.position, 0), next: 0, to: waypoint.clone() };
-    }
-    return this.schoolLine;
-  }
-
-  /** What the flight school sees of the game; created once, the values of each step are filled in by teach(). */
-  private createSchoolContext(): SchoolContext {
-    const game = this;
-    return lendActors<Omit<SchoolContext, keyof ActorContext>>({
-      get me() {
-        return game.me!;
-      },
-      mining: (count) => game.charges.arm(count),
-      get chargesLeft() {
-        return game.charges.carried;
-      },
-      controls: IDLE,
-      braking: false,
-      hooked: false,
-      hookedShip: null,
-      hookedRock: null,
-      impactAhead: false,
-      orbit: null,
-      autopilot: false,
-      setAutopilot: (on) => {
-        if (this.autopilot !== on) this.helm.toggleAutopilot();
-      },
-      keepDrift: false,
-      towDrone: false,
-      readyOverdrive: () => {
-        if (this.me) this.me.overdriveReadyAt = 0;
-      },
-      cockpit: false,
-      device: 'keyboard',
-      field: this.field,
-      now: 0,
-      dt: 0,
-      clearWreckage: () => this.wrecks.clear(),
-      get speaking() {
-        return game.speaker.speaking;
-      },
-      say: (lines) => this.speaker.say(lines, 'lesson'),
-      crash: () => {
-        // the voice cut off mid-word, the picture torn, a falling tone and the crackle of a dead unit
-        this.speaker.stop();
-        this.glitch.trigger(1, 2.2);
-        this.sound.beep(660, 0.12, 0.2);
-        this.sound.beep(330, 0.3, 0.2, 0.14);
-        this.sound.crackle(1);
-      },
-      fine: (coins) => this.run.fine(coins),
-      alarm: (report) => this.alarms.raise(report),
-      owe: (coins) => this.run.owe(coins),
-      get selfDestructing() {
-        return game.input.selfDestructing;
-      },
-      // pain streams into the Host for `seconds`: the link's picture breaking up, a low drone of it
-      linkLost: (seconds) => {
-        // the voice cut off where it was, the picture white, nothing rotting: the link is simply gone
-        this.speaker.stop();
-        this.showLinkLost(true);
-        window.clearTimeout(this.linkLostTimer);
-        this.linkLostTimer = window.setTimeout(() => this.showLinkLost(false), seconds * 1000);
-      },
-      linkStatic: (strength) => {
-        if (strength > 0) this.glitch.trigger(Math.min(1, strength) * STATIC_GLITCH, STATIC_SECONDS);
-      },
-      agony: (seconds) => {
-        this.glitch.trigger(AGONY_GLITCH, seconds);
-        this.linkHit(1, seconds);
-        this.sound.beep(70, seconds, 0.3);
-      },
-      claims: () => this.mining.claims(this.field),
-      stage: (name) => this.setStage(name),
-      gulletPlate: (open) => this.board.showGullet(open),
-      get gulletLeft() {
-        return game.board.gulletLeft;
-      },
-      get gulletRegular() {
-        return game.campaign.gullet;
-      },
-      visitGullet: () => this.run.visitGullet(),
-      // a touch the clone feels streams into the Host: a jolt in the link, a dull thump
-      feel: () => {
-        this.glitch.trigger(FEEL_GLITCH, FEEL_SECONDS);
-        this.sound.beep(90, 0.18, 0.25);
-      },
-      boost: (through) => this.race.coilPush(this.me!, through),
-      arm: (item) => {
-        if (item === 'nova') game.me!.nova = true;
-        else game.me!.torpedoes = Math.max(game.me!.torpedoes, DRILL_TORPEDOES);
-      },
-      torpedoAt: (from) => this.weapons.drillTorpedo(from),
-      get torpedoes() {
-        return game.torpedoes.list.length;
-      },
-      get incoming() {
-        return game.torpedoes.list[0]?.position ?? null;
-      },
-      get rocksBroken() {
-        return game.rocksBroken;
-      },
-      get rigBeams() {
-        return game.rigBeams;
-      },
-      get spare() {
-        return spareSkills(game.campaign.habits);
-      },
-      announce: (line) => this.radio.announce(line, null),
-      goldTime: () => this.run.goldTime(),
-      pelt: (at, direction, ship) => {
-        const hull = ship ?? game.me;
-        if (hull?.alive) this.applyLaserHit(hull, at, direction, null, undefined, 'shower', PELT_WEIGHT);
-      },
-      choose: (choice) => this.run.choose(choice),
-      get brokenAt() {
-        return game.brokenAt;
-      },
-      get brokenReach() {
-        return game.brokenReach;
-      },
-      get brokenId() {
-        return game.brokenId;
-      },
-      get torpedoesDown() {
-        return game.weapons.torpedoesDown;
-      },
-      get torpedoesHit() {
-        return game.weapons.torpedoesHit;
-      },
-      get tracked() {
-        return game.torpedoes.list.some((torpedo) => torpedo.target === game.me);
-      },
-      get dodges() {
-        return game.helm.dodges;
-      },
-      spawnProbe: (position, kind) => {
-        // a probe of its own each time: one taken is never shown again; it waits where it is
-        // until the pilot comes for it
-        this.probes.drop('school', Math.floor(this.time * 1000), [kind], position, new THREE.Vector3(), this.time);
-        const probe = this.probes.list[this.probes.list.length - 1];
-        this.probes.park(probe, position);
-        probe.until = Infinity;
-        return probe.position;
-      },
-      countdown: (text, start) => this.count(text, false, start),
-      perfectStart: () => this.perfectStart(this.me!),
-      stall: () => this.stall(this.me!),
-    }, this.actors);
   }
 
   /** V, the right mouse button: the own hook fires or lets go (see game/hooks); not in the clamps of a round's opening. */
@@ -2425,7 +2202,7 @@ export class Game implements OnlineGame {
       // a round of the Games hides no finds: the last place's are taken out of the scene
       this.hunt.leave();
       const chosen = this.solo;
-      this.schoolMark = this.schoolTrack = null;
+      this.teacher.clear();
       this.solo = { mode: trial.mode, arena: trial.arena, rivals: defaultRivals() };
       this.startRound('solo');
       this.solo = chosen;
@@ -2436,9 +2213,7 @@ export class Game implements OnlineGame {
     fetchCast: () => {
       for (const who of Object.keys(CAST_NAMES) as Cast[]) loadBust(who).catch((error) => console.warn('Bust failed', error));
     },
-    clearSchoolHud: () => {
-      this.schoolMark = this.schoolTrack = null;
-    },
+    clearSchoolHud: () => this.teacher.clear(),
     showMenu: () => this.showMenu(),
     showBoard: (open) => this.showBoard(open),
     notice: (text) => this.menu.notice(text),
@@ -2668,7 +2443,7 @@ export class Game implements OnlineGame {
         return !game.stage && game.input.flipping;
       },
       get keepDrift() {
-        return game.schoolContext?.keepDrift === true;
+        return game.teacher.context?.keepDrift === true;
       },
       flashCourse: () => this.hud.flashCourse(),
       trail: (ship) => this.effects.engineTrail(ship.toWorld(scratch.set(0, 0, ship.radius * 0.9)), ship.toWorld(relative.set(0, 0, ship.radius * 4)), ship.flight.velocity, 1, ship.flameLook.trail),
@@ -2758,7 +2533,7 @@ export class Game implements OnlineGame {
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & CombatWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & CombatWorld & TeachWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
     const game = this;
     return {
       get storming() {
@@ -2805,14 +2580,14 @@ export class Game implements OnlineGame {
         return game.campaign.crackle;
       },
       get schoolMark() {
-        return game.schoolMark;
+        return game.teacher.mark;
       },
       get schoolTrack() {
-        return game.schoolTrack;
+        return game.teacher.track;
       },
       // a mission that just ran on into the next has no context yet: the Host's device as it is
       get schoolDevice() {
-        return game.schoolContext?.device ?? game.input.device;
+        return game.teacher.context?.device ?? game.input.device;
       },
       get cockpit() {
         return game.cockpit;
@@ -2921,7 +2696,7 @@ export class Game implements OnlineGame {
       standings: () => this.standings(),
       botPoint: (bot) => this.botPoint(bot),
       get towDrone() {
-        return game.school !== null && game.schoolContext?.towDrone === true;
+        return game.school !== null && game.teacher.context?.towDrone === true;
       },
       get sparring() {
         return game.actors.sparring?.bot ?? null;

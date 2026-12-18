@@ -25,6 +25,7 @@ import { DRILL_TORPEDOES, Torpedoes, type Torpedo } from '../game/torpedoes';
 import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
 import { attribute, Ease, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { Spawner } from '../game/spawn';
+import { PELT_WEIGHT } from '../game/teacher';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
 import { Streaks } from '../game/streaks';
 import { Environment, outside, shaded, type EnvironmentWorld } from '../game/environment';
@@ -57,8 +58,6 @@ const WORD_SECONDS = 0.38;
 const LINE_MIN = 1.5;
 /** The last clone's death goes black this long before the attempt starts over (see Drill.lastClone). */
 const NO_CLONE_SECONDS = 4;
-/** A comet's shower strikes this much harder than a beam (see PELT_WEIGHT and the school context's pelt in game/game, Game.createSchoolContext). */
-const SHOWER_WEIGHT = 1.5;
 /** The simulated Host stays at the Gullet's plate this long (s) before it leaves by it. */
 const GULLET_STAY = 3;
 /** Nothing of a weapon's outcome is shown or said: nobody watches a job (see game/weapons, WeaponCues). */
@@ -148,7 +147,7 @@ const NO_SUN = new THREE.Vector3(1, 0, 0);
 /**
  * One job of the campaign in flight: its place's field, the own clone in the campaign's hull, the
  * drill's ships, and the flight school running the job's drills, stepped JOB_STEP at a time. It is
- * the drills' SchoolContext, filled in each step as the game's teach() does; the drill's people
+ * the drills' SchoolContext, filled in each step as the game's Teacher.teach (game/teacher) does; the drill's people
  * in it are the game's (see campaign/drillhost, lendActors).
  */
 export interface JobWorld extends ActorContext {}
@@ -464,7 +463,7 @@ export class JobWorld implements SchoolContext {
   private readonly strainHand = new StrainHand();
   private readonly strained: Controls = { ...IDLE };
 
-  /** The drill for this step, as the game's teach(): the context filled in, the arena changed where the drill flies elsewhere. */
+  /** The drill for this step, as the game's Teacher.teach: the context filled in, the arena changed where the drill flies elsewhere. */
   private teach() {
     const own = this.hooks.tethers.get(this.me);
     this.hooked = !!own?.anchor && own.flying <= 0;
@@ -923,14 +922,14 @@ export class JobWorld implements SchoolContext {
 
   pelt(at: THREE.Vector3, direction: THREE.Vector3, ship?: Ship) {
     const hull = ship ?? this.me;
-    if (hull.alive) this.laserHit(hull, at, direction, null, SHOWER_WEIGHT);
+    if (hull.alive) this.laserHit(hull, at, direction, null, PELT_WEIGHT);
   }
 
   choose(choice: Choice) {
     if (!this.choices.includes(choice)) this.choices.push(choice);
   }
 
-  /** Probes are not in any job (see the school context's spawnProbe in game/game, Game.createSchoolContext); one asked for waits where it is put. */
+  /** Probes are not in any job (see the school context's spawnProbe in game/teacher); one asked for waits where it is put. */
   spawnProbe(position: THREE.Vector3, _kind: ItemKind): THREE.Vector3 {
     return position.clone();
   }

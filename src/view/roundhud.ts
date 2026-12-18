@@ -64,7 +64,7 @@ export interface RoundHudWorld {
   readonly tethers: ReadonlyMap<Ship, Tether>;
   /** Nicole keeps a crackle in the campaign (see Campaign.crackle). */
   readonly crackle: boolean;
-  /** The flight school's marker and the racing line its HUD draws, as the frame's last step left them (see Game.teach), and the device its plate names keys for. */
+  /** The flight school's marker and the racing line its HUD draws, as the frame's last step left them (see Teacher.teach), and the device its plate names keys for. */
   readonly schoolMark: THREE.Vector3 | null;
   readonly schoolTrack: { readonly line: RacingLine; readonly next: number } | null;
   readonly schoolDevice: Device;
@@ -105,6 +105,8 @@ export interface RoundHudCues {
 export class RoundHud {
   /** The heat sink's share last shown beside SILENT RUNNING (%). */
   private sinkShown = -1;
+  /** The timer that ends a link lost in a drill (see loseLink). */
+  private linkLostTimer = 0;
 
   constructor(
     private readonly world: RoundHudWorld,
@@ -249,7 +251,19 @@ export class RoundHud {
     return point;
   }
 
-  /** The flight school in the HUD, as the frame's last step left it (see Game.teach): its plate, marker, rings and racing line; returns the marker for the crosshair. */
+  /** The white of a cut link over the picture, with its words (see SchoolContext.linkLost), or gone. */
+  showLinkLost(on: boolean) {
+    $('link-lost').hidden = !on;
+  }
+
+  /** The link lost for `seconds`: the white over the picture, gone after them; a new loss restarts the clock. */
+  loseLink(seconds: number) {
+    this.showLinkLost(true);
+    window.clearTimeout(this.linkLostTimer);
+    this.linkLostTimer = window.setTimeout(() => this.showLinkLost(false), seconds * 1000);
+  }
+
+  /** The flight school in the HUD, as the frame's last step left it (see Teacher.teach): its plate, marker, rings and racing line; returns the marker for the crosshair. */
   school(me: Ship): THREE.Vector3 | null {
     const world = this.world;
     const school = world.school!;
