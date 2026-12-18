@@ -31,7 +31,8 @@ OLD_FACE = 'Male_Adult_03'
 # a stomach and a double chin by up to so many meters, `fat` lays that much on the neck, jowls,
 # arms and hips, `gaunt` hollows the cheeks by that much, `broad` widens the torso and thickens the
 # forearms by that share); its head shaved at the sides to a strip on top (`shave`, see shave());
-# the avatar's parts it does not carry, by their material's name ending (`drop`); its own colors
+# the avatar's parts it does not carry, by their material's name ending (`drop`) or as small loose
+# parts by where its map holds them (`unclip`, see unclip); its own colors
 # over the avatar's, by material (`dyes`, see dye()); how glossy its materials are where it differs
 # (`rough`: Rask's greasy skin, the elite's pressed cloth); and what it wears or carries built in
 # code (`dress`, see dress()). Under "Beauty belongs to the elite" (CLAUDE.md) the worn people's
@@ -62,7 +63,7 @@ CAST = {
                       dyes={'_head': [('times', (1.3, 0.86, 0.5)), ('tint', (0.74, 0.55, 0.22), 'hair')],
                             '_body': [('skin', (1.3, 0.86, 0.5)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
                       dress=dict(pin='ministry', coif=(0.74, 0.55, 0.22))),
-    'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, stubble=0.002, hair=0.02, whole=1),
+    'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), unclip=[(0.4, 0.0, 0.62, 0.14), (0.47, 0.52, 0.53, 0.575)], shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, stubble=0.002, hair=0.02, whole=1),
                  dyes={'_body': [('stamp', (0.45, 0.525, 0.555, 0.59), (-0.1, 0.0)), ('hue', (40, 75), 0.35, (0.2, 0.22, 0.24), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24)), ('grime', 0.6, 41)],
                        '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.7)]},
                  dress=dict(apron=True)),
@@ -124,6 +125,40 @@ def leave_out(gone):
 drop = person.get('drop', ())
 if drop:
     leave_out({i for i, slot in enumerate(body.material_slots) if slot.material and slot.material.name.endswith(drop)})
+
+
+# small loose parts of the avatar the person does not carry (Kesh's radio, its cord and clips, and
+# the vest's clasp, under her apron)
+def unclip(boxes):
+    """Takes out of the body the small loose parts (fewer than 500 faces, apart from the rest of its mesh) whose map lies within one of `boxes` (u0, v0, u1, v1): gear clipped on that the person does not carry."""
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    uv = bm.loops.layers.uv.active
+    seen, gone = set(), []
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        part, stack = [], [start]
+        seen.add(start.index)
+        while stack:
+            f = stack.pop()
+            part.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in seen:
+                        seen.add(g.index)
+                        stack.append(g)
+        us = [l[uv].uv for f in part for l in f.loops]
+        if len(part) < 500 and any(all(u0 <= p.x <= u1 and v0 <= p.y <= v1 for p in us) for u0, v0, u1, v1 in boxes):
+            gone.extend(part)
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(body.data)
+    bm.free()
+
+
+if person.get('unclip'):
+    unclip(person['unclip'])
 
 if person.get('grow'):
     rig.scale *= person['grow']
