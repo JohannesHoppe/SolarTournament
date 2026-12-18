@@ -1,5 +1,5 @@
 """What rocketbox.py dresses a person in beyond the avatar's own: surfaces drawn in code from fixed
-seeds (leather, hair strands, clumps of single hairs, tobacco, enamel and gold, a goggle's rubber, glass and steel, dirt,
+seeds (leather, hair strands, clumps of single hairs, a suit's worn composite, tobacco, enamel and gold, a goggle's rubber, glass and steel, dirt,
 sweat, spray paint) and the things built in code that carry them (a leather apron draped over the
 body, thin hair combed over a bald head, welding goggles pushed up on the forehead, a cigar,
 a lapel pin), each skinned to the bones it moves with. Imported inside Blender; numpy only for the
@@ -215,6 +215,19 @@ def fabric(h, w, seed, color, ribs=0):
     wear = fbm(h, w, 6, seed)
     rgb = np.array(color)[None, None] * (0.75 + 0.25 * weave[..., None]) * (0.8 + 0.4 * wear[..., None]) * (0.85 + 0.15 * rib[..., None])
     return np.clip(rgb, 0, 1), weave * 0.3 + rib * 0.6
+
+
+def composite(h, w, seed, color):
+    """A suit's hard composite: its paint worn to the grey core at the edges and scratched, dulled by dirt; color and height."""
+    v, u = (np.mgrid[0:h, 0:w] + 0.5) / np.array([h, w])[:, None, None]
+    wear = fbm(h, w, 8, seed)
+    scratch = scratches(h, w, 60, seed + 1, length=(0.02, 0.08))
+    worn = smooth(0.62, 0.8, wear) + scratch * 0.8
+    base = np.array(color)[None, None] * (0.85 + 0.25 * noise(h, w, 30, seed + 2)[..., None])
+    core = np.array([0.32, 0.31, 0.3])[None, None]
+    rgb = base * (1 - np.clip(worn, 0, 1)[..., None]) + core * np.clip(worn, 0, 1)[..., None]
+    rgb *= 1 - 0.25 * smooth(0.4, 0.9, fbm(h, w, 4, seed + 3))[..., None]
+    return np.clip(rgb, 0, 1), -scratch * 0.5 - worn * 0.2
 
 
 def goggles_map(h, w, seed):

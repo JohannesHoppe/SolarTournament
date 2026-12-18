@@ -56,7 +56,12 @@ CAST = {
                   dyes={'_body': [('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
                   dress=dict(pin='ministry')),
     'spare': dict(avatar='Construction_Male_05', drop=('_helmet',), shape=dict(gaunt=0.006),
-                  dyes={'_body': [('hue', (190, 240), 0.25, (0.19, 0.2, 0.18)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.2, 0.0, 0.33, 0.27)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.67, 0.0, 0.8, 0.27)), ('grime', 0.6, 51)], '_head': [('age', 0.35), ('soot', 0.25, 52)]}),
+                  dyes={'_body': [('hue', (0, 360), 0.0, (0.15, 0.19, 0.18), 0, (0.0, 0.27, 1.0, 1.0)), ('hue', (190, 240), 0.25, (0.15, 0.19, 0.18)), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.21, 0.0, 0.42, 0.27), 'boots'), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.6, 0.0, 0.8, 0.27), 'boots'), ('pale', (0.12, 0.14, 0.14)),
+                                  ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.2, 0.0, 0.33, 0.27)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.67, 0.0, 0.8, 0.27)),
+                                  ('plates', (0.6, 0.59, 0.56), (0.72, 0.36, 0.12), [('Spine2', 'front', -0.12, 0.12, -0.05, 0.075), ('Spine2', 'back', -0.13, 0.13, -0.08, 0.14),
+                                                                                    ('Pelvis', 'front', -0.17, 0.17, 0.03, 0.075), ('Pelvis', 'back', -0.17, 0.17, 0.03, 0.075), ('L Calf', 'front', -0.055, 0.055, -0.04, 0.09, 'pair')]),
+                                  ('grime', 0.7, 51)], '_head': [('age', 0.35), ('soot', 0.25, 52)]},
+                  dress=dict(seals=(0.3, 0.31, 0.32))),
     'crisp': dict(avatar='Business_Male_05', rough={'_body': 0.62},
                   dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
                   dress=dict(pin='cola')),
@@ -83,7 +88,7 @@ BUST_BOTTOM, BUST_NECK, BUST_HALF_WIDTH, BUST_TRIANGLES = 0.62, 0.3, 0.23, 3600
 # than the skin, so a face reads as a face and not as two rings of light), and what is built in
 # code (see dressed()): the things that make a silhouette (a cigar, goggles, a pin) a little brighter
 BUST_TONES = {'_head': (1.0, 0.0), '_body': (0.85, 0.0), '_opacity': (1.1, 0.1), 'eyes': (0.6, 0.0),
-              '_strand': (1.1, 0.1), '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1)}
+              '_strand': (1.1, 0.1), '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1), '_seal': (1.2, 0.15)}
 
 MOVES_ONLY = WHO == 'moves'
 # the motions are carried over onto the first person's rig: a bone's whole turn is the same on every rig
@@ -279,6 +284,16 @@ CROPPED = None
 SKULL, CROP = 'Business_Male_04', 'Business_Male_05'
 
 
+def corner_triangles(mesh, slot):
+    """The faces of a mesh's material `slot` as triangles, each three of its loops' indices (a fan from the face's first corner)."""
+    for f in mesh.polygons:
+        if f.material_index != slot:
+            continue
+        loops = list(f.loop_indices)
+        for i in range(1, len(loops) - 1):
+            yield (loops[0], loops[i], loops[i + 1])
+
+
 def other_head(avatar):
     """Another avatar's head as its map lays it out: the corners of its head's triangles, their (u, v) and where they lie from its head's bone (m), as arrays (n, 3, 2) and (n, 3, 3); the avatar is imported for it and removed again."""
     before = set(bpy.data.objects)
@@ -294,14 +309,9 @@ def other_head(avatar):
     uv = obj.data.uv_layers.active.data
     at = [obj.matrix_world @ v.co - origin for v in obj.data.vertices]
     uvs, points = [], []
-    for f in obj.data.polygons:
-        if f.material_index != slot:
-            continue
-        loops = list(f.loop_indices)
-        for i in range(1, len(loops) - 1):
-            corners = (loops[0], loops[i], loops[i + 1])
-            uvs.append([tuple(uv[li].uv) for li in corners])
-            points.append([tuple(at[obj.data.loops[li].vertex_index]) for li in corners])
+    for corners in corner_triangles(obj.data, slot):
+        uvs.append([tuple(uv[li].uv) for li in corners])
+        points.append([tuple(at[obj.data.loops[li].vertex_index]) for li in corners])
     for o in new:
         bpy.data.objects.remove(o)
     for block, kept in ((bpy.data.meshes, meshes), (bpy.data.armatures, armatures), (bpy.data.materials, materials)):
@@ -826,6 +836,58 @@ def painted_hair(before, brow=0.845):
     return mask | (~atlas & (v > 0.77) & (((hue - np.median(hue[cheek]) > 7) & (hue < 70) & (sat > 0.2)) | (light < 0.55 * np.median(light[cheek]))))
 
 
+def surface_map(end, size):
+    """Where each pixel of the map of the body's material `end` (`_body`) lies on the body as it stands, and which way the body faces there (world space): arrays (rows, columns, 3) of places and normals, NaN where the map holds no face."""
+    h, w = size
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith(end))
+    mesh = body.data
+    uv = mesh.uv_layers.active.data
+    to_world = body.matrix_world
+    turn = to_world.to_3x3()
+    at = np.full((h, w, 3), np.nan, dtype=np.float32)
+    facing = np.full((h, w, 3), np.nan, dtype=np.float32)
+    for corners in corner_triangles(mesh, slot):
+        covered = raster([tuple(uv[li].uv) for li in corners], h, w, grow=1, slack=0.05)
+        if covered is None:
+            continue
+        gy, gx, a, b = covered
+        weights = np.stack([a, b, 1 - a - b], axis=-1)
+        verts = [mesh.loops[li].vertex_index for li in corners]
+        at[gy, gx] = weights @ np.array([tuple(to_world @ mesh.vertices[v].co) for v in verts])
+        facing[gy, gx] = weights @ np.array([tuple((turn @ mesh.vertices[v].normal).normalized()) for v in verts])
+    return at, facing / np.maximum(np.linalg.norm(facing, axis=-1, keepdims=True), 1e-6)
+
+
+def plates(rgb, color, trim, boxes):
+    """Hard plates over a suit (`rgb`, in place), laid by where the map lies on the body (see surface_map): each box (a bone, the side it faces: `front`, `back` or `up`, and the box from the bone in m: x0, x1, z0, z1; with `pair` its mirror across the body's middle too) a plate of `color` edged 7 mm wide in `trim`, keeping the cloth's light and dark, its corners rounded."""
+    at, facing = surface_map('_body', rgb.shape[:2])
+    light = rgb.mean(axis=-1)
+    shade = np.clip(light / max(float(np.nanmedian(light[~np.isnan(at[..., 0])])), 1e-3), 0.6, 1.3)[..., None]
+    middle = bone_at('Pelvis').x
+    known = ~np.isnan(at[..., 0])
+    x, y, z = (np.nan_to_num(at[..., k], nan=-9.0) for k in range(3))
+    relief = np.zeros(rgb.shape[:2], dtype=np.float32)
+    for bone, side, x0, x1, z0, z1, *pair in boxes:
+        origin = bone_at(bone)
+        faces = {'front': facing[..., 1] < -0.35, 'back': facing[..., 1] > 0.35, 'up': facing[..., 2] > 0.35}[side] & known
+        for mirror in ((1, -1) if pair else (1,)):
+            rx = (x if mirror == 1 else 2 * middle - x) - origin.x
+            rz = z - origin.z
+            # how far inside the box (m), its corners rounded by 2 cm
+            dx = np.minimum(rx - x0, x1 - rx)
+            dz = np.minimum(rz - z0, z1 - rz)
+            r = 0.02
+            inside = np.where((dx < r) & (dz < r), r - np.hypot(r - np.minimum(dx, r), r - np.minimum(dz, r)), np.minimum(dx, dz))
+            plate = faces & (inside > 0)
+            edge = plate & (inside < 0.007)
+            rgb[plate] = (np.array(color, dtype=np.float32) * shade[plate])
+            rgb[edge] = (np.array(trim, dtype=np.float32) * shade[edge])
+            # the plate stands off the cloth: its edge a bevel 4 mm wide in the relief
+            relief = np.maximum(relief, np.where(faces, np.clip(inside / 0.004, 0, 1), 0))
+    global PLATED
+    PLATED = relief
+
+
 def skin_mask(rgb):
     """The skin a body's map paints (the hands, bare arms, a neck in a collar's opening), told by its hue, saturation and light."""
     h, s, light = hsv(rgb)
@@ -896,7 +958,7 @@ def gold_tooth():
 
 
 def dye(img, how, head, before):
-    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -917,7 +979,7 @@ def dye(img, how, head, before):
             if len(how) > 5:
                 # only cloth: never skin, never the map's black between its parts; and only the
                 # dark cloth (a suit, not the shirt under it) or only within a box of the map
-                mask &= ~skin_mask(rgb) & (light > 0.02)
+                mask &= (light > 0.02) if len(how) > 6 else ~skin_mask(rgb) & (light > 0.02)
                 if how[5] == 'dark':
                     mask &= light < 0.3
                 else:
@@ -931,6 +993,8 @@ def dye(img, how, head, before):
         rgb[skin] = np.array(how[2], dtype=np.float32) * (0.85 + 0.3 * knit[skin])[:, None]
     elif kind == 'stamp':
         stamp(rgb, how[1], how[2])
+    elif kind == 'plates':
+        plates(rgb, how[1], how[2], how[3])
     elif kind == 'grime':
         cloth = (~skin_mask(rgb) & (rgb.max(axis=-1) > 0.02)).astype(np.float32)
         dirty = rgb.copy()
@@ -1197,6 +1261,8 @@ def read_at(where, mask, theirs, head):
 # the shaved sides' share of each pixel of the head's color map and where it lies (see shaved), for
 # its normal map
 SHAVED_SHARE = SHAVED_AT = None
+# where plates stand off a suit's cloth (see plates), for its relief
+PLATED = None
 # the head's map's colors before any dye, for what is built over its hair (see coif)
 HEAD_BEFORE = None
 
@@ -1324,6 +1390,18 @@ for slot in body.material_slots:
             px[(u_ > 0.5) & (v_ < 0.3), :3] = (0.5, 0.5, 1.0)
             img.pixels.foreach_set(px.reshape(-1))
             img.update()
+        if end == '_body' and PLATED is not None:
+            # the plates' bevels over the cloth's relief, which a plate's flat face smooths out
+            px = pixels(img)
+            rows = np.linspace(0, PLATED.shape[0] - 1, px.shape[0]).astype(int)
+            cols = np.linspace(0, PLATED.shape[1] - 1, px.shape[1]).astype(int)
+            plated = PLATED[np.ix_(rows, cols)]
+            bevel = dress.normal_map(plated * 3.0, 1.0)
+            flat = (plated > 0.99)[..., None]
+            edge = ((plated > 0) & (plated < 0.99))[..., None]
+            px[..., :3] = np.where(flat, px[..., :3] * 0.3 + np.array([0.35, 0.35, 0.7], dtype=np.float32), np.where(edge, bevel, px[..., :3]))
+            img.pixels.foreach_set(px.reshape(-1))
+            img.update()
         stamps = [how for how in person.get('dyes', {}).get(end, []) if how[0] == 'stamp']
         if stamps:
             # what is painted out of the colors is painted out of the relief too
@@ -1348,7 +1426,7 @@ def hit(tree, origin, direction):
 
 
 def dressed(spec):
-    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `seals`, a pressure suit's seals in that color: the helmet's ring round the base of the neck, the gloves' rings at the cuffs and the air and gel ports on the chest; `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
     tree, near, verts = dress.body_tree(body)
     left_eye, right_eye, mouth, _ = face_marks()
     head = bone_at('Head')
@@ -1459,6 +1537,46 @@ def dressed(spec):
         if len(centres) == 2:
             v, f, uv = dress.tube(centres[0], centres[1] - centres[0], (centres[1] - centres[0]).length, 0.003, sides=8, rings=2)
             made.append(dress.mesh_object('goggle-bridge', v, f, [(0.34 + 0.15 * u, w) for u, w in uv], rubber, head_only(v)))
+    if spec.get('seals'):
+        # a pressure suit's seals: the helmet's ring round the base of the neck over the collar,
+        # 3.5 cm tall and 1 cm thick, and the gloves' rings at the cuffs, 2.5 cm, in the suit's
+        # hard composite, its paint worn
+        color, height = dress.composite(64, 512, 67, spec['seals'])
+        mat = dress.material(f'{WHO}_seal', color, height, strength=2, roughness=0.45, save=save)
+        neck = bone_at('Neck')
+
+        def ring(centre, axis, radius_at, name, band, weights):
+            axis = axis.normalized()
+            a = axis.orthogonal().normalized()
+            b = axis.cross(a)
+            points, normals = [], []
+            for i in range(32):
+                ang = 2 * math.pi * i / 32
+                out = a * math.cos(ang) + b * math.sin(ang)
+                found = hit(tree, centre + out * 0.3, -out)
+                reach = (found[0] - centre).dot(out) if found else radius_at
+                points.append(centre + out * (max(reach, radius_at) + 0.002))
+                normals.append(out)
+            # smoothed round, so it stands as one even ring
+            for _ in range(3):
+                points = [(points[i - 1] + 2 * points[i] + points[(i + 1) % len(points)]) / 4 for i in range(len(points))]
+            points.append(points[0])
+            normals.append(normals[0])
+            v, f, uv = dress.solid_ribbon(points, normals, band, 0.01)
+            made.append(dress.mesh_object(name, v, f, uv, mat, weights(v)))
+
+        ring(Vector((neck.x, neck.y, neck.z - 0.06)), Vector((0, 0, 1)), 0.075, 'neck-ring', 0.055, lambda v: dress.weights_near(near, body, v, ['Bip01 Neck', 'Bip01 Spine2']))
+        # the air and the gel's ports on the chest plate's left, where the seat's lines plug in
+        spine2 = bone_at('Spine2')
+        for k, dz in enumerate((0.04, 0.0)):
+            found = hit(tree, Vector((spine2.x + 0.075, spine2.y - 0.4, spine2.z + dz)), Vector((0, 1, 0)))
+            if found:
+                v, f, uv = dress.tube(found[0] - found[1] * 0.004, found[1], 0.02, 0.014 - 0.003 * k, sides=16, rings=2)
+                made.append(dress.mesh_object(f'port{k}', v, f, uv, mat, dress.weights_near(near, body, v, ['Bip01 Spine2', 'Bip01 Spine1'])))
+        for side in ('L', 'R'):
+            hand, fore = bone_at(f'{side} Hand'), bone_at(f'{side} Forearm')
+            along = (hand - fore).normalized()
+            ring(hand - along * 0.045, along, 0.035, f'cuff-{side}', 0.025, lambda v, s=side: dress.weights_near(near, body, v, [f'Bip01 {s} Forearm']))
     if spec.get('coif'):
         made.append(coif(tree, spec['coif'], face_x, eye_z, head_only))
     if spec.get('pin'):
