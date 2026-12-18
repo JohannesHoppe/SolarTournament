@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { msg, t } from '../i18n/i18n';
-import { ANNOUNCER_ADMITTED, ANNOUNCER_BOUNTY, ANNOUNCER_TITAN, ANNOUNCER_UNDYING, CAMPAIGN, CRISP, HEDDA, JACK, KESH, NAVY, PERIHELION, PIM, PRESIDENT, QUILL, RASK, SAW, SPARE, TALLY, VEY } from '../music/lines';
+import { ANNOUNCER_ADMITTED, ANNOUNCER_BOUNTY, ANNOUNCER_TITAN, ANNOUNCER_UNDYING, CAMPAIGN, CRISP, HEDDA, JACK, KESH, NAVY, PERIHELION, PIM, PRESIDENT, QUILL, RASK, SAW, SPARE, TALLY, TIPS, VEY } from '../music/lines';
 import { aimError, clear, CORE_SHARE, DRILL, burstOnRock, holdFor, passRing, PIPE_BORE, RING_RADIUS, saying, stop, type Attempt, type Drill, type Markers, type SchoolContext } from '../game/school';
 import type { Skill, Skills } from '../ship/bots';
 import { MASS } from '../world/bodies';
@@ -27,12 +27,13 @@ import { BIODOME_FOUR, DECK as VENUS_DECK, hallAt, HALL_HALF } from '../world/ve
 import { yacht } from '../world/yacht';
 import type { HullBox } from '../world/boxes';
 import { LAND as ENCELADUS_LAND, STRIPE_NAMES, STRIPE_WAY, VENTS } from '../world/enceladus';
-import type { Asteroid } from '../world/asteroids';
+import type { Asteroid, RayHit } from '../world/asteroids';
+import { MAIN_THRUST } from '../ship/flight';
 import { PLACE_PEOPLE } from './standing';
 import type { Claim } from '../world/mining';
 import { arenaById, type ArenaId } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
-import { BAY_MOUTH, GROUND, HOPPER, PAD, PAD_RADIUS, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
+import { BAY_MOUTH, GROUND, HOPPER, PAD, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
 import { cos, exp, hypot, sin } from '../detmath';
 import { type Campaign, type MissionId, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
 import { SILENT_RANGE, type Ship } from '../ship/ship';
@@ -67,7 +68,37 @@ const rowEnd = (side: -1 | 1, row: number) => point(side * (YARD_END + 800), GRO
 const LAMP_REACH = 800;
 const LAMP_HOLD = 3;
 const LAMP_SHIFT = 360;
-const LAMPS = [rowEnd(-1, -1), rowEnd(-1, -2), rowEnd(-1, -3), rowEnd(1, -3), rowEnd(1, -2), rowEnd(1, -1)];
+/** The beacons in the order they are lit: the depot's side first, nearest the pad, then the far side from its outer row in. */
+export const LAMPS = [rowEnd(1, -1), rowEnd(1, -2), rowEnd(1, -3), rowEnd(-1, -3), rowEnd(-1, -2), rowEnd(-1, -1)];
+/**
+ * The way across to the far side (to LAMPS[LAMP_FAR]) runs round the rows' ends, never along a
+ * row: out beyond the last row (row -4 ends some 1.06 km from the lane) at the lamps' height, across, and in;
+ * each point of it counts as passed within LAMP_VIA_REACH (units, 100 m).
+ */
+export const LAMP_FAR = 3;
+export const LAMP_VIA = [point(YARD_END + 800, GROUND + RACK_HEIGHT + 100, -24000), point(-(YARD_END + 800), GROUND + RACK_HEIGHT + 100, -24000)];
+const LAMP_VIA_REACH = 2000;
+
+/** Out of the depot's bay first, from the pad a job starts on: the point 120 m before its mouth on the lane, where a clone in the bay is led before anything else. */
+const BAY_EXIT = point(BAY_MOUTH - 2400, GROUND + RACK_HEIGHT + 100, 0);
+const inBay = (position: THREE.Vector3) => position.x > BAY_MOUTH - 400;
+
+/** How far the clone has to fly to the next beacon along the way the marker leads (units). */
+function lampWay(ctx: SchoolContext, a: Attempt): number {
+  const lamp = a.points[a.next];
+  if (!lamp) return 0;
+  let from = ctx.me.flight.position;
+  let way = 0;
+  if (inBay(from)) {
+    way += from.distanceTo(BAY_EXIT);
+    from = BAY_EXIT;
+  }
+  for (let i = a.next === LAMP_FAR ? a.count : LAMP_VIA.length; i < LAMP_VIA.length; i++) {
+    way += from.distanceTo(LAMP_VIA[i]);
+    from = LAMP_VIA[i];
+  }
+  return way + from.distanceTo(lamp);
+}
 
 /** The next beacon's marks: its buoy over the lamp and the sphere to hold in (see lamplighter). */
 let lampMarks: THREE.Object3D[] = [];
@@ -89,9 +120,17 @@ const lamplighter: Drill = {
     markers.clear();
     a.points = LAMPS.map((lamp) => lamp.clone());
     for (const lamp of a.points) markers.beacon(lamp, lamp.y - GROUND);
+    // the beacons a lost clone lit stay lit (see keep); the last one, lit by a clone that died
+    // right after, is lit again
+    a.next = Math.min(a.kept[0] ?? 0, a.points.length - 1);
+    for (let i = 0; i < a.next; i++) markers.lightBeacon(i);
+    // a.count: the points of the way across to the far side passed (see LAMP_VIA)
+    a.count = 0;
     markLamp(a, markers);
   },
+  keep: (_, a) => [a.next],
   done(ctx, a, markers) {
+    if (a.next === LAMP_FAR && a.count < LAMP_VIA.length && ctx.me.flight.position.distanceTo(LAMP_VIA[a.count]) < LAMP_VIA_REACH) a.count++;
     const lit = holdFor(ctx, a, ctx.me.flight.position.distanceTo(a.points[a.next]) < LAMP_REACH, LAMP_HOLD);
     markers.chargeBeacon(a.next, Math.min(1, a.held / LAMP_HOLD));
     if (!lit) return false;
@@ -102,11 +141,12 @@ const lamplighter: Drill = {
     return a.next >= a.points.length;
   },
   fail: (_, a) => (a.seconds > LAMP_SHIFT ? CAMPAIGN.lamplighterLate : null),
-  waypoint: (_, a) => a.points[a.next] ?? null,
-  mark: (_, a) =>
+  // across to the far side, the way round the rows' ends first
+  waypoint: (ctx, a) => (inBay(ctx.me.flight.position) ? BAY_EXIT : a.next === LAMP_FAR && a.count < LAMP_VIA.length ? LAMP_VIA[a.count] : (a.points[a.next] ?? null)),
+  mark: (ctx, a) =>
     a.held > 0
       ? t('Lighting beacon {n}/{total}: hold still', { n: a.next + 1, total: a.points.length })
-      : t('Beacon {n}/{total} · {seconds} s left', { n: a.next + 1, total: a.points.length, seconds: Math.max(0, Math.ceil(LAMP_SHIFT - a.seconds)) }),
+      : t('Beacon {n}/{total} · {m} m · {seconds} s', { n: a.next + 1, total: a.points.length, m: Math.round(lampWay(ctx, a) * 0.05), seconds: Math.max(0, Math.ceil(LAMP_SHIFT - a.seconds)) }),
 };
 
 /**
@@ -120,13 +160,22 @@ const lamplighter: Drill = {
  * counts down TARGET_GRACE seconds to fly back in, under a warning with the same countdown;
  * longer starts it over. Every hit takes TARGET_FINE coins off the pay (see complete), as the
  * attempt stands, and the hit past TARGET_HITS has the tourists want their money back: the
- * attempt starts over. The zone's edge lights up as the ship nears it (within TARGET_EDGE),
- * orange once the ship is out.
+ * whole pay (TARGET_PAY), and the job is flown to its end for nothing (it is never failed by
+ * hits; flown again, the pay it lost is paid, see campaign/campaign, Campaign.owed). The first
+ * TARGET_WARMUP seconds only one gunner fires; on the first hit Nicole calls the slide and the
+ * panel shows its keys large for SLIDE_SHOW seconds. The keys shown are the slide and the
+ * turn only: the autopilot keeps the ship moving along the nose at TARGET_CRUISE (units/s,
+ * 30 m/s) without the drive's key (see Drill.cruise). The zone's edge lights up as the ship
+ * nears it (within TARGET_EDGE), orange once the ship is out.
  */
 const TARGET_SECONDS = 90;
 export const TARGET_ZONE = 30000;
 const TARGET_GRACE = 3;
 const TARGET_INTERVAL = 1.2;
+export const TARGET_PAY = 300;
+export const TARGET_WARMUP = 10;
+const SLIDE_SHOW = 4;
+export const TARGET_CRUISE = 600;
 /**
  * How old the sights' picture of the ship is (s): a tourist's reaction and aim. A jink dodges the
  * shot once it has moved the hull a hit radius (17 m) off the line it was flying: the welded
@@ -167,13 +216,21 @@ function sight(ship: Ship, at: number, all = false) {
   sightNext = (sightNext + 1) % SIGHTED;
 }
 
+/** What the tourists take off Live Target's pay for `hits` (see TARGET_FINE): past TARGET_HITS, all of it. */
+export const targetFine = (hits: number) => (hits > TARGET_HITS ? TARGET_PAY : hits * TARGET_FINE);
+
 export const liveTarget: Drill = {
   line: CAMPAIGN.liveTarget,
-  keys: ['slide', 'turn', 'drive'],
+  keys: ['slide', 'turn'],
   arena: 'boneyard',
   autopilot: true,
+  cruise: TARGET_CRUISE,
+  // the slide's keys large for a few seconds from the first hit on (a.litAt)
+  bigKeys: (_, a) => a.seconds - a.litAt < SLIDE_SHOW,
   enter(ctx, a, markers) {
     stop(ctx);
+    // an attempt begun far out of the yard (the last one left it) starts back on the pad
+    if (ctx.me.flight.position.distanceTo(OFFICE) > 2 * TARGET_ZONE) ctx.me.flight.position.set(...ON_PAD.at);
     sight(ctx.me, a.seconds, true);
     markers.zone(OFFICE, TARGET_ZONE, true);
     a.lastShot = 0;
@@ -196,24 +253,38 @@ export const liveTarget: Drill = {
     if (a.held > 0) ctx.alarm({ id: 'zone', level: 'warning', text: t('OUT OF THE YARD · BACK INSIDE'), direction: towardYard, seconds: Math.max(0, TARGET_GRACE - a.held) });
     else if (a.next && distance > TARGET_ZONE - TARGET_EDGE && ctx.me.flight.velocity.dot(towardYard) < 0) ctx.alarm({ id: 'zone', level: 'caution', text: t('YARD EDGE'), direction: towardYard });
     if (a.seconds - sighted[(sightNext + SIGHTED - 1) % SIGHTED].at >= SIGHT_STEP) sight(ctx.me, a.seconds);
-    if (a.seconds - a.lastShot > TARGET_INTERVAL / GUNNERS.length) {
+    // the warm-up's one gunner at its own pace, then all three in turn
+    const warmUp = a.seconds < TARGET_WARMUP;
+    if (a.seconds - a.lastShot > (warmUp ? TARGET_INTERVAL : TARGET_INTERVAL / GUNNERS.length)) {
       a.lastShot = a.seconds;
-      a.count = (a.count + 1) % GUNNERS.length;
+      a.count = warmUp ? 0 : (a.count + 1) % GUNNERS.length;
       // the oldest the sights keep, led on along its flight to now
       const seen = sighted[sightNext];
       lead.copy(seen.position).addScaledVector(seen.velocity, a.seconds - seen.at);
-      if (ctx.fireAt(GUNNERS[a.count], lead)) ctx.fine(++a.jinks * TARGET_FINE);
+      if (ctx.fireAt(GUNNERS[a.count], lead)) {
+        a.jinks++;
+        // the first hit: the moment to slide (see bigKeys)
+        if (a.jinks === 1) {
+          a.litAt = a.seconds;
+          ctx.urge(CAMPAIGN.slideNow);
+        }
+        if (a.jinks === TARGET_HITS + 1) ctx.say([RASK.liveTargetRefund]);
+        ctx.fine(targetFine(a.jinks));
+      }
     }
-    return a.seconds >= TARGET_SECONDS && a.jinks <= TARGET_HITS;
+    return a.seconds >= TARGET_SECONDS;
   },
-  fail: (_, a) => (a.held > TARGET_GRACE ? CAMPAIGN.liveTargetOut : a.jinks > TARGET_HITS ? RASK.liveTargetRefund : null),
+  fail: (_, a) => (a.held > TARGET_GRACE ? CAMPAIGN.liveTargetOut : null),
   mark: (_, a) =>
     !a.next
       ? t('Back into the yard')
       : a.held > 0
       ? t('Out of the yard: back inside in {seconds} s', { seconds: Math.max(0, Math.ceil(TARGET_GRACE - a.held)) })
-      : t('Stay alive: {seconds} s · hits {hits}/{limit} · ☉ {fine} off the pay', { seconds: Math.max(0, Math.ceil(TARGET_SECONDS - a.seconds)), hits: a.jinks, limit: TARGET_HITS, fine: a.jinks * TARGET_FINE }),
-  waypoint: () => null,
+      : a.jinks > TARGET_HITS
+        ? t('Stay alive: {seconds} s · hits {hits} · the tourists want their money back', { seconds: Math.max(0, Math.ceil(TARGET_SECONDS - a.seconds)), hits: a.jinks })
+        : t('Stay alive: {seconds} s · hits {hits}/{limit} · ☉ {fine} off the pay', { seconds: Math.max(0, Math.ceil(TARGET_SECONDS - a.seconds)), hits: a.jinks, limit: TARGET_HITS, fine: targetFine(a.jinks) }),
+  // the yard's middle marked until the clone is back inside it
+  waypoint: (_, a) => (a.next ? null : OFFICE),
 };
 
 /**
@@ -427,16 +498,27 @@ const crash: Drill = {
 
 /**
  * Cold Boot (0.1): out of rack 7731 along the lane to the depot, into bay 3 and down onto its
- * pad. The approach ends APPROACH_NEAR (units, 400 m) short of the bay's mouth; the brake
- * there takes the ship below DOCK_SLOW (units/s, 10 m/s); docked is resting on the pad: within
- * its radius of its middle, no higher above it than a ship's own size and a little, slower
- * than DOCK_REST (units/s, 2 m/s), for DOCK_HOLD seconds.
+ * pad. The approach ends where the brake still stops the ship well short of the bay's mouth
+ * (see brakeReach); the brake there takes the ship below DOCK_SLOW (units/s, 10 m/s); then the
+ * pad's clamps catch it (see CLAMP_REACH).
  */
-const APPROACH_NEAR = 8000;
 const DOCK_SLOW = 200;
-const DOCK_REST = 40;
-const DOCK_HOLD = 1;
-const MOUTH = point(BAY_MOUTH, PAD.y + 400, 0);
+export const MOUTH = point(BAY_MOUTH, PAD.y + 400, 0);
+/**
+ * The approach ends this far from the bay's mouth at the least (units, 1.2 km), and farther at a
+ * speed whose stop takes more: the brake's stopping distance with the main drive's real push
+ * (MAIN_THRUST times what the hull's drive gives, a cracked bell's 0.6), BRAKE_LEAD seconds of
+ * flight on top for the flip and the Host's hand, and BRAKE_SPARE (units, 300 m) to spare.
+ */
+export const APPROACH_NEAR = 24000;
+const BRAKE_LEAD = 2;
+const BRAKE_SPARE = 6000;
+/** How far from the bay's mouth (units) the approach ends at the ship's speed now (see APPROACH_NEAR). */
+export function brakeReach(ship: Ship): number {
+  const speed = ship.flight.velocity.length();
+  const push = MAIN_THRUST * ship.flight.driveFactor;
+  return Math.max(APPROACH_NEAR, (push > 0 ? (speed * speed) / (2 * push) : Infinity) + speed * BRAKE_LEAD + BRAKE_SPARE);
+}
 
 const approach: Drill = {
   line: CAMPAIGN.depotTurn,
@@ -444,10 +526,53 @@ const approach: Drill = {
   arena: 'boneyard',
   autopilot: true,
   enter: (_, __, markers) => markers.buoy(MOUTH, 1.5),
-  done: (ctx) => ctx.me.flight.position.distanceTo(MOUTH) < APPROACH_NEAR,
+  done(ctx, a) {
+    // Nicole says once why the drive gives no more (see BELL_CAP)
+    if (ctx.me.flight.limited && !a.told) a.told = ctx.say([CAMPAIGN.bellCap]);
+    return ctx.me.flight.position.distanceTo(MOUTH) < brakeReach(ctx.me);
+  },
   waypoint: () => MOUTH,
   mark: (ctx) => t('Bay 3 · {m} m', { m: Math.round(ctx.me.flight.position.distanceTo(MOUTH) * 0.05) }),
 };
+
+/**
+ * Nicole calls the brake in Cold Boot whatever drill it is at (CAMPAIGN.brakeNow, and BRAKE on
+ * the HUD): whenever the ship, faster than CALL_FROM (units/s, 10 m/s) and not braking, would
+ * reach the bay's mouth or strike anything solid on its way within BRAKE_CALL seconds; her line
+ * again no sooner than CALL_AGAIN seconds after.
+ */
+export const BRAKE_CALL = 6;
+const CALL_FROM = 200;
+const CALL_AGAIN = 6;
+let brakeCalledAt = -Infinity;
+const heading = new THREE.Vector3();
+const toMouth = new THREE.Vector3();
+const ahead: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
+
+/** Seconds until the ship reaches the bay's mouth or strikes what lies on its way, flying on as it flies (Infinity: never). */
+export function timeToStrike(ctx: SchoolContext): number {
+  const flight = ctx.me.flight;
+  const speed = flight.velocity.length();
+  if (speed <= 0) return Infinity;
+  heading.copy(flight.velocity).divideScalar(speed);
+  toMouth.subVectors(MOUTH, flight.position);
+  const closing = toMouth.dot(flight.velocity);
+  // how long to the mouth's distance at the speed it closes on it
+  const mouth = closing > 0 ? toMouth.lengthSq() / closing : Infinity;
+  const hit = ctx.field.raycast(flight.position, heading, speed * BRAKE_CALL, false, ahead);
+  return Math.min(mouth, hit ? Math.max(0, hit.distance - ctx.me.radius) / speed : Infinity);
+}
+
+function callBrake(ctx: SchoolContext) {
+  const speed = ctx.me.flight.velocity.length();
+  if (ctx.braking || speed < CALL_FROM) return;
+  const time = timeToStrike(ctx);
+  if (time >= BRAKE_CALL) return;
+  ctx.alarm({ id: 'brake', level: 'warning', text: t('BRAKE'), direction: heading, seconds: time });
+  // a clock set back (a new round) calls again at once
+  if (ctx.now < brakeCalledAt) brakeCalledAt = -Infinity;
+  if (ctx.now - brakeCalledAt >= CALL_AGAIN && ctx.urge(CAMPAIGN.brakeNow)) brakeCalledAt = ctx.now;
+}
 
 const slowDown: Drill = {
   line: CAMPAIGN.depotBrake,
@@ -459,25 +584,70 @@ const slowDown: Drill = {
   mark: (ctx) => t('{speed} m/s', { speed: Math.round(ctx.me.flight.velocity.length() * 0.05) }),
 };
 
+/**
+ * The pad's clamps catch the hull within CLAMP_REACH of its middle across (units, 40 m), no
+ * higher over it than CLAMP_HEIGHT (units, 50 m: the hover field holds a hull some 20 m up) and
+ * slower than CLAMP_SPEED (units/s, 5 m/s): their arms reach out and draw it down onto the pad's
+ * middle, at a ship's resting height over it (ON_PAD), over CLAMP_SECONDS. A Host still in the
+ * bay DOCK_TIP seconds after the dock's line hears how.
+ */
+const CLAMP_REACH = 800;
+const CLAMP_HEIGHT = 1000;
+const CLAMP_SPEED = 100;
+const CLAMP_SECONDS = 2;
+const DOCK_TIP = 30;
+/** The pad's mark turns orange within this of it across (units, 200 m), while the hull is too fast or too high for the clamps. */
+const DOCK_NEAR = 4000;
+/** Where the clamps settle a hull: over the pad's middle at a ship's resting height (see ON_PAD). */
+const DOCKED = point(PAD.x, PAD.y + 400, PAD.z);
+const across = (ctx: SchoolContext) => hypot(ctx.me.flight.position.x - PAD.x, ctx.me.flight.position.z - PAD.z);
+const tooHigh = (ctx: SchoolContext) => ctx.me.flight.position.y - PAD.y > CLAMP_HEIGHT;
+const tooFast = (ctx: SchoolContext) => ctx.me.flight.velocity.length() > CLAMP_SPEED;
+
 const dock: Drill = {
   line: CAMPAIGN.depotDock,
   keys: ['turn', 'drive', 'slide', 'brake'],
   arena: 'boneyard',
-  enter(_, __, markers) {
+  enter(_, a, markers) {
     markers.buoy(PAD.clone().setY(PAD.y + 200), 0.8);
-    markers.zone(PAD, PAD_RADIUS);
+    markers.padRing(PAD.clone().setY(PAD.y + 20), CLAMP_REACH);
+    // a.lit: the clamps have the hull, since a.litAt, from where it was (a.site)
+    a.lit = false;
   },
-  done(ctx, a) {
-    const at = ctx.me.flight.position;
-    const over = hypot(at.x - PAD.x, at.z - PAD.z) < PAD_RADIUS && at.y - PAD.y < ctx.me.radius + 300;
-    if (!holdFor(ctx, a, over && ctx.me.flight.velocity.length() < DOCK_REST, DOCK_HOLD)) return false;
-    // the clamps take the hull
+  done(ctx, a, markers) {
+    if (!a.lit) {
+      const over = across(ctx) < CLAMP_REACH;
+      markers.padState(over ? 'over' : 'away');
+      if (over && !tooHigh(ctx) && !tooFast(ctx)) {
+        a.lit = true;
+        a.litAt = a.seconds;
+        a.site.copy(ctx.me.flight.position);
+        markers.padState('clamped');
+      } else {
+        // still in the bay after a while: how it is done
+        if (a.seconds > DOCK_TIP && !a.told) a.told = ctx.say([CAMPAIGN.dockTip]);
+        return false;
+      }
+    }
+    // the clamps draw the hull down onto the pad's middle
+    const k = THREE.MathUtils.smoothstep(a.seconds - a.litAt, 0, CLAMP_SECONDS);
     stop(ctx);
-    return true;
+    ctx.me.flight.position.lerpVectors(a.site, DOCKED, k);
+    return k >= 1;
   },
   waypoint: () => PAD,
-  mark: (ctx) => t('Pad · {m} m', { m: Math.round(ctx.me.flight.position.distanceTo(PAD) * 0.05) }),
+  mark: (ctx, a) =>
+    a.lit
+      ? t('Clamps · {n} %', { n: Math.round(100 * THREE.MathUtils.smoothstep(a.seconds - a.litAt, 0, CLAMP_SECONDS)) })
+      : tooHigh(ctx) && across(ctx) < DOCK_NEAR
+        ? t('Pad · {m} m · {speed} m/s · too high', { m: Math.round(across(ctx) * 0.05), speed: Math.round(ctx.me.flight.velocity.length() * 0.05) })
+        : t('Pad · {m} m · {speed} m/s', { m: Math.round(across(ctx) * 0.05), speed: Math.round(ctx.me.flight.velocity.length() * 0.05) }),
+  warn: (ctx, a) => !a.lit && across(ctx) < DOCK_NEAR && (tooFast(ctx) || tooHigh(ctx)),
 };
+
+/** Cold Boot's flight to the pad is one group: a clone lost anywhere in it flies it again from the approach, said anew (see Drill.rewind). */
+const LANE_AGAIN = { to: approach, line: CAMPAIGN.newCloneSameLane };
+approach.rewind = slowDown.rewind = dock.rewind = LANE_AGAIN;
 
 /** A line someone of the campaign says over the comm (Rask, Pim, Hedda: see castOf), the hull held in the clamps while they talk. */
 const rask = (line: string): Drill => ({ ...said(line), enter: (ctx) => stop(ctx) });
@@ -539,8 +709,11 @@ const claimSurvey: Drill = {
   autopilot: false,
   enter(ctx, a, markers) {
     a.points = ctx.claims().slice(0, SURVEY_CLAIMS).map((claim) => claim.buoy);
+    // the claims a lost clone logged stay logged (see keep); the last, logged by a clone that died right after, is flown again
+    a.next = Math.min(a.kept[0] ?? 0, a.points.length - 1);
     surveyMarkers(a, markers);
   },
+  keep: (_, a) => [a.next],
   done(ctx, a, markers) {
     if (ctx.me.flight.position.distanceTo(a.points[a.next]) >= SURVEY_REACH) return false;
     a.next++;
@@ -3067,6 +3240,12 @@ function bargeAt(run: BargeRun, seconds: number, out: THREE.Vector3): THREE.Vect
   return out.lerpVectors(run.from, run.to, Math.min(1, (seconds * run.speed) / length));
 }
 
+/** The names wave `wave` of a run's raiders flies under: each wave the next of them. */
+function waveNames(run: BargeRun, wave: number): string[] {
+  const k = (wave * run.count) % run.names.length;
+  return [...run.names.slice(k), ...run.names.slice(0, k)];
+}
+
 function bargeRun(run: BargeRun): Drill {
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(-1, 0, 0), new THREE.Vector3().subVectors(run.to, run.from).normalize());
   const waves = run.skills.length;
@@ -3081,29 +3260,34 @@ function bargeRun(run: BargeRun): Drill {
       stop(ctx);
       ctx.removeJumpers();
       markers.clear();
-      markers.bargeAt(run.from, turn, run.kind);
+      // a.reach: the seconds of the barge's way already behind it, a.next: the waves cleared,
+      // both kept from a clone lost on the way (see keep): the barge waits where it was
+      a.reach = a.kept[0] ?? 0;
+      a.next = Math.min(a.kept[1] ?? 0, waves);
+      markers.bargeAt(bargeAt(run, a.reach, bargeNow), turn, run.kind);
       // a.count: the waves sent; a.jinks: the hits of the waves before this one
-      a.count = 0;
+      a.count = a.next;
       a.jinks = 0;
       ctx.me.heat = 0;
       ctx.me.overheated = false;
     },
     done(ctx, a, markers) {
-      bargeAt(run, a.seconds, bargeNow);
+      bargeAt(run, a.reach + a.seconds, bargeNow);
       markers.bargeAt(bargeNow, turn, run.kind);
       ctx.moveJumpers(bargeNow);
-      if (a.count === 0 && a.seconds >= run.quiet) {
-        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[0], run.names, run.hold);
-        a.count = 1;
-      } else if (a.count > 0 && a.count < waves && ctx.jumpersDown >= run.count) {
+      if (a.count === a.next && a.count < waves && a.seconds >= run.quiet) {
+        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[a.count], waveNames(run, a.count), run.hold);
+        a.count++;
+      } else if (a.count > a.next && a.count < waves && ctx.jumpersDown >= run.count) {
         a.jinks += ctx.rigWear;
-        // each wave flies under the next names
-        const k = (a.count * run.count) % run.names.length;
-        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[a.count], [...run.names.slice(k), ...run.names.slice(0, k)], run.hold);
+        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[a.count], waveNames(run, a.count), run.hold);
         a.count++;
       }
-      return a.count >= waves && ctx.jumpersDown >= run.count && bargeNow.distanceTo(run.to) < 1;
+      // every wave down (those cleared by a clone before this one sent none now)
+      const cleared = a.count === a.next || ctx.jumpersDown >= run.count;
+      return a.count >= waves && cleared && bargeNow.distanceTo(run.to) < 1;
     },
+    keep: (ctx, a) => [a.reach + a.seconds, a.count > a.next ? a.count - 1 + (ctx.jumpersDown >= run.count ? 1 : 0) : a.next],
     fail: (ctx, a) => (a.jinks + ctx.rigWear >= run.hull ? run.lost : null),
     leave: (ctx) => ctx.removeJumpers(),
     waypoint: () => bargeNow,
@@ -3694,6 +3878,9 @@ export const MISSIONS: readonly Mission[] = [
       crash,
       said(CAMPAIGN.bootThird),
       said(RASK.come),
+      // how the mouse steers, before the first flight (on a keyboard and mouse only)
+      { ...said(TIPS.mouse), skip: (ctx) => ctx.device !== 'keyboard' },
+      // a clone lost on the way goes back to the approach: out of the rack, down the lane again (see LANE_AGAIN)
       approach,
       slowDown,
       dock,
@@ -3705,13 +3892,14 @@ export const MISSIONS: readonly Mission[] = [
     ],
     pay: 0,
     fit: fitPatch,
+    watch: callBrake,
   },
-  { id: 'lamplighter', name: msg('Lamplighter'), drills: [rask(RASK.lamplighter), lamplighter, said(CAMPAIGN.lamplighterDone), said(CAMPAIGN.bootLink)], pay: 150, ratings: 10, start: ON_PAD },
-  { id: 'liveTarget', name: msg('Live Target'), drills: [rask(RASK.liveTarget), liveTarget, said(CAMPAIGN.liveTargetDone), said(CAMPAIGN.bootName), rask(RASK.memory)], pay: 300, ratings: 15, start: ON_PAD },
-  { id: 'canisterSweep', name: msg('Canister Sweep'), drills: [rask(RASK.canisterSweep), canisterSweep, said(CAMPAIGN.canisterSweepDone), said(CAMPAIGN.bootSorry)], pay: 200, ratings: 10, start: ON_PAD },
-  { id: 'cutter', name: msg('The Cutter'), drills: [rask(RASK.cutter), rask(PIM.cutter), rask(CAMPAIGN.cutterFitted)], pay: 0, fit: fitCutter, start: ON_PAD },
-  { id: 'firstCut', name: msg('First Cut'), drills: [rask(RASK.firstCut), firstCut, said(CAMPAIGN.firstCutDone), rask(PIM.magpie)], pay: 400, ratings: 20, start: ON_PAD },
-  { id: 'dockingLane', name: msg('Docking Lane'), drills: [rask(RASK.dockingLane), dockingLane, said(CAMPAIGN.dockingLaneDone), climbOut('office', msg("The canopy opens. Your clone climbs out and takes the lift up to Rask's office.")), rask(RASK.dockingLaneDone), felt(CAMPAIGN.handshake), rask(HEDDA.meet)], pay: 600, ratings: 40, start: ON_PAD },
+  { id: 'lamplighter', name: msg('Lamplighter'), drills: [rask(RASK.lamplighter), lamplighter, said(CAMPAIGN.lamplighterDone), said(CAMPAIGN.bootLink)], pay: 150, ratings: 10, start: ON_PAD, goal: msg('Relight six beacons before the shift ends.') },
+  { id: 'liveTarget', name: msg('Live Target'), drills: [rask(RASK.liveTarget), liveTarget, said(CAMPAIGN.liveTargetDone), said(CAMPAIGN.bootName), rask(RASK.memory)], pay: TARGET_PAY, ratings: 15, start: ON_PAD, goal: msg('Ninety seconds as the tourists’ target. Every hit costs.') },
+  { id: 'canisterSweep', name: msg('Canister Sweep'), drills: [rask(RASK.canisterSweep), canisterSweep, said(CAMPAIGN.canisterSweepDone), said(CAMPAIGN.bootSorry)], pay: 200, ratings: 10, start: ON_PAD, goal: msg('Tow four salvage canisters to the crusher.') },
+  { id: 'cutter', name: msg('The Cutter'), drills: [rask(RASK.cutter), rask(PIM.cutter), rask(CAMPAIGN.cutterFitted)], pay: 0, fit: fitCutter, start: ON_PAD, goal: msg('Rask sells you a mining cutter, on your debt.') },
+  { id: 'firstCut', name: msg('First Cut'), drills: [rask(RASK.firstCut), firstCut, said(CAMPAIGN.firstCutDone), rask(PIM.magpie)], pay: 400, ratings: 20, start: ON_PAD, goal: msg('Blast three rocks open and fly through their ore.') },
+  { id: 'dockingLane', name: msg('Docking Lane'), drills: [rask(RASK.dockingLane), dockingLane, said(CAMPAIGN.dockingLaneDone), climbOut('office', msg("The canopy opens. Your clone climbs out and takes the lift up to Rask's office.")), rask(RASK.dockingLaneDone), felt(CAMPAIGN.handshake), rask(HEDDA.meet)], pay: 600, ratings: 40, start: ON_PAD, goal: msg('Keep a hauler’s lane clear of drifting hulls.') },
   // chapter 2, Rheasilvia on Vesta: Patience brings the Host to the Rockborn's claims, and Pim gives Nicole a voice board
   {
     id: 'rheasilvia',
@@ -3728,8 +3916,9 @@ export const MISSIONS: readonly Mission[] = [
       onVesta(CAMPAIGN.voiceOne),
     ],
     pay: 0,
+    goal: msg('Patience takes you to Vesta, and Pim finds Nicole a voice.'),
   },
-  { id: 'claimSurvey', name: msg('Claim Survey'), drills: [onVesta(HEDDA.claimSurvey), claimSurvey, said(CAMPAIGN.claimSurveyDone, 'rheasilvia')], pay: 400, ratings: 20 },
+  { id: 'claimSurvey', name: msg('Claim Survey'), drills: [onVesta(HEDDA.claimSurvey), claimSurvey, said(CAMPAIGN.claimSurveyDone, 'rheasilvia')], pay: 400, ratings: 20, goal: msg('Fly past five claim buoys in the order they were filed.') },
   { id: 'cutAndHaul', name: msg('Cut and Haul'), drills: [onVesta(HEDDA.cutAndHaul), cutAndHaul, said(CAMPAIGN.cutAndHaulDone, 'rheasilvia')], pay: HAUL_ORE * ORE_PAY, ratings: 25 },
   { id: 'sawBrothers', name: msg('Saw Brothers'), drills: [onVesta(HEDDA.sawBrothers), onVesta(SAW.giggle), sawBrothers, said(SAW.lost, 'rheasilvia'), said(CAMPAIGN.sawBrothersDone, 'rheasilvia')], pay: 1200, ratings: 80 },
   { id: 'peakRun', name: msg('The Peak Run'), drills: [onVesta(HEDDA.peakRun), peakRun, said(CAMPAIGN.peakRunDone, 'rheasilvia'), onVesta(PIM.thrusters)], pay: 800, ratings: 60, fit: fitThrusters, start: PEAK_START },

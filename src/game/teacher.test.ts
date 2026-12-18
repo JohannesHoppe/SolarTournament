@@ -31,6 +31,14 @@ function fakeSchool() {
     waypoint: null as THREE.Vector3 | null,
     next: 0,
     seen: null as SchoolContext | null,
+    waiting: false,
+    skipped: 0,
+    skip() {
+      school.skipped++;
+      const waiting = school.waiting;
+      school.waiting = false;
+      return waiting;
+    },
     update(context: SchoolContext) {
       school.seen = context;
       school.stepIndex = school.next;
@@ -137,6 +145,24 @@ describe('the flight school as the round runs it', () => {
     r.teacher.forget();
     r.teacher.teach(0.1, IDLE);
     expect(r.school.seen).not.toBe(ctx);
+  });
+
+  it('skips what is being said: the lines waiting dropped and the voice stopped; whether anything was said or waiting', () => {
+    const r = round();
+    const stopped = () => r.calls.filter((call) => call[0] === 'stop').length;
+    // the voice speaks (see round): something to skip
+    expect(r.teacher.skip()).toBe(true);
+    expect(r.school.skipped).toBe(1);
+    expect(stopped()).toBe(1);
+    // silent, but a line waiting to be said
+    (r.teacher as unknown as { parts: { voice: { speaking: boolean } } }).parts.voice.speaking = false;
+    r.school.waiting = true;
+    expect(r.teacher.skip()).toBe(true);
+    // nothing said, nothing waiting: nothing skipped
+    expect(r.teacher.skip()).toBe(false);
+    // no school: nothing to skip
+    r.world.school = null;
+    expect(r.teacher.skip()).toBe(false);
   });
 
   it('prints the clone in the drill’s own arena, and back home after it', () => {

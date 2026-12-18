@@ -280,28 +280,38 @@ describe('the completed courses as the browser keeps them', () => {
   });
 });
 
+/** A stand-in context for the flight school's steps: a clone alive or not, a voice busy while `speaking`, the lines it was asked to say, the wreckage cleared through `clearWreckage`. */
+function context(clearWreckage = () => {}) {
+  const said: string[] = [];
+  const ctx = {
+    me: { alive: true, flight: { forward: (out = new THREE.Vector3()) => out.set(0, 0, -1) } },
+    field: {},
+    now: 0,
+    dt: 0.1,
+    speaking: false,
+    autopilot: false,
+    say: (lines: string[]) => {
+      said.push(...lines);
+      return true;
+    },
+    setAutopilot: () => {},
+    removeDrone: () => {},
+    clearWreckage,
+  };
+  return { ctx, said, run: ctx as unknown as Parameters<FlightSchool['update']>[0] };
+}
+
 describe('a drill leaving wreckage', () => {
   it('clears it as every attempt begins and as a drill ends, so a drone shot down never strikes the clone after', () => {
     let wrecks = 0;
-    const ctx = {
-      me: { alive: true, flight: { forward: (out = new THREE.Vector3()) => out.set(0, 0, -1) } },
-      field: {},
-      now: 0,
-      dt: 0.1,
-      speaking: false,
-      autopilot: false,
-      say: () => true,
-      setAutopilot: () => {},
-      removeDrone: () => {},
-      clearWreckage: () => {
-        wrecks = 0;
-      },
-    } as unknown as Parameters<FlightSchool['update']>[0];
+    const ctx = context(() => {
+      wrecks = 0;
+    }).run;
     // the first drill shoots a drone down (a wreck each step) and fails once before it is done; the second waits
     let failed = false;
     const shooting = {
       line: 'shoot',
-      keys: [],
+      keys: ['fire' as const],
       done: () => {
         wrecks++;
         return failed;
@@ -324,5 +334,111 @@ describe('a drill leaving wreckage', () => {
     // the failed attempt's wreck went as the next attempt began, the done one's as the drill ended
     expect(cleared.length).toBe(2);
     expect(wrecks).toBe(0);
+  });
+});
+
+describe('the machinery a mission runs on', () => {
+  const talk = (line: string) => ({ line, keys: [], talk: true, done: (c: { speaking: boolean }) => !c.speaking });
+  const steps = (school: FlightSchool, run: Parameters<FlightSchool['update']>[0], n: number) => {
+    for (let i = 0; i < n; i++) school.update(run);
+  };
+
+  it('ends a drill of words alone the moment its voice is silent, and one that asks for keys only after the clone lived through it', () => {
+    const { run } = context();
+    let done = false;
+    const action = { line: 'act', keys: ['drive' as const], done: () => done };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [talk('hello'), action, talk('bye')] });
+    steps(school, run, 3);
+    expect(school.stepIndex).toBe(1);
+    done = true;
+    steps(school, run, 10);
+    // the action drill still lives through its 1.5 s
+    expect(school.stepIndex).toBe(1);
+    steps(school, run, 20);
+    // on, and the closing words said and over at once
+    expect(school.finished).toBe(true);
+  });
+
+  it('skips what is being said: the lines waiting dropped, kept in the transcript', () => {
+    const { ctx, run } = context();
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [talk('first'), talk('second')] });
+    ctx.speaking = true;
+    steps(school, run, 2);
+    expect(school.stepIndex).toBe(0);
+    // the Host skips: the caller stops the voice
+    school.skip();
+    ctx.speaking = false;
+    steps(school, run, 3);
+    expect(school.stepIndex).toBeGreaterThanOrEqual(1);
+    expect(school.heard).toEqual(['first', 'second']);
+    // all said: nothing left to skip
+    steps(school, run, 3);
+    expect(school.skip()).toBe(false);
+  });
+
+  it('flies a job again without its words: drills of words alone passed over, the others only shown', () => {
+    const { run, said } = context();
+    const action = { line: 'act', keys: ['drive' as const], done: () => false };
+    const back = { ...talk('back in the cockpit'), sceneAfter: null };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [talk('brief'), action, talk('lore'), back] }, true);
+    steps(school, run, 3);
+    expect(school.stepIndex).toBe(1);
+    // the instruction is shown, never said
+    expect(said).toEqual([]);
+    expect(school.status('keyboard').text).toBe('act');
+  });
+
+  it('goes back to the first drill of a group when the clone dies in it, and says why', () => {
+    const { ctx, run, said } = context();
+    const first = { line: 'out of the rack', keys: ['drive' as const], done: () => true };
+    const second = { line: 'brake', keys: ['brake' as const], done: () => false, rewind: { to: first, line: 'again' } };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [talk('wake'), first, second] });
+    steps(school, run, 40);
+    expect(school.stepIndex).toBe(2);
+    ctx.me.alive = false;
+    school.update(run);
+    ctx.me.alive = true;
+    steps(school, run, 3);
+    expect(school.stepIndex).toBe(1);
+    expect(said.slice(-2)).toEqual(['again', 'out of the rack']);
+  });
+
+  it('keeps a drill’s progress across a death, and counts a drill begun after one only once its condition was false', () => {
+    const { ctx, run } = context();
+    const entered: number[][] = [];
+    let resting = false;
+    const lamps = {
+      line: 'lamps',
+      keys: ['drive' as const],
+      enter: (_: unknown, a: { kept: number[]; next: number }) => {
+        entered.push(a.kept);
+        a.next = a.kept[0] ?? 0;
+      },
+      keep: (_: unknown, a: { next: number }) => [a.next + 2],
+      done: () => resting,
+    };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [lamps, talk('done')] });
+    steps(school, run, 3);
+    ctx.me.alive = false;
+    school.update(run);
+    ctx.me.alive = true;
+    // the new clone at rest: done at once, but not counted until it was not
+    resting = true;
+    steps(school, run, 40);
+    expect(entered).toEqual([[], [2]]);
+    expect(school.stepIndex).toBe(0);
+    resting = false;
+    steps(school, run, 2);
+    resting = true;
+    steps(school, run, 40);
+    expect(school.stepIndex).toBeGreaterThanOrEqual(1);
+  });
+
+  it('runs a mission’s watch every step, whatever drill it is at', () => {
+    const { run } = context();
+    let watched = 0;
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [talk('a'), { line: 'b', keys: ['drive' as const], done: () => false }], watch: () => watched++ });
+    steps(school, run, 5);
+    expect(watched).toBe(5);
   });
 });

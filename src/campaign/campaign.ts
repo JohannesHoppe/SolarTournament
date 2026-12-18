@@ -1,4 +1,4 @@
-import type { Drill } from '../game/school';
+import type { Drill, SchoolContext } from '../game/school';
 import type { Mood } from '../music/radio';
 import type { Flavor } from '../music/songs';
 import type { ArenaId } from '../world/arenas';
@@ -41,6 +41,13 @@ export const SCRAP_DRIVE = 0.6;
 export const SCRAP_THRUSTERS = 0.5;
 /** The thrusters once Pim has welded them (chapter 1): PATCHED_THRUSTERS of a stock ship's. */
 export const PATCHED_THRUSTERS = 0.7;
+/**
+ * Until Pim's welds (the end of Cold Boot) Nicole holds the cracked bell's push to BELL_CAP
+ * (units/s, 80 m/s): the flight computer stops accelerating there, as it does at the
+ * tournament's limit (see FlightModel.limit). A Host who holds the drive all the way down the
+ * lane reaches the depot at a speed the brake takes in some 2 s (see campaign/missions, approach).
+ */
+export const BELL_CAP = 1600;
 /** The share of a ship's radiators each of its two fins is. */
 export const FIN_RADIATOR = 0.25;
 /**
@@ -122,6 +129,8 @@ export function hullOf(campaign: Campaign): Perks {
   const hull: Perks = { ...STOCK, drive: SCRAP_DRIVE, thrusters: SCRAP_THRUSTERS, torpedoes: -TORPEDOES, laser: false, overdrive: false, dodge: false, fins: 1, cooling: 1 - FIN_RADIATOR, bareFlank: true };
   if (campaign.parts.includes('cutter')) Object.assign(hull, { laser: true, laserReach: CUTTER_REACH, laserHeat: CUTTER_HEAT });
   if (campaign.parts.includes('patch')) Object.assign(hull, { thrusters: PATCHED_THRUSTERS, patched: true });
+  // before Pim's welds Nicole holds the cracked bell back (see BELL_CAP)
+  else hull.cap = BELL_CAP;
   // Pim's thruster parts from the Peak Run: the thrusters a stock ship's, strong enough for the dodge
   if (campaign.parts.includes('thrusters')) Object.assign(hull, { thrusters: STOCK.thrusters, dodge: true });
   // the Navy surplus laser in place of the cutter: the Games' own
@@ -178,6 +187,10 @@ export interface Mission {
   /** Its name, shown over its drills as a flight school course's is. */
   name: string;
   drills: Drill[];
+  /** What a story job is about, in a line, for the job board (see view/board): "Relight six beacons before the shift ends." */
+  goal?: string;
+  /** What it watches every step, whatever drill it is at (Cold Boot's call to brake, see campaign/missions). */
+  watch?: (ctx: SchoolContext) => void;
   /** What it pays the first time (☉, before the yard's cut). */
   pay: number;
   /** The ratings it earns the first time (see RANKS), or what a choice made in it earns; the yard takes no cut of them. */
@@ -277,6 +290,8 @@ export const rankOf = (ratings: number): string => RANKS.reduce((rank, step) => 
 /** The campaign as the browser keeps it: the missions done, the drill reached in the running one, the wallet, what the debt still asks, the ratings, the parts fitted, Nicole's modules installed. */
 export interface Campaign {
   done: MissionId[];
+  /** Jobs done whose pay their fine took whole (Live Target's tourists wanting their money back): flown again, each pays once more (see flownAgain). */
+  owed: MissionId[];
   /** The drill reached in the next mission (0: its start). */
   step: number;
   coins: number;
@@ -439,6 +454,7 @@ const CHOICES: readonly Choice[] = ['quietManSpared'];
 
 export const freshCampaign = (): Campaign => ({
   done: [],
+  owed: [],
   step: 0,
   coins: 0,
   bond: BOND,
@@ -495,6 +511,8 @@ export function campaignFrom(text: string | null): Campaign {
     return {
       run: { fine: number(run.fine, 0, 1_000_000), style: number(run.style, 0, 1_000_000), gold: run.gold === true },
       done,
+      // a job still owing its pay only if it is done
+      owed: Array.isArray(kept.owed) ? done.filter((id) => kept.owed!.includes(id)) : [],
       step: number(kept.step, 0, 1000),
       coins: number(kept.coins, 0, 10_000_000),
       bond: number(kept.bond, BOND, BOND_MAX),
@@ -526,6 +544,17 @@ export function campaignFrom(text: string | null): Campaign {
     return fresh;
   }
 }
+
+/**
+ * The prologue (Cold Boot): the first link into the hull, flown before the job board means
+ * anything. Lot 7731 taken from the menu flies it at once (see startsAtOnce), and Nicole's HUD
+ * boots in it with the bare few (see CampaignRun.booted).
+ */
+export const PROLOGUE: MissionId = 'coldBoot';
+/** Whether Lot 7731 taken from the menu starts the prologue at once instead of opening the job board: nothing of the story done yet. */
+export const startsAtOnce = (campaign: Campaign): boolean => !campaign.done.includes(PROLOGUE);
+/** Whether the campaign has lost a clone yet: PrintMe's choice of counter or back room on the job board only means something then. */
+export const clonesLost = (campaign: Campaign): boolean => Object.values(campaign.scars).some((deaths) => deaths > 0);
 
 /** The next mission of the story, or null once every mission built is done; side trips are never it (see Mission.side). */
 export const nextMission = (campaign: Campaign): Mission | null => MISSIONS.find((mission) => !mission.side && !mission.pit && !campaign.done.includes(mission.id)) ?? null;
@@ -569,6 +598,8 @@ export function complete(campaign: Campaign, mission: Mission, fine = 0, style =
     campaign.run = freshRun();
   }
   const pay = first ? Math.max(0, mission.pay - fine) : 0;
+  // a first flight whose fine took the whole pay leaves it owed, paid on a flight again
+  if (first && mission.pay > 0 && pay === 0 && !campaign.owed.includes(mission.id)) campaign.owed.push(mission.id);
   // the debt's holder takes its cut until the benefactor holds the debt
   const { kept, cut } = payOut(campaign, pay);
   const ratings = first ? ratingsOf(mission, campaign) + style : 0;
@@ -591,6 +622,12 @@ export const AGAIN_SHARE = 0.2;
 /** A job flown again done: a side job's fee and its people's standing (see AGAIN_SHARE, campaign/standing), the counter turned. */
 export function flownAgain(campaign: Campaign, mission: Mission, fine = 0): { kept: number; cut: number; standing: { people: People; tier: number } | null } {
   campaign.flown++;
+  // a job whose first pay its fine took whole pays it now, as the first time, until it has paid something
+  if (campaign.owed.includes(mission.id)) {
+    const pay = Math.max(0, mission.pay - fine);
+    if (pay > 0) campaign.owed.splice(campaign.owed.indexOf(mission.id), 1);
+    return { ...payOut(campaign, pay), standing: null };
+  }
   const place = sideJobAt(mission);
   if (!place) return { kept: 0, cut: 0, standing: null };
   const pay = Math.max(0, Math.round(mission.pay * AGAIN_SHARE) - fine);

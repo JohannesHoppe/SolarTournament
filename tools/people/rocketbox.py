@@ -56,12 +56,14 @@ CAST = {
                   dyes={'_body': [('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
                   dress=dict(pin='ministry')),
     'spare': dict(avatar='Construction_Male_05', drop=('_helmet',), shape=dict(gaunt=0.006),
-                  dyes={'_body': [('hue', (0, 360), 0.0, (0.15, 0.19, 0.18), 0, (0.0, 0.27, 1.0, 1.0)), ('hue', (190, 240), 0.25, (0.15, 0.19, 0.18)), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.21, 0.0, 0.42, 0.27), 'boots'), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.6, 0.0, 0.8, 0.27), 'boots'), ('pale', (0.12, 0.14, 0.14)),
+                  dyes={'_body': [('hue', (0, 360), 0.0, (0.15, 0.19, 0.18), 0, (0.0, 0.27, 1.0, 1.0)), ('hue', (190, 240), 0.25, (0.15, 0.19, 0.18)), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.21, 0.0, 0.42, 0.27), 'boots'), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.6, 0.0, 0.8, 0.27), 'boots'), ('pale', (0.15, 0.19, 0.18)),
                                   ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.2, 0.0, 0.33, 0.27)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.67, 0.0, 0.8, 0.27)),
-                                  ('plates', (0.6, 0.59, 0.56), (0.72, 0.36, 0.12), [('Spine2', 'front', -0.12, 0.12, -0.05, 0.075), ('Spine2', 'back', -0.13, 0.13, -0.08, 0.14),
+                                  ('stamp', (0.825, 0.835, 0.86, 0.895), (0.04, 0.0)), ('stamp', (0.62, 0.41, 0.65, 0.45), (0.0, 0.05)),
+                                  ('smooth', [(0.28, 0.27, 0.72, 0.61), (0.31, 0.6, 0.7, 0.92), (0.0, 0.55, 0.3, 1.0), (0.7, 0.55, 1.0, 1.0)], 0.006), ('level', 0.2),
+                                  ('plates', (0.6, 0.59, 0.56), (0.72, 0.36, 0.12), [('Spine2', 'front', -0.12, 0.12, -0.1, 0.015), ('Spine2', 'back', -0.13, 0.13, -0.08, 0.14),
                                                                                     ('Pelvis', 'front', -0.17, 0.17, 0.03, 0.075), ('Pelvis', 'back', -0.17, 0.17, 0.03, 0.075), ('L Calf', 'front', -0.055, 0.055, -0.04, 0.09, 'pair')]),
                                   ('grime', 0.7, 51)], '_head': [('age', 0.35), ('soot', 0.25, 52)]},
-                  dress=dict(seals=(0.3, 0.31, 0.32))),
+                  dress=dict(seals=((0.3, 0.31, 0.32), [(0.29, 0.9, 0.71, 1.0), (0.31, 0.17, 0.69, 0.3), (0.43, 0.48, 0.57, 0.61, 'front')]))),
     'crisp': dict(avatar='Business_Male_05', rough={'_body': 0.62},
                   dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
                   dress=dict(pin='cola')),
@@ -89,6 +91,10 @@ BUST_BOTTOM, BUST_NECK, BUST_HALF_WIDTH, BUST_TRIANGLES = 0.62, 0.3, 0.23, 3600
 # code (see dressed()): the things that make a silhouette (a cigar, goggles, a pin) a little brighter
 BUST_TONES = {'_head': (1.0, 0.0), '_body': (0.85, 0.0), '_opacity': (1.1, 0.1), 'eyes': (0.6, 0.0),
               '_strand': (1.1, 0.1), '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1), '_seal': (1.2, 0.15)}
+
+# the plain stretch of a sleeve on the body's map (u0, v0, u1, v1) that a suit's neck cloth is
+# mapped onto (see neck_seal), round the neck from the throat to the nape, mirrored on both sides
+NECK_MAP = (0.1, 0.36, 0.22, 0.44)
 
 MOVES_ONLY = WHO == 'moves'
 # the motions are carried over onto the first person's rig: a bone's whole turn is the same on every rig
@@ -888,6 +894,37 @@ def plates(rgb, color, trim, boxes):
     PLATED = relief
 
 
+def smoothed(rgb, boxes, radius):
+    """Smooths a map (`rgb`, in place) within `boxes` (u0, v0, u1, v1) by a blur `radius` wide (a share of the map's width): the cloth's seams, pockets and their edges gone, its broad folds kept; only the map's faces are read, never the black between them, so no dark rim creeps in at their edges."""
+    h, w = rgb.shape[:2]
+    r = max(1, int(round(radius * w)))
+    face = (rgb.max(axis=-1) > 0.02).astype(np.float32)
+    held = blur(face, r)
+    soft = blur_rgb(rgb * face[..., None], r) / np.maximum(held, 1e-3)[..., None]
+    where = (np.clip(sum(dress.region((h, w), b) for b in boxes), 0, 1) * face)[..., None]
+    rgb[...] = rgb * (1 - where) + soft * where
+
+
+def levelled(rgb, reach):
+    """Lifts the shade an avatar's map has baked in round its neck (`rgb`, in place): within `reach` (m) of the neck, from just under the collarbones up, the cloth's broad light and dark (over 2 % of the map) brought to the cloth's middle light, its fine grain kept; where a collar and lapels lay, their shadow goes with them (see open_neck); and so the stretch of sleeve the suit's neck cloth wears (NECK_MAP), so cloth and chest meet in one tone."""
+    h, w = rgb.shape[:2]
+    at, _ = surface_map('_body', (h, w))
+    neck, spine2 = bone_at('Neck'), bone_at('Spine2')
+    known = ~np.isnan(at[..., 0])
+    x, y, z = (np.nan_to_num(at[..., k], nan=-9.0) for k in range(3))
+    away = np.hypot(x - neck.x, y - neck.y)
+    near = np.clip((reach - away) / 0.05, 0, 1) * np.clip((z - spine2.z + 0.06) / 0.05, 0, 1) * known
+    # and the stretch of sleeve the suit's neck cloth wears (see neck_seal), so it meets the chest in one tone
+    near = np.maximum(near, dress.region((h, w), NECK_MAP))
+    light = rgb.mean(axis=-1)
+    cloth = (light > 0.02) & ~skin_mask(rgb)
+    face = cloth.astype(np.float32)
+    r = max(1, int(round(0.02 * w)))
+    broad = blur(light * face, r) / np.maximum(blur(face, r), 1e-3)
+    gain = np.clip(float(np.median(light[cloth & known])) / np.maximum(broad, 1e-3), 0.7, 1.6)
+    rgb *= (1 + (gain - 1) * near * face)[..., None]
+
+
 def skin_mask(rgb):
     """The skin a body's map paints (the hands, bare arms, a neck in a collar's opening), told by its hue, saturation and light."""
     h, s, light = hsv(rgb)
@@ -958,7 +995,7 @@ def gold_tooth():
 
 
 def dye(img, how, head, before):
-    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `smooth` smooths the cloth within boxes of the map (see smoothed: Spare's suit without its jacket's pockets, placket and seams); `level` lifts the shade baked in round the neck (see levelled: where Spare's collar lay); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -995,6 +1032,10 @@ def dye(img, how, head, before):
         stamp(rgb, how[1], how[2])
     elif kind == 'plates':
         plates(rgb, how[1], how[2], how[3])
+    elif kind == 'smooth':
+        smoothed(rgb, how[1], how[2])
+    elif kind == 'level':
+        levelled(rgb, how[1])
     elif kind == 'grime':
         cloth = (~skin_mask(rgb) & (rgb.max(axis=-1) > 0.02)).astype(np.float32)
         dirty = rgb.copy()
@@ -1402,6 +1443,13 @@ for slot in body.material_slots:
             px[..., :3] = np.where(flat, px[..., :3] * 0.3 + np.array([0.35, 0.35, 0.7], dtype=np.float32), np.where(edge, bevel, px[..., :3]))
             img.pixels.foreach_set(px.reshape(-1))
             img.update()
+        for how in person.get('dyes', {}).get(end, []):
+            if how[0] == 'smooth':
+                # what is smoothed out of the colors is smoothed out of the relief too
+                px = pixels(img)
+                smoothed(px[..., :3], how[1], how[2])
+                img.pixels.foreach_set(px.reshape(-1))
+                img.update()
         stamps = [how for how in person.get('dyes', {}).get(end, []) if how[0] == 'stamp']
         if stamps:
             # what is painted out of the colors is painted out of the relief too
@@ -1425,8 +1473,180 @@ def hit(tree, origin, direction):
     return (at, normal) if at is not None else None
 
 
+def open_neck(boxes):
+    """Takes the jacket's collar and lapels and the shirt in its opening out of the body: the faces of its `_body` material above the chest whose map lies within one of `boxes` (u0, v0, u1, v1; with a fifth value `front`, only those before the neck). Returns the opening's rim, the indices of the vertices round it in order, round the neck."""
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_body'))
+    neck, spine2 = bone_at('Neck'), bone_at('Spine2')
+    to_world = body.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    uv = bm.loops.layers.uv.active
+    gone = []
+    for f in bm.faces:
+        if f.material_index != slot:
+            continue
+        c = to_world @ f.calc_center_median()
+        u = sum(loop[uv].uv.x for loop in f.loops) / len(f.loops)
+        v = sum(loop[uv].uv.y for loop in f.loops) / len(f.loops)
+        if c.z > spine2.z and any(b[0] <= u <= b[2] and b[1] <= v <= b[3] and (len(b) < 5 or c.y < neck.y - 0.03) for b in boxes):
+            gone.append(f)
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.verts.index_update()
+    edges = [e for e in bm.edges if e.is_boundary and e.link_faces[0].material_index == slot and (to_world @ e.verts[0].co).z > spine2.z]
+    links = {}
+    for e in edges:
+        for v in e.verts:
+            links.setdefault(v.index, []).append(e.other_vert(v).index)
+    rim = [edges[0].verts[0].index]
+    while True:
+        step = next((n for n in links[rim[-1]] if len(rim) < 2 or n != rim[-2]), None)
+        if step is None or step == rim[0]:
+            break
+        rim.append(step)
+    bm.to_mesh(body.data)
+    bm.free()
+    # round the neck one way: from the left side over the front to the right
+    at = [to_world @ body.data.vertices[i].co for i in rim]
+    turn = sum((at[k].x - neck.x) * (at[k - 1].y - neck.y) - (at[k - 1].x - neck.x) * (at[k].y - neck.y) for k in range(len(at)))
+    return rim if turn > 0 else rim[::-1]
+
+
+# the suit's neck (see neck_seal): the helmet's ring's middle over the neck's bone (m), how much
+# lower it runs at the throat and higher at the nape, as the neck's base does, how far it stands
+# off the skin, its height and thickness, and the steps round it
+SEAL_RISE, SEAL_TILT, SEAL_GAP, SEAL_BAND, SEAL_THICK, SEAL_STEPS = 0.012, 0.028, 0.004, 0.026, 0.008, 48
+
+
+def blend(a, b, t):
+    """Two skinnings (dicts of bone name to weight) mixed, `t` of the second."""
+    out = {k: (1 - t) * a.get(k, 0.0) + t * b.get(k, 0.0) for k in set(a) | set(b)}
+    total = sum(out.values())
+    return {k: w / total for k, w in out.items() if w > 0}
+
+
+def neck_seal(tree, near, rim, mat):
+    """The suit's neck: its cloth from the opening's rim (see open_neck) up to the neck, rising off the chest and rounding in to it, and the helmet's ring snug round the neck where the cloth ends, its plane low at the throat and high at the nape as the neck's base runs. The cloth is the body's own material, mapped onto a plain stretch of a sleeve, skinned from the rim's bones to the neck's; the ring is in `mat`, skinned with the neck. Returns the two objects."""
+    neck = bone_at('Neck')
+    to_world = body.matrix_world
+    mesh = body.data
+    names = {g.index: g.name for g in body.vertex_groups}
+    cloth = next(s.material for s in body.material_slots if s.material and s.material.name.lower().endswith('_body'))
+
+    def weights_of(i):
+        w = {names[g.group]: g.weight for g in mesh.vertices[i].groups if g.weight > 0.01}
+        total = sum(w.values())
+        return {k: x / total for k, x in w.items()}
+
+    # the cloth's lowest row is the rim itself, welded to it once joined (see weld_rim)
+    bottoms = [to_world @ mesh.vertices[i].co for i in rim]
+    below = [weights_of(i) for i in rim]
+    centre = Vector((neck.x, neck.y, neck.z + SEAL_RISE))
+    # the ring's line round the neck, at even steps of its angle (from the front, towards the left)
+    found_at = []
+    for k in range(SEAL_STEPS):
+        ang = 2 * math.pi * k / SEAL_STEPS
+        out = Vector((math.sin(ang), -math.cos(ang), 0))
+        start = Vector((centre.x, centre.y, centre.z + SEAL_TILT * out.y))
+        found = hit(tree, start + out * 0.3, -out)
+        reach = (found[0] - start).dot(out) if found else None
+        found_at.append((start, out, reach if reach is not None and reach < 0.1 else None))
+    known = sorted(r for _, _, r in found_at if r is not None)
+    usual = known[len(known) // 2]
+    circle = [start + out * ((r if r is not None else usual) + SEAL_GAP) for start, out, r in found_at]
+    # smoothed round, so the ring stands as one even ring
+    for _ in range(4):
+        circle = [(circle[i - 1] + 2 * circle[i] + circle[(i + 1) % SEAL_STEPS]) / 4 for i in range(SEAL_STEPS)]
+    held = dress.weights_near(near, body, circle, ['Bip01 Neck', 'Bip01 Spine2'])
+    # each of the rim's columns ends on the ring's line at its own angle
+    outs = [Vector((p.x - centre.x, p.y - centre.y, 0)).normalized() for p in bottoms]
+    tops = []
+    for o in outs:
+        at = (math.atan2(o.x, -o.y) / (2 * math.pi) % 1.0) * SEAL_STEPS
+        k = int(at) % SEAL_STEPS
+        tops.append(circle[k].lerp(circle[(k + 1) % SEAL_STEPS], at - int(at)))
+    n = len(tops)
+    above = dress.weights_near(near, body, tops, ['Bip01 Neck', 'Bip01 Spine2'])
+    # the cloth: from the rim up off the chest, then rounding in to the ring (a quadratic curve)
+    rows = 6
+    verts, faces, uvs, weights = [], [], [], []
+    for r in range(rows + 1):
+        t = r / rows
+        for i in range(n):
+            low, high = bottoms[i], tops[i]
+            mid = Vector((0.7 * low.x + 0.3 * high.x, 0.7 * low.y + 0.3 * high.y, 0.4 * low.z + 0.6 * high.z))
+            verts.append(low * (1 - t) ** 2 + mid * 2 * t * (1 - t) + high * t * t)
+            weights.append(blend(below[i], above[i], t * t * (3 - 2 * t)))
+    for r in range(rows):
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((r * n + i, r * n + j, (r + 1) * n + j, (r + 1) * n + i))
+            for rr, ii in ((r, i), (r, j), (r + 1, j), (r + 1, i)):
+                o = outs[ii]
+                u0, v0, u1, v1 = NECK_MAP
+                uvs.append((u0 + (u1 - u0) * abs(math.atan2(o.x, -o.y)) / math.pi, v0 + (v1 - v0) * rr / rows))
+    made = [dress.mesh_object('neck-cloth', verts, faces, uvs, cloth, weights, away=centre - Vector((0, 0, 0.05)))]
+    # the ring over the cloth's top edge
+    normals = [Vector((p.x - centre.x, p.y - centre.y, 0)).normalized() for p in circle]
+    v, f, uv = dress.solid_ribbon([p + Vector((0, 0, SEAL_BAND / 2 - 0.008)) for p in circle + circle[:1]], normals + normals[:1], SEAL_BAND, SEAL_THICK)
+    made.append(dress.mesh_object('neck-ring', v, f, uv, mat, [held[k // 4 % SEAL_STEPS] for k in range(len(v))]))
+    return made
+
+
+def weld_rim(rim, first):
+    """Welds the suit's neck cloth (see neck_seal), joined into the body as vertices from index `first` on, to the opening's rim it starts from, and evens out the normals along the seam, so the cloth runs on from the jacket without a crease of light."""
+    mesh = body.data
+    at = KDTree(len(rim))
+    for k, i in enumerate(rim):
+        at.insert(mesh.vertices[i].co, k)
+    at.balance()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    targets = {}
+    for v in bm.verts[first:]:
+        _, k, d = at.find(v.co)
+        if d is not None and d < 1e-4:
+            targets[v] = bm.verts[rim[k]]
+    bmesh.ops.weld_verts(bm, targetmap=targets)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    normals = [n.vector.copy() for n in mesh.corner_normals]
+    around = {}
+    for li, loop in enumerate(mesh.loops):
+        around.setdefault(loop.vertex_index, []).append(li)
+    for i in rim:
+        mean = sum((normals[li] for li in around[i]), Vector()).normalized()
+        for li in around[i]:
+            normals[li] = mean
+    # the front of the trunk lit as one smooth suit: each vertex's normal the mean of the
+    # vertices' within FRONT_EVEN, so the jacket's placket and pockets cast no lines of shade
+    to_world = body.matrix_world
+    scale = to_world.to_scale().x
+    pelvis, spine1, spine2 = bone_at('Pelvis'), bone_at('Spine1'), bone_at('Spine2')
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_body'))
+    cloth = {i for f in mesh.polygons if f.material_index == slot for i in f.vertices}
+    trunk = [i for i in cloth if (lambda p: p.y < spine1.y - 0.03 and pelvis.z + 0.06 < p.z < spine2.z + 0.2 and abs(p.x - pelvis.x) < 0.2)(to_world @ mesh.vertices[i].co)]
+    near = KDTree(len(trunk))
+    for i in trunk:
+        near.insert(mesh.vertices[i].co, i)
+    near.balance()
+    vertex = [v.normal.copy() for v in mesh.vertices]
+    for i in trunk:
+        mean = sum((vertex[j] for _, j, _ in near.find_range(mesh.vertices[i].co, FRONT_EVEN / scale)), Vector()).normalized()
+        for li in around[i]:
+            normals[li] = mean
+    mesh.normals_split_custom_set([tuple(n) for n in normals])
+
+
+# how far (m) the suit's front is smoothed in its light (see weld_rim)
+FRONT_EVEN = 0.04
+
+
 def dressed(spec):
-    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `seals`, a pressure suit's seals in that color: the helmet's ring round the base of the neck, the gloves' rings at the cuffs and the air and gel ports on the chest; `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    opening = open_neck(spec['seals'][1]) if spec.get('seals') else None
     tree, near, verts = dress.body_tree(body)
     left_eye, right_eye, mouth, _ = face_marks()
     head = bone_at('Head')
@@ -1538,12 +1758,11 @@ def dressed(spec):
             v, f, uv = dress.tube(centres[0], centres[1] - centres[0], (centres[1] - centres[0]).length, 0.003, sides=8, rings=2)
             made.append(dress.mesh_object('goggle-bridge', v, f, [(0.34 + 0.15 * u, w) for u, w in uv], rubber, head_only(v)))
     if spec.get('seals'):
-        # a pressure suit's seals: the helmet's ring round the base of the neck over the collar,
-        # 3.5 cm tall and 1 cm thick, and the gloves' rings at the cuffs, 2.5 cm, in the suit's
-        # hard composite, its paint worn
-        color, height = dress.composite(64, 512, 67, spec['seals'])
+        # a pressure suit's seals: the helmet's ring snug round the base of the neck, the gloves'
+        # rings at the cuffs, 2.5 cm, in the suit's hard composite, its paint worn; the suit's
+        # cloth closes over the chest and rises into the neck ring (see neck_seal)
+        color, height = dress.composite(64, 512, 67, spec['seals'][0])
         mat = dress.material(f'{WHO}_seal', color, height, strength=2, roughness=0.45, save=save)
-        neck = bone_at('Neck')
 
         def ring(centre, axis, radius_at, name, band, weights):
             axis = axis.normalized()
@@ -1565,10 +1784,10 @@ def dressed(spec):
             v, f, uv = dress.solid_ribbon(points, normals, band, 0.01)
             made.append(dress.mesh_object(name, v, f, uv, mat, weights(v)))
 
-        ring(Vector((neck.x, neck.y, neck.z - 0.06)), Vector((0, 0, 1)), 0.075, 'neck-ring', 0.055, lambda v: dress.weights_near(near, body, v, ['Bip01 Neck', 'Bip01 Spine2']))
+        made.extend(neck_seal(tree, near, opening, mat))
         # the air and the gel's ports on the chest plate's left, where the seat's lines plug in
         spine2 = bone_at('Spine2')
-        for k, dz in enumerate((0.04, 0.0)):
+        for k, dz in enumerate((-0.02, -0.06)):
             found = hit(tree, Vector((spine2.x + 0.075, spine2.y - 0.4, spine2.z + dz)), Vector((0, 1, 0)))
             if found:
                 v, f, uv = dress.tube(found[0] - found[1] * 0.004, found[1], 0.02, 0.014 - 0.003 * k, sides=16, rings=2)
@@ -1595,7 +1814,10 @@ def dressed(spec):
         made.extend(apron(tree, near))
     for obj in made:
         obj.data.update()
+    first = len(body.data.vertices)
     dress.join(body, made)
+    if opening:
+        weld_rim(opening, first)
     return bust_only
 
 

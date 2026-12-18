@@ -25,7 +25,9 @@ export function drillStart(mission: Pick<Mission, 'name' | 'drills'> & Partial<M
   let steps = 0;
   while (!world.attempt?.live && !world.school.finished && world.drillIndex === index && steps++ < SAY_LIMIT / world.dt) world.step();
   if (world.drillIndex !== index || world.school.finished) {
-    over.push(name);
+    // a drill of words alone goes live and ends in the step its voice falls silent: begun, its line heard; else passed over
+    const drill = mission.drills[index];
+    if (!drill.talk || !world.school.heard.includes(drill.line)) over.push(name);
     return null;
   }
   const attempt = world.attempt;

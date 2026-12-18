@@ -5,7 +5,7 @@ import type { Ship } from '../ship/ship';
 import { MASS } from '../world/bodies';
 import { CAMPAIGN, RASK } from '../music/lines';
 import { destroyedLog, recordingCabin, shipFor, testField, type Call } from '../test/round';
-import { freshCampaign, HABIT_NEAR, MISSIONS, type Campaign, type Mission } from './campaign';
+import { freshCampaign, HABIT_NEAR, MISSIONS, PROLOGUE, type Campaign, type Mission } from './campaign';
 import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, SAW_DISTANCE, type ActorContext } from './drillhost';
 import { CHIPS, FAMILIES_PAY, tagId } from './finds';
 import { chipId, type Find } from './hunt';
@@ -322,7 +322,8 @@ describe('the campaign\'s finds', () => {
     const me = shipFor('me', 'human', true);
     me.spawn(new THREE.Vector3(), new THREE.Quaternion(), 0);
     const campaign = freshCampaign();
-    const world = { mission: MISSIONS[0] as Mission | null, inPerson: false, venue: { id: 'boneyard' }, field: testField(), time: 3, campaign, kept: 0, keepCampaign: (change: (c: Campaign) => void) => (change(campaign), world.kept++) };
+    // the first job after the prologue, whose HUD hides nothing (see PROLOGUE)
+    const world = { mission: MISSIONS[1] as Mission | null, inPerson: false, venue: { id: 'boneyard' }, field: testField(), time: 3, campaign, kept: 0, keepCampaign: (change: (c: Campaign) => void) => (change(campaign), world.kept++) };
     const hunt = { places: [] as (string | null)[], hand: { near: null as Find | null, take: null as Find | null }, seen: [] as boolean[] };
     const cabin = recordingCabin();
     const shown: Call[] = [];
@@ -361,7 +362,11 @@ describe('the campaign\'s finds', () => {
     finds.seek(me);
     world.mission = null;
     finds.seek(me);
-    expect(hunt.places).toEqual(['boneyard', 'boneyard', null, 'boneyard', 'boneyard', null, null]);
+    // the prologue hides nothing: Nicole's HUD boots with the bare few there
+    world.venue = { id: 'boneyard' };
+    world.mission = MISSIONS.find((mission) => mission.id === PROLOGUE)!;
+    finds.seek(me);
+    expect(hunt.places).toEqual(['boneyard', 'boneyard', null, 'boneyard', 'boneyard', null, null, null]);
     expect(cabin.calls.filter((call) => call[0] === 'say').map((call) => call[1])).toEqual([CAMPAIGN.blackBoxPing, CAMPAIGN.chipPing]);
     expect(hunt.seen.slice(-3)).toEqual([false, false, false]);
   });

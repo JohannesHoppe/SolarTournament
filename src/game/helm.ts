@@ -55,7 +55,11 @@ export const BRAKE_HOME = 0.02;
 export const DODGE_DRIFT = 1.2;
 export const DODGE_RECHARGE = 1.5;
 
+/** A drill's cruise (see Helm.cruising) eases the drive in over this much speed short of it (units/s, 10 m/s). */
+const CRUISE_EASE = 200;
+
 const homeTurn = { yaw: 0, pitch: 0, roll: 0, off: 0 };
+const nose = new THREE.Vector3();
 const retrograde = new THREE.Vector3();
 const forward = new THREE.Vector3();
 const toAim = new THREE.Vector3();
@@ -91,6 +95,8 @@ export interface HelmCues {
   readonly flipKey: boolean;
   /** A flight school drill (or a job's) asks for the drift (see Drill.keepsDrift). */
   readonly keepDrift: boolean;
+  /** A drill's cruise (units/s, 0 for none, see Drill.cruise): the autopilot keeps the ship moving along the nose at least this fast without the drive's key. */
+  readonly cruise: number;
   /** Nose and flight part: the HUD's Course marker flashes. */
   flashCourse(): void;
   /** An overdrive's shove leaves its exhaust trail behind the ship. */
@@ -247,7 +253,7 @@ export class Helm {
       const flung = this.world.time < this.hooks.flungUntil && me.alive;
       // in free drift the pointer turns the nose and the ship slides on
       this.flightMode = !me.alive ? 'dead' : !this.autopilot ? 'free' : flung ? 'swing' : 'autopilot';
-      const out = this.autopilot && me.alive && !flung ? this.trimDrift(controls) : Object.assign(this.computed, controls);
+      const out = this.autopilot && me.alive && !flung ? this.trimDrift(this.cruising(controls)) : Object.assign(this.computed, controls);
       if (flung && Math.abs(controls.yaw) + Math.abs(controls.pitch) < FLING_STEER && flight.velocity.lengthSq() > 1) flight.steer(flight.velocity, 3, out);
       return this.assistAim(me.alive ? this.gateAssist(keepUpright(flight, out)) : keepUpright(flight, out));
     }
@@ -270,6 +276,23 @@ export class Helm {
     out.thrust = aligned ? controls.thrust : 0;
     return out;
   }
+
+  /**
+   * A drill's cruise (see HelmCues.cruise): with the autopilot, the drive burns along the nose as
+   * far as the ship is slower than the cruise along it, easing in over CRUISE_EASE (units/s), so a
+   * Host who only turns and slides never sits still; the Host's own drive held pushes as ever.
+   */
+  private cruising(controls: Readonly<Controls>): Readonly<Controls> {
+    const cruise = this.world.school ? this.cues.cruise : 0;
+    if (cruise <= 0 || controls.thrust >= 1) return controls;
+    const flight = this.world.me!.flight;
+    const ahead = flight.velocity.dot(flight.forward(nose));
+    if (ahead >= cruise) return controls;
+    return Object.assign(this.cruised, controls, { thrust: Math.max(controls.thrust, Math.min(1, (cruise - ahead) / CRUISE_EASE)) });
+  }
+
+  /** The controls a cruise hands on (see cruising), the same object every frame. */
+  private readonly cruised: Controls = { ...IDLE };
 
   /**
    * The gate assist of the own ship (see ship/computer gateAssist): off the housings of the rings

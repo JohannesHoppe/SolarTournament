@@ -77,6 +77,18 @@ describe('what the controls sheet strikes through', () => {
 });
 
 describe('the campaign as it is flown', () => {
+  it('boots Nicole’s HUD with the bare few in the prologue only', () => {
+    const { run, world } = flown();
+    // a round of the Games: everything
+    expect(run.booted()).toBe(true);
+    run.startMission();
+    world.school = { mission: run.mission };
+    expect(run.mission?.id).toBe('coldBoot');
+    expect(run.booted()).toBe(false);
+    run.startMission(byId('lamplighter'));
+    expect(run.booted()).toBe(true);
+  });
+
   it('flies the story’s next mission from its start, clean, the board shut and the cast fetched first', () => {
     const { run, cues } = flown();
     run.startMission();

@@ -9,7 +9,7 @@ import type { Raiders, Rivals } from '../game/botbrief';
 import { BOT_GEAR, hullLooks } from '../game/hangar';
 import type { Cabin, Destroyed } from '../game/ports';
 import { CAMPAIGN, RASK } from '../music/lines';
-import { HABIT_NEAR, takeChip, takeTag, type Campaign, type Mission } from './campaign';
+import { HABIT_NEAR, PROLOGUE, takeChip, takeTag, type Campaign, type Mission } from './campaign';
 import { CHIPS, isHuntPlace, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from './finds';
 import { chipId, type Find, type Hunt } from './hunt';
 import { coinText } from './texts';
@@ -407,7 +407,8 @@ export class Finds {
   /** One step of the own clone `me` at the place: the nearest find named, the one within reach taken. */
   seek(me: Ship) {
     const world = this.world;
-    const place = world.mission && !world.inPerson && isHuntPlace(world.venue.id) ? world.venue.id : null;
+    // nothing is hidden for the prologue's link: Nicole's HUD boots with the bare few (see CampaignRun.booted)
+    const place = world.mission && world.mission.id !== PROLOGUE && !world.inPerson && isHuntPlace(world.venue.id) ? world.venue.id : null;
     // each find named once a visit: a scene in person on the way (no place) keeps what was named
     if (place && place !== this.pingedAt) {
       this.pinged.clear();

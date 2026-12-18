@@ -53,7 +53,7 @@
       <div id="hud-orbit" hidden><b id="hud-orbit-state"></b><span id="hud-orbit-detail"></span></div>
       <div id="hud-message"></div>
     </div>
-    <div id="school-panel" hidden><span id="school-step"></span><p id="school-text"></p><p id="school-keys"></p></div>
+    <div id="school-panel" hidden><span id="school-step"></span><p id="school-text"></p><p id="school-keys"></p><p id="school-skip" hidden></p></div>
     <div id="comm" hidden><div class="comm-show"></div><span class="comm-name"></span></div>
     <div id="gate-mark" class="gate-mark" hidden><i></i><i></i><i></i><i></i><b></b></div>
     <div id="gate-mark-after" class="gate-mark after" hidden><i></i><i></i><i></i><i></i></div>
@@ -278,6 +278,7 @@
     <button type="button" id="dj-open" hidden data-i18n>Music (DJ)</button>
     <button type="button" id="pause-controls" data-i18n>Controls</button>
     <a id="pause-handbook" class="button" href="handbook.html" target="_blank" data-i18n>Pilot's Handbook</a>
+    <details id="pause-transcript" hidden><summary data-i18n>What was said</summary><ol id="pause-lines"></ol></details>
     <button type="button" id="quit" data-i18n>Quit round <kbd data-key="KeyQ">Q</kbd></button>
   </div>
 

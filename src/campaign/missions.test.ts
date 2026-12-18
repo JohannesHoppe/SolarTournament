@@ -14,7 +14,7 @@ import { testField } from '../test/field';
 import { flyRings, SHIP_RADIUS } from '../test/pilot';
 import { POST_AT, POST_HALF } from '../world/callisto';
 import { fluxStatic } from '../world/io';
-import { BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS } from './missions';
+import { BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
 import { PSYCHE_FALL } from '../world/yard';
 import { bridgeTower, HATCH_HALF, LOG } from '../world/bridgetower';
 import { BOOST_RADIUS } from '../game/race';
@@ -367,37 +367,68 @@ describe('Live Target in the Boneyard', () => {
    */
   function underFire(velocity: THREE.Vector3) {
     const flight = { position: new THREE.Vector3(...ON_PAD.at), velocity: new THREE.Vector3(), angularVelocity: new THREE.Vector3() };
+    const said: string[] = [];
+    const urged: string[] = [];
+    const fines: number[] = [];
     const ctx = {
       me: { flight, radius: SHIP_RADIUS },
       dt: 1 / 60,
       fireAt: (from: THREE.Vector3, through: THREE.Vector3) => raySphere(from, through.clone().sub(from).normalize(), flight.position, SHIP_RADIUS) !== null,
-      fine: () => undefined,
+      fine: (coins: number) => void fines.push(coins),
       alarm: () => undefined,
+      say: (lines: string[]) => said.push(...lines) > 0,
+      urge: (line: string) => urged.push(line) > 0,
     } as unknown as SchoolContext;
     const markers = { zone: () => undefined, zoneEdge: () => undefined } as unknown as Markers;
-    const attempt = { seconds: 0, held: 0, next: 0, jinks: 0, lastShot: 0, count: -1, points: [] } as unknown as Attempt;
+    const attempt = { seconds: 0, held: 0, next: 0, jinks: 0, lastShot: 0, count: -1, points: [], litAt: -Infinity } as unknown as Attempt;
     liveTarget.enter!(ctx, attempt, markers);
     flight.velocity.copy(velocity);
+    let tenth = 0;
+    let firstHit = Infinity;
+    let big = false;
     for (;;) {
       attempt.seconds += ctx.dt;
       flight.position.addScaledVector(flight.velocity, ctx.dt);
       const verdict = judge(liveTarget, ctx, attempt, markers);
-      if (verdict !== null) return { verdict, seconds: attempt.seconds, hits: attempt.jinks };
+      if (attempt.seconds < 10) tenth = attempt.jinks;
+      if (attempt.jinks && firstHit === Infinity) {
+        firstHit = attempt.seconds;
+        big = liveTarget.bigKeys!(ctx, attempt);
+      }
+      if (verdict !== null) return { verdict, seconds: attempt.seconds, hits: attempt.jinks, warmUp: tenth, said, urged, fine: fines[fines.length - 1] ?? 0, big };
     }
   }
 
-  it('is lost by a ship that sits still: the tourists’ hit past the limit within 20 s, and the job starts over', () => {
-    const { verdict, seconds, hits } = underFire(new THREE.Vector3());
-    expect(verdict).toBe(RASK.liveTargetRefund);
-    expect(hits).toBe(TARGET_HITS + 1);
-    expect(seconds).toBeLessThan(20);
+  it('cannot be lost to hits: a ship that sits still is flown to its end for nothing, the tourists wanting their money back', () => {
+    const { verdict, seconds, hits, said, urged, fine, big } = underFire(new THREE.Vector3());
+    expect(verdict).toBe(true);
+    expect(seconds).toBeGreaterThanOrEqual(90);
+    expect(hits).toBeGreaterThan(TARGET_HITS);
+    expect(fine).toBe(TARGET_PAY);
+    expect(said).toEqual([RASK.liveTargetRefund]);
+    // the first hit calls the slide, its keys large
+    expect(urged).toEqual([CAMPAIGN.slideNow]);
+    expect(big).toBe(true);
   });
 
-  it('is lost by a ship that flies straight, never jinking: the sights lead it along its flight', () => {
+  it('warms up with one gunner: a ship at rest takes no more than a shot each 1.2 s in the first 10 s', () => {
+    const { warmUp } = underFire(new THREE.Vector3());
+    expect(warmUp).toBeLessThanOrEqual(Math.ceil(TARGET_WARMUP / 1.2));
+  });
+
+  it('takes the pay a hit at a time from a ship that flies straight, never jinking: the sights lead it along its flight', () => {
     // 20 m/s from the pad towards the yard's middle, inside the zone all the while
-    const { verdict, hits } = underFire(new THREE.Vector3(-400, 0, 0));
-    expect(verdict).toBe(RASK.liveTargetRefund);
-    expect(hits).toBe(TARGET_HITS + 1);
+    const { verdict, hits, fine } = underFire(new THREE.Vector3(-400, 0, 0));
+    expect(verdict).toBe(true);
+    expect(fine).toBe(targetFine(hits));
+    expect(targetFine(TARGET_HITS)).toBe(TARGET_HITS * 5);
+    expect(targetFine(TARGET_HITS + 1)).toBe(TARGET_PAY);
+  });
+
+  it('asks only for the slide and the turn, the autopilot cruising along the nose', () => {
+    expect(liveTarget.keys).toEqual(['slide', 'turn']);
+    expect(liveTarget.cruise).toBe(TARGET_CRUISE);
+    expect(liveTarget.autopilot).toBe(true);
   });
 
   it('names its limit in the briefing, and the line that ends an attempt the hit past it', () => {
@@ -414,6 +445,20 @@ describe('Live Target in the Boneyard', () => {
       expect(flown.length, id).toBeGreaterThan(0);
       for (const drill of flown) expect(drill.autopilot, id).toBe(true);
     }
+  });
+});
+
+describe('Lamplighter in the Boneyard', () => {
+  it('lights the depot’s side first, nearest the pad, and leads the way across round the rows’ ends, never along a row', () => {
+    const pad = new THREE.Vector3(...ON_PAD.at);
+    // the depot's side (towards +x) first, each beacon of it no farther from the pad than the next
+    for (let i = 0; i < LAMP_FAR; i++) expect(LAMPS[i].x).toBeGreaterThan(0);
+    for (let i = LAMP_FAR; i < LAMPS.length; i++) expect(LAMPS[i].x).toBeLessThan(0);
+    for (let i = 1; i < LAMP_FAR; i++) expect(LAMPS[i].distanceTo(pad)).toBeGreaterThan(LAMPS[i - 1].distanceTo(pad));
+    // the way across beyond the last row (row -4, its racks 35 m deep), and on neither side of the yard's racks' ends
+    for (const via of LAMP_VIA) expect(Math.abs(via.z)).toBeGreaterThan(4 * 5200 + 350 + 1000);
+    expect(LAMP_VIA[0].x).toBeGreaterThan(0);
+    expect(LAMP_VIA[1].x).toBeLessThan(0);
   });
 });
 

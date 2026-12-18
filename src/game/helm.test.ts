@@ -51,6 +51,7 @@ function helm(speed = 0) {
     brakeKey: false as boolean,
     flipKey: false as boolean,
     keepDrift: false as boolean,
+    cruise: 0 as number,
     flashCourse: () => void shown.push('course'),
     trail: (ship: Ship) => void shown.push(`trail ${ship.id}`),
     aimed: (line: THREE.Vector3) => void aims.push(line.clone()),

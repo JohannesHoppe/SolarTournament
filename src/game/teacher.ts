@@ -53,7 +53,7 @@ export const PELT_WEIGHT = 1.5;
 export interface TeachWorld {
   readonly time: number;
   readonly me: Ship | null;
-  readonly school: Pick<FlightSchool, 'arena' | 'stepIndex' | 'update' | 'course' | 'finished' | 'caller' | 'track'> | null;
+  readonly school: Pick<FlightSchool, 'arena' | 'stepIndex' | 'update' | 'course' | 'finished' | 'caller' | 'track' | 'skip'> | null;
   readonly venue: ArenaProfile;
   readonly mission: { readonly pit?: boolean } | null;
   readonly field: AsteroidField;
@@ -133,6 +133,19 @@ export class Teacher {
     this.brokenAt.copy(rock.object.position);
     this.brokenId = rock.id;
     this.brokenReach = rock.radius;
+  }
+
+  /**
+   * The Host skips what is being said (see FlightSchool.skip): the voice cut off, the lines waiting
+   * dropped, a drill of words alone over. Whether there was anything to skip.
+   */
+  skip(): boolean {
+    const school = this.world.school;
+    if (!school) return false;
+    const speaking = this.parts.voice.speaking;
+    const waiting = school.skip();
+    this.parts.voice.stop();
+    return speaking || waiting;
   }
 
   /** The marker and racing line taken off the HUD. */
@@ -240,6 +253,7 @@ export class Teacher {
         },
         keepDrift: false,
         towDrone: false,
+        cruise: 0,
         readyOverdrive: () => {
           if (world.me) world.me.overdriveReadyAt = 0;
         },
@@ -253,6 +267,7 @@ export class Teacher {
           return parts.voice.speaking;
         },
         say: (lines) => cabin.say(lines, 'lesson'),
+        urge: (line) => cabin.say(line, 'urgent'),
         crash: () => {
           // the voice cut off mid-word, the picture torn, a falling tone and the crackle of a dead unit
           parts.voice.stop();

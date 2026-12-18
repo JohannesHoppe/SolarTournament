@@ -84,8 +84,10 @@ export class FlightModel {
   readonly rcs = new THREE.Vector3();
   /** Rotation thrust of the last update in ship space, per axis -1..1 (x = pitch, y = yaw, z = roll), for effects: speeding up a turn and stopping it alike. */
   readonly turnThrust = new THREE.Vector3();
-  /** The ship flies at the tournament's speed limit, so the flight computer holds the drive back. */
+  /** The ship flies at its speed limit, so the flight computer holds the drive back. */
   limited = false;
+  /** The speed the flight computer stops the ship's own pushes at (units/s): the tournament's MAX_SPEED, less for a hull held back (see Perks.cap); gravity still pulls past it. */
+  limit = MAX_SPEED;
   /** Visible main drive output 0..1: the share of the ship's own drive burning (whatever the hangar's step makes it, see `power`). */
   throttle = 0;
   /** Health of the main drive and the maneuvering thrusters, 0..1; the drive's times its strength (`power`). */
@@ -143,18 +145,19 @@ export class FlightModel {
     acceleration
       .copy(this.rcs).multiplyScalar(RCS_THRUST * thrusters)
       .add(local.set(0, 0, -MAIN_THRUST * thrust));
-    // the tournament's speed limit: at MAX_SPEED the flight computer takes out every push that
-    // would make the ship faster; turning, braking and sidestepping go on
+    // the speed limit (the tournament's MAX_SPEED, or the hull's own, see limit): there the flight
+    // computer takes out every push that would make the ship faster; turning, braking and
+    // sidestepping go on
     let drive = thrust;
     const speed = this.velocity.length();
-    if (speed >= MAX_SPEED) {
+    if (speed >= this.limit) {
       const course = this.toLocalDirection(this.velocity, local).divideScalar(speed);
       const faster = acceleration.dot(course);
       if (faster > 0) acceleration.addScaledVector(course, -faster);
       // the drive along the nose dies by the share of it that points along the course
       drive = thrust * (1 - Math.max(0, -course.z));
     }
-    this.limited = speed >= MAX_SPEED;
+    this.limited = speed >= this.limit;
     // the air's lift and its drag: a push on the hull the clone feels, never along the flight forwards
     if (this.airDensity > 0) acceleration.add(this.toLocalDirection(aero(this, this.aero), local));
     else this.aero.set(0, 0, 0);
@@ -167,7 +170,7 @@ export class FlightModel {
     // a step that crosses the limit ends on it, however long the frame was; at or past the
     // limit (after an overdrive, or a fall into a well) a push across the course turns the
     // flight but never adds speed
-    const limit = Math.max(speed, MAX_SPEED);
+    const limit = Math.max(speed, this.limit);
     if (this.velocity.lengthSq() > limit * limit) {
       const pushed = acceleration.length() * dt;
       this.velocity.setLength(limit);

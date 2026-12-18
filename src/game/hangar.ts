@@ -2,6 +2,7 @@ import type { ShipType } from '../assets';
 import { msg } from '../i18n/i18n';
 import { storageGet, storageSet } from '../storage';
 import { coursesFrom, type SchoolCourse } from './school';
+import { MAX_SPEED } from '../ship/flight';
 
 /**
  * The hangar: Solar Coins, the currency of the United Solar States, and what a Host buys with
@@ -136,6 +137,12 @@ export interface Perks {
   bareFlank: boolean;
   /** A look: the campaign's hull in its last stage, the Magpie (from chapter 13 on, and the tournament's Magpie, see MAGPIE_LOOKS); only a hull that carries it shows it. */
   magpie: boolean;
+  /**
+   * The speed the flight computer stops the ship's own pushes at (units/s, see FlightModel.limit):
+   * the tournament's limit, or less on the campaign's hull while its cracked bell is held back
+   * (see campaign/campaign, BELL_CAP).
+   */
+  cap: number;
 }
 
 export const STOCK: Readonly<Perks> = {
@@ -160,6 +167,7 @@ export const STOCK: Readonly<Perks> = {
   stripped: false,
   bareFlank: false,
   magpie: false,
+  cap: MAX_SPEED,
 };
 
 /** How the Magpie looks wherever it flies in the Games: the campaign's hull in its last stage, welded, its old livery bared, both flanks closed. */
