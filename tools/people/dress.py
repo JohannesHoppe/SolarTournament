@@ -1,7 +1,7 @@
 """What rocketbox.py dresses a person in beyond the avatar's own: surfaces drawn in code from fixed
-seeds (leather, hair strands, tobacco, enamel and gold, a goggle's rubber, glass and steel, dirt,
+seeds (leather, hair strands, clumps of single hairs, tobacco, enamel and gold, a goggle's rubber, glass and steel, dirt,
 sweat, spray paint) and the things built in code that carry them (a leather apron draped over the
-body, a strand of hair combed over a bald head, welding goggles pushed up on the forehead, a cigar,
+body, thin hair combed over a bald head, welding goggles pushed up on the forehead, a cigar,
 a lapel pin), each skinned to the bones it moves with. Imported inside Blender; numpy only for the
 pictures, so every build draws them alike."""
 import bpy, bmesh, math
@@ -120,6 +120,32 @@ def strands(h, w, seed, color, spread=0.35, grease=0.0, sparse=0.0, contrast=0.6
     thin = (1 - smooth(0.0, 0.35, side)) * 0.5 * edges + (1 - smooth(0.0, 0.15, u)) * 0.4
     alpha = (u < ends) & (u > starts) & (lines[row] > 0.12 + sparse * (1 - 0.8 * clump) + thin)
     return np.concatenate([np.clip(rgb, 0, 1), alpha[..., None].astype(float)], -1)
+
+
+def hairs(h, w, seed, color, count, grey=0.0, grease=0.0, roots=0.12):
+    """A clump of fine hairs as a card draws it (u along them, v across): `count` single hairs about 1.5 px thick, each its own line wandering across the clump and crossing its neighbours, rooted at its own place within `roots` of u = 0 (the clump thinning out to its roots) and ending at its own length, tapering to its tip; thick in the clump's middle and fraying out to single strays at its sides; each a little lighter or darker, `grey` of them grey, a greasy sheen along them by `grease`; RGBA, transparent between the hairs."""
+    rng = np.random.default_rng(seed)
+    v, u = (np.mgrid[0:h, 0:w] + 0.5) / np.array([h, w])[:, None, None]
+    rgb = np.zeros((h, w, 3))
+    alpha = np.zeros((h, w))
+    sheen = (1 + grease * 0.5 * smooth(0.6, 0.95, noise(h, w, 6, seed + 7)))[..., None]
+    for _ in range(count):
+        # most of them near the middle, a few out at the sides
+        side = rng.normal(0, 0.18)
+        centre = 0.5 + np.clip(side, -0.45, 0.45)
+        start, end = rng.uniform(0.0, roots), rng.uniform(0.7, 1.0)
+        drift, wave, phase = rng.uniform(-0.12, 0.12), rng.uniform(0.0, 0.04), rng.uniform(0, 6.3)
+        line = centre + drift * (u - 0.5) + wave * np.sin(phase + u * rng.uniform(4, 9))
+        # thinner towards the tip, the last tenth of it a point
+        along = np.clip((u - start) / max(end - start, 1e-3), 0, 1)
+        thick = 0.75 * (1 - smooth(0.8, 1.0, along)) + 0.15
+        cover = np.clip(thick - np.abs(v - line) * h, 0, 1) * ((u > start) & (u < end))
+        shade = rng.uniform(0.7, 1.25)
+        tone = np.array([0.62, 0.6, 0.57]) if rng.random() < grey else np.array(color)
+        hair = tone * shade * sheen
+        rgb = np.where((cover > alpha)[..., None], hair, rgb)
+        alpha = np.maximum(alpha, cover)
+    return np.concatenate([np.clip(rgb, 0, 1), alpha[..., None]], -1)
 
 
 def tobacco(h, w, seed):

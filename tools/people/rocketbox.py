@@ -1337,7 +1337,7 @@ def hit(tree, origin, direction):
 
 
 def dressed(spec):
-    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `strand`, a few strands of greasy hair of its color combed over a bald head from its left side; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
     tree, near, verts = dress.body_tree(body)
     left_eye, right_eye, mouth, _ = face_marks()
     head = bone_at('Head')
@@ -1347,23 +1347,23 @@ def dressed(spec):
     made, bust_only = [], []
     head_only = lambda points: [{'Bip01 Head': 1.0}] * len(points)
     if spec.get('strand'):
-        # a few long, thin strands of greasy hair (the color `strand` gives, the fringe's) combed
-        # from a parting low over the left ear across the top of the head and down its right side,
-        # each its own card of a few hairs, 1 to 2 mm wide, stuck together in clumps, tapering to a point at both ends, lying 1.5 mm over the scalp, wandering a
-        # little, ending at its own length, the bare scalp showing between them; each strand a
-        # cut through the skull from the left side over the top, sampled by rays towards the
-        # head's middle
-        mat = dress.material(f'{WHO}_strand', dress.strands(16, 256, 61, spec['strand'], grease=1.0, sparse=0.2, contrast=0.3), roughness=0.3, cut=True, save=save)
+        # thin greasy hair combed from a parting low over the left ear across the top of the head
+        # and down its right side: clumps of fine hairs stuck together (cards 6 to 10 mm wide, a
+        # picture of single hairs fraying out at their sides, two layers each a little apart) and
+        # single strays between them, lying in a shallow arch 1 to 3 mm over the scalp, wandering
+        # a little, each ending at its own length, the bare scalp showing between them; each a cut
+        # through the skull from the left side over the top, sampled by rays towards the head's
+        # middle. The picture holds BANDS clumps side by side across it and a band of strays.
+        bands = 7
+        density = [36, 18, 30, 14, 26, 20, 6]
+        picture = np.concatenate([dress.hairs(40, 512, 61 + k, spec['strand'], density[k], grey=0.15, grease=0.6, roots=0.3) for k in range(bands)], axis=0)
+        mat = dress.material(f'{WHO}_strand', picture, roughness=0.35, cut=True, save=save)
         middle = Vector((face_x, 0.0, eye_z + 0.01))
         rng = np.random.default_rng(61)
         cols = 30
-        # in four clumps of two to four strands, as greasy hair combed over sticks together
-        bundles = [(crown.y - 0.08 + 0.055 * b / 3 + rng.uniform(-0.006, 0.006), int(rng.integers(2, 5))) for b in range(4)]
-        for k, (y_bundle, count) in enumerate((yb, n) for yb, n in bundles for _ in range(n)):
-            y0 = y_bundle + rng.uniform(-0.004, 0.004)
-            start, end = rng.uniform(-14, -2), rng.uniform(95, 150)
-            width = rng.uniform(0.001, 0.0022)
-            wander, phase = rng.uniform(0.002, 0.006), rng.uniform(0, 6.3)
+
+        def card(name, y0, start, end, width, lift, band, wander):
+            phase = rng.uniform(0, 6.3)
             line = []
             for c in range(cols):
                 t = c / (cols - 1)
@@ -1371,19 +1371,32 @@ def dressed(spec):
                 ray = Vector((math.cos(a), 0, math.sin(a)))
                 y = y0 + wander * math.sin(phase + 5 * t) + 0.012 * t
                 found = hit(tree, Vector((middle.x, y, middle.z)) + ray * 0.3, -ray)
-                if found and found[0].z > eye_z + 0.02:
-                    line.append((found[0] + found[1] * 0.0015, found[1], t))
+                if found and found[0].z > eye_z - 0.005:
+                    # off the scalp in a shallow arch: rooted at the parting, lying on it at its end
+                    line.append((found[0] + found[1] * (0.001 + lift * math.sin(math.pi * min(1.0, t * 1.4))), found[1], t))
             if len(line) < 8:
-                continue
+                return
             rows_ = []
             for side in (-1, 1):
                 for i, (p, n, t) in enumerate(line):
                     along = (line[min(len(line) - 1, i + 1)][0] - line[max(0, i - 1)][0]).normalized()
-                    # widest a third of the way along, a point at each end
-                    taper = math.sin(math.pi * (0.5 * t / 0.35 if t < 0.35 else 0.5 + 0.5 * (t - 0.35) / 0.65))
-                    rows_.append(p + along.cross(n).normalized() * side * width / 2 * max(0.08, taper))
+                    rows_.append(p + along.cross(n).normalized() * side * width / 2)
             faces, uvs = dress.grid_faces(2, len(line))
-            made.append(dress.mesh_object(f'strand{k}', rows_, faces, uvs, mat, head_only(rows_), away=Vector((middle.x, crown.y, middle.z))))
+            # the card's place in the picture: its band across, its length along
+            uvs = [(t0, (band + v) / bands) for t0, v in ((line[min(len(line) - 1, round(u * (len(line) - 1)))][2], v) for u, v in uvs)]
+            made.append(dress.mesh_object(name, rows_, faces, uvs, mat, head_only(rows_), away=Vector((middle.x, crown.y, middle.z))))
+
+        # six clumps at uneven gaps across the top, of uneven widths, each its own length
+        y_clump = crown.y - 0.085
+        for k in range(bands - 1):
+            start, end = rng.uniform(-30, -18), rng.uniform(95, 160)
+            width = rng.uniform(0.005, 0.014)
+            for layer in range(2):
+                card(f'strand{k}-{layer}', y_clump + (rng.uniform(0.002, 0.004) * (1 if layer else 0)), start + rng.uniform(-3, 3), end - rng.uniform(0, 15),
+                     width * (1 - 0.3 * layer), 0.0015 + 0.0012 * layer, k, rng.uniform(0.002, 0.005))
+            y_clump += rng.uniform(0.006, 0.016)
+        for k in range(12):
+            card(f'stray{k}', crown.y - 0.09 + rng.uniform(0, 0.08), rng.uniform(-10, 10), rng.uniform(80, 145), 0.002, rng.uniform(0.002, 0.004), bands - 1, rng.uniform(0.003, 0.008))
     if spec.get('cigar'):
         # in the left corner of the mouth, pointing forward, out and down, 14 cm long
         corner = Vector((face_x + 0.022, mouth.y - 0.06, mouth.z + 0.004))
