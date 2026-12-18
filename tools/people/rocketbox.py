@@ -755,17 +755,21 @@ def head_regions(shape_):
 def hair_mask(rgb, temples=False, nape=False):
     """The hair a head's map paints, told from the skin by its color: off the cheek's color, or yellower than it (fair hair is near a skin's light), and never on the face's middle below the brows (with `temples`, only its middle between the eyes' outer corners, so the hair at the temples counts) nor on the neck below the ears (with `nape`, only its front, so the hair down the nape counts); and the hair cards at the map's lower right."""
     u, v, atlas = head_regions(rgb.shape[:2])
-    cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
-    skin = np.median(rgb[cheek], axis=0)
-    h, s, _ = hsv(rgb)
-    skin_hue = np.median(h[cheek])
-    off = np.linalg.norm(rgb - skin, axis=-1)
-    fair = (h - skin_hue > 9) & (h < 70) & (s > 0.2)
     # the face up to over the brows, and the neck below the ears in front, are skin
     face = (np.abs(u - 0.5) < (0.12 if temples else 0.2)) & (v < (0.9 if temples else 0.77))
     neck = (np.abs(u - 0.5) < (0.2 if nape else 0.3)) & (v < 0.5)
     cards = atlas & (u > 0.5) & (rgb.max(axis=-1) > 0.05)
-    return (((off > 0.16) | fair) & ~atlas & ~face & ~neck & (rgb.max(axis=-1) > 0.05)) | cards
+    return (~skin_like(rgb) & ~atlas & ~face & ~neck & (rgb.max(axis=-1) > 0.05)) | cards
+
+
+def skin_like(rgb):
+    """The pixels of a head's map near the cheek's color and not fair hair: its skin wherever the map lays it out (see hair_mask)."""
+    u, v, _ = head_regions(rgb.shape[:2])
+    cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
+    h, s, _ = hsv(rgb)
+    off = np.linalg.norm(rgb - np.median(rgb[cheek], axis=0), axis=-1)
+    fair = (h - np.median(h[cheek]) > 9) & (h < 70) & (s > 0.2)
+    return (off <= 0.16) & ~fair
 
 
 def skin_mask(rgb):
@@ -838,7 +842,7 @@ def gold_tooth():
 
 
 def dye(img, how, head, before):
-    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -900,7 +904,9 @@ def dye(img, how, head, before):
             # the hair the map paints and the scalp under the cards (fair hair is too near the
             # skin's color to be told from it), never the forehead nor the neck below the ears
             u, v, atlas = head_regions(rgb.shape[:2])
-            cards = atlas & (u > 0.5) & (before.max(axis=-1) > 0.02)
+            # the cards' hair, never the chest's skin the map lays out beside them (dyed, it shows
+            # as a patch of paint at the collar): told from the skin as hair_mask tells it
+            cards = atlas & (u > 0.5) & (before.max(axis=-1) > 0.02) & ~skin_like(before)
             forehead = (np.abs(u - 0.5) < 0.12) & (v < (how[3] if len(how) > 3 else 0.845))
             mask = (((hair_mask(before, temples=True, nape=True) | scalp_region(u, v)) & (v > 0.56) & ~atlas) | cards) & ~forehead
             # and a fringe the map paints over the forehead, above the brows: told by its hue,
