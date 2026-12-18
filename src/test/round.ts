@@ -47,6 +47,23 @@ export function shipFor(id: string, type: ShipType = 'human', local = false): Sh
 /** What a port was asked to do, in order: the method's name and its arguments. */
 export type Call = readonly [string, ...unknown[]];
 
+/** The round as a test sets it up: every member writable. */
+export type Writable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** A ship's id in place of the ship, anything else as it is. */
+const idOf = (arg: unknown) => (arg && typeof arg === 'object' && 'id' in arg ? (arg as Ship).id : arg);
+
+/** The calls of a round's parts and cues in order: `log(name)` keeps a call's arguments (a ship as its id, with `ids`), `named(name)` lists one name's calls. */
+export function callLog(ids = false) {
+  const calls: Call[] = [];
+  const log =
+    (name: string) =>
+    (...args: unknown[]) =>
+      void calls.push([name, ...(ids ? args.map(idOf) : args)]);
+  const named = (name: string) => calls.filter((call) => call[0] === name);
+  return { calls, log, named };
+}
+
 /** Sparks that keep every call (see game/ports), a vector's coordinates copied, as the effects would read them at once. */
 export function recordingSparks(): Sparks & { calls: Call[] } {
   const calls: Call[] = [];

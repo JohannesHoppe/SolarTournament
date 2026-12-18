@@ -5,7 +5,7 @@ import type { DrillActors } from '../campaign/drillhost';
 import { IDLE } from '../input/input';
 import type { Ship } from '../ship/ship';
 import { memoryStorage } from '../test/storage';
-import { recordingCabin, shipFor, testField, type Call } from '../test/round';
+import { callLog, recordingCabin, shipFor, testField, type Writable } from '../test/round';
 import { arenaById, DEFAULT_ARENA } from '../world/arenas';
 import type { Asteroid } from '../world/asteroids';
 import { SCHOOL_DONE_KEY } from './hangar';
@@ -18,8 +18,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 const field = testField();
 
-/** The round as a test sets it up: every member writable. */
-type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** A drill as the flight school runs it: what its step returns, and the step it moves on to. */
 function fakeSchool() {
@@ -45,11 +43,7 @@ function fakeSchool() {
 /** A round with the own clone `me` at the origin, the flight school `school` running; every part's, cue's and port's call kept in order. */
 function round() {
   const me = shipFor('me', 'human', true);
-  const calls: Call[] = [];
-  const log =
-    (name: string) =>
-    (...args: unknown[]) =>
-      void calls.push([name, ...args]);
+  const { calls, log, named } = callLog();
   const school = fakeSchool();
   const probes: Probe[] = [];
   const world: Writable<TeachWorld> = {
@@ -116,7 +110,6 @@ function round() {
       stall: log('stall'),
     },
   );
-  const named = (name: string) => calls.filter((call) => call[0] === name);
   return { me, world, school, owned, run, cabin, teacher, calls, named, probes };
 }
 

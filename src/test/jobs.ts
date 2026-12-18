@@ -26,6 +26,7 @@ import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
 import { attribute, Ease, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { Spawner } from '../game/spawn';
 import { PELT_WEIGHT } from '../game/teacher';
+import { NO_CLONE_SECONDS } from '../game/shipstep';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
 import { Streaks } from '../game/streaks';
 import { Environment, outside, shaded, type EnvironmentWorld } from '../game/environment';
@@ -56,8 +57,6 @@ export const JOB_STEP = 1 / 30;
 /** A line takes this long to say (s) per word, and this long at least: Nicole's pace, read off the rendered voice roughly. */
 const WORD_SECONDS = 0.38;
 const LINE_MIN = 1.5;
-/** The last clone's death goes black this long before the attempt starts over (see Drill.lastClone). */
-const NO_CLONE_SECONDS = 4;
 /** The simulated Host stays at the Gullet's plate this long (s) before it leaves by it. */
 const GULLET_STAY = 3;
 /** Nothing of a weapon's outcome is shown or said: nobody watches a job (see game/weapons, WeaponCues). */
@@ -299,7 +298,7 @@ export class JobWorld implements SchoolContext {
       const steered = ship === this.me ? (this.scene ? IDLE : mine) : (thought ?? IDLE);
       const holds = steered.fire && ((this.spares(ship) && !this.onDrive(ship)) || (this.harpooner(ship) && this.onDrive(ship)));
       const controls = holds ? { ...steered, fire: false } : steered;
-      // in the game's order (see Game.updateRound): an overdrive's shove under way reaches the hull
+      // in the game's order (see ShipStep.fly): an overdrive's shove under way reaches the hull
       // over its seconds (see Helm.shove), then a dodge's kick of the thrusters (see Ship.dodgeStep),
       // then the pull from outside
       ship.shoveStep(JOB_STEP);
@@ -645,7 +644,7 @@ export class JobWorld implements SchoolContext {
     destroyed: (victim: Ship, killer: Ship | null, cause?: DeathCause, what?: string) => job.destroyed(victim, killer, cause ?? null, what),
   }))(this);
 
-  /** A dead ship's next clone (see Game.updateRound): the own one at the job's start; the drill's people stay down (see DrillActors.staysDown). */
+  /** A dead ship's next clone (see ShipStep.fly): the own one at the job's start; the drill's people stay down (see DrillActors.staysDown). */
   private reprint(ship: Ship) {
     if (this.now < ship.respawnAt || this.actors.staysDown(ship)) return;
     if (ship === this.me && this.school.lastClone && !this.noClone) {

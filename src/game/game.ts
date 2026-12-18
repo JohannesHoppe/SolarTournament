@@ -48,7 +48,7 @@ import { roomFragment, roomLink, type Room } from '../net/room';
 import { Space } from '../world/space';
 import { Haze, installHaze } from '../view/haze';
 import { Reentry } from '../view/reentry';
-import { Arena, ARENA_GRACE, type Bounds } from '../world/arena';
+import { Arena, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
 import { FlightSchool, schoolSteps, type SchoolCourse } from './school';
 import { defaultRivals, type SoloChoice } from './solo';
@@ -77,10 +77,10 @@ import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
 import { CometView } from './cometview';
 import { CometPlay, type CometWorld } from './cometplay';
-import { Environment, outside as outsideOn, shaded, type EnvironmentWorld } from './environment';
+import { Environment, outside as outsideOn, type EnvironmentWorld } from './environment';
 import { Warnings, type WarningWorld } from './warnings';
 import { BASE_RADIUS, Flags } from './flags';
-import { clonesLeft, FLARE_BURN, FLARE_HEAT, FLARE_SHADE, flareClearance } from './survival';
+import { clonesLeft } from './survival';
 import { FlareView } from '../world/flare';
 import { RoundSolids, type SolidsWorld } from './roundsolids';
 import { Attackers, onDrive, sparesClones, sparesDrives, type AttackWorld } from './laser';
@@ -127,6 +127,7 @@ import { Render, type RenderWorld } from '../view/render';
 import { RoundFx, type RoundFxWorld } from '../view/roundfx';
 import { Roster, type RosterWorld } from './roster';
 import { Teacher, type TeachWorld } from './teacher';
+import { ShipStep, type StepWorld } from './shipstep';
 
 /** A solo round's arena by chance: a deathmatch half the time over a world, as a tournament's (see arenaOfRound), every other mode one of its arenas. */
 const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? pick(Math.random() < 0.5 ? FIGHT_WORLDS : ARENAS) : pick(arenasFor(mode)));
@@ -162,10 +163,6 @@ const forward = new THREE.Vector3();
 const gravity = new THREE.Vector3();
 const normal = new THREE.Vector3();
 const relative = new THREE.Vector3();
-/** What a raider holding its fire changes of its controls (see sparesClones). */
-const NO_FIRE = { fire: false } as const;
-/** How long the screen stays black when the last clone dies, with no printer for the next (see Drill.lastClone; s). */
-const NO_CLONE_SECONDS = 4;
 /** The beams of the flight school's gunner: red, the color of danger. */
 const DRILL_GUNNER_COLOR = new THREE.Color(1, 0.2, 0.25);
 /**
@@ -291,7 +288,7 @@ export class Game implements OnlineGame {
   private readonly owned = new Earned({
     magpieDone: () => this.campaign.done.includes('firstRound'),
     read: (cheated) => {
-      $('tampered').hidden = !cheated;
+      this.menu.tampered(cheated);
       if (cheated || !this.showcase) return;
       this.hangarPlate.render();
       this.schoolPlate.showProgress();
@@ -316,8 +313,6 @@ export class Game implements OnlineGame {
   get missionStyle() {
     return this.run.missionStyle;
   }
-  /** The last clone dead and the screen black (see Drill.lastClone). */
-  private noClone = false;
   /** The black boxes and data chips of the place flown at in the campaign (see campaign/hunt), and those Nicole has named on this visit to it. */
   private readonly hunt = new Hunt();
   /** The ship on show above the logo, the Host's tint and the hangar's plate (see view/hangarplate). */
@@ -504,8 +499,6 @@ export class Game implements OnlineGame {
   get racers(): Rivals | null {
     return this.actors.racers;
   }
-  /** The pilot has been told to return to the field during this excursion. */
-  private toldToReturn = false;
   /** Song of the running solo round. */
   private soloSeed = 1;
   private nextIdleGlitch = 0;
@@ -685,8 +678,7 @@ export class Game implements OnlineGame {
     labelKeys();
     watchKeyboardLayout(() => {
       labelKeys();
-      const sheet = $('quicksheet');
-      if (!sheet.hidden) this.showControlsSheet(true, sheet.dataset.device as Device);
+      this.menu.relabelSheet();
     });
 
     window.addEventListener('resize', () => this.resize());
@@ -753,8 +745,6 @@ export class Game implements OnlineGame {
   /** The own clone's hands under g (see ship/strainhand), and the stick they give, filled anew each step. */
   private readonly strainHand = new StrainHand();
   private readonly strained: Controls = { ...IDLE };
-  /** The controls of a raider holding its fire, filled anew each step. */
-  private readonly heldFire: Controls = { ...IDLE };
 
   /** The menu's online button: straight into the invited tournament, else the list of tournaments. */
   private openOnline() {
@@ -917,7 +907,7 @@ export class Game implements OnlineGame {
   }
 
   /** Shows the controls sheet at a device's tab, or hides it (see view/menu); the browser tests open it. */
-  private showControlsSheet(open: boolean, device?: Device) {
+  showControlsSheet(open: boolean, device?: Device) {
     this.menu.showControlsSheet(open, device);
   }
 
@@ -1128,7 +1118,7 @@ export class Game implements OnlineGame {
     this.radio.setMuffled(false);
     // the broadcast has left the stadium, a cheer of the round's end included
     this.crowd.hush();
-    $('now-playing').classList.remove('silent');
+    this.menu.silent(false);
     this.setScreen('menu');
   }
 
@@ -1174,8 +1164,7 @@ export class Game implements OnlineGame {
     // every round starts with its HUD: cinema mode is the round's, never carried into the next
     if (this.rig.cinema) this.setCinema(false);
     this.roundHud.showLinkLost(false);
-    $('no-clone').hidden = true;
-    this.noClone = false;
+    this.shipStep.reset();
     // a back-room print's trembling ends with its round
     this.tremorUntil = -Infinity;
     const callsign = this.menu.callsign();
@@ -1196,7 +1185,7 @@ export class Game implements OnlineGame {
     else this.enterArena(mode === 'school' ? DEFAULT_ARENA : (arenasFor(this.solo.mode).find((a) => a.id === this.solo.arena) ?? chanceArena(this.solo.mode)));
     this.hud.reset();
     this.opening.reset();
-    $('hud-room').textContent = '';
+    this.roundHud.room('');
 
     // the campaign flies its own hull (Lot 7731), never one of the Games
     const campaignHull = (this.campaignHull = !!this.mission && (mode === 'school' || !!this.run.trialOf));
@@ -1207,13 +1196,12 @@ export class Game implements OnlineGame {
     // in the campaign the hull it has come to (see campaign/campaign), never the tournament's hangar
     this.me.outfit(campaignHull ? hullOf(this.campaign) : perksOf(this.hangar, this.owned.selectedShip, !!this.online));
     // the HUD shows only what the ship has: no overdrive's readout on a hull without one, no tubes' without torpedoes
-    $('hud-overdrive').parentElement!.hidden = !this.me.perks.overdrive;
-    $('hud-torpedo').parentElement!.hidden = TORPEDOES + this.me.perks.torpedoes <= 0;
+    this.roundHud.gauges(this.me.perks.overdrive, TORPEDOES + this.me.perks.torpedoes > 0);
     this.school =
       mode !== 'school' ? null : this.mission ? new FlightSchool(null, this.run.missionStep(), this.mission) : new FlightSchool(this.schoolPlate.course, schoolSteps()[this.schoolPlate.course] ?? 0);
     if (this.school) this.scene.add(this.school.root);
     // the flight school has no radio (the campaign has, its music by situation, and its volume); the share button stays in its corner
-    $('now-playing').classList.toggle('silent', mode === 'school' && !this.mission);
+    this.menu.silent(mode === 'school' && !this.mission);
     if (mode === 'solo') this.setBotCount(this.solo.rivals.length, [], this.solo.rivals);
     this.respawn(this.me);
 
@@ -1349,10 +1337,10 @@ export class Game implements OnlineGame {
   private mineOwn(now: number, dt: number) {
     const me = this.me;
     if (!me || !this.school) {
-      $('touch-charge').hidden = true;
+      this.roundHud.charges(false);
       return;
     }
-    $('touch-charge').hidden = this.charges.carried === 0;
+    this.roundHud.charges(this.charges.carried !== 0);
     const holding = this.state === 'playing' && me.alive && !this.stage && !this.clamped && this.input.charging;
     this.charging.update(me, now, dt, holding);
     this.fx.drawCharges(now);
@@ -1451,12 +1439,11 @@ export class Game implements OnlineGame {
   }
 
   private pause() {
-    // the handbook opens at the section of what is being flown (its sections are named after the modes)
-    ($('pause-handbook') as HTMLAnchorElement).hash = this.school ? 'flying' : this.roundMode;
+    // the handbook opens at the section of what is being flown
+    this.menu.handbookAt(this.school ? 'flying' : this.roundMode);
     this.roundPlate.offer(this.tournament.gameMaster, this.broadcast.djReady);
     this.setScreen('paused');
-    // Enter resumes, so the keyboard's focus starts there too
-    $('resume').focus();
+    this.menu.focusResume();
   }
 
   /** A phone held upright (the touch controls on); see holdUpright. */
@@ -1509,8 +1496,7 @@ export class Game implements OnlineGame {
     // a round flown to its end is cheered; one left from the pause menu is not
     if (this.time >= this.roundEndsAt) this.crowd.finale();
     this.scoreboard.render();
-    $('results-next').textContent = this.run.trialOf ? this.run.judgeTrial() : '';
-    $('again').innerHTML = `${t('Back to hangar')} <kbd>Enter</kbd>`;
+    this.menu.results(this.run.trialOf ? this.run.judgeTrial() : '');
     this.sayChatter('roundOver');
     this.setScreen('results');
   }
@@ -1606,7 +1592,7 @@ export class Game implements OnlineGame {
     this.glitch.update();
     this.datamosh.update();
     // Tab held in a round: the standings over the running game
-    this.scoreboard.showStandings(wallClock(), this.state === 'playing' && this.input.standings && $('results').hidden === true);
+    this.scoreboard.showStandings(wallClock(), this.state === 'playing' && this.input.standings && !this.menu.resultsShown);
 
     // a paused solo round stands still: its picture is drawn again only while it glitches or
     // after the window changed, not 60 times a second under the pause plate
@@ -1674,71 +1660,8 @@ export class Game implements OnlineGame {
     this.actors.press(me);
     // the bots whose turn it is to look and decide this step (see bots, Turns)
     this.turns.deal(this.bots, dt);
-    // removing a ship replaces the list, so the loop safely runs over the list it started with
-    for (const ship of this.ships) {
-      if (ship.owner !== null) {
-        if (ship.alive) outsideOn(this.field, ship, dt, ship.pull, this.hoverUnder);
-        ship.updateRemote(dt, now);
-        if (ship.alive && this.scrapes.enabled && this.field.fall > 0) this.shipContacts.scrapeRemote(ship, now);
-        // the synced throttle is all the drive's trail needs
-        if (ship.alive) this.fx.exhaust(ship, dt);
-        continue;
-      }
-      if (!ship.alive) {
-        // a mission's claim-jumper (or race rival) shot down stays down
-        if (now < ship.respawnAt || this.actors.staysDown(ship) || this.lastStanding.out(ship)) continue;
-        // the last clone, no printer: black first, then the attempt again (see Drill.lastClone)
-        if (ship === me && this.school?.lastClone && !this.noClone) {
-          this.noClone = true;
-          ship.respawnAt = now + NO_CLONE_SECONDS;
-          $('no-clone').hidden = false;
-          continue;
-        }
-        if (ship === me && this.noClone) {
-          this.noClone = false;
-          $('no-clone').hidden = true;
-        }
-        // training clones are free; tournament clones cost an ad
-        // on a track over a world a crash costs seconds: back at once, no sponsor break (see TRACK_RESPAWN_SECONDS)
-        if (ship !== me || this.school || this.course?.track) this.respawn(ship);
-        else if (!this.sponsors.visible && this.state === 'playing' && !this.killcam.active) this.sponsorBreak();
-        continue;
-      }
-      let bot: Bot | null = null;
-      for (const b of this.bots) if (b.ship === ship) bot = b;
-      // what a bot is told on its turn, what it thinks every step, and what it does besides flying (see game/botbrief)
-      const thought = bot ? this.botBrief.think(bot, this.turns.has(bot), now) : null;
-      if (bot) this.botBrief.act(bot, clamped, dt, now);
-      // the target drone keeps its drive turned to the pilot (see DrillActors.turnDrone)
-      this.actors.turnDrone(ship, me);
-      // in the clamps of a round's opening the ship is held: no push, no pull, no shot
-      if (clamped) ship.flight.velocity.set(0, 0, 0);
-      const steered = clamped ? IDLE : ship === me ? myControls : (thought ?? IDLE);
-      // a raider who spares clones fires only into a drive (see jumpers); the Loose, harpooning tugs, never into the Magpie's
-      const holds = steered.fire && ((this.sparesClones(ship) && !this.onDrive(ship)) || (this.sparesDrives(ship) && this.onDrive(ship)));
-      const controls = holds ? Object.assign(this.heldFire, steered, NO_FIRE) : steered;
-      // an overdrive's shove under way reaches the hull over its seconds (see shove)
-      ship.shoveStep(dt);
-      // a dodge under way pushes over its fraction of a second (see DODGE_THRUST)
-      if (!clamped) ship.dodgeStep(dt);
-      outsideOn(this.field, ship, dt, gravity, this.hoverUnder);
-      if (clamped) gravity.set(0, 0, 0);
-      ship.inShadow = shaded(this.field, ship.flight.position, this.space.sunDirection);
-      ship.sunlight = this.venue.sunlight;
-      if (ship.update(dt, now, controls, gravity)) this.fireLaser(ship);
-      if (!clamped) devlog?.strain(ship.name, ship.strain, dt);
-      this.environment.friction(ship, dt, now);
-      if (this.course && !this.roundOver) this.race.passGates(ship, this.course);
-      this.environment.keepInArena(ship, now);
-      // a rock between the ship and the sun shades it from the worst of the plasma; the own
-      // pilot hears of it through the flare's alarm (see SurvivalPlay.alarm)
-      if (this.survival && flareClearance(ship.flight.position, this.field.clock) < 0) this.environment.burn(ship, ship.inShadow ? FLARE_SHADE : 1, FLARE_HEAT, FLARE_BURN, null, null, 'flare', dt, now);
-      this.shipContacts.collide(ship, dt, now);
-      this.cometPlay.strike(ship, now);
-      this.shipContacts.hitWreckage(ship, now);
-      this.environment.scorch(ship, dt, now);
-      this.fx.exhaust(ship, dt);
-    }
+    // every ship of the round, in the game's order (see game/shipstep)
+    this.shipStep.fly(dt, now, me, myControls, clamped);
     this.shipContacts.collideShips(now);
     if (this.flags) this.flagPlay.play(this.flags, dt, now);
     if (this.fleet) this.fleetPlay.play(this.fleet, dt, now);
@@ -1779,31 +1702,13 @@ export class Game implements OnlineGame {
     // the trigger pulled with the nose on a ship of the own side: Nicole warns
     if (me.alive && this.helm.onTarget === 'friend' && myControls.fire) this.combat.warnFriend(COMPUTER.friend);
 
-    const outside = me.alive && me.outsideSince !== null;
-    if (!outside) this.toldToReturn = false;
-    if (this.spectating) {
-      const watched =
-        subject === me ? t('the field') : now < this.director.handPickedUntil ? t('{name} (your pick)', { name: subject.name }) : t('{name} (live, the director cuts)', { name: subject.name });
-      this.hud.flashMessage(now, t('Tournament full · watching {watched} · Tab: next pilot · you fly as soon as a place is free', { watched }), 0.2);
-    } else if (this.watching()) {
-      this.hud.flashMessage(now, t('Out · watching {watched} · Tab: next pilot', { watched: subject === me ? t('the field') : subject.name }), 0.2);
-    } else if (outside) {
-      this.hud.flashMessage(now, this.school ? t('Return to the field') : t('Return to the field — charge in {seconds}s', { seconds: Math.max(0, ARENA_GRACE - (now - me.outsideSince!)).toFixed(1) }), 0.2);
-      if (!this.toldToReturn) this.toldToReturn = this.speaker.say(this.school ? COMPUTER.arena : COMPUTER.charge, 'urgent');
-    } else if (this.helm.flipping) {
-      this.hud.flashMessage(now, this.helm.flipAligned ? t('Flipped · drive brakes') : t('Flip'), 0.2);
-    } else if (this.brakePhase !== 'off' && me.alive) {
-      this.hud.flashMessage(now, this.brakePhase === 'return' ? t('Back on target') : this.helm.brake.rested ? t('At rest') : t('Braking'), 0.2);
-    } else if (me.mending && me.alive) {
-      this.hud.flashMessage(now, t('Nanobots repairing'), 0.2);
-    }
+    this.shipStep.status(now, me, subject);
 
     if (this.online) {
       this.online.update(now);
       this.tournaments.update();
       // the room code is in the invite link; the HUD names the tournament, how many Hosts fly and why the relay is missing, if it is
-      const room = roomLine(this.room, this.online.pilots, this.online.session.relayOff, this.online.isLead);
-      if ($('hud-room').textContent !== room) $('hud-room').textContent = room;
+      this.roundHud.room(roomLine(this.room, this.online.pilots, this.online.session.relayOff, this.online.isLead));
       this.roundPlate.showGameMaster(this.online.isLead);
       if (now >= this.roundEndsAt) this.scoreboard.showOnlineResults(this.state === 'playing');
     } else {
@@ -1971,14 +1876,7 @@ export class Game implements OnlineGame {
   private selfDestructOwn(now: number) {
     const me = this.me!;
     const allowed = me.perks.selfDestruct && !this.school && this.roundMode !== 'race';
-    const touch = $('touch-selfDestruct');
-    if (touch.hidden === allowed) touch.hidden = !allowed;
-    const hook = $('touch-hook');
-    const hooks = this.hookCarried(me);
-    if (hook.hidden === hooks) hook.hidden = !hooks;
-    const decoy = $('touch-decoy');
-    const decoys = me.alive && me.decoys > 0;
-    if (decoy.hidden === decoys) decoy.hidden = !decoys;
+    this.roundHud.gear(allowed, this.hookCarried(me), me.alive && me.decoys > 0);
     const holding = allowed && this.state === 'playing' && me.alive && !this.spectating && !this.clamped && !this.stage && this.input.selfDestructing;
     this.arsenal.holdSelfDestruct(me, now, holding);
   }
@@ -2043,8 +1941,7 @@ export class Game implements OnlineGame {
     this.fx.updateShockwaves();
     for (const ship of this.ships) ship.pulse(now);
     // the world looks different while the own clone holds a nova core
-    const holding = !!this.me?.nova && this.me.alive;
-    if (document.body.classList.contains('nova-held') !== holding) document.body.classList.toggle('nova-held', holding);
+    this.roundHud.novaHeld(!!this.me?.nova && this.me.alive);
     this.arsenal.updateProbes(dt, now);
   }
 
@@ -2143,17 +2040,17 @@ export class Game implements OnlineGame {
   private readonly hoverUnder: Ground = { normal: new THREE.Vector3(), gap: 0 };
 
   /** Whether a ship is a raider who spares clones (see game/laser). */
-  private sparesClones(ship: Ship): boolean {
+  sparesClones(ship: Ship): boolean {
     return sparesClones(this.jumpers, ship);
   }
 
   /** Whether a ship is one of the Loose harpooning a convoy (see game/laser). */
-  private sparesDrives(ship: Ship): boolean {
+  sparesDrives(ship: Ship): boolean {
     return sparesDrives(this.jumpers, ship);
   }
 
   /** Whether the first hull on a ship's nose within the laser's reach shows it its drive (see game/laser). */
-  private onDrive(shooter: Ship): boolean {
+  onDrive(shooter: Ship): boolean {
     return onDrive(this.ships, shooter);
   }
 
@@ -2510,7 +2407,7 @@ export class Game implements OnlineGame {
       this.streaks.reset();
       this.wrecks.clear();
       this.probes.reset();
-      $('results').hidden = true;
+      this.menu.hideResults();
     },
     freshRound: () => this.freshRound(),
     enter: (arena, mode, state, keepWreckage) => {
@@ -2527,13 +2424,29 @@ export class Game implements OnlineGame {
     },
   });
 
+  /** Every ship of the round stepped in the game's order, and the own clone's status line (see game/shipstep). */
+  private readonly shipStep = new ShipStep(
+    this.roundWorld(),
+    { actors: this.actors, lastStanding: this.lastStanding, turns: this.turns, botBrief: this.botBrief, environment: this.environment, race: this.race, shipContacts: this.shipContacts, cometPlay: this.cometPlay, director: this.director, helm: this.helm },
+    this.cabin,
+    {
+      exhaust: (ship, dt) => this.fx.exhaust(ship, dt),
+      fire: (ship) => this.fireLaser(ship),
+      respawn: (ship) => this.respawn(ship),
+      sponsorBreak: () => {
+        if (!this.sponsors.visible && this.state === 'playing' && !this.killcam.active) this.sponsorBreak();
+      },
+      noClone: (on) => this.roundHud.noClone(on),
+    },
+  );
+
   /** The hooks out, by the ship that fired them (see game/hooks). */
   get tethers(): ReadonlyMap<Ship, Tether> {
     return this.hooks.tethers;
   }
 
   /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & CombatWorld & TeachWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
+  private roundWorld(): SolidsWorld & ContactWorld & CombatWorld & TeachWorld & StepWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
     const game = this;
     return {
       get storming() {

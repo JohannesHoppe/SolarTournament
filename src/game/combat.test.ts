@@ -7,7 +7,7 @@ import type { Bot } from '../ship/bots';
 import { LASER_RANGE, type Ship } from '../ship/ship';
 import { DEFAULT_ARENA } from '../world/arenas';
 import type { Wreck } from '../world/wrecks';
-import { beamRock, beamTorpedo, beamWorld, beamWreck, recordingCabin, recordingSparks, shipFor, type Call, type Layout } from '../test/round';
+import { beamRock, beamTorpedo, beamWorld, beamWreck, callLog, recordingCabin, recordingSparks, shipFor, type Layout, type Writable } from '../test/round';
 import { blastClock } from './blasts';
 import type { Raiders } from './botbrief';
 import { Combat, DEBRIS_HEARING, FRIEND_WARNING, type CombatWorld } from './combat';
@@ -21,8 +21,6 @@ import { PLATING_COLOR } from './weapons';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** The round as a test sets it up: every member writable. */
-type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** A raid of `ships` with what it spares (see game/laser, Raid). */
 const raidOf = (ships: Ship[], over: Partial<Raiders> = {}): Raiders => ({ bots: ships.map((ship) => ({ ship }) as Bot), rock: null, rig: new THREE.Vector3(), hold: 0, hits: 0, guard: false, hooks: false, spares: false, blanks: false, ...over });
@@ -34,11 +32,7 @@ const raidOf = (ships: Ship[], over: Partial<Raiders> = {}): Raiders => ({ bots:
 function round(layout: Layout = {}) {
   const me = shipFor('me', 'human', true);
   const ships: Ship[] = [me];
-  const calls: Call[] = [];
-  const log =
-    (name: string) =>
-    (...args: unknown[]) =>
-      void calls.push([name, ...args]);
+  const { calls, log, named } = callLog();
   const { world: beam } = beamWorld(layout, ships);
   const school = { harpoon: false, barge: null as number | null, harpoonAlong: () => school.harpoon, bargeRay: () => school.barge, struck: log('struck'), mission: null };
   const world: Writable<CombatWorld> = {
@@ -108,7 +102,6 @@ function round(layout: Layout = {}) {
     ships.push(ship);
     return ship;
   };
-  const named = (name: string) => calls.filter((call) => call[0] === name);
   return { me, ships, beam, world, school, wrecks, out, attacked, ease, run, parts, sparks, cabin, combat, calls, named, ahead };
 }
 
