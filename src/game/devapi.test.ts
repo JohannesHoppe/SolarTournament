@@ -19,7 +19,7 @@ const THEIRS = new Set(['cheaters', 'reports', 'rivalForTest']);
  * call them through the object, in the files named, or the replacement never takes effect.
  */
 const PATCHED: Record<string, readonly string[]> = {
-  fireBattery: ['src/game/game.ts'],
+  fireBattery: ['src/game/roundworld.ts'],
   updateCamera: ['src/game/game.ts'],
   announceCheater: ['src/net/online.ts'],
 };
@@ -71,7 +71,7 @@ describe('the game as the browser tests reach it', () => {
   it('calls every method a test replaces through the object', () => {
     for (const [name, files] of Object.entries(PATCHED)) {
       expect(members(sources(), true)).toContain(name);
-      const through = new RegExp(`\\bthis\\.(?:game\\.)?${name}\\(`);
+      const through = new RegExp(`\\b(?:this\\.(?:game\\.)?|game\\.)${name}\\(`);
       expect(files.some((file) => through.test(read(file))), name).toBe(true);
     }
   });

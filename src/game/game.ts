@@ -16,7 +16,7 @@ import { ReferencePlane } from '../view/plane';
 import { OrbitPath } from '../view/orbitpath';
 import { LapTimer, parseLaps } from './laps';
 import type { Tether } from './hook';
-import { HookPlay, type HookWorld } from './hooks';
+import { HookPlay } from './hooks';
 import { Hud, meters } from '../view/hud';
 import { Radio, type MusicCue } from '../music/radio';
 import { DJ_IDLE, type DjState } from '../music/dj';
@@ -27,18 +27,17 @@ import { loadBust } from '../view/products';
 import type { SceneName } from '../campaign/scenes';
 import type { Stage } from '../view/stage';
 import { Speaker } from '../sound/speaker';
-import { textSeed } from '../music/songs';
 import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
-import { ShipContacts, type ContactWorld } from './contacts';
+import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
 import { BLACK_GLITCH, BLACK_TREMOR, hullOf } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
-import { Director, type DirectorWorld } from './director';
-import { Broadcast, type BroadcastWorld } from './broadcast';
+import { Director } from './director';
+import { Broadcast } from './broadcast';
 import { StrainHand } from '../ship/strainhand';
 import type { Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
@@ -76,30 +75,30 @@ import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
 import { CometView } from './cometview';
-import { CometPlay, type CometWorld } from './cometplay';
-import { Environment, outside as outsideOn, type EnvironmentWorld } from './environment';
-import { Warnings, type WarningWorld } from './warnings';
+import { CometPlay } from './cometplay';
+import { Environment, outside as outsideOn } from './environment';
+import { Warnings } from './warnings';
 import { BASE_RADIUS, Flags } from './flags';
 import { clonesLeft } from './survival';
 import { FlareView } from '../world/flare';
-import { RoundSolids, type SolidsWorld } from './roundsolids';
-import { Attackers, onDrive, sparesClones, sparesDrives, type AttackWorld } from './laser';
-import { Weapons, type WeaponWorld } from './weapons';
-import { Combat, type CombatWorld } from './combat';
-import { BotBrief, shipAhead, type BriefWorld, type Raiders, type Rivals } from './botbrief';
-import { Arsenal, Charging, type ArsenalWorld, type ChargeWorld } from './arsenal';
-import { FieldLink, takeMotion, type FieldLinkWorld } from './fieldlink';
-import { CROWD_COUNT, CROWD_INTRO, FALSE_START_STALL, RoundOpening, START_AT, START_KICK, type OpeningWorld } from './opening';
-import { LAPS_KEY, RacePlay, type RaceWorld } from './raceplay';
-import { clonesLeftText, SurvivalPlay, type SurvivalWorld } from './survivalplay';
-import { fanfare, FlagPlay, type FlagWorld } from './flagplay';
-import { FleetPlay, type FleetWorld } from './fleetplay';
-import { Spawner, type SpawnWorld } from './spawn';
-import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, type DrillWorld, type FindWorld } from '../campaign/drillhost';
+import { RoundSolids } from './roundsolids';
+import { Attackers, onDrive, sparesClones, sparesDrives } from './laser';
+import { Weapons } from './weapons';
+import { Combat } from './combat';
+import { BotBrief, shipAhead, type Raiders, type Rivals } from './botbrief';
+import { Arsenal, Charging } from './arsenal';
+import { FieldLink, takeMotion } from './fieldlink';
+import { CROWD_COUNT, CROWD_INTRO, FALSE_START_STALL, RoundOpening, START_AT, START_KICK } from './opening';
+import { LAPS_KEY, RacePlay } from './raceplay';
+import { clonesLeftText, SurvivalPlay } from './survivalplay';
+import { fanfare, FlagPlay } from './flagplay';
+import { FleetPlay } from './fleetplay';
+import { Spawner } from './spawn';
+import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM } from '../campaign/drillhost';
 import { skillScales } from '../campaign/texts';
-import { CampaignRun, lacking, type RunWorld } from '../campaign/run';
-import { RoundClock, steps, wallClock, type RoundClockWorld } from './roundclock';
-import { Helm, type HelmCues, type HelmWorld } from './helm';
+import { CampaignRun, lacking } from '../campaign/run';
+import { RoundClock, steps, wallClock } from './roundclock';
+import { Helm, type HelmCues } from './helm';
 import { markedName } from '../view/marks';
 import { Coach } from './coach';
 import { Chatter, type ChatterMoment } from '../sound/chatter';
@@ -110,24 +109,25 @@ import { Ease } from './kills';
 import { devlog } from '../devlog';
 import { recorder, shipState, type InputFrame } from '../recorder';
 import { CAMERA_FOV } from '../view/chase';
-import { CameraRig, type CameraWorld } from '../view/camera';
-import { RoundMarks, type MarkWorld } from './marks';
-import { RoundHud, type RoundHudWorld } from '../view/roundhud';
+import { CameraRig } from '../view/camera';
+import { RoundMarks } from './marks';
+import { RoundHud } from '../view/roundhud';
 import { t } from '../i18n/i18n';
 import type { DeathCause } from './deaths';
 import { GAME_URL, ShareButton, type ShareWhere } from '../share';
-import { MODE_NAMES, roomLine, Tournament, type TournamentWorld } from './tournament';
-import { HangarPlate, type HangarPlateWorld } from '../view/hangarplate';
-import { Scoreboard, type ScoreboardWorld } from '../view/scoreboard';
-import { TournamentsPlate, type TournamentsWorld } from '../view/tournaments';
-import { Board, type BoardWorld } from '../view/board';
-import { RoundPlate, SchoolPlate, SoloPlate, type PlateWorld, type RoundPlateWorld } from '../view/plates';
-import { invitedRoom, Menu, type MenuWorld, type State } from '../view/menu';
-import { Render, type RenderWorld } from '../view/render';
-import { RoundFx, type RoundFxWorld } from '../view/roundfx';
-import { Roster, type RosterWorld } from './roster';
-import { Teacher, type TeachWorld } from './teacher';
-import { ShipStep, type StepWorld } from './shipstep';
+import { MODE_NAMES, roomLine, Tournament } from './tournament';
+import { HangarPlate } from '../view/hangarplate';
+import { Scoreboard } from '../view/scoreboard';
+import { TournamentsPlate } from '../view/tournaments';
+import { Board } from '../view/board';
+import { RoundPlate, SchoolPlate, SoloPlate } from '../view/plates';
+import { invitedRoom, Menu, type State } from '../view/menu';
+import { Render } from '../view/render';
+import { RoundFx } from '../view/roundfx';
+import { Roster } from './roster';
+import { Teacher } from './teacher';
+import { ShipStep } from './shipstep';
+import { roundWorld, type RoundWorld } from './roundworld';
 
 /** A solo round's arena by chance: a deathmatch half the time over a world, as a tournament's (see arenaOfRound), every other mode one of its arenas. */
 const chanceArena = (mode: RoundMode): ArenaProfile => (mode === 'deathmatch' ? pick(Math.random() < 0.5 ? FIGHT_WORLDS : ARENAS) : pick(arenasFor(mode)));
@@ -149,8 +149,8 @@ const ARENA_TITLE_DELAY = 4.5;
  * and moons are drawn on the sky within it (see world/jupiter).
  */
 const CAMERA_FAR = 700000;
-/** Hosts who ask for less motion get no camera shake. */
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+/** Whether the Host asks for less motion (see Game.reducedMotion). */
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 /** How often the hangar's and the completed courses' entries are looked at for a change made in the own tab, which raises no storage event (ms). */
 const EARNED_WATCH_MS = 2000;
 
@@ -181,30 +181,30 @@ export class Game implements OnlineGame {
   readonly renderer: THREE.WebGLRenderer;
   readonly composer: EffectComposer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 10, CAMERA_FAR);
-  private readonly space = new Space();
+  readonly camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 10, CAMERA_FAR);
+  readonly space = new Space();
   private readonly arena = new Arena();
   private readonly belt: Belt;
   readonly field: AsteroidField;
   /** The field's pieces meeting each other and the rings, decided by the lead browser or a solo round (see world/contacts). */
-  private readonly contacts = new FieldContacts();
+  readonly contacts = new FieldContacts();
   private readonly effects: Effects;
   /** Ships flying hot through a planet's air: their plasma, glowing hulls and fireballs (see view/reentry). */
   private readonly reentry: Reentry;
   private readonly replayEffects: Effects;
   private readonly killcam: KillCam;
-  private readonly torpedoes: Torpedoes;
+  readonly torpedoes: Torpedoes;
   /** The decoys in flight (see game/decoys). */
-  private readonly decoys: Decoys;
+  readonly decoys: Decoys;
   /** The item probes of the round (see game/items). */
-  private readonly probes = new Probes();
+  readonly probes = new Probes();
   /** The last picture was the kill cam's. */
-  private replaying = false;
-  private readonly wrecks = new Wrecks();
+  replaying = false;
+  readonly wrecks = new Wrecks();
   /** The marks hulls leave where they glide on a world's ground (see world/traces). */
-  private readonly scrapes = new ScrapeMarks();
+  readonly scrapes = new ScrapeMarks();
   /** The arena the round is played in (see enterArena), and its scenery. */
-  private venue: ArenaProfile = DEFAULT_ARENA;
+  venue: ArenaProfile = DEFAULT_ARENA;
   private readonly landmarks: Landmarks;
   /** The Rockborn's mining on the Belt's rocks (see world/mining). */
   readonly mining = new Mining();
@@ -215,36 +215,36 @@ export class Game implements OnlineGame {
   private readonly lensing = new Lensing();
   private readonly sponsors = new SponsorBreak();
   private readonly hud = new Hud();
-  private readonly input: Input;
+  readonly input: Input;
   private readonly timer = new THREE.Timer();
 
-  private state: State = 'menu';
+  state: State = 'menu';
   time = 0;
   /** When the running round ends (game time; see game/roundclock). */
-  private get roundEndsAt() {
+  get roundEndsAt() {
     return this.clock.endsAt;
   }
-  private set roundEndsAt(at: number) {
+  set roundEndsAt(at: number) {
     this.clock.endsAt = at;
   }
   /** The same moment on the round's real-time clock. */
-  private get roundEndsAtWall() {
+  get roundEndsAtWall() {
     return this.clock.endsAtWall;
   }
   /** Online tournament this browser takes part in, or null offline. */
-  private online: Online | null = null;
+  online: Online | null = null;
   /** A tournament connection is being set up; every new start or leave counts up the attempt. */
   private connecting = false;
   private joinAttempt = 0;
   /** The tournament this browser is in: its code, name and rules (see net/room). */
-  private room: Room | null = null;
+  room: Room | null = null;
   /** The plate of a solo round's choices (see view/plates). */
-  private readonly soloPlate = new SoloPlate(this.roundWorld(), () => this.startRound('solo'));
+  readonly soloPlate = new SoloPlate(this.roundWorld(), () => this.startRound('solo'));
   /** The solo round chosen (see SoloPlate). */
-  private get solo() {
+  get solo() {
     return this.soloPlate.solo;
   }
-  private set solo(choice: SoloChoice) {
+  set solo(choice: SoloChoice) {
     this.soloPlate.solo = choice;
   }
   /** The list of tournaments, the form that starts one, and the lobby (see view/tournaments). */
@@ -252,17 +252,17 @@ export class Game implements OnlineGame {
     goOnline: (room, created) => void this.goOnline(room, created),
   });
   /** What the game master as the round's DJ put on air (see music/dj): online the lead browser's, followed by the others from its round state. */
-  private get dj(): DjState {
+  get dj(): DjState {
     return this.broadcast.dj;
   }
   /** What the running round is, its course when it is a race, its bases and cores in Capture the Flag. */
-  private roundMode: RoundMode = 'deathmatch';
-  private course: Course | null = null;
-  private flags: Flags | null = null;
+  roundMode: RoundMode = 'deathmatch';
+  course: Course | null = null;
+  flags: Flags | null = null;
   /** The President's battleship in his Fleet. */
-  private fleet: Fleet | null = null;
+  fleet: Fleet | null = null;
   /** The tournament was full: the own Host watches a pilot (see game/director) instead of flying. */
-  private get spectating() {
+  get spectating() {
     return this.director.spectating;
   }
   /** Number of the running online round; a new number resets the scores (see game/tournament). */
@@ -270,17 +270,17 @@ export class Game implements OnlineGame {
     return this.tournament.roundId;
   }
   /** The round's ships (see game/roster). */
-  private get ships() {
+  get ships() {
     return this.roster.ships;
   }
   /** The bots this browser runs (see game/roster). */
-  private get bots() {
+  get bots() {
     return this.roster.bots;
   }
   /** Whose turn it is among the bots to look and decide (see bots, Turns). */
   private readonly turns = new Turns();
-  private me: Ship | null = null;
-  private cockpit = false;
+  me: Ship | null = null;
+  cockpit = false;
   /**
    * What the Host owns and the courses of the flight school it completed, the ship it flies and
    * the ship on show above the logo, as the browser keeps them (see game/hangar, Earned).
@@ -299,11 +299,11 @@ export class Game implements OnlineGame {
     return this.owned.hangar;
   }
   /** The campaign as the browser keeps it (see campaign/run). */
-  private get campaign() {
+  get campaign() {
     return this.run.campaign;
   }
   /** The mission of the campaign flown now (null: none). */
-  private get mission() {
+  get mission() {
     return this.run.mission;
   }
   /** What the running mission's pay is cut by, and the ratings its moments earned from style (see campaign/run). */
@@ -314,7 +314,7 @@ export class Game implements OnlineGame {
     return this.run.missionStyle;
   }
   /** The black boxes and data chips of the place flown at in the campaign (see campaign/hunt), and those Nicole has named on this visit to it. */
-  private readonly hunt = new Hunt();
+  readonly hunt = new Hunt();
   /** The ship on show above the logo, the Host's tint and the hangar's plate (see view/hangarplate). */
   private readonly hangarPlate = new HangarPlate(this.owned, this.roundWorld());
   /** The flight school's plate (see view/plates). */
@@ -363,13 +363,13 @@ export class Game implements OnlineGame {
     this.helm.brakePhase = phase;
   }
   /** How much the bots go easy on the Host in a solo round (see game/kills, Ease). */
-  private readonly ease = new Ease();
+  readonly ease = new Ease();
   /** Who calls the ship as a hologram right now (see Board.showCaller). */
   get caller() {
     return this.board.caller;
   }
   /** Strength of the camera jolt after the own laser hit something, 0..2. */
-  private kick = 0;
+  kick = 0;
   /** The number of a race's countdown last shown (0 once the race runs; see game/opening). */
   get countdown() {
     return this.opening.countdown;
@@ -377,9 +377,9 @@ export class Game implements OnlineGame {
   /** The clamps of a round's opening hold every ship (see game/opening). */
   private clamped = false;
   /** The solar flare's plasma as the screen shows it. */
-  private readonly flare = new FlareView();
+  readonly flare = new FlareView();
   /** When each ship lost its last clone (game time, s): who held out longer places higher. */
-  private readonly outAt = new Map<Ship, number>();
+  readonly outAt = new Map<Ship, number>();
   /**
    * The own clone's alarms, raised anew every frame (see game/alarms.ts); any part of the game
    * raises its own danger here, and the HUD and the headset show the worst.
@@ -397,9 +397,9 @@ export class Game implements OnlineGame {
   /** The comet of the round as the scene shows it. */
   private readonly cometView = new CometView();
   /** The running flight school, or null in a tournament round. */
-  private school: FlightSchool | null = null;
+  school: FlightSchool | null = null;
   /** The flight school as the round runs it: the drills' context, its marker and line, the rock the own clone broke (see game/teacher); built in the constructor, with the speaker, the input and the board. */
-  private readonly teacher: Teacher;
+  readonly teacher: Teacher;
   /** Rocks the own clone broke so far, and where it broke the last (see game/teacher). */
   get rocksBroken() {
     return this.teacher.rocksBroken;
@@ -408,19 +408,19 @@ export class Game implements OnlineGame {
     return this.teacher.brokenAt;
   }
   /** The own clone's mining charges (see game/charges, mineOwn). */
-  private readonly charges = new Charges();
+  readonly charges = new Charges();
   /** The own clone's beams that struck what stands on a rock, a rig or a buoy, so far (see game/combat). */
   get rigBeams() {
     return this.combat.rigBeams;
   }
   /** The own ship flies the campaign's hull this round (a mission's drills or a trial's round): its clones lost count as scars and cost their print (see CampaignRun.cloneLost). */
-  private campaignHull = false;
+  campaignHull = false;
   /** A back-room print's hands tremble until `tremorUntil` (game time; see CampaignRun.blackPrinted). */
   private tremorUntil = -Infinity;
   /** The scene in person the clone stands in (see campaign/scenes), or null in the cockpit. */
-  private stage: Stage | null = null;
+  stage: Stage | null = null;
   /** The scene in person the clone stands in, if any (its music, see SCENE_MUSIC). */
-  private stageName: SceneName | null = null;
+  stageName: SceneName | null = null;
   /** Speed of game time; 0 freezes the simulation while rendering continues. */
   timeScale = 1;
   /** The picture has to be drawn again even in a still pause (see frame). */
@@ -435,7 +435,7 @@ export class Game implements OnlineGame {
    * What the benchmark (bench.ts) switches off, or for the occasional effects on, one at a
    * time, to see what each costs; empty while the game is played.
    */
-  private readonly bench = new Set<BenchFeature>();
+  readonly bench = new Set<BenchFeature>();
   /** The benchmark's camera: it flies a fixed path instead of following a ship (see bench.ts). */
   benchCamera: ((camera: THREE.PerspectiveCamera) => void) | null = null;
   /** The frame's own work (ms): script, simulation and the draw calls' submission. */
@@ -449,7 +449,7 @@ export class Game implements OnlineGame {
   /** The orbit the readout sees, drawn into space (see view/orbitpath). */
   private readonly orbitPath = new OrbitPath();
   /** The own laps in a race, against the best lap of the arena. */
-  private laps: LapTimer | null = null;
+  laps: LapTimer | null = null;
   private readonly radio: Radio;
   /** The stadium on Earth, heard through the broadcast (see Crowd). */
   private readonly crowd: Crowd;
@@ -472,9 +472,9 @@ export class Game implements OnlineGame {
   /** The recorder's step under way (see record), null between steps. */
   private recording: InputFrame | null = null;
   /** The rings of the round (see Bot.rings). */
-  private rings: Ring[] = [];
+  rings: Ring[] = [];
   /** The people a drill sets out: the target drone, the sparring bot, a mission's raiders, race rivals, wingman and flock (see campaign/drillhost). */
-  private readonly actors = new DrillActors(this.roundWorld(), {
+  readonly actors = new DrillActors(this.roundWorld(), {
     gunnerShot: (from, to, hit) => {
       this.effects.beam(from, to, DRILL_GUNNER_COLOR);
       if (!hit) return;
@@ -500,12 +500,12 @@ export class Game implements OnlineGame {
     return this.actors.racers;
   }
   /** Song of the running solo round. */
-  private soloSeed = 1;
+  soloSeed = 1;
   private nextIdleGlitch = 0;
 
   constructor(
     container: HTMLElement,
-    private readonly assets: Assets,
+    readonly assets: Assets,
     private readonly sound: Sound,
   ) {
     // the parts built further down are read when drawn
@@ -1069,17 +1069,17 @@ export class Game implements OnlineGame {
    * round, and meanwhile nothing scores and no mode's rule moves on (no gate, core or part of
    * the battleship counts), so the scoreboard stays what was paid out.
    */
-  private get roundOver() {
+  get roundOver() {
     return this.clock.over;
   }
 
   /** The running round is Last Clone Standing (see survival.ts). */
-  private get survival() {
+  get survival() {
     return this.roundMode === 'survival';
   }
 
   /** The own Host watches the others instead of flying: the tournament is full, or its last clone is dead (see SurvivalPlay.watching). */
-  private watching() {
+  watching() {
     return this.lastStanding.watching();
   }
 
@@ -1266,7 +1266,7 @@ export class Game implements OnlineGame {
     this.broadcast.moment(moment, bonus);
   }
 
-  private addShip(id: string, name: string, type: ShipType, isLocal: boolean): Ship {
+  addShip(id: string, name: string, type: ShipType, isLocal: boolean): Ship {
     return this.roster.add(id, name, type, isLocal);
   }
 
@@ -1738,12 +1738,12 @@ export class Game implements OnlineGame {
   }
 
   /** The point of its own a bot steers by (see game/botbrief). */
-  private botPoint(bot: Bot) {
+  botPoint(bot: Bot) {
     return this.botBrief.point(bot);
   }
 
   /** A battery fires (see game/fleetplay): reached through the object, since a browser test replaces it. */
-  private fireBattery(fleet: Fleet, zone: number, shot: number) {
+  fireBattery(fleet: Fleet, zone: number, shot: number) {
     this.fleetPlay.fireBattery(fleet, zone, shot);
   }
 
@@ -1847,7 +1847,7 @@ export class Game implements OnlineGame {
   }
 
   /** The round as it stands (see RacePlay.standings). */
-  private standings(): readonly Ship[] {
+  standings(): readonly Ship[] {
     return this.race.standings();
   }
 
@@ -2070,7 +2070,7 @@ export class Game implements OnlineGame {
   }
 
   /** The round's solids besides the field and the battleship (see game/roundsolids), read where the round keeps them now. */
-  private readonly solids = new RoundSolids(this.roundWorld());
+  readonly solids = new RoundSolids(this.roundWorld());
 
   /** What a blow or a beam shows in the world (see game/ports): the effects, built in the constructor, reached when shown. */
   private readonly sparks: Sparks = {
@@ -2093,7 +2093,7 @@ export class Game implements OnlineGame {
   };
 
   /** The campaign as it is flown: as the browser keeps it, the mission flown now and how its run stands (see campaign/run). */
-  private readonly run = new CampaignRun(this.roundWorld(), this.cabin, {
+  readonly run = new CampaignRun(this.roundWorld(), this.cabin, {
     fly: () => this.startRound('school'),
     flyTrial: (trial) => {
       // a round of the Games hides no finds: the last place's are taken out of the scene
@@ -2125,9 +2125,9 @@ export class Game implements OnlineGame {
   });
 
   /** The ships this browser runs against the field, the hulls, the rings, wreckage and each other (see game/contacts). */
-  private readonly shipContacts =new ShipContacts(this.roundWorld(), this.sparks, this.cabin);
+  readonly shipContacts = new ShipContacts(this.roundWorld(), this.sparks, this.cabin);
   /** The camera: the chase camera, the cockpit's view, the intro's flight, the menu's drift (see view/camera); its tremble's directions by Math.random, looks only. */
-  private readonly rig = new CameraRig(this.camera, this.roundWorld(), {
+  readonly rig = new CameraRig(this.camera, this.roundWorld(), {
     subject: () => this.subject(),
     ground: (rush, speed, grind) => this.sound.setGround(rush, speed, grind),
     viewport: (fov) => this.effects.setViewport(window.innerHeight * this.renderer.getPixelRatio(), fov),
@@ -2190,7 +2190,7 @@ export class Game implements OnlineGame {
   private readonly clock = new RoundClock(this.roundWorld());
 
   /** The round's opening: the intro, the countdown, the start lights and the start (see game/opening). */
-  private readonly opening = new RoundOpening(this.roundWorld(), this.clock, this.cabin, {
+  readonly opening = new RoundOpening(this.roundWorld(), this.clock, this.cabin, {
     intro: () => this.startIntro(),
     hideIntro: () => this.hud.hideIntro(),
     count: (text, first, start) => this.count(text, first, start),
@@ -2201,7 +2201,7 @@ export class Game implements OnlineGame {
   });
 
   /** The gates passed, the own laps, the standings and the close calls (see game/raceplay). */
-  private readonly race = new RacePlay(this.roundWorld(), this.clock, this.sparks, this.cabin, {
+  readonly race = new RacePlay(this.roundWorld(), this.clock, this.sparks, this.cabin, {
     fanfare: () => fanfare(this.cabin),
     boostKick: () => {
       this.rig.boostKick = 1;
@@ -2211,7 +2211,7 @@ export class Game implements OnlineGame {
   });
 
   /** Last Clone Standing: who is out, the calls, the plate, the flare's pocket, glow and alarm (see game/survivalplay). */
-  private readonly lastStanding = new SurvivalPlay(this.roundWorld(), this.clock, this.cabin, {
+  readonly lastStanding = new SurvivalPlay(this.roundWorld(), this.clock, this.cabin, {
     flareCalled: () => this.radio.announce(ANNOUNCER_FLARE, null),
     survivor: (ship) => this.broadcast.announce(pick(ANNOUNCER_SURVIVOR), ship, true),
     plate: (step, text, pocket) => {
@@ -2258,7 +2258,7 @@ export class Game implements OnlineGame {
   });
 
   /** The round's comets: the warning, the shower and its head meeting what is solid, the tail felt, what strikes a ship, what a bot flees, the alarm (see game/cometplay). */
-  private readonly cometPlay = new CometPlay(this.roundWorld(), this.sparks, this.cabin, {
+  readonly cometPlay = new CometPlay(this.roundWorld(), this.sparks, this.cabin, {
     announce: (lines) => this.radio.announce(pick(lines), null),
     show: (shower, clock) => {
       this.cometView.setDetail(this.graphics.look.rocks);
@@ -2307,12 +2307,12 @@ export class Game implements OnlineGame {
   );
 
   /** The sun's and an air's heat, the drive plumes, the Ministry's charge at the arena's edge and the solar storms (see game/environment). */
-  private readonly environment = new Environment(this.roundWorld(), this.sparks, this.cabin, {
+  readonly environment = new Environment(this.roundWorld(), this.sparks, this.cabin, {
     glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
   });
 
   /** The own ship's flight computer, and every ship's shove and thruster kick (see game/helm). */
-  private readonly helm = new Helm(this.roundWorld(), this.hooks, this.sparks, this.cabin, this.helmCues());
+  readonly helm = new Helm(this.roundWorld(), this.hooks, this.sparks, this.cabin, this.helmCues());
 
   /** What each bot this browser runs is told, thinks and does besides flying (see game/botbrief). */
   private readonly botBrief = new BotBrief(this.roundWorld(), {
@@ -2376,10 +2376,10 @@ export class Game implements OnlineGame {
   }
 
   /** Where a new clone is printed (see game/spawn). */
-  private readonly spawner = new Spawner(this.roundWorld());
+  readonly spawner = new Spawner(this.roundWorld());
 
   /** The broadcast a watching Host sees: the own clone set aside, the pilot followed (see game/director). */
-  private readonly director = new Director(this.roundWorld(), {
+  readonly director = new Director(this.roundWorld(), {
     watching: () => this.watching(),
     standDown: () => {
       this.cockpit = false;
@@ -2400,7 +2400,7 @@ export class Game implements OnlineGame {
   });
 
   /** The rounds of a tournament: which runs, its mode and arena, the lead's round state and arriving in it (see game/tournament). */
-  private readonly tournament = new Tournament(this.roundWorld(), this.clock, this.fieldLink, {
+  readonly tournament = new Tournament(this.roundWorld(), this.clock, this.fieldLink, {
     clearRound: () => {
       this.broadcast.clearCues();
       this.moments.reset();
@@ -2445,271 +2445,14 @@ export class Game implements OnlineGame {
     return this.hooks.tethers;
   }
 
-  /** Where the round's solids and ships are, for RoundSolids, ShipContacts, the laser and the weapons: read through getters, since the round replaces them (built once for each). */
-  private roundWorld(): SolidsWorld & ContactWorld & CombatWorld & TeachWorld & StepWorld & AttackWorld & WeaponWorld & ArsenalWorld & ChargeWorld & FieldLinkWorld & HookWorld & RoundClockWorld & OpeningWorld & RaceWorld & SpawnWorld & TournamentWorld & RosterWorld & SurvivalWorld & FlagWorld & FleetWorld & CometWorld & EnvironmentWorld & BriefWorld & WarningWorld & HelmWorld & DrillWorld & FindWorld & RunWorld & DirectorWorld & BroadcastWorld & CameraWorld & MarkWorld & RoundHudWorld & TournamentsWorld & HangarPlateWorld & ScoreboardWorld & BoardWorld & PlateWorld & RoundPlateWorld & MenuWorld & RenderWorld & RoundFxWorld {
-    const game = this;
-    return {
-      get storming() {
-        return game.environment.storming;
-      },
-      get flaring() {
-        return game.flare.mesh.visible;
-      },
-      get pocket() {
-        return game.lastStanding.pocket;
-      },
-      get aimLock() {
-        return game.helm.aimLock;
-      },
-      get shotLock() {
-        return game.helm.shotLock;
-      },
-      get finds() {
-        return game.hunt.references;
-      },
-      get raceSeconds() {
-        return game.raceSeconds();
-      },
-      get brakePhase() {
-        return game.brakePhase;
-      },
-      get replaying() {
-        return game.replaying;
-      },
-      get cinema() {
-        return game.rig.cinema;
-      },
-      get near() {
-        return game.rig.near;
-      },
-      bench: this.bench,
-      get riding() {
-        return game.rig.riding;
-      },
-      get tethers() {
-        return game.tethers;
-      },
-      get crackle() {
-        return game.campaign.crackle;
-      },
-      get schoolMark() {
-        return game.teacher.mark;
-      },
-      get schoolTrack() {
-        return game.teacher.track;
-      },
-      // a mission that just ran on into the next has no context yet: the Host's device as it is
-      get schoolDevice() {
-        return game.teacher.context?.device ?? game.input.device;
-      },
-      get cockpit() {
-        return game.cockpit;
-      },
-      get introFlying() {
-        return game.opening.introOpen && !game.opening.introSkipped;
-      },
-      get wideShot() {
-        return game.watching() && game.director.wideShot;
-      },
-      get lastGlide() {
-        return game.shipContacts.lastGlide;
-      },
-      get choosingSolo() {
-        return game.soloPlate.open;
-      },
-      get soloArena() {
-        return game.solo.arena;
-      },
-      get reducedMotion() {
-        return reducedMotion.matches;
-      },
-      get kick() {
-        return game.kick;
-      },
-      set kick(kick) {
-        game.kick = kick;
-      },
-      get autopilot() {
-        return game.autopilot;
-      },
-      get campaignHull() {
-        return game.campaignHull;
-      },
-      get campaign() {
-        return game.campaign;
-      },
-      aid: (module) => this.run.aid(module),
-      get sparringArmed() {
-        return !!game.actors.sparring?.armed;
-      },
-      get ease() {
-        return game.ease.level;
-      },
-      get jumpers() {
-        return game.jumpers;
-      },
-      get racers() {
-        return game.racers;
-      },
-      get overWorld() {
-        return game.spawner.overWorld;
-      },
-      get sunDirection() {
-        return game.space.sunDirection;
-      },
-      fireBattery: (fleet, zone, shot) => this.fireBattery(fleet, zone, shot),
-      get assets() {
-        return game.assets;
-      },
-      get room() {
-        return game.room;
-      },
-      get trialOf() {
-        return game.run.trialOf;
-      },
-      get roundEndsAt() {
-        return game.roundEndsAt;
-      },
-      get roundCut() {
-        return game.tournament.roundCut;
-      },
-      ranked: () => {
-        this.race.rerank();
-        return this.standings();
-      },
-      get roundMode() {
-        return game.roundMode;
-      },
-      get state() {
-        return game.state;
-      },
-      get stageName() {
-        return game.stageName;
-      },
-      get roundEndsAtWall() {
-        return game.roundEndsAtWall;
-      },
-      get dj() {
-        return game.dj;
-      },
-      fieldContacts: this.contacts,
-      outAt: this.outAt,
-      get laps() {
-        return game.laps;
-      },
-      get lastScrape() {
-        return game.shipContacts.lastScrape;
-      },
-      get survival() {
-        return game.survival;
-      },
-      get bots() {
-        return game.bots;
-      },
-      standings: () => this.standings(),
-      botPoint: (bot) => this.botPoint(bot),
-      get towDrone() {
-        return game.school !== null && game.teacher.context?.towDrone === true;
-      },
-      get sparring() {
-        return game.actors.sparring?.bot ?? null;
-      },
-      addShip: (id, name, type) => this.addShip(id, name, type, false),
-      enlist: (bot) => void this.bots.push(bot),
-      removeShip: (ship) => this.removeShip(ship),
-      get inPerson() {
-        return !!game.stage;
-      },
-      get stage() {
-        return game.stage;
-      },
-      keepCampaign: (change) => this.run.keep(change),
-      get lendsHook() {
-        return !!game.school && !game.mission;
-      },
-      get comets() {
-        return game.cometPlay.comets;
-      },
-      get venue() {
-        return game.venue;
-      },
-      get drone() {
-        return game.drone;
-      },
-      get spectating() {
-        return game.spectating;
-      },
-      get seed() {
-        return game.online ? textSeed(game.online.session.room) : game.soloSeed;
-      },
-      get roundSeconds() {
-        return game.roundSeconds();
-      },
-      get eye() {
-        return game.camera.position;
-      },
-      charges: this.charges,
-      alarms: this.alarms,
-      get decoys() {
-        return game.decoys;
-      },
-      get roundOver() {
-        return game.roundOver;
-      },
-      get rings() {
-        return game.rings;
-      },
-      get school() {
-        return game.school;
-      },
-      get flags() {
-        return game.flags;
-      },
-      get mission() {
-        return game.mission;
-      },
-      get wrecks() {
-        return game.wrecks;
-      },
-      get probes() {
-        return game.probes;
-      },
-      get torpedoes() {
-        return game.torpedoes;
-      },
-      get shower() {
-        return game.cometPlay.shower;
-      },
-      get field() {
-        return game.field;
-      },
-      get course() {
-        return game.course;
-      },
-      get fleet() {
-        return game.fleet;
-      },
-      get me() {
-        return game.me;
-      },
-      get ships() {
-        return game.ships;
-      },
-      get online() {
-        return game.online;
-      },
-      get roundId() {
-        return game.roundId;
-      },
-      get time() {
-        return game.time;
-      },
-      scrapes: this.scrapes,
-      get solids() {
-        return game.solids;
-      },
-      destroyed: (victim, killer, cause, what, impact, note) => this.shipDestroyed(victim, killer, cause, what, impact, note),
-    };
+  /** Where the round's state and parts are, for every part of it (see game/roundworld): read through getters, since the round replaces them (built once for each). */
+  private roundWorld(): RoundWorld {
+    return roundWorld(this);
+  }
+
+  /** Hosts who ask for less motion get no camera shake. */
+  get reducedMotion() {
+    return motionQuery.matches;
   }
 
   /** The camera this frame (see view/camera); called through the object, so a browser test can hold it still. */
