@@ -172,7 +172,7 @@ const EARNED_WATCH_MS = 2000;
 /** The link's static at its strongest (a share of a full glitch), and how long each frame's lingers (s): a flicker that follows the strength from frame to frame. */
 const STATIC_GLITCH = 0.7;
 const STATIC_SECONDS = 0.12;
-/** A drill of the campaign pelting a hull with grit (see JobContext.pelt) strikes PELT_WEIGHT laser hits a grain, as a knot of a comet's shower does (see game/cometplay). */
+/** A drill of the campaign pelting a hull with grit (see SchoolContext.pelt) strikes PELT_WEIGHT laser hits a grain, as a knot of a comet's shower does (see game/cometplay). */
 const PELT_WEIGHT = 1.5;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;

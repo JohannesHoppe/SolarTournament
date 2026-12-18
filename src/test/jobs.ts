@@ -57,7 +57,7 @@ const WORD_SECONDS = 0.38;
 const LINE_MIN = 1.5;
 /** The last clone's death goes black this long before the attempt starts over (see Drill.lastClone). */
 const NO_CLONE_SECONDS = 4;
-/** A comet's shower strikes this much harder than a beam (see Game.pelt). */
+/** A comet's shower strikes this much harder than a beam (see PELT_WEIGHT and the school context's pelt in game/game, Game.createSchoolContext). */
 const SHOWER_WEIGHT = 1.5;
 /** The bots go easy on a Host who keeps dying (see Game.ease): up this much a death of the own clone to a killer, down this much a kill of the Host's, fading over EASE_FADE seconds. */
 const DEATH_EASE = 0.35;
@@ -934,7 +934,7 @@ export class JobWorld implements SchoolContext {
     if (!this.choices.includes(choice)) this.choices.push(choice);
   }
 
-  /** Probes are not in any job (see Game.spawnProbe); one asked for waits where it is put. */
+  /** Probes are not in any job (see the school context's spawnProbe in game/game, Game.createSchoolContext); one asked for waits where it is put. */
   spawnProbe(position: THREE.Vector3, _kind: ItemKind): THREE.Vector3 {
     return position.clone();
   }

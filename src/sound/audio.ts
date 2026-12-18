@@ -200,7 +200,7 @@ export class Sound {
 
   /**
    * The wind of a planet's air roaring past the hull: `strength` 0..1 (the air's push on the
-   * hull, see Game.listen), `pitch` 0..1 (the speed through it: a deep rumble slow, a howl fast).
+   * hull, see RoundFx.airWeather in view/roundfx), `pitch` 0..1 (the speed through it: a deep rumble slow, a howl fast).
    */
   setWind(strength: number, pitch: number) {
     const now = this.context.currentTime;

@@ -608,7 +608,7 @@ export class Bot {
   raceSpeed: number;
   /** Set by the game: the rings of the round, whose housings the bot steers clear of (see RING_HORIZON). */
   rings: readonly Ring[] = [];
-  /** Set by the game in a race: the ring the racer flies through next, which it comes at on its own way (see Game.approach); its housings only push the bot into the opening. */
+  /** Set by the game in a race: the ring the racer flies through next, which it comes at on its own way (see approach in game/botbrief); its housings only push the bot into the opening. */
   through: Ring | null = null;
   /** Set by the game: the nearest probe, which an idle bot goes for. */
   lure: THREE.Vector3 | null = null;
