@@ -15,6 +15,7 @@ import { groundBlow } from '../world/hover';
 import {
   ALARM_RANK,
   type Alarm,
+  type AlarmLevel,
   AlarmTones,
   type Alarms,
   BURNING_AWAY,
@@ -117,7 +118,66 @@ export function groundHurts(field: AsteroidField, position: THREE.Vector3, headi
   return groundBlow(speed * Math.max(0, -heading.dot(groundAhead)), field.fall) >= SAFE_IMPACT;
 }
 
-/** The round as the own clone's warnings read it: the round replaces its field, venue, ships, school and the own ship. */
+/** The way out of the well, from its center through the ship (see WellWatch). */
+const away = new THREE.Vector3();
+
+/**
+ * A gravity well's hold on a ship as its flight computer reads it each frame, the part of the
+ * well's alarm that shows and says nothing (see Warnings.wellAlarm; the campaign's job harness
+ * reads it alike): the escape load, the orbit readout, the alarm's level, and what still gets the
+ * ship out while the alarm sounds.
+ */
+export class WellWatch {
+  /** The escape load (see escapeLoad; 0 without a well or a live ship). */
+  load = 0;
+  /** The orbit readout (null: no orbit about the arena's well possible, no wells module, or no clone) and its conic (see game/orbit). */
+  state: OrbitState | null = null;
+  readonly orbit: Orbit = { periapsis: 0, apoapsis: 0, circular: 0, radial: 0 };
+  /** The well's alarm (null: quiet, also in a stable orbit; see wellAlarmLevel). */
+  level: AlarmLevel | null = null;
+  /** What still gets the ship out while the alarm sounds: the drive below WARNING, from WARNING on as last flown ahead (see wellEscape). */
+  escape: WellEscape = 'drive';
+  private escapeAt = 0;
+
+  /** What the alarm calls while it sounds (null: quiet). */
+  get call(): WellEscape | null {
+    return this.level ? this.escape : null;
+  }
+
+  /**
+   * Reads the well's hold on `me` at `time`: `gauged` whether its flight computer has the wells
+   * module (without it no orbit is read; the alarm sounds all the same), `autopilot` whether the
+   * autopilot takes out the drift (an orbit is flown only in free drift).
+   */
+  read(me: Ship, well: Well | null, gauged: boolean, autopilot: boolean, time: number) {
+    if (!me.alive || !well) {
+      this.load = 0;
+      this.state = null;
+      this.level = null;
+      return;
+    }
+    const flight = me.flight;
+    const thrust = MAIN_THRUST * Math.max(me.drive * me.perks.drive, 0.01);
+    this.load = escapeLoad(well, flight.position, flight.velocity, thrust);
+    // the orbit readout, recomputed every frame: whatever changed the path (a burn, a ram, a hit) shows at once
+    this.state = gauged && orbitable(well) ? readOrbit(well, flight.position, flight.velocity, thrust, !autopilot, this.state === 'ready' || this.state === 'stable', this.orbit) : null;
+    this.level = wellAlarmLevel(this.load, this.state);
+    if (!this.level) return;
+    // from WARNING on the flight ahead says what still gets the ship out (see wellEscape), a few
+    // times a second: the drive alone, only the overdrive's shove first, or nothing
+    if (this.load < WELL_WARNING) this.escape = 'drive';
+    else if (time >= this.escapeAt) {
+      this.escapeAt = time + ESCAPE_EVERY;
+      const drive = me.drive * me.perks.drive;
+      const nose = flight.forward(forward);
+      // the drive burning (its flame, as the flight model keeps it) with the nose away from the well
+      const burning = flight.throttle > 0.5 && angleTo(nose, away.subVectors(flight.position, well.position)) < BURNING_AWAY;
+      this.escape = wellEscape(well, flight.position, flight.velocity, nose, drive, me.driveColdFor(time), burning, me.perks.overdrive && time >= me.overdriveReadyAt);
+    }
+  }
+}
+
+/** The round as the own clone's warnings read it:the round replaces its field, venue, ships, school and the own ship. */
 export interface WarningWorld {
   readonly me: Ship | null;
   readonly field: AsteroidField;
@@ -185,15 +245,19 @@ export interface WarningCues {
 export class Warnings {
   /** The impact warning is on (the flight school watches it). */
   impactAhead = false;
-  /** The orbit readout of the frame before (null: no orbit about the arena's well possible, or no clone) and its conic (see game/orbit). */
-  orbitState: OrbitState | null = null;
-  readonly orbit: Orbit = { periapsis: 0, apoapsis: 0, circular: 0, radial: 0 };
+  /** A gravity well's hold on the own ship as the flight computer reads it (see WellWatch, wellAlarm). */
+  private readonly well = new WellWatch();
+  /** The orbit readout of the frame before (null: no orbit about the arena's well possible, or no clone). */
+  get orbitState(): OrbitState | null {
+    return this.well.state;
+  }
+  /** The orbit readout's conic (see game/orbit). */
+  get orbit(): Orbit {
+    return this.well.orbit;
+  }
   private readonly alarmTones = new AlarmTones();
   /** How far Nicole has warned of a gravity well (an alarm rank, 4: past return), reset once the pull lets go. */
   private wellSaid = 0;
-  /** What still gets the own ship out of the well, as last flown ahead (see wellAlarm), and when it is flown ahead again. */
-  private escape: WellEscape = 'drive';
-  private escapeAt = 0;
   /** When Nicole speaks of the orbit. */
   private readonly orbitCalls = new OrbitCalls();
   /** How far Nicole has warned of the air's heat (1 heating, 2 burning), reset once the hull has cooled (see airAlarm). */
@@ -304,7 +368,7 @@ export class Warnings {
       // the link frays in a panic: short and seldom, never long enough to hide a warning
       if (this.dice() < dt * CRITICAL_GLITCHES) this.cues.glitch(0.2 + this.dice() * 0.2, 0.06 + this.dice() * 0.1);
       // death is a breath away: the music drops out, only the heart and the alarm remain
-      if ((impact < SILENCE_BEFORE || (well > 0 && this.escape === 'lost')) && now >= this.silenceReadyAt) {
+      if ((impact < SILENCE_BEFORE || (well > 0 && this.well.escape === 'lost')) && now >= this.silenceReadyAt) {
         this.cues.dropout(SILENCE_SECONDS);
         this.silenceReadyAt = now + SILENCE_COOLDOWN;
       }
@@ -323,40 +387,29 @@ export class Warnings {
   wellAlarm(me: Ship): number {
     const world = this.world;
     const well = world.field.well;
+    // (a flight computer without the wells module has no escape gauge and reads no orbit; the alarm it sounds all the same)
+    const gauged = world.aid('wells');
+    const watch = this.well;
+    watch.read(me, well, gauged, world.autopilot, world.time);
     if (!me.alive || !well) {
       this.cues.setEscape(null);
       this.showOrbit(null, null, 0);
       this.cues.showOrbitPath(null, me.flight.position, me.flight.velocity);
       return 0;
     }
-    const thrust = MAIN_THRUST * Math.max(me.drive * me.perks.drive, 0.01);
-    const load = escapeLoad(well, me.flight.position, me.flight.velocity, thrust);
-    // the orbit readout, recomputed every frame: whatever changed the path (a burn, a ram, a hit) shows at once
-    // (a flight computer without the wells module has no escape gauge and reads no orbit; the alarm it sounds all the same)
-    const gauged = world.aid('wells');
-    const orbit = gauged && orbitable(well) ? readOrbit(well, me.flight.position, me.flight.velocity, thrust, !world.autopilot, this.orbitState === 'ready' || this.orbitState === 'stable', this.orbit) : null;
+    const load = watch.load;
+    const orbit = watch.state;
     this.showOrbit(orbit, well, gauged ? load : 0);
     this.cues.showOrbitPath(orbit === 'ready' || orbit === 'stable' ? well : null, me.flight.position, me.flight.velocity);
     this.cues.setEscape(gauged ? load : null, orbit === 'stable');
     // the warnings come again once the well has let go of the ship for good
     if (load < WELL_RELEASE) this.wellSaid = 0;
-    const level = wellAlarmLevel(load, orbit);
+    const level = watch.level;
     // in a stable orbit the ship falls around the body, never into it: the alarms are quiet
     if (!level) return orbit === 'stable' ? 0 : load;
     const hole = world.venue.id === 'hole';
-    // from WARNING on the flight ahead says what still gets the ship out (see wellEscape), a few
-    // times a second: the drive alone, only the overdrive's shove first, or nothing
-    if (load < WELL_WARNING) this.escape = 'drive';
-    else if (world.time >= this.escapeAt) {
-      this.escapeAt = world.time + ESCAPE_EVERY;
-      const drive = me.drive * me.perks.drive;
-      const nose = me.flight.forward(forward);
-      // the drive burning (its flame, as the flight model keeps it) with the nose away from the well
-      const burning = me.flight.throttle > 0.5 && angleTo(nose, relative.subVectors(me.flight.position, well.position)) < BURNING_AWAY;
-      this.escape = wellEscape(well, me.flight.position, me.flight.velocity, nose, drive, me.driveColdFor(world.time), burning, me.perks.overdrive && world.time >= me.overdriveReadyAt);
-    }
-    const rescue = this.escape === 'overdrive';
-    const lost = this.escape === 'lost';
+    const rescue = watch.escape === 'overdrive';
+    const lost = watch.escape === 'lost';
     world.alarms.raise({ id: 'well', level: rescue || lost ? 'critical' : level, text: rescue ? t('OVERDRIVE · AWAY FROM IT') : lost ? t('NO RETURN') : hole ? t('BLACK HOLE · BURN AWAY') : t('GRAVITY WELL · BURN AWAY'), direction: relative.subVectors(well.position, me.flight.position) });
     const said = rescue || lost ? ALARM_RANK.critical + (rescue ? 1 : 2) : ALARM_RANK[level];
     if (said > this.wellSaid) {
@@ -374,7 +427,6 @@ export class Warnings {
    * path is an orbit, and Nicole's word when it becomes one (see OrbitCalls).
    */
   private showOrbit(state: OrbitState | null, well: Well | null, load: number) {
-    this.orbitState = state;
     const shown = state === 'ready' || state === 'stable' || load >= WELL_GAUGE ? state : null;
     this.cues.setOrbit(shown, this.orbit, well?.radius ?? 0);
     this.orbitCalls.update(shown, this.world.time, this.sayOrbit);

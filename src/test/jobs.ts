@@ -4,11 +4,11 @@ import { IDLE, type Controls, type Device } from '../input/input';
 import { Turns, type Bot, type Skills } from '../ship/bots';
 import { BotBrief, type BriefParts, type BriefWorld } from '../game/botbrief';
 import { DrillActors, lendActors, type ActorContext, type DrillWorld } from '../campaign/drillhost';
-import { MAIN_THRUST, MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
+import { MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
 import { Decoys } from '../game/decoys';
-import { BURNING_AWAY, ESCAPE_EVERY, escapeLoad, wellEscape, WELL_WARNING, type WellEscape } from '../game/alarms';
+import type { WellEscape } from '../game/alarms';
 import { Helm, type HelmCues, type HelmWorld } from '../game/helm';
-import { angleTo } from '../detthree';
+import { WellWatch } from '../game/warnings';
 import { Ship } from '../ship/ship';
 import { ShipContacts, type ContactWorld } from '../game/contacts';
 import { NO_CABIN, NO_SPARKS } from '../game/ports';
@@ -20,7 +20,7 @@ import { Charges } from '../game/charges';
 import { Charging, novaNear, reactorBlast } from '../game/arsenal';
 import { coilPush } from '../game/race';
 import { HookPlay, type HookWorld } from '../game/hooks';
-import { readOrbit, orbitable, type OrbitState } from '../game/orbit';
+import type { OrbitState } from '../game/orbit';
 import { DRILL_TORPEDOES, Torpedoes, type Torpedo } from '../game/torpedoes';
 import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
 import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
@@ -126,8 +126,6 @@ export interface Deaths {
 }
 
 const gravity = new THREE.Vector3();
-const scratch = new THREE.Vector3();
-const scratch2 = new THREE.Vector3();
 /** A beam's muzzle, direction and end (see fireLaser). */
 const muzzle = new THREE.Vector3();
 const beamForward = new THREE.Vector3();
@@ -454,30 +452,14 @@ export class JobWorld implements SchoolContext {
     },
   }))(this);
 
+  /** A gravity well's hold on the own ship, read as the game's flight computer reads it (see WellWatch in game/warnings). */
+  private readonly well = new WellWatch();
   /**
-   * What still gets the own ship out of a well, as the alarm calls it from WARNING on (see
-   * Warnings.wellAlarm in game/warnings, game/alarms wellEscape): the drive alone, only the overdrive first, or
-   * nothing; null while the well's load is under WARNING. Looked at every ESCAPE_EVERY seconds.
+   * What still gets the own ship out of a well while its alarm sounds, as the alarm calls it (see
+   * WellWatch.call): the drive alone, only the overdrive first, or nothing; null while it is quiet.
    */
-  escape: WellEscape | null = null;
-  private escapeAt = 0;
-  private readEscape() {
-    const me = this.me;
-    const well = this.field.well;
-    if (!me.alive || !well) {
-      this.escape = null;
-      return;
-    }
-    const drive = me.drive * me.perks.drive;
-    if (escapeLoad(well, me.flight.position, me.flight.velocity, MAIN_THRUST * Math.max(drive, 0.01)) < WELL_WARNING) {
-      this.escape = null;
-      return;
-    }
-    if (this.escape !== null && this.now < this.escapeAt) return;
-    this.escapeAt = this.now + ESCAPE_EVERY;
-    const nose = me.flight.forward(scratch);
-    const burning = me.flight.throttle > 0.5 && angleTo(nose, scratch2.subVectors(me.flight.position, well.position)) < BURNING_AWAY;
-    this.escape = wellEscape(well, me.flight.position, me.flight.velocity, nose, drive, me.driveColdFor(this.now), burning, me.perks.overdrive && this.now >= me.overdriveReadyAt);
+  get escape(): WellEscape | null {
+    return this.well.call;
   }
   private readonly strainHand = new StrainHand();
   private readonly strained: Controls = { ...IDLE };
@@ -488,8 +470,9 @@ export class JobWorld implements SchoolContext {
     this.hooked = !!own?.anchor && own.flying <= 0;
     this.hookedShip = this.hooked ? (own!.anchor!.ship ?? null) : null;
     this.hookedRock = this.hooked ? (own!.anchor!.rock ?? null) : null;
-    this.orbit = this.readOrbit();
-    this.readEscape();
+    // the orbit readout as the HUD shows it, with Nicole's wells module (the alarm sounds without it)
+    this.well.read(this.me, this.field.well, this.campaign.modules.includes('wells'), this.autopilot, this.now);
+    this.orbit = this.well.state;
     const arena = arenaById(this.school.arena ?? '') ?? DEFAULT_ARENA;
     if (arena !== this.venue) {
       this.enter(arena);
@@ -498,13 +481,6 @@ export class JobWorld implements SchoolContext {
     this.waypoint = this.school.update(this);
   }
 
-  /** The orbit readout as the HUD shows it (see Warnings.wellAlarm in game/warnings): only with Nicole's wells module, near a well an orbit fits about. */
-  private readOrbit(): OrbitState | null {
-    const well = this.field.well;
-    if (!this.me.alive || !well || !this.campaign.modules.includes('wells') || !orbitable(well)) return null;
-    const thrust = MAIN_THRUST * Math.max(this.me.drive * this.me.perks.drive, 0.01);
-    return readOrbit(well, this.me.flight.position, this.me.flight.velocity, thrust, true, this.orbit === 'ready' || this.orbit === 'stable');
-  }
 
   /** The place's field, generated anew (see Game.enterArena). */
   private enter(arena: ArenaProfile) {

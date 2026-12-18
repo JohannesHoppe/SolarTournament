@@ -9,7 +9,7 @@ import { altitudeIn, finHold, safeSpeed } from '../world/air';
 import { ARENA_GRACE } from '../world/arena';
 import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
-import { type Alarm, Alarms, FIELD_CRITICAL, HULL_CRITICAL, IMPACT_CRITICAL } from './alarms';
+import { type Alarm, Alarms, ESCAPE_EVERY, FIELD_CRITICAL, HULL_CRITICAL, IMPACT_CRITICAL, WELL_WARNING } from './alarms';
 import type { Bot } from '../ship/bots';
 import { Coach } from './coach';
 import { wellMu } from './orbit';
@@ -34,6 +34,7 @@ import {
   TORPEDO_WARNING,
   Warnings,
   type WarningWorld,
+  WellWatch,
 } from './warnings';
 
 const giant = arenaById('giant')!;
@@ -454,6 +455,43 @@ describe('the well\'s alarm', () => {
     const alarm = c.shown.at(-1)!.find((shown) => shown.id === 'well')!;
     expect(alarm.level).toBe('critical');
     expect(said(c)).toContain(COMPUTER.wellLost);
+  });
+
+  it('is read alike without the cockpit (WellWatch): the orbit held in free drift alone, the call the drive below WARNING, quiet in a stable orbit', () => {
+    const c = cockpit(hole);
+    const well = c.world.field.well!;
+    const watch = new WellWatch();
+    const distance = 24000;
+    c.me.flight.position.set(0, distance, 0);
+    c.me.flight.velocity.set(Math.sqrt(mu / distance), 0, 0);
+    watch.read(c.me, well, true, false, 0);
+    expect([watch.state, watch.level, watch.call]).toEqual(['stable', null, null]);
+    watch.read(c.me, well, true, true, 0);
+    expect(watch.state).toBe('ready');
+    watch.read(c.me, well, false, false, 0);
+    expect(watch.state).toBeNull();
+    // at rest, outwards from the hole until the alarm is only a caution: the drive still gets the ship out
+    c.me.flight.velocity.set(0, 0, 0);
+    let y = 4000;
+    do {
+      c.me.flight.position.set(0, (y += 500), 0);
+      watch.read(c.me, well, true, true, 0);
+    } while (watch.level !== 'caution' && y < 200000);
+    expect(watch.load).toBeLessThan(WELL_WARNING);
+    expect(watch.call).toBe('drive');
+    // deep in with a dead drive: nothing gets it out, and that stands until the next look ESCAPE_EVERY later
+    const deep = new WellWatch();
+    c.me.drive = 0;
+    c.me.flight.position.set(0, 4000, 0);
+    deep.read(c.me, well, true, true, 0);
+    expect([deep.level, deep.call]).toEqual(['critical', 'lost']);
+    c.me.drive = 1;
+    deep.read(c.me, well, true, true, ESCAPE_EVERY / 2);
+    expect(deep.load).toBeGreaterThanOrEqual(WELL_WARNING);
+    expect(deep.call).toBe('lost');
+    c.me.alive = false;
+    deep.read(c.me, well, true, true, ESCAPE_EVERY);
+    expect([deep.load, deep.state, deep.call]).toEqual([0, null, null]);
   });
 
   it('hides the gauge and the orbit without a well, or for a dead clone', () => {
