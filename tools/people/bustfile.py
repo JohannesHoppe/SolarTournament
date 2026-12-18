@@ -91,16 +91,23 @@ def clean(tone, triangles):
     return keep
 
 
+# the faces under which a part is kept whole (see write)
+SMALL = 40
+
+
 def write(out_path, parts, budget):
-    """Writes the bust of `parts`, each (name, (glow, white), mesh in world space with z up and the face towards -y), thinned out alike to `budget` triangles at most and cleaned (see clean)."""
-    total = sum(len(m.polygons) for _, _, m in parts)
-    ratio = min(1.0, budget / total)
+    """Writes the bust of `parts`, each (name, (glow, white), mesh in world space with z up and the face towards -y), thinned out alike to `budget` triangles at most (a small part kept whole) and cleaned (see clean)."""
+    # a small part (a badge, a ribbon, a patch: fewer than SMALL faces) is kept whole, thinned out
+    # it would fall apart into shards; the others share what is left of the budget
+    small = sum(len(m.polygons) for _, _, m in parts if len(m.polygons) < SMALL)
+    total = sum(len(m.polygons) for _, _, m in parts) - small
+    ratio = min(1.0, max(0.05, (budget - small) / max(total, 1)))
     out = []
     for name, tone, mesh in parts:
         holder = bpy.data.objects.new(name + '-bust', mesh)
         bpy.context.scene.collection.objects.link(holder)
         decimate = holder.modifiers.new('thin', 'DECIMATE')
-        decimate.ratio = ratio
+        decimate.ratio = 1.0 if len(mesh.polygons) < SMALL else ratio
         thin = bpy.data.meshes.new_from_object(holder.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         bpy.data.objects.remove(holder)
         bm = bmesh.new()
