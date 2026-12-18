@@ -26,6 +26,7 @@ import { ffmpegBinary, ffmpegHash } from './ffmpeg.ts';
 import { sha256, toolCache, writeWhole } from '../pinned.ts';
 import { cachedStore, keepStore, pruneStores } from './clonestore.ts';
 import { fetchPrebuilt } from './prebuilt.ts';
+import { tempoOf } from '../../src/sound/castvoices.ts';
 import { CATALOGS, cloneAudioName, CLONED, cloneKey, COMPUTER_VOICE, fetchRelease, releaseUrl, SPEAKER_NAMES, SPEAKERS, speakerLines, storeName, type Cloned, type Speaker } from './nicole.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -187,6 +188,8 @@ const clones = Object.fromEntries(
 const packageVersion = (name: string) => (JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')) as { version: string }).version;
 const hash = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(join(root, 'tools/voice/nicole.ts'))).update(ENGINES.map(packageVersion).join()).update(ffmpegHash() ?? 'no ffmpeg');
 hash.update(readFileSync(join(root, 'src/music/lines.ts')));
+// how fast each of the cast is heard against how it is played (see quicken)
+hash.update(readFileSync(join(root, 'src/sound/castvoices.ts')));
 // of the catalogs only what is spoken: a text of the screen never renders the voice again
 for (const locale of CLONED) for (const line of [...allLines('mod'), ...SPEAKER_NAMES.flatMap((speaker) => allLines(SPEAKERS[speaker].language))]) hash.update(`${line}\u0000${CATALOGS[locale][line] ?? ''}\u0000`);
 for (const store of stores) hash.update(clones[store]?.index.audio ?? '-');
@@ -331,6 +334,20 @@ async function speaks(speaker: Speaker, locale: Locale, line: string): Promise<I
   return kokoroSays(locale, line, SPEAKERS[speaker]);
 }
 
+/**
+ * A line made `tempo` times as fast without its pitch changing (ffmpeg's atempo): a cast member
+ * the game plays slower than rendered, for a deeper voice, is rendered shorter by as much as it
+ * should not drag (see src/sound/castvoices.ts).
+ */
+function quicken(samples: Int16Array, tempo: number): Int16Array {
+  if (tempo === 1) return samples;
+  const pcm = ['-f', 's16le', '-ar', String(SAMPLE_RATE), '-ac', '1'];
+  const done = spawnSync(ffmpeg, ['-v', 'error', ...pcm, '-i', 'pipe:0', '-filter:a', `atempo=${tempo}`, ...pcm, 'pipe:1'], { input: Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength), maxBuffer: 1 << 28 });
+  if (done.status !== 0) throw new Error('ffmpeg failed: ' + done.stderr);
+  // copied into a buffer of its own, aligned for 16-bit samples
+  return new Int16Array(new Uint8Array(done.stdout).buffer, 0, done.stdout.byteLength >> 1);
+}
+
 /** A line in a voice of Kokoro: English as Kokoro reads it, any other language in the phonemes espeak spells it in. */
 async function kokoroSays(locale: Locale, line: string, speaker: { voice: string; speed: number }): Promise<Int16Array> {
   let audio: { audio: Float32Array; sampling_rate: number };
@@ -353,7 +370,7 @@ for (const locale of ['en', 'de', 'es', 'fr'] as const) {
   sprite.speak('mod', allLines('mod').map(translate), { voice: `${ANNOUNCER_LANGUAGE[locale]}+m3`, ...ANNOUNCER });
   for (const speaker of SPEAKER_NAMES) {
     const lines = locale === 'en' ? [...new Set(allLines(SPEAKERS[speaker].language))] : speakerLines(speaker, locale);
-    for (const line of lines) sprite.add(clipKey(SPEAKERS[speaker].language, line), await speaks(speaker, locale, line));
+    for (const line of lines) sprite.add(clipKey(SPEAKERS[speaker].language, line), quicken(await speaks(speaker, locale, line), speaker === 'nicole' ? 1 : tempoOf(speaker)));
   }
   sprite.write(locale);
 }

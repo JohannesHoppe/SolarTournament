@@ -134,7 +134,7 @@ The first run downloads Chatterbox (about 3 GB) and Whisper into the Hugging Fac
 
 | File | What it does |
 |---|---|
-| `render.ts` | Renders all sprites (`npm run voice`, run by build and dev): radio, announcer, Nicole |
+| `render.ts` | Renders all sprites (`npm run voice`, run by build and dev): radio, announcer, Nicole and the campaign's people, a person the game plays slower than rendered for a deeper voice rendered shorter by ffmpeg's `atempo` as far as the voice should not drag (`src/sound/castvoices.ts`) |
 | `clonestore.ts` | The build cache's clone stores for `render.ts`: a store taken from the cache only if it is the audio its index names, written whole or not at all, the language's earlier stores removed |
 | `prebuilt.ts` | The sprites the workflow CI rendered for a commit, from the release `voice-sprites`: `render.ts` takes them on Cloudflare (`CF_PAGES_COMMIT_SHA`) whole, each file checked against the SHA-256 the commit's pointer names, and renders only when they cannot be had |
 | `ffmpeg.ts` | ffmpeg for `render.ts`: the release it comes from, the SHA-256 of each platform's binary, fetched only when the cache lacks it |
