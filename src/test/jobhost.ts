@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { IDLE, type Controls } from '../input/input';
 import { Bot, evenSkills, RACE_SPEED } from '../ship/bots';
-import { MAIN_THRUST, RCS_THRUST } from '../ship/flight';
+import { MAIN_THRUST, RCS_THRUST, type Ground } from '../ship/flight';
+import { outside } from '../game/environment';
 import { firstHull, LASER_RANGE, type Ship } from '../ship/ship';
 import { approachGate } from '../game/race';
 import { BOT_DECOY_AT, DECOY_LURE } from '../game/decoys';
 import { PIPE_BORE, PIPE_TUBE, RING_RADIUS } from '../game/school';
 import { RacingLine } from '../game/racingline';
 import { exp } from '../detmath';
-import { altitudeIn, densityIn, dragOn, finHold, heatSpeed, REACTOR_WASTE } from '../world/air';
+import { altitudeIn, finHold, heatSpeed, REACTOR_WASTE } from '../world/air';
 import type { RayHit } from '../world/asteroids';
 import type { Hands, Host, JobWorld } from './jobs';
 
@@ -109,6 +110,8 @@ const accel = new THREE.Vector3();
 const local = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const gravity = new THREE.Vector3();
+/** The ground the own ship rides, as the pull from outside hands it back (see outside). */
+const under: Ground = { normal: new THREE.Vector3(), gap: 0 };
 
 /** What a behavior asks of the Host's hands this step; anything left out is the default (see host). */
 export interface Intent {
@@ -379,10 +382,9 @@ export class Pilot {
     if (want.lengthSq() > 1) want.setLength(speed);
     want.add(this.goalVelocity);
     error.subVectors(want, flight.velocity);
-    world.field.gravity(flight.position, gravity);
-    // the air's drag pulls as gravity does, and its lift bends the flight (see outside in game/environment)
-    flight.airDensity = densityIn(air, flight.position);
-    if (air) dragOn(air, flight.position, flight.velocity, world.dt, gravity);
+    // the pull from outside as the game's flight computer reckons it (see game/environment, outside):
+    // gravity, the hover field over a world's ground, an air's drag
+    outside(world.field, this.me, world.dt, gravity, under);
     // the push it wants: the difference taken out within a second or two, gravity held against
     accel.copy(error).multiplyScalar(0.8).sub(gravity);
     const big = error.length() > BURN_OFF || accel.length() > RCS_THRUST * flight.thrusterFactor * 0.8;
