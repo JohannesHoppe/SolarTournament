@@ -32,9 +32,9 @@ function sources(): string[] {
   return [...tsFiles('e2e', '').map(read), read('src/bench.ts'), claude.slice(from, end < 0 ? undefined : end)];
 }
 
-/** Every member named after `game.` (or `game?.`), never a file's name (`e2e/game.ts`). */
+/** Every member named after `game.` (or `game?.`), never a file's name (`e2e/game.ts`); with `assigned`, those written (`=`, `+=` and the like). */
 function members(texts: readonly string[], assigned = false): Set<string> {
-  const pattern = assigned ? /(?<![\w/'"`-])game\??\.(?!ts\b)(\w+)\s*=(?![=>])/g : /(?<![\w/'"`-])game\??\.(?!ts\b)(\w+)/g;
+  const pattern = assigned ? /(?<![\w/'"`-])game\??\.(?!ts\b)(\w+)\s*(?:[-+*/%]|\?\?|\|\||&&)?=(?![=>])/g : /(?<![\w/'"`-])game\??\.(?!ts\b)(\w+)/g;
   const names = new Set<string>();
   for (const text of texts) for (const [, name] of text.matchAll(pattern)) if (!THEIRS.has(name)) names.add(name);
   return names;
@@ -51,6 +51,8 @@ describe('the game as the browser tests reach it', () => {
   it('finds the members the tests use', () => {
     for (const name of ['me', 'ships', 'playSolo', 'fireLaser', 'log', 'timeScale']) expect(used).toContain(name);
     expect(used).not.toContain('ts');
+    // written with `=` and with `+=` alike
+    for (const name of ['kick', 'rigBeams']) expect(members(sources(), true)).toContain(name);
   });
 
   it('declares every member the browser tests, the benchmark and CLAUDE.md use', () => {

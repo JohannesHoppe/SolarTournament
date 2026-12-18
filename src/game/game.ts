@@ -413,6 +413,9 @@ export class Game implements OnlineGame {
   get rigBeams() {
     return this.combat.rigBeams;
   }
+  set rigBeams(beams: number) {
+    this.combat.rigBeams = beams;
+  }
   /** The own ship flies the campaign's hull this round (a mission's drills or a trial's round): its clones lost count as scars and cost their print (see CampaignRun.cloneLost). */
   campaignHull = false;
   /** A back-room print's hands tremble until `tremorUntil` (game time; see CampaignRun.blackPrinted). */
