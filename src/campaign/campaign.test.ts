@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOND, BOND_MAX, CUTTER_HEAT, CUTTER_REACH, campaignFrom, complete, trialPassed, FIN_RADIATOR, freshCampaign, hullOf, LASER_PRICE, MISSIONS, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, nextMission, sideTrips, PATCHED_THRUSTERS, RANKS, rankOf, ratingsOf, SCRAP_DRIVE, SCRAP_THRUSTERS, SPARE_SKILL, spareSkills, YARD_CUT, gold, goldOf, hasMedal, medal, MEDAL_SHARE, ON_AIR, STYLE_PER_RANK, styleRatings, sideJobAt, bars } from './campaign';
+import { BOND, BOND_MAX, CUTTER_HEAT, CUTTER_REACH, campaignFrom, complete, trialPassed, FIN_RADIATOR, freshCampaign, hullOf, LASER_PRICE, MISSIONS, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, nextMission, sideTrips, PATCHED_THRUSTERS, RANKS, rankOf, ratingsOf, SCRAP_DRIVE, SCRAP_THRUSTERS, SPARE_SKILL, spareSkills, YARD_CUT, gold, goldOf, hasMedal, medal, MEDAL_SHARE, ON_AIR, STYLE_PER_RANK, styleRatings, sideJobAt, bars, clonesLost, flownAgain, PROLOGUE, startsAtOnce } from './campaign';
 import { evenSkills } from '../ship/bots';
 import { TORPEDOES } from '../game/torpedoes';
 import { DRIVE_STEP, PLATING_STEP, RADIATOR_STEP, STOCK, THRUSTER_STEP } from '../game/hangar';
@@ -495,5 +495,44 @@ describe('the campaign Lot 7731', () => {
       expect(mission.drills.length).toBeGreaterThan(mission.trial || mission.pit || sideJobAt(mission) ? 0 : 1);
       for (const drill of mission.drills) expect(drill.line).not.toBe('');
     }
+  });
+});
+
+describe('the first ten minutes', () => {
+  it('flies the prologue at once from the menu while it is not done, the job board after it', () => {
+    const campaign = freshCampaign();
+    expect(startsAtOnce(campaign)).toBe(true);
+    complete(campaign, MISSIONS.find((mission) => mission.id === PROLOGUE)!);
+    expect(startsAtOnce(campaign)).toBe(false);
+  });
+
+  it('offers the print’s choice only once a clone was lost', () => {
+    const campaign = freshCampaign();
+    expect(clonesLost(campaign)).toBe(false);
+    campaign.scars.stone = 1;
+    expect(clonesLost(campaign)).toBe(true);
+  });
+
+  it('keeps a job’s pay owed when its fine took all of it, and pays it once on a flight again', () => {
+    const campaign = freshCampaign();
+    const live = MISSIONS.find((mission) => mission.id === 'liveTarget')!;
+    complete(campaign, live, live.pay);
+    expect(campaign.owed).toEqual(['liveTarget']);
+    // the state read back keeps it, for a job done only
+    expect(campaignFrom(JSON.stringify(campaign)).owed).toEqual(['liveTarget']);
+    expect(campaignFrom(JSON.stringify({ ...campaign, done: [] })).owed).toEqual([]);
+    // flown again for nothing again: still owed
+    expect(flownAgain(campaign, live, live.pay)).toMatchObject({ kept: 0, cut: 0 });
+    expect(campaign.owed).toEqual(['liveTarget']);
+    // flown again with something earned: paid, less the yard's cut, and settled
+    const paid = flownAgain(campaign, live, 100);
+    expect(paid.kept + paid.cut).toBe(live.pay - 100);
+    expect(paid.cut).toBe(Math.round((live.pay - 100) * YARD_CUT));
+    expect(campaign.owed).toEqual([]);
+    expect(flownAgain(campaign, live, 0)).toMatchObject({ kept: 0, cut: 0 });
+  });
+
+  it('gives chapter 1’s story jobs a goal on the board', () => {
+    for (const id of ['lamplighter', 'liveTarget', 'canisterSweep', 'cutter', 'firstCut', 'dockingLane', 'rheasilvia', 'claimSurvey']) expect(MISSIONS.find((mission) => mission.id === id)!.goal, id).toBeTruthy();
   });
 });

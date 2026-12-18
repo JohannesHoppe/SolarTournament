@@ -21,14 +21,14 @@ export interface Controls {
 
 export const IDLE: Readonly<Controls> = { yaw: 0, pitch: 0, roll: 0, thrust: 0, strafeX: 0, strafeY: 0, strafeZ: 0, fire: false };
 
-export type Action = 'confirm' | 'back' | 'pause' | 'quit' | 'camera' | 'radio' | 'songBack' | 'songNext' | 'help' | 'autopilot' | 'overdrive' | 'torpedo' | 'decoy' | 'watch';
+export type Action = 'confirm' | 'back' | 'pause' | 'quit' | 'camera' | 'radio' | 'songBack' | 'songNext' | 'help' | 'autopilot' | 'overdrive' | 'torpedo' | 'decoy' | 'watch' | 'skip';
 type ActionHandler = (action: Action) => void;
 
 /** What the Host flies with. */
 export type Device = 'keyboard' | 'gamepad' | 'touch';
 
 /** What the Host can be asked to use, by the flight school's drills and by the HUD's labels. */
-export type Command = 'turn' | 'fine' | 'drive' | 'brake' | 'flip' | 'slide' | 'dodge' | 'fire' | 'autopilot' | 'camera' | 'hook' | 'overdrive' | 'torpedo' | 'decoy' | 'selfDestruct' | 'charge';
+export type Command = 'turn' | 'fine' | 'drive' | 'brake' | 'flip' | 'slide' | 'dodge' | 'fire' | 'autopilot' | 'camera' | 'hook' | 'overdrive' | 'torpedo' | 'decoy' | 'selfDestruct' | 'charge' | 'skip';
 
 /**
  * The keys, buttons and sticks of each device for each command, as keycaps show them (the first
@@ -54,6 +54,7 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     decoy: [keySpan('KeyZ')],
     selfDestruct: [keySpan('KeyB')],
     charge: [keySpan('KeyK')],
+    skip: ['Enter'],
   },
   gamepad: {
     turn: [msg('Left stick')],
@@ -72,6 +73,7 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     decoy: [msg('D-pad right')],
     selfDestruct: [msg('D-pad left')],
     charge: [msg('D-pad left')],
+    skip: ['A'],
   },
   touch: {
     turn: [msg('Left stick')],
@@ -90,6 +92,7 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     decoy: [msg('DECOY')],
     selfDestruct: [msg('SELF-DESTRUCT')],
     charge: [msg('CHARGE')],
+    skip: [msg('Tap the text')],
   },
 };
 
@@ -247,6 +250,11 @@ export class Input {
       this.mouseStick.x = pointerAxis(this.mouseOffset.x);
       this.mouseStick.y = pointerAxis(this.mouseOffset.y);
       this.mouseMoved = true;
+    });
+    // a tap or click on the flight school's panel skips what is being said
+    document.getElementById('school-panel')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.handler('skip');
     });
     // a pointer outside the window does not keep the ship spinning
     document.documentElement.addEventListener('mouseleave', () => this.resetMouse());

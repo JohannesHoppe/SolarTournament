@@ -214,6 +214,7 @@ export class JobWorld implements SchoolContext {
   }
   keepDrift = false;
   towDrone = false;
+  cruise = 0;
   cockpit = false;
   device: Device = 'keyboard';
   now = 0;
@@ -396,6 +397,9 @@ export class JobWorld implements SchoolContext {
       flipKey: false,
       get keepDrift() {
         return job.keepDrift;
+      },
+      get cruise() {
+        return job.cruise;
       },
       flashCourse() {},
       trail() {},
@@ -950,6 +954,11 @@ export class JobWorld implements SchoolContext {
       this.voice += Math.max(LINE_MIN, line.split(/\s+/).length * WORD_SECONDS);
     }
     return true;
+  }
+
+  /** A line said at once, as the game's speaker says an urgent one: never over a drill's own line (every line the drills say is one), so only into silence. */
+  urge(line: string): boolean {
+    return !this.speaking && this.say([line]);
   }
 
   crash() {

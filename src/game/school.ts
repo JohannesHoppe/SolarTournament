@@ -56,6 +56,8 @@ export interface SchoolContext {
   keepDrift: boolean;
   /** Set by the flight school: the hook bites the drill's drone this frame (see Drill.towsDrone). */
   towDrone: boolean;
+  /** Set by the flight school: the drill's cruise this frame (units/s, 0 for none, see Drill.cruise). */
+  cruise: number;
   /** The overdrive ready at once, whenever the Host last fired it. */
   readyOverdrive(): void;
   /** The camera sits in the cockpit instead of behind the ship. */
@@ -188,6 +190,8 @@ export interface SchoolContext {
   speaking: boolean;
   /** The flight computer says lines, one after the other, after whatever it is saying; false when it could not speak yet (voice still loading, audio not yet allowed). */
   say(lines: string[]): boolean;
+  /** The flight computer says a line now, cutting off anything but a drill's own line; false when it stayed silent. */
+  urge(line: string): boolean;
   /** The flight computer crashes: the link's picture breaks up, its voice cuts off mid-word, and it boots again. */
   crash(): void;
   /** A new print of the clone goes on the campaign's debt: this many coins more owed. */
@@ -200,6 +204,14 @@ export interface SchoolContext {
   linkStatic(strength: number): void;
   /** What the clone suffers streams into the Host for `seconds`: the link's picture breaking up, the drone of it. */
   agony(seconds: number): void;
+}
+
+/** What the flight school's panel shows: the course and the step, the line, the keys (as markup, see controlLabels), and whether they are shown large (see Drill.bigKeys). */
+export interface SchoolStatus {
+  step: string;
+  text: string;
+  keys: string[];
+  big?: boolean;
 }
 
 /** The running state of one attempt at a drill. */
@@ -262,6 +274,10 @@ export interface Attempt {
   clockFrom: number;
   /** The share of a hazard the clone has taken in this attempt (a dose of radiation), 0 to 1. */
   taken: number;
+  /** What of the drill's progress an attempt begun after the clone's death kept from the attempt before (see Drill.keep); empty otherwise. */
+  kept: number[];
+  /** The drill may count: false for an attempt begun after the clone's death until its condition has been false once (see FlightSchool.update). */
+  armed: boolean;
 }
 
 export interface Drill {
@@ -283,6 +299,12 @@ export interface Drill {
   waypoint?(ctx: SchoolContext, attempt: Attempt): THREE.Vector3 | null;
   /** What the waypoint is, written under it. */
   mark?(ctx: SchoolContext, attempt: Attempt): string;
+  /** With the autopilot, the ship keeps moving along the nose at least this fast without the drive's key (units/s, see Helm.cruising): a drill that wants the Host to turn and slide only. */
+  cruise?: number;
+  /** The drill's keys shown large on its panel while this holds (Live Target's slide, the moment it is needed). */
+  bigKeys?(ctx: SchoolContext, attempt: Attempt): boolean;
+  /** The mark is something the pilot has to act on now (too fast, too high over the pad): shown in orange. */
+  warn?(ctx: SchoolContext, attempt: Attempt): boolean;
   /** The autopilot as every attempt of the drill begins: on, off, or (undefined) as the Host left it. */
   autopilot?: boolean;
   /** The autopilot setting the drill leaves behind, so a flight school resumed later starts with it. */
@@ -303,10 +325,24 @@ export interface Drill {
   arena?: ArenaId;
   /** The line is only shown, never said (a screen's message: the flight computer crashing). */
   silent?: boolean;
+  /** A drill of words alone (see saying): passed over on a job flown again. */
+  talk?: boolean;
   /** The campaign's music while the drill runs (see Mood), null for silence; without it, the mission's. */
   music?: Mood | null;
   /** The music turning mid-drill (bandits arriving): the mood it turns to once this returns one, kept for the rest of the attempt. */
   turn?(ctx: SchoolContext, attempt: Attempt): Mood | null | undefined;
+  /**
+   * The clone dies in this drill: the mission goes back to the drill `to` (the first of a group
+   * that only makes sense in one go: Cold Boot's approach, brake and dock), says its line again,
+   * and Nicole says `line` first.
+   */
+  rewind?: { to: Drill; line?: string };
+  /**
+   * What of its progress the drill keeps when the clone dies in it (the beacons lit, the claims
+   * logged, the barge's way): handed to the next attempt as Attempt.kept, which its `enter` takes
+   * up; only the clock starts again.
+   */
+  keep?(ctx: SchoolContext, attempt: Attempt): number[];
 }
 
 
@@ -340,7 +376,7 @@ const GUNNER_INTERVAL = 0.7;
 const GUNNER_LAG = 0.35;
 /** Changes of side the jinking drill wants: left, right, left, right, left. */
 const JINKS = 4;
-/** A drill done counts only once the clone has lived through it this long after (s): dying right after is no success. */
+/** A drill done that asks for keys counts only once the clone has lived through it this long after (s): dying right after is no success. A drill of words alone counts at once. */
 const SURVIVE = 1.5;
 /** A drill waits this long for the voice to say its lines (s), then goes on without. */
 const UNSAID_PATIENCE = 10;
@@ -638,11 +674,16 @@ const TURN_MARKERS: [number, number, number][] = [
   [0.8, -0.35, 0.3],
 ];
 
-/** A drill that only says its line: a course's opening or closing words. */
+/**
+ * A drill that only says its line: a course's opening or closing words. It goes live once its line
+ * is said and ends the moment the voice is silent (the speaker's breath between lines is the only
+ * pause), at the latest after 30 s.
+ */
 export const saying = (line: string): Drill => ({
   line,
   keys: [],
-  done: (ctx, a) => (a.seconds > 2 && !ctx.speaking) || a.seconds > 30,
+  talk: true,
+  done: (ctx, a) => !ctx.speaking || a.seconds > 30,
 });
 
 /**
@@ -1802,6 +1843,9 @@ type Beacon = { body: THREE.BufferGeometry; lens: THREE.Mesh<THREE.SphereGeometr
 
 /** A zone's wire sphere (see Markers.zone) is drawn at this opacity, faint so it never hides the field. */
 const ZONE_FAINT = 0.45;
+/** A pad's ring (see Markers.padRing): the HUD's azure while the hull is away, orange over the pad, white once clamped. */
+const PAD_COLORS = { away: 0x4d91ff, over: 0xff9d00, clamped: 0xffffff } as const;
+const AXIS_X = new THREE.Vector3(1, 0, 0);
 
 /** The 3D props of the drills: marker buoys, rings of the course, debris. */
 /** Where the tug's winch is (scratch). */
@@ -1950,6 +1994,28 @@ export class Markers {
     this.edge.opacity = ZONE_FAINT + (1 - ZONE_FAINT) * near;
     this.edge.color.setHex(out ? 0xff9d00 : 0x4d91ff);
   }
+
+  /**
+   * A ring laid flat round a landing pad's middle, as wide as its clamps reach (`radius`): azure
+   * while the hull is away, orange while it is over the pad, white once the clamps hold it (see
+   * padState).
+   */
+  padRing(position: THREE.Vector3, radius: number) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 30, 6, 64), new THREE.MeshBasicMaterial({ color: PAD_COLORS.away, transparent: true, opacity: 0.85 }));
+    setFromAxisAngle(ring.quaternion, AXIS_X, Math.PI / 2);
+    ring.position.copy(position);
+    this.root.add(ring);
+    this.owned.push(ring.geometry, ring.material);
+    this.pad = ring;
+  }
+
+  /** The pad's ring as the hull stands to it (see padRing). */
+  padState(state: keyof typeof PAD_COLORS) {
+    this.pad?.material.color.setHex(PAD_COLORS[state]);
+  }
+
+  /** The pad's ring a drill laid (see padRing), or null. */
+  private pad: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial> | null = null;
 
   ring(position: THREE.Vector3, normal: THREE.Vector3) {
     const ring = this.kit.build(position, normal, this.laterCoil);
@@ -2262,6 +2328,7 @@ export class Markers {
   clear() {
     this.root.clear();
     this.patience = null;
+    this.pad = null;
     this.barge = null;
     this.tug = null;
     this.harpoon?.geometry.dispose();
@@ -2312,13 +2379,16 @@ export class FlightSchool {
   private attempt: Attempt | null = null;
   /** The attempt has to start over (failed, or the clone died). */
   private restart = false;
+  /** It starts over because the clone died (see begin). */
+  private died = false;
   /** Lines to say before the next attempt: the praise of the last drill, or why the attempt failed. */
   private pending: string[] = [];
   /** Lines of the beginning attempt the voice could not say yet, and since when (see speak). */
   private unsaid: { lines: string[]; since: number } | null = null;
   private line: string;
-  /** What the current waypoint is, for its label in the HUD. */
+  /** What the current waypoint is, for its label in the HUD, and whether it asks to act now (see Drill.warn). */
   mark = '';
+  warn = false;
 
   /**
    * Starts a course at a drill: 0 for its opening, or where a Host left off. Without a course, a
@@ -2328,7 +2398,9 @@ export class FlightSchool {
   constructor(
     readonly course: SchoolCourse | null,
     start = 0,
-    readonly mission: { name: string; drills: Drill[] } | null = null,
+    readonly mission: { name: string; drills: Drill[]; watch?(ctx: SchoolContext): void } | null = null,
+    /** A job flown again (see CampaignRun.flyingAgain): its words alone are passed over, and every drill's line only shown, the drill counting at once. */
+    readonly again = false,
   ) {
     this.drills = mission?.drills ?? COURSES[course ?? 'basic'];
     this.index = THREE.MathUtils.clamp(Math.floor(start), 0, this.drills.length - 1);
@@ -2511,13 +2583,30 @@ export class FlightSchool {
    */
   update(ctx: SchoolContext): THREE.Vector3 | null {
     ctx.keepDrift = false;
-    if (!this.attempt) while (!this.finished && this.drills[this.index].skip?.(ctx)) this.index++;
+    ctx.cruise = 0;
+    this.big = false;
+    // a drill that does not apply is passed over, and on a job flown again its words alone (but
+    // the words that take the clone back to its cockpit, see Drill.sceneAfter)
+    if (!this.attempt) while (!this.finished && (this.drills[this.index].skip?.(ctx) || (this.again && this.drills[this.index].talk && this.drills[this.index].sceneAfter === undefined))) this.index++;
     if (this.finished) return null;
     const drill = this.drills[this.index];
     if (!ctx.me.alive) {
+      // a death in a group goes back to its first drill, which is said again (see Drill.rewind)
+      const rewind = this.attempt && !this.restart ? drill.rewind : undefined;
+      if (rewind) {
+        this.index = Math.max(0, this.drills.indexOf(rewind.to));
+        this.attempt = null;
+        this.pending = rewind.line ? [rewind.line] : [];
+        drill.leave?.(ctx);
+        this.markers.clear();
+        return null;
+      }
       this.restart = true;
+      this.died = true;
       return null;
     }
+    // what a mission watches whatever drill it is at (Cold Boot's call to brake)
+    this.mission?.watch?.(ctx);
     if (this.pending.length && !this.unsaid) {
       this.unsaid = { lines: this.pending, since: ctx.now };
       this.pending = [];
@@ -2539,6 +2628,8 @@ export class FlightSchool {
     }
     ctx.keepDrift = drill.keepsDrift?.(ctx, attempt) ?? false;
     ctx.towDrone = drill.towsDrone ?? false;
+    ctx.cruise = drill.cruise ?? 0;
+    this.big = drill.bigKeys?.(ctx, attempt) ?? false;
     if (attempt.turned === undefined) attempt.turned = drill.turn?.(ctx, attempt);
     attempt.seconds += ctx.dt;
     this.markers.update(ctx.dt, ctx.field);
@@ -2547,14 +2638,21 @@ export class FlightSchool {
     // dies right after (flung into a rock off the hook, say) does the drill again
     if (Number.isNaN(attempt.doneAt)) {
       const verdict = judge(drill, ctx, attempt, this.markers);
-      if (verdict === true) attempt.doneAt = attempt.seconds;
-      else if (verdict) {
-        this.pending = [verdict];
-        this.restart = true;
-        return null;
+      // an attempt begun after a death counts only once its condition has been false: a brake
+      // drill begun at rest is no brake (see Attempt.armed)
+      if (verdict === true) {
+        if (attempt.armed) attempt.doneAt = attempt.seconds;
+      } else {
+        attempt.armed = true;
+        if (verdict) {
+          this.pending = [verdict];
+          this.restart = true;
+          return null;
+        }
       }
     }
-    if (attempt.seconds - attempt.doneAt >= SURVIVE) {
+    // a drill of nothing but words (no keys asked for) counts at once: no clone dies of listening
+    if (attempt.seconds - attempt.doneAt >= (drill.keys.length ? SURVIVE : 0)) {
       if (attempt.rep + 1 < (drill.reps ?? 1)) {
         this.begin(ctx, attempt.rep + 1);
       } else {
@@ -2570,6 +2668,7 @@ export class FlightSchool {
       return null;
     }
     this.mark = drill.mark?.(ctx, attempt) ?? '';
+    this.warn = drill.warn?.(ctx, attempt) ?? false;
     return drill.waypoint?.(ctx, attempt) ?? null;
   }
 
@@ -2577,14 +2676,46 @@ export class FlightSchool {
   private begin(ctx: SchoolContext, rep: number) {
     const drill = this.drills[this.index];
     const fresh = !this.attempt || this.attempt.rep !== rep;
+    // an attempt begun after the clone's death keeps what the drill keeps of the one before, and
+    // counts only once its condition has been false (see Drill.keep, Attempt.armed)
+    const died = !fresh && this.died;
+    const kept = died && drill.keep ? drill.keep(ctx, this.attempt!) : [];
+    this.died = false;
     this.markers.clear();
     ctx.clearWreckage();
-    this.attempt = { rep, live: false, seconds: 0, held: 0, forward: ctx.me.flight.forward(), points: [], normals: [], next: 0, track: null, side: NaN, warned: false, usedBrake: false, brakeLetGo: false, reach: 0, jinkSide: 0, jinks: 0, lastShot: 0, lit: false, litAt: -Infinity, count: -1, early: false, doneAt: NaN, swept: 0, told: false, site: new THREE.Vector3(), rigBeams: 0, pipes: false, buoys: false, loop: false, turned: undefined, clockFrom: NaN, taken: 0 };
+    this.attempt = { rep, live: false, seconds: 0, held: 0, forward: ctx.me.flight.forward(), points: [], normals: [], next: 0, track: null, side: NaN, warned: false, usedBrake: false, brakeLetGo: false, reach: 0, jinkSide: 0, jinks: 0, lastShot: 0, lit: false, litAt: -Infinity, count: -1, early: false, doneAt: NaN, swept: 0, told: false, site: new THREE.Vector3(), rigBeams: 0, pipes: false, buoys: false, loop: false, turned: undefined, clockFrom: NaN, taken: 0, kept, armed: !died || !drill.keys.length };
     this.restart = false;
     // the panel keeps the instruction; a repetition without a line of its own just goes on
     const instruction = rep > 0 && drill.repLine ? drill.repLine : drill.line;
     this.line = instruction;
-    if (fresh && (rep === 0 || drill.repLine) && !drill.silent) this.unsaid = { lines: [instruction], since: ctx.now };
+    // a job flown again only shows its lines: the drill starts at once
+    if (fresh && (rep === 0 || drill.repLine) && !drill.silent && !this.again) this.unsaid = { lines: [instruction], since: ctx.now };
+    if (fresh && !drill.silent) this.hear(instruction);
+  }
+
+  /** Lines wait to be said (the voice still loading, or busy with what came before): there is something to skip. */
+  get waiting(): boolean {
+    return !!this.unsaid || this.pending.length > 0;
+  }
+
+  /** The lines of this course or mission so far, in order, each once in a row: the pause menu's transcript. */
+  readonly heard: string[] = [];
+  private hear(line: string) {
+    if (this.heard[this.heard.length - 1] !== line) this.heard.push(line);
+  }
+
+  /**
+   * The Host skips what is being said (Enter, the gamepad's A, a tap on the panel): the lines
+   * waiting to be said are dropped, and a drill of words alone ends once its voice has stopped
+   * (the caller stops the voice). Whether anything was waiting.
+   */
+  skip(): boolean {
+    const waiting = this.waiting;
+    if (this.unsaid) for (const line of this.unsaid.lines) this.hear(line);
+    for (const line of this.pending) this.hear(line);
+    this.unsaid = null;
+    this.pending = [];
+    return waiting;
   }
 
   /**
@@ -2604,10 +2735,10 @@ export class FlightSchool {
    * same object every frame; it only changes with the drill, the line, the device or a key's
    * name on the Host's keyboard (the keys as markup, see controlLabels).
    */
-  status(device: Device): { step: string; text: string; keys: string[] } {
+  status(device: Device): SchoolStatus {
     const index = Math.min(this.index, this.drills.length - 1);
     const shown = this.shown;
-    if (shown.index !== index || shown.line !== this.line || shown.device !== device || shown.layout !== keyboardLayout.version) {
+    if (shown.index !== index || shown.line !== this.line || shown.device !== device || shown.layout !== keyboardLayout.version || shown.status.big !== this.big) {
       shown.index = index;
       shown.line = this.line;
       shown.device = device;
@@ -2616,12 +2747,15 @@ export class FlightSchool {
         step: t('{course} {n}/{total}', { course: this.course ? t(COURSE_NAMES[this.course]) : t(this.mission?.name ?? ''), n: index + 1, total: this.drills.length }),
         text: castOf(this.line) ? t('{who}: {line}', { who: t(CAST_NAMES[castOf(this.line)!]), line: t(this.line) }) : t(this.line),
         keys: this.drills[index].keys.flatMap((command) => controlLabels(device, command)),
+        big: this.big,
       };
     }
     return shown.status;
   }
 
-  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, layout: -1, status: { step: '', text: '', keys: [] as string[] } };
+  /** The drill's keys are shown large this frame (see Drill.bigKeys). */
+  private big = false;
+  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, layout: -1, status: { step: '', text: '', keys: [] as string[], big: false } as SchoolStatus };
 
   /** Who besides Nicole says the current line, if anyone (see castOf): their hologram calls in while it stands. */
   get caller(): Cast | null {

@@ -1,4 +1,4 @@
-import { AGAIN_SHARE, BLACK_PRINT_PRICE, bars, buyRumor, buySalvage, type Campaign, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, placeBet, PRINT_PRICE, rankOf, ratingsOf, sideJobAt, sideTrips } from '../campaign/campaign';
+import { AGAIN_SHARE, BLACK_PRINT_PRICE, bars, clonesLost, startsAtOnce, buyRumor, buySalvage, type Campaign, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, placeBet, PRINT_PRICE, rankOf, ratingsOf, sideJobAt, sideTrips } from '../campaign/campaign';
 import type { Finds } from '../campaign/drillhost';
 import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaign/gullet';
@@ -62,7 +62,8 @@ export class Board {
   bind() {
     // the campaign is in the making: playable on the address with ?campaign while it is built
     if (new URLSearchParams(location.search).has('campaign')) $<HTMLButtonElement>('campaign').disabled = false;
-    $('campaign').addEventListener('click', () => this.show(true));
+    // the story's first link starts at once: the board, its debt and its rank mean nothing before Rask has named them in Cold Boot
+    $('campaign').addEventListener('click', () => this.openCampaign());
     $('board-back').addEventListener('click', () => this.show(false));
     $('gullet-leave').addEventListener('click', () => this.leaveGullet());
     // Nicole's voice clean or through the old board's crackle, once her own is back (see Campaign.crackle)
@@ -75,6 +76,12 @@ export class Board {
       this.parts.run.keep((campaign) => (campaign.blackPrint = !campaign.blackPrint));
       this.showPrintChoice();
     });
+  }
+
+  /** Lot 7731 taken from the menu: Cold Boot at once while nothing of the story is done (see startsAtOnce), else the job board. */
+  openCampaign() {
+    if (startsAtOnce(this.world.campaign)) this.parts.run.startMission();
+    else this.show(true);
   }
 
   /** The campaign's button says where the story stands: the next mission and the wallet, or that all that is built is flown. */
@@ -128,7 +135,9 @@ export class Board {
       return time === null ? '' : ` ${t('Gold time: {seconds} s, for {bonus} ☉.', { seconds: time, bonus: coinText(Math.round(mission.pay * MEDAL_SHARE)) })}`;
     };
     const pays = (mission: Mission) => (mission.pay ? t('Pays {pay} ☉ before the yard’s cut, {ratings} ratings.', { pay: coinText(mission.pay), ratings: ratingsOf(mission, campaign) }) + goldNote(mission) : t('Pays nothing.'));
-    $('board-next').replaceChildren(next ? job(next, campaign.step ? `${pays(next)} ${t('Taken up where you left it.')}` : pays(next)) : Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('All that is built is flown. More of the story is in the making.') }));
+    // a story job says what it is about first; one that pays nothing says only that
+    const offer = (mission: Mission) => (mission.goal ? (mission.pay ? `${t(mission.goal)} ${pays(mission)}` : t(mission.goal)) : pays(mission));
+    $('board-next').replaceChildren(next ? job(next, campaign.step ? `${offer(next)} ${t('Taken up where you left it.')}` : offer(next)) : Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('All that is built is flown. More of the story is in the making.') }));
     // the bars the Host can go to in person, whenever and however often it likes (see Mission.bar)
     const inPerson = bars(campaign);
     $('board-bar-label').hidden = !inPerson.length;
@@ -185,7 +194,9 @@ export class Board {
     const again = (mission: Mission) => {
       const bonus = coinText(Math.round(mission.pay * MEDAL_SHARE));
       // a side job's client pays again; any other job only its medals
-      const note = sideJobAt(mission)
+      const note = campaign.owed.includes(mission.id)
+        ? t('Its pay is still owed: flown again, it pays {pay} ☉ before the yard’s cut, less what is lost on it.', { pay: coinText(mission.pay) })
+        : sideJobAt(mission)
         ? `${t('Flown again, the client pays {fee} ☉.', { fee: coinText(Math.round(mission.pay * AGAIN_SHARE)) })} ${campaign.medals.includes(mission.id) ? t('★ Medal: flown clean.') : t('Its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus })}`
         : !hasMedal(mission)
           ? t('Flown again, it pays nothing.')
@@ -243,6 +254,8 @@ export class Board {
 
   /** The job board's choice of where the next clones are printed (see Campaign.blackPrint). */
   private showPrintChoice() {
+    // nothing to choose before the first clone is lost: the counter or the back room only means something then
+    $('board-print').hidden = !clonesLost(this.world.campaign);
     $('board-print').textContent = this.world.campaign.blackPrint
       ? t('Prints: PrintMe’s back room, {price} ☉ a clone, booted ragged', { price: BLACK_PRINT_PRICE })
       : t('Prints: PrintMe’s counter, {price} ☉ a clone', { price: PRINT_PRICE });

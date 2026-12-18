@@ -33,7 +33,7 @@ import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
 import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { BLACK_GLITCH, BLACK_TREMOR, hullOf } from '../campaign/campaign';
+import { BLACK_GLITCH, BLACK_TREMOR, hullOf, PROLOGUE } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
 import { Director } from './director';
@@ -648,7 +648,7 @@ export class Game implements OnlineGame {
     this.roundHud = new RoundHud(
       this.roundWorld(),
       { hud: this.hud, camera: this.camera, renderer: this.renderer, guide: this.guide, plane: this.plane, radar: this.radar, marks: this.marks, speaker: this.speaker, sound: this.sound, effects: this.effects, input: this.input, graphics: this.graphics, hooks: this.hooks, helm: this.helm, attackers: this.attackers },
-      { aid: (module) => this.run.aid(module) },
+      { aid: (module) => this.run.aid(module), booted: () => this.run.booted() },
     );
     this.teacher = new Teacher(
       this.roundWorld(),
@@ -940,6 +940,9 @@ export class Game implements OnlineGame {
     if (action === 'autopilot' && this.me?.alive && !this.stage) this.helm.toggleAutopilot();
     // Enter skips a round's intro
     if (action === 'confirm' && this.opening.introOpen) this.opening.skipIntro();
+    // Enter (the gamepad's A, a tap on the panel) skips what the flight school or a job says; the A
+    // that skipped it does not also fire
+    if ((action === 'skip' || action === 'confirm') && this.school && this.teacher.skip()) this.input.holdFire();
     // the clamps of the opening hold the overdrive and the torpedoes too, and so does a scene
     // in person: the clone is out of the cockpit (see stage)
     if (action === 'overdrive' && !this.clamped && !this.stage) this.helm.overdrive();
@@ -1204,7 +1207,7 @@ export class Game implements OnlineGame {
     // the HUD shows only what the ship has: no overdrive's readout on a hull without one, no tubes' without torpedoes
     this.roundHud.gauges(this.me.perks.overdrive, TORPEDOES + this.me.perks.torpedoes > 0);
     this.school =
-      mode !== 'school' ? null : this.mission ? new FlightSchool(null, this.run.missionStep(), this.mission) : new FlightSchool(this.schoolPlate.course, schoolSteps()[this.schoolPlate.course] ?? 0);
+      mode !== 'school' ? null : this.mission ? new FlightSchool(null, this.run.missionStep(), this.mission, this.run.flyingAgain) : new FlightSchool(this.schoolPlate.course, schoolSteps()[this.schoolPlate.course] ?? 0);
     if (this.school) this.scene.add(this.school.root);
     // the flight school has no radio (the campaign has, its music by situation, and its volume); the share button stays in its corner
     this.menu.silent(mode === 'school' && !this.mission);
@@ -1240,10 +1243,11 @@ export class Game implements OnlineGame {
     this.me!.strain = 0;
     this.setScreen('playing');
     // the link to the clone comes first, then the hint for the mouse (not for touch or gamepad):
-    // every time in the flight school's basic training, where steering is taught; in real rounds
-    // it is one of Nicole's tips (see Coach), given only in a Host's first rounds with the mouse
+    // every time in the flight school's basic training, where steering is taught, and in the
+    // campaign until Cold Boot is done (where Nicole says it too, see campaign/missions); in real
+    // rounds it is one of Nicole's tips (see Coach), given only in a Host's first rounds with the mouse
     const mouse = !this.input.touchActive && !this.input.gamepadActive;
-    let hint = mouse && this.school?.course === 'basic';
+    let hint = mouse && (this.school?.course === 'basic' || (!!this.mission && !this.campaign.done.includes(PROLOGUE)));
     // the flight school starts with its briefing; a tournament clone just reports in, and
     // once Nicole is through, the announcer opens the broadcast
     if (mode !== 'school') {
@@ -1447,6 +1451,8 @@ export class Game implements OnlineGame {
   private pause() {
     // the handbook opens at the section of what is being flown
     this.menu.handbookAt(this.school ? 'flying' : this.roundMode);
+    // what the flight school or the job has said so far, skipped or not
+    this.menu.transcript(this.school?.heard ?? []);
     this.roundPlate.offer(this.tournament.gameMaster, this.broadcast.djReady);
     this.setScreen('paused');
     this.menu.focusResume();
@@ -2347,6 +2353,9 @@ export class Game implements OnlineGame {
       },
       get keepDrift() {
         return game.teacher.context?.keepDrift === true;
+      },
+      get cruise() {
+        return game.teacher.context?.cruise ?? 0;
       },
       flashCourse: () => this.hud.flashCourse(),
       trail: (ship) => this.effects.engineTrail(ship.toWorld(scratch.set(0, 0, ship.radius * 0.9)), ship.toWorld(relative.set(0, 0, ship.radius * 4)), ship.flight.velocity, 1, ship.flameLook.trail),

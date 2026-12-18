@@ -31,16 +31,14 @@ export const SHEET: Record<Device, readonly (readonly [string, string])[]> = {
     ['M', msg('Radio on / off')],
     [`${djSpan('SongBack')} / ${djSpan('SongNext')}`, msg('Previous / next song (the game master as DJ)')],
     [msg('Esc / <span data-key="KeyP">P</span>'), msg('Pause; <span data-key="KeyQ">Q</span> there quits the round')],
-    [msg('Tab (hold)'), msg('Standings: kills, deaths, score, in a race the lap')],
-    ['F1', msg('This sheet')],
+    [msg('Tab (hold)'), msg('Standings: kills, deaths, score, in a race the lap')],    ['F1', msg('This sheet')],
   ],
   gamepad: [
     [msg('Left stick'), msg('Steer (pull back: nose up)')],
     ['RT', msg('Main drive')],
     ['LT / A', msg('Fire laser')],
     ['B', msg('Brake: press, it flips and burns; press again, back on target')],
-    [msg('Y (hold)'), msg('Flip: nose against the flight; with the drive it brakes until you let go')],
-    [msg('Right stick'), msg('Thrusters: sideways, up and down')],
+    [msg('Y (hold)'), msg('Flip: nose against the flight; with the drive it brakes until you let go')],    [msg('Right stick'), msg('Thrusters: sideways, up and down')],
     ['X', msg('Thrusters: backwards')],
     ['LB', msg('Dodge: a hard kick the way the right stick points')],
     ['L3', msg('Fine aim')],
@@ -70,6 +68,7 @@ export const SHEET: Record<Device, readonly (readonly [string, string])[]> = {
     [msg('Decoy'), msg('Drop a decoy')],
     [msg('Self-destruct'), msg('Hold: takes every rival close by along')],
     [msg('Charge'), msg('Hold close to a rock: set a mining charge')],
+    [msg('Tap the text'), msg('Skip what is being said (the story, the flight school); the pause menu keeps it')],
   ],
 };
 

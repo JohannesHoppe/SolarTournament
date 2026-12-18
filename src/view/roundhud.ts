@@ -98,6 +98,8 @@ export interface RoundHudParts {
 export interface RoundHudCues {
   /** The campaign hull carries `module` (see CampaignRun.aid). */
   aid(module: Module): boolean;
+  /** The flight computer shows all it knows: anywhere but the campaign's prologue, where Nicole's HUD boots with the bare few (see CampaignRun.booted). */
+  booted(): boolean;
 }
 
 /**
@@ -170,7 +172,7 @@ export class RoundHud {
     hud.setArsenal(me.torpedoes, me.twin, me.plating, me.nova, me.decoys);
     hud.setKeys(input.device);
     // the own ship runs silent: the sensors find it only up close (see Ship.silent)
-    const silent = me.alive && me.silent(now);
+    const silent = me.alive && cues.booted() && me.silent(now);
     if ($('hud-silent').hidden === silent) $('hud-silent').hidden = !silent;
     // how full its heat sink is (see SINK_SECONDS)
     const sink = Math.round((me.sink / MAX_HEAT) * 100);
@@ -200,6 +202,14 @@ export class RoundHud {
     // cinema mode shows nothing but the picture, the grid neither
     plane.update(shown && !world.cinema, subject.flight.position, camera, aim, window.innerWidth, window.innerHeight, this.parts.renderer.getPixelRatio());
     if (world.bench.has('hud')) return;
+    // in the campaign's prologue Nicole's HUD boots with the bare few: speed, the hull, the
+    // waypoint and the drill's mark; no height, no readouts of the world, no fixed references
+    if (!this.cues.booted()) {
+      hud.setAltitude(subject, null, false);
+      hud.setWorld(null, null, null, false, null);
+      hud.setReferences(camera, subject, []);
+      return;
+    }
     hud.setAltitude(subject, airAround(world.field.air, subject.flight.position));
     const readout = marks.readout(subject);
     hud.setWorld(readout.gravity, readout.air, readout.hover, readout.scraping, readout.grip);
@@ -308,7 +318,9 @@ export class RoundHud {
     const school = world.school!;
     const { hud, camera, guide } = this.parts;
     hud.setSchool(school.status(world.schoolDevice));
-    hud.setWaypoint(camera, world.schoolMark, school.mark);
+    // while a line is said, how to skip it
+    hud.setSkip(this.parts.speaker.speaking || school.waiting, world.schoolDevice);
+    hud.setWaypoint(camera, world.schoolMark, school.mark, school.warn);
     this.markRings(me, school.nextRing, school.nextNormal, school.ringAfter, RING_RADIUS);
     const track = world.schoolTrack;
     if (track && me.alive) this.showGuide(me, track.line, track.next, false);

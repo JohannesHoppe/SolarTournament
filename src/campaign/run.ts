@@ -7,7 +7,7 @@ import type { Perks } from '../game/hangar';
 import type { Cabin } from '../game/ports';
 import { TORPEDOES } from '../game/torpedoes';
 import { CAMPAIGN, KESH } from '../music/lines';
-import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, pitNight, printClone, settleBet, styleRatings, trialPassed } from './campaign';
+import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, pitNight, printClone, PROLOGUE, settleBet, styleRatings, trialPassed } from './campaign';
 import { CAMPAIGN_KEY } from './finds';
 import { pitWaves } from './missions';
 import { scar, scarOf } from './scars';
@@ -85,6 +85,15 @@ export class CampaignRun {
   /** Whether the own flight computer has a module (see campaign/campaign, Module): every one but in a mission of the campaign, where Nicole has only those installed. */
   aid(module: Module): boolean {
     return !this.world.school?.mission || this.campaign.modules.includes(module);
+  }
+
+  /**
+   * Whether the own flight computer shows all it knows: anywhere but the campaign's prologue
+   * (see PROLOGUE), where Nicole's HUD boots with the bare few, as her salvaged modules are not
+   * fitted: speed, the hull, the waypoint and the drill's mark.
+   */
+  booted(): boolean {
+    return !this.world.school?.mission || this.mission?.id !== PROLOGUE;
   }
 
   /** The drill a mission of the campaign starts at: where the Host left the story's next one, a mission flown again from its start. */

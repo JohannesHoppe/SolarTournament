@@ -14,6 +14,7 @@ import { roomFromFragment, type Room } from '../net/room';
 import { cleanName } from '../net/validate';
 import { storageGet, storageSet } from '../storage';
 import type { Board } from './board';
+import { CAST_NAMES, castOf } from '../music/lines';
 import type { Graphics } from './graphics';
 import type { HangarPlate } from './hangarplate';
 import type { RoundPlate, SchoolPlate, SoloPlate } from './plates';
@@ -195,15 +196,17 @@ export class Menu {
    * The main action of the menu, started by Enter: joining when invited, the flight school
    * until its basic training is complete, then the solo round.
    */
-  private leadMode(): 'online' | 'school' | 'start' {
+  private leadMode(): 'online' | 'campaign' | 'school' | 'start' {
     if (invitedRoom()) return 'online';
+    // the story, where it can be flown (the address with ?campaign while it is in the making)
+    if (!$<HTMLButtonElement>('campaign').disabled) return 'campaign';
     return this.parts.owned.coursesDone.has('basic') ? 'start' : 'school';
   }
 
   /** The menu's main action marked, with the Enter key. */
   markLeadMode() {
     const lead = this.leadMode();
-    for (const id of ['school', 'start', 'online'] as const) {
+    for (const id of ['campaign', 'school', 'start', 'online'] as const) {
       $(id).classList.toggle('primary', id === lead);
       $(id).querySelector('kbd')?.remove();
     }
@@ -332,6 +335,17 @@ export class Menu {
     ($('pause-handbook') as HTMLAnchorElement).hash = section;
   }
 
+  /** The pause menu's transcript: the lines of the flight school or the job flown so far, each with who said it (see FlightSchool.heard); hidden without any. */
+  transcript(lines: readonly string[]) {
+    $('pause-transcript').hidden = !lines.length;
+    $('pause-lines').replaceChildren(
+      ...lines.map((line) => {
+        const who = castOf(line);
+        return Object.assign(document.createElement('li'), { textContent: who ? t('{who}: {line}', { who: t(CAST_NAMES[who]), line: t(line) }) : t(line) });
+      }),
+    );
+  }
+
   /** Enter resumes, so the keyboard's focus starts on the pause menu's resume button. */
   focusResume() {
     $('resume').focus();
@@ -441,6 +455,7 @@ export class Menu {
         if (action === 'confirm') {
           const lead = this.leadMode();
           if (lead === 'online') cues.openOnline();
+          else if (lead === 'campaign') board.openCampaign();
           else if (lead === 'school') school.show(true);
           else solo.show(true);
         }

@@ -2343,6 +2343,50 @@ body.touch #school-panel {
   top: 110px;
 }
 
+/* the pause menu's transcript of what the flight school or the job said, scrolled when long */
+#pause-transcript {
+  text-align: left;
+}
+
+#pause-lines {
+  max-height: 40vh;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding-left: 1.4em;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-align: justify;
+  hyphens: auto;
+  text-wrap: pretty;
+}
+
+/* a tap or click on the panel skips what is being said (see Input, 'skip') */
+#school-panel {
+  pointer-events: auto;
+}
+
+/* while something is said: how to skip it, small, in the panel's top right corner beside its step (no height of its own, so the panel never grows into the readouts under it) */
+#school-skip {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--hud-dim);
+}
+
+#school-skip kbd {
+  margin: 0 0.3em 0 0;
+  font-size: 0.72rem;
+}
+
+/* the keys a drill needs this moment, large (Live Target's slide on the first hit) */
+#school-keys.big kbd {
+  font-size: 1.6rem;
+  box-shadow: 0 0 16px rgb(255 157 0 / 0.7);
+}
+
 #waypoint {
   position: absolute;
   top: 0;
@@ -2509,6 +2553,12 @@ body.touch #school-panel {
 #waypoint.low .hud-label {
   top: auto;
   bottom: calc(100% + 6px);
+}
+
+/* the mark asks to act now (too fast or too high over a pad): orange, as the HUD's calls to act are */
+#waypoint-label.warn {
+  color: var(--accent);
+  text-shadow: var(--hud-act-glow);
 }
 
 .reference .hud-label {

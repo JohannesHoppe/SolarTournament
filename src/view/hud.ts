@@ -122,6 +122,7 @@ export class Hud {
   private readonly schoolStep = $('school-step');
   private readonly schoolText = $('school-text');
   private readonly schoolKeys = $('school-keys');
+  private readonly schoolSkip = $('school-skip');
   private readonly waypoint = $('waypoint');
   private readonly crosshair = $('crosshair');
   private readonly waypointLabel = $('waypoint-label');
@@ -343,15 +344,32 @@ export class Hud {
   }
 
   /** Flight school instruction; null hides the panel. Its keys come as markup (see controlLabels), a keyboard's named as the Host's layout prints them. */
-  setSchool(status: { step: string; text: string; keys: string[] } | null) {
+  setSchool(status: { step: string; text: string; keys: string[]; big?: boolean } | null) {
     this.schoolPanel.hidden = !status;
     if (!status) return;
     setText(this.schoolStep, status.step);
     setText(this.schoolText, status.text);
+    // the keys large, the moment a drill needs them (see Drill.bigKeys)
+    setClass(this.schoolKeys, 'big', !!status.big);
     const keys = status.keys.join('|');
     if (this.schoolKeys.dataset.keys !== keys) {
       this.schoolKeys.dataset.keys = keys;
       this.schoolKeys.replaceChildren(...status.keys.map((key) => Object.assign(document.createElement('kbd'), { innerHTML: key })));
+    }
+  }
+
+  /**
+   * How to skip what is being said, under the flight school's panel (Enter, the gamepad's A, a tap
+   * on the text: see Input), for the Host's `device`; hidden while nothing is said (`talking`).
+   */
+  setSkip(talking: boolean, device: Device) {
+    setHidden(this.schoolSkip, !talking);
+    if (!talking) return;
+    // a key or button as a keycap; on touch the words alone
+    const hint = device === 'touch' ? t('Tap the text to skip') : `${controlLabels(device, 'skip').map((key) => `<kbd>${key}</kbd>`).join(' ')} ${t('Skip')}`;
+    if (this.schoolSkip.dataset.hint !== hint) {
+      this.schoolSkip.dataset.hint = hint;
+      this.schoolSkip.innerHTML = hint;
     }
   }
 
@@ -450,10 +468,12 @@ export class Hud {
     }
   }
 
-  setWaypoint(camera: THREE.Camera, point: THREE.Vector3 | null, label = '') {
+  /** The waypoint's mark and its label (orange while it asks to act now, `warn`: too fast or too high over a pad), or gone. */
+  setWaypoint(camera: THREE.Camera, point: THREE.Vector3 | null, label = '', warn = false) {
     setHidden(this.waypoint, !point);
     if (!point) return;
     setText(this.waypointLabel, label);
+    setClass(this.waypointLabel, 'warn', warn);
     const at = pin(this.waypoint, camera, point);
     this.waypointAt.x = at.x;
     this.waypointAt.y = at.y;
@@ -600,13 +620,13 @@ export class Hud {
 
   /**
    * The height above the reference plane and the climb (see world/reference), right of the
-   * crosshair; hidden while no clone flies. In a planet's air (`air`, see world/air) the height
+   * crosshair; hidden while no clone flies or it is not `shown` (the campaign's prologue). In a planet's air (`air`, see world/air) the height
    * over its cloud deck and the climb away from its center instead, named CLIMBING or SINKING,
    * sinking under the deck in orange: there the eye has no horizon to tell it.
    */
-  setAltitude(me: Ship, air: Air | null = null) {
-    setHidden(this.altitude, !me.alive);
-    if (!me.alive) return;
+  setAltitude(me: Ship, air: Air | null = null, shown = true) {
+    setHidden(this.altitude, !me.alive || !shown);
+    if (!me.alive || !shown) return;
     const position = me.flight.position;
     const height = air ? altitudeIn(air, position) : heightOf(position);
     setText(this.height, `${height < 0 ? '−' : '+'}${meters(Math.abs(height))}`);

@@ -9,10 +9,10 @@ import { openGame } from './game';
  */
 test.describe.configure({ timeout: 240_000 });
 
-/** Opens the campaign's job board from the menu and takes the next job on it. */
+/** Takes the next job from the menu: the prologue at once while it is not done, else the job board's next job. */
 async function takeNextJob(page: Page) {
   await page.click('#campaign');
-  await page.click('#board-next button');
+  if (await page.locator('#board').isVisible()) await page.click('#board-next button');
 }
 
 /**
@@ -250,33 +250,52 @@ test('Lamplighter counts the beacons held by, one after the other', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('Cold Boot docks the hull on bay 3’s pad once it rests above it', async ({ page }) => {
+test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and the clamps catch the hull near the pad', async ({ page }) => {
   // at the docking drill, the flight into the bay done
-  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 7, coins: 0, bond: 25000 })));
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 8, coins: 0, bond: 25000 })));
   const errors = await openGame(page, '/?campaign');
-  await takeNextJob(page);
+  await page.click('#campaign');
+  // nothing of the story done: no job board, the prologue at once
+  await expect(page.locator('#board')).toBeHidden();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
-  // the clone set at rest over the pad's middle, a little above the bay's floor, until the drill counts
+  // the prologue's HUD boots with the bare few: no height, no finds
+  await expect(page.locator('#hud-altitude')).toBeHidden();
+  // the clone set still 30 m off the pad's middle (in the clamps' reach), until they have it
   await page.evaluate(async () => {
     const game = window.game;
     const start = game.time;
-    while (game.school.stepIndex === 7 && game.time - start < 20) {
+    while (game.school.stepIndex === 8 && game.time - start < 3) {
       // the pad: the hall's middle (see PAD in src/world/yard.ts), on the crater floor 60 m below the field's center
-      game.me.flight.position.set(24800, -1200 + game.me.radius + 100, 0);
+      game.me.flight.position.set(24800 + 600, -1200 + game.me.radius + 300, 0);
       game.me.flight.velocity.set(0, 0, 0);
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   });
-  expect(await page.evaluate(() => window.game.school.stepIndex)).toBe(8);
+  await expect(page.locator('#waypoint-label')).toContainText(/Clamps|Pad/);
+  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBe(9);
+  expect(errors).toEqual([]);
+});
+
+test('a line of the campaign is skipped with Enter, and the pause menu keeps it', async ({ page }) => {
+  const errors = await openGame(page, '/?campaign');
+  await page.click('#campaign');
+  // Rask's wake-up call is said: the panel names the key, Enter skips it
+  await page.waitForFunction(() => window.game.state === 'playing' && window.game.school?.stepIndex === 0, null, { timeout: 90_000 });
+  await expect(page.locator('#school-skip')).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause-transcript')).toBeVisible();
+  await expect(page.locator('#pause-lines li').first()).toContainText('Rise and shine');
   expect(errors).toEqual([]);
 });
 
 test('on the address with ?campaign its first mission flies on the flight school’s machinery, and done it is kept', async ({ page }) => {
   // the mission at its last drill (Pim's words once docked), so it ends by itself and runs on into the next
-  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 12, coins: 0, bond: 25000 })));
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 13, coins: 0, bond: 25000 })));
   const errors = await openGame(page, '/?campaign');
   await takeNextJob(page);
-  await expect(page.locator('#school-step')).toContainText('Cold Boot 13/13', { timeout: 90_000 });
+  await expect(page.locator('#school-step')).toContainText('Cold Boot 14/14', { timeout: 90_000 });
   await expect(page.locator('#school-step')).toContainText('Lamplighter 1/4', { timeout: 60_000 });
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(kept.done).toEqual(['coldBoot']);
@@ -323,10 +342,10 @@ test('the job board names the wallet, the Bond and the rank, takes the next job 
   await page.keyboard.press('Escape');
   await expect(page.locator('#board')).toBeHidden();
   await page.click('#campaign');
-  // Lamplighter flown again: from its first drill, the story's drill reached kept as it was
+  // Lamplighter flown again: from its start, its words passed over (Rask's brief), the story's drill reached kept as it was
   await page.locator('#board-done button', { hasText: 'Lamplighter' }).click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
-  await expect(page.locator('#school-step')).toContainText('Lamplighter 1/4');
+  await expect(page.locator('#school-step')).toContainText('Lamplighter 2/4');
   await page.waitForFunction(() => window.game.school.stepIndex === 1, null, { timeout: 60_000 });
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(kept.step).toBe(1);
@@ -396,8 +415,9 @@ test('the job board offers a side trip once Act II has begun, flies it at its pl
   await expect(page.locator('#board-side button', { hasText: 'Terminator Run' })).toHaveCount(1);
   await expect(page.locator('#board-side button', { hasText: 'Courier Run' })).toHaveCount(4);
   await page.locator('#board-side button', { hasText: 'Terminator Run' }).click();
+  // its briefing said (a drill of words alone ends as its voice falls silent), its run flown from the start
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive && window.game.venue?.id === 'mercury', null, { timeout: 90_000 });
-  await expect(page.locator('#school-step')).toContainText('Terminator Run 1/3');
+  await expect(page.locator('#school-step')).toContainText('Terminator Run 2/3');
   await page.waitForFunction(() => window.game.school.stepIndex === 1, null, { timeout: 60_000 });
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(kept.step).toBe(2);
@@ -1011,9 +1031,8 @@ const trialsHull = (...done: string[]) => ({ ...iapetusHull('theRidge', 'officeH
 test('Trial I: after its briefing a whole race of the Games in the Rings, flown in the campaign’s hull; first at the end passes it, paid in the campaign and not in the hangar', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, trialsHull());
-  // the briefing said, the trial’s round begins
-  await page.waitForFunction(() => window.game.school?.attempt?.live, null, { timeout: 180_000 });
-  await page.waitForFunction(() => !window.game.school && window.game.venue?.id === 'rings' && window.game.roundMode === 'race' && window.game.ships.length === 8, null, { timeout: 120_000 });
+  // the briefing said (its drills of words alone end as the voice falls silent), the trial’s round begins
+  await page.waitForFunction(() => !window.game.school && window.game.venue?.id === 'rings' && window.game.roundMode === 'race' && window.game.ships.length === 8, null, { timeout: 240_000 });
   expect(await page.evaluate(() => window.game.me.type)).toBe('magpie');
   const coins = await page.evaluate(() => localStorage.getItem('solartournament.hangar'));
   // the Host first home, the clock run out
