@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FlightModel, RCS_THRUST } from './flight';
+import { FlightModel, OVERDRIVE_SECONDS, overdriveStep, RCS_THRUST } from './flight';
 import { NANO_SECONDS, NANO_WAIT, Ship } from './ship';
 import { emptyHangar, HANGAR_SHIPS, LEVELS, packLooks, perksOf, PLATING_STEP, STOCK, UPGRADES, type Perks } from '../game/hangar';
 import type { ShipType } from '../assets';
@@ -8,6 +8,7 @@ import { shipState } from '../net/validate';
 import { Plausibility, TORPEDO_SLACK } from '../net/plausible';
 import { ONLINE_LOAD } from '../game/torpedoes';
 import { IDLE } from '../input/input';
+import { shipFor } from '../test/round';
 
 /** A ship with the state it sends and takes, but no model: what travels over the network and what an adopted bot keeps. */
 function ship(id: string): Ship {
@@ -96,6 +97,31 @@ describe('a bot adopted by a new lead browser', () => {
     expect(s.toState(0.1).to).toBeUndefined();
     s.torpedoes = 2;
     expect(s.toState(0.2).to).toBe(2);
+  });
+});
+
+describe("an overdrive's shove under way", () => {
+  it('reaches the hull over its seconds as overdriveStep gives it, never past its cap', () => {
+    const own = shipFor('p:a');
+    const flight = new FlightModel();
+    const pending = new THREE.Vector3(3000, 0, 0);
+    own.overdrivePending.copy(pending);
+    own.overdriveLeft = OVERDRIVE_SECONDS;
+    let left = OVERDRIVE_SECONDS;
+    while (left > 0) {
+      left = overdriveStep(flight.velocity, pending, left, 1 / 60);
+      own.shoveStep(1 / 60);
+      expect(own.overdriveLeft).toBe(left);
+      expect(own.flight.velocity.x).toBe(flight.velocity.x);
+    }
+    own.shoveStep(1 / 60);
+    expect(own.flight.velocity.x).toBe(flight.velocity.x);
+    own.flight.velocity.set(0, 0, 0);
+    own.overdrivePending.copy(pending.set(3000, 0, 0));
+    own.overdriveLeft = OVERDRIVE_SECONDS;
+    own.overdriveCap = 500;
+    for (let i = 0; i < 60; i++) own.shoveStep(1 / 60);
+    expect(own.flight.velocity.length()).toBeCloseTo(500, 6);
   });
 });
 

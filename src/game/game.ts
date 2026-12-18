@@ -40,7 +40,7 @@ import { LASER_RANGE, Ship, type ShipState } from '../ship/ship';
 import { Director, type DirectorWorld } from './director';
 import { Broadcast, type BroadcastWorld } from './broadcast';
 import { StrainHand } from '../ship/strainhand';
-import { overdriveStep, type Ground } from '../ship/flight';
+import type { Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import { shownTint, TINTS } from '../ship/tints';
 import { Online, type OnlineGame } from '../net/online';
@@ -1734,10 +1734,7 @@ export class Game implements OnlineGame {
       const holds = steered.fire && ((this.sparesClones(ship) && !this.onDrive(ship)) || (this.sparesDrives(ship) && this.onDrive(ship)));
       const controls = holds ? Object.assign(this.heldFire, steered, NO_FIRE) : steered;
       // an overdrive's shove under way reaches the hull over its seconds (see shove)
-      if (ship.overdriveLeft > 0) {
-        ship.overdriveLeft = overdriveStep(ship.flight.velocity, ship.overdrivePending, ship.overdriveLeft, dt);
-        if (ship.flight.velocity.length() > ship.overdriveCap) ship.flight.velocity.setLength(ship.overdriveCap);
-      }
+      ship.shoveStep(dt);
       // a dodge under way pushes over its fraction of a second (see DODGE_THRUST)
       if (!clamped) ship.dodgeStep(dt);
       outsideOn(this.field, ship, dt, gravity, this.hoverUnder);

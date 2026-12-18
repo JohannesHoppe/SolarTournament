@@ -4,7 +4,7 @@ import { IDLE, type Controls, type Device } from '../input/input';
 import { Turns, type Bot, type Skills } from '../ship/bots';
 import { BotBrief, type BriefParts, type BriefWorld } from '../game/botbrief';
 import { DrillActors, lendActors, type ActorContext, type DrillWorld } from '../campaign/drillhost';
-import { MAX_SPEED, overdriveStep, type Ground } from '../ship/flight';
+import { MAX_SPEED, type Ground } from '../ship/flight';
 import { Decoys } from '../game/decoys';
 import type { WellEscape } from '../game/alarms';
 import { Helm, type HelmCues, type HelmWorld } from '../game/helm';
@@ -303,13 +303,14 @@ export class JobWorld implements SchoolContext {
       const steered = ship === this.me ? (this.scene ? IDLE : mine) : (thought ?? IDLE);
       const holds = steered.fire && ((this.spares(ship) && !this.onDrive(ship)) || (this.harpooner(ship) && this.onDrive(ship)));
       const controls = holds ? { ...steered, fire: false } : steered;
-      // a bot's shove kicks its thrusters over their fraction of a second (see Ship.dodgeStep)
+      // in the game's order (see Game.updateRound): an overdrive's shove under way reaches the hull
+      // over its seconds (see Helm.shove), then a dodge's kick of the thrusters (see Ship.dodgeStep),
+      // then the pull from outside
+      ship.shoveStep(JOB_STEP);
       ship.dodgeStep(JOB_STEP);
       outside(this.field, ship, JOB_STEP, gravity, this.under);
       ship.inShadow = shaded(this.field, ship.flight.position, sunToward(this.venue.sun));
       ship.sunlight = this.venue.sunlight;
-      // an overdrive's shove under way reaches the hull over its seconds (see Helm.shove)
-      if (ship.overdriveLeft > 0) ship.overdriveLeft = overdriveStep(ship.flight.velocity, ship.overdrivePending, ship.overdriveLeft, JOB_STEP);
       if (ship.update(JOB_STEP, now, controls, gravity)) this.fireLaser(ship);
       this.environment.friction(ship, JOB_STEP, now);
       this.environment.keepInArena(ship, now);

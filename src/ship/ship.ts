@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { colliderRadius, type Assets, type ShipType } from '../assets';
-import { FlightModel, MAIN_THRUST, METERS_PER_UNIT, OVERDRIVE_SECONDS, RCS_THRUST, TURN_ACCELERATION } from './flight';
+import { FlightModel, MAIN_THRUST, METERS_PER_UNIT, OVERDRIVE_SECONDS, overdriveStep, RCS_THRUST, TURN_ACCELERATION } from './flight';
 import { firing, NOZZLES, thrustersOf, type Thrusters } from './thrusters';
 import { showMagpie, THRUSTER_LAYOUTS } from './models';
 import { JOLT_TIME, MASS, type Body } from '../world/bodies';
@@ -1103,6 +1103,13 @@ export class Ship {
     this.kick.copy(direction).normalize();
     this.kickLeft = DODGE_SECONDS;
     this.kickThrust = DODGE_THRUST * (0.25 + 0.75 * this.thrusters);
+  }
+
+  /** One step of `dt` of an overdrive's shove under way: it reaches the hull over its seconds (see flight's overdriveStep), never past its cap. */
+  shoveStep(dt: number) {
+    if (this.overdriveLeft <= 0) return;
+    this.overdriveLeft = overdriveStep(this.flight.velocity, this.overdrivePending, this.overdriveLeft, dt);
+    if (this.flight.velocity.length() > this.overdriveCap) this.flight.velocity.setLength(this.overdriveCap);
   }
 
   /** One step of `dt` of a dodge under way: its push along the kick in the ship's frame as it turns now. */
