@@ -3,7 +3,7 @@ import { t } from '../i18n/i18n';
 import type { Bot } from '../ship/bots';
 import type { Ground } from '../ship/flight';
 import { PLUME_BURN, PLUME_HEAT, plumeStrength } from '../ship/plume';
-import { MAX_HEAT, type Ship } from '../ship/ship';
+import { LASER_RANGE, MAX_HEAT, type Ship } from '../ship/ship';
 import { airBurn, airStep, altitudeIn } from '../world/air';
 import { ARENA_GRACE, outsideArena } from '../world/arena';
 import type { ArenaProfile } from '../world/arenas';
@@ -42,6 +42,15 @@ export function outside(field: AsteroidField, ship: Ship, dt: number, target: TH
 /** Whether a point lies under the cloud deck of an arena's air. */
 export function underDeck(field: AsteroidField, position: THREE.Vector3): boolean {
   return !!field.air && altitudeIn(field.air, position) < 0;
+}
+
+/**
+ * Whether a ship at `position` is shaded from the sun standing `toward`: under a planet's cloud
+ * deck the clouds hide it, as a rock does, or the battleship's hull (the field's obstacle) within
+ * the laser's reach.
+ */
+export function shaded(field: AsteroidField, position: THREE.Vector3, toward: THREE.Vector3): boolean {
+  return underDeck(field, position) || field.blocked(position, toward, LASER_RANGE, true);
 }
 
 /** The round as its surroundings read it each step: the round replaces its field, venue, school, ships and bots. */

@@ -27,7 +27,8 @@ import { attribute, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { Spawner } from '../game/spawn';
 import { KILL_POINTS, type DeathCause } from '../game/deaths';
 import { Streaks } from '../game/streaks';
-import { Environment, outside, type EnvironmentWorld } from '../game/environment';
+import { Environment, outside, shaded, type EnvironmentWorld } from '../game/environment';
+import { sunToward } from '../world/space';
 import { hullOf, spareSkills, type Campaign, type Choice, type Mission } from '../campaign/campaign';
 import type { SceneName } from '../campaign/scenes';
 import type { ItemKind } from '../game/items';
@@ -305,6 +306,7 @@ export class JobWorld implements SchoolContext {
       // a bot's shove kicks its thrusters over their fraction of a second (see Ship.dodgeStep)
       ship.dodgeStep(JOB_STEP);
       outside(this.field, ship, JOB_STEP, gravity, this.under);
+      ship.inShadow = shaded(this.field, ship.flight.position, sunToward(this.venue.sun));
       ship.sunlight = this.venue.sunlight;
       // an overdrive's shove under way reaches the hull over its seconds (see Helm.shove)
       if (ship.overdriveLeft > 0) ship.overdriveLeft = overdriveStep(ship.flight.velocity, ship.overdrivePending, ship.overdriveLeft, JOB_STEP);

@@ -78,7 +78,7 @@ import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
 import { CometView } from './cometview';
 import { CometPlay, type CometWorld } from './cometplay';
-import { Environment, outside as outsideOn, underDeck, type EnvironmentWorld } from './environment';
+import { Environment, outside as outsideOn, shaded, type EnvironmentWorld } from './environment';
 import { Warnings, type WarningWorld } from './warnings';
 import { BASE_RADIUS, Flags } from './flags';
 import { clonesLeft, FLARE_BURN, FLARE_HEAT, FLARE_SHADE, flareClearance } from './survival';
@@ -1742,9 +1742,7 @@ export class Game implements OnlineGame {
       if (!clamped) ship.dodgeStep(dt);
       outsideOn(this.field, ship, dt, gravity, this.hoverUnder);
       if (clamped) gravity.set(0, 0, 0);
-      // under a planet's cloud deck the clouds hide the sun, as a rock does
-      // a rock's shadow and the battleship's hull's (the field's obstacle) alike
-      ship.inShadow = underDeck(this.field, ship.flight.position) || this.field.blocked(ship.flight.position, this.space.sunDirection, LASER_RANGE, true);
+      ship.inShadow = shaded(this.field, ship.flight.position, this.space.sunDirection);
       ship.sunlight = this.venue.sunlight;
       if (ship.update(dt, now, controls, gravity)) this.fireLaser(ship);
       if (!clamped) devlog?.strain(ship.name, ship.strain, dt);

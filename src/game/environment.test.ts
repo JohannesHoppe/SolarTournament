@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAX_SPEED, type Ground } from '../ship/flight';
 import { PLUME_BURN, PLUME_HEAT } from '../ship/plume';
-import { MAX_HEAT, MAX_HULL, type Ship } from '../ship/ship';
+import { LASER_RANGE, MAX_HEAT, MAX_HULL, type Ship } from '../ship/ship';
 import { destroyedLog, emptyField, groundPlace, overGround, recordingCabin, recordingSparks, shipFor, type Call } from '../test/round';
 import { ARENA_GRACE, ARENA_LIMIT } from '../world/arena';
 import { arenaById, DEFAULT_ARENA, PLACES, type ArenaProfile } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
 import { BELT_INNER } from '../world/belt';
+import { SUN_DIRECTION, sunToward } from '../world/space';
 import { outside as outsideOn } from '../world/hover';
 import type { AlarmRaise } from './alarms';
-import { Environment, outside, PLUME_WARNING, STORM_PERIOD, STORM_SECONDS, underDeck, type EnvironmentWorld } from './environment';
+import { Environment, outside, PLUME_WARNING, STORM_PERIOD, STORM_SECONDS, shaded, underDeck, type EnvironmentWorld } from './environment';
 
 const giant = arenaById('giant')!;
 const corona = arenaById('corona')!;
@@ -80,6 +81,18 @@ describe('what pulls from outside', () => {
     expect(underDeck(field, new THREE.Vector3(0, -2000, 0))).toBe(true);
     expect(underDeck(field, new THREE.Vector3(0, 2000, 0))).toBe(false);
     expect(underDeck(emptyField(DEFAULT_ARENA), new THREE.Vector3(0, -2000, 0))).toBe(false);
+  });
+
+  it('shades a ship under the cloud deck, or behind whatever blocks the sun within the laser\'s reach, towards the place\'s own sun', () => {
+    expect(shaded(emptyField(giant), new THREE.Vector3(0, -2000, 0), sunToward(giant.sun))).toBe(true);
+    const looked: unknown[][] = [];
+    const field = { air: null, blocked: (...args: unknown[]) => (looked.push(args), looked.length > 1) } as unknown as AsteroidField;
+    const at = new THREE.Vector3(0, 2000, 0);
+    expect(shaded(field, at, sunToward(DEFAULT_ARENA.sun))).toBe(false);
+    expect(shaded(field, at, sunToward(DEFAULT_ARENA.sun))).toBe(true);
+    expect(looked[0]).toEqual([at, SUN_DIRECTION, LASER_RANGE, true]);
+    const caloris = { direction: new THREE.Vector3(1, 0, 0) };
+    expect(sunToward(caloris)).toBe(caloris.direction);
   });
 });
 

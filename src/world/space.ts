@@ -136,6 +136,8 @@ const shadowUp = new THREE.Vector3();
  * then Space.sunDirection.
  */
 export const SUN_DIRECTION = new THREE.Vector3(0.25, 0.15, -1).normalize();
+/** Towards an arena's sun: SUN_DIRECTION, or a place's own. */
+export const sunToward = (sun: { direction?: THREE.Vector3 }): THREE.Vector3 => sun.direction ?? SUN_DIRECTION;
 
 /** The dust's streaks are this much brighter than the dust's motes, in the dust's tint. */
 const STREAK_GAIN = 1.2;
@@ -374,7 +376,7 @@ export class Space {
 
   /** The sun of an arena: where it stands (SUN_DIRECTION but for a place's own), the ground its sky is turned to (a place's), its size in the sky, and how bright and in which color it lights the field. */
   setSun(sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3; ground?: Ground }) {
-    const toward = sun.direction ?? SUN_DIRECTION;
+    const toward = sunToward(sun);
     if (!toward.equals(this.sunDirection) || sun.ground !== this.sunGround) {
       this.sunDirection.copy(toward);
       this.sunGround = sun.ground;
