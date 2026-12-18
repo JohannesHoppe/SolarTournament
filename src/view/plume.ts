@@ -4,15 +4,18 @@ import * as THREE from 'three';
  * A drive's plume as the eye sees it: the exhaust of a fusion drive is plasma hot enough to glow,
  * so the cone a plume burns in (see ship/plume, game/fleet) is drawn as what it is, a glow behind
  * the bell, white-hot in its core and fading along its length to its reach, so a pilot sees where
- * not to sit. One open cone per drive in additive light; its brightness follows the drive's
- * throttle, and a faint shimmer runs down it (still with reduced motion). It fades where it comes
- * close to the camera, so a plume flown into veils the view instead of blinding it.
+ * not to sit. One open cone per drive in additive light, with no edge anywhere: it rises from
+ * nothing where it starts inside the hull, its rim fades out where the eye looks along its wall,
+ * and its far end goes soft; its brightness follows the drive's throttle, and a faint shimmer
+ * runs down it (still with reduced motion). It fades where it comes close to the camera, so a
+ * plume flown into veils the view instead of blinding it, and in a planet's haze as every glow
+ * does (see view/haze).
  */
 
 /** How bright the plume is at its end against its core (the danger falls with the square of the distance; the glow is kept readable to the end). */
 const TAIL = 0.1;
-/** How bright the glow is at its core (added light; the wall of the cone is seen twice through its middle). */
-const BRIGHTNESS = 1.6;
+/** How bright the glow is at its core (added light; the wall of the cone is seen twice through its middle, so its core just reaches white and the rest stays a see-through glow). */
+const BRIGHTNESS = 1.1;
 /** Within this distance of the camera (units, 60 m) the glow fades out, gone at a quarter of it. */
 const NEAR = 1200;
 
@@ -23,13 +26,15 @@ const VERTEX = /* glsl */ `
   varying float vAlong;
   varying float vFacing;
   varying float vDepth;
+  #include <fog_pars_vertex>
   void main() {
     vAlong = along;
-    vec4 view = modelViewMatrix * vec4(position, 1.0);
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     vec3 normalView = normalize(normalMatrix * normal);
-    vFacing = abs(dot(normalView, normalize(-view.xyz)));
-    vDepth = -view.z;
-    gl_Position = projectionMatrix * view;
+    vFacing = abs(dot(normalView, normalize(-mvPosition.xyz)));
+    vDepth = -mvPosition.z;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
   }
 `;
 
@@ -42,19 +47,24 @@ const FRAGMENT = /* glsl */ `
   varying float vAlong;
   varying float vFacing;
   varying float vDepth;
+  #include <fog_pars_fragment>
   void main() {
     // white-hot in its core, falling off along its length, never quite gone before its end
     float fall = core / max(core, vAlong);
-    float glow = max(fall * fall, ${TAIL.toFixed(2)} * (1.0 - vAlong)) * smoothstep(1.0, 0.8, vAlong);
-    // thicker seen through its middle than at its rim, whose edge goes soft
-    float body = vFacing * vFacing;
+    // it rises from nothing where it starts, inside the hull, to full half a core behind it, so
+    // its mouth never shows as a disc; and goes soft to nothing at its far end
+    float rise = smoothstep(0.0, 0.5 * core, vAlong);
+    float glow = max(fall * fall, ${TAIL.toFixed(2)} * (1.0 - vAlong)) * rise * smoothstep(1.0, 0.7, vAlong);
+    // thicker seen through its middle than at its rim, whose edge fades out to nothing
+    float body = vFacing * vFacing * vFacing;
     // a faint shimmer running down it
     float shimmer = 0.85 + 0.15 * sin(vAlong * 60.0 - time * 9.0);
     float fade = smoothstep(near * 0.25, near, vDepth);
     float a = strength * glow * body * shimmer * fade * ${BRIGHTNESS.toFixed(2)};
     vec3 hot = mix(color, vec3(1.0, 0.9, 0.75), fall * fall * 0.5);
-    // added onto the picture at full alpha: light, not a veil
+    // added onto the picture at full alpha: light, not a veil; in a planet's haze it only fades
     gl_FragColor = vec4(hot * a, 1.0);
+    #include <fog_fragment>
   }
 `;
 
@@ -95,6 +105,7 @@ export class PlumeLook {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,
+      fog: true,
     });
     this.mesh = new THREE.Mesh(cone(reach, spread, start), material);
     this.mesh.name = 'plume';
