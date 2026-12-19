@@ -4,7 +4,7 @@ import { Randomizer } from '../random';
 import type { HullBox } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
 import { boxUv } from '../view/surfaces';
-import { deadRats } from '../view/rats';
+import { Clutter, deadRat } from './clutter';
 import { setFromAxisAngle } from '../detthree';
 
 /**
@@ -97,14 +97,23 @@ export function bridgeTower(): { root: THREE.Group; boxes: readonly HullBox[] } 
   const axis = new THREE.Vector3();
   const at = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
-  root.add(
-    deadRats(TOWER_RATS, (i, matrix) => {
-      const hatch = HATCHES[i % HATCHES.length];
-      at.set(hatch.x + r.range(-RAT_SPREAD, RAT_SPREAD), hatch.y + r.range(-RAT_SPREAD, RAT_SPREAD) * 0.6, r.range(-RAT_SPREAD, RAT_SPREAD));
-      axis.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
-      matrix.compose(at, setFromAxisAngle(turn, axis, r.range(0, 2 * Math.PI)), one);
-    }),
-  );
+  const matrices = Array.from({ length: TOWER_RATS }, (_, i) => {
+    const hatch = HATCHES[i % HATCHES.length];
+    at.set(hatch.x + r.range(-RAT_SPREAD, RAT_SPREAD), hatch.y + r.range(-RAT_SPREAD, RAT_SPREAD) * 0.6, r.range(-RAT_SPREAD, RAT_SPREAD));
+    axis.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
+    return new THREE.Matrix4().compose(at, setFromAxisAngle(turn, axis, r.range(0, 2 * Math.PI)), one);
+  });
+  // the rooms' dead rat (see world/clutter), each of its materials one draw call for all of them
+  const rat = new Clutter();
+  deadRat(rat, new THREE.Vector3(), 0);
+  const ratParts = new THREE.Group();
+  rat.build(ratParts);
+  for (const part of ratParts.children as THREE.Mesh[]) {
+    const mesh = new THREE.InstancedMesh(part.geometry, part.material, TOWER_RATS);
+    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    mesh.computeBoundingSphere();
+    root.add(mesh);
+  }
   built = { root, boxes };
   return built;
 }
