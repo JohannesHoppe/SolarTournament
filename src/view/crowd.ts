@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { setFromEuler } from '../detthree';
+import { hazeUniforms } from './haze';
 
 /**
  * The silent people of a scene in person standing, sitting or lying about (see Extra in
@@ -127,6 +128,7 @@ export function idleMaterial(source: THREE.Material, spec: IdleSpec, clock: { va
     idleBow: { value: spec.bow },
   };
   material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = IDLE_HEAD + shader.vertexShader.replace('#include <beginnormal_vertex>', IDLE_NORMAL).replace('#include <begin_vertex>', IDLE_POINT);
   };
