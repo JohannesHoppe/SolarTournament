@@ -28,7 +28,7 @@ export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(h
 const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: MEMORIAL_SITE, busy: 0.4, pads: 2 }], weathering: 0.5 };
 
 /** The Memorial Station's plating: the Navy's oldest grey, its stencils. */
-const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, texts: ['UEN MEMORIAL STATION', 'NAVY', 'FIRST FLEET', 'NOBODY LEAVES', 'TRITON'] };
+const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, texts: ['UEN MEMORIAL STATION', 'NAVY', 'MEMORIAL STATION', 'NEVER FORGET', 'TRITON'] };
 
 /** The station's steel (masts, the dish) and the seed its windows are lit from. */
 const MEMORIAL_STEEL_SEED = 14102;
@@ -37,7 +37,7 @@ const MEMORIAL_SEED = 14103;
 /**
  * The Memorial Station (where it stands in world/triton), in its box's frame (`half` its half
  * extents): the Navy's oldest base, a hall of 160 m under a vault with two wings beside it, rows
- * of small windows, half of them dark; FIRST FLEET · NOBODY LEAVES in blue neon along both its
+ * of small windows, half of them dark; MEMORIAL STATION · NEVER FORGET in blue neon along both its
  * flanks, tubes gone dead; the memorial, a square spire of 155 m on its plinth with a red beacon
  * on top and lamps lighting it from the plinth's corners; a mast with the dish on the hall's roof.
  * All of it in the Navy's oldest grey, patched where it was hit.
@@ -75,7 +75,7 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   group.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(2.5), toneMapped: false })));
   group.add(new THREE.Mesh(block(60, 60, 60, spire.x, floor + 160 + spire.high + 30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false })));
   // the neon along both flanks, one sign facing each way (flat: either face, never both, so one pass each)
-  const neon = new THREE.MeshBasicMaterial({ map: signTexture('FIRST FLEET · NOBODY LEAVES', '#4d91ff', [3, 9, 17]), transparent: true, toneMapped: false });
+  const neon = new THREE.MeshBasicMaterial({ map: signTexture('MEMORIAL STATION · NEVER FORGET', '#4d91ff', [3, 9, 17]), transparent: true, toneMapped: false });
   for (const side of [-1, 1]) {
     const sign = new THREE.PlaneGeometry(2400, 600);
     if (side < 0) rotateY(sign, Math.PI);

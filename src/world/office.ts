@@ -49,7 +49,7 @@ const MULLION_STEP = 40;
 /** The seed of the office's wear. */
 const OFFICE_SEED = 7340;
 
-const paint = { key: 'office', seed: OFFICE_SEED, tint: 0xb9ab92, texts: ['RASK SALVAGE', 'PRIVATE', 'CASH ONLY', 'NO REFUNDS', 'MOW-2584'] } as const;
+const paint = { key: 'office', seed: OFFICE_SEED, tint: 0xb9ab92, texts: ['RASK SALVAGE', 'PRIVATE', 'EVERYTHING ON THE TAB', 'NO REFUNDS', 'MOW-2584'] } as const;
 const wood = { key: 'office-desk', seed: OFFICE_SEED + 1, tint: 0x8a6a4c, texts: ['RASK', 'DESK 1', 'PROPERTY OF THE YARD'] } as const;
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();

@@ -8,6 +8,7 @@ import { moonBeyond } from './horizon';
 import { Noise } from './noise';
 import { throatGround, throatSea } from './throat';
 import { boxUv, industrialSurface, signTexture, surfaced } from '../view/surfaces';
+import { VICTORY_COLA } from '../game/satire-ads';
 
 /**
  * How the Throat's landmarks look (where they stand in world/throat, LANDMARKS), each built in its
@@ -74,7 +75,7 @@ export function sponsorSign(half: THREE.Vector3): THREE.Group {
   const plating = patchedPlating(RIG_PAINT.key, RIG_PAINT);
   const pylon = block(half.x * 1.6, half.y * 2 - 30 * M, half.z * 1.6, 0, -15 * M, 0);
   group.add(new THREE.Mesh(macroUv(boxUv(pylon, PLATING_TILE), 0.4), plating));
-  const neon = new THREE.MeshBasicMaterial({ map: signTexture('VICTORY COLA', '#ff2a3a'), color: new THREE.Color(1, 1, 1).multiplyScalar(1.6), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const neon = new THREE.MeshBasicMaterial({ map: signTexture('VICTORY COLA', VICTORY_COLA.neon), color: new THREE.Color(1, 1, 1).multiplyScalar(1.6), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   // a panel each way, back to back, so the brand reads the right way round from both
   for (const turn of [0, Math.PI]) group.add(new THREE.Mesh(rotateY(new THREE.PlaneGeometry(130 * M, 32 * M), turn).translate(0, half.y - 14 * M, 0), neon));
   const frame = block(132 * M, 1.5 * M, 1.5 * M, 0, half.y - 30.5 * M, 0);
