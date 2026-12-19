@@ -23,6 +23,8 @@ const GATES: Gate[] = [
   // the unit tests with their coverage, each folder held to its floor (vitest.config.ts)
   { name: 'Unit tests', script: 'coverage' },
   { name: 'Campaign jobs', script: 'jobs', full: true },
+  // the story's jobs flown by a casual Host (src/test/jobsuite.ts, CASUAL)
+  { name: 'Casual gate', script: 'jobs:casual', full: true },
   // the dev server the browser tests start renders the voices first; after changed lines that
   // takes longer than it waits, so they are rendered here beforehand
   { name: 'Voices', script: 'voice', full: true },

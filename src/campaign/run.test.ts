@@ -218,6 +218,21 @@ describe('the campaign as it is flown', () => {
     run.visitGullet();
     expect(campaign.gullet).toBe(true);
   });
+
+  it('puts the medal, the gold and the master’s run out of reach once an easing is taken, until the next mission starts', () => {
+    const { run } = flown();
+    run.startMission(byId('pilotEpisode'));
+    expect([run.cleanRun, run.untouched]).toEqual([true, true]);
+    run.ease();
+    expect([run.cleanRun, run.untouched, run.goldRun]).toEqual([false, false, false]);
+    // a gold time flown eased counts for nothing
+    run.goldTime();
+    expect(run.goldRun).toBe(false);
+    // the next mission is flown as any other
+    run.startMission(byId('iceRun'));
+    run.goldTime();
+    expect(run.goldRun).toBe(true);
+  });
 });
 
 describe('a clone of the campaign lost', () => {

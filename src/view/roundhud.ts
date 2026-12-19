@@ -321,8 +321,8 @@ export class RoundHud {
     const school = world.school!;
     const { hud, camera, guide } = this.parts;
     hud.setSchool(school.status(world.schoolDevice, carriedKeys(me, carried)));
-    // while a line is said, how to skip it
-    hud.setSkip(this.parts.speaker.speaking || school.waiting, world.schoolDevice);
+    // while a line is said, how to skip it; with an easing offered, how to take it
+    hud.setSkip(this.parts.speaker.speaking || school.waiting, world.schoolDevice, school.offer);
     hud.setWaypoint(camera, world.schoolMark, school.mark, school.warn);
     this.markRings(me, school.nextRing, school.nextNormal, school.ringAfter, RING_RADIUS);
     const track = world.schoolTrack;

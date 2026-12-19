@@ -9,7 +9,7 @@ import type { Raiders, Rivals } from '../game/botbrief';
 import { BOT_GEAR, hullLooks } from '../game/hangar';
 import type { Cabin, Destroyed } from '../game/ports';
 import { CAMPAIGN, RASK } from '../music/lines';
-import { HABIT_NEAR, PROLOGUE, takeChip, takeTag, type Campaign, type Mission } from './campaign';
+import { CUTTER_HEAT, CUTTER_REACH, HABIT_NEAR, PROLOGUE, takeChip, takeTag, type Campaign, type Mission } from './campaign';
 import { CHIPS, isHuntPlace, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from './finds';
 import { chipId, type Find, type Hunt } from './hunt';
 import { coinText } from './texts';
@@ -252,6 +252,13 @@ export class DrillActors {
     for (const bot of this.jumpers.bots) bot.ship.torpedoes = 0;
   }
 
+  cutterGear() {
+    for (const bot of [...(this.jumpers?.bots ?? []), ...(this.racers?.bots ?? [])]) {
+      bot.ship.outfit({ ...bot.ship.perks, laserReach: CUTTER_REACH, laserHeat: CUTTER_HEAT });
+      bot.ship.torpedoes = 0;
+    }
+  }
+
   armLeader() {
     const leader = this.jumpers?.bots[0]?.ship;
     leader?.outfit(hullLooks(leader.type, BOT_GEAR));
@@ -470,6 +477,7 @@ export type ActorContext = Pick<
   | 'rigWear'
   | 'brawl'
   | 'blanks'
+  | 'cutterGear'
   | 'armLeader'
   | 'ambush'
   | 'jumperKills'
@@ -514,6 +522,7 @@ export function lendActors<T extends object>(context: T, actors: DrillActors): T
     },
     brawl: () => actors.brawl(),
     blanks: () => actors.blanks(),
+    cutterGear: () => actors.cutterGear(),
     armLeader: () => actors.armLeader(),
     ambush: (count, skill, names, hold) => actors.ambush(count, skill, names, hold),
     get jumperKills() {

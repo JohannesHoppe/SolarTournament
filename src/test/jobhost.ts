@@ -25,6 +25,22 @@ import type { Hands, Host, JobWorld } from './jobs';
 
 /** The Host's skill: what a Host is asked to fly, a middling bot must manage. */
 export const HOST_SKILL = 0.5;
+
+/**
+ * Who flies a job (see host): the middling Host of the plausibility rule, or a casual one (the
+ * story's gate for a Host who plays now and then, see jobsuite's CASUAL): skill 0.3, hands slower
+ * on the stick, flying by the drill's marker alone with no knack of its own for a drill (see
+ * CASUAL_DROPS in jobbehaviors), and taking the easing a drill offers once it failed often enough
+ * (see Drill.ease), where the middling Host never does.
+ */
+export interface Profile {
+  skill: number;
+  /** How long the hand takes to move the stick, drive and thrusters where it wants them (s). */
+  hand: number;
+  takesEasing: boolean;
+}
+export const MIDDLING: Profile = { skill: HOST_SKILL, hand: 0.2, takesEasing: false };
+export const CASUAL: Profile = { skill: 0.3, hand: 0.3, takesEasing: true };
 /** The speed it cruises at between points (units/s, 125 m/s), as a bot roams. */
 const CRUISE = 2500;
 /** It reckons with this share of the drive's push for stopping, and starts its stop this far early (units, 15 m), for the turn round. */
@@ -35,8 +51,6 @@ const TURN_ROUND = 0.6;
 const BURN_OFF = 400;
 /** The drive burns once the nose points within this of where it should (rad). */
 const BURN_CONE = 0.3;
-/** How long the hand takes to move the stick, drive and thrusters where it wants them (s). */
-const HAND = 0.2;
 /** It lays a fresh way round the rock to a point that moved more than this (units), or this often (s). */
 const RELAY = 4000;
 const RELAY_SECONDS = 2;
@@ -150,9 +164,9 @@ export interface Intent {
 export type Behavior = (world: JobWorld, pilot: Pilot) => Intent;
 
 /**
- * The Host's hands: steering, drive and thrusters as a pilot gives them (eased in over HAND), a
- * bot of HOST_SKILL for fights and races, and the way to a point laid round the rock as the game's
- * guide lays it (see RacingLine).
+ * The Host's hands: steering, drive and thrusters as a pilot gives them (eased in over its
+ * profile's hand), a bot of its profile's skill for fights and races, and the way to a point laid
+ * round the rock as the game's guide lays it (see RacingLine).
  */
 export class Pilot {
   readonly bot: Bot;
@@ -167,8 +181,11 @@ export class Pilot {
   /** Free for a behavior's own state, cleared when the drill or its attempt changes. */
   memo: Record<string, unknown> = {};
 
-  constructor(readonly me: Ship) {
-    this.bot = new Bot(me, evenSkills(HOST_SKILL));
+  constructor(
+    readonly me: Ship,
+    private readonly profile: Profile = MIDDLING,
+  ) {
+    this.bot = new Bot(me, evenSkills(profile.skill));
     // its commands are a Host's hands: the ship's flight computer takes them (see JobWorld.flightComputer)
     this.bot.ownComputer = false;
     this.bot.home = Infinity;
@@ -338,9 +355,9 @@ export class Pilot {
     return (this.memo.held = this.me.flight.position.clone());
   }
 
-  /** Eases the hand towards what it wants (see HAND); the trigger is instant. */
+  /** Eases the hand towards what it wants (see Profile.hand); the trigger is instant. */
   private ease(wanted: Controls, dt: number): Controls {
-    const k = 1 - exp(-dt / HAND);
+    const k = 1 - exp(-dt / this.profile.hand);
     const hand = this.hand;
     for (const axis of ['yaw', 'pitch', 'roll', 'thrust', 'strafeX', 'strafeY', 'strafeZ'] as const) hand[axis] += (wanted[axis] - hand[axis]) * k;
     hand.fire = wanted.fire;
@@ -531,14 +548,15 @@ export class Pilot {
 /**
  * The Host for a job: each step, the drill's own behavior if it has one, else the default: hold
  * still while a line is said, fight what is hostile when the drill's keys hold the trigger, fly a
- * course of rings through, fly to the drill's marker and hold there.
+ * course of rings through, fly to the drill's marker and hold there; flown as `profile` has it
+ * (the easing a drill offers taken by a casual Host, see Profile).
  */
-export function host(behaviors: Record<number, Behavior> = {}): Host {
+export function host(behaviors: Record<number, Behavior> = {}, profile: Profile = MIDDLING): Host {
   let pilot: Pilot | null = null;
   let drill = -1;
   let attempt: JobWorld['attempt'] = null;
   return (world) => {
-    if (!pilot || pilot.me !== world.me) pilot = new Pilot(world.me);
+    if (!pilot || pilot.me !== world.me) pilot = new Pilot(world.me, profile);
     // a new drill, or a new attempt or repetition of it: the hands start afresh
     if (world.drillIndex !== drill || world.attempt !== attempt) {
       drill = world.drillIndex;
@@ -546,7 +564,8 @@ export function host(behaviors: Record<number, Behavior> = {}): Host {
       pilot.reset();
     }
     const behavior = behaviors[drill];
-    return pilot.hands(world, behavior ? behavior(world, pilot) : standard(world, pilot));
+    const hands = pilot.hands(world, behavior ? behavior(world, pilot) : standard(world, pilot));
+    return profile.takesEasing && world.school.offer ? { ...hands, ease: true } : hands;
   };
 }
 

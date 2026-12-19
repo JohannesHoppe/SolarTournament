@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { complete, freshCampaign, MISSIONS, outfitFor, type Campaign, type Mission } from '../campaign/campaign';
 import { flyJob, JobWorld, type JobRun } from './jobs';
-import { host } from './jobhost';
-import { BEHAVIORS } from './jobbehaviors';
+import { CASUAL, host, MIDDLING } from './jobhost';
+import { behaviorsOf, BEHAVIORS } from './jobbehaviors';
+import { chapterOf } from '../campaign/boardrows';
 import { Randomizer, textSeed } from '../random';
 
 /** How long the warm-up world may take to build (ms): seconds alone, far longer with six shards and other work on the machine. */
@@ -15,10 +16,11 @@ const WARM_UP = 300000;
  * its own zone, a target out of reach, a clock too short, a fail that loops) fails here instead
  * of for a player. The jobs are spread over a few test files (src/campaign/jobs.*.test.ts) so
  * they fly side by side; `npm run jobs` runs them. Each job is flown on several seeds and won by a
- * majority of them (see SEEDS); each file prints what its jobs won. `JOB=<id>` flies that job
+ * majority of them (see SEEDS); each file prints what its jobs won. `JOB=<id>` flies that job (`JOB=<id>,<id>` those jobs)
  * alone, `SEEDS=<n>` on n seeds, `SEED=<n>` from its n-th seed on, and `TRACE=<s>` prints where
  * the clone is every that many seconds of it; `STRICT=1` holds the outmatched jobs (see
- * OUTMATCHED) to winning too, on every seed.
+ * OUTMATCHED) to winning too, on every seed. `CASUAL=1` flies the story's jobs with a casual Host
+ * instead (see jobhost, CASUAL, and casualWon): the story's gate for a Host who plays now and then.
  */
 
 /** A drill is given this long (s of simulated time), and this many attempts. */
@@ -61,6 +63,27 @@ const SEEDS_OF: Readonly<Record<string, number>> = {
  */
 export const OUTMATCHED: Readonly<Record<string, string>> = {};
 
+/**
+ * The casual gate (`CASUAL=1`, see jobhost, CASUAL): every job of the story (no side job, no bar,
+ * no night in the Pit) flown by a casual Host, which takes a drill's easing once offered (see
+ * Drill.ease); in the first hour, from Cold Boot through Occator's chapter (up to FIRST_HOUR), a
+ * win needs every drill done within CASUAL_ATTEMPTS attempts and the clone lost to the place
+ * itself at most CASUAL_CRASHES times in any drill, so no easing comes into it; after it, a
+ * job is won as the middling Host wins one (see won), eased or not.
+ */
+export const CASUAL_RUN = !!process.env.CASUAL;
+export const FIRST_HOUR = 3;
+export const CASUAL_ATTEMPTS = 2;
+export const CASUAL_CRASHES = 1;
+const storyJob = (mission: Mission) => !mission.side && !mission.bar && !mission.pit && !mission.open;
+const firstHour = (mission: Mission) => (chapterOf(mission) ?? Infinity) <= FIRST_HOUR;
+
+/** Whether a casual Host's flight of a job won it (see CASUAL_RUN). */
+function casualWon(mission: Mission, run: JobRun): boolean {
+  if (!firstHour(mission)) return won(run);
+  return run.done && run.drills.every((drill) => drill.attempts <= CASUAL_ATTEMPTS && drill.deaths.filter((cause) => PLACE_DEATHS.includes(cause)).length <= CASUAL_CRASHES);
+}
+
 /** The jobs known to fail some attempts at once (see OUTMATCHED for why). */
 const QUICK_KNOWN: readonly string[] = [];
 
@@ -92,7 +115,7 @@ export function report(run: JobRun): string {
     const fails = [...new Set(d.fails)].map((line) => `"${line.slice(0, 80)}" ×${d.fails.filter((f) => f === line).length}`);
     return `  drill ${d.index}${d.done ? '' : ' NOT DONE'}: ${d.seconds.toFixed(0)} s, ${d.attempts} attempt(s)${d.quick ? `, ${d.quick} failed at once` : ''}${fails.length ? `, started over: ${fails.join(', ')}` : ''}`;
   });
-  return [`${run.seconds.toFixed(0)} s, deaths ${JSON.stringify(run.deaths.causes)}${run.buried ? `, printed in rock ${run.buried}×` : ''}`, ...drills].join('\n');
+  return [`${run.seconds.toFixed(0)} s, deaths ${JSON.stringify(run.deaths.causes)}${run.buried ? `, printed in rock ${run.buried}×` : ''}${run.eased ? ', eased' : ''}`, ...drills].join('\n');
 }
 
 /** The jobs are flown in this many test files side by side, each a share of MISSIONS in order. */
@@ -127,7 +150,7 @@ function namingObject(): boolean {
 
 /** The jobs of MISSIONS from `from` up to `to` (indices), each flown in a test of its own. */
 export function flyJobs(from: number, to: number) {
-  describe('the campaign’s jobs, flown by a middling Host', () => {
+  describe(CASUAL_RUN ? 'the story’s jobs, flown by a casual Host' : 'the campaign’s jobs, flown by a middling Host', () => {
     // the bots' and the Host's hands use Math.random: seeded per job, so a run comes out alike every time
     let random = new Randomizer(1);
     // a world built once before any job fills what the game builds on first use (the rock shapes of
@@ -147,9 +170,9 @@ export function flyJobs(from: number, to: number) {
     });
     afterEach(() => vi.restoreAllMocks());
 
-    const only = process.env.JOB;
+    const only = process.env.JOB?.split(',');
     const trace = Number(process.env.TRACE ?? 0);
-    const jobs = MISSIONS.slice(from, to).filter((m) => !only || m.id === only);
+    const jobs = MISSIONS.slice(from, to).filter((m) => (!only || only.includes(m.id)) && (!CASUAL_RUN || storyJob(m)));
     // a share with none of the job asked for (JOB) has nothing to fly
     if (!jobs.length) it.skip('none of these jobs is asked for', () => undefined);
     for (const mission of jobs) {
@@ -164,13 +187,15 @@ export function flyJobs(from: number, to: number) {
         const seeds = outmatched || endless ? 1 : Math.max(SEEDS, SEEDS_OF[mission.id] ?? 0);
         const need = Math.floor(seeds / 2) + 1;
         let wins = 0;
+        let eased = 0;
         let flown = 0;
         let lost: string | null = null;
         for (let seed = 0; seed < seeds && wins < need && flown - wins <= seeds - need; seed++) {
           // SEED=<n> starts at other dice (the n-th of the job's seeds), to see how far its outcome is chance
           random = new Randomizer(textSeed(mission.id) + Number(process.env.SEED ?? 0) + seed);
           naming = new Randomizer(2);
-          const run = flyJob(mission, campaignFor(mission), host(BEHAVIORS[mission.id]), DRILL_LIMIT, ATTEMPTS, trace > 0 ? tracer(trace) : undefined);
+          const pilot = CASUAL_RUN ? host(behaviorsOf(mission.id, true), CASUAL) : host(BEHAVIORS[mission.id], MIDDLING);
+          const run = flyJob(mission, campaignFor(mission), pilot, DRILL_LIMIT, CASUAL_RUN && firstHour(mission) ? CASUAL_ATTEMPTS : ATTEMPTS, trace > 0 ? tracer(trace) : undefined);
           const text = report(run);
           flown++;
           if (only) console.log(`${mission.id}, seed ${seed}: ${run.done ? 'done' : 'not done'}\n${text}`);
@@ -178,10 +203,12 @@ export function flyJobs(from: number, to: number) {
           expect(run.buried, text).toBe(0);
           // (but where the drill is known to fail at once, see QUICK_KNOWN)
           if (!QUICK_KNOWN.includes(mission.id)) for (const drill of run.drills) expect(drill.quick, text).toBe(0);
-          if (won(run)) wins++;
-          else lost ??= `seed ${seed}: ${text}`;
+          if (CASUAL_RUN ? casualWon(mission, run) : won(run)) {
+            wins++;
+            if (run.eased) eased++;
+          } else lost ??= `seed ${seed}: ${text}`;
         }
-        shares.push(`${mission.id}: ${wins} of ${flown} won${outmatched ? ' (outmatched)' : endless ? ' (endless)' : ''}`);
+        shares.push(`${mission.id}: ${wins} of ${flown} won${eased ? ` (${eased} eased)` : ''}${outmatched ? ' (outmatched)' : endless ? ' (endless)' : ''}`);
         if (outmatched || endless) return;
         expect(wins, `won ${wins} of ${flown} seeds, ${need} needed; the first lost, ${lost}`).toBeGreaterThanOrEqual(need);
       }, JOB_TIMEOUT * Math.max(SEEDS, SEEDS_OF[mission.id] ?? 0));

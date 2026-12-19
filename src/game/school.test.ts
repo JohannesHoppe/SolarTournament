@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from '../test/storage';
-import { coursesFrom, DRILL, FlightSchool, judge, keepSchoolSteps, ringCourse, SCHOOL_COURSES, SCHOOL_STEP_KEY, schoolSteps, schoolStepsFrom, schoolStepsText } from './school';
+import { coursesFrom, DRILL, EASE_AFTER, FlightSchool, judge, keepSchoolSteps, ringCourse, SCHOOL_COURSES, SCHOOL_STEP_KEY, schoolSteps, schoolStepsFrom, schoolStepsText } from './school';
 import { ARENA_LIMIT } from '../world/arena';
-import { SCHOOL } from '../music/lines';
+import { CAMPAIGN, SCHOOL } from '../music/lines';
 
 describe('judging a drill', () => {
   // what the judge reads of the flight school's context and the attempt, nothing more
@@ -334,6 +334,74 @@ describe('a drill leaving wreckage', () => {
     // the failed attempt's wreck went as the next attempt began, the done one's as the drill ended
     expect(cleared.length).toBe(2);
     expect(wrecks).toBe(0);
+  });
+});
+
+describe('a drill eased after it failed often enough', () => {
+  /** A drill that fails each attempt at once until `pass`, and reads whether it is eased. */
+  function failing(ease?: string) {
+    const seen = { eased: false, pass: false };
+    const drill = { line: 'fight', keys: ['fire' as const], ease, done: (c: { eased: boolean }) => ((seen.eased = c.eased), seen.pass), fail: () => (seen.pass ? null : 'lost') };
+    return { drill, seen };
+  }
+  const run = (eases: string[]) => {
+    const { ctx, said, run: step } = context();
+    Object.assign(ctx, { eased: false, ease: () => eases.push('eased') });
+    return { ctx, said, step };
+  };
+
+  it('offers its easing once it failed EASE_AFTER times in a row, and the skip’s key takes it: the attempt starts over eased, Nicole says so, the mission hears of it once', () => {
+    const eases: string[] = [];
+    const { said, step } = run(eases);
+    const { drill, seen } = failing('take it easy?');
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [drill, { line: 'next', keys: [], done: () => false }] });
+    for (let i = 0; i < 200 && !school.offer; i++) school.update(step);
+    expect(school.offer).toBe(true);
+    // the offer is said after the last failure's line, once
+    for (let i = 0; i < 5; i++) school.update(step);
+    expect(said.filter((line) => line === 'lost').length).toBeGreaterThanOrEqual(EASE_AFTER);
+    expect(said.filter((line) => line === 'take it easy?')).toHaveLength(1);
+    expect(said.indexOf('take it easy?')).toBeGreaterThan(said.indexOf('lost'));
+    expect(seen.eased).toBe(false);
+    expect(school.accept()).toBe(true);
+    expect(school.offer).toBe(false);
+    // taken once: a second press finds nothing offered
+    expect(school.accept()).toBe(false);
+    for (let i = 0; i < 5; i++) school.update(step);
+    expect(seen.eased).toBe(true);
+    expect(eases).toEqual(['eased']);
+    expect(said).toContain(CAMPAIGN.eased);
+    // eased, it fails on without another offer; done, the next drill is not eased
+    for (let i = 0; i < 100; i++) school.update(step);
+    expect(said.filter((line) => line === 'take it easy?')).toHaveLength(1);
+    seen.pass = true;
+    for (let i = 0; i < 40 && school.stepIndex === 0; i++) school.update(step);
+    expect(school.stepIndex).toBe(1);
+    school.update(step);
+    expect((step as unknown as { eased: boolean }).eased).toBe(false);
+  });
+
+  it('never offers one a drill does not have, and counts a lost clone as a failure', () => {
+    const eases: string[] = [];
+    const { ctx, step } = run(eases);
+    const { drill } = failing();
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [drill] });
+    for (let i = 0; i < 200; i++) school.update(step);
+    expect(school.offer).toBe(false);
+    expect(school.accept()).toBe(false);
+    // the clone lost three times in a drill with an easing: offered
+    const eased = failing('easier?');
+    eased.drill.fail = () => null;
+    const lost = new FlightSchool(null, 0, { name: 'test', drills: [eased.drill] });
+    for (let death = 0; death < EASE_AFTER; death++) {
+      for (let i = 0; i < 10; i++) lost.update(step);
+      ctx.me.alive = false;
+      lost.update(step);
+      lost.update(step);
+      ctx.me.alive = true;
+    }
+    expect(lost.offer).toBe(true);
+    expect(eases).toEqual([]);
   });
 });
 

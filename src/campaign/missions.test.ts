@@ -820,6 +820,92 @@ describe('the parts tried at once and the flights in to a job', () => {
   });
 });
 
+describe('the story’s fights in turns, and eased', () => {
+  /** A context that keeps every raider sent (names, skills) and how many of the last turn are down. */
+  function arena(eased = false) {
+    const sent: { names: string[]; skills: number[] }[] = [];
+    let armed = 0;
+    const ctx = {
+      eased,
+      jumpersDown: 0,
+      rigWear: 0,
+      leaderHull: 80,
+      me: { heat: 50, overheated: true, flight: { position: new THREE.Vector3() } },
+      spawnJumpers(_rock: string | null, _rig: THREE.Vector3, count: number, skill: number | readonly number[], names: readonly string[]) {
+        sent.push({ names: names.slice(0, count), skills: Array.from({ length: count }, (_, i) => (Array.isArray(skill) ? (skill[i] ?? skill[skill.length - 1]) : (skill as number))) });
+        ctx.jumpersDown = 0;
+      },
+      removeJumpers() {},
+      announce() {},
+      armLeader: () => armed++,
+      wingman() {},
+      removeWingman() {},
+      cutterGear() {},
+      claims: () => [{ rock: 'rock', rig: new THREE.Vector3(1, 0, 0) }],
+    };
+    return { ctx, run: ctx as unknown as SchoolContext, sent, armed: () => armed };
+  }
+  const drillOf = (id: string, k = 0) => MISSIONS.find((mission) => mission.id === id)!.drills[k];
+  /** Flies a fight drill turn by turn, every turn shot down at once; the turns sent and whether it was won. */
+  function fight(id: string, k = 0, eased = false) {
+    const { ctx, run, sent, armed } = arena(eased);
+    const drill = drillOf(id, k);
+    const a = { count: 0, next: 0, jinks: 0, site: new THREE.Vector3(), seconds: 0 } as unknown as Attempt;
+    drill.enter!(run, a, null as unknown as Markers);
+    const marks: string[] = [];
+    let won = false;
+    for (let turn = 0; turn < 10 && !won; turn++) {
+      won = drill.done(run, a, null as unknown as Markers);
+      marks.push(drill.mark!(run, a));
+      ctx.jumpersDown = sent[sent.length - 1]?.names.length ?? 0;
+    }
+    won ||= drill.done(run, a, null as unknown as Markers);
+    return { sent, won, marks, armed: armed(), drill };
+  }
+
+  it('sends a story bounty’s band a turn at a time, the named target alone and last (Red Ledger alone at once), and offers an easing', () => {
+    const pilot = fight('pilotEpisode', 1);
+    expect(pilot.sent.map((turn) => turn.names)).toEqual([['Red Ledger']]);
+    expect(pilot.won).toBe(true);
+    const jack = fight('hollowJack');
+    expect(jack.sent.map((turn) => turn.names)).toEqual([['Driftwood'], ['Hollow Jack']]);
+    expect(jack.sent[1].skills[0]).toBeGreaterThan(jack.sent[0].skills[0]);
+    expect(jack.armed).toBe(1);
+    expect(jack.won).toBe(true);
+    const final = fight('firstDeath');
+    expect(final.sent.map((turn) => turn.names)).toEqual([['Lt. Ames', 'Ens. Kolb'], ['Lt. Hale', 'Ens. Dorn'], ['Perihelion']]);
+    expect(final.marks[0]).toBe('Navy fighters down 0/4');
+    expect(final.won).toBe(true);
+    for (const { drill } of [pilot, jack, final]) expect(drill.ease).toBeTruthy();
+  });
+
+  it('eased, sends one escort fewer and every raider less skilled; the target still comes alone, last', () => {
+    const final = fight('firstDeath', 0, true);
+    expect(final.sent.map((turn) => turn.names)).toEqual([['Lt. Ames', 'Ens. Kolb'], ['Lt. Hale'], ['Perihelion']]);
+    expect(final.sent[2].skills[0]).toBeCloseTo(fight('firstDeath').sent[2].skills[0] - 0.1, 6);
+    const jack = fight('hollowJack', 0, true);
+    expect(jack.sent.map((turn) => turn.names)).toEqual([['Hollow Jack']]);
+    expect(jack.marks[0]).toBe('Bounty: Hollow Jack');
+  });
+
+  it('eases the other fights by fewer or weaker foes or wider limits, never anything of the Host’s', () => {
+    // the Saw Brothers' rig braced: it falls later, the brothers less skilled
+    const saw = drillOf('sawBrothers');
+    const plain = arena();
+    const braced = arena(true);
+    const a = { count: 0, next: 0, jinks: 120, site: new THREE.Vector3() } as unknown as Attempt;
+    expect(saw.fail!(plain.run, a)).toBe(CAMPAIGN.sawBrothersFell);
+    expect(saw.fail!(braced.run, a)).toBeNull();
+    // the collectors one fewer, and the races' rivals less skilled
+    expect(fight('debtDay').sent).toHaveLength(2);
+    expect(fight('debtDay', 0, true).sent).toHaveLength(1);
+    for (const id of ['debtDay', 'iceRun', 'repoMen', 'oreBarge', 'theMemorial', 'lastTallymen', 'feedersComet', 'peakRun', 'stickneyGrand', 'fluxTubeRace']) {
+      const drills = MISSIONS.find((mission) => mission.id === id)!.drills;
+      expect(drills.some((drill) => drill.ease), id).toBe(true);
+    }
+  });
+});
+
 describe('the campaign’s talk', () => {
   const story = MISSIONS.filter((mission) => !mission.side && !mission.pit && !mission.open);
 

@@ -5,7 +5,7 @@ import type { Ship } from '../ship/ship';
 import { MASS } from '../world/bodies';
 import { CAMPAIGN, RASK } from '../music/lines';
 import { destroyedLog, recordingCabin, shipFor, testField, type Call } from '../test/round';
-import { freshCampaign, HABIT_NEAR, MISSIONS, PROLOGUE, type Campaign, type Mission } from './campaign';
+import { CUTTER_HEAT, CUTTER_REACH, freshCampaign, HABIT_NEAR, MISSIONS, PROLOGUE, type Campaign, type Mission } from './campaign';
 import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM, lendActors, SAW_DISTANCE, type ActorContext } from './drillhost';
 import { CHIPS, FAMILIES_PAY, tagId } from './finds';
 import { chipId, type Find } from './hunt';
@@ -105,6 +105,17 @@ describe('a mission\'s raiders', () => {
     actors.armLeader();
     expect(raid.bots[0].ship.perks.hook).toBe(true);
     expect(raid.bots[1].ship.perks.hook).toBe(false);
+  });
+
+  it('fly the Rockborn’s claim cutters and no torpedoes where a drill asks, raiders and rivals alike', () => {
+    const { actors } = drill();
+    actors.cutterGear();
+    actors.spawnJumpers('rock', rig, 2, 0.5);
+    actors.spawnRacers([rig.clone()], [new THREE.Vector3(0, 0, 1)], 100, 1, 2, 0.5, new THREE.Vector3());
+    const ships = [...actors.jumpers!.bots, ...actors.racers!.bots].map((bot) => bot.ship);
+    expect(ships.every((ship) => ship.torpedoes > 0 && ship.perks.laserReach === 1)).toBe(true);
+    actors.cutterGear();
+    expect(ships.map((ship) => [ship.torpedoes, ship.perks.laserReach, ship.perks.laserHeat])).toEqual(ships.map(() => [0, CUTTER_REACH, CUTTER_HEAT]));
   });
 
   it('press the fight two at a time and stay down once shot down', () => {
@@ -264,6 +275,7 @@ describe('the flight school\'s context', () => {
     context.moveJumpers(new THREE.Vector3(1, 1, 1));
     context.brawl();
     context.blanks();
+    context.cutterGear();
     context.armLeader();
     context.spareClones();
     context.standDown(new THREE.Vector3(2, 2, 2));

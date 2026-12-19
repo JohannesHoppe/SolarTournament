@@ -12,7 +12,7 @@ import { controlLabels, type Command, type Controls, type Device } from '../inpu
 import { keyboardLayout } from '../input/keys';
 import type { Ship } from '../ship/ship';
 import { SUN_DIRECTION } from '../world/space';
-import { type Cast, CAST_NAMES, castOf, SCHOOL, SCHOOL_PRAISE } from '../music/lines';
+import { CAMPAIGN, type Cast, CAST_NAMES, castOf, SCHOOL, SCHOOL_PRAISE } from '../music/lines';
 import type { Mood } from '../music/radio';
 import { RacingLine } from './racingline';
 import { ARENA_LIMIT } from '../world/arena';
@@ -135,6 +135,10 @@ export interface SchoolContext {
   readonly spare: Skills;
   /** A reclamation drone once snatched a body of the Host's in its boots (see campaign/remains, snatchDue): Spare wears them. */
   readonly bootsTaken: boolean;
+  /** The Host took the easing of the drill flown now (see Drill.ease): its foes fewer or weaker, or its limits wider; written by the school each step. */
+  eased: boolean;
+  /** The Host took an easing in this mission: its medal, gold and master's run are out of reach (see campaign/run, CampaignRun.ease). */
+  ease(): void;
   /** A flock of ships held at `positions` this frame, flying at `velocity`, named from `names` (the Parade's other new Hosts' clones); none for an empty list. */
   flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3): void;
   /** The raider named first (a bounty's target) carries a bot's gear of the Games, the hook and the nanobots (see hangar, BOT_GEAR), and hooks and shoves as their bots do (Hollow Jack). */
@@ -149,6 +153,8 @@ export interface SchoolContext {
   brawl(): void;
   /** The raiders spawned last are actors: their shots fly wide and hurt nothing, and their tubes are empty (the Plume Yacht's staged bandits). */
   blanks(): void;
+  /** The raiders and rivals spawned last fly what the Rockborn's claim crews have (the Saw Brothers, the kids of the Peak Run): a mining cutter as the Host's (see campaign/campaign, CUTTER_REACH) and no torpedoes. */
+  cutterGear(): void;
   /** New raiders at the same target (as spawnJumpers with no rock) shoot the ones there down and take their place (the Plume Yacht's real raiders and its actors). */
   ambush(count: number, skill: number, names: readonly string[], hold: number): void;
   /** Each raider's kills so far, in the order they were named. */
@@ -368,7 +374,18 @@ export interface Drill {
    * up; only the clock starts again.
    */
   keep?(ctx: SchoolContext, attempt: Attempt): number[];
+  /**
+   * A mission's drill a Host may have eased after it failed EASE_AFTER times (the clone lost or
+   * the attempt failed): the line that offers it, in the story's words (Hedda's turret drawing a
+   * raider off, Rask's longer shift); taken, the drill reads SchoolContext.eased and sends fewer
+   * or weaker foes or widens its limits, never the Host's physics, and the mission's medal and
+   * gold are out of reach.
+   */
+  ease?: string;
 }
+
+/** A drill with an easing (see Drill.ease) offers it after this many failures of it in a row. */
+export const EASE_AFTER = 3;
 
 
 /**
@@ -2443,6 +2460,13 @@ export class FlightSchool {
   private attempt: Attempt | null = null;
   /** The attempt has to start over (failed, or the clone died). */
   private restart = false;
+  /** The drill whose failures are counted (see failed), how many in a row, and whether its easing stands offered (see Drill.ease). */
+  private failIndex = -1;
+  private failures = 0;
+  private offering = false;
+  /** The drill the Host took the easing of (-1: none), and whether the mission is still to hear of it (see accept). */
+  private easedIndex = -1;
+  private accepted = false;
   /** It starts over because the clone died (see begin). */
   private died = false;
   /** Lines to say before the next attempt: the praise of the last drill, or why the attempt failed. */
@@ -2660,6 +2684,11 @@ export class FlightSchool {
   update(ctx: SchoolContext): THREE.Vector3 | null {
     ctx.keepDrift = false;
     ctx.cruise = 0;
+    ctx.eased = this.easedIndex === this.index;
+    if (this.accepted) {
+      this.accepted = false;
+      ctx.ease();
+    }
     this.big = false;
     // a drill that does not apply is passed over, and on a job flown again its words alone (but
     // the words that take the clone back to its cockpit, see Drill.sceneAfter)
@@ -2682,6 +2711,7 @@ export class FlightSchool {
         this.markers.clear();
         return null;
       }
+      if (!this.restart) this.failed(drill);
       this.restart = true;
       this.died = true;
       return null;
@@ -2731,6 +2761,7 @@ export class FlightSchool {
         if (verdict) {
           this.pending = [verdict];
           this.restart = true;
+          this.failed(drill);
           return null;
         }
       }
@@ -2823,6 +2854,41 @@ export class FlightSchool {
     this.queue.shift();
     this.queueSince = NaN;
     this.hear(line);
+  }
+
+  /**
+   * The drill flown now failed (its attempt failed, or the clone was lost in it): counted, and
+   * once it has failed EASE_AFTER times in a row, its easing offered (see Drill.ease), once.
+   */
+  private failed(drill: Drill) {
+    if (this.failIndex !== this.index) {
+      this.failIndex = this.index;
+      this.failures = 0;
+      this.offering = false;
+    }
+    this.failures++;
+    if (!drill.ease || this.offering || this.easedIndex === this.index || this.failures < EASE_AFTER) return;
+    this.offering = true;
+    this.pending.push(drill.ease);
+  }
+
+  /** The easing of the drill flown now stands offered (see Drill.ease): the skip's key takes it (see accept). */
+  get offer(): boolean {
+    return this.offering && this.failIndex === this.index && this.easedIndex !== this.index;
+  }
+
+  /**
+   * The Host takes the easing offered (see offer): the attempt starts over eased, Nicole says so,
+   * and the mission hears of it at the next step (see SchoolContext.ease). Whether there was one.
+   */
+  accept(): boolean {
+    if (!this.offer) return false;
+    this.offering = false;
+    this.easedIndex = this.index;
+    this.accepted = true;
+    this.restart = true;
+    this.pending = [CAMPAIGN.eased];
+    return true;
   }
 
   /** Lines wait to be said (the voice still loading, or busy with what came before): there is something to skip. */

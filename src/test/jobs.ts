@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Assets } from '../assets';
+import { CAMPAIGN } from '../music/lines';
 import { IDLE, type Controls, type Device } from '../input/input';
 import { Turns, type Bot, type Skills } from '../ship/bots';
 import { BotBrief, type BriefParts, type BriefWorld } from '../game/botbrief';
@@ -108,6 +109,8 @@ export interface Hands {
   charge?: boolean;
   /** The autopilot as the Host wants it: its key pressed where it is otherwise (left out: as it is). */
   autopilot?: boolean;
+  /** The skip's key pressed with an easing offered: the Host takes it (see FlightSchool.accept). */
+  ease?: boolean;
 }
 
 /** A simulated Host: given the world as the HUD shows it, its hands for the step. */
@@ -118,6 +121,8 @@ export interface Deaths {
   /** Deaths of the own clone by cause. */
   causes: Record<string, number>;
   total: number;
+  /** The causes in the order the clones died. */
+  list: string[];
 }
 
 const gravity = new THREE.Vector3();
@@ -160,7 +165,7 @@ export class JobWorld implements SchoolContext {
   /** Every ship's kills within a streak's gap, as the game counts them (see game/streaks). */
   private readonly streaks = new Streaks();
   readonly me: Ship;
-  readonly deaths: Deaths = { causes: {}, total: 0 };
+  readonly deaths: Deaths = { causes: {}, total: 0, list: [] };
   readonly assets = nodeAssets();
   venue: ArenaProfile = DEFAULT_ARENA;
   /** The waypoint and its label the drill showed last step (the HUD's marker). */
@@ -195,7 +200,7 @@ export class JobWorld implements SchoolContext {
   /** How often the own clone was printed inside a piece of the field. */
   buried = 0;
   /** How easy the bots go on the Host, as the game reckons it (see game/kills, Ease). */
-  private readonly ease = new Ease();
+  private readonly goingEasy = new Ease();
   private shipCount = 0;
 
   // what the drills read and set (see SchoolContext)
@@ -272,9 +277,11 @@ export class JobWorld implements SchoolContext {
   step() {
     const now = (this.now += JOB_STEP);
     this.voice = Math.max(0, this.voice - JOB_STEP);
-    this.ease.fade(JOB_STEP);
+    this.goingEasy.fade(JOB_STEP);
     const hands: Hands = this.me.alive && !this.scene ? this.host(this) : { controls: IDLE, brake: false, hook: false, selfDestruct: false, torpedo: false };
     this.selfDestructing = hands.selfDestruct;
+    // the skip's key with an easing offered and nothing left to say takes it, as the game's does (see Teacher.skip)
+    if (hands.ease && this.voice <= 0 && !this.school.waiting) this.school.accept();
     const mine = this.flightComputer(hands);
     // braking as the game's drills read it: the brake's switch on and braking (see Helm.brakeManeuver)
     this.braking = this.helm.brakePhase === 'brake';
@@ -554,6 +561,8 @@ export class JobWorld implements SchoolContext {
    * rock. A job's place has no wreckage or battleship.
    */
   private fireLaser(shooter: Ship) {
+    // a shot is loud: the shooter shows up on the sensors again (see Ship.silent)
+    shooter.loudAt = this.now;
     shooter.protectedUntil = Math.min(shooter.protectedUntil, this.now);
     // an actor's shot for the cameras flies wide and hurts nothing (see SchoolContext.blanks)
     const raid = this.actors.jumpers;
@@ -623,12 +632,13 @@ export class JobWorld implements SchoolContext {
     // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along (see Combat.shipDestroyed)
     if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') reactorBlast(this.reactorWorld, NO_CABIN, victim);
     victim.respawnAt = this.now + respawnDelay(false, victim === this.me);
-    this.ease.died(victim, killer, this.me);
+    this.goingEasy.died(victim, killer, this.me);
     const score = judgeKill(victim, killer, cause, this.now, { roundOver: false, own: this.me, killPoints: KILL_POINTS, streaks: this.streaks });
     payKill(victim, killer, cause, score, KILL_POINTS);
     if (victim === this.me) {
       this.deaths.total++;
       this.deaths.causes[struck] = (this.deaths.causes[struck] ?? 0) + 1;
+      this.deaths.list.push(struck);
     }
     // no cable survives a clone, its own nor one hooked on its hull (see Game.dropCables)
     this.hooks.dropCables(victim);
@@ -823,7 +833,7 @@ export class JobWorld implements SchoolContext {
         return !!job.actors.sparring?.armed;
       },
       get ease() {
-        return job.ease.level;
+        return job.goingEasy.level;
       },
     };
   }
@@ -925,6 +935,13 @@ export class JobWorld implements SchoolContext {
 
   goldTime() {
     this.gold = true;
+  }
+
+  /** The drill flown now is eased (see Drill.ease), and whether any drill of the job was. */
+  eased = false;
+  easedJob = false;
+  ease() {
+    this.easedJob = true;
   }
 
   pelt(at: THREE.Vector3, direction: THREE.Vector3, ship?: Ship) {
@@ -1041,6 +1058,8 @@ export interface DrillRun {
   /** Attempts that failed within QUICK_FAIL seconds of counting: a drill that fails before a Host can act. */
   quick: number;
   done: boolean;
+  /** The causes of the own clone's deaths in this drill, in order. */
+  deaths: string[];
 }
 
 /** An attempt that fails within this long (s) of counting fails before a Host can do anything about it. */
@@ -1054,6 +1073,8 @@ export interface JobRun {
   deaths: Deaths;
   /** How often the own clone was printed inside a piece of the field. */
   buried: number;
+  /** The Host took an easing in the job (see Drill.ease). */
+  eased: boolean;
 }
 
 /**
@@ -1069,10 +1090,12 @@ export function flyJob(mission: Mission, campaign: Campaign, host: Host, limit =
   let heard = 0;
   let died = 0;
   let started = 0;
+  let deathsFrom = 0;
   while (!world.school.finished) {
     const index = world.drillIndex;
     if (run?.index !== index) {
-      run = { index, seconds: 0, attempts: 0, fails: [], quick: 0, done: false };
+      run = { index, seconds: 0, attempts: 0, fails: [], quick: 0, done: false, deaths: [] };
+      deathsFrom = world.deaths.list.length;
       drills.push(run);
       started = world.now;
       attempt = null;
@@ -1081,8 +1104,9 @@ export function flyJob(mission: Mission, campaign: Campaign, host: Host, limit =
     if (now && now !== attempt) {
       // a new attempt at the same repetition is a start over: the clone lost, or the line said for
       // the fail (a line a drill says on the way, then a death, is the death)
-      if (attempt && now.rep === attempt.rep) {
-        const line = world.deaths.total > died ? undefined : world.said.slice(heard).pop();
+      // (an easing taken starts the attempt over too, see FlightSchool.accept: no fail)
+      const line = world.deaths.total > died ? undefined : world.said.slice(heard).pop();
+      if (attempt && now.rep === attempt.rep && line !== CAMPAIGN.eased) {
         run.fails.push(line ?? 'clone lost');
         if (line && attempt.seconds < QUICK_FAIL) run.quick++;
       }
@@ -1095,7 +1119,8 @@ export function flyJob(mission: Mission, campaign: Campaign, host: Host, limit =
     world.step();
     watch?.(world);
     run.seconds = world.now - started;
+    if (world.deaths.list.length > deathsFrom + run.deaths.length) run.deaths = world.deaths.list.slice(deathsFrom);
     if (world.drillIndex !== index || world.school.finished) run.done = true;
   }
-  return { done: world.school.finished, seconds: world.now, drills, deaths: world.deaths, buried: world.buried };
+  return { done: world.school.finished, seconds: world.now, drills, deaths: world.deaths, buried: world.buried, eased: world.easedJob };
 }

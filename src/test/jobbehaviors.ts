@@ -456,6 +456,19 @@ const ram: Behavior = (world) => ({ goto: world.waypoint, through: true });
 /** Into a stable orbit about the hole, as Nicole shows her wells at the Drain's start (see circle). */
 const orbitHole: Behavior = (world) => circle(world);
 
+/**
+ * The jobs whose behavior is a knack of the middling Host's beyond what the drill's marker, line
+ * and HUD tell (sliding about the yard, flying at the brother rather than the rig): a casual Host
+ * (see jobhost, CASUAL) flies them by the marker alone. Every other behavior only works the
+ * drill's own key where its line says (a charge, the hook, the scan, a shot at the marked lock)
+ * or follows what the HUD draws (the searchlights' cones over the Wall, the hatches marked one
+ * after the other), and is the casual Host's too.
+ */
+export const CASUAL_DROPS: readonly string[] = ['liveTarget', 'sawBrothers'];
+
+/** The behaviors of a job as a Host of `casual` hands has them (see CASUAL_DROPS). */
+export const behaviorsOf = (job: string, casual = false): Record<number, Behavior> | undefined => (casual && CASUAL_DROPS.includes(job) ? undefined : BEHAVIORS[job]);
+
 export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   liveTarget: { 0: jink },
   firstCut: { 0: mine },

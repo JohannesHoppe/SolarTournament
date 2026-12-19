@@ -173,6 +173,7 @@ export class CampaignRun {
     // clean only from its first drill; what the job came to before the Host left it holds (see Campaign.run)
     this.cleanRun = this.missionStep() === 0;
     this.untouched = this.cleanRun;
+    this.eased = false;
     const run = this.missionStep() > 0 ? this.campaign.run : freshRun();
     this.missionFine = run.fine;
     this.goldRun = run.gold;
@@ -325,9 +326,20 @@ export class CampaignRun {
     this.keep((campaign) => (campaign.bond = Math.min(BOND_MAX, campaign.bond + coins)));
   }
 
-  /** The running mission's time trial flown within its gold time. */
+  /** The running mission's time trial flown within its gold time; never in a mission eased. */
   goldTime() {
-    this.goldRun = true;
+    if (!this.eased) this.goldRun = true;
+  }
+
+  /** The running mission was eased (see Drill.ease): no medal, gold or master's run is paid for it. */
+  private eased = false;
+
+  /** The Host took an easing in the running mission (see SchoolContext.ease): its medal, gold and master's run out of reach. */
+  ease() {
+    this.eased = true;
+    this.cleanRun = false;
+    this.untouched = false;
+    this.goldRun = false;
   }
 
   /** A choice the story asked of the Host, kept once. */
@@ -409,6 +421,7 @@ export class CampaignRun {
       this.cleanRun = true;
       this.untouched = true;
       this.goldRun = false;
+      this.eased = false;
       this.missionStyle = 0;
       // the story runs on into its next mission without the menu, from the pad; the menu only
       // once all that is built is flown, and the job board after a side trip

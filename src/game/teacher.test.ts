@@ -33,6 +33,14 @@ function fakeSchool() {
     seen: null as SchoolContext | null,
     waiting: false,
     skipped: 0,
+    offer: false,
+    accepted: 0,
+    accept() {
+      if (!school.offer) return false;
+      school.offer = false;
+      school.accepted++;
+      return true;
+    },
     skip() {
       school.skipped++;
       const waiting = school.waiting;
@@ -80,7 +88,7 @@ function round() {
   const charges = { carried: 2, arm: log('arm') };
   const voice = { speaking: true, stop: log('stop') };
   const board = { gulletLeft: true, showGullet: log('showGullet'), showCaller: log('showCaller') };
-  const run = { finished: false, fine: log('fine'), owe: log('owe'), shakedown: log('shakedown'),visitGullet: log('visitGullet'), goldTime: log('goldTime'), choose: log('choose'), reached: log('reached'), endPit: log('endPit'), finish: () => run.finished, watch: log('watch') };
+  const run = { finished: false, fine: log('fine'), owe: log('owe'), shakedown: log('shakedown'),visitGullet: log('visitGullet'), goldTime: log('goldTime'), ease: log('ease'), choose: log('choose'), reached: log('reached'), endPit: log('endPit'), finish: () => run.finished, watch: log('watch') };
   const helm = { dodges: 4, toggleAutopilot: log('toggleAutopilot') };
   const warnings = { impactAhead: true, orbitState: null };
   const cabin = recordingCabin();
@@ -160,6 +168,16 @@ describe('the flight school as the round runs it', () => {
     expect(r.teacher.skip()).toBe(true);
     // nothing said, nothing waiting: nothing skipped
     expect(r.teacher.skip()).toBe(false);
+    // nothing said, an easing offered: the key takes it, and only once
+    r.school.offer = true;
+    expect(r.teacher.skip()).toBe(true);
+    expect(r.school.accepted).toBe(1);
+    expect(r.teacher.skip()).toBe(false);
+    // a line said while it is offered: the key skips the line first
+    r.school.offer = true;
+    r.school.waiting = true;
+    expect(r.teacher.skip()).toBe(true);
+    expect(r.school.accepted).toBe(1);
     // no school: nothing to skip
     r.world.school = null;
     expect(r.teacher.skip()).toBe(false);
@@ -320,6 +338,7 @@ describe('the drill’s context', () => {
     ctx.torpedoAt(me);
     ctx.announce('line');
     ctx.goldTime();
+    ctx.ease();
     ctx.choose('spared' as never);
     ctx.countdown('3', false);
     ctx.perfectStart();
@@ -335,6 +354,7 @@ describe('the drill’s context', () => {
     expect(named('drillTorpedo')).toEqual([['drillTorpedo', me]]);
     expect(named('announce')).toEqual([['announce', 'line']]);
     expect(named('goldTime')).toHaveLength(1);
+    expect(named('ease')).toHaveLength(1);
     expect(named('choose')).toEqual([['choose', 'spared']]);
     expect(named('countdown')).toEqual([['countdown', '3', false]]);
     expect(named('perfectStart')).toEqual([['perfectStart', me]]);
