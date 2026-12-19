@@ -114,26 +114,90 @@ const LINEAE_TRACES: TracePlan = { seed: 4300, sites: [{ x: STATION_AT.x, z: STA
 /** On the Crack the station on its floor and the Rockborn's outposts on its eastern rim, a road from each to the nearest other a rover or a crawler can reach, round the rift's walls by a valley head. */
 const CRACK_TRACES: TracePlan = { seed: 4301, sites: STATION_SPOTS.map(({ x, z }, k) => ({ x, z, size: POST_SITE, busy: k ? 0.35 : 0.6, pads: 1 })) };
 
-/** The slab's ice: the rift walls' clean blue-white, its faces cracked and lumpy by up to SLAB_LUMP (3 m), never out of its collider box. */
+/** The slab's ice: the rift walls' clean blue-white, its faces lumpy by up to SLAB_LUMP (3 m). */
 const SLAB_TINT = 0xd6e8ff;
 const SLAB_LUMP = 60;
+/**
+ * How far the slab's broken shape lies inside its collider box at most (units): its long sides
+ * broken back by up to SIDE_BREAK (12 m) where it tore from the shelf it fell from, chipped
+ * deeper at its corners; its top tilted by up to TILT (3 m) from one side to the other as it
+ * settled, sagging SAG (3 m) over its span and warped by up to WARP (4 m) along it; its ends,
+ * buried in the rift's walls, ragged by up to END_BREAK (15 m); its underside broken off in
+ * chunks up to UNDERSIDE (10 m). Inside the box only: what is solid never stands out of what is
+ * drawn by more than these, and nothing drawn stands out of what is solid.
+ */
+const SIDE_BREAK = 240;
+const TILT = 60;
+const SAG = 60;
+const WARP = 80;
+const END_BREAK = 300;
+const UNDERSIDE = 200;
+/** The layers the ice froze in, seen on its broken sides (units, 7.5 m each), each set back or standing out by up to STRATUM_STEP (2.5 m). */
+const STRATUM = 150;
+const STRATUM_STEP = 50;
+/** The cracks across its top where it broke as it fell: how many, how deep and wide at most (units: 4 m, 6 m). */
+const CRACKS = 7;
+const CRACK_DEPTH = 80;
+const CRACK_WIDTH = 120;
+/** The grid the slab is built on (units: 2.5 m across the rift, 5 m along it, 2.5 m up, three rows to a layer). */
+const SLAB_CELL = [50, STRATUM / 3, 100] as const;
 const lumps = new Noise(6010);
+const breaks = new Noise(6011);
 
 /**
- * A slab of ice fallen across the rift (see world/crack, BRIDGE_HALF), in its box's frame: a
- * block on a grid of some 25 m, each face pushed in by its lumps, in the ground's layers of ice.
+ * A slab of ice fallen across the rift (see world/crack, BRIDGE_HALF), in its box's frame: a raft
+ * of ice broken off a shelf, inside its collider box. Its outline ragged, its long sides broken
+ * back along the layers the ice froze in, its corners chipped, its top tilted and sagging over
+ * the span with cracks across it where it broke as it fell, every face lumpy; in the ground's
+ * layers of ice. Every point is pushed in from the box by what lies at its place on each face it
+ * lies on, the same wherever faces meet, so no seam opens.
  */
 export function iceSlab(half: THREE.Vector3): THREE.Group {
-  const geometry = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2, Math.round(half.x / 250), 4, Math.round(half.z / 250));
+  const [cx, cy, cz] = SLAB_CELL;
+  const geometry = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2, Math.round((half.x * 2) / cx), Math.max(2, Math.round((half.y * 2) / cy)), Math.round((half.z * 2) / cz));
   const position = geometry.getAttribute('position');
-  // pushed in along every axis whose face the corner lies on, the same wherever faces meet: no seam opens
-  const inward = (value: number, extent: number, push: number) => (Math.abs(value) >= extent - 1 ? value - Math.sign(value) * push : value);
+  // the cracks across the top, each wandering along z about a line across the rift
+  const cracks = Array.from({ length: CRACKS }, (_, k) => ({ at: (-0.8 + (1.6 * (k + 0.5)) / CRACKS) * half.x + breaks.sample(k * 3.1, 0.5, 0) * 600, depth: CRACK_DEPTH * (0.4 + 0.6 * Math.abs(breaks.sample(k * 1.7, 2.5, 0))), wander: k * 5.3 }));
+  const crackAt = (x: number, z: number) => {
+    let deepest = 0;
+    for (const { at, depth, wander } of cracks) {
+      const line = at + 260 * breaks.fractal(wander, z / 1500, 0.7, 2);
+      deepest = Math.max(deepest, depth * Math.max(0, 1 - Math.abs(x - line) / (CRACK_WIDTH / 2)));
+    }
+    return deepest;
+  };
+  // how far a long side is broken back at a point: torn along its length, set back layer by layer, deepest at the corners
+  const sideBreak = (x: number, y: number, side: number) => {
+    const torn = 0.5 + 0.5 * breaks.fractal(x / 1400, side * 7.7, 1.3, 4);
+    const layer = Math.floor((y + half.y) / STRATUM);
+    const stratum = STRATUM_STEP * breaks.sample(layer * 2.3, side * 3.1 + x / 2500, 4.2);
+    const calved = STRATUM_STEP * breaks.fractal(x / 700, y / 300, side * 5.3, 2);
+    const corner = Math.max(0, Math.abs(x) / half.x - 0.82) / 0.18;
+    return Math.min(SIDE_BREAK, SIDE_BREAK * 0.5 * torn + 2 * STRATUM_STEP + stratum + calved + SIDE_BREAK * 0.4 * corner * corner);
+  };
+  // the box drawn in towards its middle, all of it alike (a point inside moves as the face over
+  // it does, so no face folds over the next): along z by its long sides' breaks, along x by its
+  // ends', down from its top by how it settled; then each face's lumps, smaller than a cell
+  const on = (value: number, extent: number) => Math.abs(value) >= extent - 1;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const y = position.getY(i);
     const z = position.getZ(i);
-    const push = SLAB_LUMP * (0.5 + 0.5 * lumps.fractal(x / 900, y / 900, z / 900, 3));
-    position.setXYZ(i, inward(x, half.x, push), inward(y, half.y, push), inward(z, half.z, push));
+    const sz = Math.sign(z) || 1;
+    const sx = Math.sign(x) || 1;
+    const endBreak = END_BREAK * (0.5 + 0.5 * breaks.fractal(z / 1200, y / 600, sx * 9.1, 3));
+    // the top settled tilted across the rift and sags over the span, cracked; the underside stays
+    const settle = TILT * (0.5 - (0.5 * z) / half.z) + SAG * (1 - (x / half.x) * (x / half.x)) + WARP * (0.5 + 0.5 * breaks.fractal(x / 1800, 6.1, z / 6000, 2)) + crackAt(x, z);
+    let px = x * (1 - endBreak / half.x);
+    // its underside broken off in chunks, hanging lower and higher
+    const chunks = UNDERSIDE * (0.5 + 0.5 * breaks.fractal(x / 1100, z / 900, 3.7, 3));
+    let py = y - settle * ((y + half.y) / (2 * half.y)) + chunks * ((half.y - y) / (2 * half.y));
+    let pz = z * (1 - sideBreak(x, y, sz) / half.z);
+    const lump = SLAB_LUMP * (0.5 + 0.5 * lumps.fractal(x / 900, y / 900, z / 900, 3));
+    if (on(z, half.z)) pz -= sz * lump * 0.5;
+    if (on(y, half.y)) py -= Math.sign(y) * lump * (y > 0 ? 0.6 : 0.7);
+    if (on(x, half.x)) px -= sx * lump * 0.3;
+    position.setXYZ(i, px, py, pz);
   }
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(macroUv(boxUv(geometry, DUST_TILE), 0.5, DUST_TILE), icy(groundMaterial(SLAB_TINT, EUROPA_GLOW, 0.04)));
