@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { blur, CONTACT_DARK, darkness, FINEST_TEXEL, grid, LOOK_FROM, masks, MOST_TEXELS, SHADE_DARK, SHADE_HEIGHT, sheet, SHEET_LIFT } from './contact';
+import { blur, CONTACT_DARK, darkness, FINEST_TEXEL, grid, LOOK_FROM, masks, MOST_TEXELS, outline, PEOPLE_DARK, SHADE_DARK, SHADE_HEIGHT, sheet, SHEET_LIFT } from './contact';
 
 /** RGBA bytes of `count` texels, each texel's first byte from `first`. */
 const bytes = (first: readonly number[]) => {
@@ -56,6 +56,22 @@ describe('contact shadows', () => {
     expect(dark[16]).toBeGreaterThan(dark[30]);
     expect(Math.max(...dark)).toBeLessThanOrEqual(1 - (1 - CONTACT_DARK) * (1 - SHADE_DARK) + 1e-6);
     expect(dark[39]).toBe(0);
+  });
+
+  it('take the people’s whole outline into the shade where no lamp throws their shadow', () => {
+    const [width, depth] = [60, 1];
+    const people = outline(bytes(Array.from({ length: width }, (_, k) => (k >= 20 && k < 30 ? 0 : 255))), width);
+    expect(people[25]).toBe(1);
+    expect(people[5]).toBe(0);
+    const none = () => new Float32Array(width);
+    const surface = new Float32Array(width).fill(1);
+    const lit = darkness(surface, none(), none(), width, depth, 0.5);
+    const unlit = darkness(surface, none(), none(), width, depth, 0.5, people);
+    expect(lit[25]).toBe(0);
+    expect(unlit[25]).toBeGreaterThan(0.2);
+    expect(unlit[25]).toBeLessThanOrEqual(PEOPLE_DARK);
+    // wider than the outline itself
+    expect(unlit[33]).toBeGreaterThan(0);
   });
 
   it('lay the sheet flat over the surface, see-through black, its rows turned as the bake reads them', () => {

@@ -108,12 +108,30 @@ export function blur(values: Float32Array, width: number, depth: number, radius:
  * where something is, 0 where nothing; width × depth texels of `texel` units): where the
  * `surface` is, how dark the blurred `contact` and `shade` make it.
  */
-export function darkness(surface: Float32Array, contact: Float32Array, shade: Float32Array, width: number, depth: number, texel: number): Float32Array {
+export function darkness(surface: Float32Array, contact: Float32Array, shade: Float32Array, width: number, depth: number, texel: number, people: Float32Array | null = null): Float32Array {
   blur(contact, width, depth, CONTACT_SPREAD / texel);
   blur(shade, width, depth, SHADE_SPREAD / texel);
+  if (people) blur(people, width, depth, PEOPLE_SPREAD / texel);
   const dark = new Float32Array(width * depth);
-  for (let i = 0; i < dark.length; i++) dark[i] = surface[i] * (1 - (1 - CONTACT_DARK * contact[i]) * (1 - SHADE_DARK * shade[i]));
+  for (let i = 0; i < dark.length; i++) dark[i] = surface[i] * (1 - (1 - CONTACT_DARK * contact[i]) * (1 - SHADE_DARK * shade[i]) * (1 - PEOPLE_DARK * (people?.[i] ?? 0)));
   return dark;
+}
+
+/**
+ * Where no lamp throws a person's shadow (the cheaper rungs, see view/quality), the shade the
+ * people cast round themselves on the surface they stand, sit or lie on: their whole outline seen
+ * from below up to a standing person's chest (a drunk slumped over a table, a sitter's legs and
+ * stool), blurred (units, 20 cm) and as dark as a lamp's soft shadow.
+ */
+export const PEOPLE_HEIGHT = 30;
+export const PEOPLE_SPREAD = 4;
+export const PEOPLE_DARK = 0.55;
+
+/** The people's outline from what a picture of them alone from below reads back (RGBA bytes, black where one is). */
+export function outline(picture: Uint8Array, count: number): Float32Array {
+  const people = new Float32Array(count);
+  for (let i = 0; i < count; i++) people[i] = picture[i * 4] < 128 ? 1 : 0;
+  return people;
 }
 
 /** A shape built in the xy plane laid flat, facing up, its +y turned to -z (a quarter turn about x, no trigonometry). */

@@ -24,6 +24,11 @@ describe('a room’s lamps', () => {
     expect(points[0].intensity).toBeCloseTo(0.4);
     expect(points[1].position.toArray()).toEqual([10, 40, -60]);
     expect(points[1].decay).toBe(2);
+    // a bounce from the room's middle where the lamp says so
+    const middle = new THREE.Group();
+    hangLamps(middle, [{ ...lamp(undefined, 0.3), bounceAt: [5, 20, -5] }]);
+    const bounce = middle.children.find((child): child is THREE.PointLight => (child as THREE.PointLight).isPointLight)!;
+    expect(bounce.position.toArray()).toEqual([5, 20, -5]);
   });
 
   it('cast shadows by their rank as the picture’s quality affords, into maps of its size, made anew when the size changes', () => {

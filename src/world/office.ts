@@ -50,12 +50,19 @@ const RASK_CHAIR = new THREE.Vector3(-434, 0, 0);
  * the yard outside the glass stays as the low sun lights it.
  */
 const OFFICE_LAMPS: readonly Lamp[] = [
-  { at: [DESK.x, ROOM.height - 11, DESK.z], aim: [DESK.x + 4, 0, DESK.z], color: 0xffc88a, level: 2.6, angle: 0.95, penumbra: 0.7, reach: 300, rank: 0, bounce: 0.4 },
+  { at: [DESK.x, ROOM.height - 11, DESK.z], aim: [DESK.x + 4, 0, DESK.z], color: 0xffc88a, level: 2.6, angle: 0.95, penumbra: 0.7, reach: 300, rank: 0, bounce: 0.8, bounceAt: [(ROOM.front + ROOM.back) / 2, ROOM.height / 2, 0] },
 ];
-/** The crane console's screens' green and amber on the wall and the floor before them, and the neon sign's orange on the lift's wall under it. */
+/**
+ * The spill round the office's lights: the crane console's screens' green and amber behind Hedda
+ * (a kicker drawing her outline off the window wall), the neon sign's orange on the lift's wall
+ * under it; and the lamp's light thrown back up off the desk's top and its papers into his face and Hedda's,
+ * soft keys from below the eyes, so the faces read under the lamp overhead.
+ */
 const OFFICE_SPILLS: readonly Spill[] = [
-  { at: [ROOM.front + 34, 24, -70], color: 0x9fd8a0, level: 0.25, reach: 60 },
-  { at: [ROOM.back - 10, 66, 0], color: 0xff9d00, level: 0.6, reach: 90 },
+  { at: [ROOM.front + 34, 26, -66], color: 0x9fd8a0, level: 0.6, reach: 70 },
+  { at: [ROOM.back - 10, 66, 0], color: 0xff9d00, level: 0.8, reach: 90 },
+  { at: [DESK.x - 6, DESK_SIZE.y + 8, 0], color: 0xffc88a, level: 1.2, reach: 60 },
+  { at: [DESK.x + 4, DESK_SIZE.y + 6, -34], color: 0xffc88a, level: 1.0, reach: 55 },
 ];
 /** What stands on the floor and on the desk sits on them (see view/contact). */
 const OFFICE_SURFACES: readonly Surface[] = [

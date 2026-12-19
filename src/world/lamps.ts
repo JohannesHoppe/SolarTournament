@@ -27,6 +27,13 @@ export interface Lamp {
   rank?: number;
   /** The share of `level` the room throws back from round the lamp as its bounce (0 none). */
   bounce?: number;
+  /**
+   * Where the bounce seems to come from (units, in the room's frame; the bulb unless it says
+   * otherwise): the lit floor and walls throw it back from all round, so from the room's middle it
+   * reaches the walls and the corners square on, not only at the slant a bulb under the ceiling
+   * gives them.
+   */
+  bounceAt?: readonly [number, number, number];
   /** How soft its shadow's edge is (texels of its map; SHADOW_SOFTNESS unless a lamp is wider, a chandelier's ring of candles). */
   soft?: number;
 }
@@ -85,7 +92,7 @@ export function hangLamps(root: THREE.Object3D, lamps: readonly Lamp[], spills: 
     shadowOf(entry);
     if (lamp.bounce) {
       const bounce = new THREE.PointLight(lamp.color, lamp.level * lamp.bounce, lamp.reach, 0);
-      bounce.position.copy(at);
+      bounce.position.set(...(lamp.bounceAt ?? lamp.at));
       root.add(bounce);
     }
     return spot;

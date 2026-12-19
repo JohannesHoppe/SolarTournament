@@ -32,7 +32,7 @@ import type { Lensing } from './lensing';
 import { TIER_RUNGS, type BenchFeature } from './quality';
 import type { Stage } from './stage';
 import { refreshLampShadows } from '../world/lamps';
-import { darkness, grid, LOOK_FROM, masks, SHADE_HEIGHT, sheet, type Surface, SURFACE_ABOVE, SURFACE_BELOW } from './contact';
+import { darkness, grid, LOOK_FROM, masks, outline, PEOPLE_HEIGHT, SHADE_HEIGHT, sheet, type Surface, SURFACE_ABOVE, SURFACE_BELOW } from './contact';
 
 /** How long after the last of a scene's people came in its contact shadows are baked again (ms): the figures come in one by one as they are fetched. */
 const CONTACT_SETTLE = 600;
@@ -107,6 +107,8 @@ export class Render {
   /** The contact shadows' sheets of the scene in person, in the scene beside its stage (the stage's group holds the set and its people alone), in the set's frame. */
   private sheets: THREE.Group | null = null;
   private contactsFor = -1;
+  /** Whether the last bake took in the people's own shade, the lamps throwing none (see contacts). */
+  private contactsUnlit = false;
   private arrivedAt = 0;
   private arrivalsSeen = 0;
 
@@ -238,8 +240,12 @@ export class Render {
       this.arrivalsSeen = stage.arrivals;
       this.arrivedAt = now;
     }
-    if (this.contactsFor === stage.arrivals || (this.contactsFor >= 0 && now - this.arrivedAt < CONTACT_SETTLE)) return;
+    // without the lamps' shadows the people's own shade goes into the bake (see view/contact, PEOPLE_DARK)
+    const unlit = this.parts.graphics.look.lampShadows === 0;
+    const settled = this.contactsFor === stage.arrivals && this.contactsUnlit === unlit;
+    if (settled || (this.contactsFor >= 0 && now - this.arrivedAt < CONTACT_SETTLE)) return;
     this.contactsFor = stage.arrivals;
+    this.contactsUnlit = unlit;
     const surfaces = (stage.set.userData.surfaces ?? []) as Surface[];
     this.dropContacts();
     if (!surfaces.length) return;
@@ -293,8 +299,15 @@ export class Render {
         read(toward, LOOK_FROM, 0, SHADE_HEIGHT - LOOK_FROM),
         width * depth,
       );
+      // the people alone, their outline up to a standing person's chest, where no lamp throws their shadow
+      let people: Float32Array | null = null;
+      if (unlit) {
+        stage.set.visible = false;
+        people = outline(read(slab, LOOK_FROM, 0, PEOPLE_HEIGHT - LOOK_FROM), width * depth);
+        stage.set.visible = true;
+      }
       target.dispose();
-      sheets.add(sheet(surface, darkness(floor, contact, shade, width, depth, grid(surface).texel), width, depth));
+      sheets.add(sheet(surface, darkness(floor, contact, shade, width, depth, grid(surface).texel, people), width, depth));
     }
     slab.dispose();
     away.dispose();
