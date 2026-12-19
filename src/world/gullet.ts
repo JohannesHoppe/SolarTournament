@@ -7,6 +7,7 @@ import { ashtrays, bottles as strewnBottles, cans, Clutter, crate, deadRat, empt
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, hazardSurface, industrialSurface, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
+import { VICTORY_COLA } from '../game/satire-ads';
 
 /**
  * The Gullet (docs/campaign/STORY.md, "The Gullet"): Kesh's dive in the market gallery of
@@ -252,11 +253,11 @@ export function gullet(): THREE.Group {
   // Victory Cola sign on the other, every tube lit (the rich keep their signs perfect)
   flicker(sign(signTexture('THE GULLET', '#4dff6a'), 64, 14, 'x', -hx + 1, hy * 2 - 7.5, middle), 0.004);
   sign(signTexture('THE ROCK REMEMBERS', '#ff3cac'), 76, 19, 'z', 50, 38, -hz + 1);
-  sign(signTexture('VICTORY COLA', '#ff3b3b'), 52, 13, '-z', -14, 40, hz - 1);
+  sign(signTexture('VICTORY COLA', VICTORY_COLA.neon), 52, 13, '-z', -14, 40, hz - 1);
   // two old screens running the Ministry's propaganda, in their frames
   metal([box(40, 24, 2, -28, 36, -hz + 1.5), box(36, 22, 2, 34, 34, hz - 1.5)]);
   sign(propagandaTexture('A TREMENDOUS WAR', 'MINISTRY OF WAR · ENLIST · PRINT · WIN · '), 36, 20.25, 'z', -28, 36, -hz + 2.6);
-  sign(propagandaTexture('PRINT. FLY. WIN.', 'THE PRESIDENTIAL GAMES · LIVE ON LANES WATCH · '), 32, 18, '-z', 34, 34, hz - 2.6);
+  sign(propagandaTexture('PRINT. FLY. WIN.', 'THE PRESIDENTIAL GAMES · LIVE ON RADIO 2584 · '), 32, 18, '-z', 34, 34, hz - 2.6);
 
   // a few tables, each with its stools
   const tables: THREE.BufferGeometry[] = [];

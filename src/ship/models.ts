@@ -9,6 +9,7 @@ import type { BellRing, Nozzle } from '../view/flame';
 import { cos, hypot, sin } from '../detmath';
 import { rotateY } from '../detthree';
 import { Randomizer } from '../random';
+import { VICTORY_COLA } from '../game/satire-ads';
 
 /**
  * The two interceptors, built in code as low-poly hulls (a few hundred triangles each), shaded
@@ -1298,7 +1299,7 @@ function flankPanels(): THREE.Mesh {
  * mirrored, new from a sponsor's stores in the brand's red with its name stencilled on, hardly
  * worn yet; one mesh named `colaFin`, hidden while the hull has one fin.
  */
-const COLA_RED = 0xb80d22;
+const COLA_RED = VICTORY_COLA.paint;
 const COLA_FIN: Wear = { rust: 0, chips: 0.15, grime: 0.2, scratches: 0.25, seams: 0.5, stencils: ['VICTORY COLA', 'TASTE THE WIN'], roughness: 0.45, metalness: 0.2, relief: 'ribs' };
 
 function colaFin(): THREE.Mesh {

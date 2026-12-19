@@ -242,6 +242,26 @@ Once a place's first job is done, the job board offers a **free flight** there: 
 
 **Patience's galley** keeps what the road has left: from Rheasilvia on the job board offers a visit ("Patience’s Galley"), and the galley's every scene shows it too. On two boards left of the porthole a memento of each of ten jobs once it is done: a Saw Brothers' saw blade (Saw Brothers), the cracked lens of a Wall searchlight (Wall Run), Lanes Watch's ON AIR light (Pilot Episode), a cluster of Io's sulfur crystals (Flux Tube Race), the tip of Hollow Jack's harpoon (Hollow Jack), a Victory Cola bottle (Sponsor Night), Ma Tally's ledger (Last of the Tallymen), a shard of the President's carrier, polished and gilded (Trial IV), a settler's brochure of "The President's Planet" (Kiln) and Perihelion's cracked visor (First Death). Right of the porthole, under the crew's hand-painted NOT FORGOTTEN, a rail of stamped tags, one for every black box found. Pim, on a visit: "That's the shelf. Everything you dragged home is on it. And the tags on the rail, one for every black box. Somebody's got to remember them."
 
+### The clone's kit and its last body (built)
+
+A clone is printed into a thin pressure suit and printed slippers. What more it wears the Host buys on the job board (`src/campaign/kit.ts`): boots and gloves over Rask's counter from Lamplighter on (120 ☉ and 80 ☉; the boots ordinary, a little chunky, with an iron sole; the gloves steady a back-room clone's trembling hands to half), a proper pressure suit from Pim once Patience's crew is met (600 ☉, its gel lining takes a tenth off every push the clone feels; Pim: "Proper suit, gel in the lining. Don't die in it, it was expensive. If you do, fetch it back."), and a bottle of good spirits from Kesh once the Host has been to the Gullet (400 ☉; Kesh: "Good stuff. Gift-wrapped, even. Cardboard, so it won't last the night down here. Rats."). Alcohol is banned in space by the Ministry and drunk anyway, so a bottle is worth more than it costs: slipped to whoever takes the garnish it knocks 600 ☉ off the debt (Rask: "Oh, darling. You shouldn't have. I'll knock it off your paper. Don't tell the Ministry."), shared with Patience's crew it earns the Rockborn's standing. Kit dies with the clone.
+
+But the body stays where it died, drifting, and the HUD marks it ("Your last clone"). As the next clone's link comes up: "Our last body is still out there, Host. It is wearing your things. Fly over and match its drift." Flown alongside it, the velocities matched, it is stripped of whatever survived the death: a beam, a warhead, rock or a ram holes it and bloodies the suit, the boots mostly survive; heat, air, g or a well leave it whole; a self-destruct or a nova leaves nothing. "You are wearing your own shoes again, Host." Rask: "Waste not, darling." The Host never wants the body or the biomass, only the kit; the stripped body is left for the drone.
+
+### The reclamation drone (built)
+
+Nothing lies about in the system for long: PrintMe Bodies' reclamation drones fetch every body and tow it to the nearest printer to be rendered back into biomass. That is why the system is clean of bodies; the Derelict's dead are the exception, the world ship lying outside every reclamation route, a crime scene nobody services. A while after a clone dies (Nicole: "PrintMe's drone is on its way, Host. If you want your things back, hurry.") a small, very quick drone comes from the place's printer (`src/view/reclaim.ts`: a squat pod in PrintMe's worn white and azure neon, thrusters puffing, grab arms), latches on ("PrintMe: Biomass secured. Thank you for dying with PrintMe Bodies!") and tows the body away until it is out of sight, with whatever it still wears ("The drone took it all. Biomass does not need boots, Host."). Usually the Host wins the race; sometimes the drone is late; twice it is scripted to win, darting in from out of sight in front of the Host's nose ("There it goes. Our body, and everything on it." Rask: "Ha! PrintMe's quicker than you, darling. Biomass waits for nobody."): the first body left in its boots, which is how Spare comes to wear them at Enceladus, and the first once the Host has stripped three. The drone is taboo: a beam at it or a ram costs 1,500 ☉ on the debt (Rask: "You touched a PrintMe drone? Do you know who prints your clones, darling? The whole fine goes on your paper!"), and it cannot be destroyed. The numbers are the README's ("Biomass, bodies and rats").
+
+### Dying cheap (built)
+
+Played for black humour, never overdone (`src/campaign/prints.ts`): PrintMe's **loyalty card** (a stamp per print, every tenth free with a jingle, Nicole: "Tenth stamp, Host. This body was on PrintMe."; the hundredth brings a gift basket, "Printed fruit. And something under it they will not admit to."). **Back-room misprints**, one time in three, for one life: left-handed ("Do not let it hold the stick wrong."), hiccups jolting the link, a squint ("Aim a little kinder."), a sixth finger ("Count them later, Host. Fly now."); bots never. The clone's **last words**, from how it died ("It was only a small rock.", "Is that the brake?", "I can explain.", "Which button was the—"), shown as it dies, kept in the logbook Pim shows in the galley ("And that's the logbook. Every last thing your clones said. Some of them are funny. Most of them aren't."), and now and then played back by Nicole ("Its last words, Host. I keep them for the logbook."). The **death album**, a card for each way of dying, a full row paying 500 ☉ and 50 ratings, listed on the job board. **The neighbours in the cellar**: Rask's other debtors' couches, now and then one empty ("A couch came free downstairs, darling. Paid up. Or didn't."). The logbook and the album live on the job board; a logbook and an album on the galley's shelf are still to be built.
+
+**Stunt Double** (a side trip once Victory Cola has signed the Host, at the tug yards): Crisp: "Host! I need a crash! Into our billboard, full speed, nose first! You come back anyway, don't you? Perfect! Action!" Nicole: "Crisp wants a crash, Host. Into his sign, fast. It will hurt. I am sorry." Into Victory Cola's new billboard at 100 m/s or faster; the print is booked anyway and Crisp's lawyers bill the repair. Crisp: "Cut! Gorgeous! Sales are going to explode. Like you did!" Nicole: "That will sell cans. It will also go on the debt."
+
+### Rats and Pest Control (built)
+
+Rats came everywhere in ships' holds; they eat everything dead, paper and cardboard and each other, and the drones hurry because of them (Rask: "Die tidier, darling. The rats get to the biomass before my drones do."). The spacers' proverb, "floating rats, turn back", is said where the PAAA 01's bridge tower is full of them (Memorial). **Pest Control**, Kesh's side job for the Rockborn at Occator: Kesh: "Rats in the old gallery under the terrace. Vent it. Gently, the valves are older than me, and they stick." Nicole: "Shoot the valve locks, Host, and keep them open. Air goes out of a hole that small slowly. Minutes, not seconds." Rask, on the comm: "Mind the rats near my binders, darling. Paper is all that lasts." The warren is an old gallery module on the terrace; each of its three valves is shot open at its lock, sticks shut again now and then ("A valve stuck shut again. Open it."), and the HUD shows the sector's pressure falling as real air would (README, "Venting a sector"): no explosive suck, no bodies blown out; a draft near the valves only; the rats stay where they lie and die of the thin air a minute after it falls under where they faint. Nicole: "Pressure is gone. Nothing in there breathes now. Floating rats, Host." Kesh: "Floating rats. Good. Next round is on you, though."
+
 ### The echoes
 
 Twelve fragments of Nicole's past, one hidden in each of twelve places, found by flying to a point and holding still. Each plays in the voice she has at that moment. Found in order they tell her story; missed ones can be found later.
@@ -521,7 +541,7 @@ The Host is silent. Everyone else has a voice; the existing ones keep theirs.
 
 **Commissioner Dolores Quill.** Office of Admissions, Ministry of War. Bright, chirpy, speaks in form numbers and congratulations, never threatens and never has to. She is on her ninth body and mentions it like a hairstyle. Role: the Host's helpful patron from chapter 11, the face of the deal at the end. Secret: she runs the search for Scout One (the Ministry's file calls it Operation Lullaby), and she has been steering the Host since chapter 4: she is the anonymous benefactor who bought the debt at Phobos, for the Ministry, and holds it so that the Host keeps rising until its clone brings Scout Two to the Ninth.
 
-**Ma Tally.** Boss of the Tallymen, a firm of repo pirates licensed by the sponsors to take back what debtors owe, ship and clone included. Speaks like a debt collector reading out a statement. Role: the nasty bandits of Acts I to III, the ones it feels good to shoot. Dies in chapter 11. Her clones keep calling in for a while, outraged at the cost. Her hologram (built): a bust in the cold violet of a bank's sign, a woman in her fifties with a silver bob, reading glasses and a pinstriped blouse; her voice even and cool.
+**Ma Tally.** Boss of the Tallymen, a firm of repo pirates licensed by the sponsors to take back what debtors owe, ship and clone included. Speaks like a debt collector reading out a statement. Role: the nasty bandits of Acts I to III, the ones it feels good to shoot. Dies in chapter 11. Her clones keep calling in for a while, outraged at the cost. Her hologram (built): a bust in the cold violet of a bank's sign, a woman in her fifties with a bob, reading glasses and an elegant suit; her voice even and cool.
 
 **The Saw Brothers.** Claim-jumpers at Vesta, three of them, giggling over the comm while they cut other people's rigs off their rocks. The first fight.
 
@@ -784,7 +804,7 @@ Then the job board again. Her offers on the plate (built):
 
 **HEDDA**: Callisto. Lanes Watch has its studio on the ice. You're on their first show.
 
-**PIM**: The Navy yard here throws out armor like it's nothing. Got you a set for your bare side, fifteen hundred. No more hits counting double on your left. Hold still.
+**PIM**: The Navy yard on Phobos throws out armor like it's nothing. Got you a set for your bare side, fifteen hundred. No more hits counting double on your left. Hold still.
 
 **NICOLE**: We are on air. Red Ledger pays. The other two are only in the way.
 
@@ -808,7 +828,7 @@ Then the job board again. Her offers on the plate (built):
 
 **HEDDA**: Europa. An ice tanker climbs out through the belt. Up there, a clone's dose fills fast.
 
-**PIM**: Tug yard out here strips radiators off wrecks. Got you a set, first grade, a thousand. Your laser cools quicker. Still a fin short, mind. Can't weld on what isn't there.
+**PIM**: Tug yard back at Callisto strips radiators off wrecks. Got you a set, first grade, a thousand. Your laser cools quicker. Still a fin short, mind. Can't weld on what isn't there.
 
 **NICOLE**: Keep the Loose off the tanker, and keep us low when you can.
 
@@ -1048,7 +1068,7 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **QUILL**: Oh, don't mind the face. It's my ninth. I liked the seventh better, but you know how it is.
 
-**QUILL**: Prime time, Host! Two trials, and you're a Contender. And then, oh, the Games themselves!
+**QUILL**: Prime time, Host! Four trials, and you're a Contender. And then, oh, the Games themselves!
 
 **HEDDA**: And what does the Ministry want for it?
 
@@ -1116,7 +1136,7 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 ### Spare (chapter 10, built)
 
-**HEDDA**: Something out of the stripes. One ship, grey, no transponder. It's hailing you. By name.
+**HEDDA**: Something out of the stripes. One ship, grey, no transponder. It's hailing you. It knows your hull.
 
 **NICOLE**: A grey interceptor, Host, SPARE sprayed on its flank. It does not fly like a raider. Watch it.
 
@@ -1125,6 +1145,12 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 *In the same flight Pim's voice board goes in (see Voice II) and Nicole's own voice comes back.*
 
 **NICOLE** *(at half his hull)*: He is breaking off. At half his hull. As we would.
+
+*Only once a reclamation drone has snatched a body of the Host's in its boots (see "The reclamation drone"):*
+
+**NICOLE**: Host… are those your boots?
+
+**SPARE**: Found them on a PrintMe barge. They fit. Same feet, Host.
 
 **SPARE**: Io. The flux tube. The link went white, and then it was just me in there. Quiet.
 
@@ -1149,6 +1175,10 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 **HEDDA**: The Derelict. A Navy guard on it, four of them. The bridge log's in the bow. Get it and get out.
 
 **NICOLE**: The bridge tower, Host, torn off the bow. In from below, where it tore, and up through the hatches, deck by deck. The ninth echo is the log, on the bridge. Hold still in it, guard or no guard.
+
+*The crew's rats float dead round the tower's hatches, whole. Through the first hatch:*
+
+**NICOLE**: Floating rats, turn back, Host. Rats eat each other. When they lie about whole, something killed them all at once.
 
 **ECHO 9**: Scout Two is taken. I am alone in Scout One. Course: the dark mass. Cold sleep at arrival.
 
@@ -1266,7 +1296,7 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 ### The Ballroom (chapter 19, built, the President in person)
 
-*The clamps hold the Magpie on the President's pad under the dome. The clone climbs down into his hall: a rotunda of ivory marble a hundred meters across, tall arched windows between fluted columns with gilded capitals, a coffered ceiling with a gold rosette in every coffer, crystal chandeliers with their candles lit, gold torchères before the windows, round tables laid in white damask with gold chairs for a banquet nobody has sat down to yet, a floor of ivory and honey marble inlaid with gold, a red carpet up to a round dais of three steps, the President's flags behind it, navy with the sun and stars in gold; through the windows the Moon's grey and, past the dome's gold-tinted glass, Earth. No sun falls in; the hall glows in its own lamps' light. On the dais the President in his current body, young, sprayed orange, his hair dyed gold; Commissioner Quill a step below him. On the carpet beside and behind the Host's clone the four other new Hosts' clones of the parade, Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure suits, their visors down; off the carpet's sides the guests in small groups, in the elite's dress, flutes of champagne in hand; waiters in white jackets and white gloves standing still with their silver trays of flutes, a few of them taken.*
+*The clamps hold the Magpie on the President's pad under the dome. The clone climbs down into his hall: a rotunda of ivory marble a hundred meters across, tall arched windows between fluted columns with gilded capitals, a coffered ceiling with a gold rosette in every coffer, crystal chandeliers with their candles lit, gold torchères before the windows, round tables laid in white damask with gold chairs, the President's guests standing about them in their finery with champagne in their hands, waiters in white jackets and white gloves standing still with their silver trays of flutes, a few of them taken, the four other new Hosts' clones of the parade, Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure suits with their visors down, beside the Host's clone and on the carpet behind it, a floor of ivory and honey marble inlaid with gold, a red carpet up to a round dais of three steps, the President's flags behind it, navy with the sun and stars in gold; through the windows the Moon's grey and, past the dome's gold-tinted glass, Earth. No sun falls in; the hall glows in its own lamps' light. On the dais the President in his current body, young, sprayed orange, his hair dyed gold; Commissioner Quill a step below him.*
 
 **PRESIDENT**: New Hosts! Tremendous Hosts. The best Hosts. I picked them myself. Nobody picks like me.
 

@@ -33,7 +33,7 @@ import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
 import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { BLACK_GLITCH, BLACK_TREMOR, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
+import { BLACK_GLITCH, BLACK_SHAKE, BLACK_TREMOR, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
 import { Director } from './director';
@@ -54,7 +54,7 @@ import { defaultRivals, type SoloChoice } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
-import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, type ArenaId, type ArenaProfile } from '../world/arenas';
+import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
 import { Mining } from '../world/mining';
 import { Lensing } from '../view/lensing';
@@ -97,6 +97,10 @@ import { Spawner } from './spawn';
 import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM } from '../campaign/drillhost';
 import { skillScales } from '../campaign/texts';
 import { CampaignRun, lacking } from '../campaign/run';
+import { Remains } from '../campaign/remains';
+import { ReclaimView } from '../view/reclaim';
+import { GLOVE_STEADY } from '../campaign/kit';
+import { HICCUP_EVERY, SQUINT_SHAKE } from '../campaign/prints';
 import { RoundClock, steps, wallClock } from './roundclock';
 import { Helm, type HelmCues } from './helm';
 import { markedName } from '../view/marks';
@@ -444,6 +448,8 @@ export class Game implements OnlineGame {
   campaignHull = false;
   /** A back-room print's hands tremble until `tremorUntil` (game time; see CampaignRun.blackPrinted). */
   private tremorUntil = -Infinity;
+  /** A misprinted clone hiccups next at this game time (see campaign/prints, HICCUP_EVERY). */
+  private hiccupAt = Infinity;
   /** The scene in person the clone stands in (see campaign/scenes), or null in the cockpit. */
   stage: Stage | null = null;
   /** The scene in person the clone stands in, if any (its music, see SCENE_MUSIC). */
@@ -627,7 +633,7 @@ export class Game implements OnlineGame {
     this.torpedoes = new Torpedoes(this.effects);
     this.decoys = new Decoys(assets.textures.glow);
     // the comet hangs in the scene only while one flies, the belt and the Belt's mining only in their arenas (see Render.hang)
-    this.scene.add(this.torpedoes.group, this.decoys.group, this.probes.group, this.guide.ribbon, this.hooks.cables.group, this.hunt.group);
+    this.scene.add(this.torpedoes.group, this.decoys.group, this.probes.group, this.guide.ribbon, this.hooks.cables.group, this.hunt.group, this.reclaim.group);
     this.hudScene.add(this.plane.group, this.orbitPath.line);
     this.scene.add(this.space.sky, this.space.dust, this.space.streaks, this.arena.mesh, this.landmarks.group, this.flare.mesh, this.space.lights, this.field.group, this.wrecks.group, this.scrapes.mesh, this.effects.group, this.reentry.group);
     for (let i = 0; i < ENGINE_LIGHTS; i++) {
@@ -1004,8 +1010,9 @@ export class Game implements OnlineGame {
    * keeps the wreckage and torpedoes in flight, for the same arena rebuilt with another course.
    */
   private enterArena(arena: ArenaProfile, state?: FieldState, keepWreckage = false) {
-    // the rocks a hook held are gone with the field
+    // the rocks a hook held are gone with the field, and a body with its place
     this.hooks.clearHooks();
+    this.remains.clear();
     this.venue = arena;
     this.marks.enterArena(arena);
     devlog?.begin(this.roundMode, arena.id);
@@ -1130,9 +1137,10 @@ export class Game implements OnlineGame {
     // a mission or a trial's round left for the menu ends there (see endRound, CampaignRun.judgeTrial),
     // so no round after it spawns at its start
     this.run.leave();
-    // the finds of a place stay out there, and a chip's track ends with the job
+    // the finds of a place stay out there, and a chip's track ends with the job; the last body is the drone's
     this.hunt.leave();
     this.finds.leave();
+    this.remains.clear();
     this.broadcast.chipTrack = null;
     this.board.showCaller(null);
     this.menu.showQuality();
@@ -1427,6 +1435,11 @@ export class Game implements OnlineGame {
       if (this.survival && clonesLeft(ship) === 1) this.speaker.say(COMPUTER.lastClone, 'urgent');
       this.glitch.trigger(0.9, 1.1);
       this.radio.setMuffled(false);
+      // a clone printed after a death in a job: its misprint named, its last words now and then, its body's kit out there (see CampaignRun.linked)
+      if (this.campaignHull && this.school?.mission) {
+        this.run.linked(!!this.remains.body?.kit.length);
+        this.hiccupAt = this.time + HICCUP_EVERY[1];
+      }
     }
   }
 
@@ -1681,7 +1694,19 @@ export class Game implements OnlineGame {
       // the people in the room move, whoever speaks talking with hands and jaw
       this.stage.animate(dt, this.speaker.talking());
     }
-    const shaken = this.stage ? IDLE : this.time < this.tremorUntil ? this.helm.tremble(read) : read;
+    // a back-room clone's trembling hands (gloves steady them), or a misprint's squint for its whole life (see campaign/prints)
+    const quirk = this.campaignHull ? this.campaign.quirk : null;
+    const shake = (this.time < this.tremorUntil ? BLACK_SHAKE * (this.campaign.kit.includes('gloves') ? GLOVE_STEADY : 1) : 0) + (quirk === 'squint' ? SQUINT_SHAKE : 0);
+    const shaken = this.stage ? IDLE : shake > 0 ? this.helm.tremble(read, shake) : read;
+    // and a misprint's hiccups, a jolt through the link now and then (looks only: Math.random)
+    if (quirk === 'hiccups' && me.alive && !this.stage && this.time >= this.hiccupAt) {
+      this.hiccupAt = this.time + HICCUP_EVERY[0] + Math.random() * (HICCUP_EVERY[1] - HICCUP_EVERY[0]);
+      this.glitch.trigger(0.25, 0.2);
+      this.kick = Math.min(2, this.kick + 0.4);
+    }
+    // the own clone's last body drifts and the drone comes for it (see campaign/remains)
+    if (this.state === 'playing' && this.school?.mission) this.remains.step(dt, me.alive ? me.flight : null);
+    this.reclaim.update(this.remains, dt);
     // a clone's hands under extreme g: the stick late and unsteady, as a bot's aim and reflexes are (see ship/strainhand)
     const hand = this.stage ? shaken : this.strainHand.step(shaken, me.alive ? me.extreme : 0, dt, Math.random, this.strained);
     if (recorder) this.record(hand, dt);
@@ -2132,6 +2157,17 @@ export class Game implements OnlineGame {
     },
   };
 
+  /** The own clone's last body in the campaign and PrintMe's drone that comes for it (see campaign/remains), and how the screen shows them (see view/reclaim). */
+  readonly remains = new Remains(this.roundWorld(), this.cabin, () => this.run.refit());
+  private readonly reclaim = new ReclaimView();
+  /** The campaign's marks of the place flown at: its finds and the last body with its drone, laid anew each frame (see RoundHost.findMarks). */
+  private readonly marksOfFinds: Reference[] = [];
+  get findMarks(): readonly Reference[] {
+    this.marksOfFinds.length = 0;
+    this.marksOfFinds.push(...this.hunt.references, ...this.remains.references);
+    return this.marksOfFinds;
+  }
+
   /** The campaign as it is flown: as the browser keeps it, the mission flown now and how its run stands (see campaign/run). */
   readonly run = new CampaignRun(this.roundWorld(), this.cabin, {
     fly: () => this.startRound('school'),
@@ -2163,6 +2199,12 @@ export class Game implements OnlineGame {
       this.paydayCard.hide();
       this.input.steerWithMouse(this.state === 'playing');
     },
+    // the body stays where the clone died; PrintMe's drone comes for it from the place's printer, where its clones are printed
+    body: (kit, cause, seed) => {
+      const start = this.mission?.start?.at ?? this.venue.start?.at ?? [0, 0, 0];
+      if (this.me) this.remains.drop(this.me.flight.position, this.me.flight.velocity, kit, cause, new THREE.Vector3(...start), seed);
+    },
+    recorded: (speaker, words) => showRecorded(speaker, words, 8),
   });
 
   /** The black boxes and data chips of the place a job is flown at, named and taken (see campaign/drillhost, Finds). */
@@ -2329,7 +2371,7 @@ export class Game implements OnlineGame {
   /** A laser's shot and a ship's death, in their order (see game/combat). */
   private readonly combat = new Combat(
     this.roundWorld(),
-    { run: this.run, arsenal: this.arsenal, weapons: this.weapons, fleetPlay: this.fleetPlay, actors: this.actors, attackers: this.attackers, moments: this.moments, streaks: this.streaks, lastStanding: this.lastStanding, ease: this.ease },
+    { run: this.run, arsenal: this.arsenal, weapons: this.weapons, fleetPlay: this.fleetPlay, actors: this.actors, attackers: this.attackers, moments: this.moments, streaks: this.streaks, lastStanding: this.lastStanding, ease: this.ease, remains: this.remains },
     this.sparks,
     this.cabin,
     {

@@ -31,7 +31,7 @@ describe('the round’s world', () => {
       pocket: 'game.lastStanding.pocket',
       aimLock: 'game.helm.aimLock',
       shotLock: 'game.helm.shotLock',
-      finds: 'game.hunt.references',
+      finds: 'game.findMarks',
       raceSeconds: 'game.raceSeconds()',
       cinema: 'game.rig.cinema',
       near: 'game.rig.near',

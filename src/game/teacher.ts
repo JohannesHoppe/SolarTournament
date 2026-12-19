@@ -62,7 +62,7 @@ export interface TeachWorld {
   readonly brakePhase: 'off' | 'brake' | 'return';
   readonly tethers: ReadonlyMap<Ship, Pick<Tether, 'anchor' | 'flying'>>;
   readonly stage: unknown;
-  readonly campaign: Pick<Campaign, 'gullet' | 'habits'>;
+  readonly campaign: Pick<Campaign, 'gullet' | 'habits' | 'snatches'>;
   readonly torpedoes: Pick<Torpedoes, 'list'>;
   readonly probes: Pick<Probes, 'drop' | 'list' | 'park'>;
   readonly wrecks: Pick<Wrecks, 'clear'>;
@@ -332,6 +332,9 @@ export class Teacher {
         },
         get spare() {
           return spareSkills(world.campaign.habits);
+        },
+        get bootsTaken() {
+          return world.campaign.snatches > 0;
         },
         announce: (line) => cues.announce(line),
         goldTime: () => parts.run.goldTime(),

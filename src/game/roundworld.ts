@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Assets, ShipType } from '../assets';
 import type { DrillActors, DrillWorld, FindWorld } from '../campaign/drillhost';
-import type { Hunt } from '../campaign/hunt';
+import type { Reference } from '../world/arenas';
 import type { CampaignRun, RunWorld } from '../campaign/run';
 import type { Input } from '../input/input';
 import type { Bot } from '../ship/bots';
@@ -105,7 +105,8 @@ export interface RoundHost {
   readonly flare: { readonly mesh: { readonly visible: boolean } };
   readonly lastStanding: Pick<SurvivalPlay, 'pocket'>;
   readonly helm: Pick<Helm, 'aimLock' | 'shotLock'>;
-  readonly hunt: Pick<Hunt, 'references'>;
+  /** The campaign's marks of the place flown at: its finds within their ping (see campaign/hunt) and the own clone's last body and its drone (see campaign/remains). */
+  readonly findMarks: readonly Reference[];
   raceSeconds(): number;
   readonly brakePhase: RoundWorld['brakePhase'];
   readonly replaying: boolean;
@@ -208,7 +209,7 @@ export function roundWorld(game: RoundHost): RoundWorld {
       return game.helm.shotLock;
     },
     get finds() {
-      return game.hunt.references;
+      return game.findMarks;
     },
     get raceSeconds() {
       return game.raceSeconds();

@@ -50,11 +50,11 @@ describe('the campaign Lot 7731', () => {
     expect(trips(campaign)).toEqual(['mercuryEcho']);
     // Venus once Victory Cola has signed the Host (Swing Shift's sponsor night)
     campaign.done = story.slice(0, story.findIndex((mission) => mission.id === 'swingShift') + 1).map((mission) => mission.id);
-    expect(trips(campaign)).toEqual(['terminatorRun', 'cloudLine']);
+    expect(trips(campaign)).toEqual(['terminatorRun', 'cloudLine', 'stuntDouble']);
     // the whole story done, the side trips still wait, and a courier run at every place that has one
     campaign.done = story.map((mission) => mission.id);
     expect(nextMission(campaign)).toBeNull();
-    expect(trips(campaign)).toEqual(['terminatorRun', 'cloudLine']);
+    expect(trips(campaign)).toEqual(['terminatorRun', 'cloudLine', 'stuntDouble']);
     expect(sideTrips(campaign).filter((mission) => mission.courier).length).toBe(COURIER_PLACES.length);
     expect(sideTrips(campaign).filter((mission) => mission.ambush).length).toBe(COURIER_PLACES.length);
     expect(sideTrips(campaign).filter((mission) => mission.mining).length).toBe(MINING_PLACES.length);

@@ -6,6 +6,7 @@ import type { Ship } from '../ship/ship';
 import { recordingCabin, shipFor, type Call } from '../test/round';
 import { BLACK_PRINT_PRICE, BOND_MAX, goldOf, hasMedal, hullOf, MEDAL_SHARE, MISSIONS, nextMission, PRINT_PRICE, rankOf, SHAKEDOWN_RATINGS, sideJobAt, styleRatings, type Mission } from './campaign';
 import { CampaignRun, lacking, type RunWorld } from './run';
+import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS, LAST_WORDS, LOYALTY_FREE } from './prints';
 import { coinText, goldText, masterText, medalText, salvageText, scarText, skillScales, standingText } from './texts';
 
 const byId = (id: string) => MISSIONS.find((mission) => mission.id === id)!;
@@ -39,7 +40,10 @@ function flown() {
     notice: (text) => void cues.push(['notice', text]),
     payday: (card) => void cues.push(['payday', card.mission]),
     hidePayday: () => void cues.push(['hidePayday']),
-  });
+    body: (kit, cause, seed) => void cues.push(['body', [...kit], cause, seed]),
+    recorded: (speaker, words) => void cues.push(['recorded', speaker, words]),
+    // the clock stands, and every die shows its lowest: no grumble (silent), the first last words, a back-room print misprinted
+  }, () => world.time, () => 0);
   return { me, world, cabin, cues, run, campaign: run.campaign };
 }
 
@@ -222,7 +226,7 @@ describe('a clone of the campaign lost', () => {
     campaign.coins = 100;
     run.cloneLost(null, undefined);
     expect(campaign.coins).toBe(100 - PRINT_PRICE);
-    expect([run.blackPrinted, cabin.calls]).toEqual([false, [['flash', 300, `Next clone printed: ${PRINT_PRICE} ☉.`, 3]]]);
+    expect([run.blackPrinted, cabin.calls]).toEqual([false, [['flash', 300, `Last words: “${LAST_WORDS.beam[0]}” Next clone printed: ${PRINT_PRICE} ☉.`, 3]]]);
   });
 
   it('puts what the wallet lacks on the debt, and boots a back-room print ragged', () => {
@@ -231,7 +235,9 @@ describe('a clone of the campaign lost', () => {
     campaign.coins = 4;
     run.cloneLost(null, undefined);
     expect([campaign.coins, campaign.bond, run.blackPrinted]).toEqual([0, 25_000 + BLACK_PRINT_PRICE - 4, true]);
-    expect(cabin.calls).toEqual([['flash', 300, `Next clone printed: 4 ☉ paid, ${BLACK_PRINT_PRICE - 4} ☉ on the debt.`, 3]]);
+    expect(cabin.calls).toEqual([['flash', 300, `Last words: “${LAST_WORDS.beam[0]}” Next clone printed: 4 ☉ paid, ${BLACK_PRINT_PRICE - 4} ☉ on the debt.`, 3]]);
+    // and it came out of the back room wrong (the die's lowest throw)
+    expect(campaign.quirk).toBe('leftHanded');
   });
 
   it('deepens a scar, said and shown with the print, and outfits the hull with it', () => {
@@ -243,10 +249,67 @@ describe('a clone of the campaign lost', () => {
     expect(campaign.scars.flinch).toBe(3);
     expect(cabin.calls).toEqual([
       ['say', CAMPAIGN.scar, undefined],
-      ['flash', 300, `Scar: Flinch I, every hit 3 % softer. Next clone printed: ${PRINT_PRICE} ☉.`, 5],
+      ['flash', 300, `Scar: Flinch I, every hit 3 % softer. Last words: “${LAST_WORDS.beam[0]}” Next clone printed: ${PRINT_PRICE} ☉.`, 5],
     ]);
     expect(me.perks).toEqual(hullOf(campaign));
     expect(me.perks.damage).toBeLessThan(before);
+  });
+
+  it('dies in its kit, which stays on its body where it died (never in the prologue or the Pit), its last words in the logbook and its death’s card in the album', () => {
+    const { run, campaign, cues, me } = flown();
+    run.mission = byId('lamplighter');
+    campaign.coins = 1000;
+    campaign.kit = ['boots', 'suit'];
+    me.outfit(hullOf(campaign));
+    run.cloneLost(null, 'torpedo', true);
+    expect(campaign.kit).toEqual([]);
+    expect(me.perks.gel).toBe(1);
+    expect(cues).toContainEqual(['body', ['boots', 'suit'], null, 'lamplighter:1']);
+    expect(campaign.lastWords).toEqual([LAST_WORDS.warhead[0]]);
+    expect(campaign.album).toEqual(['ownTorpedo']);
+    cues.length = 0;
+    run.mission = byId('coldBoot');
+    run.cloneLost('rock', undefined);
+    expect(cues.filter(([cue]) => cue === 'body')).toEqual([]);
+  });
+
+  it('pays a full row of the death album, and every tenth print is on PrintMe’s card with its jingle', () => {
+    const { run, campaign, cabin } = flown();
+    campaign.coins = 0;
+    campaign.album = ['rock', 'wreck', 'ram'];
+    campaign.stamps = LOYALTY_FREE - 1;
+    run.cloneLost('knockout', undefined);
+    expect(campaign.coins).toBe(ALBUM_ROW_PAY);
+    expect(campaign.ratings).toBe(ALBUM_ROW_RATINGS);
+    expect(campaign.bond).toBe(25_000);
+    expect(cabin.calls.filter(([call]) => call === 'say')).toContainEqual(['say', CAMPAIGN.loyaltyFree, 'chatter']);
+    expect(cabin.calls.filter(([call]) => call === 'beep').length).toBe(4);
+    expect(String(cabin.calls.find(([call]) => call === 'flash')![2])).toContain('free');
+  });
+
+  it('names a misprint as the next clone’s link comes up, or the body still wearing the Host’s things, or now and then plays the last words back', () => {
+    const { run, campaign, cabin, cues, world } = flown();
+    campaign.quirk = 'hiccups';
+    run.linked(true);
+    expect(cabin.calls).toEqual([['say', CAMPAIGN.quirkHiccups, 'chatter']]);
+    campaign.quirk = null;
+    cabin.calls.length = 0;
+    run.linked(true);
+    expect(cabin.calls).toEqual([['say', CAMPAIGN.bodyLeft, 'chatter']]);
+    // no last words yet: nothing
+    cabin.calls.length = 0;
+    run.linked(false);
+    expect(cabin.calls).toEqual([]);
+    run.cloneLost('rock', undefined);
+    cabin.calls.length = 0;
+    run.linked(false);
+    expect(cabin.calls).toEqual([['say', CAMPAIGN.lastWords, 'chatter']]);
+    expect(cues).toContainEqual(['recorded', 'The last clone', LAST_WORDS.stone[0]]);
+    // not again so soon
+    cabin.calls.length = 0;
+    world.time += 10;
+    run.linked(false);
+    expect(cabin.calls).toEqual([]);
   });
 
   it('is the night’s one in the Pit: none printed after it, a scar still shown', () => {
@@ -254,12 +317,13 @@ describe('a clone of the campaign lost', () => {
     run.mission = byId('pit');
     campaign.coins = 100;
     run.cloneLost(null, undefined);
-    expect([campaign.coins, cabin.calls]).toEqual([100, []]);
+    expect([campaign.coins, cabin.calls]).toEqual([100, [['flash', 300, `Last words: “${LAST_WORDS.beam[0]}”`, 3]]]);
+    cabin.calls.length = 0;
     campaign.scars.stone = 2;
     run.cloneLost('rock', undefined);
     expect(cabin.calls).toEqual([
       ['say', CAMPAIGN.scar, undefined],
-      ['flash', 300, 'Scar: Stone Memory I, the impact warning 0.5 s earlier.', 5],
+      ['flash', 300, `Scar: Stone Memory I, the impact warning 0.5 s earlier. Last words: “${LAST_WORDS.stone[0]}”`, 5],
     ]);
   });
 });
@@ -442,7 +506,7 @@ describe('a mission’s end', () => {
     const world = { me, time: 0, roundEndsAt: 300, flags: null, fleet: null, standings: () => [me], school: null };
     const cabin = recordingCabin();
     // never silent
-    const run = new CampaignRun(world, cabin, { fly() {}, flyTrial() {}, closeBoard() {}, fetchCast() {}, clearSchoolHud() {}, showMenu() {}, showBoard() {}, notice() {}, payday() {}, hidePayday() {} }, () => 0, () => 0.99);
+    const run = new CampaignRun(world, cabin, { fly() {}, flyTrial() {}, closeBoard() {}, fetchCast() {}, clearSchoolHud() {}, showMenu() {}, showBoard() {}, notice() {}, payday() {}, hidePayday() {}, body() {}, recorded() {} }, () => 0, () => 0.99);
     run.mission = byId('lamplighter');
     run.campaign.done.push('coldBoot');
     run.cloneLost('rock', undefined);

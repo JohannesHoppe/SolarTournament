@@ -21,6 +21,10 @@ import { BOOST_RADIUS } from '../game/race';
 import { ARENA_LIMIT } from '../world/arena';
 import { faceAt } from '../world/miranda';
 import { DECK } from '../world/venus';
+import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
+import { BILLBOARD_HALF } from '../world/yacht';
+import { P0, VALVE_STICK, VALVES } from './vent';
+import { sideJobAt } from './campaign';
 
 /** A middling bot: what a Host is asked to fly, it must manage (see CLAUDE.md, Plausibility). */
 const SKILL = 0.5;
@@ -601,6 +605,103 @@ describe('the Derelict’s bridge tower', () => {
     // a hatch passes an interceptor (30 to 37 m long) with room: 60 m a side
     expect(HATCH_HALF * 2 * 0.05).toBeGreaterThanOrEqual(60);
     expect(ECHO_NINE.distanceTo(TOWER_AT.clone().add(LOG))).toBe(0);
+  });
+});
+
+describe('Pest Control at Occator', () => {
+  const sector = () => {
+    const mission = MISSIONS.find((each) => each.id === 'pestControl')!;
+    const drill = mission.drills[0];
+    const markers = { strikes: 0, strike: new THREE.Vector3(), iceTugAt: () => undefined, frost: () => new THREE.Sprite() } as unknown as Markers & { strikes: number; strike: THREE.Vector3 };
+    const urged: string[] = [];
+    const ctx = { dt: 0.1, me: { heat: 0, overheated: false, flight: { position: new THREE.Vector3() } }, urge: (line: string) => (urged.push(line), true), field: null } as unknown as SchoolContext;
+    const a = { seconds: 0 } as Attempt;
+    drill.enter!(ctx, a, markers);
+    const step = (seconds: number) => {
+      let done = false;
+      for (let t = 0; t < seconds && !done; t += 0.1) {
+        a.seconds += 0.1;
+        done = drill.done(ctx, a, markers);
+      }
+      return done;
+    };
+    const shoot = (k: number) => {
+      markers.strike.copy(WARREN_AT).add(VALVE_LOCKS[k]);
+      markers.strikes++;
+    };
+    return { mission, drill, markers, ctx, a, step, shoot, urged };
+  };
+
+  it('lies on Occator’s terrace clear of every piece of the place, its start clear and in the arena, a Rockborn side job of the place', () => {
+    const field = testField(DETAIL);
+    field.generate(arenaById('occator')!.layout);
+    const { boxes } = warren();
+    const point = new THREE.Vector3();
+    for (const box of boxes) {
+      const center = box.center.clone().add(WARREN_AT);
+      expect(field.overlap(center, Math.min(box.half.y, 60)), `${center.toArray()}`).toBeNull();
+      for (const x of [-1, 1]) for (const z of [-1, 1]) expect(field.overlap(point.set(x * box.half.x, 0, z * box.half.z).add(center), 10)).toBeNull();
+    }
+    const { mission } = sector();
+    expect(field.overlap(new THREE.Vector3(...mission.start!.at), 1000)).toBeNull();
+    expect(WARREN_AT.length()).toBeLessThan(ARENA_LIMIT);
+    expect(sideJobAt(mission)).toBe('occator');
+  });
+
+  it('holds its air until a lock is shot open, then loses it slowly, the mark showing the pressure; a valve sticks shut again and Nicole says so', () => {
+    const { drill, ctx, a, step, shoot, urged, markers } = sector();
+    expect(step(30)).toBe(false);
+    expect(drill.mark!(ctx, a)).toBe(`Sector ${P0} kPa · valves open 0/${VALVES}`);
+    // a beam on the roof beside the locks opens nothing; one on a lock opens its valve
+    shoot(0);
+    markers.strike.y += 2000;
+    step(0.1);
+    expect(drill.mark!(ctx, a)).toContain('valves open 0/');
+    shoot(0);
+    step(0.1);
+    expect(drill.mark!(ctx, a)).toContain('valves open 1/');
+    step(VALVE_STICK[1]);
+    expect(drill.mark!(ctx, a)).toContain('valves open 0/');
+    expect(urged).toContain(CAMPAIGN.ventShut);
+    // the pressure went as one valve lets it, and holds while all are shut
+    const held = drill.mark!(ctx, a);
+    step(10);
+    expect(drill.mark!(ctx, a)).toBe(held);
+  });
+
+  it('kills the rats a minute after the pressure falls under where they faint, all three valves kept open', () => {
+    const { step, shoot, drill, ctx, a } = sector();
+    let done = false;
+    for (let t = 0; t < 600 && !done; t += 5) {
+      // the Host keeps the valves open, shooting each lock as it sticks
+      for (let k = 0; k < VALVES && !done; k++) {
+        shoot(k);
+        done = step(0.1);
+      }
+      done ||= step(5);
+      if (!done && t > 80) expect(drill.mark!(ctx, a)).toMatch(/rats \d+ s/);
+    }
+    expect(done).toBe(true);
+    // about 68 s to faint, a minute to die
+    expect(a.seconds).toBeGreaterThan(110);
+    expect(a.seconds).toBeLessThan(160);
+  });
+});
+
+describe('Stunt Double for Crisp', () => {
+  it('sets the billboard out clear of the tug yards’ ice, inside the arena, its face towards the job’s start', () => {
+    const field = testField(DETAIL);
+    field.generate(arenaById('ganymede')!.layout);
+    const mission = MISSIONS.find((each) => each.id === 'stuntDouble')!;
+    const placed: { at: THREE.Vector3; turn: THREE.Quaternion }[] = [];
+    const markers = { iceTugAt: (_: number, at: THREE.Vector3, turn: THREE.Quaternion) => void placed.push({ at: at.clone(), turn: turn.clone() }) } as unknown as Markers;
+    mission.drills[0].enter!({ field } as unknown as SchoolContext, {} as Attempt, markers);
+    const { at, turn } = placed[0];
+    expect(field.overlap(at, BILLBOARD_HALF.x)).toBeNull();
+    expect(at.length()).toBeLessThan(ARENA_LIMIT);
+    const start = new THREE.Vector3(...arenaById('ganymede')!.start!.at);
+    expect(new THREE.Vector3(0, 0, 1).applyQuaternion(turn).dot(start.sub(at).setY(0).normalize())).toBeGreaterThan(0.99);
+    expect(mission.side).toBe('swingShift');
   });
 });
 

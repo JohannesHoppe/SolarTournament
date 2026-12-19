@@ -4,6 +4,8 @@ import { Randomizer } from '../random';
 import type { HullBox } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
 import { boxUv } from '../view/surfaces';
+import { Clutter, deadRat } from './clutter';
+import { setFromAxisAngle } from '../detthree';
 
 /**
  * The PAAA 01's bridge tower (docs/campaign/STORY.md, chapter 14, The Memorial): torn off the
@@ -11,7 +13,7 @@ import { boxUv } from '../view/surfaces';
  * the world ship's plating, DECKS rooms high, its bottom open where it tore, each deck's floor
  * with a hatch to the one above (the hatches on alternate sides, so a ship climbing it weaves),
  * the bridge on top, where the log is kept. Dim red emergency lamps on every deck, the log's
- * console still glowing up there. Built in its own frame (the shaft's open bottom at its middle
+ * console still glowing up there, and the crew's rats floating dead round the hatches, whole. Built in its own frame (the shaft's open bottom at its middle
  * at the origin, y up), solid as boxes (see world/boxes), set out by a mission as a hull of the
  * convoy (see Markers.iceTugAt).
  */
@@ -89,6 +91,33 @@ export function bridgeTower(): { root: THREE.Group; boxes: readonly HullBox[] } 
     light.position.set(0, deck * DECK_HEIGHT + DECK_HEIGHT * 0.7, 0);
     root.add(light);
   }
+  // the crew's rats, dead where the air left the decks: they float whole, uneaten, round the hatches
+  // a ship climbs through (README, "Rats": floating rats, turn back)
+  const turn = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  const at = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  const matrices = Array.from({ length: TOWER_RATS }, (_, i) => {
+    const hatch = HATCHES[i % HATCHES.length];
+    at.set(hatch.x + r.range(-RAT_SPREAD, RAT_SPREAD), hatch.y + r.range(-RAT_SPREAD, RAT_SPREAD) * 0.6, r.range(-RAT_SPREAD, RAT_SPREAD));
+    axis.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
+    return new THREE.Matrix4().compose(at, setFromAxisAngle(turn, axis, r.range(0, 2 * Math.PI)), one);
+  });
+  // the rooms' dead rat (see world/clutter), each of its materials one draw call for all of them
+  const rat = new Clutter();
+  deadRat(rat, new THREE.Vector3(), 0);
+  const ratParts = new THREE.Group();
+  rat.build(ratParts);
+  for (const part of ratParts.children as THREE.Mesh[]) {
+    const mesh = new THREE.InstancedMesh(part.geometry, part.material, TOWER_RATS);
+    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    mesh.computeBoundingSphere();
+    root.add(mesh);
+  }
   built = { root, boxes };
   return built;
 }
+
+/** The dead rats adrift in the tower, and how far round a hatch they drift (units, 20 m across it, 12 m above and below), where a ship climbing the tower passes them. */
+const TOWER_RATS = 480;
+const RAT_SPREAD = 400;

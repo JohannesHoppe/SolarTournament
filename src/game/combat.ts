@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Campaign } from '../campaign/campaign';
 import type { DrillActors } from '../campaign/drillhost';
 import type { CampaignRun } from '../campaign/run';
+import type { Remains } from '../campaign/remains';
 import { devlog } from '../devlog';
 import { t } from '../i18n/i18n';
 import { COMPUTER } from '../music/lines';
@@ -80,6 +81,8 @@ export interface CombatParts {
   readonly streaks: Streaks;
   readonly lastStanding: Pick<SurvivalPlay, 'out'>;
   readonly ease: Ease;
+  /** The own clone's body and the drone that comes for it (see campaign/remains): a beam at the drone is fined. */
+  readonly remains: Pick<Remains, 'beam'>;
 }
 
 /** What only the game shows of a shot or a death. */
@@ -193,6 +196,8 @@ export class Combat {
     } else if (struck) this.applyLaserHit(struck, origin, direction, shooter, beamLength);
     if (struck && shooter === world.me && struck.allyOf(shooter)) this.warnFriend(COMPUTER.friendHit);
     if (shooter === world.me) this.parts.actors.countShot(world.campaign, !!world.school?.mission, struck);
+    // the campaign's own beam past PrintMe's reclamation drone: fined (see campaign/remains)
+    if (shooter === world.me && world.campaignHull) this.parts.remains.beam(origin, end);
 
     // a beam holes a plate and shoves it, its next shatters it; the hulk takes a burst
     if (wreckHit) {
@@ -290,7 +295,7 @@ export class Combat {
     const me = world.me;
     if (victim === me) this.parts.run.cleanRun = false;
     ({ killer, cause, what } = attribute(victim, killer, cause, what, world.time));
-    if (victim === me && world.campaignHull) this.parts.run.cloneLost(cause, what);
+    if (victim === me && world.campaignHull) this.parts.run.cloneLost(cause, what, killer === victim);
     // a drive shot to nothing: its reactor went critical, and takes a little of the space round it along
     if (victim.drive <= 0 && cause !== 'self' && cause !== 'nova') this.parts.arsenal.reactorBlast(victim);
     devlog?.death({

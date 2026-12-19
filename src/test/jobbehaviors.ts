@@ -437,6 +437,22 @@ const atTheSaw: Behavior = (world) => {
   return { fight: true, goto: brother?.flight.position ?? world.waypoint };
 };
 
+/**
+ * Venting the warren (Pest Control): to a standoff over the next lock shut, off its side and above
+ * it so the beam meets the lock and not the roof first, then the nose on it and the laser fired.
+ */
+const VENT_STANDOFF = 3000;
+const vent: Behavior = (world) => {
+  const lock = world.waypoint;
+  if (!lock) return { idle: true };
+  const spot = lock.clone().add(away.set(0, 0.8, -0.6).normalize().multiplyScalar(VENT_STANDOFF));
+  if (world.me.flight.position.distanceTo(spot) > VENT_STANDOFF * 0.5) return { goto: spot, look: lock };
+  return { goto: spot, look: lock, fire: fireAt(world, lock, 300) };
+};
+
+/** Crisp's stunt (Stunt Double): straight at the billboard's face at full speed, through it. */
+const ram: Behavior = (world) => ({ goto: world.waypoint, through: true });
+
 /** Into a stable orbit about the hole, as Nicole shows her wells at the Drain's start (see circle). */
 const orbitHole: Behavior = (world) => circle(world);
 
@@ -457,6 +473,8 @@ export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   lastOrbit: { 0: towInOrbit },
   theMemorial: { 0: climb },
   wallRun: { 0: leadBarge },
+  pestControl: { 0: vent },
+  stuntDouble: { 0: ram },
   ...Object.fromEntries(COURIER_PLACES.map(([place]) => [`smuggle:${place}`, { 0: smuggle }])),
   ...Object.fromEntries(MINING_PLACES.map((place) => [`mining:${place}`, { 0: mine }])),
 };

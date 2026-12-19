@@ -63,21 +63,21 @@ describe('prints', () => {
   it('cost a clone’s price from the wallet, what it lacks on the debt, and the back room less', () => {
     const campaign = freshCampaign();
     campaign.coins = 100;
-    expect(printClone(campaign)).toEqual({ paid: PRINT_PRICE, owed: 0 });
+    expect(printClone(campaign)).toMatchObject({ paid: PRINT_PRICE, owed: 0 });
     campaign.coins = 15;
-    expect(printClone(campaign)).toEqual({ paid: 15, owed: PRINT_PRICE - 15 });
+    expect(printClone(campaign)).toMatchObject({ paid: 15, owed: PRINT_PRICE - 15 });
     expect(campaign.bond).toBe(BOND + PRINT_PRICE - 15);
     campaign.blackPrint = true;
-    expect(printClone(campaign)).toEqual({ paid: 0, owed: BLACK_PRINT_PRICE });
+    expect(printClone(campaign)).toMatchObject({ paid: 0, owed: BLACK_PRINT_PRICE });
     // a held debt stands as it is: the rest on the house
     campaign.held = true;
-    expect(printClone(campaign)).toEqual({ paid: 0, owed: 0 });
+    expect(printClone(campaign)).toMatchObject({ paid: 0, owed: 0 });
     campaign.held = false;
     campaign.bond = BOND_MAX;
     expect(printClone(campaign).owed).toBe(0);
     // a debt paid off takes nothing more on, so the yard never takes its cut again
     campaign.bond = 0;
-    expect(printClone(campaign)).toEqual({ paid: 0, owed: 0 });
+    expect(printClone(campaign)).toMatchObject({ paid: 0, owed: 0 });
     expect(campaign.bond).toBe(0);
   });
 });

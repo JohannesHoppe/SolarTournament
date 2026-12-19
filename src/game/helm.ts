@@ -165,9 +165,9 @@ export class Helm {
     this.dodgeReadyAt = 0;
   }
 
-  /** The Host's stick through a back-room clone's trembling hands (see campaign/campaign, BLACK_SHAKE). */
-  tremble(read: Readonly<Controls>): Controls {
-    const shake = () => (this.chance() * 2 - 1) * BLACK_SHAKE;
+  /** The Host's stick through a back-room clone's trembling hands, off by up to `amount` of a full deflection (see campaign/campaign, BLACK_SHAKE). */
+  tremble(read: Readonly<Controls>, amount = BLACK_SHAKE): Controls {
+    const shake = () => (this.chance() * 2 - 1) * amount;
     const hand = Object.assign(this.trembled, read);
     hand.yaw = Math.max(-1, Math.min(1, read.yaw + shake()));
     hand.pitch = Math.max(-1, Math.min(1, read.pitch + shake()));

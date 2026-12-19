@@ -21,12 +21,18 @@ export interface SatireAd {
   art: string;
 }
 
+/**
+ * Victory Cola's red, the one the brand wears everywhere: `paint` its lacquer and painted parts
+ * (the yacht, the floating city, the fin its mechanics weld on), `neon` its signs and its ad.
+ */
+export const VICTORY_COLA = { paint: 0xb80d22, neon: '#ff3b3b' } as const;
+
 export const ADS: readonly SatireAd[] = [
   {
     brand: 'Victory Cola',
     slogan: msg('Now with less sugar than before!*'),
     fine: msg('*Before: 412 g per can. Now: 409 g. Victory tastes sweet.'),
-    color: '#ff2a4f',
+    color: VICTORY_COLA.neon,
     product: 'can',
     art: '<rect x="32" y="14" width="36" height="72" rx="8" fill="currentColor"/><rect x="36" y="10" width="28" height="8" rx="3" fill="#d9e3ff"/><path d="M34 44 Q50 34 66 44 L66 56 Q50 46 34 56 Z" fill="#fff"/>',
   },
@@ -34,7 +40,7 @@ export const ADS: readonly SatireAd[] = [
     brand: 'Space Burger',
     slogan: msg('Flame-grilled in a fusion drive. 100 % meat-like!*'),
     fine: msg('*Printed fresh in the same printers as your clone. Do not ask which batch.'),
-    color: '#ff9d00',
+    color: '#ff5a1f',
     product: 'burger',
     art: '<path d="M18 46 Q50 10 82 46 Z" fill="currentColor"/><rect x="16" y="50" width="68" height="8" rx="4" fill="#5a2a12"/><rect x="18" y="60" width="64" height="5" rx="2" fill="#7ad86b"/><path d="M18 68 H82 Q82 82 50 82 Q18 82 18 68 Z" fill="currentColor"/>',
   },

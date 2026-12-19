@@ -10,7 +10,9 @@ import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign
 import { coinText, rankText, salvageText, scarText } from '../campaign/texts';
 import { t } from '../i18n/i18n';
 import type { Input } from '../input/input';
-import { CAST_COLORS, CAST_NAMES, KESH, type Cast } from '../music/lines';
+import { CAST_COLORS, CAST_NAMES, KESH, PIM, RASK, type Cast } from '../music/lines';
+import { BOTTLE_BRIBE, BOTTLE_STANDING, bribes, buyKit, GEL_EASE, KIT_EFFECTS, KIT_NAMES, KIT_PRICES, KIT_SELLERS, kitOffer, shareBottle, shares, slipBottle, type Kit } from '../campaign/kit';
+import { CARD_NAMES, CARDS, COUCH_TURN, emptyCouch, LOYALTY_FREE } from '../campaign/prints';
 import type { Speaker } from '../sound/speaker';
 import { arenaById } from '../world/arenas';
 import type { HangarPlate } from './hangarplate';
@@ -20,6 +22,19 @@ import { Hologram } from './hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from './products';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** A button of the board's kind: its label, a note under it, what a click does. */
+function modeButton(label: string, note: string, act: () => void, disabled = false): HTMLButtonElement {
+  const element = Object.assign(document.createElement('button'), { type: 'button', className: 'mode', disabled });
+  element.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
+  element.querySelector('.mode-label')!.textContent = label;
+  element.querySelector('.mode-note')!.textContent = note;
+  element.addEventListener('click', act);
+  return element;
+}
+
+/** Who sells the clone's kit, as the board names them (names stay). */
+const SELLER_NAMES = { rask: 'Rask', pim: 'Pim', kesh: 'Kesh' } as const;
 
 /** What the campaign's plates read of the game, through getters. */
 export interface BoardWorld {
@@ -177,7 +192,9 @@ export class Board {
               ? `${wantedFriends(mission) ? t('Wanted: {name}, and friends.', { name: wantedName(mission) }) : t('Wanted: {name}.', { name: wantedName(mission) })} ${pays(mission)}`
               : mission.smuggle
                 ? `${t('Cargo past two Ministry patrols, running silent.')} ${pays(mission)}`
-                : `${pays(mission)} ${t('A side trip: fly it whenever you like.')}`;
+                : mission.pest
+                  ? `${t('Rats in an old gallery: shoot its vent valves open and keep them open until the air is gone.')} ${pays(mission)}`
+                  : `${pays(mission)} ${t('A side trip: fly it whenever you like.')}`;
     // the side trips first, then the side jobs place by place, each place under its name
     const places = [...new Set(trips.map((mission) => sideJobAt(mission)).filter((place) => place !== null))];
     $('board-side').replaceChildren(
@@ -234,6 +251,8 @@ export class Board {
     $('board-ship').textContent = `${parts.length ? t('Fitted: {parts}.', { parts: parts.join(', ') }) : t('Nothing fitted yet: no laser, no torpedoes, a cracked drive bell, one fin.')} ${modules.length ? t('Nicole’s modules: {modules}.', { modules: modules.join(', ') }) : t('Nicole is a salvaged unit, none of her modules installed.')}`;
     this.showRecord();
     this.showCounter();
+    this.showKit();
+    this.showDead();
     this.showPrintChoice();
     this.showVoiceChoice();
     (next ? $('board-next').querySelector('button')! : $('board-back')).focus();
@@ -305,6 +324,74 @@ export class Board {
     $('board-counter').replaceChildren(...offer.map(part), ...(holding ? [holding] : []));
   }
 
+  /**
+   * The clone's kit on the job board (see campaign/kit): what it wears, what Rask, Pim and Kesh
+   * sell for it, and the bottle's two uses, slipped to whoever holds the debt or shared with
+   * Patience's crew.
+   */
+  private showKit() {
+    const campaign = this.world.campaign;
+    const { run, speaker } = this.parts;
+    const offer = kitOffer(campaign);
+    // every choice here changes the board: it is shown anew after it
+    const button = (label: string, note: string, disabled: boolean, act: () => void) =>
+      modeButton(
+        label,
+        note,
+        () => {
+          act();
+          this.show(true);
+        },
+        disabled,
+      );
+    const effect = (kit: Kit) => t(KIT_EFFECTS[kit], { percent: Math.round((1 - GEL_EASE) * 100) });
+    const sold = offer.map((kit) =>
+      button(t(KIT_NAMES[kit]), `${effect(kit)}. ${t('{price} ☉ from the wallet, from {seller}.', { price: coinText(KIT_PRICES[kit]), seller: SELLER_NAMES[KIT_SELLERS[kit]] })} ${t('Dies with the clone; its body can be stripped.')}`, campaign.coins < KIT_PRICES[kit], () => {
+        let bought = false;
+        run.keep((kept) => (bought = buyKit(kept, kit)));
+        if (!bought) return;
+        // the hull flies with what the clone wears (a pressure suit's gel)
+        run.refit();
+        if (kit === 'suit') speaker.say(PIM.suit);
+        if (kit === 'bottle') speaker.say(KESH.bottle);
+      }),
+    );
+    const bottle = [
+      ...(bribes(campaign) ? [button(t('Slip the bottle to {holder}', { holder: HOLDER_NAMES[debtHolder(campaign)] }), t('{coins} ☉ off the debt. Nobody tells the Ministry.', { coins: coinText(Math.min(BOTTLE_BRIBE, campaign.bond)) }), false, () => {
+        run.keep((kept) => slipBottle(kept));
+        speaker.say(RASK.bottle);
+      })] : []),
+      ...(shares(campaign) ? [button(t('Share the bottle with Patience’s crew'), t('{people} warm to you: +{points} standing.', { people: t(PEOPLE_NAMES.rockborn), points: BOTTLE_STANDING }), false, () => run.keep((kept) => shareBottle(kept)))] : []),
+    ];
+    const worn = campaign.kit.length ? Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('Your clone wears: {kit}.', { kit: campaign.kit.map((kit) => t(KIT_NAMES[kit])).join(', ') }) }) : null;
+    $('board-kit-label').hidden = !sold.length && !bottle.length && !worn;
+    $('board-kit').replaceChildren(...(worn ? [worn] : []), ...bottle, ...sold);
+  }
+
+  /**
+   * What dying cheap has left (see campaign/prints): PrintMe's loyalty card, the logbook of last
+   * words, the death album, and the neighbours in Rask's cellar, a couch of which stands empty now
+   * and then (Rask remarks on it once).
+   */
+  private showDead() {
+    const campaign = this.world.campaign;
+    const lines: string[] = [];
+    if (campaign.stamps) lines.push(t('PrintMe card: {stamps} stamps, the next free print in {left}.', { stamps: campaign.stamps, left: LOYALTY_FREE - (campaign.stamps % LOYALTY_FREE) }));
+    if (campaign.lastWords.length) lines.push(t('Logbook: {n} last words, the latest “{words}”', { n: campaign.lastWords.length, words: t(campaign.lastWords.at(-1)!) }));
+    if (campaign.album.length) lines.push(t('Death album, {cards} of {total} cards: {names}.', { cards: campaign.album.length, total: CARDS.length, names: campaign.album.map((card) => t(CARD_NAMES[card])).join(', ') }));
+    const couch = emptyCouch(campaign.flown);
+    if (couch !== null) {
+      lines.push(t('Rask’s cellar: couch {couch} stands empty.', { couch }));
+      const turn = Math.floor(campaign.flown / COUCH_TURN);
+      if (campaign.couchTurn !== turn) {
+        this.parts.run.keep((kept) => (kept.couchTurn = turn));
+        if (debtHolder(campaign) === 'rask') this.parts.speaker.say(RASK.couch);
+      }
+    }
+    $('board-dead').hidden = !lines.length;
+    $('board-dead').textContent = lines.join(' ');
+  }
+
   /** The job board's choice of where the next clones are printed (see Campaign.blackPrint). */
   private showPrintChoice() {
     // nothing to choose before the first clone is lost: the counter or the back room only means something then
@@ -346,14 +433,7 @@ export class Board {
   private showGulletOffers(word = '') {
     const { run, speaker } = this.parts;
     const campaign = this.world.campaign;
-    const button = (label: string, note: string, act: () => void, disabled = false) => {
-      const element = Object.assign(document.createElement('button'), { type: 'button', className: 'mode', disabled });
-      element.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
-      element.querySelector('.mode-label')!.textContent = label;
-      element.querySelector('.mode-note')!.textContent = note;
-      element.addEventListener('click', act);
-      return element;
-    };
+    const button = modeButton;
     const fly = (mission: Mission) => {
       this.showGullet(false);
       run.startMission(mission);

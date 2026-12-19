@@ -24,7 +24,10 @@ import { bridgeTower, DECKS, HATCHES, LOG, TOWER_HALF } from '../world/bridgetow
 import { surfaceHeight as plutoHeight } from '../world/pluto';
 import { ridgeNorth, surfaceHeight as mercuryHeight } from '../world/mercury';
 import { BIODOME_FOUR, DECK as VENUS_DECK, hallAt, HALL_HALF } from '../world/venus';
-import { yacht } from '../world/yacht';
+import { BILLBOARD_HALF, colaBillboard, yacht } from '../world/yacht';
+import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
+import { P0, P_FAINT, RAT_SECONDS, VALVE_STICK, VALVES, vent } from './vent';
+import { setFromAxisAngle } from '../detthree';
 import type { HullBox } from '../world/boxes';
 import { LAND as ENCELADUS_LAND, STRIPE_NAMES, STRIPE_WAY, VENTS } from '../world/enceladus';
 import type { Asteroid, RayHit } from '../world/asteroids';
@@ -34,7 +37,7 @@ import type { Claim } from '../world/mining';
 import { arenaById, type ArenaId } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
 import { BAY_MOUTH, GROUND, HOPPER, PAD, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
-import { cos, exp, hypot, sin } from '../detmath';
+import { atan2, cos, exp, hypot, sin } from '../detmath';
 import { type Campaign, type MissionId, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
 import { LASER_RANGE, SILENT_RANGE, type Ship } from '../ship/ship';
 import { CHARGE_FUSE } from '../game/charges';
@@ -1432,6 +1435,8 @@ const SPARE_BREAK = 50;
 const SPARE_FIELD = point(0, ENCELADUS_LAND + 10000, 0);
 const SPARE_GONE = point(60000, ENCELADUS_LAND + 30000, -30000);
 
+/** Spare in the boots a reclamation drone snatched off the Host's body (see campaign/remains): Nicole sees them, he answers; said only once a drone has snatched a pair. */
+const spareBoots: Drill[] = [CAMPAIGN.spareBoots, SPARE.boots].map((line) => ({ ...said(line, 'enceladus'), skip: (ctx: SchoolContext) => !ctx.bootsTaken }));
 const helloHost = duel({ line: CAMPAIGN.helloHost, arena: 'enceladus', name: 'Spare', skill: (ctx) => ctx.spare, field: SPARE_FIELD, breakAt: SPARE_BREAK, gone: SPARE_GONE, breaks: CAMPAIGN.spareBreaks, mark: msg('Spare · hull {hull} %') });
 
 /**
@@ -2907,6 +2912,133 @@ const pit: Mission = { id: 'pit', name: msg('The Pit'), drills: [job(pitNight)],
 /** The smuggling runs as jobs: one at each place of the courier runs with a people of its own, offered once they count the Host as Known. */
 const smugglingRuns: Mission[] = COURIER_PLACES.filter(([arena]) => PLACE_PEOPLE[arena]).map(([arena, after]) => ({ id: `smuggle:${arena}`, name: msg('Smuggling Run'), drills: [job(smuggling(arena))], pay: SMUGGLE_PAY, ratings: SMUGGLE_RATINGS, side: after, smuggle: arena, standing: 1 }));
 
+/**
+ * Pest control (docs/campaign/STORY.md, "Pest control"): Kesh's job for the Rockborn at Occator,
+ * once Occator is reached. The warren (see world/warren), an old gallery overrun by rats, is
+ * vented from outside: a beam that ends within VALVE_REACH of a valve's lock opens it, and it stays
+ * open until it sticks shut again on its own (VALVE_STICK, from the attempt's seed), to be shot
+ * open once more. The sector's pressure falls as campaign/vent works it out from the valves open,
+ * shown on the mark; once it has stood below P_FAINT for RAT_SECONDS the rats are dead and the job
+ * is done. No clock: the sealed gallery never takes air back in. Its frost plumes show at the open
+ * valves, as thick as the pressure still pushes.
+ */
+const VALVE_REACH = 80;
+const PEST_PAY = 1200;
+const PEST_RATINGS = 80;
+/** Where the job's clone starts: 400 m off the warren on the crater's side, 100 m up, facing it. */
+const PEST_START = { at: WARREN_AT.clone().add(point(0, 1900, -8000)).toArray(), toward: WARREN_AT.toArray() } as const;
+const WARREN_TURN = new THREE.Quaternion();
+/** The valves' locks in the world, and the frost plume's size at the full pressure (units, 6 m). */
+const VALVES_AT = VALVE_LOCKS.map((lock) => lock.clone().add(WARREN_AT));
+const PLUME = 120;
+function pestControl(): Drill {
+  // the sector's pressure (kPa), when each valve sticks shut again (attempt seconds), the beams seen, the seconds below P_FAINT
+  const sector = { pressure: P0, shutAt: [] as number[], strikes: 0, faint: 0, plumes: [] as THREE.Sprite[], r: new Randomizer(1) };
+  const opened = (a: Attempt) => sector.shutAt.filter((at) => at > a.seconds).length;
+  return {
+    line: CAMPAIGN.vent,
+    keys: ['turn', 'drive', 'fire'],
+    arena: 'occator',
+    autopilot: false,
+    enter(ctx, _, markers) {
+      markers.iceTugAt(0, WARREN_AT, WARREN_TURN, warren);
+      sector.pressure = P0;
+      sector.shutAt = VALVES_AT.map(() => -Infinity);
+      sector.strikes = markers.strikes;
+      sector.faint = 0;
+      sector.r = new Randomizer(textSeed('warren'));
+      sector.plumes = VALVES_AT.map((valve) => {
+        const plume = markers.frost(valve);
+        plume.visible = false;
+        return plume;
+      });
+      ctx.me.heat = 0;
+      ctx.me.overheated = false;
+    },
+    done(ctx, a, markers) {
+      // a beam on a lock shut opens it, for as long as it holds
+      if (markers.strikes !== sector.strikes) {
+        sector.strikes = markers.strikes;
+        VALVES_AT.forEach((valve, k) => {
+          if (sector.shutAt[k] <= a.seconds && markers.strike.distanceTo(valve) < VALVE_REACH) sector.shutAt[k] = a.seconds + sector.r.range(VALVE_STICK[0], VALVE_STICK[1]);
+        });
+      }
+      // one stuck shut again this step: Nicole says so
+      if (sector.shutAt.some((at) => at <= a.seconds && at > a.seconds - ctx.dt)) ctx.urge(CAMPAIGN.ventShut);
+      sector.pressure = vent(sector.pressure, opened(a), ctx.dt);
+      if (sector.pressure < P_FAINT) sector.faint += ctx.dt;
+      sector.plumes.forEach((plume, k) => {
+        plume.visible = sector.shutAt[k] > a.seconds;
+        plume.scale.setScalar(PLUME * (0.3 + sector.pressure / P0));
+      });
+      return sector.faint >= RAT_SECONDS;
+    },
+    waypoint: (ctx, a) => nearestOf(ctx, VALVES_AT.filter((_, k) => sector.shutAt[k] <= a.seconds)) ?? WARREN_AT,
+    mark: (_, a) => {
+      const gauge = t('Sector {kpa} kPa · valves open {open}/{total}', { kpa: Math.round(sector.pressure), open: opened(a), total: VALVES });
+      return sector.faint > 0 ? `${gauge} · ${t('rats {seconds} s', { seconds: Math.max(0, Math.ceil(RAT_SECONDS - sector.faint)) })}` : gauge;
+    },
+  };
+}
+const pestControlJob: Mission = { id: 'pestControl', name: msg('Pest Control'), drills: [job(pestControl(), KESH.pests, RASK.binders), said(CAMPAIGN.ventDone, 'occator'), said(KESH.pestsDone, 'occator')], pay: PEST_PAY, ratings: PEST_RATINGS, side: 'occator', pest: 'occator', start: PEST_START };
+
+/**
+ * Stunt Double (docs/campaign/STORY.md, "Stunt deaths"): Bellamy Crisp pays the Host, once
+ * Victory Cola has signed it (Swing Shift), to crash into the brand's new billboard at the tug
+ * yards for an ad: nose first at STUNT_SPEED or faster. The crash is the shot; the clone dies of it
+ * as it would, and its print is booked as any other, and Crisp's lawyers bill the board's repair
+ * (STUNT_BILL on the debt): a net loss, and the feeds love it.
+ */
+const STUNT_SPEED = 2000;
+const STUNT_BILL = 400;
+const STUNT_PAY = 300;
+const STUNT_RATINGS = 200;
+/** Where the billboard stands: 1.5 km ahead of the yards' start along its way, lifted clear of the yard's ice. */
+const STUNT_AHEAD = 30000;
+function billboardAt(field: AsteroidField | null): { at: THREE.Vector3; turn: THREE.Quaternion } {
+  const start = arenaById('ganymede')!.start!;
+  const from = point(...start.at);
+  const way = point(...start.toward).sub(from).setY(0).normalize();
+  const at = from.clone().addScaledVector(way, STUNT_AHEAD);
+  while (field?.overlap(at, BILLBOARD_HALF.x * 1.5)) at.y += 2000;
+  // its face (+z) towards where the clone comes from
+  const turn = setFromAxisAngle(new THREE.Quaternion(), point(0, 1, 0), atan2(-way.x, -way.z));
+  return { at, turn };
+}
+function stunt(): Drill {
+  const board = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), face: new THREE.Vector3() };
+  return {
+    line: CRISP.stunt,
+    keys: ['turn', 'drive'],
+    arena: 'ganymede',
+    autopilot: false,
+    flying: true,
+    enter(ctx, _a, markers) {
+      Object.assign(board, billboardAt(ctx.field));
+      board.face.set(0, 0, 1).applyQuaternion(board.turn);
+      markers.iceTugAt(0, board.at, board.turn, colaBillboard);
+    },
+    // into its face, nose first and fast: within its edge and a ship's length of its face, closing at
+    // STUNT_SPEED (a.lit), the bill booked once; the clone killed by it is the shot: the next one's
+    // attempt keeps it (see keep) and counts as it lives
+    done(ctx, a) {
+      if (a.kept[0] === 1) return a.jinks++ > 0;
+      const off = ctx.me.flight.position.clone().sub(board.at);
+      const into = -ctx.me.flight.velocity.dot(board.face);
+      const across = off.clone().addScaledVector(board.face, -off.dot(board.face));
+      if (!a.lit && off.dot(board.face) < BILLBOARD_HALF.z + 700 && off.dot(board.face) > 0 && across.length() < BILLBOARD_HALF.x && into >= STUNT_SPEED) {
+        a.lit = true;
+        ctx.owe(STUNT_BILL);
+      }
+      return a.lit;
+    },
+    keep: (_ctx, a) => [a.lit || a.kept[0] === 1 ? 1 : 0],
+    waypoint: () => board.at,
+    mark: (ctx) => t('Billboard · {speed} m/s, Crisp wants {stunt}', { speed: Math.round(ctx.me.flight.velocity.length() * 0.05), stunt: STUNT_SPEED * 0.05 }),
+  };
+}
+const stuntDouble: Mission = { id: 'stuntDouble', name: msg('Stunt Double'), drills: [stunt(), said(CRISP.stuntDone, 'ganymede'), said(CAMPAIGN.stuntDone, 'ganymede')], pay: STUNT_PAY, ratings: STUNT_RATINGS, side: 'swingShift' };
+
 const valhallaSprint = timeTrial({ line: CAMPAIGN.valhallaSprint, arena: 'callisto', points: SPRINT_COURSE, normals: SPRINT_COURSE.map(() => SPRINT_WAY), time: SPRINT_TIME, gold: SPRINT_GOLD, missed: CAMPAIGN.valhallaSprintMissed, slow: CAMPAIGN.valhallaSprintSlow });
 
 /** Radiators I, on for Dose (6.1): a tug yard's radiators of the first grade, a step up (see hullOf), at RADIATORS_PRICE. */
@@ -3809,6 +3941,8 @@ const theMemorial: Drill = {
   waypoint: (_, a) => TOWER_HATCHES[a.next] ?? ECHO_NINE,
   mark: (_, a) => (a.next < TOWER_HATCHES.length ? t('Deck {n} of {total}', { n: a.next + 1, total: DECKS }) : t('Signal')),
   leave: (ctx) => ctx.removeJumpers(),
+  // the crew's rats float whole round the first hatch: the spacers' proverb, once (see world/bridgetower)
+  asides: [...(memorialEcho.asides ?? []), { line: CAMPAIGN.ratProverb, when: (_, a) => a.next >= 1 }],
 };
 const graveShift: Drill = {
   line: CAMPAIGN.graveShift,
@@ -4227,7 +4361,7 @@ export const MISSIONS: readonly Mission[] = [
   // Circuit's second tube and thruster nozzles go on for it
   { id: 'plumeYacht', name: msg('Plume Yacht'), drills: [job(plumeYacht, HEDDA.enceladus, CRISP.yacht, PIM.secondTube, PIM.thrustersOne), said(CAMPAIGN.plumeYachtDone, 'enceladus'), said(CRISP.after, 'enceladus')], pay: 5000, ratings: 500, outfit: (campaign) => (fitSecondTube(campaign), fitThrustersOne(campaign)) },
   // Crisp's plating and his yacht's voice board go on before Spare hails: Nicole's own voice for him to hear
-  { id: 'helloHost', name: msg('Hello, Host'), drills: [job(helloHost, HEDDA.spare, SPARE.hello, PIM.voiceTwo, CAMPAIGN.voiceTwo, PIM.platingTwo), said(SPARE.io, 'enceladus'), said(CAMPAIGN.spareFlight, 'enceladus'), said(SPARE.nicole, 'enceladus'), said(SPARE.stop, 'enceladus')], pay: 0, ratings: 300, outfit: (campaign) => (fitPlatingTwo(campaign), fitVoice(campaign)) },
+  { id: 'helloHost', name: msg('Hello, Host'), drills: [job(helloHost, HEDDA.spare, SPARE.hello, PIM.voiceTwo, CAMPAIGN.voiceTwo, PIM.platingTwo), ...spareBoots, said(SPARE.io, 'enceladus'), said(CAMPAIGN.spareFlight, 'enceladus'), said(SPARE.nicole, 'enceladus'), said(SPARE.stop, 'enceladus')], pay: 0, ratings: 300, outfit: (campaign) => (fitPlatingTwo(campaign), fitVoice(campaign)) },
   { id: 'tigerStripes', name: msg('Tiger Stripes'), drills: [job(tigerStripes, CRISP.tigerStripes), said(CAMPAIGN.tigerStripesDone, 'enceladus')], pay: 2500, ratings: 300, start: TIGER_START },
   // chapter 11, Two Faces on Iapetus: the eighth echo, then the Ministry's visit in the galley (Office Hours), the last of the Tallymen
   {
@@ -4335,6 +4469,9 @@ export const MISSIONS: readonly Mission[] = [
   // and under Rask’s counter: three bounties and a smuggling run at each place of the courier runs
   ...bounties,
   ...smugglingRuns,
+  // Kesh's pest control at Occator, and Crisp's stunt once Victory Cola has signed the Host
+  pestControlJob,
+  stuntDouble,
   // the Pit under the Gullet
   pit,
 ];
@@ -4360,7 +4497,8 @@ export const GALLEY_VISIT: Mission = {
   name: msg('Patience’s Galley'),
   drills: [
     climbOut('galley', msg('Patience holds over Vesta. Your clone climbs up to the galley, where the crew keeps what the road has left.'), 'rheasilvia'),
-    { ...inRoom(PIM.shelf, 'rheasilvia'), done: () => false },
+    inRoom(PIM.shelf, 'rheasilvia'),
+    { ...inRoom(PIM.logbook, 'rheasilvia'), done: () => false },
   ],
   pay: 0,
   open: true,

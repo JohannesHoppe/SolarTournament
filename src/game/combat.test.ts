@@ -73,6 +73,7 @@ function round(layout: Layout = {}) {
     streaks: new Streaks(),
     lastStanding: { out: (ship: Ship) => out.has(ship) },
     ease,
+    remains: { beam: (origin: THREE.Vector3, end: THREE.Vector3) => (calls.push(['remains', origin.clone(), end.clone()]), false) },
   };
   const sparks = recordingSparks();
   const cabin = recordingCabin();
@@ -375,7 +376,7 @@ describe('a ship destroyed', () => {
     r.me.engineLight = light;
     r.combat.shipDestroyed(r.me, null, 'rock', 'rock', 900, 'note');
     expect(r.run.cleanRun).toBe(false);
-    expect(r.named('cloneLost')).toEqual([['cloneLost', 'rock', 'rock']]);
+    expect(r.named('cloneLost')).toEqual([['cloneLost', 'rock', 'rock', false]]);
     expect(r.named('reactorBlast')).toHaveLength(1);
     expect(r.me.respawnAt).toBeGreaterThan(100);
     expect(light.intensity).toBe(0);

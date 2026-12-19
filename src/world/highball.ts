@@ -7,6 +7,7 @@ import { wrappedSign } from './fittings';
 import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, shine, signTexture, tiledUv } from '../view/surfaces';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { brandFinish } from './yacht';
+import { VICTORY_COLA } from '../game/satire-ads';
 import { cos, pow, sin } from '../detmath';
 import { BODY_HEIGHT, BOTTLE_HEIGHT, BOTTLE_RADIUS, NECK_RADIUS, PLATFORM_THICK, VENUS_AIR } from './venus';
 
@@ -20,9 +21,9 @@ import { BODY_HEIGHT, BOTTLE_HEIGHT, BOTTLE_RADIUS, NECK_RADIUS, PLATFORM_THICK,
  */
 
 /** The brand's colors: Victory Cola's red, the white, the gold trim, the neon. */
-const RED = 0xb80d22;
+const RED = VICTORY_COLA.paint;
 const WHITE = 0xf2efe8;
-const NEON = '#ff3b3b';
+const NEON = VICTORY_COLA.neon;
 /** The plates' seed (see armorSurface). */
 const PLATES = 21101;
 

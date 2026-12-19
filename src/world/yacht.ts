@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sin, pow } from '../detmath';
 import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
 import type { HullBox } from './boxes';
+import { VICTORY_COLA } from '../game/satire-ads';
 import { armorSurface, ARMOR_TILE, GOLD_TILE, lacquer, polishedGold, shine, signTexture, tiledUv } from '../view/surfaces';
 
 /**
@@ -19,10 +21,10 @@ const YACHT_RADIUS = 180;
 /** The body's profile: its radius at `t` along it (0 the bow's tip, 1 the stern), a long fine bow swelling to its widest past the middle, tapering to the stern. */
 const profile = (t: number) => YACHT_RADIUS * pow(sin(Math.PI * Math.min(1, t * 0.9 + 0.05)), 0.6) * (t < 0.3 ? pow(t / 0.3, 0.35) : 1);
 /** The lacquer: Victory Cola's red, the band white, the trim gold, the brand's neon sign. */
-const RED = 0xb80d22;
+const RED = VICTORY_COLA.paint;
 const WHITE = 0xf2efe8;
 const GOLD = 0xe2aa3e;
-const NEON = '#ff3b3b';
+const NEON = VICTORY_COLA.neon;
 /** The plates' seed (see armorSurface). */
 const PLATES = 10101;
 
@@ -115,5 +117,45 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   box(YACHT_HALF + 40, 0, 0, 80, 85, 170);
   built = { root, boxes };
   return built;
+}
+
+/** Crisp's billboard's half extents (units: 30 m wide, 10 m high, 1.5 m thick), on its pylon BILLBOARD_POST below it (units, 25 m). */
+export const BILLBOARD_HALF = new THREE.Vector3(600, 200, 30);
+const BILLBOARD_POST = 500;
+
+let board: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
+
+/**
+ * Victory Cola's billboard for Bellamy Crisp's stunt shoot (see campaign/missions, Stunt Double):
+ * new, as only what the rich own is: a board of red lacquer over polished plates in a frame of
+ * engraved gold, the brand's neon across its face (VICTORY COLA · TASTE THE WIN), lamps along its
+ * foot, on a gold-trimmed pylon. Built in its own frame (the board's middle at the origin, its face
+ * towards +z), solid as boxes (see world/boxes).
+ */
+export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] } {
+  if (board) return board;
+  const root = new THREE.Group();
+  const { paint, gold } = brandFinish(PLATES);
+  const { x, y, z } = BILLBOARD_HALF;
+  const boxes: HullBox[] = [
+    { center: new THREE.Vector3(), half: BILLBOARD_HALF.clone(), turn: new THREE.Quaternion() },
+    { center: new THREE.Vector3(0, -y - BILLBOARD_POST / 2, 0), half: new THREE.Vector3(25, BILLBOARD_POST / 2, 25), turn: new THREE.Quaternion() },
+  ];
+  root.add(new THREE.Mesh(tiledUv(new THREE.BoxGeometry(x * 2, y * 2, z * 2), x * 2, y * 2, ARMOR_TILE), paint(RED)));
+  const frame = [
+    new THREE.BoxGeometry(x * 2 + 30, 15, z * 2 + 10).translate(0, y + 7, 0),
+    new THREE.BoxGeometry(x * 2 + 30, 15, z * 2 + 10).translate(0, -y - 7, 0),
+    new THREE.BoxGeometry(15, y * 2, z * 2 + 10).translate(x + 7, 0, 0),
+    new THREE.BoxGeometry(15, y * 2, z * 2 + 10).translate(-x - 7, 0, 0),
+    new THREE.BoxGeometry(50, BILLBOARD_POST, 50).translate(0, -y - BILLBOARD_POST / 2, 0),
+  ].map((piece) => tiledUv(piece.toNonIndexed(), 60, 60, GOLD_TILE));
+  root.add(new THREE.Mesh(mergeGeometries(frame), gold));
+  const neon = new THREE.Mesh(new THREE.PlaneGeometry(x * 1.8, y * 1.2), new THREE.MeshBasicMaterial({ map: signTexture('VICTORY COLA · TASTE THE WIN', NEON), transparent: true, toneMapped: false }));
+  neon.position.set(0, 0, z + 1);
+  root.add(neon);
+  const lamps = new THREE.Mesh(new THREE.BoxGeometry(x * 2, 6, 10).translate(0, -y - 20, z + 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.9, 0.75).multiplyScalar(2), toneMapped: false }));
+  root.add(lamps);
+  board = { root, boxes };
+  return board;
 }
 
