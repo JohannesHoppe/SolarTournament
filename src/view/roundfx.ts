@@ -30,7 +30,7 @@ const NOVA_FLASH_MS = 1600;
 const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
 const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
 /** The share of the sky's light left in a scene in person shut in rock (see ScenePlan.indoors): a trace, so a corner no lamp reaches is dark, never black. The sun's is none. */
-const INDOORS_SKY = 0.12;
+const INDOORS_SKY = 0.17;
 /** Under a planet's cloud deck that is the haze's light, darkening towards its depths' over this depth (units, 1.2 km; see view/haze). */
 const BACKGROUND_DEPTH = 24000;
 /**

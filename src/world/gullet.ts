@@ -69,27 +69,32 @@ const LABELS = [new THREE.Color(0.75, 0.68, 0.5), new THREE.Color(0.6, 0.22, 0.1
  * The Gullet's light (see world/lamps), a dim green dive: bare bulbs on their cables throwing
  * pools of warm light on the counter and on Kesh behind it, on the stools before it and on the
  * tables, and dark between them; the bar's green neon washing the shelves' wall and the counter,
- * the slogan's magenta its wall, the Victory Cola sign's red its own, the Pit's door its red.
+ * the slogan's magenta its wall, the Victory Cola sign's red its own, the Pit's door its red. Kesh's
+ * face takes the bulb's light thrown back up off her counter's steel (a soft key from below the
+ * eyes, so it reads under her brows), and the green neon behind her draws her outline off the
+ * shelves; a bulb hangs low over the drunk's table, so he and the hauler read in their pools.
  */
 const GULLET_LAMPS: readonly Lamp[] = [
   // the bulb over the counter, on Kesh, the counter's top and her shelves
-  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, bounce: 0.35 },
+  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, bounce: 0.5, bounceAt: [-60, HALF.y, -6] },
   // the low bulb over the guests' side of the counter, on the stools, the glasses and the floor
   { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.7, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1 },
-  // the bulb over the near tables
-  { at: [40, 48.5, 10], aim: [36, 0, -10], color: 0xffc890, level: 1.1, angle: 1.15, penumbra: 0.8, reach: 200, rank: 2, bounce: 0.3 },
-  // the bare bulb hanging low over the far tables
-  { at: [62, 35.5, 20], aim: [56, 0, 30], color: 0xffc890, level: 0.9, angle: 1.1, penumbra: 0.85, reach: 110 },
+  // the bare bulb hanging low over the drunk's table, on him slumped over it
+  { at: [62, 35.5, -14], aim: [62, 0, -14], color: 0xffc890, level: 1.5, angle: 0.95, penumbra: 0.85, reach: 110, rank: 2 },
+  // the bulb over the middle of the room, its light slanting onto the hauler's table
+  { at: [40, 48.5, 10], aim: [22, 0, -44], color: 0xffc890, level: 1.3, angle: 1.0, penumbra: 0.8, reach: 200, bounce: 0.42, bounceAt: [40, HALF.y, 0] },
 ];
 const GULLET_SPILLS: readonly Spill[] = [
-  // the bar's green over the shelves and the counter
-  { at: [-128, 46, -6], color: 0x4dff6a, level: 0.9, reach: 170 },
+  // the bar's green over the shelves and the counter, and round Kesh's outline
+  { at: [-128, 46, -6], color: 0x4dff6a, level: 1.25, reach: 170 },
   // the slogan's magenta along its wall
-  { at: [50, 38, -80], color: 0xff3cac, level: 0.7, reach: 90 },
+  { at: [50, 38, -80], color: 0xff3cac, level: 1.0, reach: 90 },
   // the Victory Cola sign's red along its wall
-  { at: [-14, 40, 80], color: 0xff2a2a, level: 0.9, reach: 90 },
+  { at: [-14, 40, 80], color: 0xff2a2a, level: 1.25, reach: 90 },
   // the red over the Pit's door
   { at: [-2, -14, 69], color: 0xff3020, level: 1.2, reach: 70 },
+  // the bulb's light off the counter's top, up into Kesh's face
+  { at: [-74, 22, -6], color: 0xffcf98, level: 0.9, reach: 50 },
 ];
 /** What stands on the floor, the counter and the tables sits on them (see view/contact). */
 const GULLET_SURFACES: readonly Surface[] = [
@@ -358,8 +363,8 @@ export function gullet(): THREE.Group {
   // bare bulbs on their cables over the tables and the counter
   light([new THREE.SphereGeometry(1.6, 8, 6).translate(40, 50, 10), new THREE.SphereGeometry(1.6, 8, 6).translate(-80, 49, -6)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
   // the two low bulbs dimmer, so they glow without blinding the guests round them
-  light([new THREE.SphereGeometry(0.8, 8, 6).translate(-54, 41, -30), new THREE.SphereGeometry(0.8, 8, 6).translate(62, 37, 20)], new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3));
-  metal([box(0.5, 4, 0.5, 40, 53.5, 10), box(0.5, 5, 0.5, -80, 53, -6), box(0.4, 14, 0.4, -54, 49, -30), box(0.4, 20, 0.4, 62, 46, 20)]);
+  light([new THREE.SphereGeometry(0.8, 8, 6).translate(-54, 41, -30), new THREE.SphereGeometry(0.8, 8, 6).translate(62, 37, -14)], new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3));
+  metal([box(0.5, 4, 0.5, 40, 53.5, 10), box(0.5, 5, 0.5, -80, 53, -6), box(0.4, 14, 0.4, -54, 49, -30), box(0.4, 20, 0.4, 62, 46, -14)]);
   hangLamps(root, GULLET_LAMPS, GULLET_SPILLS);
   root.userData.surfaces = GULLET_SURFACES;
 
