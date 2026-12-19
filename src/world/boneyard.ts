@@ -97,9 +97,11 @@ export function rackSet(): TemplateSet {
   const shared = () =>
     (looks ??= {
       steel: new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(YARD_SEED), 2), color: 0x8a8f96 }),
-      // the dead fighters' depot paint, faded: the olive of most, the Navy's grey-blue of some
-      paint: new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(YARD_SEED + 1, DEPOT), 2), color: 0x7d8466 }),
-      grey: new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(YARD_SEED + 2, DEPOT), 2), color: 0x6b737a }),
+      // the dead fighters' depot paint, worn, over each part's own color (ship/models deadInterceptor:
+      // faded olive, steel nacelles, gunmetal bells, the canopy's dark glass); some repainted in
+      // the Navy's grey-blue over it
+      paint: new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(YARD_SEED + 1, DEPOT), 2), vertexColors: true }),
+      grey: new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(YARD_SEED + 2, DEPOT), 2), vertexColors: true, color: 0xa8b4c4 }),
       depot: depotLooks(),
     });
   const build = (type: number): THREE.Object3D => {

@@ -942,25 +942,29 @@ export type Stripped = 'whole' | 'flank' | 'canopy';
  * positions and normals.
  */
 export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
-  const strut = loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 });
-  const plate = loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 });
-  const fin = loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]);
-  const bell = loft(OCTAGON, DRIVE_BELL[0], DRIVE_BELL[2], 'both');
+  const strut = paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), DEAD_OLIVE_DARK);
+  const plate = paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), DEAD_OLIVE);
+  const fin = paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), DEAD_OLIVE);
+  const bell = paint(loft(OCTAGON, DRIVE_BELL[0], DRIVE_BELL[2], 'both'), GUNMETAL);
   const parts = [
-    loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]),
-    loft(OCTAGON, HUMAN_BODY[1], HUMAN_BODY[0]),
-    loft(RECTANGLE, ...HUMAN_SPINE),
-    ...pair(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0])),
-    ...pair(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back')),
+    paint(loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]), DEAD_OLIVE),
+    paint(loft(OCTAGON, HUMAN_BODY[1], HUMAN_BODY[0]), DEAD_OLIVE),
+    paint(loft(RECTANGLE, ...HUMAN_SPINE), STEEL),
+    ...pair(paint(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0]), STEEL)),
+    ...pair(paint(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back'), GUNMETAL)),
     ...pair(bell),
     // the right flank (+x) always; the left one's mirror unless it was stripped
     strut,
     plate,
     ...(stripped === 'flank' ? [] : [mirror(strut), mirror(plate), mirror(fin)]),
-    ...(stripped === 'canopy' ? [] : [loft(OCTAGON, ...HUMAN_CANOPY), fin]),
+    ...(stripped === 'canopy' ? [] : [paint(loft(OCTAGON, ...HUMAN_CANOPY), DEAD_GLASS), fin]),
   ];
-  return mergeGeometries(parts);
+  return toCreasedNormals(mergeGeometries(parts), CREASE);
 }
+/** A dead hull's olive, faded by decades in the sun: lighter and greyer than a flying hull's, its struts darker; its canopy's glass dulled by dust, a blue-grey that shows against the olive. */
+const DEAD_OLIVE = 0x7a8460;
+const DEAD_OLIVE_DARK = 0x4f5a3c;
+const DEAD_GLASS = 0x46586a;
 
 /**
  * Shows the campaign's hull in its last stage, the Magpie (see Perks.magpie), or as far as it is
