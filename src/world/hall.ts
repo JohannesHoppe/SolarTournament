@@ -6,6 +6,8 @@ import { atan2, cos, hypot, sin } from '../detmath';
 import { rotateY, rotateZ } from '../detthree';
 import { DOME_RADIUS, surfaceHeight } from './moon';
 import { domeGlass } from './ballroom';
+import type { Surface } from '../view/contact';
+import { hangLamps, type Lamp } from './lamps';
 
 /**
  * The Ballroom's hall under its dome (docs/campaign/STORY.md, chapter 19), the scene in person
@@ -84,11 +86,36 @@ const GREAT_FOOT = 290;
 const CHANDELIERS = 8;
 const CHANDELIER_RING = 600;
 const CHANDELIER_FOOT = 280;
-/** The chandeliers' light: the great one's and every other ring one's, how bright and how far (units, 70 and 45 m). */
-const GREAT_LIGHT = 2;
-const GREAT_REACH = 1400;
-const RING_LIGHT = 1.1;
-const RING_REACH = 900;
+/**
+ * The Ballroom's light (see world/lamps), bright and festive, every chandelier lit: the great
+ * one throws its light on the dais and the carpet before it, the President's and Quill's shadows
+ * on the marble; each ring chandelier a pool on the floor and the tables under it, its rim falling
+ * off between them; the two over the carpet's sides light the guests and the parade, theirs the
+ * next shadows; the bounce off so much ivory and gold fills the hall, warm. Each light hangs
+ * under its chandelier's lowest crystals (they would shade it), its edge soft, as wide a lamp as a
+ * ring of candles is.
+ */
+function hallLamps(): Lamp[] {
+  const ring = (k: number, rank?: number, aim?: readonly [number, number]): Lamp => {
+    const a = ((k + 0.5) / CHANDELIERS) * Math.PI * 2;
+    const [x, z] = [sin(a) * CHANDELIER_RING, cos(a) * CHANDELIER_RING];
+    return { at: [x, CHANDELIER_FOOT - 12, z], aim: [aim?.[0] ?? x, 0, aim?.[1] ?? z], color: 0xffd6a0, level: 1.4, angle: 0.95, penumbra: 0.8, reach: 900, rank, soft: 6 };
+  };
+  return [
+    { at: [0, GREAT_FOOT - 16, 0], aim: [0, 0, 120], color: 0xffe2b0, level: 1.9, angle: 0.75, penumbra: 0.7, reach: 1400, rank: 0, bounce: 0.6, soft: 6 },
+    // the two nearest the carpet, over the guests on either side of it
+    ring(CHANDELIERS - 1, 1, [-175, 200]),
+    ring(0, 2, [185, 240]),
+    ring(2),
+    ring(5),
+  ];
+}
+/** What stands on the floor and the carpet sits on them, round the dais and the carpet where the people are (see view/contact; in the hall's frame, over its floor). */
+const HALL_SURFACES: readonly Surface[] = [
+  { y: 0, rect: [-420, -60, 420, 520] },
+  { y: CARPET_TOP, rect: [-CARPET_WIDTH / 2, STEPS[0] - 20, CARPET_WIDTH / 2, STEPS[0] - 20 + CARPET_LENGTH] },
+  { y: DAIS_TOP, rect: [-STEPS.at(-1)!, -STEPS.at(-1)!, STEPS.at(-1)!, STEPS.at(-1)!] },
+];
 /** The torchères: one before every window (units, 45 m out), 10 m high to their lamps. */
 const TORCHERE_AT = 900;
 const TORCHERE_HEIGHT = 200;
@@ -602,16 +629,9 @@ export function hall(): THREE.Group {
   const flags = new THREE.MeshStandardMaterial({ map: flagTexture(), roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
   inner.add(new THREE.Mesh(mergeGeometries([flag(-1), flag(1)]), flags));
 
-  // the light: the great chandelier's over the dais, every other ring chandelier's
-  const great = new THREE.PointLight(0xffe2b0, GREAT_LIGHT, GREAT_REACH, 0);
-  great.position.set(0, GREAT_FOOT + 40, 0);
-  inner.add(great);
-  for (let k = 0; k < CHANDELIERS; k += 2) {
-    const a = ((k + 0.5) / CHANDELIERS) * Math.PI * 2;
-    const lamp = new THREE.PointLight(0xffd9a0, RING_LIGHT, RING_REACH, 0);
-    lamp.position.set(sin(a) * CHANDELIER_RING, CHANDELIER_FOOT + 40, cos(a) * CHANDELIER_RING);
-    inner.add(lamp);
-  }
+  // the light: the chandeliers' (see hallLamps)
+  hangLamps(inner, hallLamps());
+  root.userData.surfaces = HALL_SURFACES.map(({ y, rect }) => ({ y: y + FLOOR, rect }));
 
   // the dome's glass over it all, seen from under it
   root.add(domeGlass(0, true));

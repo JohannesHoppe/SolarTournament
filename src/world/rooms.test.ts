@@ -128,5 +128,19 @@ describe('the sets of the scenes in person', () => {
         }
       }
     });
+
+    it(`${name}: lit by its own lamps, inside the room, one of them throwing shadows first; the surfaces its contact shadows lie on named`, () => {
+      const set = build();
+      const room = new THREE.Box3().setFromObject(set);
+      const spots: THREE.SpotLight[] = [];
+      set.traverse((part) => (part as THREE.SpotLight).isSpotLight && spots.push(part as THREE.SpotLight));
+      expect(spots.length).toBeGreaterThan(0);
+      for (const spot of spots) {
+        expect(room.containsPoint(spot.getWorldPosition(new THREE.Vector3())), `${name}: lamp`).toBe(true);
+        // its cone points down into the room
+        expect(spot.target.position.y).toBeLessThan(spot.position.y);
+      }
+      expect((set.userData.surfaces as unknown[]).length).toBeGreaterThan(0);
+    });
   }
 });
