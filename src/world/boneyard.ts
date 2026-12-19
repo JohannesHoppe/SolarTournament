@@ -401,13 +401,6 @@ export function macroUv(geometry: THREE.BufferGeometry, shift: number, tile = PL
   return geometry;
 }
 
-/** The office's back wall behind the cab's glass as built (see depotPart, 'cab'): hidden while the clone stands in the office itself. */
-const cabRooms: THREE.Object3D[] = [];
-
-/** Shows the office behind the cab's glass as the yard sees it, or hides it while the clone stands in the office (see view/render, stage). */
-export function showCabRoom(shown: boolean) {
-  for (const room of cabRooms) room.visible = shown;
-}
 
 /**
  * Rask's office as the yard sees it through the cab's glass, drawn once around the cab's inside:
@@ -763,13 +756,11 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       // Rask's office: a ring of glass under a plated dome, a floor below, an antenna and its beacon on top
       const floor = new THREE.CylinderGeometry(CAB_RADIUS, CAB_RADIUS * 0.8, half.y * 0.6, 32).translate(0, -half.y * 0.7, 0);
       group.add(new THREE.Mesh(macroUv(planarUv(floor), shift), platingOf(part)));
-      // the office lit behind the glass: its back wall all round, seen through the glass from the
-      // yard (inside faces only; while the clone is in the office it gives way to the room itself,
-      // see showCabRoom); the glass mirroring the sky over it (the office's own window looks out
-      // through it, see world/office), framed by mullions every 10 m
-      const room = new THREE.Mesh(new THREE.CylinderGeometry(CAB_RADIUS - 40, CAB_RADIUS - 40, half.y * 0.9, 32, 1, true), looks.room);
-      cabRooms.push(room);
-      group.add(room);
+      // the office lit behind the glass: its back wall as the yard sees it through the glass, the
+      // inside faces of the cab's far side only (behind the lift's wall of world/office, so never
+      // in the way of the office's own window, which looks out the near side towards -x, the
+      // yard); the glass mirroring the sky over it, framed by mullions every 10 m
+      group.add(new THREE.Mesh(new THREE.CylinderGeometry(CAB_RADIUS - 40, CAB_RADIUS - 40, half.y * 0.9, 24, 1, true, -Math.PI / 6, (4 * Math.PI) / 3), looks.room));
       add([new THREE.CylinderGeometry(CAB_RADIUS - 6, CAB_RADIUS - 6, half.y * 0.9, 32, 1, true)], looks.glass);
       const mullions: THREE.BufferGeometry[] = [];
       for (let k = 0; k < 32; k++) {
