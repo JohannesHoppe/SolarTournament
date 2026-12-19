@@ -308,6 +308,8 @@ export class CampaignRun {
       let bonus: number | null = null;
       let golden: number | null = null;
       let mastered: number | null = null;
+      // the first ratings the feeds give: Nicole says what they are for, once
+      const unrated = this.campaign.ratings === 0;
       this.keep((campaign) => {
         paid = complete(campaign, mission, this.missionFine, this.missionStyle);
         bonus = medal(campaign, mission, this.cleanRun);
@@ -336,6 +338,7 @@ export class CampaignRun {
             : t('{mission} done: {kept} ☉ for you, {cut} ☉ for the yard, {ratings} ratings. You still owe {bond} ☉.', { mission: t(mission.name), kept: coinText(paid.kept), cut: coinText(paid.cut), ratings: paid.ratings, bond: coinText(this.campaign.bond) });
       const ranked = paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
       this.cues.notice([ranked, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(paid.standing)].filter(Boolean).join(' '));
+      if (unrated && paid.ratings > 0) this.cabin.say(CAMPAIGN.ratings);
       this.cues.clearSchoolHud();
       return true;
     }

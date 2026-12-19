@@ -293,6 +293,31 @@ export const RANKS: readonly { name: string; from: number }[] = [
 /** The rank a pilot holds with these ratings (its English name, see RANKS). */
 export const rankOf = (ratings: number): string => RANKS.reduce((rank, step) => (ratings >= step.from ? step.name : rank), RANKS[0].name);
 
+/** The rank held with these ratings, from how many ratings on it is held, and the next rank and from how many (null past the last). */
+export function rankProgress(ratings: number): { rank: string; from: number; next: { name: string; from: number } | null } {
+  const at = RANKS.reduce((held, step, i) => (ratings >= step.from ? i : held), 0);
+  return { rank: RANKS[at].name, from: RANKS[at].from, next: RANKS[at + 1] ?? null };
+}
+
+/**
+ * What gets the Host out of Rask's cellar once the debt is held (Debt Day, see Campaign.held;
+ * Nicole names them as Groove Shoot is flown): the rank of Contender (see RANKS), a sponsor
+ * (Victory Cola's deal, Sponsor Night at Swing Shift's end) and the Ministry's trial (its
+ * invitation to the Final Trial, on the Verona Drop).
+ */
+export type Goal = 'contender' | 'sponsor' | 'trial';
+export const GOAL_NAMES: Record<Goal, string> = { contender: msg('Rank Contender'), sponsor: msg('A sponsor'), trial: msg('The Ministry’s trial') };
+export const CONTENDER = RANKS[RANKS.length - 1].from;
+/** The goals and whether each is met, once the debt is held; none before. */
+export function goalsOf(campaign: Campaign): { goal: Goal; met: boolean }[] {
+  if (!campaign.held) return [];
+  return [
+    { goal: 'contender', met: campaign.ratings >= CONTENDER },
+    { goal: 'sponsor', met: campaign.done.includes('swingShift') },
+    { goal: 'trial', met: campaign.done.includes('veronaDrop') },
+  ];
+}
+
 /** The campaign as the browser keeps it: the missions done, the drill reached in the running one, the wallet, what the debt still asks, the ratings, the parts fitted, Nicole's modules installed. */
 export interface Campaign {
   done: MissionId[];

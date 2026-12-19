@@ -369,6 +369,29 @@ export interface Drill {
 }
 
 
+/**
+ * The keys a drill's panel shows: its own, and in a mission of the campaign (`campaign`) the
+ * autopilot's beside a drill that switches it off (how to have it back, see Drill.autopilot), and
+ * beside a fight's trigger whatever else of `carried` the hull has fitted (see carriedKeys).
+ */
+export function drillKeys(drill: Pick<Drill, 'keys' | 'autopilot'>, campaign: boolean, carried: readonly Command[]): Command[] {
+  if (!campaign) return drill.keys;
+  const keys = [...drill.keys];
+  if (drill.autopilot === false && !keys.includes('autopilot')) keys.push('autopilot');
+  if (keys.includes('fire')) for (const command of carried) if (!keys.includes(command)) keys.push(command);
+  return keys;
+}
+
+/** What a ship has to fight with besides its laser, by its keys: torpedoes and decoys while it holds some, the hook and the overdrive once fitted. */
+export function carriedKeys(ship: Pick<Ship, 'torpedoes' | 'decoys' | 'perks'>, keys: Command[] = []): Command[] {
+  keys.length = 0;
+  if (ship.torpedoes > 0) keys.push('torpedo');
+  if (ship.decoys > 0) keys.push('decoy');
+  if (ship.perks.hook) keys.push('hook');
+  if (ship.perks.overdrive) keys.push('overdrive');
+  return keys;
+}
+
 /** 50 m/s and 5 m/s in world units (1 unit = 5 cm). */
 const FAST = 1000;
 const STOPPED = 100;
@@ -2828,20 +2851,22 @@ export class FlightSchool {
    * same object every frame; it only changes with the drill, the line, the device or a key's
    * name on the Host's keyboard (the keys as markup, see controlLabels).
    */
-  status(device: Device): SchoolStatus {
+  status(device: Device, carried: readonly Command[] = []): SchoolStatus {
     const index = Math.min(this.index, this.drills.length - 1);
     const shown = this.shown;
     // the line said in flight stands on the panel while it is spoken, then the drill's own again
     const line = this.spoken ?? this.line;
-    if (shown.index !== index || shown.line !== line || shown.device !== device || shown.layout !== keyboardLayout.version || shown.status.big !== this.big) {
+    const gear = shown.carried.length !== carried.length || carried.some((command, i) => shown.carried[i] !== command);
+    if (shown.index !== index || shown.line !== line || shown.device !== device || shown.layout !== keyboardLayout.version || shown.status.big !== this.big || gear) {
       shown.index = index;
       shown.line = line;
       shown.device = device;
       shown.layout = keyboardLayout.version;
+      shown.carried = [...carried];
       shown.status = {
         step: t('{course} {n}/{total}', { course: this.course ? t(COURSE_NAMES[this.course]) : t(this.mission?.name ?? ''), n: index + 1, total: this.drills.length }),
         text: castOf(line) ? t('{who}: {line}', { who: t(CAST_NAMES[castOf(line)!]), line: t(line) }) : t(line),
-        keys: this.drills[index].keys.flatMap((command) => controlLabels(device, command)),
+        keys: drillKeys(this.drills[index], !!this.mission, carried).flatMap((command) => controlLabels(device, command)),
         big: this.big,
       };
     }
@@ -2850,7 +2875,7 @@ export class FlightSchool {
 
   /** The drill's keys are shown large this frame (see Drill.bigKeys). */
   private big = false;
-  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, layout: -1, status: { step: '', text: '', keys: [] as string[], big: false } as SchoolStatus };
+  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, layout: -1, carried: [] as Command[], status: { step: '', text: '', keys: [] as string[], big: false } as SchoolStatus };
 
   /** Who besides Nicole says the current line, if anyone (see castOf): their hologram calls in while it stands. */
   get caller(): Cast | null {

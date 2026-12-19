@@ -9,9 +9,9 @@ import { AIM_DEPTH, NO_TORPEDO_MARKS, type RoundMarks } from '../game/marks';
 import { GATE_RADIUS, type Course, type RoundMode } from '../game/race';
 import type { RacingLine } from '../game/racingline';
 import { wallClock } from '../game/roundclock';
-import { RING_RADIUS, type FlightSchool } from '../game/school';
+import { carriedKeys, RING_RADIUS, type FlightSchool } from '../game/school';
 import { t } from '../i18n/i18n';
-import type { Device, Input } from '../input/input';
+import type { Command, Device, Input } from '../input/input';
 import { MAX_HEAT, type Ship } from '../ship/ship';
 import type { Sound } from '../sound/audio';
 import type { Speaker } from '../sound/speaker';
@@ -25,6 +25,9 @@ import type { ReferencePlane } from './plane';
 import type { BenchFeature } from './quality';
 import type { Radar } from './radar';
 import { STREAKS } from './streaks';
+
+/** The keys of what the own hull fights with besides its laser, filled anew each frame (see carriedKeys). */
+const carried: Command[] = [];
 
 /** The motion streaks follow the share of particles drawn, but keep at least this share of STREAKS: they say where the ship moves. */
 const STREAKS_LEAST = 0.75;
@@ -317,7 +320,7 @@ export class RoundHud {
     const world = this.world;
     const school = world.school!;
     const { hud, camera, guide } = this.parts;
-    hud.setSchool(school.status(world.schoolDevice));
+    hud.setSchool(school.status(world.schoolDevice, carriedKeys(me, carried)));
     // while a line is said, how to skip it
     hud.setSkip(this.parts.speaker.speaking || school.waiting, world.schoolDevice);
     hud.setWaypoint(camera, world.schoolMark, school.mark, school.warn);

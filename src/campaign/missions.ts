@@ -36,7 +36,8 @@ import type { AsteroidField } from '../world/asteroids';
 import { BAY_MOUTH, GROUND, HOPPER, PAD, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
 import { cos, exp, hypot, sin } from '../detmath';
 import { type Campaign, type MissionId, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
-import { SILENT_RANGE, type Ship } from '../ship/ship';
+import { LASER_RANGE, SILENT_RANGE, type Ship } from '../ship/ship';
+import { CHARGE_FUSE } from '../game/charges';
 import { Randomizer, textSeed } from '../random';
 import { pitWave } from './gullet';
 import type { SceneName } from './scenes';
@@ -400,6 +401,27 @@ function nearestOf(ctx: SchoolContext, points: readonly THREE.Vector3[]): THREE.
   return best;
 }
 
+/**
+ * A mining job whose charges ran out short of what it needs (`short`) gets a crate more from the
+ * yard, CRATE_WAIT seconds after the last went (its last charge's fuse run out, the rock it broke
+ * shedding its glints): `count` charges again, CRATE_PRICE on the debt, and Rask says so. The
+ * attempt keeps the moment the clone ran out in a.litAt (NaN while it carries charges).
+ */
+export const CRATE_PRICE = 200;
+export const CRATE_WAIT = CHARGE_FUSE + 2;
+export function crateWhenOut(ctx: SchoolContext, a: Attempt, short: boolean, count: number) {
+  if (ctx.chargesLeft > 0 || !short) {
+    a.litAt = NaN;
+    return;
+  }
+  if (Number.isNaN(a.litAt)) a.litAt = a.seconds;
+  if (a.seconds - a.litAt < CRATE_WAIT) return;
+  ctx.mining(count);
+  ctx.owe(CRATE_PRICE);
+  ctx.say([RASK.crate]);
+  a.litAt = NaN;
+}
+
 const firstCut: Drill = {
   line: CAMPAIGN.firstCut,
   keys: ['turn', 'drive', 'charge'],
@@ -412,6 +434,7 @@ const firstCut: Drill = {
     a.jinks = 0;
     a.next = 0;
     a.points = [];
+    a.litAt = NaN;
     ctx.me.heat = 0;
     ctx.me.overheated = false;
   },
@@ -419,11 +442,13 @@ const firstCut: Drill = {
     // a rock just broken sheds its glints, the same ones every attempt
     while (a.jinks < ctx.rocksBroken - a.count) glintsOf(a, markers, ctx, ++a.jinks);
     takeGlint(ctx, a, markers);
+    // out of charges with rock still to break or too few glints out there to take: a crate more
+    crateWhenOut(ctx, a, ctx.rocksBroken - a.count < FIRST_CUT || a.next + a.points.length < ORE_NEEDED, FIRST_CUT_CHARGES);
     return ctx.rocksBroken - a.count >= FIRST_CUT && a.next >= ORE_NEEDED;
   },
   waypoint: (ctx, a) => (a.points.length ? nearestOf(ctx, a.points) : nearestRock(ctx)),
   mark: (ctx, a) =>
-    t('Rock {n}/{total} · ore {ore}/{needed}', { n: Math.min(FIRST_CUT, ctx.rocksBroken - a.count + (ctx.rocksBroken - a.count < FIRST_CUT ? 1 : 0)), total: FIRST_CUT, ore: a.next, needed: ORE_NEEDED }),
+    t('Rock {n}/{total} · ore {ore}/{needed} · charges {left}', { n: Math.min(FIRST_CUT, ctx.rocksBroken - a.count + (ctx.rocksBroken - a.count < FIRST_CUT ? 1 : 0)), total: FIRST_CUT, ore: a.next, needed: ORE_NEEDED, left: ctx.chargesLeft }),
 };
 
 /**
@@ -475,8 +500,16 @@ const dockingLane: Drill = {
   },
   fail: (_, a) => (a.jinks >= LANE_STRIKES ? CAMPAIGN.dockingLaneStruck : null),
   waypoint: (ctx) => (ctx.drone?.alive ? ctx.drone.flight.position : BERTH),
-  mark: (_, a) => t('Hull {n}/{total} · strikes {strikes}/{max}', { n: Math.min(LANE_WAVES, a.count + 1), total: LANE_WAVES, strikes: a.jinks, max: LANE_STRIKES }),
+  // how far the hull drifting in is, and whether the cutter reaches it (see CUTTER_REACH)
+  mark: (ctx, a) => {
+    const values = { n: Math.min(LANE_WAVES, a.count + 1), total: LANE_WAVES, m: Math.round((ctx.drone?.alive ? ctx.drone.flight.position.distanceTo(ctx.me.flight.position) : 0) * 0.05), strikes: a.jinks, max: LANE_STRIKES };
+    return inReach(ctx) ? t('Hull {n}/{total} · {m} m · in reach · strikes {strikes}/{max}', values) : t('Hull {n}/{total} · {m} m · close in · strikes {strikes}/{max}', values);
+  },
+  warn: (ctx) => !!ctx.drone?.alive && !inReach(ctx),
 };
+
+/** Whether the drone a drill set out lies within the own laser's reach (the cutter's 400 m: see Perks.laserReach). */
+export const inReach = (ctx: SchoolContext) => !!ctx.drone?.alive && ctx.drone.flight.position.distanceTo(ctx.me.flight.position) - ctx.drone.radius <= LASER_RANGE * ctx.me.perks.laserReach;
 
 /** Fits the mining cutter (see hullOf), on for the Docking Lane, on the debt: the yard adds its price to what the Host owes. */
 export const CUTTER_PRICE = 1200;
@@ -930,6 +963,7 @@ const cutAndHaul: Drill = {
     a.next = 0;
     a.points = [];
     a.rigBeams = ctx.rigBeams;
+    a.litAt = NaN;
     ctx.me.heat = 0;
     ctx.me.overheated = false;
   },
@@ -940,6 +974,8 @@ const cutAndHaul: Drill = {
       if (hauled && ofClaim(ctx.brokenId)) glintsOf(a, markers, ctx, a.jinks, HAUL_GLINTS);
     }
     takeGlint(ctx, a, markers);
+    // out of charges with too few glints out there for the haul: a crate more
+    crateWhenOut(ctx, a, a.next + a.points.length < HAUL_ORE, HAUL_CHARGES);
     ctx.fine((ctx.rigBeams - a.rigBeams) * RIG_FINE);
     return a.next >= HAUL_ORE;
   },
@@ -948,7 +984,7 @@ const cutAndHaul: Drill = {
     const pieces = [...ctx.field.asteroids.values()].filter((rock) => !rock.solid && ofClaim(rock.id)).map((rock) => rock.object.position);
     return nearestOf(ctx, a.points.length ? a.points : pieces);
   },
-  mark: (ctx, a) => t('Ore {ore}/{needed} · rig hits {hits}', { ore: a.next, needed: HAUL_ORE, hits: ctx.rigBeams - a.rigBeams }),
+  mark: (ctx, a) => t('Ore {ore}/{needed} · rig hits {hits} · charges {left}', { ore: a.next, needed: HAUL_ORE, hits: ctx.rigBeams - a.rigBeams, left: ctx.chargesLeft }),
 };
 
 /**
@@ -1909,6 +1945,30 @@ function parkScout(ctx: SchoolContext) {
   ctx.drone!.flight.velocity.set(0, 0, 0);
 }
 
+/**
+ * A body of ice held under the crosshair as long is scanned too: Nicole calls it ice, and the
+ * mark counts the bodies scanned (the attempt keeps them in `scanned`, the one under the crosshair
+ * in a.site and since when in a.lastShot). DRAIN_HINT seconds into the search she narrows it.
+ */
+const DRAIN_HINT = 45;
+const scanned = new Set<string>();
+let underCrosshair = '';
+
+/** The piece of the field under the crosshair within SCAN_ANGLE and SCAN_REACH, if any (its id). */
+function bodyAimed(ctx: SchoolContext): string {
+  let best = '';
+  let least = SCAN_ANGLE;
+  for (const rock of ctx.field.asteroids.values()) {
+    if (rock.object.position.distanceTo(ctx.me.flight.position) > SCAN_REACH) continue;
+    const error = aimError(ctx, rock.object.position);
+    if (error < least) {
+      least = error;
+      best = rock.id;
+    }
+  }
+  return best;
+}
+
 const theDrain: Drill = {
   line: CAMPAIGN.drain,
   keys: ['turn', 'drive', 'brake'],
@@ -1917,13 +1977,32 @@ const theDrain: Drill = {
   enter(ctx, a) {
     parkScout(ctx);
     a.held = 0;
+    a.lastShot = 0;
+    a.told = false;
+    scanned.clear();
+    underCrosshair = '';
   },
   done(ctx, a) {
     parkScout(ctx);
+    // a body of ice held as long as a scan takes: ice, and the next
+    const aimed = aimError(ctx, SCOUT_AT) < SCAN_ANGLE ? '' : bodyAimed(ctx);
+    if (aimed !== underCrosshair) {
+      underCrosshair = aimed;
+      a.lastShot = a.seconds;
+    } else if (aimed && !scanned.has(aimed) && a.seconds - a.lastShot >= SCAN_HOLD) {
+      scanned.add(aimed);
+      ctx.say([CAMPAIGN.drainIce]);
+    }
+    if (a.seconds > DRAIN_HINT && !a.told) a.told = ctx.say([CAMPAIGN.drainHint]);
     return holdFor(ctx, a, aimError(ctx, SCOUT_AT) < SCAN_ANGLE && ctx.me.flight.position.distanceTo(SCOUT_AT) < SCAN_REACH, SCAN_HOLD);
   },
   waypoint: () => null,
-  mark: (_, a) => (a.held > 0 ? t('Scanning · {seconds} s', { seconds: Math.max(0, SCAN_HOLD - a.held).toFixed(1) }) : t('Hold the crosshair on a body')),
+  mark: (_, a) =>
+    a.held > 0
+      ? t('Scanning · {seconds} s', { seconds: Math.max(0, SCAN_HOLD - a.held).toFixed(1) })
+      : underCrosshair && !scanned.has(underCrosshair)
+        ? t('Scanning · {seconds} s', { seconds: Math.max(0, SCAN_HOLD - (a.seconds - a.lastShot)).toFixed(1) })
+        : t('Hold the crosshair on a body · scanned {n}', { n: scanned.size }),
 };
 
 /**
@@ -4079,7 +4158,7 @@ export const MISSIONS: readonly Mission[] = [
     goal: msg('Patience takes you to Vesta: the gel, or a fresh clone.'),
   },
   // Pim fits Nicole's voice board while the Host flies the survey's first leg
-  { id: 'claimSurvey', name: msg('Claim Survey'), drills: [job(claimSurvey, HEDDA.claimSurvey, PIM.voice, CAMPAIGN.voiceOne), said(CAMPAIGN.claimSurveyDone, 'rheasilvia')], pay: 400, ratings: 20, goal: msg('Fly past five claim buoys in the order they were filed.') },
+  { id: 'claimSurvey', name: msg('Claim Survey'), drills: [job(claimSurvey, HEDDA.claimSurvey, CAMPAIGN.freeDrift, PIM.voice, CAMPAIGN.voiceOne), said(CAMPAIGN.claimSurveyDone, 'rheasilvia')], pay: 400, ratings: 20, goal: msg('Fly past five claim buoys in the order they were filed.') },
   { id: 'cutAndHaul', name: msg('Cut and Haul'), drills: [job(cutAndHaul, HEDDA.cutAndHaul), said(CAMPAIGN.cutAndHaulDone, 'rheasilvia')], pay: HAUL_ORE * ORE_PAY, ratings: 25 },
   { id: 'sawBrothers', name: msg('Saw Brothers'), drills: [job(sawBrothers, HEDDA.sawBrothers, SAW.giggle), said(SAW.lost, 'rheasilvia'), said(CAMPAIGN.sawBrothersDone, 'rheasilvia')], pay: 1200, ratings: 80 },
   { id: 'peakRun', name: msg('The Peak Run'), drills: [job(peakRun, HEDDA.peakRun), said(CAMPAIGN.peakRunDone, 'rheasilvia')], pay: 800, ratings: 60, fit: fitThrusters, start: PEAK_START },
@@ -4096,7 +4175,7 @@ export const MISSIONS: readonly Mission[] = [
   // the new bell and Nicole's racing line go on for the race (see Mission.outfit)
   { id: 'stickneyGrand', name: msg('Stickney Grand'), drills: [arrive('phobos', GRAND_GRID, HEDDA.phobos, PIM.overhaul), job(stickneyGrand, undefined, { line: CAMPAIGN.racingLine, when: (_, a) => a.next >= 1 }), said(CAMPAIGN.stickneyGrandDone, 'phobos')], pay: 2500, ratings: 250, outfit: (campaign) => (fitDrive(campaign), fitRacingLine(campaign)), start: GRAND_APPROACH },
   { id: 'debtDay', name: msg('Debt Day'), drills: [job(debtDay, TALLY.debtDay), said(NAVY.hail, 'phobos'), said(TALLY.closed, 'phobos'), said(CAMPAIGN.debtDayBought, 'phobos')], pay: 2000, ratings: 200, fit: fitHeld },
-  { id: 'grooveShoot', name: msg('Groove Shoot'), drills: [job(grooveShoot), said(CAMPAIGN.grooveShootDone, 'phobos')], pay: 1200, ratings: 150 },
+  { id: 'grooveShoot', name: msg('Groove Shoot'), drills: [job(grooveShoot, undefined, CAMPAIGN.goals), said(CAMPAIGN.grooveShootDone, 'phobos')], pay: 1200, ratings: 150 },
   // chapter 5, Valhalla on Callisto: Lanes Watch's bounty show over the craters, under Jupiter; the
   // armor panels from Stickney's Navy yard and Nicole's radar go on for it
   { id: 'pilotEpisode', onAir: true, name: msg('Pilot Episode'), drills: [arrive('callisto', ARRIVE_DISTANCE, HEDDA.callisto, PIM.panels), job(pilotEpisode, undefined, CAMPAIGN.radar), said(CAMPAIGN.pilotEpisodeDone, 'callisto')], pay: 3000, ratings: 300, outfit: (campaign) => (fitPanels(campaign), fitRadar(campaign)) },
