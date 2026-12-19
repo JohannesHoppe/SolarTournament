@@ -768,7 +768,7 @@ test('chapter 4 opens on Phobos: flown in to the start over Hedda’s words, the
   expect(errors).toEqual([]);
 });
 
-test('Debt Day: three collectors shot down one after another, the Navy hails, and the benefactor holds the debt from then on', async ({ page }) => {
+test('Debt Day: two collectors shot down one after the other, the Navy hails, and the benefactor holds the debt from then on', async ({ page }) => {
   test.setTimeout(300_000);
   const kept = { ...CHAPTER_TWO_DONE, done: [...CHAPTER_TWO_DONE.done, 'occator', 'surplus', 'oreBarge', 'repoMen', 'wallRun', 'scoutTwo', 'overhaul', 'stickneyGrand'], coins: 3100, parts: [...CHAPTER_TWO_DONE.parts, 'laser', 'stripped', 'drive'], modules: ['targeting', 'racingLine'] };
   const errors = await takeJobFrom(page, kept);
@@ -788,11 +788,11 @@ const chapterFive = (...done: string[]) => ({
   held: true,
 });
 
-test('Pilot Episode: over Valhalla on Callisto, on air, a moment pays double its style, Red Ledger shot down ends the bounty, and Nicole has her radar', async ({ page }) => {
+test('Pilot Episode: over Valhalla on Callisto, on air, a moment pays double its style, Red Ledger alone, shot down, ends the bounty, and Nicole has her radar', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, chapterFive());
   await flyIn(page, 'callisto');
-  await page.waitForFunction(() => window.game.venue?.id === 'callisto' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 3, null, { timeout: 180_000 });
+  await page.waitForFunction(() => window.game.venue?.id === 'callisto' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
   expect(await page.evaluate(() => window.game.jumpers.bots[0].ship.name)).toBe('Red Ledger');
   // on air, a double kill pays its style twice over: five steps of rank, five ratings each, doubled
   const before: number = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).ratings);
@@ -942,13 +942,16 @@ test('Blackout: the first torpedo tried (on by itself after its 20 s), then in t
 /** Chapters 5 to 7 flown, all of them: the hull as far as Io fits it. */
 const CHAPTER_SEVEN = ['pilotEpisode', 'iceRun', 'valhallaSprint', 'callistoEcho', 'radiators', 'dose', 'underTheLineae', 'quietMan', 'plating', 'fluxTubeRace', 'tubeFitting', 'mainDrive', 'blackout'];
 
-test('chapter 8 opens over Ganymede: Hollow Jack, with the hook, and three of the Loose among the ice, Jack shot down ends the bounty; then his harpoon, flown through, is the hook', async ({ page }) => {
+test('chapter 8 opens over Ganymede: one of the Loose first, then Hollow Jack with the hook among the ice, Jack shot down ends the bounty; then his harpoon, flown through, is the hook', async ({ page }) => {
   test.setTimeout(400_000);
   const errors = await takeJobFrom(page, chapterFive(...CHAPTER_SEVEN));
-  await page.waitForFunction(() => window.game.venue?.id === 'ganymede' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 4, null, { timeout: 240_000 });
-  expect(await page.evaluate(() => window.game.jumpers.bots[0].ship.name)).toBe('Hollow Jack');
-  // Jack carries a bot's gear of the Games, his raiders not
-  expect(await page.evaluate(() => window.game.jumpers.bots.map((bot: { ship: { perks: { hook: boolean } } }) => bot.ship.perks.hook))).toEqual([true, false, false, false]);
+  await page.waitForFunction(() => window.game.venue?.id === 'ganymede' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 240_000 });
+  // his raider first, without a Games bot's gear
+  expect(await page.evaluate(() => window.game.jumpers.bots.map((bot: { ship: { name: string; perks: { hook: boolean } } }) => [bot.ship.name, bot.ship.perks.hook]))).toEqual([['Driftwood', false]]);
+  await page.evaluate(() => (window.game.jumpers.bots[0].ship.alive = false));
+  // then Jack alone, carrying the hook
+  await page.waitForFunction(() => window.game.jumpers?.bots[0]?.ship.name === 'Hollow Jack' && window.game.jumpers.bots[0].ship.alive, null, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.game.jumpers.bots.map((bot: { ship: { perks: { hook: boolean } } }) => bot.ship.perks.hook))).toEqual([true]);
   await page.evaluate(() => (window.game.jumpers.bots[0].ship.alive = false));
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('hollowJack')), { timeout: 240_000 }).toBe(true);
   // The Harpoon: the clone held where the piece drifts
@@ -1335,11 +1338,17 @@ test('The Drain: Scout One lies among the Feeders’ ice by the hole, named on t
   expect(errors).toEqual([]);
 });
 
-test('First Death: Perihelion and four Navy fighters, Spare on the Host’s side; Perihelion shot down ends it, with no breaking off', async ({ page }) => {
+test('First Death: four Navy fighters two at a time, then Perihelion alone, Spare on the Host’s side; Perihelion shot down ends it, with no breaking off', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, ninthHull('theDrain', 'scoutOne', 'feedersComet'));
-  await page.waitForFunction(() => window.game.venue?.id === 'hole' && window.game.school?.attempt?.live && window.game.jumpers?.bots.length === 5, null, { timeout: 180_000 });
+  await page.waitForFunction(() => window.game.venue?.id === 'hole' && window.game.school?.attempt?.live && window.game.jumpers?.bots.length === 2, null, { timeout: 180_000 });
   expect(await page.evaluate(() => window.game.ships.find((ship: { name: string; allyOf: (o: unknown) => boolean }) => ship.name === 'Spare')?.allyOf(window.game.me))).toBe(true);
+  // the Navy's two turns shot down, then Perihelion comes alone
+  for (const names of [['Lt. Ames', 'Ens. Kolb'], ['Lt. Hale', 'Ens. Dorn']]) {
+    await page.waitForFunction((names) => JSON.stringify(window.game.jumpers?.bots.map((bot: { ship: { name: string } }) => bot.ship.name)) === JSON.stringify(names), names, { timeout: 60_000 });
+    await page.evaluate(() => window.game.jumpers.bots.forEach((bot: { ship: { alive: boolean } }) => (bot.ship.alive = false)));
+  }
+  await page.waitForFunction(() => window.game.jumpers?.bots.length === 1 && window.game.jumpers.bots[0].ship.name === 'Perihelion' && window.game.jumpers.bots[0].ship.alive, null, { timeout: 60_000 });
   await page.evaluate(() => (window.game.jumpers.bots[0].ship.hull = 30));
   await page.waitForTimeout(3000);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('firstDeath'))).toBe(false);
