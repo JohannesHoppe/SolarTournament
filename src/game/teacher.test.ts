@@ -80,7 +80,7 @@ function round() {
   const charges = { carried: 2, arm: log('arm') };
   const voice = { speaking: true, stop: log('stop') };
   const board = { gulletLeft: true, showGullet: log('showGullet'), showCaller: log('showCaller') };
-  const run = { finished: false, fine: log('fine'), owe: log('owe'), visitGullet: log('visitGullet'), goldTime: log('goldTime'), choose: log('choose'), reached: log('reached'), endPit: log('endPit'), finish: () => run.finished, watch: log('watch') };
+  const run = { finished: false, fine: log('fine'), owe: log('owe'), shakedown: log('shakedown'),visitGullet: log('visitGullet'), goldTime: log('goldTime'), choose: log('choose'), reached: log('reached'), endPit: log('endPit'), finish: () => run.finished, watch: log('watch') };
   const helm = { dodges: 4, toggleAutopilot: log('toggleAutopilot') };
   const warnings = { impactAhead: true, orbitState: null };
   const cabin = recordingCabin();

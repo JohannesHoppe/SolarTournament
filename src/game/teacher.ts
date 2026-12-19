@@ -70,7 +70,7 @@ export interface TeachWorld {
 
 /** The parts of the round a drill reaches into. */
 export interface TeachParts {
-  readonly run: Pick<CampaignRun, 'fine' | 'owe' | 'visitGullet' | 'goldTime' | 'choose' | 'reached' | 'endPit' | 'finish' | 'watch'>;
+  readonly run: Pick<CampaignRun, 'fine' | 'owe' | 'shakedown' |'visitGullet' | 'goldTime' | 'choose' | 'reached' | 'endPit' | 'finish' | 'watch'>;
   readonly helm: Pick<Helm, 'toggleAutopilot' | 'dodges'>;
   readonly warnings: Pick<Warnings, 'impactAhead' | 'orbitState'>;
   readonly actors: DrillActors;
@@ -279,6 +279,7 @@ export class Teacher {
         fine: (coins) => parts.run.fine(coins),
         alarm: (report) => parts.alarms.raise(report),
         owe: (coins) => parts.run.owe(coins),
+        shakedown: () => parts.run.shakedown(),
         get selfDestructing() {
           return parts.input.selfDestructing;
         },

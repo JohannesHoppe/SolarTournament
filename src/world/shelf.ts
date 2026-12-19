@@ -113,10 +113,10 @@ export function shelf(): THREE.Group {
   const ledger = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED), 0.4), color: 0x5a2a1c, metalness: 0 });
   memento('lastTallymen', new THREE.Mesh(boxUv(box(6, 2.2, 8, WALL + 5, LOW + 1.1, -33), 6), ledger), metal([box(6.2, 2.4, 0.5, WALL + 5, LOW + 1.1, -31)]));
 
-  // Sponsor Night: a Victory Cola bottle Crisp left on the counter, in the brand's lacquer
+  // Swing Shift's sponsor night: a Victory Cola bottle Crisp left on the counter, in the brand's lacquer
   const { paint } = brandFinish(10101);
   const profile = [[0, 0], [1.1, 0], [1.4, 0.4], [1.5, 2], [1.15, 3.2], [1.2, 4.2], [1.5, 5.4], [1.4, 6.6], [0.7, 8], [0.55, 9], [0.65, 9.2], [0, 9.2]].map(([r, y]) => new THREE.Vector2(r, y));
-  memento('sponsorNight', new THREE.Mesh(new THREE.LatheGeometry(profile, 16).translate(WALL + 5, LOW, -25), paint(0xb3121c)));
+  memento('swingShift',new THREE.Mesh(new THREE.LatheGeometry(profile, 16).translate(WALL + 5, LOW, -25), paint(0xb3121c)));
 
   // Pilot Episode: Lanes Watch's ON AIR light off the camera drone
   const onAir = new THREE.Mesh(intoRoom(new THREE.PlaneGeometry(7.6, 1.9)), new THREE.MeshBasicMaterial({ map: signTexture('ON AIR', '#ff3b3b'), toneMapped: false }));

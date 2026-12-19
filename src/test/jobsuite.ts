@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { complete, freshCampaign, MISSIONS, type Campaign, type Mission } from '../campaign/campaign';
+import { complete, freshCampaign, MISSIONS, outfitFor, type Campaign, type Mission } from '../campaign/campaign';
 import { flyJob, JobWorld, type JobRun } from './jobs';
 import { host } from './jobhost';
 import { BEHAVIORS } from './jobbehaviors';
@@ -81,6 +81,8 @@ export function campaignFor(mission: Mission): Campaign {
   const until = mission.side ? MISSIONS.indexOf(anchor) + 1 : MISSIONS.indexOf(mission);
   for (const before of MISSIONS.slice(0, until)) if (!before.side) complete(campaign, before);
   for (const before of chain) if (before.side) complete(campaign, before);
+  // and what the job fits as it begins (see Mission.outfit)
+  outfitFor(campaign, mission);
   return campaign;
 }
 
