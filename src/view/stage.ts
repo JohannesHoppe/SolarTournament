@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/addons/utils/SkeletonUtils.js';
 import type { Cast } from '../music/lines';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
+import { shadowed } from '../world/lamps';
 import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Mouth, type Role, roleOf } from './gestures';
 
 /**
@@ -127,8 +128,11 @@ export class Stage {
    * The set (built in place in the world), the people placed in it, and the clone's eyes at `eye`
    * looking along `look` (rad about y, 0 towards -z, as a camera looks).
    */
+  /** How many people have come in so far, the silent ones too: what stands on the floor changed (see Render's contact shadows). */
+  arrivals = 0;
+
   constructor(
-    set: THREE.Object3D,
+    readonly set: THREE.Object3D,
     people: readonly Placement[],
     private readonly eye: THREE.Vector3,
     private readonly look: number,
@@ -138,8 +142,12 @@ export class Stage {
     readonly sun = 1,
     /** Who else is in the room, silent (see Extra). */
     silent: readonly Extra[] = [],
+    /** The share of the sky's light that reaches the set through its windows (see ScenePlan.sky). */
+    readonly sky = 1,
   ) {
     this.root.add(set);
+    // the room's lamps throw the shadows of everything solid in it (see world/lamps)
+    shadowed(set);
     // the silent ones in a group of their own, in the room from the start, each coming in as it is fetched
     if (silent.length) {
       const crowd = new THREE.Group();
@@ -161,16 +169,22 @@ export class Stage {
     }
   }
 
-  /** A person steps in: their own copy of the figure, its bones and its motions, standing about at a moment of its own. */
-  /** A silent person's posed figure takes its place: a copy, nothing in it moves. */
+  /** A silent person's posed figure takes its place: a copy, nothing in it moves; it throws the lamps' shadows and takes them. */
   private place({ at, facing, size = 1 }: Extra, figure: THREE.Group, into: THREE.Object3D) {
-    const person = figure.clone();
+    this.stand(figure.clone(), at, facing, size, into);
+  }
+
+  /** A person's figure stands at `at` facing `facing`, `size` times as tall as built, in the lamps' shadows and throwing them. */
+  private stand(person: THREE.Group, at: THREE.Vector3, facing: number, size: number, into: THREE.Object3D) {
     person.scale.setScalar(UNITS_PER_METER * size);
     person.position.copy(at);
     setFromEuler(person.quaternion, 0, facing, 0);
+    shadowed(person);
     into.add(person);
+    this.arrivals++;
   }
 
+  /** A person steps in: their own copy of the figure, its bones and its motions, standing about at a moment of its own; they throw the lamps' shadows and take them. */
   private enter({ who, at, facing }: Placement, figure: THREE.Group, clips: Map<string, THREE.AnimationClip>, into: THREE.Object3D = this.root, size = 1) {
     const person = cloneRigged(figure) as THREE.Group;
     person.updateMatrixWorld(true);
@@ -178,10 +192,7 @@ export class Stage {
     const lids = ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map((name) => hinge(person, name)).filter((h): h is Hinge => h !== null);
     // a skinned body's bounds are its rest's: never culled by them
     person.traverse((part) => (part.frustumCulled = false));
-    person.scale.setScalar(UNITS_PER_METER * size);
-    person.position.copy(at);
-    setFromEuler(person.quaternion, 0, facing, 0);
-    into.add(person);
+    this.stand(person, at, facing, size, into);
     const motions = MOTIONS[who];
     if (!motions) return;
     const mixer = new THREE.AnimationMixer(person);

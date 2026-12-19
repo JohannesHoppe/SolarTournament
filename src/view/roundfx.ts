@@ -358,8 +358,9 @@ export class RoundFx {
     const air = this.world.field.air;
     const jupiter = landmarks.jupiter;
     // a room shut in rock: no sun, a trace of the sky, no weather; a hall under glass: what of the sun the glass lets through
-    if (stage && (stage.indoors || stage.sun < 1)) {
-      space.shade(stage.indoors ? 0 : stage.sun, stage.indoors ? INDOORS_SKY : 1, null, null);
+    // without the sun's shadows a room's walls stop none of it: then none comes in, rather than through every wall
+    if (stage && (stage.indoors || stage.sun < 1 || stage.sky < 1 || !space.sunShadows)) {
+      space.shade(stage.indoors || !space.sunShadows ? 0 : stage.sun, stage.indoors ? INDOORS_SKY : stage.sky, null, null);
       this.background.copy(space.background);
       return false;
     }

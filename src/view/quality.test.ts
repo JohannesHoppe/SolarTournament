@@ -27,6 +27,10 @@ describe('the quality ladder', () => {
       expect(below.belt).toBeLessThanOrEqual(above.belt);
       expect(below.landmark).toBeLessThanOrEqual(above.landmark);
       expect(below.lens).toBeLessThanOrEqual(above.lens);
+      expect(below.lampShadows).toBeLessThanOrEqual(above.lampShadows);
+      expect(below.lampMap).toBeLessThanOrEqual(above.lampMap);
+      // the lamps' shadows go no later than the sun's
+      if (!below.shadows) expect(below.lampShadows).toBe(0);
       expect(below.showcase.pixelRatio).toBeLessThanOrEqual(above.showcase.pixelRatio);
       expect(below.showcase.every).toBeGreaterThanOrEqual(above.showcase.every);
       if (!above.lacquer) expect(below.lacquer).toBe(false);
@@ -43,6 +47,13 @@ describe('the quality ladder', () => {
     expect(TIER_RUNGS.low).toBeGreaterThan(TIER_RUNGS.medium);
     expect(TIER_RUNGS.low).toBeLessThan(LADDER.length);
     for (const [tier, rung] of Object.entries(TIER_RUNGS)) expect(tierOf(rung)).toBe(tier);
+  });
+
+  it('gives a room in person three shadowed lamps on high, fewer on medium, none on low', () => {
+    expect(LADDER[TIER_RUNGS.high].lampShadows).toBe(3);
+    expect(LADDER[TIER_RUNGS.medium].lampShadows).toBeLessThan(3);
+    expect(LADDER[TIER_RUNGS.medium].lampShadows).toBeGreaterThan(0);
+    expect(LADDER[TIER_RUNGS.low].lampShadows).toBe(0);
   });
 });
 

@@ -28,6 +28,8 @@ export interface ScenePlan {
   indoors?: boolean;
   /** The share of the sun's direct light that reaches the set through its glass (1 unless it says otherwise). */
   sun?: number;
+  /** The share of the sky's light that reaches the set through its windows (1 unless it says otherwise): a room lit by its lamps lets in only what its glass does. */
+  sky?: number;
   /** Who else is in the room, silent (see Extra): the Gullet's drinkers, the Ballroom's waiters, guests and parade. */
   extras?: Extra[];
 }
@@ -63,6 +65,7 @@ function galleyPlan(): ScenePlan {
     ],
     eye,
     look: atan2(-(head.x - eye.x), -(head.z - eye.z)),
+    sky: GALLEY_SKY,
   };
 }
 
@@ -95,6 +98,14 @@ function filePlan(): ScenePlan {
  * is lit by its own chandeliers and torchères and the sky's light through its windows.
  */
 const DOME_SUN = 0;
+/**
+ * The share of the sky's light in the Ballroom: the Moon's sky is black, and what light comes in by
+ * its windows is the plain's and Earth's, faint beside the chandeliers, which light the hall (see
+ * world/hall).
+ */
+const DOME_SKY = 0.3;
+/** The share of the sky's light in Patience's galley: one porthole in a hull of steel; its lamp lights it. */
+const GALLEY_SKY = 0.25;
 
 /** The Ballroom under its dome: the President on his dais, Quill at its foot, the clone on the carpet before it, looking up at him. */
 function ballroomPlan(): ScenePlan {
@@ -109,6 +120,7 @@ function ballroomPlan(): ScenePlan {
     eye,
     look: atan2(-(dais.x - eye.x), -(dais.z - eye.z)),
     sun: DOME_SUN,
+    sky: DOME_SKY,
     extras: ballroomExtras(eye, dais),
   };
 }
@@ -186,6 +198,6 @@ export const planOf = (name: SceneName) => PLANS[name]();
 
 /** A scene's stage, built anew around its set (the set and the figures are kept between scenes). */
 export function stageOf(name: SceneName): Stage {
-  const { people, eye, look, indoors, sun, extras } = planOf(name);
-  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras);
+  const { people, eye, look, indoors, sun, sky, extras } = planOf(name);
+  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras, sky);
 }

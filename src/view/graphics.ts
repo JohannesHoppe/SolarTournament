@@ -13,12 +13,14 @@ import type { Showcase } from './showcase';
 import { setHologramLook } from './hologram';
 import { setLacquer } from './surfaces';
 import { setTraceDetail } from '../world/traces';
+import { setLampShadows } from '../world/lamps';
 
 /**
  * The picture's quality as the game draws it: the rung of the ladder (see view/quality) the
  * Host pinned in the menu or the governor found, applied to the renderer, the bloom, the sun's
  * shadows, the hulls' lacquer, the particles, the title screen's pad, the reference plane's
- * grid, Jupiter's cap and sheets of cloud and the black hole's lens. A knob that compiles
+ * grid, Jupiter's cap and sheets of cloud, the black hole's lens and the shadows of a room's lamps
+ * in a scene in person. A knob that compiles
  * shaders anew (COMPILING) waits for a moment where a hitch goes unseen: the menu, the results,
  * a dead clone; the others change at once.
  */
@@ -141,6 +143,7 @@ export class Graphics {
     this.mining.setShare(next.particles);
     this.lensing.setSamples(next.lens);
     setTraceDetail(next.traces);
+    setLampShadows(next.lampShadows, next.lampMap);
     if (next.pixelRatio !== before.pixelRatio) this.resize();
   }
 
