@@ -3,6 +3,7 @@ import { withCollider } from './boneyard';
 import { hazeBackdrop, hazeDeck } from './kraken';
 import { Noise } from './noise';
 import { pixelTexture } from '../view/textures';
+import { wrappedSign } from './fittings';
 import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, shine, signTexture, tiledUv } from '../view/surfaces';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { brandFinish } from './yacht';
@@ -157,9 +158,8 @@ export function bottle(half: THREE.Vector3): THREE.Group {
   const label = plated(new THREE.CylinderGeometry(bottleRadius(BODY_HEIGHT * 0.5) * 1.01, bottleRadius(BODY_HEIGHT * 0.5) * 1.01, 900, 48, 1, true).translate(0, middle, 0));
   group.add(new THREE.Mesh(label, paint(WHITE)));
   for (let k = 0; k < 4; k++) {
-    const angle = (k / 4) * Math.PI * 2;
-    const r = bottleRadius(BODY_HEIGHT * 0.5) * 1.03;
-    const board = rotateY(new THREE.PlaneGeometry(2000, 500), Math.PI / 2 - angle).translate(cos(angle) * r, middle, sin(angle) * r);
+    // bent round the label, never a flat board before the round glass
+    const board = wrappedSign(2000, 500, bottleRadius(BODY_HEIGHT * 0.5) * 1.02, [1, 0, 3, 2][k]).translate(0, middle, 0);
     group.add(new THREE.Mesh(board, sign));
   }
   // the cap, gold, fluted

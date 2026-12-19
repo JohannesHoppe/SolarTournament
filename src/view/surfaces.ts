@@ -2261,8 +2261,17 @@ const TUBE_TINT = 0.45;
 /** The most tubes of a sign gone dark: one or two dead letters are a worn sign, more and it cannot be read. */
 export const DEAD_TUBES = 2;
 
-/** The letters of `text` a sign shows dark: the first DEAD_TUBES of `dead` that are letters (not a space or a dot). */
-export const deadTubes = (text: string, dead: readonly number[]) => dead.filter((i) => /[\p{L}\p{N}]/u.test(text[i] ?? '')).slice(0, DEAD_TUBES);
+/**
+ * The big, rich companies and the state, who keep their signs perfect: PrintMe Bodies, Victory
+ * Cola, the Orbital Freedom Network, the Ministry, the President and his Games, Lanes Watch. Dead
+ * tubes are for the poor (Rask, the Gullet, the Rockborn, a shabby station).
+ */
+export const RICH_BRANDS = ['PRINTME', 'PRINT ME', 'VICTORY COLA', 'ORBITAL FREEDOM', 'MINISTRY', 'PRESIDENT', 'GAMES', 'LANES WATCH'] as const;
+/** Whether a sign's text names one of the rich (see RICH_BRANDS). */
+export const richSign = (text: string) => RICH_BRANDS.some((brand) => text.toUpperCase().includes(brand));
+
+/** The letters of `text` a sign shows dark: the first DEAD_TUBES of `dead` that are letters (not a space or a dot); none on a rich brand's sign. */
+export const deadTubes = (text: string, dead: readonly number[]) => (richSign(text) ? [] : dead.filter((i) => /[\p{L}\p{N}]/u.test(text[i] ?? '')).slice(0, DEAD_TUBES));
 
 /**
  * A lit sign: a sponsor's name in neon letters on a dark plate, framed, each tube a white core

@@ -70,6 +70,17 @@ export function upholstery(seed: number, color: number): THREE.MeshStandardMater
   return kept(`vinyl:${seed}:${color}`, () => new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(seed, VINYL), 0.3), color }));
 }
 
+/**
+ * A sign bent round a round body (a cab, a tank, a bottle, a drum), never a flat board floating
+ * before it: a band of a cylinder about y of `radius` (units), `width` along its arc and `height`
+ * tall, its middle facing out along `facing` (quarter turns from +z towards +x: 0 faces +z, 1 +x,
+ * 2 -z, 3 -x), its picture reading left to right from outside. Looks only.
+ */
+export function wrappedSign(width: number, height: number, radius: number, facing: number): THREE.BufferGeometry {
+  const arc = width / radius;
+  return new THREE.CylinderGeometry(radius, radius, height, Math.max(8, Math.ceil(arc * 16)), 1, true, (facing * Math.PI) / 2 - arc / 2, arc);
+}
+
 /** A tube of `radius` (units) from `a` to `b`: a chair's frame, a stool's footring post, a rail. */
 export function tube(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides = 8): THREE.BufferGeometry {
   const along = b.clone().sub(a);

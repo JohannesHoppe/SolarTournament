@@ -6,6 +6,7 @@ import { linearOf } from '../srgb';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
+import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
 import { setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
@@ -489,7 +490,7 @@ function depotLooks() {
   const glass = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.12, metalness: 0.7, envMap: shine(), envMapIntensity: 0.6, transparent: true, opacity: 0.5, depthWrite: false });
   // the office behind the glass as the yard sees it: its lamp-lit back wall all round (see cabRoom)
   const room = new THREE.MeshBasicMaterial({ map: cabRoom(), side: THREE.BackSide });
-  // RASK SALVAGE in orange neon over EVERY BOLT A BARGAIN, a tube of each gone dark: flat, either face, one pass
+  // RASK SALVAGE in orange neon over EVERY BOLT A BARGAIN, a tube of each gone dark: either face, one pass
   const neon = (text: string, dead: number[]) => new THREE.MeshBasicMaterial({ map: signTexture(text, '#ff9d00', dead), toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
   const raskSign = neon('RASK SALVAGE', [6]);
   const slogan = neon('EVERY BOLT A BARGAIN', [16]);
@@ -775,9 +776,9 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       }
       add(mullions, steel);
       add([new THREE.TorusGeometry(CAB_RADIUS - 2, 10, 6, 48).applyMatrix4(FLAT).translate(0, half.y * 0.45, 0), new THREE.TorusGeometry(CAB_RADIUS - 2, 10, 6, 48).applyMatrix4(FLAT).translate(0, -half.y * 0.45, 0)], steel);
-      // his sign on the dome's edge over the yard (docs/campaign/STORY.md), its slogan on a board over it, on their brackets
-      group.add(new THREE.Mesh(new THREE.PlaneGeometry(720, 180).applyMatrix4(FACING_OUT).translate(-CAB_RADIUS - 20, 200, 0), looks.raskSign));
-      group.add(new THREE.Mesh(new THREE.PlaneGeometry(640, 160).applyMatrix4(FACING_OUT).translate(-CAB_RADIUS - 20, 375, 0), looks.slogan));
+      // his sign bent round the cab over the yard (docs/campaign/STORY.md), its slogan over it, hugging the cab
+      group.add(new THREE.Mesh(wrappedSign(720, 180, CAB_RADIUS + 20, 3).translate(0, 200, 0), looks.raskSign));
+      group.add(new THREE.Mesh(wrappedSign(640, 160, CAB_RADIUS + 20, 3).translate(0, 375, 0), looks.slogan));
       add([-200, 200].flatMap((z) => [block(12, 360, 12, -CAB_RADIUS - 14, 270, z), block(70, 12, 12, -CAB_RADIUS + 15, 100, z), block(70, 12, 12, -CAB_RADIUS + 15, 340, z)]), steel);
       const roof = new THREE.SphereGeometry(CAB_RADIUS, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).translate(0, half.y * 0.45, 0);
       group.add(new THREE.Mesh(macroUv(planarUv(roof), shift), platingOf(part)));

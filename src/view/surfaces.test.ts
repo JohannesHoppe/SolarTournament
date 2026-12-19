@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEPOT, GIFT, sovereignNumberSpan, THRUSTER_LAYOUTS, TILE } from '../ship/models';
 import { QUAD_SIZE } from '../ship/thrusters';
 import { Randomizer } from '../random';
-import { ARMOR_RELIEF_SIZE, ARMOR_SLOPE, ARMOR_TILE, armorLayout, armorRelief, boxUv, DEAD_TUBES, deadTubes, GOLD_TILE, normalPixels, panelLayout, polishedGold, repeated, SIZE, stencilRows, tiledUv, windingHeights } from './surfaces';
+import { ARMOR_RELIEF_SIZE, ARMOR_SLOPE, ARMOR_TILE, armorLayout, armorRelief, boxUv, DEAD_TUBES, deadTubes, GOLD_TILE, normalPixels, panelLayout, polishedGold, repeated, richSign, SIZE, stencilRows, tiledUv, windingHeights } from './surfaces';
 import { acos, hypot } from '../detmath';
 
 /** A gray canvas of `size` pixels, its height at each pixel from `height(column, row)` (0..255). */
@@ -218,9 +218,19 @@ describe('surfaces laid on flat faces', () => {
 
   it('lets at most two tubes of a neon sign go dark, and only letters', () => {
     expect(deadTubes('RASK SALVAGE · EVERY BOLT A BARGAIN', [1, 4, 5, 9, 15, 16, 19])).toEqual([1, 5]);
-    expect(deadTubes('VICTORY COLA', [2, 9])).toEqual([2, 9]);
+    expect(deadTubes('STEADFAST', [2, 6])).toEqual([2, 6]);
     expect(deadTubes('THE PIT', [])).toEqual([]);
     expect(DEAD_TUBES).toBe(2);
+  });
+
+  it('never lets a rich brand lose a letter: PrintMe, Victory Cola, the Orbital Freedom Network, the Ministry, the Games keep their signs perfect', () => {
+    for (const text of ['PRINTME BODIES', 'PrintMe', 'VICTORY COLA', 'ORBITAL FREEDOM', 'MINISTRY OF WAR', 'THE PRESIDENTIAL GAMES', 'LANES WATCH']) {
+      expect(richSign(text), text).toBe(true);
+      expect(deadTubes(text, [0, 1, 2, 3, 4, 5]), text).toEqual([]);
+    }
+    // the poor keep their dead tubes
+    expect(richSign('THE GULLET')).toBe(false);
+    expect(deadTubes('RASK SALVAGE', [6])).toEqual([6]);
   });
 
   it('paints every stencil in a row of its own', () => {
