@@ -75,7 +75,7 @@ const GULLET_LAMPS: readonly Lamp[] = [
   // the bulb over the counter, on Kesh, the counter's top and her shelves
   { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, bounce: 0.35 },
   // the low bulb over the guests' side of the counter, on the stools, the glasses and the floor
-  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.2, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1 },
+  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.7, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1 },
   // the bulb over the near tables
   { at: [40, 48.5, 10], aim: [36, 0, -10], color: 0xffc890, level: 1.1, angle: 1.15, penumbra: 0.8, reach: 200, rank: 2, bounce: 0.3 },
   // the bare bulb hanging low over the far tables
