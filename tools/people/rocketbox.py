@@ -54,7 +54,7 @@ CAST = {
                         '_head': [('age', 1.35), ('grey', 0.9)], '_opacity': [('grey', 0.9)]},
                   shape=dict(fat=0.004), dress=dict(boots=((0.09, 0.085, 0.08), False))),
     'quill': dict(avatar='Business_Female_04', rough={'_body': 0.62},
-                  dyes={'_body': [('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
+                  dyes={'_body': [('plain', (0.17, 0.17, 0.18), 4), ('smooth', [(0.0, 0.0, 1.0, 1.0)], 0.003), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
                   dress=dict(pin='ministry', boots=((0.05, 0.05, 0.07), True))),
     'spare': dict(avatar='Construction_Male_05', drop=('_helmet',), shape=dict(gaunt=0.006),
                   dyes={'_body': [('hue', (0, 360), 0.0, (0.15, 0.19, 0.18), 0, (0.0, 0.27, 1.0, 1.0)), ('hue', (190, 240), 0.25, (0.15, 0.19, 0.18)), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.21, 0.0, 0.42, 0.27), 'boots'), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.6, 0.0, 0.8, 0.27), 'boots'), ('pale', (0.15, 0.19, 0.18)),
@@ -1024,6 +1024,17 @@ def dye(img, how, head, before):
                     mask &= dress.region(rgb.shape[:2], how[5]) > 0.5
         if mask.any():
             rgb[mask] = np.array(color, dtype=np.float32) * (light[mask] / light[mask].mean())[:, None]
+    elif kind == 'plain':
+        # a suit's dark cloth dyed one plain color, its pinstripes (the pale threads in it) taken
+        # out with it: the dark cloth and what lies within `reach` px of it, its shading softened so
+        # only the folds show, no stripe
+        h, s, light = hsv(rgb)
+        dark = ~skin_mask(rgb) & (light > 0.02) & (light < 0.3)
+        mask = (blur(dark.astype(np.float32), how[2]) > 0.3) & ~skin_mask(rgb) & (light > 0.02) & (light < 0.78)
+        if mask.any():
+            # the cloth's own shading under the stripes: its darker threads spread over them
+            soft = np.minimum(blur(np.where(dark, light, 0.12), how[2] * 3), 0.25)
+            rgb[mask] = np.array(how[1], dtype=np.float32) * (soft[mask] / soft[mask].mean())[:, None]
     elif kind == 'cover':
         # bare skin within a box covered by a garment worn under the clothes: a top's dark knit
         skin = skin_mask(rgb) & (dress.region(rgb.shape[:2], how[1]) > 0.5)
