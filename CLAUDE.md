@@ -63,7 +63,7 @@ npm run dev         # dev server on http://127.0.0.1:5173/
 npm run typecheck
 npm run dupes       # duplicated code (jscpd) and duplicated style rules (tools/dupes/css.ts)
 npm test            # unit tests of the deterministic core (Vitest, in Node, about a minute)
-npm run jobs        # the campaign's jobs flown by a simulated Host of middling skill on up to five seeds each (Vitest, in Node, a quarter of an hour); JOB=<id> one, SEEDS=<n> on n seeds, TRACE=<s> traced
+npm run jobs        # the campaign's jobs flown by a simulated Host of middling skill on up to five seeds each (Vitest, in Node, a quarter of an hour); JOB=<id> one, SEEDS=<n> on n seeds, TRACE=<s> traced; CASUAL=1 (npm run jobs:casual) flies the story's jobs as a casual Host (skill 0.3, slow hands, taking an easing when offered), a gate of check:full
 npm run e2e         # browser tests (Playwright: solo start, two tabs online); first once: npm run e2e:install
                     # DEV_PORT=5174 moves the dev server and the browser tests, so a second checkout (a worktree) tests beside the first
                     # the tests start their own dev server and stop if the port is taken; E2E_REUSE=1 tests against this checkout's server already running
