@@ -104,6 +104,8 @@ export class Render {
   private readonly meetScratch = new THREE.Vector3();
   /** The scene in person in the world, if any, and how many of its people had come in when its contact shadows were baked (-1: not yet), when the last came in (ms) and how many that was. */
   private staged: Stage | null = null;
+  /** The contact shadows' sheets of the scene in person, in the scene beside its stage (the stage's group holds the set and its people alone), in the set's frame. */
+  private sheets: THREE.Group | null = null;
   private contactsFor = -1;
   private arrivedAt = 0;
   private arrivalsSeen = 0;
@@ -214,6 +216,7 @@ export class Render {
     }
     this.staged = set;
     this.contactsFor = -1;
+    this.dropContacts();
     // the room's lamps (and leaving them) change the lights every lit shader counts: compiled before the first picture
     this.shadersWarm = false;
     // where none of the sun's light falls in, its shadows are kept as they are
@@ -228,7 +231,7 @@ export class Render {
    * the world, and again once its people have come in (CONTACT_SETTLE after the last), each
    * surface the set names (`userData.surfaces`, in its frame) drawn three times from just over it
    * looking up: the surface itself, and the depth of the nearest faces turned away from and to
-   * the camera. Its sheets hang in the stage's group, in the set's frame.
+   * the camera. Its sheets hang in the scene beside the stage (see sheets).
    */
   private contacts(stage: Stage, now: number) {
     if (stage.arrivals !== this.arrivalsSeen) {
@@ -238,15 +241,7 @@ export class Render {
     if (this.contactsFor === stage.arrivals || (this.contactsFor >= 0 && now - this.arrivedAt < CONTACT_SETTLE)) return;
     this.contactsFor = stage.arrivals;
     const surfaces = (stage.set.userData.surfaces ?? []) as Surface[];
-    const old = stage.root.getObjectByName('contacts');
-    old?.removeFromParent();
-    old?.traverse((part) => {
-      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-      if (!mesh.isMesh) return;
-      mesh.geometry.dispose();
-      mesh.material.alphaMap?.dispose();
-      mesh.material.dispose();
-    });
+    this.dropContacts();
     if (!surfaces.length) return;
     const renderer = this.renderer;
     const scene = this.parts.scene;
@@ -308,8 +303,22 @@ export class Render {
     renderer.shadowMap.autoUpdate = before.shadows;
     renderer.toneMapping = before.tone;
     for (const part of hidden) part.visible = true;
-    scene.add(stage.root);
-    stage.root.add(sheets);
+    scene.add(stage.root, sheets);
+    this.sheets = sheets;
+  }
+
+  /** The contact shadows' sheets leave the scene, their textures freed. */
+  private dropContacts() {
+    const sheets = this.sheets;
+    if (!sheets) return;
+    this.sheets = null;
+    sheets.removeFromParent();
+    for (const part of sheets.children) {
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+      mesh.geometry.dispose();
+      mesh.material.alphaMap?.dispose();
+      mesh.material.dispose();
+    }
   }
 
   /** The derelict's mist leaves the torn ends where the halves of the hull have drifted to. */
