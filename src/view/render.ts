@@ -15,6 +15,7 @@ import { JET_WELDS } from '../world/derelict';
 import type { Landmarks } from '../world/landmarks';
 import type { Mining } from '../world/mining';
 import { showShelf } from '../world/shelf';
+import { showCabRoom } from '../world/boneyard';
 import type { Space } from '../world/space';
 import { animateHull, setHullFrost } from '../world/worldship';
 import type { Wrecks } from '../world/wrecks';
@@ -193,6 +194,8 @@ export class Render {
    */
   stage(stage: Stage | null, name: SceneName | null, done: readonly string[], tags: number): Stage | null {
     if (stage) stage.remove();
+    // the yard's picture of Rask's office behind the cab's glass gives way to the office itself
+    showCabRoom(name !== 'office');
     let set: Stage | null = null;
     if (name) {
       // Patience's galley keeps on its shelf what the jobs done have left, and a tag for every black box found

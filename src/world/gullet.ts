@@ -13,7 +13,7 @@ import { smokeTexture } from '../view/textures';
  * market's mouth, its walls and ceiling lined with the Rockborn's patched plating: the long
  * counter of welded hull plate with its scratched top, stools before it, shelves of bottles
  * behind it lit from below, the bar's name in sickly green neon over them, a Rockborn slogan and
- * a Victory Cola sign half dead on the side walls, two old screens running the Ministry's
+ * a Victory Cola sign with two tubes dark on the side walls, two old screens running the Ministry's
  * propaganda, a few tables, cables hanging from the ceiling, smoke hanging in the light, and in
  * the floor past the counter's end a stair going down to a heavy door under a hazard-striped
  * frame: the Pit. Worn and lived in; only the neon, the screens, the bottles' glow and the lamps
@@ -241,10 +241,10 @@ export function gullet(): THREE.Group {
   root.add(new THREE.Mesh(mergeGeometries(bottles), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
 
   // the neon: the bar's name over the shelves, a slogan of the Rockborn on one side wall, a
-  // Victory Cola sign half dead on the other
+  // Victory Cola sign with two tubes dark on the other
   flicker(sign(signTexture('THE GULLET', '#4dff6a'), 64, 14, 'x', -hx + 1, hy * 2 - 7.5, middle), 0.004);
   sign(signTexture('THE ROCK REMEMBERS', '#ff3cac'), 76, 19, 'z', 50, 38, -hz + 1);
-  flicker(sign(signTexture('VICTORY COLA', '#ff3b3b', [1, 2, 4, 9]), 52, 13, '-z', -14, 40, hz - 1), 0.03);
+  flicker(sign(signTexture('VICTORY COLA', '#ff3b3b', [2, 9]), 52, 13, '-z', -14, 40, hz - 1), 0.03);
   // two old screens running the Ministry's propaganda, in their frames
   metal([box(40, 24, 2, -28, 36, -hz + 1.5), box(36, 22, 2, 34, 34, hz - 1.5)]);
   sign(propagandaTexture('A TREMENDOUS WAR', 'MINISTRY OF WAR · ENLIST · PRINT · WIN · '), 36, 20.25, 'z', -28, 36, -hz + 2.6);

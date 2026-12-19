@@ -4,9 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import type { Relief, TemplateSet } from './asteroids';
-import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, wornSurface } from '../view/surfaces';
+import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
-import { DEPOT } from '../ship/models';
+import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
 import { setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
 import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPE, LINEAE_TYPE, RACK_RELIEFS } from './yard';
@@ -41,8 +41,8 @@ import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan } from './tr
  * field pieces of their own kind ('rack'), solid, colliding as their box.
  */
 
-/** A dead fighter in a rack: about the interceptors' size (units, 35 m long: between the human interceptor's 30 m and the alien's 37 m). */
-const FIGHTER_LENGTH = 700;
+/** The dead fighters' paint repeats every HULL_TILE units (10 m), as on a flying hull. */
+const HULL_TILE = 200;
 /** Fighters a tier of a rack holds, its tiers and how far apart (units, 15 m). */
 const SLOTS = 6;
 const TIERS = 3;
@@ -57,17 +57,24 @@ const FACING_OUT = new THREE.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 
 
 export const block = (x: number, y: number, z: number, cx = 0, cy = 0, cz = 0) => new THREE.BoxGeometry(x, y, z).translate(cx, cy, cz).toNonIndexed();
 
-/** A dead fighter, low poly: fuselage, cockpit, the two drive bells' housings, stub wings and a fin; nose along -x, lying slightly askew, now and then a wing gone. */
+/** The dead interceptors as the racks hold them (see ship/models, deadInterceptor), built once: whole, or stripped of a flank or of the canopy and a fin. */
+let dead: Record<Stripped, THREE.BufferGeometry> | null = null;
+/** The hull's nose turned from -z to -x, along the rack (a quarter turn about y, no trigonometry). */
+const NOSE_ALONG_X = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+/** How far over a cradle's middle a dead hull lies (units): its belly on the cradle. */
+const HULL_RIDE = 66;
+
+/**
+ * A dead human interceptor on a cradle, as the hangar would build it (see ship/models,
+ * deadInterceptor), 30 m long; nose along -x, lying slightly askew, a third of them stripped of
+ * a flank or of the canopy and a fin.
+ */
 function fighter(r: Randomizer, x: number, y: number, z: number, into: THREE.BufferGeometry[]) {
-  const L = FIGHTER_LENGTH;
-  const parts = [block(L, L * 0.16, L * 0.2, 0, 0, 0), block(L * 0.3, L * 0.08, L * 0.12, -L * 0.22, L * 0.1, 0)];
-  for (const side of [-1, 1]) {
-    parts.push(block(L * 0.3, L * 0.14, L * 0.12, L * 0.32, 0, side * L * 0.16));
-    if (r.nextFloat() > 0.15) parts.push(block(L * 0.34, L * 0.03, L * 0.4, L * 0.1, -L * 0.02, side * L * 0.3));
-  }
-  parts.push(block(L * 0.18, L * 0.22, L * 0.025, L * 0.36, L * 0.16, 0));
+  dead ??= { whole: deadInterceptor('whole'), flank: deadInterceptor('flank'), canopy: deadInterceptor('canopy') };
+  const roll = r.nextFloat();
+  const hull = dead[roll < 0.18 ? 'flank' : roll < 0.32 ? 'canopy' : 'whole'].clone();
   const turn = new THREE.Matrix4().makeRotationFromQuaternion(setFromEuler(new THREE.Quaternion(), r.range(-0.05, 0.05), r.range(-0.08, 0.08), r.range(-0.06, 0.06)));
-  for (const part of parts) into.push(part.applyMatrix4(turn).translate(x, y, z));
+  into.push(hull.applyMatrix4(NOSE_ALONG_X).applyMatrix4(turn).translate(x, y + HULL_RIDE, z));
 }
 
 export const noUv = (geometry: THREE.BufferGeometry) => {
@@ -86,11 +93,13 @@ const PUBLIC_TYPES = new Set([CRACK_TYPE, STATION_TYPE, BRIDGE_TYPE, THROAT_TYPE
  * the campaign's only when the field first places them, each standing in by its collider box till then.
  */
 export function rackSet(): TemplateSet {
-  let looks: { steel: THREE.MeshStandardMaterial; paint: THREE.MeshStandardMaterial; depot: ReturnType<typeof depotLooks> } | null = null;
+  let looks: { steel: THREE.MeshStandardMaterial; paint: THREE.MeshStandardMaterial; grey: THREE.MeshStandardMaterial; depot: ReturnType<typeof depotLooks> } | null = null;
   const shared = () =>
     (looks ??= {
       steel: new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(YARD_SEED), 2), color: 0x8a8f96 }),
+      // the dead fighters' depot paint, faded: the olive of most, the Navy's grey-blue of some
       paint: new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(YARD_SEED + 1, DEPOT), 2), color: 0x7d8466 }),
+      grey: new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(YARD_SEED + 2, DEPOT), 2), color: 0x6b737a }),
       depot: depotLooks(),
     });
   const build = (type: number): THREE.Object3D => {
@@ -138,11 +147,12 @@ export function rackSet(): TemplateSet {
     if (type === BRIDGE_TYPE) return iceSlab(half);
     if (type === LINEAE_TYPE) return lineaeGround(half);
     if (type > OCCATOR_TYPE + STEPS) return occatorDome(type - OCCATOR_TYPE - STEPS - 1, half);
-    const { steel, paint, depot } = shared();
+    const { steel, paint, grey, depot } = shared();
     if (type >= DEPOT_TYPE) return depotPart(DEPOT_PARTS[type - DEPOT_TYPE], half, steel, depot);
     const r = new Randomizer(YARD_SEED + 10 + type);
     const girders: THREE.BufferGeometry[] = [];
     const hulls: THREE.BufferGeometry[] = [];
+    const greys: THREE.BufferGeometry[] = [];
     const slot = RACK_LENGTH / SLOTS;
     for (const y of [-half.y + 20, half.y - 20]) for (const z of [-half.z + 20, half.z - 20]) girders.push(block(RACK_LENGTH, 40, 40, 0, y, z));
     for (let k = 0; k <= SLOTS; k++) {
@@ -159,12 +169,13 @@ export function rackSet(): TemplateSet {
         // a cradle across the rack, and the fighter on it unless the slot stands empty
         girders.push(block(slot * 0.6, 30, RACK_DEPTH * 0.8, x, y, 0));
         const filled = type === 0 ? r.nextFloat() > 0.08 : type === 1 ? r.nextFloat() > 0.5 : false;
-        if (filled) fighter(r, x, y + FIGHTER_LENGTH * 0.12, 0, hulls);
+        if (filled) fighter(r, x, y, 0, r.nextFloat() < 0.4 ? greys : hulls);
       }
     }
     const group = new THREE.Group();
     group.add(new THREE.Mesh(boxUv(mergeGeometries(girders.map(noUv)), 400), steel));
-    if (hulls.length) group.add(new THREE.Mesh(boxUv(mergeGeometries(hulls.map(noUv)), 400), paint));
+    if (hulls.length) group.add(new THREE.Mesh(boxUv(mergeGeometries(hulls), HULL_TILE), paint));
+    if (greys.length) group.add(new THREE.Mesh(boxUv(mergeGeometries(greys), HULL_TILE), grey));
     return withCollider(group, half);
   };
   const near = RACK_BOXES.map((half, type) => (PUBLIC_TYPES.has(type) ? build(type) : withCollider(new THREE.Group(), half)));
@@ -388,6 +399,76 @@ export function macroUv(geometry: THREE.BufferGeometry, shift: number, tile = PL
   return geometry;
 }
 
+/** The office's back wall behind the cab's glass as built (see depotPart, 'cab'): hidden while the clone stands in the office itself. */
+const cabRooms: THREE.Object3D[] = [];
+
+/** Shows the office behind the cab's glass as the yard sees it, or hides it while the clone stands in the office (see view/render, stage). */
+export function showCabRoom(shown: boolean) {
+  for (const room of cabRooms) room.visible = shown;
+}
+
+/**
+ * Rask's office as the yard sees it through the cab's glass, drawn once around the cab's inside:
+ * its plated wall lit warm by the lamp over the desk and dimmer away from it, ribs every few
+ * meters, the ceiling's dark band with the lamp's glow under it, filing cabinets, a safe and the
+ * crane's console in silhouette along the wall, a screen glowing green on the console. Light of
+ * its own; no figures.
+ */
+function cabRoom(): THREE.Texture {
+  if (typeof document === 'undefined') return new THREE.Texture();
+  const [w, h] = [1024, 256];
+  const element = document.createElement('canvas');
+  [element.width, element.height] = [w, h];
+  const g = element.getContext('2d')!;
+  const r = new Randomizer(YARD_SEED + 70);
+  // the wall, warm where the lamp is, three lamps' worth round the cab
+  g.fillStyle = '#1c1611';
+  g.fillRect(0, 0, w, h);
+  for (const cx of [170, 512, 854]) {
+    const light = g.createRadialGradient(cx, h * 0.35, 10, cx, h * 0.45, 260);
+    light.addColorStop(0, 'rgba(255, 196, 128, 0.85)');
+    light.addColorStop(0.45, 'rgba(170, 120, 72, 0.45)');
+    light.addColorStop(1, 'rgba(60, 40, 24, 0)');
+    g.fillStyle = light;
+    g.fillRect(0, 0, w, h);
+  }
+  // plates and ribs
+  g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  for (let x = 0; x < w; x += 48) g.fillRect(x, 0, 6, h);
+  for (const y of [70, 130, 190]) g.fillRect(0, y, w, 2);
+  // the ceiling's band and the lamps' shades and glow under them
+  g.fillStyle = '#0c0a08';
+  g.fillRect(0, 0, w, 34);
+  for (const cx of [170, 512, 854]) {
+    g.fillStyle = '#2a241e';
+    g.fillRect(cx - 26, 34, 52, 12);
+    const bulb = g.createRadialGradient(cx, 50, 2, cx, 50, 34);
+    bulb.addColorStop(0, 'rgba(255, 236, 200, 1)');
+    bulb.addColorStop(1, 'rgba(255, 200, 140, 0)');
+    g.fillStyle = bulb;
+    g.fillRect(cx - 40, 40, 80, 50);
+  }
+  // furniture along the wall in silhouette: cabinets, a safe, the console with its screens
+  g.fillStyle = '#120e0b';
+  for (let x = 20; x < w - 60; ) {
+    const kind = r.nextFloat();
+    const width = kind < 0.5 ? 40 : kind < 0.75 ? 70 : 110;
+    const height = kind < 0.5 ? r.range(80, 100) : kind < 0.75 ? 70 : 60;
+    g.fillRect(x, h - height, width, height);
+    if (kind >= 0.75) {
+      g.fillStyle = 'rgba(88, 192, 144, 0.9)';
+      g.fillRect(x + 14, h - height - 26, 30, 18);
+      g.fillRect(x + 56, h - height - 26, 30, 18);
+      g.fillStyle = '#120e0b';
+    }
+    x += width + r.range(30, 120);
+  }
+  const texture = new THREE.CanvasTexture(element);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  return texture;
+}
+
 /** The depot's materials besides the platings and the racks' steel: lit windows, the pad and its hazard ring, the lamps, the bay's painted number, cables. */
 function depotLooks() {
   const steelSurface = industrialSurface(YARD_SEED);
@@ -403,11 +484,15 @@ function depotLooks() {
   const sign = new THREE.MeshStandardMaterial({ map: letteringTexture({ name: 'BAY 3' }, YARD_SEED + 7), transparent: true, opacity: 0.9, depthWrite: false, roughness: 0.85, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // cables of rubber gone grey and cracked
   const cable = new THREE.MeshStandardMaterial({ ...surfaced(steelSurface, 1), color: 0x2a2826, roughness: 1, metalness: 0 });
-  // the cab's glass, dark and mirroring the sky
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.12, metalness: 0.7, envMap: shine(), envMapIntensity: 0.6 });
-  // RASK SALVAGE · EVERY BOLT A BARGAIN in orange neon, half its tubes dead
-  const raskSign = new THREE.MeshBasicMaterial({ map: signTexture('RASK SALVAGE · EVERY BOLT A BARGAIN', '#ff9d00', [1, 5, 9, 15, 16, 19, 22, 26, 29, 31, 33]), toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
-  return { windows, hazard, pad, lamp, flood, beacon, light, glow, sign, cable, glass, raskSign };
+  // the cab's glass, grimy and mirroring the sky, the lit office behind it showing through
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.12, metalness: 0.7, envMap: shine(), envMapIntensity: 0.6, transparent: true, opacity: 0.5, depthWrite: false });
+  // the office behind the glass as the yard sees it: its lamp-lit back wall all round (see cabRoom)
+  const room = new THREE.MeshBasicMaterial({ map: cabRoom(), side: THREE.BackSide });
+  // RASK SALVAGE in orange neon over EVERY BOLT A BARGAIN, a tube of each gone dark: flat, either face, one pass
+  const neon = (text: string, dead: number[]) => new THREE.MeshBasicMaterial({ map: signTexture(text, '#ff9d00', dead), toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
+  const raskSign = neon('RASK SALVAGE', [6]);
+  const slogan = neon('EVERY BOLT A BARGAIN', [16]);
+  return { windows, hazard, pad, lamp, flood, beacon, light, glow, sign, cable, glass, room, raskSign, slogan };
 }
 
 /** A lattice within a box along its long axis: four rails at its corners and braces between them every `step` units. */
@@ -544,7 +629,22 @@ function anchors(group: THREE.Group, looks: ReturnType<typeof depotLooks>, steel
 }
 
 /** A plated box `half` large, with its second texture coordinates for patches and grime. */
-const platedBox = (half: THREE.Vector3, shift: number, cx = 0, cy = 0, cz = 0) => macroUv(boxUv(block(half.x * 2, half.y * 2, half.z * 2, cx, cy, cz), PLATING_TILE), shift);
+/**
+ * A box of plating, each tile's worth of its faces (PLATING_TILE square) taking the plating at a
+ * shift of its own, in whole plates (an eighth of the tile across, a sixteenth up) so the seams
+ * still meet: a big face never shows the same tile over and over.
+ */
+function platedBox(half: THREE.Vector3, shift: number) {
+  const cells = (extent: number) => Math.max(1, Math.round((extent * 2) / PLATING_TILE));
+  const geometry = boxUv(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2, cells(half.x), cells(half.y), cells(half.z)).toNonIndexed(), PLATING_TILE);
+  const uv = geometry.getAttribute('uv');
+  const r = new Randomizer(YARD_SEED + 90 + Math.round(shift * 100));
+  for (let quad = 0; quad < uv.count; quad += 6) {
+    const [du, dv] = [Math.floor(r.range(0, 8)) / 8, Math.floor(r.range(0, 16)) / 16];
+    for (let i = quad; i < quad + 6; i++) uv.setXY(i, uv.getX(i) + du, uv.getY(i) + dv);
+  }
+  return macroUv(geometry, shift);
+}
 
 /**
  * One part of the depot within its collider box (see world/yard), round as a station in space is:
@@ -661,7 +761,13 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       // Rask's office: a ring of glass under a plated dome, a floor below, an antenna and its beacon on top
       const floor = new THREE.CylinderGeometry(CAB_RADIUS, CAB_RADIUS * 0.8, half.y * 0.6, 32).translate(0, -half.y * 0.7, 0);
       group.add(new THREE.Mesh(macroUv(planarUv(floor), shift), platingOf(part)));
-      // the glass dark and mirroring the sky (from outside; the office's own window looks out through it, see world/office), framed by mullions every 10 m
+      // the office lit behind the glass: its back wall all round, seen through the glass from the
+      // yard (inside faces only; while the clone is in the office it gives way to the room itself,
+      // see showCabRoom); the glass mirroring the sky over it (the office's own window looks out
+      // through it, see world/office), framed by mullions every 10 m
+      const room = new THREE.Mesh(new THREE.CylinderGeometry(CAB_RADIUS - 40, CAB_RADIUS - 40, half.y * 0.9, 32, 1, true), looks.room);
+      cabRooms.push(room);
+      group.add(room);
       add([new THREE.CylinderGeometry(CAB_RADIUS - 6, CAB_RADIUS - 6, half.y * 0.9, 32, 1, true)], looks.glass);
       const mullions: THREE.BufferGeometry[] = [];
       for (let k = 0; k < 32; k++) {
@@ -670,9 +776,10 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       }
       add(mullions, steel);
       add([new THREE.TorusGeometry(CAB_RADIUS - 2, 10, 6, 48).applyMatrix4(FLAT).translate(0, half.y * 0.45, 0), new THREE.TorusGeometry(CAB_RADIUS - 2, 10, 6, 48).applyMatrix4(FLAT).translate(0, -half.y * 0.45, 0)], steel);
-      // his sign on the dome's edge over the yard, half its tubes dead (docs/campaign/STORY.md): flat, either face, one pass
+      // his sign on the dome's edge over the yard (docs/campaign/STORY.md), its slogan on a board over it, on their brackets
       group.add(new THREE.Mesh(new THREE.PlaneGeometry(720, 180).applyMatrix4(FACING_OUT).translate(-CAB_RADIUS - 20, 200, 0), looks.raskSign));
-      add([-200, 200].flatMap((z) => [block(12, 110, 12, -CAB_RADIUS - 14, 150, z), block(70, 12, 12, -CAB_RADIUS + 15, 100, z)]), steel);
+      group.add(new THREE.Mesh(new THREE.PlaneGeometry(640, 160).applyMatrix4(FACING_OUT).translate(-CAB_RADIUS - 20, 375, 0), looks.slogan));
+      add([-200, 200].flatMap((z) => [block(12, 360, 12, -CAB_RADIUS - 14, 270, z), block(70, 12, 12, -CAB_RADIUS + 15, 100, z), block(70, 12, 12, -CAB_RADIUS + 15, 340, z)]), steel);
       const roof = new THREE.SphereGeometry(CAB_RADIUS, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).translate(0, half.y * 0.45, 0);
       group.add(new THREE.Mesh(macroUv(planarUv(roof), shift), platingOf(part)));
       add([block(20, 300, 20, CAB_RADIUS * 0.3, half.y + 300, 0), block(60, 60, 60, CAB_RADIUS * 0.3, half.y + 460, 0)], steel);
@@ -710,7 +817,9 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       // the hopper: an open funnel of four sides on top, hazard stripes round its rim
       const hopper = new THREE.CylinderGeometry(half.x * 1.1, half.x * 0.5, 400, 4, 1, true).translate(0, half.y + 200, 0);
       hopper.applyMatrix4(EIGHTH_TURN);
-      group.add(new THREE.Mesh(macroUv(hopper, shift, 1), platingOf(part)));
+      // its plating at its true size round its four sides and down its slope
+      tiledUv(hopper, 4 * Math.SQRT2 * 0.8 * half.x, hypot(400, 0.6 * half.x), PLATING_TILE);
+      group.add(new THREE.Mesh(macroUv(hopper, shift), platingOf(part)));
       add([block(half.x * 2.2, 40, 30, 0, half.y + 400, half.z * 1.1), block(half.x * 2.2, 40, 30, 0, half.y + 400, -half.z * 1.1)], looks.hazard, 200);
       hang(3);
       break;

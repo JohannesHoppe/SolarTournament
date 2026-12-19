@@ -931,6 +931,37 @@ export function scrapInterceptor(original: THREE.Object3D): THREE.Object3D {
   return root;
 }
 
+/** What a dead interceptor in the Boneyard's racks has lost: nothing, its left flank's strut, plate and fin, or its canopy and right fin (see deadInterceptor). */
+export type Stripped = 'whole' | 'flank' | 'canopy';
+
+/**
+ * A dead human interceptor as it lies in the Boneyard's racks (see world/boneyard), low poly and
+ * plain, its paint the rack's: the fuselage, canopy and spine, both nacelles with their caps
+ * and bells, the struts and plates of its flanks and its fins, as the hull is built in code
+ * (nose towards -z, the hull's own units); parts stripped off by `stripped`. One geometry of
+ * positions and normals.
+ */
+export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
+  const strut = loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 });
+  const plate = loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 });
+  const fin = loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]);
+  const bell = loft(OCTAGON, DRIVE_BELL[0], DRIVE_BELL[2], 'both');
+  const parts = [
+    loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]),
+    loft(OCTAGON, HUMAN_BODY[1], HUMAN_BODY[0]),
+    loft(RECTANGLE, ...HUMAN_SPINE),
+    ...pair(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0])),
+    ...pair(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back')),
+    ...pair(bell),
+    // the right flank (+x) always; the left one's mirror unless it was stripped
+    strut,
+    plate,
+    ...(stripped === 'flank' ? [] : [mirror(strut), mirror(plate), mirror(fin)]),
+    ...(stripped === 'canopy' ? [] : [loft(OCTAGON, ...HUMAN_CANOPY), fin]),
+  ];
+  return mergeGeometries(parts);
+}
+
 /**
  * Shows the campaign's hull in its last stage, the Magpie (see Perks.magpie), or as far as it is
  * fitted before it: the Magpie's hull in place of the scrap hull's paint and parts and of the

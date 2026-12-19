@@ -2251,13 +2251,21 @@ export function ivoryMarbleSurface(): Surface {
 /** How much of its color a neon tube's glass shows in its white-hot core (see signTexture). */
 const TUBE_TINT = 0.45;
 
+/** The most tubes of a sign gone dark: one or two dead letters are a worn sign, more and it cannot be read. */
+export const DEAD_TUBES = 2;
+
+/** The letters of `text` a sign shows dark: the first DEAD_TUBES of `dead` that are letters (not a space or a dot). */
+export const deadTubes = (text: string, dead: readonly number[]) => dead.filter((i) => /[\p{L}\p{N}]/u.test(text[i] ?? '')).slice(0, DEAD_TUBES);
+
 /**
  * A lit sign: a sponsor's name in neon letters on a dark plate, framed, each tube a white core
  * tinted by its gas (TUBE_TINT of `tint`) in a glow of `tint`. The letters at `dead` (their
- * indices in `text`) are tubes gone dark: grey glass, no glow.
+ * indices in `text`) are tubes gone dark, at most DEAD_TUBES of them (see deadTubes): grey
+ * glass, no glow.
  */
-export function signTexture(text: string, tint: string, dead: readonly number[] = []): THREE.Texture {
+export function signTexture(text: string, tint: string, wanted: readonly number[] = []): THREE.Texture {
   if (!drawable) return new THREE.Texture();
+  const dead = deadTubes(text, wanted);
   const tube = new THREE.Color('#fff6ec').lerp(new THREE.Color(tint), TUBE_TINT).getStyle();
   const [element, g] = canvas(512, 128);
   g.fillStyle = '#06070c';
