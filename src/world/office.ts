@@ -4,6 +4,7 @@ import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, pipeRun, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { DEPOT_LAYOUT } from './yard';
+import { binder, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, deadPlant, deadRat, extinguisher, monitor, paperStack } from './clutter';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 
@@ -166,6 +167,28 @@ export function office(): THREE.Group {
   sign.position.set(back - 1, 72, 0);
   setRotation(sign, 0, -Math.PI / 2, 0);
   root.add(sign);
+
+  // what a salvage dealer's office gathers: paper that never dies (the ledger on his screen and
+  // a fat file of debts beside it, more files on the cabinets, a stack of paper held down by a
+  // wrench), a coffee ring, his coat on its hook, a houseplant long dead, the calendar a sponsor
+  // gave him, a crate of parts, an extinguisher in its bracket, a can, and under the safe's
+  // corner a rat nobody has taken away
+  const clutter = new Clutter();
+  const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
+  monitor(clutter, v(x - 7, top, -15), -0.7, screenTexture(['LEDGER · LOT 7731', 'BOND     25 000', 'PAID          0', 'DUE   EVERY DAY'], '#58c090'));
+  binder(clutter, v(x - 4, top, -5), Math.PI / 2, 0x2f4a6a, 'DEBTS', 1);
+  binder(clutter, v(x - 6, top, -2.6), Math.PI / 2 + 0.08, 0x6a2a24, 'LOTS', 2, true);
+  paperStack(clutter, v(x + 5, top, -6), 0.3);
+  coffeeRing(clutter, v(x + 6, top, 8));
+  for (let k = 0; k < 7; k++) binder(clutter, v(front + 46 + k * 1.75, 26, side - 6), Math.PI + (k === 4 ? 0.25 : 0), [0x2f4a6a, 0x6a2a24, 0x3a5a3a, 0x8a7a3a][k % 4], ['A-F', 'G-K', 'L-P', 'Q-Z', 'NAVY', '2583', '2584'][k], 10 + k);
+  deadPlant(clutter, v(front + 10, 0, side - 22));
+  coatOnHook(clutter, v(back - 1, 46, -62), -Math.PI / 2);
+  calendar(clutter, v(front + 48, 50, side - 2), Math.PI);
+  crate(clutter, v(front + 12, 0, -side + 16), 0.2, 12, 8, 9);
+  extinguisher(clutter, v(back - 2.6, 8, 64), -Math.PI / 2);
+  cans(clutter, [[front + 60, 26, side - 6, false], [front + 18, 8, -side + 16, true]]);
+  deadRat(clutter, v(back - 27, 0, -side + 8), 0.4);
+  clutter.build(root);
 
   root.position.set(CAB.x, CAB.y + FLOOR, CAB.z);
   root.updateMatrixWorld(true);

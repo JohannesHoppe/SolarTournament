@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rotateX } from '../detthree';
 import { Randomizer } from '../random';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
+import { bottles as strewnBottles, cans, Clutter, crate, deadRat, mop } from './clutter';
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, hazardSurface, industrialSurface, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
@@ -263,6 +264,23 @@ export function gullet(): THREE.Group {
   const lids: THREE.BufferGeometry[] = [];
   for (const [x, y, z] of [[COUNTER_X + 3, COUNTER_HEIGHT + 3, -18], [COUNTER_X + 4, COUNTER_HEIGHT + 3, 14]] as const) lids.push(cylinder(1.45, 1.45, 0.5, 8, x, y + 0.25, z), cylinder(0.25, 0.3, 1, 5, x + 0.6, y + 0.9, z));
   metal([...lids, ...[[16, -50], [62, -18], [66, -10]].flatMap(([x, z]) => mug(new THREE.Vector3(x, 20.7, z))), box(4, 0.3, 3, 48, 20.85, 54)]);
+
+  // a long night's leavings: bottles on the counter and the tables, half of them empty, some
+  // knocked over and rolled onto the floor, cans, crates of empties stacked in a corner with a
+  // mop, and in that corner a rat
+  const clutter = new Clutter();
+  const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
+  strewnBottles(clutter, [
+    [14, 20.7, -48, false, 0], [22, 20.7, -56, true, 1], [58, 20.7, -10, false, 2], [54, 20.7, 46, true, 0],
+    [COUNTER_X - 2, COUNTER_HEIGHT, -40, false, 1], [COUNTER_X + 2, COUNTER_HEIGHT, 24, false, 0], [COUNTER_X - 3, COUNTER_HEIGHT, 36, true, 2],
+    [30, 0, -30, true, 0], [70, 0, 20, true, 1], [-20, 0, -60, true, 2], [96, 0, -40, true, 0],
+  ]);
+  cans(clutter, [[40, 0, -20, true], [10, 0, 30, true], [52, 20.7, 56, false], [26, 0, -64, true]]);
+  crate(clutter, v(hx - 14, 0, -hz + 14), 0.15, 14, 9, 11, 'grey');
+  crate(clutter, v(hx - 15, 9, -hz + 14), -0.2, 12, 7, 10, 'olive');
+  mop(clutter, v(hx - 10, 0, hz - 10), -2.2);
+  deadRat(clutter, v(hx - 8, 0, -hz + 30), 1.1);
+  clutter.build(root);
 
   // the ceiling's girders, a pipe along it, cables run between them and hanging slack
   const ceiling: THREE.BufferGeometry[] = [];

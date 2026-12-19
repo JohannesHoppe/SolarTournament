@@ -4,6 +4,7 @@ import { rotateX } from '../detthree';
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
 import { shelf } from './shelf';
+import { cableCoils, cans, Clutter, crate, deadRat, extinguisher, firstAid, jerrycan, mop, sparkClock, sparkingCable, toolbox } from './clutter';
 
 /**
  * The galley of Patience (docs/campaign/STORY.md, section 7): a cramped room in her ring habitat
@@ -152,6 +153,28 @@ export function galley(): THREE.Group {
   root.add(sign);
   // the shelf of mementos and the rail of tags beside the porthole (see world/shelf)
   root.add(shelf());
+  // Pim's domain as much as the crew's mess: a toolbox and coils of cable on the deck, crates of
+  // spares and a jerrycan by the porthole, an extinguisher in its bracket by the hatch and an
+  // empty one lying dented with its tag, a first-aid kit on the wall and another lying open, its
+  // things spilled, a cable torn loose from the ceiling that sparks now and then, cans, a mop,
+  // and behind the crates a rat
+  const clutter = new Clutter();
+  const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
+  toolbox(clutter, v(36, 0, 48), 0.4);
+  cableCoils(clutter, v(36, 0, -40), 4);
+  crate(clutter, v(-79, 0, -38), 0.1, 12, 8, 10);
+  crate(clutter, v(-78, 8, -38), -0.15, 10, 6, 8, 'grey');
+  jerrycan(clutter, v(-80, 0, 42), 0.3);
+  extinguisher(clutter, v(hx - 2.6, 8, -48), -Math.PI / 2);
+  extinguisher(clutter, v(-30, 0, -40), 1.2, true);
+  firstAid(clutter, v(hx - 1.4, 22, 54), -Math.PI / 2);
+  firstAid(clutter, v(40, 0, -26), 2.2, true);
+  sparkingCable(clutter, root, v(6, hy * 2, -34), v(7, 31, -32));
+  cans(clutter, [[-20, 15.75, 7, false], [22, 0, 30, true], [-42, 19.45, 52, false], [-36, 34.6, 56, false]]);
+  mop(clutter, v(82, 0, 54), -0.6);
+  deadRat(clutter, v(-87, 0, -52), 2.6);
+  clutter.build(root);
+  root.add(sparkClock());
 
   root.position.copy(GALLEY);
   root.updateMatrixWorld(true);
