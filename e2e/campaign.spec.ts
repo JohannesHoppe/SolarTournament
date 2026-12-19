@@ -563,8 +563,9 @@ test('the Gullet: on the job board once Occator is reached, Kesh behind her coun
   await page.click('#board-bar button');
   // the clone in the bar, its plate up once Kesh has greeted it
   await page.waitForFunction(() => window.game.stage && !document.getElementById('gullet')!.hidden, null, { timeout: 180_000 });
-  // the set and Kesh
-  await page.waitForFunction(() => window.game.stage.root.children.length === 2, null, { timeout: 30_000 });
+  // the set, the silent drinkers and Kesh
+  await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd')!.children.length === 5, null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('occator');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).gullet)).toBe(true);
   await page.click('#gullet-leave');
@@ -1383,8 +1384,9 @@ test('Certification at the Parade’s end: the President in the flesh on his dai
   // the Parade at its climb out of the cockpit (its third drill)
   const errors = await takeJobFrom(page, { ...ninthHull('theDrain', 'feedersComet', 'firstDeath', 'lastOrbit'), step: 2 });
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 120_000 });
-  // the set, the President and Quill
-  await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
+  // the set, the silent crowd (the parade's clones, the guests, the waiters, all of them in it once fetched) and the President and Quill
+  await page.waitForFunction(() => window.game.stage.root.children.length === 4, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd')!.children.length === 11, null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('ballroom');
   expect(errors).toEqual([]);
 });

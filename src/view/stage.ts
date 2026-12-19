@@ -44,6 +44,35 @@ export function loadFigure(who: Cast): Promise<THREE.Group> {
   return figure;
 }
 
+/**
+ * Someone in the room who says nothing: a drinker at the bar, a waiter with his tray, a guest
+ * with a flute, a new Host's clone on parade. Either a figure of their own posed as they stand,
+ * sit or lie, with what they hold (`public/assets/people/extra-<figure>.glb`, see tools/people:
+ * no bones, nothing that moves), or a person's rigged figure standing about in its idle motion
+ * (`cast`); at `at` (world units: the floor under the feet, or the seat under a sitting figure),
+ * facing `facing` (rad about y, 0 towards +z), `size` times as tall as built.
+ */
+export interface Extra {
+  figure: string;
+  cast?: Cast;
+  at: THREE.Vector3;
+  facing: number;
+  size?: number;
+}
+
+/** The silent people's posed figures as fetched, once each. */
+const extras = new Map<string, Promise<THREE.Group>>();
+
+/** Fetches a silent person's posed figure, once. */
+export function loadExtra(figure: string): Promise<THREE.Group> {
+  let made = extras.get(figure);
+  if (!made) {
+    made = loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/extra-${figure}.glb`).then((gltf) => gltf.scene);
+    extras.set(figure, made);
+  }
+  return made;
+}
+
 /** Fetches the shared motions, once: each a clip of the bones' turns alone, so a figure keeps its own bones' lengths. */
 export function loadMoves(): Promise<Map<string, THREE.AnimationClip>> {
   moves ??= loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/moves.glb`).then(
@@ -107,8 +136,23 @@ export class Stage {
     readonly indoors = false,
     /** The share of the sun's direct light that reaches the set through its glass (see ScenePlan.sun). */
     readonly sun = 1,
+    /** Who else is in the room, silent (see Extra). */
+    silent: readonly Extra[] = [],
   ) {
     this.root.add(set);
+    // the silent ones in a group of their own, in the room from the start, each coming in as it is fetched
+    if (silent.length) {
+      const crowd = new THREE.Group();
+      crowd.name = 'crowd';
+      this.root.add(crowd);
+      for (const extra of silent) {
+        const coming = extra.cast ? Promise.all([loadFigure(extra.cast), loadMoves()]) : loadExtra(extra.figure);
+        coming.then(
+          (loaded) => (Array.isArray(loaded) ? this.enter({ who: extra.cast!, at: extra.at, facing: extra.facing }, loaded[0], loaded[1], crowd, extra.size) : this.place(extra, loaded, crowd)),
+          (error) => console.warn('Figure failed', extra.figure, error),
+        );
+      }
+    }
     for (const placement of people) {
       Promise.all([loadFigure(placement.who), loadMoves()]).then(
         ([figure, clips]) => this.enter(placement, figure, clips),
@@ -118,17 +162,26 @@ export class Stage {
   }
 
   /** A person steps in: their own copy of the figure, its bones and its motions, standing about at a moment of its own. */
-  private enter({ who, at, facing }: Placement, figure: THREE.Group, clips: Map<string, THREE.AnimationClip>) {
+  /** A silent person's posed figure takes its place: a copy, nothing in it moves. */
+  private place({ at, facing, size = 1 }: Extra, figure: THREE.Group, into: THREE.Object3D) {
+    const person = figure.clone();
+    person.scale.setScalar(UNITS_PER_METER * size);
+    person.position.copy(at);
+    setFromEuler(person.quaternion, 0, facing, 0);
+    into.add(person);
+  }
+
+  private enter({ who, at, facing }: Placement, figure: THREE.Group, clips: Map<string, THREE.AnimationClip>, into: THREE.Object3D = this.root, size = 1) {
     const person = cloneRigged(figure) as THREE.Group;
     person.updateMatrixWorld(true);
     const jaw = hinge(person, 'Bip01_MJaw');
     const lids = ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map((name) => hinge(person, name)).filter((h): h is Hinge => h !== null);
     // a skinned body's bounds are its rest's: never culled by them
     person.traverse((part) => (part.frustumCulled = false));
-    person.scale.setScalar(UNITS_PER_METER);
+    person.scale.setScalar(UNITS_PER_METER * size);
     person.position.copy(at);
     setFromEuler(person.quaternion, 0, facing, 0);
-    this.root.add(person);
+    into.add(person);
     const motions = MOTIONS[who];
     if (!motions) return;
     const mixer = new THREE.AnimationMixer(person);

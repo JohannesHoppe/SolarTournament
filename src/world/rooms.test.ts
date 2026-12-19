@@ -106,6 +106,16 @@ describe('the sets of the scenes in person', () => {
       }
     });
 
+    it(`${name}: the silent ones stand, sit or lie on something of the set (a floor, a carpet, a stool's seat)`, () => {
+      const meshes = solidOf(build());
+      for (const scene of scenes) {
+        for (const { figure, at } of planOf(scene).extras ?? []) {
+          const below = surfacesBelow(meshes, at.clone().setY(at.y + HEIGHT));
+          expect(below.some((distance) => Math.abs(distance - HEIGHT) < 1), `${scene}: ${figure}`).toBe(true);
+        }
+      }
+    });
+
     it(`${name}: nobody's figure stands in the set's furniture (desk, chairs, table, benches, counter, steps)`, () => {
       const triangles = trianglesOf(solidOf(build()));
       const figure = new THREE.Box3();

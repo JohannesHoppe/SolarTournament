@@ -41,6 +41,8 @@ export const DAIS_TOP = STEPS.length * STEP_HEIGHT;
 /** The carpet: from the dais's foot this far towards +z (units, 25 m), this wide (units, 3 m). */
 const CARPET_LENGTH = 500;
 const CARPET_WIDTH = 60;
+/** The carpet's top over the floor (units, 3 cm): where whoever stands on it stands. */
+export const CARPET_TOP = 0.6;
 
 /** The rotunda's wall: a polygon of BAYS sides (units, 50 m from the middle to its corners), as high as the ceiling (units, 20.5 m), 1.5 m thick. */
 const HALL_RADIUS = 1000;

@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { atan2 } from '../detmath';
 import { DOOR, EYE, inOffice, office, SPOTS } from '../world/office';
 import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../world/galley';
-import { hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall } from '../world/hall';
-import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, inGullet } from '../world/gullet';
-import { type Placement, Stage } from '../view/stage';
+import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall } from '../world/hall';
+import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, GULLET_STOOL, GULLET_TABLE_SEAT, inGullet } from '../world/gullet';
+import { type Extra, type Placement, Stage } from '../view/stage';
 import type { Mood } from '../music/radio';
 
 /**
@@ -28,6 +28,8 @@ export interface ScenePlan {
   indoors?: boolean;
   /** The share of the sun's direct light that reaches the set through its glass (1 unless it says otherwise). */
   sun?: number;
+  /** Who else is in the room, silent (see Extra): the Gullet's drinkers, the Ballroom's waiters, guests and parade. */
+  extras?: Extra[];
 }
 
 /** The turn about y (rad) that turns a figure (facing +z) from `from` towards `to`. */
@@ -107,7 +109,40 @@ function ballroomPlan(): ScenePlan {
     eye,
     look: atan2(-(dais.x - eye.x), -(dais.z - eye.z)),
     sun: DOME_SUN,
+    extras: ballroomExtras(eye, dais),
   };
+}
+
+/**
+ * Who else stands in the Ballroom (see Extra): the four other new Hosts' clones beside the
+ * Host's and on the carpet behind it (Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure
+ * suits, their visors down), facing the dais; the guests in small groups off the carpet's sides,
+ * flutes in hand, turned to each other; waiters in white jackets and gloves standing still
+ * with their trays of flutes. Nobody between the clone and the dais.
+ */
+function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
+  const at = (x: number, y: number, z: number) => inHall(new THREE.Vector3(x, y, z));
+  const facingDais = (p: THREE.Vector3) => towards(p, dais);
+  const parade = [[-36, 0, 188], [36, 0, 188], [-16, CARPET_TOP, 226], [16, CARPET_TOP, 226]].map(([x, y, z], k): Extra => {
+    const p = at(x, y, z);
+    return { figure: 'clone', cast: 'spare', at: p, facing: facingDais(p), size: [1, 0.98, 1.02, 0.99][k] };
+  });
+  const group = (figure: string, x: number, z: number, to: THREE.Vector3): Extra => {
+    const p = at(x, 0, z);
+    return { figure, at: p, facing: towards(p, to) };
+  };
+  const left = at(-175, 0, 175);
+  const right = at(185, 0, 250);
+  return [
+    ...parade,
+    group('gala', -160, 155, left),
+    group('magnate', -195, 160, left),
+    group('minister', -172, 200, left),
+    group('debutante', 170, 238, right),
+    group('magnate', 204, 262, right),
+    group('waiter', -150, 262, eye),
+    group('waitress', 160, 150, eye),
+  ];
 }
 
 /** The Gullet, Kesh's bar in Occator's market: Kesh behind her counter, the clone on the guests' side a step behind the stools, looking at her across it; shut in the rock. */
@@ -119,7 +154,27 @@ function gulletPlan(): ScenePlan {
     eye,
     look: atan2(-(keeper.x - eye.x), -(keeper.z - eye.z)),
     indoors: true,
+    extras: gulletExtras(),
   };
+}
+
+/**
+ * The Gullet's night (see Extra): a miner on a stool at the counter, a regular leaning on it
+ * with her glass, a hauler at a table, one slumped over another table, asleep, and one lying on
+ * the floor by the wall where he went down; silent, minding their drinks.
+ */
+function gulletExtras(): Extra[] {
+  const seat = (figure: string, x: number, y: number, z: number, tx: number, tz: number): Extra => {
+    const p = inGullet(new THREE.Vector3(x, y, z));
+    return { figure, at: p, facing: towards(p, inGullet(new THREE.Vector3(tx, y, tz))) };
+  };
+  return [
+    seat('miner', GULLET_STOOL.x, GULLET_STOOL.seat, -48, -80, -48),
+    seat('regular', GULLET_STOOL.x - 4, 0, 22, -80, 22),
+    seat('hauler', 6, GULLET_TABLE_SEAT, -60, 18, -52),
+    seat('drunk', 76, GULLET_TABLE_SEAT, -10, 62, -14),
+    seat('sleeper', 112, 0, -30, 112, 0),
+  ];
 }
 
 const PLANS: Record<SceneName, () => ScenePlan> = { office: officePlan, galley: galleyPlan, visit: visitPlan, sponsor: sponsorPlan, file: filePlan, ballroom: ballroomPlan, gullet: gulletPlan };
@@ -131,6 +186,6 @@ export const planOf = (name: SceneName) => PLANS[name]();
 
 /** A scene's stage, built anew around its set (the set and the figures are kept between scenes). */
 export function stageOf(name: SceneName): Stage {
-  const { people, eye, look, indoors, sun } = planOf(name);
-  return new Stage(SETS[name](), people, eye, look, indoors, sun);
+  const { people, eye, look, indoors, sun, extras } = planOf(name);
+  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras);
 }
