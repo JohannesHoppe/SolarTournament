@@ -105,7 +105,7 @@ const DOME_SUN = 0;
  */
 const DOME_SKY = 0.3;
 /** The share of the sky's light in Patience's galley: one porthole in a hull of steel; its lamp lights it. */
-const GALLEY_SKY = 0.25;
+const GALLEY_SKY = 0.35;
 
 /** The Ballroom under its dome: the President on his dais, Quill at its foot, the clone on the carpet before it, looking up at him. */
 function ballroomPlan(): ScenePlan {

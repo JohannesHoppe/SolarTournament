@@ -46,11 +46,21 @@ const PORTHOLE = 16;
  * hull lets no sunlight in but through the porthole (the sun's shadows round a room, see
  * Render.stage).
  */
-const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 16, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 1.9, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, bounce: 0.45 }];
+const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 16, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 1.9, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, bounce: 0.9, bounceAt: [0, HALF.y, 0] }];
+/**
+ * The spill round the galley's lights: the hot plate's orange (a kicker on Pim's side at the
+ * counter), the rota's green, the crew's blue sign; the lamp's light thrown back off the table
+ * into Hedda's face at its head and off the counter into Pim's (soft keys from below the eyes, so
+ * the faces read under the lamp overhead), and Vesta's grey light through the porthole behind
+ * Hedda drawing her outline off the wall.
+ */
 const GALLEY_SPILLS: readonly Spill[] = [
-  { at: [-2, 24, HALF.z - 10], color: 0xff6a20, level: 0.35, reach: 40 },
-  { at: [HALF.x - 6, 30, -30], color: 0x9fe0b0, level: 0.2, reach: 40 },
-  { at: [-20, HALF.y * 2 - 10, HALF.z - 8], color: 0x6f9fff, level: 0.4, reach: 70 },
+  { at: [-2, 24, HALF.z - 10], color: 0xff6a20, level: 0.6, reach: 45 },
+  { at: [HALF.x - 6, 30, -30], color: 0x9fe0b0, level: 0.3, reach: 45 },
+  { at: [-20, HALF.y * 2 - 10, HALF.z - 8], color: 0x6f9fff, level: 0.55, reach: 70 },
+  { at: [TABLE.x - TABLE.length / 2 + 6, 20, 0], color: 0xffd2a0, level: 1.2, reach: 55 },
+  { at: [-4, 22, 24], color: 0xffd2a0, level: 0.9, reach: 50 },
+  { at: [-HALF.x + 4, HALF.y, 0], color: 0xb8c4d8, level: 0.5, reach: 55 },
 ];
 /** What stands on the deck, the table and the counter sits on them (see view/contact). */
 const GALLEY_SURFACES: readonly Surface[] = [
