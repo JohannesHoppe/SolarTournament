@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxUv, deckSurface, STATION_TILE, stationSurface, surfaced, wornSurface, type Wear } from '../view/surfaces';
+import { cos, sin } from '../detmath';
 
 /**
  * What the rooms of the scenes in person (Rask's office, Patience's galley, the Gullet) are lined
@@ -79,6 +80,40 @@ export function upholstery(seed: number, color: number): THREE.MeshStandardMater
 export function wrappedSign(width: number, height: number, radius: number, facing: number): THREE.BufferGeometry {
   const arc = width / radius;
   return new THREE.CylinderGeometry(radius, radius, height, Math.max(8, Math.ceil(arc * 16)), 1, true, (facing * Math.PI) / 2 - arc / 2, arc);
+}
+
+/**
+ * A sign laid along a round body lying along x (a hull, a vault), never a flat board standing off
+ * it: a band `length` along x (its middle at x 0) and `height` round the body, `radius(x)` from
+ * the x axis at each x (a hull that swells and tapers: the sign follows it), its middle at
+ * `centre` (rad round x from +z towards +y), its picture reading along +x seen from +z. Looks only.
+ */
+export function sleeveSign(length: number, height: number, radius: (x: number) => number, centre: number): THREE.BufferGeometry {
+  const [along, round] = [24, 8];
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= along; i++) {
+    const x = (i / along - 0.5) * length;
+    const r = radius(x);
+    for (let j = 0; j <= round; j++) {
+      const angle = centre + (j / round - 0.5) * (height / r);
+      positions.push(x, r * sin(angle), r * cos(angle));
+      uvs.push(i / along, j / round);
+    }
+  }
+  for (let i = 0; i < along; i++)
+    for (let j = 0; j < round; j++) {
+      const a = i * (round + 1) + j;
+      const b = a + round + 1;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** A tube of `radius` (units) from `a` to `b`: a chair's frame, a stool's footring post, a rail. */

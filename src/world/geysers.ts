@@ -7,6 +7,7 @@ import { Randomizer } from '../random';
 import { behindAll, moonBeyond } from './horizon';
 import { Noise } from './noise';
 import type { Jets } from './plumes';
+import { sleeveSign } from './fittings';
 import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
 import type { TracePlan } from './traces';
 
@@ -74,12 +75,12 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   const lamps = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => block(50, 50, 50, spire.x + sx * 430, floor + 185, sz * 430)));
   group.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(2.5), toneMapped: false })));
   group.add(new THREE.Mesh(block(60, 60, 60, spire.x, floor + 160 + spire.high + 30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false })));
-  // the neon along both flanks, one sign facing each way (flat: either face, never both, so one pass each)
+  // the neon along both flanks of the vault, laid on its curve, one sign facing each way
   const neon = new THREE.MeshBasicMaterial({ map: signTexture('MEMORIAL STATION · NEVER FORGET', '#4d91ff', [3, 17]), transparent: true, toneMapped: false });
   for (const side of [-1, 1]) {
-    const sign = new THREE.PlaneGeometry(2400, 600);
+    const sign = sleeveSign(2400, 600, () => hall.across / 2 + 8, 0.62);
     if (side < 0) rotateY(sign, Math.PI);
-    group.add(new THREE.Mesh(sign.translate(hall.x, floor + hall.high + 260, side * (hall.across / 2 + 20)), neon));
+    group.add(new THREE.Mesh(sign.translate(hall.x, floor + hall.high, 0), neon));
   }
   return withCollider(group, half);
 }

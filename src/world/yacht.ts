@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sin, pow } from '../detmath';
-import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
+import { rotateX, rotateY, rotateZ } from '../detthree';
 import type { HullBox } from './boxes';
+import { sleeveSign } from './fittings';
 import { VICTORY_COLA } from '../game/satire-ads';
 import { armorSurface, ARMOR_TILE, GOLD_TILE, lacquer, polishedGold, shine, signTexture, tiledUv } from '../view/surfaces';
 
@@ -98,13 +99,13 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
     root.add(new THREE.Mesh(throat, glow));
   }
 
-  // the brand's neon on both flanks
+  // the brand's neon on both flanks, laid on the lacquer along the body's swell, a hair off it
   const sign = new THREE.MeshBasicMaterial({ map: signTexture('VICTORY COLA', NEON), toneMapped: false });
+  const signAt = 0.45 * YACHT_HALF;
   for (const side of [-1, 1]) {
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(520, 130), sign);
-    plate.position.set(0.45 * YACHT_HALF, 20, side * (YACHT_RADIUS + 6));
-    if (side < 0) setRotation(plate, 0, Math.PI, 0);
-    root.add(plate);
+    const band = sleeveSign(520, 130, (x) => profile((signAt + side * x + YACHT_HALF) / (2 * YACHT_HALF)) + 3, 0.11);
+    if (side < 0) rotateY(band, Math.PI);
+    root.add(new THREE.Mesh(band.translate(signAt, 0, 0), sign));
   }
 
   // what collides: the body in three boxes, the fins, the bells
