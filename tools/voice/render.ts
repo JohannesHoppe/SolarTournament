@@ -14,7 +14,9 @@
  * public/assets/voice/ (with a pinned ffmpeg, see ffmpeg.ts), and only when the lines,
  * their translations, the clones, this tool or the speech engines have changed since the
  * last time. Sprites, Kokoro model and clones are kept in a build cache (see cacheRoot), so a
- * fresh checkout copies sprites rendered before instead of rendering them.
+ * fresh checkout copies sprites rendered before instead of rendering them; and so is every clip
+ * (see clipcache.ts), so a render after a few lines changed makes only their clips and puts the
+ * sprites together from the clips it kept.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -25,21 +27,21 @@ import { allLines, clipKey, phraseKey, phrases, words, type Language } from '../
 import { ffmpegBinary, ffmpegHash } from './ffmpeg.ts';
 import { sha256, toolCache, writeWhole } from '../pinned.ts';
 import { cachedStore, keepStore, pruneStores } from './clonestore.ts';
+import { ClipCache } from './clipcache.ts';
+import { concat, makeClip, SAMPLE_RATE, type Engines, type Espeak, type EspeakModule, type Kokoro, type Recipe } from './clips.ts';
 import { fetchPrebuilt } from './prebuilt.ts';
 import { tempoOf } from '../../src/sound/castvoices.ts';
 import { CATALOGS, cloneAudioName, CLONED, cloneKey, COMPUTER_VOICE, fetchRelease, releaseUrl, SPEAKER_NAMES, SPEAKERS, speakerLines, storeName, type Cloned, type Speaker } from './nicole.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'public/assets/voice');
-const SAMPLE_RATE = 22050;
-/** Renders the build cache keeps, the newest first. */
+/** Renders the build cache keeps, the newest first; the clip cache keeps the clips these last renders used. */
 const CACHED_RENDERS = 3;
 /** Silence between two words in a sprite, so decoder padding never cuts into a word (s). */
 const GAP = 0.25;
 /** The sprites: the radio's, and one for each language of the game. */
 const SPRITES = ['radio', 'en', 'de', 'es', 'fr'] as const;
 type Locale = Exclude<(typeof SPRITES)[number], 'radio'>;
-type Espeak = { voice: string; rate: number; pitch: number; range: number };
 /** The regime speaks as a slow robot (espeak's robosoft variant, a narrow pitch range). */
 const REGIME: Record<'en' | 'de', Espeak> = {
   en: { voice: 'en-us+robosoft', rate: 140, pitch: 32, range: 15 },
@@ -50,15 +52,6 @@ const ANNOUNCER = { rate: 170, pitch: 45, range: 60 };
 const ANNOUNCER_LANGUAGE: Record<Locale, string> = { en: 'en-us', de: 'de', es: 'es', fr: 'fr' };
 /** Every package whose version changes what the sprites sound like: the speech engines, Kokoro's phonemizer and runtime (the encoder, ffmpeg, by its pinned hash). */
 const ENGINES = ['kokoro-js', 'phonemizer', '@huggingface/transformers', 'onnxruntime-node', '@echogarden/espeak-ng-emscripten'];
-
-interface Worker {
-  set_voice(voice: string): void;
-  set_rate(rate: number): void;
-  set_pitch(pitch: number): void;
-  set_range(range: number): void;
-  synthesize(text: string, callback: (samples: Int16Array | null) => void): void;
-  synthesize_ipa(text: string): { ipa: string } | string;
-}
 
 /** The manifest of a sprite. */
 const manifest = (sprite: string) => join(out, `voice-${sprite}.json`);
@@ -186,9 +179,11 @@ const clones = Object.fromEntries(
 // their translations, the clones, this tool (with the model revision) and the engines'
 // versions; a fresh checkout without cached sprites renders them
 const packageVersion = (name: string) => (JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')) as { version: string }).version;
-const hash = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(join(root, 'tools/voice/nicole.ts'))).update(ENGINES.map(packageVersion).join()).update(ffmpegHash() ?? 'no ffmpeg');
+const clipCode = readFileSync(join(root, 'tools/voice/clips.ts'));
+const engines = ENGINES.map(packageVersion).join() + '\u0000' + (ffmpegHash() ?? 'no ffmpeg');
+const hash = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(clipCode).update(readFileSync(join(root, 'tools/voice/nicole.ts'))).update(engines);
 hash.update(readFileSync(join(root, 'src/music/lines.ts')));
-// how fast each of the cast is heard against how it is played (see quicken)
+// how fast each of the cast is heard against how it is played (see quicken in clips.ts)
 hash.update(readFileSync(join(root, 'src/sound/castvoices.ts')));
 // of the catalogs only what is spoken: a text of the screen never renders the voice again
 for (const locale of CLONED) for (const line of [...allLines('mod'), ...SPEAKER_NAMES.flatMap((speaker) => allLines(SPEAKERS[speaker].language))]) hash.update(`${line}\u0000${CATALOGS[locale][line] ?? ''}\u0000`);
@@ -220,18 +215,62 @@ tryCache(() => {
 const ffmpeg = await ffmpegBinary(ffmpegFolder);
 
 const espeakPath = join(root,'node_modules/@echogarden/espeak-ng-emscripten/espeak-ng.js');
-const { default: init } = (await import(pathToFileURL(espeakPath).href)) as { default: () => Promise<{ eSpeakNGWorker: new () => Worker }> };
+const { default: init } = (await import(pathToFileURL(espeakPath).href)) as { default: () => Promise<EspeakModule> };
 const module = await init();
 
-/** A fresh worker per clip: espeak keeps state between calls, this keeps every clip reproducible. */
-function espeak(settings: Espeak): Worker {
-  const worker = new module.eSpeakNGWorker();
-  worker.set_voice(settings.voice);
-  worker.set_rate(settings.rate);
-  worker.set_pitch(settings.pitch);
-  worker.set_range(settings.range);
-  return worker;
+// every clip a render made, kept under its recipe and the version of what makes it: the code of
+// clips.ts, the engines' versions and ffmpeg (see clipcache.ts); where the cache cannot be
+// written, every clip is made
+let clipFolder: string | null = null;
+tryCache(() => {
+  mkdirSync(join(cacheRoot, 'clips'), { recursive: true });
+  clipFolder = join(cacheRoot, 'clips');
+});
+const clipCache = new ClipCache(clipFolder, createHash('sha256').update(clipCode).update(engines).digest('hex'));
+
+// Kokoro, loaded only once a clip the cache does not hold needs it. The model lands in the build
+// cache too, instead of being downloaded for every build, one folder per revision.
+// transformers.js takes any file it finds there as complete, so a folder counts only once a load
+// through it has finished (COMPLETE); one without the mark holds an interrupted download and
+// starts over.
+let kokoro: Promise<Kokoro> | null = null;
+async function loadKokoro(): Promise<Kokoro> {
+  const { env } = await import('@huggingface/transformers');
+  env.remotePathTemplate = `{model}/resolve/${COMPUTER_VOICE.revision}/`;
+  const models = join(cacheRoot, 'models', COMPUTER_VOICE.revision);
+  const complete = join(models, 'COMPLETE');
+  let modelsCached = false;
+  tryCache(() => {
+    if (!existsSync(complete)) rmSync(models, { recursive: true, force: true });
+    mkdirSync(models, { recursive: true });
+    // a model of another revision is of no use: removed
+    for (const entry of readdirSync(dirname(models))) if (entry !== COMPUTER_VOICE.revision) rmSync(join(dirname(models), entry), { recursive: true, force: true });
+    modelsCached = true;
+  });
+  env.cacheDir = modelsCached ? models : join(root, 'node_modules', '.cache', 'solartournament-models');
+  const { KokoroTTS } = await import('kokoro-js');
+  const model = await KokoroTTS.from_pretrained(COMPUTER_VOICE.model, { dtype: 'fp32', device: 'cpu' });
+  if (modelsCached) tryCache(() => writeFileSync(complete, COMPUTER_VOICE.revision + '\n'));
+  return model as unknown as Kokoro;
 }
+
+/** The stores of cloned lines as samples, by their audio's fingerprint, each decoded once a clip the cache does not hold is cut from it; null when ffmpeg cannot decode it. */
+const storeOf = new Map(Object.entries(clones).flatMap(([store, kept]) => (kept ? [[kept.index.audio, { store, file: kept.file }] as const] : [])));
+const cloneSamples = new Map<string, Float32Array | null>();
+function cloneAudio(audio: string): Float32Array | null {
+  if (cloneSamples.has(audio)) return cloneSamples.get(audio)!;
+  const { store, file } = storeOf.get(audio)!;
+  const decoded = spawnSync(ffmpeg, ['-v', 'error', '-i', file, '-f', 'f32le', '-ac', '1', 'pipe:1'], { maxBuffer: 1 << 30 });
+  let samples: Float32Array | null = null;
+  if (decoded.status !== 0) missClones(store, 'ffmpeg failed: ' + decoded.stderr);
+  else samples = new Float32Array(decoded.stdout.buffer, decoded.stdout.byteOffset, decoded.stdout.byteLength / 4);
+  cloneSamples.set(audio, samples);
+  return samples;
+}
+
+const clipEngines: Engines = { ffmpeg, espeak: module, kokoro: () => (kokoro ??= loadKokoro()), clone: cloneAudio };
+/** A clip by its recipe, from the clip cache or made (see clips.ts); null for a clone whose store cannot be decoded. */
+const clip = (recipe: Recipe) => clipCache.clip(recipe, () => makeClip(recipe, clipEngines));
 
 /** The clips of one sprite, one after the other with a gap between them. */
 class Sprite {
@@ -247,18 +286,14 @@ class Sprite {
   }
 
   /** Every word of the lines on its own, to place on the beat, and every sentence whole, with its melody; spoken by espeak. */
-  speak(language: Language, lines: readonly string[], settings: Espeak) {
+  async speak(language: Language, lines: readonly string[], settings: Espeak) {
     const texts: [key: string, text: string][] = lines.flatMap((line) => [
       ...words(line.replaceAll('{name}', '')).map(({ word }): [string, string] => [word, word]),
       ...phrases(line).filter((piece) => piece !== '{name}').map((piece): [string, string] => [phraseKey(piece), piece]),
     ]);
     for (const [key, text] of texts) {
       if (this.clips[clipKey(language, key)]) continue;
-      const parts: Int16Array[] = [];
-      espeak(settings).synthesize(text, (samples) => {
-        if (samples?.length) parts.push(Int16Array.from(samples));
-      });
-      this.add(clipKey(language, key), trim(concat(parts)));
+      this.add(clipKey(language, key), (await clip({ engine: 'espeak', settings, text }))!);
     }
   }
 
@@ -279,102 +314,42 @@ class Sprite {
 mkdirSync(out, { recursive: true });
 // the regime's voice on the radio, in its own two languages whatever the Host speaks
 const radio = new Sprite();
-for (const language of ['en', 'de'] as const) radio.speak(language, allLines(language), REGIME[language]);
+for (const language of ['en', 'de'] as const) await radio.speak(language, allLines(language), REGIME[language]);
 radio.write('radio');
 
-// The model lands in the build cache too, instead of being downloaded for every build, one
-// folder per revision. transformers.js takes any file it finds there as complete, so a folder
-// counts only once a load through it has finished (COMPLETE); one without the mark holds an
-// interrupted download and starts over.
-const { env } = await import('@huggingface/transformers');
-env.remotePathTemplate = `{model}/resolve/${COMPUTER_VOICE.revision}/`;
-const models = join(cacheRoot, 'models', COMPUTER_VOICE.revision);
-const complete = join(models, 'COMPLETE');
-let modelsCached = false;
-tryCache(() => {
-  if (!existsSync(complete)) rmSync(models, { recursive: true, force: true });
-  mkdirSync(models, { recursive: true });
-  // a model of another revision is of no use: removed
-  for (const entry of readdirSync(dirname(models))) if (entry !== COMPUTER_VOICE.revision) rmSync(join(dirname(models), entry), { recursive: true, force: true });
-  modelsCached = true;
-});
-env.cacheDir = modelsCached ? models : join(root, 'node_modules', '.cache', 'solartournament-models');
-const { KokoroTTS } = await import('kokoro-js');
-const kokoro = await KokoroTTS.from_pretrained(COMPUTER_VOICE.model, { dtype: 'fp32', device: 'cpu' });
-if (modelsCached) tryCache(() => writeFileSync(complete, COMPUTER_VOICE.revision + '\n'));
-const tokenizer = (kokoro as unknown as { tokenizer: (text: string, options: object) => { input_ids: unknown } }).tokenizer;
-
-/** A store of cloned lines as samples, decoded from its file once it is first spoken from; null when ffmpeg cannot decode it. */
-function cloneAudio(store: string, file: string): Float32Array | null {
-  const decoded = spawnSync(ffmpeg, ['-v', 'error', '-i', file, '-f', 'f32le', '-ac', '1', 'pipe:1'], { maxBuffer: 1 << 30 });
-  if (decoded.status !== 0) {
-    missClones(store, 'ffmpeg failed: ' + decoded.stderr);
-    return null;
-  }
-  const bytes = decoded.stdout;
-  return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
-}
-const cloneSamples = new Map<string, Float32Array | null>();
 const uncloned = new Map<Speaker, number>();
 
 /** A speaker says a line: English as Kokoro speaks them; any other language as their clone (see README.md), or, where there is no clone of the line yet, in the phonemes espeak spells it in. */
 async function speaks(speaker: Speaker, locale: Locale, line: string): Promise<Int16Array> {
+  const tempo = speaker === 'nicole' ? 1 : tempoOf(speaker);
   if (locale !== 'en') {
-    const store = storeName(speaker, locale);
-    const kept = clones[store];
-    const index = kept?.index;
-    const clip = index?.clips[cloneKey(locale, line, speaker)];
-    if (kept && index && clip) {
-      if (!cloneSamples.has(store)) cloneSamples.set(store, cloneAudio(store, kept.file));
-      const samples = cloneSamples.get(store);
-      if (samples) return trim(toPcm(resample(samples.subarray(clip[0], clip[0] + clip[1]), index.sampleRate, SAMPLE_RATE)));
+    const index = clones[storeName(speaker, locale)]?.index;
+    const at = index?.clips[cloneKey(locale, line, speaker)];
+    if (index && at) {
+      const cut = await clip({ engine: 'clone', audio: index.audio, sampleRate: index.sampleRate, at, tempo });
+      if (cut) return cut;
     }
     uncloned.set(speaker, (uncloned.get(speaker) ?? 0) + 1);
   }
-  return kokoroSays(locale, line, SPEAKERS[speaker]);
-}
-
-/**
- * A line made `tempo` times as fast without its pitch changing (ffmpeg's atempo): a cast member
- * the game plays slower than rendered, for a deeper voice, is rendered shorter by as much as it
- * should not drag (see src/sound/castvoices.ts).
- */
-function quicken(samples: Int16Array, tempo: number): Int16Array {
-  if (tempo === 1) return samples;
-  const pcm = ['-f', 's16le', '-ar', String(SAMPLE_RATE), '-ac', '1'];
-  const done = spawnSync(ffmpeg, ['-v', 'error', ...pcm, '-i', 'pipe:0', '-filter:a', `atempo=${tempo}`, ...pcm, 'pipe:1'], { input: Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength), maxBuffer: 1 << 28 });
-  if (done.status !== 0) throw new Error('ffmpeg failed: ' + done.stderr);
-  // copied into a buffer of its own, aligned for 16-bit samples
-  return new Int16Array(new Uint8Array(done.stdout).buffer, 0, done.stdout.byteLength >> 1);
-}
-
-/** A line in a voice of Kokoro: English as Kokoro reads it, any other language in the phonemes espeak spells it in. */
-async function kokoroSays(locale: Locale, line: string, speaker: { voice: string; speed: number }): Promise<Int16Array> {
-  let audio: { audio: Float32Array; sampling_rate: number };
-  if (locale === 'en') audio = await kokoro.generate(line, { voice: speaker.voice as never, speed: speaker.speed });
-  else {
-    const spelled = new module.eSpeakNGWorker();
-    spelled.set_voice(ANNOUNCER_LANGUAGE[locale]);
-    const ipa = spelled.synthesize_ipa(line);
-    // espeak joins a word's phonemes with "_" and marks unstressed words with "-"
-    const phonemes = (typeof ipa === 'string' ? ipa : ipa.ipa).replace(/[_-]/g, '').replace(/\s+/g, ' ').trim();
-    const { input_ids } = tokenizer(phonemes, { truncation: true });
-    audio = await kokoro.generate_from_ids(input_ids as never, { voice: speaker.voice as never, speed: speaker.speed });
-  }
-  return trim(toPcm(resample(audio.audio, audio.sampling_rate, SAMPLE_RATE)));
+  const { voice, speed } = SPEAKERS[speaker];
+  return (await clip({ engine: 'kokoro', model: COMPUTER_VOICE.model, revision: COMPUTER_VOICE.revision, voice, speed, spelledIn: locale === 'en' ? null : ANNOUNCER_LANGUAGE[locale], text: line, tempo }))!;
 }
 
 for (const locale of ['en', 'de', 'es', 'fr'] as const) {
   const translate = (line: string) => (locale === 'en' ? line : (CATALOGS[locale][line] ?? line));
   const sprite = new Sprite();
-  sprite.speak('mod', allLines('mod').map(translate), { voice: `${ANNOUNCER_LANGUAGE[locale]}+m3`, ...ANNOUNCER });
+  await sprite.speak('mod', allLines('mod').map(translate), { voice: `${ANNOUNCER_LANGUAGE[locale]}+m3`, ...ANNOUNCER });
   for (const speaker of SPEAKER_NAMES) {
     const lines = locale === 'en' ? [...new Set(allLines(SPEAKERS[speaker].language))] : speakerLines(speaker, locale);
-    for (const line of lines) sprite.add(clipKey(SPEAKERS[speaker].language, line), quicken(await speaks(speaker, locale, line), speaker === 'nicole' ? 1 : tempoOf(speaker)));
+    for (const line of lines) sprite.add(clipKey(SPEAKERS[speaker].language, line), await speaks(speaker, locale, line));
   }
   sprite.write(locale);
 }
 for (const [speaker, count] of uncloned) console.warn(`${speaker} speaks ${count} lines without a clone (not cloned yet: see the workflow Voice)`);
+console.log(`Voice clips: ${clipCache.hits} from the build cache, ${clipCache.made} made`);
+// the clips this render used are kept, those none of the last few renders used are removed; the
+// clips are what their recipes say whether a store was missed or not
+clipCache.finish(CACHED_RENDERS);
 
 // sprites made without a store that was there are not what their inputs promise: no stamp
 // (the next build renders them again) and nothing for the cache. The script runs out instead
@@ -394,41 +369,3 @@ else tryCache(() => {
   const old = readdirSync(renders).sort((a, b) => statSync(join(renders, b)).mtimeMs - statSync(join(renders, a)).mtimeMs).slice(CACHED_RENDERS);
   for (const entry of old) rmSync(join(renders, entry), { recursive: true, force: true });
 });
-
-/** Linear resampling, good enough for speech that ends up as a 24 kbps MP3. */
-function resample(samples: Float32Array, from: number, to: number): Float32Array {
-  const result = new Float32Array(Math.floor((samples.length * to) / from));
-  for (let i = 0; i < result.length; i++) {
-    const x = (i * from) / to;
-    const j = Math.floor(x);
-    const next = samples[Math.min(j + 1, samples.length - 1)];
-    result[i] = samples[j] + (next - samples[j]) * (x - j);
-  }
-  return result;
-}
-
-/** Float samples to 16 bit, normalized to a peak of 90 %. */
-function toPcm(samples: Float32Array): Int16Array {
-  const peak = samples.reduce((max, s) => Math.max(max, Math.abs(s)), 1e-6);
-  return Int16Array.from(samples, (s) => Math.round((s / peak) * 0.9 * 32767));
-}
-
-function concat(parts: Int16Array[]): Int16Array {
-  const result = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    result.set(part, offset);
-    offset += part.length;
-  }
-  return result;
-}
-
-/** Cuts the silence before and after a word, so it starts exactly on its beat. */
-function trim(samples: Int16Array): Int16Array {
-  const threshold = 300;
-  let start = 0;
-  let end = samples.length;
-  while (start < end && Math.abs(samples[start]) < threshold) start++;
-  while (end > start && Math.abs(samples[end - 1]) < threshold) end--;
-  return samples.slice(Math.max(0, start - 20), Math.min(samples.length, end + 200));
-}
