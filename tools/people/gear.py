@@ -377,7 +377,61 @@ def racer(fig):
     return made
 
 
-GEAR = {'cap': peaked_cap, 'boards': shoulder_boards, 'ribbons': ribbons, 'knit': knit_cap, 'scarf': scarf, 'headset': headset,
+def tunic(fig):
+    """A Navy officer's tunic closed over the suit's opening, no tie: a front of cloth lying over
+    the chest from the collar down past the bust's cut, smoothed over what lay under it (the tie,
+    the lapels), its double-breasted flap's edge down the person's right of the middle, two rows of
+    three buttons, and a standing collar round the neck."""
+    made = []
+    cols, rows = 15, 14
+    xs = [-0.17 + 0.34 * c / (cols - 1) for c in range(cols)]
+    zs = [fig.neck.z + 0.04 - 0.48 * r / (rows - 1) for r in range(rows)]
+    depth = []
+    for z in zs:
+        row = []
+        for x in xs:
+            found = hit(fig.all, Vector((x, fig.neck.y - 0.5, z)), Vector((0, 1, 0)))
+            row.append(found[0].y if found else None)
+        depth.append(row)
+    # where a ray met nothing, the row's nearest; then smoothed across and down, so the cloth lies flat over the tie
+    for row in depth:
+        known = [d for d in row if d is not None] or [fig.neck.y - 0.1]
+        for c, d in enumerate(row):
+            if d is None:
+                row[c] = known[0] if c < cols / 2 else known[-1]
+    # smoothed, but never behind what it covers (rays come from the front, -y: nearer is smaller)
+    raw = [row[:] for row in depth]
+    for _ in range(4):
+        depth = [[(row[max(0, c - 1)] + 2 * row[c] + row[min(cols - 1, c + 1)]) / 4 for c in range(cols)] for row in depth]
+        depth = [[(depth[max(0, r - 1)][c] + 2 * depth[r][c] + depth[min(rows - 1, r + 1)][c]) / 4 for c in range(cols)] for r in range(rows)]
+        depth = [[min(depth[r][c], raw[r][c]) for c in range(cols)] for r in range(rows)]
+    front = lambda r, c: Vector((xs[c], depth[r][c] - 0.01, zs[r]))
+    verts = [front(r, c) for r in range(rows) for c in range(cols)]
+    faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1)]
+    v, f, uv = dress.thicken(verts, faces, [(0.0, 0.0)] * (len(faces) * 4), [Vector((0, 0.004, 0))] * len(verts))
+    made.append(piece('tunic', v, f, uv))
+    # the flap's edge, a fold of cloth down from the collar, a little to the person's right
+    edge_c = cols // 2 - 2
+    edge = [front(r, edge_c) - Vector((0, 0.004, 0)) for r in range(rows)]
+    for k in range(rows - 1):
+        a, b = edge[k], edge[k + 1]
+        v, f = box((a + b) / 2, Vector((0.004, 0, 0)), Vector((0, 0.003, 0)), (b - a) / 2)
+        made.append(piece(f'tunic-edge{k}', v, f))
+    # two rows of three buttons
+    for side in (-1, 1):
+        for k in range(3):
+            r = 3 + 3 * k
+            c = cols // 2 + side * 3
+            p = front(r, c)
+            v, f, uv = dress.disc(p - Vector((0, 0.005, 0)), Vector((0, -1, 0)), 0.009, 0.004)
+            made.append(piece(f'button{side}-{k}', v, f, uv))
+    # the standing collar, 4 cm, round the neck
+    points, outs = ring_around(fig.all, Vector((0.0, fig.neck.y, fig.neck.z - 0.02)), Vector((0, 0, 1)), 0.055, 0.006)
+    made.append(band('tunic-collar', points, outs, 0.04, 0.006))
+    return made
+
+
+GEAR = {'tunic': tunic, 'cap': peaked_cap, 'boards': shoulder_boards, 'ribbons': ribbons, 'knit': knit_cap, 'scarf': scarf, 'headset': headset,
         'defenders': ear_defenders, 'mask': dust_mask, 'glasses': glasses, 'racer': racer}
 
 
@@ -387,6 +441,9 @@ def wear(objects, pieces):
     made = []
     for name, *args in pieces:
         made.extend(GEAR[name](fig, *args))
+        # what lies on the tunic (boards, ribbons, medals) lies on it, not under it
+        if name == 'tunic':
+            fig.all, _ = surface([*objects, *made])
     for obj in made:
         obj.data.update()
     return made
