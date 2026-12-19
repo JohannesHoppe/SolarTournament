@@ -33,7 +33,7 @@ import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
 import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { BLACK_GLITCH, BLACK_TREMOR, hullOf, PROLOGUE } from '../campaign/campaign';
+import { BLACK_GLITCH, BLACK_TREMOR, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
 import { Director } from './director';
@@ -120,6 +120,8 @@ import { HangarPlate } from '../view/hangarplate';
 import { Scoreboard } from '../view/scoreboard';
 import { TournamentsPlate } from '../view/tournaments';
 import { Board } from '../view/board';
+import { MoneyReadout, type MoneySounds } from '../view/money';
+import { PaydayCard } from '../view/payday';
 import { RoundPlate, SchoolPlate, SoloPlate } from '../view/plates';
 import { invitedRoom, Menu, type State } from '../view/menu';
 import { Render } from '../view/render';
@@ -321,6 +323,25 @@ export class Game implements OnlineGame {
   private readonly schoolPlate = new SchoolPlate(this.roundWorld(), this.owned, (course) => this.startSchool(course));
   /** The campaign's job board, the Gullet's plate and a caller's hologram (see view/board); built in the constructor, with the speaker and the input. */
   private readonly board: Board;
+  /** The sounds of the campaign's money on screen: the debt growing, a sum counting (see view/money). */
+  private readonly moneySounds: MoneySounds = {
+    rise: () => {
+      this.sound.beep(196, 0.14, 0.22);
+      this.sound.beep(147, 0.24, 0.22, 0.12);
+    },
+    tick: () => this.sound.beep(1320, 0.02, 0.05),
+  };
+  /** The wallet and the debt on the HUD while a job of the campaign is flown (see view/money). */
+  private readonly hudMoney = new MoneyReadout($('hud-money'), this.moneySounds);
+  /** The payday card after a job is paid (see view/payday). */
+  private readonly paydayCard = new PaydayCard({
+    tick: () => this.sound.beep(1568, 0.02, 0.05),
+    burn: () => {
+      this.sound.beep(110, 0.6, 0.25);
+      this.sound.beep(880, 0.3, 0.12, 0.5);
+    },
+    next: (board) => this.run.afterPayday(board),
+  });
   /** The plates over the pause menu: a new round and the DJ's (see view/plates); built in the constructor, with the broadcast. */
   private readonly roundPlate: RoundPlate;
   /** The menu, the radio's box, the controls sheet and the screens (see view/menu); built in the constructor, with the plates. */
@@ -617,7 +638,7 @@ export class Game implements OnlineGame {
 
     this.input = new Input(this.renderer.domElement);
     this.input.onAction((action) => this.onAction(action));
-    this.board = new Board(this.roundWorld(), { run: this.run, finds: this.finds, speaker: this.speaker, input: this.input, hangar: this.hangarPlate });
+    this.board = new Board(this.roundWorld(), { run: this.run, finds: this.finds, speaker: this.speaker, input: this.input, hangar: this.hangarPlate, sounds: this.moneySounds });
     this.roundPlate = new RoundPlate(this.roundWorld(), this.broadcast, {
       solo: (arena, mode) => {
         this.scoreboard.render();
@@ -716,6 +737,7 @@ export class Game implements OnlineGame {
     this.schoolPlate.bind();
     this.menu.bindOnline();
     this.board.bind();
+    this.paydayCard.bind();
     this.tournaments.bind();
     this.menu.bindPause();
     this.hangarPlate.placePadControls();
@@ -1605,6 +1627,12 @@ export class Game implements OnlineGame {
     this.datamosh.update();
     // Tab held in a round: the standings over the running game
     this.scoreboard.showStandings(wallClock(), this.state === 'playing' && this.input.standings && !this.menu.resultsShown);
+    // the campaign's money: on the HUD while one of its jobs is flown (once the prologue has named the debt), on the board, on the payday card
+    if (this.state === 'playing' && this.school?.mission && !startsAtOnce(this.campaign)) this.hudMoney.step(this.campaign, real);
+    else this.hudMoney.hide();
+    this.board.step(real);
+    // a long frame (a hitch, a tab come back from the background) never skips the card
+    this.paydayCard.tick(Math.min(real, 0.1), this.state === 'playing');
 
     // a paused solo round stands still: its picture is drawn again only while it glitches or
     // after the window changed, not 60 times a second under the pause plate
@@ -2126,6 +2154,15 @@ export class Game implements OnlineGame {
     showMenu: () => this.showMenu(),
     showBoard: (open) => this.showBoard(open),
     notice: (text) => this.menu.notice(text),
+    // while the card stands the mouse is a pointer for its buttons
+    payday: (card) => {
+      this.paydayCard.show(card);
+      this.input.steerWithMouse(false);
+    },
+    hidePayday: () => {
+      this.paydayCard.hide();
+      this.input.steerWithMouse(this.state === 'playing');
+    },
   });
 
   /** The black boxes and data chips of the place a job is flown at, named and taken (see campaign/drillhost, Finds). */

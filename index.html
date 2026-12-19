@@ -24,6 +24,7 @@
     <div class="hud-top">
       <span id="hud-time"></span>
       <span id="hud-score"></span>
+      <span id="hud-money" class="money" hidden><span class="money-coins"></span><span class="money-debt"></span><i class="money-delta"></i></span>
     </div>
     <div id="hud-room"></div>
     <div id="drift-line" hidden></div>
@@ -184,7 +185,9 @@
   <div id="board" class="plate" hidden>
     <h2 data-i18n>Job board</h2>
     <p id="board-place" class="plate-note"></p>
+    <div id="board-money" class="money board-money"><span class="money-coins"></span><span class="money-debt"></span><i class="money-delta"></i><span class="money-bar"><i></i></span><span id="board-holder" class="money-holder"></span></div>
     <p id="board-wallet" class="plate-note"></p>
+    <div id="board-paydown" class="board-paydown" hidden></div>
     <ul id="board-goals" class="board-goals" hidden></ul>
     <p class="plate-label" data-i18n>Next job</p>
     <div id="board-next"></div>
@@ -206,6 +209,18 @@
     <button type="button" id="board-voice" hidden></button>
     <button type="button" id="board-back" data-i18n>Back <kbd>Esc</kbd></button>
   </div>
+
+  <section id="payday" class="plate" hidden aria-live="polite">
+    <h2 id="payday-title"></h2>
+    <p id="payday-line" class="payday-line"></p>
+    <div class="payday-row"><span data-i18n>Wallet</span><b id="payday-coins"></b></div>
+    <div class="payday-row"><span id="payday-holder"></span><span id="payday-debt" class="money-bar"><i></i></span><b id="payday-bond"></b></div>
+    <div class="payday-row"><span id="payday-rank"></span><span id="payday-rank-bar" class="money-bar rank"><i></i></span></div>
+    <p id="payday-stars" class="payday-stars"></p>
+    <div id="payday-notes" class="plate-note"></div>
+    <p id="payday-next" class="plate-note"></p>
+    <div class="payday-buttons"><button type="button" id="payday-continue" data-i18n>Continue <kbd>Enter</kbd></button><button type="button" id="payday-board" data-i18n>Job board</button></div>
+  </section>
 
   <div id="gullet" class="plate" hidden>
     <h2 data-i18n>The Gullet</h2>

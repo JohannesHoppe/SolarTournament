@@ -44,6 +44,10 @@ export default defineConfig({
         'src/view/menu.ts',
         'src/view/plates.ts',
         'src/view/board.ts',
+        // the campaign's money on screen and its payday card in the page's DOM, which Node has not; their figures (who holds
+        // the debt, the pay and the cut, before and after, the stars) are in campaign/debt, tested
+        'src/view/money.ts',
+        'src/view/payday.ts',
         // the WebGL renderer, the composer's passes and the scene drawn once a frame, which Node cannot run; a frame's
         // steps are game/roundclock's steps, tested
         'src/view/render.ts',

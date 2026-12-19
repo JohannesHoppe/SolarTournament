@@ -6,7 +6,9 @@ import type { DeathCause } from '../game/deaths';
 import type { Perks } from '../game/hangar';
 import type { Cabin } from '../game/ports';
 import { TORPEDOES } from '../game/torpedoes';
-import { CAMPAIGN, KESH } from '../music/lines';
+import { CAMPAIGN, CAST_NAMES, castOf, KESH, RASK } from '../music/lines';
+import { beforeOf, debtHolder, FIRST_PAY, type Payday, paydayOf } from './debt';
+import { Grumbles } from './grumble';
 import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, styleRatings, trialPassed } from './campaign';
 import { CAMPAIGN_KEY } from './finds';
 import { pitWaves } from './missions';
@@ -40,6 +42,9 @@ export interface RunCues {
   showMenu(): void;
   showBoard(open: boolean): void;
   notice(text: string): void;
+  /** The payday card of a job just paid (see view/payday); the story waits on it (see CampaignRun.afterPayday). */
+  payday(card: Payday): void;
+  hidePayday(): void;
 }
 
 /**
@@ -70,11 +75,21 @@ export class CampaignRun {
   /** The next own clone comes from PrintMe's back room (see campaign/campaign, BLACK_GLITCH). */
   blackPrinted = false;
 
+  /** Whoever holds the debt, grumbling about the dying (see campaign/grumble). */
+  private readonly grumbles: Grumbles;
+  /** The card of the job just paid, while it is shown: where the story goes once it is closed (see afterPayday). */
+  private paying: { next: Mission | null; board: boolean } | null = null;
+
   constructor(
     private readonly world: RunWorld,
     private readonly cabin: Cabin,
     private readonly cues: RunCues,
-  ) {}
+    /** A clock that runs on across rounds (s), for how often the holder grumbles; `random` for whether it does. */
+    private readonly clock: () => number = () => performance.now() / 1000,
+    random: () => number = Math.random,
+  ) {
+    this.grumbles = new Grumbles(random);
+  }
 
   /** Changes the campaign and keeps it. */
   keep(change: (campaign: Campaign) => void) {
@@ -175,7 +190,10 @@ export class CampaignRun {
     this.world.me!.outfit(hullOf(this.campaign));
     const printed = !printing ? '' : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
     if (!scarred) {
-      if (printed) this.cabin.flash(this.world.time, printed, 3);
+      // whoever holds the debt grumbles about the print now and then (see campaign/grumble), on the comm and under the price
+      const line = printing && this.mission && this.mission.id !== PROLOGUE ? this.grumbles.line(debtHolder(this.campaign), this.clock()) : null;
+      const said = !!line && this.cabin.say(line);
+      if (printed) this.cabin.flash(this.world.time, said ? `${printed} ${castOf(line) ? t('{who}: {line}', { who: CAST_NAMES[castOf(line)!], line: t(line) }) : t(line)}` : printed, said ? 5 : 3);
       return;
     }
     const { kind, tier } = scarred as NonNullable<ReturnType<typeof scar>>;
@@ -205,6 +223,10 @@ export class CampaignRun {
   leave() {
     this.trialOf = this.mission = null;
     this.flyingAgain = false;
+    if (this.paying) {
+      this.paying = null;
+      this.cues.hidePayday();
+    }
   }
 
   /** The drill a mission reached, kept with what its run came to, unless the mission keeps no drill reached (see keepsStep). */
@@ -268,6 +290,8 @@ export class CampaignRun {
    * the story run on; whether a mission was flown (false: a course of the flight school).
    */
   finish(): boolean {
+    // the story waits on the payday card (see afterPayday)
+    if (this.paying) return true;
     // a trial's drills done: its round is flown next (see Mission.trial, endRound)
     if (this.mission?.trial && !this.trialOf) {
       this.startTrial(this.mission);
@@ -286,6 +310,7 @@ export class CampaignRun {
       let mastered: number | null = null;
       let fee: ReturnType<typeof flownAgain> = { kept: 0, cut: 0, standing: null };
       let bet: number | null = null;
+      const before = beforeOf(this.campaign);
       this.keep((campaign) => {
         bonus = medal(campaign, mission, this.cleanRun);
         golden = gold(campaign, mission, this.goldRun);
@@ -294,11 +319,16 @@ export class CampaignRun {
         bet = settleBet(campaign, mission, this.goldRun);
       });
       this.flyingAgain = false;
-      this.toBoard();
       const paid = fee.kept + fee.cut ? (this.campaign.held ? t('{mission} done again: {kept} ☉ for you.', { mission: t(mission.name), kept: coinText(fee.kept) }) : t('{mission} done again: {kept} ☉ for you, {cut} ☉ for the yard.', { mission: t(mission.name), kept: coinText(fee.kept), cut: coinText(fee.cut) })) : '';
-      const won = [paid, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(fee.standing), bet === null ? '' : bet ? t('Kesh pays your bet: {coins} ☉.', { coins: coinText(bet) }) : t('No gold: the book keeps your stake.')].filter(Boolean).join(' ');
+      const settled = bet === null ? '' : bet ? t('Kesh pays your bet: {coins} ☉.', { coins: coinText(bet) }) : t('No gold: the book keeps your stake.');
+      const won = [paid, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(fee.standing), settled].filter(Boolean).join(' ');
       if (won) this.cues.notice(won);
       if (bet !== null) this.cabin.say(bet ? KESH.betWon : KESH.betLost);
+      // the card of what it paid, then the board; nothing paid, the board at once
+      this.mission = null;
+      const card = paydayOf(before, this.campaign, mission, fee, null, [standingText(fee.standing), settled].filter(Boolean));
+      if (card) this.payday(card, null, true);
+      else this.toBoard();
       return true;
     }
     // a mission of the campaign done: paid (its medal too, if flown clean), and back to the menu
@@ -310,6 +340,7 @@ export class CampaignRun {
       let mastered: number | null = null;
       // the first ratings the feeds give: Nicole says what they are for, once
       const unrated = this.campaign.ratings === 0;
+      const before = beforeOf(this.campaign);
       this.keep((campaign) => {
         paid = complete(campaign, mission, this.missionFine, this.missionStyle);
         bonus = medal(campaign, mission, this.cleanRun);
@@ -325,11 +356,15 @@ export class CampaignRun {
       // once all that is built is flown, and the job board after a side trip
       this.mission = mission.side ? null : nextMission(this.campaign);
       const next = this.mission;
+      // the card of what the job paid (see campaign/debt), its figures before what the next job fits
+      const card = paydayOf(before, this.campaign, mission, paid, next, [paid.rank ? t('The feeds rank you: {rank}.', { rank: t(paid.rank) }) : '', standingText(paid.standing)].filter(Boolean));
       if (next?.outfit) this.keep((campaign) => outfitFor(campaign, next));
       this.cues.clearSchoolHud();
-      if (this.mission) this.cues.fly();
-      else this.cues.showMenu();
-      if (mission.side) this.cues.showBoard(true);
+      if (card) {
+        this.payday(card, next, !!mission.side);
+        // the garnish explained once, at the first job that pays; what ratings are for, at the first given
+        this.cabin.say([...(mission.id === FIRST_PAY && paid.cut > 0 ? [RASK.garnish] : []), ...(unrated && paid.ratings > 0 ? [CAMPAIGN.ratings] : [])], 'lesson');
+      } else this.onward(next, !!mission.side);
       const done =
         paid.kept + paid.cut === 0
           ? t('{mission} done.', { mission: t(mission.name) })
@@ -338,11 +373,37 @@ export class CampaignRun {
             : t('{mission} done: {kept} ☉ for you, {cut} ☉ for the yard, {ratings} ratings. You still owe {bond} ☉.', { mission: t(mission.name), kept: coinText(paid.kept), cut: coinText(paid.cut), ratings: paid.ratings, bond: coinText(this.campaign.bond) });
       const ranked = paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
       this.cues.notice([ranked, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(paid.standing)].filter(Boolean).join(' '));
-      if (unrated && paid.ratings > 0) this.cabin.say(CAMPAIGN.ratings);
-      this.cues.clearSchoolHud();
       return true;
     }
     return false;
+  }
+
+  /** The payday card shown (see view/payday): the story waits on it for `next` (the board after it for a side job's, or for none). */
+  private payday(card: Payday, next: Mission | null, board: boolean) {
+    this.paying = { next, board };
+    this.cues.payday(card);
+  }
+
+  /** On from a job paid: into the next job, the board after a side job, or the menu once all that is built is flown. */
+  private onward(next: Mission | null, board: boolean) {
+    if (next) this.cues.fly();
+    else if (board) this.toBoard();
+    else this.cues.showMenu();
+  }
+
+  /** The payday card closed: on into the next job (Continue), or to the job board (`board`, the board's button). */
+  afterPayday(board: boolean) {
+    if (!this.paying) return;
+    const { next, board: side } = this.paying;
+    this.paying = null;
+    this.cues.hidePayday();
+    if (board) this.toBoard();
+    else this.onward(next, side);
+  }
+
+  /** Whether a payday card is shown and the story waits on it. */
+  get paydayShown(): boolean {
+    return !!this.paying;
   }
 }
 
