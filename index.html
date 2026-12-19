@@ -122,8 +122,10 @@
     <img class="logo" src="crest.svg" alt="SolarTournament: seal of the Ministry of War of the United Solar States" data-i18n-attr="alt" width="104" height="104">
     <h1>Solar<span class="neon">Tour<span class="neon-loose">n</span>ament</span></h1>
     <p class="tagline sentences" data-i18n>Five minutes. Die for the President. Again and again.</p>
-    <label class="field"><span data-i18n>Callsign</span> <input id="callsign" maxlength="16" autocomplete="off" spellcheck="false"></label>
-    <div class="field tint-field"><span data-i18n>Color</span> <span id="tints" role="radiogroup" aria-label="Your color" data-i18n-attr="aria-label"></span> <span id="tint-name"></span></div>
+    <div class="menu-who">
+      <label class="field"><span data-i18n>Callsign</span> <input id="callsign" maxlength="16" autocomplete="off" spellcheck="false"></label>
+      <div class="field tint-field"><span id="tints" role="radiogroup" aria-label="Your color" data-i18n-attr="aria-label"></span> <span id="tint-name"></span></div>
+    </div>
     <section class="menu-half" id="menu-story" aria-labelledby="menu-story-label">
       <p class="plate-label" id="menu-story-label" data-i18n>The story</p>
       <button type="button" id="campaign" class="mode" disabled><span class="mode-name"><span class="mode-label">Lot 7731</span> <span class="mode-soon" data-i18n>In the making</span></span><span class="mode-note" data-i18n>From a scrapyard in the Belt to the President's Games: a story flown alone.</span></button>
@@ -135,10 +137,12 @@
       <button type="button" id="online" class="mode"><span class="mode-name"><span class="mode-label" data-i18n>Online tournament</span></span><span class="mode-note" data-i18n>Real Hosts: join a public one or start your own.</span></button>
     </section>
     <p id="menu-notice" role="status" hidden></p>
-    <button type="button" id="fullscreen" hidden data-i18n>Fullscreen</button>
     <p class="best" id="best-score"></p>
-    <div id="languages" class="ship-select" role="group" aria-label="Language" data-i18n-attr="aria-label"></div>
-    <div id="quality" class="ship-select" role="group" aria-label="Graphics" data-i18n-attr="aria-label"></div>
+    <div class="menu-settings">
+      <div id="languages" class="segments" role="group" aria-label="Language" data-i18n-attr="aria-label"></div>
+      <div id="quality" class="segments" role="group" aria-label="Graphics" title="Graphics" data-i18n-attr="aria-label title"></div>
+      <button type="button" id="fullscreen" hidden>⛶</button>
+    </div>
     <p class="source"><a href="about.html" target="_blank" data-i18n>About the game</a> · <a href="handbook.html" target="_blank" class="handbook-link" data-i18n>Pilot's Handbook</a> · <a href="https://github.com/JohannesHoppe/SolarTournament" target="_blank" rel="noopener noreferrer" data-i18n>Source code</a> · AGPL-3.0 · <a href="impressum.html" target="_blank">Impressum</a> · <a href="datenschutz.html" target="_blank">Datenschutz</a></p>
   </div>
 
@@ -183,46 +187,63 @@
   </div>
 
   <div id="board" class="plate" hidden>
-    <h2 data-i18n>Job board</h2>
-    <p id="board-place" class="plate-note"></p>
-    <div id="board-money" class="money board-money"><span class="money-coins"></span><span class="money-debt"></span><i class="money-delta"></i><span class="money-bar"><i></i></span><span id="board-holder" class="money-holder"></span></div>
-    <p id="board-wallet" class="plate-note"></p>
-    <div id="board-paydown" class="board-paydown" hidden></div>
-    <ul id="board-goals" class="board-goals" hidden></ul>
-    <p class="plate-label" data-i18n>Next job</p>
-    <div id="board-next"></div>
-    <p class="plate-label" id="board-bar-label" data-i18n hidden>Between jobs</p>
-    <div id="board-bar"></div>
-    <p class="plate-label" id="board-side-label" data-i18n hidden>Side trips</p>
-    <div id="board-side"></div>
-    <p class="plate-label" id="board-free-label" data-i18n hidden>Free flight</p>
-    <p id="board-finds" class="plate-note" hidden></p>
-    <div id="board-free"></div>
-    <p class="plate-label" id="board-done-label" data-i18n>Jobs done</p>
-    <div id="board-done"></div>
-    <p class="plate-label">Lot 7731</p>
-    <p id="board-ship" class="plate-note"></p>
-    <p id="board-record" class="plate-note" hidden></p>
-    <p class="plate-label" id="board-counter-label" data-i18n hidden>Rask’s counter</p>
-    <div id="board-counter"></div>
-    <p class="plate-label" id="board-kit-label" data-i18n hidden>The clone’s kit</p>
-    <div id="board-kit"></div>
-    <p id="board-dead" class="plate-note" hidden></p>
-    <button type="button" id="board-print"></button>
-    <button type="button" id="board-voice" hidden></button>
-    <button type="button" id="board-back" data-i18n>Back <kbd>Esc</kbd></button>
+    <div class="board-top">
+      <h2>Lot 7731</h2>
+      <button type="button" id="board-wallet" class="board-wallet" aria-expanded="false" aria-controls="board-account" title="The debt, the rank, paying down" data-i18n-attr="title"><span id="board-money" class="money board-money"><span class="money-coins"></span><span class="money-debt"></span><i class="money-delta"></i><span class="money-bar"><i></i></span></span></button>
+    </div>
+    <div id="board-account" class="board-account" hidden>
+      <p class="board-line"><span id="board-holder"></span></p>
+      <p class="board-line"><span id="board-rank"></span><span id="board-rank-bar" class="money-bar rank"><i></i></span></p>
+      <div id="board-paydown" class="board-paydown" hidden></div>
+      <ul id="board-goals" class="board-goals" hidden></ul>
+    </div>
+    <section id="board-next" class="board-story" aria-labelledby="board-job">
+      <p id="board-place" class="board-chapter"></p>
+      <h3 id="board-job" class="board-job"></h3>
+      <p id="board-goal" class="board-goal"></p>
+      <dl id="board-figures" class="board-facts"></dl>
+      <button type="button" id="board-go" class="primary board-go"><span data-i18n>Continue <kbd>Enter</kbd></span><small id="board-resumed" data-i18n hidden>Taken up where you left it.</small></button>
+      <p id="board-end" class="plate-note" data-i18n hidden>All that is built is flown. More of the story is in the making.</p>
+    </section>
+    <div id="board-tabs" class="board-tabs" role="group" aria-label="More on the board" data-i18n-attr="aria-label">
+      <button type="button" id="board-tab-side" class="board-tab" aria-controls="board-panel-side"><span data-i18n>Side jobs</span> <b class="board-count"></b></button>
+      <button type="button" id="board-tab-done" class="board-tab" aria-controls="board-panel-done"><span data-i18n>Fly again</span> <b class="board-count"></b></button>
+      <button type="button" id="board-tab-free" class="board-tab" aria-controls="board-panel-free"><span data-i18n>Free flight</span> <b class="board-count"></b></button>
+      <span id="board-bar" class="board-bar"></span>
+      <button type="button" id="board-tab-counter" class="board-tab" aria-controls="board-panel-counter"><span data-i18n>Rask’s counter</span> <b class="board-count"></b></button>
+      <button type="button" id="board-tab-kit" class="board-tab" aria-controls="board-panel-kit"><span data-i18n>The clone’s kit</span> <b class="board-count"></b></button>
+      <button type="button" id="board-tab-ship" class="board-tab" aria-controls="board-panel-ship"><span data-i18n>The ship</span> <b class="board-count"></b></button>
+    </div>
+    <section id="board-panel-side" class="board-panel" hidden><div id="board-side" class="board-list"></div><div class="board-detail"></div></section>
+    <section id="board-panel-done" class="board-panel" hidden><div id="board-done" class="board-list"></div><div class="board-detail"></div></section>
+    <section id="board-panel-free" class="board-panel" hidden><p id="board-finds" class="plate-note"></p><div id="board-free" class="board-list"></div><div class="board-detail"></div></section>
+    <section id="board-panel-counter" class="board-panel" hidden><p id="board-counter-fitted" class="plate-note" hidden></p><div id="board-counter" class="board-list"></div><div class="board-detail"></div></section>
+    <section id="board-panel-kit" class="board-panel" hidden><p id="board-kit-worn" class="plate-note" hidden></p><div id="board-kit" class="board-list"></div><div class="board-detail"></div><p class="plate-note" data-i18n>Dies with the clone; its body can be stripped.</p></section>
+    <section id="board-panel-ship" class="board-panel" hidden>
+      <p id="board-ship" class="plate-note"></p>
+      <p id="board-record" class="plate-note" hidden></p>
+      <p id="board-dead" class="plate-note" hidden></p>
+      <button type="button" id="board-print"></button>
+      <button type="button" id="board-voice" hidden></button>
+      <div class="board-detail"></div>
+    </section>
+    <button type="button" id="board-back" class="board-back" data-i18n>Back <kbd>Esc</kbd></button>
   </div>
 
   <section id="payday" class="plate" hidden aria-live="polite">
-    <h2 id="payday-title"></h2>
-    <p id="payday-line" class="payday-line"></p>
-    <div class="payday-row"><span data-i18n>Wallet</span><b id="payday-coins"></b></div>
-    <div class="payday-row"><span id="payday-holder"></span><span id="payday-debt" class="money-bar"><i></i></span><b id="payday-bond"></b></div>
-    <div class="payday-row"><span id="payday-rank"></span><span id="payday-rank-bar" class="money-bar rank"><i></i></span></div>
-    <p id="payday-stars" class="payday-stars"></p>
-    <div id="payday-notes" class="plate-note"></div>
-    <p id="payday-next" class="plate-note"></p>
-    <div class="payday-buttons"><button type="button" id="payday-continue" data-i18n>Continue <kbd>Enter</kbd></button><button type="button" id="payday-board" data-i18n>Job board</button></div>
+    <div class="payday-head">
+      <h2 id="payday-title"></h2>
+      <p id="payday-stars" class="payday-stars"></p>
+      <div id="payday-notes" class="payday-notes"></div>
+      <p id="payday-next" class="payday-next"></p>
+    </div>
+    <div class="payday-figures">
+      <p id="payday-line" class="payday-line"></p>
+      <div class="payday-row"><span data-i18n>Wallet</span><b id="payday-coins"></b></div>
+      <div class="payday-row payday-debt"><span id="payday-holder"></span><span id="payday-debt" class="money-bar"><i></i></span><b id="payday-bond"></b></div>
+      <div class="payday-row payday-rank"><span id="payday-rank"></span><span id="payday-rank-bar" class="money-bar rank"><i></i></span></div>
+    </div>
+    <div class="payday-buttons"><button type="button" id="payday-continue" class="primary" data-i18n>Continue <kbd>Enter</kbd></button><button type="button" id="payday-board" data-i18n>Job board</button></div>
   </section>
 
   <div id="gullet" class="plate" hidden>

@@ -347,16 +347,26 @@ test('the job board names the wallet, the Bond and the rank, takes the next job 
   await expect(page.locator('#board-done button', { hasText: 'Lamplighter' })).toContainText('pays only its medal');
   await expect(page.locator('#board-done button', { hasText: 'Cold Boot' })).toContainText('pays nothing.');
   await expect(page.locator('#board-wallet')).toContainText('90 ☉');
-  await expect(page.locator('#board-wallet')).toContainText('Unrated');
-  await expect(page.locator('#board-next button')).toContainText('Live Target');
+  // the rank stands under the wallet, opened by it
+  await page.click('#board-wallet');
+  await expect(page.locator('#board-rank')).toBeVisible();
+  await expect(page.locator('#board-rank')).toContainText('Unrated');
+  await expect(page.locator('#board-next')).toContainText('Live Target');
   await expect(page.locator('#board-next button')).toContainText('Taken up where you left it.');
   await expect(page.locator('#board-done button')).toHaveCount(2);
   await expect(page.locator('#board-ship')).toContainText('the thrusters welded up');
   await expect(page.locator('#board-ship')).toContainText('none of her modules');
-  // Escape goes back to the menu, the campaign's button opens the board again
+  // Escape folds the wallet's account first, then goes back to the menu; the campaign's button opens the board again
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#board-account')).toBeHidden();
+  await expect(page.locator('#board')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#board')).toBeHidden();
   await page.click('#campaign');
+  // the jobs done under their button, folded until it is pressed
+  await expect(page.locator('#board-panel-done')).toBeHidden();
+  await page.click('#board-tab-done');
+  await expect(page.locator('#board-tab-done')).toContainText('2');
   // Lamplighter flown again: from its start, its words only shown (Rask's brief), the story's drill reached kept as it was
   await page.locator('#board-done button', { hasText: 'Lamplighter' }).click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
@@ -364,6 +374,30 @@ test('the job board names the wallet, the Bond and the rank, takes the next job 
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(kept.step).toBe(1);
   expect(kept.done).toEqual(['coldBoot', 'lamplighter']);
+  expect(errors).toEqual([]);
+});
+
+test('the job board from the keys: a number opens its list, the arrows choose a row and show its note, Escape folds the list, Enter flies the row chosen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot', 'lamplighter'], step: 0, coins: 90, bond: 24940, ratings: 10, parts: ['patch'], medals: [] })));
+  const errors = await openGame(page, '/?campaign');
+  await page.click('#campaign');
+  await expect(page.locator('#board')).toBeVisible();
+  // no side jobs yet: the jobs done are the first list
+  await expect(page.locator('#board-tab-side')).toBeHidden();
+  await page.keyboard.press('1');
+  await expect(page.locator('#board-panel-done')).toBeVisible();
+  await expect(page.locator('#board-done button').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#board-panel-done')).toBeHidden();
+  await expect(page.locator('#board')).toBeVisible();
+  await page.keyboard.press('1');
+  await page.keyboard.press('ArrowDown');
+  const lamplighter = page.locator('#board-done button', { hasText: 'Lamplighter' });
+  await expect(lamplighter).toBeFocused();
+  await expect(page.locator('#board-panel-done .board-detail')).toContainText('pays only its medal');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.game.school?.attempt?.live, null, { timeout: 90_000 });
+  await expect(page.locator('#school-step')).toContainText('Lamplighter 1/2');
   expect(errors).toEqual([]);
 });
 
@@ -376,6 +410,7 @@ test('a free flight at a place reached: a black box flown onto is taken and kept
   await expect(page.locator('#board-free button')).toContainText('Free flight: The Boneyard');
   await expect(page.locator('#board-free button')).toContainText('Black boxes 0/3 · chip not found');
   await expect(page.locator('#board-finds')).toContainText('Black boxes 0/75 · data chips 0/25');
+  await page.click('#board-tab-free');
   await page.click('#board-free button');
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.me?.alive && window.game.school?.attempt?.live && window.game.hunt.here.length === 4, null, { timeout: 90_000 });
   // the clone set onto the first black box: taken
@@ -421,13 +456,27 @@ async function boardAfterPilotEpisode(page: Page, step: number): Promise<string[
   return errors;
 }
 
+/**
+ * Takes a side job from the board: its list opened, the place's group unfolded where it is folded
+ * (only the place the story stands at is open), and the job of that name in it.
+ */
+async function sideJob(page: Page, place: string, name: string) {
+  await page.click('#board-tab-side');
+  const group = page.locator('#board-side .board-group', { hasText: place });
+  if (!(await group.evaluate((element) => (element as HTMLDetailsElement).open))) await group.locator('summary').click();
+  return group.locator('button', { hasText: name });
+}
+
 test('the job board offers a side trip once Act II has begun, flies it at its place from its start, and keeps the story where it stands', async ({ page }) => {
   // the story done up to Pilot Episode, the drill reached in the next job kept at 2
   const errors = await boardAfterPilotEpisode(page, 2);
-  await expect(page.locator('#board-side-label')).toBeVisible();
+  await expect(page.locator('#board-tab-side')).toBeVisible();
   // Mercury, and the courier runs of the places reached so far
   await expect(page.locator('#board-side button', { hasText: 'Terminator Run' })).toHaveCount(1);
   await expect(page.locator('#board-side button', { hasText: 'Courier Run' })).toHaveCount(4);
+  // the place the story stands at is open in the list, the others folded under their names
+  await page.click('#board-tab-side');
+  await expect(page.locator('#board-side details.board-group[open]')).toHaveCount(1);
   await page.locator('#board-side button', { hasText: 'Terminator Run' }).click();
   // its run flown from the start, its briefing said in flight
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive && window.game.venue?.id === 'mercury', null, { timeout: 90_000 });
@@ -440,8 +489,11 @@ test('the job board offers a side trip once Act II has begun, flies it at its pl
 
 test('a courier run on the job board: six beacons laid at its place from its start, the clock starting at the first', async ({ page }) => {
   const errors = await boardAfterPilotEpisode(page, 0);
-  const run = page.locator('#board-side .board-group', { hasText: 'Valhalla' }).locator('button', { hasText: 'Courier Run' });
+  const run = await sideJob(page, 'Valhalla', 'Courier Run');
   await expect(run).toContainText('Gold time');
+  // chosen, its gold time stands in the list's detail line
+  await run.hover();
+  await expect(page.locator('#board-panel-side .board-detail')).toContainText('Gold time');
   await run.click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'callisto', null, { timeout: 90_000 });
   expect(await page.evaluate(() => window.game.school.attempt.points.length)).toBe(6);
@@ -450,7 +502,7 @@ test('a courier run on the job board: six beacons laid at its place from its sta
 
 test('an ambush on the job board: the bandits round the client’s lane at its place (at Valhalla one), all of them down wins', async ({ page }) => {
   const errors = await boardAfterPilotEpisode(page, 0);
-  await page.locator('#board-side .board-group', { hasText: 'Valhalla' }).locator('button', { hasText: 'Ambush' }).click();
+  await (await sideJob(page, 'Valhalla', 'Ambush')).click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'callisto' && window.game.jumpers?.bots.length === 1, null, { timeout: 90_000 });
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
@@ -461,7 +513,7 @@ test('an ambush on the job board: the bandits round the client’s lane at its p
 
 test('a mining run on the job board: rock broken sheds its ore, and the ore flown in wins it', async ({ page }) => {
   const errors = await boardAfterPilotEpisode(page, 0);
-  await page.locator('#board-side .board-group', { hasText: 'Rheasilvia' }).locator('button', { hasText: 'Mining Run' }).click();
+  await (await sideJob(page, 'Rheasilvia', 'Mining Run')).click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'rheasilvia', null, { timeout: 90_000 });
   // two rocks broken just ahead of the hull, and every glint of their ore flown through in turn
   await page.evaluate(async () => {
@@ -1395,6 +1447,7 @@ test('the job board offers Nicole’s voice clean or with the old board’s crac
   const errors = await takeJobFrom(page, trialsHull());
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.game.showBoard(true));
+  await page.click('#board-tab-ship');
   await expect(page.locator('#board-voice')).toBeVisible();
   await expect(page.locator('#board-voice')).toContainText('clean');
   await page.click('#board-voice');

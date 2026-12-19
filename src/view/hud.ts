@@ -64,7 +64,7 @@ const MARK_EM = 1.25;
 /** An arrow at the edge reaches this far from its point (px); no name covers it. */
 const ARROW_REACH = 12;
 /** The HUD's pieces the names at the edge keep clear of (the pieces the layout test keeps apart), measured anew this often (ms). */
-const OBSTACLES = '.hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, #radar, .hud-bottom, #killfeed, #now-playing, .touch-button, #hud-altitude';
+const OBSTACLES = '.hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, #radar, .hud-bottom, #killfeed, #now-playing, .touch-button, #hud-altitude, #payday';
 const OBSTACLE_MS = 500;
 /** How long a fresh clone's projection takes to draw itself (s); style.css staggers its pieces within it. */
 const BOOT_SECONDS = 1.2;
@@ -1257,7 +1257,7 @@ const REFERENCE_EDGE_X = 0.92;
 const REFERENCE_EDGE_Y = 0.62;
 
 /** The HUD's panels and texts a fixed reference keeps out of. */
-const PANELS = '#radar, #now-playing, .hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, .hud-bottom, #killfeed, #hud-altitude, #touch .touch-button';
+const PANELS = '#radar, #now-playing, .hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, .hud-bottom, #killfeed, #hud-altitude, #touch .touch-button, #payday';
 
 /** A fixed reference's glyph reaches this far from its point (px), each letter of its label about REFERENCE_CHAR (px), and it keeps PANEL_ROOM from a panel (px). */
 const GLYPH = 8;

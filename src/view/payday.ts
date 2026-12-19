@@ -1,7 +1,8 @@
 import { debtScale, HOLDER_NAMES, type Payday, type Star } from '../campaign/debt';
-import { GOAL_NAMES, rankProgress } from '../campaign/campaign';
+import { GOAL_NAMES } from '../campaign/campaign';
+import { rankShare, STAR_NAMES } from '../campaign/boardrows';
 import { coinText, rankText } from '../campaign/texts';
-import { msg, t } from '../i18n/i18n';
+import { t } from '../i18n/i18n';
 
 /** How long the payday card counts its figures (s), after a breath (s), and when it goes on by itself (s). */
 export const PAYDAY_COUNT = 3;
@@ -11,7 +12,6 @@ export const PAYDAY_SECONDS = 6;
 const TICK_EVERY = 0.08;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const STAR_NAMES = { medal: msg('Medal'), gold: msg('Gold time'), master: msg('Master') } as const;
 
 /** What the card hands back: a figure ticking, the debt burning to zero, and the way on (Continue, or the job board). */
 export interface PaydayCues {
@@ -132,8 +132,7 @@ export class PaydayCard {
     $('payday-bond').textContent = t('{bond} ☉', { bond: coinText(Math.max(0, bond)) });
     $<HTMLElement>('payday-debt').querySelector('i')!.style.width = `${(100 * Math.max(0, bond)) / debtScale(card.bond[0])}%`;
     const ratings = at(card.ratings);
-    const { from, next } = rankProgress(ratings);
     $('payday-rank').textContent = rankText(ratings);
-    $<HTMLElement>('payday-rank-bar').querySelector('i')!.style.width = `${next ? (100 * (ratings - from)) / (next.from - from) : 100}%`;
+    $<HTMLElement>('payday-rank-bar').querySelector('i')!.style.width = `${100 * rankShare(ratings)}%`;
   }
 }
