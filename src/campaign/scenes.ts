@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { atan2 } from '../detmath';
+import { atan2, cos, sin } from '../detmath';
 import { DOOR, EYE, inOffice, office, SPOTS } from '../world/office';
 import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../world/galley';
-import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall } from '../world/hall';
+import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
 import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, GULLET_STOOL, GULLET_TABLE_SEAT, inGullet } from '../world/gullet';
 import { type Extra, type Placement, Stage } from '../view/stage';
 import type { Mood } from '../music/radio';
@@ -28,6 +28,8 @@ export interface ScenePlan {
   indoors?: boolean;
   /** The share of the sun's direct light that reaches the set through its glass (1 unless it says otherwise). */
   sun?: number;
+  /** The share of the sky's light that reaches the set through its windows (1 unless it says otherwise): a room lit by its lamps lets in only what its glass does. */
+  sky?: number;
   /** Who else is in the room, silent (see Extra): the Gullet's drinkers, the Ballroom's waiters, guests and parade. */
   extras?: Extra[];
 }
@@ -63,6 +65,7 @@ function galleyPlan(): ScenePlan {
     ],
     eye,
     look: atan2(-(head.x - eye.x), -(head.z - eye.z)),
+    sky: GALLEY_SKY,
   };
 }
 
@@ -95,6 +98,14 @@ function filePlan(): ScenePlan {
  * is lit by its own chandeliers and torchères and the sky's light through its windows.
  */
 const DOME_SUN = 0;
+/**
+ * The share of the sky's light in the Ballroom: the Moon's sky is black, and what light comes in by
+ * its windows is the plain's and Earth's, faint beside the chandeliers, which light the hall (see
+ * world/hall).
+ */
+const DOME_SKY = 0.3;
+/** The share of the sky's light in Patience's galley: one porthole in a hull of steel; its lamp lights it. */
+const GALLEY_SKY = 0.35;
 
 /** The Ballroom under its dome: the President on his dais, Quill at its foot, the clone on the carpet before it, looking up at him. */
 function ballroomPlan(): ScenePlan {
@@ -109,16 +120,39 @@ function ballroomPlan(): ScenePlan {
     eye,
     look: atan2(-(dais.x - eye.x), -(dais.z - eye.z)),
     sun: DOME_SUN,
+    sky: DOME_SKY,
     extras: ballroomExtras(eye, dais),
   };
 }
 
+/** The guests' figures (see tools/people/extras.py), each tinted guest by guest: no two of one figure in a group. */
+const GUESTS = ['gala', 'magnate', 'heiress', 'minister', 'debutante', 'officer', 'elder'] as const;
+/** What the guests wear, the elite's colors (sRGB): black, midnight, claret, emerald, charcoal, ivory, gold, plum, royal blue, crimson, bronze. */
+const GALA_TINTS = [0x15151c, 0x1c2848, 0x6a1424, 0x145a40, 0x38383f, 0xf0e6cc, 0xd8b35a, 0x4a1e66, 0x1d44a0, 0xa01428, 0x7a5424];
+/** The guests in groups (units, in the hall's frame: their middle, how many): beside the clone and behind it along the carpet, behind the dais, and among the tables of the inner ring. */
+const GROUPS: readonly (readonly [number, number, number])[] = [
+  [-200, 170, 4], [215, 250, 4], [-110, 330, 5], [110, 320, 4], [-115, 500, 4], [120, 470, 4], [-140, -250, 5], [140, -280, 4], [-400, 120, 5], [400, -130, 4],
+];
+/** The dancing couples on the cleared floor right of the dais (units: their middle; how fast the couple turns, rad/s). */
+const COUPLES: readonly (readonly [number, number, number])[] = [
+  [200, 40, 0.3], [265, 140, -0.25], [300, -40, 0.35], [180, -150, -0.3],
+];
+/** Who dances with whom, and in which of moves.glb's dances. */
+const PARTNERS = [['beau', 'belle'], ['swain', 'muse'], ['beau', 'muse'], ['swain', 'belle']] as const;
+const DANCES = [['m_dancing_cool', 'f_dancing_affective'], ['m_dancing_neutral', 'f_dancing_neutral']] as const;
+/** The waiters with their trays among the guests (units). */
+const WAITERS: readonly (readonly [number, number])[] = [
+  [-150, 240], [195, 395], [-300, -120], [280, -170], [-60, -420],
+];
+
 /**
- * Who else stands in the Ballroom (see Extra): the four other new Hosts' clones beside the
- * Host's and on the carpet behind it (Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure
- * suits, their visors down), facing the dais; the guests in small groups off the carpet's sides,
- * flutes in hand, turned to each other; waiters in white jackets and gloves standing still
- * with their trays of flutes. Nobody between the clone and the dais.
+ * Who else is in the Ballroom (see Extra): the four other new Hosts' clones beside the Host's and
+ * on the carpet behind it (Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure suits,
+ * their visors light and mirrored), facing the dais; the guests in groups of three to six along the carpet and
+ * among the tables, turned to each other, flutes in hand, in the elite's colors; couples dancing
+ * on the cleared floor beside the dais, each couple turning as it dances; the string quartet on
+ * its chairs at the dais's left, bowing; waiters in white jackets and gloves with their trays of
+ * flutes among the guests. Nobody between the clone and the dais.
  */
 function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
   const at = (x: number, y: number, z: number) => inHall(new THREE.Vector3(x, y, z));
@@ -127,22 +161,29 @@ function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
     const p = at(x, y, z);
     return { figure: 'clone', cast: 'spare', at: p, facing: facingDais(p), size: [1, 0.98, 1.02, 0.99][k] };
   });
-  const group = (figure: string, x: number, z: number, to: THREE.Vector3): Extra => {
+  let worn = 0;
+  const guests = GROUPS.flatMap(([x, z, count], g) => {
+    const middle = at(x, 0, z);
+    return Array.from({ length: count }, (_, k): Extra => {
+      // round the group's middle, a little over a meter out, each turned to it
+      const angle = (k / count) * Math.PI * 2 + g;
+      const p = at(x + sin(angle) * 22, 0, z + cos(angle) * 22);
+      return { figure: GUESTS[(g * 3 + k) % GUESTS.length], at: p, facing: towards(p, middle) + ((k % 3) - 1) * 0.25, size: 0.97 + ((g + k) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
+    });
+  });
+  const couples = COUPLES.flatMap(([x, z, rate], c) => {
+    const centre = at(x, 0, z);
+    return PARTNERS[c].map((figure, k): Extra => {
+      const p = at(x + (k ? 8 : -8), 0, z);
+      return { figure, motion: DANCES[c % 2][k], orbit: { centre, rate }, at: p, facing: towards(p, centre), tint: GALA_TINTS[(c * 5 + k * 3 + 2) % GALA_TINTS.length] };
+    });
+  });
+  const quartet = (['violin', 'second', 'viola', 'cello'] as const).map((figure, k): Extra => ({ figure, at: inHall(QUARTET[k].at), facing: QUARTET[k].facing, tint: 0x111114 }));
+  const waiters = WAITERS.map(([x, z], k): Extra => {
     const p = at(x, 0, z);
-    return { figure, at: p, facing: towards(p, to) };
-  };
-  const left = at(-175, 0, 175);
-  const right = at(185, 0, 250);
-  return [
-    ...parade,
-    group('gala', -160, 155, left),
-    group('magnate', -195, 160, left),
-    group('minister', -172, 200, left),
-    group('debutante', 170, 238, right),
-    group('magnate', 204, 262, right),
-    group('waiter', -150, 262, eye),
-    group('waitress', 160, 150, eye),
-  ];
+    return { figure: k % 2 ? 'waitress' : 'waiter', at: p, facing: towards(p, eye) };
+  });
+  return [...parade, ...guests, ...couples, ...quartet, ...waiters];
 }
 
 /** The Gullet, Kesh's bar in Occator's market: Kesh behind her counter, the clone on the guests' side a step behind the stools, looking at her across it; shut in the rock. */
@@ -186,6 +227,6 @@ export const planOf = (name: SceneName) => PLANS[name]();
 
 /** A scene's stage, built anew around its set (the set and the figures are kept between scenes). */
 export function stageOf(name: SceneName): Stage {
-  const { people, eye, look, indoors, sun, extras } = planOf(name);
-  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras);
+  const { people, eye, look, indoors, sun, sky, extras } = planOf(name);
+  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras, sky);
 }

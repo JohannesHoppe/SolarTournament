@@ -126,6 +126,9 @@ const STREAK_START = 400;
 const STREAK_FULL = 4000;
 /** Size of the area the sun's shadow map covers, centered on the field. */
 const SHADOW_REACH = 140000;
+/** The sun's shadow camera's nearest (units) and its offset against acne along a surface's normal (units), at SHADOW_REACH; a narrower map scales both. */
+const SHADOW_NEAR = 1000;
+const SHADOW_NORMAL_BIAS = 40;
 /** The shadow camera's axes (see Space.shadowAround). */
 const shadowBack = new THREE.Vector3();
 const shadowRight = new THREE.Vector3();
@@ -258,13 +261,13 @@ export class Space {
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(4096, 4096);
     sunLight.shadow.bias = -0.0004;
-    sunLight.shadow.normalBias = 40;
+    sunLight.shadow.normalBias = SHADOW_NORMAL_BIAS;
     Object.assign(sunLight.shadow.camera, {
       left: -SHADOW_REACH * 0.5,
       right: SHADOW_REACH * 0.5,
       top: SHADOW_REACH * 0.5,
       bottom: -SHADOW_REACH * 0.5,
-      near: 1000,
+      near: SHADOW_NEAR,
       far: SHADOW_REACH * 2,
     });
     sunLight.shadow.camera.updateProjectionMatrix();
@@ -278,12 +281,21 @@ export class Space {
   /**
    * Where the sun's shadow map lies: centered on `center` (the camera over a world's ground, which
    * reaches kilometers past the map's SHADOW_REACH), or on the field's middle for null, where the
-   * map covers the whole arena. The center moves in whole texels of the map, across the sun's
-   * rays, so a shadow's edge stays where it is on the ground as the map follows.
+   * map covers the whole arena; `reach` (units) across, SHADOW_REACH but round a scene in person,
+   * whose room takes the whole map so the sun through its window throws sharp shadows. The center
+   * moves in whole texels of the map, across the sun's rays, so a shadow's edge stays where it is
+   * on the ground as the map follows.
    */
-  shadowAround(center: THREE.Vector3 | null) {
+  shadowAround(center: THREE.Vector3 | null, reach = SHADOW_REACH) {
     const light = this.sunLight;
-    const texel = SHADOW_REACH / light.shadow.mapSize.x;
+    const camera = light.shadow.camera;
+    if (camera.right !== reach * 0.5) {
+      // a narrower map (a room's, see Render.stage) keeps its texels and its offsets against acne in proportion
+      Object.assign(camera, { left: -reach * 0.5, right: reach * 0.5, top: reach * 0.5, bottom: -reach * 0.5, near: (reach * SHADOW_NEAR) / SHADOW_REACH, far: reach * 2 });
+      camera.updateProjectionMatrix();
+      light.shadow.normalBias = (SHADOW_NORMAL_BIAS * reach) / SHADOW_REACH;
+    }
+    const texel = reach / light.shadow.mapSize.x;
     // the shadow camera's axes as it looks from the light at its target, the world's y up
     shadowBack.copy(this.sunDirection);
     shadowRight.crossVectors(THREE.Object3D.DEFAULT_UP, shadowBack);
@@ -298,8 +310,25 @@ export class Space {
       const up = Math.round(center.dot(shadowUp) / texel) * texel;
       target.copy(shadowBack).multiplyScalar(center.dot(shadowBack)).addScaledVector(shadowRight, right).addScaledVector(shadowUp, up);
     }
-    light.position.copy(shadowBack).multiplyScalar(SHADOW_REACH).add(target);
+    light.position.copy(shadowBack).multiplyScalar(reach).add(target);
     light.target.updateMatrixWorld();
+  }
+
+  /**
+   * Holds the sun's shadow map as it is (`held`): where none of the sun's light falls (a room shut
+   * in rock, a hall whose walls let none of it in, see view/stage) its shadows show nowhere, and
+   * drawing them each frame costs a pass over everything in the sun's view. A map not made yet is
+   * made once, since what takes the sun's shadows draws only with one.
+   */
+  holdShadows(held: boolean) {
+    const shadow = this.sunLight.shadow;
+    shadow.autoUpdate = !held;
+    if (held && !shadow.map) shadow.needsUpdate = true;
+  }
+
+  /** Whether the sun throws shadows at all on the picture's quality (see setLook). */
+  get sunShadows() {
+    return this.sunLight.castShadow;
   }
 
   /** Whether the sun's shadow map exists: the renderer makes it in its next shadow pass. */

@@ -31,6 +31,13 @@ import type { Hud } from './hud';
 import type { Lensing } from './lensing';
 import { TIER_RUNGS, type BenchFeature } from './quality';
 import type { Stage } from './stage';
+import { refreshLampShadows } from '../world/lamps';
+import { darkness, grid, LOOK_FROM, masks, outline, PEOPLE_HEIGHT, SHADE_HEIGHT, sheet, type Surface, SURFACE_ABOVE, SURFACE_BELOW } from './contact';
+
+/** How long after the last of a scene's people came in its contact shadows are baked again (ms): the figures come in one by one as they are fetched. */
+const CONTACT_SETTLE = 600;
+/** The width of the sun's shadow map round a room in person (units, 80 m): the room and the yard close outside its window, its texels 2 cm at the full map. */
+const ROOM_SHADOW_REACH = 1600;
 
 /** What the picture reads of the round each frame, through getters: the round replaces its ships and arena. */
 export interface RenderWorld {
@@ -95,6 +102,15 @@ export class Render {
   private shadowFrame = 0;
   private readonly halves = JET_WELDS.map(() => new THREE.Matrix4());
   private readonly meetScratch = new THREE.Vector3();
+  /** The scene in person in the world, if any, and how many of its people had come in when its contact shadows were baked (-1: not yet), when the last came in (ms) and how many that was. */
+  private staged: Stage | null = null;
+  /** The contact shadows' sheets of the scene in person, in the scene beside its stage (the stage's group holds the set and its people alone), in the set's frame. */
+  private sheets: THREE.Group | null = null;
+  private contactsFor = -1;
+  /** Whether the last bake took in the people's own shade, the lamps throwing none (see contacts). */
+  private contactsUnlit = false;
+  private arrivedAt = 0;
+  private arrivalsSeen = 0;
 
   constructor(
     container: HTMLElement,
@@ -200,9 +216,123 @@ export class Render {
       set = stageOf(name);
       this.parts.scene.add(set.root);
     }
+    this.staged = set;
+    this.contactsFor = -1;
+    this.dropContacts();
+    // the room's lamps (and leaving them) change the lights every lit shader counts: compiled before the first picture
+    this.shadersWarm = false;
+    // where none of the sun's light falls in, its shadows are kept as they are
+    this.parts.space.holdShadows(!!set && (set.indoors || set.sun === 0));
     // the reference plane's grid and the drop lines are the flight computer's too
     this.parts.hudScene.visible = !set;
     return set;
+  }
+
+  /**
+   * The contact shadows of a scene in person (see view/contact): baked as soon as its set is in
+   * the world, and again once its people have come in (CONTACT_SETTLE after the last), each
+   * surface the set names (`userData.surfaces`, in its frame) drawn three times from just over it
+   * looking up: the surface itself, and the depth of the nearest faces turned away from and to
+   * the camera. Its sheets hang in the scene beside the stage (see sheets).
+   */
+  private contacts(stage: Stage, now: number) {
+    if (stage.arrivals !== this.arrivalsSeen) {
+      this.arrivalsSeen = stage.arrivals;
+      this.arrivedAt = now;
+    }
+    // without the lamps' shadows the people's own shade goes into the bake (see view/contact, PEOPLE_DARK)
+    const unlit = this.parts.graphics.look.lampShadows === 0;
+    const settled = this.contactsFor === stage.arrivals && this.contactsUnlit === unlit;
+    if (settled || (this.contactsFor >= 0 && now - this.arrivedAt < CONTACT_SETTLE)) return;
+    this.contactsFor = stage.arrivals;
+    this.contactsUnlit = unlit;
+    const surfaces = (stage.set.userData.surfaces ?? []) as Surface[];
+    this.dropContacts();
+    if (!surfaces.length) return;
+    const renderer = this.renderer;
+    const scene = this.parts.scene;
+    const bake = new THREE.Scene();
+    bake.add(stage.root);
+    // only what throws the lamps' shadows stands in the way: no bulb, glow, glass or smoke
+    const hidden: THREE.Object3D[] = [];
+    stage.root.traverse((part) => {
+      // nor what moves over the floor (a dancer): its contact would stay where it was baked
+      const solid = !part.userData.moving && ((part as THREE.Mesh).isMesh ? part.castShadow : !((part as THREE.Sprite).isSprite || (part as THREE.Points).isPoints || (part as THREE.Line).isLine));
+      if (!solid && part.visible) hidden.push(part);
+    });
+    for (const part of hidden) part.visible = false;
+    const before = { target: renderer.getRenderTarget(), clear: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(), shadows: renderer.shadowMap.autoUpdate, tone: renderer.toneMapping };
+    renderer.shadowMap.autoUpdate = false;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setClearColor(0xffffff, 1);
+    const slab = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+    const away = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide });
+    const toward = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.FrontSide });
+    const sheets = new THREE.Group();
+    sheets.name = 'contacts';
+    stage.set.updateMatrixWorld();
+    sheets.matrixAutoUpdate = false;
+    sheets.matrix.copy(stage.set.matrixWorld);
+    for (const surface of surfaces) {
+      const { width, depth } = grid(surface);
+      const target = new THREE.WebGLRenderTarget(width, depth);
+      const [x0, z0, x1, z1] = surface.rect;
+      // a camera just over the surface looking up, +z up on its picture, x to the right
+      const camera = new THREE.OrthographicCamera((x0 - x1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, (z0 - z1) / 2);
+      camera.up.set(0, 0, 1);
+      const read = (material: THREE.Material, from: number, near: number, far: number) => {
+        camera.position.copy(stage.set.localToWorld(new THREE.Vector3((x0 + x1) / 2, surface.y + from, (z0 + z1) / 2)));
+        camera.lookAt(camera.position.x, camera.position.y + 1, camera.position.z);
+        Object.assign(camera, { near, far });
+        camera.updateProjectionMatrix();
+        bake.overrideMaterial = material;
+        renderer.setRenderTarget(target);
+        renderer.clear();
+        renderer.render(bake, camera);
+        const pixels = new Uint8Array(width * depth * 4);
+        renderer.readRenderTargetPixels(target, 0, 0, width, depth, pixels);
+        return pixels;
+      };
+      const { surface: floor, contact, shade } = masks(
+        read(slab, -SURFACE_BELOW, 0, SURFACE_BELOW + SURFACE_ABOVE),
+        read(away, LOOK_FROM, 0, SHADE_HEIGHT - LOOK_FROM),
+        read(toward, LOOK_FROM, 0, SHADE_HEIGHT - LOOK_FROM),
+        width * depth,
+      );
+      // the people alone, their outline up to a standing person's chest, where no lamp throws their shadow
+      let people: Float32Array | null = null;
+      if (unlit) {
+        stage.set.visible = false;
+        people = outline(read(slab, LOOK_FROM, 0, PEOPLE_HEIGHT - LOOK_FROM), width * depth);
+        stage.set.visible = true;
+      }
+      target.dispose();
+      sheets.add(sheet(surface, darkness(floor, contact, shade, width, depth, grid(surface).texel, people), width, depth));
+    }
+    slab.dispose();
+    away.dispose();
+    toward.dispose();
+    renderer.setRenderTarget(before.target);
+    renderer.setClearColor(before.clear, before.alpha);
+    renderer.shadowMap.autoUpdate = before.shadows;
+    renderer.toneMapping = before.tone;
+    for (const part of hidden) part.visible = true;
+    scene.add(stage.root, sheets);
+    this.sheets = sheets;
+  }
+
+  /** The contact shadows' sheets leave the scene, their textures freed. */
+  private dropContacts() {
+    const sheets = this.sheets;
+    if (!sheets) return;
+    this.sheets = null;
+    sheets.removeFromParent();
+    for (const part of sheets.children) {
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+      mesh.geometry.dispose();
+      mesh.material.alphaMap?.dispose();
+      mesh.material.dispose();
+    }
   }
 
   /** The derelict's mist leaves the torn ends where the halves of the hull have drifted to. */
@@ -236,8 +366,15 @@ export class Render {
     const { state, me, venue, field, riding, bench } = this.world;
     const { space, camera, arena, landmarks, mining, lensing, scene } = this.parts;
     space.follow(camera, state === 'menu' ? null : riding);
-    // over a world's ground, kilometers past the shadow map's reach, the map follows the eye
-    space.shadowAround(field.grounded ? camera.position : null);
+    // over a world's ground, kilometers past the shadow map's reach, the map follows the eye; in a
+    // room in person it takes in the room alone, so the sun through a window throws sharp shadows
+    const staged = this.staged;
+    if (staged) space.shadowAround(camera.position, ROOM_SHADOW_REACH);
+    else space.shadowAround(field.grounded ? camera.position : null);
+    if (staged) {
+      this.contacts(staged, performance.now());
+      refreshLampShadows(scene);
+    }
     // the edge's grid is the flight computer's: in a round's cockpit only, never on the menu's
     // backdrop, in cinema mode or in the kill cam's replay
     arena.mesh.visible = !venue.open && (state === 'playing' || state === 'paused') && !this.world.cinema && !this.world.replaying;

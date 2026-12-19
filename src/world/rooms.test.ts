@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { office, EYE } from './office';
 import { galley, GALLEY_EYE } from './galley';
-import { hall, HALL_EYE } from './hall';
+import { hall, HALL_EYE, QUARTET } from './hall';
 import { gullet, GULLET_EYE } from './gullet';
 import { planOf, type SceneName } from '../campaign/scenes';
 import { stubCanvas } from '../test/canvas';
@@ -87,6 +87,58 @@ const SETS: Record<string, { build: () => THREE.Object3D; scenes: SceneName[]; e
   gullet: { build: gullet, scenes: ['gullet'], eye: GULLET_EYE },
 };
 
+describe('the Ballroom’s gala', () => {
+  const extras = planOf('ballroom').extras ?? [];
+  const PLAYERS = ['violin', 'second', 'viola', 'cello'];
+
+  it('stands every guest, waiter and dancer clear of the tables, the chairs and the dais, and nobody on another', () => {
+    const triangles = trianglesOf(solidOf(hall()));
+    const figure = new THREE.Box3();
+    const standing = extras.filter(({ figure: name }) => !PLAYERS.includes(name));
+    for (const { figure: name, at } of standing) {
+      figure.min.set(at.x - REACH, at.y + SOLE, at.z - REACH);
+      figure.max.set(at.x + REACH, at.y + HEIGHT, at.z + REACH);
+      expect(triangles.some((triangle) => figure.intersectsTriangle(triangle)), `${name} at ${at.toArray().map(Math.round)}`).toBe(false);
+    }
+    for (let i = 0; i < standing.length; i++)
+      for (let j = i + 1; j < standing.length; j++) expect(standing[i].at.distanceTo(standing[j].at), `${standing[i].figure} and ${standing[j].figure}`).toBeGreaterThan(REACH * 1.9);
+  });
+
+  it('seats the quartet on its own chairs, and keeps the clone’s view of the President and Quill clear', () => {
+    const { people, eye } = planOf('ballroom');
+    const players = extras.filter(({ figure }) => PLAYERS.includes(figure));
+    expect(players.map(({ figure }) => figure)).toEqual(PLAYERS);
+    const meshes = solidOf(hall());
+    players.forEach(({ figure, at }, k) => {
+      // a chair's cushion under the player's middle, as high as the player sits
+      const below = surfacesBelow(meshes, at.clone().setY(at.y + HEIGHT));
+      expect(below[0], figure).toBeCloseTo(HEIGHT - QUARTET[k].seat, 0);
+    });
+    const sight = new THREE.Line3();
+    const near = new THREE.Vector3();
+    for (const { who, at } of people) {
+      sight.set(eye, at.clone().setY(at.y + HEIGHT * 0.9));
+      for (const { figure, at: there } of extras) {
+        sight.closestPointToPoint(there.clone().setY(eye.y), true, near);
+        expect(near.setY(there.y).distanceTo(there), `${figure} before ${who}`).toBeGreaterThan(REACH);
+      }
+    }
+  });
+
+  it('fills the hall: forty guests and more in groups, couples dancing, a quartet, waiters, no two of one figure side by side', () => {
+    const guests = extras.filter(({ tint, motion, figure }) => tint !== undefined && !motion && !PLAYERS.includes(figure));
+    expect(guests.length).toBeGreaterThanOrEqual(30);
+    expect(guests.length).toBeLessThanOrEqual(50);
+    expect(extras.filter(({ motion }) => motion).length).toBe(8);
+    expect(extras.filter(({ figure }) => figure.startsWith('wait')).length).toBeGreaterThanOrEqual(4);
+    for (const guest of guests) {
+      const nearest = guests.filter((other) => other !== guest).reduce((a, b) => (a.at.distanceTo(guest.at) < b.at.distanceTo(guest.at) ? a : b));
+      expect(nearest.figure === guest.figure && nearest.tint === guest.tint, guest.figure).toBe(false);
+      expect(nearest.figure, `${guest.figure} beside its twin`).not.toBe(guest.figure);
+    }
+  });
+});
+
 describe('the sets of the scenes in person', () => {
   for (const [name, { build, scenes, eye: eyeHeight }] of Object.entries(SETS)) {
     it(`${name}: everyone stands on its floor, the clone free and its eye at its height above it`, () => {
@@ -127,6 +179,20 @@ describe('the sets of the scenes in person', () => {
           expect(struck && [struck.a, struck.b, struck.c].map((p) => p.clone().sub(at).round().toArray()), `${scene}: ${who}`).toBeUndefined();
         }
       }
+    });
+
+    it(`${name}: lit by its own lamps, inside the room, one of them throwing shadows first; the surfaces its contact shadows lie on named`, () => {
+      const set = build();
+      const room = new THREE.Box3().setFromObject(set);
+      const spots: THREE.SpotLight[] = [];
+      set.traverse((part) => (part as THREE.SpotLight).isSpotLight && spots.push(part as THREE.SpotLight));
+      expect(spots.length).toBeGreaterThan(0);
+      for (const spot of spots) {
+        expect(room.containsPoint(spot.getWorldPosition(new THREE.Vector3())), `${name}: lamp`).toBe(true);
+        // its cone points down into the room
+        expect(spot.target.position.y).toBeLessThan(spot.position.y);
+      }
+      expect((set.userData.surfaces as unknown[]).length).toBeGreaterThan(0);
     });
   }
 });

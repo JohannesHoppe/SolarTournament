@@ -159,8 +159,23 @@ export function coffeeRing(clutter: Clutter, at: THREE.Vector3) {
 
 /** A crate of steel (`w` by `h` by `d`), its lid lying askew on it, spare parts showing under it; `stencils` stenciled on its sides. */
 export function crate(clutter: Clutter, at: THREE.Vector3, turn: number, w: number, h: number, d: number, paint: Paint = 'olive', stencils: readonly string[] = []) {
-  clutter.add(steel(paint, stencils), [placed(block(w, h, d), at.x, at.y, at.z, turn), placed(rotateY(block(w * 1.02, 0.4, d * 1.02, 0, h, 0), 0.18).translate(0.8, 0, -0.5), at.x, at.y, at.z, turn)], 20);
+  clutter.add(steel(paint, stencils), [placed(block(w, h, d), at.x, at.y, at.z, turn)], 20);
+  // the lid askew, and the crate's rim where it shows past the lid's corners, both scuffed matt
+  clutter.add(lidSteel(paint), [placed(rotateY(block(w * 1.02, 0.4, d * 1.02, 0, h, 0), 0.18).translate(0.8, 0, -0.5), at.x, at.y, at.z, turn), placed(block(w * 1.002, 0.02, d * 1.002, 0, h + 0.005, 0), at.x, at.y, at.z, turn)], 20);
 }
+
+/** A crate's lid: its paint dulled by the hands and boots on it, scuffed matt, so a lamp over it never flares off its top. */
+const lidSteel = (paint: Paint) =>
+  look(`lid:${paint}`, () => {
+    const material = steel(paint).clone();
+    // no relief on a lid's thin edges, whose steep bumps would catch the lamp as a white streak
+    material.bumpMap = null;
+    material.roughnessMap = null;
+    material.roughness = 0.92;
+    material.metalness = 0.3;
+    material.envMapIntensity = 0.3;
+    return material;
+  });
 
 /** The paints and the stencils of the crates of spares, as the depots sent them. */
 const SPARES: readonly (readonly [Paint, readonly string[]])[] = [
@@ -319,27 +334,51 @@ export function weldingSet(clutter: Clutter, at: THREE.Vector3, turn: number) {
 
 /**
  * A clone's pressure suit hung up for repair on a hook at `at` (the hook, on a wall facing +z
- * turned by `turn`): its slate grey composite slack on its hanger, the arms and legs hanging, its
- * gloves and boots, the helmet's ring empty at the neck; mended where it failed: strips of silver
- * tape across a tear on the chest and a sleeve, patches of orange repair cloth glued over a knee
- * and the hip, a tag on the sleeve saying what failed.
+ * turned by `turn`): empty and limp on a wire hanger, its slate grey composite fallen flat against
+ * the wall, the shoulders slumped down the hanger's arms, the sleeves hanging straight down with
+ * the gloves dangling at their ends, the legs sagging and bunched at the knees under the weight of
+ * the boots, one hanging crooked; the helmet's ring empty at the neck; mended where it failed:
+ * strips of silver tape across a tear on the chest and a sleeve, patches of orange repair cloth
+ * glued over a knee and the hip, a tag on the sleeve saying what failed.
  */
 export function suitForRepair(clutter: Clutter, at: THREE.Vector3, turn: number) {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const pose = (g: THREE.BufferGeometry) => placed(g, at.x, at.y, at.z, turn);
-  const torso = new THREE.LatheGeometry([[0.4, 0], [3.2, -1.2], [4.2, -3], [4, -9], [3.6, -13], [3.8, -15.5], [0.4, -16]].map(([radius, h]) => new THREE.Vector2(radius, h)), 14).scale(1, 1, 0.42).translate(0, -1.4, 2.4);
-  const limbs = [tube(v(-1.9, -16, 2.4), v(-2.2, -32, 2.8), 1.6, 9), tube(v(1.9, -16, 2.4), v(2.4, -32, 3), 1.6, 9), tube(v(-4.1, -4, 2.4), v(-4.6, -15.5, 3), 1.15, 9), tube(v(4.1, -4, 2.4), v(4.5, -15.5, 3.2), 1.15, 9)];
-  clutter.add(upholstery(9313, 0x6c757c), [torso, ...limbs].map(pose), 8);
-  // its worn off-white plates on the chest and the knees, as the clones' suits carry them
-  clutter.add(paintedSteel(9316, 0xa8a49a, ['7731']), [block(5.4, 4.2, 0.5, 0, -8.6, 3.9), block(2.4, 2.6, 0.5, -2.2, -26, 3.4)].map(pose), 6);
-  const dark = [block(2.6, 2.4, 4, -2.2, -35, 3.6), block(2.6, 2.4, 4, 2.4, -35, 3.8), new THREE.SphereGeometry(1.1, 8, 6).translate(-4.7, -16.6, 3.1), new THREE.SphereGeometry(1.1, 8, 6).translate(4.6, -16.6, 3.3), rotateX(new THREE.TorusGeometry(2, 0.45, 6, 16), Math.PI / 2).scale(1, 1, 0.6).translate(0, -1, 2.4)];
+  // nothing inside it: every part flattened against the wall, a cloth's thickness off it
+  const flat = (g: THREE.BufferGeometry, depth: number, z: number) => g.scale(1, 1, depth).translate(0, 0, z);
+  const limb = (points: readonly (readonly [number, number])[], radius: number) =>
+    points.slice(1).map(([x, y], k) => flat(tube(v(points[k][0], points[k][1], 0), v(x, y, 0), radius * (1 - 0.05 * k), 9), 0.5, 1.9));
+  const torso = flat(new THREE.LatheGeometry([[0.3, 0], [1.6, -0.8], [2.9, -2.6], [3.3, -5], [3.1, -9], [2.9, -12.5], [3.2, -15.5], [0.3, -16.2]].map(([radius, h]) => new THREE.Vector2(radius, h)), 14).translate(0, -1.2, 0), 0.26, 1.7);
+  // the waist bunched where the empty trunk folds over itself, the cloth sagging into creases
+  const creases = [-11.8, -13.4].map((y, k) => flat(tube(v(-2.9, y + k * 0.3, 0), v(2.9, y - k * 0.3, 0), 0.55, 6), 0.9, 2.5));
+  const arms = [
+    ...limb([[-2.7, -2.6], [-3.3, -6], [-3.5, -10.5], [-3.2, -14.5], [-3.5, -17.5]], 1.05),
+    ...limb([[2.7, -2.6], [3.3, -6], [3.4, -10.8], [3.1, -14.2], [3.3, -17.2]], 1.05),
+  ];
+  const legs = [
+    ...limb([[-1.6, -16.4], [-1.9, -21], [-1.4, -25.5], [-2.1, -27.5], [-1.7, -32.5]], 1.45),
+    ...limb([[1.6, -16.4], [2.1, -20.5], [1.5, -24.5], [2.6, -27], [2.9, -31.8]], 1.45),
+  ];
+  clutter.add(upholstery(9313, 0x6c757c), [torso, ...creases, ...arms, ...legs].map(pose), 8);
+  // its worn off-white plates on the chest and a knee, as the clones' suits carry them, tilted with the slack cloth
+  clutter.add(paintedSteel(9316, 0xa8a49a, ['7731']), [rotateZ(block(5, 3.8, 0.4, 0, -2, 0), 0.06).translate(0, -7, 2.55), rotateZ(block(2.2, 2.3, 0.4, 0, -1.2, 0), 0.25).translate(-1.8, -25.6, 2.65)].map(pose), 6);
+  // the gloves dangling from the cuffs, the boots heavy at the legs' ends, one turned out; the helmet's ring at the neck
+  const dark = [
+    rotateZ(block(2.4, 2.4, 3.6, 0, -2.4, 0.4), 0.08).translate(-1.7, -32.4, 2),
+    rotateZ(block(2.4, 2.4, 3.6, 0, -2.4, 0.4), -0.35).translate(2.9, -31.7, 2.2),
+    flat(new THREE.SphereGeometry(1, 8, 6).scale(0.8, 1.5, 1).translate(-3.5, -18.6, 0), 0.6, 2),
+    flat(new THREE.SphereGeometry(1, 8, 6).scale(0.8, 1.5, 1).translate(3.3, -18.3, 0), 0.6, 2),
+    rotateX(new THREE.TorusGeometry(1.8, 0.4, 6, 16), Math.PI / 2).scale(1, 1, 0.5).translate(0, -1.1, 1.9),
+  ];
   clutter.add(upholstery(9314, 0x34383c), dark.map(pose), 4);
-  clutter.add(steel('grey'), [block(9, 0.5, 0.5, 0, -0.4, 2.4), block(0.5, 0.5, 2.6, 0, 0.2, 1.3)].map(pose), 4);
+  // the hook in the wall and the wire hanger on it, its arms down to where the shoulders slump
+  const hanger = [block(0.5, 0.5, 2.2, 0, 0.2, 1.1), tube(v(0, 0.4, 1.9), v(0, -0.6, 1.9), 0.15, 5), tube(v(0, -0.6, 1.9), v(-3.1, -2.6, 1.9), 0.15, 5), tube(v(0, -0.6, 1.9), v(3.1, -2.6, 1.9), 0.15, 5), tube(v(-3.1, -2.6, 1.9), v(3.1, -2.6, 1.9), 0.12, 5)];
+  clutter.add(steel('grey'), hanger.map(pose), 4);
   // the repairs, each a hair proud of the cloth
-  const tape = [rotateZ(block(5, 0.9, 0.12, 0, 0, 0), 0.5).translate(0, -6, 4.15), rotateZ(block(5, 0.9, 0.12, 0, 0, 0), -0.4).translate(0, -6, 4.15), rotateZ(block(4, 0.9, 0.12, 0, 0, 0), 0.1).translate(0, -7.4, 4.1), block(2.5, 0.8, 0.12, 4.45, -10, 4.3)];
+  const tape = [rotateZ(block(5, 0.9, 0.12, 0, 0, 0), 0.5).translate(0, -5.2, 2.75), rotateZ(block(5, 0.9, 0.12, 0, 0, 0), -0.4).translate(0, -5.2, 2.75), rotateZ(block(4, 0.9, 0.12, 0, 0, 0), 0.1).translate(0, -10.6, 2.6), rotateZ(block(2.4, 0.8, 0.12, 0, 0, 0), -0.08).translate(3.4, -9.5, 2.5)];
   clutter.add(upholstery(9311, 0x8e9092), tape.map(pose), 2);
-  clutter.add(upholstery(9315, 0xc8641e), [block(2.6, 2.8, 0.14, 2.3, -25, 4.65), block(2.2, 2, 0.14, -2.9, -14, 4.05)].map(pose), 2);
-  clutter.add(printed('tag', tagTexture, { side: THREE.DoubleSide }), [pose(new THREE.PlaneGeometry(1.4, 2.1).translate(-4.8, -13, 4.4))], 0);
+  clutter.add(upholstery(9315, 0xc8641e), [rotateZ(block(2.6, 2.6, 0.14, 0, 0, 0), 0.3).translate(2.1, -24.8, 2.7), rotateZ(block(2.2, 2, 0.14, 0, 0, 0), -0.1).translate(-2.6, -14.4, 2.5)].map(pose), 2);
+  clutter.add(printed('tag', tagTexture, { side: THREE.DoubleSide }), [pose(rotateZ(new THREE.PlaneGeometry(1.4, 2.1), 0.15).translate(-4.4, -12.6, 2.6))], 0);
 }
 
 /** Drinking glasses, lidded as every drink at low gravity is (8 cm high), at `spots`: standing, or knocked over and rolled where `down`. */

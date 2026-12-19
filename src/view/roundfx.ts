@@ -30,7 +30,7 @@ const NOVA_FLASH_MS = 1600;
 const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
 const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
 /** The share of the sky's light left in a scene in person shut in rock (see ScenePlan.indoors): a trace, so a corner no lamp reaches is dark, never black. The sun's is none. */
-const INDOORS_SKY = 0.12;
+const INDOORS_SKY = 0.17;
 /** Under a planet's cloud deck that is the haze's light, darkening towards its depths' over this depth (units, 1.2 km; see view/haze). */
 const BACKGROUND_DEPTH = 24000;
 /**
@@ -358,8 +358,9 @@ export class RoundFx {
     const air = this.world.field.air;
     const jupiter = landmarks.jupiter;
     // a room shut in rock: no sun, a trace of the sky, no weather; a hall under glass: what of the sun the glass lets through
-    if (stage && (stage.indoors || stage.sun < 1)) {
-      space.shade(stage.indoors ? 0 : stage.sun, stage.indoors ? INDOORS_SKY : 1, null, null);
+    // without the sun's shadows a room's walls stop none of it: then none comes in, rather than through every wall
+    if (stage && (stage.indoors || stage.sun < 1 || stage.sky < 1 || !space.sunShadows)) {
+      space.shade(stage.indoors || !space.sunShadows ? 0 : stage.sun, stage.indoors ? INDOORS_SKY : stage.sky, null, null);
       this.background.copy(space.background);
       return false;
     }

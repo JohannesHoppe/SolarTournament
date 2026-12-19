@@ -74,6 +74,14 @@ describe('the scenes in person', () => {
     expect(planOf('ballroom').sun).toBe(0);
     for (const scene of ['office', 'galley', 'gullet'] as const) expect(planOf(scene).sun).toBeUndefined();
   });
+
+  it('lets in of the sky’s light what the windows do: the office all of it through its wall of glass, the galley and the Ballroom a share', () => {
+    expect(planOf('office').sky).toBeUndefined();
+    for (const scene of ['galley', 'visit', 'sponsor', 'file', 'ballroom'] as const) {
+      expect(planOf(scene).sky).toBeGreaterThan(0);
+      expect(planOf(scene).sky).toBeLessThan(1);
+    }
+  });
 });
 
 describe('a mission resumed in a scene in person', () => {

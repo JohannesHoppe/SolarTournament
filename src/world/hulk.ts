@@ -140,7 +140,8 @@ export function cruiserTower(half: THREE.Vector3): THREE.Group {
   group.add(new THREE.Mesh(mergeGeometries([block(12, 100, 160, -half.x - 6, half.y * 0.55, -200), block(12, 100, 160, -half.x - 6, half.y * 0.55, 260)]), glowing(1.6, 1.1, 0.55)));
   // flat: either face, never both, so one pass
   const neon = new THREE.MeshBasicMaterial({ map: signTexture('STEADFAST', '#4d91ff', [2, 6]), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
-  const sign = new THREE.Mesh(rotateY(new THREE.PlaneGeometry(half.z * 1.8, half.z * 0.45), -Math.PI / 2).translate(-half.x - 12, half.y * 0.05, 0), neon);
+  // on the tower's plating, a hair off it, never a board standing off its face
+  const sign = new THREE.Mesh(rotateY(new THREE.PlaneGeometry(half.z * 1.8, half.z * 0.45), -Math.PI / 2).translate(-half.x - 1.5, half.y * 0.05, 0), neon);
   failing(neon, sign);
   group.add(sign);
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(5186), 2), color: 0x6f736f });

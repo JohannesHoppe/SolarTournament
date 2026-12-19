@@ -7,6 +7,8 @@ import { DEPOT_LAYOUT } from './yard';
 import { ashtrayParts, binder, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, deadPlant, deadRat, extinguisher, fileStack, looseSheets, monitor, paperStack } from './clutter';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
+import type { Surface } from '../view/contact';
+import { hangLamps, type Lamp, type Spill } from './lamps';
 
 /**
  * Rask's office (docs/campaign/STORY.md, section 3): a room in the round, glazed cab on top of the
@@ -16,7 +18,7 @@ import { smokeTexture } from '../view/textures';
  * Inside: the desk, his chair and two for visitors, a row of filing cabinets along one wall and a
  * safe in the corner, the crane's console under the window, a lamp hanging from the ceiling, the
  * ashtray with a cigar still burning. Everything worn, some of it patched; only the lamp, the
- * console's screens, the ember and the neon are light. Built in the cab's frame (its middle, the
+ * console's screens, the ember and the neon are light (see OFFICE_LAMPS). Built in the cab's frame (its middle, the
  * floor at FLOOR), y up, the yard towards -x.
  */
 
@@ -39,10 +41,34 @@ export const SPOTS = { desk: new THREE.Vector3(-415, 0, 0), window: new THREE.Ve
  * him; the chair 16 units across.
  */
 const RASK_CHAIR = new THREE.Vector3(-434, 0, 0);
-/** How bright the lamp over the desk lights the room (three.js's intensity). */
-const LAMP_LIGHT = 2.5;
-/** How far the lamp's light reaches (units, 20 m): the office, not the yard. */
-const LAMP_REACH = 400;
+/**
+ * The office's light (see world/lamps), a smoky room under one lamp: the lamp over the desk, its
+ * shade throwing a warm pool on the desk and on Rask and Hedda at it, the floor round it falling
+ * off into the dim corners, the room's walls bounce faint; the low sun comes in through the window
+ * behind him (the sun's own light, its shadows round the room sharp, see Render.stage), striping
+ * the floor with the mullions' shadows. The lamp's reach (units, 15 m) stays inside the office, so
+ * the yard outside the glass stays as the low sun lights it.
+ */
+const OFFICE_LAMPS: readonly Lamp[] = [
+  { at: [DESK.x, ROOM.height - 11, DESK.z], aim: [DESK.x + 4, 0, DESK.z], color: 0xffc88a, level: 2.6, angle: 0.95, penumbra: 0.7, reach: 300, rank: 0, bounce: 0.8, bounceAt: [(ROOM.front + ROOM.back) / 2, ROOM.height / 2, 0] },
+];
+/**
+ * The spill round the office's lights: the crane console's screens' green and amber behind Hedda
+ * (a kicker drawing her outline off the window wall), the neon sign's orange on the lift's wall
+ * under it; and the lamp's light thrown back up off the desk's top and its papers into his face and Hedda's,
+ * soft keys from below the eyes, so the faces read under the lamp overhead.
+ */
+const OFFICE_SPILLS: readonly Spill[] = [
+  { at: [ROOM.front + 34, 26, -66], color: 0x9fd8a0, level: 0.6, reach: 70 },
+  { at: [ROOM.back - 10, 66, 0], color: 0xff9d00, level: 0.8, reach: 90 },
+  { at: [DESK.x - 6, DESK_SIZE.y + 8, 0], color: 0xffc88a, level: 1.2, reach: 60 },
+  { at: [DESK.x + 4, DESK_SIZE.y + 6, -34], color: 0xffc88a, level: 1.0, reach: 55 },
+];
+/** What stands on the floor and on the desk sits on them (see view/contact). */
+const OFFICE_SURFACES: readonly Surface[] = [
+  { y: 0.8, rect: [ROOM.front, -ROOM.side, ROOM.back, ROOM.side] },
+  { y: DESK_SIZE.y + 0.8, rect: [DESK.x - DESK_SIZE.x / 2, DESK.z - DESK_SIZE.z / 2, DESK.x + DESK_SIZE.x / 2, DESK.z + DESK_SIZE.z / 2] },
+];
 /** The window's sill and header (units over the floor: 1.1 m and 4 m), and its mullions' spacing (units, 2 m). */
 const SILL = 22;
 const HEADER = 80;
@@ -137,11 +163,9 @@ export function office(): THREE.Group {
   // a lamp hanging from the ceiling over the desk, on its short cable, its bulb inside the shade
   metal([box(0.6, 6, 0.6, x, height - 3, z), new THREE.ConeGeometry(9, 6, 12, 1, true).translate(x, height - 9, z).toNonIndexed()]);
   light([new THREE.SphereGeometry(1.8, 10, 6).translate(x, height - 10, z)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(2));
-  // and its light, warm, over the desk and whoever stands at it, even out to LAMP_REACH and gone
-  // beyond it, so the yard outside the glass stays as the low sun lights it
-  const lamp = new THREE.PointLight(0xffd9a8, LAMP_LIGHT, LAMP_REACH, 0);
-  lamp.position.set(x, height - 15, z);
-  root.add(lamp);
+  // and its light (see OFFICE_LAMPS), the console's screens' and the sign's spill
+  hangLamps(root, OFFICE_LAMPS, OFFICE_SPILLS);
+  root.userData.surfaces = OFFICE_SURFACES;
   // the ashtray on the desk, pressed steel with three rests in its rim, his cigar in one, still
   // glowing; and his mug, lidded
   const top = dh + 0.8;

@@ -369,9 +369,11 @@ export function debrisSet(): TemplateSet {
       // a block of packed satellites: core through and through
       build.core = layers * L * 0.7 * L * 0.025 * L * 0.3 * CUBIC * STACK_DENSITY;
       build.hard = 'all';
+      const turns: number[] = [];
       for (let k = 0; k < layers; k++) {
         const y = (k - (layers - 1) / 2) * L * 0.04;
         const loose = k === layers - 1 ? 0.35 : r.range(-0.04, 0.04);
+        turns.push(loose);
         outline.push(rotateY(new THREE.BoxGeometry(L * 0.7, L * 0.025, L * 0.3), loose).translate(0, y, 0));
         foiled.push(rotateY(new THREE.BoxGeometry(L * 0.7, L * 0.028, L * 0.29).translate(0, -L * 0.003, 0), loose).translate(0, y, 0));
         wings.push(rotateY(wingUv(new THREE.BoxGeometry(L * 0.64, L * 0.005, L * 0.26), L * 0.26).translate(L * 0.02, L * 0.0135, 0), loose).translate(0, y, 0));
@@ -386,10 +388,19 @@ export function debrisSet(): TemplateSet {
       outline.push(lid);
       parts.push(tint(lid, DARK));
       if (kind === 'sign') {
-        // the network's name, still lit in neon on the stack's flank
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.6, L * 0.15), neon);
-        sign.position.set(0, 0, L * 0.155);
-        group.add(sign);
+        // the network's name, still lit in neon on the stack's flank: painted across the satellites'
+        // foil, a band on each, turned as its satellite sits, so the name breaks where they do
+        const [low, high] = [-L * 0.075, L * 0.075];
+        const bands = turns.flatMap((loose, k) => {
+          const y = (k - (layers - 1) / 2) * L * 0.04;
+          const [bottom, top] = [Math.max(low, y - L * 0.02), Math.min(high, y + L * 0.02)];
+          if (top <= bottom) return [];
+          const band = new THREE.PlaneGeometry(L * 0.6, top - bottom).translate(0, (bottom + top) / 2, L * 0.148);
+          const uv = band.getAttribute('uv');
+          for (let i = 0; i < uv.count; i++) uv.setY(i, (bottom + uv.getY(i) * (top - bottom) - low) / (high - low));
+          return [rotateY(band, loose)];
+        });
+        group.add(new THREE.Mesh(mergeGeometries(bands), neon));
       }
     }
     const meshes: THREE.Mesh[] = [];

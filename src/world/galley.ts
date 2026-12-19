@@ -4,6 +4,8 @@ import { rotateX } from '../detthree';
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
 import { GALLEY_STENCILS, shelf } from './shelf';
+import type { Surface } from '../view/contact';
+import { hangLamps, type Lamp, type Spill } from './lamps';
 import { cableCoils, cans, Clutter, crate, crateStack, deadRat, extinguisher, firstAid, jerrycan, mop, mugs, plates, shelfFill, sparkClock, sparkingCable, suitForRepair, toolbox, tools, weldingSet } from './clutter';
 
 /**
@@ -36,9 +38,36 @@ const TABLE = { x: -13, length: 70, width: 22 } as const;
 export const GALLEY_SPOTS = { head: new THREE.Vector3(TABLE.x - TABLE.length / 2 - 8, 0, 0), counter: new THREE.Vector3(-10, 0, 37) } as const;
 /** The porthole's radius (units, 0.8 m), in the wall towards -x. */
 const PORTHOLE = 16;
-/** How bright the lamp over the table lights the room, and how far (units, 10 m). */
-const LAMP_LIGHT = 2;
-const LAMP_REACH = 200;
+/**
+ * The galley's light (see world/lamps): a working lamp over the table, its shade throwing a
+ * bright pool on the table and the benches and on whoever sits or stands at its head, the deck
+ * round it falling off, the walls' bounce enough to see the lockers and the counter by; the hot
+ * plate's orange, the rota's green and the crew's blue sign spill a little round them. Patience's
+ * hull lets no sunlight in but through the porthole (the sun's shadows round a room, see
+ * Render.stage).
+ */
+const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 16, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 1.9, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, bounce: 0.9, bounceAt: [0, HALF.y, 0] }];
+/**
+ * The spill round the galley's lights: the hot plate's orange (a kicker on Pim's side at the
+ * counter), the rota's green, the crew's blue sign; the lamp's light thrown back off the table
+ * into Hedda's face at its head and off the counter into Pim's (soft keys from below the eyes, so
+ * the faces read under the lamp overhead), and Vesta's grey light through the porthole behind
+ * Hedda drawing her outline off the wall.
+ */
+const GALLEY_SPILLS: readonly Spill[] = [
+  { at: [-2, 24, HALF.z - 10], color: 0xff6a20, level: 0.6, reach: 45 },
+  { at: [HALF.x - 6, 30, -30], color: 0x9fe0b0, level: 0.3, reach: 45 },
+  { at: [-20, HALF.y * 2 - 10, HALF.z - 8], color: 0x6f9fff, level: 0.55, reach: 70 },
+  { at: [TABLE.x - TABLE.length / 2 + 6, 20, 0], color: 0xffd2a0, level: 1.2, reach: 55 },
+  { at: [-4, 22, 24], color: 0xffd2a0, level: 0.9, reach: 50 },
+  { at: [-HALF.x + 4, HALF.y, 0], color: 0xb8c4d8, level: 0.5, reach: 55 },
+];
+/** What stands on the deck, the table and the counter sits on them (see view/contact). */
+const GALLEY_SURFACES: readonly Surface[] = [
+  { y: 0, rect: [-HALF.x, -HALF.z, HALF.x, HALF.z] },
+  { y: 15.75, rect: [TABLE.x - TABLE.length / 2, -TABLE.width / 2, TABLE.x + TABLE.length / 2, TABLE.width / 2] },
+  { y: 19.45, rect: [-66, HALF.z - 15, 26, HALF.z] },
+];
 /** The hatch the crew comes in by, in the door's wall (units, in the galley's frame): where along it, and how high (1.9 m). */
 const HATCH = { z: 32, height: 38 } as const;
 const GALLEY_SEED = 7350;
@@ -164,9 +193,8 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   // a lamp over the table on its short cable, and its warm light
   metal([box(0.6, 12, 0.6, tx, hy * 2 - 6, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(tx, hy * 2 - 13, 0).toNonIndexed()]);
   light([new THREE.SphereGeometry(2.4, 10, 6).translate(tx, hy * 2 - 15, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
-  const lamp = new THREE.PointLight(0xffd9a8, LAMP_LIGHT, LAMP_REACH, 0);
-  lamp.position.set(tx, hy * 2 - 16, 0);
-  root.add(lamp);
+  hangLamps(root, GALLEY_LAMPS, GALLEY_SPILLS);
+  root.userData.surfaces = GALLEY_SURFACES;
   // the crew's sign over the counter, painted by hand (flat: either face, never both, so one pass)
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(60, 12), new THREE.MeshBasicMaterial({ map: signTexture('EAT · SLEEP · HAUL', '#4d91ff'), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
   sign.applyMatrix4(FACING_IN);
