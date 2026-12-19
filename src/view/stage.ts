@@ -5,6 +5,7 @@ import type { Cast } from '../music/lines';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { shadowed } from '../world/lamps';
 import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Mouth, type Role, roleOf } from './gestures';
+import { Crowd } from './crowd';
 
 /**
  * A scene in person (see campaign/scenes): a set the clone stands in, the people there in the
@@ -47,18 +48,42 @@ export function loadFigure(who: Cast): Promise<THREE.Group> {
 
 /**
  * Someone in the room who says nothing: a drinker at the bar, a waiter with his tray, a guest
- * with a flute, a new Host's clone on parade. Either a figure of their own posed as they stand,
- * sit or lie, with what they hold (`public/assets/people/extra-<figure>.glb`, see tools/people:
- * no bones, nothing that moves), or a person's rigged figure standing about in its idle motion
- * (`cast`); at `at` (world units: the floor under the feet, or the seat under a sitting figure),
- * facing `facing` (rad about y, 0 towards +z), `size` times as tall as built.
+ * with a flute, a player of the quartet, a dancer, a new Host's clone on parade. Either a figure
+ * of their own posed as they stand, sit or lie, with what they hold
+ * (`public/assets/people/extra-<figure>.glb`, see tools/people), drawn with the others of its
+ * figure as instances and breathing, shifting its weight, sipping or bowing (see view/crowd); or a
+ * rigged figure of their own dancing in `motion` (one of moves.glb's), turning about `orbit`'s
+ * middle at its rate (rad/s) with a partner; or a person's rigged figure standing about in its idle
+ * motion (`cast`; the parade's clones, `figure` 'clone', in Spare's suit with a light, mirrored
+ * visor). At `at` (world units: the floor under the feet, or the seat under a sitting figure),
+ * facing `facing` (rad about y, 0 towards +z), `size` times as tall as built, its clothes in
+ * `tint` (sRGB hex) where its figure is made to be tinted.
  */
 export interface Extra {
   figure: string;
   cast?: Cast;
+  motion?: string;
+  orbit?: { centre: THREE.Vector3; rate: number };
   at: THREE.Vector3;
   facing: number;
   size?: number;
+  tint?: number;
+}
+
+/** The parade's clones' visor: a pilot's sun visor, light gold and mirrored, catching the hall's light, no face behind it to be seen. */
+const SUN_VISOR = new THREE.MeshPhysicalMaterial({ color: 0xead9b0, metalness: 1, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+
+/** A rigged figure's materials, each its own copy, the clothes' (`<who>_cloth`) in `tint`, a parade clone's visor its light sun visor. */
+export function dress(person: THREE.Object3D, tint: number | undefined, sunVisor: boolean) {
+  person.traverse((part) => {
+    if (!(part instanceof THREE.Mesh)) return;
+    const material = part.material as THREE.MeshStandardMaterial;
+    if (sunVisor && material.name.endsWith('_visor')) part.material = SUN_VISOR;
+    else if (tint !== undefined && material.name.endsWith('_cloth')) {
+      part.material = material.clone();
+      (part.material as THREE.MeshStandardMaterial).color.set(tint);
+    }
+  });
 }
 
 /** The silent people's posed figures as fetched, once each. */
@@ -102,6 +127,7 @@ interface Actor {
 }
 
 const across = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
 const turn = new THREE.Quaternion();
 const world = new THREE.Quaternion();
 
@@ -123,6 +149,8 @@ export class Stage {
   private yaw = 0;
   private pitch = 0;
   private readonly actors: Actor[] = [];
+  private readonly crowd: Crowd | null = null;
+  private readonly dancers: { person: THREE.Object3D; mixer: THREE.AnimationMixer; orbit?: Extra['orbit']; angle: number; at: THREE.Vector3; facing: number }[] = [];
 
   /**
    * The set (built in place in the world), the people placed in it, and the clone's eyes at `eye`
@@ -153,12 +181,23 @@ export class Stage {
       const crowd = new THREE.Group();
       crowd.name = 'crowd';
       this.root.add(crowd);
+      const posed = silent.filter((extra) => !extra.cast && !extra.motion);
+      if (posed.length) {
+        this.crowd = new Crowd(posed, loadExtra, () => this.arrivals++);
+        crowd.add(this.crowd.root);
+      }
       for (const extra of silent) {
-        const coming = extra.cast ? Promise.all([loadFigure(extra.cast), loadMoves()]) : loadExtra(extra.figure);
-        coming.then(
-          (loaded) => (Array.isArray(loaded) ? this.enter({ who: extra.cast!, at: extra.at, facing: extra.facing }, loaded[0], loaded[1], crowd, extra.size) : this.place(extra, loaded, crowd)),
-          (error) => console.warn('Figure failed', extra.figure, error),
-        );
+        if (extra.cast) {
+          Promise.all([loadFigure(extra.cast), loadMoves()]).then(
+            ([figure, clips]) => this.enter({ who: extra.cast!, at: extra.at, facing: extra.facing }, figure, clips, crowd, extra.size, extra.figure === 'clone'),
+            (error) => console.warn('Figure failed', extra.figure, error),
+          );
+        } else if (extra.motion) {
+          Promise.all([loadExtra(extra.figure), loadMoves()]).then(
+            ([figure, clips]) => this.dance(extra, figure, clips.get(extra.motion!), crowd),
+            (error) => console.warn('Figure failed', extra.figure, error),
+          );
+        }
       }
     }
     for (const placement of people) {
@@ -169,13 +208,8 @@ export class Stage {
     }
   }
 
-  /** A silent person's posed figure takes its place: a copy, nothing in it moves; it throws the lamps' shadows and takes them. */
-  private place({ at, facing, size = 1 }: Extra, figure: THREE.Group, into: THREE.Object3D) {
-    this.stand(figure.clone(), at, facing, size, into);
-  }
-
   /** A person's figure stands at `at` facing `facing`, `size` times as tall as built, in the lamps' shadows and throwing them. */
-  private stand(person: THREE.Group, at: THREE.Vector3, facing: number, size: number, into: THREE.Object3D) {
+  private stand(person: THREE.Object3D, at: THREE.Vector3, facing: number, size: number, into: THREE.Object3D) {
     person.scale.setScalar(UNITS_PER_METER * size);
     person.position.copy(at);
     setFromEuler(person.quaternion, 0, facing, 0);
@@ -184,9 +218,30 @@ export class Stage {
     this.arrivals++;
   }
 
+  /**
+   * A dancer steps onto the floor: a copy of the rigged figure, its clothes in its tint, dancing its
+   * motion from a moment of its own, in the lamps' shadows and throwing them; it moves over the
+   * floor, so no contact shadow is baked under it (`moving`, see Render's contact shadows).
+   */
+  private dance(extra: Extra, figure: THREE.Object3D, clip: THREE.AnimationClip | undefined, into: THREE.Object3D) {
+    const person = cloneRigged(figure);
+    dress(person, extra.tint, false);
+    person.traverse((part) => (part.frustumCulled = false));
+    person.userData.moving = true;
+    this.stand(person, extra.at, extra.facing, extra.size ?? 1, into);
+    const mixer = new THREE.AnimationMixer(person);
+    if (clip) {
+      const action = mixer.clipAction(clip);
+      action.play();
+      action.time = Math.random() * clip.duration;
+    }
+    this.dancers.push({ person, mixer, orbit: extra.orbit, angle: 0, at: extra.at.clone(), facing: extra.facing });
+  }
+
   /** A person steps in: their own copy of the figure, its bones and its motions, standing about at a moment of its own; they throw the lamps' shadows and take them. */
-  private enter({ who, at, facing }: Placement, figure: THREE.Group, clips: Map<string, THREE.AnimationClip>, into: THREE.Object3D = this.root, size = 1) {
+  private enter({ who, at, facing }: Placement, figure: THREE.Group, clips: Map<string, THREE.AnimationClip>, into: THREE.Object3D = this.root, size = 1, sunVisor = false) {
     const person = cloneRigged(figure) as THREE.Group;
+    if (sunVisor) dress(person, undefined, true);
     person.updateMatrixWorld(true);
     const jaw = hinge(person, 'Bip01_MJaw');
     const lids = ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map((name) => hinge(person, name)).filter((h): h is Hinge => h !== null);
@@ -206,6 +261,16 @@ export class Stage {
 
   /** The people move on by `dt` (s): who speaks (`talking`, one of them or nobody) talks, the others listen, and nobody stands still. */
   animate(dt: number, talking: Cast | null) {
+    this.crowd?.animate(dt);
+    for (const dancer of this.dancers) {
+      dancer.mixer.update(dt);
+      if (!dancer.orbit) continue;
+      // a couple turning as it dances, about the middle between the two
+      dancer.angle += dancer.orbit.rate * dt;
+      setFromAxisAngle(turn, UP, dancer.angle);
+      dancer.person.position.copy(dancer.at).sub(dancer.orbit.centre).applyQuaternion(turn).add(dancer.orbit.centre);
+      setFromEuler(dancer.person.quaternion, 0, dancer.facing + dancer.angle, 0);
+    }
     for (const actor of this.actors) {
       const role = roleOf(actor.who, talking);
       if (role !== actor.role) {
@@ -237,6 +302,7 @@ export class Stage {
   /** The set and the people leave the world (the figures and the set stay cached for the next time). */
   remove() {
     for (const actor of this.actors) actor.mixer.stopAllAction();
+    for (const dancer of this.dancers) dancer.mixer.stopAllAction();
     this.root.removeFromParent();
   }
 }

@@ -779,7 +779,9 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       // his sign bent round the cab over the yard (docs/campaign/STORY.md), its slogan over it, hugging the cab
       group.add(new THREE.Mesh(wrappedSign(720, 180, CAB_RADIUS + 20, 3).translate(0, 200, 0), looks.raskSign));
       group.add(new THREE.Mesh(wrappedSign(640, 160, CAB_RADIUS + 20, 3).translate(0, 375, 0), looks.slogan));
-      add([-200, 200].flatMap((z) => [block(12, 360, 12, -CAB_RADIUS - 14, 270, z), block(70, 12, 12, -CAB_RADIUS + 15, 100, z), block(70, 12, 12, -CAB_RADIUS + 15, 340, z)]), steel);
+      // the posts the signs hang on, behind them between the sign and the glass, never across the letters
+      const post = Math.sqrt((CAB_RADIUS + 10) * (CAB_RADIUS + 10) - 200 * 200);
+      add([-200, 200].map((z) => block(12, 360, 8, -post, 270, z)), steel);
       const roof = new THREE.SphereGeometry(CAB_RADIUS, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).translate(0, half.y * 0.45, 0);
       group.add(new THREE.Mesh(macroUv(planarUv(roof), shift), platingOf(part)));
       add([block(20, 300, 20, CAB_RADIUS * 0.3, half.y + 300, 0), block(60, 60, 60, CAB_RADIUS * 0.3, half.y + 460, 0)], steel);

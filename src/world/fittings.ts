@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxUv, deckSurface, STATION_TILE, stationSurface, surfaced, wornSurface, type Wear } from '../view/surfaces';
+import { cos, sin } from '../detmath';
 
 /**
  * What the rooms of the scenes in person (Rask's office, Patience's galley, the Gullet) are lined
@@ -79,6 +80,26 @@ export function upholstery(seed: number, color: number): THREE.MeshStandardMater
 export function wrappedSign(width: number, height: number, radius: number, facing: number): THREE.BufferGeometry {
   const arc = width / radius;
   return new THREE.CylinderGeometry(radius, radius, height, Math.max(8, Math.ceil(arc * 16)), 1, true, (facing * Math.PI) / 2 - arc / 2, arc);
+}
+
+/**
+ * A sign laid along a round body lying along x (a hull, a vault), never a flat board standing off
+ * it: a band `length` along x (its middle at x 0) and `height` round the body, `radius(x)` from
+ * the x axis at each x (a hull that swells and tapers: the sign follows it), its middle at
+ * `centre` (rad round x from +z towards +y), its picture reading along +x seen from +z. Looks only.
+ */
+export function sleeveSign(length: number, height: number, radius: (x: number) => number, centre: number): THREE.BufferGeometry {
+  // a flat band of the sign's size, each point then laid round the body at its height along the arc
+  const geometry = new THREE.PlaneGeometry(length, height, 24, 8);
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const r = radius(x);
+    const angle = centre + position.getY(i) / r;
+    position.setXYZ(i, x, r * sin(angle), r * cos(angle));
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** A tube of `radius` (units) from `a` to `b`: a chair's frame, a stool's footring post, a rail. */

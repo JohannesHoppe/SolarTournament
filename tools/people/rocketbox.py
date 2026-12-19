@@ -16,7 +16,7 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.kdtree import KDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bustfile, dress, extras
+import boot, bustfile, dress, extras
 
 args = sys.argv[sys.argv.index('--') + 1:]
 WHO, AVATARS, ANIMATIONS, OUT, REVIEW = args[:5]
@@ -102,6 +102,7 @@ NECK_MAP = (0.1, 0.36, 0.22, 0.44)
 
 # the silent people of the scenes (see extras.py), dressed alike, posed and written as figures of their own
 CAST.update(extras.CAST)
+MOVES += extras.DANCES
 if WHO in extras.CAST:
     TEXTURE = extras.TEXTURE
 MOVES_ONLY = WHO == 'moves'
@@ -1984,16 +1985,11 @@ def coif(tree, color, face_x, eye_z, head_only):
     return dress.mesh_object('coif', grid, polys, uvs, mat, head_only(grid), away=centre)
 
 
-# the magnetic boots: the SWAT figure's boots of Quaternius's Ultimate Modular Men Pack (CC0, kept
-# as public/assets/people/suit-swat.glb, its mesh Swat_Feet), each fitted to a foot of the avatar:
-# as long as the shoe it replaces and BOOT_ROOM more at heel and toe, as wide, its shaft up to
-# BOOT_SHAFT over the floor (mid-shin) round the leg in it; its sole (whatever of it lies below
-# SOLE_TOP of the boot's own height) in black rubber, standing on a slim iron plate BOOT_IRON thick
-# that follows the sole's outline, the magnet's slim drum of iron across the back of the heel (m)
+# the magnetic boots: laced work boots built in code (see boot.py), each fitted to a foot of the
+# avatar: as long as the shoe it replaces and BOOT_ROOM more at heel and toe, as wide, its
+# straight shaft up to BOOT_SHAFT over the floor (mid-shin) round the leg in it, SHAFT_ROOM off it (m)
 SHOE_TOP = 0.11
-BOOT_IRON, BOOT_ROOM, BOOT_SHAFT, SHAFT_ROOM = 0.012, 0.004, 0.24, 0.005
-SOLE_TOP = 0.1
-SUIT_BOOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'assets', 'people', 'suit-swat.glb')
+BOOT_ROOM, BOOT_SHAFT, SHAFT_ROOM = 0.006, 0.25, 0.005
 
 
 def unshod():
@@ -2031,61 +2027,27 @@ def unshod():
     return feet
 
 
-def suit_boots():
-    """The SWAT figure's two boots in its rest, as points and faces (world space, m, z up, the toes towards -y), split into the left (+x) and the right (-x)."""
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=SUIT_BOOTS)
-    new = [o for o in bpy.data.objects if o not in before]
-    feet = next(o for o in new if o.name.startswith('Swat_Feet'))
-    # its faces share their corners (the file splits them along every crease), then rounded off once (Catmull-Clark), so the boot is a smooth body, never a faceted one
-    bm = bmesh.new()
-    bm.from_mesh(feet.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
-    bm.to_mesh(feet.data)
-    bm.free()
-    feet.modifiers.new('round', 'SUBSURF').levels = 1
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    mesh = bpy.data.meshes.new_from_object(feet.evaluated_get(depsgraph))
-    mesh.transform(feet.matrix_world)
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    sides = {}
-    for side, sign in (('L', 1), ('R', -1)):
-        faces = [f for f in bm.faces if sum(v.co.x for v in f.verts) * sign > 0]
-        index, verts, tris = {}, [], []
-        for f in faces:
-            for v in f.verts:
-                if v.index not in index:
-                    index[v.index] = len(verts)
-                    verts.append(v.co.copy())
-            tris.append(tuple(index[v.index] for v in f.verts))
-        sides[side] = (verts, tris)
-    bm.free()
-    bpy.data.meshes.remove(mesh)
-    for obj in new:
-        bpy.data.objects.remove(obj)
-    return sides
-
-
 def boots(tree, feet, color, polished):
-    """The person's magnetic boots: the SWAT figure's boots (see suit_boots) fitted to each foot
-    (see unshod), the toe along the foot, as long as the shoe it replaces and as wide, the shaft
+    """The person's magnetic boots: laced work boots built in code (see boot.py) fitted to each foot
+    (see unshod), along the foot, as long as the shoe it replaces and as wide, the straight shaft
     up the shin round the leg in it; in leather of `color` (`polished` for the elite: smooth and
-    glossy, else worn, scuffed and stained), the sole black rubber on a slim iron plate that
-    follows its outline, the magnet's slim drum across the back of the heel; skinned to the foot's
-    bones (the toe to Toe0, the shaft to the calf). Returns the objects to join into the body."""
+    glossy, else worn, scuffed and stained), the toe cap, the heel counter, the tongue and the
+    collar in a darker leather of the same, the sole and the lace black rubber, the slim iron
+    plates, the drum, the eyelets and the speed hooks iron; skinned to the foot's bones (the toe to
+    Toe0, the shaft to the calf). Returns the objects to join into the body."""
     seed = 81 if polished else 82
     leather_rgb, leather_h = dress.leather(256, 512, seed, color, stitch=True)
+    cap_rgb, cap_h = dress.leather(256, 256, seed + 4, tuple(0.72 * c for c in color), stitch=True)
     if polished:
         leather_rgb = np.clip(np.array(color)[None, None] * 0.85 + leather_rgb * 0.15, 0, 1)
-        leather_h = leather_h * 0.3
+        cap_rgb = np.clip(np.array(color)[None, None] * 0.62 + cap_rgb * 0.12, 0, 1)
+        leather_h, cap_h = leather_h * 0.3, cap_h * 0.3
     leather = dress.material(f'{WHO}_boot', leather_rgb, leather_h, strength=2, roughness=0.32 if polished else 0.62, save=save)
+    cap = dress.material(f'{WHO}_bootcap', cap_rgb, cap_h, strength=2, roughness=0.28 if polished else 0.55, save=save)
     rubber = dress.material(f'{WHO}_bootsole', *dress.composite(64, 256, seed + 2, (0.06, 0.06, 0.06)), strength=2, roughness=0.85, save=save)
     iron = dress.material(f'{WHO}_bootiron', *dress.composite(64, 256, seed + 3, (0.2, 0.2, 0.21)), strength=2, roughness=0.45, metallic=0.85, save=save)
     made = []
     up = Vector((0, 0, 1))
-    suit = suit_boots()
     for side, points in feet.items():
         if len(points) < 20:
             continue
@@ -2094,200 +2056,129 @@ def boots(tree, feet, color, polished):
         across = ahead.cross(up).normalized()
         along = [(p - foot).dot(ahead) for p in points]
         back, front = min(along) - BOOT_ROOM, max(along) + BOOT_ROOM
-        sideways = [(p - foot).dot(across) for p in points]
-        middle, half = (min(sideways) + max(sideways)) / 2, (max(sideways) - min(sideways)) / 2 + BOOT_ROOM
-        # the suit's boot in its own frame: along its toe (-y), across (x), up (z), from its heel, its middle and its sole
-        verts, tris = suit[side]
-        their_along = [-v.y for v in verts]
-        their_across = [v.x for v in verts]
-        their_up = [v.z for v in verts]
-        t0, t1 = min(their_along), max(their_along)
-        c0, c1 = min(their_across), max(their_across)
-        z0, z1 = min(their_up), max(their_up)
+        # the shoe's width slice by slice from the heel to the toe, smoothed: the boot's foot as wide, with room
+        bins = 16
+        slices = []
+        for k in range(bins):
+            inside = [(p - foot).dot(across) for p, a in zip(points, along) if back + (front - back) * (k - 0.6) / bins <= a <= back + (front - back) * (k + 1.6) / bins]
+            slices.append(((min(inside) + max(inside)) / 2, (max(inside) - min(inside)) / 2 + BOOT_ROOM) if inside else None)
+        known = [w for w in slices if w]
+        slices = [w or known[0] for w in slices]
+        for _ in range(2):
+            slices = [tuple((slices[max(0, k - 1)][i] + 2 * slices[k][i] + slices[min(bins - 1, k + 1)][i]) / 4 for i in range(2)) for k in range(bins)]
+
+        def width(a):
+            t = min(bins - 1.0, max(0.0, (a - back) / (front - back) * bins - 0.5))
+            k = min(bins - 2, int(t))
+            f = t - k
+            return tuple(slices[k][i] * (1 - f) + slices[k + 1][i] * f for i in range(2))
+
         # the shaft as wide as the leg in it at its top: the leg's reach from the shin's axis there
         axis = (calf - foot).normalized()
-        top_centre = foot + axis * ((BOOT_SHAFT - foot.z) / max(1e-3, axis.z))
+
+        def shin(z):
+            return foot + axis * ((z - foot.z) / max(1e-3, axis.z))
+
+        top_centre = shin(BOOT_SHAFT)
         reach = []
         for s in range(16):
             out = ahead * math.cos(2 * math.pi * s / 16) + across * math.sin(2 * math.pi * s / 16)
             found = hit(tree, top_centre + out * 0.2, -out)
             reach.append((found[0] - top_centre).dot(out) if found else 0.05)
         leg = max(0.045, min(0.075, max(reach))) + SHAFT_ROOM
-        # the suit's shaft ring by ring (its middle and half extents along and across at each height), so
-        # the shaft becomes an even tube round the leg, as wide at the ankle as at its top, never a funnel
-        rings_n = 12
-        shaft_rings = []
-        for k in range(rings_n):
-            lo_h, hi_h = 0.3 + 0.7 * k / rings_n, 0.3 + 0.7 * (k + 1) / rings_n
-            inside = [(a, c) for a, c, z in zip(their_along, their_across, their_up) if lo_h - 0.03 <= (z - z0) / (z1 - z0) <= hi_h + 0.03]
-            if inside:
-                aa, cc = [a for a, _ in inside], [c for _, c in inside]
-                shaft_rings.append(((min(aa) + max(aa)) / 2, (min(cc) + max(cc)) / 2, max(1e-3, (max(aa) - min(aa)) / 2), max(1e-3, (max(cc) - min(cc)) / 2)))
-            else:
-                shaft_rings.append(shaft_rings[-1] if shaft_rings else (0.5 * (t0 + t1), 0.5 * (c0 + c1), 0.05, 0.05))
+        shape = boot.Boot(foot, ahead, across, back, front, width, shin, leg, BOOT_SHAFT)
 
-        ka = (front - back) / (t1 - t0)
-        base = Vector((foot.x, foot.y, 0))
-        # the width slice by slice from the heel to the toe, the boot's (its foot, under the ankle) and the shoe's, so the toe narrows as the shoe does and never spreads into a clog
-        bins = 16
-        def widths(pairs):
-            out = []
-            for k in range(bins):
-                inside = [c for u, c in pairs if k / bins - 0.04 <= u <= (k + 1) / bins + 0.04]
-                out.append(((min(inside) + max(inside)) / 2, (max(inside) - min(inside)) / 2) if inside else None)
-            known = [w for w in out if w]
-            out = [w or known[0] for w in out]
-            for _ in range(2):
-                out = [tuple((out[max(0, k - 1)][i] + 2 * out[k][i] + out[min(bins - 1, k + 1)][i]) / 4 for i in range(2)) for k in range(bins)]
-            return out
-        theirs_w = widths([((a - t0) / (t1 - t0), c) for a, c, z in zip(their_along, their_across, their_up) if (z - z0) / (z1 - z0) < 0.4])
-        shoe_w = widths([(((p - foot).dot(ahead) - back) / (front - back), (p - foot).dot(across)) for p in points])
-
-        def across_at(a, c):
-            u = min(bins - 1, max(0, int((a - t0) / (t1 - t0) * bins)))
-            (bm_, bh), (sm, sh) = theirs_w[u], shoe_w[u]
-            return sm + (c - bm_) * (sh + BOOT_ROOM) / max(1e-3, bh)
-
-        def fitted(a, c, z):
-            """A point of the suit's boot on this foot: the foot stretched to the shoe, the shaft above the ankle round the leg in it, along the shin."""
-            h = (z - z0) / (z1 - z0)
-            # the toe cap lower than the suit's chunky one, so it reads as a work boot's, not a clog's
-            toe = min(1.0, max(0.0, ((a - t0) / (t1 - t0) - 0.5) / 0.4))
-            pz = BOOT_IRON + h * (BOOT_SHAFT - BOOT_IRON) * (1 - 0.22 * toe * toe)
-            lower = base + ahead * (back + (a - t0) * ka) + across * across_at(a, c) + up * pz
-            shin = foot + axis * ((pz - foot.z) / max(1e-3, axis.z))
-            ma, mc, ha, hc = shaft_rings[min(rings_n - 1, max(0, int((h - 0.3) / 0.7 * rings_n)))]
-            upper = Vector((shin.x, shin.y, pz)) + ahead * ((a - ma) * leg / ha) + across * ((c - mc) * leg / hc)
-            u = min(1.0, max(0.0, (h - 0.35) / 0.45))
-            return lower.lerp(upper, u * u * (3 - 2 * u))
-
-        def skinned(a, z):
-            toe_share = min(1.0, max(0.0, ((a - back) / (front - back) - 0.62) / 0.2))
-            calf_share = min(1.0, max(0.0, (z - foot.z - 0.03) / 0.08))
+        def skinned(p):
+            toe_share, calf_share = shape.shares(shape.along(p), p.z)
             w = {f'Bip01 {side} Foot': (1 - toe_share) * (1 - calf_share), f'Bip01 {side} Toe0': toe_share * (1 - calf_share), f'Bip01 {side} Calf': calf_share}
             return {k: v for k, v in w.items() if v > 1e-3}
 
-        placed = [fitted(a, c, z) for a, c, z in zip(their_along, their_across, their_up)]
-        weights = [skinned((p - foot).dot(ahead), p.z) for p in placed]
-        # leather wrapped round the boot's axis, its grain upright; the sole's faces in rubber
-        centre = sum(placed, Vector()) / len(placed)
-
-        def wrapped(p):
-            d = p - centre
-            return (0.5 + math.atan2(d.dot(across), d.dot(ahead)) / (2 * math.pi), p.z * 2.5)
-
-        for name, mat, keep in (('boot', leather, lambda h: h >= SOLE_TOP), ('sole', rubber, lambda h: h < SOLE_TOP)):
-            chosen = [t for t in tris if keep(sum((their_up[i] - z0) / (z1 - z0) for i in t) / 3)]
-            used = sorted({i for t in chosen for i in t})
-            remap = {i: k for k, i in enumerate(used)}
-            uvs = [wrapped(placed[i]) for t in chosen for i in t]
-            made.append(dress.mesh_object(f'{name}-{side}', [placed[i] for i in used], [tuple(remap[i] for i in t) for t in chosen], uvs, mat, [weights[i] for i in used]))
-        # the iron plate under the sole: its outline, slice by slice from the heel to the toe, BOOT_IRON thick
-        floor = [p for p, z in zip(placed, their_up) if (z - z0) / (z1 - z0) < 0.03]
-        slices = 14
-        rows = []
-        for k in range(slices + 1):
-            a = back + (front - back) * k / slices
-            near = [(p - foot).dot(across) for p in floor if abs((p - foot).dot(ahead) - a) < (front - back) / slices]
-            if near:
-                rows.append((a, min(near) + 0.002, max(near) - 0.002))
-        v, f, uv = [], [], []
-        for a, x0, x1 in rows:
-            v += [Vector((foot.x, foot.y, 0)) + ahead * a + across * x + up * z for x, z in ((x0, 0.0), (x1, 0.0), (x1, BOOT_IRON), (x0, BOOT_IRON))]
-        for k in range(len(rows) - 1):
-            for s in range(4):
-                i, j = k * 4 + s, k * 4 + (s + 1) % 4
-                f.append((i, j, j + 4, i + 4))
-                uv += [(s / 4, k / slices), ((s + 1) / 4, k / slices), ((s + 1) / 4, (k + 1) / slices), (s / 4, (k + 1) / slices)]
-        for k in (0, len(rows) - 1):
-            f.append(tuple(k * 4 + s for s in range(4)))
-            uv += [(0, 0), (1, 0), (1, 1), (0, 1)]
-        made.append(dress.mesh_object(f'plate-{side}', v, f, uv, iron, [skinned((p - foot).dot(ahead), 0.0) for p in v]))
-        # the magnet's housing: a slim drum of iron across the back of the heel, its end caps showing on either side
-        heel = [(p - foot).dot(across) for p in floor if (p - foot).dot(ahead) < back + 0.04] or [middle - half, middle + half]
-        width = max(heel) - min(heel) + 0.006
-        v, f, uv = dress.tube(Vector((foot.x, foot.y, 0)) + ahead * (back + 0.01) + across * (min(heel) - 0.003) + up * (BOOT_IRON + 0.012), across, width, 0.008, sides=12, rings=3)
-        made.append(dress.mesh_object(f'magnet-{side}', v, f, uv, iron, [skinned(back, 0.0)] * len(v)))
+        for name, (v, f, uv) in boot.build(shape).items():
+            if f:
+                mat = {'upper': leather, 'cap': cap, 'sole': rubber, 'iron': iron}[name]
+                made.append(dress.mesh_object(f'boot-{name}-{side}', v, f, uv, mat, [skinned(p) for p in v]))
     return made
 
 
-# the clones' helmet over the head (m): room round the head, how far its rim reaches down onto the
-# suit's neck ring, where the visor ends above the eyes and below the mouth, how far round the
-# face it reaches (the share of the forward direction), the shell's thickness, its rings and steps
-HELMET_ROOM, HELMET_RIM, VISOR_TOP, VISOR_BOTTOM, VISOR_REACH, HELMET_SHELL = 0.035, 0.005, 0.035, 0.05, 0.3, 0.006
-HELMET_RINGS, HELMET_STEPS = 24, 40
+# the clones' helmet: the helmet of Quaternius's astronaut (Ultimate Modular Men Pack, CC0, kept as
+# public/assets/people/suit-astronaut.glb, its mesh SpaceSuit_Head without the neck in it), fitted
+# round the head HELMET_ROOM off it, its rim on the suit's neck ring; its edges kept sharp where
+# its plates meet at more than HELMET_CREASE degrees (m)
+HELMET_ROOM, HELMET_CREASE = 0.012, 40
+SUIT_ASTRONAUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'assets', 'people', 'suit-astronaut.glb')
 
 
 def helmet(color, verts):
     """The clone's helmet over the head, the suit's own (docs/campaign/STORY.md, "A clone is printed
-    into its suit"): a shell round the head as the head stands, HELMET_ROOM off it, its rim on the
-    suit's neck ring; its visor down over the face, from above the eyes to below the mouth and
-    round to the cheeks, frosted grey and scratched all over so no face shows through it, a hair
-    proud of the shell; the shell in the suit's worn composite of `color`, a low boss over each ear
-    for the link's coils. Skinned to the head. Returns the
-    objects to join into the body."""
+    into its suit"): the astronaut's helmet (see SUIT_ASTRONAUT), its shell in the suit's worn
+    composite of `color`, its trim in the suit's orange, its visor down over the face, frosted
+    grey and scratched all over so no face shows through it (the game gives the parade's clones a
+    clear, light one, see src/view/stage.ts); fitted round the head as it stands, its rim on the
+    suit's neck ring, skinned to the head. Returns the objects to join into the body."""
     weights = {g.index: g.name for g in body.vertex_groups}
     head = [p for p, v in zip(verts, body.data.vertices) if any(weights[g.group] == 'Bip01 Head' and g.weight > 0.5 for g in v.groups)]
     lo = Vector([min(p[i] for p in head) for i in range(3)])
     hi = Vector([max(p[i] for p in head) for i in range(3)])
     ring = bone_at('Neck').z + SEAL_RISE
-    left_eye, right_eye, mouth, _ = face_marks()
-    brow = (left_eye.z + right_eye.z) / 2 + VISOR_TOP
-    chin = mouth.z - VISOR_BOTTOM
-    # an ellipsoid round the head, its middle over the head's, down to the ring
-    centre = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 + 0.005, (ring + hi.z) / 2 + 0.01))
-    radii = Vector(((hi.x - lo.x) / 2 + HELMET_ROOM, (hi.y - lo.y) / 2 + HELMET_ROOM, (hi.z - ring) / 2 + HELMET_ROOM))
-    forward = Vector((0, -1, 0))
-    rows = []
-    for r in range(HELMET_RINGS + 1):
-        theta = math.pi * r / HELMET_RINGS
-        row = []
-        for k in range(HELMET_STEPS):
-            phi = 2 * math.pi * k / HELMET_STEPS
-            out = Vector((math.sin(theta) * math.sin(phi), -math.sin(theta) * math.cos(phi), math.cos(theta)))
-            row.append((centre + Vector((out.x * radii.x, out.y * radii.y, out.z * radii.z)), out))
-        rows.append(row)
-    # the rim where the shell meets the ring: the rows below it cut away
-    rows = [row for row in rows if min(p.z for p, _ in row) >= ring - HELMET_RIM] or rows[:1]
-
-    def on_visor(p, out):
-        return chin < p.z < brow and out.dot(forward) > VISOR_REACH
-
-    shell_rgb, shell_h = dress.composite(128, 512, 91, color)
-    shell = dress.material(f'{WHO}_helmet', shell_rgb, shell_h, strength=2, roughness=0.5, save=save)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=SUIT_ASTRONAUT)
+    new = [o for o in bpy.data.objects if o not in before]
+    source = next(o for o in new if o.name.startswith('SpaceSuit_Head'))
+    mesh = source.data.copy()
+    mesh.transform(source.matrix_world)
+    for obj in new:
+        bpy.data.objects.remove(obj)
+    kinds = [m.name for m in mesh.materials]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+    # the neck inside it: the visor's dark faces under the shell's lowest point
+    shell_low = min(v.co.z for f in bm.faces if 'Grey' not in kinds[f.material_index] for v in f.verts)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if 'Grey' in kinds[f.material_index] and max(v.co.z for v in f.verts) < shell_low + 0.01], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    # fitted: as wide and deep as the head and HELMET_ROOM round it, from the ring up over the crown
+    their_lo = Vector([min(v.co[i] for v in bm.verts) for i in range(3)])
+    their_hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
+    size = max((hi.x - lo.x + 2 * HELMET_ROOM) / (their_hi.x - their_lo.x), (hi.y - lo.y + 2 * HELMET_ROOM) / (their_hi.y - their_lo.y), (hi.z - ring + HELMET_ROOM) / (their_hi.z - their_lo.z))
+    centre = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, ring))
+    theirs = Vector(((their_lo.x + their_hi.x) / 2, (their_lo.y + their_hi.y) / 2, their_lo.z))
+    for v in bm.verts:
+        v.co = centre + (v.co - theirs) * size
+    # each face's (u, v) projected along the axis it faces most, at the composite's scale
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        axis = max(range(3), key=lambda i: abs(f.normal[i]))
+        a, b = [i for i in range(3) if i != axis]
+        for loop in f.loops:
+            loop[uv].uv = (loop.vert.co[a] * 4, loop.vert.co[b] * 4)
+    # smooth over its curves, sharp where its plates meet
+    for e in bm.edges:
+        e.smooth = not (len(e.link_faces) == 2 and math.degrees(e.link_faces[0].normal.angle(e.link_faces[1].normal)) > HELMET_CREASE)
+    for f in bm.faces:
+        f.smooth = True
+    shell = dress.material(f'{WHO}_helmet', *dress.composite(128, 512, 91, color), strength=2, roughness=0.5, save=save)
+    trim = dress.material(f'{WHO}_trim_helmet', *dress.composite(64, 256, 94, (0.72, 0.36, 0.12)), strength=2, roughness=0.5, save=save)
     frost = np.clip(0.4 + 0.12 * dress.fbm(256, 256, 8, 92)[..., None] + 0.4 * dress.scratches(256, 256, 220, 93)[..., None], 0, 1) * np.array((0.78, 0.84, 0.88))[None, None]
     visor = dress.material(f'{WHO}_visor', frost, dress.scratches(256, 256, 220, 93), strength=2, roughness=0.3, metallic=0.25, save=save)
-    made = []
-    for name, mat, wanted, lift in (('helmet', shell, False, 0.0), ('visor', visor, True, 0.003)):
-        v, f, uv = [], [], []
-        index = {}
-        for r in range(len(rows) - 1):
-            for k in range(HELMET_STEPS):
-                corners = [(r, k), (r, (k + 1) % HELMET_STEPS), (r + 1, (k + 1) % HELMET_STEPS), (r + 1, k)]
-                middle = sum((rows[a][b][0] for a, b in corners), Vector()) / 4
-                out = sum((rows[a][b][1] for a, b in corners), Vector()).normalized()
-                if on_visor(middle, out) != wanted:
-                    continue
-                face = []
-                for a, b in corners:
-                    if (a, b) not in index:
-                        p, o = rows[a][b]
-                        index[(a, b)] = len(v)
-                        v.append(p + o * lift)
-                    face.append(index[(a, b)])
-                f.append(tuple(face))
-                uv.extend((b / HELMET_STEPS, a / HELMET_RINGS) for a, b in corners)
-        if f:
-            if not wanted:
-                v, f, uv = dress.thicken(v, f, uv, [-(p - centre).normalized() * HELMET_SHELL for p in v])
-            made.append(dress.mesh_object(name, v, f, uv, mat, [{'Bip01 Head': 1.0}] * len(v), away=centre))
-    # a low boss over each ear in the shell's own composite, the link's coils
-    for side in (1, -1):
-        out = Vector((side, 0, 0))
-        p = centre + Vector((side * radii.x, 0, -0.01))
-        v, f, uv = dress.tube(p - out * 0.004, out, 0.012, 0.022, sides=16, rings=2)
-        made.append(dress.mesh_object(f'helmet-boss{side}', v, f, uv, shell, [{'Bip01 Head': 1.0}] * len(v)))
-    return made
+    out = bpy.data.meshes.new('helmet')
+    bm.to_mesh(out)
+    bm.free()
+    out.materials.clear()
+    for mat in (shell, trim, visor):
+        out.materials.append(mat)
+    for poly in out.polygons:
+        kind = kinds[poly.material_index]
+        # the pack's palette: its accent is the shell's white, its light the orange trim, its grey the visor
+        poly.material_index = 2 if 'Grey' in kind else 0 if 'Accent' in kind else 1
+    obj = bpy.data.objects.new('helmet', out)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.modifiers.new('crease', 'EDGE_SPLIT').use_edge_angle = False
+    with bpy.context.temp_override(object=obj, active_object=obj):
+        bpy.ops.object.modifier_apply(modifier='crease')
+    group = obj.vertex_groups.new(name='Bip01 Head')
+    group.add(list(range(len(out.vertices))), 1.0, 'REPLACE')
+    return [obj]
 
 
 def gloves(color):
@@ -2415,7 +2306,55 @@ def apron(tree, near):
     return made
 
 
+def cloth():
+    """A tinted guest's clothes (CAST's `tint`): the body's faces that its map paints as cloth (not
+    skin, not a white shirt, not a gold pin) moved to a material of their own, `<who>_cloth`, its
+    map the cloth's light alone, greyed and evened out (its folds, seams and weave kept), which the
+    game colors guest by guest (src/view/crowd.ts), so two guests in one figure never wear the same."""
+    slot = next(i for i, m in enumerate(body.data.materials) if m.name == f'{WHO}_body')
+    mat = body.data.materials[slot]
+    node = next(n for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and not n.image.name.endswith('_normal') and n.image.colorspace_settings.name == 'sRGB')
+    px = pixels(node.image)[..., :3]
+    h_, s_, light = hsv(px)
+    # the skin told by the head's own: near the cheek's color on the head's map (the maps share their skin's tone)
+    u, v, _ = head_regions(HEAD_BEFORE.shape[:2])
+    cheek = np.median(HEAD_BEFORE[(u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)], axis=0)
+    skin = np.linalg.norm(px - cheek, axis=-1) < 0.13
+    keep = skin | ((light > 0.72) & (s_ < 0.14))
+    uv = body.data.uv_layers.active.data
+    rows, cols = px.shape[:2]
+    tinted = mat.copy()
+    tinted.name = f'{WHO}_cloth'
+    body.data.materials.append(tinted)
+    index = len(body.data.materials) - 1
+    moved = 0
+    for poly in body.data.polygons:
+        if poly.material_index != slot:
+            continue
+        us = [uv[li].uv for li in poly.loop_indices]
+        u = sum(p.x for p in us) / len(us)
+        v = sum(p.y for p in us) / len(us)
+        if not keep[min(rows - 1, int(v * rows)), min(cols - 1, int(u * cols))]:
+            poly.material_index = index
+            moved += 1
+    # the cloth's light alone: each pixel's light against the cloth's middle light, its contrast eased
+    lum = px @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    middle = float(np.median(lum[~keep])) if (~keep).any() else 0.3
+    grey = np.clip(0.62 * np.power(np.maximum(lum, 1e-4) / max(middle, 1e-3), 0.55), 0, 1)
+    img = node.image.copy()
+    img.name = f'{WHO}_cloth'
+    out = pixels(img)
+    out[..., :3] = grey[..., None]
+    img.pixels.foreach_set(out.reshape(-1))
+    img.update()
+    save(img, f'{WHO}_cloth', 'JPEG')
+    next(n for n in tinted.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image == node.image).image = img
+    print('CLOTH', WHO, moved, 'faces')
+
+
 BUST_ONLY = dressed(person['dress']) if person.get('dress') else []
+if person.get('tint'):
+    cloth()
 
 # the bust, from the rest pose (the arms out from the shoulders, cut away with them)
 os.makedirs(OUT, exist_ok=True)
@@ -2443,7 +2382,7 @@ for index, end in enumerate(ends):
         keep = (lambda f, bm, i=index, t=tone: f.material_index == i and atlas_part(f, bm) == t) if end == '_head' else (lambda f, bm, i=index: f.material_index == i)
         if bustfile.cut(mesh, top - (BUST_NECK if tone == '_head' else BUST_BOTTOM), BUST_HALF_WIDTH, keep):
             parts.append((tone, BUST_TONES[tone], mesh))
-if not person.get('pose'):
+if not person.get('pose') and WHO not in extras.CAST:
     bustfile.write(os.path.join(OUT, f'{WHO}.bin'), parts, BUST_TRIANGLES)
 
 # what only the bust shows leaves the figure
@@ -2486,11 +2425,37 @@ if person.get('pose'):
         b.matrix_basis = basis[b.name]
     bpy.context.view_layer.update()
     extras.turn_bones(rig, pose.get('turns', []))
-    held = extras.props(rig, pose.get('holds', []))
+    if pose.get('slump'):
+        extras.slump(rig, body, pose['slump'])
+    posed_at = lambda name: rig.matrix_world @ rig.pose.bones[f'Bip01 {name}'].head
+    played = extras.play(rig, pose['plays'], posed_at, save) if pose.get('plays') else []
+    held = extras.props(rig, pose.get('holds', [])) + played
     pelvis = rig.matrix_world @ rig.pose.bones['Bip01 Pelvis'].head
     depsgraph = bpy.context.evaluated_depsgraph_get()
     posed = bpy.data.meshes.new_from_object(body.evaluated_get(depsgraph))
     posed.transform(body.matrix_world)
+    # how the game moves it while it stands about (src/view/crowd.ts): `_chest`, how far each point
+    # is the chest's, which breathes; `_arm`, how far it is the right forearm's and hand's, with what
+    # they hold, which lift a glass to the lips or draw the bow; the elbow they turn about, the axis
+    # and the angle of the lift, the bow's axis (along the upper arm)
+    names = {g.index: g.name for g in body.vertex_groups}
+
+    def share(v, test):
+        return min(1.0, sum(g.weight for g in v.groups if test(names[g.group])))
+
+    arm = [share(v, lambda n: n.startswith(('Bip01 R Fore', 'Bip01 R Hand', 'Bip01 R Finger'))) for v in body.data.vertices]
+    chest = [share(v, lambda n: n in ('Bip01 Spine1', 'Bip01 Spine2', 'Bip01 Spine3', 'Bip01 L Clavicle', 'Bip01 R Clavicle')) for v in body.data.vertices]
+    for name, values in (('_arm', arm), ('_chest', chest)):
+        posed.attributes.new(name, 'FLOAT', 'POINT').data.foreach_set('value', values)
+    for obj in held:
+        moves = 1.0 if obj.name.startswith(('flute', 'tumbler', 'bow')) else 0.0
+        for name, value in (('_arm', moves), ('_chest', 0.0)):
+            obj.data.attributes.new(name, 'FLOAT', 'POINT').data.foreach_set('value', [value] * len(obj.data.vertices))
+    elbow, hand, shoulder = posed_at('R Forearm'), posed_at('R Hand'), posed_at('R UpperArm')
+    mouth = posed_at('Head') + Vector((0, -0.1, -0.06))
+    lift_axis = (hand - elbow).cross(mouth - elbow).normalized()
+    lift_angle = 0.8 * (hand - elbow).angle(mouth - elbow)
+    bow_axis = (shoulder - elbow).normalized()
     figure = bpy.data.objects.new(f'extra-{WHO}', posed)
     bpy.context.scene.collection.objects.link(figure)
     for obj in (body, rig):
@@ -2512,6 +2477,13 @@ if person.get('pose'):
     base = Vector((pelvis.x, pelvis.y, pelvis.z - 0.1 if pose['anchor'] == 'seat' else floor))
     for obj in parts:
         obj.data.transform(Matrix.Translation(-base))
+    # glTF's axes (y up, z towards the front): (x, z, -y)
+    gl = lambda v: [v.x, v.z, -v.y]
+    figure['idle'] = pose.get('idle', 'breathe')
+    figure['elbow'] = gl(elbow - base)
+    figure['lift'] = gl(lift_axis) + [lift_angle]
+    figure['bow'] = gl(bow_axis)
+    print('ANCHOR', WHO, 'seat', round(pelvis.z - 0.1 - floor, 3), 'idle', figure['idle'], 'lift', round(math.degrees(lift_angle)))
     scene, sun, cam = review_scene(50)
     for view, at in (('front', Vector((0.5, -4.0, 1.2))), ('side', Vector((4.0, -0.5, 1.2)))):
         cam.location = at
@@ -2521,7 +2493,8 @@ if person.get('pose'):
     for obj in (sun, cam):
         bpy.data.objects.remove(obj)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'extra-{WHO}.glb'), export_format='GLB', use_selection=False, export_yup=True, export_apply=False,
-                              export_skins=False, export_animations=False, export_morph=False, export_image_format='AUTO', export_materials='EXPORT')
+                              export_skins=False, export_animations=False, export_morph=False, export_image_format='AUTO', export_materials='EXPORT',
+                              export_attributes=True, export_extras=True)
     print('FIGURE', f'extra-{WHO}', sum(len(obj.data.polygons) for obj in parts), 'faces', os.path.getsize(os.path.join(OUT, f'extra-{WHO}.glb')), 'bytes')
     sys.exit(0)
 
@@ -2544,6 +2517,6 @@ for role, action, slot, frames in MOTIONS:
     bpy.data.actions.remove(action)
 for obj in (sun, cam):
     bpy.data.objects.remove(obj)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'{WHO}.glb'), export_format='GLB', use_selection=False, export_yup=True, export_apply=False,
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'extra-{WHO}.glb' if WHO in extras.CAST else f'{WHO}.glb'), export_format='GLB', use_selection=False, export_yup=True, export_apply=False,
                           export_skins=True, export_def_bones=True, export_animations=False, export_morph=False, export_image_format='AUTO', export_materials='EXPORT')
 print('FIGURE', WHO, len(body.data.polygons), 'faces')

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { atan2 } from '../detmath';
+import { atan2, cos, sin } from '../detmath';
 import { DOOR, EYE, inOffice, office, SPOTS } from '../world/office';
 import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../world/galley';
-import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall } from '../world/hall';
+import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
 import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, GULLET_STOOL, GULLET_TABLE_SEAT, inGullet } from '../world/gullet';
 import { type Extra, type Placement, Stage } from '../view/stage';
 import type { Mood } from '../music/radio';
@@ -125,12 +125,34 @@ function ballroomPlan(): ScenePlan {
   };
 }
 
+/** The guests' figures (see tools/people/extras.py), each tinted guest by guest: no two of one figure in a group. */
+const GUESTS = ['gala', 'magnate', 'heiress', 'minister', 'debutante', 'officer', 'elder'] as const;
+/** What the guests wear, the elite's colors (sRGB): black, midnight, claret, emerald, charcoal, ivory, gold, plum, royal blue, crimson, bronze. */
+const GALA_TINTS = [0x15151c, 0x1c2848, 0x6a1424, 0x145a40, 0x38383f, 0xf0e6cc, 0xd8b35a, 0x4a1e66, 0x1d44a0, 0xa01428, 0x7a5424];
+/** The guests in groups (units, in the hall's frame: their middle, how many): beside the clone and behind it along the carpet, behind the dais, and among the tables of the inner ring. */
+const GROUPS: readonly (readonly [number, number, number])[] = [
+  [-200, 170, 4], [215, 250, 4], [-110, 330, 5], [110, 320, 4], [-115, 500, 4], [120, 470, 4], [-140, -250, 5], [140, -280, 4], [-400, 120, 5], [400, -130, 4],
+];
+/** The dancing couples on the cleared floor right of the dais (units: their middle; how fast the couple turns, rad/s). */
+const COUPLES: readonly (readonly [number, number, number])[] = [
+  [200, 40, 0.3], [265, 140, -0.25], [300, -40, 0.35], [180, -150, -0.3],
+];
+/** Who dances with whom, and in which of moves.glb's dances. */
+const PARTNERS = [['beau', 'belle'], ['swain', 'muse'], ['beau', 'muse'], ['swain', 'belle']] as const;
+const DANCES = [['m_dancing_cool', 'f_dancing_affective'], ['m_dancing_neutral', 'f_dancing_neutral']] as const;
+/** The waiters with their trays among the guests (units). */
+const WAITERS: readonly (readonly [number, number])[] = [
+  [-150, 240], [195, 395], [-300, -120], [280, -170], [-60, -420],
+];
+
 /**
- * Who else stands in the Ballroom (see Extra): the four other new Hosts' clones beside the
- * Host's and on the carpet behind it (Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure
- * suits, their visors down), facing the dais; the guests in small groups off the carpet's sides,
- * flutes in hand, turned to each other; waiters in white jackets and gloves standing still
- * with their trays of flutes. Nobody between the clone and the dais.
+ * Who else is in the Ballroom (see Extra): the four other new Hosts' clones beside the Host's and
+ * on the carpet behind it (Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure suits,
+ * their visors light and mirrored), facing the dais; the guests in groups of three to six along the carpet and
+ * among the tables, turned to each other, flutes in hand, in the elite's colors; couples dancing
+ * on the cleared floor beside the dais, each couple turning as it dances; the string quartet on
+ * its chairs at the dais's left, bowing; waiters in white jackets and gloves with their trays of
+ * flutes among the guests. Nobody between the clone and the dais.
  */
 function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
   const at = (x: number, y: number, z: number) => inHall(new THREE.Vector3(x, y, z));
@@ -139,22 +161,29 @@ function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
     const p = at(x, y, z);
     return { figure: 'clone', cast: 'spare', at: p, facing: facingDais(p), size: [1, 0.98, 1.02, 0.99][k] };
   });
-  const group = (figure: string, x: number, z: number, to: THREE.Vector3): Extra => {
+  let worn = 0;
+  const guests = GROUPS.flatMap(([x, z, count], g) => {
+    const middle = at(x, 0, z);
+    return Array.from({ length: count }, (_, k): Extra => {
+      // round the group's middle, a little over a meter out, each turned to it
+      const angle = (k / count) * Math.PI * 2 + g;
+      const p = at(x + sin(angle) * 22, 0, z + cos(angle) * 22);
+      return { figure: GUESTS[(g * 3 + k) % GUESTS.length], at: p, facing: towards(p, middle) + ((k % 3) - 1) * 0.25, size: 0.97 + ((g + k) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
+    });
+  });
+  const couples = COUPLES.flatMap(([x, z, rate], c) => {
+    const centre = at(x, 0, z);
+    return PARTNERS[c].map((figure, k): Extra => {
+      const p = at(x + (k ? 8 : -8), 0, z);
+      return { figure, motion: DANCES[c % 2][k], orbit: { centre, rate }, at: p, facing: towards(p, centre), tint: GALA_TINTS[(c * 5 + k * 3 + 2) % GALA_TINTS.length] };
+    });
+  });
+  const quartet = (['violin', 'second', 'viola', 'cello'] as const).map((figure, k): Extra => ({ figure, at: inHall(QUARTET[k].at), facing: QUARTET[k].facing, tint: 0x111114 }));
+  const waiters = WAITERS.map(([x, z], k): Extra => {
     const p = at(x, 0, z);
-    return { figure, at: p, facing: towards(p, to) };
-  };
-  const left = at(-175, 0, 175);
-  const right = at(185, 0, 250);
-  return [
-    ...parade,
-    group('gala', -160, 155, left),
-    group('magnate', -195, 160, left),
-    group('minister', -172, 200, left),
-    group('debutante', 170, 238, right),
-    group('magnate', 204, 262, right),
-    group('waiter', -150, 262, eye),
-    group('waitress', 160, 150, eye),
-  ];
+    return { figure: k % 2 ? 'waitress' : 'waiter', at: p, facing: towards(p, eye) };
+  });
+  return [...parade, ...guests, ...couples, ...quartet, ...waiters];
 }
 
 /** The Gullet, Kesh's bar in Occator's market: Kesh behind her counter, the clone on the guests' side a step behind the stools, looking at her across it; shut in the rock. */

@@ -310,12 +310,14 @@ export function gullet(): THREE.Group {
   glasses(clutter, [
     counter(-58, 3), counter(-52, 5), counter(-45, 2), counter(-36, 4), counter(-30, 6, true), counter(-24, 3), counter(-13, 5), counter(-1, 2), counter(4, 5),
     counter(19, 3), counter(26, 6), counter(33, 2, true), counter(40, 4), counter(46, 3),
-    ...[[18, -52], [62, -14], [50, 52]].flatMap(([x, z], k) => [[x + 4, 20.7, z + 3, false], [x - 5, 20.7, z + 2, false], [x + 1, 20.7, z - 6, k === 1], [x - 3, 20.7, z - 3, false], [x + 6, 20.7, z - 2, k === 2]] as const),
+    ...[[18, -52], [50, 52]].flatMap(([x, z], k) => [[x + 4, 20.7, z + 3, false], [x - 5, 20.7, z + 2, false], [x + 1, 20.7, z - 6, false], [x - 3, 20.7, z - 3, false], [x + 6, 20.7, z - 2, k === 1]] as const),
+    // the drunk's table: his glass knocked over by his right hand, the others pushed to the far side, clear of his arms and head
+    [59.5, 20.7, -19.5, true], [55, 20.7, -12, false], [57, 20.7, -8, false], [54, 20.7, -16, false],
     [34, 0, -40, true], [74, 0, 6, true], [-50, 0, 20, true], [60, 0, 66, true], [-30, 0, -40, true],
   ]);
   strewnBottles(clutter, [
     [COUNTER_X + 1, COUNTER_HEIGHT, -48, false, 2], [COUNTER_X + 3, COUNTER_HEIGHT, 8, false, 1], [COUNTER_X, COUNTER_HEIGHT, 44, false, 0],
-    [12, 20.7, -50, false, 2], [66, 20.7, -18, false, 1], [64, 20.7, -8, true, 0], [46, 20.7, 50, false, 2],
+    [12, 20.7, -50, false, 2], [56, 20.7, -21, false, 1], [52, 20.7, -10, false, 0], [46, 20.7, 50, false, 2],
     [-52, 0, -30, true, 1], [-48, 0, 40, true, 0], [84, 0, 40, true, 2], [100, 0, 10, true, 1],
   ]);
   ashtrays(clutter, [[COUNTER_X + 3, COUNTER_HEIGHT, -8], [COUNTER_X + 4, COUNTER_HEIGHT, 36], [20, 20.7, -46], [58, 20.7, -16], [52, 20.7, 48]]);

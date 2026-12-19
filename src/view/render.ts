@@ -250,7 +250,8 @@ export class Render {
     // only what throws the lamps' shadows stands in the way: no bulb, glow, glass or smoke
     const hidden: THREE.Object3D[] = [];
     stage.root.traverse((part) => {
-      const solid = (part as THREE.Mesh).isMesh ? part.castShadow : !((part as THREE.Sprite).isSprite || (part as THREE.Points).isPoints || (part as THREE.Line).isLine);
+      // nor what moves over the floor (a dancer): its contact would stay where it was baked
+      const solid = !part.userData.moving && ((part as THREE.Mesh).isMesh ? part.castShadow : !((part as THREE.Sprite).isSprite || (part as THREE.Points).isPoints || (part as THREE.Line).isLine));
       if (!solid && part.visible) hidden.push(part);
     });
     for (const part of hidden) part.visible = false;

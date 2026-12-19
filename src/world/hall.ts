@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxUv, GOLD_TILE, IVORY_TILE, ivoryMarbleSurface, marbleSurface, polishedGold, shine, surfaced, tiledUv } from '../view/surfaces';
 import { pixelTexture } from '../view/textures';
 import { atan2, cos, hypot, sin } from '../detmath';
-import { rotateY, rotateZ } from '../detthree';
+import { rotateX, rotateY, rotateZ } from '../detthree';
 import { DOME_RADIUS, surfaceHeight } from './moon';
 import { domeGlass } from './ballroom';
 import type { Surface } from '../view/contact';
@@ -132,6 +132,24 @@ const AISLE = 140;
 const FLAG_SIDE = 150;
 const FLAG_BACK = -120;
 const POLE = 260;
+
+/**
+ * The string quartet by the dais, on its left as the clone looks up at it (units, in the hall's
+ * frame): each player's chair and music stand, the chairs in an arc open towards the carpet's foot,
+ * from the first violin to the cello; `facing` (rad about y, 0 towards +z) where each player looks;
+ * `seat`, its cushion's top over the floor, as high as the player sits (tools/people's figures
+ * seated, their boots on the floor: 0.6 to 0.76 m).
+ */
+export const QUARTET: readonly { at: THREE.Vector3; facing: number; seat: number }[] = (() => {
+  const middle = new THREE.Vector3(-270, 0, 10);
+  const audience = atan2(0 - middle.x, 300 - middle.z);
+  const seats = [12.6, 12, 12.6, 15.2];
+  return [-0.95, -0.32, 0.32, 0.95].map((spread, k) => {
+    const angle = audience + Math.PI + spread;
+    const at = new THREE.Vector3(middle.x + sin(angle) * 55, 0, middle.z + cos(angle) * 55);
+    return { at, facing: atan2(middle.x + sin(audience) * 60 - at.x, middle.z + cos(audience) * 60 - at.z), seat: seats[k] };
+  });
+})();
 
 /** Where the clone stands (units, in the hall's frame): on the carpet 1.5 m before the dais's lowest step; its eyes' height (units, 1.7 m). */
 export const HALL_EYE_AT = new THREE.Vector3(0, 0, 190);
@@ -487,11 +505,10 @@ function torchere(angle: number, parts: Parts) {
   }
 }
 
-/** A Chiavari chair, gold, its cushion in the linen: built facing +z, standing at its middle on the floor. */
-function chair(): { gold: THREE.BufferGeometry[]; linen: THREE.BufferGeometry[] } {
+/** A Chiavari chair, gold, its cushion in the linen (its seat `seat` units over the floor, the cushion on it): built facing +z, standing at its middle on the floor. */
+function chair(seat = 9): { gold: THREE.BufferGeometry[]; linen: THREE.BufferGeometry[] } {
   const rod = (radius: number, length: number) => tiledUv(new THREE.CylinderGeometry(radius, radius, length, 6, 1, true), 2 * Math.PI * radius, length, GOLD_TILE);
   const gold: THREE.BufferGeometry[] = [];
-  const seat = 9;
   for (const [x, z] of [[-4.2, 4.2], [4.2, 4.2]] as const) gold.push(rod(0.55, seat).translate(x, seat / 2, z));
   for (const x of [-4.2, 4.2]) gold.push(rod(0.55, seat + 18).translate(x, (seat + 18) / 2, -4.2));
   for (const y of [seat + 6, seat + 11, seat + 17.5]) gold.push(rod(0.45, 8.4).applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1))).translate(0, y, -4.2));
@@ -545,6 +562,20 @@ function banquet(parts: Parts) {
         for (const part of chairLinen) parts.linen.push(placed(part.clone(), sa + Math.PI, cx, 0, cz));
       }
     }
+  }
+}
+
+/** The quartet's chairs, each with a music stand before it in gold: a pole on three feet and a tilted desk. */
+function quartet(parts: Parts) {
+  for (const { at, facing, seat } of QUARTET) {
+    const { gold: chairGold, linen: chairLinen } = chair(seat - 1.4);
+    for (const part of chairGold) parts.gold.push(placed(part.clone(), facing, at.x, 0, at.z));
+    for (const part of chairLinen) parts.linen.push(placed(part.clone(), facing, at.x, 0, at.z));
+    const sx = at.x + sin(facing) * 22;
+    const sz = at.z + cos(facing) * 22;
+    parts.gold.push(placed(goldCylinder(0.5, 0.5, 22, 6).translate(0, 11, 0), facing, sx, 0, sz));
+    for (let k = 0; k < 3; k++) parts.gold.push(placed(rotateZ(goldCylinder(0.35, 0.35, 6, 5), Math.PI / 2.6).translate(2.4, 1, 0), facing + (k * Math.PI * 2) / 3, sx, 0, sz));
+    parts.gold.push(placed(rotateX(tiledUv(new THREE.BoxGeometry(10, 7, 0.4), 10, 7, GOLD_TILE), -0.5).translate(0, 24, 0), facing, sx, 0, sz));
   }
 }
 
@@ -606,6 +637,7 @@ export function hall(): THREE.Group {
   }
   banquet(parts);
   dais(parts, floor);
+  quartet(parts);
 
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.6).multiplyScalar(2.5), toneMapped: false });
   const materials: Record<keyof Parts, THREE.Material> = {
