@@ -46,11 +46,16 @@ export interface Spill {
  * map's size reads as that.
  */
 export const SHADOW_SOFTNESS = 4;
-/** The shadow's offsets against its own surface (acne): along the surface's normal (units, 1.5 cm at 1 024 px) and in the map's depth. */
+/**
+ * The shadow's offsets against its own surface (acne): along the surface's normal (units, 1.5 cm
+ * at 1 024 px) and in the map's depth. The map's depth is a perspective's, finest near the lamp:
+ * at a few meters a depth offset of a few ten-thousandths is meters, and a person's shadow would
+ * come loose from the feet and vanish; so the depth offset is tiny and the normal's does the work.
+ */
 export const NORMAL_BIAS = 0.3;
-export const DEPTH_BIAS = -0.0003;
-/** The nearest a lamp's shadow camera sees (units, 10 cm): nothing of the room lies closer to a bulb. */
-const SHADOW_NEAR = 2;
+export const DEPTH_BIAS = -0.00002;
+/** The nearest a lamp's shadow camera sees, as a share of the way to its aim (at least 2 units, 10 cm): nothing of the room lies that close to a bulb, and the map's depth is the finer for it. */
+const SHADOW_NEAR = 0.1;
 
 /** Every lamp hung so far, with its turn for a shadow: the picture's quality decides which cast (see setLampShadows). */
 const hung: { light: THREE.SpotLight; rank: number }[] = [];
@@ -71,7 +76,7 @@ export function hangLamps(root: THREE.Object3D, lamps: readonly Lamp[], spills: 
     spot.shadow.radius = lamp.soft ?? SHADOW_SOFTNESS;
     spot.shadow.normalBias = NORMAL_BIAS;
     spot.shadow.bias = DEPTH_BIAS;
-    spot.shadow.camera.near = SHADOW_NEAR;
+    spot.shadow.camera.near = Math.max(2, SHADOW_NEAR * at.distanceTo(aim));
     // its map is drawn in turn with the room's others (see refreshLampShadows)
     spot.shadow.autoUpdate = false;
     root.add(spot, spot.target);

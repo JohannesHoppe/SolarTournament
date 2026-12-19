@@ -93,17 +93,18 @@ const CHANDELIER_FOOT = 280;
  * parade, pools on the floor falling off at their rims, theirs the next shadows; the bounce off so
  * much ivory and gold fills the rest of the hall, warm (every light hung costs each pixel of a
  * hall seen whole, so the far chandeliers light it by that bounce). Each light hangs
- * under its chandelier's lowest crystals (they would shade it), its edge soft, as wide a lamp as a
- * ring of candles is.
+ * under its chandelier's lowest crystals (they would shade it). Its map spans much of the hall, a
+ * texel near a person's arm across: the shadow's edge spread over few texels, or a person's shadow
+ * would blur away to nothing.
  */
 function hallLamps(): Lamp[] {
   const ring = (k: number, rank?: number, aim?: readonly [number, number]): Lamp => {
     const a = ((k + 0.5) / CHANDELIERS) * Math.PI * 2;
     const [x, z] = [sin(a) * CHANDELIER_RING, cos(a) * CHANDELIER_RING];
-    return { at: [x, CHANDELIER_FOOT - 12, z], aim: [aim?.[0] ?? x, 0, aim?.[1] ?? z], color: 0xffd6a0, level: 1.4, angle: 0.95, penumbra: 0.8, reach: 900, rank, soft: 6 };
+    return { at: [x, CHANDELIER_FOOT - 12, z], aim: [aim?.[0] ?? x, 0, aim?.[1] ?? z], color: 0xffd6a0, level: 1.4, angle: 0.65, penumbra: 0.7, reach: 900, rank, soft: 2 };
   };
   return [
-    { at: [0, GREAT_FOOT - 16, 0], aim: [0, 0, 120], color: 0xffe2b0, level: 1.9, angle: 0.75, penumbra: 0.7, reach: 1400, rank: 0, bounce: 0.6, soft: 6 },
+    { at: [0, GREAT_FOOT - 16, 0], aim: [0, 0, 120], color: 0xffe2b0, level: 1.9, angle: 0.75, penumbra: 0.7, reach: 1400, rank: 0, bounce: 0.45, soft: 2 },
     // the two nearest the carpet, over the guests on either side of it
     ring(CHANDELIERS - 1, 1, [-175, 200]),
     ring(0, 2, [185, 240]),
