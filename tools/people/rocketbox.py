@@ -27,7 +27,7 @@ TEXTURE = 1024
 # the old face whose wrinkles, spots and sag age a younger one (the heads' maps share one layout)
 OLD_FACE = 'Male_Adult_03'
 # each person: the avatar; how much bigger it is printed (`grow`: Pim, a girl of fifteen, printed a
-# little smaller than the young woman's avatar, in its hoodie, shorts and trainers); its shape (see shape(): `belly` and `chin` push out
+# little smaller than the young woman's avatar, in its hoodie and shorts); its shape (see shape(): `belly` and `chin` push out
 # a stomach and a double chin by up to so many meters, `fat` lays that much on the neck, jowls,
 # arms and hips, `gaunt` hollows the cheeks by that much, `broad` widens the torso and thickens the
 # forearms by that share); its head shaved at the sides to a strip on top (`shave`, see shave(); the President's with a strip
@@ -36,25 +36,26 @@ OLD_FACE = 'Male_Adult_03'
 # parts by where its map holds them (`unclip`, see unclip); its own colors
 # over the avatar's, by material (`dyes`, see dye()); how glossy its materials are where it differs
 # (`rough`: Rask's greasy skin, the elite's pressed cloth); and what it wears or carries built in
-# code (`dress`, see dress()). Under "Beauty belongs to the elite" (CLAUDE.md) the worn people's
-# clothes take dirt, stains and fading, the elite's a polish and gold.
+# code (`dress`, see dress(); `boots`, every person's magnetic boots, their leather's color and
+# whether it is polished, see boots()). Under "Beauty belongs to the elite" (CLAUDE.md) the worn
+# people's clothes take dirt, stains and fading, the elite's a polish and gold.
 CAST = {
     'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.1, chin=0.022, fat=0.012), rough={'_head': 0.38},
                  dyes={'_body': [('pale', (0.8, 0.75, 0.58)), ('stains', [(0.36, 0.33, 0.07, 0.5), (0.47, 0.26, 0.06, 0.55), (0.07, 0.48, 0.06, 0.6), (0.93, 0.48, 0.06, 0.6), (0.5, 0.52, 0.05, 0.5), (0.4, 0.66, 0.07, 0.4)]), ('grime', 0.55, 11)],
                        '_head': [('age', 0.75), ('tooth', (0.9, 0.6, 0.12))]},
-                 dress=dict(strand=(0.32, 0.27, 0.22), cigar=True)),
+                 dress=dict(strand=(0.32, 0.27, 0.22), cigar=True, boots=((0.3, 0.2, 0.12), False))),
     'pim': dict(avatar='Female_Adult_12', grow=0.96,
                 dyes={'_body': [('cover', (0.42, 0.45, 0.57, 0.6), (0.2, 0.21, 0.19)), ('hue', (90, 160), 0.3, (0.3, 0.32, 0.26)), ('hue', (250, 330), 0.25, (0.22, 0.2, 0.2)), ('grime', 0.85, 21),
                                  ('spray', [(0.555, 0.43, 0.045, (0.95, 0.25, 0.65)), (0.5, 0.85, 0.06, (0.2, 0.85, 0.9)), (0.12, 0.43, 0.045, (0.98, 0.8, 0.1)), (0.87, 0.41, 0.04, (0.95, 0.25, 0.65))]), ('soot', 0.7, 22)],
                       '_head': [('tint', (0.95, 0.22, 0.6), 'hair'), ('soot', 0.35, 23)], '_opacity': [('tint', (0.95, 0.22, 0.6), 'cards')]},
-                dress=dict(goggles=True)),
+                dress=dict(goggles=True, boots=((0.16, 0.11, 0.09), False))),
     'hedda': dict(avatar='Security_Female_01', drop=('_hat', '_pistol'),
                   dyes={'_body': [('stamp', (0.418, 0.718, 0.592, 0.786), (0.0, -0.085)), ('stamp', (0.372, 0.494, 0.443, 0.539), (0.0, -0.05)), ('grime', 0.55, 31)],
                         '_head': [('age', 1.35), ('grey', 0.9)], '_opacity': [('grey', 0.9)]},
-                  shape=dict(fat=0.004)),
+                  shape=dict(fat=0.004), dress=dict(boots=((0.09, 0.085, 0.08), False))),
     'quill': dict(avatar='Business_Female_04', rough={'_body': 0.62},
-                  dyes={'_body': [('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
-                  dress=dict(pin='ministry')),
+                  dyes={'_body': [('plain', (0.17, 0.17, 0.18), 4), ('smooth', [(0.0, 0.0, 1.0, 1.0)], 0.003), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
+                  dress=dict(pin='ministry', boots=((0.05, 0.05, 0.07), True))),
     'spare': dict(avatar='Construction_Male_05', drop=('_helmet',), shape=dict(gaunt=0.006),
                   dyes={'_body': [('hue', (0, 360), 0.0, (0.15, 0.19, 0.18), 0, (0.0, 0.27, 1.0, 1.0)), ('hue', (190, 240), 0.25, (0.15, 0.19, 0.18)), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.21, 0.0, 0.42, 0.27), 'boots'), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.6, 0.0, 0.8, 0.27), 'boots'), ('pale', (0.15, 0.19, 0.18)),
                                   ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.2, 0.0, 0.33, 0.27)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.67, 0.0, 0.8, 0.27)),
@@ -63,18 +64,18 @@ CAST = {
                                   ('plates', (0.6, 0.59, 0.56), (0.72, 0.36, 0.12), [('Spine2', 'front', -0.12, 0.12, -0.1, 0.015), ('Spine2', 'back', -0.13, 0.13, -0.08, 0.14),
                                                                                     ('Pelvis', 'front', -0.17, 0.17, 0.03, 0.075), ('Pelvis', 'back', -0.17, 0.17, 0.03, 0.075), ('L Calf', 'front', -0.055, 0.055, -0.04, 0.09, 'pair')]),
                                   ('grime', 0.7, 51)], '_head': [('age', 0.35), ('soot', 0.25, 52)]},
-                  dress=dict(seals=((0.3, 0.31, 0.32), [(0.29, 0.9, 0.71, 1.0), (0.31, 0.17, 0.69, 0.3), (0.43, 0.48, 0.57, 0.61, 'front')]))),
+                  dress=dict(seals=((0.3, 0.31, 0.32), [(0.29, 0.9, 0.71, 1.0), (0.31, 0.17, 0.69, 0.3), (0.43, 0.48, 0.57, 0.61, 'front')]), boots=((0.13, 0.14, 0.14), False))),
     'crisp': dict(avatar='Business_Male_05', rough={'_body': 0.62},
                   dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
-                  dress=dict(pin='cola')),
+                  dress=dict(pin='cola', boots=((0.4, 0.05, 0.05), True))),
     'president': dict(avatar='Business_Male_01', rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',), shave=dict(strip=0.3, low=-1.0, stubble=0.002, hair=0.004, whole=1, nape=-0.03),
                       dyes={'_head': [('times', (1.3, 0.86, 0.5)), ('tint', (0.74, 0.55, 0.22), 'hair')],
                             '_body': [('skin', (1.3, 0.86, 0.5)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
-                      dress=dict(pin='ministry', coif=(0.74, 0.55, 0.22))),
+                      dress=dict(pin='ministry', coif=(0.74, 0.55, 0.22), boots=((0.22, 0.08, 0.06), True))),
     'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), unclip=[(0.4, 0.0, 0.62, 0.14), (0.47, 0.52, 0.53, 0.575)], shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, stubble=0.002, hair=0.02, whole=1),
                  dyes={'_body': [('stamp', (0.45, 0.525, 0.555, 0.59), (-0.1, 0.0)), ('hue', (40, 75), 0.35, (0.2, 0.22, 0.24), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24)), ('grime', 0.6, 41)],
                        '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.7)]},
-                 dress=dict(apron=True)),
+                 dress=dict(apron=True, boots=((0.26, 0.17, 0.1), False))),
 }
 # the motions the people stand, listen and talk in, a woman's (f_) and a man's (m_), as Rocketbox
 # names them; which person takes which is the game's (src/view/stage.ts, MOTIONS)
@@ -1023,6 +1024,17 @@ def dye(img, how, head, before):
                     mask &= dress.region(rgb.shape[:2], how[5]) > 0.5
         if mask.any():
             rgb[mask] = np.array(color, dtype=np.float32) * (light[mask] / light[mask].mean())[:, None]
+    elif kind == 'plain':
+        # a suit's dark cloth dyed one plain color, its pinstripes (the pale threads in it) taken
+        # out with it: the dark cloth and what lies within `reach` px of it, its shading softened so
+        # only the folds show, no stripe
+        h, s, light = hsv(rgb)
+        dark = ~skin_mask(rgb) & (light > 0.02) & (light < 0.3)
+        mask = (blur(dark.astype(np.float32), how[2]) > 0.3) & ~skin_mask(rgb) & (light > 0.02) & (light < 0.78)
+        if mask.any():
+            # the cloth's own shading under the stripes: its darker threads spread over them
+            soft = np.minimum(blur(np.where(dark, light, 0.12), how[2] * 3), 0.25)
+            rgb[mask] = np.array(how[1], dtype=np.float32) * (soft[mask] / soft[mask].mean())[:, None]
     elif kind == 'cover':
         # bare skin within a box covered by a garment worn under the clothes: a top's dark knit
         skin = skin_mask(rgb) & (dress.region(rgb.shape[:2], how[1]) > 0.5)
@@ -1645,7 +1657,9 @@ FRONT_EVEN = 0.04
 
 
 def dressed(spec):
-    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `boots`, the magnetic boots in place of the shoes (see unshod, boots); `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    # the shoes out first: what follows counts the body's vertices as they then are
+    feet = unshod() if spec.get('boots') else None
     opening = open_neck(spec['seals'][1]) if spec.get('seals') else None
     tree, near, verts = dress.body_tree(body)
     left_eye, right_eye, mouth, _ = face_marks()
@@ -1812,6 +1826,8 @@ def dressed(spec):
             made.append(dress.mesh_object('pin', v, f, uv, mat, dress.weights_near(near, body, v, ['Bip01 Spine2', 'Bip01 Spine1'])))
     if spec.get('apron'):
         made.extend(apron(tree, near))
+    if feet:
+        made.extend(boots(tree, feet, *spec['boots']))
     for obj in made:
         obj.data.update()
     first = len(body.data.vertices)
@@ -1939,6 +1955,236 @@ def coif(tree, color, face_x, eye_z, head_only):
     uvs = [mapped(grid[i]) for f in polys for i in f]
     mat = dress.material(f'{WHO}_coif', dress.strands(256, 256, 81, color, spread=0.15, grease=0.6, contrast=0.3, edges=False), roughness=0.35, cut=True, save=save)
     return dress.mesh_object('coif', grid, polys, uvs, mat, head_only(grid), away=centre)
+
+
+# the magnetic boots everyone wears in person (docs/campaign/STORY.md: ordinary boots, a little
+# chunky, whose thick soles lock onto the deck): the shoe's place (its faces skinned more than half
+# to a foot's bones up to SHOE_TOP over the floor); the boot's sole, its top BOOT_SOLE over the
+# floor, under the heel a block standing on the floor up to HEEL_FRONT of the foot's length, the
+# arch lifted ARCH off the floor to the ball at BALL, the forefoot on the floor and its toe
+# sprung up by TOE_SPRING, tread lugs standing LUG proud along its sides, a slim iron plate
+# BOOT_IRON thick under the heel and the forefoot; how far the leather stands off the shoe it
+# replaces (BOOT_ROOM); its shaft up to BOOT_SHAFT over the floor (mid-shin), as wide as the leg in
+# it and at least SHAFT_MIN from the ankle's middle, with two straps at STRAPS; the creases across
+# the flex at the ball of the foot (CREASE deep); and how many slices and rings make it (m)
+SHOE_TOP = 0.11
+BOOT_SOLE, BOOT_IRON, BOOT_ROOM, BOOT_SHAFT, SHAFT_MIN = 0.032, 0.006, 0.007, 0.24, 0.052
+HEEL_FRONT, BALL, ARCH, TOE_SPRING, LUG, CREASE = 0.27, 0.56, 0.012, 0.014, 0.003, 0.0015
+STRAPS = (0.12, 0.2)
+BOOT_SLICES, BOOT_SIDES, SHAFT_RINGS = 36, 24, 8
+
+
+def unshod():
+    """Takes the avatar's shoes out of the body: the faces whose every corner is skinned more than half to a foot's bones (Foot, Toe0) and lies below SHOE_TOP. Returns for each foot ('L', 'R') the shoe's points (world space, m), which the boot is fitted to."""
+    names = {g.index: g.name for g in body.vertex_groups}
+    to_world = body.matrix_world
+    side_of = {}
+    for v in body.data.vertices:
+        weights = {'L': 0.0, 'R': 0.0}
+        for g in v.groups:
+            name = names[g.group]
+            for side in weights:
+                if name in (f'Bip01 {side} Foot', f'Bip01 {side} Toe0'):
+                    weights[side] += g.weight
+        side = max(weights, key=weights.get)
+        if weights[side] > 0.5 and (to_world @ v.co).z < SHOE_TOP:
+            side_of[v.index] = side
+    feet = {'L': [], 'R': []}
+    for i, side in side_of.items():
+        feet[side].append(to_world @ body.data.vertices[i].co)
+    # and whatever else the boot's shaft will hold, a trouser's hem, the leg in it: below the
+    # shaft's top, near either ankle
+    ankles = [bone_at(f'{s} Foot') for s in ('L', 'R')]
+    held = set(side_of)
+    for v in body.data.vertices:
+        p = to_world @ v.co
+        if p.z < BOOT_SHAFT - 0.02 and any(math.hypot(p.x - a.x, p.y - a.y) < 0.2 for a in ankles):
+            held.add(v.index)
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.index in held for v in f.verts)], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(body.data)
+    bm.free()
+    return feet
+
+
+def boots(tree, feet, color, polished):
+    """The person's magnetic boots, one shape for everyone fitted to each foot (see unshod): a work
+    boot of leather in `color` (`polished` for the elite: smooth and glossy, else worn, scuffed and
+    stained). Its upper hugs the shoe it replaces BOOT_ROOM off it, with upright sides, a round
+    heel counter and a toe cap rounded down to the sole, sprung up off the floor, creased across
+    the flex at the ball of the foot; its shaft rises round the leg to mid-shin, closed by two
+    straps with their buckles, a narrow welt round its rim. Its sole of black rubber has a heel
+    block, the arch stepped up off the floor and the forefoot down again, tread lugs along its
+    sides, a slim iron plate under the heel and the forefoot, and the magnet's slim drum of iron
+    let into the back of the heel; it stands on the floor. Skinned to the foot's bones (the toe to
+    Toe0, the shaft to the calf). Returns the objects to join into the body."""
+    seed = 81 if polished else 82
+    leather_rgb, leather_h = dress.leather(256, 512, seed, color, stitch=True)
+    if polished:
+        leather_rgb = np.clip(np.array(color)[None, None] * 0.85 + leather_rgb * 0.15, 0, 1)
+        leather_h = leather_h * 0.3
+    leather = dress.material(f'{WHO}_boot', leather_rgb, leather_h, strength=2, roughness=0.32 if polished else 0.62, save=save)
+    rubber = dress.material(f'{WHO}_bootsole', *dress.composite(64, 256, seed + 2, (0.06, 0.06, 0.06)), strength=2, roughness=0.85, save=save)
+    iron = dress.material(f'{WHO}_bootiron', *dress.composite(64, 256, seed + 3, (0.2, 0.2, 0.21)), strength=2, roughness=0.45, metallic=0.85, save=save)
+    made = []
+    up = Vector((0, 0, 1))
+    for side, points in feet.items():
+        if len(points) < 20:
+            continue
+        foot, toe, calf = bone_at(f'{side} Foot'), bone_at(f'{side} Toe0'), bone_at(f'{side} Calf')
+        ahead = Vector((toe.x - foot.x, toe.y - foot.y, 0)).normalized()
+        across = ahead.cross(up).normalized()
+        along = [(p - foot).dot(ahead) for p in points]
+        back, front = min(along), max(along)
+        length = front - back
+        # the shoe in slices from the heel to the toe: each slice's middle across, its half width and its top
+        slices = []
+        for k in range(BOOT_SLICES):
+            t0, t1 = back + length * k / BOOT_SLICES, back + length * (k + 1) / BOOT_SLICES
+            inside = [p for p, a in zip(points, along) if t0 - 0.01 <= a <= t1 + 0.01 and p.z < SHOE_TOP - 0.03] or [p for p, a in zip(points, along) if t0 - 0.03 <= a <= t1 + 0.03]
+            if not inside:
+                inside = points
+            xs = [(p - foot).dot(across) for p in inside]
+            slices.append(((min(xs) + max(xs)) / 2, (max(xs) - min(xs)) / 2, max(p.z for p in inside)))
+        # smoothed along the foot, so the boot runs in one even shape
+        for _ in range(3):
+            slices = [tuple((slices[max(0, k - 1)][i] + 2 * slices[k][i] + slices[min(len(slices) - 1, k + 1)][i]) / 4 for i in range(3)) for k in range(len(slices))]
+        ankle = foot.z + 0.03
+
+        def place(a, x, z):
+            return Vector((foot.x, foot.y, 0)) + ahead * a + across * x + up * z
+
+        def skinned(a, z):
+            toe_share = min(1.0, max(0.0, ((a - back) / length - 0.62) / 0.2))
+            calf_share = min(1.0, max(0.0, (z - ankle) / 0.08))
+            w = {f'Bip01 {side} Foot': (1 - toe_share) * (1 - calf_share), f'Bip01 {side} Toe0': toe_share * (1 - calf_share), f'Bip01 {side} Calf': calf_share}
+            return {k: v for k, v in w.items() if v > 1e-3}
+
+        smooth = lambda e0, e1, x: (lambda u: u * u * (3 - 2 * u))(min(1.0, max(0.0, (x - e0) / (e1 - e0))))
+        # the toe sprung up off the floor, the sole and the upper with it
+        spring = lambda t: TOE_SPRING * smooth(0.78, 1.0, t) ** 1.5
+        # the sole's underside: the heel block on the floor, a step up at its front to the lifted
+        # arch, down again to the ball, the forefoot on the floor, the toe sprung
+        under = lambda t: ARCH * smooth(HEEL_FRONT, HEEL_FRONT + 0.012, t) * (1 - smooth(BALL - 0.07, BALL, t)) + spring(t)
+
+        # the upper: a rounded section round each slice, from inside the sole's top to over the
+        # shoe's top, the heel's counter round and upright, the toe cap rounded down to the sole,
+        # creased across the flex at the ball of the foot
+        rows = []
+        for k, (mid, half, top) in enumerate(slices):
+            t = (k + 0.5) / BOOT_SLICES
+            a = back - BOOT_ROOM + (length + 2 * BOOT_ROOM) * t
+            nose = max(0.0, (t - 0.8) / 0.2)
+            heel = max(0.0, (0.1 - t) / 0.1)
+            w = (half + BOOT_ROOM) * math.sqrt(max(0.3, 1 - nose * nose)) * math.sqrt(max(0.55, 1 - heel * heel))
+            bottom = BOOT_SOLE + spring(t) - 0.004
+            height = max(0.03, min(ankle + 0.04, top + BOOT_ROOM) - BOOT_SOLE) * math.sqrt(max(0.35, 1 - nose * nose))
+            crease = CREASE * (math.sin((t - 0.6) / 0.035 * 2 * math.pi) if 0.6 < t < 0.74 else 0.0)
+            ring = []
+            for s in range(BOOT_SIDES + 1):
+                ang = 2 * math.pi * s / BOOT_SIDES
+                c, sn = math.cos(ang), math.sin(ang)
+                # upright sides, a rounded top, flat where it sits on the sole
+                lift = (abs(sn) ** 0.75 if sn > 0 else 0.0)
+                ring.append((a, mid + w * math.copysign(abs(c) ** 0.6, c), bottom + (height + crease * lift) * lift if sn > 0 else bottom - 0.002 * abs(sn)))
+            rows.append(ring)
+        verts = [place(*p) for ring in rows for p in ring]
+        weights = [skinned(a, z) for ring in rows for a, _, z in ring]
+        faces, uvs = dress.grid_faces(len(rows), BOOT_SIDES + 1)
+        uvs = [(v, u) for u, v in uvs]
+        # the heel's and the toe's ends closed, each round its middle
+        for ring_i in (0, len(rows) - 1):
+            centre = len(verts)
+            a = sum(p[0] for p in rows[ring_i]) / len(rows[ring_i])
+            low, high = rows[ring_i][0][2], rows[ring_i][BOOT_SIDES // 4][2]
+            verts.append(place(a + (-0.006 if ring_i == 0 else 0.005), slices[ring_i][0], low + (high - low) * 0.4))
+            weights.append(skinned(a, BOOT_SOLE))
+            for s in range(BOOT_SIDES):
+                i = ring_i * (BOOT_SIDES + 1) + s
+                faces.append((i, i + 1, centre))
+                uvs.extend([(0.5, 0.5)] * 3)
+        made.append(dress.mesh_object(f'boot-{side}', verts, faces, uvs, leather, weights))
+        # the shaft up the shin from inside the upper: round the leg as it stands in it (the
+        # trouser's hem and leg taken out up to near its top, see unshod), at least SHAFT_MIN from
+        # the ankle's middle and a little wider at the top, a narrow welt round its rim
+        axis = (calf - foot).normalized()
+        centre_at = lambda z: foot + axis * ((z - foot.z) / max(1e-3, axis.z))
+        bottom_z = foot.z - 0.03
+        heights = [bottom_z + (BOOT_SHAFT - bottom_z) * r / SHAFT_RINGS for r in range(SHAFT_RINGS + 1)]
+        outs = [ahead * math.cos(2 * math.pi * s / BOOT_SIDES) + across * math.sin(2 * math.pi * s / BOOT_SIDES) for s in range(BOOT_SIDES)]
+        shaft = []
+        for z in heights:
+            share = (z - bottom_z) / (BOOT_SHAFT - bottom_z)
+            ring = []
+            for out in outs:
+                found = hit(tree, centre_at(z) + out * 0.2, -out)
+                reach = (found[0] - centre_at(z)).dot(out) if found else 0.0
+                # the heel's counter reaches back, the instep forward, the top flares a little
+                ring.append(max(SHAFT_MIN, min(0.09, reach)) + BOOT_ROOM + 0.006 * share * share)
+            for _ in range(2):
+                ring = [(ring[s - 1] + 2 * ring[s] + ring[(s + 1) % BOOT_SIDES]) / 4 for s in range(BOOT_SIDES)]
+            points = [centre_at(z) + out * w for out, w in zip(outs, ring)]
+            shaft.append(points + [points[0]])
+        # each ring at least as wide as the one under it, so the shaft never pinches in round the ankle
+        for r in range(1, len(shaft)):
+            centre_r, centre_q = centre_at(heights[r]), centre_at(heights[r - 1])
+            shaft[r] = [centre_r + (p - centre_r).normalized() * max((p - centre_r).length, (q - centre_q).length * 0.97) for p, q in zip(shaft[r], shaft[r - 1])]
+        verts = [p for ring in shaft for p in ring]
+        weights = [skinned(0.0, p.z) for p in verts]
+        faces, uvs = dress.grid_faces(len(shaft), BOOT_SIDES + 1)
+        made.append(dress.mesh_object(f'shaft-{side}', verts, faces, uvs, leather, weights, away=foot + up * 0.03))
+        top_ring = shaft[-1]
+        middle = sum(top_ring[:BOOT_SIDES], Vector()) / BOOT_SIDES
+        v, f, uv = dress.solid_ribbon([p + (p - middle).normalized() * 0.001 for p in top_ring], [(p - middle).normalized() for p in top_ring], 0.008, 0.003)
+        made.append(dress.mesh_object(f'welt-{side}', v, f, uv, leather, [skinned(0.0, BOOT_SHAFT)] * len(v)))
+        # two straps round the shaft, each with its buckle on the outside
+        outside = across * (1 if side == 'L' else -1)
+        for strap_z in STRAPS:
+            r = min(len(shaft) - 1, round((strap_z - bottom_z) / (BOOT_SHAFT - bottom_z) * SHAFT_RINGS))
+            ring = shaft[r]
+            middle = sum(ring[:BOOT_SIDES], Vector()) / BOOT_SIDES
+            band = [p + (p - middle).normalized() * 0.002 for p in ring]
+            v, f, uv = dress.solid_ribbon(band, [(p - middle).normalized() for p in band], 0.016, 0.0025)
+            made.append(dress.mesh_object(f'strap-{side}-{r}', v, f, uv, leather, [skinned(0.0, strap_z)] * len(v)))
+            buckle = max(ring[:BOOT_SIDES], key=lambda p: (p - middle).dot(outside))
+            v, f, uv = dress.disc(buckle + outside * 0.004, outside, 0.01, 0.003, sides=4)
+            made.append(dress.mesh_object(f'buckle-{side}-{r}', v, f, uv, iron, [skinned(0.0, strap_z)] * len(v)))
+        # the sole under the whole upper, a little wider than it, slice by slice from the heel to
+        # the toe: the heel block, the step to the lifted arch, the forefoot, the sprung toe; its
+        # sides in lugs of tread, every other slice standing LUG proud in its lower half
+        def sole_strip(name, mat, z_under, z_over, lugs):
+            sections = []
+            for k, ring in enumerate(rows):
+                t = (k + 0.5) / BOOT_SLICES
+                xs = [x for _, x, _ in ring]
+                x0, x1 = min(xs) - 0.004, max(xs) + 0.004
+                z0, z1 = z_under(t), z_over(t)
+                lug = LUG if lugs and k % 2 == 0 else 0.0
+                zm = z0 + (z1 - z0) * 0.45
+                sections.append([(ring[0][0], x0, z0), (ring[0][0], x1, z0), (ring[0][0], x1 + lug, zm), (ring[0][0], x1, z1), (ring[0][0], x0, z1), (ring[0][0], x0 - lug, zm), (ring[0][0], x0, z0)])
+            v = [place(*p) for section in sections for p in section]
+            f, uv = dress.grid_faces(len(sections), 7)
+            for k in (0, len(sections) - 1):
+                centre = len(v)
+                v.append(place(sections[k][0][0], sum(p[1] for p in sections[k][:6]) / 6, sum(p[2] for p in sections[k][:6]) / 6))
+                for s in range(6):
+                    f.append((k * 7 + s, k * 7 + s + 1, centre))
+                    uv.extend([(0.5, 0.5)] * 3)
+            made.append(dress.mesh_object(f'{name}-{side}', v, f, uv, mat, [skinned((p - foot).dot(ahead), p.z) for p in v]))
+
+        # rubber over a slim iron plate, the plate only where the sole stands on the floor
+        on_floor = lambda t: t < HEEL_FRONT or t > BALL
+        sole_strip('sole', rubber, lambda t: under(t) + (BOOT_IRON if on_floor(t) else 0.0), lambda t: BOOT_SOLE + spring(t), True)
+        sole_strip('plate', iron, under, lambda t: under(t) + (BOOT_IRON if on_floor(t) else 0.001), False)
+        # the magnet's housing: a slim drum of iron let into the back of the heel block, its end caps showing on either side
+        heel_a = rows[0][0][0] + 0.012
+        xs = [x for _, x, _ in rows[0]]
+        width = (max(xs) - min(xs)) + 0.012
+        v, f, uv = dress.tube(place(heel_a, (min(xs) + max(xs)) / 2 - width / 2, BOOT_IRON + 0.009), across, width, 0.007, sides=12, rings=3)
+        made.append(dress.mesh_object(f'magnet-{side}', v, f, uv, iron, [skinned(back, 0.0)] * len(v)))
+    return made
 
 
 def apron(tree, near):

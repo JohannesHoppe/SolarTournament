@@ -42,14 +42,25 @@ function loft(section: Section, back: End, front: End, open: 'back' | 'front' | 
   const a = ring(back);
   const b = ring(front);
   const points: THREE.Vector3[] = [];
+  // every face wound to look away from the part's middle (a loft of a convex section is convex),
+  // whichever way the loft runs: the paint laid on it by its normal (see boxUv) then reads the
+  // right way round from outside, never mirrored
+  const middle = new THREE.Vector3();
+  for (const p of [...a, ...b]) middle.addScaledVector(p, 1 / (a.length + b.length));
+  const face = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3) => {
+    const facing = q.clone().sub(p).cross(r.clone().sub(p)).dot(p.clone().add(q).add(r).multiplyScalar(1 / 3).sub(middle));
+    if (facing >= 0) points.push(p, q, r);
+    else points.push(p, r, q);
+  };
   const n = section.length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    points.push(a[i], b[i], b[j], a[i], b[j], a[j]);
+    face(a[i], b[i], b[j]);
+    face(a[i], b[j], a[j]);
   }
   for (let i = 1; i < n - 1; i++) {
-    if (open !== 'back' && open !== 'both') points.push(a[0], a[i + 1], a[i]);
-    if (open !== 'front' && open !== 'both') points.push(b[0], b[i], b[i + 1]);
+    if (open !== 'back' && open !== 'both') face(a[0], a[i + 1], a[i]);
+    if (open !== 'front' && open !== 'both') face(b[0], b[i], b[i + 1]);
   }
   const geometry = new THREE.BufferGeometry().setFromPoints(points);
   geometry.computeVertexNormals();
@@ -920,6 +931,41 @@ export function scrapInterceptor(original: THREE.Object3D): THREE.Object3D {
   root.add(humanBoltOns(), ...marks(THRUSTER_LAYOUTS.human, driveBells([0, 0, 0], 0)));
   return root;
 }
+
+/** What a dead interceptor in the Boneyard's racks has lost: nothing, its left flank's strut, plate and fin, or its canopy and right fin (see deadInterceptor). */
+export type Stripped = 'whole' | 'flank' | 'canopy';
+
+/**
+ * A dead human interceptor as it lies in the Boneyard's racks (see world/boneyard), low poly and
+ * plain, its paint the rack's: the fuselage, canopy and spine, both nacelles with their caps
+ * and bells, the struts and plates of its flanks and its fins, as the hull is built in code
+ * (nose towards -z, the hull's own units); parts stripped off by `stripped`. One geometry of
+ * positions and normals.
+ */
+export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
+  const strut = paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), DEAD_OLIVE_DARK);
+  const plate = paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), DEAD_OLIVE);
+  const fin = paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), DEAD_OLIVE);
+  const bell = paint(loft(OCTAGON, DRIVE_BELL[0], DRIVE_BELL[2], 'both'), GUNMETAL);
+  const parts = [
+    paint(loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]), DEAD_OLIVE),
+    paint(loft(OCTAGON, HUMAN_BODY[1], HUMAN_BODY[0]), DEAD_OLIVE),
+    paint(loft(RECTANGLE, ...HUMAN_SPINE), STEEL),
+    ...pair(paint(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0]), STEEL)),
+    ...pair(paint(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back'), GUNMETAL)),
+    ...pair(bell),
+    // the right flank (+x) always; the left one's mirror unless it was stripped
+    strut,
+    plate,
+    ...(stripped === 'flank' ? [] : [mirror(strut), mirror(plate), mirror(fin)]),
+    ...(stripped === 'canopy' ? [] : [paint(loft(OCTAGON, ...HUMAN_CANOPY), DEAD_GLASS), fin]),
+  ];
+  return toCreasedNormals(mergeGeometries(parts), CREASE);
+}
+/** A dead hull's olive, faded by decades in the sun: lighter and greyer than a flying hull's, its struts darker; its canopy's glass dulled by dust, a blue-grey that shows against the olive. */
+const DEAD_OLIVE = 0x7a8460;
+const DEAD_OLIVE_DARK = 0x4f5a3c;
+const DEAD_GLASS = 0x46586a;
 
 /**
  * Shows the campaign's hull in its last stage, the Magpie (see Perks.magpie), or as far as it is

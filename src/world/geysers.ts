@@ -75,7 +75,7 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   group.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(2.5), toneMapped: false })));
   group.add(new THREE.Mesh(block(60, 60, 60, spire.x, floor + 160 + spire.high + 30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false })));
   // the neon along both flanks, one sign facing each way (flat: either face, never both, so one pass each)
-  const neon = new THREE.MeshBasicMaterial({ map: signTexture('MEMORIAL STATION · NEVER FORGET', '#4d91ff', [3, 9, 17]), transparent: true, toneMapped: false });
+  const neon = new THREE.MeshBasicMaterial({ map: signTexture('MEMORIAL STATION · NEVER FORGET', '#4d91ff', [3, 17]), transparent: true, toneMapped: false });
   for (const side of [-1, 1]) {
     const sign = new THREE.PlaneGeometry(2400, 600);
     if (side < 0) rotateY(sign, Math.PI);
