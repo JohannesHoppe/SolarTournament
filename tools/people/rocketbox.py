@@ -1948,14 +1948,19 @@ def coif(tree, color, face_x, eye_z, head_only):
 
 # the magnetic boots everyone wears in person (docs/campaign/STORY.md: ordinary boots, a little
 # chunky, whose thick soles lock onto the deck): the shoe's place (its faces skinned more than half
-# to a foot's bones up to SHOE_TOP over the floor), the boot's sole (BOOT_SOLE thick, its lower
-# BOOT_IRON an iron plate with the magnet's housing across its heel), how far the boot's leather
-# stands off the shoe it replaces (BOOT_ROOM: a little chunky), its shaft up to BOOT_SHAFT over
-# the floor (ankle-high), as wide as the leg or the trouser tucked into it up to SHAFT_REACH from
-# the ankle's middle, and how many rings make it (m)
+# to a foot's bones up to SHOE_TOP over the floor); the boot's sole, its top BOOT_SOLE over the
+# floor, under the heel a block standing on the floor up to HEEL_FRONT of the foot's length, the
+# arch lifted ARCH off the floor to the ball at BALL, the forefoot on the floor and its toe
+# sprung up by TOE_SPRING, tread lugs standing LUG proud along its sides, a slim iron plate
+# BOOT_IRON thick under the heel and the forefoot; how far the leather stands off the shoe it
+# replaces (BOOT_ROOM); its shaft up to BOOT_SHAFT over the floor (mid-shin), as wide as the leg in
+# it and at least SHAFT_MIN from the ankle's middle, with two straps at STRAPS; the creases across
+# the flex at the ball of the foot (CREASE deep); and how many slices and rings make it (m)
 SHOE_TOP = 0.11
-BOOT_SOLE, BOOT_IRON, BOOT_ROOM, BOOT_SHAFT, SHAFT_REACH = 0.036, 0.012, 0.009, 0.165, 0.115
-BOOT_SLICES, BOOT_SIDES, SHAFT_RINGS = 14, 20, 6
+BOOT_SOLE, BOOT_IRON, BOOT_ROOM, BOOT_SHAFT, SHAFT_MIN = 0.032, 0.006, 0.007, 0.24, 0.052
+HEEL_FRONT, BALL, ARCH, TOE_SPRING, LUG, CREASE = 0.27, 0.56, 0.012, 0.014, 0.003, 0.0015
+STRAPS = (0.12, 0.2)
+BOOT_SLICES, BOOT_SIDES, SHAFT_RINGS = 36, 24, 8
 
 
 def unshod():
@@ -1994,14 +1999,16 @@ def unshod():
 
 
 def boots(tree, feet, color, polished):
-    """The person's magnetic boots, one shape for everyone fitted to each foot (see unshod): an
-    ankle-high boot of leather in `color` (`polished` for the elite: smooth and glossy, else worn,
-    scuffed and stained), its upper hugging the shoe it replaces BOOT_ROOM off it, rounded at the
-    toe and the heel; its shaft round the ankle up to BOOT_SHAFT, as wide as the leg or trouser in
-    it, closed by a strap with its buckle; its thick sole: a welt of black rubber over an iron plate
-    under the whole foot, and across the back of the heel the magnet's housing, a drum of iron
-    with its seam; the sole standing on the floor. Skinned to the foot's bones (the toe to Toe0,
-    the shaft's top to the calf). Returns the objects to join into the body."""
+    """The person's magnetic boots, one shape for everyone fitted to each foot (see unshod): a work
+    boot of leather in `color` (`polished` for the elite: smooth and glossy, else worn, scuffed and
+    stained). Its upper hugs the shoe it replaces BOOT_ROOM off it, with upright sides, a round
+    heel counter and a toe cap rounded down to the sole, sprung up off the floor, creased across
+    the flex at the ball of the foot; its shaft rises round the leg to mid-shin, closed by two
+    straps with their buckles, a narrow welt round its rim. Its sole of black rubber has a heel
+    block, the arch stepped up off the floor and the forefoot down again, tread lugs along its
+    sides, a slim iron plate under the heel and the forefoot, and the magnet's slim drum of iron
+    let into the back of the heel; it stands on the floor. Skinned to the foot's bones (the toe to
+    Toe0, the shaft to the calf). Returns the objects to join into the body."""
     seed = 81 if polished else 82
     leather_rgb, leather_h = dress.leather(256, 512, seed, color, stitch=True)
     if polished:
@@ -2044,24 +2051,33 @@ def boots(tree, feet, color, polished):
             w = {f'Bip01 {side} Foot': (1 - toe_share) * (1 - calf_share), f'Bip01 {side} Toe0': toe_share * (1 - calf_share), f'Bip01 {side} Calf': calf_share}
             return {k: v for k, v in w.items() if v > 1e-3}
 
-        # the upper: a rounded box round each slice, from the sole's top to over the shoe's top, the toe rounded down
+        smooth = lambda e0, e1, x: (lambda u: u * u * (3 - 2 * u))(min(1.0, max(0.0, (x - e0) / (e1 - e0))))
+        # the toe sprung up off the floor, the sole and the upper with it
+        spring = lambda t: TOE_SPRING * smooth(0.78, 1.0, t) ** 1.5
+        # the sole's underside: the heel block on the floor, a step up at its front to the lifted
+        # arch, down again to the ball, the forefoot on the floor, the toe sprung
+        under = lambda t: ARCH * smooth(HEEL_FRONT, HEEL_FRONT + 0.012, t) * (1 - smooth(BALL - 0.07, BALL, t)) + spring(t)
+
+        # the upper: a rounded section round each slice, from inside the sole's top to over the
+        # shoe's top, the heel's counter round and upright, the toe cap rounded down to the sole,
+        # creased across the flex at the ball of the foot
         rows = []
         for k, (mid, half, top) in enumerate(slices):
             t = (k + 0.5) / BOOT_SLICES
             a = back - BOOT_ROOM + (length + 2 * BOOT_ROOM) * t
-            nose = max(0.0, (t - 0.85) / 0.15)
-            heel = max(0.0, (0.12 - t) / 0.12)
-            # round in plan at the toe and the heel, the toe cap lower than the instep
-            w = (half + BOOT_ROOM) * math.sqrt(max(0.12, 1 - nose * nose)) * math.sqrt(max(0.4, 1 - heel * heel))
-            top_z = max(BOOT_SOLE + 0.03, min(ankle + 0.04, top + BOOT_ROOM)) * (1 - 0.35 * nose * nose)
-            bottom = BOOT_SOLE - 0.004
-            zc, hz = (top_z + bottom) / 2, (top_z - bottom) / 2
+            nose = max(0.0, (t - 0.8) / 0.2)
+            heel = max(0.0, (0.1 - t) / 0.1)
+            w = (half + BOOT_ROOM) * math.sqrt(max(0.3, 1 - nose * nose)) * math.sqrt(max(0.55, 1 - heel * heel))
+            bottom = BOOT_SOLE + spring(t) - 0.004
+            height = max(0.03, min(ankle + 0.04, top + BOOT_ROOM) - BOOT_SOLE) * math.sqrt(max(0.35, 1 - nose * nose))
+            crease = CREASE * (math.sin((t - 0.6) / 0.035 * 2 * math.pi) if 0.6 < t < 0.74 else 0.0)
             ring = []
             for s in range(BOOT_SIDES + 1):
                 ang = 2 * math.pi * s / BOOT_SIDES
                 c, sn = math.cos(ang), math.sin(ang)
-                # a rounded section, flat where it sits on the sole
-                ring.append((a, mid + w * math.copysign(abs(c) ** 0.75, c), zc + hz * (math.copysign(abs(sn) ** 0.8, sn) if sn > 0 else -abs(sn) ** 0.3)))
+                # upright sides, a rounded top, flat where it sits on the sole
+                lift = (abs(sn) ** 0.75 if sn > 0 else 0.0)
+                ring.append((a, mid + w * math.copysign(abs(c) ** 0.6, c), bottom + (height + crease * lift) * lift if sn > 0 else bottom - 0.002 * abs(sn)))
             rows.append(ring)
         verts = [place(*p) for ring in rows for p in ring]
         weights = [skinned(a, z) for ring in rows for a, _, z in ring]
@@ -2071,81 +2087,91 @@ def boots(tree, feet, color, polished):
         for ring_i in (0, len(rows) - 1):
             centre = len(verts)
             a = sum(p[0] for p in rows[ring_i]) / len(rows[ring_i])
-            verts.append(place(a + (-0.012 if ring_i == 0 else 0.012), slices[ring_i][0], (rows[ring_i][0][2] + rows[ring_i][BOOT_SIDES // 4][2]) / 2))
+            low, high = rows[ring_i][0][2], rows[ring_i][BOOT_SIDES // 4][2]
+            verts.append(place(a + (-0.006 if ring_i == 0 else 0.005), slices[ring_i][0], low + (high - low) * 0.4))
             weights.append(skinned(a, BOOT_SOLE))
             for s in range(BOOT_SIDES):
                 i = ring_i * (BOOT_SIDES + 1) + s
                 faces.append((i, i + 1, centre))
                 uvs.extend([(0.5, 0.5)] * 3)
         made.append(dress.mesh_object(f'boot-{side}', verts, faces, uvs, leather, weights))
-        # the shaft round the ankle, from inside the upper to its top: in every direction as wide as
-        # the widest of what stands in it anywhere along it (the leg, or the trouser tucked into it,
-        # its hem flaring), so nothing of it pokes out; smoothed round
+        # the shaft up the shin from inside the upper: round the leg as it stands in it (the
+        # trouser's hem and leg taken out up to near its top, see unshod), at least SHAFT_MIN from
+        # the ankle's middle and a little wider at the top, a narrow welt round its rim
         axis = (calf - foot).normalized()
         centre_at = lambda z: foot + axis * ((z - foot.z) / max(1e-3, axis.z))
-        heights = [foot.z - 0.03 + (BOOT_SHAFT + 0.02 - foot.z + 0.03) * r / SHAFT_RINGS for r in range(SHAFT_RINGS + 1)]
+        bottom_z = foot.z - 0.03
+        heights = [bottom_z + (BOOT_SHAFT - bottom_z) * r / SHAFT_RINGS for r in range(SHAFT_RINGS + 1)]
         outs = [ahead * math.cos(2 * math.pi * s / BOOT_SIDES) + across * math.sin(2 * math.pi * s / BOOT_SIDES) for s in range(BOOT_SIDES)]
-        reach = []
-        for out in outs:
-            widest = 0.045
-            for z in heights:
-                found = hit(tree, centre_at(z) + out * 0.25, -out)
-                if found:
-                    widest = max(widest, min(SHAFT_REACH, (found[0] - centre_at(z)).dot(out)))
-            reach.append(widest + BOOT_ROOM * 0.7)
-        for _ in range(2):
-            reach = [(reach[s - 1] + 2 * reach[s] + reach[(s + 1) % BOOT_SIDES]) / 4 for s in range(BOOT_SIDES)]
         shaft = []
-        for r in range(SHAFT_RINGS + 1):
-            z = foot.z - 0.03 + (BOOT_SHAFT - foot.z + 0.03) * r / SHAFT_RINGS
-            ring = [centre_at(z) + out * w for out, w in zip(outs, reach)]
-            shaft.append(ring + [ring[0]])
+        for z in heights:
+            share = (z - bottom_z) / (BOOT_SHAFT - bottom_z)
+            ring = []
+            for out in outs:
+                found = hit(tree, centre_at(z) + out * 0.2, -out)
+                reach = (found[0] - centre_at(z)).dot(out) if found else 0.0
+                # the heel's counter reaches back, the instep forward, the top flares a little
+                ring.append(max(SHAFT_MIN, min(0.09, reach)) + BOOT_ROOM + 0.006 * share * share)
+            for _ in range(2):
+                ring = [(ring[s - 1] + 2 * ring[s] + ring[(s + 1) % BOOT_SIDES]) / 4 for s in range(BOOT_SIDES)]
+            points = [centre_at(z) + out * w for out, w in zip(outs, ring)]
+            shaft.append(points + [points[0]])
+        # each ring at least as wide as the one under it, so the shaft never pinches in round the ankle
+        for r in range(1, len(shaft)):
+            centre_r, centre_q = centre_at(heights[r]), centre_at(heights[r - 1])
+            shaft[r] = [centre_r + (p - centre_r).normalized() * max((p - centre_r).length, (q - centre_q).length * 0.97) for p, q in zip(shaft[r], shaft[r - 1])]
         verts = [p for ring in shaft for p in ring]
         weights = [skinned(0.0, p.z) for p in verts]
         faces, uvs = dress.grid_faces(len(shaft), BOOT_SIDES + 1)
         made.append(dress.mesh_object(f'shaft-{side}', verts, faces, uvs, leather, weights, away=foot + up * 0.03))
-        # its strap round it a little under its top, the buckle on the outside
-        z = BOOT_SHAFT - 0.035
-        ring = shaft[round((z - foot.z + 0.03) / (BOOT_SHAFT - foot.z + 0.03) * SHAFT_RINGS)]
-        middle = sum(ring[:BOOT_SIDES], Vector()) / BOOT_SIDES
-        band = [p + (p - middle).normalized() * 0.003 for p in ring]
-        v, f, uv = dress.solid_ribbon(band, [(p - middle).normalized() for p in band], 0.022, 0.003)
-        made.append(dress.mesh_object(f'strap-{side}', v, f, uv, leather, [skinned(0.0, z)] * len(v)))
+        top_ring = shaft[-1]
+        middle = sum(top_ring[:BOOT_SIDES], Vector()) / BOOT_SIDES
+        v, f, uv = dress.solid_ribbon([p + (p - middle).normalized() * 0.001 for p in top_ring], [(p - middle).normalized() for p in top_ring], 0.008, 0.003)
+        made.append(dress.mesh_object(f'welt-{side}', v, f, uv, leather, [skinned(0.0, BOOT_SHAFT)] * len(v)))
+        # two straps round the shaft, each with its buckle on the outside
         outside = across * (1 if side == 'L' else -1)
-        buckle = max(ring[:BOOT_SIDES], key=lambda p: (p - middle).dot(outside))
-        v, f, uv = dress.disc(buckle + outside * 0.004, outside, 0.012, 0.004, sides=4)
-        made.append(dress.mesh_object(f'buckle-{side}', v, f, uv, iron, [skinned(0.0, z)] * len(v)))
-        # the sole under the whole upper: its outline the upper's widest round each slice and a
-        # little beyond, the rubber welt over the iron plate, both standing on the floor
-        outline = []
-        for k, ring in enumerate(rows):
-            xs = [x for _, x, _ in ring]
-            outline.append((ring[0][0], min(xs) - 0.004, max(xs) + 0.004))
-        loop = [(a, x1) for a, _, x1 in outline] + [(a, x0) for a, x0, _ in reversed(outline)]
-        for name, z0, z1, mat in (('sole', BOOT_IRON, BOOT_SOLE, rubber), ('plate', 0.0, BOOT_IRON, iron)):
-            v, f, uv = [], [], []
-            n = len(loop)
-            for a, x in loop:
-                v.append(place(a, x, z0))
-            for a, x in loop:
-                v.append(place(a, x, z1))
-            for i in range(n):
-                j = (i + 1) % n
-                f.append((i, j, n + j, n + i))
-                uv.extend([(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)])
-            for level in (0, n):
+        for strap_z in STRAPS:
+            r = min(len(shaft) - 1, round((strap_z - bottom_z) / (BOOT_SHAFT - bottom_z) * SHAFT_RINGS))
+            ring = shaft[r]
+            middle = sum(ring[:BOOT_SIDES], Vector()) / BOOT_SIDES
+            band = [p + (p - middle).normalized() * 0.002 for p in ring]
+            v, f, uv = dress.solid_ribbon(band, [(p - middle).normalized() for p in band], 0.016, 0.0025)
+            made.append(dress.mesh_object(f'strap-{side}-{r}', v, f, uv, leather, [skinned(0.0, strap_z)] * len(v)))
+            buckle = max(ring[:BOOT_SIDES], key=lambda p: (p - middle).dot(outside))
+            v, f, uv = dress.disc(buckle + outside * 0.004, outside, 0.01, 0.003, sides=4)
+            made.append(dress.mesh_object(f'buckle-{side}-{r}', v, f, uv, iron, [skinned(0.0, strap_z)] * len(v)))
+        # the sole under the whole upper, a little wider than it, slice by slice from the heel to
+        # the toe: the heel block, the step to the lifted arch, the forefoot, the sprung toe; its
+        # sides in lugs of tread, every other slice standing LUG proud in its lower half
+        def sole_strip(name, mat, z_under, z_over, lugs):
+            sections = []
+            for k, ring in enumerate(rows):
+                t = (k + 0.5) / BOOT_SLICES
+                xs = [x for _, x, _ in ring]
+                x0, x1 = min(xs) - 0.004, max(xs) + 0.004
+                z0, z1 = z_under(t), z_over(t)
+                lug = LUG if lugs and k % 2 == 0 else 0.0
+                zm = z0 + (z1 - z0) * 0.45
+                sections.append([(ring[0][0], x0, z0), (ring[0][0], x1, z0), (ring[0][0], x1 + lug, zm), (ring[0][0], x1, z1), (ring[0][0], x0, z1), (ring[0][0], x0 - lug, zm), (ring[0][0], x0, z0)])
+            v = [place(*p) for section in sections for p in section]
+            f, uv = dress.grid_faces(len(sections), 7)
+            for k in (0, len(sections) - 1):
                 centre = len(v)
-                a = sum(p[0] for p in loop) / n
-                v.append(place(a, sum(p[1] for p in loop) / n, z0 if level == 0 else z1))
-                for i in range(n):
-                    f.append((level + i, level + (i + 1) % n, centre))
+                v.append(place(sections[k][0][0], sum(p[1] for p in sections[k][:6]) / 6, sum(p[2] for p in sections[k][:6]) / 6))
+                for s in range(6):
+                    f.append((k * 7 + s, k * 7 + s + 1, centre))
                     uv.extend([(0.5, 0.5)] * 3)
-            made.append(dress.mesh_object(f'{name}-{side}', v, f, uv, mat, [skinned((p - foot).dot(ahead), 0.0) for p in v]))
-        # the magnet's housing: a drum of iron across the back of the heel, in the sole's height
-        heel_a = outline[0][0] + 0.006
-        heel_mid = (outline[0][1] + outline[0][2]) / 2
-        width = (outline[0][2] - outline[0][1]) * 0.8
-        v, f, uv = dress.tube(place(heel_a, heel_mid - width / 2, BOOT_SOLE * 0.55), across, width, BOOT_SOLE * 0.45, sides=12, rings=3)
+            made.append(dress.mesh_object(f'{name}-{side}', v, f, uv, mat, [skinned((p - foot).dot(ahead), p.z) for p in v]))
+
+        # rubber over a slim iron plate, the plate only where the sole stands on the floor
+        on_floor = lambda t: t < HEEL_FRONT or t > BALL
+        sole_strip('sole', rubber, lambda t: under(t) + (BOOT_IRON if on_floor(t) else 0.0), lambda t: BOOT_SOLE + spring(t), True)
+        sole_strip('plate', iron, under, lambda t: under(t) + (BOOT_IRON if on_floor(t) else 0.001), False)
+        # the magnet's housing: a slim drum of iron let into the back of the heel block, its end caps showing on either side
+        heel_a = rows[0][0][0] + 0.012
+        xs = [x for _, x, _ in rows[0]]
+        width = (max(xs) - min(xs)) + 0.012
+        v, f, uv = dress.tube(place(heel_a, (min(xs) + max(xs)) / 2 - width / 2, BOOT_IRON + 0.009), across, width, 0.007, sides=12, rings=3)
         made.append(dress.mesh_object(f'magnet-{side}', v, f, uv, iron, [skinned(back, 0.0)] * len(v)))
     return made
 
