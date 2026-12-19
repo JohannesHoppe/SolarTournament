@@ -567,14 +567,34 @@ function dents(r: Randomizer, color: CanvasRenderingContext2D, bump: CanvasRende
   }
 }
 
-/** Stencils: numbers and warnings in dark paint, half worn off, the paint of a depot. */
+/**
+ * The rows of a tile its stencils take (`count` of them among `rows`), each a row of its own, so
+ * no two stencils are painted over each other: a deck of the rows shuffled by the seed.
+ */
+export function stencilRows(r: Randomizer, count: number, rows: number): number[] {
+  const deck = Array.from({ length: rows }, (_, i) => i);
+  for (let i = rows - 1; i > 0; i--) {
+    const k = r.nextInt() % (i + 1);
+    [deck[i], deck[k]] = [deck[k], deck[i]];
+  }
+  return deck.slice(0, Math.min(count, rows));
+}
+
+/** How many rows of stencils a worn surface's tile has (each STENCIL_ROW px of SIZE high, a stencil 13 px high in it). */
+const STENCIL_ROWS = 8;
+const STENCIL_ROW = SIZE / STENCIL_ROWS;
+
+/** Stencils: numbers and warnings in dark paint, half worn off, the paint of a depot; a row of the tile each, whole within it. */
 function stencils(r: Randomizer, color: CanvasRenderingContext2D, texts: readonly string[]) {
   color.font = 'bold 13px monospace';
   color.textBaseline = 'top';
-  for (const text of texts) {
+  const rows = stencilRows(r, texts.length, STENCIL_ROWS);
+  rows.forEach((row, k) => {
+    const text = texts[k];
+    const width = color.measureText(text).width;
     color.fillStyle = `rgba(10, 10, 10, ${r.range(0.45, 0.7)})`;
-    color.fillText(text, r.range(6, SIZE - 80), Math.floor(r.range(0, 4)) * 64 + r.range(14, 40));
-  }
+    color.fillText(text, r.range(6, Math.max(6, SIZE - width - 6)), row * STENCIL_ROW + r.range(4, STENCIL_ROW - 17));
+  });
 }
 
 /** The canvases of a worn surface, drawn from a seed: `detail` pixels for every pixel of SIZE, and what of it glows, if `glowing`. */
@@ -1331,14 +1351,121 @@ export function stationSurface(seed: number, texts: readonly string[]): PlatingS
   scorch(r, m);
   const surface = platingTextures(m, glowLayer(PLATING)[0], (color) => {
     // the yard's stencils, weathered: a few centimeters high at the tile's scale, so a hand of them per plate
+    // a course of plates (32 px) each, whole within the tile, so none is painted over another
     color.font = 'bold 18px monospace';
     color.textBaseline = 'top';
-    for (const text of texts) {
+    stencilRows(r, texts.length, PLATING / 32).forEach((row, k) => {
+      const width = color.measureText(texts[k]).width;
       color.fillStyle = `rgba(14, 13, 12, ${r.range(0.55, 0.8)})`;
-      color.fillText(text, r.range(8, PLATING - 120), Math.floor(r.range(0, 16)) * 32 + 8);
-    }
+      color.fillText(texts[k], r.range(8, Math.max(8, PLATING - width - 8)), row * 32 + 8);
+    });
   });
   stations.set(seed, surface);
+  return surface;
+}
+
+/**
+ * A deck's tread plate repeats every DECK_TILE units (2 m): two plates of 1 m a tile each way,
+ * their raised lozenges 6 cm apart (DECK_PITCH px, at about 4 mm a pixel; an even number of
+ * rows and columns to a tile, so it wraps without a seam), sharp a step away.
+ */
+export const DECK_TILE = 40;
+const DECK_PITCH = 16;
+/** A lozenge's half length and half width (px), and how high it stands (the plating's height units). */
+const LOZENGE = [6.5, 1.8] as const;
+const LOZENGE_RISE = 0.7;
+const decks = new Map<number, PlatingSurface>();
+
+/**
+ * A deck of tread plate where people work and walk (the scenes' rooms): steel plates of a meter,
+ * bolted at their corners, covered in raised lozenges turned a quarter to each other in
+ * alternate rows; the lozenges' tops worn bright and smooth where the boots go, grime packed
+ * between them, rust where water stood, oil spilt, scuffs of dragged crates. Its relief a normal
+ * map, at its true scale (one tile every DECK_TILE units); a surface per seed, built once.
+ */
+export function deckSurface(seed: number): PlatingSurface {
+  const kept = decks.get(seed);
+  if (kept) return kept;
+  if (!drawable) return blankPlating();
+  const r = new Randomizer(seed);
+  const m = new PlatingMaps();
+  const S = PLATING;
+  const path = plateNoise(r, 4);
+  const tone = plateNoise(r, 16);
+  const [half, wide] = LOZENGE;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      // the nearest lozenge: rows DECK_PITCH apart, every other row shifted half a pitch and turned
+      const row = Math.round(y / DECK_PITCH);
+      const shift = row % 2 ? DECK_PITCH / 2 : 0;
+      const column = Math.round((x - shift) / DECK_PITCH);
+      const dx = x - shift - column * DECK_PITCH;
+      const dy = y - row * DECK_PITCH;
+      // a lozenge along one diagonal or the other
+      const turn = (row + column) % 2 ? 1 : -1;
+      const along = (dx + turn * dy) * Math.SQRT1_2;
+      const across = (dx - turn * dy) * Math.SQRT1_2;
+      const inside = 1 - (Math.abs(along) / half + Math.abs(across) / wide);
+      const rise = inside > 0 ? LOZENGE_RISE * Math.min(1, inside * 3) : 0;
+      // worn where the boots go: the lozenges' tops polished bright, the steel between them grimy
+      const worn = smoothstep(0.45, 0.8, path(x, y));
+      const shade = 0.62 + 0.1 * tone(x, y);
+      m.height[i] = rise;
+      const lit = rise > 0 ? shade + 0.18 * worn * (rise / LOZENGE_RISE) : shade * (0.8 - 0.25 * worn);
+      m.color[i * 3] = 255 * lit;
+      m.color[i * 3 + 1] = 255 * lit * 0.98;
+      m.color[i * 3 + 2] = 255 * lit * 0.95;
+      m.rough[i] = rise > 0 ? 0.62 - 0.2 * worn : 0.82;
+      m.metal[i] = rise > 0 ? 0.75 + 0.2 * worn : 0.45;
+    }
+  }
+  // the plates' seams every meter each way, a countersunk bolt in from every corner
+  for (const line of [0, S / 2]) {
+    for (let k = 0; k < S; k++) {
+      groove(m, m.at(line, k), m.at(line + 1, k));
+      groove(m, m.at(k, line), m.at(k, line + 1));
+    }
+    for (const other of [0, S / 2]) {
+      for (const [bx, by] of [[6, 6], [-6, 6], [6, -6], [-6, -6]]) {
+        m.around(line + bx, other + by, 2, 2, (i, dx, dy) => {
+          if (dx * dx + dy * dy > 4) return;
+          m.height[i] = -0.25;
+          m.shade(i, 0.7);
+          m.finish(i, 0.4, 0.85);
+        });
+      }
+    }
+  }
+  weathering(r, m);
+  stains(r, m);
+  // rust where water stood and the tread was never dried, roughening the steel
+  for (let k = 0; k < 12; k++) {
+    const cx = r.range(0, S);
+    const cy = r.range(0, S);
+    const radius = r.range(8, 30);
+    m.around(cx, cy, radius, radius, (i, dx, dy) => {
+      const d = hypot(dx, dy) / radius;
+      if (d > 1) return;
+      const s = 0.55 * (1 - d * d) * (0.6 + 0.4 * tone(cx + dx, cy + dy));
+      m.shade(i, s, [118, 62, 30]);
+      m.finish(i, 0.95, 0.1, s);
+    });
+  }
+  // scuffs where crates were dragged: bright scratches across the lozenges
+  for (let k = 0; k < 40; k++) {
+    const x0 = r.range(0, S);
+    const y0 = r.range(0, S);
+    const length = r.range(20, 90);
+    const slope = r.range(-0.3, 0.3);
+    for (let t = 0; t < length; t++) {
+      const i = m.at(x0 + t, y0 + t * slope);
+      m.shade(i, 0.3, [200, 196, 188]);
+      m.finish(i, 0.35, 0.9, 0.5);
+    }
+  }
+  const surface = platingTextures(m, glowLayer(PLATING)[0]);
+  decks.set(seed, surface);
   return surface;
 }
 
@@ -2302,30 +2429,31 @@ export function boxAxis(normal: THREE.BufferAttribute | THREE.InterleavedBufferA
 /**
  * Texture coordinates for flat-faced parts: each face takes the surface at the same density
  * (one tile per `tile` units), projected along its dominant axis, so long and short parts look
- * alike. `lengthwise` turns the surface on faces looking up or down so its u runs along z, as
- * on the flanks: a hull's strakes then run along it on its deck too. `readable` gives every face
- * the surface the right way round as seen from outside, upright on the flanks and the stern and
- * the nose ahead on top and below, so a stencil reads on either flank (the hulls' paint).
+ * alike. Every face takes the surface the right way round as seen from outside, never mirrored
+ * (its u and v turn the way its outward normal does: u × v along it), so a stencil reads on
+ * every face: upright on the flanks and the stern, and on top and below the nose ahead
+ * (`readable`, the hulls' paint, the default). `lengthwise` turns the surface on faces looking
+ * up or down so its u runs along z, as on the flanks: a hull's strakes then run along it on its
+ * deck too.
  */
-export function boxUv(geometry: THREE.BufferGeometry, tile: number, layout: 'plain' | 'lengthwise' | 'readable' = 'plain'): THREE.BufferGeometry {
-  const readable = layout === 'readable';
+export function boxUv(geometry: THREE.BufferGeometry, tile: number, layout: 'readable' | 'lengthwise' = 'readable'): THREE.BufferGeometry {
   const position = geometry.attributes.position;
   const normal = geometry.attributes.normal;
   const uv = new Float32Array(position.count * 2);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const z = position.getZ(i);
-    // which way a face looks along its axis, if it is to read the right way round
-    const side = (axis: number) => (readable ? Math.sign(axis) : 1);
     const axis = boxAxis(normal, i);
+    // which way the face looks along its axis
+    const side = Math.sign(axis === 0 ? normal.getX(i) : axis === 1 ? normal.getY(i) : normal.getZ(i));
     const [u, v] =
       axis === 0
-        ? [readable ? -Math.sign(normal.getX(i)) * z : z, position.getY(i)]
+        ? [-side * z, position.getY(i)]
         : axis === 1
           ? layout === 'lengthwise'
-            ? [z, x]
-            : [side(normal.getY(i)) * x, readable ? -z : z]
-          : [side(normal.getZ(i)) * x, position.getY(i)];
+            ? [side * z, x]
+            : [side * x, -z]
+          : [side * x, position.getY(i)];
     uv[i * 2] = u / tile;
     uv[i * 2 + 1] = v / tile;
   }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEPOT, GIFT, sovereignNumberSpan, THRUSTER_LAYOUTS, TILE } from '../ship/models';
 import { QUAD_SIZE } from '../ship/thrusters';
 import { Randomizer } from '../random';
-import { ARMOR_RELIEF_SIZE, ARMOR_SLOPE, ARMOR_TILE, armorLayout, armorRelief, GOLD_TILE, normalPixels, panelLayout, polishedGold, repeated, SIZE, tiledUv, windingHeights } from './surfaces';
+import { ARMOR_RELIEF_SIZE, ARMOR_SLOPE, ARMOR_TILE, armorLayout, armorRelief, boxUv, GOLD_TILE, normalPixels, panelLayout, polishedGold, repeated, SIZE, stencilRows, tiledUv, windingHeights } from './surfaces';
 import { acos, hypot } from '../detmath';
 
 /** A gray canvas of `size` pixels, its height at each pixel from `height(column, row)` (0..255). */
@@ -188,6 +188,40 @@ describe('the fighters\' plating', () => {
     expect(riveted.bolts).toHaveLength(0);
     // the same seed lays out the same panels, riveted or flush
     expect(panelLayout(new Randomizer(41), 'flush').seams).toEqual(riveted.seams);
+  });
+});
+
+describe('surfaces laid on flat faces', () => {
+  /** The signed area of each triangle's texture coordinates, its corners in the order that turns it to the front: positive where the surface reads the right way round. */
+  const windings = (geometry: THREE.BufferGeometry) => {
+    const uv = geometry.attributes.uv;
+    const areas: number[] = [];
+    for (let k = 0; k + 2 < uv.count; k += 3) {
+      const [u0, v0, u1, v1, u2, v2] = [uv.getX(k), uv.getY(k), uv.getX(k + 1), uv.getY(k + 1), uv.getX(k + 2), uv.getY(k + 2)];
+      areas.push((u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0));
+    }
+    return areas;
+  };
+  // a box turned about y and x by the angles of a 3-4-5 triangle, so every face looks off its axis
+  const turned = new THREE.Matrix4().set(0.8, 0, 0.6, 0, 0, 1, 0, 0, -0.6, 0, 0.8, 0, 0, 0, 0, 1).multiply(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0.8, -0.6, 0, 0, 0.6, 0.8, 0, 0, 0, 0, 1));
+  const boxes = [new THREE.BoxGeometry(30, 20, 50), new THREE.BoxGeometry(30, 20, 50).applyMatrix4(turned), new THREE.BoxGeometry(4, 60, 2).translate(-50, 10, 7)];
+
+  for (const layout of ['readable', 'lengthwise'] as const) {
+    it(`lays a surface the right way round on every face of a box, turned or not, never mirrored (${layout})`, () => {
+      for (const box of boxes) {
+        const areas = windings(boxUv(box.toNonIndexed(), 40, layout));
+        expect(areas).toHaveLength(12);
+        for (const area of areas) expect(area).toBeGreaterThan(0);
+      }
+    });
+  }
+
+  it('paints every stencil in a row of its own', () => {
+    const rows = stencilRows(new Randomizer(5), 6, 8);
+    expect(new Set(rows).size).toBe(6);
+    expect(Math.min(...rows)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...rows)).toBeLessThan(8);
+    expect(stencilRows(new Randomizer(5), 12, 8)).toHaveLength(8);
   });
 });
 

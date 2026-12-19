@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
-import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
-import { boxUv, hazardSurface, industrialSurface, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
+import { deckPlate, FURNITURE_TILE, laid, type Lining, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { boxUv, DECK_TILE, hazardSurface, industrialSurface, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 
 /**
@@ -70,8 +70,10 @@ const LAMPS: readonly { color: number; intensity: number; reach: number; at: rea
 ];
 const GULLET_SEED = 7360;
 
-const walls = { key: 'gullet', seed: GULLET_SEED, tint: 0x8c867c, texts: ['GALLERY 1', 'AIR 3', 'NO CREDIT', 'ROCKBORN', 'PUMP 4', 'KESH'] } as const;
-const hull = { key: 'gullet-counter', seed: GULLET_SEED + 1, tint: 0x8a4f3c, texts: ['HULL 2209', 'NAVY SURPLUS', 'DO NOT WELD', 'BAY 6'] } as const;
+const walls: Lining = { key: 'gullet', seed: GULLET_SEED, tint: 0x8c867c, texts: ['GALLERY 1', 'AIR 3', 'NO CREDIT', 'ROCKBORN', 'PUMP 4', 'KESH'] };
+const hull: Lining = { key: 'gullet-counter', seed: GULLET_SEED + 1, tint: 0x8a4f3c, texts: ['HULL 2209', 'NAVY SURPLUS', 'DO NOT WELD', 'BAY 6'] };
+/** The tables' paint, a Rockborn rust red gone brown. */
+const TABLE_PAINT = 0x6a4a3c;
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 const cylinder = (top: number, bottom: number, height: number, sides: number, x: number, y: number, z: number) => new THREE.CylinderGeometry(top, bottom, height, sides).translate(x, y, z).toNonIndexed();
@@ -103,10 +105,8 @@ export function gullet(): THREE.Group {
   if (built) return built;
   const r = new Randomizer(GULLET_SEED);
   const root = new THREE.Group();
-  const plated = (parts: THREE.BufferGeometry[], look: typeof walls | typeof hull) => {
-    const geometry = mergeGeometries(parts.map((part) => boxUv(part, PLATING_TILE / 4)));
-    root.add(new THREE.Mesh(macroUv(geometry, r.range(0, 1), PLATING_TILE / 4), patchedPlating(look.key, look)));
-  };
+  const plated = (parts: THREE.BufferGeometry[], look: Lining) => root.add(laid(parts, wallPlating(look), WALL_TILE));
+  const furniture = (parts: THREE.BufferGeometry[], color: number, stencils: readonly string[] = []) => root.add(laid(parts, paintedSteel(GULLET_SEED + color, color, stencils), FURNITURE_TILE));
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GULLET_SEED), 0.6), color: 0x55524c });
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
@@ -119,26 +119,41 @@ export function gullet(): THREE.Group {
   const wall = 4;
   const [wx, wz, ex] = [WELL_FROM.x, WELL_FROM.y, WELL_END];
 
-  // the cave: the floor round the stairwell's hole, the ceiling, the four walls; the stairwell's
-  // own walls and floor below, down to the Pit's door
+  // the cave: the deck round the stairwell's hole and at its foot, the ceiling, the four walls;
+  // the stairwell's own walls below, down to the Pit's door
+  root.add(
+    laid(
+      [
+        box(wx + hx, wall, hz * 2, (wx - hx) / 2, -wall / 2, 0),
+        box(hx - ex, wall, hz * 2, (ex + hx) / 2, -wall / 2, 0),
+        box(ex - wx, wall, wz + hz, (wx + ex) / 2, -wall / 2, (wz - hz) / 2),
+        box(ex - wx, wall, hz - wz, (wx + ex) / 2, -WELL_DEPTH - wall / 2, (wz + hz) / 2),
+      ],
+      deckPlate(GULLET_SEED, 0x9c958a),
+      DECK_TILE,
+    ),
+  );
   plated(
     [
-      box(wx + hx, wall, hz * 2, (wx - hx) / 2, -wall / 2, 0),
-      box(hx - ex, wall, hz * 2, (ex + hx) / 2, -wall / 2, 0),
-      box(ex - wx, wall, wz + hz, (wx + ex) / 2, -wall / 2, (wz - hz) / 2),
       box(hx * 2, wall, hz * 2, 0, hy * 2 + wall / 2, 0),
       box(hx * 2, hy * 2, wall, 0, hy, -hz - wall / 2),
       box(hx * 2, hy * 2, wall, 0, hy, hz + wall / 2),
       box(wall, hy * 2, hz * 2, -hx - wall / 2, hy, 0),
       box(wall, hy * 2, hz * 2, hx + wall / 2, hy, 0),
       box(ex - wx, WELL_DEPTH, wall, (wx + ex) / 2, -WELL_DEPTH / 2, wz - wall / 2),
-      box(ex - wx, wall, hz - wz, (wx + ex) / 2, -WELL_DEPTH - wall / 2, (wz + hz) / 2),
       box(wall, WELL_DEPTH, hz - wz, wx - wall / 2, -WELL_DEPTH / 2, (wz + hz) / 2),
       box(wall, WELL_DEPTH, hz - wz, ex + wall / 2, -WELL_DEPTH / 2, (wz + hz) / 2),
       box(ex - wx, WELL_DEPTH, wall, (wx + ex) / 2, -WELL_DEPTH / 2, hz + wall / 2),
     ],
     walls,
   );
+  // the walls' ribs and rails, open round the screens and the neon (the shelves' wall bare behind them)
+  const trim: Wall[] = [
+    { along: 'x', at: -hz, inward: 1, from: -hx, to: hx, height: hy * 2, open: [[-50, -6], [10, 90]] },
+    { along: 'x', at: hz, inward: -1, from: -hx, to: hx, height: hy * 2, open: [[-42, 54]] },
+    { along: 'z', at: hx, inward: -1, from: -hz, to: hz, height: hy * 2 },
+  ];
+  metal(trim.flatMap(wallTrim));
   // the steps down, from the floor at the stairwell's near edge to its foot before the door
   const run = (ex - wx - 16) / WELL_STEPS;
   const rise = WELL_DEPTH / WELL_STEPS;
@@ -231,7 +246,7 @@ export function gullet(): THREE.Group {
     tables.push(cylinder(10, 10, 1.4, 14, x, 20, z), cylinder(1.4, 3.5, 20, 8, x, 10, z), cylinder(6, 6, 0.6, 12, x, 0.3, z));
     for (const [dx, dz] of [[14, 4], [-12, -8]] as const) tables.push(cylinder(4.5, 4.5, 1.4, 12, x + dx, 14, z + dz), cylinder(0.8, 1.4, 13, 8, x + dx, 6.5, z + dz));
   }
-  metal(tables);
+  furniture(tables, TABLE_PAINT, ['KESH', 'NO CREDIT']);
   // mugs and a deck of cards' worth of litter on them
   metal([cylinder(1.3, 1.1, 3, 8, 16, 22.2, -50), cylinder(1.3, 1.1, 3, 8, 62, 22.2, -18), cylinder(1.3, 1.1, 3, 8, 66, 22.2, -10), box(4, 0.3, 3, 48, 20.85, 54)]);
   // every drink in the Gullet has a lid with a spout, the glasses on the counter too: at 0.03 g a
