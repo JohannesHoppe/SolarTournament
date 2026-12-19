@@ -70,6 +70,8 @@ function trianglesOf(meshes: THREE.Object3D[]): THREE.Triangle[] {
   const triangles: THREE.Triangle[] = [];
   for (const mesh of meshes as THREE.Mesh[]) {
     const position = mesh.geometry.attributes.position;
+    // a mesh with nothing to draw (the galley's spark clock, world/clutter) has no triangles
+    if (!position) continue;
     const index = mesh.geometry.index;
     const count = index ? index.count : position.count;
     const corner = (k: number) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(k) : k).applyMatrix4(mesh.matrixWorld);

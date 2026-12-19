@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { iceSlab, SLAB_BAND } from './lineae';
 import { BRIDGE_HALF } from './crack';
 import { stubCanvas } from '../test/canvas';
@@ -10,7 +10,8 @@ import { stubCanvas } from '../test/canvas';
  * so a ship never strikes ice it cannot see.
  */
 
-beforeAll(stubCanvas);
+// stubbed before the slab is built while the tests are collected
+stubCanvas();
 afterAll(() => vi.unstubAllGlobals());
 
 describe('the slab of ice across the Crack', () => {
