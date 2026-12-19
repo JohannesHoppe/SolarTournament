@@ -2989,7 +2989,7 @@ const pestControlJob: Mission = { id: 'pestControl', name: msg('Pest Control'), 
  * as it would, and its print is booked as any other, and Crisp's lawyers bill the board's repair
  * (STUNT_BILL on the debt): a net loss, and the feeds love it.
  */
-const STUNT_SPEED = 3000;
+const STUNT_SPEED = 2000;
 const STUNT_BILL = 400;
 const STUNT_PAY = 300;
 const STUNT_RATINGS = 200;
