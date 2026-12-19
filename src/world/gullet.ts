@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rotateX } from '../detthree';
 import { Randomizer } from '../random';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
-import { bottles as strewnBottles, cans, Clutter, crate, deadRat, mop } from './clutter';
+import { ashtrays, bottles as strewnBottles, cans, Clutter, crate, deadRat, empties, glasses, mop } from './clutter';
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, hazardSurface, industrialSurface, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
@@ -31,6 +31,9 @@ export const GULLET_EYE_AT = new THREE.Vector3(-36, 0, -6);
 export const GULLET_EYE = 34;
 /** Where the people stand (units, in the Gullet's frame): Kesh behind her counter. */
 export const GULLET_SPOTS = { keeper: new THREE.Vector3(-88, 0, -6) } as const;
+/** The stools at the counter (units): how far out from its middle they stand (x) and the top of their seats; the top of the tables' stools' seats. */
+export const GULLET_STOOL = { x: -48, seat: 16.2 } as const;
+export const GULLET_TABLE_SEAT = 14.7;
 /** The counter: its middle along x, how deep, how high (units: 0.8 m, 1 m), and from where to where along z. */
 const COUNTER_X = -70;
 const COUNTER_DEPTH = 16;
@@ -69,6 +72,10 @@ const LAMPS: readonly { color: number; intensity: number; reach: number; at: rea
   { color: 0xff3020, intensity: 1.6, reach: 90, at: [-2, -14, 69] },
   // the slogan's magenta along its wall
   { color: 0xff4fd0, intensity: 0.7, reach: 100, at: [50, 40, -80] },
+  // a bulb hanging low over the guests' side of the counter, its warm light on the stools, the glasses and the floor
+  { color: 0xffb070, intensity: 1.1, reach: 120, at: [-54, 38, -30] },
+  // a bare bulb hanging low over the far tables
+  { color: 0xffc890, intensity: 1, reach: 110, at: [62, 34, 20] },
 ];
 const GULLET_SEED = 7360;
 
@@ -109,7 +116,7 @@ export function gullet(): THREE.Group {
   const root = new THREE.Group();
   const plated = (parts: THREE.BufferGeometry[], look: Lining) => root.add(laid(parts, wallPlating(look), WALL_TILE));
   const furniture = (parts: THREE.BufferGeometry[], color: number, stencils: readonly string[] = []) => root.add(laid(parts, paintedSteel(GULLET_SEED + color, color, stencils), FURNITURE_TILE));
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GULLET_SEED), 0.6), color: 0x55524c });
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GULLET_SEED, ['KESH', 'GALLERY 1', 'ROCKBORN']), 0.6), color: 0x55524c });
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
   const sign = (texture: THREE.Texture, width: number, height: number, facing: keyof typeof FACING, x: number, y: number, z: number) => {
@@ -196,7 +203,7 @@ export function gullet(): THREE.Group {
     for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4]]) stools.push(tube(new THREE.Vector3(x, 6, z), new THREE.Vector3(x + dx, 6, z + dz), 0.2));
     seats.push(cylinder(4, 3.8, 1.6, 16, x, 15.4, z));
   };
-  for (const z of [-48, -28, -8, 12, 32]) stool(COUNTER_X + 22, z);
+  for (const z of [-48, -28, -8, 12, 32]) stool(GULLET_STOOL.x, z);
   stools.push(new THREE.CylinderGeometry(0.7, 0.9, 13.6, 8).applyMatrix4(ALONG_X).translate(COUNTER_X + 40, 3.6, 42).toNonIndexed(), new THREE.CylinderGeometry(3.6, 3.2, 0.8, 14).applyMatrix4(ALONG_X).translate(COUNTER_X + 33, 3.6, 42).toNonIndexed());
   seats.push(new THREE.CylinderGeometry(4, 3.8, 1.6, 16).applyMatrix4(ALONG_X).translate(COUNTER_X + 47.6, 4, 42).toNonIndexed());
   metal(stools);
@@ -276,6 +283,23 @@ export function gullet(): THREE.Group {
     [30, 0, -30, true, 0], [70, 0, 20, true, 1], [-20, 0, -60, true, 2], [96, 0, -40, true, 0],
   ]);
   cans(clutter, [[40, 0, -20, true], [10, 0, 30, true], [52, 20.7, 56, false], [26, 0, -64, true]]);
+  // the night's glasses: a row of them along the counter, four or five on every table, some
+  // knocked over, a few rolled onto the floor; more bottles, full ashtrays on the counter and
+  // the tables, and the empties back in their crates, stacked by the counter's end and in the corner
+  const counter = (z: number, dx: number, down = false) => [COUNTER_X + dx, COUNTER_HEIGHT, z, down] as const;
+  glasses(clutter, [
+    counter(-58, 3), counter(-52, 5), counter(-45, 2), counter(-36, 4), counter(-30, 6, true), counter(-24, 3), counter(-13, 5), counter(-1, 2), counter(4, 5),
+    counter(19, 3), counter(26, 6), counter(33, 2, true), counter(40, 4), counter(46, 3),
+    ...[[18, -52], [62, -14], [50, 52]].flatMap(([x, z], k) => [[x + 4, 20.7, z + 3, false], [x - 5, 20.7, z + 2, false], [x + 1, 20.7, z - 6, k === 1], [x - 3, 20.7, z - 3, false], [x + 6, 20.7, z - 2, k === 2]] as const),
+    [34, 0, -40, true], [74, 0, 6, true], [-50, 0, 20, true], [60, 0, 66, true], [-30, 0, -40, true],
+  ]);
+  strewnBottles(clutter, [
+    [COUNTER_X + 1, COUNTER_HEIGHT, -48, false, 2], [COUNTER_X + 3, COUNTER_HEIGHT, 8, false, 1], [COUNTER_X, COUNTER_HEIGHT, 44, false, 0],
+    [12, 20.7, -50, false, 2], [66, 20.7, -18, false, 1], [64, 20.7, -8, true, 0], [46, 20.7, 50, false, 2],
+    [-52, 0, -30, true, 1], [-48, 0, 40, true, 0], [84, 0, 40, true, 2], [100, 0, 10, true, 1],
+  ]);
+  ashtrays(clutter, [[COUNTER_X + 3, COUNTER_HEIGHT, -8], [COUNTER_X + 4, COUNTER_HEIGHT, 36], [20, 20.7, -46], [58, 20.7, -16], [52, 20.7, 48]]);
+  for (const [x, y, z, turn, shade] of [[hx - 16, 0, hz - 26, 0.1, 0], [hx - 16, 5.5, hz - 25, -0.08, 1], [hx - 30, 0, hz - 12, 1.4, 2], [-50, 0, COUNTER_TO + 10, 0.3, 1], [-50, 5.5, COUNTER_TO + 9, 0.2, 0], [hx - 14, 16, -hz + 14, 0.2, 2]] as const) empties(clutter, v(x, y, z), turn, shade);
   crate(clutter, v(hx - 14, 0, -hz + 14), 0.15, 14, 9, 11, 'grey');
   crate(clutter, v(hx - 15, 9, -hz + 14), -0.2, 12, 7, 10, 'olive');
   mop(clutter, v(hx - 10, 0, hz - 10), -2.2);
@@ -311,7 +335,9 @@ export function gullet(): THREE.Group {
   metal(ceiling);
   // bare bulbs on their cables over the tables and the counter
   light([new THREE.SphereGeometry(1.6, 8, 6).translate(40, 50, 10), new THREE.SphereGeometry(1.6, 8, 6).translate(-80, 49, -6)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
-  metal([box(0.5, 4, 0.5, 40, 53.5, 10), box(0.5, 5, 0.5, -80, 53, -6)]);
+  // the two low bulbs dimmer, so they glow without blinding the guests round them
+  light([new THREE.SphereGeometry(0.8, 8, 6).translate(-54, 41, -30), new THREE.SphereGeometry(0.8, 8, 6).translate(62, 37, 20)], new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3));
+  metal([box(0.5, 4, 0.5, 40, 53.5, 10), box(0.5, 5, 0.5, -80, 53, -6), box(0.4, 14, 0.4, -54, 49, -30), box(0.4, 20, 0.4, 62, 46, 20)]);
   for (const { color, intensity, reach, at } of LAMPS) {
     const lamp = new THREE.PointLight(color, intensity, reach, 0);
     lamp.position.set(...at);

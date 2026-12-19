@@ -4,7 +4,7 @@ import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, pipeRun, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { DEPOT_LAYOUT } from './yard';
-import { binder, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, deadPlant, deadRat, extinguisher, monitor, paperStack } from './clutter';
+import { ashtrayParts, binder, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, deadPlant, deadRat, extinguisher, fileStack, looseSheets, monitor, paperStack } from './clutter';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 
@@ -50,7 +50,7 @@ const MULLION_STEP = 40;
 /** The seed of the office's wear. */
 const OFFICE_SEED = 7340;
 
-const paint: Lining = { key: 'office', seed: OFFICE_SEED, tint: 0xb9ab92, texts: ['RASK SALVAGE', 'PRIVATE', 'CASH ONLY', 'NO REFUNDS', 'MOW-2584'] };
+const paint: Lining = { key: 'office', seed: OFFICE_SEED, tint: 0xb9ab92, texts: ['RASK SALVAGE', 'PRIVATE', 'EVERYTHING ON THE TAB', 'NO REFUNDS'] };
 /** The furniture's paint: the desk's old Navy green, the cabinets' and the console's grey. */
 const DESK_PAINT = 0x5d6450;
 const CABINET_PAINT = 0x6c6c66;
@@ -64,7 +64,7 @@ export function office(): THREE.Group {
   if (built) return built;
   const root = new THREE.Group();
   const plated = (parts: THREE.BufferGeometry[]) => root.add(laid(parts, wallPlating(paint), WALL_TILE));
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(OFFICE_SEED), 0.6), color: 0x6f6a62 });
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(OFFICE_SEED, ['RASK SALVAGE', 'YARD 3', 'NO REFUNDS']), 0.6), color: 0x6f6a62 });
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
   const furniture = (parts: THREE.BufferGeometry[], color: number, stencils: readonly string[] = []) => root.add(laid(parts, paintedSteel(OFFICE_SEED + color, color, stencils), FURNITURE_TILE));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
@@ -126,7 +126,7 @@ export function office(): THREE.Group {
   furniture(cabinets, CABINET_PAINT, ['FILES', 'A-K', 'DEBTS', 'L-Z']);
   // the crane's console under the window over the yard, its screens and lamps the room's light
   const console_ = new THREE.Vector3(front + 20, 0, -70);
-  furniture([box(14, 18, 60, console_.x, 9, console_.z), rotateZ(box(10, 2, 60, 0, 0, 0), 0.25).translate(console_.x + 4, 18.5, console_.z)], CABINET_PAINT, ['CRANE 2', 'NO DOCKING']);
+  furniture([box(14, 18, 60, console_.x, 9, console_.z), rotateZ(box(10, 2, 60, 0, 0, 0), 0.25).translate(console_.x + 4, 18.5, console_.z)], CABINET_PAINT, ['CRANE 2', 'HOOK 40 T']);
   // its three old screens in their frames on the console, the crane's camera and its readouts
   metal(CONSOLE_SCREENS.map((_, k) => box(1.2, 8.4, 13.4, console_.x + 6.6, 23, console_.z + (k - 1) * 16)));
   CONSOLE_SCREENS.forEach((lines, k) => {
@@ -146,7 +146,7 @@ export function office(): THREE.Group {
   // glowing; and his mug, lidded
   const top = dh + 0.8;
   const tray = new THREE.Vector3(x + 2, top, z + 14);
-  metal([...ashtray(tray), ...mug(new THREE.Vector3(x - 4, top, z - 12))]);
+  metal([...ashtrayParts(tray), ...mug(new THREE.Vector3(x - 4, top, z - 12))]);
   const cigar = cigarIn(tray);
   root.add(laid(cigar.leaf, upholstery(OFFICE_SEED + 4, 0x6a4128), FURNITURE_TILE / 8));
   root.add(laid(cigar.ash, upholstery(OFFICE_SEED + 5, 0x9a958c), FURNITURE_TILE / 8));
@@ -181,7 +181,32 @@ export function office(): THREE.Group {
   paperStack(clutter, v(x + 5, top, -6), 0.3);
   coffeeRing(clutter, v(x + 6, top, 8));
   for (let k = 0; k < 7; k++) binder(clutter, v(front + 46 + k * 1.75, 26, side - 6), Math.PI + (k === 4 ? 0.25 : 0), [0x2f4a6a, 0x6a2a24, 0x3a5a3a, 0x8a7a3a][k % 4], ['A-F', 'G-K', 'L-P', 'Q-Z', 'NAVY', '2583', '2584'][k], 10 + k);
-  deadPlant(clutter, v(front + 10, 0, side - 22));
+  // more paper than the desk holds: files stacked on the floor round the desk and by the
+  // cabinets, binders lying on the desk and on the floor, a second stack of paper, another coffee
+  // ring; the dead plant on a crate between the clone and the window, where nobody can miss it
+  binder(clutter, v(x - 2, top, 8), Math.PI / 2 - 0.1, 0x3a5a3a, 'L-P', 12, true);
+  binder(clutter, v(x - 2.4, top + 1.6, 8.6), Math.PI / 2 + 0.2, 0x8a7a3a, 'Q-Z', 13, true);
+  paperStack(clutter, v(x + 7, top, 18), -0.4);
+  coffeeRing(clutter, v(x + 3, top, -20));
+  fileStack(clutter, v(x + 30, 0, -40), 0.3, 8, 1);
+  fileStack(clutter, v(x + 36, 0, -33), -0.2, 5, 2);
+  fileStack(clutter, v(x + 20, 0, 46), 0.1, 10, 3);
+  fileStack(clutter, v(x + 27, 0, 52), 0.6, 6, 4);
+  fileStack(clutter, v(front + 52, 0, side - 20), 0.2, 12, 5);
+  fileStack(clutter, v(front + 60, 0, side - 22), -0.3, 7, 6);
+  fileStack(clutter, v(front + 72, 26, side - 6), 0.1, 6, 7);
+  binder(clutter, v(x + 40, 0, -46), 0.9, 0x2f4a6a, 'A-F', 10, true);
+  binder(clutter, v(x + 34, 0, 60), -0.5, 0x6a2a24, 'G-K', 11, true);
+  fileStack(clutter, v(front + 84, 0, side - 18), 0.4, 9, 8);
+  fileStack(clutter, v(front + 96, 0, side - 20), -0.1, 4, 9);
+  fileStack(clutter, v(console_.x + 4, 18.4, console_.z + 26), 0.2, 3, 10);
+  fileStack(clutter, v(x - 4, top, 20), 0.5, 4, 11);
+  looseSheets(clutter, v(x + 24, 0, -20), 14, 6, 1);
+  looseSheets(clutter, v(front + 70, 0, side - 30), 10, 4, 2);
+  looseSheets(clutter, v(x + 2, top + 0.1, -2), 4, 3, 3);
+  for (let k = 0; k < 6; k++) binder(clutter, v(front + 60 + k * 1.75, 26, side - 6), Math.PI + (k === 2 ? -0.3 : 0), [0x2f4a6a, 0x6a2a24, 0x3a5a3a, 0x8a7a3a][k % 4], ['A-F', 'G-K', 'L-P', 'Q-Z'][k % 4], 10 + (k % 4));
+  crate(clutter, v(x + 30, 0, 34), 0.3, 12, 8, 10, 'grey', ['LOT 7731', 'AS IS']);
+  deadPlant(clutter, v(x + 30, 8.4, 34));
   coatOnHook(clutter, v(back - 1, 46, -62), -Math.PI / 2);
   calendar(clutter, v(front + 48, 50, side - 2), Math.PI);
   crate(clutter, v(front + 12, 0, -side + 16), 0.2, 12, 8, 9);
@@ -240,16 +265,6 @@ function swivelChair(): Chair {
   for (const px of [-5.6, 5.6]) frame.push(tube(v(px, 9.4, 2), v(px, 14, 2), 0.35), tube(v(px, 9.4, -3), v(px, 14, -2), 0.35));
   const pads = [box(11, 2.2, 10, 0, 9.6, 0), rotateX(box(10.4, 12, 2.2, 0, 0, 0), -0.12).translate(0, 17.4, -5.4), box(1.6, 1, 7, -5.6, 14.4, 0), box(1.6, 1, 7, 5.6, 14.4, 0)];
   return { frame, pads };
-}
-
-/**
- * A pressed steel ashtray standing at `at` (its foot, units): 14 cm across, 3 cm deep, its rim
- * in three arcs with a rest for a cigar between each.
- */
-function ashtray(at: THREE.Vector3): THREE.BufferGeometry[] {
-  const bowl = new THREE.LatheGeometry([[0, 0], [1.3, 0], [1.4, 0.5], [1.15, 0.5], [1.05, 0.18], [0, 0.18]].map(([r, h]) => new THREE.Vector2(r, h)), 16).toNonIndexed();
-  const rim = [0, 1, 2].map((k) => rotateY(rotateX(new THREE.TorusGeometry(1.28, 0.13, 5, 8, ((2 * Math.PI) / 3) * 0.78), Math.PI / 2), (k * 2 * Math.PI) / 3 + 0.25).toNonIndexed());
-  return [bowl, ...rim].map((part) => part.translate(at.x, at.y, at.z));
 }
 
 /**

@@ -7,6 +7,9 @@ import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced } from '
 import { canvas, toTexture } from '../view/textures';
 import { brandFinish } from './yacht';
 
+/** The stencils on the galley's steel (its trim, its shelf): Patience's own. */
+export const GALLEY_STENCILS = ['PATIENCE', 'RING 2', 'GALLEY'] as const;
+
 /**
  * The shelf in Patience's galley (docs/campaign/STORY.md, "Something to collect"): mementos of the
  * road on two boards bolted to the wall left of the porthole, each there once the job it comes
@@ -80,8 +83,8 @@ export function shelf(): THREE.Group {
   if (built) return built.root;
   const root = new THREE.Group();
   const mementos = new Map<string, THREE.Object3D>();
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED), 0.6), color: 0x6e716d });
-  const rust = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED), 0.6), color: 0x9a7a5c });
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.6), color: 0x6e716d });
+  const rust = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.6), color: 0x9a7a5c });
   const glow = (color: THREE.Color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
   const metal = (parts: THREE.BufferGeometry[], material = steel) => new THREE.Mesh(mergeGeometries(parts.map((p) => boxUv(p.index ? p.toNonIndexed() : p, 12))), material);
   const memento = (job: string, ...meshes: THREE.Object3D[]) => {
@@ -110,7 +113,7 @@ export function shelf(): THREE.Group {
   memento('wallRun', ...[lens, housing].map((part) => part.translateX(WALL + 3).translateY(LOW + 4.8).translateZ(-42)));
 
   // Last of the Tallymen: Ma Tally's ledger, fat, its spine cracked, a strap round it
-  const ledger = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED), 0.4), color: 0x5a2a1c, metalness: 0 });
+  const ledger = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.4), color: 0x5a2a1c, metalness: 0 });
   memento('lastTallymen', new THREE.Mesh(boxUv(box(6, 2.2, 8, WALL + 5, LOW + 1.1, -33), 6), ledger), metal([box(6.2, 2.4, 0.5, WALL + 5, LOW + 1.1, -31)]));
 
   // Swing Shift's sponsor night: a Victory Cola bottle Crisp left on the counter, in the brand's lacquer
@@ -123,7 +126,7 @@ export function shelf(): THREE.Group {
   memento('pilotEpisode', metal([box(2, 2.4, 8, WALL + 4, HIGH + 1.2, -52)]), onAir.translateX(WALL + 5.05).translateY(HIGH + 1.2).translateZ(-52));
 
   // Flux Tube Race: a cluster of Io's sulfur crystals from the miners
-  const crystal = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED), 0.2), color: 0xf0d640, metalness: 0, flatShading: true });
+  const crystal = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.2), color: 0xf0d640, metalness: 0, flatShading: true });
   const prisms = [[0, 3.4, 0, 0], [1.4, 2.4, 0.6, 0.5], [-1.2, 2.6, -0.5, -0.45], [0.4, 1.8, 1.3, 0.3], [-0.6, 2, -1.3, -0.35]].map(([x, h, z, lean]) => rotateX(new THREE.CylinderGeometry(0.01, 0.6, h, 6).translate(0, h / 2, 0), lean).translate(x, 0, z));
   memento('fluxTubeRace', new THREE.Mesh(mergeGeometries(prisms.map((p) => boxUv(p.toNonIndexed(), 4))).translate(WALL + 5, HIGH, -44), crystal));
 
@@ -159,7 +162,7 @@ export function shelf(): THREE.Group {
   }
   const tags = mergeGeometries(pieces.map((p) => boxUv(p, 2)));
   tags.setDrawRange(0, 0);
-  root.add(new THREE.Mesh(tags, new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED), 0.3), color: 0xd8d8d0 })));
+  root.add(new THREE.Mesh(tags, new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.3), color: 0xd8d8d0 })));
   // the crew's sign over the rail, painted by hand, and a strip of hazard paint along the wall below it
   // (under the cable tray that runs along the ceiling on this side)
   const sign = new THREE.Mesh(intoRoom(new THREE.PlaneGeometry(24, 6)), new THREE.MeshBasicMaterial({ map: signTexture('NOT FORGOTTEN', '#ff9d00'), toneMapped: false }));

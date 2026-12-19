@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rotateX } from '../detthree';
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
-import { shelf } from './shelf';
-import { cableCoils, cans, Clutter, crate, deadRat, extinguisher, firstAid, jerrycan, mop, sparkClock, sparkingCable, toolbox } from './clutter';
+import { GALLEY_STENCILS, shelf } from './shelf';
+import { cableCoils, cans, Clutter, crate, crateStack, deadRat, extinguisher, firstAid, jerrycan, mop, mugs, plates, shelfFill, sparkClock, sparkingCable, suitForRepair, toolbox, tools, weldingSet } from './clutter';
 
 /**
  * The galley of Patience (docs/campaign/STORY.md, section 7): a cramped room in her ring habitat
@@ -51,14 +51,35 @@ const LOCKER_PAINT = 0x5f6648;
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 
-/** The galley, built once. */
+/** The galley, built once, and the rota's screen, whose last line says where Patience lies. */
 let built: THREE.Group | null = null;
+let rota: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
 
-export function galley(): THREE.Group {
-  if (built) return built;
+/** Where Patience lies when the galley's scenes play (see campaign/scenes), and how the rota's last line says it. */
+export type GalleyPlace = 'rheasilvia' | 'ganymede' | 'iapetus' | 'pluto';
+const HOLDING: Record<GalleyPlace, string> = {
+  rheasilvia: 'HOLD 2KM OVER CLAIMS',
+  ganymede: 'HOLD OVER TUG YARDS',
+  iapetus: 'HOLD OVER IAPETUS',
+  pluto: 'MOORED · LAST DOCK',
+};
+/** The rota's screens drawn so far, one for each place. */
+const rotas = new Map<GalleyPlace, THREE.Texture>();
+const rotaOf = (place: GalleyPlace) => {
+  let texture = rotas.get(place);
+  if (!texture) rotas.set(place, (texture = screenTexture(['WATCH ROTA · RING 2', 'HEDDA     00-08', 'PIM       08-16', 'CLONE     16-24', HOLDING[place]], '#58c090')));
+  return texture;
+};
+
+/** The galley as it is at `place`: built the first time, its rota's screen saying where Patience lies. */
+export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
+  if (built && rota) {
+    rota.material.map = rotaOf(place);
+    return built;
+  }
   const root = new THREE.Group();
   const plated = (parts: THREE.BufferGeometry[]) => root.add(laid(parts, wallPlating(plating), WALL_TILE));
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED), 0.6), color: 0x5f625f });
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED, GALLEY_STENCILS), 0.6), color: 0x5f625f });
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
   const furniture = (parts: THREE.BufferGeometry[], color: number, stencils: readonly string[] = []) => root.add(laid(parts, paintedSteel(GALLEY_SEED + color, color, stencils), FURNITURE_TILE));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
@@ -138,7 +159,7 @@ export function galley(): THREE.Group {
   metal([new THREE.CylinderGeometry(1.6, 1.6, hx * 2, 10).applyMatrix4(ALONG_X).translate(0, hy * 2 - 3, -hz + 10).toNonIndexed(), new THREE.CylinderGeometry(1, 1, hx * 2, 8).applyMatrix4(ALONG_X).translate(0, hy * 2 - 3, -hz + 16).toNonIndexed(), box(hx * 2, 1, 10, 0, hy * 2 - 6, hz - 14)]);
   // a screen by the door with the ring's watch rota, in its frame
   metal([box(1, 12, 18, hx - 0.5, 30, -30)]);
-  const rota = new THREE.Mesh(new THREE.PlaneGeometry(16, 10).applyMatrix4(FACING_MINUS_X).translate(hx - 1.1, 30, -30), new THREE.MeshBasicMaterial({ map: screenTexture(['WATCH ROTA · RING 2', 'HEDDA     00-08', 'PIM       08-16', 'CLONE     16-24', 'HOLD 2KM OVER CLAIMS'], '#58c090'), toneMapped: false }));
+  rota = new THREE.Mesh(new THREE.PlaneGeometry(16, 10).applyMatrix4(FACING_MINUS_X).translate(hx - 1.1, 30, -30), new THREE.MeshBasicMaterial({ map: rotaOf(place), toneMapped: false }));
   root.add(rota);
   // a lamp over the table on its short cable, and its warm light
   metal([box(0.6, 12, 0.6, tx, hy * 2 - 6, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(tx, hy * 2 - 13, 0).toNonIndexed()]);
@@ -153,19 +174,41 @@ export function galley(): THREE.Group {
   root.add(sign);
   // the shelf of mementos and the rail of tags beside the porthole (see world/shelf)
   root.add(shelf());
-  // Pim's domain as much as the crew's mess: a toolbox and coils of cable on the deck, crates of
-  // spares and a jerrycan by the porthole, an extinguisher in its bracket by the hatch and an
-  // empty one lying dented with its tag, a first-aid kit on the wall and another lying open, its
-  // things spilled, a cable torn loose from the ceiling that sparks now and then, cans, a mop,
-  // and behind the crates a rat
+  // Pim's domain as much as the crew's mess: a clone's pressure suit hung up for repair, taped
+  // and patched, her welding set on its trolley, tools on the counter and on the deck, a toolbox
+  // and coils of cable, crates of spares stacked high in the corner by the hatch and two more by
+  // the porthole, jerrycans, an extinguisher in its bracket by the hatch and an empty one lying
+  // dented with its tag, a first-aid kit on the wall and another lying open, its things spilled,
+  // a cable torn loose from the ceiling that sparks now and then; the crew's plates and mugs left
+  // on the table, every shelf and the lockers' tops full of tins, boxes, spray cans and tape,
+  // cans, a mop, and behind the crates a rat
   const clutter = new Clutter();
   const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
   toolbox(clutter, v(36, 0, 48), 0.4);
   cableCoils(clutter, v(36, 0, -40), 4);
+  cableCoils(clutter, v(-66, 0, 40), 3);
   crate(clutter, v(-79, 0, -38), 0.1, 12, 8, 10);
   crate(clutter, v(-78, 8, -38), -0.15, 10, 6, 8, 'grey');
+  crateStack(clutter, v(64, 0, -50), 0, 2, 5, GALLEY_SEED + 10);
+  suitForRepair(clutter, v(32, 46, -hz), 0);
+  weldingSet(clutter, v(50, 0, -42), 0.6);
+  tools(clutter, v(-50, 19.45, 53), 5, 7, 1);
+  tools(clutter, v(16, 0, 36), 8, 6, 2);
+  tools(clutter, v(-62, 0, -22), 6, 4, 3);
+  plates(clutter, [[-40, 15.75, -6, 1], [-28, 15.75, 6, 1], [-6, 15.75, -5, 3], [8, 15.75, 6, 1], [-18, 15.75, -6, 1]]);
+  mugs(clutter, [[-33, 15.75, -3], [2, 15.75, 4], [14, 15.75, -6], [-46, 15.75, 5]]);
+  shelfFill(clutter, -64, -55, 34.6, hz, 8, -1, GALLEY_SEED + 11);
+  shelfFill(clutter, -13, 24, 34.6, hz, 8, -1, GALLEY_SEED + 12);
+  shelfFill(clutter, -61, 16, 42, -hz, 10, 1, GALLEY_SEED + 13);
   jerrycan(clutter, v(-80, 0, 42), 0.3);
-  extinguisher(clutter, v(hx - 2.6, 8, -48), -Math.PI / 2);
+  jerrycan(clutter, v(-84, 0, 30), -0.2);
+  crateStack(clutter, v(-74, 0, -50), 0.1, 1, 2, GALLEY_SEED + 14);
+  tools(clutter, v(-30, 19.45, 53), 4, 5, 4);
+  tools(clutter, v(-40, 0, 30), 6, 4, 5);
+  plates(clutter, [[-10, 19.45, 54, 4], [-60, 19.45, 52, 2]]);
+  mugs(clutter, [[-14, 19.45, 50], [6, 19.45, 55], [-46, 19.45, 56]], 'blue');
+  cans(clutter, [[12, 0, -20, true], [-50, 0, 20, true], [26, 19.45, 52, false], [-44, 15.75, -3, false]]);
+  extinguisher(clutter, v(hx - 2.6, 8, -16), -Math.PI / 2);
   extinguisher(clutter, v(-30, 0, -40), 1.2, true);
   firstAid(clutter, v(hx - 1.4, 22, 54), -Math.PI / 2);
   firstAid(clutter, v(40, 0, -26), 2.2, true);
