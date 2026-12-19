@@ -73,9 +73,9 @@ const LABELS = [new THREE.Color(0.75, 0.68, 0.5), new THREE.Color(0.6, 0.22, 0.1
  */
 const GULLET_LAMPS: readonly Lamp[] = [
   // the bulb over the counter, on Kesh, the counter's top and her shelves
-  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, bounce: 0.25 },
+  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, bounce: 0.35 },
   // the low bulb over the guests' side of the counter, on the stools, the glasses and the floor
-  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.2, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1, bounce: 0.2 },
+  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.2, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1 },
   // the bulb over the near tables
   { at: [40, 48.5, 10], aim: [36, 0, -10], color: 0xffc890, level: 1.1, angle: 1.15, penumbra: 0.8, reach: 200, rank: 2, bounce: 0.3 },
   // the bare bulb hanging low over the far tables
@@ -88,9 +88,6 @@ const GULLET_SPILLS: readonly Spill[] = [
   { at: [50, 38, -80], color: 0xff3cac, level: 0.7, reach: 90 },
   // the Victory Cola sign's red along its wall
   { at: [-14, 40, 80], color: 0xff2a2a, level: 0.9, reach: 90 },
-  // the two screens of the Ministry's propaganda, their cold blue on the walls and the guests before them
-  { at: [-28, 36, -78], color: 0x7a9cff, level: 0.45, reach: 70 },
-  { at: [34, 34, 78], color: 0x7a9cff, level: 0.45, reach: 70 },
   // the red over the Pit's door
   { at: [-2, -14, 69], color: 0xff3020, level: 1.2, reach: 70 },
 ];

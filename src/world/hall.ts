@@ -89,9 +89,10 @@ const CHANDELIER_FOOT = 280;
 /**
  * The Ballroom's light (see world/lamps), bright and festive, every chandelier lit: the great
  * one throws its light on the dais and the carpet before it, the President's and Quill's shadows
- * on the marble; each ring chandelier a pool on the floor and the tables under it, its rim falling
- * off between them; the two over the carpet's sides light the guests and the parade, theirs the
- * next shadows; the bounce off so much ivory and gold fills the hall, warm. Each light hangs
+ * on the marble; the two ring chandeliers over the carpet's sides light the guests and the
+ * parade, pools on the floor falling off at their rims, theirs the next shadows; the bounce off so
+ * much ivory and gold fills the rest of the hall, warm (every light hung costs each pixel of a
+ * hall seen whole, so the far chandeliers light it by that bounce). Each light hangs
  * under its chandelier's lowest crystals (they would shade it), its edge soft, as wide a lamp as a
  * ring of candles is.
  */
@@ -106,8 +107,6 @@ function hallLamps(): Lamp[] {
     // the two nearest the carpet, over the guests on either side of it
     ring(CHANDELIERS - 1, 1, [-175, 200]),
     ring(0, 2, [185, 240]),
-    ring(2),
-    ring(5),
   ];
 }
 /** What stands on the floor and the carpet sits on them, round the dais and the carpet where the people are (see view/contact; in the hall's frame, over its floor). */
