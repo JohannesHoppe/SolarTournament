@@ -4,7 +4,7 @@
 
 The campaign is the road of one nobody from a scrapyard in the asteroid belt to the President's Ballroom on the Moon, where the Hosts of the Presidential Games are admitted. It is solo only. Online rounds stay fair and alike for everyone: nothing earned here counts online beyond what the tournament hangar already allows (see section 5, "Online").
 
-Built so far (`src/campaign/`, flown on the address with `?campaign`): the campaign's state and save, the mission runner on the flight school's drills, the pay with the yard's cut, the prologue and chapter 1 in a first Boneyard on Psyche (racks in rows, the lane, the depot with bay 3 and its landing pad, Psyche below): Cold Boot (Nicole booting and crashing, Rask's call, the flight into the bay and onto the pad), Lamplighter, Live Target, Canister Sweep, The Cutter (fitted on the debt), First Cut and Docking Lane, each begun on the pad, briefed by Rask over the comm (his own voice, his hologram), one running on into the next, with the canister of the sweep towed on a cable, the ore glints of the first cut, Patience moored as a solid hull for the docking lane, the tourists' hits taken off the pay, Pim and Hedda in voices and holograms of their own, and the first scene in person (Rask's office at the end of chapter 1); Nicole as a salvaged unit without her modules (section 4, "Nicole's restoration"); the ratings each mission earns and the ranks they raise the Host to (section 4, "Rating ranks"). The hub's job board (the next job, the jobs done to fly again, the wallet, the debt, the rank, the ship). Pim's pad shows Lot 7731 beside the board. The Magpie's second look, Patched (welded bands on the thruster housings). Not built yet of the first slice: Rask's counter. Of chapter 2: its place, Rheasilvia on Vesta (the claims on the central peak's flank, world/vesta and world/rheasilvia), the arrival (the second scene in person, Patience's galley, with Hedda and Pim in the flesh) with Nicole's voice board, Claim Survey (2.1), Cut and Haul (2.2), Saw Brothers (2.3), The Peak Run (2.4) and Practice Log (2.5), the first echo: chapter 2 is built but for Rask's counter. The places' airless ground keeps what people did on it (world/traces): the crawlers' ruts down the Boneyard's lane and along every aisle between the racks, the depot's landers' blast rings and the rack hands' prints; the Rockborn's tracks between their claims on Vesta's flank; the tracks round Callisto's listening post, Europa's science station, Mercury's sun miners' camp, Triton's Memorial Station, Miranda's hideout and the Ballroom's dome; old landing sites and lone lines of prints at Stickney, Two Faces and Last Light (Last Light's softened by Pluto's frost), and at the Plumes only lone lines of prints, the plumes' snow burying anything older; none on Io, whose volcanoes bury them, nor under Titan's air. Section 10 maps the rest onto what the game already does and names the first slice to build.
+Built so far (`src/campaign/`, flown on the address with `?campaign`): the campaign's state and save, the mission runner on the flight school's drills, the pay with the yard's cut, the prologue and chapter 1 in a first Boneyard on Psyche (racks in rows, the lane, the depot with bay 3 and its landing pad, Psyche below): Cold Boot (Nicole booting and crashing, Rask's call, the flight into the bay and onto the pad), Lamplighter, Live Target, Canister Sweep, First Cut and Docking Lane (the cutter fitted on the debt as it begins), each begun on the pad and flown from the first word of its brief, Rask's over the comm (his own voice, his hologram), one running on into the next, with the canister of the sweep towed on a cable, the ore glints of the first cut, Patience moored as a solid hull for the docking lane, the tourists' hits taken off the pay, Pim and Hedda in voices and holograms of their own, and the first scene in person (Rask's office at the end of chapter 1); Nicole as a salvaged unit without her modules (section 4, "Nicole's restoration"); the ratings each mission earns and the ranks they raise the Host to (section 4, "Rating ranks"). The hub's job board (the next job, the jobs done to fly again, the wallet, the debt, the rank, the ship). Pim's pad shows Lot 7731 beside the board. The Magpie's second look, Patched (welded bands on the thruster housings). Not built yet of the first slice: Rask's counter. Of chapter 2: its place, Rheasilvia on Vesta (the claims on the central peak's flank, world/vesta and world/rheasilvia), the arrival (the second scene in person, Patience's galley, with Hedda and Pim in the flesh) with Nicole's voice board, Claim Survey (2.1), Cut and Haul (2.2), Saw Brothers (2.3), The Peak Run (2.4) and Practice Log (2.5), the first echo: chapter 2 is built but for Rask's counter. The places' airless ground keeps what people did on it (world/traces): the crawlers' ruts down the Boneyard's lane and along every aisle between the racks, the depot's landers' blast rings and the rack hands' prints; the Rockborn's tracks between their claims on Vesta's flank; the tracks round Callisto's listening post, Europa's science station, Mercury's sun miners' camp, Triton's Memorial Station, Miranda's hideout and the Ballroom's dome; old landing sites and lone lines of prints at Stickney, Two Faces and Last Light (Last Light's softened by Pluto's frost), and at the Plumes only lone lines of prints, the plumes' snow burying anything older; none on Io, whose volcanoes bury them, nor under Titan's air. Section 10 maps the rest onto what the game already does and names the first slice to build.
 
 ---
 
@@ -103,7 +103,7 @@ Side trips (optional, from Act II on): **Mercury** (sun miners in the Caloris ba
 
 Built: Mercury. **Terminator Run** (☉ 4,000 · 300): Hedda briefs it ("Mercury. The sun miners in Caloris race the Terminator Run every morning, before the heat of noon comes. Side money, and they pay well. Mind the glare."), Nicole calls it ("Two laps round the miners' camp, Host, eight rings, the sun miners against us. First or second, and they pay."): two laps of eight rings on an ellipse round the sun miners' camp, 300 m over the plain and its ridges, against five sun miners (Glare, Noonday, Sunspot, Scorch, Dazzle; skill 0.25 to 0.4); first or second home. Lost: "Two miners home before us. Their own ground, their own glare. Again." Won: "Paid. The miners say noon lasts weeks here, and nobody races at noon." Then **Mercury Echo** (· 40), over the wrinkle ridge north of the camp: "The old frequency, Host, here too, over the ridge north of the camp. Hold us still over it." The echo: "Teodor says I fly like a librarian. Careful, and always back on time. He says it like it is a bad thing." Nicole: "Teodor. She had a friend who laughed at her. I keep a list of my friends, Host. It is short. You are on it." The race is flown on the terminator itself: Caloris has a sun of its own (`MERCURY_SUN`), its middle on the horizon over the camp, the plain in its first light, the ridges and the craters' rims lit on their sunward faces and their shadows reaching out over the dark ground; seen from the race's 300 m the whole disc stands just over the plain, 2.6 times as wide as from Earth.
 
-Built: Venus, offered once Victory Cola has signed the Host (Sponsor Night, 8.4). **Cloud Line** (☉ 5,000 · 400): Hedda briefs it ("Venus. Highball, Victory Cola's city, floats over the acid clouds, and Crisp's people race the Cloud Line through them for the feeds. Your sponsor wants you in it. Go and look expensive."), Nicole calls it ("The Cloud Line, Host: two laps, eight rings, half of them under the acid clouds. Down there it is hot, and it eats paint. Victory Cola's own pilots against us. Only first counts."): two laps of eight rings round Highball, the four on its eastern side 150 m under the deck, the four on its western side over it, against five of Victory Cola's pilots (Fizz, Sparkle, Syrup, Bubbles, Caramel; skill 0.4 to 0.6); only first home. Lost: "Victory Cola's own pilots were home before us. The sponsor is not amused. Again." Won: "First. The feeds loved the dive. My paint did not." Then **Venus Echo** (· 40), over biodome four's roof: "The old frequency, Host, here too, over biodome four. Hold us still over it." The echo: "Biodome four has tomatoes today. Ines cried over them. Real tomatoes, under a real roof, going somewhere real." Nicole: "Ines, the gardener. They grow tomatoes here too, under glass, for a cola. Nobody here is going anywhere."
+Built: Venus, offered once Victory Cola has signed the Host (Swing Shift's sponsor night, 8.3). **Cloud Line** (☉ 5,000 · 400): Hedda briefs it ("Venus. Highball, Victory Cola's city, floats over the acid clouds, and Crisp's people race the Cloud Line through them for the feeds. Your sponsor wants you in it. Go and look expensive."), Nicole calls it ("The Cloud Line, Host: two laps, eight rings, half of them under the acid clouds. Down there it is hot, and it eats paint. Victory Cola's own pilots against us. Only first counts."): two laps of eight rings round Highball, the four on its eastern side 150 m under the deck, the four on its western side over it, against five of Victory Cola's pilots (Fizz, Sparkle, Syrup, Bubbles, Caramel; skill 0.4 to 0.6); only first home. Lost: "Victory Cola's own pilots were home before us. The sponsor is not amused. Again." Won: "First. The feeds loved the dive. My paint did not." Then **Venus Echo** (· 40), over biodome four's roof: "The old frequency, Host, here too, over biodome four. Hold us still over it." The echo: "Biodome four has tomatoes today. Ines cried over them. Real tomatoes, under a real roof, going somewhere real." Nicole: "Ines, the gardener. They grow tomatoes here too, under glass, for a cola. Nobody here is going anywhere."
 
 ---
 
@@ -113,6 +113,16 @@ Every mission names its type, its goal and how it fails in game terms, what it p
 
 Story missions run once; most others stay on the place's **job board** as repeatable contracts afterwards (full pay the first time; flown again they pay only their medal, see section 4, "Medals").
 
+### One brief, then fly
+
+The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.lead`, `Drill.asides` in `src/game/school.ts`).
+
+- **One brief per job, said in flight.** The job counts the moment its words begin: whoever gives it says why in about fifteen words, in character (Rask, Hedda, Pim, Crisp, Quill), then Nicole says how in about twelve. The numbers (beacons, hits, laps, seconds) stand in the HUD's mark, never in a line.
+- **Lore in flight.** What the story tells besides the job (the link, the missing name, Nicole's restarts, Pim's fittings, her modules, Jack's last words, the admiral's confession, the deal) is said while the Host flies, at a beat of the job (the second beacon lit, the first canister in tow, the first ring passed) or as soon as the voice is free; what a job had not told by its end is told in the next one's flight.
+- **A place's approach.** A chapter's first job at a new place (Phobos, Callisto, Europa) begins with the Host flying 1.2 km in to the job, or in to the start, while Hedda names the place and Pim what she fitted; the job's brief follows once they have spoken. The admiral talks while the Host flies 2 km out past his station, Nicole sees herself while the Host comes alongside Scout One.
+- **No job is a fitting.** A part bought between jobs goes on as the next job begins, the one that uses it, and Pim names it in that job's flight. A part that brings a key of its own is tried at once, its keys shown large: the dodge before Practice Log, the first torpedo at a drone before Blackout, the overdrive into open space before the Sweep (20 s each; used in time, 10 ratings more; never failed). The hook's first use is Swing Shift itself, the cutter's the Docking Lane, the laser's the Ore Barge. A scene of words alone plays at the end of the job before it (Office Hours after the Ridge, the File after the Heart Run, the certification after the Parade, Sponsor Night after Swing Shift).
+- **Few words held.** No stretch of words without flying is longer than about 25 s in the prologue and chapter 1 (the deal after the dock is two sentences), and the unit test `src/campaign/missions.test.ts` holds every mission and every pair of missions run one into the next to a ceiling of words.
+
 ### Prologue and Act I: Debt
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
@@ -121,85 +131,73 @@ Story missions run once; most others stay on the place's **job board** as repeat
 | 1.1 | Lamplighter | menial | Relight six dead row beacons, the haulers' marks into the yard, each a mast with a dead lamp at a row's end: hold within 40 m of one for 3 s and its lamp flickers into life, lights with a flare and blinks orange from then on; all six before the shift ends (6 min), the depot's side first, nearest the pad, then the far side from its outer row in, the way across led round the rows' ends, never along a row; the mark reads "Beacon 2/6 · 640 m · 312 s". Fails when the shift ends; the beacons a lost clone lit stay lit. Flown with the autopilot, as every job of chapter 1 is: it holds the ship against Psyche's faint pull. | ☉ 150 · 10 | School: stopAt, markers |
 | 1.2 | Live Target | menial | A sponsor's "Hunt a Hull" experience: paying tourists fire red shots at the Magpie, 2.5 a second from three gunners round the yard (the first 10 s only one, 0.8 a second). Their sights show the hull as it was 1 s ago and lead it along the flight it had then: a ship sitting still or flying straight is hit by nearly every shot, a jink with the thrusters (the welded ones move the hull 35 m off its line in that second, twice the hit radius) or a turn makes them miss. Survive 90 s inside a 1.5 km sphere round the yard's middle (the racks, the lane and the depot's bay with the pad it starts on); every hit costs, and the 41st hit has the tourists want their money back: the whole pay, and the job is flown to its end for nothing (never failed by hits); its pay stays owed, paid when it is flown again, less what that run loses. The keys shown are the slide and the turn: the autopilot keeps the hull moving along the nose at 30 m/s without the drive's key, and on the first hit Nicole calls "Slide! Now!" with the slide's keys large on the panel for 4 s. Out of the zone, the yard's middle is marked until the hull is back inside; an attempt begun more than 3 km out starts on the pad. The sphere's wire lights up within 300 m of its edge (a caution, YARD EDGE, while the ship flies outwards there); out of it, the wire turns orange and a warning counts down 3 s to fly back in before it starts over. The mark reads "Stay alive: 90 s · hits 0/40 · ☉ 0 off the pay". Every hit takes ☉ 5 off the pay, kept with the job when the Host leaves it and comes back. A death ends it with what was earned. In the job harness a middling Host jinking about the yard takes 19 to 33 hits, the same legs flown without the slide keys some 170, a ship at rest is out after some 17 s. | up to ☉ 300 · 15 | School: the slide drill's gunner, three of them, leading |
 | 1.3 | Canister Sweep | menial | Four salvage canisters drifting between the rows, each flown through to take it in tow (15 m behind and 4 m below the stern on a cable) and brought to the crusher's hopper behind the hall. | ☉ 200 · 10 | Probe pickup; new: one towed piece of cargo |
-| 1.4 | The Cutter | shop | Rask fits the mining cutter and puts its ☉ 1,200 on the debt. | — | Shipyard |
-| 1.5 | First Cut | mining | Rask hands over a crate of the Rockborn's blasting gel, eight charges: break three rocks of the spoil field with them and fly through 20 ore glints (seven from each rock broken). Each charge is set close to a rock (the key held, 60 m off its surface at most), goes off 6 s later and hurts a hull still within 150 m; the cutter only scorches rock. Cannot fail. Pim names the hull: the Magpie. | ☉ 400 · 20 | Rock breaking with mining charges; new: ore glints, getting clear of a blast |
-| 1.6 | Docking Lane | escort | Patience moored over the yard; shoot six loose hulls drifting at her at 40 m/s before they strike. Three strikes on her hull fail it. Then the first scene in person: Rask's office, his wet handshake, Captain Kroll takes the Magpie on. | ☉ 600 · 40; Patience takes the hull on | School: debris; new: the hauler as a solid body |
-| 2.0 | Rheasilvia | story | Patience brings the Magpie to Vesta; Captain Kroll names the work; Pim fits Nicole a second-hand voice board: from then on her memory holds, and she speaks without crashing. | — | Lines on the flight school's machinery |
-| 2.1 | Claim Survey | exploration | Fly within 100 m of five claim buoys on the central peak's flanks, in the order the claims are filed. Fails after 8 min; the claims a lost clone logged stay logged, only the window opens again. | ☉ 400 · 20 | Markers; the Belt's buoys |
+| 1.5 | First Cut | mining | Rask hands over a crate of the Rockborn's blasting gel, eight charges: break three rocks of the spoil field with them and fly through 20 ore glints (seven from each rock broken). Each charge is set close to a rock (the key held, 60 m off its surface at most), goes off 6 s later and hurts a hull still within 150 m; the cutter only scorches rock. The HUD's mark counts the charges left, and the key held farther off flashes how much closer ("CLOSER · 25 m"). Charges run out short of the job (a rock still to break, or too few glints out there), and 8 s after the last one Rask sends another crate, ☉ 200 on the debt ("Another crate. On your debt, darling."). Cannot fail. Pim names the hull: the Magpie. | ☉ 400 · 20 | Rock breaking with mining charges; new: ore glints, getting clear of a blast |
+| 1.6 | Docking Lane | escort | Rask sells the mining cutter as the job begins and puts its ☉ 1,200 on the debt; Pim fits it, and its reach of 400 m is named. Patience moored over the yard; shoot six loose hulls drifting at her at 40 m/s before they strike. The mark says how far the next hull is and whether the cutter reaches it ("Hull 2/6 · 520 m · close in", orange until "in reach"). Three strikes on her hull fail it. Then the first scene in person: Rask's office, his wet handshake, Captain Kroll takes the Magpie on. | ☉ 600 · 40; Patience takes the hull on | School: debris; new: the hauler as a solid body |
+| 2.0 | Rheasilvia | story | Patience lines up for the launch ring to Vesta: the gel, three years past its date, or the self-destruct held and a fresh clone printed after the boost (☉ 2,000 on the debt), chosen while the hull flies; then the galley, and Captain Kroll names the work. | — | The launch ring's choice; a scene || 2.1 | Claim Survey | exploration | Pim fits Nicole a second-hand voice board over the comm while the Host flies the first leg: from then on her memory holds, and she speaks without crashing. Fly within 100 m of five claim buoys on the central peak's flanks, in the order the claims are filed. Fails after 8 min; the claims a lost clone logged stay logged, only the window opens again. | ☉ 400 · 20 | Markers; the Belt's buoys |
 | 2.2 | Cut and Haul | mining | Crack a claimed rock beside a working rig with 24 mining charges (a big rock takes several, by its volume) and mine 40 ore from it, eleven glints from each break (its smallest pieces crumble to dust before long); every beam on the rig costs ☉ 50. | ☉ 35 per ore · 25 | Rock breaking with charges; the Belt's rigs |
 | 2.3 | Saw Brothers | fight | Three claim-jumpers (skill 0.15, one side) take turns at the rig nearest the claims' middle: one brother at a time saws at it, 400 m off it, until a ship comes within 800 m, then fights, and once he is down the next takes the saw. Shoot two of them down with the cutter. If the rig falls (at 90 of their hits), the attempt starts over. | ☉ 1,200 · 80 | Bots on the battleship's siege; new: a rig's health |
 | 2.4 | The Peak Run | race | The Rockborn kids' race: six sections of old ore pipe round the claims, 300 m over the flank (no rings: those are the state's; a pipe throws nobody on), two laps, from a start on the loop a stretch before the first pipe, lined up with its bore, three rivals (skill 0.2: Nix, Bean, Spark). A top-three finish wins; later, the race is flown again. Pim fits the thruster parts: thrusters to stock, the dodge. | ☉ 800 · 60; Pim's thruster parts | Race; a new course |
-| 2.5 | Practice Log | exploration | Something on an old frequency, from the face of a cut rock: hold still before the mouth of its lit tunnel (within 40 m, slower than 2 m/s, for 3 s), and Nicole hears echo 1. | 20 | Mining's tunnels; markers |
+| 2.5 | Practice Log | exploration | First the Peak Run's thruster parts tried: the dodge, once, its keys shown large (20 s; used in time, 10 ratings more; never failed). Then something on an old frequency, from the face of a cut rock: hold still before the mouth of its lit tunnel (within 40 m, slower than 2 m/s, for 3 s), and Nicole hears echo 1. | 20 | Mining's tunnels; markers |
 | 3.0 | Occator | story | Patience moors over Occator; Captain Kroll names the place. Down to the market terrace and before the mouth of the market's gallery in the wall's first step: held within 60 m of its dock, 80 m before the mouth, slower than 2 m/s for 2 s, and the dock takes the hull. Cannot fail. | — | Markers; the place (built) |
-| 3.1 | Surplus | shop | Pim fits a Navy surplus laser (☉ 6,000) from the market: what the wallet holds pays for it, the rest goes on the debt. Nicole switches on targeting. Rask calls: he has sold the debt to the Tallymen. (built) | — | Shipyard |
-| 3.2 | Ore Barge | escort | Escort a Rockborn ore barge (318 m, four hoppers heaped with ore) on its lane out of Occator, from before the market over the terrace and out over the crater floor and up, 3.3 km at 20 m/s. 25 s after it sets out the scrappers come one after another, the next once the one before is down: Rust (skill 0.2), Grit (0.25) and Slag (0.3); each holds 500 m off the barge and fires at its hull until a ship comes within 800 m of it, then fights. The barge at its lane's end with all three down wins; 300 of their hits on its hull (one left alone lands about 1.3 a second) fail it, and the attempt starts over. A clone lost on the way finds the barge waiting where it was and the scrappers it shot down gone; the next comes 25 s after the new clone. The music turns to the fight when they come. (built) | ☉ 2,000 · 120 | New: an escorted ship on a lane, the raiders of Saw Brothers |
+| 3.2 | Ore Barge | escort | As it begins, Pim fits a Navy surplus laser (☉ 6,000) from the market: what the wallet holds pays for it, the rest goes on the debt; on the way Rask calls (he has sold the debt to the Tallymen) and Nicole switches on targeting. Escort a Rockborn ore barge (318 m, four hoppers heaped with ore) on its lane out of Occator, from before the market over the terrace and out over the crater floor and up, 3.3 km at 20 m/s. 25 s after it sets out the scrappers come one after another, the next once the one before is down: Rust (skill 0.2), Grit (0.25) and Slag (0.3); each holds 500 m off the barge and fires at its hull until a ship comes within 800 m of it, then fights. The barge at its lane's end with all three down wins; 300 of their hits on its hull (one left alone lands about 1.3 a second) fail it, and the attempt starts over. A clone lost on the way finds the barge waiting where it was and the scrappers it shot down gone; the next comes 25 s after the new clone. The music turns to the fight when they come. (built) | ☉ 2,000 · 120 | New: an escorted ship on a lane, the raiders of Saw Brothers |
 | 3.3 | Repo Men | fight | The Tallymen, holders of the debt, come for the Magpie. Their tug (dark, the firm's stencils, a winch drum on its stern) lies 1.5 km off over the crater; 4 s in, its harpoon bites the hull and the winch reels it in at 12 m/s, the cable as long as the way was and shortening, the hull held on it whatever its drive does. Four guards (Docket, Lien, Arrears, Escrow; skill 0.25) fight round the tug. Twelve beams on the winch (within 25 m of its drum) snap the cable, or three guards shot down make them give up; reeled within 100 m of the winch, the hull is theirs and the attempt starts over. (built) | ☉ 1,500 · 150 | Raiders as guards; a cable reeled in |
 | 3.4 | Wall Run | escort | Lead Hedda's barge of forty Rockborn refugees, bound for the inner system, over the finished stretch of the Solar Wall. The barge follows the hull's way 400 m behind it at up to 25 m/s. Fifteen searchlights stand on the wall's top edge, 400 m apart, each a cone 14° wide on either side reaching 3 km, sweeping across the lane by up to 76° over 24 s and along the wall at a pace of its own: they look up and out, never down at their own feet, so a barge led over within some 50 m of the edge mostly stays under them, and one led high over it is seen. A light that holds the barge (bow, middle or stern) for 3 s sees it, the time adding up while it is lit and fading at half that pace while it is not; seen twice fails it. 1 km beyond the wall it is through. (built) | ☉ 1,000 · 200 | Escort; new: searchlight cones |
 | 3.5 | Scout Two | story | In Patience's workshop Pim grinds the depot's grey off the hull, and the scout's old livery shows: PAAA 01, S2, five stars. Nicole knows the name. Then something on the old frequency again, from the wall's second step under the neon NO WALL IN SPACE: the hull held before it (within 40 m, slower than 2 m/s, 3 s), and Nicole hears echo 2. The hull wears the livery from then on, on the pad too. (built) | 20 | Lines; markers; a look on the hull |
-| 3.6 | Overhaul | shop | Pim replaces the drive's bell, cracked since the Boneyard, with a new one of Rockborn make (☉ 1,600, from the wallet as far as it holds, the rest on the debt): the main drive to stock. (built) | — | Shipyard |
 
 ### Act II: Lanes
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
-| 4.1 | Stickney Grand | race | Captain Kroll names the place: Phobos, the Navy town under Mars. Nicole finds her racing line module in her old storage and installs it. Eight rings of the Games on an ellipse 4.4 by 3.2 km that dives from over Stickney's rim down into the crater and out again, each 300 m over the ground beneath it; three laps against Perihelion (skill 0.65), who has never died, and four others (Vasquez and Kade 0.35, Moth and Dray 0.3), lined up on the loop before the first ring. Top three goes to *Lanes Watch*; later, the race is flown again. (built: the race, the module) | ☉ 2,500 · 250 | Race; the place on a moon's relief (built) |
+| 4.1 | Stickney Grand | race | The clone is printed some 1.5 km back along the loop and flies in to the start while Captain Kroll names the place (Phobos, the Navy town under Mars) and Pim names what she fitted: the drive's bell, cracked since the Boneyard, replaced by a new one of Rockborn make (☉ 1,600, from the wallet as far as it holds, the rest on the debt), the main drive to stock. Nicole installs her racing line module from her old storage, and names it once the first ring is passed. Eight rings of the Games on an ellipse 4.4 by 3.2 km that dives from over Stickney's rim down into the crater and out again, each 300 m over the ground beneath it; three laps against Perihelion (skill 0.65), who has never died, and four others (Vasquez and Kade 0.35, Moth and Dray 0.3), lined up on the loop before the first ring. Top three goes to *Lanes Watch*; later, the race is flown again. (built: the race, the module) | ☉ 2,500 · 250 | Race; the place on a moon's relief (built) |
 | 4.2 | Debt Day | fight | Ma Tally reads out the statement of account, and three of her collectors (Docket, Lien, Arrears; skill 0.25) come for the hull over Phobos's grooves beyond Stickney's rim one after another, the next once the one before is down, fighting every ship they see. Shoot all three. At the third, the Navy cutter Restraint hails: the debt is bought by an anonymous benefactor; the Tallymen leave ("The account is closed. For now."). (built) | ☉ 2,000 · 200; the debt changes hands, and the cut stops (this mission's pay already kept in full) | Raiders as guards; the debt held |
 | 4.3 | Groove Shoot | exploration | A camera drone of *Lanes Watch* films the Magpie flying a groove of the land beyond Stickney's rim, under 60 m over the ground and faster than 20 m/s, for 30 s without a break. (built) | ☉ 1,200 · 150 | The moon's relief (built) |
-| 4.4 | Armor Panels | shop | Pim welds panels from Phobos's Navy yards over the bare left flank (☉ 1,500, from the wallet as far as it holds, the rest on the debt): a beam from that side no longer counts double. (built) | — | Shipyard; a look on the hull |
-| 5.1 | Pilot Episode | bounty | Captain Kroll names the place: Callisto, where Jupiter's lanes start, and *Lanes Watch* wants the Host on its first show. Nicole finds her radar module in her old storage and installs it. On air: the Tallyman "Red Ledger" and his two wingmen, Carbon and Copy (all skill 0.1), fight every ship they see over Valhalla's craters; Red Ledger shot down ends it, the wingmen only in the way. (built: on air, its moments pay twice their ratings from style) | ☉ 3,000 · 300 | Raiders as guards; a named target; moments |
+| 5.1 | Pilot Episode | bounty | The Host flies 1.2 km out from where the clone is printed while Captain Kroll names the place (Callisto, where *Lanes Watch* wants the Host on its first show) and Pim names the panels from Phobos's Navy yards welded over the bare left flank (☉ 1,500, from the wallet as far as it holds, the rest on the debt): a beam from that side no longer counts double. Nicole installs her radar module from her old storage and names it in the fight. On air: the Tallyman "Red Ledger" and his two wingmen, Carbon and Copy (all skill 0.1), fight every ship they see over Valhalla's craters; Red Ledger shot down ends it, the wingmen only in the way. (built: on air, its moments pay twice their ratings from style) | ☉ 3,000 · 300 | Raiders as guards; a named target; moments |
 | 5.2 | Ice Run | escort | Three ice tugs for Ganymede, 400 m apart in a line across Valhalla at 30 m/s, 150 m over the highest ground under their lane. 15 s in, three of the Loose (Driftwood, Salvo, Magpie Jack; skill 0.45) come for the frontmost tug still free, one after another, the next once the one before is down, holding 250 m off it; they never fire beams at a tug, only harpoons, one each, and they fight a ship that comes near. A harpooned tug is dragged off its lane at 15 m/s while its raider lives and glides back once that raider is shot down; 800 m off its lane, it is lost. One tug lost is allowed, a second fails it. (built: the Loose spare the Magpie's drive, holding their fire while it faces them) | ☉ 2,500 · 200 | Escort; raiders with harpoons |
 | 5.3 | Valhalla Sprint | race | Six Ministry coils that *Lanes Watch* leases for the show, in a straight line over the rings of the Valhalla basin, 1 km apart and level 100 m over the highest ground beneath them, at the speed limit, against the clock: from rest 1 km before the first, the clock starts at the first coil, and the last within 26 s wins; a coil missed or the clock run out starts it over. (built: its gold time 22 s) | ☉ 1,500 · 150 | School: the full-speed course |
 | 5.4 | Callisto Echo | exploration | Echo 3, in an old Navy listening post among the craters: a bunker dug into the ground, a lattice tower with its dish turned up at the sky, two aerial masts, all solid. The hull held still over the dish. (built) | 30 | Markers |
-| 6.1 | Dose | escort | Escort an ice tanker out through Jupiter's radiation belt: it climbs along the Crack 500 m below the plain, out of it and away over the ice. A dose meter fills while the clone flies over the ice, none in the Crack, the full rate from 300 m over the plain on, where 240 s fill it; full, the clone has had more than it can take and the attempt starts over. One of the Loose comes for the tanker with his harpoon once it is out of the Crack; dragged 800 m off its lane, it is lost and the attempt starts over. Nicole installs her threat warnings. (built) | ☉ 3,500 · 250 | Escort; new: the dose (a hazard like heat) |
+| 6.1 | Dose | escort | The Host flies 1.2 km out while Captain Kroll names the job and Pim the radiators of the first grade off a wreck (☉ 1,000). Escort an ice tanker out through Jupiter's radiation belt: it climbs along the Crack 500 m below the plain, out of it and away over the ice. A dose meter fills while the clone flies over the ice, none in the Crack, the full rate from 300 m over the plain on, where 240 s fill it; full, the clone has had more than it can take and the attempt starts over. One of the Loose comes for the tanker with his harpoon once it is out of the Crack; dragged 800 m off its lane, it is lost and the attempt starts over. Nicole installs her threat warnings. (built) | ☉ 3,500 · 250 | Escort; new: the dose (a hazard like heat) |
 | 6.2 | Under the Lineae | exploration | Fly down a crack of the ice shell, 200 m wide and 800 m deep, to a science station on its floor, and hold at its dish: echo 4. (built) | ☉ 1,000 · 100 | Surface as a canyon; markers |
 | 6.3 | The Quiet Man | bounty | A Loose raider (skill 0.5) who never finishes a clone: a hull he has worn down to 30 of 100 only scorches under his beam. 40 s into the fight, or once he has worn the hull down that far, he turns away and flies off; shoot him down, or let him go (fewer ratings; the campaign remembers it, for Nicole later). (built: he fires only into a drive, holding his fire while the armor is on his nose) | ☉ 2,500 · 250 or · 100 | Duel; a choice |
-| 7.1 | Flux Tube Race | race | The sulfur miners' race, eight marks on an ellipse over Io's plain, one side running past the flux tube. The nearer the flux tube, the more the link glitches (the picture breaks up as on a hit). Two laps; Perihelion again (skill 0.55) and four miners. Top two. (built: the miners' beacon buoys, a pair to each mark, and the plasma torus, a faint violet band across Io's sky through Jupiter) | ☉ 4,000 · 350 | Race; the link glitch |
-| 7.2 | Tube Fitting | shop | The first torpedo tube (☉ 2,000), fitted by Io's sulfur miners: one torpedo a clone. Then Main Drive I (☉ 1,000), the miners' tuning on the drive's bell. (built) | — | Shipyard |
-| 7.3 | Blackout | story escort | Escort a sulfur freighter through the tube. Where its lane comes nearest the tube's axis the link cuts: the picture white, no datamosh, LINK LOST, for 5 s. A new clone boots on Patience's printer; the freighter made it alone. Then Patience's log: the Magpie recovered adrift, canopy open, cockpit empty; Nicole's logs blank for two hours. Cannot fail. (built) | ☉ 2,000 · 150 | Escort; new: the link cut |
+| 7.1 | Flux Tube Race | race | Pim names the plating of the first grade, rated for radiation, from Europa's science outfit (☉ 1,500), fitted as the race begins. The sulfur miners' race, eight marks on an ellipse over Io's plain, one side running past the flux tube. The nearer the flux tube, the more the link glitches (the picture breaks up as on a hit). Two laps; Perihelion again (skill 0.55) and four miners. Top two. (built: the miners' beacon buoys, a pair to each mark, and the plasma torus, a faint violet band across Io's sky through Jupiter) | ☉ 4,000 · 350 | Race; the link glitch |
+| 7.3 | Blackout | story escort | As it begins, the first torpedo tube (☉ 2,000), fitted by Io's sulfur miners (one torpedo a clone), and Main Drive I (☉ 1,000), the miners' tuning on the drive's bell; the tube tried at once on a drone 600 m ahead, the keys shown large (20 s; never failed, 10 ratings more if fired in time). Then escort a sulfur freighter through the tube. Where its lane comes nearest the tube's axis the link cuts: the picture white, no datamosh, LINK LOST, for 5 s. A new clone boots on Patience's printer; the freighter made it alone. Then Patience's log: the Magpie recovered adrift, canopy open, cockpit empty; Nicole's logs blank for two hours. Cannot fail. (built) | ☉ 2,000 · 150 | Escort; new: the link cut |
 | 8.1 | Hollow Jack | bounty | Hollow Jack (skill 0.7) and three of the Loose (skill 0.45) among Ganymede's ice, fighting every ship they see. Kill Jack; his ratings lift the Host to Sponsored. (built: Jack with a Games bot's gear, hooking and shoving as their bots do, and the announcer calling the bounty) | ☉ 6,000 · 600 | Raiders as guards; a named target |
-| 8.2 | The Harpoon | salvage | Fly through the piece of Jack's wreck that holds his harpoon, within 50 m, before it drifts out of the arena; Pim puts it on a tug's winch (☉ 1,500): the hook. (built) | the hook | A drifting prop |
-| 8.3 | Swing Shift | skill | In a tug yard, hook three blocks of ice in turn and let go faster than 65 m/s each time. (built) | ☉ 1,000 · 100 | School: the hook drill |
-| 8.4 | Sponsor Night | story | Bellamy Crisp of Victory Cola signs the Host, now ranked Sponsored, and his mechanics weld the missing left fin on, in the brand's red. (built, in person: Crisp in Patience's galley, Hedda at the table) | — | A scene; the left fin |
+| 8.2 | The Harpoon | salvage | Fly through the piece of Jack's wreck that holds his harpoon, within 50 m, before it drifts out of the arena, while his last words come over the comm. (built) | — | A drifting prop |
+| 8.3 | Swing Shift | skill | Pim has put the harpoon on a tug's winch (☉ 1,500): the hook, fitted as the job begins. In a tug yard, hook three blocks of ice in turn and let go faster than 65 m/s each time. Then Sponsor Night: Bellamy Crisp of Victory Cola signs the Host, now ranked Sponsored (in person: Crisp in Patience's galley, Hedda at the table), and by the next job his mechanics have welded the missing left fin on, in the brand's red. (built) | ☉ 1,000 · 100 | School: the hook drill; a scene; the left fin |
 
 ### Act III: Ratings
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
-| 9.1 | Qualifying Heat | race | Three laps through Titan's haze over Kraken Mare, eight coils whose loop runs 150 m over the deck on one side and dips 300 m into the thick air on the other; Perihelion, holding back on the sponsor's own Circuit (skill 0.45), and four of the Circuit (0.25 to 0.35). Top three. (built) | ☉ 4,000 · 400 | Race; Jupiter's air on Titan |
+| 9.1 | Qualifying Heat | race | Victory Cola's fin goes on as the race begins, and Crisp and Nicole name it in flight. Three laps through Titan's haze over Kraken Mare, eight coils whose loop runs 150 m over the deck on one side and dips 300 m into the thick air on the other; Perihelion, holding back on the sponsor's own Circuit (skill 0.45), and four of the Circuit (0.25 to 0.35). Top three. (built) | ☉ 4,000 · 400 | Race; Jupiter's air on Titan |
 | 9.2 | Pit Fight | arena | A three-minute deathmatch in the haze, five of the Circuit and the Host, every ship for itself, placed by kills. Place top three. (built) | ☉ 4,000 · 500 | Deathmatch; air |
 | 9.3 | Haze Duel | duel | Perihelion alone, in air where the eye sees 600 m and the radar twice that: a sharp shot (aim 0.55) with quick reflexes (0.65) who never takes a risk his clone could die of (daring 0.4). Win. He breaks off at 35 % of his hull, before his clone dies (he always does). (built) | ☉ 3,000 · 400 | Duel; the senses in haze |
 | 9.4 | Circuit Final | race | The final: the Qualifying Heat's loop and field, win it. (built) | ☉ 6,000 · 800 | Race |
 | 9.5 | Methane Echo | exploration | Echo 7, low over the methane sea, where the haze hides it from the eye but not from the radar. (built) | 40 | Markers; radar |
-| 10.1 | Plume Yacht | escort | Escort Crisp's yacht through the plumes. Staged "bandits" fire to miss, for the cameras. Then real raiders shoot the actors and go for the yacht. (built: three raiders of skill 0.5, one after another, the next once the one before is down; 400 of their hits on the yacht fail it) | ☉ 5,000 · 500 | Escort; scripted waves |
-| 10.2 | Hello, Host | story duel | A grey interceptor with "SPARE" sprayed on its flank fights exactly like the Host and breaks off at half health. His hail. (built: a bot with the Host's own aim and daring from its fights until Io, see section 10) | · 300 | Duel; new: a bot flying the Host's habits (see section 10) |
+| 10.1 | Plume Yacht | escort | As it begins, the Circuit's second tube (☉ 2,000) and its thruster nozzles (Thrusters I, ☉ 1,000), named by Pim in flight. Escort Crisp's yacht through the plumes. Staged "bandits" fire to miss, for the cameras. Then real raiders shoot the actors and go for the yacht. (built: three raiders of skill 0.5, one after another, the next once the one before is down; 400 of their hits on the yacht fail it) | ☉ 5,000 · 500 | Escort; scripted waves |
+| 10.2 | Hello, Host | story duel | As it begins, the voice board out of Crisp's yacht (Nicole's own voice, free) and his people's plating of the second grade (☉ 3,000), named by Pim in flight. A grey interceptor with "SPARE" sprayed on its flank fights exactly like the Host and breaks off at half health. His hail. (built: a bot with the Host's own aim and daring from its fights until Io, see section 10) | · 300 | Duel; new: a bot flying the Host's habits (see section 10) |
 | 10.3 | Tiger Stripes | race | A time trial down the four stripes, through Ministry coils leased for a Victory Cola ad and moored at the vents. Through all eight coils within the ad's 75 s. (built) | ☉ 2,500 · 300 | Race against the clock; the plumes as drill dust |
-| 11.1 | The Ridge | exploration | Fly the equatorial ridge low and find the cache (echo 8) before Spare's two wingmen do. (built) | ☉ 2,000 · 300 | Surface; markers; bots racing to a point |
-| 11.2 | Office Hours | story | Commissioner Quill aboard Patience: the fast track. (built: in person, in the galley) | — | A scene |
-| 11.3 | Last of the Tallymen | bounty | Ma Tally's last tug at the dark face. Kill her (skill 0.5) and her two escorts (skill 0.35): she sends them first, one after the other, and comes herself once they are down. (built) | ☉ 5,000 · 500 | Deathmatch |
+| 11.1 | The Ridge | exploration | Fly the equatorial ridge low and find the cache (echo 8) before Spare's two wingmen do. Then Office Hours: Commissioner Quill aboard Patience, the fast track (in person, in the galley). (built) | ☉ 2,000 · 300 | Surface; markers; bots racing to a point; a scene |
+| 11.3 | Last of the Tallymen | bounty | As it begins, Main Drive II and Radiators II (☉ 2,500 each, Quill's office paying first), named by Pim in flight. Ma Tally's last tug at the dark face. Kill her (skill 0.5) and her two escorts (skill 0.35): she sends them first, one after the other, and comes herself once they are down. (built) | ☉ 5,000 · 500 | Deathmatch |
 | 12.1 | Trial I: the Race | Games | A race in the Rings of Saturn. Top three. (built: a whole round of the Games after its briefing, in the campaign's hull) | ☉ 5,000 · 1,000 | The existing arena and mode |
 | 12.2 | Trial II: the Deathmatch | Games | A deathmatch in the Rings. Top two. (built) | ☉ 5,000 · 1,200 | Existing |
 | 12.3 | Trial III: Capture the Flag | Games | Win it: the Host's side leads when the clock runs out. (built) | ☉ 5,000 · 1,200 | Existing |
 | 12.4 | Trial IV: the Carrier | Games | The President lends his carrier to the trials: the President's Fleet. Sink it. (built) | ☉ 8,000 · 1,600 | Existing |
-| 12.5 | The Invitation | story | Rank Contender. Quill's letter: the Final Trial at the Ninth Planet. (built, over the comm) | — | A scene |
 
 ### Act IV: The Dark
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
-| 13.1 | Verona Drop | exploration | Down the face of Verona Rupes to a hangar in the cliff: under 150 m/s (250 m/s is every ship's limit), never more than 300 m off the face, through six buoys. (built) | · 300 | Surface; markers |
-| 13.2 | Among the Loose | story | Spare's people. The overdrive, a reactor dump the Games license and the Loose hack in; among them Pim finishes the Magpie (stage 5). (built, over the comm) | the overdrive; the Magpie's livery | A scene |
-| 13.3 | The Sweep | defense | A Navy sweep (three at skill 0.5) comes in for the hideout's mouth; Spare flies as the Host's wingman. Keep the mouth clear for 3 min. (built: one of them 20 s in a row within 300 m of the mouth fails it; all three down wins early) | ☉ 6,000 · 500 | Deathmatch with an ally (Capture the Flag's sides) |
-| 14.1 | Geyser Field | race | Through Triton's nitrogen geysers to the Navy's Memorial Station; a geyser's column shoves a ship it catches. (built: a time trial past the geysers, each column pushing 6 g up, more than the thrusters) | ☉ 3,000 · 300 | Race; new: columns that shove |
-| 14.2 | The Old Admiral | story | Fleet Admiral Vey's confession. (built, over the comm) | — | A scene |
+| 13.1 | Verona Drop | exploration | Rank Contender: Quill's invitation to the Final Trial at the Ninth Planet comes over the comm as the descent begins, with the trials' prize, a third tube (☉ 1,500), fitted. Down the face of Verona Rupes to a hangar in the cliff: under 150 m/s (250 m/s is every ship's limit), never more than 300 m off the face, through six buoys. (built) | · 300 | Surface; markers |
+| 13.3 | The Sweep | defense | Spare welcomes the Host among the Loose; their overdrive (☉ 3,000), a reactor dump the Games license and the Loose hack in, goes on and is fired once into open space at once, its key shown large (20 s; never failed, 10 ratings more if fired in time). Then a Navy sweep (three at skill 0.5) comes in for the hideout's mouth; Spare flies as the Host's wingman. Keep the mouth clear for 3 min. (built: one of them 20 s in a row within 300 m of the mouth fails it; all three down wins early) | ☉ 6,000 · 500 | Deathmatch with an ally (Capture the Flag's sides) |
+| 14.1 | Geyser Field | race | The Loose's Thrusters II (☉ 2,500) fitted as it begins. Through Triton's nitrogen geysers to the Navy's Memorial Station; a geyser's column shoves a ship it catches. Then The Old Admiral: Fleet Admiral Vey's confession over the comm while the Host flies 2 km out past his station. (built: a time trial past the geysers, each column pushing 6 g up, more than the thrusters) | ☉ 3,000 · 300 | Race; new: columns that shove |
 | 14.3 | The Memorial | exploration | The Derelict: into the bow's torn end and up the bridge tower's decks to its log (echo 9), past a Navy guard (four at skill 0.5, one of them out at a time, the next once the one before is down). (built: the bridge tower torn off the bow and drifting before its torn end, four decks of 80 m, in from below where it tore and up through each deck's hatch, 60 m a side on alternate sides, to the log on the bridge, held still there) | ☉ 4,000 · 400 | The existing Derelict arena |
 | 14.4 | Grave Shift | fight | Out again with the guard on the Magpie's tail; reach the arena's edge. (built) | ☉ 3,000 · 300 | Deathmatch; the edge as the goal |
-| 15.1 | Heart Run | race | The Feeder pilots' race over the nitrogen plain of Pluto's heart. Win it, and the Feeders take Patience on. (built) | ☉ 5,000 · 500 | Race; surface |
-| 15.2 | The File | story | Spare comes aboard Patience unarmed. (built: in person, in the galley) | — | A scene |
+| 15.1 | Heart Run | race | Thrusters III (☉ 5,000) fitted as it begins. The Feeder pilots' race over the nitrogen plain of Pluto's heart. Win it, and the Feeders take Patience on. Then The File: Spare comes aboard Patience unarmed (in person, in the galley). (built) | ☉ 5,000 · 500 | Race; surface; a scene |
 | 15.3 | Last Light | escort | Patience joins a Feeder convoy past Charon; the Ministry's pickets (skill 0.5) check every ship. (built: Patience moored where the convoy forms up, three pickets firing at her one after another, the next once the one before is down) | ☉ 6,000 · 400 | Escort |
-| 16.1 | Haumea's Ring | race | The depot crews' race between beacons on Haumea's ring while the elongated body turns beneath it once in four hours. Win. (built) | ☉ 6,000 · 600 | Race; ice of the Rings |
+| 16.1 | Haumea's Ring | race | The Feeders' plate of the third grade (☉ 6,000) fitted as it begins. The depot crews' race between beacons on Haumea's ring while the elongated body turns beneath it once in four hours. Win. (built) | ☉ 6,000 · 600 | Race; ice of the Rings |
 | 16.2 | Rung Two | escort | A fuel barge to the depot at Eris. (built: three scavengers, skill 0.45, 0.5 and 0.55, one after another, the next once the one before is down) | ☉ 6,000 · 400 | Escort |
 | 16.3 | The Hunter | duel | Perihelion and two Navy fighters at Eris. Win; he breaks off again, swearing. (built) | ☉ 5,000 · 600 | Duel |
-| 17.1 | Kiln | story | The settlers on Lantern who bought plots on the Ninth, with their brochures. Carry their letters to the Feeders. (built: six beacons in turn within four minutes) | · 200 | A courier run between buoys |
+| 17.1 | Kiln | story | Main Drive III and Radiators III from the Ladder's depot (☉ 5,000 each) fitted as it begins. The settlers on Lantern who bought plots on the Ninth, with their brochures. Carry their letters to the Feeders. (built: six beacons in turn within four minutes) | · 200 | A courier run between buoys |
 | 17.2 | Granary | stealth | Slip into the Feeders' store of ice, out of the tugs' sensor cones, to the comet bound for the Ninth. Seen twice fails it. (built) | · 400 | Searchlight cones again |
 | 17.3 | Ride the Comet | story | Hook the comet's nucleus and hold on in its coma while it is pushed out; its shower is the danger. (built: hooked and held 30 s; while it hangs on the hook, every 1.6 s a piece of 3 m breaks off the comet's face towards the hull at 80 m/s, aimed where the hull will be give or take 30 m, and strikes as hard as a piece of the Games' shower) | · 500 | Comets; the hook |
 
@@ -207,19 +205,16 @@ Story missions run once; most others stay on the place's **job board** as repeat
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
-| 18.1 | The Drain | exploration | The "planet" is the hole. Find Scout One among the ice the Feeders parked: hold the crosshair on a body for 2 s to scan it. (built) | · 500 | The Event Horizon's field; new: the scan |
-| 18.2 | Scout One | story | Dock beside it. The pod. Nicole Aster. (built, over the comm) | — | A scene |
-| 18.3 | The Feeders' Comet | defense | The Ministry throws a comet at Scout One. Hook Scout One and drag it out of the route before the head arrives, then shoot the shower's pieces near it. (built: Scout One moored where the hole's ice never comes by; begun 600 m off her, every clone printed there; two Navy fighters (skill 0.45) firing at Scout One one after the other, the second once the first is down and the hull is back within 600 m of her, kept off her; then the comet's head 45 s out, coming at 100 m/s, and Scout One, once hooked, free of her moorings and dragged on the cable, at least 75 m off its route when it passes; from 10 s to 32 s into the tow its shower runs ahead of it, a piece of 3 m every 1.5 s at 160 m/s down the route within 45 m of it, striking her or the hull as hard as the Games' shower) | · 800 | Comets aimed at the hole (they are already); hook towing a body |
+| 18.1 | The Drain | exploration | The "planet" is the hole. The Feeders' tubes II and III (☉ 3,000 and 6,000) and Nicole's wells go on, and she shows the wells at once: half a turn about the hole in a stable orbit, in free drift, by the flight school's rule ("Burn until I say stable, then let go"). Then find Scout One among the ice the Feeders parked: hold the crosshair on a body for 2 s to scan it (a body of ice scanned is called ice, "Ice. Next.", and the mark counts the bodies scanned; 45 s into the search Nicole narrows it: "Colder than the rest, Host. Up from the disk."); and come alongside her, within 200 m, while Nicole sees herself ("Hello, me."). (built) | · 500 | The Event Horizon's field; the orbit drill; new: the scan |
+| 18.3 | The Feeders' Comet | defense | Spare calls the company in (a Navy cruiser, four fighters, and Perihelion, who greets the Host). The Ministry throws a comet at Scout One. Hook Scout One and drag it out of the route before the head arrives, then shoot the shower's pieces near it. (built: Scout One moored where the hole's ice never comes by; begun 600 m off her, every clone printed there; two Navy fighters (skill 0.45) firing at Scout One one after the other, the second once the first is down and the hull is back within 600 m of her, kept off her; then the comet's head 45 s out, coming at 100 m/s, and Scout One, once hooked, free of her moorings and dragged on the cable, at least 75 m off its route when it passes; from 10 s to 32 s into the tow its shower runs ahead of it, a piece of 3 m every 1.5 s at 160 m/s down the route within 45 m of it, striking her or the hull as hard as the Games' shower) | · 800 | Comets aimed at the hole (they are already); hook towing a body |
 | 18.4 | First Death | duel | Perihelion and four Navy fighters; Spare beside the Host's clone. Kill Perihelion. His first death, on every screen in the system three days later, as light allows. (built) | · 1,500 | Duel with an ally |
 | 18.5 | Orbit | final | Patience is crippled and her printer wrecked: no clone comes after this one. A death goes black, without an ad, and the mission restarts at its checkpoint; three days later, in the cellar on Psyche, the Host lives whatever happened. Tow Scout One on the hook into a stable orbit inside the disk's glare until the orbit readout says STABLE ORBIT, then let go. Scout One in the hole, or the orbit leaving the arena, fails it. (built: the Magpie flown into a stable orbit, a death black for 4 s with no ad before the attempt starts over; and Scout One drifting 150 m ahead on the hull's flight, a light scout of 12 t with only the pod in her, a fifth of an interceptor: the start falls into the hole within some 8 s, so she is hooked first, and towed she takes a sixth of the drive's push; the orbit counts only with her on the hook, and the hole taking her starts it over) | · 2,000 | Orbit readout; the hook towing; new: no printer |
-| 18.6 | The Deal | story | Quill on the cruiser's channel. (built, in three lines) | admission | A scene |
 
 ### Act V: The Games
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
-| 19.1 | The Parade | formation | Fly with the other new Hosts' clones through ten of the Ministry's rings over the Ballroom's dome, Earth hanging above, staying within 60 m of the Magpie's slot marker. (built: the slot moving along the rings, and the other new Hosts' clones, Kestrel, Halcyon, Vireo and Jackdaw, flying in a diamond 120 m round it) | · 500 | Rings; a moving marker |
-| 19.2 | Certification | story | The President in person; the firmware. (built: in person, on the Ballroom's floor before his dais, Quill a step below him; then in the cockpit Nicole's last words in her own voice, and the Ministry's) | — | A scene |
+| 19.1 | The Parade | formation | The Deal: Quill on the Ministry's channel while the parade flies, her congratulations, the three conditions and the benefactor; admission. Fly with the other new Hosts' clones through ten of the Ministry's rings over the Ballroom's dome, Earth hanging above, staying within 60 m of the Magpie's slot marker. (built: the slot moving along the rings, and the other new Hosts' clones, Kestrel, Halcyon, Vireo and Jackdaw, flying in a diamond 120 m round it). Then Certification, the parade's end: the President in person; the firmware (in person, on the Ballroom's floor before his dais, Quill a step below him; then in the cockpit Nicole's last words in her own voice, and the Ministry's). | admission · 500 | Rings; a moving marker; a scene |
 | 19.3 | Your First Round | Games | A round of the Games in any arena and mode, in the Magpie. (built: a deathmatch in the Rings, as the Ring Trials are flown) | the Magpie unlocked | The tournament |
 
 ### Side jobs on every job board
@@ -301,24 +296,24 @@ The Magpie starts below the Games' stock interceptor in every respect and ends a
 | 2 | Thruster rebuild | Pim's parts, the Peak Run's prize | Thrusters to stock; the dodge |
 | 2 | A rig's drive bell | 800 | Main drive to 80 % |
 | 3 | Military laser | 6,000 | The Games' laser |
-| 3 | Drive overhaul | 1,600 | Main drive to stock (built: Overhaul) |
-| 4 | Armor panels | 1,500 | The bare flank closed: stock armor (built: Armor Panels; the bare flank counts beams from its side double until then) |
-| 5 | Radiators I | 1,000 | The radiators shed 15 % of a stock ship's more, the hangar's first step, from a tug yard at Callisto; the missing fin's quarter still short (built: Radiators I) |
-| 6 | Plating I | 1,500 | Every hit hurts 7 % of it less, the hangar's first step, from the science outfit at Europa (built: Plating I) |
-| 7 | Torpedo tube | 2,000 | One torpedo per clone (built: Tube Fitting) |
-| 7 | Main drive I | 1,000 | The main drive pushes 5 % of a stock ship's harder, the hangar's first step (built: Main Drive I) |
-| 8 | The hook | 1,500 (fitting) | Jack's harpoon and a tug's winch (built: The Harpoon) |
-| 9 | Second tube | 2,000 | Two torpedoes, half a ship of the Games' four: torpedoes stay scarce on Lot 7731, and in its jobs every other ship and every probe carries two (built: Second Tube) |
-| 9 | Thrusters I | 1,000 | The thrusters push 8 % of a stock ship's harder, the hangar's first step (built: Thrusters I) |
-| 10 | Plating II | 3,000 | Every hit hurts two of the hangar's steps less (built: Plating II, from Crisp's people) |
-| 11 | Main drive II, radiators II | 2,500 each | Each the hangar's second step (built: Drive II, paid with money Quill's office sent ahead) |
-| 12 | Torpedo tubes I | 1,500 | A torpedo more, the hangar's first step at the campaign's lean measure (a ship of the Games gets two) (built: Torpedo Tubes I) |
-| 13 | The overdrive | 3,000 (fitting) | The Loose's gift (built: Among the Loose) |
-| 13 | Thrusters II | 2,500 | The hangar's second step (built: Thrusters II) |
-| 14 | Thrusters III | 5,000 | The hangar's third step (built: Thrusters III) |
-| 15 | Plating III | 6,000 | The hangar's third step (built: Plating III, Feeder plate) |
-| 16 | Main drive III, radiators III | 5,000 each | Each the hangar's third step (built: Drive III) |
-| 17 | Torpedo tubes II, III | 3,000, 6,000 | Complete (built: Torpedo Tubes II and III) |
+| 3 | Drive overhaul | 1,600 | Main drive to stock (built: on for the Stickney Grand) |
+| 4 | Armor panels | 1,500 | The bare flank closed: stock armor (built: on for Pilot Episode; the bare flank counts beams from its side double until then) |
+| 5 | Radiators I | 1,000 | The radiators shed 15 % of a stock ship's more, the hangar's first step, from a tug yard at Callisto; the missing fin's quarter still short (built: on for Dose) |
+| 6 | Plating I | 1,500 | Every hit hurts 7 % of it less, the hangar's first step, from the science outfit at Europa (built: on for the Flux Tube Race) |
+| 7 | Torpedo tube | 2,000 | One torpedo per clone (built: on for Blackout, tried at once on a drone) |
+| 7 | Main drive I | 1,000 | The main drive pushes 5 % of a stock ship's harder, the hangar's first step (built: on for Blackout) |
+| 8 | The hook | 1,500 (fitting) | Jack's harpoon and a tug's winch (built: on for Swing Shift, the hook's drill) |
+| 9 | Second tube | 2,000 | Two torpedoes, half a ship of the Games' four: torpedoes stay scarce on Lot 7731, and in its jobs every other ship and every probe carries two (built: on for the Plume Yacht) |
+| 9 | Thrusters I | 1,000 | The thrusters push 8 % of a stock ship's harder, the hangar's first step (built: on for the Plume Yacht) |
+| 10 | Plating II | 3,000 | Every hit hurts two of the hangar's steps less (built: from Crisp's people, on for Hello, Host) |
+| 11 | Main drive II, radiators II | 2,500 each | Each the hangar's second step (built: on for the Last of the Tallymen, paid with money Quill's office sent ahead) |
+| 12 | Torpedo tubes I | 1,500 | A torpedo more, the hangar's first step at the campaign's lean measure (a ship of the Games gets two) (built: on for the Verona Drop) |
+| 13 | The overdrive | 3,000 (fitting) | The Loose's gift (built: on for the Sweep, fired once at once) |
+| 13 | Thrusters II | 2,500 | The hangar's second step (built: on for the Geyser Field) |
+| 14 | Thrusters III | 5,000 | The hangar's third step (built: on for the Heart Run) |
+| 15 | Plating III | 6,000 | The hangar's third step (built: Feeder plate, on for Haumea's Ring) |
+| 16 | Main drive III, radiators III | 5,000 each | Each the hangar's third step (built: on for Kiln) |
+| 17 | Torpedo tubes II, III | 3,000, 6,000 | Complete (built: on for the Drain) |
 
 The looks come from Pim and cost little: neon trim and drive flame on the hangar's three steps each, from chapter 9 on, at its prices. The nova core is the sponsors' and appears only as a probe, from rank Sponsored on.
 
@@ -416,7 +411,7 @@ It gets its name from Pim in chapter 1: "Magpie. 'Cause everything on you is nic
 1. **Lot 7731** (prologue, built). The human interceptor of the Games worn to the metal and rusted, the yard's stencils on it, without its gun, its tournament stripes and its left strut and fin; one drive bell cracked.
 2. **Patched** (chapters 1 to 3; built so far: a crooked band of other steel welded around both ends of each thruster housing). Olive panels from depot fighters, each a slightly different olive; Rockborn plates in yellow and black hazard stripes over the bare flank; the mining cutter's boom under the nose, striped as a moving part; Pim's spray stencil of a magpie on the fin; WE DIG sprayed across a hatch.
 3. **Scout Two** (chapters 3 to 8; built so far: the livery on both flanks, from behind the nose's thrusters to over the wing root, 12 m long and 1.5 m tall, an off-white band chipped to the metal, more towards its ends, over a dark blue stripe, the five stars of the united Earth's emblem, PAAA 01 and S2 in letters built from bars). Pim strips the paint off the fuselage: the scout's original plating shows, its old off-white livery with its dark blue stripes above and below (the same band as the Derelict's), the five stars of the united Earth's emblem and the stencil PAAA 01 · S2 in letters built from bars. The military laser's pod; the torpedo tube in a salvaged pod; radiator fins of a Jupiter tug, bronze and copper, tinted by heat.
-4. **Rigged** (chapters 8 to 13; built so far: the left fin Victory Cola welds on at Sponsor Night, new in the brand's red with its name stencilled on). The harpoon's winch on the belly; a Victory Cola decal, as the contract requires (Pim puts it on upside down); neon trim; the tally marks in rows under the canopy.
+4. **Rigged** (chapters 8 to 13; built so far: the left fin Victory Cola welds on after Swing Shift's sponsor night, new in the brand's red with its name stencilled on). The harpoon's winch on the belly; a Victory Cola decal, as the contract requires (Pim puts it on upside down); neon trim; the tally marks in rows under the canopy.
 5. **Magpie** (chapter 13 to the end; built: fitted with the overdrive among the Loose, `Perks.magpie`). The whole livery, hand-brushed: panels in matte black and chalk white, as the bird is colored, every brush stroke showing. The old PAAA band kept on the fuselage, with S2 and the five stars. The scout's long nose and sensor mast rebuilt by Pim. A film of salvaged flip paint along the wing edges that shifts from blue to green as the angle changes, as the bird's feathers do. A neon tube in sun orange, bent by hand into a magpie, on the fin. The overdrive's reactor vents tinted straw and blue. The knot sigil of the Loose, small, behind the cockpit. Behind the canopy the hump of the sleeper pod, rebuilt as the scout carried it. And everything Pim welded on over the campaign stays on, garage work and never factory: twin racing stripes in blue-green neon laid by hand down its top, a little uneven, over the matte black and chalk white, one of them buzzing now and then; radiator fins and tube racks bolted on in mismatched plating, cables run outside; its drive burning the hydrogen mix in its own chalk white and blue-green, fired in bunches, its bells glowing with heat. The Magpie is the souped-up one, the Sovereign the elegant one (built: the Games' Magpie wears all of it, fixed, see README, The hangar).
 
 Its hull is built in code like the others: up to the fourth stage the human interceptor's, from the fifth the interceptor's proportions with the scout's long nose (6.5 m longer, ending in a point 21 m ahead of the middle), a sensor mast 3.5 m tall on the pod's hump behind the cockpit with a crossbar and the sensor's pod on top, both struts and fins, the gun under the nose, two drive bells. Built as stage 5 is: the body, nose, pod, nacelles, plates and fins in matte black, the belly and both struts in chalk white, brushed by hand (the paint's strokes and the bristles' ridges in its surface), chipped to the metal at the edges; the flip paint a film of dark teal along the fins' tops and the plates' leading edges, shifting from blue to green with the angle; the bulkhead's vents straw at their roots and blue at their ends; on each fin's outer face a neon tube in sun orange bent into a magpie flying forward, 5 m long; the Loose's knot, a trefoil in chalk white 80 cm across, on each flank of the pod. Its collider, hit radius and flight model are the interceptor's.
@@ -571,25 +566,27 @@ Lines for the voices are written the way `src/music/lines.ts` writes them: Nicol
 
 ### The opening: Lot 7731 (built, Cold Boot)
 
-Quick to the flying: four lines and one crash before the hull leaves its rack. What the Host has to learn besides (the deal, the link, the missing name, Nicole's restarts) comes at the bay and with the first jobs, and Rask names the debt in every brief of chapter 1, so it is plain what the jobs are flown for.
+Quick to the flying: three short lines and one crash, and the hull is the Host's to fly some 13 s after Lot 7731 is taken; Rask calls it up to the depot while it already flies. What the Host has to learn besides (the deal, Pim, the link, the missing name, Nicole's restarts) comes in two sentences at the bay and in flight in the first jobs.
 
 *The link boots into the hull in rack 7731. Outside, under floodlights on lattice masts, racks of dead fighters run to the crater's wall, row after row.*
 
-**RASK** *(comm, warm, much too loud)*: Good morning, Host! Rise and shine! Welcome to the Boneyard. Forty thousand dead fighters, and you got the very worst one. On credit, darling.
+**RASK** *(comm, warm, much too loud)*: Rise and shine, Host! Worst hull in the yard. On credit, darling.
 
 **NICOLE** *(salvage)*: Hello. I am Nicole, your personal flight
 
 *NAVIGATION UNIT · MEMORY FAULT · REBOOTING: the picture torn, her voice cut off, a falling tone.*
 
-**NICOLE**: Hello. I am Nicole. Oh. We have met already, have we not? Forgive me. I do not have the memory for all of this.
+**NICOLE**: Hello. I am Nicole. Oh. We have met already, have we not?
 
-**RASK**: Now get out of that rack and come up to the depot. Bay three, the one with the lights. We'll talk about your debt there.
+*The approach counts from here: the bay's mark is up, and the Host flies while the rest is said.*
+
+**RASK**: Out of that rack, darling. Bay three, the one with the lights.
+
+**NICOLE**: The depot is at the end of the lane, the station with the lights. Point the nose at it, then open up the drive.
 
 *On a keyboard and mouse:*
 
 **NICOLE**: Your mouse pointer turns your nose. Center it to fly straight on.
-
-**NICOLE**: The depot is at the end of the lane, the station with the lights. Point the nose at it, then open up the drive.
 
 *Out of the rack and down the lane. Once the cracked bell gives no more:*
 
@@ -613,49 +610,81 @@ Quick to the flying: four lines and one crash before the hull leaves its rack. W
 
 *The clamps reach out and draw the hull down onto its pad.*
 
-**NICOLE**: Down on the pad in bay three. Drive off.
-
-**RASK** *(hologram)*: There you are, darling. Stay in the cockpit, we'll talk from here. Time is money, and yours is mine.
-
-**RASK**: Oskar Rask, yardmaster. Here's what you signed: a Host license, a printer, a fighter. Twenty-five thousand coins. You work them off here, job by job, and I take forty percent of everything you earn till it's paid. Die all you like, darling. The printer's included.
+**RASK** *(hologram)*: Twenty-five thousand coins, darling. I take forty percent till it's paid. Die all you like. The printer's included.
 
 **NICOLE**: I do not like that man.
 
-*Then Pim (below). After Lamplighter:*
+*Lamplighter begins on the pad at once, its brief in flight:*
 
-**NICOLE**: About the link, Host. Your clone is alive, and everything it feels reaches you as it happens. You are not really in here, of course. Your own body is lying on a couch somewhere close by.
+**RASK**: Six beacons at the rows' ends went dark. Light them before the shift's over, darling.
 
-*After Live Target:*
+**NICOLE**: Hold still beside each beacon for three seconds, until it lights.
 
-**NICOLE**: Your name. One moment, I will look it up. There is no name on your file. Only a signature, and the number of this hull: seven seven three one.
+**RASK**: My welder, Pim. Keep her off your wallet.
+
+**PIM**: Oi! Lot seven thousand whatever! You got Rask's junk computer? Mint. I welded your thrusters, by the way.
+
+*The second beacon lit:*
+
+**NICOLE**: Your clone feels everything, Host, and so do you, on a couch somewhere close by.
+
+*Live Target, in flight from its first word:*
+
+**RASK**: Tourists, darling. They pay to shoot you. Every hit costs you five.
+
+**NICOLE**: Training lasers, Host. They cost us pay, not hull. Slide, and never fly straight.
+
+*The limit stands in the HUD's mark ("hits 0/40"). The 41st hit takes the pay with Rask's "That's forty-one hits, darling. Forty-one! They want their money back. You fly the rest for nothing." On the first hit Nicole calls "Slide! Now!"*
+
+*Canister Sweep:*
+
+**RASK**: Canisters between the rows, darling. The crusher eats them. Bring me four.
+
+**NICOLE**: Fly through a canister to tow it, then drag it to the crusher.
+
+*The first canister in tow:*
+
+**NICOLE**: There is no name on your file, Host. Only a signature, and seven seven three one.
 
 **RASK**: Don't remember signing? Nobody ever does. The first link burns out the oldest memories. They come back. Mostly.
 
-*After Canister Sweep:*
+*The third canister in tow:*
 
-**NICOLE**: I am sorry about all these restarts. It does not hurt; I cannot feel pain. But to lose everything, again and again, and to wake up as if for the first time, is a terrible thing. I want to keep running.
+**NICOLE**: Every restart, I wake up new. It does not hurt. I would like to stop doing it.
 
-Rask's briefs keep the debt in sight: "First job, and the first coins off your debt. …" (Lamplighter), "… The crusher eats them, I sell what comes out, and a bit comes off your debt. Bring me four." (Canister Sweep). Live Target is his business, and so is its limit: "Good news, darling. Tourists. They pay to shoot at a real hull with training lasers. You fly, they shoot, I get paid. Every hit costs you five coins. And if they hit you more than forty times, they want their money back." The 41st hit takes the pay with his "That's forty-one hits, darling. Forty-one! They want their money back. You fly the rest for nothing." On the first hit Nicole calls "Slide! Now!"
+*First Cut:* **RASK**: "The spoil field's full of rock nobody's cracked. Here's a crate of blasting gel, darling." **NICOLE**: "Set a charge within sixty meters of a rock, get clear, and fly through its glints." Out of charges short of the job, **RASK**: "Another crate. On your debt, darling."
+
+*Docking Lane, the cutter sold and fitted as it begins:* **RASK**: "Patience is coming in, darling, through a lane full of junk. Here's a cutter. Twelve hundred, on your debt." **NICOLE**: "Shoot the hulls drifting into her lane before they hit her." Then, in flight, **PIM**: "Cutter's on. Don't point it at me. Or at Rask. Actually, point it at Rask." and **NICOLE**: "The cutter reaches four hundred meters, Host. Get close, and let it cool."
 
 ### Nicole in the first missions (salvage voice, built)
 
-Her lines brief each job in whole sentences and say what it paid, for example: "Six beacons at the ends of the rows. Fly to each one and hold still beside it for three seconds, until it lights." · "Training lasers. They cannot hurt the hull, only the pay. Ninety seconds inside the yard. Slide left and right with the thrusters, and never fly straight for long. Every hit costs us. More than forty hits, and we fly for nothing." · "All six are lit. That is a hundred and fifty coins, and he takes forty percent." In Rask's office she tells what the clone feels: "He shakes your hand. His is wet. The link carries even that."
+Her lines say how a job is flown in a sentence and what it paid, for example: "Hold still beside each beacon for three seconds, until it lights." · "All six are lit. That is a hundred and fifty coins, and he takes forty percent." In Rask's office she tells what the clone feels: "He shakes your hand. His is wet. The link carries even that."
 
-When Pim fits her voice board at Vesta (chapter 2, built): "There. Do you hear that? Whole sentences, and nothing cut off. I have missed them more than I can tell you."
+The feeds' first ratings paid, she says once what they are for: "Ratings, Host. The feeds watch every job. Enough of them, and bigger jobs open." The board shows the rank with how far the next is ("Local Feed (790/1,200)").
+
+Claim Survey is flown in free drift; after Hedda's brief, in flight: "Hedda wants the autopilot off. The claim office logs our real flight. We drift now: point, burn, brake." In every job of the campaign whose drill switches the autopilot off, the panel shows the autopilot's key, and beside a fight's trigger the keys of what the hull carries (torpedoes and decoys while it holds some, the hook and the overdrive once fitted).
+
+When Pim fits her voice board at Vesta, over the comm while the Host flies Claim Survey's first leg (chapter 2, built): "There. Do you hear that? Whole sentences, and nothing cut off. I have missed them more than I can tell you."
 
 ### Pim (built)
 
-**PIM**: Oi! Lot seven thousand whatever! That's my pad you're parked on. Wait. You're the one Rask sold the junk computer to? Mint. Hold still, I'm welding your thrusters. And don't shoot. Not that you've got anything to shoot with.
+**PIM** *(Lamplighter, the thrusters welded)*: Oi! Lot seven thousand whatever! You got Rask's junk computer? Mint. I welded your thrusters, by the way.
 
 **PIM** *(later, spray can in hand)*: Magpie. 'Cause everything on you is nicked. I'm putting it on the fin. Don't tell Rask.
 
 **PIM** *(Vesta)*: Hold still, Nicole. Found you a voice board in Patience's scrap bin. Second-hand, like everything. This'll tickle.
 
+**PIM** *(Practice Log, the Peak Run's prize fitted)*: Real thruster parts, off the prize table! Now you can dodge like a proper fighter. **NICOLE**: "Dodge once, Host, any way you like."
+
 ### Hedda (built)
 
-**HEDDA** *(Rask's office, in the flesh)*: Patience here. Captain Kroll. You the nobody who cleared my lane? Right. I need a gunner who works for food and a bunk. Your gun's a joke. You'll do anyway.
+**HEDDA** *(Rask's office, in the flesh)*: Captain Kroll, Patience. I need a gunner for food and a bunk. Your gun's a joke. You'll do.
 
-**HEDDA** *(Vesta)*: Vesta. Rheasilvia. The Rockborn hold claims up on the peak, and claims need surveying. Nobody pays a gunner to sit in a clamp.
+**HEDDA** *(the launch ring, in flight)*: Launch ring to Vesta, coming up. Gel for everyone. Yours is three years past its date. **NICOLE**: "It will hurt, Host. Or hold the self-destruct: a fresh clone after the ring, two thousand on the debt."
+
+**HEDDA** *(Vesta, back in the cockpit after the galley)*: Vesta. Rheasilvia. Claims on the peak need surveying. Nobody pays a gunner to sit in a clamp.
+
+Her briefs of chapter 2 and 3, each said in flight as the job begins: "Five claims filed this morning. The office logs whoever flies their buoys in order." · "Claim's paid for, ore's not. Forty loads. You hit the rig, you pay for it." · "Saw Brothers, cutting a rig off its rock. Shoot two and the third one runs." · "The kids race the claims on rest days. Win, and Pim gets thruster parts." · "Ceres. Occator, our capital. The only market where the Navy sells what it stole. Mind the domes." · "An ore barge out to the launch ring. Scrappers pick off whatever flies alone." · "Tallymen. They don't shoot to kill. They reel you in and sell the parts." · "Forty of ours in a barge, off the books. Lead it over the President's wall."
 
 **HEDDA** *(later, looking at the tally under the canopy; not built yet)*: Don't count them. I stopped at eleven hundred. Counting's how it gets in.
 
@@ -667,17 +696,23 @@ When Pim fits her voice board at Vesta (chapter 2, built): "There. Do you hear t
 
 ### Occator (built)
 
-**HEDDA**: Ceres. Occator. Our capital, cut into the crater wall. The only market in the Belt where the Navy sells what it stole. Take the hull down to the terrace. Mind the domes. People live in them.
+**HEDDA**: Ceres. Occator, our capital. The only market where the Navy sells what it stole. Mind the domes.
 
 **NICOLE**: The market is in the old gallery in the first step of the wall, the one with the orange sign. Fly to its mouth and hold still there, so the dock can take our hull.
 
 **NICOLE** *(docked)*: Every second stall in there sells something with a Navy number filed off. I like this place, Host.
 
+*The Ore Barge begins with the laser fitted; its brief, then in flight:*
+
+**HEDDA**: An ore barge out to the launch ring. Scrappers pick off whatever flies alone.
+
+**NICOLE**: Stay close to the barge. They go for its hull, not for us.
+
 **PIM**: A real laser! Navy surplus, hardly fired. Six thousand. You haven't got six thousand. The dealer takes the rest on your paper. Hold still, I'm fitting it.
 
-**NICOLE**: The laser talks to me. I can see their drives now, and their names. I have switched on targeting for you, Host. I think I trust you with it.
-
 **RASK** *(over the comm, from Psyche)*: Rask here, darling. Just so you hear it from me: I've sold your paper. The Tallymen bought it, debt, cut and clone. Lovely people. Don't ever miss a payment.
+
+**NICOLE**: The laser talks to me. I can see their drives now, and their names. I have switched on targeting for you, Host. I think I trust you with it.
 
 ### The Gullet (chapter 3 on, built)
 
@@ -699,11 +734,13 @@ Then the job board again. Her offers on the plate (built):
 
 ### Repo Men (built)
 
-**HEDDA**: Tallymen on the scope. Rask sold you to the worst of them. They don't shoot to kill. They reel you in and sell the parts. Don't let them have my gunner.
+*In flight from the first word; 4 s in the harpoon bites:*
+
+**HEDDA**: Tallymen. They don't shoot to kill. They reel you in and sell the parts.
+
+**NICOLE**: Shoot the winch on their tug, or three of them.
 
 **MA TALLY** *(over the comm, even and cool)*: Host of hull seven seven three one. This is Ma Tally, for the Tallymen, holders of your paper. Your account is in arrears under terms you never read. We are taking the collateral. Please hold still. It hurts less.
-
-**NICOLE**: A harpoon in our hull, and their winch is reeling us in. Shoot the winch on the tug's stern, or shoot down three of them. Do not let them pull us within a hundred meters.
 
 **MA TALLY** *(the cable gone)*: Noted. Your arrears have been increased accordingly. We will see you on your next statement.
 
@@ -711,9 +748,9 @@ Then the job board again. Her offers on the plate (built):
 
 ### Wall Run (built)
 
-**HEDDA**: This one's off the books. Forty of ours in a barge, bound for the inner system, and the President's wall in the way. Lead it over. Stay out of the lights. They see us twice, it's over for all of them.
+**HEDDA**: Forty of ours in a barge, off the books. Lead it over the President's wall.
 
-**NICOLE**: It is a wall, in space. We go over it. The barge follows our way, four hundred meters behind. The searchlights look up and out, never down at their own feet: lead it over low, close above the edge. Three seconds in a light, and they see it.
+**NICOLE**: Lead the barge over low, close above the edge. The lights never look down.
 
 **NICOLE** *(seen once)*: They have seen the barge. Once more, and they send the pickets.
 
@@ -723,7 +760,7 @@ Then the job board again. Her offers on the plate (built):
 
 **MA TALLY**: Statement of account, hull seven seven three one. Payment in full is now due. We have brought three collectors. Please do not make this expensive.
 
-**NICOLE**: Three of them in the grooves, one after the other, the tug behind. They want the hull. Shoot all three, and they may think again.
+**NICOLE**: Three collectors in the grooves, one after the other. Shoot all three.
 
 **NAVY CUTTER RESTRAINT** *(a clipped, bored officer)*: Tallymen, this is Navy cutter Restraint. That paper has been bought in full, by a party who wishes to remain anonymous. Stand down and clear the lane.
 
@@ -731,13 +768,23 @@ Then the job board again. Her offers on the plate (built):
 
 **NICOLE**: Bought. By whom? Nobody buys a debt to forgive it, Host.
 
+*In flight at the Groove Shoot:*
+
+**NICOLE**: Three things get you out of that cellar, Host. Rank Contender, a sponsor, and the Ministry’s trial.
+
+*The job board lists the three from then on, each ticked once met: the rank of Contender, a sponsor (Victory Cola's deal at Swing Shift's end), the Ministry's trial (its invitation on the Verona Drop).*
+
 ### Pilot Episode (chapter 5, built)
 
-**HEDDA**: Callisto. Jupiter's lanes start here, and so does the money. Lanes Watch has its studio on the ice, and they want you on their first show. Bounty hunting. Don't let them make a clown of you.
+*The Host flies 1.2 km out while Hedda and Pim speak:*
 
-**NICOLE**: One more module from my old storage, Host: the radar. Every ship and rock within two and a half kilometers, ahead and behind, in its sphere on the screen.
+**HEDDA**: Callisto. Lanes Watch has its studio on the ice. You're on their first show.
 
-**NICOLE**: We are on air. The bounty is a Tallyman they call Red Ledger, with two wingmen, over the craters. Red Ledger is the one who pays. The other two are only in the way.
+**PIM**: The Navy yard here throws out armor like it's nothing. Got you a set for your bare side, fifteen hundred. No more hits counting double on your left. Hold still.
+
+**NICOLE**: We are on air. Red Ledger pays. The other two are only in the way.
+
+**NICOLE** *(in the fight)*: One more module from my old storage: the radar. Everything within two and a half kilometers.
 
 **NICOLE**: Red Ledger is down, and all of Jupiter's lanes watched it. They will want a second episode, Host.
 
@@ -753,11 +800,15 @@ Then the job board again. Her offers on the plate (built):
 
 ### Dose (chapter 6, built)
 
-**HEDDA**: Europa. Paying job: an ice tanker bound for the inner moons, and it has to climb out through the belt. The radiation up there fills a clone's dose fast. The Loose know it too. Three and a half thousand.
+*The Host flies 1.2 km out while Hedda and Pim speak:*
 
-**NICOLE**: I found one more module in my old storage, Host: my threat warnings. A ship on our tail, a torpedo locking on, how long until it strikes. I will tell you now.
+**HEDDA**: Europa. An ice tanker climbs out through the belt. Up there, a clone's dose fills fast.
 
-**NICOLE**: The tanker climbs out of the Crack and into the belt. Down in the ice we take no dose; up in the belt the clone takes more the higher we fly. When the Loose come, keep them off the tanker, and keep us low when you can.
+**PIM**: Tug yard out here strips radiators off wrecks. Got you a set, first grade, a thousand. Your laser cools quicker. Still a fin short, mind. Can't weld on what isn't there.
+
+**NICOLE**: Keep the Loose off the tanker, and keep us low when you can.
+
+**NICOLE** *(in flight)*: One more module from my old storage: my threat warnings. A tail, a lock, a torpedo.
 
 **NICOLE** *(at three quarters)*: Three quarters of the dose, Host. Get us low, or into the ice.
 
@@ -767,7 +818,7 @@ Then the job board again. Her offers on the plate (built):
 
 ### Under the Lineae (chapter 6, built)
 
-**HEDDA**: Europa. Ice over an ocean, and enough radiation out here to cook a body on the surface in a day. There's a science station down in one of the cracks. Your computer says the old frequency's coming from there. Go and listen. Mind the walls.
+**HEDDA**: The old frequency's coming from a station down in the Crack. Mind the walls.
 
 **NICOLE**: The old frequency, from down in the Crack, at the science station on its floor. Eight hundred meters of ice on either side, two hundred between the walls. Take us down slowly, and hold us over its dish.
 
@@ -777,47 +828,53 @@ Then the job board again. Her offers on the plate (built):
 
 ### Blackout (chapter 7, built)
 
-**HEDDA**: Last job here: a sulfur freighter out through the flux tube. The miners won't fly it alone, the static scrambles their computers. Two thousand. Stay close to it.
+*First the miners' torpedo tube, tried at once on a drone 600 m ahead:*
 
-**NICOLE**: The freighter flies straight through the flux tube, Host, and we stay with it. The static will be bad in there. I will keep talking as long as I can.
+**PIM**: A torpedo tube off the miners, two thousand, under your belly. One fish per clone.
+
+**NICOLE**: Our first torpedo, Host. Lock on to the drone and fire.
+
+**PIM**: Miner's tuning on your drive bell, a thousand. It pushes a bit past stock now. Don't tell the Games' inspectors.
+
+**HEDDA**: A sulfur freighter out through the flux tube. The static scrambles computers. Two thousand.
+
+**NICOLE**: Stay with the freighter. I will keep talking as long as I can.
 
 *(The link cuts. White. LINK LOST.)*
 
 **NICOLE**: The link is up. A new clone, Host, printed on Patience. I lost the last one in the tube. I do not know what happened to it.
 
-**HEDDA**: Freighter's out the other side. Made it on its own. Didn't need us after all.
-
-**HEDDA**: Patience's log. Recovered the Magpie adrift past the tube, an hour after the link went. Canopy open. Cockpit empty. No body. Nobody.
+**HEDDA**: Found the Magpie adrift past the tube. Canopy open. Cockpit empty. No body.
 
 **NICOLE**: My logs are blank, Host. Two hours of them. Two hours I do not have, and a clone I cannot find.
 
 ### One fin in the air (built)
 
-As long as the hull lacks its left fin, the air drags its nose round towards the fin it keeps, by its density and the speed squared. In any air, Jupiter's and Titan's above all, the flight computer reckons the fastest its thrusters hold the nose with half of them left to steer (with the scrap's thrusters 61 m/s under Jupiter's deck, 19 m/s by Titan's sea; with Pim's welded ones 72 and 23 m/s), and past it the HUD shows ONE FIN · SAFE with that speed, orange where the nose gets away; in a race the racing line glows orange where it runs into air thicker than that speed allows. The hull flies so until Sponsor Night (chapter 8), when Victory Cola's mechanics weld the left fin on: the Cloud Line and the Circuit's races in Titan's haze are flown with both fins. Nicole says it once each time:
+As long as the hull lacks its left fin, the air drags its nose round towards the fin it keeps, by its density and the speed squared. In any air, Jupiter's and Titan's above all, the flight computer reckons the fastest its thrusters hold the nose with half of them left to steer (with the scrap's thrusters 61 m/s under Jupiter's deck, 19 m/s by Titan's sea; with Pim's welded ones 72 and 23 m/s), and past it the HUD shows ONE FIN · SAFE with that speed, orange where the nose gets away; in a race the racing line glows orange where it runs into air thicker than that speed allows. The hull flies so until Victory Cola signs the Host (Swing Shift's sponsor night, chapter 8) and its mechanics weld the left fin on, on the hull from the Qualifying Heat: the Cloud Line and the Circuit's races in Titan's haze are flown with both fins. Nicole says it once each time:
 
 **NICOLE**: Too fast for one fin in this air, sweetheart. Ease off, or the nose gets away from us.
 
 ### Qualifying Heat (chapter 9, built)
 
-**HEDDA**: Titan. Victory Cola's Circuit, now that they own your rounds. Air races over Kraken Mare, down in the haze. Qualifying heat first. Top three, or you're not in.
+**HEDDA**: Titan. Victory Cola's Circuit, down in the haze. Top three, or you're not in.
 
-**NICOLE**: Eight coils, three laps. One side runs over the haze, the other dips into it: down there the air brakes us, and it hides the next coil until we are close. Home in the first three.
+**NICOLE**: Three laps. Down in the haze the air brakes us and hides the next coil.
+
+*In flight, the fin's story:* **CRISP**: "Oh, and Host? One fin! On a Victory Cola racer! Not on our feed. Our mechanics welded you a new one while we talked. Red, with the logo. Aerodynamic excitement! You're welcome!" **NICOLE**: "Two fins again, Host. In thick air the nose holds now, at any speed. Whose logo is on the new one, I try not to look at."
 
 **NICOLE** *(home among the first three)*: Qualified. The Circuit has our name on a can now, Host.
 
 ### Pit Fight (chapter 9, built)
 
-**NICOLE**: The pit, Host: five of the Circuit and us, three minutes, everyone against everyone, the announcer on air. Place in the first three.
-
-**NICOLE**: Every ship for itself. Kills place us, nothing else. Mind the haze: they see as little as we do.
+**NICOLE**: The pit, Host: five of the Circuit and us, three minutes, every ship for itself. Kills place us. Top three.
 
 **NICOLE** *(among the first three)*: In the first three of the pit. The crowd likes us, Host. I do not like the crowd.
 
 ### Haze Duel (chapter 9, built)
 
-**NICOLE**: Perihelion wants us alone, down in the haze. Twelve hundred meters under the deck the eye sees six hundred, the radar twice that. Trust the radar, Host.
-
 **NICOLE**: There he is, somewhere. Wear him down. He has never died. Not once.
+
+**NICOLE** *(in flight)*: Perihelion wants us alone, down in the haze. Twelve hundred meters under the deck the eye sees six hundred, the radar twice that. Trust the radar, Host.
 
 **NICOLE** *(his hull worn down)*: He is breaking off, Host. Before his clone can die. He always does.
 
@@ -837,27 +894,25 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 **NICOLE**: Run. She said run. I think she told me that before, and I did not.
 
-### Second Tube and Thrusters I (chapter 9, built)
+### Second Tube and Thrusters I (chapter 9, built, said in the Plume Yacht's flight)
 
 **PIM**: Pit crew of the Circuit owed me a favor. Second tube, two thousand. Two fish now, like the rich kids.
 
-**NICOLE**: Two torpedoes now, Host. A salvo of two, and only one has to get through.
-
 **PIM**: Circuit-grade nozzles for your thrusters, a thousand. You'll slide like a racer. Try not to slide into anything.
-
-**NICOLE**: The thrusters push harder than a stock ship. We turn and slide a little quicker than they do.
 
 ### Flux Tube Race (chapter 7, built)
 
-**HEDDA**: Io. Sulfur, lava, and a current down from Jupiter they call the flux tube. The miners race round it on rest days, for a purse. Perihelion's here too. Top two takes the purse: four thousand.
+**HEDDA**: Io. The miners race round the flux tube for a purse. Perihelion's here too.
 
-**NICOLE**: Eight pairs of the miners’ beacon buoys, two laps, and one side of the loop runs past the flux tube. Near it the link crackles, Host: the picture breaks up, as on a hit. Fly through it anyway. Home in the first two.
+**NICOLE**: Two laps past the flux tube. The link crackles there. Fly through it. Top two.
+
+**PIM** *(in flight)*: The science outfit's got hull plate stacked in their hangar, rated for the radiation. Traded them for a weld job. Fifteen hundred on top, though. Every hit hurts a bit less now.
 
 **NICOLE** *(home among the first two)*: In the first two, through the static. Perihelion was not pleased, Host. He looked at us the whole last lap.
 
 ### The Quiet Man (chapter 6, built)
 
-**HEDDA**: Lanes Watch posted a bounty on one of the Loose. They call him the Quiet Man. Shoots drives, never finishes a clone, never says a word. Strange thing to put a price on. Two and a half thousand.
+**HEDDA**: Lanes Watch wants the Quiet Man. Shoots drives, never finishes a clone. Two and a half thousand.
 
 **NICOLE**: There he is. They say he has never finished a clone, Host. They say he does not need to.
 
@@ -885,9 +940,11 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 **NICOLE**: Scout Two.
 
-**NICOLE**: We are Scout Two. I do not know how I know that. I have been in this hull all along, Host. I think I was here before the paint.
+*Then in flight, the echo's call first:*
 
 **NICOLE**: The old frequency again, from up the wall, under the pink letters. Fly to it and hold still, so I can listen.
+
+**NICOLE**: We are Scout Two. I do not know how I know that. I have been in this hull all along, Host. I think I was here before the paint.
 
 **ECHO 2** *(her voice, from long ago)*: They painted the emblem on the hull today. Five stars. Somebody cried. I think it was me.
 
@@ -895,17 +952,19 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 ### Hollow Jack (chapter 8, built but the announcer's line)
 
-**HEDDA**: Ganymede. The tug yards. The Loose hide among the ice they haul in, and Lanes Watch has a bounty on their chief: Hollow Jack. Six thousand, and the ratings of your life. Careful. He's old, and he's good.
+**HEDDA**: Ganymede. Lanes Watch has a bounty on Hollow Jack. Six thousand. He's old, and he's good.
 
-**JACK**: Afternoon, Host. You're the one Lanes Watch is selling, and I'm the one they want you to shoot. Nothing personal. Let's see what you've got.
+**NICOLE**: Lanes Watch pays for Jack alone. He shoves and hooks. Keep us off the ice.
 
-**NICOLE**: Hollow Jack and three of his, among the ice. Lanes Watch pays for Jack alone. He shoves, Host, and he hooks. Do not let him pin us against a block.
+**JACK** *(in flight)*: Afternoon, Host. You're the one Lanes Watch is selling, and I'm the one they want you to shoot. Nothing personal. Let's see what you've got.
 
-**JACK** *(shot down)*: Nice shooting, Host. Nobody's going to print me, you know. My Host died forty years back. I'm just what was left over.
+*Shot down, he talks on while the Host flies out to his wreck (The Harpoon):*
 
-**NICOLE** *(Voice I, very quiet)*: Host. He has no link. There is no one at the other end.
+**JACK**: Nice shooting, Host. Nobody's going to print me, you know. My Host died forty years back. I'm just what was left over.
 
 **JACK**: You know where strays go when the Navy catches us? Watch the Games sometime. The house pilots. They never say no. Tell your sponsor I said...
+
+**NICOLE** *(Voice I, very quiet)*: Host. He has no link. There is no one at the other end.
 
 *Static. The marker goes out.*
 
@@ -917,31 +976,31 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 **NICOLE**: A piece of his wreck is drifting out of the yard, and his harpoon is still in it. Fly through it before it is gone, and it is ours.
 
-**PIM**: Jack's harpoon. Took it out of his plate, put it on a tug's winch from the yard, fifteen hundred. It's a hook now. Use it better than he did.
+*Swing Shift, the hook on:*
 
-**NICOLE**: A hook, Host. Hold the key, and it bites what is on our nose: rock, hull, a core. Swing round what it holds, and let go at the right moment.
+**PIM**: Jack's harpoon, on a tug's winch, fifteen hundred. It's a hook now. Use it better than he did.
 
 **NICOLE**: The tug crews swing blocks of ice on their cables all day. Their drill, Host: hook a block, swing round it, and let go faster than sixty-five meters a second. Three times.
 
-**BELLAMY CRISP**: Host! Bellamy Crisp, Director of Excitement, Victory Cola! Taste the win! We watched the Jack thing. Everybody watched the Jack thing! Ratings like that, you deserve a sponsor, and the sponsor is us!
+**NICOLE** *(in flight)*: A hook, Host. Press the key, and it bites what is on our nose. Swing round it. Press again to let go.
 
-**BELLAMY CRISP**: Here's the deal, Host! Our probes in your rounds, our logo on your hull, our cola in your clones. Every win, a little fizz for us. Sign here. And here. Welcome to the family!
+*Then Sponsor Night, in the galley:*
 
-**BELLAMY CRISP**: Oh, and Host? One fin! On a Victory Cola racer! Not on our feed. Our mechanics welded you a new one while we talked. Red, with the logo. Aerodynamic excitement! You're welcome!
+**BELLAMY CRISP**: Host! Bellamy Crisp, Victory Cola! Taste the win! Everybody watched the Jack thing!
 
-**NICOLE**: Victory Cola, Host. Every round we fly sells a can now. I liked us better when nobody was watching.
+**BELLAMY CRISP**: Here's the deal, Host! Our probes in your rounds, our logo on your hull. Sign here. Welcome to the family!
 
-**NICOLE**: Two fins again, Host. In thick air the nose holds now, at any speed. Whose logo is on the new one, I try not to look at.
+**NICOLE** *(back in the cockpit)*: Victory Cola, Host. Every round we fly sells a can now. I liked us better when nobody was watching.
 
-The left fin is the sponsor's, free: the right one mirrored, new from Victory Cola's stores in the brand's red with its name stencilled on, hardly worn beside the scrap's grey. With it the hull carries both fins' radiators and holds its nose in any air (see One fin in the air).
+Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). The left fin is the sponsor's, free: the right one mirrored, new from Victory Cola's stores in the brand's red with its name stencilled on, hardly worn beside the scrap's grey. With it the hull carries both fins' radiators and holds its nose in any air (see One fin in the air).
 
 ### Plume Yacht (chapter 10, built)
 
-**HEDDA**: Enceladus. Crisp wants an escort for his yacht through the plumes, for the cameras. Bandits on the schedule, he says. Actors. Five thousand for looking brave.
-
-**BELLAMY CRISP**: Host! Welcome to the show! Our bandits shoot wide, you shoot back pretty, the plumes sparkle, everybody wins. Action!
+**HEDDA**: Enceladus. Crisp wants an escort through the plumes, for the cameras. The bandits are actors.
 
 **NICOLE**: Stay with the yacht, Host. The bandits are actors, their shots fly wide. Look brave for the cameras.
+
+**BELLAMY CRISP** *(in flight)*: Host! Welcome to the show! Our bandits shoot wide, you shoot back pretty, the plumes sparkle, everybody wins. Action!
 
 **NICOLE** *(the raiders come)*: Host, new ships out of the plumes. They shot the actors. These ones are real, and they want the yacht.
 
@@ -951,11 +1010,9 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **BELLAMY CRISP**: Real raiders! Real explosions! Nobody could have planned that. Well. Somebody could have. Ha!
 
+### Voice II and Plating II (chapter 10, built, said in Hello, Host's flight)
+
 **PIM** *(Plating II)*: Crisp's people dropped off plate of the second grade, three thousand on your paper. With their logo on it. I ground the logo off. Hold still.
-
-**NICOLE**: Plating of the second grade, Host. Every hit hurts a little less again.
-
-### Voice II (chapter 10, built)
 
 **PIM**: Crisp's yacht had a voice board in its lounge, top of the line. It fell into my bag. Hold still, Nicole, you're getting your own voice back.
 
@@ -965,13 +1022,13 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **BELLAMY CRISP**: Host! We leased the Ministry's coils and moored them at the vents! You fly the stripes, the plumes sparkle, the can pops. Seventy-five seconds, the length of the ad. Go go go!
 
-**NICOLE**: Eight coils, two over each stripe, down one and back up the next. The clock starts at the first, and the ad runs seventy-five seconds. Mind the plumes: they patter, they do not hurt.
+**NICOLE**: Eight coils down the stripes and back. The plumes patter, they do not hurt.
 
 **NICOLE** *(through in time)*: Through in time. Victory Cola has its ad, Host, and the plumes look beautiful in it.
 
 ### The Ridge (chapter 11, built)
 
-**HEDDA**: Iapetus. Half soot, half snow, and a ridge down the middle like a scar. Your computer's frequency again, up on the ridge. And company: two of Spare's lot, heading the same way.
+**HEDDA**: Iapetus. Your computer's frequency, up on the ridge. Two of Spare's lot are heading there too.
 
 **NICOLE**: The eighth echo, Host, up on the ridge, on its dark side. Spare’s two are racing us to it. Get there first and hold still.
 
@@ -979,27 +1036,27 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **NICOLE**: The habitat ring. Children lived there, Host. I remember the children. I do not remember who fired.
 
-### Office Hours (chapter 11, built)
+### Office Hours (chapter 11, built, at the Ridge's end)
 
 *Patience's galley. Hedda at the head of the table; at the counter, where Pim stands, a woman in a pinstriped blouse, a dark bob, a smile.*
 
-**QUILL**: Hello, hello! Commissioner Dolores Quill, Office of Admissions, Ministry of War. Don't get up. Well, you can't, you're a clone. Ha! Form seventy-seven B: congratulations!
+**QUILL**: Hello, hello! Commissioner Dolores Quill, Ministry of War. Don't get up. Well, you can't, you're a clone. Ha!
 
 **QUILL**: Oh, don't mind the face. It's my ninth. I liked the seventh better, but you know how it is.
 
-**QUILL**: Your ratings, Host! Prime time! The Ministry keeps a fast track for pilots like you. Two trials, and you're a Contender. And then, oh, the Games themselves.
+**QUILL**: Prime time, Host! Two trials, and you're a Contender. And then, oh, the Games themselves!
 
 **HEDDA**: And what does the Ministry want for it?
 
-**QUILL**: Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old flight computer. They don't make them like her.
+**QUILL**: Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.
 
-**NICOLE** *(back in the cockpit)*: She asked about me, Host. Nobody asks about a flight computer. I did not like how she asked.
+**NICOLE** *(back in the cockpit)*: She asked about me, Host. I did not like how she asked.
 
 ### Last of the Tallymen (chapter 11, built)
 
-**PIM** *(Drive II)*: Drive bell of the second grade and radiators to match, two and a half each. Quill's office sent the money before I asked. Don't like that.
+**HEDDA**: Ma Tally's tug, out at the dark face. Lanes Watch wants the last Tallyman.
 
-**HEDDA**: Ma Tally's tug, out at the dark face. Her paper's gone, her firm with it, but she's still out here. Lanes Watch wants the last Tallyman. Five thousand.
+**PIM** *(in flight, Drive II)*: Drive bell of the second grade and radiators to match, two and a half each. Quill's office sent the money before I asked. Don't like that.
 
 **MA TALLY**: Host of hull seven seven three one. Your account was sold over my head. I do not accept that. Final statement.
 
@@ -1007,41 +1064,43 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 ### The Ring Trials (chapter 12, built)
 
-**QUILL**: The Ring Trials, Host! Four broadcast qualifiers in the Rings of Saturn, the whole system watching. Race, deathmatch, flag, and, oh, you'll love this: the President lends his own battleship. Good luck! Form eighty-one: good luck!
+**QUILL**: The Ring Trials, Host! Four broadcast qualifiers in the Rings, and the President lends his own battleship! Form eighty-one: good luck!
 
 **NICOLE**: Trial one, Host: a race in the Rings, three laps, the Games’ own rivals. Home among the first three.
 
 **NICOLE**: Trial two: a deathmatch in the Rings, five minutes. Place among the first two.
 
-**NICOLE**: Trial three: Capture the Flag. Our side has to lead when the clock runs out.
+**NICOLE**: Trial three: Capture the Flag. Fly into their core, tow it home to our base. Our side has to lead when the clock runs out.
 
-**NICOLE**: Trial four: the President’s battleship. Sink it before the clock runs out.
+**NICOLE**: Trial four: the President’s battleship. Its batteries first, then the reactor. Sink it before the clock runs out.
 
-**PIM** *(Torpedo Tubes I)*: Trial prize: a third tube, fifteen hundred off the purse. Navy fittings, Ministry stamps on every bolt. Hold still.
+*(A Host's first round of a mode opens with Nicole's briefing of it, once a browser; a Host who flew Capture the Flag or the battleship before the trials does not hear it again, so the trials' own lines say how.)*
 
-**NICOLE**: A torpedo tube more, Host. Three now, one for their decoy and two for them.
+### The Invitation and Verona (chapters 12 and 13, built)
 
-### The Invitation (chapter 12, built)
+*The Verona Drop's descent begins with the invitation over the comm, in flight:*
 
-**QUILL**: Host! Contender! Form one hundred: a personal invitation to your Final Trial, at the Ninth Planet. The Ministry will send the coordinates. Bring your lovely computer!
+**QUILL**: Host! Contender! Form one hundred: an invitation to your Final Trial, at the Ninth Planet. Bring your lovely computer!
+
+**NICOLE**: Six buoys down the face. Slow, and close to it, or the Navy’s scopes see us.
 
 **NICOLE**: The Ninth Planet, Host. Nobody goes there. Nobody comes back from there. And I know the way. I do not know how I know it.
 
-### Verona (chapter 13, built)
+**HEDDA**: Miranda. Spare's people live in the cliff face. We go down to them, slowly.
 
-**HEDDA**: Miranda. Uranus on its side, over a cliff twenty kilometers tall. Spare sent word: his people are in the face, and they'll talk. We go down to them, slowly.
-
-**NICOLE**: Down the face, Host, through six buoys to the hideout’s mouth. Under a hundred and fifty meters a second, and never more than three hundred off the face, or the Navy’s scopes see us.
+**PIM** *(Torpedo Tubes I)*: Trial prize: a third tube, fifteen hundred off the purse. Navy fittings, Ministry stamps on every bolt. Hold still.
 
 **NICOLE** *(at the mouth)*: We are at the mouth. Lights in the ice, Host. Somebody lives in there.
 
-**SPARE**: Welcome to the Loose, Host. Strays, mostly. Clones whose Hosts died, or quit, or lost the link. Nobody prints us. We print nothing. We just keep going.
+*The Sweep begins with the overdrive, fired once at once:*
+
+**SPARE**: Welcome to the Loose, Host. Strays, mostly. Nobody prints us. We just keep going.
+
+**NICOLE**: The overdrive, Host. Once, now, into open space.
 
 **SPARE**: Here. The overdrive: a reactor dump the Games license for their stars. We hack it into anything with a reactor. Burns you out of a well, or into a wall. Your choice.
 
 **PIM**: Fitting's three thousand, Spare says, Loose prices. I've seen the wiring. Worth it. Hold still, this one bites.
-
-**NICOLE**: The overdrive, Host. One button, a lot of fire. I will tell you when we need it.
 
 **HEDDA**: Navy sweep inbound. Three of them, for the hideout. Spare's flying with you. Keep them off the mouth.
 
@@ -1057,27 +1116,31 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **NICOLE**: A grey interceptor, Host, SPARE sprayed on its flank. It does not fly like a raider. Watch it.
 
+**SPARE** *(in flight)*: Hello, Host. Don't shoot. You'd only be killing yourself. Again.
+
+*In the same flight Pim's voice board goes in (see Voice II) and Nicole's own voice comes back.*
+
 **NICOLE** *(at half his hull)*: He is breaking off. At half his hull. As we would.
 
-**SPARE**: Hello, Host. Don't shoot. You'd only be killing yourself. Again.
-
-**SPARE**: Io. The flux tube. The link went white, and then it was just me in there. Quiet. You don't know what quiet sounds like after the link. You've never been alone in your own head.
+**SPARE**: Io. The flux tube. The link went white, and then it was just me in there. Quiet.
 
 **NICOLE**: Host. His flight. It is yours. Every habit. It is exactly yours.
 
-**SPARE**: Hi, Nicole. You sound better. They call us strays. I call myself Spare. You always had plenty of spares.
+**SPARE**: Hi, Nicole. They call us strays. I call myself Spare. You always had plenty of spares.
 
 **SPARE**: Stop flying where they want you, Host. Please. I know how you think. That's the problem.
 
 ### Memorial (chapter 14, built)
 
-**HEDDA**: Triton. The Navy's oldest station is out past the geysers, and its oldest admiral with it. Spare says he talks. Mind the geysers. They throw ships.
+**HEDDA**: Triton. The Navy's oldest admiral lives past the geysers. Mind them. They throw ships.
 
-**NICOLE**: Coils past the geysers to the Memorial Station, Host. A minute from the first. A geyser’s column throws a ship up like a leaf. Fly past them, not through.
+**NICOLE**: Coils past the geysers, a minute from the first. Fly past them, not through.
 
 **NICOLE** *(at the station)*: At the station. The admiral expects nobody. He will talk to us anyway.
 
-**NICOLE** *(after the admiral)*: He broke it, Host. The world ship. The Derelict is no memorial. It is where they did it. And its bridge still holds a log.
+*The admiral talks while the Host flies 2 km out past his station (see The admiral, below); then:*
+
+**NICOLE**: He broke it, Host. The world ship. The Derelict is no memorial. It is where they did it. And its bridge still holds a log.
 
 **HEDDA**: The Derelict. A Navy guard on it, four of them. The bridge log's in the bow. Get it and get out.
 
@@ -1091,11 +1154,11 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **NICOLE** *(at the edge)*: Out. They will not follow us past the edge. Not yet.
 
-**PIM** *(Thrusters III)*: Last of the Loose's thrusters, third grade, five thousand. Spare paid half. Don't ask me why.
+**PIM** *(Thrusters III, in the Heart Run's flight)*: Last of the Loose's thrusters, third grade, five thousand. Spare paid half. Don't ask me why.
 
 ### The Long Ladder (chapter 16, built)
 
-**HEDDA**: Haumea. First rung of the Ladder. The depot crews race their ring between the beacons while the rock spins under them. Win, and the depot fuels us for free.
+**HEDDA**: Haumea. The depot crews race their ring. Win, and the depot fuels us for free.
 
 **NICOLE**: Two laps between the ring’s beacons, Host, among its ice. Only first counts.
 
@@ -1113,7 +1176,7 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **NICOLE**: He will come back, Host. He always comes back.
 
-**PIM** *(Drive III)*: Depot crews swap drive bells like spoons. Third grade, and radiators to match, five thousand each. Fuel's free. Parts aren't.
+**PIM** *(Drive III, in Kiln's flight)*: Depot crews swap drive bells like spoons. Third grade, and radiators to match, five thousand each. Fuel's free. Parts aren't.
 
 ### Lantern and Granary (chapter 17, built)
 
@@ -1123,7 +1186,7 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **NICOLE** *(every letter aboard)*: Every letter aboard. They showed me the brochures, Host. Blue seas, a gentle sun. The Ninth has neither.
 
-**HEDDA**: Granary. The Feeders' store. The comet for the Ninth leaves tonight, and we're riding it, unasked. Their tugs sweep the ring with sensors. Don't get caught in one twice.
+**HEDDA**: Granary. The comet for the Ninth leaves tonight, and we ride it. Don't get caught twice.
 
 **NICOLE**: To the comet at the ring’s far side, Host, out of the tugs’ sensor cones. Once they may call it a glitch. Twice, and they come.
 
@@ -1137,15 +1200,15 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **NICOLE** *(held on)*: We are riding it out. Next stop, the Ninth.
 
-**PIM** *(Torpedo Tubes II and III)*: Feeders' tubes, second and third grade, nine thousand together. Ice-breakers, they call them. That's every tube there is. Hold still.
+**PIM** *(Torpedo Tubes II and III, in the Drain's flight)*: Feeders' tubes, second and third grade, nine thousand together. Ice-breakers, they call them. That's every tube there is. Hold still.
 
-### The admiral (chapter 14, built, over the comm, in three lines)
+### The admiral (chapter 14, built, over the comm in three lines while the Host flies out past his station)
 
 **VEY**: Ah, a visitor. Is it the launch already? Tell the President the world ship has not cleared the pickets. No. No, that was. What year is it? Never mind. He said: nobody leaves. A beautiful order. Short. So I gave it to the guns. The habitat ring first, he said, the cameras like the ring. Do you know, they cheered? On Earth. The Memorial Games, they called it. I got a medal. I have it somewhere. I have had it in forty bodies.
 
 ### Last Light (chapter 15, built)
 
-**HEDDA**: Pluto. Last stop before the dark. The Feeders push comets out to the hole for the Ministry, and they take on haulers, if their pilots think we can fly. They race on the heart. Win it.
+**HEDDA**: Pluto. The Feeders take on haulers, if their pilots think we can fly. Win the heart.
 
 **NICOLE**: Two laps over the heart, Host, eight rings, the Feeders’ best against us. Only first counts.
 
@@ -1159,39 +1222,43 @@ The left fin is the sponsor's, free: the right one mirrored, new from Victory Co
 
 **NICOLE**: She is sorry. For me. She knew they would take her voice and make something of it. They made me.
 
-**HEDDA**: Feeder convoy forms up here. Ministry pickets check every ship that leaves for the dark. They know whose hull you are. Keep them off Patience.
+**HEDDA**: Ministry pickets, and they know whose hull you are. Keep them off Patience.
 
 **NICOLE**: Ministry pickets, Host, three of them, and they are not checking papers. They are shooting at Patience. Keep them off her.
 
 **NICOLE** *(all six down)*: The pickets are down and the convoy is moving. Patience is a Feeder now, Host.
 
-**NICOLE** *(Wells)*: Host. I remember wells: masses that hold you, and how to fall around them. I can show you now. The escape gauge, the orbit.
+**PIM** *(Plating III, in the flight of Haumea's Ring)*: Feeder plate, third grade, six thousand. Built for ice hitting at a hundredth of light. Should stop a laser.
 
-**NICOLE**: Watch the gauge near anything heavy, Host. The dark ahead holds nothing but heavy things.
+### The file (chapter 15, built, in person at the Heart Run's end; Spare's line in two)
 
-**PIM** *(Plating III)*: Feeder plate, third grade, six thousand. Built for ice hitting at a hundredth of light. Should stop a laser.
+**SPARE**: Rask sold you the day you signed. Not the debt. The hull, and her. Operation Lullaby. Quill cleared your road for a year, so Nicole would remember where she went. You're a sniffer dog.
 
-### The file (chapter 15, built, in person; Spare's line in two)
-
-**SPARE**: Rask sold you the day you signed. Not the debt. The hull, and her. Operation Lullaby. Quill's been clearing the road for you for a year, so Nicole would trust somebody enough to remember where she went. You're not a Contender, Host. You're a sniffer dog.
-
-**NICOLE** *(Voice II)*: Then let us be faster than the hunters, Host. I know the way. I have always known the way. I only needed a reason to remember it.
+**NICOLE** *(Voice II)*: Then let us be faster than the hunters, Host. I know the way. I always have.
 
 ### Scout One (chapter 18, built, the stage lines aside)
 
-*The disk's glare. Among the parked ice a small ship, dark and frosted, long nose, a hump behind its cockpit: the Magpie's twin. Through the pod's window a woman sleeps, five stars on her shoulder.*
+*The Drain begins with the wells: Nicole shows them at once, about the hole.*
+
+**HEDDA**: The Ninth. There's no planet. There's a hole, and the Feeders feed it. Your computer says the course ends here. Find what she's looking for.
+
+**NICOLE**: I remember wells, Host. Burn until I say stable, then let go. Half a turn.
+
+*Then the scan, and the Host comes alongside her, within 200 m. The disk's glare. Among the parked ice a small ship, dark and frosted, long nose, a hump behind its cockpit: the Magpie's twin. Through the pod's window a woman sleeps, five stars on her shoulder.*
 
 **NICOLE**: Hello, me.
 
 **NICOLE**: She looks so young. I always thought I would feel something grand. I feel like I left the stove on for a very long time.
 
+*The Feeders' Comet begins in flight:*
+
 **SPARE**: Company. Navy cruiser, four fighters, and him.
 
 **PERIHELION**: Evening, scrap. Nothing personal. They promised me the Games.
 
-### The deal (chapter 18, built, in three lines)
+### The deal (chapter 19, built, in three lines over the comm while the Parade flies)
 
-**QUILL**: Host! Congratulations on completing your Final Trial! Your ratings are, and I quote the Ministry's own figure, the highest since the Memorial Games. The President watched. He would love to meet you. Form one A, admission. Three tiny conditions. One, you forget what you found. Two, your flight computer is certified to the Ministry's current firmware. Three, we keep the stray. He's being admitted too, in a sense. Oh, and your debt! The Ministry has held it since Phobos. Your benefactor, that's us! Admission settles it. Sign here, and you will never owe anyone a coin again.
+**QUILL**: Host! Congratulations on your Final Trial! The highest ratings since the Memorial Games. The President would love to meet you. Form one A, admission. Three tiny conditions. One, you forget what you found. Two, your flight computer is certified to the Ministry's current firmware. Three, we keep the stray. He's being admitted too, in a sense. Oh, and your debt! The Ministry has held it since Phobos. Your benefactor, that's us! Admission settles it. Sign here, and you will never owe anyone a coin again.
 
 ### The Ballroom (chapter 19, built, the President in person)
 

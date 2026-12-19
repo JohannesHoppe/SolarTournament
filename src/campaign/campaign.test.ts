@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOND, BOND_MAX, CUTTER_HEAT, CUTTER_REACH, campaignFrom, complete, trialPassed, FIN_RADIATOR, freshCampaign, hullOf, LASER_PRICE, MISSIONS, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, nextMission, sideTrips, PATCHED_THRUSTERS, RANKS, rankOf, ratingsOf, SCRAP_DRIVE, SCRAP_THRUSTERS, SPARE_SKILL, spareSkills, YARD_CUT, gold, goldOf, hasMedal, medal, MEDAL_SHARE, ON_AIR, STYLE_PER_RANK, styleRatings, sideJobAt, bars, clonesLost, flownAgain, PROLOGUE, startsAtOnce } from './campaign';
+import { BOND, BOND_MAX, CUTTER_HEAT, CUTTER_REACH, campaignFrom, complete, trialPassed, FIN_RADIATOR, freshCampaign, hullOf, LASER_PRICE, MISSIONS, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, nextMission, outfitFor, sideTrips, PATCHED_THRUSTERS, RANKS, rankOf, ratingsOf, SCRAP_DRIVE, SCRAP_THRUSTERS, SPARE_SKILL, spareSkills, YARD_CUT, gold, goldOf, hasMedal, medal, MEDAL_SHARE, ON_AIR, STYLE_PER_RANK, styleRatings, sideJobAt, bars, clonesLost, flownAgain, PROLOGUE, startsAtOnce } from './campaign';
 import { evenSkills } from '../ship/bots';
 import { TORPEDOES } from '../game/torpedoes';
 import { DRIVE_STEP, PLATING_STEP, RADIATOR_STEP, STOCK, THRUSTER_STEP } from '../game/hangar';
@@ -48,8 +48,8 @@ describe('the campaign Lot 7731', () => {
     complete(campaign, MISSIONS.find((mission) => mission.id === 'terminatorRun')!);
     expect(campaign.step).toBe(3);
     expect(trips(campaign)).toEqual(['mercuryEcho']);
-    // Venus once Victory Cola has signed the Host (Sponsor Night)
-    campaign.done = story.slice(0, story.findIndex((mission) => mission.id === 'sponsorNight') + 1).map((mission) => mission.id);
+    // Venus once Victory Cola has signed the Host (Swing Shift's sponsor night)
+    campaign.done = story.slice(0, story.findIndex((mission) => mission.id === 'swingShift') + 1).map((mission) => mission.id);
     expect(trips(campaign)).toEqual(['terminatorRun', 'cloudLine']);
     // the whole story done, the side trips still wait, and a courier run at every place that has one
     campaign.done = story.map((mission) => mission.id);
@@ -259,15 +259,20 @@ describe('the campaign Lot 7731', () => {
     expect(rankOf(12000)).toBe('Contender');
   });
 
-  it('has Nicole start as a salvaged unit: none of her modules installed, none by the missions before chapter 3, targeting with its laser, the racing line at the Stickney Grand, the radar in Pilot Episode, the threat warnings in Dose, her own voice at Enceladus and the wells at Pluto', () => {
+  it('has Nicole start as a salvaged unit: none of her modules installed, none by the missions before chapter 3, targeting with its laser for the Ore Barge, the racing line for the Stickney Grand, the radar for Pilot Episode, the threat warnings for Dose, her own voice before Spare hails and the wells at the Ninth', () => {
     const campaign = freshCampaign();
     expect(campaign.modules).toEqual([]);
     for (const mission of MISSIONS) {
-      if (mission.id === 'surplus') expect(campaign.modules).toEqual([]);
+      if (mission.id === 'oreBarge') expect(campaign.modules).toEqual([]);
       if (mission.id === 'stickneyGrand') expect(campaign.modules).toEqual(['targeting']);
       if (mission.id === 'pilotEpisode') expect(campaign.modules).toEqual(['targeting', 'racingLine']);
       if (mission.id === 'dose') expect(campaign.modules).toEqual(['targeting', 'racingLine', 'radar']);
-      if (mission.id === 'voiceTwo') expect(campaign.modules).toEqual(['targeting', 'racingLine', 'radar', 'threat']);
+      if (mission.id === 'helloHost') expect(campaign.modules).toEqual(['targeting', 'racingLine', 'radar', 'threat']);
+      if (mission.id === 'theDrain') expect(campaign.modules).not.toContain('wells');
+      // each fitted as its job begins, there to be used in it
+      outfitFor(campaign, mission);
+      if (mission.id === 'stickneyGrand') expect(campaign.modules).toContain('racingLine');
+      if (mission.id === 'theDrain') expect(campaign.modules).toContain('wells');
       complete(campaign, mission);
     }
     expect(campaign.modules).toEqual(['targeting', 'racingLine', 'radar', 'threat', 'voice', 'wells']);
@@ -282,10 +287,10 @@ describe('the campaign Lot 7731', () => {
     expect(campaignFrom(JSON.stringify({ parts: ['stripped'] })).parts).toEqual(['stripped']);
   });
 
-  it('overhauls the drive in Overhaul: a stock ship’s push, paid as the laser is', () => {
+  it('overhauls the drive for the Stickney Grand: a stock ship’s push, paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 1000, bond: 20000 };
     expect(hullOf(campaign).drive).toBe(SCRAP_DRIVE);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'overhaul')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'stickneyGrand')!);
     expect(hullOf(campaign).drive).toBe(STOCK.drive);
     expect([campaign.coins, campaign.bond]).toEqual([0, 20000 + OVERHAUL_PRICE - 1000]);
   });
@@ -300,18 +305,18 @@ describe('the campaign Lot 7731', () => {
     expect(later.cut).toBe(0);
   });
 
-  it('starts with a bare left flank and closes it with Armor Panels, paid as the laser is', () => {
+  it('starts with a bare left flank and closes it with armor panels for Pilot Episode, paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 500, bond: 20000 };
     expect(hullOf(campaign).bareFlank).toBe(true);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'armorPanels')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'pilotEpisode')!);
     expect(hullOf(campaign).bareFlank).toBe(false);
     expect([campaign.coins, campaign.bond]).toEqual([0, 20000 + PANELS_PRICE - 500]);
   });
 
-  it('fits Radiators I at Callisto: the radiators a step up, the missing fin still short of a stock ship, paid as the laser is', () => {
+  it('fits Radiators I for Dose: the radiators a step up, the missing fin still short of a stock ship, paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 400, bond: 20000 };
     const before = hullOf(campaign).cooling;
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'radiators')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'dose')!);
     expect(hullOf(campaign).cooling).toBeCloseTo(before + RADIATOR_STEP, 10);
     expect(hullOf(campaign).cooling).toBeLessThan(1);
     expect([campaign.coins, campaign.bond]).toEqual([0, 20000 + RADIATORS_PRICE - 400]);
@@ -326,14 +331,16 @@ describe('the campaign Lot 7731', () => {
     expect(campaignFrom(JSON.stringify(spared)).choices).toEqual(['quietManSpared']);
   });
 
-  it('fits a torpedo tube at Io, one torpedo a clone, and Main Drive I, the drive a step past stock, each paid as the laser is', () => {
+  it('fits a torpedo tube at Io, one torpedo a clone, and Main Drive I, the drive a step past stock, both for Blackout, each paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 500, bond: 20000, parts: ['drive' as const] };
     expect(hullOf(campaign).torpedoes).toBe(-TORPEDOES);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'tubeFitting')!);
+    const blackout = MISSIONS.find((mission) => mission.id === 'blackout')!;
+    outfitFor(campaign, blackout);
     expect(STOCK.torpedoes + TORPEDOES + hullOf(campaign).torpedoes).toBe(1);
-    expect([campaign.coins, campaign.bond]).toEqual([0, 20000 + TUBE_PRICE - 500]);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'mainDrive')!);
     expect(hullOf(campaign).drive).toBeCloseTo(STOCK.drive + DRIVE_STEP, 10);
+    expect([campaign.coins, campaign.bond]).toEqual([0, 20000 + TUBE_PRICE - 500 + DRIVE_ONE_PRICE]);
+    // fitted once, paid once, however often the job begins
+    outfitFor(campaign, blackout);
     expect(campaign.bond).toBe(20000 + TUBE_PRICE - 500 + DRIVE_ONE_PRICE);
   });
 
@@ -343,11 +350,12 @@ describe('the campaign Lot 7731', () => {
     expect(campaignFrom(JSON.stringify({ crackle: 'yes' })).crackle).toBe(false);
   });
 
-  it('gives Nicole her own voice back at Enceladus, for nothing: the module, and no part', () => {
-    const campaign = { ...freshCampaign(), coins: 0, bond: 20000 };
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'voiceTwo')!);
+  it('gives Nicole her own voice back at Enceladus, for nothing, with Plating II: the module free, the plating every hit two steps of the hangar less, paid as the laser is', () => {
+    const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['plating' as const] };
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'helloHost')!);
     expect(campaign.modules).toContain('voice');
-    expect(campaign.bond).toBe(20000);
+    expect(hullOf(campaign).damage).toBeCloseTo(STOCK.damage - 2 * PLATING_STEP, 10);
+    expect(campaign.bond).toBe(20000 + PLATING_TWO_PRICE);
   });
 
   it('passes a trial of the Ring Trials by its mode: a place on the podium, the side leading, the battleship down', () => {
@@ -360,84 +368,77 @@ describe('the campaign Lot 7731', () => {
     expect(MISSIONS.filter((mission) => mission.trial).map((mission) => mission.trial!.mode)).toEqual(['race', 'deathmatch', 'flag', 'fleet', 'deathmatch']);
   });
 
-  it('fits the overdrive and Thrusters II at Miranda, Thrusters III after the Derelict: the Loose’s hack, and the thrusters two steps past stock, each paid as the laser is', () => {
+  it('fits the overdrive for the Sweep and Thrusters II for the Geyser Field, Thrusters III for the Heart Run: the Loose’s hack, and the thrusters two and three steps past stock, each paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['thrusters' as const, 'thrustersOne' as const] };
     expect(hullOf(campaign).overdrive).toBe(false);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'amongTheLoose')!);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'thrustersTwo')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'theSweep')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'geyserField')!);
     expect(hullOf(campaign).overdrive).toBe(true);
     expect(hullOf(campaign).thrusters).toBeCloseTo(STOCK.thrusters + 2 * THRUSTER_STEP, 10);
     expect(campaign.bond).toBe(20000 + OVERDRIVE_PRICE + THRUSTERS_TWO_PRICE);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'thrustersThree')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'heartRun')!);
     expect(hullOf(campaign).thrusters).toBeCloseTo(STOCK.thrusters + 3 * THRUSTER_STEP, 10);
     expect(campaign.bond).toBe(20000 + OVERDRIVE_PRICE + THRUSTERS_TWO_PRICE + THRUSTERS_THREE_PRICE);
   });
 
-  it('fits Main Drive III and Radiators III on the Ladder: each the hangar’s third step, each paid as the laser is', () => {
+  it('fits Main Drive III and Radiators III off the Ladder for Kiln: each the hangar’s third step, each paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['drive' as const, 'driveOne' as const, 'driveTwo' as const, 'radiators' as const, 'radiatorsTwo' as const] };
     const before = hullOf(campaign).cooling;
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'driveThree')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'kiln')!);
     expect(hullOf(campaign).drive).toBeCloseTo(STOCK.drive + 3 * DRIVE_STEP, 10);
     expect(hullOf(campaign).cooling).toBeCloseTo(before + RADIATOR_STEP, 10);
     expect(campaign.bond).toBe(20000 + 2 * DRIVE_THREE_PRICE);
   });
 
-  it('fits Torpedo tubes II and III at Granary: four torpedoes a clone, every tube there is, each paid as the laser is', () => {
+  it('fits Torpedo tubes II and III from Granary for the Drain: four torpedoes a clone, every tube there is, each paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['tube' as const, 'secondTube' as const, 'tubesOne' as const] };
     expect(STOCK.torpedoes + TORPEDOES + hullOf(campaign).torpedoes).toBe(3);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'tubesComplete')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'theDrain')!);
     expect(STOCK.torpedoes + TORPEDOES + hullOf(campaign).torpedoes).toBe(4);
     expect(campaign.bond).toBe(20000 + TUBES_TWO_PRICE + TUBES_THREE_PRICE);
   });
 
-  it('fits Plating III at Pluto: every hit hurts three of the hangar’s steps less, paid as the laser is', () => {
+  it('fits Plating III from Pluto for Haumea’s Ring: every hit hurts three of the hangar’s steps less, paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['plating' as const, 'platingTwo' as const] };
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'platingThree')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'haumeaRing')!);
     expect(hullOf(campaign).damage).toBeCloseTo(STOCK.damage - 3 * PLATING_STEP, 10);
     expect(campaign.bond).toBe(20000 + PLATING_THREE_PRICE);
   });
 
-  it('fits Main Drive II and Radiators II at Iapetus: each the hangar’s second step, each paid as the laser is', () => {
+  it('fits Main Drive II and Radiators II at Iapetus for the last of the Tallymen: each the hangar’s second step, each paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['drive' as const, 'driveOne' as const, 'radiators' as const] };
     const before = hullOf(campaign).cooling;
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'driveTwo')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'lastTallymen')!);
     expect(hullOf(campaign).drive).toBeCloseTo(STOCK.drive + 2 * DRIVE_STEP, 10);
     expect(hullOf(campaign).cooling).toBeCloseTo(before + RADIATOR_STEP, 10);
     expect(campaign.bond).toBe(20000 + 2 * DRIVE_TWO_PRICE);
   });
 
-  it('fits Plating II at Enceladus: every hit hurts two steps of the hangar less than a stock ship’s, paid as the laser is', () => {
-    const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['plating' as const] };
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'platingTwo')!);
-    expect(hullOf(campaign).damage).toBeCloseTo(STOCK.damage - 2 * PLATING_STEP, 10);
-    expect(campaign.bond).toBe(20000 + PLATING_TWO_PRICE);
-  });
-
-  it('fits the second tube and Thrusters I at Titan: two torpedoes, a stock ship’s, and the thrusters a step past stock, each paid as the laser is', () => {
+  it('fits the second tube and Thrusters I from Titan for the Plume Yacht: two torpedoes, a stock ship’s, and the thrusters a step past stock, each paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['tube' as const, 'thrusters' as const] };
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'secondTube')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'plumeYacht')!);
     expect(STOCK.torpedoes + TORPEDOES + hullOf(campaign).torpedoes).toBe(2);
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'thrustersOne')!);
     expect(hullOf(campaign).thrusters).toBeCloseTo(STOCK.thrusters + THRUSTER_STEP, 10);
     expect(campaign.bond).toBe(20000 + SECOND_TUBE_PRICE + THRUSTERS_ONE_PRICE);
   });
 
-  it('fits Plating I at Europa: every hit hurting a step less, paid as the laser is', () => {
+  it('fits Plating I from Europa for the Flux Tube Race: every hit hurting a step less, paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 400, bond: 20000 };
     const before = hullOf(campaign).damage;
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'plating')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'fluxTubeRace')!);
     expect(hullOf(campaign).damage).toBeCloseTo(before - PLATING_STEP, 10);
     expect([campaign.coins, campaign.bond]).toEqual([0, 20000 + PLATING_PRICE - 400]);
   });
 
-  it('fits the military laser in Surplus: paid from the wallet as far as it holds, the rest on the debt, the Games\' own laser in place of the cutter', () => {
+  it('fits the military laser from Occator’s market for the Ore Barge: paid from the wallet as far as it holds, the rest on the debt, the Games\' own laser in place of the cutter', () => {
     const campaign = { ...freshCampaign(), coins: 2500, bond: 20000, parts: ['cutter' as const] };
-    complete(campaign, MISSIONS.find((mission) => mission.id === 'surplus')!);
+    const barge = MISSIONS.find((mission) => mission.id === 'oreBarge')!;
+    outfitFor(campaign, barge);
     expect([campaign.coins, campaign.bond]).toEqual([0, 20000 + LASER_PRICE - 2500]);
     const hull = hullOf(campaign);
     expect([hull.laser, hull.laserReach, hull.laserHeat]).toEqual([true, 1, 1]);
     const rich = { ...freshCampaign(), coins: 9000, parts: [] };
-    complete(rich, MISSIONS.find((mission) => mission.id === 'surplus')!);
+    outfitFor(rich, barge);
     expect([rich.coins, rich.bond]).toEqual([9000 - LASER_PRICE, BOND]);
   });
 
@@ -452,29 +453,32 @@ describe('the campaign Lot 7731', () => {
     expect(hull.cooling).toBe(1 - FIN_RADIATOR);
   });
 
-  it('has Victory Cola weld the left fin on at Sponsor Night, free: two fins and their radiators, before every race in thick air', () => {
+  it('has Victory Cola weld the left fin on after Swing Shift’s sponsor night, free: two fins and their radiators for the Qualifying Heat, before every race in thick air', () => {
     const campaign = freshCampaign();
     const coins = campaign.coins;
-    const night = MISSIONS.findIndex((mission) => mission.id === 'sponsorNight');
-    complete(campaign, MISSIONS[night]);
+    const heat = MISSIONS.findIndex((mission) => mission.id === 'qualifyingHeat');
+    outfitFor(campaign, MISSIONS[heat]);
     expect(campaign.parts).toEqual(['fin']);
     expect(campaign.coins).toBe(coins);
     const hull = hullOf(campaign);
     expect([hull.fins, hull.cooling]).toEqual([2, 1]);
-    // the Circuit's races in Titan's haze and the Cloud Line under Venus's clouds come after it
-    for (const race of ['qualifyingHeat', 'circuitFinal', 'cloudLine']) expect(MISSIONS.findIndex((mission) => mission.id === race)).toBeGreaterThan(night);
+    // Crisp signs the Host in Swing Shift; the Circuit's other race in Titan's haze comes after the heat, and the Cloud Line under Venus's clouds waits on Swing Shift
+    expect(MISSIONS.findIndex((mission) => mission.id === 'swingShift')).toBeLessThan(heat);
+    expect(MISSIONS.findIndex((mission) => mission.id === 'circuitFinal')).toBeGreaterThan(heat);
+    expect(MISSIONS.find((mission) => mission.id === 'cloudLine')!.side).toBe('swingShift');
   });
 
-  it('fits the mining cutter on the debt: a laser of short reach that runs hot', () => {
+  it('fits the mining cutter on the debt for the Docking Lane, the job that first shoots: a laser of short reach that runs hot', () => {
     const campaign = freshCampaign();
-    const cutter = MISSIONS.find((mission) => mission.id === 'cutter')!;
-    complete(campaign, cutter);
+    const lane = MISSIONS.find((mission) => mission.id === 'dockingLane')!;
+    expect(MISSIONS.findIndex((mission) => mission.id === 'firstCut')).toBeLessThan(MISSIONS.indexOf(lane));
+    outfitFor(campaign, lane);
     expect(campaign.parts).toEqual(['cutter']);
     expect(campaign.bond).toBe(BOND + CUTTER_PRICE);
     const hull = hullOf(campaign);
     expect([hull.laser, hull.laserReach, hull.laserHeat]).toEqual([true, CUTTER_REACH, CUTTER_HEAT]);
-    // done once, fitted once
-    complete(campaign, cutter);
+    // begun again, fitted once
+    outfitFor(campaign, lane);
     expect(campaign.bond).toBe(BOND + CUTTER_PRICE);
   });
 
@@ -491,8 +495,8 @@ describe('the campaign Lot 7731', () => {
   it('gives every mission a name and drills to fly, a trial at least its briefing before its round', () => {
     for (const mission of MISSIONS) {
       expect(mission.name).not.toBe('');
-      // a trial at least its briefing; a courier run's one drill briefs itself
-      expect(mission.drills.length).toBeGreaterThan(mission.trial || mission.pit || sideJobAt(mission) ? 0 : 1);
+      // a trial at least its briefing; every other job's drill briefs itself in flight (see Drill.flying)
+      expect(mission.drills.length).toBeGreaterThan(0);
       for (const drill of mission.drills) expect(drill.line).not.toBe('');
     }
   });
@@ -533,6 +537,6 @@ describe('the first ten minutes', () => {
   });
 
   it('gives chapter 1’s story jobs a goal on the board', () => {
-    for (const id of ['lamplighter', 'liveTarget', 'canisterSweep', 'cutter', 'firstCut', 'dockingLane', 'rheasilvia', 'claimSurvey']) expect(MISSIONS.find((mission) => mission.id === id)!.goal, id).toBeTruthy();
+    for (const id of ['lamplighter', 'liveTarget', 'canisterSweep', 'firstCut', 'dockingLane', 'rheasilvia', 'claimSurvey']) expect(MISSIONS.find((mission) => mission.id === id)!.goal, id).toBeTruthy();
   });
 });

@@ -194,6 +194,8 @@ export interface SchoolContext {
   urge(line: string): boolean;
   /** The flight computer crashes: the link's picture breaks up, its voice cuts off mid-word, and it boots again. */
   crash(): void;
+  /** A part just fitted was used in its shakedown in time (see campaign/missions, shakedown): a few ratings for the job. */
+  shakedown(): void;
   /** A new print of the clone goes on the campaign's debt: this many coins more owed. */
   owe(coins: number): void;
   /** The self-destruct's button is held (B, the D-pad left, SELF-DESTRUCT on touch), whatever the hull carries. */
@@ -280,6 +282,12 @@ export interface Attempt {
   armed: boolean;
 }
 
+/** A line said in flight while a drill counts (see Drill.asides): the first moment the voice is free and `when` holds (at once, without it). */
+export interface Aside {
+  line: string;
+  when?(ctx: SchoolContext, attempt: Attempt): boolean;
+}
+
 export interface Drill {
   /** Said and shown when the drill begins. */
   line: string;
@@ -327,6 +335,21 @@ export interface Drill {
   silent?: boolean;
   /** A drill of words alone (see saying): passed over on a job flown again. */
   talk?: boolean;
+  /**
+   * The drill counts while its line is said: the Host flies while it is spoken (a job's brief, a
+   * place's words over the approach), never with the hull held until the voice is done.
+   */
+  flying?: boolean;
+  /** Said before the line as the drill begins, in flight with it (see flying): why the job is flown, in the words of whoever gives it (Rask, Hedda, Pim). */
+  lead?: string;
+  /**
+   * Lines said while the drill counts, each once a run of the course or mission (see Aside): what
+   * the story tells besides the job, in flight, never with the hull held; those not said by the
+   * drill's end (and whose `when` holds then) are said while the next drill is flown.
+   */
+  asides?: readonly Aside[];
+  /** The drill is over only once its words are said, its lead, line and asides (an approach whose words the job's brief follows). */
+  talks?: boolean;
   /** The campaign's music while the drill runs (see Mood), null for silence; without it, the mission's. */
   music?: Mood | null;
   /** The music turning mid-drill (bandits arriving): the mood it turns to once this returns one, kept for the rest of the attempt. */
@@ -345,6 +368,29 @@ export interface Drill {
   keep?(ctx: SchoolContext, attempt: Attempt): number[];
 }
 
+
+/**
+ * The keys a drill's panel shows: its own, and in a mission of the campaign (`campaign`) the
+ * autopilot's beside a drill that switches it off (how to have it back, see Drill.autopilot), and
+ * beside a fight's trigger whatever else of `carried` the hull has fitted (see carriedKeys).
+ */
+export function drillKeys(drill: Pick<Drill, 'keys' | 'autopilot'>, campaign: boolean, carried: readonly Command[]): Command[] {
+  if (!campaign) return drill.keys;
+  const keys = [...drill.keys];
+  if (drill.autopilot === false && !keys.includes('autopilot')) keys.push('autopilot');
+  if (keys.includes('fire')) for (const command of carried) if (!keys.includes(command)) keys.push(command);
+  return keys;
+}
+
+/** What a ship has to fight with besides its laser, by its keys: torpedoes and decoys while it holds some, the hook and the overdrive once fitted. */
+export function carriedKeys(ship: Pick<Ship, 'torpedoes' | 'decoys' | 'perks'>, keys: Command[] = []): Command[] {
+  keys.length = 0;
+  if (ship.torpedoes > 0) keys.push('torpedo');
+  if (ship.decoys > 0) keys.push('decoy');
+  if (ship.perks.hook) keys.push('hook');
+  if (ship.perks.overdrive) keys.push('overdrive');
+  return keys;
+}
 
 /** 50 m/s and 5 m/s in world units (1 unit = 5 cm). */
 const FAST = 1000;
@@ -658,7 +704,7 @@ function faceRock(ctx: SchoolContext, standoff: number, accept?: (rock: Asteroid
 }
 
 /** Turns the pilot to the first of a few ways (ahead, then about the up axis in steps of 45°) with no rock within `room`. */
-function faceOpenSpace(ctx: SchoolContext, room: number) {
+export function faceOpenSpace(ctx: SchoolContext, room: number) {
   const flight = ctx.me.flight;
   const up = flight.up(new THREE.Vector3());
   const turn = setFromAxisAngle(new THREE.Quaternion(), up, Math.PI / 4);
@@ -2386,6 +2432,17 @@ export class FlightSchool {
   /** Lines of the beginning attempt the voice could not say yet, and since when (see speak). */
   private unsaid: { lines: string[]; since: number } | null = null;
   private line: string;
+  /**
+   * Lines to say in flight, one at a time while the voice is free: a flying drill's lead and line
+   * (see Drill.flying), the asides of a drill done before they were said (see Drill.asides); and
+   * since when the first of them has waited for a voice that cannot speak (see talk).
+   */
+  private queue: string[] = [];
+  private queueSince = NaN;
+  /** The asides said in this run, each once however often a drill is flown again after a death or a fail. */
+  private readonly toldAsides = new Set<string>();
+  /** The line said in flight now (see talk): the panel shows it while it is spoken, and who says it calls in. */
+  private spoken: string | null = null;
   /** What the current waypoint is, for its label in the HUD, and whether it asks to act now (see Drill.warn). */
   mark = '';
   warn = false;
@@ -2463,8 +2520,9 @@ export class FlightSchool {
     return this.markers.root;
   }
 
+  /** Every drill done and every line of them said (see Drill.asides). */
   get finished() {
-    return this.index >= this.drills.length;
+    return this.index >= this.drills.length && !this.queue.length && !this.spoken;
   }
 
   /** The ideal line of a course (its rings, or the curve drill's markers) while its drill counts, with the next ring or marker; null without one. */
@@ -2587,8 +2645,13 @@ export class FlightSchool {
     this.big = false;
     // a drill that does not apply is passed over, and on a job flown again its words alone (but
     // the words that take the clone back to its cockpit, see Drill.sceneAfter)
-    if (!this.attempt) while (!this.finished && (this.drills[this.index].skip?.(ctx) || (this.again && this.drills[this.index].talk && this.drills[this.index].sceneAfter === undefined))) this.index++;
-    if (this.finished) return null;
+    if (!this.attempt) while (this.index < this.drills.length && (this.drills[this.index].skip?.(ctx) || (this.again && this.drills[this.index].talk && this.drills[this.index].sceneAfter === undefined))) this.index++;
+    if (!ctx.speaking) this.spoken = null;
+    // every drill done: what is left to say in flight is said, then the course or mission is over
+    if (this.index >= this.drills.length) {
+      this.talk(ctx);
+      return null;
+    }
     const drill = this.drills[this.index];
     if (!ctx.me.alive) {
       // a death in a group goes back to its first drill, which is said again (see Drill.rewind)
@@ -2612,14 +2675,15 @@ export class FlightSchool {
       this.pending = [];
     }
     if (!this.speak(ctx)) return null;
+    // a flying drill begins while the voice still speaks: its lines wait in flight (see talk)
     if (!this.attempt || this.restart) {
-      if (ctx.speaking) return null;
+      if (ctx.speaking && !drill.flying) return null;
       this.begin(ctx, this.attempt?.rep ?? 0);
       return null;
     }
     const attempt = this.attempt;
     if (!attempt.live) {
-      if (ctx.speaking) return null;
+      if (ctx.speaking && !drill.flying) return null;
       attempt.live = true;
       // drills that forbid turning measure from the nose as the attempt really starts
       ctx.me.flight.forward(attempt.forward);
@@ -2633,6 +2697,7 @@ export class FlightSchool {
     if (attempt.turned === undefined) attempt.turned = drill.turn?.(ctx, attempt);
     attempt.seconds += ctx.dt;
     this.markers.update(ctx.dt, ctx.field);
+    this.talk(ctx, drill, attempt);
 
     // a drill done counts once the clone has lived through it for SURVIVE seconds: a clone that
     // dies right after (flung into a rock off the hook, say) does the drill again
@@ -2641,7 +2706,8 @@ export class FlightSchool {
       // an attempt begun after a death counts only once its condition has been false: a brake
       // drill begun at rest is no brake (see Attempt.armed)
       if (verdict === true) {
-        if (attempt.armed) attempt.doneAt = attempt.seconds;
+        // a drill that talks is over only once its words are said (see Drill.talks)
+        if (attempt.armed && !(drill.talks && this.talking(ctx, drill, attempt))) attempt.doneAt = attempt.seconds;
       } else {
         attempt.armed = true;
         if (verdict) {
@@ -2661,6 +2727,14 @@ export class FlightSchool {
         ctx.removeDrone();
         ctx.clearWreckage();
         this.pending = drill.praise ? [drill.praise] : [];
+        // its brief, if the voice never came to it, is only shown: the drill it was for is over
+        for (const line of [drill.lead, drill.line]) {
+          if (line === undefined || !this.queue.includes(line)) continue;
+          this.queue.splice(this.queue.indexOf(line), 1);
+          this.hear(line);
+        }
+        // what the drill had still to tell (and may tell now) is told while the next one is flown
+        if (!this.again) for (const aside of drill.asides ?? []) if (!this.toldAsides.has(aside.line) && (aside.when?.(ctx, attempt) ?? true)) this.queueLine(aside.line, true);
         this.markers.clear();
         this.index++;
         this.attempt = null;
@@ -2688,14 +2762,54 @@ export class FlightSchool {
     // the panel keeps the instruction; a repetition without a line of its own just goes on
     const instruction = rep > 0 && drill.repLine ? drill.repLine : drill.line;
     this.line = instruction;
-    // a job flown again only shows its lines: the drill starts at once
-    if (fresh && (rep === 0 || drill.repLine) && !drill.silent && !this.again) this.unsaid = { lines: [instruction], since: ctx.now };
-    if (fresh && !drill.silent) this.hear(instruction);
+    // a job flown again only shows its lines: the drill starts at once; a flying drill's are said in flight (see talk), its lead first
+    const told = fresh && (rep === 0 || !!drill.repLine) && !this.again;
+    const lines = [...(told && rep === 0 && drill.lead ? [drill.lead] : []), ...(told && !drill.silent ? [instruction] : [])];
+    if (drill.flying) this.queue.unshift(...lines);
+    else if (lines.length) this.unsaid = { lines, since: ctx.now };
+    // the transcript: lines said in flight as they are said (see talk), the rest now, a line only shown too
+    if (fresh) for (const line of drill.flying && lines.length ? [] : lines.length ? lines : drill.silent ? [] : [instruction]) this.hear(line);
+  }
+
+  /** Whether the drill still has words to say: the voice busy, lines waiting in flight, or asides of the drill not said yet (see Drill.talks). */
+  private talking(ctx: SchoolContext, drill: Drill, attempt: Attempt): boolean {
+    return ctx.speaking || !!this.unsaid || this.queue.length > 0 || (!this.again && !!drill.asides?.some((aside) => !this.toldAsides.has(aside.line) && (aside.when?.(ctx, attempt) ?? true)));
+  }
+
+  /** A line to say in flight (see talk): after what waits, or (`aside`) once a run. */
+  private queueLine(line: string, aside = false) {
+    if (aside) this.toldAsides.add(line);
+    if (!this.queue.includes(line)) this.queue.push(line);
+  }
+
+  /**
+   * Says the lines of the drill flown, one at a time, each the moment the voice is free: what waits
+   * in flight (a flying drill's lead and line, the asides left of the drill before), then the
+   * drill's own asides, each once a run, as soon as it may be said. A voice that cannot speak
+   * (still loading, audio not allowed) is waited for UNSAID_PATIENCE seconds; then what waits is
+   * only shown and heard in the transcript.
+   */
+  private talk(ctx: SchoolContext, drill?: Drill, attempt?: Attempt) {
+    if (!this.queue.length && drill && attempt && !this.again) {
+      const aside = drill.asides?.find((a) => !this.toldAsides.has(a.line) && (a.when?.(ctx, attempt) ?? true));
+      if (aside) this.queueLine(aside.line, true);
+    }
+    if (!this.queue.length || ctx.speaking || this.unsaid) {
+      if (!this.queue.length) this.queueSince = NaN;
+      return;
+    }
+    if (Number.isNaN(this.queueSince)) this.queueSince = ctx.now;
+    const line = this.queue[0];
+    if (ctx.say([line])) this.spoken = line;
+    else if (ctx.now - this.queueSince <= UNSAID_PATIENCE) return;
+    this.queue.shift();
+    this.queueSince = NaN;
+    this.hear(line);
   }
 
   /** Lines wait to be said (the voice still loading, or busy with what came before): there is something to skip. */
   get waiting(): boolean {
-    return !!this.unsaid || this.pending.length > 0;
+    return !!this.unsaid || this.pending.length > 0 || this.queue.length > 0;
   }
 
   /** The lines of this course or mission so far, in order, each once in a row: the pause menu's transcript. */
@@ -2712,9 +2826,11 @@ export class FlightSchool {
   skip(): boolean {
     const waiting = this.waiting;
     if (this.unsaid) for (const line of this.unsaid.lines) this.hear(line);
-    for (const line of this.pending) this.hear(line);
+    for (const line of [...this.pending, ...this.queue]) this.hear(line);
     this.unsaid = null;
     this.pending = [];
+    this.queue = [];
+    this.spoken = null;
     return waiting;
   }
 
@@ -2735,18 +2851,22 @@ export class FlightSchool {
    * same object every frame; it only changes with the drill, the line, the device or a key's
    * name on the Host's keyboard (the keys as markup, see controlLabels).
    */
-  status(device: Device): SchoolStatus {
+  status(device: Device, carried: readonly Command[] = []): SchoolStatus {
     const index = Math.min(this.index, this.drills.length - 1);
     const shown = this.shown;
-    if (shown.index !== index || shown.line !== this.line || shown.device !== device || shown.layout !== keyboardLayout.version || shown.status.big !== this.big) {
+    // the line said in flight stands on the panel while it is spoken, then the drill's own again
+    const line = this.spoken ?? this.line;
+    const gear = shown.carried.length !== carried.length || carried.some((command, i) => shown.carried[i] !== command);
+    if (shown.index !== index || shown.line !== line || shown.device !== device || shown.layout !== keyboardLayout.version || shown.status.big !== this.big || gear) {
       shown.index = index;
-      shown.line = this.line;
+      shown.line = line;
       shown.device = device;
       shown.layout = keyboardLayout.version;
+      shown.carried = [...carried];
       shown.status = {
         step: t('{course} {n}/{total}', { course: this.course ? t(COURSE_NAMES[this.course]) : t(this.mission?.name ?? ''), n: index + 1, total: this.drills.length }),
-        text: castOf(this.line) ? t('{who}: {line}', { who: t(CAST_NAMES[castOf(this.line)!]), line: t(this.line) }) : t(this.line),
-        keys: this.drills[index].keys.flatMap((command) => controlLabels(device, command)),
+        text: castOf(line) ? t('{who}: {line}', { who: t(CAST_NAMES[castOf(line)!]), line: t(line) }) : t(line),
+        keys: drillKeys(this.drills[index], !!this.mission, carried).flatMap((command) => controlLabels(device, command)),
         big: this.big,
       };
     }
@@ -2755,11 +2875,11 @@ export class FlightSchool {
 
   /** The drill's keys are shown large this frame (see Drill.bigKeys). */
   private big = false;
-  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, layout: -1, status: { step: '', text: '', keys: [] as string[], big: false } as SchoolStatus };
+  private readonly shown = { index: -1, line: '', device: 'keyboard' as Device, layout: -1, carried: [] as Command[], status: { step: '', text: '', keys: [] as string[], big: false } as SchoolStatus };
 
   /** Who besides Nicole says the current line, if anyone (see castOf): their hologram calls in while it stands. */
   get caller(): Cast | null {
-    return castOf(this.line);
+    return castOf(this.spoken ?? this.line);
   }
 
   get stepIndex() {

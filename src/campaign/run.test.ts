@@ -4,7 +4,7 @@ import { CAMPAIGN, KESH } from '../music/lines';
 import { BOT_GEAR, STOCK } from '../game/hangar';
 import type { Ship } from '../ship/ship';
 import { recordingCabin, shipFor, type Call } from '../test/round';
-import { BLACK_PRINT_PRICE, BOND_MAX, goldOf, hasMedal, hullOf, MEDAL_SHARE, MISSIONS, nextMission, PRINT_PRICE, rankOf, sideJobAt, styleRatings, type Mission } from './campaign';
+import { BLACK_PRINT_PRICE, BOND_MAX, goldOf, hasMedal, hullOf, MEDAL_SHARE, MISSIONS, nextMission, PRINT_PRICE, rankOf, SHAKEDOWN_RATINGS, sideJobAt, styleRatings, type Mission } from './campaign';
 import { CampaignRun, lacking, type RunWorld } from './run';
 import { coinText, goldText, masterText, medalText, salvageText, scarText, skillScales, standingText } from './texts';
 
@@ -73,6 +73,36 @@ describe('what the controls sheet strikes through', () => {
     expect(lacking(STOCK, false, { issued: 0, carried: 0 })).toEqual(new Set(['hook', 'selfDestruct']));
     expect(lacking({ ...STOCK, ...BOT_GEAR, selfDestruct: true }, true, { issued: 3, carried: 1 })).toEqual(new Set());
     expect(lacking({ ...STOCK, laser: false, dodge: false, overdrive: false, torpedoes: -99 }, true, { issued: 3, carried: 0 })).toEqual(new Set(['fire', 'dodge', 'overdrive', 'torpedo', 'selfDestruct', 'charge']));
+  });
+});
+
+describe('the parts fitted as a job begins', () => {
+  const story = MISSIONS.filter((mission) => !mission.side && !mission.pit && !mission.open);
+  const before = (id: string) => story.slice(0, story.findIndex((mission) => mission.id === id)).map((mission) => mission.id);
+
+  it('fits what the job uses as it is taken, and pays a shakedown used in time its ratings, never on a job flown again', () => {
+    const { run, campaign } = flown();
+    campaign.done = before('dockingLane');
+    run.startMission(byId('dockingLane'));
+    expect(campaign.parts).toContain('cutter');
+    run.shakedown();
+    expect(run.missionStyle).toBe(SHAKEDOWN_RATINGS);
+    // flown again: nothing fitted anew, no ratings
+    campaign.done.push('dockingLane');
+    run.startMission(byId('dockingLane'));
+    run.shakedown();
+    expect(run.missionStyle).toBe(0);
+  });
+
+  it('fits the next job’s parts as the story runs on into it', () => {
+    const { run, campaign } = flown();
+    campaign.done = before('grooveShoot');
+    run.startMission(byId('grooveShoot'));
+    expect(campaign.parts).not.toContain('panels');
+    run.finish();
+    expect(run.mission?.id).toBe('pilotEpisode');
+    expect(campaign.parts).toContain('panels');
+    expect(campaign.modules).toContain('radar');
   });
 });
 

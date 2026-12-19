@@ -7,7 +7,7 @@ import type { Perks } from '../game/hangar';
 import type { Cabin } from '../game/ports';
 import { TORPEDOES } from '../game/torpedoes';
 import { CAMPAIGN, KESH } from '../music/lines';
-import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, pitNight, printClone, PROLOGUE, settleBet, styleRatings, trialPassed } from './campaign';
+import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, styleRatings, trialPassed } from './campaign';
 import { CAMPAIGN_KEY } from './finds';
 import { pitWaves } from './missions';
 import { scar, scarOf } from './scars';
@@ -112,6 +112,8 @@ export class CampaignRun {
     this.cues.closeBoard();
     this.cues.fetchCast();
     this.mission = mission;
+    // what Pim fitted since the job before goes on the hull before it flies (see Mission.outfit)
+    if (!this.flyingAgain && mission.outfit) this.keep((campaign) => outfitFor(campaign, mission));
     // a bet in Kesh's book on another job is lost the moment a job is taken (see campaign/gullet)
     if (isJob(mission) && this.campaign.bet && this.campaign.bet.mission !== mission.id) this.keep((campaign) => settleBet(campaign, mission, false));
     // clean only from its first drill; what the job came to before the Host left it holds (see Campaign.run)
@@ -228,6 +230,11 @@ export class CampaignRun {
     return ratings;
   }
 
+  /** A part just fitted used in its shakedown in time (see SchoolContext.shakedown): its ratings counted with the job's style, the first time it is flown. */
+  shakedown() {
+    if (this.mission && !this.flyingAgain) this.missionStyle += SHAKEDOWN_RATINGS;
+  }
+
   /** What the running mission's pay is cut by now (see SchoolContext.fine). */
   fine(coins: number) {
     this.missionFine = coins;
@@ -301,6 +308,8 @@ export class CampaignRun {
       let bonus: number | null = null;
       let golden: number | null = null;
       let mastered: number | null = null;
+      // the first ratings the feeds give: Nicole says what they are for, once
+      const unrated = this.campaign.ratings === 0;
       this.keep((campaign) => {
         paid = complete(campaign, mission, this.missionFine, this.missionStyle);
         bonus = medal(campaign, mission, this.cleanRun);
@@ -315,6 +324,8 @@ export class CampaignRun {
       // the story runs on into its next mission without the menu, from the pad; the menu only
       // once all that is built is flown, and the job board after a side trip
       this.mission = mission.side ? null : nextMission(this.campaign);
+      const next = this.mission;
+      if (next?.outfit) this.keep((campaign) => outfitFor(campaign, next));
       this.cues.clearSchoolHud();
       if (this.mission) this.cues.fly();
       else this.cues.showMenu();
@@ -327,6 +338,7 @@ export class CampaignRun {
             : t('{mission} done: {kept} ☉ for you, {cut} ☉ for the yard, {ratings} ratings. You still owe {bond} ☉.', { mission: t(mission.name), kept: coinText(paid.kept), cut: coinText(paid.cut), ratings: paid.ratings, bond: coinText(this.campaign.bond) });
       const ranked = paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
       this.cues.notice([ranked, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(paid.standing)].filter(Boolean).join(' '));
+      if (unrated && paid.ratings > 0) this.cabin.say(CAMPAIGN.ratings);
       this.cues.clearSchoolHud();
       return true;
     }

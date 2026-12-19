@@ -431,10 +431,12 @@ describe('Live Target in the Boneyard', () => {
     expect(liveTarget.autopilot).toBe(true);
   });
 
-  it('names its limit in the briefing, and the line that ends an attempt the hit past it', () => {
+  it('names its limit in the HUD’s mark, its brief only what it costs and how to fly it, and the line that ends an attempt the hit past it', () => {
     const forty: Record<number, string> = { 40: 'forty' };
-    expect(RASK.liveTarget).toContain(`more than ${forty[TARGET_HITS]} times`);
-    expect(CAMPAIGN.liveTarget).toContain(`More than ${forty[TARGET_HITS]} hits`);
+    const attempt = { next: 1, held: 0, jinks: 3, seconds: 10 } as unknown as Attempt;
+    expect(liveTarget.mark!(null as unknown as SchoolContext, attempt)).toContain(`hits 3/${TARGET_HITS}`);
+    expect(RASK.liveTarget).toContain('Every hit costs you five');
+    expect(CAMPAIGN.liveTarget).toContain('Slide');
     expect(RASK.liveTargetRefund).toContain(`${forty[TARGET_HITS]}-one hits`);
   });
 
@@ -599,5 +601,146 @@ describe('the Derelict’s bridge tower', () => {
     // a hatch passes an interceptor (30 to 37 m long) with room: 60 m a side
     expect(HATCH_HALF * 2 * 0.05).toBeGreaterThanOrEqual(60);
     expect(ECHO_NINE.distanceTo(TOWER_AT.clone().add(LOG))).toBe(0);
+  });
+});
+
+/**
+ * The words a Host hears with nothing to fly (docs/campaign/STORY.md, "One brief, then fly"): drills
+ * of words alone in a row (a scene's lines too, its climb out a card without words), and a drill's
+ * own lead and line where they are said before it counts (see Drill.flying); the longest run of
+ * them within a mission, and across two missions of the story, which runs on from one into the
+ * next (the words after the one's last flight and before the next one's first).
+ */
+const wordsOf = (line?: string) => (line ? line.split(/\s+/).length : 0);
+function talkRuns(mission: (typeof MISSIONS)[number]): { head: number; tail: number; worst: number } {
+  let head = -1;
+  let run = 0;
+  let worst = 0;
+  for (const drill of mission.drills) {
+    const flies = drill.keys.length > 0 && !drill.talk && drill.sceneAfter === undefined;
+    if (!flies) {
+      if (drill.talk) run += wordsOf(drill.line);
+      continue;
+    }
+    if (!drill.flying) run += wordsOf(drill.lead) + (drill.silent ? 0 : wordsOf(drill.line));
+    if (head < 0) head = run;
+    worst = Math.max(worst, run);
+    run = 0;
+  }
+  return { head: Math.max(0, head), tail: run, worst: Math.max(worst, run) };
+}
+/**
+ * The longest run of words allowed without flying (a ratchet: lowered as the talk is cut, never
+ * raised), each at the worst measured when it was set: the Ridge's echo run into Office Hours'
+ * scene in the galley (120); no run in the cockpit alone comes past 61 (Blackout's end).
+ */
+const TALK_WORDS = 120;
+/** The prologue's and chapter 1's: Rask's office after the Docking Lane (52 words, some 25 s of the cast's voices with the climb out); the waking before the first flight 31. */
+const PROLOGUE_TALK = 52;
+
+describe('the parts tried at once and the flights in to a job', () => {
+  /** A context with a real flight and an empty field, enough for what these drills read and do. */
+  function bench() {
+    const flight = new FlightModel();
+    const me = { flight, torpedoes: 1, overdriveReadyAt: 0, alive: true };
+    const ctx = {
+      me,
+      field: { overlap: () => null, raycast: () => null },
+      dodges: 0,
+      torpedoesHit: 0,
+      drone: null as { alive: boolean; flight: { position: THREE.Vector3 } } | null,
+      shaken: 0,
+      spawnDrone(position: THREE.Vector3) {
+        ctx.drone = { alive: true, flight: { position: position.clone() } };
+      },
+      readyOverdrive() {},
+      shakedown() {
+        ctx.shaken++;
+      },
+      dt: 0.1,
+    };
+    return { ctx, run: ctx as unknown as SchoolContext, attempt: () => ({ count: 0, litAt: 0, told: false, seconds: 0, points: [] as THREE.Vector3[] }) as unknown as Attempt };
+  }
+  const first = (id: string, k = 0) => MISSIONS.find((mission) => mission.id === id)!.drills[k];
+
+  it('tries the dodge, the first torpedo and the overdrive once, their keys large: used, a few ratings and on; unused, on all the same after 20 s', () => {
+    for (const [id, use] of [
+      ['practiceLog', (c: ReturnType<typeof bench>['ctx']) => c.dodges++],
+      ['blackout', (c: ReturnType<typeof bench>['ctx']) => c.me.torpedoes--],
+      ['theSweep', (c: ReturnType<typeof bench>['ctx']) => (c.me.overdriveReadyAt = 5)],
+    ] as const) {
+      const drill = first(id);
+      const { ctx, run, attempt } = bench();
+      const a = attempt();
+      drill.enter?.(run, a, null as unknown as Markers);
+      expect(drill.bigKeys!(run, a), id).toBe(true);
+      expect(drill.flying, id).toBe(true);
+      expect(drill.mark!(run, a), id).toContain('20 s');
+      if (id === 'blackout') expect(drill.waypoint!(run, a)).not.toBeNull();
+      expect(drill.done(run, a, null as unknown as Markers), id).toBe(false);
+      use(ctx);
+      expect(drill.done(run, a, null as unknown as Markers), id).toBe(true);
+      expect(ctx.shaken, id).toBe(1);
+      // never tried: on after its time, no ratings
+      const idle = bench();
+      const b = attempt();
+      drill.enter?.(idle.run, b, null as unknown as Markers);
+      b.seconds = 21;
+      expect(drill.done(idle.run, b, null as unknown as Markers), id).toBe(true);
+      expect(idle.ctx.shaken, id).toBe(0);
+    }
+  });
+
+  it('tells chapter 1’s lore at its beats in flight: the link at the second beacon lit, the missing name with the first canister in tow, the restarts with the third', () => {
+    const beat = (id: string, line: string, next: number) => MISSIONS.find((mission) => mission.id === id)!.drills.flatMap((drill) => drill.asides ?? []).find((aside) => aside.line === line)!.when!(null as unknown as SchoolContext, { next } as Attempt);
+    expect([beat('lamplighter', CAMPAIGN.bootLink, 1), beat('lamplighter', CAMPAIGN.bootLink, 2)]).toEqual([false, true]);
+    expect([beat('canisterSweep', CAMPAIGN.bootName, 0), beat('canisterSweep', CAMPAIGN.bootName, 1)]).toEqual([false, true]);
+    expect([beat('canisterSweep', CAMPAIGN.bootSorry, 4), beat('canisterSweep', CAMPAIGN.bootSorry, 5)]).toEqual([false, true]);
+    // the Stickney Grand's racing line once the first ring is passed
+    expect([beat('stickneyGrand', CAMPAIGN.racingLine, 0)]).toEqual([false]);
+  });
+
+  it('flies in to a job over its words: to its start buoy or ahead, and alongside Scout One at the Drain, each over only once it is said', () => {
+    for (const drill of [first('stickneyGrand'), first('pilotEpisode'), first('theDrain', 3)]) {
+      const { run, attempt } = bench();
+      const markers = { buoy: () => undefined, clear: () => undefined } as unknown as Markers;
+      const a = attempt();
+      run.spawnDrone = () => undefined;
+      Object.assign(run, { drone: { name: 'Scout One', alive: true, flight: { position: new THREE.Vector3(), velocity: new THREE.Vector3() } } });
+      drill.enter?.(run, a, markers);
+      expect(drill.talks).toBe(true);
+      expect(drill.flying).toBe(true);
+      const to = drill.waypoint!(run, a)!;
+      expect(to).not.toBeNull();
+      expect(drill.mark!(run, a)).toMatch(/\d+ m/);
+      run.me.flight.position.copy(to);
+      expect(drill.done(run, a, markers)).toBe(true);
+    }
+  });
+});
+
+describe('the campaign’s talk', () => {
+  const story = MISSIONS.filter((mission) => !mission.side && !mission.pit && !mission.open);
+
+  it('flies every job: no mission of words alone on the job board, but a trial’s words before its round', () => {
+    const talkOnly = MISSIONS.filter((mission) => !mission.trial && !mission.bar && !mission.open && !mission.drills.some((drill) => drill.keys.length > 0 && !drill.talk && drill.sceneAfter === undefined));
+    expect(talkOnly.map((mission) => mission.id)).toEqual([]);
+  });
+
+  it('gives every job one brief in flight: each drill flown counts while its words are said', () => {
+    const held = MISSIONS.flatMap((mission) => mission.drills.filter((drill) => drill.keys.length > 0 && !drill.talk && drill.sceneAfter === undefined && !drill.flying).map(() => mission.id));
+    expect(held).toEqual([]);
+  });
+
+  it(`never talks for more than ${TALK_WORDS} words without flying, in a mission or from one into the next of the story; the prologue and chapter 1 not for more than ${PROLOGUE_TALK}`, () => {
+    const walls: string[] = [];
+    const runs = story.map(talkRuns);
+    story.forEach((mission, i) => {
+      const chained = i > 0 ? runs[i - 1].tail + runs[i].head : 0;
+      const worst = Math.max(runs[i].worst, chained);
+      const limit = MISSIONS.indexOf(mission) <= MISSIONS.findIndex((m) => m.id === 'dockingLane') ? PROLOGUE_TALK : TALK_WORDS;
+      if (worst > limit) walls.push(`${mission.id}: ${worst} words`);
+    });
+    expect(walls).toEqual([]);
   });
 });

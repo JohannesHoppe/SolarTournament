@@ -10,6 +10,7 @@ import { HOOK_RANGE } from '../game/hook';
 import { CHARGE_BLAST } from '../game/charges';
 import { wellMu } from '../game/orbit';
 import type { Asteroid } from '../world/asteroids';
+import type { Ship } from '../ship/ship';
 import { HATCHES, TOWER_HALF } from '../world/bridgetower';
 import { GROOVE_WAY, inGrooves, surfaceHeight as phobosHeight } from '../world/phobos';
 import { standard, type Behavior, type Intent } from './jobhost';
@@ -418,21 +419,44 @@ const leadBarge: Behavior = (world, pilot) => {
   return { goto: WALL_WAY[memo.leg], cruise: WALL_RUN };
 };
 
+/**
+ * A shakedown's drone (Blackout's first torpedo): held off where the clone is, the nose on it; the
+ * middling Host does not try the new key, so the beat passes on its clock (see campaign/missions,
+ * shakedown).
+ */
+const watchDrone: Behavior = (world) => ({ goto: null, look: world.waypoint });
+
+/**
+ * The Saw Brothers (2.3): "two of them down", so it flies at the brother at the saw, not at the
+ * rig he saws, and fights him once he is in sight (the way to the rig itself can lie round its
+ * rock, where a middling Host waits on a detour while the rig is sawn off).
+ */
+const atTheSaw: Behavior = (world) => {
+  const flight = world.me.flight;
+  const brother = world.hostiles.reduce<Ship | null>((best, ship) => (!best || ship.flight.position.distanceTo(flight.position) < best.flight.position.distanceTo(flight.position) ? ship : best), null);
+  return { fight: true, goto: brother?.flight.position ?? world.waypoint };
+};
+
+/** Into a stable orbit about the hole, as Nicole shows her wells at the Drain's start (see circle). */
+const orbitHole: Behavior = (world) => circle(world);
+
 export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
-  liveTarget: { 1: jink },
-  firstCut: { 1: mine },
-  dockingLane: { 1: shootDrones },
+  liveTarget: { 0: jink },
+  firstCut: { 0: mine },
+  dockingLane: { 0: shootDrones },
   rheasilvia: { 0: gel },
-  cutAndHaul: { 1: mine },
-  repoMen: { 2: shootWinch },
+  sawBrothers: { 0: atTheSaw },
+  cutAndHaul: { 0: mine },
+  repoMen: { 0: shootWinch },
   grooveShoot: { 0: groove },
   swingShift: { 0: swing },
   rideComet: { 0: ride },
-  theDrain: { 1: scan },
+  blackout: { 0: watchDrone },
+  theDrain: { 0: orbitHole, 1: scan },
   feedersComet: { 1: tow },
   lastOrbit: { 0: towInOrbit },
-  theMemorial: { 1: climb },
-  wallRun: { 1: leadBarge },
+  theMemorial: { 0: climb },
+  wallRun: { 0: leadBarge },
   ...Object.fromEntries(COURIER_PLACES.map(([place]) => [`smuggle:${place}`, { 0: smuggle }])),
   ...Object.fromEntries(MINING_PLACES.map((place) => [`mining:${place}`, { 0: mine }])),
 };

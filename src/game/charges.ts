@@ -23,6 +23,8 @@ export const CHARGE_FUSE = 6;
 export const CHARGE_BLAST = 3000;
 export const CHARGE_HURT = 60;
 export const CHARGE_SHOVE = 300;
+/** The button held farther from every rock than its reach: the HUD says how much closer, for a rock within this of the hull (units, 1 km). */
+export const CLOSER_SEARCH = 20000;
 
 /** A charge set on a rock: which, where on it (in the rock's own frame, so it rides with it) and when it goes off. */
 export interface Charge {
@@ -67,15 +69,29 @@ export class Charges {
 
   /** The rock a hull at `position` (its hit radius `radius`) could set a charge on now, if any. */
   rockFor(field: AsteroidField, position: THREE.Vector3, radius: number): Asteroid | null {
+    return this.nearest(field, position, radius + CHARGE_REACH).rock;
+  }
+
+  /**
+   * How much closer (units) a hull at `position` has to fly to the nearest rock that breaks to set
+   * a charge on it: 0 within reach, null with none within CLOSER_SEARCH of its surface.
+   */
+  closer(field: AsteroidField, position: THREE.Vector3, radius: number): number | null {
+    const { rock, gap } = this.nearest(field, position, CLOSER_SEARCH);
+    return rock ? Math.max(0, gap - radius - CHARGE_REACH) : null;
+  }
+
+  /** The rock that breaks whose surface lies nearest `position`, within `within` (units), and how far its surface is. */
+  private nearest(field: AsteroidField, position: THREE.Vector3, within: number): { rock: Asteroid | null; gap: number } {
     // the nearest surface of a rock that breaks, along the line to its middle (a world's ground
     // or a rack beside it never hides it)
     let best: Asteroid | null = null;
-    let nearest = radius + CHARGE_REACH;
+    let nearest = within;
     for (const rock of field.asteroids.values()) {
       if (rock.solid || rock.ground) continue;
       const distance = rock.object.position.distanceTo(position);
       if (distance - rock.radius > nearest) continue;
-      if (distance < 1) return rock;
+      if (distance < 1) return { rock, gap: 0 };
       toRock.subVectors(rock.object.position, position).divideScalar(distance);
       const into = field.rayInto(rock, position, toRock);
       const gap = into === null ? distance - rock.meanRadius : into;
@@ -84,7 +100,7 @@ export class Charges {
         best = rock;
       }
     }
-    return best;
+    return { rock: best, gap: nearest };
   }
 
   /**

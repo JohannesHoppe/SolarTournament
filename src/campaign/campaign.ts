@@ -180,7 +180,7 @@ export function hullOf(campaign: Campaign): Perks {
   return hull;
 }
 
-export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'cutter' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'surplus' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'overhaul' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'armorPanels' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'radiators' | 'dose' | 'underTheLineae' | 'quietMan' | 'plating' | 'fluxTubeRace' | 'tubeFitting' | 'mainDrive' | 'blackout' | 'hollowJack' | 'harpoon' | 'swingShift' | 'sponsorNight' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'secondTube' | 'thrustersOne' | 'plumeYacht' | 'platingTwo' | 'voiceTwo' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'officeHours' | 'driveTwo' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'tubesOne' | 'invitation' | 'veronaDrop' | 'amongTheLoose' | 'theSweep' | 'thrustersTwo' | 'geyserField' | 'oldAdmiral' | 'theMemorial' | 'graveShift' | 'thrustersThree' | 'heartRun' | 'theFile' | 'plutoEcho' | 'lastLight' | 'wells' | 'platingThree' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'driveThree' | 'kiln' | 'granary' | 'granaryEcho' | 'rideComet' | 'tubesComplete' | 'theDrain' | 'scoutOne' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'theDeal' | 'parade' | 'certification' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit';
+export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'kiln' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit';
 
 export interface Mission {
   id: MissionId;
@@ -197,6 +197,12 @@ export interface Mission {
   ratings?: number | ((campaign: Campaign) => number);
   /** What it changes in the campaign the first time it is done: a part fitted, the debt grown. */
   fit?: (campaign: Campaign) => void;
+  /**
+   * What is fitted as it begins (see outfitFor): the part bought since the job before, which Pim
+   * names in its flight and the job uses at once (its shakedown, see campaign/missions); a job is
+   * never a fitting alone.
+   */
+  outfit?: (campaign: Campaign) => void;
   /** Its music (see Mood in src/music/radio.ts) where a drill or a scene asks for none of its own; calm without. */
   music?: Mood;
   /** Where its clones are printed and face, if not where the place's story starts (see ArenaProfile.start). */
@@ -286,6 +292,31 @@ export const RANKS: readonly { name: string; from: number }[] = [
 
 /** The rank a pilot holds with these ratings (its English name, see RANKS). */
 export const rankOf = (ratings: number): string => RANKS.reduce((rank, step) => (ratings >= step.from ? step.name : rank), RANKS[0].name);
+
+/** The rank held with these ratings, from how many ratings on it is held, and the next rank and from how many (null past the last). */
+export function rankProgress(ratings: number): { rank: string; from: number; next: { name: string; from: number } | null } {
+  const at = RANKS.reduce((held, step, i) => (ratings >= step.from ? i : held), 0);
+  return { rank: RANKS[at].name, from: RANKS[at].from, next: RANKS[at + 1] ?? null };
+}
+
+/**
+ * What gets the Host out of Rask's cellar once the debt is held (Debt Day, see Campaign.held;
+ * Nicole names them as Groove Shoot is flown): the rank of Contender (see RANKS), a sponsor
+ * (Victory Cola's deal, Sponsor Night at Swing Shift's end) and the Ministry's trial (its
+ * invitation to the Final Trial, on the Verona Drop).
+ */
+export type Goal = 'contender' | 'sponsor' | 'trial';
+export const GOAL_NAMES: Record<Goal, string> = { contender: msg('Rank Contender'), sponsor: msg('A sponsor'), trial: msg('The Ministry’s trial') };
+export const CONTENDER = RANKS[RANKS.length - 1].from;
+/** The goals and whether each is met, once the debt is held; none before. */
+export function goalsOf(campaign: Campaign): { goal: Goal; met: boolean }[] {
+  if (!campaign.held) return [];
+  return [
+    { goal: 'contender', met: campaign.ratings >= CONTENDER },
+    { goal: 'sponsor', met: campaign.done.includes('swingShift') },
+    { goal: 'trial', met: campaign.done.includes('veronaDrop') },
+  ];
+}
 
 /** The campaign as the browser keeps it: the missions done, the drill reached in the running one, the wallet, what the debt still asks, the ratings, the parts fitted, Nicole's modules installed. */
 export interface Campaign {
@@ -584,12 +615,23 @@ export const ratingsOf = (mission: Mission, campaign: Campaign): number => (type
 export const STYLE_PER_RANK = 5;
 export const ON_AIR = 2;
 export const styleRatings = (rank: number, mission: Mission) => rank * STYLE_PER_RANK * (mission.onAir ? ON_AIR : 1);
+/** A part just fitted, used in its shakedown in time (see campaign/missions, shakedown): these ratings on top of the job's, the first time it is flown. */
+export const SHAKEDOWN_RATINGS = 10;
+
+/**
+ * What a job fits as it begins (see Mission.outfit), the first time it is flown: once, whether it is
+ * then done or left (each fitting is kept once and paid once, see campaign/missions buy).
+ */
+export function outfitFor(campaign: Campaign, mission: Mission) {
+  mission.outfit?.(campaign);
+}
 
 /** A job done (`style` the ratings its moments earned, see styleRatings): paid the first time, less the yard's cut while the debt is unpaid, and what it fits fitted. */
 export function complete(campaign: Campaign, mission: Mission, fine = 0, style = 0): { kept: number; cut: number; ratings: number; rank: string | null; standing: { people: People; tier: number } | null } {
   const first = !campaign.done.includes(mission.id);
   if (first) {
     campaign.done.push(mission.id);
+    outfitFor(campaign, mission);
     mission.fit?.(campaign);
   }
   // a side trip leaves the story's next mission where the Host left it

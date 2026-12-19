@@ -1,4 +1,4 @@
-import { AGAIN_SHARE, BLACK_PRINT_PRICE, bars, clonesLost, startsAtOnce, buyRumor, buySalvage, type Campaign, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, placeBet, PRINT_PRICE, rankOf, ratingsOf, sideJobAt, sideTrips } from '../campaign/campaign';
+import { AGAIN_SHARE, BLACK_PRINT_PRICE, bars, clonesLost, GOAL_NAMES, goalsOf, startsAtOnce, buyRumor, buySalvage, type Campaign, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, placeBet, PRINT_PRICE, rankOf, ratingsOf, sideJobAt, sideTrips } from '../campaign/campaign';
 import type { Finds } from '../campaign/drillhost';
 import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaign/gullet';
@@ -7,7 +7,7 @@ import type { CampaignRun } from '../campaign/run';
 import { salvageById, type Salvage } from '../campaign/salvage';
 import { SCAR_KINDS, scarTier } from '../campaign/scars';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
-import { coinText, salvageText, scarText } from '../campaign/texts';
+import { coinText, rankText, salvageText, scarText } from '../campaign/texts';
 import { t } from '../i18n/i18n';
 import type { Input } from '../input/input';
 import { CAST_COLORS, CAST_NAMES, KESH, type Cast } from '../music/lines';
@@ -120,8 +120,12 @@ export class Board {
     // where the next job goes on: the drill reached in it, as the Host comes back to it
     const place = arenaById(next?.drills[Math.min(campaign.step, next.drills.length - 1)].arena ?? next?.drills[0].arena ?? [...MISSIONS].reverse().find(keepsStep)?.drills[0].arena ?? '');
     $('board-place').textContent = place ? t(place.name) : '';
-    const wallet = { coins: coinText(campaign.coins), bond: coinText(campaign.bond), rank: t(rankOf(campaign.ratings)) };
+    const wallet = { coins: coinText(campaign.coins), bond: coinText(campaign.bond), rank: rankText(campaign.ratings) };
     $('board-wallet').textContent = campaign.held ? t('{coins} ☉ in the wallet · your debt of {bond} ☉ is held, nobody takes a cut · {rank}', wallet) : t('{coins} ☉ in the wallet · you owe {bond} ☉ · {rank}', wallet);
+    // once the debt is held, what gets the Host out of the cellar, each ticked once met
+    const goals = goalsOf(campaign);
+    $('board-goals').hidden = !goals.length;
+    $('board-goals').replaceChildren(...goals.map(({ goal, met }) => Object.assign(document.createElement('li'), { className: met ? 'met' : '', textContent: `${met ? '✓' : '○'} ${t(GOAL_NAMES[goal])}` })));
     const job = (mission: Mission, note: string) => {
       const button = Object.assign(document.createElement('button'), { type: 'button', className: 'mode' });
       button.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;

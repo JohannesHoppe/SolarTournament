@@ -969,6 +969,9 @@ export class JobWorld implements SchoolContext {
     this.owed += coins;
   }
 
+  /** A shakedown's ratings: nothing a job's verdict reads. */
+  shakedown() {}
+
   linkLost() {
     this.voice = 0;
   }

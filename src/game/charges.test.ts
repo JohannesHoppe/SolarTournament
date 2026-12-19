@@ -65,4 +65,19 @@ describe("the Rockborn's mining charges", () => {
     // a full hull lives through a charge going off against it
     expect(CHARGE_HURT).toBeLessThan(100);
   });
+
+  it('says how much closer a hull has to fly to set one: nothing within reach, the gap beyond it, nothing with no rock near', () => {
+    const f = field();
+    const rock = [...f.asteroids.values()].filter((r) => !r.solid && !r.ground).sort((p, q) => p.meanRadius - q.meanRadius)[0];
+    const charges = new Charges();
+    // straight out from the rock, clear of every other piece
+    const out = new THREE.Vector3(0, 1, 0);
+    const at = (gap: number) => rock.object.position.clone().addScaledVector(out, rock.radius + RADIUS + gap);
+    expect(charges.closer(f, at(CHARGE_REACH * 0.5), RADIUS)).toBe(0);
+    const beyond = charges.closer(f, at(CHARGE_REACH * 3), RADIUS)!;
+    // the gap to the reach, give or take the rock's relief under the line to its middle
+    expect(beyond).toBeGreaterThan(CHARGE_REACH);
+    expect(beyond).toBeLessThanOrEqual(CHARGE_REACH * 2 + rock.radius - rock.meanRadius + 1);
+    expect(charges.closer(f, new THREE.Vector3(0, 1e7, 0), RADIUS)).toBeNull();
+  });
 });

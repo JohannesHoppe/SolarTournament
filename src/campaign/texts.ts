@@ -1,11 +1,18 @@
 import { currentLocale, msg, t } from '../i18n/i18n';
 import type { Skills } from '../ship/bots';
+import { rankProgress } from './campaign';
 import type { Salvage } from './salvage';
 import { SCAR_EFFECTS, type SCAR_KINDS, SCAR_NAMES, scarNumbers } from './scars';
 import { PEOPLE_NAMES, type PEOPLES, STANDING_NAMES } from './standing';
 
 /** A sum of Solar Coins as the Host's language writes it (1,000 / 1.000 / 1 000). */
 export const coinText = (coins: number) => coins.toLocaleString(currentLocale());
+
+/** The rank held with these ratings and how far the next is (see rankProgress): "Local Feed (790/1,200)", the last rank alone. */
+export function rankText(ratings: number): string {
+  const { rank, next } = rankProgress(ratings);
+  return next ? t('{rank} ({ratings}/{next})', { rank: t(rank), ratings: coinText(ratings), next: coinText(next.from) }) : t(rank);
+}
 
 /** A scar's tier as the screen numbers it. */
 const ROMAN = ['', 'I', 'II', 'III'];

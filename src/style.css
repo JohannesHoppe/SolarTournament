@@ -557,6 +557,22 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   gap: 8px;
 }
 
+/* the way out of the cellar once the debt is held: three goals in a row, each ticked once met */
+.board-goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.board-goals .met {
+  color: var(--hud-bright);
+}
+
 /* the stakes of a bet in a row; the job picked above them */
 .gullet-stakes {
   display: flex;

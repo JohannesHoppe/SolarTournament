@@ -422,6 +422,8 @@ export interface ChargeCues extends Pick<WeaponCues, 'hearDebris'> {
   broke(rock: Asteroid): void;
 }
 
+/** The HUD's word that the hull has to close in on a rock to set a charge, at most this often (s). */
+const CLOSER_EVERY = 0.4;
 const chargeAt = new THREE.Vector3();
 const chargeFirst = new THREE.Vector3();
 const chargeAway = new THREE.Vector3();
@@ -433,6 +435,9 @@ const chargeAway = new THREE.Vector3();
  * The campaign is flown alone, so nothing of it goes to another browser.
  */
 export class Charging {
+  /** When the HUD last said how much closer a charge needs the hull (s). */
+  private closerAt = -Infinity;
+
   constructor(
     private readonly world: ChargeWorld,
     private readonly effects: Pick<Sparks, 'explosion'>,
@@ -447,6 +452,13 @@ export class Charging {
     if (placed) {
       this.cabin.play('clonk', { volume: 0.9, rate: 0.7 });
       this.cabin.flash(now, t('Charge set · {s} s · get clear', { s: CHARGE_FUSE }), 2.5);
+    } else if (holding && world.charges.carried > 0 && now - this.closerAt >= CLOSER_EVERY) {
+      // the button held out of reach of every rock: how much closer (see CHARGE_REACH)
+      const closer = world.charges.closer(world.field, me.flight.position, me.radius);
+      if (closer) {
+        this.closerAt = now;
+        this.cabin.flash(now, t('CLOSER · {m} m', { m: Math.ceil(closer * 0.05) }), CLOSER_EVERY * 2);
+      }
     }
     for (const blast of blasts) {
       this.effects.explosion(blast.position, CHARGE_BLAST * 0.2, away.set(0, 0, 0));

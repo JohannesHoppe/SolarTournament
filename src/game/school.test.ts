@@ -434,6 +434,103 @@ describe('the machinery a mission runs on', () => {
     expect(school.stepIndex).toBeGreaterThanOrEqual(1);
   });
 
+  it('flies a job while its brief is said: the drill counts at once, the lead and the line said in flight one by one, the panel showing what is spoken', () => {
+    const { ctx, run, said } = context();
+    let counting = 0;
+    const brief = { line: 'how', lead: 'Rask: why', keys: ['drive' as const], flying: true, done: () => (counting++, false) };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [brief] });
+    // the voice busy with something before: the drill begins and counts all the same
+    ctx.speaking = true;
+    steps(school, run, 3);
+    expect(counting).toBeGreaterThan(0);
+    expect(said).toEqual([]);
+    ctx.speaking = false;
+    school.update(run);
+    expect(said).toEqual(['Rask: why']);
+    expect(school.status('keyboard').text).toBe('Rask: why');
+    ctx.speaking = true;
+    steps(school, run, 2);
+    ctx.speaking = false;
+    school.update(run);
+    expect(said).toEqual(['Rask: why', 'how']);
+    expect(school.heard).toEqual(['Rask: why', 'how']);
+    // once the voice is silent, the panel shows the drill's own line again
+    school.update(run);
+    expect(school.status('keyboard').text).toBe('how');
+  });
+
+  it('tells a drill’s asides in flight, each once a run and only once it may, and those left at its end while the next drill is flown', () => {
+    const { ctx, run, said } = context();
+    let lit = 0;
+    let done = false;
+    let failing = false;
+    const lamps = {
+      line: 'lamps',
+      keys: ['drive' as const],
+      flying: true,
+      asides: [{ line: 'lore', when: () => lit >= 2 }, { line: 'more' }],
+      done: () => done,
+      fail: () => {
+        if (!failing) return null;
+        failing = false;
+        return 'again';
+      },
+    };
+    const next = { line: 'next', keys: ['drive' as const], flying: true, done: () => false };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [lamps, next] });
+    steps(school, run, 3);
+    // the line first, then the aside that may be told; the one waiting for its beat is not
+    expect(said).toEqual(['lamps', 'more']);
+    // a fail and a new attempt tell nothing twice, nor the line again
+    failing = true;
+    steps(school, run, 5);
+    lit = 2;
+    steps(school, run, 3);
+    expect(said).toEqual(['lamps', 'more', 'again', 'lore']);
+    done = true;
+    steps(school, run, 30);
+    expect(school.stepIndex).toBe(1);
+    expect(said.filter((line) => line === 'lore')).toHaveLength(1);
+    // an aside not told by the drill's end is told while the next one is flown, after its line; a
+    // brief the busy voice never came to is only shown, its drill being over
+    const tale = { line: 'fly', keys: ['drive' as const], flying: true, asides: [{ line: 'tale' }], done: () => true };
+    const second = new FlightSchool(null, 0, { name: 'test', drills: [tale, next] });
+    const voice = context();
+    voice.ctx.speaking = true;
+    steps(second, voice.run, 30);
+    expect(second.stepIndex).toBe(1);
+    voice.ctx.speaking = false;
+    steps(second, voice.run, 3);
+    expect(voice.said).toEqual(['next', 'tale']);
+    expect(second.heard).toEqual(['fly', 'next', 'tale']);
+    // a job flown again tells none of them
+    const again = new FlightSchool(null, 0, { name: 'test', drills: [tale, next] }, true);
+    const quiet = context();
+    steps(again, quiet.run, 30);
+    expect(quiet.said).toEqual([]);
+    void ctx;
+  });
+
+  it('ends a drill that talks only once its words are said, and a mission only once what it had left to tell is told', () => {
+    const { ctx, run, said } = context();
+    const approach = { line: 'shown', silent: true, lead: 'place', keys: ['drive' as const], flying: true, talks: true, asides: [{ line: 'part' }], done: () => true };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [approach] });
+    ctx.speaking = true;
+    steps(school, run, 30);
+    expect(school.stepIndex).toBe(0);
+    for (let i = 0; i < 4; i++) {
+      ctx.speaking = false;
+      school.update(run);
+      ctx.speaking = true;
+      steps(school, run, 2);
+    }
+    ctx.speaking = false;
+    steps(school, run, 30);
+    // the line only shown, the lead and the aside said, then over
+    expect(said).toEqual(['place', 'part']);
+    expect(school.finished).toBe(true);
+  });
+
   it('runs a mission’s watch every step, whatever drill it is at', () => {
     const { run } = context();
     let watched = 0;
