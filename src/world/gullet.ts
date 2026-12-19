@@ -7,6 +7,8 @@ import { ashtrays, bottles as strewnBottles, cans, Clutter, crate, deadRat, empt
 import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, hazardSurface, industrialSurface, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
+import type { Surface } from '../view/contact';
+import { hangLamps, type Lamp, type Spill } from './lamps';
 import { VICTORY_COLA } from '../game/satire-ads';
 
 /**
@@ -63,20 +65,40 @@ const BOTTLES: readonly (readonly [number, number])[][] = [
 /** The labels' papers, faded: cream, a dull red, a grimy white. */
 const LABELS = [new THREE.Color(0.75, 0.68, 0.5), new THREE.Color(0.6, 0.22, 0.18), new THREE.Color(0.7, 0.72, 0.7)];
 
-/** The lamps: color, how bright (three.js's intensity), how far (units) and where. */
-const LAMPS: readonly { color: number; intensity: number; reach: number; at: readonly [number, number, number] }[] = [
-  // the bar's green over the counter
-  { color: 0x8dffa0, intensity: 1, reach: 150, at: [-80, 48, -6] },
-  // a warm bulb over the tables
-  { color: 0xffc890, intensity: 1.3, reach: 220, at: [40, 50, 10] },
-  // the red over the Pit's door
-  { color: 0xff3020, intensity: 1.6, reach: 90, at: [-2, -14, 69] },
+/**
+ * The Gullet's light (see world/lamps), a dim green dive: bare bulbs on their cables throwing
+ * pools of warm light on the counter and on Kesh behind it, on the stools before it and on the
+ * tables, and dark between them; the bar's green neon washing the shelves' wall and the counter,
+ * the slogan's magenta its wall, the Victory Cola sign's red its own, the Pit's door its red.
+ */
+const GULLET_LAMPS: readonly Lamp[] = [
+  // the bulb over the counter, on Kesh, the counter's top and her shelves
+  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, bounce: 0.25 },
+  // the low bulb over the guests' side of the counter, on the stools, the glasses and the floor
+  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.2, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1, bounce: 0.2 },
+  // the bulb over the near tables
+  { at: [40, 48.5, 10], aim: [36, 0, -10], color: 0xffc890, level: 1.1, angle: 1.15, penumbra: 0.8, reach: 200, rank: 2, bounce: 0.3 },
+  // the bare bulb hanging low over the far tables
+  { at: [62, 35.5, 20], aim: [56, 0, 30], color: 0xffc890, level: 0.9, angle: 1.1, penumbra: 0.85, reach: 110 },
+];
+const GULLET_SPILLS: readonly Spill[] = [
+  // the bar's green over the shelves and the counter
+  { at: [-128, 46, -6], color: 0x4dff6a, level: 0.9, reach: 170 },
   // the slogan's magenta along its wall
-  { color: 0xff4fd0, intensity: 0.7, reach: 100, at: [50, 40, -80] },
-  // a bulb hanging low over the guests' side of the counter, its warm light on the stools, the glasses and the floor
-  { color: 0xffb070, intensity: 1.1, reach: 120, at: [-54, 38, -30] },
-  // a bare bulb hanging low over the far tables
-  { color: 0xffc890, intensity: 1, reach: 110, at: [62, 34, 20] },
+  { at: [50, 38, -80], color: 0xff3cac, level: 0.7, reach: 90 },
+  // the Victory Cola sign's red along its wall
+  { at: [-14, 40, 80], color: 0xff2a2a, level: 0.9, reach: 90 },
+  // the two screens of the Ministry's propaganda, their cold blue on the walls and the guests before them
+  { at: [-28, 36, -78], color: 0x7a9cff, level: 0.45, reach: 70 },
+  { at: [34, 34, 78], color: 0x7a9cff, level: 0.45, reach: 70 },
+  // the red over the Pit's door
+  { at: [-2, -14, 69], color: 0xff3020, level: 1.2, reach: 70 },
+];
+/** What stands on the floor, the counter and the tables sits on them (see view/contact). */
+const GULLET_SURFACES: readonly Surface[] = [
+  { y: 0, rect: [-HALF.x, -HALF.z, HALF.x, HALF.z] },
+  { y: COUNTER_HEIGHT, rect: [COUNTER_X - 9, COUNTER_FROM - 2, COUNTER_X + 13, COUNTER_TO + 2] },
+  { y: 20.7, rect: [6, -64, 74, 64] },
 ];
 const GULLET_SEED = 7360;
 
@@ -339,11 +361,8 @@ export function gullet(): THREE.Group {
   // the two low bulbs dimmer, so they glow without blinding the guests round them
   light([new THREE.SphereGeometry(0.8, 8, 6).translate(-54, 41, -30), new THREE.SphereGeometry(0.8, 8, 6).translate(62, 37, 20)], new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3));
   metal([box(0.5, 4, 0.5, 40, 53.5, 10), box(0.5, 5, 0.5, -80, 53, -6), box(0.4, 14, 0.4, -54, 49, -30), box(0.4, 20, 0.4, 62, 46, 20)]);
-  for (const { color, intensity, reach, at } of LAMPS) {
-    const lamp = new THREE.PointLight(color, intensity, reach, 0);
-    lamp.position.set(...at);
-    root.add(lamp);
-  }
+  hangLamps(root, GULLET_LAMPS, GULLET_SPILLS);
+  root.userData.surfaces = GULLET_SURFACES;
 
   // smoke hanging in the light where it was breathed out: in Ceres's 0.03 g warm air hardly rises
   // (its lift is a thirtieth of Earth's), so the smoke stays at the heads' height, over the tables
