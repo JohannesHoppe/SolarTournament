@@ -1,4 +1,3 @@
-import type { CampaignRun } from '../campaign/run';
 import type { Broadcast } from '../game/broadcast';
 import type { Earned } from '../game/hangar';
 import { ROUND_MODES } from '../game/race';
@@ -47,7 +46,6 @@ export interface MenuParts {
   readonly broadcast: Broadcast;
   readonly graphics: Graphics;
   readonly owned: Earned;
-  readonly run: CampaignRun;
   readonly tournaments: TournamentsPlate;
   readonly solo: SoloPlate;
   readonly school: SchoolPlate;
@@ -105,10 +103,11 @@ export class Menu {
     const callsign = $<HTMLInputElement>('callsign');
     callsign.value = storageGet(CALLSIGN_KEY) ?? '';
     callsign.placeholder = t('Host');
-    // the languages, each named in itself
+    // the languages, each by its code, named in itself to a screen reader and under the pointer
     $('languages').append(
       ...LOCALES.map((locale) => {
-        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: LOCALE_NAMES[locale], lang: locale });
+        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: locale.toUpperCase(), title: LOCALE_NAMES[locale], lang: locale });
+        button.setAttribute('aria-label', LOCALE_NAMES[locale]);
         button.classList.toggle('selected', locale === currentLocale());
         button.addEventListener('click', () => chooseLocale(locale));
         return button;
@@ -175,9 +174,15 @@ export class Menu {
       $(id).hidden = !document.fullscreenEnabled;
       $(id).addEventListener('click', () => this.toggleFullscreen());
     }
-    document.addEventListener('fullscreenchange', () => {
-      for (const id of ['fullscreen', 'fullscreen-pause']) $(id).textContent = document.fullscreenElement ? t('Leave fullscreen') : t('Fullscreen');
-    });
+    // the menu's is a sign in its row of settings, named to a screen reader and under the pointer; the pause menu's says it
+    const fullscreenName = () => {
+      const name = document.fullscreenElement ? t('Leave fullscreen') : t('Fullscreen');
+      $('fullscreen-pause').textContent = name;
+      $('fullscreen').title = name;
+      $('fullscreen').setAttribute('aria-label', name);
+    };
+    fullscreenName();
+    document.addEventListener('fullscreenchange', fullscreenName);
     this.showRadioState();
 
     if (invitedRoom()) modeName('online').textContent = t('Join tournament');
@@ -263,14 +268,15 @@ export class Menu {
     $('best-score').textContent = best ? t('Personal best: {points} pts', { points: best }) : '';
   }
 
-  /** The quality's buttons: the choice lit, auto naming the tier the governor is on. */
+  /** The quality's buttons: the choice lit, and on auto the tier the governor is on marked faintly. */
   showQuality() {
     const graphics = this.parts.graphics;
     const choice: Quality['choice'] = graphics.quality.choice;
     for (const button of $('quality').querySelectorAll<HTMLButtonElement>('button')) {
       const value = button.dataset.value as Quality['choice'];
       button.classList.toggle('selected', value === choice);
-      button.textContent = value === 'auto' ? (choice === 'auto' ? t('Auto: {tier}', { tier: t(TIER_NAMES[graphics.tier]) }) : t('Auto')) : t(TIER_NAMES[value]);
+      button.classList.toggle('governed', choice === 'auto' && value === graphics.tier);
+      button.textContent = value === 'auto' ? t('Auto') : t(TIER_NAMES[value]);
     }
   }
 
@@ -404,7 +410,7 @@ export class Menu {
    * it was handled here, false for a round flown (see Game.onAction).
    */
   act(action: Action): boolean {
-    const { input, broadcast, tournaments, solo, hangar, board, school, round, run } = this.parts;
+    const { input, broadcast, tournaments, solo, hangar, board, school, round } = this.parts;
     const cues = this.cues;
     const state = this.world.state;
     if (action === 'radio' || action === 'songBack' || action === 'songNext') {
@@ -440,10 +446,10 @@ export class Menu {
           if (action === 'back' || action === 'pause') hangar.show(false);
           break;
         }
-        // on the campaign's job board Enter takes the next job
+        // on the campaign's job board Enter takes the next job (or the row reached with the keys), Escape folds an open list first
         if (board.open) {
-          if (action === 'confirm') run.startMission();
-          if (action === 'back' || action === 'pause') board.show(false);
+          if (action === 'confirm') board.confirm();
+          if (action === 'back' || action === 'pause') board.back();
           break;
         }
         // on the flight school's plate Enter starts the next course

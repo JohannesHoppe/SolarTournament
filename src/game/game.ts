@@ -660,7 +660,7 @@ export class Game implements OnlineGame {
     });
     this.menu = new Menu(
       this.roundWorld(),
-      { input: this.input, radio: this.radio, broadcast: this.broadcast, graphics: this.graphics, owned: this.owned, run: this.run, tournaments: this.tournaments, solo: this.soloPlate, school: this.schoolPlate, hangar: this.hangarPlate, board: this.board, round: this.roundPlate },
+      { input: this.input, radio: this.radio, broadcast: this.broadcast, graphics: this.graphics, owned: this.owned, tournaments: this.tournaments, solo: this.soloPlate, school: this.schoolPlate, hangar: this.hangarPlate, board: this.board, round: this.roundPlate },
       {
         openOnline: () => this.openOnline(),
         launchSolo: () => this.startRound('solo'),

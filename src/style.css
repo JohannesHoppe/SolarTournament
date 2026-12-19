@@ -122,15 +122,31 @@ kbd {
   /* on a phone the visible height, with the browser's bars, so both ends of a plate can be reached */
   max-height: calc(100dvh - 32px);
   overflow: auto;
-  padding: 28px 28px 22px;
+  padding: 18px 20px 16px;
   background: var(--plate);
+  /* a thin rule, an orange edge on top, square corners: the Ministry's terminals, not a phone's cards */
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-top: 2px solid var(--accent);
+  border-radius: 2px;
   backdrop-filter: blur(6px);
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+}
+
+.plate button,
+.plate a.button,
+.plate .field input,
+#pad-controls button,
+#showcase {
+  border-radius: 2px;
+}
+
+/* what is pressed first: its top right corner cut off at an angle (the background, so the focus ring stays whole) */
+.plate button.primary {
+  border-color: transparent;
+  background: linear-gradient(225deg, transparent 9px, var(--accent) 9px);
 }
 
 /* Michroma runs wide: the logo is sized to fit the plate */
@@ -273,12 +289,13 @@ button.primary,
   text-align: center;
 }
 
-/* menu modes: the name, and a line on what it is */
+/* menu modes: a row, the name, and a line on what it is under it */
 button.mode {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  text-align: center;
+  gap: 1px;
+  padding: 7px 12px;
+  text-align: left;
 }
 
 .mode-name {
@@ -303,14 +320,127 @@ button.primary .mode-note {
 .menu-half {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  gap: 6px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
 }
 
 .menu-half .plate-label {
   margin: 0;
+  text-align: left;
+}
+
+/* the callsign and the color on one row */
+.menu-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.menu-who .field:first-child {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.menu-who .tint-field {
+  flex: 0 0 auto;
+}
+
+#best-score:empty {
+  display: none;
+}
+
+.menu-who .field input {
+  width: 0;
+  min-width: 4em;
+  padding: 5px 8px;
+}
+
+/* what a Host sets once (language, graphics, fullscreen): one row of small segmented switches */
+.menu-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.76rem;
+}
+
+.segments {
+  display: flex;
+}
+
+.segments button {
+  padding: 4px 8px;
+  color: var(--muted);
+}
+
+.segments button + button {
+  margin-left: -1px;
+}
+
+.segments button.selected {
+  position: relative;
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+
+/* on auto, the tier the governor draws at now */
+.segments button.governed {
+  color: var(--accent-strong);
+  border-style: dashed;
+}
+
+.menu-settings #fullscreen {
+  padding: 4px 8px;
+  color: var(--muted);
+}
+
+#menu .tagline {
+  margin: -4px 0 0;
+}
+
+/* a low screen: the notes under the Games and the tagline give way, so every way in is in view */
+@media (max-height: 560px) {
+  #menu {
+    gap: 6px;
+    padding: 10px 16px 8px;
+  }
+
+  #menu .tagline,
+  #menu-games .mode-note,
+  #campaign:disabled .mode-note,
+  #menu .menu-half .plate-label,
+  #tint-name {
+    display: none;
+  }
+
+  #menu .source {
+    font-size: 0.68rem;
+  }
+
+  #menu h1 {
+    font-size: 1.2rem;
+  }
+
+  #menu button.mode {
+    padding: 5px 10px;
+  }
+
+  #menu .menu-half {
+    padding-top: 6px;
+  }
+
+  #menu #tints {
+    gap: 4px;
+  }
+
+  #menu #tints button {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 /* the story's name in neon, as the logo's: the campaign is a game of its own */
@@ -461,6 +591,36 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   margin-bottom: 12px;
 }
 
+/* the hangar's rows close up: a thin rule between them, the price in figures */
+#hangar-upgrades {
+  gap: 4px;
+}
+
+#hangar-upgrades .upgrade {
+  padding: 5px 10px;
+}
+
+.upgrade-price {
+  font-family: var(--font-numbers);
+  font-size: 0.9rem;
+}
+
+/* bot training: an arena's line only under the one chosen, Launch always in reach at the plate's foot */
+#solo-arenas button:not(.selected) small,
+#new-round-arenas button:not(.selected) small {
+  display: none;
+}
+
+#solo .choice-grid button {
+  padding: 6px 8px;
+}
+
+#solo-launch {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
 .upgrade {
   display: grid;
   grid-template-columns: 1fr auto 6.5em;
@@ -545,16 +705,364 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   width: min(560px, calc(100vw - 32px));
 }
 
-/* the flight school's courses, one above the other, each with its way to start over below it;
-   the job board's jobs the same way */
+/* the flight school's courses, one above the other, each with its way to start over below it; the Gullet's offers and the payday's ways on the same way */
 #school-courses,
-#board-next,
-#board-bar,
-#board-done,
-#gullet-offers {
+#gullet-offers,
+.payday-buttons {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+/*
+ * The job board: a briefing, not a terminal. The wallet over the story's next job, the job as a
+ * card with Continue, a row of small buttons to everything else, each opening one short list
+ * under them. It stands where the menu stood, its top fixed, so a list opened or a detail line
+ * growing pushes only downwards.
+ */
+#board {
+  /* over any other plate it is opened above (the pause menu, when a free flight is left for it) */
+  z-index: 25;
+  top: max(16px, 6vh);
+  max-height: calc(100dvh - max(16px, 6vh) - 16px);
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 32px));
+  text-align: left;
+  background: rgba(6, 12, 28, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.board-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.board-top h2 {
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.board-wallet {
+  padding: 4px 8px;
+  font-size: 0.82rem;
+}
+
+.board-wallet[aria-expanded='true'] {
+  border-color: var(--accent-strong);
+}
+
+.board-money {
   gap: 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.board-money .money-bar {
+  width: 48px;
+}
+
+.board-account {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--hud-faint);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.board-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+
+.board-line .money-bar {
+  flex: 0 0 96px;
+}
+
+/* the next job: chapter and place in the HUD's azure, the name in Michroma, the figures in a row of numbers */
+.board-story {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 14px;
+  border-left: 2px solid var(--accent);
+  background: linear-gradient(315deg, transparent 12px, rgba(255, 157, 0, 0.07) 12px);
+}
+
+.board-chapter {
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+.board-job {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.board-goal {
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: justify;
+  text-align-last: left;
+  hyphens: auto;
+}
+
+.board-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 2px 0;
+}
+
+.board-fact dt {
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+.board-fact dd {
+  margin: 0;
+  font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-bright);
+}
+
+.board-go {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 11px 16px;
+  font-size: 1.05rem;
+}
+
+.board-go small {
+  font-size: 0.72rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* the lists under the card: small buttons with a count, numbered for the keys where there are keys */
+.board-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  counter-reset: board-tab;
+}
+
+.board-bar {
+  display: contents;
+}
+
+.board-tab {
+  padding: 5px 9px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  border-color: rgba(255, 157, 0, 0.22);
+  counter-increment: board-tab;
+}
+
+body:not(.touch) .board-tab::before {
+  content: counter(board-tab);
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: 0.85em;
+  opacity: 0.6;
+}
+
+.board-tab.selected {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.board-count {
+  font-family: var(--font-numbers);
+  font-weight: 400;
+  color: var(--accent-strong);
+}
+
+.board-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.board-panel .plate-note {
+  text-align: left;
+}
+
+.board-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(36vh, 300px);
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+/* a row: name, place, figure, stars; only the chosen one shows more, below the list */
+.board-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 2.8em;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-bottom: 1px solid rgba(255, 157, 0, 0.14);
+  border-radius: 0;
+  text-align: left;
+  font-size: 0.86rem;
+}
+
+.board-row:hover,
+.board-row.chosen {
+  background: rgba(255, 157, 0, 0.08);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.board-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.board-row-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.board-row-where {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.board-row-figure {
+  font-family: var(--font-numbers);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--hud-bright);
+}
+
+.board-row-stars {
+  text-align: right;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.board-row-stars i {
+  font-style: normal;
+}
+
+.board-row-stars .won {
+  color: var(--accent);
+}
+
+/* what a row says is kept in it for screen readers; the eye reads it in the detail line */
+.board-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.board-detail {
+  min-height: 3.4em;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.board-detail:empty {
+  min-height: 0;
+}
+
+.board-detail-note {
+  margin: 0;
+  text-align: justify;
+  text-align-last: left;
+  hyphens: auto;
+}
+
+.board-detail .board-facts {
+  margin-top: 4px;
+}
+
+/* the side jobs of a place, folded under its name but where the story stands */
+.board-group summary {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 157, 0, 0.14);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+  cursor: pointer;
+  list-style: none;
+}
+
+.board-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.board-group summary::before {
+  content: '▸';
+  display: inline-block;
+  width: 1.2em;
+}
+
+.board-group[open] summary::before {
+  content: '▾';
+}
+
+.board-group summary .board-count {
+  margin-left: 8px;
+}
+
+.board-back {
+  align-self: flex-start;
+  padding: 6px 12px;
+}
+
+/* a finger needs room: rows and buttons at least 40 px tall */
+@media (pointer: coarse) {
+  .board-row,
+  .board-tab,
+  .board-group summary,
+  .board-wallet {
+    min-height: 40px;
+  }
+
+  .board-row {
+    align-items: center;
+  }
+}
+
+body.touch .board-row,
+body.touch .board-tab,
+body.touch .board-group summary,
+body.touch .board-wallet {
+  min-height: 40px;
 }
 
 /* the way out of the cellar once the debt is held: three goals in a row, each ticked once met */
@@ -682,31 +1190,100 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   box-shadow: 0 0 10px var(--accent);
 }
 
-.board-money {
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.money-holder {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
 .board-paydown {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
   gap: 6px;
+}
+
+.board-paydown button {
+  padding: 4px 10px;
+  font-family: var(--font-numbers);
+  font-size: 0.8rem;
 }
 
 .board-paydown .plate-label {
   width: 100%;
 }
 
-/* the payday card over the finished job */
+/*
+ * The payday strip, low over the round, so the scene where the job was won stays in view: the job
+ * and its stars on the left, the figures counting in the middle, the way on at the right. Above the
+ * gauges and clear of the radar; on a touch screen down to the bottom edge, between the thumbs'
+ * buttons. While it stands the job's panel and its split are done with, and the transmission takes
+ * their place at the top.
+ */
 #payday {
   z-index: 30;
+  top: auto;
+  bottom: 56px;
+  transform: translateX(-50%);
+  width: min(820px, calc(100vw - 460px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 12px 16px;
+  text-align: left;
+}
+
+body.touch #payday {
+  bottom: 16px;
+}
+
+body:has(#payday:not([hidden])) #school-panel,
+body:has(#payday:not([hidden])) #hud-split {
+  display: none;
+}
+
+@media (min-height: 501px) {
+  body:has(#payday:not([hidden])) #transmission {
+    top: 56px;
+    bottom: auto;
+  }
+
+  body.touch:has(#payday:not([hidden])) #transmission {
+    top: 110px;
+  }
+}
+
+#payday h2 {
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.payday-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.payday-figures {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.payday-line {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.payday-notes,
+.payday-next {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.payday-notes p {
+  margin: 0;
 }
 
 .payday-row {
@@ -717,15 +1294,20 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   font-variant-numeric: tabular-nums;
 }
 
+.payday-row b {
+  font-family: var(--font-numbers);
+}
+
 .payday-row .money-bar {
   flex: 1;
 }
 
 .payday-stars {
   display: flex;
-  justify-content: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 2px 12px;
   margin: 0;
+  font-size: 0.8rem;
 }
 
 .payday-star.open {
@@ -741,13 +1323,78 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   text-shadow: var(--hud-act-glow);
 }
 
-.payday-buttons {
-  display: flex;
-  gap: 8px;
+.payday-buttons button {
+  padding: 7px 14px;
+  white-space: nowrap;
 }
 
-.payday-buttons button {
-  flex: 1;
+/*
+ * A low screen (a phone held sideways): the alarms reach down to the gauges, so the strip takes
+ * the job's own panel's place at the top, shrunk to the job, the line of what was paid and the
+ * wallet, above the height's readout; with touch right of the radar. The transmission stays where
+ * it is.
+ */
+@media (max-height: 500px) {
+  #payday {
+    top: 52px;
+    bottom: auto;
+    width: min(560px, calc(100vw - 32px));
+    max-height: 100px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 6px 10px;
+  }
+
+  body.touch #payday {
+    top: 92px;
+    bottom: auto;
+    left: 124px;
+    transform: none;
+    /* ending left of the height's readout (see #hud-altitude) */
+    width: min(560px, calc(100vw - 442px), calc(70vw - 132px));
+    max-height: 62px;
+  }
+
+  body.touch #payday h2,
+  body.touch .payday-line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #payday h2 {
+    font-size: 0.85rem;
+  }
+
+  .payday-head {
+    grid-column: 1;
+  }
+
+  .payday-figures {
+    grid-column: 1;
+    padding-left: 0;
+    border-left: none;
+    font-size: 0.75rem;
+  }
+
+  .payday-buttons {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    gap: 4px;
+  }
+
+  .payday-buttons button {
+    padding: 4px 10px;
+    font-size: 0.8rem;
+  }
+
+  .payday-notes,
+  .payday-next,
+  .payday-debt,
+  .payday-rank,
+  .payday-stars {
+    display: none;
+  }
 }
 
 /* the stakes of a bet in a row; the job picked above them */
@@ -4351,8 +4998,53 @@ body.page {
     transform: translateY(-50%);
   }
 
+  /* the board and the hangar beside the pad, below the radio's box, the ship on the pad in view */
+  #board,
+  #hangar-plate {
+    top: max(64px, 9vh);
+    max-height: calc(100dvh - max(64px, 9vh) - 16px);
+    left: auto;
+    right: max(5vw, 32px);
+    transform: none;
+  }
+
   #menu .logo {
     display: none;
+  }
+}
+
+/* beside the pad on a low screen: below the radio's box, from the top */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) and (max-height: 560px) {
+  #menu,
+  #board {
+    top: 58px;
+    transform: none;
+    max-height: calc(100dvh - 66px);
+  }
+}
+
+/* a low screen: the briefing closes up, so the next job and Continue stand whole in view */
+@media (max-height: 560px) {
+  #board {
+    gap: 6px;
+    padding: 10px 14px 8px;
+  }
+
+  .board-story {
+    gap: 4px;
+    padding: 8px 10px;
+  }
+
+  .board-job {
+    font-size: 1.05rem;
+  }
+
+  .board-go {
+    padding: 7px 12px;
+  }
+
+  .board-back {
+    padding: 4px 10px;
   }
 }
 

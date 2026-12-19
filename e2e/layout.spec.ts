@@ -4,9 +4,9 @@ import { openGame, startSolo } from './game';
 /**
  * The HUD's pieces never cover each other: the race or school panel, the alarms with the
  * message, the subtitles of the transmission, the radar, the gauges, the radio, the kill feed,
- * the touch buttons, the height and climb and the fixed references; and the share button in the radio box stays in view, nothing on top of it. Each is filled as full as it gets (three alarms with a message, a long
- * line on the radio) and measured on a wide and on a small landscape screen, with keyboard and
- * with touch controls, in a race and in the flight school.
+ * the touch buttons, the height and climb and the fixed references, and a job's payday strip; and the share button in the radio box stays in view, nothing on top of it. Each is filled as full as it gets (three alarms with a message, a long
+ * line on the radio, a payday with every note) and measured on a wide and on a small landscape screen, with keyboard and
+ * with touch controls, without the payday strip and with it, in a race and in the flight school.
  */
 const SCREENS = [
   { width: 1280, height: 720 },
@@ -17,7 +17,7 @@ const SCREENS = [
  * The pieces that must keep apart; a group's members (the alarm column) may stack, not overlap.
  * The names beside the arrows of ships off screen keep apart from them and from each other.
  */
-const PIECES = ['.hud-top', '#hud-room', '#school-panel', '#hud-split', '#hud-alerts > *', '#transmission', '#radar', '.hud-bottom', '#killfeed', '#now-playing', '.touch-button', '#hud-altitude', '.reference', '.marker.offscreen:not(.crowded) .tag'];
+const PIECES = ['.hud-top', '#hud-room', '#school-panel', '#hud-split', '#hud-alerts > *', '#transmission', '#radar', '.hud-bottom', '#killfeed', '#now-playing', '.touch-button', '#hud-altitude', '.reference', '.marker.offscreen:not(.crowded) .tag', '#payday'];
 
 /**
  * Fills the HUD and returns every pair of its pieces that overlap, with their boxes; in a round
@@ -25,9 +25,9 @@ const PIECES = ['.hud-top', '#hud-room', '#school-panel', '#hud-split', '#hud-al
  * at least one name must stand beside its arrow (on the small one, filled this full, the HUD may
  * leave a name no room: then its arrow goes alone).
  */
-async function overlaps(page: Page, touch: boolean): Promise<string[]> {
+async function overlaps(page: Page, touch: boolean, payday: boolean): Promise<string[]> {
   return page.evaluate(
-    async ([pieces, touch]) => {
+    async ([pieces, touch, payday]) => {
       const game = window.game;
       // the HUD's own measure of what a piece shows, as the dev server serves it
       const inkModule: string = '/src/view/ink.ts';
@@ -59,6 +59,9 @@ async function overlaps(page: Page, touch: boolean): Promise<string[]> {
       box.hidden = false;
       document.getElementById('transmission-speaker')!.textContent = 'The Orange President';
       document.getElementById('transmission-text')!.textContent = 'Very stable orbit. Very stable genius. The best games, believe me, the very best.';
+      // a job's payday strip over the round, as full as it gets: a long name, three stars, notes, a goal met
+      if (payday)
+        game.paydayCard.show({ mission: 'The Last of the Tallymen', paid: 6000, cut: 1200, holder: 'tally', coins: [4320, 9120], bond: [25000, 25000], ratings: [1400, 2000], medal: 'won', gold: 'open', master: 'had', burnt: false, met: ['contender'], next: 'The Harpoon', notes: ['Rank reached: Regional Feed', 'Rockborn: trusted'] });
       // the HUD measures its pieces for the names at the edge twice a second, and the fixed
       // references give way to the panels as they were laid out the frame before: let both see these
       await new Promise((resolve) => setTimeout(resolve, 700));
@@ -93,10 +96,11 @@ async function overlaps(page: Page, touch: boolean): Promise<string[]> {
       const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
       if (at.width < 1 || !share.contains(hit)) pairs.push(`#share ${box2(at)} hidden or covered by ${hit?.id || hit?.className || hit?.nodeName}`);
       box.hidden = true;
+      if (payday) game.paydayCard.hide();
       game.timeScale = 1;
       return pairs;
     },
-    [PIECES, touch] as const,
+    [PIECES, touch, payday] as const,
   );
 }
 
@@ -110,7 +114,7 @@ for (const where of ['race', 'school'] as const) {
     const found: string[] = [];
     for (const screen of SCREENS) {
       await page.setViewportSize(screen);
-      for (const touch of [false, true]) for (const pair of await overlaps(page, touch)) found.push(`${screen.width}x${screen.height}${touch ? ' touch' : ''}: ${pair}`);
+      for (const touch of [false, true]) for (const payday of [false, true]) for (const pair of await overlaps(page, touch, payday)) found.push(`${screen.width}x${screen.height}${touch ? ' touch' : ''}${payday ? ' payday' : ''}: ${pair}`);
     }
     expect(found).toEqual([]);
   });

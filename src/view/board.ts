@@ -1,4 +1,5 @@
-import { AGAIN_SHARE, BLACK_PRINT_PRICE, bars, clonesLost, GOAL_NAMES, goalsOf, startsAtOnce, buyRumor, buySalvage, type Campaign, counterOf, goldOf, hasMedal, hullOf, keepsStep, MEDAL_SHARE, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, placeBet, PRINT_PRICE, rankOf, ratingsOf, sideJobAt, sideTrips } from '../campaign/campaign';
+import { BLACK_PRINT_PRICE, bars, clonesLost, GOAL_NAMES, goalsOf, startsAtOnce, buyRumor, buySalvage, type Campaign, counterOf, goldOf, hasMedal, hullOf, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, placeBet, PRINT_PRICE, ratingsOf, sideJobAt } from '../campaign/campaign';
+import { againPay, bonusOf, doneJobs, placeOf, rankShare, sideGroups, type JobStar, STAR_NAMES, starsOf, storyCard } from '../campaign/boardrows';
 import type { Finds } from '../campaign/drillhost';
 import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaign/gullet';
@@ -14,7 +15,7 @@ import { CAST_COLORS, CAST_NAMES, KESH, PIM, RASK, type Cast } from '../music/li
 import { BOTTLE_BRIBE, BOTTLE_STANDING, bribes, buyKit, GEL_EASE, KIT_EFFECTS, KIT_NAMES, KIT_PRICES, KIT_SELLERS, kitOffer, shareBottle, shares, slipBottle, type Kit } from '../campaign/kit';
 import { CARD_NAMES, CARDS, COUCH_TURN, emptyCouch, LOYALTY_FREE } from '../campaign/prints';
 import type { Speaker } from '../sound/speaker';
-import { arenaById } from '../world/arenas';
+import { arenaById, type ArenaId } from '../world/arenas';
 import type { HangarPlate } from './hangarplate';
 import { MoneyReadout, type MoneySounds } from './money';
 import { debtHolder, HOLDER_NAMES, payDown, PAYDOWN_PER_RATING, PAYDOWN_STEPS, paysDown } from '../campaign/debt';
@@ -22,19 +23,38 @@ import { Hologram } from './hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from './products';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
 
-/** A button of the board's kind: its label, a note under it, what a click does. */
+/** A button of the Gullet's kind: its label, a note under it, what a click does. */
 function modeButton(label: string, note: string, act: () => void, disabled = false): HTMLButtonElement {
-  const element = Object.assign(document.createElement('button'), { type: 'button', className: 'mode', disabled });
-  element.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
-  element.querySelector('.mode-label')!.textContent = label;
-  element.querySelector('.mode-note')!.textContent = note;
-  element.addEventListener('click', act);
-  return element;
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'mode', disabled });
+  button.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
+  button.querySelector('.mode-label')!.textContent = label;
+  button.querySelector('.mode-note')!.textContent = note;
+  button.addEventListener('click', act);
+  return button;
 }
 
 /** Who sells the clone's kit, as the board names them (names stay). */
 const SELLER_NAMES = { rask: 'Rask', pim: 'Pim', kesh: 'Kesh' } as const;
+
+/** The board's lists, each opened by its button under the story's card (`#board-tab-<list>`) into its panel (`#board-panel-<list>`). */
+const LISTS = ['side', 'done', 'free', 'counter', 'kit', 'ship'] as const;
+type List = (typeof LISTS)[number];
+
+/** A row of one of the board's lists: its name, its place, its figure, its stars, and what its detail line says once it is chosen. */
+interface Row {
+  name: string;
+  where?: string;
+  figure?: string;
+  stars?: { medal: JobStar; gold: JobStar; master: JobStar };
+  /** The row's note: what the job or the part is, in a sentence or two. */
+  note: string;
+  /** Its figures beyond the row's: label and value. */
+  facts?: readonly (readonly [string, string])[];
+  disabled?: boolean;
+  act: () => void;
+}
 
 /** What the campaign's plates read of the game, through getters. */
 export interface BoardWorld {
@@ -56,11 +76,17 @@ export interface BoardParts {
 
 /**
  * The campaign's plates in the page: the menu's button saying where the story stands, the job
- * board (the place, the wallet, the debt and the rank, the next job, the bars, side trips and
- * side jobs, the free flights and the finds, the jobs done to fly again, the hull and Nicole, the
- * scars and standing, Rask's counter, where clones are printed, Nicole's voice), the Gullet's
- * plate over its scene in person, and a caller's hologram in the comm panel. What the campaign
- * is and pays is campaign/'s, tested; this writes the page's DOM.
+ * board, the Gullet's plate over its scene in person, and a caller's hologram in the comm panel.
+ * The board is a briefing: the wallet and the debt over the story's next job (its chapter, place,
+ * what it is about, its pay, Continue); the debt's holder, the rank and paying down open from the
+ * wallet, and everything else from a row of buttons under the card, one short list at a time: the
+ * side jobs at the place the story stands at (other places' folded), the jobs done to fly again,
+ * the free flights and Patience's galley, the Gullet, Rask's counter, the clone's kit, and Lot
+ * 7731's hull, scars, standing and prints. A row shows its name, place, pay and stars; its note and
+ * the rest of its figures stand in its list's detail line once it is chosen (pointed at, reached
+ * with the keys, or tapped once on a touch screen; a click, Enter or a second tap flies it). What
+ * the campaign is and pays is campaign/'s, tested (the rows' figures in campaign/boardrows); this
+ * writes the page's DOM.
  */
 export class Board {
   /** The job board is open. */
@@ -73,6 +99,13 @@ export class Board {
 
   /** The board's wallet and debt, counted as they change (see view/money). */
   private readonly money: MoneyReadout;
+  /** The list opened under the card, if any; none each time the board is opened. */
+  private list: List | null = null;
+  /** The row chosen in the open list, and what each row's detail line says. */
+  private chosen: HTMLButtonElement | null = null;
+  private readonly details = new WeakMap<HTMLElement, Row>();
+  /** The last press came from a finger: a row's first tap chooses it, the second flies it. */
+  private touching = false;
 
   constructor(
     private readonly world: BoardWorld,
@@ -81,13 +114,21 @@ export class Board {
     this.money = new MoneyReadout($('board-money'), parts.sounds);
   }
 
-  /** The menu's way to the board, the board's buttons and the Gullet's way out. */
+  /** The menu's way to the board, the board's buttons and keys, and the Gullet's way out. */
   bind() {
     // the campaign is in the making: playable on the address with ?campaign while it is built
     if (new URLSearchParams(location.search).has('campaign')) $<HTMLButtonElement>('campaign').disabled = false;
     // the story's first link starts at once: the board, its debt and its rank mean nothing before Rask has named them in Cold Boot
     $('campaign').addEventListener('click', () => this.openCampaign());
     $('board-back').addEventListener('click', () => this.show(false));
+    $('board-go').addEventListener('click', () => this.parts.run.startMission());
+    $('board-wallet').addEventListener('click', () => this.showAccount($('board-account').hidden === true));
+    for (const list of LISTS)
+      $(`board-tab-${list}`).addEventListener('click', () => {
+        this.openList(this.list === list ? null : list);
+        // on a low screen the list opens below the fold: the board scrolls to it
+        if (this.list) $(`board-panel-${list}`).scrollIntoView({ block: 'nearest' });
+      });
     $('gullet-leave').addEventListener('click', () => this.leaveGullet());
     // Nicole's voice clean or through the old board's crackle, once her own is back (see Campaign.crackle)
     $('board-voice').addEventListener('click', () => {
@@ -99,6 +140,55 @@ export class Board {
       this.parts.run.keep((campaign) => (campaign.blackPrint = !campaign.blackPrint));
       this.showPrintChoice();
     });
+    $('board').addEventListener('pointerdown', (event) => (this.touching = event.pointerType === 'touch'));
+    window.addEventListener('keydown', (event) => this.onKey(event));
+  }
+
+  /**
+   * The board's own keys while it is open over the menu: the arrows up and down move through the
+   * Continue button and the open list's rows, and the keys printing 1 to 9 (bound by what they
+   * print, so their marks on the buttons hold on every layout) open the lists in the order of
+   * their buttons. Enter and Escape are the game's (see Menu.act: confirm, back).
+   */
+  private onKey(event: KeyboardEvent) {
+    if (!this.open || this.world.state !== 'menu' || event.target instanceof HTMLInputElement || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
+      const stops = [$('board-go'), ...(this.list ? [...$(`board-panel-${this.list}`).querySelectorAll<HTMLButtonElement>('.board-row')] : [])].filter((stop) => stop.offsetParent && !(stop as HTMLButtonElement).disabled);
+      if (!stops.length) return;
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const next = at < 0 ? 0 : Math.max(0, Math.min(stops.length - 1, at + (event.code === 'ArrowDown' ? 1 : -1)));
+      stops[next].focus();
+      stops[next].scrollIntoView({ block: 'nearest' });
+      event.preventDefault();
+      return;
+    }
+    const digit = /^[1-9]$/.test(event.key) ? Number(event.key) : 0;
+    if (!digit || event.repeat) return;
+    const tab = this.tabs()[digit - 1];
+    if (!tab) return;
+    event.preventDefault();
+    tab.click();
+    // a list opened from the keys starts at its first row
+    if (this.list) $(`board-panel-${this.list}`).querySelector<HTMLButtonElement>('.board-row:not(:disabled)')?.focus();
+  }
+
+  /** The buttons under the card that are shown, in their order (the lists and the bars). */
+  private tabs(): HTMLButtonElement[] {
+    return [...$('board-tabs').querySelectorAll<HTMLButtonElement>('button')].filter((tab) => !tab.hidden);
+  }
+
+  /** Enter on the board: the row chosen with the keys flies, else the story's next job. */
+  confirm() {
+    const row = this.chosen;
+    if (row && document.activeElement === row && row.offsetParent) row.click();
+    else if (nextMission(this.world.campaign)) this.parts.run.startMission();
+  }
+
+  /** Escape on the board: an open list or the account closes first, then the board. */
+  back() {
+    if (this.list) this.openList(null);
+    else if (!$('board-account').hidden) this.showAccount(false);
+    else this.show(false);
   }
 
   /** Lot 7731 taken from the menu: Cold Boot at once while nothing of the story is done (see startsAtOnce), else the job board. */
@@ -107,28 +197,28 @@ export class Board {
     else this.show(true);
   }
 
-  /** The campaign's button says where the story stands: the next mission and the wallet, or that all that is built is flown. */
+  /** The campaign's button says where the story stands: the chapter and the next job, or that all that is built is flown. */
   showCampaign() {
     const campaign = this.world.campaign;
     const button = $<HTMLButtonElement>('campaign');
     if (button.disabled) return;
-    const next = nextMission(campaign);
+    const card = storyCard(campaign);
     const note = button.querySelector<HTMLElement>('.mode-note')!;
-    const where = next && { mission: t(next.name), coins: coinText(campaign.coins), bond: coinText(campaign.bond), rank: t(rankOf(campaign.ratings)) };
-    note.textContent = where
-      ? campaign.held
-        ? t('Next: {mission} · {coins} ☉ · debt held · {rank}', where)
-        : t('Next: {mission} · {coins} ☉ · you owe {bond} ☉ · {rank}', where)
-      : t('All that is built is flown. More of the story is in the making.');
+    note.textContent = !card
+      ? t('All that is built is flown. More of the story is in the making.')
+      : startsAtOnce(campaign)
+        ? t('Start: Prologue · {job}', { job: t(card.mission.name) })
+        : t('Continue: Chapter {n} · {job}', { n: card.chapter ?? '', job: t(card.mission.name) });
   }
 
   /**
-   * The campaign's job board, where the story stands between its jobs: the place, the wallet,
-   * the debt and the rank, the next job (Enter takes it), the jobs done to fly again for nothing,
-   * and what the hull and Nicole have come to.
+   * The campaign's job board, where the story stands between its jobs: the wallet and the debt,
+   * the story's next job (Enter takes it), and the buttons to the lists of everything else.
    */
   show(open: boolean) {
-    const { run, hangar } = this.parts;
+    const { hangar } = this.parts;
+    // opened afresh, every list and the account start folded; shown anew while open (a part bought), the list stays
+    const fresh = open && !this.open;
     this.open = open;
     $('menu').hidden = open || this.world.state !== 'menu';
     $('board').hidden = !open;
@@ -137,75 +227,237 @@ export class Board {
       hangar.render();
       return;
     }
+    if (fresh) {
+      this.list = null;
+      $('board-account').hidden = true;
+    }
     const campaign = this.world.campaign;
     hangar.showcase?.show('magpie', hullOf(campaign), false);
-    const next = nextMission(campaign);
-    // where the next job goes on: the drill reached in it, as the Host comes back to it
-    const place = arenaById(next?.drills[Math.min(campaign.step, next.drills.length - 1)].arena ?? next?.drills[0].arena ?? [...MISSIONS].reverse().find(keepsStep)?.drills[0].arena ?? '');
-    $('board-place').textContent = place ? t(place.name) : '';
-    const wallet = { coins: coinText(campaign.coins), bond: coinText(campaign.bond), rank: rankText(campaign.ratings) };
-    $('board-wallet').textContent =
-      campaign.bond <= 0
-        ? t('{coins} ☉ in the wallet · no debt · {rank}', wallet)
-        : campaign.held
-          ? t('{coins} ☉ in the wallet · your debt of {bond} ☉ is held, nobody takes a cut · {rank}', wallet)
-          : t('{coins} ☉ in the wallet · you owe {bond} ☉ · {rank}', wallet);
+    this.showStory();
+    this.showAccount(!$('board-account').hidden);
+    this.showSide();
+    this.showDone();
+    this.showFree();
+    // the bars the Host can go to in person, whenever and however often it likes (see Mission.bar): a button each, beside the lists'
+    $('board-bar').replaceChildren(
+      ...bars(campaign).map((mission) => {
+        const button = Object.assign(element('button', 'board-tab'), { type: 'button' });
+        button.append(element('span', '', t(mission.name)), element('span', 'board-note', t(mission.bar!)));
+        button.addEventListener('click', () => this.parts.run.startMission(mission));
+        return button;
+      }),
+    );
+    this.showShip();
+    this.showCounter();
+    this.showKit();
+    this.openList(this.list);
+    if (fresh) (nextMission(campaign) ? $('board-go') : $('board-back')).focus();
+  }
+
+  /** The story's next job as a briefing: chapter and place, its name, what it is about, its pay, ratings and gold time, Continue. */
+  private showStory() {
+    const card = storyCard(this.world.campaign);
+    $('board-go').hidden = !card;
+    $('board-end').hidden = !!card;
+    for (const id of ['board-place', 'board-job', 'board-goal', 'board-figures']) $(id).hidden = !card;
+    if (!card) return;
+    const place = card.place ? t(arenaById(card.place)!.name) : '';
+    $('board-place').textContent = card.chapter ? t('Chapter {n} · {place}', { n: card.chapter, place }) : place;
+    $('board-job').textContent = t(card.mission.name);
+    $('board-goal').textContent = card.mission.goal ? t(card.mission.goal) : '';
+    $('board-goal').hidden = !card.mission.goal;
+    const facts: [string, string][] = card.pay ? [[t('Pay'), t('{coins} ☉', { coins: coinText(card.pay) })], [t('Ratings'), coinText(card.ratings)]] : [[t('Pay'), '—']];
+    if (card.gold !== null) facts.push([t(STAR_NAMES.gold), t('{seconds} s', { seconds: card.gold })]);
+    $('board-figures').replaceChildren(...this.facts(facts));
+    $('board-resumed').hidden = !card.resumed;
+  }
+
+  /** Label and value pairs as a description list's terms. */
+  private facts(pairs: readonly (readonly [string, string])[]): HTMLElement[] {
+    return pairs.map(([label, value]) => {
+      const fact = element('div', 'board-fact');
+      fact.append(element('dt', '', label), element('dd', '', value));
+      return fact;
+    });
+  }
+
+  /**
+   * The wallet's button: the debt's holder, the rank with its bar, paying the debt down and, once
+   * the debt is held, the goals of the way out, shown under it or folded away.
+   */
+  private showAccount(open: boolean) {
+    const campaign = this.world.campaign;
+    $('board-account').hidden = !open;
+    $('board-wallet').setAttribute('aria-expanded', String(open));
     const holder = debtHolder(campaign);
-    $('board-holder').textContent = holder === 'free' ? '' : t('Held by: {holder}', { holder: holder === 'held' ? t(HOLDER_NAMES.held) : HOLDER_NAMES[holder] });
+    $('board-holder').textContent = holder === 'free' ? t('No debt') : t('Held by: {holder}', { holder: holder === 'held' ? t(HOLDER_NAMES.held) : HOLDER_NAMES[holder] });
+    $('board-rank').textContent = rankText(campaign.ratings);
+    $('board-rank-bar').querySelector('i')!.style.width = `${100 * rankShare(campaign.ratings)}%`;
     this.showPayDown();
     // once the debt is held, what gets the Host out of the cellar, each ticked once met
     const goals = goalsOf(campaign);
     $('board-goals').hidden = !goals.length;
-    $('board-goals').replaceChildren(...goals.map(({ goal, met }) => Object.assign(document.createElement('li'), { className: met ? 'met' : '', textContent: `${met ? '✓' : '○'} ${t(GOAL_NAMES[goal])}` })));
-    const job = (mission: Mission, note: string) => {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'mode' });
-      button.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
-      button.querySelector('.mode-label')!.textContent = t(mission.name);
-      button.querySelector('.mode-note')!.textContent = note;
-      button.addEventListener('click', () => run.startMission(mission));
-      return button;
-    };
-    const goldNote = (mission: Mission) => {
-      const time = goldOf(mission);
-      return time === null ? '' : ` ${t('Gold time: {seconds} s, for {bonus} ☉.', { seconds: time, bonus: coinText(Math.round(mission.pay * MEDAL_SHARE)) })}`;
-    };
-    const pays = (mission: Mission) => (mission.pay ? t('Pays {pay} ☉ before the yard’s cut, {ratings} ratings.', { pay: coinText(mission.pay), ratings: ratingsOf(mission, campaign) }) + goldNote(mission) : t('Pays nothing.'));
-    // a story job says what it is about first; one that pays nothing says only that
-    const offer = (mission: Mission) => (mission.goal ? (mission.pay ? `${t(mission.goal)} ${pays(mission)}` : t(mission.goal)) : pays(mission));
-    $('board-next').replaceChildren(next ? job(next, campaign.step ? `${offer(next)} ${t('Taken up where you left it.')}` : offer(next)) : Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('All that is built is flown. More of the story is in the making.') }));
-    // the bars the Host can go to in person, whenever and however often it likes (see Mission.bar)
-    const inPerson = bars(campaign);
-    $('board-bar-label').hidden = !inPerson.length;
-    $('board-bar').replaceChildren(...inPerson.map((mission) => job(mission, t(mission.bar!))));
-    const trips = sideTrips(campaign);
-    $('board-side-label').hidden = !trips.length;
-    // a side job names its place, for every place has its own
-    const placeOf = (mission: Mission) => t(arenaById(sideJobAt(mission)!)!.name);
-    const tripNote = (mission: Mission) =>
+    $('board-goals').replaceChildren(...goals.map(({ goal, met }) => element('li', met ? 'met' : '', `${met ? '✓' : '○'} ${t(GOAL_NAMES[goal])}`)));
+  }
+
+  /** Opens one of the board's lists under the card (or none): its button lit, the others' panels folded, nothing chosen in it yet. */
+  private openList(list: List | null) {
+    this.list = list;
+    for (const each of LISTS) {
+      const tab = $(`board-tab-${each}`);
+      tab.classList.toggle('selected', each === list);
+      tab.setAttribute('aria-expanded', String(each === list));
+      $(`board-panel-${each}`).hidden = each !== list;
+    }
+    this.choose(null);
+  }
+
+  /** A list's button: shown only with something in its list, with how many. */
+  private tab(list: List, count: number | null) {
+    const tab = $(`board-tab-${list}`);
+    tab.hidden = count === 0;
+    tab.querySelector('.board-count')!.textContent = count ? String(count) : '';
+    if (count === 0 && this.list === list) this.list = null;
+  }
+
+  /** A row of a list (see Row): a click flies or buys it, pointing at it or reaching it with the keys shows its detail line. */
+  private row(row: Row): HTMLButtonElement {
+    const button = Object.assign(element('button', 'board-row'), { type: 'button', disabled: !!row.disabled });
+    const stars = row.stars ? (['medal', 'gold', 'master'] as const).filter((kind) => row.stars![kind]) : [];
+    const mark = element('span', 'board-row-stars');
+    mark.append(...stars.map((kind) => Object.assign(element('i', row.stars![kind]!, row.stars![kind] === 'won' ? '★' : '☆'), { title: t(STAR_NAMES[kind]) })));
+    // the note and the figures the detail line shows stay in the row for a screen reader
+    const said = [row.note, (row.facts ?? []).map(([label, value]) => `${label} ${value}`).join(' · ')].filter(Boolean).join(' ');
+    button.append(element('span', 'board-row-name', row.name), element('span', 'board-row-where', row.where ?? ''), element('span', 'board-row-figure', row.figure ?? ''), mark, element('span', 'board-note', said));
+    this.details.set(button, row);
+    button.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') this.choose(button);
+    });
+    button.addEventListener('focus', () => {
+      if (!this.touching) this.choose(button);
+    });
+    button.addEventListener('click', () => {
+      // on a touch screen the first tap shows what the row is, the second takes it
+      if (this.touching && this.chosen !== button) {
+        this.choose(button);
+        return;
+      }
+      row.act();
+    });
+    return button;
+  }
+
+  /** The row chosen in the open list (or none): lit, its note and figures in the list's detail line. */
+  private choose(button: HTMLButtonElement | null) {
+    this.chosen?.classList.remove('chosen');
+    this.chosen = button;
+    if (!this.list) return;
+    const detail = $(`board-panel-${this.list}`).querySelector<HTMLElement>('.board-detail')!;
+    const row = button && this.details.get(button);
+    if (!button || !row) {
+      detail.replaceChildren();
+      return;
+    }
+    button.classList.add('chosen');
+    const facts = element('dl', 'board-facts');
+    facts.append(...this.facts(row.facts ?? []));
+    detail.replaceChildren(element('p', 'board-detail-note', row.note), ...(row.facts?.length ? [facts] : []));
+  }
+
+  /** A paying job's figures for its detail line: its ratings and gold time (its pay stands in its row). */
+  private jobFacts(mission: Mission, pays = true): [string, string][] {
+    const facts: [string, string][] = [];
+    if (pays && mission.pay) facts.push([t('Ratings'), coinText(ratingsOf(mission, this.world.campaign))]);
+    const gold = goldOf(mission);
+    if (gold !== null) facts.push([t(STAR_NAMES.gold), t('{seconds} s · {bonus} ☉', { seconds: gold, bonus: coinText(bonusOf(mission)) })]);
+    if (hasMedal(mission)) facts.push([t(STAR_NAMES.medal), t('{coins} ☉', { coins: coinText(bonusOf(mission)) })]);
+    return facts;
+  }
+
+  /** A place's name, as the board writes it. */
+  private placeName(place: ArenaId | null): string {
+    return place ? t(arenaById(place)!.name) : '';
+  }
+
+  /** The side jobs and side trips on offer: the place the story stands at open, every other place folded under its name. */
+  private showSide() {
+    const campaign = this.world.campaign;
+    const { run } = this.parts;
+    const next = nextMission(campaign);
+    const here = next ? placeOf(next, campaign.step) : null;
+    const groups = sideGroups(campaign, here);
+    const what = (mission: Mission) =>
       mission.courier
-        ? `${t('Six beacons in order against the clock.')} ${pays(mission)}`
+        ? t('Six beacons in order against the clock.')
         : mission.ambush
-          ? `${[t('A bandit on a client’s lane.'), t('Two bandits on a client’s lane.'), t('Three bandits on a client’s lane.')][ambushAt(mission.ambush).bandits - 1]} ${pays(mission)}`
+          ? [t('A bandit on a client’s lane.'), t('Two bandits on a client’s lane.'), t('Three bandits on a client’s lane.')][ambushAt(mission.ambush).bandits - 1]
           : mission.mining
-            ? `${t('Rock broken and its ore flown in against the clock.')} ${pays(mission)}`
+            ? t('Rock broken and its ore flown in against the clock.')
             : mission.bounty
-              ? `${wantedFriends(mission) ? t('Wanted: {name}, and friends.', { name: wantedName(mission) }) : t('Wanted: {name}.', { name: wantedName(mission) })} ${pays(mission)}`
+              ? wantedFriends(mission)
+                ? t('Wanted: {name}, and friends.', { name: wantedName(mission) })
+                : t('Wanted: {name}.', { name: wantedName(mission) })
               : mission.smuggle
-                ? `${t('Cargo past two Ministry patrols, running silent.')} ${pays(mission)}`
+                ? t('Cargo past two Ministry patrols, running silent.')
                 : mission.pest
-                  ? `${t('Rats in an old gallery: shoot its vent valves open and keep them open until the air is gone.')} ${pays(mission)}`
-                  : `${pays(mission)} ${t('A side trip: fly it whenever you like.')}`;
-    // the side trips first, then the side jobs place by place, each place under its name
-    const places = [...new Set(trips.map((mission) => sideJobAt(mission)).filter((place) => place !== null))];
+                  ? t('Rats in an old gallery: shoot its vent valves open and keep them open until the air is gone.')
+                  : t('A side trip: fly it whenever you like.');
+    const row = (mission: Mission, where: string) =>
+      this.row({ name: t(mission.name), where, figure: t('{coins} ☉', { coins: coinText(mission.pay) }), stars: starsOf(mission, campaign), note: what(mission), facts: this.jobFacts(mission), act: () => run.startMission(mission) });
     $('board-side').replaceChildren(
-      ...trips.filter((mission) => !sideJobAt(mission)).map((mission) => job(mission, tripNote(mission))),
-      ...places.map((place) => {
-        const group = Object.assign(document.createElement('div'), { className: 'board-group' });
-        group.append(Object.assign(document.createElement('p'), { className: 'plate-label', textContent: t('At {place}:', { place: t(arenaById(place)!.name) }) }), ...trips.filter((mission) => sideJobAt(mission) === place).map((mission) => job(mission, tripNote(mission))));
+      ...groups.map(({ place, missions }) => {
+        // the trips that name no place stand open on top, each with its place in the row
+        if (!place) return this.looseGroup(missions.map((mission) => row(mission, this.placeName(placeOf(mission)))));
+        const group = Object.assign(element('details', 'board-group'), { open: place === here || groups.length === 1 });
+        const summary = element('summary', '', this.placeName(place));
+        summary.append(element('span', 'board-count', String(missions.length)));
+        group.append(summary, ...missions.map((mission) => row(mission, '')));
         return group;
       }),
     );
-    // a free flight at every place the story has reached, with what it still hides; and Patience's galley once she has taken the Host aboard
+    this.tab('side', groups.reduce((sum, group) => sum + group.missions.length, 0));
+  }
+
+  /** The trips that name no place, in a group of their own that never folds. */
+  private looseGroup(rows: HTMLElement[]): HTMLElement {
+    const group = element('div', 'board-group board-loose');
+    group.append(...rows);
+    return group;
+  }
+
+  /** The jobs done, to fly again for their stars, a side job's client's fee, or a pay still owed. */
+  private showDone() {
+    const campaign = this.world.campaign;
+    const { run } = this.parts;
+    const done = doneJobs(campaign);
+    const again = (mission: Mission) => {
+      const bonus = coinText(bonusOf(mission));
+      // a side job's client pays again; any other job only its medals
+      const note = campaign.owed.includes(mission.id)
+        ? t('Its pay is still owed: flown again, it pays {pay} ☉ before the yard’s cut, less what is lost on it.', { pay: coinText(mission.pay) })
+        : sideJobAt(mission)
+          ? `${t('Flown again, the client pays {fee} ☉.', { fee: coinText(againPay(mission, campaign)) })} ${campaign.medals.includes(mission.id) ? t('★ Medal: flown clean.') : t('Its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus })}`
+          : !hasMedal(mission)
+            ? t('Flown again, it pays nothing.')
+            : campaign.medals.includes(mission.id)
+              ? t('Flown again, it pays nothing. ★ Medal: flown clean.')
+              : t('Flown again, it pays only its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus });
+      const mastery = !hasMedal(mission) ? '' : campaign.masters.includes(mission.id) ? ` ${t('★ Master: clean, untouched and in time.')}` : ` ${t('Master: {bonus} ☉ for a run clean, untouched and in time.', { bonus })}`;
+      return note + mastery;
+    };
+    $('board-done').replaceChildren(
+      ...done.map((mission) => {
+        const pay = againPay(mission, campaign);
+        return this.row({ name: t(mission.name), where: this.placeName(placeOf(mission)), figure: pay ? t('{coins} ☉', { coins: coinText(pay) }) : '', stars: starsOf(mission, campaign), note: again(mission), facts: this.jobFacts(mission, false), act: () => run.startMission(mission) });
+      }),
+    );
+    this.tab('done', done.length);
+  }
+
+  /** A free flight at every place the story has reached, with what it still hides; and Patience's galley once she has taken the Host aboard. */
+  private showFree() {
+    const campaign = this.world.campaign;
+    const { run } = this.parts;
     const reached = HUNT_PLACES.filter((place) => {
       const first = firstJobAt(place);
       return !!first && campaign.done.includes(first.id);
@@ -214,54 +466,26 @@ export class Board {
       const tags = { n: this.parts.finds.tagsAt(place), total: TAGS_PER_PLACE };
       return campaign.chips.includes(place) ? t('Black boxes {n}/{total} · chip found', tags) : t('Black boxes {n}/{total} · chip not found', tags);
     };
-    const visits = campaign.done.includes('rheasilvia') ? [job(GALLEY_VISIT, t('Climb up and look round: the shelf keeps what the road has left, the rail a tag for every black box found.'))] : [];
-    $('board-free-label').hidden = !reached.length;
+    const visits = campaign.done.includes('rheasilvia') ? [this.row({ name: t(GALLEY_VISIT.name), where: this.placeName('rheasilvia'), note: t('Climb up and look round: the shelf keeps what the road has left, the rail a tag for every black box found.'), act: () => run.startMission(GALLEY_VISIT) })] : [];
     $('board-free').replaceChildren(
-      ...reached.map((place) => {
-        const button = job(freeFlight(place), `${hidden(place)}. ${t('No clock, nothing to fail; the pause menu brings you back.')}`);
-        button.querySelector('.mode-label')!.textContent = t('Free flight: {place}', { place: t(arenaById(place)!.name) });
-        return button;
-      }),
+      ...reached.map((place) => this.row({ name: t('Free flight: {place}', { place: this.placeName(place) }), figure: hidden(place), note: t('No clock, nothing to fail; the pause menu brings you back.'), act: () => run.startMission(freeFlight(place)) })),
       ...visits,
     );
-    $('board-finds').hidden = !reached.length;
     $('board-finds').textContent = t('Black boxes {n}/{total} · data chips {chips}/{places}', { n: campaign.tags.length, total: TAG_IDS.length, chips: campaign.chips.length, places: HUNT_PLACES.length });
-    const done = MISSIONS.filter((mission) => campaign.done.includes(mission.id));
-    $('board-done-label').hidden = !done.length;
-    const again = (mission: Mission) => {
-      const bonus = coinText(Math.round(mission.pay * MEDAL_SHARE));
-      // a side job's client pays again; any other job only its medals
-      const note = campaign.owed.includes(mission.id)
-        ? t('Its pay is still owed: flown again, it pays {pay} ☉ before the yard’s cut, less what is lost on it.', { pay: coinText(mission.pay) })
-        : sideJobAt(mission)
-        ? `${t('Flown again, the client pays {fee} ☉.', { fee: coinText(Math.round(mission.pay * AGAIN_SHARE)) })} ${campaign.medals.includes(mission.id) ? t('★ Medal: flown clean.') : t('Its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus })}`
-        : !hasMedal(mission)
-          ? t('Flown again, it pays nothing.')
-          : campaign.medals.includes(mission.id)
-            ? t('Flown again, it pays nothing. ★ Medal: flown clean.')
-            : t('Flown again, it pays only its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus });
-      const mastery = !hasMedal(mission) ? '' : campaign.masters.includes(mission.id) ? ` ${t('★ Master: clean, untouched and in time.')}` : ` ${t('Master: {bonus} ☉ for a run clean, untouched and in time.', { bonus })}`;
-      const time = goldOf(mission);
-      if (time === null) return note + mastery;
-      return (campaign.golds.includes(mission.id) ? `${note} ${t('★ Gold time: {seconds} s, flown.', { seconds: time })}` : `${note}${goldNote(mission)}`) + mastery;
-    };
-    $('board-done').replaceChildren(...done.map((mission) => job(mission, sideJobAt(mission) ? `${t('At {place}.', { place: placeOf(mission) })} ${again(mission)}` : again(mission))));
+    this.tab('free', reached.length + visits.length);
+  }
+
+  /** Lot 7731 itself: what is fitted, Nicole's modules, the scars and standing, what dying cheap has left, where the clones are printed and Nicole's voice. */
+  private showShip() {
+    const campaign = this.world.campaign;
     const parts = campaign.parts.map((part) => t(PART_NAMES[part]));
     const modules = campaign.modules.map((module) => t(MODULE_NAMES[module]));
     $('board-ship').textContent = `${parts.length ? t('Fitted: {parts}.', { parts: parts.join(', ') }) : t('Nothing fitted yet: no laser, no torpedoes, a cracked drive bell, one fin.')} ${modules.length ? t('Nicole’s modules: {modules}.', { modules: modules.join(', ') }) : t('Nicole is a salvaged unit, none of her modules installed.')}`;
     this.showRecord();
-    this.showCounter();
-    this.showKit();
     this.showDead();
     this.showPrintChoice();
     this.showVoiceChoice();
-    (next ? $('board-next').querySelector('button')! : $('board-back')).focus();
-  }
-
-  /** One frame of `dt` seconds: the board's wallet and debt counted to what they are now (see view/money). */
-  step(dt: number) {
-    if (this.open) this.money.step(this.world.campaign, dt);
-    else this.money.hide();
+    this.tab('ship', null);
   }
 
   /**
@@ -285,7 +509,7 @@ export class Board {
     };
     const all = Math.min(campaign.coins, campaign.bond);
     box.replaceChildren(
-      Object.assign(document.createElement('span'), { className: 'plate-label', textContent: t('Pay down: a rating for every {coins} ☉', { coins: PAYDOWN_PER_RATING }) }),
+      element('span', 'plate-label', t('Pay down: a rating for every {coins} ☉', { coins: PAYDOWN_PER_RATING })),
       ...PAYDOWN_STEPS.filter((amount) => amount < all).map((amount) => pay(t('{coins} ☉', { coins: coinText(amount) }), amount)),
       pay(t('All: {coins} ☉', { coins: coinText(all) }), all),
     );
@@ -300,28 +524,29 @@ export class Board {
     $('board-record').textContent = [...scars, standing.length ? t('Standing: {list}.', { list: standing.join(', ') }) : ''].filter(Boolean).join(' ');
   }
 
-  /** Rask's counter on the job board: the racks' parts on offer and the peoples' own, each with what it changes and its price (see campaign/salvage). */
+  /** Rask's counter on the job board: the racks' parts on offer and the peoples' own, each with its price, what it changes and its story in its detail line (see campaign/salvage). */
   private showCounter() {
     const campaign = this.world.campaign;
     const offer = counterOf(campaign);
-    $('board-counter-label').hidden = !offer.length && !campaign.salvage.length;
     const fitted = campaign.salvage.map((id) => salvageById(id)!);
     const part = (salvage: Salvage) => {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'mode' });
-      button.innerHTML = `<span class="mode-name"><span class="mode-label"></span></span><span class="mode-note"></span>`;
-      button.querySelector('.mode-label')!.textContent = t(salvage.name);
       const replaces = fitted.find((other) => other.slot === salvage.slot);
-      button.querySelector('.mode-note')!.textContent = [t(salvage.story), salvageText(salvage), t('{price} ☉ from the wallet.', { price: coinText(salvage.price) }), replaces ? t('Replaces {part}.', { part: t(replaces.name) }) : ''].filter(Boolean).join(' ');
-      button.disabled = campaign.coins < salvage.price;
-      button.addEventListener('click', () => {
-        let bought = false;
-        this.parts.run.keep((kept) => (bought = buySalvage(kept, salvage.id)));
-        if (bought) this.show(true);
+      return this.row({
+        name: t(salvage.name),
+        figure: t('{coins} ☉', { coins: coinText(salvage.price) }),
+        note: [salvageText(salvage), replaces ? t('Replaces {part}.', { part: t(replaces.name) }) : '', t(salvage.story)].filter(Boolean).join(' '),
+        disabled: campaign.coins < salvage.price,
+        act: () => {
+          let bought = false;
+          this.parts.run.keep((kept) => (bought = buySalvage(kept, salvage.id)));
+          if (bought) this.show(true);
+        },
       });
-      return button;
     };
-    const holding = fitted.length ? Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('From the racks: {parts}.', { parts: fitted.map((salvage) => t(salvage.name)).join(', ') }) }) : null;
-    $('board-counter').replaceChildren(...offer.map(part), ...(holding ? [holding] : []));
+    $('board-counter').replaceChildren(...offer.map(part));
+    $('board-counter-fitted').hidden = !fitted.length;
+    $('board-counter-fitted').textContent = t('From the racks: {parts}.', { parts: fitted.map((salvage) => t(salvage.name)).join(', ') });
+    this.tab('counter', offer.length || (fitted.length ? null : 0));
   }
 
   /**
@@ -334,38 +559,52 @@ export class Board {
     const { run, speaker } = this.parts;
     const offer = kitOffer(campaign);
     // every choice here changes the board: it is shown anew after it
-    const button = (label: string, note: string, disabled: boolean, act: () => void) =>
-      modeButton(
-        label,
-        note,
-        () => {
-          act();
+    const choice = (row: Row) =>
+      this.row({
+        ...row,
+        act: () => {
+          row.act();
           this.show(true);
         },
-        disabled,
-      );
+      });
     const effect = (kit: Kit) => t(KIT_EFFECTS[kit], { percent: Math.round((1 - GEL_EASE) * 100) });
     const sold = offer.map((kit) =>
-      button(t(KIT_NAMES[kit]), `${effect(kit)}. ${t('{price} ☉ from the wallet, from {seller}.', { price: coinText(KIT_PRICES[kit]), seller: SELLER_NAMES[KIT_SELLERS[kit]] })} ${t('Dies with the clone; its body can be stripped.')}`, campaign.coins < KIT_PRICES[kit], () => {
-        let bought = false;
-        run.keep((kept) => (bought = buyKit(kept, kit)));
-        if (!bought) return;
-        // the hull flies with what the clone wears (a pressure suit's gel)
-        run.refit();
-        if (kit === 'suit') speaker.say(PIM.suit);
-        if (kit === 'bottle') speaker.say(KESH.bottle);
+      choice({
+        name: t(KIT_NAMES[kit]),
+        where: SELLER_NAMES[KIT_SELLERS[kit]],
+        figure: t('{coins} ☉', { coins: coinText(KIT_PRICES[kit]) }),
+        note: `${effect(kit)}.`,
+        disabled: campaign.coins < KIT_PRICES[kit],
+        act: () => {
+          let bought = false;
+          run.keep((kept) => (bought = buyKit(kept, kit)));
+          if (!bought) return;
+          // the hull flies with what the clone wears (a pressure suit's gel)
+          run.refit();
+          if (kit === 'suit') speaker.say(PIM.suit);
+          if (kit === 'bottle') speaker.say(KESH.bottle);
+        },
       }),
     );
     const bottle = [
-      ...(bribes(campaign) ? [button(t('Slip the bottle to {holder}', { holder: HOLDER_NAMES[debtHolder(campaign)] }), t('{coins} ☉ off the debt. Nobody tells the Ministry.', { coins: coinText(Math.min(BOTTLE_BRIBE, campaign.bond)) }), false, () => {
-        run.keep((kept) => slipBottle(kept));
-        speaker.say(RASK.bottle);
-      })] : []),
-      ...(shares(campaign) ? [button(t('Share the bottle with Patience’s crew'), t('{people} warm to you: +{points} standing.', { people: t(PEOPLE_NAMES.rockborn), points: BOTTLE_STANDING }), false, () => run.keep((kept) => shareBottle(kept)))] : []),
+      ...(bribes(campaign)
+        ? [
+            choice({
+              name: t('Slip the bottle to {holder}', { holder: HOLDER_NAMES[debtHolder(campaign)] }),
+              note: t('{coins} ☉ off the debt. Nobody tells the Ministry.', { coins: coinText(Math.min(BOTTLE_BRIBE, campaign.bond)) }),
+              act: () => {
+                run.keep((kept) => slipBottle(kept));
+                speaker.say(RASK.bottle);
+              },
+            }),
+          ]
+        : []),
+      ...(shares(campaign) ? [choice({ name: t('Share the bottle with Patience’s crew'), note: t('{people} warm to you: +{points} standing.', { people: t(PEOPLE_NAMES.rockborn), points: BOTTLE_STANDING }), act: () => run.keep((kept) => shareBottle(kept)) })] : []),
     ];
-    const worn = campaign.kit.length ? Object.assign(document.createElement('p'), { className: 'plate-note', textContent: t('Your clone wears: {kit}.', { kit: campaign.kit.map((kit) => t(KIT_NAMES[kit])).join(', ') }) }) : null;
-    $('board-kit-label').hidden = !sold.length && !bottle.length && !worn;
-    $('board-kit').replaceChildren(...(worn ? [worn] : []), ...bottle, ...sold);
+    $('board-kit-worn').hidden = !campaign.kit.length;
+    $('board-kit-worn').textContent = t('Your clone wears: {kit}.', { kit: campaign.kit.map((kit) => t(KIT_NAMES[kit])).join(', ') });
+    $('board-kit').replaceChildren(...bottle, ...sold);
+    this.tab('kit', sold.length + bottle.length || (campaign.kit.length ? null : 0));
   }
 
   /**
@@ -407,6 +646,12 @@ export class Board {
     const button = $('board-voice');
     button.hidden = !campaign.modules.includes('voice');
     button.textContent = campaign.crackle ? t('Nicole’s voice: through the old board’s crackle') : t('Nicole’s voice: her own, clean');
+  }
+
+  /** One frame of `dt` seconds: the board's wallet and debt counted to what they are now (see view/money). */
+  step(dt: number) {
+    if (this.open) this.money.step(this.world.campaign, dt);
+    else this.money.hide();
   }
 
   /**
