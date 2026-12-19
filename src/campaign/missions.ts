@@ -4386,7 +4386,84 @@ const gullet: Mission = {
   bar: msg('Kesh’s bar in Occator’s market: bets on your time trials, rumors for a drink, and the Pit downstairs.'),
 };
 
-export const MISSIONS: readonly Mission[] = [
+/**
+ * What each job of the story is about, in a line for the job board's card (see Mission.goal):
+ * the goal said plainly in the words of whoever gives the job (Rask, Hedda, Lanes Watch, Crisp,
+ * Quill, Nicole for her echoes).
+ */
+const GOALS: Partial<Record<MissionId, string>> = {
+  coldBoot: msg('Out of the rack and down the lane, darling. Dock at my depot.'),
+  lamplighter: msg('Relight six beacons before the shift ends.'),
+  liveTarget: msg('Ninety seconds as the tourists’ target. Every hit costs.'),
+  canisterSweep: msg('Tow four salvage canisters to the crusher.'),
+  firstCut: msg('Blast three rocks open and fly through their ore.'),
+  dockingLane: msg('Keep a hauler’s lane clear of drifting hulls.'),
+  rheasilvia: msg('Patience takes you to Vesta: the gel, or a fresh clone.'),
+  claimSurvey: msg('Fly past five claim buoys in the order they were filed.'),
+  cutAndHaul: msg('Crack the claim’s rock and haul forty loads of ore. Spare the rig.'),
+  sawBrothers: msg('Shoot two Saw Brothers down before their saw takes our rig.'),
+  peakRun: msg('Race the kids through the old ore pipes. Two laps, top three.'),
+  practiceLog: msg('Find the old signal at a lit tunnel’s mouth, and hold still there.'),
+  occator: msg('Fly into Occator’s market under the crater wall. Mind the domes.'),
+  oreBarge: msg('Escort an ore barge out to the launch ring. Scrappers will come.'),
+  repoMen: msg('The Tallymen reel us in. Shoot their winch, or two of them.'),
+  wallRun: msg('Lead forty of ours in a barge over the President’s wall, unseen.'),
+  scoutTwo: msg('Fly the stripped hull to the old frequency and hold still to listen.'),
+  stickneyGrand: msg('Three laps down into Stickney crater against Perihelion. Finish in the top three.'),
+  debtDay: msg('Ma Tally’s two collectors come for the hull. Shoot both down.'),
+  grooveShoot: msg('Low and fast down a groove for thirty seconds, cameras rolling.'),
+  pilotEpisode: msg('Our first show: a duel with Red Ledger over Valhalla, live.'),
+  iceRun: msg('Get three ice tugs across Valhalla past the Loose. Lose one at most.'),
+  valhallaSprint: msg('Through six coils over the ridges, first to last in twenty-six seconds.'),
+  callistoEcho: msg('The old frequency again, out on Callisto’s ice. Find it and hold still.'),
+  dose: msg('Keep the Loose off the ice tanker as it climbs, and stay low.'),
+  underTheLineae: msg('Down into the Crack to the old station, and listen to its signal.'),
+  quietMan: msg('Bring down the Quiet Man. He shoots drives and never finishes a clone.'),
+  fluxTubeRace: msg('Race the sulfur miners twice round the flux tube. Finish in the top two.'),
+  blackout: msg('Stay with a sulfur freighter all the way out through the flux tube’s static.'),
+  hollowJack: msg('Six thousand for Hollow Jack. His raider first, then the old man himself.'),
+  harpoon: msg('Fly through Jack’s drifting wreck and take his harpoon before it is gone.'),
+  swingShift: msg('Hook a block of ice, swing round it, and let go fast. Three times.'),
+  qualifyingHeat: msg('Three laps of my Circuit down in Titan’s haze! Top three, or you’re out!'),
+  pitFight: msg('Three minutes in the pit, every ship for itself! Place in the top three!'),
+  hazeDuel: msg('Find Perihelion somewhere in the haze, and wear the Undying down!'),
+  circuitFinal: msg('The Circuit Final! Same loop, same field, and only first place counts!'),
+  methaneEcho: msg('The old frequency, low over the methane sea. The radar finds it.'),
+  plumeYacht: msg('Escort my yacht through the plumes, and look brave for the cameras!'),
+  helloHost: msg('A grey ship without a transponder is hailing us. Meet it and listen.'),
+  tigerStripes: msg('Eight coils down the tiger stripes and back in seventy-five seconds! Go!'),
+  theRidge: msg('Reach the eighth echo on the dark ridge before Spare’s two do.'),
+  lastTallymen: msg('Lanes Watch wants the last of the Tallymen: Ma Tally and her escorts.'),
+  trialRace: msg('Trial one: three laps in the Rings. Finish among the first three.'),
+  trialDeathmatch: msg('Trial two: five minutes of deathmatch in the Rings. Place in the top two.'),
+  trialFlag: msg('Trial three: capture their core, tow it home, and lead at the clock.'),
+  trialCarrier: msg('Trial four: sink the President’s battleship before the clock runs out.'),
+  veronaDrop: msg('Down the cliff past six buoys, slow and close, unseen by the scopes.'),
+  theSweep: msg('Three Navy fighters come for the hideout. Hold its mouth for three minutes.'),
+  geyserField: msg('Through the coils past Triton’s geysers within a minute. They throw ships.'),
+  theMemorial: msg('Climb the Derelict’s bridge tower deck by deck and take the log.'),
+  graveShift: msg('The guard is on our tail. Out to the arena’s edge, no fighting.'),
+  heartRun: msg('Two laps over Pluto’s heart against the Feeders’ best. Only first counts.'),
+  plutoEcho: msg('The old frequency once more, from the mountains’ edge. Hold still over it.'),
+  lastLight: msg('Keep three Ministry pickets off Patience at Pluto’s last dock.'),
+  haumeaRing: msg('Win two laps round Haumea’s ring, and the depot fuels us for free.'),
+  rungTwo: msg('Bring a fuel barge from the ice to Eris’s depot past the scavengers.'),
+  theHunter: msg('Perihelion hunts us for the Ministry now, two Navy with him. Wear him down.'),
+  kiln: msg('Carry six families’ letters to six beacons, one after the other.'),
+  granary: msg('Reach the comet bound for the Ninth, out of the tugs’ sensor cones.'),
+  granaryEcho: msg('The old frequency among the parked comets. Hold us still over it.'),
+  rideComet: msg('Hook the comet and ride it out, swinging clear of what it sheds.'),
+  theDrain: msg('Learn the hole’s orbit, then find what Nicole’s course was looking for.'),
+  feedersComet: msg('They are firing at Scout One. Keep them off her, then tow her clear.'),
+  firstDeath: msg('Four Navy fighters, then Perihelion. Shoot them all down. No breaking off.'),
+  lastOrbit: msg('No printer left. Hook Scout One and put us both into a stable orbit.'),
+  parade: msg('Ten rings over the Ballroom. Keep your slot within sixty meters.'),
+  firstRound: msg('Your first round of the Games, darling. Fly pretty. Die prettier.'),
+};
+/** The jobs with their goal on (see GOALS). */
+const withGoals = (missions: readonly Mission[]): Mission[] => missions.map((mission) => (GOALS[mission.id] ? { ...mission, goal: GOALS[mission.id] } : mission));
+
+export const MISSIONS: readonly Mission[] = withGoals([
   {
     // the first link into the hull in rack 7731, quick to the flying: the yardmaster wakes the
     // Host on credit, Nicole boots, crashes and boots again, and the hull flies out of the rack
@@ -4413,12 +4490,12 @@ export const MISSIONS: readonly Mission[] = [
   },
   // chapter 1, the Boneyard: each job one brief in flight, Rask's why and Nicole's how, the story
   // told while the Host flies (Pim, the link, the missing name, Nicole's restarts)
-  { id: 'lamplighter', name: msg('Lamplighter'), drills: [job(lamplighter, RASK.lamplighter, RASK.pim, PIM.meet, { line: CAMPAIGN.bootLink, when: (_, a) => a.next >= 2 }), said(CAMPAIGN.lamplighterDone)], pay: 150, ratings: 10, start: ON_PAD, goal: msg('Relight six beacons before the shift ends.') },
-  { id: 'liveTarget', name: msg('Live Target'), drills: [job(liveTarget, RASK.liveTarget), said(CAMPAIGN.liveTargetDone)], pay: TARGET_PAY, ratings: 15, start: ON_PAD, goal: msg('Ninety seconds as the tourists’ target. Every hit costs.') },
-  { id: 'canisterSweep', name: msg('Canister Sweep'), drills: [job(canisterSweep, RASK.canisterSweep, { line: CAMPAIGN.bootName, when: (_, a) => a.next >= 1 }, RASK.memory, { line: CAMPAIGN.bootSorry, when: (_, a) => a.next >= 5 }), said(CAMPAIGN.canisterSweepDone)], pay: 200, ratings: 10, start: ON_PAD, goal: msg('Tow four salvage canisters to the crusher.') },
-  { id: 'firstCut', name: msg('First Cut'), drills: [job(firstCut, RASK.firstCut), said(CAMPAIGN.firstCutDone), said(PIM.magpie)], pay: 400, ratings: 20, start: ON_PAD, goal: msg('Blast three rocks open and fly through their ore.') },
+  { id: 'lamplighter', name: msg('Lamplighter'), drills: [job(lamplighter, RASK.lamplighter, RASK.pim, PIM.meet, { line: CAMPAIGN.bootLink, when: (_, a) => a.next >= 2 }), said(CAMPAIGN.lamplighterDone)], pay: 150, ratings: 10, start: ON_PAD },
+  { id: 'liveTarget', name: msg('Live Target'), drills: [job(liveTarget, RASK.liveTarget), said(CAMPAIGN.liveTargetDone)], pay: TARGET_PAY, ratings: 15, start: ON_PAD },
+  { id: 'canisterSweep', name: msg('Canister Sweep'), drills: [job(canisterSweep, RASK.canisterSweep, { line: CAMPAIGN.bootName, when: (_, a) => a.next >= 1 }, RASK.memory, { line: CAMPAIGN.bootSorry, when: (_, a) => a.next >= 5 }), said(CAMPAIGN.canisterSweepDone)], pay: 200, ratings: 10, start: ON_PAD },
+  { id: 'firstCut', name: msg('First Cut'), drills: [job(firstCut, RASK.firstCut), said(CAMPAIGN.firstCutDone), said(PIM.magpie)], pay: 400, ratings: 20, start: ON_PAD },
   // the cutter goes on as the hauler's lane wants it (see Mission.outfit), Rask's sale its brief
-  { id: 'dockingLane', name: msg('Docking Lane'), drills: [job(dockingLane, RASK.cutter, PIM.cutter, CAMPAIGN.cutterFitted), climbOut('office', msg("The canopy opens. Your clone climbs out and takes the lift up to Rask's office.")), said(RASK.dockingLaneDone), felt(CAMPAIGN.handshake), said(HEDDA.meet)], pay: 600, ratings: 40, start: ON_PAD, outfit: fitCutter, goal: msg('Keep a hauler’s lane clear of drifting hulls.') },
+  { id: 'dockingLane', name: msg('Docking Lane'), drills: [job(dockingLane, RASK.cutter, PIM.cutter, CAMPAIGN.cutterFitted), climbOut('office', msg("The canopy opens. Your clone climbs out and takes the lift up to Rask's office.")), said(RASK.dockingLaneDone), felt(CAMPAIGN.handshake), said(HEDDA.meet)], pay: 600, ratings: 40, start: ON_PAD, outfit: fitCutter },
   // chapter 2, Rheasilvia on Vesta: Patience brings the Host to the Rockborn's claims, and Pim gives Nicole a voice board
   {
     id: 'rheasilvia',
@@ -4433,10 +4510,9 @@ export const MISSIONS: readonly Mission[] = [
       climbIn(HEDDA.vesta, 'rheasilvia'),
     ],
     pay: 0,
-    goal: msg('Patience takes you to Vesta: the gel, or a fresh clone.'),
   },
   // Pim fits Nicole's voice board while the Host flies the survey's first leg
-  { id: 'claimSurvey', name: msg('Claim Survey'), drills: [job(claimSurvey, HEDDA.claimSurvey, CAMPAIGN.freeDrift, PIM.voice, CAMPAIGN.voiceOne), said(CAMPAIGN.claimSurveyDone, 'rheasilvia')], pay: 400, ratings: 20, goal: msg('Fly past five claim buoys in the order they were filed.') },
+  { id: 'claimSurvey', name: msg('Claim Survey'), drills: [job(claimSurvey, HEDDA.claimSurvey, CAMPAIGN.freeDrift, PIM.voice, CAMPAIGN.voiceOne), said(CAMPAIGN.claimSurveyDone, 'rheasilvia')], pay: 400, ratings: 20 },
   { id: 'cutAndHaul', name: msg('Cut and Haul'), drills: [job(cutAndHaul, HEDDA.cutAndHaul), said(CAMPAIGN.cutAndHaulDone, 'rheasilvia')], pay: HAUL_ORE * ORE_PAY, ratings: 25 },
   { id: 'sawBrothers', name: msg('Saw Brothers'), drills: [job(sawBrothers, HEDDA.sawBrothers, SAW.giggle), said(SAW.lost, 'rheasilvia'), said(CAMPAIGN.sawBrothersDone, 'rheasilvia')], pay: 1200, ratings: 80 },
   { id: 'peakRun', name: msg('The Peak Run'), drills: [job(peakRun, HEDDA.peakRun), said(CAMPAIGN.peakRunDone, 'rheasilvia')], pay: 800, ratings: 60, fit: fitThrusters, start: PEAK_START },
@@ -4613,7 +4689,7 @@ export const MISSIONS: readonly Mission[] = [
   stuntDouble,
   // the Pit under the Gullet
   pit,
-];
+]);
 
 /** The story's first job flown at a place (in the order of MISSIONS, side trips included, the side jobs that follow a place's first job left out): done, the place is reached. */
 export function firstJobAt(place: ArenaId): Mission | null {

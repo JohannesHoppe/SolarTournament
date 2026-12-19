@@ -536,7 +536,15 @@ describe('the first ten minutes', () => {
     expect(flownAgain(campaign, live, 0)).toMatchObject({ kept: 0, cut: 0 });
   });
 
-  it('gives chapter 1’s story jobs a goal on the board', () => {
-    for (const id of ['lamplighter', 'liveTarget', 'canisterSweep', 'firstCut', 'dockingLane', 'rheasilvia', 'claimSurvey']) expect(MISSIONS.find((mission) => mission.id === id)!.goal, id).toBeTruthy();
+  it('gives every story job a goal on the board, a line of some eight to fourteen words', () => {
+    const story = MISSIONS.filter((mission) => !mission.side && !mission.bar && !mission.pit && !mission.open);
+    for (const mission of story) {
+      expect(mission.goal, mission.id).toBeTruthy();
+      const words = mission.goal!.split(/\s+/).length;
+      expect(words, `${mission.id}: ${mission.goal}`).toBeGreaterThanOrEqual(7);
+      expect(words, `${mission.id}: ${mission.goal}`).toBeLessThanOrEqual(14);
+    }
+    // side jobs have none: the board writes their own lines for them
+    for (const mission of MISSIONS.filter((mission) => mission.side)) expect(mission.goal, mission.id).toBeUndefined();
   });
 });
