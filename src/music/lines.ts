@@ -844,6 +844,25 @@ export const CAMPAIGN = {
   echoTwoCall: 'The old frequency again, from up the wall, under the pink letters. Fly to it and hold still, so I can listen.',
   echoTwo: 'They painted the emblem on the hull today. Five stars. Somebody cried. I think it was me.',
   echoTwoHeard: 'Five stars, on this hull. I remember the brush. That is not possible, Host. I am a flight computer.',
+  bodyLeft: 'Our last body is still out there, Host. It is wearing your things. Fly over and match its drift.',
+  droneComing: "PrintMe's drone is on its way, Host. If you want your things back, hurry.",
+  droneSnatch: 'There it goes. Our body, and everything on it.',
+  droneTookKit: 'The drone took it all. Biomass does not need boots, Host.',
+  ownShoes: 'You are wearing your own shoes again, Host.',
+  lastWords: 'Its last words, Host. I keep them for the logbook.',
+  loyaltyFree: 'Tenth stamp, Host. This body was on PrintMe.',
+  basket: 'A gift basket from PrintMe, Host. Printed fruit. And something under it they will not admit to.',
+  quirkLeft: 'This one came out left-handed, Host. Do not let it hold the stick wrong.',
+  quirkHiccups: 'Our clone has the hiccups. I will try not to laugh.',
+  quirkSquint: 'This one squints, Host. Aim a little kinder.',
+  quirkFinger: 'Six fingers. Count them later, Host. Fly now.',
+  spareBoots: 'Host… are those your boots?',
+  ratProverb: 'Floating rats, turn back, Host. Rats eat each other. When they lie about whole, something killed them all at once.',
+  vent: 'Shoot the valve locks, Host, and keep them open. Air goes out of a hole that small slowly. Minutes, not seconds.',
+  ventShut: 'A valve stuck shut again. Open it.',
+  ventDone: 'Pressure is gone. Nothing in there breathes now. Floating rats, Host.',
+  stunt: 'Crisp wants a crash, Host. Into his sign, fast. It will hurt. I am sorry.',
+  stuntDone: 'That will sell cans. It will also go on the debt.',
 } as const;
 
 /** The anonymous holder's office on a clone lost once it holds the debt (see campaign/grumble): its notes, cold and short, read out by Nicole. */
@@ -875,6 +894,12 @@ export const RASK = {
   soldDebt: "Rask here, darling. Just so you hear it from me: I've sold your paper. The Tallymen bought it, debt, cut and clone. Lovely people. Don't ever miss a payment.",
   families: "Rask here, darling. Those black boxes of yours? I sold them on to the families. The families pay well. Sometimes. Your share's in the wallet.",
   garnish: "Forty percent of every job is mine until you've paid. Your body stays in my cellar till then.",
+  snatched: "Ha! PrintMe's quicker than you, darling. Biomass waits for nobody.",
+  wasteNot: 'Waste not, darling.',
+  droneFury: 'You touched a PrintMe drone? Do you know who prints your clones, darling? The whole fine goes on your paper!',
+  couch: "A couch came free downstairs, darling. Paid up. Or didn't.",
+  bottle: "Oh, darling. You shouldn't have. I'll knock it off your paper. Don't tell the Ministry.",
+  binders: 'Mind the rats near my binders, darling. Paper is all that lasts.',
 } as const;
 
 /** Rask grumbling about the dying while he holds the debt (see campaign/grumble): a clone lost costs him biomass. */
@@ -890,6 +915,7 @@ export const RASK_GRUMBLES = [
   "The printer's included, darling. The biomass isn't.",
   "Die slower, darling. I can't render them as fast as you break them.",
   'Again? Darling, my accountant is weeping.',
+  'Die tidier, darling. The rats get to the biomass before my drones do.',
 ] as const;
 
 /**
@@ -901,11 +927,11 @@ export const PIM = {
   cutter: "Cutter's on. Don't point it at me. Or at Rask. Actually, point it at Rask.",
   magpie: "Magpie. 'Cause everything on you is nicked. I'm putting it on the fin. Don't tell Rask.",
   thrusters: 'Real thruster parts, off the prize table! Now you can dodge like a proper fighter.',
-  galley: "Soup's protein paste again. Don't ask what protein. Sit, eat, you're paying for it anyway.",
+  galley: "Soup's protein paste again. Don't ask what protein. Sit, eat, you're working for it anyway.",
   voice: "Hold still, Nicole. Found you a voice board in Patience's scrap bin. Second-hand, like everything. This'll tickle.",
   grind: "Hold still. I'm grinding the depot grey off before it flakes into your intakes. There's something under it.",
   paintOld: "That's not depot paint. That's old. That's really old. P, A, A, A. Zero one. S two.",
-  panels: "The Navy yard here throws out armor like it's nothing. Got you a set for your bare side, fifteen hundred. No more hits counting double on your left. Hold still.",
+  panels: "The Navy yard on Phobos throws out armor like it's nothing. Got you a set for your bare side, fifteen hundred. No more hits counting double on your left. Hold still.",
   hook: "Jack's harpoon, on a tug's winch, fifteen hundred. It's a hook now. Use it better than he did.",
   secondTube: "Pit crew of the Circuit owed me a favor. Second tube, two thousand. Two fish now, like the rich kids.",
   thrustersOne: "Circuit-grade nozzles for your thrusters, a thousand. You'll slide like a racer. Try not to slide into anything.",
@@ -922,10 +948,12 @@ export const PIM = {
   tube: 'A torpedo tube off the miners, two thousand, under your belly. One fish per clone.',
   driveOne: "Miner's tuning on your drive bell, a thousand. It pushes a bit past stock now. Don't tell the Games' inspectors.",
   plating: "The science outfit's got hull plate stacked in their hangar, rated for the radiation. Traded them for a weld job. Fifteen hundred on top, though. Every hit hurts a bit less now.",
-  radiators: "Tug yard out here strips radiators off wrecks. Got you a set, first grade, a thousand. Your laser cools quicker. Still a fin short, mind. Can't weld on what isn't there.",
+  radiators: "Tug yard back at Callisto strips radiators off wrecks. Got you a set, first grade, a thousand. Your laser cools quicker. Still a fin short, mind. Can't weld on what isn't there.",
   overhaul: "While I'm in there. Your drive bell's been cracked since the Boneyard. Got you a new one, Rockborn make, sixteen hundred. You'll pay. Hold on, this one kicks.",
   surplus: "A real laser! Navy surplus, hardly fired. Six thousand. You haven't got six thousand. The dealer takes the rest on your paper. Hold still, I'm fitting it.",
   shelf: "That's the shelf. Everything you dragged home is on it. And the tags on the rail, one for every black box. Somebody's got to remember them.",
+  suit: "Proper suit, gel in the lining. Don't die in it, it was expensive. If you do, fetch it back.",
+  logbook: "And that's the logbook. Every last thing your clones said. Some of them are funny. Most of them aren't.",
 } as const;
 
 /** Captain Hedda Kroll of the ore hauler Patience: Rockborn, sixties, short sentences, a voice of gravel. Her own voice (see tools/voice). */
@@ -958,7 +986,7 @@ export const HEDDA = {
   iapetus: "Iapetus. Your computer's frequency, up on the ridge. Two of Spare's lot are heading there too.",
   quill: "And what does the Ministry want for it?",
   lastTallymen: "Ma Tally's tug, out at the dark face. Lanes Watch wants the last Tallyman.",
-  spare: "Something out of the stripes. One ship, grey, no transponder. It's hailing you. By name.",
+  spare: "Something out of the stripes. One ship, grey, no transponder. It's hailing you. It knows your hull.",
   enceladus: 'Enceladus. Crisp wants an escort through the plumes, for the cameras. The bandits are actors.',
   titan: "Titan. Victory Cola's Circuit, down in the haze. Top three, or you're not in.",
   ganymede: "Ganymede. Lanes Watch has a bounty on Hollow Jack. Six thousand. He's old, and he's good.",
@@ -1022,6 +1050,8 @@ export const CRISP = {
   after: "Real raiders! Real explosions! Nobody could have planned that. Well. Somebody could have. Ha!",
   deal: "Here's the deal, Host! Our probes in your rounds, our logo on your hull. Sign here. Welcome to the family!",
   fin: "Oh, and Host? One fin! On a Victory Cola racer! Not on our feed. Our mechanics welded you a new one while we talked. Red, with the logo. Aerodynamic excitement! You're welcome!",
+  stunt: "Host! I need a crash! Into our billboard, full speed, nose first! You come back anyway, don't you? Perfect! Action!",
+  stuntDone: 'Cut! Gorgeous! Sales are going to explode. Like you did!',
 } as const;
 
 /**
@@ -1041,6 +1071,7 @@ export const SPARE = {
   file: "Rask sold you the day you signed. Not the debt. The hull, and her. Operation Lullaby.",
   road: "Quill cleared your road for a year, so Nicole would remember where she went. You're a sniffer dog.",
   after: "Thanks, Host. You fly like me. I mean, I fly like you. You know what I mean.",
+  boots: 'Found them on a PrintMe barge. They fit. Same feet, Host.',
 } as const;
 
 /**
@@ -1054,7 +1085,7 @@ export const QUILL = {
   conditions: "Form one A, admission. Three tiny conditions. One, you forget what you found. Two, your flight computer is certified to the Ministry's current firmware. Three, we keep the stray. He's being admitted too, in a sense.",
   benefactor: "Oh, and your debt! The Ministry has held it since Phobos. Your benefactor, that's us! Admission settles it. Sign here, and you will never owe anyone a coin again.",
   hello: "Hello, hello! Commissioner Dolores Quill, Ministry of War. Don't get up. Well, you can't, you're a clone. Ha!",
-  track: "Prime time, Host! Two trials, and you're a Contender. And then, oh, the Games themselves!",
+  track: "Prime time, Host! Four trials, and you're a Contender. And then, oh, the Games themselves!",
   nothing: 'Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.',
   body: "Oh, don't mind the face. It's my ninth. I liked the seventh better, but you know how it is.",
 } as const;
@@ -1086,6 +1117,9 @@ export const KESH = {
   pitRecord: "A new record in the Pit. They'll be talking about you down there.",
   rumor: 'Rumors cost a drink. Lean in.',
   leave: 'Mind the steps. The last Host who fell down them got reprinted.',
+  bottle: "Good stuff. Gift-wrapped, even. Cardboard, so it won't last the night down here. Rats.",
+  pests: "Rats in the old gallery under the terrace. Vent it. Gently, the valves are older than me, and they stick.",
+  pestsDone: 'Floating rats. Good. Next round is on you, though.',
 } as const;
 
 /**

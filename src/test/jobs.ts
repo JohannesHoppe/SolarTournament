@@ -917,6 +917,10 @@ export class JobWorld implements SchoolContext {
     return spareSkills(this.campaign.habits);
   }
 
+  get bootsTaken(): boolean {
+    return this.campaign.snatches > 0;
+  }
+
   announce() {}
 
   goldTime() {

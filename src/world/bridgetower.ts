@@ -4,6 +4,8 @@ import { Randomizer } from '../random';
 import type { HullBox } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
 import { boxUv } from '../view/surfaces';
+import { deadRats } from '../view/rats';
+import { setFromAxisAngle } from '../detthree';
 
 /**
  * The PAAA 01's bridge tower (docs/campaign/STORY.md, chapter 14, The Memorial): torn off the
@@ -11,7 +13,7 @@ import { boxUv } from '../view/surfaces';
  * the world ship's plating, DECKS rooms high, its bottom open where it tore, each deck's floor
  * with a hatch to the one above (the hatches on alternate sides, so a ship climbing it weaves),
  * the bridge on top, where the log is kept. Dim red emergency lamps on every deck, the log's
- * console still glowing up there. Built in its own frame (the shaft's open bottom at its middle
+ * console still glowing up there, and the crew's rats floating dead round the hatches, whole. Built in its own frame (the shaft's open bottom at its middle
  * at the origin, y up), solid as boxes (see world/boxes), set out by a mission as a hull of the
  * convoy (see Markers.iceTugAt).
  */
@@ -89,6 +91,24 @@ export function bridgeTower(): { root: THREE.Group; boxes: readonly HullBox[] } 
     light.position.set(0, deck * DECK_HEIGHT + DECK_HEIGHT * 0.7, 0);
     root.add(light);
   }
+  // the crew's rats, dead where the air left the decks: they float whole, uneaten, round the hatches
+  // a ship climbs through (README, "Rats": floating rats, turn back)
+  const turn = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  const at = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  root.add(
+    deadRats(TOWER_RATS, (i, matrix) => {
+      const hatch = HATCHES[i % HATCHES.length];
+      at.set(hatch.x + r.range(-RAT_SPREAD, RAT_SPREAD), hatch.y + r.range(-RAT_SPREAD, RAT_SPREAD) * 0.6, r.range(-RAT_SPREAD, RAT_SPREAD));
+      axis.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
+      matrix.compose(at, setFromAxisAngle(turn, axis, r.range(0, 2 * Math.PI)), one);
+    }),
+  );
   built = { root, boxes };
   return built;
 }
+
+/** The dead rats adrift in the tower, and how far round a hatch they drift (units, 20 m across it, 12 m above and below), where a ship climbing the tower passes them. */
+const TOWER_RATS = 480;
+const RAT_SPREAD = 400;

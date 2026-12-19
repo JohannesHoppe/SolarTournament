@@ -133,6 +133,8 @@ export interface SchoolContext {
   removeWingman(): void;
   /** Spare's skills: the Host's own habits in the campaign's fights up to Io (see campaign/campaign, spareSkills). */
   readonly spare: Skills;
+  /** A reclamation drone once snatched a body of the Host's in its boots (see campaign/remains, snatchDue): Spare wears them. */
+  readonly bootsTaken: boolean;
   /** A flock of ships held at `positions` this frame, flying at `velocity`, named from `names` (the Parade's other new Hosts' clones); none for an empty list. */
   flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3): void;
   /** The raider named first (a bounty's target) carries a bot's gear of the Games, the hook and the nanobots (see hangar, BOT_GEAR), and hooks and shoves as their bots do (Hollow Jack). */
@@ -2132,6 +2134,16 @@ export class Markers {
     return mesh.position;
   }
 
+  /** Air venting into vacuum at a point (a valve opened, see campaign/missions, the warren): its frost, a white plume of the moisture freezing out of it; returns its sprite to size and show. */
+  frost(position: THREE.Vector3): THREE.Sprite {
+    this.frostLook ??= new THREE.SpriteMaterial({ map: typeof document === 'undefined' ? null : radialTexture([[0, 'rgba(255,255,255,0.9)'], [0.35, 'rgba(225,235,245,0.45)'], [1, 'rgba(200,210,225,0)']]), depthWrite: false, transparent: true });
+    const plume = new THREE.Sprite(this.frostLook);
+    plume.position.copy(position);
+    this.root.add(plume);
+    return plume;
+  }
+  private frostLook: THREE.SpriteMaterial | null = null;
+
   /** A salvage canister at a point, tumbling slowly; returns it. */
   canister(position: THREE.Vector3): THREE.Object3D {
     if (!this.canisterGeometry) {
@@ -2281,8 +2293,14 @@ export class Markers {
     return this.tug ? out.copy(WINCH).applyMatrix4(this.tug.matrixWorld) : null;
   }
 
-  /** A beam of the Host's ended at `end`: on the tug's winch, it counts (see winchHits). */
+  /** Where the Host's last beam ended on a hull the drill set out, and how many have so far (a valve's lock shot open, see campaign/missions, the warren). */
+  readonly strike = new THREE.Vector3();
+  strikes = 0;
+
+  /** A beam of the Host's ended at `end`: kept (see strike), and on the tug's winch, it counts (see winchHits). */
   struck(end: THREE.Vector3) {
+    this.strike.copy(end);
+    this.strikes++;
     if (this.winchAt(winchPoint) && winchPoint.distanceTo(end) < WINCH_REACH) this.winchHits++;
   }
 

@@ -13,6 +13,8 @@ import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgai
 import { CAMPAIGN_KEY } from './finds';
 import { pitWaves } from './missions';
 import { scar, scarOf } from './scars';
+import type { Kit } from './kit';
+import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS, cardOf, collect, LAST_WORDS_GAP, LAST_WORDS_REPLAY, lastWords, logWords, misprint, type Quirk } from './prints';
 import { coinText, goldText, masterText, medalText, scarText, standingText } from './texts';
 
 /** The round as the campaign's run reads it: the own clone, the clock and the round's end, how the round stands, and the flight school flown. */
@@ -45,7 +47,14 @@ export interface RunCues {
   /** The payday card of a job just paid (see view/payday); the story waits on it (see CampaignRun.afterPayday). */
   payday(card: Payday): void;
   hidePayday(): void;
+  /** The own clone's body left where it died, wearing what it wore (see campaign/remains), the death's seed. */
+  body(kit: readonly Kit[], cause: string | null, seed: string): void;
+  /** Words up on screen as a recording (see music/transmission, showRecorded). */
+  recorded(speaker: string, words: string): void;
 }
+
+/** What Nicole says of a misprinted clone as its link comes up (see campaign/prints, Quirk). */
+const QUIRK_LINES: Record<Quirk, string> = { leftHanded: CAMPAIGN.quirkLeft, hiccups: CAMPAIGN.quirkHiccups, squint: CAMPAIGN.quirkSquint, sixthFinger: CAMPAIGN.quirkFinger };
 
 /**
  * Lot 7731 as it is flown: the campaign as the browser keeps it, the mission flown now and how its
@@ -80,21 +89,51 @@ export class CampaignRun {
   /** The card of the job just paid, while it is shown: where the story goes once it is closed (see afterPayday). */
   private paying: { next: Mission | null; board: boolean } | null = null;
 
+  /** When Nicole last played a clone's last words back (see linked), and the last clone's. */
+  private replayedAt = -Infinity;
+  private final: string | null = null;
+
   constructor(
     private readonly world: RunWorld,
     private readonly cabin: Cabin,
     private readonly cues: RunCues,
-    /** A clock that runs on across rounds (s), for how often the holder grumbles; `random` for whether it does. */
+    /** A clock that runs on across rounds (s), for how often the holder grumbles; `random` for whether it does, and for a clone's last words and misprints (no shared state). */
     private readonly clock: () => number = () => performance.now() / 1000,
-    random: () => number = Math.random,
+    private readonly random: () => number = Math.random,
   ) {
     this.grumbles = new Grumbles(random);
+  }
+
+  /**
+   * The own clone printed after a death in the campaign, its link up: Nicole names how a back-room
+   * print came out wrong, or now and then plays the last one's last words back (see
+   * campaign/prints), or says that its body still lies out there in the Host's kit (`body`).
+   */
+  linked(body: boolean) {
+    const quirk = this.campaign.quirk;
+    if (quirk) {
+      this.cabin.say(QUIRK_LINES[quirk], 'chatter');
+      return;
+    }
+    if (body) {
+      this.cabin.say(CAMPAIGN.bodyLeft, 'chatter');
+      return;
+    }
+    const words = this.final;
+    if (!words || this.clock() - this.replayedAt < LAST_WORDS_GAP || this.random() * LAST_WORDS_REPLAY >= 1) return;
+    this.replayedAt = this.clock();
+    if (this.cabin.say(CAMPAIGN.lastWords, 'chatter')) this.cues.recorded(t('The last clone'), t(words));
   }
 
   /** Changes the campaign and keeps it. */
   keep(change: (campaign: Campaign) => void) {
     change(this.campaign);
     storageSet(CAMPAIGN_KEY, JSON.stringify(this.campaign));
+  }
+
+  /** The own hull fitted anew as the campaign stands (a piece of kit bought or stripped, see campaign/kit), if one flies. */
+  refit() {
+    this.world.me?.outfit(hullOf(this.campaign));
   }
 
   /** Whether the own flight computer has a module (see campaign/campaign, Module): every one but in a mission of the campaign, where Nicole has only those installed. */
@@ -177,18 +216,37 @@ export class CampaignRun {
    * counted towards its scar, the next clone's print paid, the hull outfitted with what the Host
    * learned, and a back-room print booted ragged when it comes.
    */
-  cloneLost(cause: DeathCause, what: string | undefined) {
+  cloneLost(cause: DeathCause, what: string | undefined, own = false) {
     let scarred: ReturnType<typeof scar> = null;
-    let print = { paid: 0, owed: 0 };
+    let print = { paid: 0, owed: 0, free: false, basket: false };
+    let album = { fresh: false, rows: 0 };
     // the Pit's clone is the night's one: none printed after it (see endPit)
     const printing = !this.mission?.pit;
+    // what the clone wore dies with it, its body left where it died (see campaign/remains)
+    const worn = [...this.campaign.kit];
+    const words = (this.final = lastWords(cause, what, this.random));
     this.keep((campaign) => {
       scarred = scar(campaign.scars, scarOf(cause, what));
+      campaign.kit = [];
+      logWords(campaign.lastWords, words);
+      album = collect(campaign.album, cardOf(cause, what, own));
+      campaign.coins += album.rows * ALBUM_ROW_PAY;
+      campaign.ratings += album.rows * ALBUM_ROW_RATINGS;
       if (printing) print = printClone(campaign);
+      // a back-room print comes out wrong now and then, for its one life (see campaign/prints)
+      campaign.quirk = printing && campaign.blackPrint ? misprint(this.random) : null;
     });
     this.blackPrinted = printing && this.campaign.blackPrint;
     this.world.me!.outfit(hullOf(this.campaign));
-    const printed = !printing ? '' : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
+    if (printing && this.mission && this.mission.id !== PROLOGUE) this.cues.body(worn, cause, `${this.mission.id}:${this.campaign.stamps}`);
+    const paid = print.free ? t('Next clone printed on your PrintMe card: free.') : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
+    const rows = album.rows ? t('A full row in the death album: {coins} ☉ and {ratings} ratings.', { coins: coinText(album.rows * ALBUM_ROW_PAY), ratings: album.rows * ALBUM_ROW_RATINGS }) : '';
+    const printed = [t('Last words: “{words}”', { words: t(words) }), printing ? paid : '', rows].filter(Boolean).join(' ');
+    // PrintMe's card: the tenth print's jingle, and the hundredth's basket
+    if (print.free) {
+      for (const [k, tone] of [523, 659, 784, 1047].entries()) this.cabin.beep(tone, 0.12, 0.12, k * 0.12);
+      this.cabin.say(print.basket ? CAMPAIGN.basket : CAMPAIGN.loyaltyFree, 'chatter');
+    }
     if (!scarred) {
       // whoever holds the debt grumbles about the print now and then (see campaign/grumble), on the comm and under the price
       const line = printing && this.mission && this.mission.id !== PROLOGUE ? this.grumbles.line(debtHolder(this.campaign), this.clock()) : null;

@@ -143,6 +143,8 @@ export interface Perks {
    * (see campaign/campaign, BELL_CAP).
    */
   cap: number;
+  /** How much of every push on the hull the clone feels (a share, see Ship.strain): all of it in a printed suit, less in the campaign's pressure suit with its gel lining (see campaign/kit, GEL_EASE). */
+  gel: number;
 }
 
 export const STOCK: Readonly<Perks> = {
@@ -168,6 +170,7 @@ export const STOCK: Readonly<Perks> = {
   bareFlank: false,
   magpie: false,
   cap: MAX_SPEED,
+  gel: 1,
 };
 
 /** How the Magpie looks wherever it flies in the Games: the campaign's hull in its last stage, welded, its old livery bared, both flanks closed. */

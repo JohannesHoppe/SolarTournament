@@ -12,6 +12,8 @@ import { FAMILIES_PAY, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type 
 import { freshScars, scarHull, scarsFrom, type Scars } from './scars';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from './gullet';
 import { fitSalvage, kinOffer, salvageById, salvageFrom, salvageHull, salvageOffer, type Salvage, type SalvageId } from './salvage';
+import { GEL_EASE, KITS, type Kit } from './kit';
+import { CARDS, LAST_WORDS, LOGBOOK_MOST, LOYALTY_BASKET, LOYALTY_FREE, QUIRKS, type Card, type Quirk } from './prints';
 import { BOUNTY_STANDING, earnStanding, freshStanding, STANDING_AGAIN, STANDING_FIRST, standingFrom, tierAt, type People, type Standing } from './standing';
 
 /**
@@ -174,13 +176,15 @@ export function hullOf(campaign: Campaign): Perks {
   if (campaign.parts.includes('thrustersThree')) hull.thrusters = STOCK.thrusters + 3 * THRUSTER_STEP;
   // the Loose's reactor dump
   if (campaign.parts.includes('overdrive')) hull.overdrive = true;
+  // the clone's own kit: a pressure suit's gel lining (see campaign/kit)
+  if (campaign.kit.includes('suit')) hull.gel = GEL_EASE;
   // what the Host learned dying, and the racks' parts off Rask's counter
   scarHull(hull, campaign.scars);
   salvageHull(hull, campaign.salvage.filter((id) => campaign.parts.includes(salvageById(id)!.needs)));
   return hull;
 }
 
-export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'kiln' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit';
+export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'kiln' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit' | 'pestControl' | 'stuntDouble';
 
 export interface Mission {
   id: MissionId;
@@ -237,6 +241,8 @@ export interface Mission {
   bar?: string;
   /** A smuggling run (see campaign/missions, smuggling): the place it is flown at. */
   smuggle?: ArenaId;
+  /** Pest control (see campaign/missions, the warren): the place whose rats it vents. */
+  pest?: ArenaId;
   /** A bounty (see campaign/missions, bounties): the place its target is hunted at, and which of the place's three it is (1 to 3). */
   bounty?: { place: ArenaId; tier: number };
   /** A night in the Pit under the Gullet (see campaign/gullet): offered by Kesh, never on the board's lists, never done; it ends when the clone does. */
@@ -251,7 +257,7 @@ export interface Mission {
 }
 
 /** The place a side job of the job board is flown at (a courier run, an ambush, a mining or smuggling run, a bounty), or null for any other mission. */
-export const sideJobAt = (mission: Mission): ArenaId | null => mission.courier ?? mission.ambush ?? mission.mining ?? mission.smuggle ?? mission.bounty?.place ?? null;
+export const sideJobAt = (mission: Mission): ArenaId | null => mission.courier ?? mission.ambush ?? mission.mining ?? mission.smuggle ?? mission.pest ?? mission.bounty?.place ?? null;
 
 /** Whether the Host passed a trial (see Mission.trial): placed `place` (from 1) in a race or deathmatch, their side leading in Capture the Flag, the battleship down in the President's Fleet. */
 export function trialPassed(trial: NonNullable<Mission['trial']>, outcome: { place: number; sideLeads: boolean; battleshipDown: boolean }): boolean {
@@ -368,6 +374,22 @@ export interface Campaign {
   tags: string[];
   /** The places whose data chip is found (see campaign/finds, CHIPS), in the order found. */
   chips: HuntPlace[];
+  /** What the clone wears besides its printed suit (see campaign/kit): bought, or stripped off its last body; gone with each clone lost. */
+  kit: Kit[];
+  /** PrintMe's loyalty card: the clones printed so far (see campaign/prints, LOYALTY_FREE). */
+  stamps: number;
+  /** How the clone flying now came out of the back room wrong, for its one life (see campaign/prints, Quirk), or null. */
+  quirk: Quirk | null;
+  /** The logbook on Pim's shelf: the clones' last words, each once (see campaign/prints, LAST_WORDS). */
+  lastWords: string[];
+  /** The death album's cards (see campaign/prints, Card), in the order collected. */
+  album: Card[];
+  /** The bodies stripped so far (see campaign/remains): the drone's second scripted snatch waits on a Host grown sure of it. */
+  stripped: number;
+  /** The drone's scripted snatches so far (see campaign/remains, snatchDue): from the first on, a pair of the Host's boots is out there, and Spare turns up in them. */
+  snatches: number;
+  /** The turn of Rask's cellar whose empty couch he has remarked on (see campaign/prints, emptyCouch). */
+  couchTurn: number;
 }
 
 /** Pays `amount` into the wallet less the yard's cut while the debt is unpaid (the cut pays the debt off): what the Host kept and what the yard took. */
@@ -511,7 +533,18 @@ export const freshCampaign = (): Campaign => ({
   pit: 0,
   tags: [],
   chips: [],
+  kit: [],
+  stamps: 0,
+  quirk: null,
+  lastWords: [],
+  album: [],
+  stripped: 0,
+  snatches: 0,
+  couchTurn: 0,
 });
+
+/** Every line a clone can die saying (see campaign/prints, LAST_WORDS): the logbook keeps no other. */
+const SAID = new Set(Object.values(LAST_WORDS).flat());
 
 /** A campaign from what the browser kept; anything it cannot read is a fresh start, a mission or part it does not know is passed over. */
 export function campaignFrom(text: string | null): Campaign {
@@ -570,6 +603,15 @@ export function campaignFrom(text: string | null): Campaign {
       pit: number(kept.pit, 0, 10_000),
       tags,
       chips,
+      // the kit and the album only of what exists, each once; the logbook only lines the clones can say
+      kit: Array.isArray(kept.kit) ? KITS.filter((kit) => kept.kit!.includes(kit)) : [],
+      stamps: number(kept.stamps, 0, 1_000_000),
+      quirk: QUIRKS.find((quirk) => quirk === kept.quirk) ?? null,
+      lastWords: Array.isArray(kept.lastWords) ? [...new Set(kept.lastWords.filter((words): words is string => typeof words === 'string' && SAID.has(words)))].slice(-LOGBOOK_MOST) : [],
+      album: Array.isArray(kept.album) ? [...new Set(kept.album.filter((card): card is Card => (CARDS as readonly unknown[]).includes(card)))] : [],
+      stripped: number(kept.stripped, 0, 1_000_000),
+      snatches: number(kept.snatches, 0, 2),
+      couchTurn: number(kept.couchTurn, 0, 1_000_000),
     };
   } catch {
     return fresh;
@@ -700,15 +742,25 @@ export const BLACK_GLITCH = 3;
 export const BLACK_TREMOR = 8;
 export const BLACK_SHAKE = 0.25;
 
-/** A clone printed: its price taken (see PRINT_PRICE), what the wallet paid and what went on the debt returned (a debt paid off takes nothing more on: what the wallet lacks is forgiven). */
-export function printClone(campaign: Campaign): { paid: number; owed: number } {
-  const price = campaign.blackPrint ? BLACK_PRINT_PRICE : PRINT_PRICE;
+/**
+ * A clone printed: stamped on PrintMe's loyalty card (see campaign/prints), its price taken (see
+ * PRINT_PRICE; nothing for every LOYALTY_FREE-th, and the LOYALTY_BASKET-th brings the gift basket,
+ * a bottle in it), what the wallet paid and what went on the debt returned (a debt paid off takes
+ * nothing more on: what the wallet lacks is forgiven), and whether it was on the house and brought
+ * the basket.
+ */
+export function printClone(campaign: Campaign): { paid: number; owed: number; free: boolean; basket: boolean } {
+  campaign.stamps++;
+  const free = campaign.stamps % LOYALTY_FREE === 0;
+  const basket = campaign.stamps === LOYALTY_BASKET;
+  if (basket && !campaign.kit.includes('bottle')) campaign.kit.push('bottle');
+  const price = free ? 0 : campaign.blackPrint ? BLACK_PRINT_PRICE : PRINT_PRICE;
   const paid = Math.min(campaign.coins, price);
   campaign.coins -= paid;
   // the shortfall goes on the debt only while there is one, unpaid and not held
   const owed = campaign.held || campaign.bond <= 0 ? 0 : Math.min(price - paid, BOND_MAX - campaign.bond);
   campaign.bond += owed;
-  return { paid, owed };
+  return { paid, owed, free, basket };
 }
 
 /** Whether the campaign's hull takes a part off Rask's counter: it has what the part is fitted to (see Salvage.needs). */

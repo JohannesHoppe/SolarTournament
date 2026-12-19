@@ -1240,7 +1240,8 @@ export class Ship {
     this.flight.update(dt, controls, gravity, this.ventForce, this.ventSpin);
     // a burning drive is loud (see silent)
     if (this.flight.throttle > SILENT_THROTTLE) this.loudAt = now;
-    const load = feltLoad(this.seat.after(this.flight, dt));
+    // what the clone feels of it: a pressure suit's gel lining takes the edge off (see Perks.gel)
+    const load = feltLoad(this.seat.after(this.flight, dt)) * this.perks.gel;
     this.strain = strainAfter(this.strain, load, dt);
     this.extreme = extremeAfter(this.extreme, load, dt);
     this.show(dt, now);
