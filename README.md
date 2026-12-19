@@ -79,12 +79,12 @@ The game draws the same world on every device, but not with the same effort: the
 
 | Room | High | Medium | Low |
 |---|---|---|---|
-| Rask's office | 11.9 ms, 472 calls | 12.8 ms | 9.9 ms, 303 calls |
-| Patience's galley | 8.0 ms, 217 calls | 5.9 ms | 6.2 ms, 103 calls |
-| The Gullet | 9.6 ms, 231 calls | 8.8 ms | 11 to 15 ms, 157 calls |
-| The Ballroom | 12 to 17 ms, 269 calls | 15 ms | 12.3 ms, 135 calls |
+| Rask's office | 13.5 to 16 ms, 483 calls | 13.2 ms | 9.4 ms, 307 calls |
+| Patience's galley | 8.5 ms, 232 calls | 7.4 ms | 6.4 ms, 108 calls |
+| The Gullet | 9.5 to 11.3 ms, 240 calls | 9.4 ms | 9.7 to 11 ms, 157 calls |
+| The Ballroom | 16 to 18 ms, 573 calls | 14 to 17 ms | 11 to 14 ms, 338 calls |
 
-Most of the office's calls are the yard outside its window; a lamp's shadow pass is some 90 calls in the galley and the Ballroom. On the Low tier the cost is the room's lights in every pixel; the spread of the Gullet's numbers there is the machine's load, not the room.
+Most of the office's calls are the yard outside its window, most of the Ballroom's its crowd (a call per part of a figure, in the picture and in a lamp's map); a lamp's shadow pass is some 100 calls in the galley, more in the Ballroom. On the Low tier the cost is the room's lights in every pixel; the spread of the Gullet's numbers there is the machine's load, not the room.
 
 The HUD's attitude display (horizon, pitch ladder, bank scale, heading tape) is a canvas over the whole screen: it follows the picture's resolution down the ladder (never below 1 pixel per CSS pixel, never above 2) and is drawn anew only when the camera turns or its lens changes. The HUD, the radar and the attitude are written once a frame, after the frame's steps of the simulation, however many a slow frame runs.
 

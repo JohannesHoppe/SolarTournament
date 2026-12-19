@@ -149,6 +149,8 @@ export function idleDepth(spec: IdleSpec, clock: { value: number }): THREE.MeshD
   const material = new THREE.MeshDepthMaterial();
   const uniforms = idleUniforms(spec, clock);
   material.onBeforeCompile = (shader) => {
+    // a depth has no fog, but every hook replacing the prototype's binds the haze (see view/haze)
+    hazeUniforms(shader, material);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = IDLE_HEAD + shader.vertexShader.replace('#include <begin_vertex>', IDLE_DEPTH + IDLE_POINT);
   };
