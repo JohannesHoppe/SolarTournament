@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { deckPlate, FURNITURE_TILE, laid, type Lining, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { rotateX } from '../detthree';
+import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
 import { shelf } from './shelf';
 
@@ -101,23 +102,32 @@ export function galley(): THREE.Group {
   const [legs, bench] = [tl / 2 - 5, tl - 4];
   furniture([box(tl, 1.5, tw, tx, 15, 0), box(4, 14, 4, tx - legs, 7, 0), box(4, 14, 4, tx + legs, 7, 0)], TABLE_PAINT, ['MESS 2', 'BOLTED']);
   furniture([box(bench, 1.5, 9, tx, 9, -20), box(bench, 1.5, 9, tx, 9, 20), box(2, 9, 2, tx - legs, 4.5, -20), box(2, 9, 2, tx + legs, 4.5, -20), box(2, 9, 2, tx - legs, 4.5, 20), box(2, 9, 2, tx + legs, 4.5, 20)], TABLE_PAINT);
-  // mugs and a dented pot on the table
-  metal([new THREE.CylinderGeometry(1.4, 1.2, 3, 8).translate(-36, 17.2, 4).toNonIndexed(), new THREE.CylinderGeometry(1.4, 1.2, 3, 8).translate(-12, 17.2, -5).toNonIndexed(), new THREE.CylinderGeometry(5, 4.5, 6, 12).translate(-25, 18.7, 2).toNonIndexed()]);
-  // the counter along the wall: cupboards, its top, the hot plate glowing, pots on the shelf above
+  // the counter along the wall: cupboards, its top, the hot plate, the shelf above
   furniture([box(90, 18, 14, -20, 9, hz - 7), box(92, 1.5, 15, -20, 18.7, hz - 7.5), box(90, 1.2, 8, -20, 34, hz - 4)], COUNTER_PAINT, ['GALLEY', 'HOT', 'RING 2']);
-  for (let k = 0; k < 4; k++) metal([new THREE.CylinderGeometry(3.4, 3, 5, 10).translate(-50 + k * 18, 37.2, hz - 4).toNonIndexed()]);
-  // a ship's galley floats whatever is not held: lids on the mugs (each with its spout) and the pot,
-  // its lid clamped, and a rail across the shelf that keeps the pots on it
+  // a ship's galley floats whatever is not held: the crew's mugs lidded, each with its spout (two
+  // on the table, a row on the shelf), the dented pot on the table with its lid strapped down, a
+  // rail across the shelf that keeps what stands on it there
+  const table = 15.75;
   metal([
-    new THREE.CylinderGeometry(1.55, 1.55, 0.5, 8).translate(-36, 18.95, 4).toNonIndexed(),
-    new THREE.CylinderGeometry(0.25, 0.3, 1, 5).translate(-35.4, 19.6, 4).toNonIndexed(),
-    new THREE.CylinderGeometry(1.55, 1.55, 0.5, 8).translate(-12, 18.95, -5).toNonIndexed(),
-    new THREE.CylinderGeometry(0.25, 0.3, 1, 5).translate(-11.4, 19.6, -5).toNonIndexed(),
-    new THREE.CylinderGeometry(5.3, 5.3, 0.7, 12).translate(-25, 22.05, 2).toNonIndexed(),
-    box(1, 3.5, 11.5, -25, 21, 2),
-    box(90, 0.8, 0.8, -20, 38.5, hz - 8.2),
+    ...[[-36, 4], [-12, -5]].flatMap(([mx, mz]) => mug(new THREE.Vector3(mx, table, mz))),
+    ...[-52, -46, -40, -28, -22, -16].flatMap((mx) => mug(new THREE.Vector3(mx, 34.6, hz - 4))),
+    new THREE.CylinderGeometry(4, 3.6, 5, 14).translate(-25, table + 2.5, 2).toNonIndexed(),
+    new THREE.CylinderGeometry(4.2, 4.2, 0.6, 14).translate(-25, table + 5.3, 2).toNonIndexed(),
+    box(0.8, 6.2, 8.8, -25, table + 2.9, 2),
+    box(90, 0.8, 0.8, -20, 37.4, hz - 8.2),
   ]);
-  light([box(12, 0.4, 10, -2, 19.6, hz - 8)], new THREE.Color(1, 0.3, 0.08).multiplyScalar(1.6));
+  // the hot plate let into the counter's top: a frame of steel round a grill of bars, its
+  // element glowing orange in coils under them
+  const plate = new THREE.Vector3(-2, 19.45, hz - 8);
+  metal([
+    box(13, 0.8, 1, plate.x, plate.y + 0.4, plate.z - 5),
+    box(13, 0.8, 1, plate.x, plate.y + 0.4, plate.z + 5),
+    box(1, 0.8, 9, plate.x - 6, plate.y + 0.4, plate.z),
+    box(1, 0.8, 9, plate.x + 6, plate.y + 0.4, plate.z),
+    box(11, 0.1, 9, plate.x, plate.y + 0.05, plate.z),
+    ...[-3.6, -1.8, 0, 1.8, 3.6].map((dz) => box(11, 0.3, 0.35, plate.x, plate.y + 0.65, plate.z + dz)),
+  ]);
+  light([2, 3.6].map((radius) => rotateX(new THREE.TorusGeometry(radius, 0.22, 4, 24), Math.PI / 2).translate(plate.x, plate.y + 0.3, plate.z).toNonIndexed()), new THREE.Color(1, 0.3, 0.08).multiplyScalar(1.6));
   // lockers on the other long wall, one door hanging open
   const lockers: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 6; k++) lockers.push(box(12, 42, 10, -55 + k * 13, 21, -hz + 5));
@@ -138,7 +148,7 @@ export function galley(): THREE.Group {
   // the crew's sign over the counter, painted by hand (flat: either face, never both, so one pass)
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(60, 12), new THREE.MeshBasicMaterial({ map: signTexture('EAT · SLEEP · HAUL', '#4d91ff'), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
   sign.applyMatrix4(FACING_IN);
-  sign.position.set(-20, hy * 2 - 10, hz - 1);
+  sign.position.set(-20, hy * 2 - 8, hz - 1);
   root.add(sign);
   // the shelf of mementos and the rail of tags beside the porthole (see world/shelf)
   root.add(shelf());

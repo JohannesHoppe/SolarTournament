@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rotateX } from '../detthree';
 import { Randomizer } from '../random';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
-import { deckPlate, FURNITURE_TILE, laid, type Lining, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { boxUv, DECK_TILE, hazardSurface, industrialSurface, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 
@@ -185,11 +186,20 @@ export function gullet(): THREE.Group {
   metal([box(COUNTER_DEPTH + 4, 1.6, length + 2, COUNTER_X + 2, COUNTER_HEIGHT - 0.8, middle), new THREE.CylinderGeometry(0.8, 0.8, length, 8).applyMatrix4(ALONG_Z).translate(COUNTER_X + COUNTER_DEPTH / 2 + 4, 4, middle).toNonIndexed()]);
   // glasses, a bottle and an ashtray on it
   metal([cylinder(1.3, 1.1, 3, 8, COUNTER_X + 3, COUNTER_HEIGHT + 1.5, -18), cylinder(1.3, 1.1, 3, 8, COUNTER_X + 4, COUNTER_HEIGHT + 1.5, 14), cylinder(3, 2.6, 0.8, 12, COUNTER_X + 2, COUNTER_HEIGHT + 0.4, 30)]);
-  // stools before it, one knocked over
+  // stools before it, 75 cm high: a padded seat on a column, a ring for the feet, a heavy foot;
+  // one knocked over on its side
   const stools: THREE.BufferGeometry[] = [];
-  for (const z of [-48, -28, -8, 12, 32]) stools.push(cylinder(5, 5, 1.4, 12, COUNTER_X + 22, 15, z), cylinder(0.9, 1.6, 14, 8, COUNTER_X + 22, 7, z), cylinder(4, 4, 0.6, 12, COUNTER_X + 22, 0.3, z));
-  stools.push(new THREE.CylinderGeometry(0.9, 1.6, 14, 8).applyMatrix4(ALONG_X).translate(COUNTER_X + 40, 2, 42).toNonIndexed(), new THREE.CylinderGeometry(5, 5, 1.4, 12).applyMatrix4(ALONG_X).translate(COUNTER_X + 47.7, 5, 42).toNonIndexed());
+  const seats: THREE.BufferGeometry[] = [];
+  const stool = (x: number, z: number) => {
+    stools.push(cylinder(0.7, 0.9, 13.6, 8, x, 7.6, z), cylinder(3.2, 3.6, 0.8, 14, x, 0.4, z), cylinder(3.6, 3.4, 0.6, 14, x, 14.3, z), rotateX(new THREE.TorusGeometry(3.4, 0.3, 5, 16), Math.PI / 2).translate(x, 6, z).toNonIndexed());
+    for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4]]) stools.push(tube(new THREE.Vector3(x, 6, z), new THREE.Vector3(x + dx, 6, z + dz), 0.2));
+    seats.push(cylinder(4, 3.8, 1.6, 16, x, 15.4, z));
+  };
+  for (const z of [-48, -28, -8, 12, 32]) stool(COUNTER_X + 22, z);
+  stools.push(new THREE.CylinderGeometry(0.7, 0.9, 13.6, 8).applyMatrix4(ALONG_X).translate(COUNTER_X + 40, 3.6, 42).toNonIndexed(), new THREE.CylinderGeometry(3.6, 3.2, 0.8, 14).applyMatrix4(ALONG_X).translate(COUNTER_X + 33, 3.6, 42).toNonIndexed());
+  seats.push(new THREE.CylinderGeometry(4, 3.8, 1.6, 16).applyMatrix4(ALONG_X).translate(COUNTER_X + 47.6, 4, 42).toNonIndexed());
   metal(stools);
+  root.add(laid(seats, upholstery(GULLET_SEED + 2, 0x7a2a26), FURNITURE_TILE / 4));
 
   // the shelves behind the counter, the bottles on them lit from below by a strip under each
   const shelves: THREE.BufferGeometry[] = [];
@@ -247,13 +257,12 @@ export function gullet(): THREE.Group {
     for (const [dx, dz] of [[14, 4], [-12, -8]] as const) tables.push(cylinder(4.5, 4.5, 1.4, 12, x + dx, 14, z + dz), cylinder(0.8, 1.4, 13, 8, x + dx, 6.5, z + dz));
   }
   furniture(tables, TABLE_PAINT, ['KESH', 'NO CREDIT']);
-  // mugs and a deck of cards' worth of litter on them
-  metal([cylinder(1.3, 1.1, 3, 8, 16, 22.2, -50), cylinder(1.3, 1.1, 3, 8, 62, 22.2, -18), cylinder(1.3, 1.1, 3, 8, 66, 22.2, -10), box(4, 0.3, 3, 48, 20.85, 54)]);
-  // every drink in the Gullet has a lid with a spout, the glasses on the counter too: at 0.03 g a
-  // drink sloshes up and out of an open cup at the first knock of the table
+  // every drink in the Gullet has a lid with a spout, the mugs on the tables and the glasses on
+  // the counter too: at 0.03 g a drink sloshes up and out of an open cup at the first knock of
+  // the table; and a deck of cards' worth of litter
   const lids: THREE.BufferGeometry[] = [];
-  for (const [x, y, z] of [[16, 23.7, -50], [62, 23.7, -18], [66, 23.7, -10], [COUNTER_X + 3, COUNTER_HEIGHT + 3, -18], [COUNTER_X + 4, COUNTER_HEIGHT + 3, 14]] as const) lids.push(cylinder(1.45, 1.45, 0.5, 8, x, y + 0.25, z), cylinder(0.25, 0.3, 1, 5, x + 0.6, y + 0.9, z));
-  metal(lids);
+  for (const [x, y, z] of [[COUNTER_X + 3, COUNTER_HEIGHT + 3, -18], [COUNTER_X + 4, COUNTER_HEIGHT + 3, 14]] as const) lids.push(cylinder(1.45, 1.45, 0.5, 8, x, y + 0.25, z), cylinder(0.25, 0.3, 1, 5, x + 0.6, y + 0.9, z));
+  metal([...lids, ...[[16, -50], [62, -18], [66, -10]].flatMap(([x, z]) => mug(new THREE.Vector3(x, 20.7, z))), box(4, 0.3, 3, 48, 20.85, 54)]);
 
   // the ceiling's girders, a pipe along it, cables run between them and hanging slack
   const ceiling: THREE.BufferGeometry[] = [];

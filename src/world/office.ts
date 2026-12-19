@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rotateY, rotateZ, setRotation } from '../detthree';
-import { deckPlate, FURNITURE_TILE, laid, type Lining, paintedSteel, pipeRun, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { cos, sin } from '../detmath';
+import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
+import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, pipeRun, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { DEPOT_LAYOUT } from './yard';
-import { boxUv, DECK_TILE, industrialSurface, shine, signTexture, surfaced } from '../view/surfaces';
+import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 
 /**
@@ -107,12 +108,13 @@ export function office(): THREE.Group {
   const { x, z } = DESK;
   const [dw, dh, dd] = [DESK_SIZE.x, DESK_SIZE.y, DESK_SIZE.z];
   furniture([box(dw, 1.6, dd, x, dh, z), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z - dd / 2 + 7), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z + dd / 2 - 7), box(1, dh - 3, dd - 26, x + dw / 2 - 1, (dh - 3) / 2 + 1, z)], DESK_PAINT, ['DESK 1', 'PROPERTY OF THE YARD']);
-  // his chair behind him, wide and padded, and two thin ones for whoever stands before him
-  const chair = (cx: number, cz: number, width: number, seat: number, turn: number) => {
-    const parts = [box(width, 1.5, width, 0, 9, 0), box(width, seat, 1.5, 0, 9 + seat / 2, -width / 2), box(1.2, 9, 1.2, -width / 2 + 1, 4.5, -width / 2 + 1), box(1.2, 9, 1.2, width / 2 - 1, 4.5, -width / 2 + 1), box(1.2, 9, 1.2, -width / 2 + 1, 4.5, width / 2 - 1), box(1.2, 9, 1.2, width / 2 - 1, 4.5, width / 2 - 1)];
-    return parts.map((part) => rotateY(part, turn).translate(cx, 0, cz));
-  };
-  metal([...chair(RASK_CHAIR.x, RASK_CHAIR.z, 16, 20, Math.PI / 2), ...chair(x + 26, -14, 10, 11, -Math.PI / 2), ...chair(x + 26, 14, 10, 11, -Math.PI / 2)]);
+  // his chair behind him, a swivel armchair gone shiny, and two of steel tube for whoever stands
+  // before him, each turned to the desk
+  const place = (parts: readonly THREE.BufferGeometry[], cx: number, cz: number, turn: number) => parts.map((part) => rotateY(part.clone(), turn).translate(cx, 0, cz));
+  const [his, visitor] = [swivelChair(), tubeChair()];
+  metal([...place(his.frame, RASK_CHAIR.x, RASK_CHAIR.z, Math.PI / 2), ...[-14, 14].flatMap((cz) => place(visitor.frame, x + 26, cz, -Math.PI / 2))]);
+  root.add(laid(place(his.pads, RASK_CHAIR.x, RASK_CHAIR.z, Math.PI / 2), upholstery(OFFICE_SEED + 2, 0x4a2e22), FURNITURE_TILE / 4));
+  root.add(laid([-14, 14].flatMap((cz) => place(visitor.pads, x + 26, cz, -Math.PI / 2)), upholstery(OFFICE_SEED + 3, 0x3c4a3c), FURNITURE_TILE / 4));
   // filing cabinets along the wall, one drawer hanging open, and the safe in the corner by the lift
   const cabinets: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 6; k++) {
@@ -124,26 +126,38 @@ export function office(): THREE.Group {
   // the crane's console under the window over the yard, its screens and lamps the room's light
   const console_ = new THREE.Vector3(front + 20, 0, -70);
   furniture([box(14, 18, 60, console_.x, 9, console_.z), rotateZ(box(10, 2, 60, 0, 0, 0), 0.25).translate(console_.x + 4, 18.5, console_.z)], CABINET_PAINT, ['CRANE 2', 'NO DOCKING']);
-  light([box(0.4, 7, 12, console_.x + 7.4, 23, console_.z - 16), box(0.4, 7, 12, console_.x + 7.4, 23, console_.z), box(0.4, 7, 12, console_.x + 7.4, 23, console_.z + 16)], new THREE.Color(0.35, 0.8, 0.55));
+  // its three old screens in their frames on the console, the crane's camera and its readouts
+  metal(CONSOLE_SCREENS.map((_, k) => box(1.2, 8.4, 13.4, console_.x + 6.6, 23, console_.z + (k - 1) * 16)));
+  CONSOLE_SCREENS.forEach((lines, k) => {
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(12, 7).applyMatrix4(FACING_X).translate(console_.x + 7.3, 23, console_.z + (k - 1) * 16), new THREE.MeshBasicMaterial({ map: screenTexture(lines, k === 1 ? '#e0a040' : '#58c090'), toneMapped: false }));
+    root.add(screen);
+  });
   light([box(1.2, 1.2, 1.2, console_.x + 5, 19.5, console_.z - 24), box(1.2, 1.2, 1.2, console_.x + 5, 19.5, console_.z + 24)], new THREE.Color(1, 0.3, 0.1).multiplyScalar(2));
-  // a lamp hanging from the ceiling over the desk, on its short cable
+  // a lamp hanging from the ceiling over the desk, on its short cable, its bulb inside the shade
   metal([box(0.6, 6, 0.6, x, height - 3, z), new THREE.ConeGeometry(9, 6, 12, 1, true).translate(x, height - 9, z).toNonIndexed()]);
-  light([new THREE.SphereGeometry(3, 10, 6).translate(x, height - 11, z)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
+  light([new THREE.SphereGeometry(1.8, 10, 6).translate(x, height - 10, z)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(2));
   // and its light, warm, over the desk and whoever stands at it, even out to LAMP_REACH and gone
   // beyond it, so the yard outside the glass stays as the low sun lights it
   const lamp = new THREE.PointLight(0xffd9a8, LAMP_LIGHT, LAMP_REACH, 0);
   lamp.position.set(x, height - 15, z);
   root.add(lamp);
-  // the ashtray on the desk, a cigar in it still glowing
-  metal([new THREE.CylinderGeometry(3, 2.6, 0.8, 12).translate(x + 4, dh + 1.2, z + 14).toNonIndexed(), rotateZ(new THREE.CylinderGeometry(0.45, 0.4, 5, 8), Math.PI / 2).translate(x + 6, dh + 2, z + 14).toNonIndexed()]);
-  light([new THREE.SphereGeometry(0.5, 6, 4).translate(x + 8.6, dh + 2, z + 14)], new THREE.Color(1, 0.35, 0.05).multiplyScalar(3));
-  // its ash, grey and long, glowing at its foot; and its smoke: at Psyche's 0.013 g warm smoke
-  // hardly rises (its lift a seventieth of Earth's), so it hangs as a slow, spreading ball round
-  // the tip instead of curling up in a plume
-  metal([rotateZ(new THREE.CylinderGeometry(0.42, 0.44, 1.6, 8), Math.PI / 2).translate(x + 9.4, dh + 2, z + 14).toNonIndexed()]);
-  for (const [dx, dy, size] of [[10.5, 2.6, 9], [11.5, 3.6, 15]] as const) {
-    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTexture(), color: 0xb8b0a4, opacity: 0.22, depthWrite: false }));
-    puff.position.set(x + dx, dh + dy, z + 14);
+  // the ashtray on the desk, pressed steel with three rests in its rim, his cigar in one, still
+  // glowing; and his mug, lidded
+  const top = dh + 0.8;
+  const tray = new THREE.Vector3(x + 2, top, z + 14);
+  metal([...ashtray(tray), ...mug(new THREE.Vector3(x - 4, top, z - 12))]);
+  const cigar = cigarIn(tray);
+  root.add(laid(cigar.leaf, upholstery(OFFICE_SEED + 4, 0x6a4128), FURNITURE_TILE / 8));
+  root.add(laid(cigar.ash, upholstery(OFFICE_SEED + 5, 0x9a958c), FURNITURE_TILE / 8));
+  light(cigar.ember, new THREE.Color(1, 0.35, 0.05).multiplyScalar(3));
+  // and its smoke: at Psyche's 0.013 g warm smoke hardly rises (its lift a seventieth of
+  // Earth's), so it hangs as a slow, spreading ball round the tip instead of curling up in a
+  // plume; grey over the room's light, as thick as the puff's blobs are bright (its texture,
+  // light on black, read as the smoke's alpha), fading out before the sprite's edge
+  const smoke = smokeTexture();
+  for (const [dy, size] of [[0.8, 4], [1.8, 7]] as const) {
+    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ alphaMap: smoke, color: 0xb8b0a4, opacity: 0.85, depthWrite: false }));
+    puff.position.copy(cigar.tip).setY(cigar.tip.y + dy);
     puff.scale.setScalar(size);
     root.add(puff);
   }
@@ -157,6 +171,80 @@ export function office(): THREE.Group {
   root.updateMatrixWorld(true);
   built = root;
   return root;
+}
+
+/** What the crane console's screens show: its hook's camera over the lane, its load, the yard's watch. */
+const CONSOLE_SCREENS: readonly (readonly string[])[] = [
+  ['CRANE 2 · HOOK CAM', 'RACK 7 ROW 3', 'CLEAR', 'WIND 0  DUST 4'],
+  ['LOAD', 'HOOK   18.4 T', 'BOOM   62 DEG', 'LIMIT  40.0 T'],
+  ['YARD WATCH', 'BAY 3   PAD FREE', 'LANE    2 HULLS', 'TOWER   RASK'],
+];
+
+/** A chair's parts: its frame of steel and its padding. */
+interface Chair {
+  frame: THREE.BufferGeometry[];
+  pads: THREE.BufferGeometry[];
+}
+
+/**
+ * A visitor's chair of steel tube (units, in its own frame, facing +z, its back at -z): four legs
+ * and the seat's rails, the back's posts rising from the hind legs, a padded seat 45 cm up and a
+ * padded back.
+ */
+function tubeChair(): Chair {
+  const [w, d, seat, top] = [4.2, 4, 9, 17];
+  const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
+  const frame = [
+    ...[-w, w].flatMap((px) => [tube(v(px, 0, d), v(px, seat, d), 0.35), tube(v(px, 0, -d), v(px, seat, -d), 0.35), tube(v(px, seat, -d), v(px, top, -d - 0.8), 0.35), tube(v(px, seat - 0.6, -d), v(px, seat - 0.6, d), 0.3)]),
+    tube(v(-w, seat - 0.6, d), v(w, seat - 0.6, d), 0.3),
+    tube(v(-w, 3, -d), v(w, 3, -d), 0.25),
+  ];
+  const pads = [box(w * 2 + 0.8, 1.2, d * 2 + 0.8, 0, seat + 0.6, 0), rotateX(box(w * 2, 5.4, 0.9, 0, 0, 0), -0.1).translate(0, top - 3.2, -d - 0.7)];
+  return { frame, pads };
+}
+
+/**
+ * Rask's swivel armchair (units, in its own frame, facing +z): five legs on casters round a
+ * column, a wide padded seat, a high padded back, armrests on their posts.
+ */
+function swivelChair(): Chair {
+  const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
+  const frame: THREE.BufferGeometry[] = [tube(v(0, 1, 0), v(0, 8.4, 0), 0.7, 10)];
+  for (let k = 0; k < 5; k++) {
+    const [c, s] = [cos((k * 2 * Math.PI) / 5), sin((k * 2 * Math.PI) / 5)];
+    frame.push(tube(v(0, 1.2, 0), v(6 * c, 0.9, 6 * s), 0.45), new THREE.SphereGeometry(0.55, 8, 6).translate(6 * c, 0.55, 6 * s).toNonIndexed());
+  }
+  for (const px of [-5.6, 5.6]) frame.push(tube(v(px, 9.4, 2), v(px, 14, 2), 0.35), tube(v(px, 9.4, -3), v(px, 14, -2), 0.35));
+  const pads = [box(11, 2.2, 10, 0, 9.6, 0), rotateX(box(10.4, 12, 2.2, 0, 0, 0), -0.12).translate(0, 17.4, -5.4), box(1.6, 1, 7, -5.6, 14.4, 0), box(1.6, 1, 7, 5.6, 14.4, 0)];
+  return { frame, pads };
+}
+
+/**
+ * A pressed steel ashtray standing at `at` (its foot, units): 14 cm across, 3 cm deep, its rim
+ * in three arcs with a rest for a cigar between each.
+ */
+function ashtray(at: THREE.Vector3): THREE.BufferGeometry[] {
+  const bowl = new THREE.LatheGeometry([[0, 0], [1.3, 0], [1.4, 0.5], [1.15, 0.5], [1.05, 0.18], [0, 0.18]].map(([r, h]) => new THREE.Vector2(r, h)), 16).toNonIndexed();
+  const rim = [0, 1, 2].map((k) => rotateY(rotateX(new THREE.TorusGeometry(1.28, 0.13, 5, 8, ((2 * Math.PI) / 3) * 0.78), Math.PI / 2), (k * 2 * Math.PI) / 3 + 0.25).toNonIndexed());
+  return [bowl, ...rim].map((part) => part.translate(at.x, at.y, at.z));
+}
+
+/**
+ * Rask's cigar lying in the ashtray at `at`: a fat one, 18 cm long and 2.4 cm across, its foot
+ * resting in a rest over the bowl, its long grey ash and the ember under it; the tip where its
+ * smoke hangs.
+ */
+function cigarIn(at: THREE.Vector3) {
+  const foot = new THREE.Vector3(at.x + 0.1, at.y + 0.62, at.z + 0.2);
+  const ashEnd = new THREE.Vector3(at.x + 1.3, at.y + 0.7, at.z + 0.2);
+  const end = new THREE.Vector3(at.x + 4.4, at.y + 0.86, at.z + 0.2);
+  const ember = ashEnd.clone().lerp(end, 0.03);
+  return {
+    leaf: [tube(ember, end, 0.3, 10), tube(end.clone().lerp(ember, 0.12), end.clone().lerp(ember, 0.2), 0.32, 10)],
+    ash: [tube(foot, ashEnd, 0.27, 10)],
+    ember: [tube(ashEnd, ember, 0.31, 10)],
+    tip: foot,
+  };
 }
 
 /** A plane facing +z turned to face +x (a quarter turn about y, no trigonometry). */

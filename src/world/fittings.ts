@@ -62,6 +62,43 @@ export function paintedSteel(seed: number, color: number, stencils: readonly str
   return kept(`steel:${seed}:${color}:${stencils.join('|')}`, () => new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(seed, { ...FURNITURE, stencils }), 0.5), color }));
 }
 
+/** Seat padding in cracked vinyl: worn shiny where people sat, split along its seams, grimy. */
+const VINYL: Wear = { rust: 0, chips: 0.25, grime: 0.7, scratches: 0.8, seams: 0.35, stencils: [], roughness: 0.68, metalness: 0.02, relief: 'flush' };
+
+/** A seat's padding in cracked vinyl of `color` (see VINYL). */
+export function upholstery(seed: number, color: number): THREE.MeshStandardMaterial {
+  return kept(`vinyl:${seed}:${color}`, () => new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(seed, VINYL), 0.3), color }));
+}
+
+/** A tube of `radius` (units) from `a` to `b`: a chair's frame, a stool's footring post, a rail. */
+export function tube(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides = 8): THREE.BufferGeometry {
+  const along = b.clone().sub(a);
+  const length = along.length();
+  along.normalize();
+  const side = new THREE.Vector3(0, 0, 1).cross(along);
+  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+  side.normalize();
+  const basis = new THREE.Matrix4().makeBasis(side, along, side.clone().cross(along));
+  return new THREE.CylinderGeometry(radius, radius, length, sides).applyMatrix4(basis).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).toNonIndexed();
+}
+
+/**
+ * A crew's mug standing at `at` (its foot, units): 12 cm high and 8 cm across, lidded with a
+ * spout to drink through (at Psyche's or Ceres's pull a knock floats a drink out of an open
+ * cup), its handle on the side towards +x.
+ */
+export function mug(at: THREE.Vector3): THREE.BufferGeometry[] {
+  const { x, y, z } = at;
+  return [
+    new THREE.CylinderGeometry(0.8, 0.72, 2.4, 12).translate(x, y + 1.2, z).toNonIndexed(),
+    new THREE.CylinderGeometry(0.86, 0.86, 0.3, 12).translate(x, y + 2.55, z).toNonIndexed(),
+    new THREE.CylinderGeometry(0.16, 0.22, 0.6, 6).translate(x - 0.45, y + 2.95, z).toNonIndexed(),
+    new THREE.TorusGeometry(0.55, 0.14, 5, 10, Math.PI).applyMatrix4(HANDLE).translate(x + 0.8, y + 1.25, z).toNonIndexed(),
+  ];
+}
+/** A half torus (built in the xy plane, its arc from +x through +y) turned a quarter back about z, to bulge off a mug's side towards +x. */
+const HANDLE = new THREE.Matrix4().set(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+
 /** A room's parts in one of its materials, laid at `tile`: one mesh. */
 export function laid(parts: THREE.BufferGeometry[], material: THREE.Material, tile: number): THREE.Mesh {
   return new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part.index ? part.toNonIndexed() : part, tile))), material);
