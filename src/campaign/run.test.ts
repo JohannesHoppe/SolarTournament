@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../i18n/i18n';
-import { CAMPAIGN, KESH } from '../music/lines';
+import { CAMPAIGN, KESH, RASK, RASK_GRUMBLES } from '../music/lines';
 import { BOT_GEAR, STOCK } from '../game/hangar';
 import type { Ship } from '../ship/ship';
 import { recordingCabin, shipFor, type Call } from '../test/round';
@@ -37,6 +37,8 @@ function flown() {
     showMenu: () => void cues.push(['showMenu']),
     showBoard: (open) => void cues.push(['showBoard', open]),
     notice: (text) => void cues.push(['notice', text]),
+    payday: (card) => void cues.push(['payday', card.mission]),
+    hidePayday: () => void cues.push(['hidePayday']),
   });
   return { me, world, cabin, cues, run, campaign: run.campaign };
 }
@@ -342,8 +344,14 @@ describe('a mission’s end', () => {
     expect(run.finish()).toBe(true);
     const bonus = Math.round(golden.pay * MEDAL_SHARE);
     expect([run.mission, run.flyingAgain, campaign.medals, campaign.golds, campaign.masters]).toEqual([null, false, [golden.id], [golden.id], [golden.id]]);
-    expect(cues.slice(0, 3)).toEqual([['clearSchoolHud'], ['showMenu'], ['showBoard', true]]);
-    expect(cues[3]).toEqual(['notice', [medalText(bonus), goldText(bonus), masterText(bonus), `Kesh pays your bet: ${coinText(campaign.coins - 3 * bonus)} ☉.`].join(' ')]);
+    expect(cues[0]).toEqual(['notice', [medalText(bonus), goldText(bonus), masterText(bonus), `Kesh pays your bet: ${coinText(campaign.coins - 3 * bonus)} ☉.`].join(' ')]);
+    // its payday card, then the board
+    expect(cues[1]).toEqual(['payday', golden.name]);
+    expect(run.paydayShown).toBe(true);
+    expect(run.finish()).toBe(true);
+    expect(cues).toHaveLength(2);
+    run.afterPayday(false);
+    expect(cues.slice(2)).toEqual([['hidePayday'], ['clearSchoolHud'], ['showMenu'], ['showBoard', true]]);
     expect(cabin.calls).toEqual([['say', KESH.betWon, undefined]]);
   });
 
@@ -372,8 +380,8 @@ describe('a mission’s end', () => {
     expect(cabin.calls).toEqual([]);
   });
 
-  it('pays a job done with its medal, and runs the story on into the next mission', () => {
-    const { run, cues, campaign } = flown();
+  it('pays a job done with its medal, shows its payday card, Rask names the garnish once, and the story runs on into the next mission once the card is closed', () => {
+    const { run, cues, cabin, campaign } = flown();
     const job = MISSIONS[1];
     run.mission = job;
     run.cleanRun = true;
@@ -382,9 +390,32 @@ describe('a mission’s end', () => {
     expect([run.mission?.id, run.missionFine, run.cleanRun, run.untouched, run.goldRun, run.missionStyle]).toEqual([MISSIONS[0].id, 0, true, true, false, 0]);
     expect(campaign.done).toEqual([job.id]);
     expect(cues[0]).toEqual(['clearSchoolHud']);
-    expect(cues[1]).toEqual(['fly', MISSIONS[0].id]);
+    expect(cues[1]).toEqual(['payday', job.name]);
     expect(cues[2][1]).toMatch(new RegExp(`^${nameOf(job)} done: [\\d,]+ ☉ for you, [\\d,]+ ☉ for the yard, \\d+ ratings\\. You still owe [\\d,]+ ☉\\. Medal: flown clean`));
-    expect(cues[3]).toEqual(['clearSchoolHud']);
+    expect(cabin.calls).toEqual([['say', [RASK.garnish, CAMPAIGN.ratings], 'lesson']]);
+    // the story waits on the card; Continue flies the next job
+    expect(run.finish()).toBe(true);
+    expect(cues).toHaveLength(3);
+    run.afterPayday(false);
+    expect(cues.slice(3)).toEqual([['hidePayday'], ['fly', MISSIONS[0].id]]);
+    // closed twice, nothing more
+    run.afterPayday(false);
+    expect(cues).toHaveLength(5);
+  });
+
+  it('takes the payday card to the job board, and the pause menu’s way out shuts it', () => {
+    const { run, cues } = flown();
+    run.mission = MISSIONS[1];
+    run.finish();
+    run.afterPayday(true);
+    expect(cues.slice(-4)).toEqual([['hidePayday'], ['clearSchoolHud'], ['showMenu'], ['showBoard', true]]);
+    expect(run.mission).toBeNull();
+    const left = flown();
+    left.run.mission = MISSIONS[1];
+    left.run.finish();
+    left.run.leave();
+    expect(left.cues.at(-1)).toEqual(['hidePayday']);
+    expect(left.run.paydayShown).toBe(false);
   });
 
   it('pays a job done under the benefactor without the yard’s cut, a job of no pay as done, and the menu once all is flown', () => {
@@ -394,12 +425,34 @@ describe('a mission’s end', () => {
     run.mission = MISSIONS[1];
     run.finish();
     expect(run.mission).toBeNull();
-    expect(cues[1]).toEqual(['showMenu']);
+    expect(cues[1]).toEqual(['payday', MISSIONS[1].name]);
     expect(cues[2][1]).toMatch(new RegExp(`^${nameOf(MISSIONS[1])} done: [\\d,]+ ☉ for you, \\d+ ratings\\.`));
+    run.afterPayday(false);
+    expect(cues.slice(3)).toEqual([['hidePayday'], ['showMenu']]);
     cues.length = 0;
     run.mission = byId('mercuryEcho');
     run.finish();
-    expect(cues).toEqual([['clearSchoolHud'], ['showMenu'], ['showBoard', true], ['notice', `${nameOf(byId('mercuryEcho'))} done. The feeds rank you: ${t(rankOf(campaign.ratings))}.`], ['clearSchoolHud']]);
+    expect(cues).toEqual([['clearSchoolHud'], ['payday', byId('mercuryEcho').name], ['notice', `${nameOf(byId('mercuryEcho'))} done. The feeds rank you: ${t(rankOf(campaign.ratings))}.`]]);
+    run.afterPayday(false);
+    expect(cues.slice(3)).toEqual([['hidePayday'], ['clearSchoolHud'], ['showMenu'], ['showBoard', true]]);
+  });
+
+  it('lets whoever holds the debt grumble about a clone lost in a job now and then, under the print’s price', () => {
+    const me = shipFor('me', 'human', true);
+    const world = { me, time: 0, roundEndsAt: 300, flags: null, fleet: null, standings: () => [me], school: null };
+    const cabin = recordingCabin();
+    // never silent
+    const run = new CampaignRun(world, cabin, { fly() {}, flyTrial() {}, closeBoard() {}, fetchCast() {}, clearSchoolHud() {}, showMenu() {}, showBoard() {}, notice() {}, payday() {}, hidePayday() {} }, () => 0, () => 0.99);
+    run.mission = byId('lamplighter');
+    run.campaign.done.push('coldBoot');
+    run.cloneLost('rock', undefined);
+    const said = cabin.calls.find(([call]) => call === 'say');
+    expect(RASK_GRUMBLES as readonly string[]).toContain(said![1]);
+    expect(cabin.calls.find(([call]) => call === 'flash')![2]).toContain('Rask: ');
+    // too soon after: only the print
+    cabin.calls.length = 0;
+    run.cloneLost('rock', undefined);
+    expect(cabin.calls.filter(([call]) => call === 'say')).toEqual([]);
   });
 });
 

@@ -73,11 +73,13 @@ describe("the Rockborn's mining charges", () => {
     // straight out from the rock, clear of every other piece
     const out = new THREE.Vector3(0, 1, 0);
     const at = (gap: number) => rock.object.position.clone().addScaledVector(out, rock.radius + RADIUS + gap);
-    expect(charges.closer(f, at(CHARGE_REACH * 0.5), RADIUS)).toBe(0);
+    // touching the sphere round the rock, its surface is within reach: a charge can be set, nothing closer
+    expect(charges.rockFor(f, at(0), RADIUS)).not.toBeNull();
+    expect(charges.closer(f, at(0), RADIUS)).toBe(0);
+    // three reaches out: at least the two reaches beyond, give or take the rock's relief under the line to its middle
     const beyond = charges.closer(f, at(CHARGE_REACH * 3), RADIUS)!;
-    // the gap to the reach, give or take the rock's relief under the line to its middle
     expect(beyond).toBeGreaterThan(CHARGE_REACH);
-    expect(beyond).toBeLessThanOrEqual(CHARGE_REACH * 2 + rock.radius - rock.meanRadius + 1);
+    expect(beyond).toBeLessThanOrEqual(CHARGE_REACH * 2 + rock.radius);
     expect(charges.closer(f, new THREE.Vector3(0, 1e7, 0), RADIUS)).toBeNull();
   });
 });

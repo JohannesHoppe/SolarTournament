@@ -14,6 +14,8 @@ import { CAST_COLORS, CAST_NAMES, KESH, type Cast } from '../music/lines';
 import type { Speaker } from '../sound/speaker';
 import { arenaById } from '../world/arenas';
 import type { HangarPlate } from './hangarplate';
+import { MoneyReadout, type MoneySounds } from './money';
+import { debtHolder, HOLDER_NAMES, payDown, PAYDOWN_PER_RATING, PAYDOWN_STEPS, paysDown } from '../campaign/debt';
 import { Hologram } from './hologram';
 import { loadBust, PORTRAIT_SWING, portraitModel } from './products';
 
@@ -34,6 +36,7 @@ export interface BoardParts {
   readonly speaker: Speaker;
   readonly input: Input;
   readonly hangar: HangarPlate;
+  readonly sounds: MoneySounds;
 }
 
 /**
@@ -53,10 +56,15 @@ export class Board {
   /** Who calls the ship as a hologram right now (see showCaller). */
   caller: Cast | null = null;
 
+  /** The board's wallet and debt, counted as they change (see view/money). */
+  private readonly money: MoneyReadout;
+
   constructor(
     private readonly world: BoardWorld,
     private readonly parts: BoardParts,
-  ) {}
+  ) {
+    this.money = new MoneyReadout($('board-money'), parts.sounds);
+  }
 
   /** The menu's way to the board, the board's buttons and the Gullet's way out. */
   bind() {
@@ -121,7 +129,15 @@ export class Board {
     const place = arenaById(next?.drills[Math.min(campaign.step, next.drills.length - 1)].arena ?? next?.drills[0].arena ?? [...MISSIONS].reverse().find(keepsStep)?.drills[0].arena ?? '');
     $('board-place').textContent = place ? t(place.name) : '';
     const wallet = { coins: coinText(campaign.coins), bond: coinText(campaign.bond), rank: rankText(campaign.ratings) };
-    $('board-wallet').textContent = campaign.held ? t('{coins} ☉ in the wallet · your debt of {bond} ☉ is held, nobody takes a cut · {rank}', wallet) : t('{coins} ☉ in the wallet · you owe {bond} ☉ · {rank}', wallet);
+    $('board-wallet').textContent =
+      campaign.bond <= 0
+        ? t('{coins} ☉ in the wallet · no debt · {rank}', wallet)
+        : campaign.held
+          ? t('{coins} ☉ in the wallet · your debt of {bond} ☉ is held, nobody takes a cut · {rank}', wallet)
+          : t('{coins} ☉ in the wallet · you owe {bond} ☉ · {rank}', wallet);
+    const holder = debtHolder(campaign);
+    $('board-holder').textContent = holder === 'free' ? '' : t('Held by: {holder}', { holder: holder === 'held' ? t(HOLDER_NAMES.held) : HOLDER_NAMES[holder] });
+    this.showPayDown();
     // once the debt is held, what gets the Host out of the cellar, each ticked once met
     const goals = goalsOf(campaign);
     $('board-goals').hidden = !goals.length;
@@ -221,6 +237,39 @@ export class Board {
     this.showPrintChoice();
     this.showVoiceChoice();
     (next ? $('board-next').querySelector('button')! : $('board-back')).focus();
+  }
+
+  /** One frame of `dt` seconds: the board's wallet and debt counted to what they are now (see view/money). */
+  step(dt: number) {
+    if (this.open) this.money.step(this.world.campaign, dt);
+    else this.money.hide();
+  }
+
+  /**
+   * Paying the debt down from the wallet (see campaign/debt, payDown), while Rask or the Tallymen
+   * hold it: a few sums and all the wallet holds, each a rating per PAYDOWN_PER_RATING ☉.
+   */
+  private showPayDown() {
+    const campaign = this.world.campaign;
+    const box = $('board-paydown');
+    // only with something in the wallet to pay with
+    box.hidden = !paysDown(campaign) || campaign.coins <= 0;
+    if (box.hidden) return;
+    const pay = (label: string, amount: number) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, disabled: campaign.coins <= 0 || amount <= 0 });
+      button.addEventListener('click', () => {
+        let paid: ReturnType<typeof payDown> = null;
+        this.parts.run.keep((kept) => (paid = payDown(kept, amount)));
+        if (paid) this.show(true);
+      });
+      return button;
+    };
+    const all = Math.min(campaign.coins, campaign.bond);
+    box.replaceChildren(
+      Object.assign(document.createElement('span'), { className: 'plate-label', textContent: t('Pay down: a rating for every {coins} ☉', { coins: PAYDOWN_PER_RATING }) }),
+      ...PAYDOWN_STEPS.filter((amount) => amount < all).map((amount) => pay(t('{coins} ☉', { coins: coinText(amount) }), amount)),
+      pay(t('All: {coins} ☉', { coins: coinText(all) }), all),
+    );
   }
 
   /** The job board's scars and standing: what the Host learned dying, and who counts the Host as theirs (see campaign/scars, campaign/standing). */

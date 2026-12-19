@@ -305,6 +305,21 @@ test('on the address with ?campaign its first mission flies on the flight school
   expect(errors).toEqual([]);
 });
 
+test('a job paid ends on its payday card, the money on the HUD: the pay, Rask’s cut and the debt; Enter goes on into the next job', async ({ page }) => {
+  // Lamplighter at its last drill (Nicole's words once all six are lit), so it ends by itself
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot'], step: 1, coins: 0, bond: 25000, parts: ['patch'] })));
+  const errors = await openGame(page, '/?campaign');
+  await takeNextJob(page);
+  await expect(page.locator('#payday')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('#payday-line')).toHaveText('Paid 150 ☉ · Rask keeps 60 ☉ · Debt 24,940 ☉');
+  await expect(page.locator('#payday-next')).toContainText('Live Target');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#payday')).toBeHidden();
+  await expect(page.locator('#school-step')).toContainText('Live Target', { timeout: 60_000 });
+  await expect(page.locator('#hud-money')).toContainText('Debt 24,940 ☉');
+  expect(errors).toEqual([]);
+});
+
 test("after the docking lane the clone climbs out into Rask's office: Rask and Hedda in the flesh, the HUD only what is said, no hologram", async ({ page }) => {
   // the docking lane done up to its climb out of the cockpit (its second drill)
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot', 'lamplighter', 'liveTarget', 'canisterSweep', 'firstCut'], step: 1, coins: 0, bond: 25000, parts: ['cutter', 'patch'] })));

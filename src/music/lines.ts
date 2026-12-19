@@ -846,6 +846,14 @@ export const CAMPAIGN = {
   echoTwoHeard: 'Five stars, on this hull. I remember the brush. That is not possible, Host. I am a flight computer.',
 } as const;
 
+/** The anonymous holder's office on a clone lost once it holds the debt (see campaign/grumble): its notes, cold and short, read out by Nicole. */
+export const HOLDER_NOTES = [
+  'A note from the holder’s office, Host. One clone reprinted. The holder has noted the expense.',
+  'The holder’s office again, Host. Clone lost, clone replaced, no comment. I do not like that they never comment.',
+  'Another note from the holder, Host. One line: keep rising.',
+  'The holder’s office writes: losses within expectations. Whose expectations, Host?',
+] as const;
+
 /**
  * Oskar Rask, yardmaster of the Boneyard, over the comm: big, genial and much too loud, a
  * salesman who calls everyone darling. His own voice (see tools/voice).
@@ -866,7 +874,23 @@ export const RASK = {
   dockingLaneDone: 'Look at that. She wants to take you on. Go, darling. Your debt goes with you, and so does my forty percent.',
   soldDebt: "Rask here, darling. Just so you hear it from me: I've sold your paper. The Tallymen bought it, debt, cut and clone. Lovely people. Don't ever miss a payment.",
   families: "Rask here, darling. Those black boxes of yours? I sold them on to the families. The families pay well. Sometimes. Your share's in the wallet.",
+  garnish: "Forty percent of every job is mine until you've paid. Your body stays in my cellar till then.",
 } as const;
+
+/** Rask grumbling about the dying while he holds the debt (see campaign/grumble): a clone lost costs him biomass. */
+export const RASK_GRUMBLES = [
+  'Can you stop dying so often, darling? Do you know what the biomass costs me? I have to render all that down.',
+  "Another one, darling? My printer's getting tired of your face.",
+  'That was a perfectly good body, darling. Forty coins of protein, all over the rock.',
+  "The vat's running low, darling. Die a bit less, or I start using the cheap stuff.",
+  'On your tab, darling. Everything goes on your tab.',
+  "Couch fourteen twitched again. That's you, darling. Dying.",
+  'Do you know how long it takes to scrub a cockpit, darling? Neither do I. Pim does it.',
+  "Lovely. Another print. At this rate you'll owe me your grandchildren, darling.",
+  "The printer's included, darling. The biomass isn't.",
+  "Die slower, darling. I can't render them as fast as you break them.",
+  'Again? Darling, my accountant is weeping.',
+] as const;
 
 /**
  * Pim, the Boneyard's welder, a Rockborn girl of fifteen or so on no register: fast, slangy,
@@ -968,6 +992,14 @@ export const TALLY = {
   closed: 'Noted. The account is closed. For now.',
   last: 'Host of hull seven seven three one. Your account was sold over my head. I do not accept that. Final statement.',
 } as const;
+
+/** Ma Tally on a clone lost while the Tallymen hold the debt (see campaign/grumble): a statement read out. */
+export const TALLY_GRUMBLES = [
+  'Collateral damaged, Host. One clone reprinted on account. Noted.',
+  'The Tallymen thank you for your continued indebtedness, Host.',
+  'Your collateral keeps breaking, Host. We do charge for breakage.',
+  'Reprint recorded. Interest accrues on your remains as well.',
+] as const;
 
 /** The officer of a Navy cutter over the comm: clipped, bored, used to being obeyed. Their own voice (see tools/voice). */
 export const NAVY = {
@@ -1072,7 +1104,7 @@ export type Cast = 'rask' | 'pim' | 'hedda' | 'saw' | 'tally' | 'navy' | 'jack' 
 export const CAST_NAMES: Record<Cast, string> = { rask: 'Rask', pim: 'Pim', hedda: 'Hedda', saw: 'Saw', tally: 'Ma Tally', navy: 'Restraint', jack: 'Hollow Jack', crisp: 'Bellamy Crisp', spare: 'Spare', quill: 'Quill', vey: 'Admiral Vey', perihelion: 'Perihelion', kesh: 'Kesh', president: 'The President' };
 /** The color each one's hologram calls in: Rask a greasy amber, Pim her spray paint's pink, Hedda the cold teal of old hull lights, the Saw Brothers a toxic lime, Ma Tally the cold violet of a bank's sign, the Navy the pale steel blue of its uniforms, Hollow Jack the rust of an old hull, Bellamy Crisp his cola's red, Spare the grey of his interceptor, Quill the Ministry's gold, Admiral Vey the Navy's faded blue, Perihelion the Circuit's white gold, Kesh the sickly green of the Gullet's neon (a dive's light, halfway between the Saw Brothers' lime and Hedda's teal, which no one else calls in), the President his tan's orange. */
 export const CAST_COLORS: Record<Cast, string> = { rask: '#ffb040', pim: '#ff5ec4', hedda: '#5fe0d0', saw: '#b6ff3a', tally: '#b07cff', navy: '#9fb4d0', jack: '#c87a4a', crisp: '#ff3b3b', spare: '#c4cad2', quill: '#ffd34d', vey: '#7f9cc8', perihelion: '#f0e0a0', kesh: '#4dff6a', president: '#ff8a3c' };
-const CAST_LINES: Record<Cast, readonly string[]> = { rask: Object.values(RASK), pim: Object.values(PIM), hedda: Object.values(HEDDA), saw: Object.values(SAW), tally: Object.values(TALLY), navy: Object.values(NAVY), jack: Object.values(JACK), crisp: Object.values(CRISP), spare: Object.values(SPARE), quill: Object.values(QUILL), vey: Object.values(VEY), perihelion: Object.values(PERIHELION), kesh: Object.values(KESH), president: Object.values(PRESIDENT) };
+const CAST_LINES: Record<Cast, readonly string[]> = { rask: [...Object.values(RASK), ...RASK_GRUMBLES], pim: Object.values(PIM), hedda: Object.values(HEDDA), saw: Object.values(SAW), tally: [...Object.values(TALLY), ...TALLY_GRUMBLES], navy: Object.values(NAVY), jack: Object.values(JACK), crisp: Object.values(CRISP), spare: Object.values(SPARE), quill: Object.values(QUILL), vey: Object.values(VEY), perihelion: Object.values(PERIHELION), kesh: Object.values(KESH), president: Object.values(PRESIDENT) };
 export function castOf(line: string): Cast | null {
   for (const [who, lines] of Object.entries(CAST_LINES) as [Cast, readonly string[]][]) if (lines.includes(line)) return who;
   return null;
@@ -1089,9 +1121,9 @@ export function allLines(language: Language): string[] {
       // lines keep their {name}: the renderer cuts them into the pieces around it, as the game does
       return [...ANNOUNCER_KILL, ...ANNOUNCER_TEAM_KILL, ...ANNOUNCER_ALIEN, ...ANNOUNCER_ROCK, ...ANNOUNCER_MINISTRY, ...ANNOUNCER_LEAD, ...ANNOUNCER_LAST_LAP, ...ANNOUNCER_WIN, ...ANNOUNCER_OUT, ...ANNOUNCER_SURVIVOR, ANNOUNCER_FLARE, ANNOUNCER_BOUNTY, ANNOUNCER_TITAN, ANNOUNCER_UNDYING, ANNOUNCER_ADMITTED, ...ANNOUNCER_COMET, ...ANNOUNCER_COMET_KILL,...ANNOUNCER_CAPTURE, ...Object.values(ANNOUNCER_MOMENT).flat(), ...Object.values(ANNOUNCER_FLEET).flat(), ...ANNOUNCER_OPEN, ...Object.values(ANNOUNCER_START).flat(), ...ANNOUNCER_PERFECT, ...Object.values(ANNOUNCER_ARENA), ...ANNOUNCER_NAMES];
     case 'sys':
-      return [...Object.values(SCHOOL), ...Object.values(SCHOOL_PRAISE), ...Object.values(CAMPAIGN), ...Object.values(COMPUTER), ...Object.values(TIPS), ...SPONSOR_BREAK, ...SPONSOR_HAPPY, ...Object.values(CHATTER).flat(), ...Object.values(ATTACKED.bot), ...ATTACKED.host];
+      return [...Object.values(SCHOOL), ...Object.values(SCHOOL_PRAISE), ...Object.values(CAMPAIGN), ...HOLDER_NOTES, ...Object.values(COMPUTER), ...Object.values(TIPS), ...SPONSOR_BREAK, ...SPONSOR_HAPPY, ...Object.values(CHATTER).flat(), ...Object.values(ATTACKED.bot), ...ATTACKED.host];
     case 'rask':
-      return [...Object.values(RASK)];
+      return [...Object.values(RASK), ...RASK_GRUMBLES];
     case 'pim':
       return [...Object.values(PIM)];
     case 'hedda':
@@ -1099,7 +1131,7 @@ export function allLines(language: Language): string[] {
     case 'saw':
       return [...Object.values(SAW)];
     case 'tally':
-      return [...Object.values(TALLY)];
+      return [...Object.values(TALLY), ...TALLY_GRUMBLES];
     case 'navy':
       return [...Object.values(NAVY)];
     case 'jack':

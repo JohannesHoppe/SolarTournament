@@ -573,6 +573,183 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   color: var(--hud-bright);
 }
 
+/* the campaign's money, always shown (view/money): the wallet, the debt, the sum it last changed by */
+.money {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#hud-money {
+  font-size: 0.95rem;
+}
+
+.money-coins {
+  color: var(--hud-bright);
+}
+
+.money-debt {
+  display: inline-block;
+}
+
+/* the debt growing: red, a jolt; shrinking: bright, settling */
+.money-debt.rise {
+  color: var(--danger);
+  animation: money-jolt 0.45s ease-out, money-red 2.4s ease-in forwards;
+}
+
+.money-debt.fall {
+  animation: money-bright 1.6s ease-out;
+}
+
+.money-delta {
+  font-style: normal;
+  font-size: 0.85em;
+  opacity: 0;
+}
+
+.money-delta.rise {
+  color: var(--danger);
+  animation: money-delta 2.4s ease-out;
+}
+
+.money-delta.fall {
+  color: var(--hud-bright);
+  animation: money-delta 2.4s ease-out;
+}
+
+@keyframes money-jolt {
+  0% { transform: translate(0, 0) scale(1.25); }
+  20% { transform: translate(-3px, 1px) scale(1.2); }
+  40% { transform: translate(3px, -1px) scale(1.1); }
+  60% { transform: translate(-2px, 0) scale(1.05); }
+  100% { transform: none; }
+}
+
+@keyframes money-red {
+  0%, 60% { color: var(--danger); }
+  100% { color: inherit; }
+}
+
+@keyframes money-bright {
+  0% { color: #fff; text-shadow: var(--hud-text-glow), 0 0 12px var(--hud); }
+  100% { color: inherit; }
+}
+
+@keyframes money-delta {
+  0% { opacity: 1; transform: translateY(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .money-debt.rise,
+  .money-debt.fall {
+    animation: none;
+  }
+}
+
+/* the debt's bar against the bond as signed, and the rank's bar: frozen grey once the debt is held, burning at admission */
+.money-bar {
+  display: inline-block;
+  position: relative;
+  width: 120px;
+  height: 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.money-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--danger);
+}
+
+.money-bar.rank i {
+  background: var(--hud);
+}
+
+.held .money-bar i,
+#payday.held #payday-debt i {
+  background: var(--muted);
+}
+
+#payday.burning #payday-debt i {
+  background: linear-gradient(90deg, #fff3c4, var(--accent), var(--danger));
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.board-money {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.money-holder {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.board-paydown {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.board-paydown .plate-label {
+  width: 100%;
+}
+
+/* the payday card over the finished job */
+#payday {
+  z-index: 30;
+}
+
+.payday-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.payday-row .money-bar {
+  flex: 1;
+}
+
+.payday-stars {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+}
+
+.payday-star.open {
+  color: var(--muted);
+}
+
+.payday-star.won,
+.payday-star.had {
+  color: var(--accent);
+}
+
+.payday-star.won {
+  text-shadow: var(--hud-act-glow);
+}
+
+.payday-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.payday-buttons button {
+  flex: 1;
+}
+
 /* the stakes of a bet in a row; the job picked above them */
 .gullet-stakes {
   display: flex;

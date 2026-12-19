@@ -3310,6 +3310,11 @@ const fitRadar = (campaign: Campaign) => {
   if (!campaign.modules.includes('radar')) campaign.modules.push('radar');
 };
 
+/** The Parade's end: admission to the Games settles the debt (Quill's "Admission settles it"), whoever holds it. */
+const fitAdmitted = (campaign: Campaign) => {
+  campaign.bond = 0;
+};
+
 /** Debt Day's end: the benefactor holds the debt, and nobody takes a cut from then on. */
 const fitHeld = (campaign: Campaign) => {
   campaign.held = true;
@@ -4310,6 +4315,7 @@ export const MISSIONS: readonly Mission[] = [
     ],
     pay: 0,
     ratings: 500,
+    fit: fitAdmitted,
   },
   { id: 'firstRound', name: msg('Your First Round'), drills: [announcing(said(CAMPAIGN.firstRound, 'rings'), ANNOUNCER_ADMITTED)], pay: 0, trial: { mode: 'deathmatch', arena: 'rings', podium: 8 } },
   // Kesh's bar in Occator's market, open once Occator is reached
