@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Randomizer } from '../random';
 import { Blink, MOTIONS, Mouth, roleOf } from './gestures';
+import { planOf } from '../campaign/scenes';
 
 /** The JSON chunk of a binary glTF in public/assets/people. */
 function gltf(name: string): { nodes: { name?: string }[]; animations?: { name: string; channels: { target: { path: string } }[] }[]; skins?: unknown[] } {
@@ -23,6 +24,23 @@ describe('the people moving in a scene in person', () => {
     for (const animation of animations) {
       expect(animation.channels.length).toBeGreaterThan(20);
       for (const channel of animation.channels) expect(channel.target.path).toBe('rotation');
+    }
+  });
+
+  it('finds every silent one’s figure, a dancer’s rigged with its dance among the shared motions, a posed one with how it stands about', () => {
+    const names = new Set((gltf('moves').animations ?? []).map((a) => a.name));
+    for (const scene of ['ballroom', 'gullet'] as const) {
+      for (const { figure, motion, cast } of planOf(scene).extras ?? []) {
+        if (cast) continue;
+        const doc = gltf(`extra-${figure}`);
+        if (motion) {
+          expect(names.has(motion), `${figure}: ${motion}`).toBe(true);
+          expect(doc.skins?.length, figure).toBe(1);
+        } else {
+          expect(doc.skins ?? [], figure).toHaveLength(0);
+          expect(doc.nodes.some((n) => typeof (n as { extras?: { idle?: string } }).extras?.idle === 'string'), `${figure}: idle`).toBe(true);
+        }
+      }
     }
   });
 

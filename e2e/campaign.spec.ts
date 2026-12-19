@@ -565,7 +565,7 @@ test('the Gullet: on the job board once Occator is reached, Kesh behind her coun
   await page.waitForFunction(() => window.game.stage && !document.getElementById('gullet')!.hidden, null, { timeout: 180_000 });
   // the set, the silent drinkers and Kesh
   await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
-  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd')!.children.length === 5, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd-figures')?.userData.members === 5, null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('occator');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).gullet)).toBe(true);
   await page.click('#gullet-leave');
@@ -1384,9 +1384,11 @@ test('Certification at the Parade’s end: the President in the flesh on his dai
   // the Parade at its climb out of the cockpit (its third drill)
   const errors = await takeJobFrom(page, { ...ninthHull('theDrain', 'feedersComet', 'firstDeath', 'lastOrbit'), step: 2 });
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 120_000 });
-  // the set, the silent crowd (the parade's clones, the guests, the waiters, all of them in it once fetched) and the President and Quill
+  // the set, the silent crowd (the parade's clones and the dancers rigged, the guests, the quartet and the waiters drawn as
+  // instances, all of them in it once fetched) and the President and Quill
   await page.waitForFunction(() => window.game.stage.root.children.length === 4, null, { timeout: 30_000 });
-  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd')!.children.length === 11, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd')!.children.length === 13, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd-figures')?.userData.members === 52, null, { timeout: 90_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('ballroom');
   expect(errors).toEqual([]);
 });
