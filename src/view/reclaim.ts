@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cos, sin } from '../detmath';
+import { atan2, cos, sin } from '../detmath';
 import type { Body, Drone, Remains } from '../campaign/remains';
 import { TOW_LINE } from '../campaign/remains';
 import type { Kit } from '../campaign/kit';
-import { macroUv, patchedPlating } from '../world/boneyard';
+import { brandFinish } from '../world/yacht';
+import { wrappedSign } from '../world/fittings';
 import { frozenSurface, frozenUv, type FrozenCell } from './frozen';
 import { hazeUniforms } from './haze';
-import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced } from './surfaces';
+import { industrialSurface, lacquer, shine, signTexture, surfaced, tiledUv } from './surfaces';
 import { radialTexture } from './textures';
 
 /**
@@ -20,10 +21,10 @@ import { radialTexture } from './textures';
  * thick iron sole), the gloves (tan work gloves with cuffs), the bottle (amber glass on its hip).
  * Stripped, it wears printed slippers and the suit's own thin gloves.
  *
- * The drone is a squat pod some 2.5 m across in PrintMe's worn white over patched plates, its
- * name stencilled on (PRINTME BODIES, RECLAMATION UNIT, BIOMASS), PrintMe's azure neon along both
- * flanks, a blinking azure beacon on top, four thruster pods on struts in worn hazard paint that
- * puff as it flies, and two grab arms under it with claws; latched on and towing, a cable runs
+ * The drone is PrintMe's, a rich company's machine, sleek and polished: a flattened lens some
+ * 1.7 m across in white lacquer, an azure band round its rim with the brand's neon bent round it,
+ * an azure lens at its nose, four steel thrusters in its rim that puff as it flies, a blinking
+ * beacon on top and two slim grab arms with claws under it; latched on and towing, a cable runs
  * from its claws to the body.
  */
 
@@ -109,56 +110,60 @@ function bodyLooks(): THREE.MeshStandardMaterial {
   return (bodyMaterial = material);
 }
 
-/** The drone's size (units: its pod's radius and height). */
-const POD = 26;
-const POD_HIGH = 22;
-/** The thruster pods' struts reach this far out (units). */
-const STRUT = 42;
-/** The drone's plates every DRONE_TILE (units, 2 m). */
-const DRONE_TILE = 40;
-const PRINTME_PAINT = { seed: 7701, tint: 0xdde6f0, texts: ['PRINTME BODIES', 'RECLAMATION UNIT', 'BIOMASS', 'DO NOT OBSTRUCT', 'R-77'] } as const;
+/** The drone's shell, a flattened lens turned on a lathe (radius, height in units: some 1.7 m across, 0.75 m high). */
+const SHELL: readonly (readonly [number, number])[] = [[0, -7], [8, -6.5], [14, -4], [16.5, -1], [16.5, 1.5], [14, 4], [9, 6.5], [0, 7.5]];
+const RIM = 16.5;
+/** PrintMe's colors: its lacquered white and its azure (the band, the lens, the neon). */
+const PRINTME_WHITE = 0xeef2f6;
+const PRINTME_AZURE = 0x2d6fd6;
 const PRINTME_NEON = '#4d91ff';
+/** The plates' seed of the drone's lacquer (see world/yacht brandFinish). */
+const DRONE_PLATES = 7705;
 
-/** The drone, built once and cloned for its one appearance: its pod, nose cap, struts and pods, arms and claws, neon, beacon and the puffs' sprites (named `puff`). */
+/**
+ * The drone, built once and cloned for its one appearance: a sleek machine of a rich company,
+ * new and polished as only what the rich own is. A flattened lens of white lacquer over fine
+ * plates, an azure band round its rim with PrintMe's name in neon bent round it on all four
+ * sides, an azure sensor lens at its nose (+z), four compact thrusters of polished steel let
+ * into the rim with their puffs' sprites (named `puff`), two slim grab arms with claws under it,
+ * and a beacon on top.
+ */
 function droneModel(): THREE.Group {
   const root = new THREE.Group();
-  const plated = (geometry: THREE.BufferGeometry, shift: number) => macroUv(boxUv(geometry.toNonIndexed(), DRONE_TILE), shift, DRONE_TILE);
-  root.add(new THREE.Mesh(mergeGeometries([plated(new THREE.CylinderGeometry(POD, POD * 1.1, POD_HIGH, 8, 1, false, Math.PI / 8), 0.1), plated(new THREE.CylinderGeometry(POD * 0.55, POD, 10, 8).translate(0, POD_HIGH / 2 + 5, 0), 0.4)]), patchedPlating('printme', PRINTME_PAINT)));
-  // struts and thruster pods in worn hazard paint, the arms in bare steel
-  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1) });
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(7702), 0.6), color: 0x7a7d80 });
-  const struts: THREE.BufferGeometry[] = [];
-  const arms: THREE.BufferGeometry[] = [];
+  const { paint } = brandFinish(DRONE_PLATES);
+  const shell = new THREE.LatheGeometry(SHELL.map(([r, y]) => new THREE.Vector2(r, y)), 48);
+  const uv = shell.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * RIM) / 40, (uv.getY(i) * 15) / 40);
+  root.add(new THREE.Mesh(shell, paint(PRINTME_WHITE)));
+  const azure = paint(PRINTME_AZURE);
+  root.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(RIM + 0.2, RIM + 0.2, 3.6, 48, 1, true).translate(0, 0.25, 0), 2 * Math.PI * RIM, 3.6, 40), azure));
+  // the sensor lens at its nose, azure glass in a steel ring
+  const steel = lacquer(new THREE.MeshPhysicalMaterial({ color: 0xb8bec6, roughness: 0.18, metalness: 1, envMap: shine(), envMapIntensity: 1.2, clearcoat: 0.6 }));
+  root.add(new THREE.Mesh(new THREE.SphereGeometry(3, 16, 10).scale(1, 0.7, 0.5).translate(0, 3.2, RIM - 3.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(1.8), toneMapped: false })));
+  const metal: THREE.BufferGeometry[] = [new THREE.TorusGeometry(3, 0.5, 6, 20).scale(1, 0.7, 1).translate(0, 3.2, RIM - 2.4)];
+  // four thrusters let into the rim, between the signs, their puffs
   for (let k = 0; k < 4; k++) {
     const turn = (k + 0.5) * (Math.PI / 2);
     const x = cos(turn);
     const z = sin(turn);
-    struts.push(boxUv(new THREE.BoxGeometry(STRUT, 4, 5).translate(STRUT / 2, 0, 0).rotateY(-turn).toNonIndexed(), 20));
-    struts.push(boxUv(new THREE.CylinderGeometry(6, 7, 12, 8).translate(x * STRUT, 0, z * STRUT).toNonIndexed(), 20));
+    metal.push(new THREE.CylinderGeometry(2.6, 3.4, 5, 16, 1, true).rotateX(Math.PI / 2).rotateY(atan2(x, z)).translate(x * (RIM - 0.5), -1, z * (RIM - 0.5)));
     const puff = new THREE.Sprite(puffMaterial());
     puff.name = 'puff';
-    puff.position.set(x * STRUT, -10, z * STRUT);
-    puff.scale.setScalar(16);
+    puff.position.set(x * (RIM + 4), -1, z * (RIM + 4));
+    puff.scale.setScalar(10);
     root.add(puff);
   }
-  // two grab arms under it, bent forward, each ending in a three-fingered claw
+  // two slim grab arms under it, bent forward, each ending in a three-fingered claw
   for (const s of [-1, 1]) {
-    arms.push(boxUv(new THREE.BoxGeometry(3, 18, 3).translate(s * 10, -POD_HIGH / 2 - 9, 0).toNonIndexed(), 20));
-    arms.push(boxUv(new THREE.BoxGeometry(3, 3, 16).translate(s * 10, -POD_HIGH / 2 - 18, 7).toNonIndexed(), 20));
-    for (const f of [-1, 0, 1]) arms.push(boxUv(new THREE.BoxGeometry(1.2, 6, 1.2).rotateX(0.5).translate(s * 10 + f * 2, -POD_HIGH / 2 - 21, 15).toNonIndexed(), 20));
+    metal.push(new THREE.CylinderGeometry(0.9, 0.9, 10, 8).translate(s * 6, -10, 0));
+    metal.push(new THREE.CylinderGeometry(0.8, 0.8, 10, 8).rotateX(Math.PI / 2).translate(s * 6, -15, 4.5));
+    for (const f of [-1, 0, 1]) metal.push(new THREE.BoxGeometry(0.8, 4, 0.8).rotateX(0.5).translate(s * 6 + f * 1.4, -16.5, 10));
   }
-  root.add(new THREE.Mesh(mergeGeometries(struts), hazard), new THREE.Mesh(mergeGeometries(arms), steel));
-  // PrintMe's neon along both flanks, and the beacon on top
-  const neon = new THREE.MeshBasicMaterial({ map: signTexture('PRINTME', PRINTME_NEON, [4]), transparent: true, toneMapped: false, side: THREE.DoubleSide });
-  // on all four faces between the struts, so it reads from wherever the drone is seen
-  for (let k = 0; k < 4; k++) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(30, 8), neon);
-    const turn = (k * Math.PI) / 2;
-    sign.position.set(sin(turn) * (POD + 1), 1, cos(turn) * (POD + 1));
-    sign.rotation.y = turn;
-    root.add(sign);
-  }
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8).translate(0, POD_HIGH / 2 + 11, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(3), toneMapped: false }));
+  root.add(new THREE.Mesh(mergeGeometries(metal.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => (g.deleteAttribute('uv'), g))), steel));
+  // PrintMe's name in neon bent round the band on all four sides, every tube lit (a rich company's sign)
+  const neon = new THREE.MeshBasicMaterial({ map: signTexture('PRINTME', PRINTME_NEON), transparent: true, toneMapped: false });
+  for (let k = 0; k < 4; k++) root.add(new THREE.Mesh(wrappedSign(15, 3.4, RIM + 0.35, k).translate(0, 0.25, 0), neon));
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8).translate(0, 8.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(3), toneMapped: false }));
   beacon.name = 'beacon';
   root.add(beacon);
   return root;
