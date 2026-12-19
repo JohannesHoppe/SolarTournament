@@ -55,26 +55,32 @@ const BEHIND_ALL = 0.99999;
 const FLAT = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
 const FACING_OUT = new THREE.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1);
 
+/** The stencils on the yard's steel (the racks' girders, the depot's frames): Rask's yard's own. */
+const YARD_STENCILS = ['RACK 12', 'AS IS', 'NO STEP', 'YARD 3'];
+
 export const block = (x: number, y: number, z: number, cx = 0, cy = 0, cz = 0) => new THREE.BoxGeometry(x, y, z).translate(cx, cy, cz).toNonIndexed();
 
-/** The dead interceptors as the racks hold them (see ship/models, deadInterceptor), built once: whole, or stripped of a flank or of the canopy and a fin. */
+/** The dead interceptors as the racks hold them (see ship/models, deadInterceptor), built once: with a panel or two off, stripped of a flank's skin, or gutted. */
 let dead: Record<Stripped, THREE.BufferGeometry> | null = null;
-/** The hull's nose turned from -z to -x, along the rack (a quarter turn about y, no trigonometry). */
-const NOSE_ALONG_X = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+/** A hull's nose turned from -z to +z (a half turn about y, no trigonometry): one cradle's fighter nose out on one side of the rack, the next one's on the other. */
+const NOSE_ABOUT = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1);
 /** How far over a cradle's middle a dead hull lies (units): its belly on the cradle. */
 const HULL_RIDE = 66;
 
 /**
  * A dead human interceptor on a cradle, as the hangar would build it (see ship/models,
- * deadInterceptor), 30 m long; nose along -x, lying slightly askew, a third of them stripped of
- * a flank or of the canopy and a fin.
+ * deadInterceptor), 30 m long and 31 m across its fins: across the rack, its nose out over the
+ * aisle on one side or the other as it was rolled in, so from either aisle a row of noses,
+ * open canopies and twin fins stands over the bells of the next; lying slightly askew, some with
+ * a flank's skin stripped, some gutted.
  */
 function fighter(r: Randomizer, x: number, y: number, z: number, into: THREE.BufferGeometry[]) {
-  dead ??= { whole: deadInterceptor('whole'), flank: deadInterceptor('flank'), canopy: deadInterceptor('canopy') };
+  dead ??= { whole: deadInterceptor('whole'), flank: deadInterceptor('flank'), gutted: deadInterceptor('gutted') };
   const roll = r.nextFloat();
-  const hull = dead[roll < 0.18 ? 'flank' : roll < 0.32 ? 'canopy' : 'whole'].clone();
+  const hull = dead[roll < 0.25 ? 'flank' : roll < 0.45 ? 'gutted' : 'whole'].clone();
+  if (r.nextFloat() < 0.5) hull.applyMatrix4(NOSE_ABOUT);
   const turn = new THREE.Matrix4().makeRotationFromQuaternion(setFromEuler(new THREE.Quaternion(), r.range(-0.05, 0.05), r.range(-0.08, 0.08), r.range(-0.06, 0.06)));
-  into.push(hull.applyMatrix4(NOSE_ALONG_X).applyMatrix4(turn).translate(x, y + HULL_RIDE, z));
+  into.push(hull.applyMatrix4(turn).translate(x, y + HULL_RIDE, z));
 }
 
 export const noUv = (geometry: THREE.BufferGeometry) => {
@@ -96,7 +102,7 @@ export function rackSet(): TemplateSet {
   let looks: { steel: THREE.MeshStandardMaterial; paint: THREE.MeshStandardMaterial; grey: THREE.MeshStandardMaterial; depot: ReturnType<typeof depotLooks> } | null = null;
   const shared = () =>
     (looks ??= {
-      steel: new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(YARD_SEED), 2), color: 0x8a8f96 }),
+      steel: new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(YARD_SEED, YARD_STENCILS), 2), color: 0x8a8f96 }),
       // the dead fighters' depot paint, worn, over each part's own color (ship/models deadInterceptor:
       // faded olive, steel nacelles, gunmetal bells, the canopy's dark glass); some repainted in
       // the Navy's grey-blue over it
@@ -324,7 +330,7 @@ function patchTexture(): THREE.Texture {
 const MODULE_PAINT: Record<'hall' | 'hab' | 'tower' | 'printer' | 'crusher' | 'tank', { seed: number; tint: number; texts: readonly string[] }> = {
   hall: { seed: YARD_SEED + 21, tint: 0xd9cfba, texts: ['BAY 3', 'NO SMOKING', 'CLAMP 3-A', 'DANGER', 'MIND THE GAP'] },
   hab: { seed: YARD_SEED + 22, tint: 0xb9bd9c, texts: ['HAB 2', 'COUCHES 1-40', 'AIRLOCK', 'O2 LOW?', 'PSYCHE 4'] },
-  tower: { seed: YARD_SEED + 23, tint: 0xaab5c0, texts: ['OFFICE', 'RASK SALVAGE', 'NO ENTRY', 'MOW-2584'] },
+  tower: { seed: YARD_SEED + 23, tint: 0xaab5c0, texts: ['OFFICE', 'RASK SALVAGE', 'NO ENTRY', 'YARD 3'] },
   printer: { seed: YARD_SEED + 24, tint: 0xc7a184, texts: ['PRINTER HALL', 'BIOHAZARD', 'FEED 07', 'RACK 7700-7799'] },
   crusher: { seed: YARD_SEED + 25, tint: 0xb8a070, texts: ['CRUSHER', 'KEEP CLEAR', 'DANGER'] },
   tank: { seed: YARD_SEED + 26, tint: 0xd6d2c8, texts: ['O2', 'H2O', 'FUEL', 'NO SMOKING'] },
@@ -466,7 +472,7 @@ function cabRoom(): THREE.Texture {
 
 /** The depot's materials besides the platings and the racks' steel: lit windows, the pad and its hazard ring, the lamps, the bay's painted number, cables. */
 function depotLooks() {
-  const steelSurface = industrialSurface(YARD_SEED);
+  const steelSurface = industrialSurface(YARD_SEED, YARD_STENCILS);
   const windows = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.5).multiplyScalar(1.3), toneMapped: false });
   const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
   const pad = new THREE.MeshStandardMaterial({ ...surfaced(steelSurface, 1), color: 0x5d6068, emissive: 0x9098a8, emissiveMap: steelSurface.map, emissiveIntensity: 0.5 });

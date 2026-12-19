@@ -1769,16 +1769,22 @@ export function normalPixels(heights: ArrayLike<number>, size: number, slope: nu
   return out;
 }
 
-let industrial: Surface | null = null;
+/** The industrial plating drawn so far, by the stencils on it (each drawn once, from the seed it was first asked with). */
+const industrial = new Map<string, Surface>();
+/** The rings' own stencils: their coils' numbers and the Ministry's mark (MOW-2584), the default. */
+export const RING_STENCILS = ['COIL 07', 'HV 40 kA', 'NO DOCKING', 'MOW-2584'] as const;
 
 /**
  * The tournament's rings: industrial armor plating, riveted and grimy, its plates patched in
  * over the years in lighter and darker steel, scuffed bare along their edges, streaked with
  * rust and soot, with coil numbers stenciled on. The hazard paint is a surface of its own (see
- * hazardSurface), laid only where it warns.
+ * hazardSurface), laid only where it warns. Whatever else is built of such plating (a room's
+ * trim, the Boneyard's racks) carries its own `stencils`, never the rings'.
  */
-export function industrialSurface(seed: number): Surface {
-  if (industrial) return industrial;
+export function industrialSurface(seed: number, stencilled: readonly string[] = RING_STENCILS): Surface {
+  const key = stencilled.join('|');
+  const kept = industrial.get(key);
+  if (kept) return kept;
   if (!drawable) return blankSurface();
   const r = new Randomizer(seed);
   const { color, orm, bump } = blank({ roughness: 0.6, metalness: 0.45 });
@@ -1812,9 +1818,10 @@ export function industrialSurface(seed: number): Surface {
     g.fillStyle = streak;
     g.fillRect(x, y, r.range(3, 12), 60);
   }
-  stencils(r, g, ['COIL 07', 'HV 40 kA', 'NO DOCKING', 'MOW-2584']);
-  industrial = textures(color[0], orm[0], bump[0]);
-  return industrial;
+  stencils(r, g, stencilled);
+  const surface = textures(color[0], orm[0], bump[0]);
+  industrial.set(key, surface);
+  return surface;
 }
 
 let hazard: Surface | null = null;

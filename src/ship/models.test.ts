@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { mirror } from './models';
+import { deadInterceptor, mirror } from './models';
 
 /** Two triangles whose vertices carry a color each, as the models' parts do. */
 function painted(): THREE.BufferGeometry {
@@ -32,5 +32,24 @@ describe('mirror', () => {
     expect(mc.getX(1)).toBe(sc.getX(2));
     expect(mc.getX(2)).toBe(sc.getX(1));
     expect(mp.getX(1)).toBe(-sp.getX(2));
+  });
+});
+
+describe('deadInterceptor', () => {
+  it('builds each dead hull the racks hold within a cradle of a rack (30 m long, 31 m across its fins), every vertex painted, a stripped hull unlike a whole one', () => {
+    const counts: Record<string, number> = {};
+    for (const stripped of ['whole', 'flank', 'gutted'] as const) {
+      const hull = deadInterceptor(stripped);
+      hull.computeBoundingBox();
+      const box = hull.boundingBox!;
+      // nose to bells within the rack's 35 m depth, the fins within its 40 m slot
+      expect(box.min.z).toBeGreaterThan(-300);
+      expect(box.max.z).toBeLessThan(300);
+      expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(320);
+      expect(hull.attributes.color.count).toBe(hull.attributes.position.count);
+      counts[stripped] = hull.attributes.position.count;
+    }
+    expect(counts.flank).not.toBe(counts.whole);
+    expect(counts.gutted).not.toBe(counts.whole);
   });
 });

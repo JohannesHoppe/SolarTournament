@@ -931,40 +931,139 @@ export function scrapInterceptor(original: THREE.Object3D): THREE.Object3D {
   return root;
 }
 
-/** What a dead interceptor in the Boneyard's racks has lost: nothing, its left flank's strut, plate and fin, or its canopy and right fin (see deadInterceptor). */
-export type Stripped = 'whole' | 'flank' | 'canopy';
+/** What a dead interceptor in the Boneyard's racks has lost besides its canopy's glass: a panel of its fuselage, its left flank's strut, plate and fin's skin, or most of its fuselage's skin, a bell and its right fin (see deadInterceptor). */
+export type Stripped = 'whole' | 'flank' | 'gutted';
 
 /**
- * A dead human interceptor as it lies in the Boneyard's racks (see world/boneyard), low poly and
- * plain, its paint the rack's: the fuselage, canopy and spine, both nacelles with their caps
- * and bells, the struts and plates of its flanks and its fins, as the hull is built in code
- * (nose towards -z, the hull's own units); parts stripped off by `stripped`. One geometry of
- * positions and normals.
+ * The stations along the human interceptor's fuselage (units, from the nose back) between which
+ * its skin is lofted panel by panel, so a dead hull can lose panels one by one.
+ */
+const PANELS = [-290, -170, -100, -30, 60, 150, 240];
+/**
+ * What a dead hull's panels are (by PANELS, from the nose back): its faded olive, a panel
+ * repainted in the red-brown primer of a repair never finished, bare steel where the paint
+ * flaked off whole, or gone, its frame bared (see deadInterceptor).
+ */
+type Panel = 'olive' | 'primer' | 'bare' | 'open';
+const DEAD_PANELS: Record<Stripped, Panel[]> = {
+  whole: ['olive', 'olive', 'primer', 'olive', 'open', 'olive'],
+  flank: ['olive', 'bare', 'olive', 'open', 'olive', 'primer'],
+  gutted: ['primer', 'olive', 'open', 'open', 'bare', 'open'],
+};
+
+/**
+ * A fuselage's panel taken off, from `z0` to `z1`: its frame bared, a hoop at either end and
+ * longerons along four of its corners, round the dark core of what it carried (tanks, ducts,
+ * cable looms), all in gunmetal and soot.
+ */
+function openPanel(z0: number, z1: number): THREE.BufferGeometry[] {
+  const [a, b] = [at(HUMAN_BODY, z0), at(HUMAN_BODY, z1)];
+  const shrink = (end: End, k: number): End => ({ ...end, w: end.w * k, h: end.h * k });
+  const parts = [sooty(loft(OCTAGON, shrink(a, 0.62), shrink(b, 0.62)))];
+  for (const end of [a, b]) parts.push(paint(loft(OCTAGON, { ...end, z: end.z - 3 }, { ...end, z: end.z + 3 }, 'both'), GUNMETAL));
+  for (const [cx, cy] of [OCTAGON[1], OCTAGON[3], OCTAGON[5], OCTAGON[7]]) {
+    const point = (end: End) => ({ z: end.z, w: 2, h: 2, x: (end.x ?? 0) + cx * end.w * 0.96, y: (end.y ?? 0) + cy * end.h * 0.96 });
+    parts.push(paint(loft(RECTANGLE, point(a), point(b)), GUNMETAL));
+  }
+  // a cable loom hanging out of it, cut
+  const loose = at(HUMAN_BODY, (z0 + z1) / 2);
+  parts.push(paint(loft(OCTAGON, { z: loose.z, w: 2.5, h: 2.5, x: 10, y: (loose.y ?? 0) - loose.h * 0.4 }, { z: loose.z + 30, w: 2, h: 2, x: 22, y: (loose.y ?? 0) - loose.h - 20 }), RUST_BROWN, 0));
+  return parts;
+}
+
+/**
+ * The canopy's frame with its glass gone: its bows across the cockpit at either end and in the
+ * middle, the rails along its sills and its spine, all of it the canopy's shape; the seat's back
+ * and headrest showing inside it, in dark padding.
+ */
+function canopyFrame(): THREE.BufferGeometry[] {
+  const [front, back] = [HUMAN_CANOPY[1], HUMAN_CANOPY[0]];
+  const along = [front, back];
+  const parts: THREE.BufferGeometry[] = [];
+  for (const z of [front.z + 4, (front.z + back.z) / 2, back.z - 4]) {
+    const end = at(along, z);
+    // a bow: the canopy's upper half of its octagon as a thin hoop
+    const upper = OCTAGON.filter(([, y]) => y >= -0.6);
+    for (let i = 0; i + 1 < upper.length; i++) {
+      const [p, q] = [upper[i], upper[i + 1]];
+      const corner = ([cx, cy]: [number, number], dz: number) => ({ z: end.z + dz, w: 1.4, h: 1.4, x: cx * end.w, y: (end.y ?? 0) + cy * end.h });
+      const [from, to] = [corner(p, 0), corner(q, 0)];
+      parts.push(paint(loft(RECTANGLE, { ...from, z: from.z - 1.5 }, { ...to, z: to.z + 1.5 }), GUNMETAL));
+    }
+  }
+  // the sills' rails and the frame's spine
+  for (const [cx, cy] of [[-1, -0.6], [1, -0.6], [0, 1]] as const) {
+    const point = (end: End) => ({ z: end.z, w: 1.4, h: 1.4, x: cx * end.w, y: (end.y ?? 0) + cy * end.h });
+    parts.push(paint(loft(RECTANGLE, point(back), point(front)), GUNMETAL));
+  }
+  // the seat inside, its back leaning, its headrest, the stick's column before it
+  parts.push(paint(loft(RECTANGLE, { z: -55, w: 8, h: 12, y: 36 }, { z: -62, w: 7, h: 11, y: 30 }), SEAT), paint(loft(RECTANGLE, { z: -56, w: 5, h: 4, y: 52 }, { z: -62, w: 5, h: 4, y: 50 }), SEAT), paint(loft(RECTANGLE, { z: -110, w: 1.2, h: 6, y: 34 }, { z: -112, w: 1.2, h: 6, y: 34 }), GUNMETAL));
+  return parts;
+}
+
+/**
+ * A fin stripped of its skin: its spars along the leading and trailing edges, its root and tip,
+ * the ribs between them, as the hull's frame holds it (see HUMAN_FIN, the right one).
+ */
+function finFrame(): THREE.BufferGeometry[] {
+  const [lead, trail] = [HUMAN_FIN[0], HUMAN_FIN[1]];
+  const corner = (end: End, side: number): End => ({ z: end.z, w: 3, h: 3, x: end.x, y: (end.y ?? 0) + side * end.h });
+  const parts = [paint(loft(RECTANGLE, corner(trail, 1), corner(lead, 1)), GUNMETAL), paint(loft(RECTANGLE, corner(trail, -1), corner(lead, -1)), GUNMETAL)];
+  for (let k = 0; k <= 4; k++) {
+    const end = at([lead, trail], lead.z + ((trail.z - lead.z) * k) / 4);
+    parts.push(paint(loft(RECTANGLE, { ...corner(end, -1), z: end.z - 2 }, { ...corner(end, 1), z: end.z + 2 }), k % 2 ? RUST_BROWN : GUNMETAL));
+  }
+  return parts;
+}
+
+/**
+ * A dead human interceptor as it lies in the Boneyard's racks (see world/boneyard): the hull as
+ * it is built in code (nose towards -z, the hull's own units), plainer, its paint the rack's in
+ * the parts' colors: the fuselage's panels in faded olive, primer, bare steel or taken off to
+ * the frame (DEAD_PANELS), the canopy's glass long gone to another hull with only its frame and
+ * the seat left, the spine and belly, both nacelles with their caps, the drive block and its
+ * ribs, the bells open, heat-tinted and banded (the maneuvering thrusters left out: too small to see
+ * from the aisle, and many triangles in every rack), the struts and plates
+ * of its flanks, the twin fins with their faded tournament stripes; what `stripped` takes, gone
+ * or bared. One geometry of positions, normals and colors.
  */
 export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
   const strut = paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), DEAD_OLIVE_DARK);
   const plate = paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), DEAD_OLIVE);
   const fin = paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), DEAD_OLIVE);
-  const bell = paint(loft(OCTAGON, DRIVE_BELL[0], DRIVE_BELL[2], 'both'), GUNMETAL);
+  const stripe = paint(band(HUMAN_FIN, 60, 150, 16), DEAD_STRIPE);
+  const panels = DEAD_PANELS[stripped].flatMap((kind, k): THREE.BufferGeometry[] => {
+    const [z0, z1] = [PANELS[k], PANELS[k + 1]];
+    if (kind === 'open') return openPanel(z0, z1);
+    return [paint(loft(OCTAGON, at(HUMAN_BODY, z1), at(HUMAN_BODY, z0)), kind === 'olive' ? DEAD_OLIVE : kind === 'primer' ? PRIMER : STEEL, kind === 'bare' ? 1 : 0.6)];
+  });
+  const bells = driveBells([GUNMETAL, HEAT_TINT, HEAT_BLUE], STEEL);
   const parts = [
-    paint(loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]), DEAD_OLIVE),
-    paint(loft(OCTAGON, HUMAN_BODY[1], HUMAN_BODY[0]), DEAD_OLIVE),
+    ...panels,
+    ...canopyFrame(),
     paint(loft(RECTANGLE, ...HUMAN_SPINE), STEEL),
+    paint(loft(RECTANGLE, { z: 160, w: 34, h: 12, y: -50 }, { z: -150, w: 22, h: 8, y: -40 }), STEEL),
     ...pair(paint(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0]), STEEL)),
     ...pair(paint(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back'), GUNMETAL)),
-    ...pair(bell),
-    // the right flank (+x) always; the left one's mirror unless it was stripped
+    // the gutted hull has lost its left bell (the first half of driveBells' parts are the right side's)
+    ...(stripped === 'gutted' ? bells.filter((_, k) => k % 2 === 0) : bells),
+    paint(loft(RECTANGLE, { z: 262, w: 40, h: 28, y: -2 }, { z: 200, w: 44, h: 32, y: 0 }), GUNMETAL),
+    ...RIBS.map((y) => paint(loft(RECTANGLE, { z: 266, w: 46, h: 2.5, y }, { z: 214, w: 46, h: 2.5, y }), STEEL)),
+    paint(loft(RECTANGLE, { z: 244, w: 56, h: 6, y: 48 }, { z: 214, w: 50, h: 6, y: 46 }), DEAD_OLIVE_DARK),
+    // the right flank always, its fin unless the gutted hull lost it; the left one's mirror, or its bared frame
     strut,
     plate,
-    ...(stripped === 'flank' ? [] : [mirror(strut), mirror(plate), mirror(fin)]),
-    ...(stripped === 'canopy' ? [] : [paint(loft(OCTAGON, ...HUMAN_CANOPY), DEAD_GLASS), fin]),
+    ...(stripped === 'gutted' ? finFrame() : [fin, stripe]),
+    ...(stripped === 'flank' ? finFrame().map(mirror) : [mirror(strut), mirror(plate), mirror(fin), mirror(stripe)]),
   ];
   return toCreasedNormals(mergeGeometries(parts), CREASE);
 }
-/** A dead hull's olive, faded by decades in the sun: lighter and greyer than a flying hull's, its struts darker; its canopy's glass dulled by dust, a blue-grey that shows against the olive. */
+/** A dead hull's olive, faded by decades in the sun: lighter and greyer than a flying hull's, its struts darker; the red-brown primer of a repair never finished; the tournament's orange of its fins faded to a dull ochre; its seat's dark padding. */
 const DEAD_OLIVE = 0x7a8460;
 const DEAD_OLIVE_DARK = 0x4f5a3c;
-const DEAD_GLASS = 0x46586a;
+const PRIMER = 0x7a3a2a;
+const DEAD_STRIPE = 0xa8742e;
+const SEAT = 0x2a2420;
 
 /**
  * Shows the campaign's hull in its last stage, the Magpie (see Perks.magpie), or as far as it is
