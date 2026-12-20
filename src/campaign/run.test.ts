@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../i18n/i18n';
-import { CAMPAIGN, KESH, RASK, RASK_GRUMBLES } from '../music/lines';
+import { CAMPAIGN, HEDDA, KESH, RASK, RASK_GRUMBLES, SPARE } from '../music/lines';
 import { BOT_GEAR, STOCK } from '../game/hangar';
 import type { Ship } from '../ship/ship';
 import { recordingCabin, shipFor, type Call } from '../test/round';
@@ -172,6 +172,29 @@ describe('the campaign as it is flown', () => {
     expect(run.aid('radar')).toBe(false);
     campaign.modules.push('radar');
     expect(run.aid('radar')).toBe(true);
+    // the Ministry's firmware darkens an aid for the mission, and every one lights again
+    run.dim('radar');
+    expect(run.aid('radar')).toBe(false);
+    run.dim(null);
+    expect(run.aid('radar')).toBe(true);
+  });
+
+  it('judges the first round of the Games: a lost one sulks, a passed one glitches with the old Nicole and names who can thaw her', () => {
+    const round = byId('firstRound');
+    const lost = flown();
+    lost.run.trialOf = round;
+    lost.world.place = round.trial!.podium + 1;
+    expect(lost.run.judgeTrial()).toContain('failed');
+    expect(lost.cabin.calls).toContainEqual(['say', CAMPAIGN.firstRoundLost, 'lesson']);
+    for (const asked of [false, true]) {
+      const won = flown();
+      if (asked) won.campaign.choices.push('askedForSpare');
+      won.run.trialOf = round;
+      won.world.place = 1;
+      expect(won.run.judgeTrial()).not.toContain('failed');
+      expect(won.cues.some(([cue]) => cue === 'glitch')).toBe(true);
+      expect(won.cabin.calls).toContainEqual(['say', [CAMPAIGN.firstRoundDone, CAMPAIGN.remember, CAMPAIGN.certified, asked ? SPARE.medical : HEDDA.medical], 'lesson']);
+    }
   });
 
   it('keeps the drill a job reached with its run, but none of a side job or a job flown again', () => {

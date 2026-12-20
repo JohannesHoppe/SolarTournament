@@ -6,7 +6,7 @@ import { type Attempt, clearOfRock, FlightSchool, judge, type Markers, markOpeni
 import { gateAssist, type Opening } from '../ship/computer';
 import { FlightModel } from '../ship/flight';
 import { IDLE } from '../input/input';
-import { CAMPAIGN, QUILL, RASK } from '../music/lines';
+import { CAMPAIGN, HEDDA, QUILL, RASK } from '../music/lines';
 import { raySphere } from '../world/asteroids';
 import { arenaById } from '../world/arenas';
 import { DETAIL } from '../world/rocks';
@@ -24,7 +24,7 @@ import { DECK } from '../world/venus';
 import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
 import { BILLBOARD_HALF } from '../world/yacht';
 import { P0, VALVE_STICK, VALVES } from './vent';
-import { sideJobAt } from './campaign';
+import { cloneNumber, FIRST_CLONE, freshCampaign, sideJobAt } from './campaign';
 
 /** A middling bot: what a Host is asked to fly, it must manage (see CLAUDE.md, Plausibility). */
 const SKILL = 0.5;
@@ -962,6 +962,7 @@ describe('the ending', () => {
     flight.position.set(...DEAL_START.at);
     drill.enter!(run, a, markers);
     expect(drill.done(run, a, markers)).toBe(false);
+    expect(drill.mark!(run, a)).toMatch(/^Clamps · \d+ m$/);
     // alongside Spare, held in the far clamps, for two seconds: asked for
     const clamp = drill.waypoint!(run, a)!.clone();
     flight.position.copy(clamp).setZ(-clamp.z);
@@ -976,6 +977,11 @@ describe('the ending', () => {
     a.seconds = 13;
     expect(drill.done(run, a, markers)).toBe(true);
     expect(flight.position.distanceTo(clamp)).toBeLessThan(1);
+    // lit, the clamps show how far they drew the hull in, and leaving lets Spare's hull go
+    expect(drill.waypoint!(run, a)).toBeNull();
+    expect(drill.mark!(run, a)).toMatch(/^Clamps · \d+ %$/);
+    drill.leave!(run);
+    expect(calls[calls.length - 1]).toEqual(['flock', 0, 'Spare']);
     expect(drill.fail).toBeUndefined();
     // the cruiser (300 m long) where the hole's ice never comes, and the start inside the arena
     const field = testField(DETAIL);
@@ -1016,5 +1022,101 @@ describe('the ending', () => {
   it('puts the first round of the Games against the house pilots’ whole roster and Spare, on a podium a Host can miss', () => {
     const round = byId('firstRound');
     expect(round.trial).toEqual({ mode: 'deathmatch', arena: 'rings', podium: 4, house: true });
+  });
+
+  it('counts the clone whose link cut in the flux tube as Spare’s, once, and the clones after it one on', () => {
+    const campaign = freshCampaign();
+    campaign.stamps = 3;
+    expect(cloneNumber(campaign)).toBe(FIRST_CLONE + 3);
+    byId('blackout').fit!(campaign);
+    expect(campaign.spare).toBe(FIRST_CLONE + 3);
+    expect(cloneNumber(campaign)).toBe(FIRST_CLONE + 4);
+    byId('blackout').fit!(campaign);
+    expect(campaign.spare).toBe(FIRST_CLONE + 3);
+  });
+});
+
+describe('the grey hull that watches, and the later fights’ ends', () => {
+  /** A context that answers every call it is not given with nothing, and names each call. */
+  function anything(given: Record<string, unknown> = {}) {
+    const calls: string[] = [];
+    const target: Record<string, unknown> = { jumpersDown: 0, rigWear: 0, eased: false, leaderHull: 100, leaderDown: false, me: { flight: new FlightModel(), heat: 0, alive: true }, ...given };
+    const ctx = new Proxy(target, {
+      get: (own, key) =>
+        typeof key === 'string' && !(key in own)
+          ? () => {
+              calls.push(key);
+              return key === 'urge' ? true : undefined;
+            }
+          : own[key as string],
+    });
+    return { ctx: target, run: ctx as unknown as SchoolContext, calls };
+  }
+  const markers = new Proxy({}, { get: () => () => new THREE.Mesh() }) as unknown as Markers;
+  const attempt = () => ({ count: 0, next: 0, jinks: 0, seconds: 0, held: 0, doneAt: NaN, site: new THREE.Vector3(), points: [], normals: [] }) as unknown as Attempt;
+  const firstOf = (id: string) => MISSIONS.find((mission) => mission.id === id)!.drills[0];
+
+  it('brings the real raiders to the Plume Yacht with the grey hull keeping pace, and clears both on leaving', () => {
+    const drill = firstOf('plumeYacht');
+    const { ctx, run, calls } = anything();
+    const a = attempt();
+    drill.enter!(run, a, markers);
+    a.seconds = 600;
+    let done = false;
+    for (let k = 0; k < 20 && !done; k++) {
+      done = drill.done(run, a, markers);
+      ctx.jumpersDown = 100;
+    }
+    expect(done).toBe(true);
+    expect(a.lit).toBe(true);
+    expect(calls).toContain('ambush');
+    expect(calls).toContain('flock');
+    drill.leave!(run);
+    expect(calls.slice(-2)).toEqual(['removeJumpers', 'flock']);
+  });
+
+  it('lets the watcher go when Jack’s bounty and the Harpoon are left, and gone from the flock once it has left', () => {
+    const jack = anything();
+    firstOf('hollowJack').leave!(jack.run);
+    expect(jack.calls).toContain('flock');
+    const harpoon = firstOf('harpoon');
+    const { run, calls } = anything();
+    const a = attempt();
+    harpoon.enter!(run, a, markers);
+    a.seconds = 100;
+    harpoon.done(run, a, markers);
+    expect(calls).toContain('flock');
+    harpoon.leave!(run);
+    expect(calls[calls.length - 1]).toBe('flock');
+  });
+
+  it('lets Blackout’s fifth echo come through the static before the link cuts', () => {
+    const drill = MISSIONS.find((mission) => mission.id === 'blackout')!.drills.find((d) => d.lead === HEDDA.blackout)!;
+    const { run, calls } = anything();
+    const a = attempt();
+    drill.enter!(run, a, markers);
+    for (let seconds = 0; seconds < 900 && !calls.includes('linkLost'); seconds += 1) {
+      a.seconds = seconds;
+      drill.done(run, a, markers);
+    }
+    expect(calls.indexOf('urge')).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf('urge')).toBeLessThan(calls.indexOf('linkLost'));
+  });
+
+  it('has Spare break off once his hull is worn down, and names the number his clone was printed with', () => {
+    const drill = firstOf('helloHost');
+    const { ctx, run, calls } = anything({ spareNumber: 0, spare: 0.6 });
+    const a = attempt();
+    drill.enter!(run, a, markers);
+    expect(drill.mark!(run, a)).toBe('Spare · hull 100 %');
+    ctx.spareNumber = 35;
+    expect(drill.mark!(run, a)).toBe('Spare · clone 0035 · hull 100 %');
+    a.doneAt = NaN;
+    expect(drill.done(run, a, markers)).toBe(false);
+    ctx.leaderHull = 0;
+    expect(drill.done(run, a, markers)).toBe(false);
+    expect(calls).toContain('standDown');
+    a.seconds += 5;
+    expect(drill.done(run, a, markers)).toBe(true);
   });
 });
