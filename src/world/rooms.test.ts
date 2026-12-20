@@ -5,7 +5,7 @@ import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
 import { gullet, GULLET_EYE } from './gullet';
 import { COUCH_EYE, couches, legsUnder, ownUnder, SLEEPERS } from './couches';
-import { CLAMP_AT, cruiser } from './cruiser';
+import { CLAMP_AT, cruiser, rimLit } from './cruiser';
 import { touchHull } from './boxes';
 import { SHIP_RADIUS } from '../test/pilot';
 import { planOf, type SceneName } from '../campaign/scenes';
@@ -239,6 +239,16 @@ describe('the Host deck', () => {
 });
 
 describe('the Ministry’s cruiser at the Ninth', () => {
+  it('lights its paint from below with the disk’s warm light, the hook keeping the haze', () => {
+    const material = rimLit(new THREE.MeshStandardMaterial());
+    const shader = { uniforms: {} as Record<string, THREE.IUniform>, fragmentShader: '#include <common>\n#include <emissivemap_fragment>', vertexShader: '' };
+    material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    expect(shader.fragmentShader).toContain('rimColor');
+    expect(shader.uniforms.rimTowards.value.y).toBeLessThan(0);
+    expect(shader.uniforms.fogColor).toBeDefined();
+    expect(material.customProgramCacheKey()).toBe('rim-lit');
+  });
+
   it('holds a fighter between the arms of each flank’s cradle without touching them, and its hull is solid all round them', () => {
     const { root, boxes } = cruiser();
     expect(root.children.length).toBeGreaterThan(4);
