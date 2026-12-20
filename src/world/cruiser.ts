@@ -133,6 +133,8 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const { paint, gold } = brandFinish(PLATES);
   const steel = rimLit(paint(NAVY));
   rimLit(gold);
+  // its bells and bands catch the sun as the yacht's do, but a bell's curve turned to it fills the picture: a softer mirror
+  gold.envMapIntensity = 1;
   const glow = (color: THREE.Color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
   const plated = (geometry: THREE.BufferGeometry, w: number, h: number) => tiledUv(geometry.toNonIndexed(), w, h, ARMOR_TILE);
   const gilded = (geometry: THREE.BufferGeometry, w: number, h: number) => tiledUv(geometry.toNonIndexed(), w, h, GOLD_TILE);
@@ -170,7 +172,7 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
     }
   }
   root.add(new THREE.Mesh(joined(hull), steel));
-  root.add(new THREE.Mesh(joined(lit), glow(new THREE.Color(1, 0.86, 0.62).multiplyScalar(1.8))));
+  root.add(new THREE.Mesh(joined(lit), glow(new THREE.Color(1, 0.86, 0.62).multiplyScalar(1.3))));
 
   // the Ministry's gold: two bands the length of each flank, a ring round the bow's root, the bells, the turrets' rims, the hangars' frames
   for (const side of [-1, 1]) for (const y of [HEIGHT * 0.62, -HEIGHT * 0.55]) trim.push(gilded(new THREE.BoxGeometry(CRUISER_HALF * 2, y > 0 ? 36 : 18, 10).translate(0, y, side * (BEAM + 5)), CRUISER_HALF * 2, 36));
@@ -190,10 +192,10 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
     }
   root.add(new THREE.Mesh(joined(trim), gold));
   // the bells' throats, glowing low: the drive idles while the cruiser holds station
-  for (const [y, z] of bells) root.add(new THREE.Mesh(rotateY(new THREE.CircleGeometry(220, 20), Math.PI / 2).translate(CRUISER_HALF + 395, y, z), glow(new THREE.Color(1, 0.55, 0.25).multiplyScalar(1.6))));
+  for (const [y, z] of bells) root.add(new THREE.Mesh(rotateY(new THREE.CircleGeometry(220, 20), Math.PI / 2).translate(CRUISER_HALF + 395, y, z), glow(new THREE.Color(1, 0.55, 0.25).multiplyScalar(1.1))));
 
   // the hangar mouths: their lit insides seen through them, a little inside the gold frames
-  const inside = new THREE.MeshBasicMaterial({ map: hangarLight(), toneMapped: false, color: new THREE.Color(1.3, 1.3, 1.3) });
+  const inside = new THREE.MeshBasicMaterial({ map: hangarLight(), toneMapped: false, color: new THREE.Color(0.85, 0.85, 0.85) });
   for (const s of [-1, 1]) for (const x of HANGARS) root.add(new THREE.Mesh(rotateY(new THREE.PlaneGeometry(...MOUTH), s > 0 ? 0 : Math.PI).translate(x, 0, s * (BEAM + 3)), inside));
 
   // the clamp cradles, one on each flank: a padded back plate on the hull, two arms reaching out,
