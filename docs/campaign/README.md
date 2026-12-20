@@ -1,6 +1,6 @@
 # docs/campaign
 
-The solo campaign, a story the Host plays alone on the way to the President's Games: it changes nothing in online rounds. It is built chapter by chapter; what is built goes into the repository's `README.md` (story into "The universe", rules with their numbers) and the Pilot's Handbook in the same commit.
+The solo campaign, a story the Host plays alone on the way to the President's Games: it changes nothing in online rounds. It is built from the prologue to its last chapter and flown from the title screen; a change to it goes into the repository's `README.md` (story into "The universe", rules with their numbers) and the Pilot's Handbook in the same commit.
 
 | File | What it holds |
 |---|---|

@@ -411,7 +411,6 @@ button.primary .mode-note {
 
   #menu .tagline,
   #menu-games .mode-note,
-  #campaign:disabled .mode-note,
   #menu .menu-half .plate-label,
   #tint-name {
     display: none;
@@ -449,25 +448,6 @@ button.primary .mode-note {
   color: var(--tube-orange);
   text-shadow: var(--neon-orange);
   letter-spacing: 0.06em;
-}
-
-/* not playable yet: shown, but it takes no click */
-#campaign:disabled {
-  cursor: default;
-  border-style: dashed;
-}
-
-#campaign:disabled:hover {
-  border-color: var(--line);
-}
-
-.mode-soon {
-  font-size: 0.7rem;
-  font-weight: 400;
-  color: var(--accent-strong);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  vertical-align: middle;
 }
 
 .ship-select {

@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { FROM_CODE, FROM_README, HANDBOOK_NUMBERS } from './numbers';
 import { placeholders, sources } from '../../tools/i18n/sources';
+import { BLACK_PRINT_PRICE, BOND, PRINT_PRICE, YARD_CUT } from '../campaign/campaign';
+import { PAYDOWN_PER_RATING } from '../campaign/debt';
+import { DRONE_DELAY, DRONE_FINE, LOOT_HOLD, LOOT_MATCH, LOOT_REACH } from '../campaign/remains';
+import { METERS_PER_UNIT } from '../ship/flight';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const readme = readFileSync(`${root}README.md`, 'utf8');
@@ -19,9 +23,15 @@ describe("the Pilot's Handbook", () => {
 
   it('says what the README says, for every number the code does not hand it', () => {
     const missing = Object.entries(FROM_README)
-      .filter(([, { value, readme: phrase }]) => ![String(value), WORDS[value]].some((written) => written && readme.includes(phrase.replace('#', written))))
+      .filter(([, { value, readme: phrase }]) => ![String(value), value.toLocaleString('en-US'), WORDS[value]].some((written) => written && readme.includes(phrase.replace('#', written))))
       .map(([name, { value, readme: phrase }]) => `${name}: "${phrase.replace('#', String(value))}"`);
     expect(missing).toEqual([]);
+  });
+
+  it("holds the story's numbers it takes from the README to the campaign's code", () => {
+    const n = (name: string) => FROM_README[name].value;
+    expect([n('bond'), n('yardCut'), n('payDownRating'), n('printPrice'), n('backRoom')]).toEqual([BOND, Math.round(YARD_CUT * 100), PAYDOWN_PER_RATING, PRINT_PRICE, BLACK_PRINT_PRICE]);
+    expect([n('stripReach'), n('stripMatch'), n('stripHold'), n('droneFirst'), n('droneLast'), n('droneFine')]).toEqual([LOOT_REACH * METERS_PER_UNIT, LOOT_MATCH * METERS_PER_UNIT, LOOT_HOLD, ...DRONE_DELAY, DRONE_FINE]);
   });
 
   it('takes its numbers from the game', () => {

@@ -31,6 +31,8 @@ import { ARENA_GRACE, ARENA_LIMIT } from '../world/arena';
 import { arenaById, RING_LAYER } from '../world/arenas';
 import { GEAR, SELF_DESTRUCT_HOLD, SELF_DESTRUCT_RADIUS } from '../game/hangar';
 import { GATE_ASSIST_HORIZON } from '../ship/computer';
+import { BOTTLE_BRIBE, GEL_EASE, KIT_PRICES } from '../campaign/kit';
+import { LOYALTY_FREE } from '../campaign/prints';
 
 /**
  * The numbers of the Pilot's Handbook (handbook.html), filled into its texts as {placeholders}
@@ -236,6 +238,15 @@ export const FROM_CODE: Record<string, number> = {
   unclog: UNCLOG_SECONDS,
   // the Rings of Saturn's layer of ice grains, top to bottom
   ringLayer: meters(2 * RING_LAYER),
+  // the story's kit (☉), the gel lining's share of every push (%), a bottle's worth to the debt's holder (☉)
+  boots: KIT_PRICES.boots,
+  gloves: KIT_PRICES.gloves,
+  suit: KIT_PRICES.suit,
+  bottle: KIT_PRICES.bottle,
+  gel: percent(GEL_EASE),
+  bribe: BOTTLE_BRIBE,
+  // the stamps on PrintMe's loyalty card that make a print free
+  loyaltyFree: LOYALTY_FREE,
 };
 
 /** The black hole's well. */
@@ -318,6 +329,18 @@ export const FROM_README: Record<string, { value: number; readme: string }> = {
   towCable: { value: 75, readme: 'on a cable of about # m' },
   pingWarn: { value: 150, readme: 'orange from # ms' },
   pingCritical: { value: 300, readme: 'red from # ms' },
+  // the story (src/campaign/campaign.ts, debt.ts and remains.ts, which pull in its missions and lines)
+  bond: { value: 25000, readme: 'while the debt of # coins is unpaid' },
+  yardCut: { value: 40, readme: "the holder's cut of # % of every payout" },
+  payDownRating: { value: 50, readme: 'a rating for every # ☉ paid' },
+  printPrice: { value: 40, readme: 'is printed for # ☉ from the wallet' },
+  backRoom: { value: 10, readme: "or for # ☉ in PrintMe's back room" },
+  stripReach: { value: 50, readme: 'comes within # m of it' },
+  stripMatch: { value: 10, readme: 'the velocities matched within # m/s' },
+  stripHold: { value: 2, readme: 'holds there # s to strip it' },
+  droneFirst: { value: 30, readme: '# to 50 s after the death' },
+  droneLast: { value: 50, readme: '30 to # s after the death' },
+  droneFine: { value: 1500, readme: 'costs # ☉ on the debt' },
 };
 
 /** Every number of the handbook by its placeholder; a streak's bonus is the game's share of a kill's points. */

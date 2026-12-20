@@ -198,13 +198,13 @@ export class Menu {
   }
 
   /**
-   * The main action of the menu, started by Enter: joining when invited, the flight school
-   * until its basic training is complete, then the solo round.
+   * The main action of the menu, started by Enter: joining when invited, the story until it is
+   * flown to its end, then the flight school until its basic training is complete, then the solo round.
    */
   private leadMode(): 'online' | 'campaign' | 'school' | 'start' {
     if (invitedRoom()) return 'online';
-    // the story, where it can be flown (the address with ?campaign while it is in the making)
-    if (!$<HTMLButtonElement>('campaign').disabled) return 'campaign';
+    // the story, until it is flown to its end
+    if (this.parts.board.storyOpen()) return 'campaign';
     return this.parts.owned.coursesDone.has('basic') ? 'start' : 'school';
   }
 

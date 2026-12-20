@@ -1,6 +1,6 @@
 # src/campaign
 
-Lot 7731, the solo campaign (its design in `docs/campaign/`). It is built mission by mission; while it is in the making the title screen shows it without a click, and the address with `?campaign` lets it be flown.
+Lot 7731, the solo campaign (its design in `docs/campaign/`). The title screen's story button flies it, from the prologue to the Host's first round of the Games.
 
 | File | What it does |
 |---|---|

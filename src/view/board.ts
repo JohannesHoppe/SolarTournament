@@ -116,8 +116,6 @@ export class Board {
 
   /** The menu's way to the board, the board's buttons and keys, and the Gullet's way out. */
   bind() {
-    // the campaign is in the making: playable on the address with ?campaign while it is built
-    if (new URLSearchParams(location.search).has('campaign')) $<HTMLButtonElement>('campaign').disabled = false;
     // the story's first link starts at once: the board, its debt and its rank mean nothing before Rask has named them in Cold Boot
     $('campaign').addEventListener('click', () => this.openCampaign());
     $('board-back').addEventListener('click', () => this.show(false));
@@ -197,15 +195,18 @@ export class Board {
     else this.show(true);
   }
 
-  /** The campaign's button says where the story stands: the chapter and the next job, or that all that is built is flown. */
+  /** The story has a next job: until it is flown to its end, the story is the menu's main action. */
+  storyOpen() {
+    return storyCard(this.world.campaign) !== null;
+  }
+
+  /** The campaign's button says where the story stands: the chapter and the next job, or that the story is flown to its end. */
   showCampaign() {
     const campaign = this.world.campaign;
-    const button = $<HTMLButtonElement>('campaign');
-    if (button.disabled) return;
     const card = storyCard(campaign);
-    const note = button.querySelector<HTMLElement>('.mode-note')!;
+    const note = $('campaign').querySelector<HTMLElement>('.mode-note')!;
     note.textContent = !card
-      ? t('All that is built is flown. More of the story is in the making.')
+      ? t('The story is flown to its end.')
       : startsAtOnce(campaign)
         ? t('Start: Prologue · {job}', { job: t(card.mission.name) })
         : t('Continue: Chapter {n} · {job}', { n: card.chapter ?? '', job: t(card.mission.name) });

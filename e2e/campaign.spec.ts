@@ -53,14 +53,16 @@ async function visitPoints(page: Page, over: number) {
   await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 20_000 }).toBeGreaterThan(step);
 }
 
-test('the campaign Lot 7731 takes no click on the plain address', async ({ page }) => {
+test('the campaign Lot 7731 is open on the plain address, and while its story is not flown to its end it is the menu’s Enter', async ({ page }) => {
   const errors = await openGame(page);
-  await expect(page.locator('#campaign')).toBeDisabled();
+  await expect(page.locator('#campaign')).toBeEnabled();
+  await expect(page.locator('#campaign')).toHaveClass(/primary/);
+  await expect(page.locator('#campaign kbd')).toHaveText('Enter');
   expect(errors).toEqual([]);
 });
 
 test('the campaign flies the scrap hull: the trigger fires nothing, the HUD shows no overdrive and no torpedoes, and Nicole has no radar', async ({ page }) => {
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.me?.alive && window.game.school?.attempt?.live, null, { timeout: 90_000 });
   await page.keyboard.down('Space');
@@ -78,7 +80,7 @@ test('the campaign flies the scrap hull: the trigger fires nothing, the HUD show
 });
 
 test('out of the campaign the flight computer has every module: the radar shows in the flight school', async ({ page }) => {
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.evaluate(() => document.getElementById('school-basic')!.click());
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.me?.alive, null, { timeout: 90_000 });
   await expect(page.locator('#radar')).toBeVisible();
@@ -91,7 +93,7 @@ for (const [index, id] of CHAPTER_ONE.entries()) {
   test(`chapter 1's mission ${id} starts in the Boneyard and counts once its drill is live`, async ({ page }) => {
     const before = ['coldBoot', ...CHAPTER_ONE.slice(0, index)];
     await page.addInitScript((done) => localStorage.setItem('solartournament.campaign', JSON.stringify({ done, step: 0, coins: 0, bond: 25000, parts: [] })), before);
-    const errors = await openGame(page, '/?campaign');
+    const errors = await openGame(page);
     await takeNextJob(page);
     await page.waitForFunction(() => window.game.venue?.id === 'boneyard' && window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
     await page.evaluate(async () => {
@@ -109,7 +111,7 @@ const CHAPTER_ONE_DONE = { done: ['coldBoot', 'lamplighter', 'liveTarget', 'cani
 
 test('chapter 2 opens at the launch ring: the self-destruct held, the clone dies and its next print goes on the debt; then Patience’s galley, Hedda and Pim in the flesh', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), CHAPTER_ONE_DONE);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.venue?.id === 'rheasilvia' && window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
   await expect(page.locator('#school-step')).toContainText('Rheasilvia 1/6');
@@ -126,7 +128,7 @@ test('chapter 2 opens at the launch ring: the self-destruct held, the clone dies
 
 test('the launch ring left alone is the gel: the agony over the link, the debt as it was', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), CHAPTER_ONE_DONE);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
   await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 60_000 }).toBe(1);
@@ -137,7 +139,7 @@ test('the launch ring left alone is the gel: the agony over the link, the debt a
 
 test('Claim Survey logs the claims’ buoys flown past, in the order they were filed', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia'] })), CHAPTER_ONE_DONE);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.attempt?.points?.length === 5 && window.game.me?.alive, null, { timeout: 90_000 });
   // the clone set beside each buoy in turn, at rest, until the line after the drill comes
@@ -147,7 +149,7 @@ test('Claim Survey logs the claims’ buoys flown past, in the order they were f
 
 test('Cut and Haul marks the claim beside a working rig, and fines a beam on the rig', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia', 'claimSurvey'] })), CHAPTER_ONE_DONE);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.me?.alive, null, { timeout: 120_000 });
   // the claim it cuts carries no rig, and a rig works on the claim nearest it
@@ -167,7 +169,7 @@ test('Cut and Haul marks the claim beside a working rig, and fines a beam on the
 
 test('the Saw Brothers saw at a rig one at a time while the clone keeps away, and two of them shot down end it', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia', 'claimSurvey', 'cutAndHaul'] })), CHAPTER_ONE_DONE);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 120_000 });
   // the clone held far off: the brothers saw at the rig, and their beams wear it down
@@ -188,7 +190,7 @@ test('the Saw Brothers saw at a rig one at a time while the clone keeps away, an
 
 test('the Peak Run races three rivals through six old pipes, two laps, and counts the clone home', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia', 'claimSurvey', 'cutAndHaul', 'sawBrothers'] })), CHAPTER_ONE_DONE);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.racers?.bots.length === 3, null, { timeout: 120_000 });
   // the rivals race off along the line towards the first pipe
@@ -220,7 +222,7 @@ test('the Peak Run races three rivals through six old pipes, two laps, and count
 
 test('Practice Log tries the dodge (on by itself after its 20 s) and hears the first echo once the clone holds still before a lit tunnel', async ({ page }) => {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia', 'claimSurvey', 'cutAndHaul', 'sawBrothers', 'peakRun'] })), CHAPTER_ONE_DONE);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.school.attempt.points?.length === 1 && window.game.me?.alive, null, { timeout: 120_000 });
   // the clone held at rest before the tunnel's mouth, until the echo plays
@@ -241,7 +243,7 @@ test('Practice Log tries the dodge (on by itself after its 20 s) and hears the f
 
 test('Lamplighter counts the beacons held by, one after the other', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot'], step: 0, coins: 0, bond: 25000, parts: [] })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
   // past Rask's briefing to the drill itself, then the clone set beside each beacon in turn, at rest, until the line after the drill comes
@@ -253,7 +255,7 @@ test('Lamplighter counts the beacons held by, one after the other', async ({ pag
 test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and the clamps catch the hull near the pad', async ({ page }) => {
   // at the docking drill, the flight into the bay done
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 6, coins: 0, bond: 25000 })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.click('#campaign');
   // nothing of the story done: no job board, the prologue at once
   await expect(page.locator('#board')).toBeHidden();
@@ -277,7 +279,7 @@ test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and 
 });
 
 test('a line of the campaign is skipped with Enter, and the pause menu keeps it', async ({ page }) => {
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.click('#campaign');
   // Rask's wake-up call is said: the panel names the key, Enter skips it
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.school?.stepIndex === 0, null, { timeout: 90_000 });
@@ -290,10 +292,10 @@ test('a line of the campaign is skipped with Enter, and the pause menu keeps it'
   expect(errors).toEqual([]);
 });
 
-test('on the address with ?campaign its first mission flies on the flight school’s machinery, and done it is kept', async ({ page }) => {
+test('its first mission flies on the flight school’s machinery, and done it is kept', async ({ page }) => {
   // the mission at its last drill (Nicole's words once docked), so it ends by itself and runs on into the next
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 8, coins: 0, bond: 25000 })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await expect(page.locator('#school-step')).toContainText('Cold Boot 9/9', { timeout: 90_000 });
   await expect(page.locator('#school-step')).toContainText('Lamplighter 1/2', { timeout: 60_000 });
@@ -308,7 +310,7 @@ test('on the address with ?campaign its first mission flies on the flight school
 test('a job paid ends on its payday card, the money on the HUD: the pay, Rask’s cut and the debt; Enter goes on into the next job', async ({ page }) => {
   // Lamplighter at its last drill (Nicole's words once all six are lit), so it ends by itself
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot'], step: 1, coins: 0, bond: 25000, parts: ['patch'] })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await expect(page.locator('#payday')).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('#payday-line')).toHaveText('Paid 150 ☉ · Rask keeps 60 ☉ · Debt 24,940 ☉');
@@ -323,7 +325,7 @@ test('a job paid ends on its payday card, the money on the HUD: the pay, Rask’
 test("after the docking lane the clone climbs out into Rask's office: Rask and Hedda in the flesh, the HUD only what is said, no hologram", async ({ page }) => {
   // the docking lane done up to its climb out of the cockpit (its second drill)
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot', 'lamplighter', 'liveTarget', 'canisterSweep', 'firstCut'], step: 1, coins: 0, bond: 25000, parts: ['cutter', 'patch'] })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 90_000 });
   // the figures come in as they are fetched: the set, Rask and Hedda
@@ -340,7 +342,7 @@ test("after the docking lane the clone climbs out into Rask's office: Rask and H
 
 test('the job board names the wallet, the Bond and the rank, takes the next job up where it was left, and flies a job done again from its start, keeping the story where it stands', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot', 'lamplighter'], step: 1, coins: 90, bond: 24940, ratings: 10, parts: ['patch'], medals: [] })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.click('#campaign');
   await expect(page.locator('#board')).toBeVisible();
   // a job that paid still has its medal to win, flown clean; one that paid nothing has none
@@ -379,7 +381,7 @@ test('the job board names the wallet, the Bond and the rank, takes the next job 
 
 test('the job board from the keys: a number opens its list, the arrows choose a row and show its note, Escape folds the list, Enter flies the row chosen', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot', 'lamplighter'], step: 0, coins: 90, bond: 24940, ratings: 10, parts: ['patch'], medals: [] })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.click('#campaign');
   await expect(page.locator('#board')).toBeVisible();
   // no side jobs yet: the jobs done are the first list
@@ -403,7 +405,7 @@ test('the job board from the keys: a number opens its list, the arrows choose a 
 
 test('a free flight at a place reached: a black box flown onto is taken and kept, its last words on screen, and the pause menu goes back to the board, which counts it', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot'], step: 0, coins: 0, bond: 25000, parts: ['patch'] })));
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.click('#campaign');
   // only the Boneyard is reached, and Patience's galley not yet
   await expect(page.locator('#board-free button')).toHaveCount(1);
@@ -439,9 +441,9 @@ test('a free flight at a place reached: a black box flown onto is taken and kept
   expect(errors).toEqual([]);
 });
 
-/** The game opened with `?campaign`, the story done up to Pilot Episode with the drill reached in the next job at `step`, the job board open; the page's errors. */
+/** The game opened, the story done up to Pilot Episode with the drill reached in the next job at `step`, the job board open; the page's errors. */
 async function boardAfterPilotEpisode(page: Page, step: number): Promise<string[]> {
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.evaluate(
     async ([path, step]) => {
       const { MISSIONS } = (await import(path)) as typeof import('../src/campaign/missions');
@@ -539,10 +541,10 @@ async function movesOn(page: Page, step: number, errors: string[]) {
   expect(errors).toEqual([]);
 }
 
-/** The campaign as `kept` says, the game opened with `?campaign` and the next job taken; the page's errors. */
+/** The campaign as `kept` says, the game opened and the next job taken; the page's errors. */
 async function takeJobFrom(page: Page, kept: object): Promise<string[]> {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), kept);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await takeNextJob(page);
   return errors;
 }
@@ -609,7 +611,7 @@ test('the Gullet: on the job board once Occator is reached, Kesh behind her coun
   test.setTimeout(300_000);
   const kept = { ...CHAPTER_TWO_DONE, done: [...CHAPTER_TWO_DONE.done, 'occator'] };
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), kept);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.click('#campaign');
   await expect(page.locator('#board-bar button')).toHaveCount(1);
   await page.click('#board-bar button');
@@ -633,7 +635,7 @@ test('Kesh’s offers: a rumor opens Occator’s smuggling run, a bet goes into 
   // Occator reached, its courier run done (a gold time to bet on), coins in the wallet, a regular
   const kept = { ...CHAPTER_TWO_DONE, done: [...CHAPTER_TWO_DONE.done, 'occator', 'courier:occator'], coins: 2000, gullet: true };
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), kept);
-  const errors = await openGame(page, '/?campaign');
+  const errors = await openGame(page);
   await page.click('#campaign');
   await page.click('#board-bar button');
   await page.waitForFunction(() => window.game.stage && !document.getElementById('gullet')!.hidden, null, { timeout: 180_000 });

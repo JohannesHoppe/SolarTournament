@@ -866,7 +866,7 @@ export const DE: Catalog = {
   radar: 'Radar',
   threat: 'Bedrohung',
   wells: 'Schwerefelder',
-  'All that is built is flown. More of the story is in the making.': 'Du hast alles geflogen, was es bisher gibt. Der Rest der Geschichte entsteht gerade.',
+  'The story is flown to its end.': 'Du hast die Geschichte bis zum Ende geflogen.',
   '{mission} done: {kept} ☉ for you, {cut} ☉ for the yard, {ratings} ratings. You still owe {bond} ☉.': '{mission} geschafft: {kept} ☉ für dich, {cut} ☉ für den Schrottplatz, {ratings} Quotenpunkte. Die Schuld beträgt noch {bond} ☉.',
   '{mission} done.': '{mission} geschafft.',
   'The Boneyard': 'Der Schrottplatz',
@@ -877,7 +877,6 @@ export const DE: Catalog = {
   'The summit': 'Der Gipfel',
   'Not on your ship yet': 'Noch nicht an Bord deines Schiffs',
   'The story': 'Die Story',
-  'In the making': 'In Arbeit',
   "From a scrapyard in the Belt to the President's Games: a story flown alone.": 'Vom Schrottplatz im Gürtel bis zu den Spielen des Präsidenten: eine Geschichte, die du allein fliegst.',
   'The Games': 'Die Spiele',
   'Race the gates or fight it out: your arena, your rivals.': 'Rase durch die Tore oder kämpf es aus: deine Arena, deine Gegner.',
@@ -1385,6 +1384,32 @@ export const DE: Catalog = {
   'Hazards and alarms': 'Gefahren und Alarme',
   'Points and the hangar': 'Punkte und der Hangar',
   'Honor among Hosts': 'Ehre unter Hosts',
+  'The Story: From the Scrapyard to the Games': 'Die Story: Vom Schrottplatz zu den Spielen',
+  "Not every Host is born in the Games. Choose the story on the title screen, and your link boots into a scrap interceptor in a rack of the Boneyard on Psyche. From there you fly job after job across the system, alone, to the President's Ballroom on the Moon, where the Ministry admits new Hosts to the Games. Until the story is flown to its end, Enter on the title screen takes its next job.*":
+    'Nicht jeder Host wird in den Spielen geboren. Wähle die Story auf dem Startbildschirm, und dein Link bootet in einen Schrott-Abfangjäger in einem Regal des Schrottplatzes auf Psyche. Von dort fliegst du Job um Job quer durchs System, allein, bis zum Ballsaal des Präsidenten auf dem Mond, wo das Ministerium neue Hosts zu den Spielen zulässt. Bis du die Geschichte zu Ende geflogen hast, nimmt Enter auf dem Startbildschirm ihren nächsten Job.*',
+  "*The story's coins, parts and ranks stay in the story: online, every Host meets every other on the same terms. Only the Magpie comes along, once the story is flown to its end.":
+    '*Solar Coins, Teile und Ränge der Story bleiben in der Story: Online treffen sich alle Hosts zu gleichen Bedingungen. Nur die Magpie kommt mit, sobald die Geschichte zu Ende geflogen ist.',
+  'The debt and the garnish': 'Die Schuld und die Pfändung',
+  "Your hull and your first clone were bought on credit: a debt of {bond} ☉ to Rask, the yardmaster. It has no instalments and no clock. Whoever holds it takes the garnish, {yardCut} % of every job's pay, until it is paid off, and on the job board you may pay it down from your wallet as well: every {payDownRating} ☉ paid earns a rating. It grows too, by every part fitted on credit, every fine and every print your wallet cannot pay.*":
+    'Dein Rumpf und dein erster Klon sind auf Pump gekauft: {bond} ☉ Schulden bei Rask, dem Herrn des Schrottplatzes. Es gibt keine Raten und keine Frist. Wer die Schuld hält, nimmt die Pfändung, {yardCut} % vom Lohn jedes Jobs, bis sie abbezahlt ist, und auf dem Auftragsbrett kannst du sie auch aus deinem Geldbeutel tilgen: Je {payDownRating} ☉ bringen einen Quotenpunkt. Sie wächst auch, mit jedem Teil, das auf Pump eingebaut wird, jeder Strafe und jedem Druck, den dein Geldbeutel nicht zahlen kann.*',
+  '*Debts change hands out here. The payday card after every job names who holds yours.': '*Schulden wechseln hier draußen den Besitzer. Die Lohnkarte nach jedem Job nennt, wer deine hält.',
+  Prints: 'Drucke',
+  "Outside the Games no sponsor pays for your bodies. Every clone you lose is printed again for {printPrice} ☉ from your wallet, and what the wallet lacks goes on the debt. Once you have lost your first clone, the job board offers PrintMe's back room as well: {backRoom} ☉ a clone, which boots with its link glitching and its hands trembling. PrintMe stamps a loyalty card for every print, and every {loyaltyFree} stamps a print is free.*":
+    'Außerhalb der Spiele bezahlt kein Sponsor deine Körper. Jeder Klon, den du verlierst, wird für {printPrice} ☉ aus deinem Geldbeutel neu gedruckt, und was dem Geldbeutel fehlt, geht auf die Schuld. Sobald du deinen ersten Klon verloren hast, bietet das Auftragsbrett auch PrintMes Hinterzimmer an: {backRoom} ☉ pro Klon, der mit flackerndem Link und zitternden Händen bootet. PrintMe stempelt für jeden Druck eine Treuekarte, und alle {loyaltyFree} Stempel ist ein Druck gratis.*',
+  '*Now and then a back-room clone comes out wrong, for its one life: left-handed, with hiccups, with a squint. I will tell you which.':
+    '*Ab und zu kommt ein Klon aus dem Hinterzimmer falsch heraus, für sein eines Leben: Linkshänder, mit Schluckauf, mit Silberblick. Ich sage dir, welcher.',
+  "A clone is printed into a thin pressure suit and slippers. Whatever more it wears, you buy on the job board: boots ({boots} ☉) and gloves ({gloves} ☉: a back-room clone's hands tremble half as much) from Rask, a pressure suit from Pim ({suit} ☉: its gel lining lets every push your clone feels count only {gel} %), and, once you have been to the Gullet, a bottle of good spirits from Kesh ({bottle} ☉). Alcohol is banned in space, so a bottle is worth more than it costs: whoever takes the garnish knocks {bribe} ☉ off your debt for one, and Patience's crew remembers a round shared. Kit dies with the clone.":
+    'Ein Klon wird in einen dünnen Druckanzug und Pantoffeln gedruckt. Was er sonst trägt, kaufst du auf dem Auftragsbrett: Stiefel ({boots} ☉) und Handschuhe ({gloves} ☉: Die Hände eines Klons aus dem Hinterzimmer zittern nur halb so stark) bei Rask, einen Druckanzug bei Pim ({suit} ☉: Sein Gelfutter lässt jeden Stoß, den dein Klon spürt, nur zu {gel} % zählen) und, sobald du im Gullet warst, eine Flasche guten Schnaps bei Kesh ({bottle} ☉). Alkohol ist im All verboten, also ist eine Flasche mehr wert, als sie kostet: Wer die Pfändung nimmt, streicht dir dafür {bribe} ☉ von der Schuld, und die Crew der Patience vergisst keine ausgegebene Runde. Die Ausrüstung stirbt mit dem Klon.',
+  'Your last body': 'Dein letzter Körper',
+  'A clone that dies in a job leaves its body drifting where it died, in whatever kit the death left whole, and the HUD marks it. Fly the next clone over, come within {stripReach} m of it with your drift matched within {stripMatch} m/s, and hold there {stripHold} s: you strip it. A piece you already wear, Rask buys for half its price.':
+    'Ein Klon, der in einem Job stirbt, lässt seinen Körper dort treiben, wo er starb, in der Ausrüstung, die der Tod heil gelassen hat, und das HUD markiert ihn. Flieg mit dem nächsten Klon hin, komm auf {stripReach} m heran, deinen Drift auf {stripMatch} m/s angeglichen, und halte dort {stripHold} s: Dann ziehst du ihn aus. Ein Stück, das du schon trägst, kauft Rask dir zum halben Preis ab.',
+  "Be quick about it. PrintMe's reclamation drone sets out from the place's printer {droneFirst} to {droneLast} s after the death, sometimes later, latches on and tows the body home, kit and all; the HUD shows when it arrives. Never shoot at a drone or ram it: it cannot be destroyed, and touching one costs you {droneFine} ☉.*":
+    'Beeil dich. PrintMes Recyclingdrohne startet {droneFirst} bis {droneLast} s nach dem Tod vom Drucker des Ortes, manchmal später, dockt an und schleppt den Körper heim, samt Ausrüstung; das HUD zeigt, wann sie ankommt. Schieß nie auf eine Drohne und ramm sie nie: Sie ist unzerstörbar, und eine zu berühren kostet dich {droneFine} ☉.*',
+  '*Bodies are biomass. The printers need it, and the rats would get to it first.': '*Körper sind Biomasse. Die Drucker brauchen sie, und die Ratten wären sonst zuerst da.',
+  'The job board': 'Das Auftragsbrett',
+  "Between jobs the story waits on the job board: the next job with its pay, ratings and gold time, your wallet, your debt and who holds it, and your rank. Below them its lists: the side jobs of every place reached, the jobs done to fly again, a free flight at every place, Rask's counter of salvaged parts, the clone's kit, and the ship as far as it is fitted. A job flown without losing a clone wins its medal, a quarter of its pay once more; a side job pays a fifth of its fee again every time it is flown.":
+    'Zwischen den Jobs wartet die Story auf dem Auftragsbrett: der nächste Job mit Lohn, Quotenpunkten und Goldzeit, dein Geldbeutel, deine Schuld und wer sie hält, und dein Rang. Darunter seine Listen: die Nebenaufträge jedes erreichten Ortes, die erledigten Jobs zum Nochmalfliegen, ein freier Flug an jedem Ort, Rasks Theke mit geborgenen Teilen, die Ausrüstung des Klons und der Jäger, so weit er ausgerüstet ist. Ein Job, den du ohne Klonverlust fliegst, bringt seine Medaille, noch einmal ein Viertel seines Lohns; ein Nebenauftrag zahlt bei jedem weiteren Flug ein Fünftel seines Honorars.',
+  'When a job beats you': 'Wenn ein Job dich schlägt',
   'The Presidential Games': 'Die Präsidentenspiele',
   'Welcome to the Presidential Games': 'Willkommen bei den Präsidentenspielen',
   'Congratulations, Host! You have been chosen to serve the United Solar States in the greatest show of all time. You stay safe at home, and a clone printed from you flies your ship: radio links lag, and out there only a mind in the cockpit is fast enough. Over the live link, everything your clone lives through streams into your memory as it happens.*':
@@ -1623,8 +1648,8 @@ export const DE: Catalog = {
     'Hinter einen Bot kommst du mit Drift: Dein Flug gleitet weiter, und deine Nase bleibt auf seinem Antrieb. Mit eingeschaltetem Autopiloten würde dein Flug deiner Nase folgen und dich an ihm vorbeitragen.',
   // what search results and link previews say, and the page that says what the game is (about.html)
   'SolarTournament: free multiplayer space shooter in your browser': 'SolarTournament: kostenloser Multiplayer-Weltraum-Shooter im Browser',
-  "Realistic physics and awesome dogfights in five-minute rounds, online or against bots: free, no download, no account. Seven arenas, from Saturn's rings to a black hole.":
-    'Realistische Physik und geile Dogfights in Fünf-Minuten-Runden, online oder gegen Bots: kostenlos, ohne Download, ohne Konto. Sieben Arenen, von Saturns Ringen bis zum Schwarzen Loch.',
+  "Realistic physics, awesome dogfights in five-minute rounds, online or against bots, and a solo story: free, no download, no account. Seven arenas, from Saturn's rings to a black hole.":
+    'Realistische Physik, geile Dogfights in Fünf-Minuten-Runden, online, gegen Bots oder als Story: gratis, ohne Download, ohne Konto. Sieben Arenen, von Saturns Ringen bis zum Schwarzen Loch.',
   'SolarTournament is a free multiplayer space shooter in the browser and needs JavaScript and WebGL to fly. <a href="about.html">What the game is</a> and the <a href="handbook.html">Pilot\'s Handbook</a> can be read without them.':
     'SolarTournament ist ein kostenloser Multiplayer-Weltraum-Shooter im Browser und braucht zum Fliegen JavaScript und WebGL. <a href="about.html">Was das Spiel ist</a> und das <a href="handbook.html">Pilotenhandbuch</a> lassen sich auch ohne lesen.',
   'About the game': 'Über das Spiel',
@@ -1632,14 +1657,14 @@ export const DE: Catalog = {
   'Every round of SolarTournament grows its own techno track. Its title is its seed: enter a title, listen again, download it.':
     'In jeder Runde von SolarTournament wächst ein eigener Techno-Track. Sein Titel ist sein Seed: Titel eingeben, noch einmal hören, herunterladen.',
   "Pilot's Handbook: controls, tactics and rules · SolarTournament": 'Pilotenhandbuch: Steuerung, Taktik und Regeln · SolarTournament',
-  "The Pilot's Handbook of the Ministry of War: controls, flying, racing, the dogfight, every mode and arena of SolarTournament, with the real numbers.":
-    'Das Pilotenhandbuch des Kriegsministeriums: Steuerung, Fliegen, Rennen, Luftkampf, jeder Modus und jede Arena von SolarTournament, mit den echten Zahlen.',
+  "The Pilot's Handbook of the Ministry of War: controls, flying, racing, the dogfight, every mode and arena of SolarTournament, the story, with the real numbers.":
+    'Das Pilotenhandbuch des Kriegsministeriums: Steuerung, Fliegen, Rennen, Luftkampf, jeder Modus und jede Arena von SolarTournament, die Story, mit den echten Zahlen.',
   'A free space shooter in the browser with realistic physics and awesome dogfights. Five minutes a round. SolarTournament': 'Ein kostenloser Weltraum-Shooter im Browser mit realistischer Physik und geilen Dogfights. Fünf Minuten pro Runde. SolarTournament',
   'About the game: a free space shooter in the browser · SolarTournament': 'Über das Spiel: Weltraum-Shooter gratis im Browser · SolarTournament',
   'A fighter passing a black hole and its glowing disk among drifting rocks, above the name SolarTournament and the line "Free multiplayer space shooter in your browser"':
     'Ein Jäger fliegt zwischen treibenden Felsen an einem Schwarzen Loch und seiner glühenden Scheibe vorbei, über dem Namen SolarTournament und der Zeile „Free multiplayer space shooter in your browser“',
-  'SolarTournament is a free multiplayer space shooter in the browser: realistic physics, awesome dogfights, seven arenas and five modes. No download, no account.':
-    'SolarTournament ist ein kostenloser Multiplayer-Weltraum-Shooter im Browser: realistische Physik, geile Dogfights, sieben Arenen und fünf Modi. Ohne Download, ohne Konto.',
+  'SolarTournament is a free multiplayer space shooter in the browser: realistic physics, awesome dogfights, seven arenas, five modes and a story campaign. No download, no account.':
+    'SolarTournament ist ein kostenloser Multiplayer-Weltraum-Shooter im Browser: realistische Physik, geile Dogfights, sieben Arenen, fünf Modi, eine Story. Ohne Download, ohne Konto.',
   'Realistic physics, <span class="neon">awesome dogfights</span>': 'Realistische Physik, <span class="neon">geile Dogfights</span>',
   'SolarTournament is a free multiplayer space shooter in the browser. No download, no account, five minutes a round: open the page and fly.':
     'SolarTournament ist ein kostenloser Multiplayer-Weltraum-Shooter im Browser. Ohne Download, ohne Konto, fünf Minuten pro Runde: Seite öffnen und losfliegen.',
@@ -1687,6 +1712,9 @@ export const DE: Catalog = {
   "<strong>The Crack.</strong> Races alone fly over this world: a rift in Europa's ice, its floor some {riftFloor} m wide, its walls climbing {riftDepth} m in terraces, under a pull of {crackGravity} g, Jupiter low ahead. The track runs down the rift and under the slabs of ice fallen across it, rides up out of it through a field of chaos, tilted rafts of ice, drops into the rift again past the science station and on through its narrows, rises out once more and runs back over the double ridges to the finish, {trackLength} km in all (see Races over a world). Over a ridge's crest the ground falls away under you for a hop of a few seconds.":
     '<strong>Der Riss.</strong> Über diese Welt fliegen nur Rennen: ein Graben in Europas Eis, sein Grund etwa {riftFloor} m breit, seine Wände steigen in Terrassen {riftDepth} m hoch, unter einem Zug von {crackGravity} g, Jupiter tief voraus. Die Strecke führt den Graben hinunter und unter den Eisplatten hindurch, die quer über ihn gestürzt sind, steigt aus ihm hinauf durch ein Feld aus Chaos, verkippte Schollen aus Eis, taucht wieder in den Graben, an der Forschungsstation vorbei und durch seine Enge, steigt noch einmal hinaus und führt über die Doppelgrate zurück ins Ziel, {trackLength} km insgesamt (siehe Rennen über einer Welt). Über dem Kamm eines Grats fällt der Boden unter dir weg, für einen Satz von ein paar Sekunden.',
   'Online, without a game server': 'Online, ohne Spielserver',
+  'A story to fly alone': 'Eine Story für dich allein',
+  "Lot 7731 is the campaign: a scrap fighter on credit in a junkyard of the asteroid belt, and the long road from there across the solar system to the President's Games. Nineteen chapters of jobs, races, escorts and bounties, from Psyche to the Moon, with side jobs, a bar and a debt to work off. The story's ship joins your hangar once you have flown it to the end.":
+    'Lot 7731 ist die Kampagne: ein Schrott-Jäger auf Pump auf einem Schrottplatz im Asteroidengürtel, und der lange Weg von dort quer durchs Sonnensystem zu den Spielen des Präsidenten. Neunzehn Kapitel voller Jobs, Rennen, Eskorten und Kopfgelder, von Psyche bis zum Mond, mit Nebenaufträgen, einer Bar und einer Schuld, die abgearbeitet werden will. Das Schiff der Story kommt in deinen Hangar, sobald du sie zu Ende geflogen hast.',
   'Join a public tournament or start your own and send a friend the link. The browsers connect directly to each other, peer to peer. Nobody around? Bots fly by the same rules as you, in solo rounds and to fill up a tournament.':
     'Tritt einem öffentlichen Turnier bei oder starte dein eigenes und schick einem Freund den Link. Die Browser verbinden sich direkt miteinander, Peer-to-Peer. Niemand da? Bots fliegen nach denselben Regeln wie du, in Solorunden und um ein Turnier aufzufüllen.',
   'Learn to fly, then keep flying': 'Fliegen lernen, dann weiterfliegen',
