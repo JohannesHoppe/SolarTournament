@@ -42,6 +42,7 @@ function flown() {
     hidePayday: () => void cues.push(['hidePayday']),
     body: (kit, cause, seed) => void cues.push(['body', [...kit], cause, seed]),
     recorded: (speaker, words) => void cues.push(['recorded', speaker, words]),
+    glitch: (strength, seconds) => void cues.push(['glitch', strength, seconds]),
     // the clock stands, and every die shows its lowest: no grumble (silent), the first last words, a back-room print misprinted
   }, () => world.time, () => 0);
   return { me, world, cabin, cues, run, campaign: run.campaign };
@@ -236,9 +237,26 @@ describe('the campaign as it is flown', () => {
 });
 
 describe('a clone of the campaign lost', () => {
+  it('gets its own words the first time, once: Nicole’s, and Rask’s while he holds the debt; no grumble beside them', () => {
+    const { run, campaign, cabin } = flown();
+    run.mission = byId('lamplighter');
+    campaign.done.push('coldBoot');
+    run.cloneLost('rock', undefined);
+    expect(cabin.calls.filter(([call]) => call === 'say')).toEqual([['say', [CAMPAIGN.firstClone, RASK.printer], 'lesson']]);
+    cabin.calls.length = 0;
+    run.cloneLost('rock', undefined);
+    expect(cabin.calls.flatMap(([call, lines]) => (call === 'say' ? [lines] : [])).flat()).not.toContain(CAMPAIGN.firstClone);
+    // once the debt is held, Nicole's alone
+    const held = flown();
+    held.campaign.held = true;
+    held.run.cloneLost('rock', undefined);
+    expect(held.cabin.calls.filter(([call]) => call === 'say')).toEqual([['say', [CAMPAIGN.firstClone], 'lesson']]);
+  });
+
   it('is printed again at PrintMe’s counter, from the wallet', () => {
     const { run, campaign, cabin } = flown();
     campaign.coins = 100;
+    campaign.stamps = 1;
     run.cloneLost(null, undefined);
     expect(campaign.coins).toBe(100 - PRINT_PRICE);
     expect([run.blackPrinted, cabin.calls]).toEqual([false, [['flash', 300, `Last words: “${LAST_WORDS.beam[0]}” Next clone printed: ${PRINT_PRICE} ☉.`, 3]]]);
@@ -248,6 +266,7 @@ describe('a clone of the campaign lost', () => {
     const { run, campaign, cabin } = flown();
     campaign.blackPrint = true;
     campaign.coins = 4;
+    campaign.stamps = 1;
     run.cloneLost(null, undefined);
     expect([campaign.coins, campaign.bond, run.blackPrinted]).toEqual([0, 25_000 + BLACK_PRINT_PRICE - 4, true]);
     expect(cabin.calls).toEqual([['flash', 300, `Last words: “${LAST_WORDS.beam[0]}” Next clone printed: 4 ☉ paid, ${BLACK_PRINT_PRICE - 4} ☉ on the debt.`, 3]]);
@@ -258,6 +277,7 @@ describe('a clone of the campaign lost', () => {
   it('deepens a scar, said and shown with the print, and outfits the hull with it', () => {
     const { run, campaign, cabin, me } = flown();
     campaign.coins = 100;
+    campaign.stamps = 1;
     campaign.scars.flinch = 2;
     const before = me.perks.damage;
     run.cloneLost(null, 'laser');
@@ -521,9 +541,11 @@ describe('a mission’s end', () => {
     const world = { me, time: 0, roundEndsAt: 300, flags: null, fleet: null, standings: () => [me], school: null };
     const cabin = recordingCabin();
     // never silent
-    const run = new CampaignRun(world, cabin, { fly() {}, flyTrial() {}, closeBoard() {}, fetchCast() {}, clearSchoolHud() {}, showMenu() {}, showBoard() {}, notice() {}, payday() {}, hidePayday() {}, body() {}, recorded() {} }, () => 0, () => 0.99);
+    const run = new CampaignRun(world, cabin, { fly() {}, flyTrial() {}, closeBoard() {}, fetchCast() {}, clearSchoolHud() {}, showMenu() {}, showBoard() {}, notice() {}, payday() {}, hidePayday() {}, body() {}, recorded() {}, glitch() {} }, () => 0, () => 0.99);
     run.mission = byId('lamplighter');
     run.campaign.done.push('coldBoot');
+    // a clone lost before: the first one's own words are said (see the next test)
+    run.campaign.stamps = 1;
     run.cloneLost('rock', undefined);
     const said = cabin.calls.find(([call]) => call === 'say');
     expect(RASK_GRUMBLES as readonly string[]).toContain(said![1]);

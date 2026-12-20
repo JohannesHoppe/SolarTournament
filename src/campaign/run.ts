@@ -6,7 +6,7 @@ import type { DeathCause } from '../game/deaths';
 import type { Perks } from '../game/hangar';
 import type { Cabin } from '../game/ports';
 import { TORPEDOES } from '../game/torpedoes';
-import { CAMPAIGN, CAST_NAMES, castOf, KESH, RASK } from '../music/lines';
+import { CAMPAIGN, CAST_NAMES, castOf, HEDDA, KESH, RASK, SPARE } from '../music/lines';
 import { beforeOf, debtHolder, FIRST_PAY, type Payday, paydayOf } from './debt';
 import { Grumbles } from './grumble';
 import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, styleRatings, trialPassed } from './campaign';
@@ -51,7 +51,12 @@ export interface RunCues {
   body(kit: readonly Kit[], cause: string | null, seed: string): void;
   /** Words up on screen as a recording (see music/transmission, showRecorded). */
   recorded(speaker: string, words: string): void;
+  /** The link's picture breaking up (see view/glitch). */
+  glitch(strength: number, seconds: number): void;
 }
+
+/** How long the certified Nicole's picture breaks up as the old one says her word at the first round's end (s). */
+const REMEMBER_GLITCH = 1.6;
 
 /** What Nicole says of a misprinted clone as its link comes up (see campaign/prints, Quirk). */
 const QUIRK_LINES: Record<Quirk, string> = { leftHanded: CAMPAIGN.quirkLeft, hiccups: CAMPAIGN.quirkHiccups, squint: CAMPAIGN.quirkSquint, sixthFinger: CAMPAIGN.quirkFinger };
@@ -136,9 +141,18 @@ export class CampaignRun {
     this.world.me?.outfit(hullOf(this.campaign));
   }
 
-  /** Whether the own flight computer has a module (see campaign/campaign, Module): every one but in a mission of the campaign, where Nicole has only those installed. */
+  /** Whether the own flight computer has a module (see campaign/campaign, Module): every one but in a mission of the campaign, where Nicole has only those installed and not gone dark (see dim). */
   aid(module: Module): boolean {
-    return !this.world.school?.mission || this.campaign.modules.includes(module);
+    return !this.world.school?.mission || (this.campaign.modules.includes(module) && !this.dimmed.has(module));
+  }
+
+  /** Nicole's aids gone dark in the mission flown now (the Ministry's firmware in the Parade, see SchoolContext.dim). */
+  private readonly dimmed = new Set<Module>();
+
+  /** One of Nicole's aids dark for the rest of the mission; null lights them all again (a mission begun, an attempt begun anew). */
+  dim(module: Module | null) {
+    if (module) this.dimmed.add(module);
+    else this.dimmed.clear();
   }
 
   /**
@@ -179,6 +193,7 @@ export class CampaignRun {
     this.goldRun = run.gold;
     this.missionStyle = run.style;
     this.trialOf = null;
+    this.dimmed.clear();
     this.cues.fly();
   }
 
@@ -199,6 +214,15 @@ export class CampaignRun {
     this.trialOf = this.mission = null;
     const me = this.world.me!;
     const passed = this.world.time >= this.world.roundEndsAt && trialPassed(trial, { place: this.world.standings().indexOf(me) + 1, sideLeads: !!this.world.flags && this.world.flags.leading === me.team, battleshipDown: !!this.world.fleet?.down });
+    // the first round of the Games over: the certified Nicole's cheer, a lost one's sulk, and
+    // passed, the old Nicole breaking through once, then a word smuggled in on who can thaw her
+    if (trial.house) {
+      if (!passed) this.cabin.say(CAMPAIGN.firstRoundLost, 'lesson');
+      else {
+        this.cues.glitch(1, REMEMBER_GLITCH);
+        this.cabin.say([CAMPAIGN.firstRoundDone, CAMPAIGN.remember, CAMPAIGN.certified, this.campaign.choices.includes('askedForSpare') ? SPARE.medical : HEDDA.medical], 'lesson');
+      }
+    }
     if (!passed) return t('{mission} failed. It waits on the job board.', { mission: t(mission.name) });
     if (this.flyingAgain) {
       this.flyingAgain = false;
@@ -248,9 +272,12 @@ export class CampaignRun {
       for (const [k, tone] of [523, 659, 784, 1047].entries()) this.cabin.beep(tone, 0.12, 0.12, k * 0.12);
       this.cabin.say(print.basket ? CAMPAIGN.basket : CAMPAIGN.loyaltyFree, 'chatter');
     }
+    // the campaign's first clone lost gets its own words, once: Nicole's, and the holder's while it is Rask (no grumble beside them)
+    const first = printing && this.campaign.stamps === 1;
+    if (first) this.cabin.say(debtHolder(this.campaign) === 'rask' ? [CAMPAIGN.firstClone, RASK.printer] : [CAMPAIGN.firstClone], 'lesson');
     if (!scarred) {
       // whoever holds the debt grumbles about the print now and then (see campaign/grumble), on the comm and under the price
-      const line = printing && this.mission && this.mission.id !== PROLOGUE ? this.grumbles.line(debtHolder(this.campaign), this.clock()) : null;
+      const line = !first && printing && this.mission && this.mission.id !== PROLOGUE ? this.grumbles.line(debtHolder(this.campaign), this.clock()) : null;
       const said = !!line && this.cabin.say(line);
       if (printed) this.cabin.flash(this.world.time, said ? `${printed} ${castOf(line) ? t('{who}: {line}', { who: CAST_NAMES[castOf(line)!], line: t(line) }) : t(line)}` : printed, said ? 5 : 3);
       return;

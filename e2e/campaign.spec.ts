@@ -982,7 +982,7 @@ test('Swing Shift’s sponsor night: Bellamy Crisp in Patience’s galley in the
 });
 
 /** Chapter 8 flown too: the hull with its hook and both fins, over Titan. */
-const CHAPTER_EIGHT = [...CHAPTER_SEVEN, 'hollowJack', 'harpoon', 'swingShift', 'sponsorNight'];
+const CHAPTER_EIGHT = [...CHAPTER_SEVEN, 'hollowJack', 'harpoon', 'swingShift', 'sponsorNight', 'ganymedeEcho'];
 const titanHull = (...done: string[]) => ({ ...chapterFive(...CHAPTER_EIGHT, ...done), parts: ['cutter', 'patch', 'thrusters', 'laser', 'stripped', 'drive', 'panels', 'hook', 'fin'] });
 
 test('chapter 9 opens on Titan: the Qualifying Heat lines up five rivals, Perihelion among them, at eight coils over and into the haze, the air the place’s own', async ({ page }) => {
@@ -1357,10 +1357,36 @@ test('First Death: four Navy fighters two at a time, then Perihelion alone, Spar
   expect(errors).toEqual([]);
 });
 
-test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over the dome, the other new Hosts’ clones round it; kept to it, the parade is flown', async ({ page }) => {
+test('The Deal at the Ninth: the Ministry’s cruiser, Spare held in its far clamps; the hull flown into the near clamps signs, and admission burns the debt', async ({ page }) => {
   test.setTimeout(300_000);
-  const errors = await takeJobFrom(page, ninthHull('theDrain', 'scoutOne', 'feedersComet', 'firstDeath', 'lastOrbit', 'theDeal'));
-  await page.waitForFunction(() => window.game.venue?.id === 'ballroom' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
+  const errors = await takeJobFrom(page, { ...ninthHull('theDrain', 'scoutOne', 'feedersComet', 'firstDeath', 'lastOrbit'), held: true, bond: 30000 });
+  await page.waitForFunction(() => window.game.venue?.id === 'hole' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
+  expect(await page.evaluate(() => window.game.flockShips.map((ship: { name: string }) => ship.name))).toEqual(['Spare']);
+  // into the near cradle, slowly
+  await page.evaluate(() => {
+    const game = window.game;
+    const clamp = game.teacher.mark.clone();
+    const start = game.time;
+    const hold = () => {
+      if (game.school?.stepIndex !== 0 || game.time - start > 120) return;
+      if (!game.school.attempt.lit) {
+        game.me.flight.position.copy(clamp).setZ(clamp.z + 1000);
+        game.me.flight.velocity.set(0, 0, 0);
+      }
+      requestAnimationFrame(hold);
+    };
+    hold();
+  });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).bond), { timeout: 180_000 }).toBe(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('theDeal'))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over the dome, the other new Hosts’ clones round it, Nicole’s aids going dark ring by ring; kept to it, the parade is flown, and the Host wakes on its couch', async ({ page }) => {
+  test.setTimeout(300_000);
+  // the Parade at its flight (its sixth drill: after the President in person and Rask's call)
+  const errors = await takeJobFrom(page, { ...ninthHull('theDrain', 'scoutOne', 'feedersComet', 'firstDeath', 'lastOrbit', 'theDeal'), step: 5 });
+  await page.waitForFunction(() => window.game.venue?.id === 'ballroom' && window.game.school?.stepIndex === 5 && window.game.school.attempt?.live, null, { timeout: 180_000 });
   // the other new Hosts' clones fly round the Magpie's slot
   expect(await page.evaluate(() => window.game.flockShips.map((ship: { name: string }) => ship.name))).toEqual(['Kestrel', 'Halcyon', 'Vireo', 'Jackdaw']);
   await page.evaluate(
@@ -1369,7 +1395,7 @@ test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over
       const game = window.game;
       const slot = game.me.flight.position.clone();
       const start = game.time;
-      while (game.school?.stepIndex === 0 && game.time - start < 90) {
+      while (game.school?.stepIndex === 5 && game.time - start < 90) {
         game.me.flight.position.copy(slotAt(game.school.attempt?.seconds ?? 0, slot));
         game.me.flight.velocity.set(0, 0, 0);
         await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -1377,7 +1403,11 @@ test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over
     },
     ['/src/campaign/missions.ts'] as const,
   );
-  expect(await page.evaluate(() => window.game.school?.stepIndex ?? 0)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.game.school?.stepIndex ?? 0)).toBeGreaterThan(5);
+  // the radar went dark with the firmware
+  expect(await page.evaluate(() => document.getElementById('radar')!.hidden)).toBe(true);
+  // the Host wakes on couch 14, Pim beside it
+  await page.waitForFunction(() => window.game.stageName === 'couch', null, { timeout: 60_000 });
   expect(errors).toEqual([]);
 });
 

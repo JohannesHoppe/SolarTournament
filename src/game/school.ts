@@ -28,7 +28,7 @@ import type { ArenaId } from '../world/arenas';
 import type { OrbitState } from './orbit';
 import type { AlarmRaise } from './alarms';
 import type { SceneName } from '../campaign/scenes';
-import type { Choice } from '../campaign/campaign';
+import type { Choice, Module } from '../campaign/campaign';
 import type { Ring, Skill, Skills } from '../ship/bots';
 import type { Opening } from '../ship/computer';
 
@@ -202,6 +202,10 @@ export interface SchoolContext {
   urge(line: string): boolean;
   /** The flight computer crashes: the link's picture breaks up, its voice cuts off mid-word, and it boots again. */
   crash(): void;
+  /** One of Nicole's aids goes dark for the rest of the mission (the Ministry's firmware taking them in the Parade, see campaign/campaign Module); null lights them all again. */
+  dim(module: Module | null): void;
+  /** The number Spare's clone was printed with (the Host's clone lost in Io's flux tube, see campaign/campaign cloneNumber); 0 before Io. */
+  readonly spareNumber: number;
   /** A part just fitted was used in its shakedown in time (see campaign/missions, shakedown): a few ratings for the job. */
   shakedown(): void;
   /** A new print of the clone goes on the campaign's debt: this many coins more owed. */

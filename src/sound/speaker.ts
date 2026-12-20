@@ -1,5 +1,5 @@
 import type { Voice } from '../music/band';
-import { type Cast, castOf, clipKey } from '../music/lines';
+import { CAMPAIGN, type Cast, castOf, clipKey } from '../music/lines';
 import { loadVoice } from '../music/voice';
 import { t } from '../i18n/i18n';
 import { tanh } from '../detmath';
@@ -12,6 +12,12 @@ const VOICE_RETRY_MS = 5000;
 /** Nicole's thin voice (see Speaker.thin): what a second-hand voice board passes, from THIN_LOW to THIN_HIGH (Hz). */
 const THIN_LOW = 420;
 const THIN_HIGH = 3600;
+
+/**
+ * Lines in Nicole's own voice whatever board she speaks through: the old navigator's, slipping out
+ * of the salvaged computer while it reboots (Cold Boot's crash), clean under the static.
+ */
+const CLEAN_LINES: ReadonlySet<string> = new Set([CAMPAIGN.holdCourse]);
 
 /** How a line meets one still being said: see Speaker.say. */
 export type Urgency = 'chatter' | 'urgent' | 'lesson';
@@ -150,7 +156,7 @@ export class Speaker {
       if (queued && waiting.has(line)) continue;
       const source = this.context.createBufferSource();
       source.buffer = voice.buffer;
-      source.connect(who ? (this.inPerson ? this.room : this.comm) : this.thin ? this.thinInput : this.input);
+      source.connect(who ? (this.inPerson ? this.room : this.comm) : this.thin && !CLEAN_LINES.has(line) ? this.thinInput : this.input);
       // a voice of the cast lower and heavier than it was rendered, with a tremble in it
       const cast = who ? CAST_VOICES[who] : null;
       const rate = cast?.rate ?? 1;

@@ -931,6 +931,13 @@ export class JobWorld implements SchoolContext {
     return this.campaign.snatches > 0;
   }
 
+  get spareNumber(): number {
+    return this.campaign.spare;
+  }
+
+  /** An aid gone dark is the HUD's alone: nothing a job's verdict reads. */
+  dim() {}
+
   announce() {}
 
   goldTime() {

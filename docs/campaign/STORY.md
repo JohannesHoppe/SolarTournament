@@ -32,7 +32,7 @@ These follow from the universe as the README tells it and hold everywhere in the
 - **Transfer copies flaws.** A mind can be transferred again and again, without limit, but errors can creep in as when data is copied; they need not. A sound mind (a good life, little stress) copies cleanly; a battered one copies with flaws, and the flaws multiply faster with every copy, and it seems they cannot be repaired. In the end it always leads to madness, but when and how is as uncertain as with cell division: the President went mad over his thousand years, Admiral Vey's confusion is copied along into his fortieth body, Quill on her ninth seems untouched. A Host who dies cheap and often, in misery, is the kind of mind that frays.
 - **The rich travel; the poor endure.** The rich take a short trip by launch ring with painless gel and a day or two of induced sleep, and arrive rested; a long one, if they can afford it, by giving up the body and having a new clone printed at the destination, the link carrying the mind at the speed of light (to Jupiter some forty minutes instead of weeks). The poor have no such choice. The Host's own body never travels at all.
 - **A clone is printed into its suit.** Every pilot wears the same thin pressure suit and helmet: a fighter in a fight is holed and decompresses, and the suit keeps the clone alive in thin air or none for minutes, never in open space for long. The PAAA 01's crew wore the ship's light emergency suits of the same kind when its hull began to leak and they tried to patch it from inside; they died in them when it broke apart, and drift at the Derelict's torn ends among the settlers.
-- **Clones have numbers.** The printer stamps every body it prints. The HUD shows the clone's number with every new link ("Establishing live link to clone 0031"), and it counts the Host's real deaths. This looks like flavor for twelve chapters. It is not.
+- **Clones have numbers** (built). The printer stamps every body it prints. The HUD shows the clone's number with every new link ("Establishing live link to clone 0031…"), and it counts the Host's real deaths: 0031 is the first, every print counts one on (`cloneNumber` in `src/campaign/campaign.ts`). This looks like flavor for twelve chapters. It is not: the clone whose link cut in Io's flux tube keeps its number, the one printed on Patience after it counts one more, and when Spare's grey interceptor comes out of the stripes at Enceladus, the HUD's mark on it reads his number ("Spare · clone 0047 · hull 100 %"): one the Host has already lived.
 - **Rings are the state's.** Two kinds (README, The universe, "The rings"). The small tournament rings (a race's gates, the coils) are a spectacle of the Presidential Games: launch rings modified for the Games, smaller and far weaker than the large ones but the same technology, physically harmless, they throw a ship on by about 40 m/s, the regime's way of spicing up its Games; expensive, maintained, anchored as a launch ring is, run by the Ministry. Nobody else builds them for their own races: a sponsor's show off the Games leases the Ministry's coils, and everyone else flies through buoys, beacons or old pipe (the Rockborn kids race through sections of an old ore line). The large launch rings are the state's infrastructure everywhere in the system, even at its remotest places: they throw ships into their long voyages, and without them trade and travel would still be possible, but far slower. They are the regime's apparatus of power: whoever controls the rings controls everything, and a place that rebels is cut off by switching its ring off. Their passengers are strapped into a seat and get the gel, a green, thick slime, injected into a vein in the neck against the g-forces: painless for the rich, painful for the poor (old gel, rusted injectors).
 - **The gel of a nobody** (built for the journey from Psyche to Vesta: 20 seconds to choose, 6 seconds of agony, a print on the debt of ☉ 2,000; every later journey is to have its own). Between the places Patience travels by launch ring, and every body aboard is strapped in and gets the gel. A Host in debt gets the last of it: expired, from an injector rusted at the needle, so the clone goes through the boost in agony, and the Host feels every second of it over the link. Nobody dies of it. But another way is on offer: let the clone die before the ring (the self-destruct, a hatch), and Patience's printer prints the next one once the boost is over. That costs one more death to remember, and the new body goes on the debt, a cheap print that will break down before long. Anyone short of money picks the gel, painful as it is; the Host chooses each time: the gel, or one more death and one more print on the debt. Nicole names both and never chooses for the Host; Hedda takes the gel every time ("Counting's how it gets in"); Pim, who can never be printed, has no choice at all.
 - **The Games keep their walls with a charge** (built). Every hull flown in the Games carries the Ministry's charge, as much a part of the tournament as the start's clamps: it arms the moment a ship leaves the arena, and a ship still outside after 20 seconds is blown apart ("Blown up by the Ministry · left the field"), harming nothing around it; Nicole begs the Host back in "before the Ministry blows us up", and the announcer mocks the clone it cost. The trials and the Games' rounds of the campaign (Act V) are flown under it; the places of the campaign have no edge and no charge, and the flight school's trainers hold it back to 9.4 km out.
@@ -58,20 +58,20 @@ The Ministry of War admits a Host to the Games when it has three things: the rat
 3. **The bandits of the Lanes are strays.** A clone whose link breaks without dying goes on living: a person with all its Host's memories up to the cut, and no Host. The regime calls them strays and hunts them; they call themselves **the Loose**. Their deaths are final. And the Games' house pilots, the eight callsigns every Host fights, are strays the Navy caught and linked to the Ministry. (Ganymede, Act II.)
 4. **One stray is the Host.** At Io the link cut in the flux tube; the screen froze, Nicole said they had lost the clone, the printer printed the next. Two hours later Patience found the Magpie adrift, its canopy open, its cockpit empty. That clone lived. It calls itself **Spare**, and it has been raiding the Host's convoys since. (Reveal at Enceladus, Act III.)
 5. **The world ship did not break by accident.** The President's first order, at the very start of his reign, was "Nobody leaves." The Navy stopped the PAAA 01 at the edge of the system and broke it; the broadcast called it a tragedy, and the first Presidential Games, the Memorial Games, were fought around the wreck. The Derelict is not a memorial. It is the scene of the crime. (Triton and the Derelict, Act IV.)
-6. **The Host's rise was arranged.** Rask recognized the hull and the computer and sold the secret to the Ministry. Commissioner Dolores Quill of the Admissions Office has been clearing the Host's way ever since (the debt bought at Phobos by an "anonymous benefactor", which was the Ministry, the fast-tracked trials), so that the old Nicole would come to trust a pilot and lead the Ministry to the last witness of the Memorial Games. Spare has known for a long time; he raided the Host to stop the Host from rising. (Pluto, Act IV.)
+6. **The Host's rise was arranged.** Rask recognized the hull and the computer and sold the secret to the Ministry. Commissioner Dolores Quill of the Admissions Office has been clearing the Host's way ever since (the debt bought at Phobos by an "anonymous benefactor", which was the Ministry, the fast-tracked trials), so that the old Nicole would come to trust a pilot and lead the Ministry to the last witness of the Memorial Games. Spare has known for a long time; he raided the Host to stop the Host from rising, and watched it fight before he ever hailed it (the grey hull without a transponder at Hollow Jack's bounty and the Plume Yacht). (Pluto, Act IV; the benefactor's name gloated by Perihelion at Eris, The Hunter, and confirmed by Quill at the deal.)
 7. **The Ninth Planet is a black hole, and it is fed.** Everyone knows the Ninth is a black hole, long taken for the unknown ninth planet; the regime sells plots on it all the same, as "the President's Planet", warm seas and beachfront property, to settlers who take the brochure for the truth. There is no planet and there are no plots: only the hole, which the Ministry feeds comets to make it glow for the broadcast, and whatever that glow hides. (Act IV's end.)
 8. **Nicole Aster is alive.** She fled the battle in Scout One, flew to the only place the Navy did not guard, set the scout into an orbit around the hole and went into the cold sleep. She is still there. (The Ninth.)
 9. **The price of admission.** The Host is admitted, by acclaim: the last fight at the hole went out on the broadcast, three days late as light allows, and broke every rating. The conditions: the Host forgets what it found, the Magpie's Nicole is certified to the Ministry's firmware, and the Ministry keeps Spare.
 
 ### The ending, and how it hooks into the tournament
 
-Admission is the price the Ministry, holder of the debt since Phobos, named for letting the Host go free, and it lets it go out of the cellar: for the first time in the campaign the Host wakes in its own body, carried out of couch 14 under the depot to a couch on the Ministry's ship, and sees its own face, which it does not know. (In the Games, a Host's couch rides with the tournament; a clone's life is lived as it happens.)
+Admission is the price the Ministry, holder of the debt since Phobos, named for letting the Host go free (built: the Host signs by flying into the clamps of Quill's cruiser at the Ninth, or asks for Spare first; the debt burns to zero on the payday card), and it lets it go out of the cellar: after the parade, for the first time in the campaign, the Host wakes in its own body, carried out of couch 14 under the depot to couch 14 of the Ministry's tournament ship, the last scene in person and the only one through its own eyes. Its face it sees only as a glare in the lid's glass, which it does not know; the campaign never shows it. (In the Games, a Host's couch rides with the tournament; a clone's life is lived as it happens.)
 
-At the Ballroom on the Moon the Ministry installs its firmware. Nicole's last free words are for the Host: remember the orbit, remember me. Then a clean chime, and a voice everyone who ever played the flight school knows: "Hi, I am Nicole. Your personal flight computer."
+Over the Ballroom on the Moon the Ministry installs its firmware while the parade flies: at every second ring one of the aids Nicole earned on the road goes dark. Nicole's last free words are for the Host: remember the orbit, remember me. Then a voice everyone who ever played the flight school knows: "Hi, I am Nicole. Your personal flight computer."
 
-The campaign ends where the game begins. The Host's first round of the Games is an ordinary round of the tournament, flown in the Magpie, now unlocked for every mode. On the roster of house pilots a ninth callsign stands among the eight: **Spare**.
+The campaign ends where the game begins. The Host's first round of the Games is a deathmatch of the tournament in the Rings, flown in the Magpie, now unlocked for every mode, and lost below fourth place. On the roster of house pilots a ninth callsign stands among the eight: **Spare**, in his grey, flying the Host's habits; the announcer names him. At the round's end the certified Nicole's picture breaks up once, and a voice that is not the tournament's says "Remember."
 
-What the Host carries into the Games, nobody else knows. Nicole's line in the sponsor break, "There is a real me, you know. Somewhere out there. Keep fighting, and maybe one day I will tell you where", was always the product talking. Now the Host knows it is true, and knows where. And there is one place left in the system that could thaw a sleeper after so long: the medical deck of the President's own carrier, paid for by every hospital he closed. Every round of the President's Fleet is now a round against the one ship the Host needs to get aboard. That is the door to whatever comes after the campaign.
+What the Host carries into the Games, nobody else knows. Nicole's line in the sponsor break, "There is a real me, you know. Somewhere out there. Keep fighting, and maybe one day I will tell you where", was always the product talking. Now the Host knows it is true, and knows where. And there is one place left in the system that could thaw a sleeper after so long: the medical deck of the President's own carrier, paid for by every hospital he closed (built: a word smuggled in at the first round's end names it, Spare's if the Host asked for him at the deal, Hedda's otherwise). Every round of the President's Fleet is now a round against the one ship the Host needs to get aboard. That is the door to whatever comes after the campaign.
 
 ---
 
@@ -149,7 +149,7 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
-| 4.1 | Stickney Grand | race | The clone is printed some 1.5 km back along the loop and flies in to the start while Captain Kroll names the place (Phobos, the Navy town under Mars) and Pim names what she fitted: the drive's bell, cracked since the Boneyard, replaced by a new one of Rockborn make (☉ 1,600, from the wallet as far as it holds, the rest on the debt), the main drive to stock. Nicole installs her racing line module from her old storage, and names it once the first ring is passed. Eight rings of the Games on an ellipse 4.4 by 3.2 km that dives from over Stickney's rim down into the crater and out again, each 300 m over the ground beneath it; three laps against Perihelion (skill 0.65), who has never died, and four others (Vasquez and Kade 0.35, Moth and Dray 0.3), lined up on the loop before the first ring. Top three goes to *Lanes Watch*; later, the race is flown again. (built: the race, the module) | ☉ 2,500 · 250 | Race; the place on a moon's relief (built) |
+| 4.1 | Stickney Grand | race | The clone is printed some 1.5 km back along the loop and flies in to the start while Captain Kroll names the place (Phobos, the Navy town under Mars) and Pim names what she fitted: the drive's bell, cracked since the Boneyard, replaced by a new one of Rockborn make (☉ 1,600, from the wallet as far as it holds, the rest on the debt), the main drive to stock. Nicole installs her racing line module from her old storage, and names it once the first ring is passed. Eight rings of the Games on an ellipse 4.4 by 3.2 km that dives from over Stickney's rim down into the crater and out again, each 300 m over the ground beneath it; three laps against Perihelion (skill 0.65), who has never died, and four others (Vasquez and Kade 0.35, Moth and Dray 0.3), lined up on the loop before the first ring. Top three goes to *Lanes Watch*; later, the race is flown again. Perihelion speaks to the Host for the first time as the race begins: "Top three, scrap? Cute. I'll lap you politely." (built: the race, the module) | ☉ 2,500 · 250 | Race; the place on a moon's relief (built) |
 | 4.2 | Debt Day | fight | Ma Tally reads out the statement of account, and two of her collectors (Docket and Lien; skill 0.2) come for the hull over Phobos's grooves beyond Stickney's rim one after the other, the second once the first is down, fighting every ship they see. Shoot both. At the second, the Navy cutter Restraint hails: the debt is bought by an anonymous benefactor; the Tallymen leave ("The account is closed. For now."). (built) | ☉ 2,000 · 200; the debt changes hands, and the cut stops (this mission's pay already kept in full) | Raiders as guards; the debt held |
 | 4.3 | Groove Shoot | exploration | A camera drone of *Lanes Watch* films the Magpie flying a groove of the land beyond Stickney's rim, under 60 m over the ground and faster than 20 m/s, for 30 s without a break. (built) | ☉ 1,200 · 150 | The moon's relief (built) |
 | 5.1 | Pilot Episode | bounty | The Host flies 1.2 km out from where the clone is printed while Captain Kroll names the place (Callisto, where *Lanes Watch* wants the Host on its first show) and Pim names the panels from Phobos's Navy yards welded over the bare left flank (☉ 1,500, from the wallet as far as it holds, the rest on the debt): a beam from that side no longer counts double. Nicole installs her radar module from her old storage and names it in the fight. On air, a duel: the Tallyman "Red Ledger" (skill 0.1) comes alone, his two wingmen Carbon and Copy holding back off camera, and fights every ship he sees over Valhalla's craters; Red Ledger shot down ends it. (built: on air, its moments pay twice their ratings from style) | ☉ 3,000 · 300 | Raiders as guards; a named target; moments |
@@ -162,8 +162,9 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 | 7.1 | Flux Tube Race | race | Pim names the plating of the first grade, rated for radiation, from Europa's science outfit (☉ 1,500), fitted as the race begins. The sulfur miners' race, eight marks on an ellipse over Io's plain, one side running past the flux tube. The nearer the flux tube, the more the link glitches (the picture breaks up as on a hit). Two laps; Perihelion again (skill 0.55) and four miners. Top two. (built: the miners' beacon buoys, a pair to each mark, and the plasma torus, a faint violet band across Io's sky through Jupiter) | ☉ 4,000 · 350 | Race; the link glitch |
 | 7.3 | Blackout | story escort | As it begins, the first torpedo tube (☉ 2,000), fitted by Io's sulfur miners (one torpedo a clone), and Main Drive I (☉ 1,000), the miners' tuning on the drive's bell; the tube tried at once on a drone 600 m ahead, the keys shown large (20 s; never failed, 10 ratings more if fired in time). Then escort a sulfur freighter through the tube. Where its lane comes nearest the tube's axis the link cuts: the picture white, no datamosh, LINK LOST, for 5 s. A new clone boots on Patience's printer; the freighter made it alone. Then Patience's log: the Magpie recovered adrift, canopy open, cockpit empty; Nicole's logs blank for two hours. Cannot fail. (built) | ☉ 2,000 · 150 | Escort; new: the link cut |
 | 8.1 | Hollow Jack | bounty | One of the Loose (Driftwood, skill 0.3) first, then Hollow Jack himself (skill 0.6) once it is down, among Ganymede's ice, fighting every ship they see. Kill Jack; his ratings lift the Host to Sponsored. (built: Jack with a Games bot's gear, hooking and shoving as their bots do, and the announcer calling the bounty) | ☉ 6,000 · 600 | Raiders as guards; a named target |
-| 8.2 | The Harpoon | salvage | Fly through the piece of Jack's wreck that holds his harpoon, within 50 m, before it drifts out of the arena, while his last words come over the comm. (built) | — | A drifting prop |
+| 8.2 | The Harpoon | salvage | Fly through the piece of Jack's wreck that holds his harpoon, within 50 m, before it drifts out of the arena, while his last words come over the comm, and the grey hull that watched the bounty from the radar's edge leaves. (built) | — | A drifting prop |
 | 8.3 | Swing Shift | skill | Pim has put the harpoon on a tug's winch (☉ 1,500): the hook, fitted as the job begins. In a tug yard, hook three blocks of ice in turn and let go faster than 65 m/s each time. Then Sponsor Night: Bellamy Crisp of Victory Cola signs the Host, now ranked Sponsored (in person: Crisp in Patience's galley, Hedda at the table), and by the next job his mechanics have welded the missing left fin on, in the brand's red. (built) | ☉ 1,000 · 100 | School: the hook drill; a scene; the left fin |
+| 8.4 | Ganymede Echo | exploration | Before Patience leaves Ganymede, the sixth echo, out past the tug yards among the parked ice, some 1.5 km off the yards' middle and 900 m over the ground: fly to it and hold still. (built) | · 40 | Markers |
 
 ### Act III: Ratings
 
@@ -171,10 +172,10 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 |---|---|---|---|---|---|
 | 9.1 | Qualifying Heat | race | Victory Cola's fin goes on as the race begins, and Crisp and Nicole name it in flight. Three laps through Titan's haze over Kraken Mare, eight coils whose loop runs 150 m over the deck on one side and dips 300 m into the thick air on the other; Perihelion, holding back on the sponsor's own Circuit (skill 0.45), and four of the Circuit (0.25 to 0.35). Top three. (built) | ☉ 4,000 · 400 | Race; Jupiter's air on Titan |
 | 9.2 | Pit Fight | arena | A three-minute deathmatch in the haze, five of the Circuit and the Host, every ship for itself, placed by kills. Place top three. (built) | ☉ 4,000 · 500 | Deathmatch; air |
-| 9.3 | Haze Duel | duel | Perihelion alone, in air where the eye sees 600 m and the radar twice that: a sharp shot (aim 0.55) with quick reflexes (0.65) who never takes a risk his clone could die of (daring 0.4). Win. He breaks off at 35 % of his hull, before his clone dies (he always does). (built) | ☉ 3,000 · 400 | Duel; the senses in haze |
+| 9.3 | Haze Duel | duel | Perihelion alone, in air where the eye sees 600 m and the radar twice that: a sharp shot (aim 0.55) with quick reflexes (0.65) who never takes a risk his clone could die of (daring 0.4). Win. He breaks off at 35 % of his hull, before his clone dies (he always does): "Not today. I don't die for a cola." (built) | ☉ 3,000 · 400 | Duel; the senses in haze |
 | 9.4 | Circuit Final | race | The final: the Qualifying Heat's loop and field, win it. (built) | ☉ 6,000 · 800 | Race |
 | 9.5 | Methane Echo | exploration | Echo 7, low over the methane sea, where the haze hides it from the eye but not from the radar. (built) | 40 | Markers; radar |
-| 10.1 | Plume Yacht | escort | As it begins, the Circuit's second tube (☉ 2,000) and its thruster nozzles (Thrusters I, ☉ 1,000), named by Pim in flight. Escort Crisp's yacht through the plumes. Staged "bandits" fire to miss, for the cameras. Then real raiders shoot the actors and go for the yacht. (built: three raiders of skill 0.5, one after another, the next once the one before is down; 400 of their hits on the yacht fail it) | ☉ 5,000 · 500 | Escort; scripted waves |
+| 10.1 | Plume Yacht | escort | As it begins, the Circuit's second tube (☉ 2,000) and its thruster nozzles (Thrusters I, ☉ 1,000), named by Pim in flight. Escort Crisp's yacht through the plumes. Staged "bandits" fire to miss, for the cameras. Then real raiders shoot the actors and go for the yacht. (built: three raiders of skill 0.5, one after another, the next once the one before is down; 400 of their hits on the yacht fail it; while they come, a grey hull without a transponder keeps pace with the yacht at the radar's edge and never fires) | ☉ 5,000 · 500 | Escort; scripted waves |
 | 10.2 | Hello, Host | story duel | As it begins, the voice board out of Crisp's yacht (Nicole's own voice, free) and his people's plating of the second grade (☉ 3,000), named by Pim in flight. A grey interceptor with "SPARE" sprayed on its flank fights exactly like the Host and breaks off at half health. His hail. (built: a bot with the Host's own aim and daring from its fights until Io, see section 10) | · 300 | Duel; new: a bot flying the Host's habits (see section 10) |
 | 10.3 | Tiger Stripes | race | A time trial down the four stripes, through Ministry coils leased for a Victory Cola ad and moored at the vents. Through all eight coils within the ad's 75 s. (built) | ☉ 2,500 · 300 | Race against the clock; the plumes as drill dust |
 | 11.1 | The Ridge | exploration | Fly the equatorial ridge low and find the cache (echo 8) before Spare's two wingmen do. Then Office Hours: Commissioner Quill aboard Patience, the fast track (in person, in the galley). (built) | ☉ 2,000 · 300 | Surface; markers; bots racing to a point; a scene |
@@ -197,8 +198,8 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 | 15.3 | Last Light | escort | Patience joins a Feeder convoy past Charon; the Ministry's pickets (skill 0.5) check every ship. (built: Patience moored where the convoy forms up, three pickets firing at her one after another, the next once the one before is down) | ☉ 6,000 · 400 | Escort |
 | 16.1 | Haumea's Ring | race | The Feeders' plate of the third grade (☉ 6,000) fitted as it begins. The depot crews' race between beacons on Haumea's ring while the elongated body turns beneath it once in four hours. Win. (built) | ☉ 6,000 · 600 | Race; ice of the Rings |
 | 16.2 | Rung Two | escort | A fuel barge to the depot at Eris. (built: three scavengers, skill 0.45, 0.5 and 0.55, one after another, the next once the one before is down) | ☉ 6,000 · 400 | Escort |
-| 16.3 | The Hunter | duel | Perihelion and two Navy fighters at Eris. Win; he breaks off again, swearing. (built) | ☉ 5,000 · 600 | Duel |
-| 17.1 | Kiln | story | Main Drive III and Radiators III from the Ladder's depot (☉ 5,000 each) fitted as it begins. The settlers on Lantern who bought plots on the Ninth, with their brochures. Carry their letters to the Feeders. (built: six beacons in turn within four minutes) | · 200 | A courier run between buoys |
+| 16.3 | The Hunter | duel | Perihelion and two Navy fighters at Eris. Win; he breaks off again, swearing, and gloats who the benefactor is: the Ministry, which bought the debt at Phobos and promised him the Games for the Host. (built) | ☉ 5,000 · 600 | Duel |
+| 17.1 | Kiln | story | Main Drive III and Radiators III from the Ladder's depot (☉ 5,000 each) fitted as it begins. The settlers on Lantern who bought plots on the Ninth, with their brochures. Carry their letters to the Feeders; their brochures of "the President's Planet" give its coordinates, which Nicole knows as her own course. (built: six beacons in turn within four minutes) | · 200 | A courier run between buoys |
 | 17.2 | Granary | stealth | Slip into the Feeders' store of ice, out of the tugs' sensor cones, to the comet bound for the Ninth. Seen twice fails it. (built) | · 400 | Searchlight cones again |
 | 17.3 | Ride the Comet | story | Hook the comet's nucleus and hold on in its coma while it is pushed out; its shower is the danger. (built: hooked and held 30 s; while it hangs on the hook, every 1.6 s a piece of 3 m breaks off the comet's face towards the hull at 80 m/s, aimed where the hull will be give or take 30 m, and strikes as hard as a piece of the Games' shower) | · 500 | Comets; the hook |
 
@@ -210,13 +211,14 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 | 18.3 | The Feeders' Comet | defense | Spare calls the company in (a Navy cruiser, four fighters, and Perihelion, who greets the Host). The Ministry throws a comet at Scout One. Hook Scout One and drag it out of the route before the head arrives, then shoot the shower's pieces near it. (built: Scout One moored where the hole's ice never comes by; begun 600 m off her, every clone printed there; two Navy fighters (skill 0.45) firing at Scout One one after the other, the second once the first is down and the hull is back within 600 m of her, kept off her; then the comet's head 45 s out, coming at 100 m/s, and Scout One, once hooked, free of her moorings and dragged on the cable, at least 75 m off its route when it passes; from 10 s to 32 s into the tow its shower runs ahead of it, a piece of 3 m every 1.5 s at 160 m/s down the route within 45 m of it, striking her or the hull as hard as the Games' shower) | · 800 | Comets aimed at the hole (they are already); hook towing a body |
 | 18.4 | First Death | duel | Four Navy fighters (skill 0.5), two at a time, then Perihelion (0.75) alone once they are down; Spare beside the Host's clone. Kill Perihelion. His first death, on every screen in the system three days later, as light allows. (built) | · 1,500 | Duel with an ally |
 | 18.5 | Orbit | final | Patience is crippled and her printer wrecked: no clone comes after this one. A death goes black, without an ad, and the mission restarts at its checkpoint; three days later, in the cellar on Psyche, the Host lives whatever happened. Tow Scout One on the hook into a stable orbit inside the disk's glare until the orbit readout says STABLE ORBIT, then let go. Scout One in the hole, or the orbit leaving the arena, fails it. (built: the Magpie flown into a stable orbit, a death black for 4 s with no ad before the attempt starts over; and Scout One drifting 150 m ahead on the hull's flight, a light scout of 12 t with only the pod in her, a fifth of an interceptor: the start falls into the hole within some 8 s, so she is hooked first, and towed she takes a sixth of the drive's push; the orbit counts only with her on the hook, and the hole taking her starts it over) | · 2,000 | Orbit readout; the hook towing; new: no printer |
+| 18.6 | The Deal | choice | Quill on the Ministry's channel while the Host flies 1.5 km to her cruiser (Clemency, holding station 1.1 km over the hole's disk): her congratulations, the three conditions and the benefactor, which the Ministry confirms. Sign by flying into the clamps of its near flank (within 75 m, slower than 30 m/s: the arms draw the hull in), or first ask for Spare, held in the Navy's clamps on its far flank, by holding within 150 m of him for 2 s (Quill: visiting rights; remembered at the first round's end). It never fails. Admission: the debt settled, its bar burning to zero on the payday card. (built) | admission | A hull of boxes; a choice flown |
 
 ### Act V: The Games
 
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
-| 19.1 | The Parade | formation | The Deal: Quill on the Ministry's channel while the parade flies, her congratulations, the three conditions and the benefactor; admission. Fly with the other new Hosts' clones through ten of the Ministry's rings over the Ballroom's dome, Earth hanging above, staying within 60 m of the Magpie's slot marker. (built: the slot moving along the rings, and the other new Hosts' clones, Kestrel, Halcyon, Vireo and Jackdaw, flying in a diamond 120 m round it). Then Certification, the parade's end: the President in person; the firmware (in person, on the Ballroom's floor before his dais, Quill a step below him; then in the cockpit Nicole's last words in her own voice, and the Ministry's). | admission (the debt settled: its bar burns to zero on the payday card) · 500 | Rings; a moving marker; a scene |
-| 19.3 | Your First Round | Games | A round of the Games in any arena and mode, in the Magpie. (built: a deathmatch in the Rings, as the Ring Trials are flown) | the Magpie unlocked | The tournament |
+| 19.1 | The Parade | formation | First the President in person on the Ballroom's floor, Quill a step below him; Rask's call cut off by Hedda as the clone climbs back in. Then fly with the other new Hosts' clones through ten of the Ministry's rings over the Ballroom's dome, Earth hanging above, staying within 60 m of the Magpie's slot marker, while the Ministry's firmware loads: past every second ring one of Nicole's aids goes dark (the racing line through the rings, the radar, the threat warnings and the marks over the ships, the wells' gauge and orbit) and she says her last words; her voice at the ninth; the certified Nicole at the line's end. (built: the slot moving along the rings, the other new Hosts' clones, Kestrel, Halcyon, Vireo and Jackdaw, flying in a diamond 120 m round it; 3 s out of the slot breaks formation and runs it again, every aid back). Then the Host wakes, in its own body, on couch 14 of the Ministry's ship (a scene in person, through its own eyes, about 20 s). | · 500 | Rings; a moving marker; a scene |
+| 19.3 | Your First Round | Games | A round of the Games in the Magpie, against the house pilots' whole roster and Spare. (built: a deathmatch in the Rings, as the Ring Trials are flown, against all eight house pilots and Spare in his grey with the Host's habits; among the first four, or it waits on the job board; passed, Nicole's word "Remember." and the medical deck named) | the Magpie unlocked | The tournament |
 
 ### Side jobs on every job board
 
@@ -270,8 +272,8 @@ Twelve fragments of Nicole's past, one hidden in each of twelve places, found by
 2. Ceres: "They painted the emblem on the hull today. Five stars. Somebody cried. I think it was me."
 3. Callisto: "Departure minus thirty days. The children keep asking whether the stars are warm."
 4. Europa: "This is Nicole Aster, navigator of the PAAA 01. If anyone finds this voice, it is a copy. The real one has gone somewhere better."
-5. Io: "Our route dives past the dark mass, burns at the bottom of its well, and leaves. Nobody has ever gone so fast."
-6. Ganymede: "The new government sends its compliments. And a fleet."
+5. Io (built, in Blackout: through the flux tube's static four seconds before the link cuts, which takes the rest of it from the Host; the lost clone, Spare, heard it whole and quotes it at Enceladus): "Our route dives past the dark mass, burns at the bottom of its well, and leaves. Nobody has ever gone so fast."
+6. Ganymede (built, Ganymede Echo, after Swing Shift): "The new government sends its compliments. And a fleet."
 7. Titan: "Scout Two, you are faster than me. If I ever tell you to run, run."
 8. Iapetus: "They are firing on the habitat ring. They are firing on the habitat ring."
 9. The Derelict: "Scout Two is taken. I am alone in Scout One. Course: the dark mass. Cold sleep at arrival."
@@ -592,21 +594,23 @@ Lines for the voices are written the way `src/music/lines.ts` writes them: Nicol
 
 ### The opening: Lot 7731 (built, Cold Boot)
 
-Quick to the flying: three short lines and one crash, and the hull is the Host's to fly some 13 s after Lot 7731 is taken; Rask calls it up to the depot while it already flies. What the Host has to learn besides (the deal, Pim, the link, the missing name, Nicole's restarts) comes in two sentences at the bay and in flight in the first jobs.
+Quick to the flying: three short lines and one crash, and the hull is the Host's to fly some 15 s after Lot 7731 is taken; Rask calls it up to the depot while it already flies. The crash leaves the first question nobody answers: a second voice under the static, clean, calling a ship that is not this one (twists 1, 2 and 6 begin here; Practice Log and Scout Two pay it off). What the Host has to learn besides (the deal, Pim, the link, the missing name, Nicole's restarts) comes in two sentences at the bay and in flight in the first jobs.
 
-*The link boots into the hull in rack 7731. Outside, under floodlights on lattice masts, racks of dead fighters run to the crater's wall, row after row.*
+*The link boots into the hull in rack 7731 ("Establishing live link to clone 0031…"). Outside, under floodlights on lattice masts, racks of dead fighters run to the crater's wall, row after row.*
 
 **RASK** *(comm, warm, much too loud)*: Rise and shine, Host! Worst hull in the yard. On credit, darling.
 
 **NICOLE** *(salvage)*: Hello. I am Nicole, your personal flight
 
-*NAVIGATION UNIT · MEMORY FAULT · REBOOTING: the picture torn, her voice cut off, a falling tone.*
+*NAVIGATION UNIT · MEMORY FAULT · REBOOTING: the picture torn, her voice cut off, a falling tone. Under the static, a woman's voice, clean, not through the salvaged board:*
 
-**NICOLE**: Hello. I am Nicole. Oh. We have met already, have we not?
+**A VOICE**: Scout Two, hold your course—
+
+**NICOLE**: Hello. I am Nicole. Did I just say something? Forget it. I did.
 
 *The approach counts from here: the bay's mark is up, and the Host flies while the rest is said.*
 
-**RASK**: Out of that rack, darling. Bay three, the one with the lights.
+**RASK**: Junk computer, darling. Talks in its sleep. Out of that rack. Bay three, the one with the lights.
 
 **NICOLE**: The depot is at the end of the lane, the station with the lights. Point the nose at it, then open up the drive.
 
@@ -627,6 +631,14 @@ Quick to the flying: three short lines and one crash, and the hull is the Host's
 *A clone lost between the rack and the pad wakes in the rack again:*
 
 **NICOLE**: New clone. Same lane. Slower this time.
+
+*The first clone the campaign loses, wherever it is lost, gets its own words, once (no grumble beside them):*
+
+**NICOLE**: That was us. You felt it. I am sorry.
+
+**RASK** *(while he holds the debt)*: Printer's included, darling. The debt isn't.
+
+*The next link says the next number: "Establishing live link to clone 0032…".*
 
 **NICOLE** *(at the bay)*: Bay three. Fly in slowly and bring us down over the round pad. Then hold still.
 
@@ -866,6 +878,10 @@ Then the job board again. Her offers on the plate (built):
 
 **NICOLE**: Stay with the freighter. I will keep talking as long as I can.
 
+*Four seconds before the tube's static cuts the link, the old frequency comes through it, and the cut takes the rest of the line from the Host (the clone it loses hears it to its end; Spare quotes it at Enceladus):*
+
+**ECHO 5**: Our route dives past the dark mass, burns at the bottom of its well, and leaves. Nobody has ever gone so fast.
+
 *(The link cuts. White. LINK LOST.)*
 
 **NICOLE**: The link is up. A new clone, Host, printed on Patience. I lost the last one in the tube. I do not know what happened to it.
@@ -902,7 +918,9 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 **NICOLE** *(in flight)*: Perihelion wants us alone, down in the haze. Twelve hundred meters under the deck the eye sees six hundred, the radar twice that. Trust the radar, Host.
 
-**NICOLE** *(his hull worn down)*: He is breaking off, Host. Before his clone can die. He always does.
+**PERIHELION** *(his hull worn down, breaking off)*: Not today. I don't die for a cola.
+
+**NICOLE**: He is breaking off, Host. Before his clone can die. He always does.
 
 **NICOLE**: He ran. The Undying, running from us. Nobody on the broadcast said it, but everyone saw it.
 
@@ -984,6 +1002,8 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 **JACK** *(in flight)*: Afternoon, Host. You're the one Lanes Watch is selling, and I'm the one they want you to shoot. Nothing personal. Let's see what you've got.
 
+*All fight long a grey interceptor without a transponder (no name over it on the HUD) holds still some 2.3 km off, at the radar's edge, watching, never firing: Spare, before the Host knows him.*
+
 *Shot down, he talks on while the Host flies out to his wreck (The Harpoon):*
 
 **JACK**: Nice shooting, Host. Nobody's going to print me, you know. My Host died forty years back. I'm just what was left over.
@@ -996,7 +1016,21 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 **NICOLE**: He is not coming back. That one was not coming back.
 
+*The grey hull leaves, unhurried, away from the yards:*
+
+**NICOLE**: Someone watched that, Host. Grey. No transponder.
+
 **ANNOUNCER**: and the bandit is down. permanently. ladies and gentlemen, the ratings.
+
+### Ganymede Echo (chapter 8, built)
+
+*After Swing Shift's sponsor night, before Patience leaves Ganymede, the sixth echo, out past the tug yards among the parked blocks of ice, held still over it (· 40):*
+
+**NICOLE**: The old frequency, Host, out past the tug yards, among the blocks of ice. Hold us still over it.
+
+**ECHO 6**: The new government sends its compliments. And a fleet.
+
+**NICOLE**: A fleet, for a ship of settlers. I remember the hail, Host. I do not remember what we answered.
 
 ### The Harpoon, Swing Shift, Sponsor Night (chapter 8, built)
 
@@ -1031,6 +1065,10 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 **NICOLE** *(the raiders come)*: Host, new ships out of the plumes. They shot the actors. These ones are real, and they want the yacht.
 
 **BELLAMY CRISP**: Those are not my bandits! That is not in the script! Somebody do something heroic! On camera!
+
+*While the real raiders come, the grey hull without a transponder keeps pace with the yacht at the radar's edge, high over the plumes. The last raider down, it is gone:*
+
+**NICOLE**: The grey ship again, Host. It watched the whole fight, and never fired.
 
 **NICOLE** *(all of them down)*: The raiders are down and the yacht is whole. Crisp is already cutting it into an ad.
 
@@ -1144,7 +1182,7 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **SPARE** *(in flight)*: Hello, Host. Don't shoot. You'd only be killing yourself. Again.
 
-*In the same flight Pim's voice board goes in (see Voice II) and Nicole's own voice comes back.*
+*The HUD's mark on him carries the number his clone was printed with, the one the Host lost at Io: "Spare · clone 0047 · hull 100 %" (whatever number that clone had). In the same flight Pim's voice board goes in (see Voice II) and Nicole's own voice comes back.*
 
 **NICOLE** *(at half his hull)*: He is breaking off. At half his hull. As we would.
 
@@ -1155,6 +1193,8 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 **SPARE**: Found them on a PrintMe barge. They fit. Same feet, Host.
 
 **SPARE**: Io. The flux tube. The link went white, and then it was just me in there. Quiet.
+
+**SPARE**: Something spoke in the static, just before. A woman. A dark mass, and a burn at the bottom of its well.
 
 **NICOLE**: Host. His flight. It is yours. Every habit. It is exactly yours.
 
@@ -1208,7 +1248,13 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **NICOLE**: Perihelion and two Navy fighters, Host. He hunts for the Ministry now. Wear him down.
 
-**NICOLE** *(he breaks off)*: He is breaking off again. Swearing, this time. I heard him.
+*He breaks off at a third of his hull, and gloats on the way out: the benefactor's name, which Quill only confirms at the Ninth.*
+
+**PERIHELION**: They pay me per attempt, scrap. I can do this all year.
+
+**PERIHELION**: Your benefactor? The Ministry, scrap. They bought your paper at Phobos. Bring you in, and I'm in the Games.
+
+**NICOLE**: He is breaking off again. Swearing, this time. I heard him.
 
 **NICOLE**: He will come back, Host. He always comes back.
 
@@ -1220,7 +1266,7 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **NICOLE**: Six beacons, Host, six families’ letters. Call at each in turn.
 
-**NICOLE** *(every letter aboard)*: Every letter aboard. They showed me the brochures, Host. Blue seas, a gentle sun. The Ninth has neither.
+**NICOLE** *(every letter aboard)*: Every letter aboard. Their brochures sell the President’s Planet, Host: blue seas, a gentle sun, and its coordinates. They are my course. The dark mass.
 
 **HEDDA**: Granary. The comet for the Ninth leaves tonight, and we ride it. Don't get caught twice.
 
@@ -1292,11 +1338,37 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **PERIHELION**: Evening, scrap. Nothing personal. They promised me the Games.
 
-### The deal (chapter 19, built, in three lines over the comm while the Parade flies)
+*First Death: Perihelion shot down at last, his clone dying for the first time, his comm still open:*
 
-**QUILL**: Host! Congratulations on your Final Trial! The highest ratings since the Memorial Games. The President would love to meet you. Form one A, admission. Three tiny conditions. One, you forget what you found. Two, your flight computer is certified to the Ministry's current firmware. Three, we keep the stray. He's being admitted too, in a sense. Oh, and your debt! The Ministry has held it since Phobos. Your benefactor, that's us! Admission settles it. Sign here, and you will never owe anyone a coin again.
+**PERIHELION**: So that's what it feels lik—
 
-### The Ballroom (chapter 19, built, the President in person)
+**NICOLE**: He is down. Perihelion. The Undying. His first death, Host. The whole system will see it, three days from now.
+
+### The deal (chapter 18, built, flown: Quill over the comm while the Host flies to her cruiser)
+
+*The Ministry's cruiser Clemency holds station over the hole's disk, fresh from the dock in the Navy's steel blue lacquered over polished plates, the Ministry's gold along its flanks, its name in gold neon; on each flank a cradle of two clamp arms lit azure along their inner faces. In the far cradle the Navy holds Spare's grey interceptor. The clone is printed 1.5 km off the near cradle, facing it.*
+
+**QUILL**: Host! Congratulations on your Final Trial! The highest ratings since the Memorial Games. The President would love to meet you.
+
+**NICOLE**: Into the cruiser’s clamps, Host, and we sign. Or alongside Spare first, and we ask for him.
+
+**QUILL**: Form one A, admission. Three tiny conditions. One, you forget what you found. Two, your flight computer is certified to the Ministry's current firmware. Three, we keep the stray. He's being admitted too, in a sense.
+
+**QUILL**: Oh, and your debt! The Ministry has held it since Phobos. Your benefactor, that's us! Admission settles it. Sign here, and you will never owe anyone a coin again.
+
+*Held within 150 m of Spare for two seconds, the Host asks for him; the campaign remembers it (`askedForSpare`):*
+
+**QUILL**: The stray? Oh, Host, he's ours. But you'll see him every round, on the roster! Form nine: visiting rights. Ha!
+
+*Within 75 m of the near cradle and slower than 30 m/s, the arms close on the hull and draw it in: signed. The Navy takes Spare.*
+
+**SPARE**: Go on, Host. One of us should get out of the cellar.
+
+**NICOLE**: Signed. Admitted, Host, and the debt is gone. I thought free would feel lighter.
+
+*The payday card burns the debt to zero.*
+
+### The Ballroom (chapter 19, built, the President in person, then the parade and the certification in flight)
 
 *The clamps hold the Magpie on the President's pad under the dome. The clone climbs down into his hall: a rotunda of ivory marble a hundred meters across, tall arched windows between fluted columns with gilded capitals, a coffered ceiling with a gold rosette in every coffer, crystal chandeliers with their candles lit, gold torchères before the windows, round tables laid in white damask with gold chairs, the President's gala: some forty guests in groups along the carpet and among the tables, in black, midnight, claret, emerald, ivory and gold, the Navy's officers among them, champagne in their hands and lifted to their lips now and then; couples dancing on the cleared floor beside the dais; a string quartet on gold chairs at the dais's left, bowing; waiters in white jackets and white gloves among them with their silver trays of flutes, a few of them taken; the four other new Hosts' clones of the parade, Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure suits and helmets, their visors light and mirrored, beside the Host's clone and on the carpet behind it, a floor of ivory and honey marble inlaid with gold, a red carpet up to a round dais of three steps, the President's flags behind it, navy with the sun and stars in gold; through the windows the Moon's grey and, past the dome's gold-tinted glass, Earth. No sun falls in; the hall glows in its own lamps' light. On the dais the President in his current body, young, sprayed orange, his hair dyed gold; Commissioner Quill a step below him.*
 
@@ -1306,18 +1378,68 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **PRESIDENT**: And the computer. Beautiful computer. Terrible firmware, very sad. My people will fix her. The best firmware in history.
 
-*The clone climbs back into the cockpit.*
+*The clone climbs back into the cockpit. Rask calls in, and Hedda cuts him off:*
 
-**NICOLE** *(Voice II, the technician's cable already in)*: They are taking my voice, Host. Listen. Do not tell me where she is; I will not remember. Remember for me. There is a real me. Out there. Promise you will...
+**RASK**: Darling! I always said you had potential. Mention me to the President?
 
-*Static. A clean chime.*
+**HEDDA**: Off this channel, Rask.
+
+*The parade: ten of the Ministry's rings over the dome, the Host's slot in the line, the other new Hosts' clones in a diamond round it, and Nicole's racing line through the rings. The firmware loads while the parade flies, and at every second ring it takes one of the aids she earned on the road, what she learnt last first, as she says her last words; a broken formation runs the parade, and the loading, again.*
+
+**NICOLE**: Ten rings, Host, and our slot in the line. Their firmware loads while we fly. Hold the slot.
+
+**NICOLE** *(past the second ring, the racing line gone)*: The racing line. Pim drew it into me at Phobos. It is gone.
+
+**NICOLE** *(the fourth, the radar gone)*: The radar now. Their firmware takes what I learnt last first.
+
+**NICOLE** *(the sixth, the threat warnings and the marks over the ships gone)*: Threat warnings, and the names over the ships. Fly by your own eyes, Host.
+
+**NICOLE** *(the eighth, the wells' gauge and orbit gone)*: The wells go last. Remember the orbit, Host. Remember me.
+
+**NICOLE** *(the ninth, the technician's cable already in)*: They are taking my voice, Host. Listen. Do not tell me where she is; I will not remember. Remember for me. There is a real me. Out there. Promise you will...
+
+*At the line's end, the slot held:*
 
 **NICOLE** *(the tournament's)*: Hi, I am Nicole. Your personal flight computer.
+
+### The Host wakes (chapter 19, built, the last scene in person, through the Host's own eyes)
+
+*"Couch 14 opens on the Ministry’s ship. The light is too bright. For the first time, you open your own eyes." The Host deck of the Ministry's tournament ship: a long low room of the state's pale plating, two rows of link couches under glass lids along its walls, feeding tubes and cables from the walls into every head, the vitals' green on a monitor over each, strip lamps over the aisle far too bright; across the aisle the far row's Hosts asleep under their frosted lids. The Host lies on couch 14, its back raised, its own body under a Ministry blanket before its eyes, its lid swung up over its head; the stick turns its head. Its face shows only as a glare in the lid's glass: the campaign never shows who the Host was. Off to its right, out of the first look, Pim stands in the aisle.*
+
+**PIM** *(in the room)*: Oi. That's you. Ugly.
+
+*"Your own hands. Your own breath. In the lid’s glass, a face you do not know." Then: "The link boots into a clone in the Magpie, in the Rings. Your first round of the Games."*
+
+### Your First Round (chapter 19, built)
+
+**NICOLE** *(the tournament's)*: Your first round of the Games, darling. Fly pretty for the cameras. Die prettier.
+
+**ANNOUNCER**: a new host is admitted. and a new house pilot. the ministry calls him spare. so do we
+
+*A deathmatch in the Rings against the Games' whole roster of house pilots, all eight, and a ninth among them: Spare, in his grey, flying the Host's own habits from before Io. Among the first four passes it; below them:*
+
+**NICOLE**: Not on the podium, darling. The cameras forgive you. Once.
+
+*Passed, at the round's end, the certified Nicole's picture breaks up once:*
+
+**NICOLE**: Welcome to the Games, darling. You were made for this.
+
+**NICOLE** *(not the tournament's voice)*: Remember.
+
+**NICOLE** *(the tournament's again, cheerfully)*: Hi, I am Nicole. Your personal flight computer.
+
+*Then a word smuggled in on a channel that is not there. If the Host asked for him at the deal:*
+
+**SPARE**: You asked for me. Nobody asks for strays. So: the carrier's medical deck can thaw her. See you in the Fleet.
+
+*Otherwise:*
+
+**HEDDA**: Hedda. Off the books. The President's carrier keeps a medical deck, the last one that can thaw a sleeper. Fly well in his Fleet.
 
 ### New radio lines for the campaign
 
 - President: "nobody leaves. why would anyone leave the greatest system", "ninth planet. beautiful planet. beachfront property. act now", "the wall in space is going up. very fast. some say too fast", "the strays are not people. they are leftovers. very sad", "the memorial games. the most beautiful tragedy in history".
-- Announcer: "tonight from titan. the air is thick. the clones are thin", "lanes watch. tonight a nobody hunts a bandit. place your bets", "the undying is dead. folks, i think the printer just fainted", "a new host is admitted. the old one did not survive the paperwork". Built, all four: the bounty's as Hollow Jack's goes out, Titan's as the Qualifying Heat starts, the Undying's as Perihelion's first death is told, and the admission's as the Host's first round of the Games begins. The President's five are on Radio 2584 among the regime's lines.
+- Announcer: "tonight from titan. the air is thick. the clones are thin", "lanes watch. tonight a nobody hunts a bandit. place your bets", "the undying is dead. folks, i think the printer just fainted", "a new host is admitted. and a new house pilot. the ministry calls him spare. so do we". Built, all four: the bounty's as Hollow Jack's goes out, Titan's as the Qualifying Heat starts, the Undying's as Perihelion's first death is told, and the admission's as the Host's first round of the Games begins. The President's five are on Radio 2584 among the regime's lines.
 
 Every new line needs its German, Spanish and French, in the catalogs' voices (section 10).
 

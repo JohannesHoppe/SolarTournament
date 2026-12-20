@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Assets, ShipType } from '../assets';
 import { ownerOf, type Session } from '../net/session';
-import { Bot, BOT_NAMES, skillsOf } from '../ship/bots';
+import { Bot, BOT_NAMES, skillsOf, type Skills } from '../ship/bots';
 import { Ship, type ShipState } from '../ship/ship';
 import { assignTints, TINTS } from '../ship/tints';
 import { outsideArena } from '../world/arena';
@@ -153,8 +153,9 @@ export class Roster {
   /**
    * Adds or removes own bots until this browser runs `count` of them. The first new ones adopt
    * the `heirs` (bots another browser ran, see Ship.adopt), which leave the scene in their favor.
+   * Each new bot flies with the `skills` of its name (its own, see skillsOf; a guest's, Spare's).
    */
-  setBotCount(count: number, heirs: readonly Ship[] = [], wanted: readonly string[] = BOT_NAMES) {
+  setBotCount(count: number, heirs: readonly Ship[] = [], wanted: readonly string[] = BOT_NAMES, skills: (name: string) => Skills = skillsOf) {
     const world = this.world;
     while (this.bots.length > count) this.remove(this.bots[this.bots.length - 1].ship);
     for (const heir of heirs) this.remove(heir);
@@ -166,7 +167,7 @@ export class Roster {
       const ship = heir ? this.add(id, heir.name, heir.type, false) : this.add(id, names[free++] ?? `Bot ${i + 1}`, i % 2 === 0 ? 'alien' : 'human', false);
       // a bot that takes over a Host's Magpie flies it as the Magpie it is
       ship.outfit(hullLooks(ship.type, BOT_GEAR));
-      this.bots.push(new Bot(ship, skillsOf(ship.name)));
+      this.bots.push(new Bot(ship, skills(ship.name)));
       if (!heir) this.cues.respawn(ship);
       else {
         ship.adopt(heir, world.time, world.course ? world.course.lapOf(heir.gates) : -1);

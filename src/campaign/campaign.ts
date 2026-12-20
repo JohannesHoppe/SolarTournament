@@ -184,7 +184,7 @@ export function hullOf(campaign: Campaign): Perks {
   return hull;
 }
 
-export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'kiln' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit' | 'pestControl' | 'stuntDouble';
+export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'ganymedeEcho' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'kiln' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'theDeal' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit' | 'pestControl' | 'stuntDouble';
 
 export interface Mission {
   id: MissionId;
@@ -217,7 +217,13 @@ export interface Mission {
    * the first `podium` (a race, a deathmatch), the Host's side leads at the end (Capture the
    * Flag) or the battleship is down (the President's Fleet). Failed, the round is flown again.
    */
-  trial?: { mode: RoundMode; arena: ArenaId; podium: number };
+  trial?: {
+    mode: RoundMode;
+    arena: ArenaId;
+    podium: number;
+    /** Flown against the Games' whole roster of house pilots, all eight, and Spare among them in his grey (the first round of the Games, see game/solo, houseRivals). */
+    house?: boolean;
+  };
   /**
    * A side trip (Mercury, Venus): offered on the job board beside the next job once the mission
    * `side` names is done, and flown whenever the Host likes, never in the story's order; always
@@ -390,7 +396,19 @@ export interface Campaign {
   snatches: number;
   /** The turn of Rask's cellar whose empty couch he has remarked on (see campaign/prints, emptyCouch). */
   couchTurn: number;
+  /** The number of the clone whose link cut in Io's flux tube (Blackout, see cloneNumber): Spare's, from then on; 0 before. */
+  spare: number;
 }
+
+/**
+ * The number the printer stamps on the clone flying now, shown at every new link (docs/campaign/
+ * STORY.md, "Clones have numbers"): the first is FIRST_CLONE, and each print counts one on (see
+ * printClone), and so does the clone printed after Io's flux tube kept the one before (Spare's).
+ */
+export const FIRST_CLONE = 31;
+export const cloneNumber = (campaign: Pick<Campaign, 'stamps' | 'spare'>): number => FIRST_CLONE + campaign.stamps + (campaign.spare ? 1 : 0);
+/** A clone's number as the printer stamps it, four digits: 0031. */
+export const cloneLabel = (n: number): string => String(n).padStart(4, '0');
 
 /** Pays `amount` into the wallet less the yard's cut while the debt is unpaid (the cut pays the debt off): what the Host kept and what the yard took. */
 function payOut(campaign: Campaign, amount: number): { kept: number; cut: number } {
@@ -501,9 +519,9 @@ const freshHabits = (): Habits => ({ shots: 0, hits: 0, fight: 0, near: 0 });
 /** The most of any count the browser keeps: far beyond what a campaign fires or fights. */
 const HABITS_MAX = 10_000_000;
 
-/** The choices the story asks of the Host: the Quiet Man let go when he turned away (The Quiet Man, chapter 6). */
-export type Choice = 'quietManSpared';
-const CHOICES: readonly Choice[] = ['quietManSpared'];
+/** The choices the story asks of the Host: the Quiet Man let go when he turned away (The Quiet Man, chapter 6); Spare asked for before signing (The Deal, chapter 18). */
+export type Choice = 'quietManSpared' | 'askedForSpare';
+const CHOICES: readonly Choice[] = ['quietManSpared', 'askedForSpare'];
 
 export const freshCampaign = (): Campaign => ({
   done: [],
@@ -541,6 +559,7 @@ export const freshCampaign = (): Campaign => ({
   stripped: 0,
   snatches: 0,
   couchTurn: 0,
+  spare: 0,
 });
 
 /** Every line a clone can die saying (see campaign/prints, LAST_WORDS): the logbook keeps no other. */
@@ -612,6 +631,7 @@ export function campaignFrom(text: string | null): Campaign {
       stripped: number(kept.stripped, 0, 1_000_000),
       snatches: number(kept.snatches, 0, 2),
       couchTurn: number(kept.couchTurn, 0, 1_000_000),
+      spare: number(kept.spare, 0, 1_000_000),
     };
   } catch {
     return fresh;

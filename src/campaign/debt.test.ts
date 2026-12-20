@@ -74,10 +74,11 @@ describe('the debt as the Host lives with it', () => {
     expect(held.cut).toBe(0);
     expect(held.bond[0]).toBe(held.bond[1]);
     expect(debtHolder(campaign)).toBe('held');
-    const parade = mission('parade');
+    // signed in the Ministry cruiser's clamps at the Ninth (The Deal)
+    const deal = mission('theDeal');
     before = beforeOf(campaign);
-    const settled = complete(campaign, parade);
-    const card = paydayOf(before, campaign, parade, settled, null)!;
+    const settled = complete(campaign, deal);
+    const card = paydayOf(before, campaign, deal, settled, null)!;
     expect(campaign.bond).toBe(0);
     expect(card.burnt).toBe(true);
     expect(card.holder).toBe('held');

@@ -62,7 +62,7 @@ export interface TeachWorld {
   readonly brakePhase: 'off' | 'brake' | 'return';
   readonly tethers: ReadonlyMap<Ship, Pick<Tether, 'anchor' | 'flying'>>;
   readonly stage: unknown;
-  readonly campaign: Pick<Campaign, 'gullet' | 'habits' | 'snatches'>;
+  readonly campaign: Pick<Campaign, 'gullet' | 'habits' | 'snatches' | 'spare'>;
   readonly torpedoes: Pick<Torpedoes, 'list'>;
   readonly probes: Pick<Probes, 'drop' | 'list' | 'park'>;
   readonly wrecks: Pick<Wrecks, 'clear'>;
@@ -70,7 +70,7 @@ export interface TeachWorld {
 
 /** The parts of the round a drill reaches into. */
 export interface TeachParts {
-  readonly run: Pick<CampaignRun, 'fine' | 'owe' | 'shakedown' | 'visitGullet' | 'goldTime' | 'ease' | 'choose' | 'reached' | 'endPit' | 'finish' | 'watch'>;
+  readonly run: Pick<CampaignRun, 'fine' | 'owe' | 'shakedown' | 'visitGullet' | 'goldTime' | 'ease' | 'choose' | 'reached' | 'endPit' | 'finish' | 'watch' | 'dim'>;
   readonly helm: Pick<Helm, 'toggleAutopilot' | 'dodges'>;
   readonly warnings: Pick<Warnings, 'impactAhead' | 'orbitState'>;
   readonly actors: DrillActors;
@@ -336,6 +336,10 @@ export class Teacher {
         get spare() {
           return spareSkills(world.campaign.habits);
         },
+        get spareNumber() {
+          return world.campaign.spare;
+        },
+        dim: (module) => parts.run.dim(module),
         eased: false,
         ease: () => parts.run.ease(),
         get bootsTaken() {

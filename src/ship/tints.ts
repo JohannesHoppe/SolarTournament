@@ -60,8 +60,16 @@ export function saveTint(index: number) {
   storageSet(TINT_KEY, String(index));
 }
 
-/** A bot's own tint: the palette in the order of the bots' names; a ship without a place there (the drone, the sparring bot) by its name. */
+/**
+ * The strays' grey, no tint of the palette: Spare's interceptor (the campaign's, and his place on
+ * the house pilots' roster after it) and a hull that sends no transponder, and so no name (the grey
+ * watcher of the campaign's Hollow Jack and Plume Yacht).
+ */
+export const STRAY_GREY = '#9aa3ad';
+
+/** A bot's own tint: the palette in the order of the bots' names; Spare and a nameless hull the strays' grey; a ship without a place there (the drone, the sparring bot) by its name. */
 export function botTint(name: string): string {
+  if (name === 'Spare' || name === '') return STRAY_GREY;
   const index = BOT_NAMES.indexOf(name);
   if (index >= 0) return TINTS[index % TINTS.length].hex;
   let hash = 0;

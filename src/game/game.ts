@@ -6,7 +6,7 @@ import type { BenchFeature, Look } from '../view/quality';
 import type { Assets, ShipType } from '../assets';
 import { AsteroidField } from '../world/asteroids';
 import { Sound } from '../sound/audio';
-import { Bot, BOT_NAMES, skillsOf, Turns, type Ring } from '../ship/bots';
+import { Bot, BOT_NAMES, skillsOf, Turns, type Ring, type Skills } from '../ship/bots';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
 import { GradedOutputPass } from '../view/grade';
@@ -33,7 +33,7 @@ import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
 import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { BLACK_GLITCH, BLACK_SHAKE, BLACK_TREMOR, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
+import { BLACK_GLITCH, BLACK_SHAKE, BLACK_TREMOR, cloneLabel, cloneNumber, hullOf, PROLOGUE, spareSkills, startsAtOnce } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
 import { Director } from './director';
@@ -50,7 +50,7 @@ import { Reentry } from '../view/reentry';
 import { Arena, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
 import { FlightSchool, schoolSteps, type SchoolCourse } from './school';
-import { defaultRivals, type SoloChoice } from './solo';
+import { defaultRivals, houseRivals, SPARE_NAME, type SoloChoice } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -1241,7 +1241,7 @@ export class Game implements OnlineGame {
     if (this.school) this.scene.add(this.school.root);
     // the flight school has no radio (the campaign has, its music by situation, and its volume); the share button stays in its corner
     this.menu.silent(mode === 'school' && !this.mission);
-    if (mode === 'solo') this.setBotCount(this.solo.rivals.length, [], this.solo.rivals);
+    if (mode === 'solo') this.setBotCount(this.solo.rivals.length, [], this.solo.rivals, (name) => (name === SPARE_NAME && this.run.trialOf?.trial?.house ? spareSkills(this.campaign.habits) : skillsOf(name)));
     this.respawn(this.me);
 
     // online the round is unknown until the lead browser tells it (see Tournament.sync)
@@ -1338,8 +1338,8 @@ export class Game implements OnlineGame {
     this.cometPlay.forget(ship);
   }
 
-  setBotCount(count: number, heirs: readonly Ship[] = [], wanted: readonly string[] = BOT_NAMES) {
-    this.roster.setBotCount(count, heirs, wanted);
+  setBotCount(count: number, heirs: readonly Ship[] = [], wanted: readonly string[] = BOT_NAMES, skills: (name: string) => Skills = skillsOf) {
+    this.roster.setBotCount(count, heirs, wanted, skills);
   }
 
   showBeam(shooter: Ship, from: THREE.Vector3, to: THREE.Vector3) {
@@ -1430,7 +1430,8 @@ export class Game implements OnlineGame {
     this.spawner.place(ship);
     if (ship === this.me) {
       // the Host's mind locks onto the freshly printed clone: from here on we are the clone
-      this.hud.flashMessage(this.time, t('Establishing live link to your clone…'), 2);
+      // the campaign's clones carry the printer's stamp: their number counts the Host's deaths (see campaign/campaign, cloneNumber)
+      this.hud.flashMessage(this.time, this.campaignHull ? t('Establishing live link to clone {n}…', { n: cloneLabel(cloneNumber(this.campaign)) }) : t('Establishing live link to your clone…'), 2);
       this.hud.boot(this.time);
       if (this.survival && clonesLeft(ship) === 1) this.speaker.say(COMPUTER.lastClone, 'urgent');
       this.glitch.trigger(0.9, 1.1);
@@ -2176,7 +2177,8 @@ export class Game implements OnlineGame {
       this.hunt.leave();
       const chosen = this.solo;
       this.teacher.clear();
-      this.solo = { mode: trial.mode, arena: trial.arena, rivals: defaultRivals() };
+      // the first round of the Games: the house pilots' whole roster, and Spare among them, flying the Host's habits until Io
+      this.solo = { mode: trial.mode, arena: trial.arena, rivals: trial.house ? houseRivals() : defaultRivals() };
       this.startRound('solo');
       this.solo = chosen;
     },
@@ -2205,6 +2207,7 @@ export class Game implements OnlineGame {
       if (this.me) this.remains.drop(this.me.flight.position, this.me.flight.velocity, kit, cause, new THREE.Vector3(...start), seed);
     },
     recorded: (speaker, words) => showRecorded(speaker, words, 8),
+    glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
   });
 
   /** The black boxes and data chips of the place a job is flown at, named and taken (see campaign/drillhost, Finds). */

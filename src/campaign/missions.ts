@@ -38,7 +38,9 @@ import { arenaById, type ArenaId } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
 import { BAY_MOUTH, GROUND, HOPPER, PAD, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
 import { atan2, cos, exp, hypot, sin } from '../detmath';
-import { type Campaign, type MissionId, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
+import { RacingLine } from '../game/racingline';
+import { CLAMP_AT, cruiser } from '../world/cruiser';
+import { type Campaign, cloneLabel, cloneNumber, type MissionId, type Module, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
 import { LASER_RANGE, SILENT_RANGE, type Ship } from '../ship/ship';
 import { CHARGE_FUSE } from '../game/charges';
 import { Randomizer, textSeed } from '../random';
@@ -524,7 +526,9 @@ const fitCutter = (campaign: Campaign) => {
 
 /**
  * The salvaged flight computer crashes (see SchoolContext.crash): its fault on the screen for
- * CRASH_SECONDS while it boots again.
+ * CRASH_SECONDS while it boots again, and under the static a second voice, clean, the old
+ * navigator's, calling Scout Two (CAMPAIGN.holdCourse; see Speaker, its own voice): the first
+ * thing in the campaign nobody can explain.
  */
 const CRASH_SECONDS = 2.5;
 const crash: Drill = {
@@ -532,7 +536,10 @@ const crash: Drill = {
   keys: [],
   arena: 'boneyard',
   silent: true,
-  enter: (ctx) => ctx.crash(),
+  enter(ctx) {
+    ctx.crash();
+    ctx.urge(CAMPAIGN.holdCourse);
+  },
   done: (_, a) => a.seconds > CRASH_SECONDS,
 };
 
@@ -1393,10 +1400,10 @@ const DUEL_GONE = point(-60000, -10000, -20000);
 /**
  * A duel with one rival who never lets a clone die (the Haze Duel's Perihelion, Spare): `name` of
  * `skill` at `field`, fighting every ship he sees; once his hull is down to `breakAt` (of 100) he
- * flies off to `gone` with any `escorts` (a few of the Navy beside him), Nicole says `breaks`, and
- * the duel is won a few seconds later.
+ * flies off to `gone` with any `escorts` (a few of the Navy beside him), says his `taunts` over
+ * the comm, Nicole says `breaks`, and the duel is won a few seconds later.
  */
-function duel(spec: { line: string; arena: ArenaId; name: string; skill: Skill | ((ctx: SchoolContext) => Skill); field: THREE.Vector3; breakAt: number; gone: THREE.Vector3; breaks: string; mark: string; escorts?: { names: readonly string[]; skill: number } }): Drill {
+function duel(spec: { line: string; arena: ArenaId; name: string; skill: Skill | ((ctx: SchoolContext) => Skill); field: THREE.Vector3; breakAt: number; gone: THREE.Vector3; breaks: string; taunts?: readonly string[]; mark: string | ((ctx: SchoolContext) => string); escorts?: { names: readonly string[]; skill: number } }): Drill {
   const names = [spec.name, ...(spec.escorts?.names ?? [])];
   return {
     line: spec.line,
@@ -1415,18 +1422,18 @@ function duel(spec: { line: string; arena: ArenaId; name: string; skill: Skill |
       if (!Number.isNaN(a.doneAt)) return a.seconds >= a.doneAt;
       if (ctx.leaderDown || ctx.leaderHull <= spec.breakAt) {
         ctx.standDown(spec.gone);
-        ctx.say([spec.breaks]);
+        ctx.say([...(spec.taunts ?? []), spec.breaks]);
         a.doneAt = a.seconds + 4;
       }
       return false;
     },
     leave: (ctx) => ctx.removeJumpers(),
     waypoint: () => null,
-    mark: (ctx) => t(spec.mark, { hull: Math.round(ctx.leaderHull) }),
+    mark: (ctx) => (typeof spec.mark === 'string' ? t(spec.mark, { hull: Math.round(ctx.leaderHull) }) : spec.mark(ctx)),
   };
 }
 
-const hazeDuel = duel({ line: CAMPAIGN.hazeDuel, arena: 'titan', name: 'Perihelion', skill: PERIHELION_SKILL, field: DUEL_FIELD, breakAt: PERIHELION_BREAK, gone: DUEL_GONE, breaks: CAMPAIGN.hazeDuelBreaks, mark: msg('Perihelion · hull {hull} %') });
+const hazeDuel = duel({ line: CAMPAIGN.hazeDuel, arena: 'titan', name: 'Perihelion', skill: PERIHELION_SKILL, field: DUEL_FIELD, breakAt: PERIHELION_BREAK, gone: DUEL_GONE, breaks: CAMPAIGN.hazeDuelBreaks, taunts: [PERIHELION.cola], mark: msg('Perihelion · hull {hull} %') });
 
 /** Methane Echo (9.5): the seventh echo, low over Kraken Mare, ECHO_SEVEN_OVER over the sea, where the haze hides it from the eye and not from the radar. */
 const ECHO_SEVEN_OVER = 1600;
@@ -1462,7 +1469,10 @@ const SPARE_GONE = point(60000, ENCELADUS_LAND + 30000, -30000);
 
 /** Spare in the boots a reclamation drone snatched off the Host's body (see campaign/remains): Nicole sees them, he answers; said only once a drone has snatched a pair. */
 const spareBoots: Drill[] = [CAMPAIGN.spareBoots, SPARE.boots].map((line) => ({ ...said(line, 'enceladus'), skip: (ctx: SchoolContext) => !ctx.bootsTaken }));
-const helloHost = duel({ line: CAMPAIGN.helloHost, arena: 'enceladus', name: 'Spare', skill: (ctx) => ctx.spare, field: SPARE_FIELD, breakAt: SPARE_BREAK, gone: SPARE_GONE, breaks: CAMPAIGN.spareBreaks, mark: msg('Spare · hull {hull} %') });
+/** Spare's mark names the number his clone was printed with (see campaign/campaign, Campaign.spare): the Host's own, from Io. */
+const spareMark = (ctx: SchoolContext) =>
+  ctx.spareNumber ? t('Spare · clone {n} · hull {hull} %', { n: cloneLabel(ctx.spareNumber), hull: Math.round(ctx.leaderHull) }) : t('Spare · hull {hull} %', { hull: Math.round(ctx.leaderHull) });
+const helloHost = duel({ line: CAMPAIGN.helloHost, arena: 'enceladus', name: 'Spare', skill: (ctx) => ctx.spare, field: SPARE_FIELD, breakAt: SPARE_BREAK, gone: SPARE_GONE, breaks: CAMPAIGN.spareBreaks, mark: spareMark });
 
 /**
  * Tiger Stripes (10.3): a time trial down the four stripes, through TIGER_PER_STRIPE coils of the
@@ -1760,7 +1770,7 @@ export const FUEL_FROM = point(48000, 2000, 36000);
 const rungTwo = bargeRun({ line: CAMPAIGN.rungTwo, lost: CAMPAIGN.rungTwoLost, arena: 'eris', from: FUEL_FROM, to: DEPOT_AT, speed: 400, quiet: 20, count: 1, skills: [0.45, 0.5, 0.55], names: ['Drift', 'Scree', 'Talus'], hold: 10000, hull: 400, kind: iceTug });
 
 /** The Hunter (16.3): Perihelion (skill 0.7), the Ministry's hunter now, and two Navy fighters (0.5) at Eris; at 35 % of his hull he breaks off again. */
-const hunter = duel({ line: CAMPAIGN.hunter, arena: 'eris', name: 'Perihelion', skill: 0.7, field: point(-10000, 0, 0), breakAt: 35, gone: point(-60000, 20000, 40000), breaks: CAMPAIGN.hunterBreaks, mark: msg('Perihelion · hull {hull} %'), escorts: { names: ['Lt. Ames', 'Ens. Kolb'], skill: 0.5 } });
+const hunter = duel({ line: CAMPAIGN.hunter, arena: 'eris', name: 'Perihelion', skill: 0.7, field: point(-10000, 0, 0), breakAt: 35, gone: point(-60000, 20000, 40000), breaks: CAMPAIGN.hunterBreaks, taunts: [PERIHELION.attempt, PERIHELION.paper], mark: msg('Perihelion · hull {hull} %'), escorts: { names: ['Lt. Ames', 'Ens. Kolb'], skill: 0.5 } });
 
 /** Main drive III and Radiators III, from the Ladder's depot, on for Kiln (17.1): each the hangar's third step (see hullOf), at DRIVE_THREE_PRICE each. */
 const fitDriveThree = (campaign: Campaign) => {
@@ -2291,6 +2301,24 @@ export function slotAt(seconds: number, out: THREE.Vector3): THREE.Vector3 {
   return out.lerpVectors(PARADE_FROM, PARADE_TO, Math.min(1, (seconds * PARADE_SPEED) / PARADE_FROM.distanceTo(PARADE_TO)));
 }
 
+/**
+ * The certification in flight: the Ministry's firmware loads while the parade flies, and as the
+ * hull passes each of these rings one of the aids Nicole earned on the road goes dark (see
+ * SchoolContext.dim), in the order the firmware takes them, what she learnt last first, while she
+ * says her last words (see the parade's asides): the racing line, the radar, the threat warnings
+ * and with them the marks over the ships, the wells' gauge and orbit; at the ninth her own voice
+ * goes (CAMPAIGN.certification, cut off), and at the line's end the certified Nicole greets the Host.
+ */
+const DIMS: readonly (readonly [number, readonly Module[]])[] = [
+  [2, ['racingLine']],
+  [4, ['radar']],
+  [6, ['threat', 'targeting']],
+  [8, ['wells']],
+];
+const CERTIFIED_AT = 9;
+/** The rings of the parade the own hull has passed (they stand in a line along -x). */
+const ringsPassed = (ctx: SchoolContext) => PARADE_COURSE.filter((ring) => ctx.me.flight.position.x < ring.x).length;
+
 const parade: Drill = {
   line: CAMPAIGN.parade,
   keys: ['turn', 'drive', 'brake'],
@@ -2299,9 +2327,15 @@ const parade: Drill = {
   enter(ctx, a, markers) {
     stop(ctx);
     markers.clear();
+    // every aid back for the attempt: a broken formation runs the parade, and the loading, again
+    ctx.dim(null);
     for (const ring of PARADE_COURSE) markers.ring(ring, PARADE_WAY);
+    a.points = PARADE_COURSE.map((ring) => ring.clone());
+    a.normals = a.points.map(() => PARADE_WAY.clone());
+    a.next = 0;
     slotMark = markers.zone(slotAt(0, slotNow), SLOT_REACH);
     ctx.me.flight.position.copy(PARADE_FROM);
+    a.track = new RacingLine(a.points, false, ctx.me.flight.position);
     slotAt(0, slotNow);
     flyFlock(ctx);
     // a.held: the seconds out of the slot in a row
@@ -2311,6 +2345,8 @@ const parade: Drill = {
     slotAt(a.seconds, slotNow);
     slotMark?.position.copy(slotNow);
     flyFlock(ctx);
+    a.next = ringsPassed(ctx);
+    for (const [ring, modules] of DIMS) if (a.next >= ring) for (const module of modules) ctx.dim(module);
     a.held = ctx.me.flight.position.distanceTo(slotNow) > SLOT_REACH ? a.held + ctx.dt : 0;
     return slotNow.distanceTo(PARADE_TO) < 1 && ctx.me.flight.position.distanceTo(slotNow) <= SLOT_REACH;
   },
@@ -2318,6 +2354,113 @@ const parade: Drill = {
   leave: (ctx) => ctx.flock([], FLOCK_NAMES, flockVelocity),
   waypoint: () => slotNow,
   mark: (ctx) => t('Slot · {meters} m', { meters: Math.round(ctx.me.flight.position.distanceTo(slotNow) * 0.05) }),
+  // her last words in flight, each as its aid goes dark
+  asides: [
+    ...DIMS.map(([ring], k) => ({ line: [CAMPAIGN.dimLine, CAMPAIGN.dimRadar, CAMPAIGN.dimThreat, CAMPAIGN.dimWells][k], when: (_: SchoolContext, a: Attempt) => a.next >= ring })),
+    { line: CAMPAIGN.certification, when: (_, a) => a.next >= CERTIFIED_AT },
+  ],
+};
+
+/**
+ * The Deal (18.6): Quill on the Ministry's channel while the Host flies to her cruiser (see
+ * world/cruiser) holding station DEAL_AT, 1.1 km over the hole’s disk, its flank to the hull; the Host
+ * signs by flying into the clamps on that flank (within CLAMP_CATCH of them, units, 75 m, slower
+ * than CLAMP_CATCH_SPEED, units/s, 30 m/s: their arms draw the hull in over CLAMP_SECONDS), or
+ * first asks for Spare, held in the Navy's clamps on the far flank, by holding within ASK_REACH of
+ * him (units, 150 m) ASK_HOLD seconds (Quill answers, and the campaign remembers it, see Choice).
+ * Over once the hull is clamped and every word is said; it never fails.
+ */
+const DEAL_AT = point(45000, 22000, 0);
+const DEAL_CLAMP = CLAMP_AT.clone().add(DEAL_AT);
+const SPARE_HELD = CLAMP_AT.clone().setZ(-CLAMP_AT.z).add(DEAL_AT);
+const DEAL_FROM = DEAL_CLAMP.clone().add(point(0, 0, 30000));
+export const DEAL_START = { at: [DEAL_FROM.x, DEAL_FROM.y, DEAL_FROM.z] as const, toward: [DEAL_CLAMP.x, DEAL_CLAMP.y, DEAL_CLAMP.z] as const };
+const CLAMP_CATCH = 1500;
+const CLAMP_CATCH_SPEED = 600;
+const ASK_REACH = 3000;
+const ASK_HOLD = 2;
+const SPARE_NAME = ['Spare'];
+const dealTurn = new THREE.Quaternion();
+const heldStill = new THREE.Vector3();
+
+const theDeal: Drill = {
+  line: CAMPAIGN.deal,
+  keys: ['turn', 'drive', 'brake'],
+  arena: 'hole',
+  autopilot: true,
+  talks: true,
+  enter(ctx, a, markers) {
+    markers.clear();
+    markers.bargeAt(DEAL_AT, dealTurn, cruiser);
+    ctx.flock([SPARE_HELD], SPARE_NAME, heldStill);
+    // a.lit: the clamps have the hull, since a.litAt, from where it was (a.site); a.told: Spare asked for
+    a.lit = false;
+    a.told = false;
+  },
+  done(ctx, a) {
+    ctx.flock([SPARE_HELD], SPARE_NAME, heldStill);
+    if (!a.told && !a.lit && holdFor(ctx, a, ctx.me.flight.position.distanceTo(SPARE_HELD) < ASK_REACH, ASK_HOLD)) {
+      a.told = true;
+      ctx.choose('askedForSpare');
+      ctx.say([QUILL.stray]);
+    }
+    if (!a.lit) {
+      if (ctx.me.flight.position.distanceTo(DEAL_CLAMP) > CLAMP_CATCH || ctx.me.flight.velocity.length() > CLAMP_CATCH_SPEED) return false;
+      a.lit = true;
+      a.litAt = a.seconds;
+      a.site.copy(ctx.me.flight.position);
+    }
+    const k = THREE.MathUtils.smoothstep(a.seconds - a.litAt, 0, CLAMP_SECONDS);
+    stop(ctx);
+    ctx.me.flight.position.lerpVectors(a.site, DEAL_CLAMP, k);
+    return k >= 1;
+  },
+  leave: (ctx) => ctx.flock([], SPARE_NAME, heldStill),
+  waypoint: (_, a) => (a.lit ? null : DEAL_CLAMP),
+  mark: (ctx, a) => (a.lit ? t('Clamps · {n} %', { n: Math.round(100 * THREE.MathUtils.smoothstep(a.seconds - a.litAt, 0, CLAMP_SECONDS)) }) : t('Clamps · {m} m', { m: Math.round(ctx.me.flight.position.distanceTo(DEAL_CLAMP) * 0.05) })),
+};
+
+/**
+ * The Host wakes (19.1, after the parade): for the first time in the campaign the eyes are its
+ * own, not a clone's, on couch 14 of the Ministry's tournament ship, where the Games keep their
+ * Hosts (see campaign/scenes, 'couch'; world/couches). Its face it sees only as a glare in the lid's
+ * glass: the campaign never shows who the Host was. Pim, off to the side, says what she sees, and
+ * the Host lies there a while longer, its head turned with the stick, before the link boots into
+ * a clone again for the first round of the Games.
+ */
+const WAKE_SECONDS = 6;
+const LINGER_SECONDS = 10;
+const wake: Drill = {
+  line: msg('Couch 14 opens on the Ministry’s ship. The light is too bright. For the first time, you open your own eyes.'),
+  keys: ['turn'],
+  arena: 'ballroom',
+  silent: true,
+  sceneAfter: 'couch',
+  enter(ctx) {
+    stop(ctx);
+    ctx.stage('couch');
+  },
+  done: (_, a) => a.seconds > WAKE_SECONDS,
+};
+const linger: Drill = {
+  line: msg('Your own hands. Your own breath. In the lid’s glass, a face you do not know.'),
+  keys: ['turn'],
+  arena: 'ballroom',
+  silent: true,
+  sceneAfter: 'couch',
+  done: (_, a) => a.seconds > LINGER_SECONDS,
+};
+const relink: Drill = {
+  line: msg('The link boots into a clone in the Magpie, in the Rings. Your first round of the Games.'),
+  keys: [],
+  arena: 'ballroom',
+  silent: true,
+  sceneAfter: null,
+  enter(ctx) {
+    ctx.stage(null);
+    stop(ctx);
+  },
+  done: (_, a) => a.seconds > CLAMP_SECONDS,
 };
 
 /** Plating II, from Crisp's people, on for Hello, Host (10.2): the plating's second step (see hullOf), at PLATING_TWO_PRICE. */
@@ -3319,6 +3462,8 @@ const RAIDER_NAMES = ['Spite', 'Hex', 'Cinder'];
 const YACHT_HOLD = 8000;
 const YACHT_HULL = 400;
 const yachtNow = new THREE.Vector3();
+/** Where the grey watcher keeps pace beside the yacht while the real raiders come: some 2.3 km off it, high over the plumes. */
+const YACHT_WATCH = point(26000, 20000, 26000);
 
 /** Where the yacht is `seconds` after it set out, on its lane, stopped at its end. */
 export function yachtAt(seconds: number, out: THREE.Vector3): THREE.Vector3 {
@@ -3352,10 +3497,17 @@ const plumeYacht: Drill = {
         a.lit = true;
       } else ctx.spawnJumpers(null, yachtNow, count, RAIDER_SKILL, RAIDER_NAMES.slice(before), YACHT_HOLD);
     });
-    return turnsDown(ctx, a) >= RAIDERS;
+    // while the real raiders come, a grey hull without a transponder keeps pace with the yacht at the radar's edge, watching
+    if (a.lit) watch(ctx, watcherAt.copy(yachtNow).add(YACHT_WATCH), watcherVelocity.copy(YACHT_ACROSS).multiplyScalar(YACHT_SPEED));
+    if (turnsDown(ctx, a) < RAIDERS) return false;
+    ctx.say([CAMPAIGN.plumeGrey]);
+    return true;
   },
   fail: (ctx, a) => (a.lit && turnsWear(ctx, a) >= YACHT_HULL ? CAMPAIGN.plumeYachtLost : null),
-  leave: (ctx) => ctx.removeJumpers(),
+  leave(ctx) {
+    ctx.removeJumpers();
+    ctx.flock([], WATCHER, stillWatching);
+  },
   waypoint: () => yachtNow,
   mark: (ctx, a) => (!a.lit ? t('Yacht · on camera') : t('Raiders {n}/{total} · yacht hull {hull} %', { n: turnsDown(ctx, a), total: RAIDERS, hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / YACHT_HULL))) })),
 };
@@ -3419,6 +3571,9 @@ export const BLACKOUT_AT = (() => {
 })();
 const LINK_DARK = 5;
 const freighterNow = new THREE.Vector3();
+/** The fifth echo begins this long (s) before the link cuts, too short for its words: the cut takes the rest (see blackout). */
+const ECHO_LEAD = 4;
+const echoAhead = new THREE.Vector3();
 
 /** Where the freighter is `seconds` after it set out (into `out`), and the share of its lane flown. */
 export function freighterAt(seconds: number, out: THREE.Vector3): number {
@@ -3442,6 +3597,9 @@ const blackout: Drill = {
     const share = freighterAt(a.seconds, freighterNow);
     markers.iceTugAt(0, freighterNow, FREIGHTER_TURN, sulfurFreighter);
     ctx.linkStatic(fluxStatic(ctx.me.flight.position));
+    // the fifth echo in the static, ECHO_LEAD seconds before the cut: the link cuts it off mid-line
+    // for the Host, while the clone it loses hears it to its end (Spare quotes it at Enceladus)
+    if (!a.told && freighterAt(a.seconds + ECHO_LEAD, echoAhead) >= BLACKOUT_AT) a.told = ctx.urge(CAMPAIGN.echoFive);
     if (share >= BLACKOUT_AT) {
       ctx.linkLost(LINK_DARK);
       a.doneAt = a.seconds + LINK_DARK;
@@ -3490,8 +3648,53 @@ const announcing = (drill: Drill, line: string): Drill => ({
   },
 });
 
-/** The broadcast calls Jack's bounty. */
-const hollowJack: Drill = announcing(jackBounty, ANNOUNCER_BOUNTY);
+/**
+ * A grey hull without a transponder (no name on the HUD, see ship/tints STRAY_GREY), held at
+ * `at` (units) beside a fight, watching it and never firing, a ship no drill counts or targets
+ * (see SchoolContext.flock): Spare, before the Host knows him (Hollow Jack, the Plume Yacht).
+ * Once the fight is over it leaves along `away` at WATCHER_SPEED (units/s, 120 m/s) and is gone
+ * WATCHER_GONE seconds later.
+ */
+const WATCHER_SPEED = 2400;
+const WATCHER_GONE = 40;
+const WATCHER: readonly string[] = [''];
+const watcherAt = new THREE.Vector3();
+const watcherVelocity = new THREE.Vector3();
+const stillWatching = new THREE.Vector3();
+function watch(ctx: SchoolContext, at: THREE.Vector3, velocity: THREE.Vector3 = stillWatching) {
+  ctx.flock([at], WATCHER, velocity);
+}
+/** The watcher leaving, `seconds` after it began to, from `from` along `away`; gone (out of the flock) after WATCHER_GONE. */
+function watcherLeaves(ctx: SchoolContext, from: THREE.Vector3, away: THREE.Vector3, seconds: number) {
+  if (seconds > WATCHER_GONE) {
+    ctx.flock([], WATCHER, stillWatching);
+    return;
+  }
+  watcherVelocity.copy(away).setLength(WATCHER_SPEED);
+  watch(ctx, watcherAt.copy(from).addScaledVector(watcherVelocity, seconds), watcherVelocity);
+}
+
+/** Where the grey hull watches Jack's bounty from: some 2.3 km off its field, at the radar's edge, clear of the yards' ice (see missions.test), and the way it leaves once Jack is down. */
+export const JACK_WATCH = JACK_FIELD.clone().add(point(30000, 8000, 34000));
+const JACK_WATCH_AWAY = new THREE.Vector3(0.6, 0.3, 0.74);
+
+/** The broadcast calls Jack's bounty, and a grey hull watches it from the radar's edge. */
+const announced = announcing(jackBounty, ANNOUNCER_BOUNTY);
+const hollowJack: Drill = {
+  ...announced,
+  enter(ctx, a, markers) {
+    announced.enter!(ctx, a, markers);
+    watch(ctx, JACK_WATCH);
+  },
+  done(ctx, a, markers) {
+    watch(ctx, JACK_WATCH);
+    return jackBounty.done(ctx, a, markers);
+  },
+  leave(ctx) {
+    jackBounty.leave?.(ctx);
+    ctx.flock([], WATCHER, stillWatching);
+  },
+};
 
 /**
  * The Harpoon (8.2): the piece of Jack's wreck that holds his harpoon drifts out of the yard,
@@ -3517,14 +3720,20 @@ const harpoon: Drill = {
     a.points = [markers.harpoonPiece(HARPOON_FROM).position];
   },
   done(ctx, a) {
+    // the grey hull that watched Jack's fight leaves, unhurried (Nicole sees it go, see CAMPAIGN.jackWatched)
+    watcherLeaves(ctx, JACK_WATCH, JACK_WATCH_AWAY, a.seconds);
     harpoonAt.copy(a.site).addScaledVector(HARPOON_WAY, HARPOON_DRIFT * a.seconds);
     a.points[0].copy(harpoonAt);
     return ctx.me.flight.position.distanceTo(harpoonAt) < HARPOON_REACH;
   },
   fail: () => (harpoonAt.length() > ARENA_LIMIT * HARPOON_GONE ? CAMPAIGN.harpoonLost : null),
+  leave: (ctx) => ctx.flock([], WATCHER, stillWatching),
   waypoint: (_, a) => a.points[0] ?? null,
   mark: () => t('Harpoon'),
 };
+
+/** The sixth echo (8.4, Ganymede Echo), out past the tug yards among the parked blocks of ice, some 1.5 km off the yards' middle and 900 m over Ganymede's ground. */
+export const ECHO_SIX = point(-24000, 6000, 26000);
 
 /** Swing Shift (8.3): the tug yard's drill with the new hook, the flight school's (see DRILL.hook), three times: hook a block of ice, swing round it, let go fast enough. */
 const swingShift: Drill = { ...DRILL.hook, line: CAMPAIGN.swingShift, praise: undefined, arena: 'ganymede', reps: 3 };
@@ -3568,6 +3777,11 @@ const fitRadar = (campaign: Campaign) => {
 /** The Parade's end: admission to the Games settles the debt (Quill's "Admission settles it"), whoever holds it. */
 const fitAdmitted = (campaign: Campaign) => {
   campaign.bond = 0;
+};
+
+/** Blackout's end: the clone whose link cut in the flux tube keeps its number, Spare's from then on, and the clone printed on Patience after it counts one on (see campaign/campaign, cloneNumber). */
+const fitSpare = (campaign: Campaign) => {
+  if (!campaign.spare) campaign.spare = cloneNumber(campaign);
 };
 
 /** Debt Day's end: the benefactor holds the debt, and nobody takes a cut from then on. */
@@ -4457,8 +4671,10 @@ const GOALS: Partial<Record<MissionId, string>> = {
   feedersComet: msg('They are firing at Scout One. Keep them off her, then tow her clear.'),
   firstDeath: msg('Four Navy fighters, then Perihelion. Shoot them all down. No breaking off.'),
   lastOrbit: msg('No printer left. Hook Scout One and put us both into a stable orbit.'),
-  parade: msg('Ten rings over the Ballroom. Keep your slot within sixty meters.'),
-  firstRound: msg('Your first round of the Games, darling. Fly pretty. Die prettier.'),
+  theDeal: msg('Fly into the Ministry cruiser’s clamps and sign. Or ask for Spare first.'),
+  parade: msg('Ten rings over the Ballroom while the firmware loads. Hold your slot.'),
+  firstRound: msg('Your first round of the Games, darling. Top four, or the cameras sulk.'),
+  ganymedeEcho: msg('The old frequency again, out past the tug yards. Find it and hold still.'),
 };
 /** The jobs with their goal on (see GOALS). */
 const withGoals = (missions: readonly Mission[]): Mission[] => missions.map((mission) => (GOALS[mission.id] ? { ...mission, goal: GOALS[mission.id] } : mission));
@@ -4527,7 +4743,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   { id: 'scoutTwo', name: msg('Scout Two'), drills: [said(PIM.grind, 'occator'), said(PIM.paintOld, 'occator'), said(CAMPAIGN.scoutTwo, 'occator'), job(echoTwo, undefined, CAMPAIGN.scoutTwoHull), said(CAMPAIGN.echoTwo, 'occator'), said(CAMPAIGN.echoTwoHeard, 'occator')], pay: 0, ratings: 20, fit: fitStripped },
   // chapter 4, Stickney on Phobos: the Navy town under Mars, the race into the crater, the debt changing hands;
   // the new bell and Nicole's racing line go on for the race (see Mission.outfit)
-  { id: 'stickneyGrand', name: msg('Stickney Grand'), drills: [arrive('phobos', GRAND_GRID, HEDDA.phobos, PIM.overhaul), job(stickneyGrand, undefined, { line: CAMPAIGN.racingLine, when: (_, a) => a.next >= 1 }), said(CAMPAIGN.stickneyGrandDone, 'phobos')], pay: 2500, ratings: 250, outfit: (campaign) => (fitDrive(campaign), fitRacingLine(campaign)), start: GRAND_APPROACH },
+  { id: 'stickneyGrand', name: msg('Stickney Grand'), drills: [arrive('phobos', GRAND_GRID, HEDDA.phobos, PIM.overhaul), job(stickneyGrand, undefined, PERIHELION.stickney, { line: CAMPAIGN.racingLine, when: (_, a) => a.next >= 1 }), said(CAMPAIGN.stickneyGrandDone, 'phobos')], pay: 2500, ratings: 250, outfit: (campaign) => (fitDrive(campaign), fitRacingLine(campaign)), start: GRAND_APPROACH },
   { id: 'debtDay', name: msg('Debt Day'), drills: [job(debtDay, TALLY.debtDay), said(NAVY.hail, 'phobos'), said(TALLY.closed, 'phobos'), said(CAMPAIGN.debtDayBought, 'phobos')], pay: 2000, ratings: 200, fit: fitHeld },
   { id: 'grooveShoot', name: msg('Groove Shoot'), drills: [job(grooveShoot, undefined, CAMPAIGN.goals), said(CAMPAIGN.grooveShootDone, 'phobos')], pay: 1200, ratings: 150 },
   // chapter 5, Valhalla on Callisto: Lanes Watch's bounty show over the craters, under Jupiter; the
@@ -4544,11 +4760,11 @@ export const MISSIONS: readonly Mission[] = withGoals([
   // chapter 7, Flux on Io: the sulfur miners' race round the flux tube, the science outfit's plating on for it
   { id: 'fluxTubeRace', name: msg('Flux Tube Race'), drills: [job(fluxTubeRace, HEDDA.io, PIM.plating), said(CAMPAIGN.fluxTubeRaceDone, 'io')], pay: 4000, ratings: 350, start: FLUX_START, outfit: fitPlating },
   // the miners' torpedo tube and their tuning of the bell, the tube tried at once (see shakedown)
-  { id: 'blackout', name: msg('Blackout'), drills: [torpedoShakedown, job(blackout, HEDDA.blackout), said(CAMPAIGN.blackoutBoot, 'io'), said(HEDDA.blackoutLog, 'io'), said(CAMPAIGN.blackoutBlank, 'io')], pay: 2000, ratings: 150, outfit: (campaign) => (fitTube(campaign), fitDriveOne(campaign)) },
+  { id: 'blackout', name: msg('Blackout'), drills: [torpedoShakedown, job(blackout, HEDDA.blackout), said(CAMPAIGN.blackoutBoot, 'io'), said(HEDDA.blackoutLog, 'io'), said(CAMPAIGN.blackoutBlank, 'io')], pay: 2000, ratings: 150, outfit: (campaign) => (fitTube(campaign), fitDriveOne(campaign)), fit: fitSpare },
   // chapter 8, the Tug Yards over Ganymede: the bounty on Hollow Jack, and his harpoon
   { id: 'hollowJack', name: msg('Hollow Jack'), drills: [job(hollowJack, HEDDA.ganymede, JACK.hello)], pay: 6000, ratings: 600 },
   // Jack's last words while the Host flies out to his wreck
-  { id: 'harpoon', name: msg('The Harpoon'), drills: [job(harpoon, undefined, JACK.hit, JACK.last, CAMPAIGN.jackNoLink, CAMPAIGN.jackGone)], pay: 0 },
+  { id: 'harpoon', name: msg('The Harpoon'), drills: [job(harpoon, undefined, JACK.hit, JACK.last, CAMPAIGN.jackNoLink, CAMPAIGN.jackGone, CAMPAIGN.jackWatched)], pay: 0 },
   // the hook goes on for the tug crews' drill; then Victory Cola's man in the galley (Sponsor Night)
   {
     id: 'swingShift',
@@ -4565,7 +4781,8 @@ export const MISSIONS: readonly Mission[] = withGoals([
     ratings: 100,
     outfit: fitHook,
   },
-  // chapter 9, the Victory Cola Circuit over Kraken Mare on Titan, in the haze
+  // the sixth echo, out past the tug yards, before Patience leaves Ganymede
+  { id: 'ganymedeEcho', name: msg('Ganymede Echo'), drills: [job(echoAt(CAMPAIGN.echoSixCall, 'ganymede', ECHO_SIX)), said(CAMPAIGN.echoSix, 'ganymede'), said(CAMPAIGN.echoSixHeard, 'ganymede')], pay: 0, ratings: 40 },
   // chapter 9, the Victory Cola Circuit over Kraken Mare on Titan, in the haze; Crisp's fin goes on for it
   { id: 'qualifyingHeat', name: msg('Qualifying Heat'), drills: [job(announcing(qualifyingHeat, ANNOUNCER_TITAN), HEDDA.titan, CRISP.fin, CAMPAIGN.finFitted), said(CAMPAIGN.qualifyingHeatDone, 'titan')], pay: 4000, ratings: 400, start: HEAT_START, outfit: fitFin },
   { id: 'pitFight', name: msg('Pit Fight'), drills: [job(pitFight), said(CAMPAIGN.pitFightDone, 'titan')], pay: 4000, ratings: 500 },
@@ -4576,7 +4793,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   // Circuit's second tube and thruster nozzles go on for it
   { id: 'plumeYacht', name: msg('Plume Yacht'), drills: [job(plumeYacht, HEDDA.enceladus, CRISP.yacht, PIM.secondTube, PIM.thrustersOne), said(CAMPAIGN.plumeYachtDone, 'enceladus'), said(CRISP.after, 'enceladus')], pay: 5000, ratings: 500, outfit: (campaign) => (fitSecondTube(campaign), fitThrustersOne(campaign)) },
   // Crisp's plating and his yacht's voice board go on before Spare hails: Nicole's own voice for him to hear
-  { id: 'helloHost', name: msg('Hello, Host'), drills: [job(helloHost, HEDDA.spare, SPARE.hello, PIM.voiceTwo, CAMPAIGN.voiceTwo, PIM.platingTwo), ...spareBoots, said(SPARE.io, 'enceladus'), said(CAMPAIGN.spareFlight, 'enceladus'), said(SPARE.nicole, 'enceladus'), said(SPARE.stop, 'enceladus')], pay: 0, ratings: 300, outfit: (campaign) => (fitPlatingTwo(campaign), fitVoice(campaign)) },
+  { id: 'helloHost', name: msg('Hello, Host'), drills: [job(helloHost, HEDDA.spare, SPARE.hello, PIM.voiceTwo, CAMPAIGN.voiceTwo, PIM.platingTwo), ...spareBoots, said(SPARE.io, 'enceladus'), said(SPARE.echo, 'enceladus'), said(CAMPAIGN.spareFlight, 'enceladus'), said(SPARE.nicole, 'enceladus'), said(SPARE.stop, 'enceladus')], pay: 0, ratings: 300, outfit: (campaign) => (fitPlatingTwo(campaign), fitVoice(campaign)) },
   { id: 'tigerStripes', name: msg('Tiger Stripes'), drills: [job(tigerStripes, CRISP.tigerStripes), said(CAMPAIGN.tigerStripesDone, 'enceladus')], pay: 2500, ratings: 300, start: TIGER_START },
   // chapter 11, Two Faces on Iapetus: the eighth echo, then the Ministry's visit in the galley (Office Hours), the last of the Tallymen
   {
@@ -4642,31 +4859,36 @@ export const MISSIONS: readonly Mission[] = withGoals([
   { id: 'rideComet', name: msg('Ride the Comet'), drills: [job(rideComet), said(CAMPAIGN.rideCometDone, 'granary')], pay: 0, ratings: 500 },
   // chapter 18, the Ninth: the hole, Nicole's wells learnt in an orbit about it (the Feeders' tubes
   // on), Scout One among the Feeders' ice and the Host come alongside her, Perihelion's first death,
-  // the orbit; the deal is told at the parade
+  // the orbit, and the deal signed in the Ministry cruiser's clamps
   { id: 'theDrain', name: msg('The Drain'), drills: [job(wellsOrbit, HEDDA.ninth, PIM.tubesComplete), job(theDrain), said(CAMPAIGN.drainFound, 'hole'), alongside], pay: 0, ratings: 500, outfit: (campaign) => (fitWells(campaign), fitTubes(campaign)) },
   { id: 'feedersComet', name: msg('The Feeders’ Comet'), drills: [job(feedersComet, SPARE.company, PERIHELION.evening), job(towScout), said(CAMPAIGN.feedersCometDone, 'hole')], pay: 0, ratings: 800, start: FEEDERS_START },
-  { id: 'firstDeath', name: msg('First Death'), drills: [job(firstDeath), announcing(said(CAMPAIGN.firstDeathDone, 'hole'), ANNOUNCER_UNDYING)], pay: 0, ratings: 1500 },
+  { id: 'firstDeath', name: msg('First Death'), drills: [job(firstDeath), said(PERIHELION.last, 'hole'), announcing(said(CAMPAIGN.firstDeathDone, 'hole'), ANNOUNCER_UNDYING)], pay: 0, ratings: 1500 },
   { id: 'lastOrbit', name: msg('Orbit'), drills: [job(lastOrbit), said(CAMPAIGN.lastOrbitDone, 'hole')], pay: 0, ratings: 2000 },
-  // chapter 19, the Ballroom: the Ministry's deal told while the parade flies over the President's
-  // dome, then the certification on his floor, then the first round of the Games
+  // Quill's deal while the Host flies to her cruiser; signed in its clamps, or Spare asked for first; admission settles the debt
+  { id: 'theDeal', name: msg('The Deal'), drills: [job(theDeal, QUILL.final, QUILL.conditions, QUILL.benefactor), said(SPARE.cellar, 'hole'), said(CAMPAIGN.dealSigned, 'hole')], pay: 0, start: DEAL_START, fit: fitAdmitted },
+  // chapter 19, the Ballroom: the President in person on his floor, Rask's call cut off, the
+  // parade over his dome while the Ministry's firmware takes Nicole's aids one by one, the Host
+  // waking on its own couch, then the first round of the Games, Spare on its roster
   {
     id: 'parade',
     name: msg('The Parade'),
     drills: [
-      job(parade, QUILL.final, QUILL.conditions, QUILL.benefactor),
-      said(CAMPAIGN.paradeDone, 'ballroom'),
       climbOut('ballroom', msg('The Ballroom. The clamps hold the hull on the President’s pad under the dome; your clone climbs down onto his floor.'), 'ballroom'),
       inRoom(PRESIDENT.hosts, 'ballroom'),
       inRoom(PRESIDENT.ship, 'ballroom'),
       inRoom(PRESIDENT.nicole, 'ballroom'),
-      climbIn(CAMPAIGN.certification, 'ballroom'),
+      climbIn(RASK.ballroom, 'ballroom'),
+      job(parade, HEDDA.cutRask),
       said(CAMPAIGN.certified, 'ballroom'),
+      wake,
+      inRoom(PIM.ugly, 'ballroom'),
+      linger,
+      relink,
     ],
     pay: 0,
     ratings: 500,
-    fit: fitAdmitted,
   },
-  { id: 'firstRound', name: msg('Your First Round'), drills: [announcing(said(CAMPAIGN.firstRound, 'rings'), ANNOUNCER_ADMITTED)], pay: 0, trial: { mode: 'deathmatch', arena: 'rings', podium: 8 } },
+  { id: 'firstRound', name: msg('Your First Round'), drills: [announcing(said(CAMPAIGN.firstRound, 'rings'), ANNOUNCER_ADMITTED)], pay: 0, trial: { mode: 'deathmatch', arena: 'rings', podium: 4, house: true } },
   // Kesh's bar in Occator's market, open once Occator is reached
   gullet,
   // the side trips, from Act II on: Mercury's sun miners and their race, and an echo there

@@ -6,7 +6,7 @@ import { type Attempt, clearOfRock, FlightSchool, judge, type Markers, markOpeni
 import { gateAssist, type Opening } from '../ship/computer';
 import { FlightModel } from '../ship/flight';
 import { IDLE } from '../input/input';
-import { CAMPAIGN, RASK } from '../music/lines';
+import { CAMPAIGN, QUILL, RASK } from '../music/lines';
 import { raySphere } from '../world/asteroids';
 import { arenaById } from '../world/arenas';
 import { DETAIL } from '../world/rocks';
@@ -14,7 +14,7 @@ import { testField } from '../test/field';
 import { flyRings, SHIP_RADIUS } from '../test/pilot';
 import { POST_AT, POST_HALF } from '../world/callisto';
 import { fluxStatic } from '../world/io';
-import { BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
+import { ECHO_SIX, JACK_WATCH, DEAL_START, BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
 import { PSYCHE_FALL } from '../world/yard';
 import { bridgeTower, HATCH_HALF, LOG } from '../world/bridgetower';
 import { BOOST_RADIUS } from '../game/race';
@@ -554,7 +554,7 @@ describe('Blackout on Io', () => {
 });
 
 describe('the echoes', () => {
-  for (const [name, arena, at] of [['the second, before Occator’s second step', 'occator', ECHO_TWO], ['the third, over the listening post on Callisto', 'callisto', ECHO_THREE], ['the fourth, over the science station in Europa’s Crack', 'europa', ECHO_FOUR], ['the seventh, low over Kraken Mare under Titan’s haze', 'titan', ECHO_SEVEN], ['the eighth, over the crest of Iapetus’s ridge', 'iapetus', ECHO_EIGHT], ['the ninth, at the Derelict’s torn bow', 'derelict', ECHO_NINE], ['the tenth, over the mountains by Pluto’s heart', 'pluto', ECHO_TEN], ['the eleventh, among the parked comets at Granary', 'granary', ECHO_ELEVEN], ['Scout One, among the Feeders’ ice by the hole', 'hole', SCOUT_AT], ['Mercury’s, over the ridge by the sun miners’ camp', 'mercury', ECHO_MERCURY], ['Venus’s, over biodome four in Highball', 'venus', ECHO_VENUS]] as const) {
+  for (const [name, arena, at] of [['the sixth, out past the tug yards', 'ganymede', ECHO_SIX], ['the grey watcher of Jack’s bounty, at the radar’s edge', 'ganymede', JACK_WATCH], ['the second, before Occator’s second step', 'occator', ECHO_TWO], ['the third, over the listening post on Callisto', 'callisto', ECHO_THREE], ['the fourth, over the science station in Europa’s Crack', 'europa', ECHO_FOUR], ['the seventh, low over Kraken Mare under Titan’s haze', 'titan', ECHO_SEVEN], ['the eighth, over the crest of Iapetus’s ridge', 'iapetus', ECHO_EIGHT], ['the ninth, at the Derelict’s torn bow', 'derelict', ECHO_NINE], ['the tenth, over the mountains by Pluto’s heart', 'pluto', ECHO_TEN], ['the eleventh, among the parked comets at Granary', 'granary', ECHO_ELEVEN], ['Scout One, among the Feeders’ ice by the hole', 'hole', SCOUT_AT], ['Mercury’s, over the ridge by the sun miners’ camp', 'mercury', ECHO_MERCURY], ['Venus’s, over biodome four in Highball', 'venus', ECHO_VENUS]] as const) {
     it(`${name}: clear of every piece of the place, inside the arena`, () => {
       const field = testField(DETAIL);
       field.generate(arenaById(arena)!.layout);
@@ -836,6 +836,7 @@ describe('the story’s fights in turns, and eased', () => {
         ctx.jumpersDown = 0;
       },
       removeJumpers() {},
+      flock() {},
       announce() {},
       armLeader: () => armed++,
       wingman() {},
@@ -929,5 +930,91 @@ describe('the campaign’s talk', () => {
       if (worst > limit) walls.push(`${mission.id}: ${worst} words`);
     });
     expect(walls).toEqual([]);
+  });
+});
+
+describe('the ending', () => {
+  const byId = (id: string) => MISSIONS.find((mission) => mission.id === id)!;
+  /** A context with a real flight, a log of what the drills call, enough for the Deal's and the Parade's drills. */
+  function bench() {
+    const flight = new FlightModel();
+    const calls: unknown[][] = [];
+    const ctx = {
+      me: { flight },
+      dt: 0.1,
+      flock: (at: THREE.Vector3[], names: readonly string[]) => calls.push(['flock', at.length, ...names]),
+      choose: (choice: string) => calls.push(['choose', choice]),
+      say: (lines: string[]) => calls.push(['say', ...lines]),
+      dim: (module: string | null) => calls.push(['dim', module]),
+    };
+    const markers = { clear() {}, bargeAt() {}, ring() {}, zone: () => new THREE.Mesh() } as unknown as Markers;
+    const attempt = () => ({ seconds: 0, held: 0, site: new THREE.Vector3(), points: [], normals: [], next: 0 }) as unknown as Attempt;
+    return { ctx, run: ctx as unknown as SchoolContext, flight, calls, markers, attempt };
+  }
+
+  it('signs the deal by flying into the Ministry cruiser’s clamps, or asks for Spare first; the cruiser and its start clear of the hole’s ice all a job long', () => {
+    const deal = byId('theDeal');
+    expect(deal.fit).toBeDefined();
+    const drill = deal.drills[0];
+    expect([drill.flying, drill.talks, drill.lead]).toEqual([true, true, QUILL.final]);
+    const { run, flight, calls, markers, attempt } = bench();
+    const a = attempt();
+    flight.position.set(...DEAL_START.at);
+    drill.enter!(run, a, markers);
+    expect(drill.done(run, a, markers)).toBe(false);
+    // alongside Spare, held in the far clamps, for two seconds: asked for
+    const clamp = drill.waypoint!(run, a)!.clone();
+    flight.position.copy(clamp).setZ(-clamp.z);
+    for (let k = 0; k < 25; k++) drill.done(run, a, markers);
+    expect(calls).toContainEqual(['choose', 'askedForSpare']);
+    expect(calls).toContainEqual(['say', QUILL.stray]);
+    // into the clamps, slowly: they draw the hull in, and it is signed
+    flight.position.copy(clamp).setZ(clamp.z + 1000);
+    flight.velocity.set(0, 0, -200);
+    a.seconds = 10;
+    expect(drill.done(run, a, markers)).toBe(false);
+    a.seconds = 13;
+    expect(drill.done(run, a, markers)).toBe(true);
+    expect(flight.position.distanceTo(clamp)).toBeLessThan(1);
+    expect(drill.fail).toBeUndefined();
+    // the cruiser (300 m long) where the hole's ice never comes, and the start inside the arena
+    const field = testField(DETAIL);
+    field.generate(arenaById('hole')!.layout);
+    const start = new THREE.Vector3(...DEAL_START.at);
+    for (let seconds = 0; seconds < 600; seconds += 0.5) {
+      field.update(0.5);
+      expect(field.overlap(clamp.clone().setZ(0), 7000), `${seconds} s`).toBeNull();
+      expect(field.overlap(start, 2000), `${seconds} s`).toBeNull();
+    }
+    expect(start.length()).toBeLessThan(ARENA_LIMIT);
+  });
+
+  it('flies the parade while the firmware takes Nicole’s aids, ring by ring, her last words with them; every aid back for an attempt begun anew', () => {
+    const parade = byId('parade');
+    const drill = parade.drills.find((d) => d.line === CAMPAIGN.parade)!;
+    expect(drill.flying).toBe(true);
+    const { run, flight, calls, markers, attempt } = bench();
+    const a = attempt();
+    drill.enter!(run, a, markers);
+    expect(calls[0]).toEqual(['dim', null]);
+    expect(a.track).not.toBeNull();
+    // past the fourth ring: the racing line and the radar dark, the threat warnings not yet
+    flight.position.x = (a.points[3].x + a.points[4].x) / 2;
+    drill.done(run, a, markers);
+    expect(a.next).toBe(4);
+    const dimmed = calls.filter(([call, module]) => call === 'dim' && module).map(([, module]) => module);
+    expect(new Set(dimmed)).toEqual(new Set(['racingLine', 'radar']));
+    const said = (line: string, next: number) => drill.asides!.find((aside) => aside.line === line)!.when!(run, { next } as Attempt);
+    expect([said(CAMPAIGN.dimRadar, 3), said(CAMPAIGN.dimRadar, 4), said(CAMPAIGN.certification, 8), said(CAMPAIGN.certification, 9)]).toEqual([false, true, false, true]);
+    // the certified Nicole after it, then the Host's own eyes on its couch, and back into a clone for the first round
+    const after = parade.drills.slice(parade.drills.indexOf(drill) + 1);
+    expect(after[0].line).toBe(CAMPAIGN.certified);
+    expect(after.map((d) => d.sceneAfter)).toEqual([undefined, 'couch', undefined, 'couch', null]);
+    expect(parade.drills[0].sceneAfter).toBe('ballroom');
+  });
+
+  it('puts the first round of the Games against the house pilots’ whole roster and Spare, on a podium a Host can miss', () => {
+    const round = byId('firstRound');
+    expect(round.trial).toEqual({ mode: 'deathmatch', arena: 'rings', podium: 4, house: true });
   });
 });

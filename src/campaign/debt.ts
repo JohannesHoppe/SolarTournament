@@ -11,7 +11,7 @@ import { BOND, type Campaign, type Goal, goalsOf, goldOf, hasMedal, type Mission
 /**
  * Who holds the debt: Rask, until he sells the paper to the Tallymen on the Ore Barge's flight
  * (RASK.soldDebt); the Tallymen until Debt Day; then the anonymous holder, who takes no cut;
- * nobody once admission settled it (the Parade, see campaign/missions).
+ * nobody once admission settled it (The Deal, see campaign/missions).
  */
 export type Holder = 'rask' | 'tally' | 'held' | 'free';
 export function debtHolder(campaign: Pick<Campaign, 'held' | 'bond' | 'done'>): Holder {

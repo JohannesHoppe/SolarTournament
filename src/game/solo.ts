@@ -11,6 +11,11 @@ export const SOLO_DEFAULT: Readonly<SoloChoice> = { mode: 'race', arena: DEFAULT
 /** The default's rivals, a list of its own to change. */
 export const defaultRivals = () => [...SOLO_DEFAULT.rivals];
 
+/** Spare's callsign on the house pilots' roster once the campaign is done (see campaign/campaign, Mission.trial `house`), never translated. */
+export const SPARE_NAME = 'Spare';
+/** The Games' whole roster of house pilots, all eight, and a ninth among them: Spare (the campaign's first round of the Games). */
+export const houseRivals = () => [...BOT_NAMES, SPARE_NAME];
+
 /** The solo choice as the browser kept it, checked: whatever does not fit falls back to the default; the rivals are bots the game has, a grid's worth at most. */
 export function soloFrom(text: string | null): SoloChoice {
   try {
