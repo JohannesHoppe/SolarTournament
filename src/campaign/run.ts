@@ -67,6 +67,10 @@ const QUIRK_LINES: Record<Quirk, string> = { leftHanded: CAMPAIGN.quirkLeft, hic
  * round judged, a clone lost scarred and printed again, a night in the Pit paid, and a mission
  * done paid with its medals and the story run on (see campaign/campaign).
  */
+/** An aid going dark (see CampaignRun.dim): the link's glitch (strength, seconds), and the HUD's two falling tones (Hz). */
+const DIM_GLITCH = [0.45, 0.45] as const;
+const DIM_TONES = [660, 440] as const;
+
 export class CampaignRun {
   /** The campaign as the browser keeps it. */
   readonly campaign = campaignFrom(storageGet(CAMPAIGN_KEY));
@@ -149,10 +153,17 @@ export class CampaignRun {
   /** Nicole's aids gone dark in the mission flown now (the Ministry's firmware in the Parade, see SchoolContext.dim). */
   private readonly dimmed = new Set<Module>();
 
-  /** One of Nicole's aids dark for the rest of the mission; null lights them all again (a mission begun, an attempt begun anew). */
+  /**
+   * One of Nicole's aids dark for the rest of the mission; null lights them all again (a mission
+   * begun, an attempt begun anew). The moment it goes the link breaks up (DIM_GLITCH) and the HUD's
+   * tone falls, so the Host sees the aid taken rather than finding it gone.
+   */
   dim(module: Module | null) {
-    if (module) this.dimmed.add(module);
-    else this.dimmed.clear();
+    if (!module) return this.dimmed.clear();
+    if (this.dimmed.has(module)) return;
+    this.dimmed.add(module);
+    this.cabin.linkHit(...DIM_GLITCH);
+    for (const [k, tone] of DIM_TONES.entries()) this.cabin.beep(tone, 0.1, 0.08, k * 0.1);
   }
 
   /**
