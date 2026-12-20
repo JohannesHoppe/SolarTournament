@@ -91,7 +91,9 @@ describe('the scenes in person', () => {
     // the first look runs down the couch and across the aisle; Pim stands more than 40° off it
     const view = new THREE.Vector3(-sin(look), 0, -cos(look));
     expect(view.dot(new THREE.Vector3(pim.at.x - eye.x, 0, pim.at.z - eye.z).normalize())).toBeLessThan(cos(0.7));
-    expect(extras!.length).toBe(5);
+    // a Host asleep in every couch but the Host's own, on its back, in the figures of the sleeping Hosts
+    expect(extras!.length).toBe(9);
+    expect(new Set(extras!.map(({ figure }) => figure))).toEqual(new Set(['host', 'hostess']));
   });
 
   it('lets in of the sky’s light what the windows do: the office all of it through its wall of glass, the galley and the Ballroom a share', () => {

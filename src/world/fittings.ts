@@ -131,9 +131,14 @@ export function mug(at: THREE.Vector3): THREE.BufferGeometry[] {
 /** A half torus (built in the xy plane, its arc from +x through +y) turned a quarter back about z, to bulge off a mug's side towards +x. */
 const HANDLE = new THREE.Matrix4().set(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 
+/** A part without its index (as it is drawn, triangle by triangle), so parts built either way join. */
+const unindexed = (part: THREE.BufferGeometry) => (part.index ? part.toNonIndexed() : part);
+/** Parts joined into one geometry. */
+export const joined = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts.map(unindexed));
+
 /** A room's parts in one of its materials, laid at `tile`: one mesh. */
 export function laid(parts: THREE.BufferGeometry[], material: THREE.Material, tile: number): THREE.Mesh {
-  return new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part.index ? part.toNonIndexed() : part, tile))), material);
+  return new THREE.Mesh(joined(parts.map((part) => boxUv(unindexed(part), tile))), material);
 }
 
 /**

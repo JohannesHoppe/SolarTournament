@@ -4,7 +4,7 @@ import { DOOR, EYE, inOffice, office, SPOTS } from '../world/office';
 import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../world/galley';
 import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
 import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, GULLET_STOOL, GULLET_TABLE_SEAT, inGullet } from '../world/gullet';
-import { COUCH_EYE, COUCH_HEAD, COUCH_SPOTS, couches, inCouches, SLEEPERS } from '../world/couches';
+import { COUCH_EYE, COUCH_HEAD, COUCH_NEAR, COUCH_SPOTS, couches, inCouches, SLEEPERS } from '../world/couches';
 import { type Extra, type Placement, Stage } from '../view/stage';
 import type { Mood } from '../music/radio';
 
@@ -33,6 +33,8 @@ export interface ScenePlan {
   sky?: number;
   /** Who else is in the room, silent (see Extra): the Gullet's drinkers, the Ballroom's waiters, guests and parade. */
   extras?: Extra[];
+  /** How near the eyes see (units; the game's camera's own unless it says otherwise): a head lying a hand's breadth from a wall. */
+  near?: number;
 }
 
 /** The turn about y (rad) that turns a figure (facing +z) from `from` towards `to`. */
@@ -234,11 +236,9 @@ function couchPlan(): ScenePlan {
     // a camera looks along -z at no turn: the Host looks along +z, down the couch and across the aisle
     look: Math.PI,
     indoors: true,
-    extras: SLEEPERS.map((at): Extra => {
-      const p = inCouches(at);
-      // lying on its back, its feet at the aisle's end of the pad, its head towards the wall behind them (the figure's head lies towards its own -z: turned half round)
-      return { figure: 'sleeper', at: p, facing: Math.PI };
-    }),
+    near: COUCH_NEAR,
+    // lying on their backs, their feet at the aisle's end of the pads, their heads towards the wall behind them
+    extras: SLEEPERS.map(({ at, facing, figure }): Extra => ({ figure, at: inCouches(at), facing })),
   };
 }
 
@@ -251,6 +251,6 @@ export const planOf = (name: SceneName) => PLANS[name]();
 
 /** A scene's stage, built anew around its set (the set and the figures are kept between scenes). */
 export function stageOf(name: SceneName): Stage {
-  const { people, eye, look, indoors, sun, sky, extras } = planOf(name);
-  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras, sky);
+  const { people, eye, look, indoors, sun, sky, extras, near } = planOf(name);
+  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras, sky, near);
 }

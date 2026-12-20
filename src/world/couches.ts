@@ -1,23 +1,27 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rotateX, rotateY } from '../detthree';
-import { deckPlate, FURNITURE_TILE, laid, type Lining, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
-import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
+import { rotateX, rotateY, rotateZ } from '../detthree';
+import { exp } from '../detmath';
+import { joined, laid, tube } from './fittings';
+import { cushion, drape, enamel, lidGlass, PANEL_TILE, FLOOR_TILE, resin, stainless, wool } from './clinic';
+import { polishedGold, screenTexture, signTexture } from '../view/surfaces';
 import type { Surface } from '../view/contact';
 import { hangLamps, type Lamp, type Spill } from './lamps';
-import { cableCoils, cans, Clutter, crateStack, extinguisher, fileStack, firstAid, mop, monitor, paperStack, tools } from './clutter';
 
 /**
  * The Host deck of the Ministry's tournament ship (docs/campaign/STORY.md, "The ending"): where
  * the Games keep their Hosts' bodies close, so a round's deaths are lived as they happen; the last
  * scene in person (see campaign/scenes, 'couch'), and the only one seen through the Host's own
- * eyes. A long, low room of the state's plating, two rows of link couches along its walls, each
- * under a lid of glass, an aisle between them; the lids of the far row shut and frosted over the
- * Hosts asleep in them, couch 14's swung up over the Host waking in it under a Ministry blanket;
- * feeding tubes and cables from the wall into every couch, a monitor of vitals at each head,
- * strip lamps over the aisle far too bright for eyes that never opened. Built in its own frame
- * (the floor's middle at the origin, y up, the rows along x, couch 14 at the -z wall) and set at
- * COUCHES in the world.
+ * eyes. The state's own, new and kept clean (see world/clinic): a long, low ward in white enamel
+ * with the Ministry's navy along its foot and at the height of a hand, a gold line in it, a floor
+ * of polished resin; two rows of link couches along its walls, each under a lid of glass on its
+ * hinge at the head, an aisle between them. In every couch but the Host's a Host lies asleep on
+ * its back, under the Ministry's blanket from the hips down, its arms along its sides, its eyes
+ * shut: the link's band round its brow, the leads of its heart on its chest, a line in its arm
+ * from the bags on the rack at its head, its vitals on the monitor over it. Couch 14's lid stands
+ * open over the Host waking in it. Every couch has its lamp, a pool of light on it with the ward
+ * dim between them; cable trays under the ceiling feed the couches, the nurses' station stands at
+ * the far end under the Ministry's name in gold neon. Built in its own frame (the floor's middle at
+ * the origin, y up, the rows along x, couch 14 at the -z wall) and set at COUCHES in the world.
  */
 
 /** Where the Host deck hangs in the Moon's place (units): the Ministry's ship holding 4 km over the Ballroom. */
@@ -27,45 +31,131 @@ const HALF = new THREE.Vector3(160, 28, 80);
 /** The couches along each wall (units): their middles along x, 3 m apart; their length (2.2 m) out from the wall, their width (0.9 m), the pad's height over the deck (0.7 m). */
 const ALONG = [-120, -60, 0, 60, 120] as const;
 const COUCH = { length: 44, width: 18, top: 14 } as const;
+/** The pad's top over the deck (units): the frame's top and the pad's 12 cm on it. */
+const PAD_TOP = COUCH.top + 2.4;
+/** How far a body sinks into the pad (units, 3 cm). */
+const SINK = 0.6;
 /** Couch 14, the Host's own: the middle of the -z row. */
 const OWN = 2;
 /** Where the Host's eyes are: at couch 14's head, its back raised, and their height over the deck (units, 1.4 m). */
 export const COUCH_HEAD = new THREE.Vector3(ALONG[OWN], 0, -HALF.z + 10);
 export const COUCH_EYE = 28;
+/**
+ * How near the Host's eyes see (units, 10 cm): its head lies half a meter from the wall behind
+ * it, its lid over it, and turned back it sees the wall from closer than a clone's eyes, which
+ * stand in a room, are ever asked to.
+ */
+export const COUCH_NEAR = 2;
 /** Where Pim stands (units, in the room's frame): in the aisle beside couch 14, off to the Host's right, out of its first look. */
 export const COUCH_SPOTS = { pim: new THREE.Vector3(56, 0, -22) } as const;
-/** The far row's Hosts asleep in their couches (see campaign/scenes, couchPlan): where each lies on its pad, its feet towards the aisle, its head at the wall. */
-export const SLEEPERS: readonly THREE.Vector3[] = ALONG.map((x) => new THREE.Vector3(x, COUCH.top + 2.4, HALF.z - 4 - COUCH.length + 4));
 const SEED = 9140;
 
-const lining: Lining = { key: 'couches', seed: SEED, tint: 0xc9ccd0, texts: ['MINISTRY OF WAR', 'HOST DECK B', 'QUIET', 'COUCHES 11-20', 'NO PRINTS'] };
-/** The couches' frames in the Ministry's white gone grey, their pads a cold blue, the blanket the Ministry's grey-green. */
-const FRAME_PAINT = 0xd8d8d2;
-const PAD = 0x40506a;
-const BLANKET = 0x5c6a5e;
+/** The Hosts asleep (see tools/people/extras.py, 'host' and 'hostess'): the figures and where on them the couch reaches (units, the figure's frame, y over the pad it lies on, z towards its head from its hips). */
+const BODIES = {
+  host: { band: 16.2, head: 3.4, brow: 2.6, chest: 6.2 },
+  hostess: { band: 14.6, head: 3.7, brow: 2.4, chest: 6.2 },
+} as const;
+type Body = keyof typeof BODIES;
+
+/** A sleeper: its couch (side -1 the Host's row, 1 the far row; its index along it), its figure. */
+interface Sleeper {
+  side: -1 | 1;
+  k: number;
+  figure: Body;
+}
+const SLEEPING: readonly Sleeper[] = [
+  ...ALONG.map((_, k): Sleeper => ({ side: 1, k, figure: k % 2 ? 'hostess' : 'host' })),
+  ...ALONG.flatMap((_, k): Sleeper[] => (k === OWN ? [] : [{ side: -1, k, figure: k % 2 ? 'host' : 'hostess' }])),
+];
+/** A couch's pad's middle along z (units): the pad 40 units long from 2 units off its head end, the head end 6 units off the wall. */
+const middleOf = (side: number) => side * (HALF.z - 6 - 2 - (COUCH.length - 4) / 2);
+/** Where a sleeper's hips lie on its pad (units, room frame): its head on the pillow at the pad's head end. */
+const hipsOf = ({ side, k }: Sleeper) => new THREE.Vector3(ALONG[k], PAD_TOP - SINK, middleOf(side));
+
+/** The Hosts asleep in their couches (see campaign/scenes, couchPlan): where each lies (its hips, on its pad), which way (its head towards the wall behind it: turned half round on the far row), its figure. */
+export const SLEEPERS: readonly { at: THREE.Vector3; facing: number; figure: Body }[] = SLEEPING.map((sleeper) => ({ at: hipsOf(sleeper), facing: sleeper.side > 0 ? Math.PI : 0, figure: sleeper.figure }));
+
+/** The couches' frames in the Ministry's white, their pads its navy, the blankets a pale blue-grey; the band at the dado and the skirting in navy, the gold line in it. */
+const FRAME = 0xeef0f2;
+const PAD = 0x26344f;
+const BLANKET = 0xc4ccd8;
+const NAVY = 0x1f2c4c;
 
 /**
- * The deck's light (see world/lamps): strip lamps over the aisle, cold and far too bright, their
- * light thrown back off the deck's pale plating so every corner reads; the one over couch 14
- * casts the first shadow. A face key for Pim from the strip beside her, and the vitals' green
+ * The deck's light (see world/lamps): the ward dim, every couch in a pool of its own lamp's light,
+ * warm white and soft at its edge; the one over the far row's middle couch, straight across from
+ * the Host, casts its sleeper's shadow first, then the Host's own (far too bright for eyes that
+ * never opened). Pim's face lit from the aisle's downlight before her. Two strips along the aisle
+ * fill the room low and even, thrown back off the floor and the white walls; the vitals' green
  * spilling at each couch's head.
  */
+const COUCH_LAMP = (side: number, k: number, rank?: number): Lamp => ({ at: [ALONG[k], HALF.y * 2 - 3, middleOf(side) - side * 6], aim: [ALONG[k], COUCH.top, middleOf(side)], color: 0xffe8cc, level: 3, angle: 0.6, penumbra: 0.85, reach: 110, rank, bounce: 0.04 });
 const LAMPS: readonly Lamp[] = [
-  { at: [0, HALF.y * 2 - 4, -20], aim: [0, 0, -50], color: 0xeaf2ff, level: 3.2, angle: 1.1, penumbra: 0.6, reach: 240, rank: 0, bounce: 1.1, bounceAt: [0, HALF.y, 0] },
-  { at: [-100, HALF.y * 2 - 4, 0], aim: [-100, 0, 0], color: 0xeaf2ff, level: 2.6, angle: 1.1, penumbra: 0.6, reach: 220, rank: 1, bounce: 0.6 },
-  { at: [100, HALF.y * 2 - 4, 0], aim: [100, 0, -10], color: 0xeaf2ff, level: 2.6, angle: 1.1, penumbra: 0.6, reach: 220, rank: 2, bounce: 0.6 },
+  COUCH_LAMP(1, OWN, 0),
+  { at: [34, HALF.y * 2 - 3, -46], aim: [56, 30, -22], color: 0xfff4e8, level: 1.6, angle: 0.32, penumbra: 0.9, reach: 90, rank: 1 },
+  COUCH_LAMP(-1, OWN, 2),
+  ...ALONG.flatMap((_, k) => (k === OWN ? [] : [COUCH_LAMP(1, k), COUCH_LAMP(-1, k)])),
+  { at: [-80, HALF.y * 2 - 2, 0], aim: [-80, 0, 0], color: 0xe6eeff, level: 0.2, angle: 1.2, penumbra: 0.7, reach: 200, bounce: 0.3, bounceAt: [-80, HALF.y, 0] },
+  { at: [80, HALF.y * 2 - 2, 0], aim: [80, 0, 0], color: 0xe6eeff, level: 0.2, angle: 1.2, penumbra: 0.7, reach: 200, bounce: 0.3, bounceAt: [80, HALF.y, 0] },
 ];
 const SPILLS: readonly Spill[] = [
-  { at: [34, 36, -36], color: 0xeaf2ff, level: 1.2, reach: 50 },
-  // the strip's light off the wall behind couch 14's head, onto the Host's own body before its eyes
-  { at: [0, 44, -HALF.z + 6], color: 0xeaf2ff, level: 1.4, reach: 70 },
   ...ALONG.flatMap((x): Spill[] => [
-    { at: [x + 14, 26, -HALF.z + 8], color: 0x8fe0a8, level: 0.35, reach: 30 },
-    { at: [x + 14, 26, HALF.z - 8], color: 0x8fe0a8, level: 0.35, reach: 30 },
+    { at: [x, 44, -HALF.z + 12], color: 0x7fe0b0, level: 0.25, reach: 34 },
+    { at: [x, 44, HALF.z - 12], color: 0x7fe0b0, level: 0.25, reach: 34 },
   ]),
+  // the Ministry's name in gold neon over the nurses' station
+  { at: [-HALF.x + 6, 44, 0], color: 0xffd34d, level: 0.6, reach: 70 },
 ];
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+/** A run of tube through `points` (units), each stretch its own tube. */
+const line = (points: readonly THREE.Vector3[], radius: number, sides = 6) => points.slice(1).map((p, i) => tube(points[i], p, radius, sides));
+/** A line hanging between two points (units), sagging `sag` at its middle, in `steps` stretches. */
+const sagging = (a: THREE.Vector3, b: THREE.Vector3, sag: number, steps = 8) =>
+  Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    return a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - 4 * sag * t * (1 - t));
+  });
+
+/**
+ * How high the blanket lies over a body (units over the pad; x across it, z towards its head from
+ * its hips), from the sleepers' figures as built: the hips and the hands beside them, the legs
+ * (a little apart, the cloth sagging between them), the feet standing up under it. A clearance
+ * of the cloth's own thickness and the body's sink into the pad keeps every part under it.
+ */
+export function legsUnder(x: number, z: number): number {
+  const hips = 6.8 * flat(x, 6.3) * ease(-5, -1, z);
+  const legs = (7.6 - 0.12 * Math.max(0, -z - 6)) * flat(x, 5.8) * ease(-20, -17, z) - 0.6 * exp(-(x * x) / 1.44);
+  // the feet standing up under it, the cloth tented over them and falling to the pad's foot beyond
+  const feet = 8.4 * flat(x, 4.8) * ease(-21.5, -18.8, z) * ease(-12, -15.5, z);
+  return Math.max(hips, legs, feet);
+}
+
+/** How high the blanket lies over the Host's own body, its back raised: its legs and hips as a sleeper's, then its belly and chest rising towards its raised shoulders, right under its eyes. */
+export const ownUnder = (x: number, z: number) => Math.max(legsUnder(x, Math.min(z, 3)), (6.4 + 0.32 * Math.min(8, Math.max(0, z))) * flat(x, 6.4) * ease(-2, 1, z));
+
+/** A body's breadth across (1 in its middle, falling off steeply past `half`). */
+const flat = (x: number, half: number) => {
+  const q = (x / half) * (x / half);
+  return exp(-q * q);
+};
+/** 0 at `from`, 1 at `to` (either way round), smooth between. */
+const ease = (from: number, to: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * The blanket over a body lying with its hips at `hips` (units, room frame, on the pad) on a couch
+ * of the row `side` (its head towards that row's wall), from `from` to `to` along it (units from
+ * the hips, towards the head), its top over the body where `under` says, hanging over the pad's
+ * sides and its foot.
+ */
+function blanketOver(hips: THREE.Vector3, side: number, from: number, to: number, under: (x: number, z: number) => number) {
+  const middle = (from + to) / 2;
+  const cloth = drape(COUCH.width - 0.4, from - to, (x, z) => under(x, z + middle), 3.5, 0.8).translate(0, 0, middle);
+  return rotateY(cloth, side > 0 ? 0 : Math.PI).translate(hips.x, PAD_TOP, hips.z);
+}
 
 let built: THREE.Group | null = null;
 
@@ -75,104 +165,199 @@ export function couches(): THREE.Group {
   const root = new THREE.Group();
   const { x: hx, y: hy, z: hz } = HALF;
   const wall = 4;
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SEED, ['MINISTRY', 'HOST FEED', 'DO NOT DISCONNECT']), 0.6), color: 0x6c7078 });
-  const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
-  const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
+  const steel = stainless(SEED);
+  const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(joined(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
 
   // the deck, the ceiling and the four walls, shut all round: no window on the Host deck
-  root.add(laid([box(hx * 2, wall, hz * 2, 0, -wall / 2, 0)], deckPlate(SEED, 0xa8aaa6), DECK_TILE));
+  root.add(laid([box(hx * 2, wall, hz * 2, 0, -wall / 2, 0)], resin(SEED), FLOOR_TILE));
   root.add(
     laid(
-      [box(hx * 2, wall, hz * 2, 0, hy * 2 + wall / 2, 0), box(hx * 2, hy * 2, wall, 0, hy, -hz - wall / 2), box(hx * 2, hy * 2, wall, 0, hy, hz + wall / 2), box(wall, hy * 2, hz * 2, hx + wall / 2, hy, 0), box(wall, hy * 2, hz * 2, -hx - wall / 2, hy, 0)],
-      wallPlating(lining),
-      WALL_TILE,
+      [box(hx * 2, hy * 2, wall, 0, hy, -hz - wall / 2), box(hx * 2, hy * 2, wall, 0, hy, hz + wall / 2), box(wall, hy * 2, hz * 2, hx + wall / 2, hy, 0), box(wall, hy * 2, hz * 2, -hx - wall / 2, hy, 0)],
+      enamel(SEED, 0xf2eee6),
+      PANEL_TILE,
     ),
   );
-  const walls: Wall[] = [
-    { along: 'x', at: -hz, inward: 1, from: -hx, to: hx, height: hy * 2 },
-    { along: 'x', at: hz, inward: -1, from: -hx, to: hx, height: hy * 2 },
-    { along: 'z', at: hx, inward: -1, from: -hz, to: hz, height: hy * 2, open: [[-16, 16]] },
-    { along: 'z', at: -hx, inward: 1, from: -hz, to: hz, height: hy * 2 },
-  ];
-  metal(walls.flatMap(wallTrim));
-  // the hatch at the aisle's end, shut in its frame
-  metal([box(3, 44, 4, hx - 1.5, 22, -14), box(3, 44, 4, hx - 1.5, 22, 14), box(3, 4, 32, hx - 1.5, 44, 0), box(1.5, 42, 24, hx - 0.75, 21, 0)]);
+  // the ceiling in the same enamel, a shade darker and bluer, its panels larger
+  root.add(laid([box(hx * 2, wall, hz * 2, 0, hy * 2 + wall / 2, 0)], enamel(SEED + 6, 0xbcc4d0), PANEL_TILE * 1.5));
+  // the Ministry's navy along the walls' foot and as a band at the height of a hand, a gold line along its top; a cornice of steel under the ceiling
+  const bands: THREE.BufferGeometry[] = [];
+  const gold: THREE.BufferGeometry[] = [];
+  const cornice: THREE.BufferGeometry[] = [];
+  for (const [y, h, d] of [[3, 6, 0.8], [21, 4, 0.6]] as const) {
+    for (const s of [-1, 1]) bands.push(box(hx * 2, h, d, 0, y, s * (hz - d / 2)), box(d, h, hz * 2, s * (hx - d / 2), y, 0));
+  }
+  for (const s of [-1, 1]) {
+    gold.push(box(hx * 2, 0.4, 0.8, 0, 23.2, s * (hz - 0.4)), box(0.8, 0.4, hz * 2, s * (hx - 0.4), 23.2, 0));
+    cornice.push(box(hx * 2, 2, 2, 0, hy * 2 - 1, s * (hz - 1)), box(2, 2, hz * 2, s * (hx - 1), hy * 2 - 1, 0));
+  }
+  root.add(laid(bands, enamel(SEED + 1, NAVY), PANEL_TILE / 2));
+  root.add(laid(gold, polishedGold(), 20));
+  root.add(laid(cornice, steel, 20));
+  // the hatch at the aisle's end, shut in its frame: a navy door in a steel frame
+  root.add(laid([box(3, 44, 4, hx - 1.5, 22, -14), box(3, 44, 4, hx - 1.5, 22, 14), box(3, 4, 32, hx - 1.5, 44, 0)], steel, 20));
+  root.add(laid([box(1.5, 42, 24, hx - 0.75, 21, 0)], enamel(SEED + 1, NAVY), PANEL_TILE / 2));
 
-  // the couches: a frame on its foot, a padded bed with its back raised at the head, a glass lid
-  // on a hinge at the wall (couch 14's swung up, the far row's shut), feeding tubes and a bundle
-  // of cables from the wall into the head, the vitals' monitor on the wall over it
+  // the couches: a pedestal on the deck, a frame, a padded bed with its pillow at the head, a lid
+  // of glass on a hinge at the head (couch 14's swung up, the others shut) with a steel rail round
+  // its rim; the monitor of vitals on its arm over each head, the rack of bags beside it, the line
+  // from the bags into the sleeper's arm, the leads from its chest and the link's cable from the
+  // band round its brow to the head of the couch
   const frames: THREE.BufferGeometry[] = [];
   const pads: THREE.BufferGeometry[] = [];
-  const feeds: THREE.BufferGeometry[] = [];
+  const metal: THREE.BufferGeometry[] = [];
   const lids: THREE.BufferGeometry[] = [];
   const glows: THREE.BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
+  const cables: THREE.BufferGeometry[] = [];
+  const bags: THREE.BufferGeometry[] = [];
+  const leads: THREE.BufferGeometry[] = [];
+  const blankets: THREE.BufferGeometry[] = [];
+  const screens: THREE.Mesh[] = [];
+  const lidRadius = COUCH.width / 2 + 1;
+  const lidLength = COUCH.length - 4;
+  for (const side of [-1, 1] as const) {
     for (const [k, x] of ALONG.entries()) {
+      const own = side < 0 && k === OWN;
       const head = side * (hz - 6);
-      const middle = side * (hz - 4 - COUCH.length / 2);
-      frames.push(box(COUCH.width - 4, COUCH.top - 3, COUCH.length - 10, x, (COUCH.top - 3) / 2, middle));
+      const middle = middleOf(side);
+      frames.push(box(COUCH.width - 6, COUCH.top - 3, COUCH.length - 14, x, (COUCH.top - 3) / 2, middle));
       frames.push(box(COUCH.width + 2, 2, COUCH.length, x, COUCH.top - 2, middle));
-      pads.push(box(COUCH.width, 2.4, COUCH.length - 4, x, COUCH.top + 1.2, middle));
-      // the pillow at the head, raised
-      pads.push(box(COUCH.width - 4, 4, 8, x, COUCH.top + 4, head - side * 4));
-      for (const dz of [-3, 0, 3]) feeds.push(tube(new THREE.Vector3(x + dz, 30, side * hz), new THREE.Vector3(x + dz * 0.5, COUCH.top + 4, head - side * 2), 0.5, 6));
+      frames.push(box(COUCH.width + 2, 5, 3, x, COUCH.top + 1.5, head));
+      pads.push(box(COUCH.width, 2.4, lidLength, x, COUCH.top + 1.2, middle));
+      // the pillow at the head: the Host's raised under its back, a sleeper's flat under its head
+      pads.push(own ? box(COUCH.width - 4, 4, 8, x, COUCH.top + 4, head - side * 4) : box(COUCH.width - 6, 1.4, 9, x, PAD_TOP + 0.5, head - side * 6.5));
       // the lid: a half shell of glass hinged at the head; shut, it lies over the pad, convex up;
       // couch 14's raised 60° on its hinge, standing over the Host's head and chest
-      const shell = rotateX(new THREE.CylinderGeometry(COUCH.width / 2 + 1, COUCH.width / 2 + 1, COUCH.length - 4, 16, 1, true, -Math.PI / 2, Math.PI), -Math.PI / 2);
-      if (side < 0 && k === OWN) lids.push(rotateX(shell.translate(0, 0, (COUCH.length - 4) / 2), -Math.PI / 3).translate(x, COUCH.top + 2, head + 2).toNonIndexed());
-      else lids.push(shell.translate(x, COUCH.top + 2, middle).toNonIndexed());
-      frames.push(box(COUCH.width + 2, 3, 3, x, COUCH.top + 2, head));
-      glows.push(box(6, 3.2, 0.3, x + 14, 26, side * (hz - 0.4)));
+      const shell = rotateX(new THREE.CylinderGeometry(lidRadius, lidRadius, lidLength, 24, 1, true, -Math.PI / 2, Math.PI), -Math.PI / 2);
+      const rim = [
+        ...[-1, 1].map((s) => rotateX(new THREE.CylinderGeometry(0.22, 0.22, lidLength, 6), Math.PI / 2).translate(s * lidRadius, 0, 0)),
+        ...[-1, 1].map((s) => new THREE.TorusGeometry(lidRadius, 0.22, 6, 24, Math.PI).translate(0, 0, (s * lidLength) / 2)),
+      ];
+      const placeLid = (g: THREE.BufferGeometry) =>
+        own ? rotateX(g.translate(0, 0, lidLength / 2), -Math.PI / 3).translate(x, COUCH.top + 3, head + 2) : g.translate(x, COUCH.top + 3, middle);
+      lids.push(placeLid(shell).toNonIndexed());
+      metal.push(...rim.map((g) => placeLid(g).toNonIndexed()));
+      // the monitor on its arm from the wall over the head, turned down to the aisle
+      const arm = new THREE.Vector3(x + 9, 50, side * (hz - 0.5));
+      const screenAt = new THREE.Vector3(x + 9, 43, side * (hz - 9));
+      metal.push(...line([arm, new THREE.Vector3(arm.x, 50, side * (hz - 6)), screenAt.clone().setY(46)], 0.5));
+      const tilt = (g: THREE.BufferGeometry) => rotateY(rotateX(g, 0.35), side > 0 ? Math.PI : 0).translate(screenAt.x, screenAt.y, screenAt.z);
+      frames.push(tilt(new THREE.BoxGeometry(11, 7, 1.2)).toNonIndexed());
+      const screen = new THREE.Mesh(tilt(new THREE.PlaneGeometry(10, 6).translate(0, 0, 0.61)), new THREE.MeshBasicMaterial({ map: vitals(side, k), toneMapped: false }));
+      screens.push(screen);
+      glows.push(tilt(new THREE.BoxGeometry(0.8, 0.8, 0.2).translate(4.6, -3, 0.62)));
+      // the rack beside the head on the side the sleeper's line goes in: a pole, its hooks, two bags of feed and the pump under them
+      const rackX = x - side * 13;
+      const rackZ = side * (hz - 9);
+      metal.push(tube(new THREE.Vector3(rackX, 0, rackZ), new THREE.Vector3(rackX, 48, rackZ), 0.45, 8), box(6, 0.6, 0.6, rackX, 47, rackZ), box(8, 0.8, 8, rackX, 0.4, rackZ));
+      for (const dx of [-2, 2]) bags.push(new THREE.CapsuleGeometry(1.4, 4, 4, 8).scale(1, 1, 0.45).translate(rackX + dx, 42, rackZ).toNonIndexed());
+      frames.push(box(5, 4, 4, rackX, 30, rackZ));
+      glows.push(box(2.4, 1.2, 0.2, rackX, 30.6, rackZ + side * -2.1));
+      // the couch's head unit fed from the trays under the ceiling: a trunk of cables down the wall into it
+      cables.push(...line([new THREE.Vector3(x - 4, hy * 2 - 4, side * (hz - 3)), new THREE.Vector3(x - 4, COUCH.top + 4, side * (hz - 3)), new THREE.Vector3(x - 4, COUCH.top + 3, head)], 0.7));
+      cables.push(...line([new THREE.Vector3(x - 2.4, hy * 2 - 4, side * (hz - 3)), new THREE.Vector3(x - 2.4, COUCH.top + 4, side * (hz - 3)), new THREE.Vector3(x - 2.4, COUCH.top + 3, head)], 0.5));
+      if (own) continue;
+      // the sleeper: what reaches it, in its own frame (x across as it lies, z towards its head from its hips), turned into the room's
+      const sleeper = SLEEPING.find((s) => s.side === side && s.k === k)!;
+      const body = BODIES[sleeper.figure];
+      const hips = hipsOf(sleeper);
+      const at = (bx: number, by: number, bz: number) => new THREE.Vector3(hips.x + side * bx, hips.y + by, hips.z + side * bz);
+      // the band round its brow and the link's cable from its crown to the head unit
+      const band = new THREE.TorusGeometry(1, 0.14, 6, 24).scale(1.9, body.brow, 1.6);
+      leads.push(rotateY(band, side > 0 ? Math.PI : 0).translate(...at(0, body.head, body.band).toArray()).toNonIndexed());
+      cables.push(...line(sagging(at(0, body.head + 0.5, body.band + 1.6), new THREE.Vector3(x - 1, COUCH.top + 3.5, head), -0.2, 4), 0.3));
+      glows.push(box(0.5, 0.5, 0.5, ...at(0, body.head + body.brow, body.band).toArray()));
+      // the leads of its heart: three pads on its chest, their wires to the head unit
+      for (const [bx, bz] of [[-1.7, 9.2], [1.7, 9.2], [1.4, 6.2]] as const) {
+        const pad = at(bx, body.chest, bz);
+        leads.push(new THREE.CylinderGeometry(0.55, 0.55, 0.15, 10).translate(pad.x, pad.y, pad.z).toNonIndexed());
+        cables.push(...line(sagging(pad, new THREE.Vector3(x + side * 2, COUCH.top + 3.5, head), -1.2, 6), 0.1, 4));
+      }
+      // the line from the bags down into its arm, by the wrist just above the blanket
+      const cannula = at(-4.3, 2.2, 4.6);
+      cables.push(...line(sagging(new THREE.Vector3(rackX, 38.5, rackZ), cannula, 6, 10), 0.14, 4));
+      leads.push(box(1, 0.4, 1.6, cannula.x, cannula.y, cannula.z));
+      // the blanket from its hips down over the pad's foot
+      blankets.push(blanketOver(hips, side, 3.6, -lidLength / 2, legsUnder));
     }
   }
-  root.add(laid(frames, paintedSteel(SEED, FRAME_PAINT, ['COUCH', 'MINISTRY', 'HOST']), FURNITURE_TILE));
-  root.add(laid(pads, upholstery(SEED + 1, PAD), FURNITURE_TILE));
-  metal(feeds);
-  // the lids' glass: thin and cold, the far row's frosted over by the cold the Hosts sleep in
-  root.add(new THREE.Mesh(mergeGeometries(lids), new THREE.MeshPhysicalMaterial({ color: 0xdfeaf2, metalness: 0, roughness: 0.45, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })));
-  light(glows, new THREE.Color(0.4, 1, 0.6).multiplyScalar(1.3));
+  root.add(laid(frames, enamel(SEED + 2, FRAME), PANEL_TILE / 2));
+  root.add(laid(pads, cushion(SEED + 3, PAD), 8));
+  root.add(laid(metal, steel, 10));
+  root.add(new THREE.Mesh(joined(cables), new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.55, metalness: 0 })));
+  root.add(new THREE.Mesh(joined(leads), new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.4, metalness: 0.1 })));
+  root.add(new THREE.Mesh(joined(bags), new THREE.MeshPhysicalMaterial({ color: 0xf4f0e4, roughness: 0.25, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1 })));
+  for (const screen of screens) root.add(screen);
+  light(glows, new THREE.Color(0.35, 1, 0.6).multiplyScalar(1.4));
 
-  // the Host's own body under the Ministry's blanket on couch 14, from its chest to its feet: the
-  // shape of a body lying there, its face never in view
-  const own = ALONG[OWN];
-  const pad = COUCH.top + 2.4;
-  // the blanket laid over the pad from the chest down, the shape of what lies under it rising through it: the chest, two legs, the feet
-  const along = (radius: number, length: number, x: number, z: number) => rotateX(new THREE.CylinderGeometry(radius, radius, length, 12, 1, false, -Math.PI / 2, Math.PI), -Math.PI / 2).scale(1, 0.5, 1).translate(x, pad + 1, z).toNonIndexed();
-  const blanket = [box(17, 1.2, 34, own, pad + 0.6, -48), along(7.5, 14, own, -56), along(3.4, 18, own - 3.6, -41), along(3.4, 18, own + 3.6, -41), box(4, 5, 3, own - 3.6, pad + 2.5, -33), box(4, 5, 3, own + 3.6, pad + 2.5, -33)];
-  root.add(laid(blanket, upholstery(SEED + 2, BLANKET), FURNITURE_TILE));
+  // the Host's own body under the Ministry's blanket on couch 14, from its chest to the pad's foot: the shape of a body lying there, its back raised, its face never in view
+  const ownHips = new THREE.Vector3(ALONG[OWN], PAD_TOP, -hz + 28);
+  blankets.push(blanketOver(ownHips, -1, 15, -(middleOf(-1) + lidLength / 2 - ownHips.z), ownUnder));
+  root.add(new THREE.Mesh(joined(blankets), wool(SEED + 4, BLANKET)));
+  // the lids' glass, the last drawn
+  const glass = new THREE.Mesh(joined(lids), lidGlass(SEED + 5));
+  glass.renderOrder = 1;
+  root.add(glass);
 
-  // the couches' numbers stencilled on the wall over each head, 11 to 20; 14 the Host's
+  // the couches' numbers on the wall over each head, 11 to 20; 14 the Host's
   for (const side of [-1, 1])
     for (const [k, x] of ALONG.entries()) {
-      const number = side < 0 ? 12 + k : 16 + k;
-      const plate = new THREE.Mesh(rotateY(new THREE.PlaneGeometry(14, 5), side < 0 ? 0 : Math.PI).translate(x, 44, side * (hz - 0.5)), new THREE.MeshBasicMaterial({ map: signTexture(`COUCH ${number}`, '#4d91ff'), transparent: true, toneMapped: false }));
+      const number = numberOf(side, k);
+      const plate = new THREE.Mesh(rotateY(new THREE.PlaneGeometry(10, 3.5), side < 0 ? 0 : Math.PI).translate(x - 9, 33, side * (hz - 0.5)), new THREE.MeshBasicMaterial({ map: signTexture(`COUCH ${number}`, '#4d91ff'), transparent: true, toneMapped: false }));
       root.add(plate);
     }
 
-  // the strip lamps along the aisle, and their light
-  metal([box(hx * 2 - 20, 2, 6, 0, hy * 2 - 1, -20), box(hx * 2 - 20, 2, 6, 0, hy * 2 - 1, 20)]);
-  light([box(hx * 2 - 24, 0.6, 4, 0, hy * 2 - 2.3, -20), box(hx * 2 - 24, 0.6, 4, 0, hy * 2 - 2.3, 20)], new THREE.Color(0.92, 0.96, 1).multiplyScalar(3.2));
+  // the ceiling: a cable tray along each wall over the couches' heads, the cables in it; a lamp
+  // housing over every couch, its round face alight; the two strips along the aisle
+  const trays: THREE.BufferGeometry[] = [];
+  for (const s of [-1, 1]) {
+    trays.push(box(hx * 2 - 8, 0.6, 8, 0, hy * 2 - 5, s * (hz - 5)), box(hx * 2 - 8, 2.4, 0.4, 0, hy * 2 - 4, s * (hz - 9)));
+    for (let x = -hx + 12; x < hx; x += 24) trays.push(box(0.6, 4, 0.6, x, hy * 2 - 2.5, s * (hz - 9)));
+    for (const dz of [2, 3.6, 5.2, 6.8]) cables.push(rotateZ(new THREE.CylinderGeometry(0.6, 0.6, hx * 2 - 10, 6), Math.PI / 2).translate(0, hy * 2 - 4, s * (hz - dz)));
+  }
+  root.add(laid(trays, steel, 10));
+  const housings: THREE.BufferGeometry[] = [];
+  const faces: THREE.BufferGeometry[] = [];
+  for (const lamp of LAMPS.slice(0, ALONG.length * 2 + 1)) {
+    if (lamp.angle > 0.5) {
+      housings.push(new THREE.CylinderGeometry(4, 5, 2.4, 20).translate(lamp.at[0], hy * 2 - 1.2, lamp.at[2]));
+      faces.push(rotateX(new THREE.CircleGeometry(3.8, 20), Math.PI / 2).translate(lamp.at[0], hy * 2 - 2.45, lamp.at[2]));
+    } else {
+      housings.push(new THREE.CylinderGeometry(1.6, 2, 2, 12).translate(lamp.at[0], hy * 2 - 1, lamp.at[2]));
+      faces.push(rotateX(new THREE.CircleGeometry(1.4, 12), Math.PI / 2).translate(lamp.at[0], hy * 2 - 2.05, lamp.at[2]));
+    }
+  }
+  root.add(laid(housings, steel, 10));
+  light(faces, new THREE.Color(1, 0.95, 0.86).multiplyScalar(3));
+  root.add(laid([box(hx * 2 - 40, 1.4, 4, 0, hy * 2 - 0.7, -26), box(hx * 2 - 40, 1.4, 4, 0, hy * 2 - 0.7, 26)], steel, 10));
+  light([box(hx * 2 - 44, 0.3, 1.6, 0, hy * 2 - 1.5, -26), box(hx * 2 - 44, 0.3, 1.6, 0, hy * 2 - 1.5, 26)], new THREE.Color(0.9, 0.94, 1).multiplyScalar(1.1));
   hangLamps(root, LAMPS, SPILLS);
   root.userData.surfaces = SURFACES;
 
-  // what the deck's crew leaves about: a trolley of medical supplies by couch 14, a first-aid
-  // case open on it, the duty officer's console by the hatch with its papers and a monitor of the
-  // deck, crates of feed stacked in a corner, coils of feed line, a mop, cans, an extinguisher
-  const clutter = new Clutter();
-  const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
-  root.add(laid([box(24, 1.5, 14, -30, 18, -16), box(2, 18, 2, -40, 9, -22), box(2, 18, 2, -20, 9, -22), box(2, 18, 2, -40, 9, -10), box(2, 18, 2, -20, 9, -10), box(24, 1.2, 14, -30, 6, -16)], paintedSteel(SEED + 3, 0xb8bab4, ['MEDICAL']), FURNITURE_TILE));
-  firstAid(clutter, v(-34, 18.75, -16), 0.3, true);
-  tools(clutter, v(-24, 18.75, -14), 3, 4, 7);
-  root.add(laid([box(30, 16, 14, hx - 24, 8, 50), box(32, 1.4, 16, hx - 24, 16.7, 50)], paintedSteel(SEED + 4, 0x5a6270, ['DUTY', 'MINISTRY']), FURNITURE_TILE));
-  monitor(clutter, v(hx - 24, 17.4, 48), -Math.PI / 2, screenTexture(['HOST DECK B · VITALS', 'COUCH 14  WAKING', 'COUCH 15  STABLE', 'COUCH 16  STABLE', 'TRANSFER: ADMITTED'], '#58c090'));
-  paperStack(clutter, v(hx - 30, 17.4, 56), 0.2);
-  fileStack(clutter, v(hx - 18, 17.4, 56), -0.1, 3, SEED);
-  crateStack(clutter, v(-hx + 12, 0, -12), 0, 2, 3, SEED + 5);
-  cableCoils(clutter, v(-hx + 14, 0, 16), 3);
-  mop(clutter, v(hx - 6, 0, -40), 0.4);
-  cans(clutter, [[-26, 18.75, -20, false], [hx - 34, 17.4, 44, false], [30, 0, 4, true]]);
-  extinguisher(clutter, v(hx - 2.6, 8, 30), -Math.PI / 2);
-  clutter.build(root);
+  // the nurses' station at the -x end: a counter of white enamel with a navy front and a steel
+  // top, the deck's screens on it, a chart; over it the Ministry's name in gold neon
+  root.add(laid([box(14, 18, 70, -hx + 7, 9, 0)], enamel(SEED + 1, NAVY), PANEL_TILE / 2));
+  root.add(laid([box(16, 1.2, 72, -hx + 8, 18.6, 0)], steel, 10));
+  const deckScreens = [
+    screenTexture(['HOST DECK B · VITALS', 'COUCH 14  WAKING', 'COUCH 15  STABLE', 'COUCH 17  STABLE', 'TRANSFER: ADMITTED'], '#58c090'),
+    screenTexture(['LINK · ROUND 1', 'HOSTS ON LINK  9', 'BANDWIDTH  NOMINAL', 'SEDATION  DEEP', 'NEXT ROUND  12:00'], '#4d91ff'),
+  ];
+  deckScreens.forEach((map, i) => {
+    const z = i ? 16 : -16;
+    root.add(laid([box(2, 12, 18, -hx + 4, 26.5, z), box(3, 1, 6, -hx + 4, 19.7, z)], steel, 10));
+    root.add(new THREE.Mesh(rotateY(new THREE.PlaneGeometry(17, 10.6), Math.PI / 2).translate(-hx + 5.05, 26.5, z), new THREE.MeshBasicMaterial({ map, toneMapped: false })));
+  });
+  root.add(new THREE.Mesh(rotateY(new THREE.PlaneGeometry(60, 15), Math.PI / 2).translate(-hx + 0.6, 42, 0), new THREE.MeshBasicMaterial({ map: signTexture('MINISTRY OF WAR', '#ffd34d'), transparent: true, toneMapped: false })));
+
+  // the trolley of medical supplies by couch 14: a steel tray with its syringes and a dressing
+  // pack, a white case of the Ministry's beside it, more cases on the shelf under it
+  root.add(laid([box(24, 1.5, 14, -30, 18, -16), box(24, 1.2, 14, -30, 6, -16), box(6, 3, 4.5, -23, 20.25, -19), box(7, 3.6, 5, -36, 8.4, -16), box(6, 3, 5, -26, 8.1, -14)], enamel(SEED + 2, FRAME), PANEL_TILE / 2));
+  root.add(laid([box(1.2, 18, 1.2, -41, 9, -22), box(1.2, 18, 1.2, -19, 9, -22), box(1.2, 18, 1.2, -41, 9, -10), box(1.2, 18, 1.2, -19, 9, -10), box(10, 0.5, 6, -33, 19, -15)], steel, 10));
+  root.add(
+    new THREE.Mesh(
+      joined([...[0, 1, 2].map((k) => rotateZ(new THREE.CylinderGeometry(0.3, 0.3, 4, 8), Math.PI / 2).translate(-33, 19.6, -17 + k * 1.4)), box(3, 0.4, 3, -30, 19.45, -13)]),
+      new THREE.MeshPhysicalMaterial({ color: 0xf4f6f8, roughness: 0.2, metalness: 0, clearcoat: 1 }),
+    ),
+  );
 
   root.position.copy(COUCHES);
   root.updateMatrixWorld(true);
@@ -180,11 +365,21 @@ export function couches(): THREE.Group {
   return root;
 }
 
-/** What stands on the deck, and the couches' pads and the trolley it sits on (see view/contact). */
+/** A couch's number, 12 to 21 round the ward: along the Host's row from -x (couch 14 its middle), back along the far one. */
+const numberOf = (side: number, k: number) => (side < 0 ? 12 + k : 21 - k);
+
+/** A couch's vitals on its monitor: its number, a heart's rate, the blood's oxygen, the link and the sedation; the Host's own waking. */
+function vitals(side: number, k: number): THREE.Texture {
+  const number = numberOf(side, k);
+  if (side < 0 && k === OWN) return screenTexture([`COUCH ${number} · HOST`, 'HR 96  SPO2 99', 'LINK  RELEASED', 'SEDATION  OFF', 'WAKING'], '#ffb347');
+  const rate = 48 + ((number * 7) % 13);
+  return screenTexture([`COUCH ${number} · HOST`, `HR ${rate}  SPO2 ${96 + (number % 3)}`, 'LINK  ACTIVE', 'SEDATION  DEEP', `TEMP ${(35.6 + (number % 5) / 10).toFixed(1)}`], '#58c090');
+}
+
+/** What stands on the deck, and the trolley it sits on (see view/contact). */
 const SURFACES: readonly Surface[] = [
   { y: 0, rect: [-HALF.x, -HALF.z, HALF.x, HALF.z] },
   { y: 18.75, rect: [-42, -23, -18, -9] },
-  { y: 17.4, rect: [HALF.x - 40, 42, HALF.x - 8, 58] },
 ];
 
 /** A point of the Host deck (in its frame, on its floor) in the world. */

@@ -2425,6 +2425,7 @@ if person.get('pose'):
         b.matrix_basis = basis[b.name]
     bpy.context.view_layer.update()
     extras.turn_bones(rig, pose.get('turns', []))
+    extras.shift_bones(rig, pose.get('shifts', []))
     if pose.get('slump'):
         extras.slump(rig, body, pose['slump'])
     posed_at = lambda name: rig.matrix_world @ rig.pose.bones[f'Bip01 {name}'].head
@@ -2452,6 +2453,8 @@ if person.get('pose'):
         for name, value in (('_arm', moves), ('_chest', 0.0)):
             obj.data.attributes.new(name, 'FLOAT', 'POINT').data.foreach_set('value', [value] * len(obj.data.vertices))
     elbow, hand, shoulder = posed_at('R Forearm'), posed_at('R Hand'), posed_at('R UpperArm')
+    # the joints a lying figure's couch reaches to (its leads, its line, its link's band), where the figure lies
+    joints = {name: posed_at(name) for name in ('Head', 'Spine2', 'L Forearm', 'L Hand', 'R Forearm', 'R Hand', 'L Calf', 'R Calf', 'L Foot', 'R Foot')}
     mouth = posed_at('Head') + Vector((0, -0.1, -0.06))
     lift_axis = (hand - elbow).cross(mouth - elbow).normalized()
     lift_angle = 0.8 * (hand - elbow).angle(mouth - elbow)
@@ -2471,6 +2474,7 @@ if person.get('pose'):
         about = Matrix.Translation(pelvis) @ Matrix.Rotation(math.radians(pose['lie']), 4, 'X') @ Matrix.Translation(-pelvis)
         for obj in parts:
             obj.data.transform(about)
+        joints = {name: about @ at for name, at in joints.items()}
     points = [v.co for obj in parts for v in obj.data.vertices]
     floor = min(p.z for p in points)
     # sitting: the seat a hand's breadth under the pelvis's bone
@@ -2484,10 +2488,19 @@ if person.get('pose'):
     figure['lift'] = gl(lift_axis) + [lift_angle]
     figure['bow'] = gl(bow_axis)
     print('ANCHOR', WHO, 'seat', round(pelvis.z - 0.1 - floor, 3), 'idle', figure['idle'], 'lift', round(math.degrees(lift_angle)))
+    # where the figure reaches from its origin (m, Blender's axes: a lying figure's head towards +y), for the couch it lies on
+    reach = [v.co for obj in parts for v in obj.data.vertices]
+    crown = max(p.y for p in reach)
+    if pose.get('lie'):
+        print('LYING', WHO, *(round(f(p[k] for p in reach), 3) for k in range(3) for f in (min, max)))
+        for name, at in joints.items():
+            print('JOINT', WHO, name, *(round(c, 3) for c in at - base))
     scene, sun, cam = review_scene(50)
-    for view, at in (('front', Vector((0.5, -4.0, 1.2))), ('side', Vector((4.0, -0.5, 1.2)))):
+    # a figure lying down seen from over it and its face close up; one standing or sitting from its front and its side
+    views = (('top', Vector((1.6, 0.0, 2.4)), Vector((0, 0.1, 0.1))), ('face', Vector((0.15, crown + 0.1, 0.45)), Vector((0, crown - 0.14, 0.14)))) if pose.get('lie') else (('front', Vector((0.5, -4.0, 1.2)), Vector((0, 0, 0.6))), ('side', Vector((4.0, -0.5, 1.2)), Vector((0, 0, 0.6))))
+    for view, at, look in views:
         cam.location = at
-        cam.rotation_euler = (Vector((0, 0, 0.6)) - at).to_track_quat('-Z', 'Y').to_euler()
+        cam.rotation_euler = (look - at).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = os.path.join(REVIEW, f'extra-{WHO}-{view}.png')
         bpy.ops.render.render(write_still=True)
     for obj in (sun, cam):

@@ -983,7 +983,7 @@ describe('the ending', () => {
     drill.leave!(run);
     expect(calls[calls.length - 1]).toEqual(['flock', 0, 'Spare']);
     expect(drill.fail).toBeUndefined();
-    // the cruiser (300 m long) where the hole's ice never comes, and the start inside the arena
+    // the cruiser (570 m long, its bow included) where the hole's ice never comes, and the start inside the arena
     const field = testField(DETAIL);
     field.generate(arenaById('hole')!.layout);
     const start = new THREE.Vector3(...DEAL_START.at);

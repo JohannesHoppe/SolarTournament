@@ -197,6 +197,22 @@ describe('the campaign as it is flown', () => {
     }
   });
 
+  it('takes an aid dark with a glitch of the link and a falling tone, once; every aid lit again for a new attempt', () => {
+    const { run, world, campaign, cabin } = flown();
+    world.school = { mission: MISSIONS[0] };
+    campaign.modules.push('radar', 'wells');
+    run.dim('radar');
+    run.dim('radar');
+    expect(run.aid('radar')).toBe(false);
+    expect(run.aid('wells')).toBe(true);
+    expect(cabin.calls.filter(([call]) => call === 'linkHit')).toHaveLength(1);
+    const tones = cabin.calls.filter(([call]) => call === 'beep').map(([, frequency]) => frequency as number);
+    expect(tones).toHaveLength(2);
+    expect(tones[1]).toBeLessThan(tones[0]);
+    run.dim(null);
+    expect(run.aid('radar')).toBe(true);
+  });
+
   it('keeps the drill a job reached with its run, but none of a side job or a job flown again', () => {
     const { run, campaign } = flown();
     run.mission = MISSIONS[1];

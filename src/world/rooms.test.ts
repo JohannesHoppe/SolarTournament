@@ -4,8 +4,8 @@ import { office, EYE } from './office';
 import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
 import { gullet, GULLET_EYE } from './gullet';
-import { COUCH_EYE, couches } from './couches';
-import { CLAMP_AT, cruiser } from './cruiser';
+import { COUCH_EYE, couches, legsUnder, ownUnder, SLEEPERS } from './couches';
+import { CLAMP_AT, cruiser, rimLit } from './cruiser';
 import { touchHull } from './boxes';
 import { SHIP_RADIUS } from '../test/pilot';
 import { planOf, type SceneName } from '../campaign/scenes';
@@ -210,7 +210,45 @@ describe('the sets of the scenes in person', () => {
   }
 });
 
+describe('the Host deck', () => {
+  it('lays a Host on its back on every pad but couch 14, each under its shut lid of glass, the Host’s own lid standing open', () => {
+    const set = couches();
+    expect(SLEEPERS).toHaveLength(9);
+    let glass: THREE.Mesh | undefined;
+    set.traverse((part) => {
+      if ((part as THREE.Mesh).isMesh && (part as THREE.Mesh).material instanceof THREE.MeshPhysicalMaterial && ((part as THREE.Mesh).material as THREE.Material).transparent) glass ??= part as THREE.Mesh;
+    });
+    const meshes = solidOf(set);
+    for (const { at } of SLEEPERS) {
+      const p = set.localToWorld(at.clone());
+      // the pad a body's sink under its hips, the lid's glass over its chest
+      expect(surfacesBelow(meshes, p.clone().setY(p.y + HEIGHT)).some((d) => Math.abs(d - (HEIGHT - 0.6)) < 0.2)).toBe(true);
+      ray.set(p.clone().setY(p.y + 3), new THREE.Vector3(0, 1, 0));
+      ray.far = 20;
+      expect(ray.intersectObject(glass!, false).length, `${at.toArray()}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('lays the blanket over the legs and the feet standing up under it, the Host’s own over its raised chest', () => {
+    expect(legsUnder(0, -8)).toBeGreaterThan(6);
+    expect(legsUnder(0, -17.5)).toBeGreaterThan(legsUnder(0, -10));
+    expect(legsUnder(8, -8)).toBeLessThan(1);
+    expect(legsUnder(0, 2)).toBeGreaterThan(6);
+    expect(ownUnder(0, 10)).toBeGreaterThan(ownUnder(0, 0));
+  });
+});
+
 describe('the Ministry’s cruiser at the Ninth', () => {
+  it('lights its paint from below with the disk’s warm light, the hook keeping the haze', () => {
+    const material = rimLit(new THREE.MeshStandardMaterial());
+    const shader = { uniforms: {} as Record<string, THREE.IUniform>, fragmentShader: '#include <common>\n#include <emissivemap_fragment>', vertexShader: '' };
+    material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    expect(shader.fragmentShader).toContain('rimColor');
+    expect(shader.uniforms.rimTowards.value.y).toBeLessThan(0);
+    expect(shader.uniforms.fogColor).toBeDefined();
+    expect(material.customProgramCacheKey()).toBe('rim-lit');
+  });
+
   it('holds a fighter between the arms of each flank’s cradle without touching them, and its hull is solid all round them', () => {
     const { root, boxes } = cruiser();
     expect(root.children.length).toBeGreaterThan(4);
