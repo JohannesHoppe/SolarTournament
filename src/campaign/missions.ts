@@ -2330,8 +2330,9 @@ const parade: Drill = {
     // every aid back for the attempt: a broken formation runs the parade, and the loading, again
     ctx.dim(null);
     for (const ring of PARADE_COURSE) markers.ring(ring, PARADE_WAY);
+    // the racing line through the rings, but no ring to make for: the slot is the mark (no normals, so no ring's brackets)
     a.points = PARADE_COURSE.map((ring) => ring.clone());
-    a.normals = a.points.map(() => PARADE_WAY.clone());
+    a.normals = [];
     a.next = 0;
     slotMark = markers.zone(slotAt(0, slotNow), SLOT_REACH);
     ctx.me.flight.position.copy(PARADE_FROM);
@@ -2364,7 +2365,7 @@ const parade: Drill = {
 /**
  * The Deal (18.6): Quill on the Ministry's channel while the Host flies to her cruiser (see
  * world/cruiser) holding station DEAL_AT, 1.1 km over the hole’s disk, its flank to the hull; the Host
- * signs by flying into the clamps on that flank (within CLAMP_CATCH of them, units, 75 m, slower
+ * signs by flying into the clamps on that flank (within CLAMP_CATCH of them on that flank's side, units, 300 m, slower
  * than CLAMP_CATCH_SPEED, units/s, 30 m/s: their arms draw the hull in over CLAMP_SECONDS), or
  * first asks for Spare, held in the Navy's clamps on the far flank, by holding within ASK_REACH of
  * him (units, 150 m) ASK_HOLD seconds (Quill answers, and the campaign remembers it, see Choice).
@@ -2375,7 +2376,7 @@ const DEAL_CLAMP = CLAMP_AT.clone().add(DEAL_AT);
 const SPARE_HELD = CLAMP_AT.clone().setZ(-CLAMP_AT.z).add(DEAL_AT);
 const DEAL_FROM = DEAL_CLAMP.clone().add(point(0, 0, 30000));
 export const DEAL_START = { at: [DEAL_FROM.x, DEAL_FROM.y, DEAL_FROM.z] as const, toward: [DEAL_CLAMP.x, DEAL_CLAMP.y, DEAL_CLAMP.z] as const };
-const CLAMP_CATCH = 1500;
+const CLAMP_CATCH = 6000;
 const CLAMP_CATCH_SPEED = 600;
 const ASK_REACH = 3000;
 const ASK_HOLD = 2;
@@ -2405,7 +2406,8 @@ const theDeal: Drill = {
       ctx.say([QUILL.stray]);
     }
     if (!a.lit) {
-      if (ctx.me.flight.position.distanceTo(DEAL_CLAMP) > CLAMP_CATCH || ctx.me.flight.velocity.length() > CLAMP_CATCH_SPEED) return false;
+      // on the near flank's side only: never through the hull from beside Spare on the far one
+      if (ctx.me.flight.position.z < DEAL_AT.z || ctx.me.flight.position.distanceTo(DEAL_CLAMP) > CLAMP_CATCH || ctx.me.flight.velocity.length() > CLAMP_CATCH_SPEED) return false;
       a.lit = true;
       a.litAt = a.seconds;
       a.site.copy(ctx.me.flight.position);
