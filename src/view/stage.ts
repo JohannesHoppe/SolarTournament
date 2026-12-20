@@ -172,6 +172,8 @@ export class Stage {
     silent: readonly Extra[] = [],
     /** The share of the sky's light that reaches the set through its windows (see ScenePlan.sky). */
     readonly sky = 1,
+    /** How near the eyes see (units; see ScenePlan.near), the camera's own if not given. */
+    readonly near?: number,
   ) {
     this.root.add(set);
     // the room's lamps throw the shadows of everything solid in it (see world/lamps)

@@ -4,7 +4,7 @@ import { office, EYE } from './office';
 import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
 import { gullet, GULLET_EYE } from './gullet';
-import { COUCH_EYE, couches } from './couches';
+import { COUCH_EYE, couches, legsUnder, ownUnder, SLEEPERS } from './couches';
 import { CLAMP_AT, cruiser } from './cruiser';
 import { touchHull } from './boxes';
 import { SHIP_RADIUS } from '../test/pilot';
@@ -208,6 +208,34 @@ describe('the sets of the scenes in person', () => {
       expect((set.userData.surfaces as unknown[]).length).toBeGreaterThan(0);
     });
   }
+});
+
+describe('the Host deck', () => {
+  it('lays a Host on its back on every pad but couch 14, each under its shut lid of glass, the Host’s own lid standing open', () => {
+    const set = couches();
+    expect(SLEEPERS).toHaveLength(9);
+    let glass: THREE.Mesh | undefined;
+    set.traverse((part) => {
+      if ((part as THREE.Mesh).isMesh && (part as THREE.Mesh).material instanceof THREE.MeshPhysicalMaterial && ((part as THREE.Mesh).material as THREE.Material).transparent) glass ??= part as THREE.Mesh;
+    });
+    const meshes = solidOf(set);
+    for (const { at } of SLEEPERS) {
+      const p = set.localToWorld(at.clone());
+      // the pad a body's sink under its hips, the lid's glass over its chest
+      expect(surfacesBelow(meshes, p.clone().setY(p.y + HEIGHT)).some((d) => Math.abs(d - (HEIGHT - 0.6)) < 0.2)).toBe(true);
+      ray.set(p.clone().setY(p.y + 3), new THREE.Vector3(0, 1, 0));
+      ray.far = 20;
+      expect(ray.intersectObject(glass!, false).length, `${at.toArray()}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('lays the blanket over the legs and the feet standing up under it, the Host’s own over its raised chest', () => {
+    expect(legsUnder(0, -8)).toBeGreaterThan(6);
+    expect(legsUnder(0, -17.5)).toBeGreaterThan(legsUnder(0, -10));
+    expect(legsUnder(8, -8)).toBeLessThan(1);
+    expect(legsUnder(0, 2)).toBeGreaterThan(6);
+    expect(ownUnder(0, 10)).toBeGreaterThan(ownUnder(0, 0));
+  });
 });
 
 describe('the Ministry’s cruiser at the Ninth', () => {

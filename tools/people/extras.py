@@ -7,7 +7,8 @@ under its feet (`anchor` 'feet'), or on the seat under it ('seat'), facing +z as
 
 A pose (`pose`): a Rocketbox motion at one of its frames, then bones turned in the world from
 there (`turns`: (bone, axis, degrees), each about the bone's head), the whole figure turned after
-(`lie`: degrees about the axis across it, a figure lying on its back); `holds`: what is in its hand
+(`lie`: degrees about the axis across it, a figure lying on its back), and bones moved without
+turning (`shifts`: (bone, offset in m), the lids closed over the eyes of one asleep); `holds`: what is in its hand
 (a lidded tumbler, a champagne flute, a silver tray of flutes), set at the hand as posed."""
 import math
 import bmesh, bpy
@@ -23,6 +24,16 @@ WORN = [('grime', 0.7, 61)]
 # a waiter's white jacket over the suit's dark trousers, by where the business suits' maps hold
 # the jacket's front, back and sleeves (u0, v0, u1, v1), and its tie black
 JACKET = [('hue', (0, 360), -1.0, (0.86, 0.85, 0.8), 0, box) for box in ((0.29, 0.17, 0.71, 0.58), (0.29, 0.58, 0.71, 1.0), (0.0, 0.17, 0.3, 0.58), (0.7, 0.17, 1.0, 0.58))] + [('hue', (0, 360), -1.0, (0.03, 0.03, 0.035), 0, (0.36, 0.0, 0.58, 0.15))]
+# eyes shut in sleep: a Rocketbox lid's bone sits in the lid itself, so the lid is drawn down over
+# the eye by `top` (m, along the face's down as the figure stands; as far as the avatar's eye is
+# tall), the lower one lifted 2 mm to meet it
+# the arms laid along the body: the upper arms in to the flanks and back from where they hang standing, the hands flat on the pad
+LAID = [('L UpperArm', (0, 1, 0), 6), ('R UpperArm', (0, 1, 0), -6), ('L UpperArm', (1, 0, 0), 10), ('R UpperArm', (1, 0, 0), 10), ('L Forearm', (1, 0, 0), 8), ('R Forearm', (1, 0, 0), 8)]
+
+
+def shut(top):
+    return [(f'{side}EyeBlink{lid}', (0, 0, offset)) for side in 'LR' for lid, offset in (('Top', -top), ('Bottom', 0.002))]
+
 CAST = {
     # the Gullet: Rockborn miners after a shift, in their worn work clothes
     'miner': dict(avatar='Construction_Male_02', drop=('_helmet',), dyes={'_body': [('hue', (40, 75), 0.35, (0.24, 0.22, 0.2), 30), ('grime', 0.8, 62)]},
@@ -34,6 +45,15 @@ CAST = {
                   pose=dict(motion='m_sit_table_idle_neutral_01', frame=1, anchor='seat', slump=dict(top=0.3, ahead=0.73, radius=0.5), idle='heavy')),
     'sleeper': dict(avatar='Male_Adult_05', dyes={'_body': [('grime', 0.9, 65)]}, dress=dict(boots=((0.16, 0.12, 0.1), False)),
                     pose=dict(motion='m_idle_drunk_01', frame=30, anchor='feet', lie=-90, turns=[('L Thigh', (1, 0, 0), -30), ('L Calf', (1, 0, 0), 45), ('R UpperArm', (0, 1, 0), 40), ('Head', (0, 1, 0), 30)], idle='still')),
+    # the Host deck of the Ministry's ship: the Hosts asleep in their link couches, laid out by the
+    # deck's crew as a body lies for years, on its back, straight, the arms along its sides, the face
+    # at rest and the eyes shut (the lids drawn together, see shut); bare-chested in his shorts and in her vest, so the couch's leads reach the skin.
+    # Nobody moves: the link keeps them under, and the deck builds the blanket, the tubes and the leads
+    # over them (src/world/couches.ts)
+    'host': dict(avatar='Sports_Male_01', rough={'_body': 0.55},
+                 pose=dict(motion='m_idle_neutral_01', frame=1, anchor='feet', lie=-90, turns=LAID, shifts=shut(0.0105), idle='still')),
+    'hostess': dict(avatar='Sports_Female_02', rough={'_body': 0.6},
+                    pose=dict(motion='f_idle_neutral_01', frame=1, anchor='feet', lie=-90, turns=LAID, shifts=shut(0.0125), idle='still')),
     'regular': dict(avatar='Female_Adult_04', dyes={'_body': [('grime', 0.6, 66)]}, dress=dict(boots=((0.12, 0.09, 0.08), False)),
                     pose=dict(motion='f_drink_idle', frame=40, anchor='feet', holds=[('tumbler', 'R')], idle='lift')),
     # the Ballroom: waiters in white jackets and white gloves, standing still with their trays of
@@ -78,6 +98,14 @@ def turn_bones(rig, turns):
         head = whole.translation.copy()
         about = Matrix.Translation(head) @ Matrix.Rotation(math.radians(degrees), 4, Vector(axis)) @ Matrix.Translation(-head)
         bone.matrix = rig.matrix_world.inverted() @ about @ whole
+        bpy.context.view_layer.update()
+
+
+def shift_bones(rig, shifts):
+    """Moves each named bone (Rocketbox's 'Bip01 <name>') by its offset (world, m) without turning it, the bones under it following."""
+    for name, offset in shifts:
+        bone = rig.pose.bones[f'Bip01 {name}']
+        bone.matrix = rig.matrix_world.inverted() @ Matrix.Translation(Vector(offset)) @ rig.matrix_world @ bone.matrix
         bpy.context.view_layer.update()
 
 

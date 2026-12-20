@@ -104,6 +104,8 @@ export class Render {
   private readonly meetScratch = new THREE.Vector3();
   /** The scene in person in the world, if any, and how many of its people had come in when its contact shadows were baked (-1: not yet), when the last came in (ms) and how many that was. */
   private staged: Stage | null = null;
+  /** The camera's own near plane (units), kept while a set asks for a nearer one. */
+  private cameraNear: number | undefined;
   /** The contact shadows' sheets of the scene in person, in the scene beside its stage (the stage's group holds the set and its people alone), in the set's frame. */
   private sheets: THREE.Group | null = null;
   private contactsFor = -1;
@@ -217,6 +219,11 @@ export class Render {
       this.parts.scene.add(set.root);
     }
     this.staged = set;
+    // the eyes of a set that asks for it see nearer than the chase camera's (a head lying against a wall), the camera's own again once the set is gone
+    const { camera } = this.parts;
+    this.cameraNear ??= camera.near;
+    camera.near = set?.near ?? this.cameraNear;
+    camera.updateProjectionMatrix();
     this.contactsFor = -1;
     this.dropContacts();
     // the room's lamps (and leaving them) change the lights every lit shader counts: compiled before the first picture
