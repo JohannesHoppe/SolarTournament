@@ -7,6 +7,7 @@ import { FlightSchool } from '../game/school';
 import { CAB, ROOM } from '../world/office';
 import { GALLEY } from '../world/galley';
 import { GULLET } from '../world/gullet';
+import { COUCHES } from '../world/couches';
 import { CAB_RADIUS } from '../world/yard';
 import { DOME_RADIUS } from '../world/moon';
 
@@ -73,6 +74,24 @@ describe('the scenes in person', () => {
     // the rotunda's walls and ceiling let none of the sun's direct light onto its floor; every other set takes the sun as it is
     expect(planOf('ballroom').sun).toBe(0);
     for (const scene of ['office', 'galley', 'gullet'] as const) expect(planOf(scene).sun).toBeUndefined();
+  });
+
+  it('the Host deck: through the Host’s own eyes on couch 14, Pim in the aisle a few meters off and facing it, out of its first look; shut, no window', () => {
+    const { people, eye, look, indoors, extras } = planOf('couch');
+    const inside = (point: THREE.Vector3) => Math.abs(point.x - COUCHES.x) < 160 && Math.abs(point.z - COUCHES.z) < 80;
+    expect(inside(eye)).toBe(true);
+    expect(indoors).toBe(true);
+    const [pim] = people;
+    expect(pim.who).toBe('pim');
+    expect(inside(pim.at)).toBe(true);
+    const apart = hypot(pim.at.x - eye.x, pim.at.z - eye.z);
+    expect(apart).toBeGreaterThan(40);
+    expect(apart).toBeLessThan(120);
+    expect(new THREE.Vector3(sin(pim.facing), 0, cos(pim.facing)).dot(new THREE.Vector3(eye.x - pim.at.x, 0, eye.z - pim.at.z).normalize())).toBeGreaterThan(0.99);
+    // the first look runs down the couch and across the aisle; Pim stands more than 40° off it
+    const view = new THREE.Vector3(-sin(look), 0, -cos(look));
+    expect(view.dot(new THREE.Vector3(pim.at.x - eye.x, 0, pim.at.z - eye.z).normalize())).toBeLessThan(cos(0.7));
+    expect(extras!.length).toBe(5);
   });
 
   it('lets in of the sky’s light what the windows do: the office all of it through its wall of glass, the galley and the Ballroom a share', () => {

@@ -4,6 +4,10 @@ import { office, EYE } from './office';
 import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
 import { gullet, GULLET_EYE } from './gullet';
+import { COUCH_EYE, couches } from './couches';
+import { CLAMP_AT, cruiser } from './cruiser';
+import { touchHull } from './boxes';
+import { SHIP_RADIUS } from '../test/pilot';
 import { planOf, type SceneName } from '../campaign/scenes';
 import { stubCanvas } from '../test/canvas';
 import { cos, sin } from '../detmath';
@@ -80,7 +84,9 @@ function trianglesOf(meshes: THREE.Object3D[]): THREE.Triangle[] {
   return triangles;
 }
 
-const SETS: Record<string, { build: () => THREE.Object3D; scenes: SceneName[]; eye: number }> = {
+const SETS: Record<string, { build: () => THREE.Object3D; scenes: SceneName[]; eye: number; lying?: boolean }> = {
+  // the Host's own eyes on its couch, its back raised: the pillow under them, not the deck
+  couches: { build: couches, scenes: ['couch'], eye: COUCH_EYE, lying: true },
   office: { build: office, scenes: ['office'], eye: EYE },
   galley: { build: galley, scenes: ['galley', 'visit', 'sponsor', 'file'], eye: GALLEY_EYE },
   hall: { build: hall, scenes: ['ballroom'], eye: HALL_EYE },
@@ -140,16 +146,23 @@ describe('the Ballroom’s gala', () => {
 });
 
 describe('the sets of the scenes in person', () => {
-  for (const [name, { build, scenes, eye: eyeHeight }] of Object.entries(SETS)) {
+  for (const [name, { build, scenes, eye: eyeHeight, lying }] of Object.entries(SETS)) {
     it(`${name}: everyone stands on its floor, the clone free and its eye at its height above it`, () => {
       const meshes = solidOf(build());
       expect(meshes.length).toBeGreaterThan(3);
       for (const scene of scenes) {
         const { people, eye } = planOf(scene);
-        // the eye: its floor right under it, at the eye's height (the Ballroom's carpet a few centimeters proud of it)
-        expect(Math.abs(surfacesBelow(meshes, eye)[0] - eyeHeight), `${scene}: eye`).toBeLessThan(1);
-        const body = eye.clone().setY(eye.y - eyeHeight / 2);
-        expect(clearance(meshes, body), `${scene}: clone`).toBeGreaterThan(GIRTH);
+        if (lying) {
+          // the Host lies on its couch: its eyes over the pillow, a hand's breadth clear of it
+          const below = surfacesBelow(meshes, eye)[0];
+          expect(below, `${scene}: eye`).toBeGreaterThan(2);
+          expect(below, `${scene}: eye`).toBeLessThan(12);
+        } else {
+          // the eye: its floor right under it, at the eye's height (the Ballroom's carpet a few centimeters proud of it)
+          expect(Math.abs(surfacesBelow(meshes, eye)[0] - eyeHeight), `${scene}: eye`).toBeLessThan(1);
+          const body = eye.clone().setY(eye.y - eyeHeight / 2);
+          expect(clearance(meshes, body), `${scene}: clone`).toBeGreaterThan(GIRTH);
+        }
         for (const { who, at } of people) {
           // a floor under the feet, at the feet's height: nobody hovers or sinks in
           const below = surfacesBelow(meshes, at.clone().setY(at.y + HEIGHT));
@@ -195,4 +208,21 @@ describe('the sets of the scenes in person', () => {
       expect((set.userData.surfaces as unknown[]).length).toBeGreaterThan(0);
     });
   }
+});
+
+describe('the Ministry’s cruiser at the Ninth', () => {
+  it('holds a fighter between the arms of each flank’s cradle without touching them, and its hull is solid all round them', () => {
+    const { root, boxes } = cruiser();
+    expect(root.children.length).toBeGreaterThan(4);
+    const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
+    const normal = new THREE.Vector3();
+    for (const side of [-1, 1]) {
+      const seat = CLAMP_AT.clone().setZ(side * CLAMP_AT.z);
+      expect(touchHull(boxes, pose, seat.clone(), SHIP_RADIUS, normal), `cradle ${side}`).toBe(false);
+      // flown in from outside, straight at the seat, nothing in the way
+      for (let out = 0; out <= 4000; out += 200) expect(touchHull(boxes, pose, seat.clone().setZ(seat.z + side * out), SHIP_RADIUS, normal), `${side}: ${out}`).toBe(false);
+    }
+    // the hull itself, its middle, is solid
+    expect(touchHull(boxes, pose, new THREE.Vector3(), SHIP_RADIUS, normal)).toBe(true);
+  });
 });
