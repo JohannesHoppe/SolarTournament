@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxUv, hullFinish, hullSurface, lacquer, shine, type Wear } from '../view/surfaces';
+import { boxUv, hullFinish, hullSurface, lacquer, logoPaint, shine, type Wear } from '../view/surfaces';
 import { hazeUniforms } from '../view/haze';
+import { stencilColors } from '../view/logos';
 import { platedCoat, plateFore, plateFragment, PLATE_STEPS, PLATE_VERTEX, PLATE_VERTEX_MAIN } from './plating';
 import { letteringTexture, numberAspect, numberTexture } from '../view/lettering';
 import { NOZZLE_LENGTH, QUAD_SIZE, quadsOf, thrustersOf, type QuadLayout } from './thrusters';
@@ -9,7 +10,7 @@ import type { BellRing, Nozzle } from '../view/flame';
 import { cos, hypot, sin } from '../detmath';
 import { rotateY } from '../detthree';
 import { Randomizer } from '../random';
-import { VICTORY_COLA } from '../game/satire-ads';
+import { COLA_RED } from '../game/satire-ads';
 
 /**
  * The two interceptors, built in code as low-poly hulls (a few hundred triangles each), shaded
@@ -1296,16 +1297,25 @@ function flankPanels(): THREE.Mesh {
 
 /**
  * The left fin Victory Cola's mechanics weld on at Sponsor Night (see Perks.fins): the right fin
- * mirrored, new from a sponsor's stores in the brand's red with its name stencilled on, hardly
- * worn yet; one mesh named `colaFin`, hidden while the hull has one fin.
+ * mirrored, new from a sponsor's stores in the brand's red with its logo in white on both sides,
+ * hardly worn yet; one mesh named `colaFin`, hidden while the hull has one fin.
  */
-const COLA_RED = VICTORY_COLA.paint;
-const COLA_FIN: Wear = { rust: 0, chips: 0.15, grime: 0.2, scratches: 0.25, seams: 0.5, stencils: ['VICTORY COLA', 'TASTE THE WIN'], roughness: 0.45, metalness: 0.2, relief: 'ribs' };
+const COLA_FIN: Wear = { rust: 0, chips: 0.15, grime: 0.2, scratches: 0.25, seams: 0.5, stencils: ['TASTE THE WIN'], roughness: 0.45, metalness: 0.2, relief: 'ribs' };
+
+/** Where the logo lies on the fin: its aft end along z, its middle's height and how high it is (units). */
+const COLA_LOGO = { aft: 240, y: 17, height: 50 } as const;
 
 function colaFin(): THREE.Mesh {
   const mesh = coat({ parts: [pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), COLA_RED))[1]], wear: COLA_FIN, seed: 7737 });
   mesh.name = 'colaFin';
   mesh.visible = false;
+  // the logo on the fin's outside and inside, read along the ship, in the fin's plane (at COLA_LOGO)
+  const { material, aspect } = logoPaint('cola', stencilColors('#f4f2ec'), { metalness: 0.2, roughness: 0.45, envMap: shine(), envMapIntensity: SHEEN });
+  const { aft, y, height } = COLA_LOGO;
+  const span = { fore: aft - height * aspect, aft, bottom: y - height / 2, top: y + height / 2 };
+  const logo = new THREE.Mesh(flankPaint(HUMAN_FIN, span, [[-1, 1], [-1, -1]]), material);
+  logo.userData.decal = true;
+  mesh.add(logo);
   return mesh;
 }
 
@@ -1475,20 +1485,22 @@ export function sovereignNumberSpan() {
  * with the plates but has no shape of its own (`decal`: the silhouette leaves it out).
  */
 /**
- * Paint lying on both flat flanks of an octagonal body lofted through `body`, over `span` (along
+ * Paint lying on the flat flanks of a body lofted through `body`, over `span` (along
  * z from its fore end to its aft end, from its foot to its top), reading the right way round from
  * either side: seen from outside, towards the nose on the right flank and towards the stern on
- * the left. Its texture runs across it once.
+ * the left. Its texture runs across it once. `faces` are the flanks it lies on: the ship's side the
+ * body is on, and whether outside (1) or on the face towards the ship's middle (-1); both sides'
+ * outsides unless told.
  */
-function flankPaint(body: End[], span: { fore: number; aft: number; bottom: number; top: number }): THREE.BufferGeometry {
+function flankPaint(body: End[], span: { fore: number; aft: number; bottom: number; top: number }, faces: readonly (readonly [side: number, out: number])[] = [[1, 1], [-1, 1]]): THREE.BufferGeometry {
   const { fore, aft, bottom, top } = span;
   const points: number[] = [];
   const uv: number[] = [];
-  for (const side of [1, -1]) {
-    const [left, right] = side > 0 ? [aft, fore] : [fore, aft];
+  for (const [side, out] of faces) {
+    const [left, right] = side * out > 0 ? [aft, fore] : [fore, aft];
     const corner = (z: number, y: number) => {
       const end = at(body, z);
-      return [side * ((end.x ?? 0) + end.w + NUMBER_LIFT), y, z];
+      return [side * ((end.x ?? 0) + out * (end.w + NUMBER_LIFT)), y, z];
     };
     const quad = [corner(left, bottom), corner(right, bottom), corner(right, top), corner(left, top)];
     const corners = [[0, 0], [1, 0], [1, 1], [0, 1]];

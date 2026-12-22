@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atan2, cos, sin } from '../detmath';
 import { Randomizer } from '../random';
 import type { Cast } from '../music/lines';
+import { RIBEYE, ribbon } from './ribeye';
 
 /**
  * The sponsors' products, modelled in code for their holograms (see view/hologram): a can of
@@ -322,28 +323,6 @@ function headset(): THREE.BufferGeometry[] {
   return [...bust(), part(band, 1.4, 0.3), ...pads.map((pad) => part(pad, 1.3, 0.3)), part(visor, 1.6, 0.5), part(crescent, 1.7, 0.6), part(cable, 1.1, 0.2)];
 }
 
-/** A smooth line through points in the plane, `count` points along it. */
-const smooth = (points: number[][], count: number) => new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(count);
-
-/**
- * A band along a line in the plane, `width(t)` wide at the share `t` of the way along it, set
- * off `offset(t)` to its left (the line's normal turned a quarter counterclockwise).
- */
-function ribbon(line: THREE.Vector2[], width: (t: number) => number, offset: (t: number) => number = () => 0): THREE.Shape {
-  const left: THREE.Vector2[] = [];
-  const right: THREE.Vector2[] = [];
-  line.forEach((p, i) => {
-    const prev = line[Math.max(0, i - 1)];
-    const next = line[Math.min(line.length - 1, i + 1)];
-    const normal = new THREE.Vector2(prev.y - next.y, next.x - prev.x).normalize();
-    const t = i / (line.length - 1);
-    const middle = p.clone().addScaledVector(normal, offset(t));
-    left.push(middle.clone().addScaledVector(normal, width(t) / 2));
-    right.push(middle.clone().addScaledVector(normal, -width(t) / 2));
-  });
-  return new THREE.Shape([...left, ...right.reverse()]);
-}
-
 /** A band's width that tapers to a point at both ends, `most` at its middle. */
 const tapered = (most: number) => (t: number) => most * Math.min(1, 4 * t * (1 - t) * 1.6);
 
@@ -352,39 +331,23 @@ const tapered = (most: number) => (t: number) => most * Math.min(1, 4 * t * (1 -
  * its outline a rounded, uneven oblong; on its top the big eye of lean meat, parted from the cap
  * on its left by a bright crescent of fat, a rim of fat along the cap's edge running down its
  * side, and threads of marbling through the meat. The fat glows white over the dim meat, so it
- * reads like the drawings on every butcher's wall. Lying flat, tilted towards the Host.
+ * reads like the drawings on every butcher's wall. Its lines are the logo's (view/ribeye). Lying
+ * flat, tilted towards the Host.
  */
 function steak(): THREE.BufferGeometry[] {
   const [thickness, top] = [0.2, 0.2 + 0.02];
-  const outline = smooth(
-    [[-0.5, 0.06], [-0.44, 0.26], [-0.24, 0.34], [0.04, 0.3], [0.3, 0.33], [0.48, 0.22], [0.53, 0.0], [0.44, -0.2], [0.2, -0.29], [0.0, -0.26], [-0.22, -0.33], [-0.43, -0.22], [-0.5, 0.06]],
-    72,
-  );
-  outline.pop();
-  const meat = extrude(new THREE.Shape(outline), thickness, 0.02);
+  const strip = (line: readonly THREE.Vector2[], width: number, offset = 0) => new THREE.Shape(ribbon(line, tapered(width), offset));
+  const meat = extrude(new THREE.Shape(RIBEYE.outline.slice()), thickness, 0.02);
   // a flat patch of fat laid on the top, a hair proud of the meat
   const onTop = (shape: THREE.Shape) => extrude(shape, 0.008).translate(0, 0, top - 0.004);
   // the crescent of fat parting the cap from the eye, with its kernel where it bends
-  const seam = onTop(ribbon(smooth([[-0.36, 0.3], [-0.16, 0.2], [-0.08, 0.03], [-0.14, -0.14], [-0.34, -0.27]], 24), tapered(0.07)));
+  const seam = onTop(strip(RIBEYE.seam, 0.07));
   const kernel = onTop(rounded(0.09, 0.06, 0.03, new THREE.Shape(), -0.07, 0.04));
   // the rim of fat along the cap's edge: on the top, and down the side as a band standing proud of it
-  // (the outline begins on the cap's side, so it is read from its far end round to keep the edge in one piece)
-  const half = outline.length >> 1;
-  const edge = [...outline.slice(half), ...outline.slice(0, half)].filter((p) => p.x < -0.16);
-  const rimTop = onTop(ribbon(edge, tapered(0.07), () => 0.035));
-  const rind = extrude(ribbon(edge, tapered(0.03), () => -0.008), thickness + 0.03).translate(0, 0, -0.005);
-  // the marbling: a few veins of fat, laid by hand as a butcher's drawing shows them: one long
-  // wave across the eye with a branch off it, shorter streaks of different lengths and bends
-  // here and there, one in the cap; each thinning out at both ends
-  const veins: [number, number[][]][] = [
-    [0.014, [[0.04, 0.17], [0.14, 0.1], [0.27, 0.13], [0.41, 0.05]]],
-    [0.01, [[0.15, 0.1], [0.19, 0.02], [0.27, -0.04]]],
-    [0.012, [[0.01, -0.06], [0.08, -0.02], [0.15, -0.09]]],
-    [0.011, [[0.24, -0.06], [0.31, -0.13], [0.4, -0.15]]],
-    [0.008, [[0.33, 0.0], [0.38, 0.06]]],
-    [0.01, [[-0.34, 0.04], [-0.3, 0.12], [-0.27, 0.15]]],
-  ];
-  const marbling = veins.map(([width, points]) => onTop(ribbon(smooth(points, 14), tapered(width))));
+  const rimTop = onTop(strip(RIBEYE.edge, 0.07, 0.035));
+  const rind = extrude(strip(RIBEYE.edge, 0.03, -0.008), thickness + 0.03).translate(0, 0, -0.005);
+  // the marbling: a few veins of fat, each thinning out at both ends
+  const marbling = RIBEYE.veins.map(({ line, model }) => onTop(strip(line, model)));
   const all = [
     part(meat, 0.6),
     part(seam, 1.25, 0.6),

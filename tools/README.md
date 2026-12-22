@@ -6,6 +6,7 @@ Programs that run on a developer's machine or in a build, never in the player's 
 |---|---|---|
 | [`voice/`](voice/) | The rendered voices (radio, announcer, Nicole) into `public/assets/voice/`; Nicole's clone | `npm run voice` (also part of `npm run dev` and `npm run build`) |
 | [`crest/`](crest/) | The seal of the Ministry of War, `public/crest.svg` | `npm run crest` |
+| [`logos/`](logos/) | The lettering of the sponsors' logos as paths, `src/view/brandletters.ts`, from the fonts kept there | `npm run logos` |
 | [`sky/`](sky/) | The real sky's stars, `public/assets/sky/stars.bin`, from the Yale Bright Star Catalogue | `npm run sky` |
 | [`i18n/`](i18n/) | Lists the texts a language's catalog still lacks | `npm run i18n -- de` |
 | [`dupes/`](dupes/) | Finds style rules declared twice | `npm run dupes` (with jscpd) |
@@ -18,6 +19,6 @@ Programs that run on a developer's machine or in a build, never in the player's 
 | [`derelict/`](derelict/) | The Derelict's free dead: start states whose loops about the wreck last a year, `src/world/wreckorbits.ts` | `npm run orbits`, when the wreck's layout or the game's stepping changes |
 | [`check/`](check/) | Runs every quality gate and sums them up | `npm run check`, `npm run check:full` |
 
-`pinned.ts` is what the tools that fetch a source share: the folder they cache in (`toolCache`, inside npm's cache), a download checked against a pinned SHA-256 (`fetchPinned`) and a file written whole or not at all (`writeWhole`).
+`pinned.ts` is what the tools that fetch a source share: the folder they cache in (`toolCache`, inside npm's cache), a download checked against a pinned SHA-256 (`fetchPinned`) and a file written whole or not at all (`writeWhole`). `opentype.d.ts` holds the types of opentype.js that `crest/` and `logos/` use.
 
 They are TypeScript run directly by Node (type stripping), except the clone and the people, which are Python (the people's in Blender), and the Derelict's search, which Vitest runs, since it steps the game's own sources.

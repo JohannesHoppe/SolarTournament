@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
+import { houseColors, logoCanvas } from './logos';
 import { canvas, toTexture } from './textures';
 
 /**
@@ -314,18 +315,16 @@ export function calendarTexture(): THREE.Texture {
     // the print's halftone over all of the picture
     g.fillStyle = 'rgba(30, 10, 40, 0.18)';
     for (let y = 34; y < 468; y += 5) for (let x = 30 + ((y / 5) % 2) * 2.5; x < 482; x += 5) g.fillRect(x, y, 1.6, 1.6);
-    // the sponsor's line
-    g.fillStyle = '#1a1a1e';
-    g.font = 'bold 40px sans-serif';
+    // the sponsor's logo and line
+    g.drawImage(logoCanvas('printme', houseColors('printme'), 460, 46), 26, 472);
     g.textAlign = 'center';
-    g.fillText('PrintMe Bodies · 2584', 256, 512, 460);
     g.font = 'italic 21px sans-serif';
     g.fillStyle = '#b0203a';
-    g.fillText('Your next body is already warming up!', 256, 540, 460);
+    g.fillText('Your next body is already warming up!', 256, 545, 460);
     // the month's grid
     g.fillStyle = '#1a1a1e';
     g.font = 'bold 20px sans-serif';
-    g.fillText(MONTH, 256, 572);
+    g.fillText(MONTH, 256, 574);
     g.strokeStyle = 'rgba(30, 30, 30, 0.6)';
     g.lineWidth = 1;
     g.font = '12px sans-serif';

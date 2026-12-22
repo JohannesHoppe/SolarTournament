@@ -10,6 +10,7 @@ import { vi } from 'vitest';
  */
 export function stubCanvas() {
   vi.stubGlobal('document', { createElement: () => blankCanvas(), createElementNS: () => blankCanvas() });
+  vi.stubGlobal('Path2D', class {});
 }
 
 function imageData(width: number, height = width) {

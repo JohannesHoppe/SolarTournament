@@ -4,8 +4,8 @@ import { sin, pow } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
-import { VICTORY_COLA } from '../game/satire-ads';
-import { armorSurface, ARMOR_TILE, GOLD_TILE, lacquer, polishedGold, shine, signTexture, tiledUv } from '../view/surfaces';
+import { COLA_RED } from '../game/satire-ads';
+import { armorSurface, ARMOR_TILE, GOLD_TILE, lacquer, logoSign, polishedGold, shine, tiledUv } from '../view/surfaces';
 
 /**
  * The Victory Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
@@ -21,11 +21,10 @@ export const YACHT_HALF = 1200;
 const YACHT_RADIUS = 180;
 /** The body's profile: its radius at `t` along it (0 the bow's tip, 1 the stern), a long fine bow swelling to its widest past the middle, tapering to the stern. */
 const profile = (t: number) => YACHT_RADIUS * pow(sin(Math.PI * Math.min(1, t * 0.9 + 0.05)), 0.6) * (t < 0.3 ? pow(t / 0.3, 0.35) : 1);
-/** The lacquer: Victory Cola's red, the band white, the trim gold, the brand's neon sign. */
-const RED = VICTORY_COLA.paint;
+/** The lacquer: Victory Cola's red, the band white, the trim gold. */
+const RED = COLA_RED;
 const WHITE = 0xf2efe8;
 const GOLD = 0xe2aa3e;
-const NEON = VICTORY_COLA.neon;
 /** The plates' seed (see armorSurface). */
 const PLATES = 10101;
 
@@ -100,7 +99,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   }
 
   // the brand's neon on both flanks, laid on the lacquer along the body's swell, a hair off it
-  const sign = new THREE.MeshBasicMaterial({ map: signTexture('VICTORY COLA', NEON), toneMapped: false });
+  const sign = new THREE.MeshBasicMaterial({ map: logoSign('cola'), toneMapped: false });
   const signAt = 0.45 * YACHT_HALF;
   for (const side of [-1, 1]) {
     const band = sleeveSign(520, 130, (x) => profile((signAt + side * x + YACHT_HALF) / (2 * YACHT_HALF)) + 3, 0.11);
@@ -123,13 +122,15 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
 /** Crisp's billboard's half extents (units: 30 m wide, 10 m high, 1.5 m thick), on its pylon BILLBOARD_POST below it (units, 25 m). */
 export const BILLBOARD_HALF = new THREE.Vector3(600, 200, 30);
 const BILLBOARD_POST = 500;
+/** The neon sign on its face (units). */
+const BILLBOARD_SIGN = { x: 1100, y: 330 } as const;
 
 let board: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 
 /**
  * Victory Cola's billboard for Bellamy Crisp's stunt shoot (see campaign/missions, Stunt Double):
  * new, as only what the rich own is: a board of red lacquer over polished plates in a frame of
- * engraved gold, the brand's neon across its face (VICTORY COLA · TASTE THE WIN), lamps along its
+ * engraved gold, the brand's logo in neon across its face, TASTE THE WIN under it, lamps along its
  * foot, on a gold-trimmed pylon. Built in its own frame (the board's middle at the origin, its face
  * towards +z), solid as boxes (see world/boxes).
  */
@@ -151,7 +152,7 @@ export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] 
     new THREE.BoxGeometry(50, BILLBOARD_POST, 50).translate(0, -y - BILLBOARD_POST / 2, 0),
   ].map((piece) => tiledUv(piece.toNonIndexed(), 60, 60, GOLD_TILE));
   root.add(new THREE.Mesh(mergeGeometries(frame), gold));
-  const neon = new THREE.Mesh(new THREE.PlaneGeometry(x * 1.8, y * 1.2), new THREE.MeshBasicMaterial({ map: signTexture('VICTORY COLA · TASTE THE WIN', NEON), transparent: true, toneMapped: false }));
+  const neon = new THREE.Mesh(new THREE.PlaneGeometry(BILLBOARD_SIGN.x, BILLBOARD_SIGN.y), new THREE.MeshBasicMaterial({ map: logoSign('cola', { aspect: BILLBOARD_SIGN.x / BILLBOARD_SIGN.y, under: 'TASTE THE WIN' }), transparent: true, toneMapped: false }));
   neon.position.set(0, 0, z + 1);
   root.add(neon);
   const lamps = new THREE.Mesh(new THREE.BoxGeometry(x * 2, 6, 10).translate(0, -y - 20, z + 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.9, 0.75).multiplyScalar(2), toneMapped: false }));

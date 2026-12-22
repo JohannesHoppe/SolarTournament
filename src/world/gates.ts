@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxContact } from './boxes';
-import { hazardSurface, industrialSurface, shine, signTexture, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
+import { hazardSurface, industrialSurface, LOGO_LIGHT, logoSign, shine, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
 import { Randomizer } from '../random';
-import { sponsorSigns } from '../game/satire-ads';
+import { sponsorLogos } from '../game/satire-ads';
 import { cos, hypot, sin } from '../detmath';
 import { rotateX, rotateY, setFromAxisAngle } from '../detthree';
 
@@ -404,7 +404,7 @@ export class GateKit {
   /** Worn hazard paint (see hazardSurface) along the housings' faces by the opening, around the struts' ends and across the module's foot. */
   private readonly hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x141c2a, envMap: shine(), envMapIntensity: 0.4 });
   /** The sponsors' lit signs on the station modules, one sponsor a ring, in turn (see build). */
-  private readonly signs = sponsorSigns().map(({ brand, color }) => new THREE.MeshBasicMaterial({ map: signTexture(brand, color), color: new THREE.Color(1, 1, 1).multiplyScalar(1.4), toneMapped: false }));
+  private readonly signs = sponsorLogos().map((brand) => new THREE.MeshBasicMaterial({ map: logoSign(brand), color: new THREE.Color(1, 1, 1).multiplyScalar(LOGO_LIGHT), toneMapped: false }));
   private readonly lights = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08), toneMapped: false });
   private readonly coils: THREE.Material[] = [];
   private lit = true;

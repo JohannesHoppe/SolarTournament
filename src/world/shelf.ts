@@ -3,8 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { TAG_IDS } from '../campaign/finds';
-import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced } from '../view/surfaces';
+import { boxUv, hazardSurface, industrialSurface, logoPaint, logoSign, signTexture, surfaced } from '../view/surfaces';
+import { stencilColors } from '../view/logos';
 import { canvas, toTexture } from '../view/textures';
+import { wrappedSign } from './fittings';
 import { brandFinish } from './yacht';
 
 /** The stencils on the galley's steel (its trim, its shelf): Patience's own. */
@@ -116,13 +118,15 @@ export function shelf(): THREE.Group {
   const ledger = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.4), color: 0x5a2a1c, metalness: 0 });
   memento('lastTallymen', new THREE.Mesh(boxUv(box(6, 2.2, 8, WALL + 5, LOW + 1.1, -33), 6), ledger), metal([box(6.2, 2.4, 0.5, WALL + 5, LOW + 1.1, -31)]));
 
-  // Swing Shift's sponsor night: a Victory Cola bottle Crisp left on the counter, in the brand's lacquer
+  // Swing Shift's sponsor night: a Victory Cola bottle Crisp left on the counter, in the brand's lacquer, its logo round the belly
   const { paint } = brandFinish(10101);
   const profile = [[0, 0], [1.1, 0], [1.4, 0.4], [1.5, 2], [1.15, 3.2], [1.2, 4.2], [1.5, 5.4], [1.4, 6.6], [0.7, 8], [0.55, 9], [0.65, 9.2], [0, 9.2]].map(([r, y]) => new THREE.Vector2(r, y));
-  memento('swingShift',new THREE.Mesh(new THREE.LatheGeometry(profile, 16).translate(WALL + 5, LOW, -25), paint(0xb3121c)));
+  const { material: print, aspect } = logoPaint('cola', stencilColors('#ffffff'));
+  const label = wrappedSign(2.6, 2.6 / aspect, 1.52, 1).translate(0, 5.5, 0);
+  memento('swingShift', ...[new THREE.Mesh(new THREE.LatheGeometry(profile, 16), paint(0xb3121c)), new THREE.Mesh(label, print)].map((part) => part.translateX(WALL + 5).translateY(LOW).translateZ(-25)));
 
-  // Pilot Episode: Lanes Watch's ON AIR light off the camera drone
-  const onAir = new THREE.Mesh(intoRoom(new THREE.PlaneGeometry(7.6, 1.9)), new THREE.MeshBasicMaterial({ map: signTexture('ON AIR', '#ff3b3b'), toneMapped: false }));
+  // Pilot Episode: Lanes Watch's ON AIR light off the camera drone, the watch's eye before the words
+  const onAir = new THREE.Mesh(intoRoom(new THREE.PlaneGeometry(7.6, 1.9)), new THREE.MeshBasicMaterial({ map: logoSign('lanes', { tint: '#ff3b3b', beside: 'ON AIR' }), toneMapped: false }));
   memento('pilotEpisode', metal([box(2, 2.4, 8, WALL + 4, HIGH + 1.2, -52)]), onAir.translateX(WALL + 5.05).translateY(HIGH + 1.2).translateZ(-52));
 
   // Flux Tube Race: a cluster of Io's sulfur crystals from the miners

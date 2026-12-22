@@ -4,7 +4,7 @@ import { SUN_DIRECTION } from './space';
 import { EARTH_ALTITUDE, EARTH_CENTER, EARTH_DOWN, EARTH_RADIUS } from './arenas';
 import { BELT_INNER } from './belt';
 import { fbm, noise3 } from './landmarks';
-import { boxUv, industrialSurface, signTexture, solarWing, surfaced } from '../view/surfaces';
+import { boxUv, industrialSurface, LOGO_LIGHT, logoSign, solarWing, surfaced } from '../view/surfaces';
 import { wingUv } from './shapes';
 import { acos, asin, cos, pow, sin } from '../detmath';
 import { applyAxisAngle, rotateZ, setRotation } from '../detthree';
@@ -684,14 +684,14 @@ function junk(light: THREE.Color): THREE.Points {
   return points;
 }
 
-/** The billboard satellite of the Orbital Freedom Network: a dark frame with the network's name in neon, its power failing, a solar wing beside it. */
+/** The billboard satellite of the Orbital Freedom Network: a dark frame with the network's logo in neon, its power failing, a solar wing beside it. */
 function billboard(): { group: THREE.Group; sign: THREE.Mesh } {
   const group = new THREE.Group();
   const frame = new THREE.Mesh(boxUv(new THREE.BoxGeometry(34000, 9500, 600), BILLBOARD_TILE), new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(BILLBOARD_SEED), 0.6), color: 0x23252b }));
   frame.position.z = -400;
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(32000, 8000),
-    new THREE.MeshBasicMaterial({ map: signTexture('ORBITAL FREEDOM', '#ff4fd8'), color: new THREE.Color().setScalar(1.6), toneMapped: false, transparent: true }),
+    new THREE.MeshBasicMaterial({ map: logoSign('network'), color: new THREE.Color().setScalar(LOGO_LIGHT), toneMapped: false, transparent: true }),
   );
   // the wing built flat with its cells on top (see wingUv), stood up a quarter turn to face as the sign does
   const panels = solarWing();

@@ -6,7 +6,7 @@ import { openGame, startSolo } from './game';
  * message, the subtitles of the transmission, the radar, the gauges, the radio, the kill feed,
  * the touch buttons, the height and climb and the fixed references, and a job's payday strip; and the share button in the radio box stays in view, nothing on top of it. Each is filled as full as it gets (three alarms with a message, a long
  * line on the radio, a payday with every note) and measured on a wide and on a small landscape screen, with keyboard and
- * with touch controls, without the payday strip and with it, in a race and in the flight school.
+ * with touch controls, without the payday strip and with it, in a race and in the flight school; and the sponsor break's ads show their logos on both screens.
  */
 const SCREENS = [
   { width: 1280, height: 720 },
@@ -119,3 +119,38 @@ for (const where of ['race', 'school'] as const) {
     expect(found).toEqual([]);
   });
 }
+
+test("every sponsor's ad shows its logo whole and large enough to read, between its product and its slogan, its name kept for screen readers", async ({ page }) => {
+  await openGame(page);
+  const found: string[] = [];
+  for (const screen of SCREENS) {
+    await page.setViewportSize(screen);
+    for (const flat of [false, true]) {
+      const wrong = await page.evaluate(async (flat) => {
+        const [holograms, ads]: string[] = ['/src/view/hologram.ts', '/src/game/satire-ads.ts'];
+        const { Hologram } = (await import(holograms)) as typeof import('../src/view/hologram');
+        const { ADS } = (await import(ads)) as typeof import('../src/game/satire-ads');
+        // without WebGL there is no hologram: the ad's flat picture stands in for it
+        const shared = Hologram.shared;
+        if (flat) Hologram.shared = () => null;
+        const wrong: string[] = [];
+        for (let i = 0; i < ADS.length; i++) {
+          window.game.sponsors.show('', '', () => {});
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const slot = document.getElementById('ad-slot')!;
+          const name = slot.querySelector('.satire-brand span')!.textContent;
+          const [frame, show, logo, slogan] = [slot, ...['.satire-show > *', '.logo', '.satire-slogan'].map((selector) => (selector === '.logo' ? slot.querySelector('.satire-brand')! : slot).querySelector(selector)!)].map((element) => element.getBoundingClientRect());
+          if (!name) wrong.push(`ad ${i} without a name`);
+          if (logo.height < 50 || logo.width < 120) wrong.push(`${name}: its logo only ${Math.round(logo.width)} × ${Math.round(logo.height)}`);
+          if (logo.left < frame.left || logo.right > frame.right) wrong.push(`${name}: its logo past the card's edge`);
+          if (logo.top < show.bottom || logo.bottom > slogan.top) wrong.push(`${name}: its logo over its product or its slogan`);
+          if (!!slot.querySelector('canvas') === flat) wrong.push(`${name}: ${flat ? 'a hologram without WebGL' : 'no hologram'}`);
+        }
+        Hologram.shared = shared;
+        return wrong;
+      }, flat);
+      found.push(...wrong.map((what) => `${screen.width}x${screen.height}${flat ? ' flat' : ''}: ${what}`));
+    }
+  }
+  expect(found).toEqual([]);
+});

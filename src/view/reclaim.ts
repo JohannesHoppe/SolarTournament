@@ -8,7 +8,7 @@ import { brandFinish } from '../world/yacht';
 import { wrappedSign } from '../world/fittings';
 import { frozenSurface, frozenUv, type FrozenCell } from './frozen';
 import { hazeUniforms } from './haze';
-import { industrialSurface, lacquer, shine, signTexture, surfaced, tiledUv } from './surfaces';
+import { industrialSurface, lacquer, logoSign, shine, surfaced, tiledUv } from './surfaces';
 import { radialTexture } from './textures';
 
 /**
@@ -113,17 +113,16 @@ function bodyLooks(): THREE.MeshStandardMaterial {
 /** The drone's shell, a flattened lens turned on a lathe (radius, height in units: some 1.7 m across, 0.75 m high). */
 const SHELL: readonly (readonly [number, number])[] = [[0, -7], [8, -6.5], [14, -4], [16.5, -1], [16.5, 1.5], [14, 4], [9, 6.5], [0, 7.5]];
 const RIM = 16.5;
-/** PrintMe's colors: its lacquered white and its azure (the band, the lens, the neon). */
+/** PrintMe's colors: its lacquered white and its azure (the band, the lens). */
 const PRINTME_WHITE = 0xeef2f6;
 const PRINTME_AZURE = 0x2d6fd6;
-const PRINTME_NEON = '#4d91ff';
 /** The plates' seed of the drone's lacquer (see world/yacht brandFinish). */
 const DRONE_PLATES = 7705;
 
 /**
  * The drone, built once and cloned for its one appearance: a sleek machine of a rich company,
  * new and polished as only what the rich own is. A flattened lens of white lacquer over fine
- * plates, an azure band round its rim with PrintMe's name in neon bent round it on all four
+ * plates, an azure band round its rim with PrintMe's logo in neon bent round it on all four
  * sides, an azure sensor lens at its nose (+z), four compact thrusters of polished steel let
  * into the rim with their puffs' sprites (named `puff`), two slim grab arms with claws under it,
  * and a beacon on top.
@@ -160,8 +159,8 @@ function droneModel(): THREE.Group {
     for (const f of [-1, 0, 1]) metal.push(new THREE.BoxGeometry(0.8, 4, 0.8).rotateX(0.5).translate(s * 6 + f * 1.4, -16.5, 10));
   }
   root.add(new THREE.Mesh(mergeGeometries(metal.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => (g.deleteAttribute('uv'), g))), steel));
-  // PrintMe's name in neon bent round the band on all four sides, every tube lit (a rich company's sign)
-  const neon = new THREE.MeshBasicMaterial({ map: signTexture('PRINTME', PRINTME_NEON), transparent: true, toneMapped: false });
+  // PrintMe's logo in neon bent round the band on all four sides, every tube lit (a rich company's sign)
+  const neon = new THREE.MeshBasicMaterial({ map: logoSign('printme', { aspect: 15 / 3.4 }), transparent: true, toneMapped: false });
   for (let k = 0; k < 4; k++) root.add(new THREE.Mesh(wrappedSign(15, 3.4, RIM + 0.35, k).translate(0, 0.25, 0), neon));
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8).translate(0, 8.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(3), toneMapped: false }));
   beacon.name = 'beacon';

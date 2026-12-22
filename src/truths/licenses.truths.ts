@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { deployedCommit, licensedPage, sourceAt } from '../../tools/licenses/footer';
 import { NOTICES_FILE, shippedPackages, thirdPartyNotices } from '../../tools/licenses/notices';
@@ -9,6 +9,27 @@ import { ALL, type Truth } from './truth';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
+/** The hash git gives a file's bytes, the one GitHub lists for the upstream file. */
+const gitBlob = (file: string) => {
+  const bytes = readFileSync(join(ROOT, file));
+  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+};
+
+/** The fonts the sponsors' names are drawn with: their files in tools/logos/fonts and the git blobs of google/fonts. */
+const LETTERING_FONTS: Record<string, readonly [file: string, blob: string]> = {
+  Audiowide: ['Audiowide-Regular.ttf', '8b50bedc0f99bcfcb5686a3dbeb5b51d1c0190d5'],
+  Bungee: ['Bungee-Regular.ttf', '59dfddc539f9ebbaf5134c7b272970d88aba0ba9'],
+  Cinzel: ['Cinzel[wght].ttf', 'd218a0b9c8879fd5a708872cc0ef357e507b35ca'],
+  Comfortaa: ['Comfortaa[wght].ttf', '8b8e5f81bf740a8154bb6cd9f4eee5ac4bda6b18'],
+  Monoton: ['Monoton-Regular.ttf', '944605ab00a53341dc7d38d3c63ddfad418c0058'],
+  Nunito: ['Nunito[wght].ttf', '2ec1f4b0676c83ef33049db87b311171699e9192'],
+  Oswald: ['Oswald[wght].ttf', 'd1a3b9cb1325bf20b3a06ef9849d21c411212a3b'],
+  Oxanium: ['Oxanium[wght].ttf', 'ead485c7bf517197db91ef657614ac37d8007775'],
+  'Rozha One': ['RozhaOne-Regular.ttf', '5286ff2b047f41783d294c8a32ff355d014e3b21'],
+  Shrikhand: ['Shrikhand-Regular.ttf', 'e52b55e45676ec8ad4a78a8dc798a6e0155932bf'],
+  Staatliches: ['Staatliches-Regular.ttf', '9795b3a5734975b4d88fb24b2e3661f52ab1e498'],
+  Yellowtail: ['Yellowtail-Regular.ttf', '08bd0efc03dc0238d0e85e311c460746d54868a5'],
+};
 
 /** A commit to build the pages for, so the table reads the same whatever HEAD is. */
 const SAMPLE_COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -188,10 +209,7 @@ export const TRUTHS: Truth[] = [
     requirement: 'Michroma (OFL): the font shipped unmodified, so no Reserved Font Name question arises',
     source: 'OFL-michroma.txt conditions 1 and 3; upstream google/fonts ofl/michroma/Michroma-Regular.ttf, git blob 59e8c534349962143f45b48152f80524fe9045bc',
     expected: { [ALL]: '59e8c534349962143f45b48152f80524fe9045bc' },
-    check: () => {
-      const bytes = readFileSync(join(ROOT, 'public/assets/fonts/Michroma-Regular.ttf'));
-      return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
-    },
+    check: () => gitBlob('public/assets/fonts/Michroma-Regular.ttf'),
   },
   {
     id: 'LIC-11',
@@ -435,5 +453,25 @@ export const TRUTHS: Truth[] = [
     source: 'MIT and fdlibm notices "in all copies" (rows LIC-13 to LIC-15): a notice nobody can find is no notice',
     expected: { [ALL]: `third-party notices <${NOTICES_FILE}>` },
     check: () => link(read('about.html').replace(/\s+/g, ' '), NOTICES_FILE),
+  },
+  {
+    id: 'LIC-40',
+    requirement: 'the fonts of the sponsors\' lettering (Yellowtail Apache 2.0, eleven OFL): in the repository each unmodified beside its license, on the site none shipped, only the outlines of the names, credited all the same',
+    source:
+      'tools/logos/fonts/OFL-*.txt, condition 2: "provided that each copy contains the above copyright notice and this license", condition 3 (Reserved Font Names), preamble: "The requirement for fonts to remain under this license does not apply to any document created using the fonts or their derivatives."; LICENSE-yellowtail.txt, 4 (a): "give any other recipients of the Work or Derivative Works a copy of this License"; upstream google/fonts, compared by git blob',
+    expected: { repository: '12 fonts, each unmodified beside its license', site: '12 fonts credited, none shipped' },
+    check: (variant) => {
+      const fonts = Object.entries(LETTERING_FONTS);
+      if (variant === 'site') {
+        const shipped = readdirSync(join(ROOT, 'public'), { recursive: true, encoding: 'utf8' }).filter((file) => /\.(ttf|otf|woff2?)$/i.test(file) && fonts.some(([name]) => file.includes(name.replace(/ /g, ''))));
+        const named = holds(credit('lettering'), 'Google Fonts', 'Apache License 2.0', 'SIL Open Font License 1.1', ...fonts.map(([name]) => name));
+        return named.startsWith('missing') ? named : `${fonts.length} fonts credited, ${shipped.length || 'none'} shipped`;
+      }
+      const wrong = fonts.filter(([name, [file, blob]]) => {
+        const text = `tools/logos/fonts/${name === 'Yellowtail' ? 'LICENSE' : 'OFL'}-${name.replace(/ /g, '').toLowerCase()}.txt`;
+        return gitBlob(`tools/logos/fonts/${file}`) !== blob || !read(text).includes(name === 'Yellowtail' ? 'Apache License' : 'SIL Open Font License, Version 1.1');
+      });
+      return wrong.length ? `changed or without its license: ${wrong.map(([name]) => name).join(', ')}` : `${fonts.length} fonts, each unmodified beside its license`;
+    },
   },
 ];

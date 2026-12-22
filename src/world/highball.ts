@@ -4,10 +4,10 @@ import { hazeBackdrop, hazeDeck } from './kraken';
 import { Noise } from './noise';
 import { pixelTexture } from '../view/textures';
 import { wrappedSign } from './fittings';
-import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, shine, signTexture, tiledUv } from '../view/surfaces';
+import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv } from '../view/surfaces';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { brandFinish } from './yacht';
-import { VICTORY_COLA } from '../game/satire-ads';
+import { COLA_RED } from '../game/satire-ads';
 import { cos, pow, sin } from '../detmath';
 import { BODY_HEIGHT, BOTTLE_HEIGHT, BOTTLE_RADIUS, NECK_RADIUS, PLATFORM_THICK, VENUS_AIR } from './venus';
 
@@ -20,10 +20,9 @@ import { BODY_HEIGHT, BOTTLE_HEIGHT, BOTTLE_RADIUS, NECK_RADIUS, PLATFORM_THICK,
  * of the acid clouds as a sheet at the deck, the yellow haze all around the eye under it.
  */
 
-/** The brand's colors: Victory Cola's red, the white, the gold trim, the neon. */
-const RED = VICTORY_COLA.paint;
+/** The brand's colors: Victory Cola's red, the white, the gold trim. */
+const RED = COLA_RED;
 const WHITE = 0xf2efe8;
-const NEON = VICTORY_COLA.neon;
 /** The plates' seed (see armorSurface). */
 const PLATES = 21101;
 
@@ -32,7 +31,7 @@ let materials: { paint: (color: number) => THREE.MeshPhysicalMaterial; gold: THR
 function cityMaterials() {
   if (materials) return materials;
   const { paint, gold } = brandFinish(PLATES);
-  const sign = new THREE.MeshBasicMaterial({ map: signTexture('VICTORY COLA', NEON), color: new THREE.Color().setScalar(1.6), toneMapped: false });
+  const sign = new THREE.MeshBasicMaterial({ map: logoSign('cola'), color: new THREE.Color().setScalar(LOGO_LIGHT), toneMapped: false });
   return (materials = { paint, gold, sign });
 }
 

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS } from './sponsors';
-import { AD_SECONDS, ADS, sponsorProducts, sponsorSigns, unbroken } from './satire-ads';
+import { AD_SECONDS, ADS, sponsorLogos, sponsorProducts, unbroken } from './satire-ads';
+import { BRANDS } from '../view/logos';
 import { REPLAY_SECONDS } from '../view/killcam';
 
 describe('the invented sponsors', () => {
-  it('hang a sign of each sponsor on the rings, its brand and its color, and present a product each', () => {
-    const signs = sponsorSigns();
-    expect(signs.map((sign) => sign.brand)).toEqual(ADS.map((ad) => ad.brand));
-    for (const sign of signs) expect(sign.color).toMatch(/^#[0-9a-f]{6}$/);
-    expect(new Set(signs.map((sign) => sign.brand)).size).toBe(ADS.length);
+  it('hang the logo of each sponsor on the rings, and present a product each', () => {
+    const logos = sponsorLogos();
+    expect(logos).toEqual(ADS.map((ad) => ad.logo));
+    for (const logo of logos) expect(BRANDS).toContain(logo);
+    expect(new Set(logos).size).toBe(ADS.length);
     expect(new Set(sponsorProducts()).size).toBe(ADS.length);
   });
 

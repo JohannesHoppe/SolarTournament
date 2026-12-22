@@ -12,7 +12,8 @@ import { MASS, share, type Body } from '../world/bodies';
 import { Cables, HOOK_RANGE, pullOn, type Mark } from './hook';
 import { Cable } from './cable';
 import { ringCrossing } from './race';
-import { sponsorSigns } from './satire-ads';
+import { sponsorLogos } from './satire-ads';
+import { brandGlow } from '../view/logos';
 import { msg } from '../i18n/i18n';
 import { inGrip, WELL_CAUTION } from './alarms';
 
@@ -220,8 +221,8 @@ export class Flags {
       axis.set(cos(turn), r.range(-0.2, 0.2), sin(turn)).normalize().multiplyScalar(BASE_DISTANCE);
       if (![1, -1].some((side) => blocked(field, tow.copy(axis).multiplyScalar(side)))) break;
     }
-    // each side's core carries the sign of the sponsor in its color
-    const sponsors = sponsorSigns();
+    // each side's core carries the logo of the sponsor in its color
+    const sponsors = sponsorLogos();
     TEAM_TINTS.forEach((tint, team) => {
       const base = axis.clone().multiplyScalar(team === 0 ? 1 : -1);
       this.bases.push(base);
@@ -230,7 +231,7 @@ export class Flags {
       this.told.push({ position: new THREE.Vector3(), velocity: new THREE.Vector3() });
       // the ring faces the center, so a carrier flying home flies through it
       const ring = this.kit.build(base, base.clone().normalize(), this.kit.coilMaterial(tint, 2));
-      const look = this.coreKit.build(tint, (sponsors.find((sponsor) => sponsor.color === tint) ?? sponsors[team]).brand);
+      const look = this.coreKit.build(tint, sponsors.find((sponsor) => brandGlow(sponsor) === tint) ?? sponsors[team]);
       look.root.position.copy(base);
       this.looks.push(look);
       this.shown.push(base.clone());

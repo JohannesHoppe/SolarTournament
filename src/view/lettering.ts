@@ -248,7 +248,7 @@ export const numberAspect = (text: string) => {
  * A decal's texture from its color and its coverage, joined pixel by pixel (see letteringTexture
  * for why apart), with mipmaps so it calms from afar.
  */
-function decal(color: CanvasRenderingContext2D, coverage: CanvasRenderingContext2D, width: number, height: number): THREE.Texture {
+export function decal(color: CanvasRenderingContext2D, coverage: CanvasRenderingContext2D, width: number, height: number): THREE.Texture {
   const rgb = color.getImageData(0, 0, width, height).data;
   const alpha = coverage.getImageData(0, 0, width, height).data;
   const data = new Uint8Array(width * height * 4);

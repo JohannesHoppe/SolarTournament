@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxUv, industrialSurface, shine, signTexture, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
+import { boxUv, industrialSurface, LOGO_LIGHT, logoSign, shine, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
+import type { Brand } from '../view/logos';
 import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setFromAxisAngle } from '../detthree';
 
@@ -8,7 +9,7 @@ import { rotateX, rotateY, rotateZ, setFromAxisAngle } from '../detthree';
  * A sponsor's power core, the flag of Capture the Flag, as a thing of the tournament: a
  * machined reactor cell, an octagonal canister 14 m long, its armor dark and oily. Its heart, a
  * coil of copper wound tight, glows in its side's color through four windings and between six
- * armor staves, every turn of their wire showing; two plates carry the sponsor's lit sign;
+ * armor staves, every turn of their wire showing; two plates carry the sponsor's lit logo;
  * chamfered caps close both ends, and on top two crossed bails form the cage the tow cable
  * grips; a vent glows at the bottom. Low poly and built once: every core is a few meshes over
  * the kit's geometries, with materials of its own, so each fades alone (see CoreLook.fade).
@@ -110,22 +111,22 @@ export class CoreKit {
     for (const parts of [hull, windings]) for (const part of parts) part.dispose();
   }
 
-  /** A core in a side's color (`tint`, CSS), carrying a sponsor's sign. */
-  build(tint: string, brand: string): CoreLook {
+  /** A core in a side's color (`tint`, CSS), carrying a sponsor's logo lit in it. */
+  build(tint: string, brand: Brand): CoreLook {
     const color = new THREE.Color(tint);
     const material = <T extends THREE.Material>(made: T): T => {
       made.transparent = true;
       this.materials.push(made);
       return made;
     };
-    const sign = signTexture(brand, tint);
+    const sign = logoSign(brand, { tint });
     this.textures.push(sign);
     const metal = material(new THREE.MeshStandardMaterial({ ...this.surface, color: ARMOR, flatShading: true, emissive: color.clone().multiplyScalar(0.04), envMap: shine(), envMapIntensity: 0.45 }));
     const wire = windingSurface();
     const glows = [HEART_GLOW, WINDING_GLOW].map((glow) =>
       material(new THREE.MeshStandardMaterial({ map: wire.map, normalMap: wire.normal, roughness: 0.35, metalness: 1, envMap: shine(), envMapIntensity: 0.8, emissive: color, emissiveMap: wire.glow, emissiveIntensity: glow * WIRE_GLOW, toneMapped: false })),
     );
-    const plate = material(new THREE.MeshBasicMaterial({ map: sign, color: new THREE.Color(1, 1, 1).multiplyScalar(1.4), toneMapped: false }));
+    const plate = material(new THREE.MeshBasicMaterial({ map: sign, color: new THREE.Color(1, 1, 1).multiplyScalar(LOGO_LIGHT), toneMapped: false }));
     const solid = [metal, ...glows, plate];
     const lines = material(new THREE.LineBasicMaterial({ color: color.clone().multiplyScalar(2), toneMapped: false, depthWrite: false }));
     const body = new THREE.Group();

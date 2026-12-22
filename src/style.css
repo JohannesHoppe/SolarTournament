@@ -958,8 +958,10 @@ body:not(.touch) .board-tab::before {
   color: var(--accent);
 }
 
-/* what a row says is kept in it for screen readers; the eye reads it in the detail line */
-.board-note {
+/* what a row says is kept in it for screen readers; the eye reads it in the detail line (and a
+   sponsor's name in its logo) */
+.board-note,
+.satire-brand span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2902,6 +2904,10 @@ body:has(#sponsor:not([hidden]))::after {
   .satire-show .hologram {
     height: 120px;
   }
+
+  #ad-slot .satire-brand .logo {
+    height: 56px;
+  }
 }
 
 /* The sponsor's own neon sign, in the complementary blue. */
@@ -3008,12 +3014,18 @@ body:has(#sponsor:not([hidden]))::after {
   }
 }
 
-#ad-slot .satire-brand {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 1.6rem;
-  color: #fff;
-  text-shadow: 0 0 6px var(--brand), 0 0 18px var(--brand);
+/* the sponsor's logo in neon, its name beside it for screen readers alone */
+.satire-brand {
+  position: relative;
+  max-width: 100%;
+}
+
+.satire-brand .logo {
+  display: block;
+  height: 72px;
+  max-width: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 2px var(--brand)) drop-shadow(0 0 8px var(--brand));
 }
 
 /* an ad is a sign, not running text: its slogan and small print are centered, never justified,

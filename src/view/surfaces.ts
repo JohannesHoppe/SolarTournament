@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
 import { canvas, toTexture } from './textures';
+import { type Brand, brandGlow, logoAspect, logoCanvas, type LogoColors, neonColors, NEON_PLATE, stencilColors } from './logos';
+import { decal } from './lettering';
 import { noise } from '../world/nebula';
 import { atan2, cos, exp, hypot, pow, sin } from '../detmath';
 
@@ -2273,8 +2275,107 @@ export const richSign = (text: string) => RICH_BRANDS.some((brand) => text.toUpp
 /** The letters of `text` a sign shows dark: the first DEAD_TUBES of `dead` that are letters (not a space or a dot); none on a rich brand's sign. */
 export const deadTubes = (text: string, dead: readonly number[]) => (richSign(text) ? [] : dead.filter((i) => /[\p{L}\p{N}]/u.test(text[i] ?? '')).slice(0, DEAD_TUBES));
 
+/** A lit sign's canvas: its dark plate in a frame of `tint`, set to draw tubes glowing in `tint`, letters in the signs' face `size` px high. */
+function litPlate(width: number, height: number, tint: string, size = 64): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const [element, g] = canvas(width, height);
+  g.fillStyle = NEON_PLATE;
+  g.fillRect(0, 0, width, height);
+  g.strokeStyle = tint;
+  g.lineWidth = 6;
+  g.strokeRect(8, 8, width - 16, height - 16);
+  g.font = `bold ${size}px sans-serif`;
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  g.shadowColor = tint;
+  g.shadowBlur = 18;
+  return [element, g];
+}
+
+/** The white core of a neon tube in the gas `tint` (see TUBE_TINT). */
+const tubeOf = (tint: string) => new THREE.Color('#fff6ec').lerp(new THREE.Color(tint), TUBE_TINT).getStyle();
+
+/** How a brand's lit sign differs from its logo in its own neon on a sign four times as wide as high. */
+export interface LogoSign {
+  /** The gas its tubes glow in, where the sign takes another's color (a side's, in Capture the Flag). */
+  tint?: string;
+  /** How much wider than high the sign is. */
+  aspect?: number;
+  /** Words in plain sign letters under the logo. */
+  under?: string;
+  /** Words in plain sign letters to the right of the icon alone. */
+  beside?: string;
+}
+
+/** How bright a logo's tubes burn on a sign out in space or in the haze (1: as drawn): its icon's wide shapes spill far more light in the bloom than thin letters, and brighter ones drown the shapes cut out of them. */
+export const LOGO_LIGHT = 1.08;
+
 /**
- * A lit sign: a sponsor's name in neon letters on a dark plate, framed, each tube a white core
+ * A sponsor's lit sign: its logo (see view/logos) in neon on the plate and in the frame of every
+ * lit sign (see signTexture), every tube lit, as large as fits with its proportions kept.
+ */
+export function logoSign(brand: Brand, { tint = brandGlow(brand), aspect = 4, under, beside }: LogoSign = {}): THREE.Texture {
+  if (!drawable) return new THREE.Texture();
+  const [width, height] = [512, Math.round(512 / aspect)];
+  const words = under ?? beside;
+  const [element, g] = litPlate(width, height, tint, beside ? height / 2 : height / 7);
+  // what is left inside the frame, and of that the logo's: above the words, or their left third
+  const margin = 18;
+  const [w, h] = beside ? [width * 0.28, height] : [width, under ? height * 0.78 : height];
+  g.drawImage(logoCanvas(brand, neonColors(tint), w, h, beside ? 'icon' : 'logo', margin), 0, 0);
+  if (words) {
+    g.fillStyle = tubeOf(tint);
+    if (beside) g.fillText(words, w + (width - w - margin) / 2, height * 0.53, width - w - margin);
+    else g.fillText(words, width / 2, height * 0.83, width - 4 * margin);
+  }
+  return toTexture(element);
+}
+
+/** A logo as paint, a decal to lay on a part: its texture, clear around it, and how much wider than high it is. */
+function logoDecal(brand: Brand, colors: LogoColors): { map: THREE.Texture; aspect: number } {
+  const [height, margin] = [128, 4];
+  const width = Math.round((height - 2 * margin) * logoAspect(brand)) + 2 * margin;
+  const aspect = width / height;
+  if (!drawable) return { map: new THREE.Texture(), aspect };
+  // its color runs on under what is cut out of it, so its edges stay clean (see lettering's decal)
+  const [, color] = canvas(width, height);
+  color.fillStyle = colors.ink ?? '#000';
+  color.fillRect(0, 0, width, height);
+  color.drawImage(logoCanvas(brand, colors, width, height, 'logo', margin), 0, 0);
+  const coverage = logoCanvas(brand, colors, width, height, 'logo', margin).getContext('2d')!;
+  return { map: decal(color, coverage, width, height), aspect };
+}
+
+/** A material of a logo's paint lying on a part, never fighting it over a pixel. */
+export function logoPaint(brand: Brand, colors: LogoColors, look: THREE.MeshStandardMaterialParameters = {}): { material: THREE.MeshStandardMaterial; aspect: number } {
+  const { map, aspect } = logoDecal(brand, colors);
+  return { material: new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...look }), aspect };
+}
+
+/** The share of a can's height its bare rim takes, at the foot and at the top. */
+export const CAN_RIM = 0.05;
+
+/**
+ * The print round a can of Victory Cola, once around it: its red with the logo running up its
+ * side in white, bare metal along both rims (v below CAN_RIM), where the lids take theirs. The can
+ * is `around` units once round and `high` units high.
+ */
+export function canPrint(red: number, around: number, high: number): THREE.Texture {
+  if (!drawable) return new THREE.Texture();
+  const [element, g] = canvas(128, 256);
+  g.fillStyle = '#b9bcc2';
+  g.fillRect(0, 0, 128, 256);
+  g.fillStyle = `#${new THREE.Color(red).getHexString()}`;
+  g.fillRect(0, 256 * CAN_RIM, 128, 256 * (1 - 2 * CAN_RIM));
+  // the print is finer up the can than around it: the logo is squeezed on the canvas to stand true on the can
+  g.translate(64, 128);
+  g.scale(128 / around / (256 / high), 1);
+  g.rotate(-Math.PI / 2);
+  g.drawImage(logoCanvas('cola', stencilColors('#f4f2ec'), 224, 56), -112, -28);
+  return toTexture(element);
+}
+
+/**
+ * A lit sign that is no sponsor's logo: words in neon letters on a dark plate, framed, each tube a white core
  * tinted by its gas (TUBE_TINT of `tint`) in a glow of `tint`. The letters at `dead` (their
  * indices in `text`) are tubes gone dark, at most DEAD_TUBES of them (see deadTubes): grey
  * glass, no glow.
@@ -2282,24 +2383,15 @@ export const deadTubes = (text: string, dead: readonly number[]) => (richSign(te
 export function signTexture(text: string, tint: string, wanted: readonly number[] = []): THREE.Texture {
   if (!drawable) return new THREE.Texture();
   const dead = deadTubes(text, wanted);
-  const tube = new THREE.Color('#fff6ec').lerp(new THREE.Color(tint), TUBE_TINT).getStyle();
-  const [element, g] = canvas(512, 128);
-  g.fillStyle = '#06070c';
-  g.fillRect(0, 0, 512, 128);
-  g.strokeStyle = tint;
-  g.lineWidth = 6;
-  g.strokeRect(8, 8, 496, 112);
-  g.font = 'bold 64px sans-serif';
-  g.textBaseline = 'middle';
-  g.shadowColor = tint;
-  g.shadowBlur = 18;
+  const tube = tubeOf(tint);
+  const [element, g] = litPlate(512, 128, tint);
   g.fillStyle = tube;
   if (!dead.length) {
-    g.textAlign = 'center';
     g.fillText(text, 256, 68, 470);
     return toTexture(element);
   }
   // letter by letter, squeezed as fillText squeezes a text too wide, the dead ones unlit
+  g.textAlign = 'left';
   const scale = Math.min(1, 470 / g.measureText(text).width);
   g.setTransform(scale, 0, 0, 1, 256 * (1 - scale), 0);
   let x = 256 - g.measureText(text).width / 2;
@@ -2316,9 +2408,10 @@ export function signTexture(text: string, tint: string, wanted: readonly number[
 /**
  * An old screen showing the Ministry's propaganda: the President's slogan big in orange on a
  * night-blue picture, a ticker along its foot, scanlines over it and a band of the picture torn
- * sideways; drawn once, shown as light.
+ * sideways; under the slogan the icon of the station it runs on, if any (`station`: the icon alone,
+ * its lettering is too fine for the scanlines, and the ticker names it); drawn once, shown as light.
  */
-export function propagandaTexture(slogan: string, ticker: string): THREE.Texture {
+export function propagandaTexture(slogan: string, ticker: string, station?: Brand): THREE.Texture {
   if (!drawable) return new THREE.Texture();
   const [element, g] = canvas(512, 288);
   const sky = g.createLinearGradient(0, 0, 0, 288);
@@ -2338,7 +2431,11 @@ export function propagandaTexture(slogan: string, ticker: string): THREE.Texture
   g.shadowColor = '#ff9d00';
   g.shadowBlur = 14;
   g.fillStyle = '#fff2dc';
-  g.fillText(slogan, 256, 110, 480);
+  g.fillText(slogan, 256, station ? 84 : 110, 480);
+  if (station) {
+    g.shadowColor = brandGlow(station);
+    g.drawImage(logoCanvas(station, { ...neonColors(brandGlow(station)), plate: null }, 512, 116, 'icon'), 0, 124);
+  }
   g.shadowBlur = 0;
   g.fillStyle = '#ff9d00';
   g.fillRect(0, 248, 512, 40);
@@ -2717,6 +2814,15 @@ export function solarWing(): { map: THREE.Texture; orm: THREE.Texture } {
 export const LIVERY_STAGE: readonly [number, number] = [1 - 432 / 1024, 1];
 export const LIVERY_FAIRING: readonly [number, number] = [1 - 832 / 1024, 1 - 448 / 1024];
 export const LIVERY_LINING: readonly [number, number] = [1 - 1008 / 1024, 1 - 848 / 1024];
+/**
+ * How much larger the livery is drawn around a part than along it: an upper stage 0.72 lengths of
+ * tank and once round 0.13 of radius, a fairing half its whole length and half round 0.2 (see
+ * debrisSet in world/shapes), each over the canvas's 512 by 1024 pixels.
+ */
+const LIVERY_ACROSS = {
+  stage: 512 / (2 * Math.PI * 0.13) / ((1024 * (LIVERY_STAGE[1] - LIVERY_STAGE[0])) / 0.72),
+  fairing: 512 / (Math.PI * 0.2) / (1024 * (LIVERY_FAIRING[1] - LIVERY_FAIRING[0])),
+} as const;
 
 let livery: Surface | null = null;
 
@@ -2770,22 +2876,40 @@ export function networkLivery(): Surface {
     bump.fillStyle = '#404040';
     bump.fillRect(x, y, w, h);
   };
-  /** Stenciled text along a part, reading from its front to its back, its middle at (x, y), `size` pixels high, worn. */
-  const stencil = (text: string, x: number, y: number, size: number) => {
+  /** Stenciled paint along a part, reading from its front to its back, its middle at (x, y): `draw` lays it about the origin and says how wide and high it is; then worn. */
+  const stencilled = (x: number, y: number, draw: () => { width: number; size: number; flecks: number }) => {
     color.save();
     color.translate(x, y);
     color.rotate(Math.PI / 2);
+    const { width, size, flecks } = draw();
+    // worn: flecks of the white paint back over it
+    color.fillStyle = 'rgba(228, 225, 218, 0.8)';
+    for (let i = 0; i < flecks; i++) color.fillRect(r.range(-width / 2, width / 2), r.range(-size / 2, size / 2), r.range(1, 3), r.range(1, 2.5));
+    color.restore();
+  };
+  const PAINT = 'rgba(24, 26, 32, 0.85)';
+  /** Stenciled text, `size` pixels high. */
+  const stencil = (text: string, x: number, y: number, size: number) => stencilled(x, y, () => {
     color.font = `bold ${size}px monospace`;
     color.textAlign = 'center';
     color.textBaseline = 'middle';
-    color.fillStyle = 'rgba(24, 26, 32, 0.85)';
+    color.fillStyle = PAINT;
     color.fillText(text, 0, 0);
-    // worn: flecks of the white paint back over the letters
-    const width = color.measureText(text).width;
-    color.fillStyle = 'rgba(228, 225, 218, 0.8)';
-    for (let i = 0; i < text.length * 6; i++) color.fillRect(r.range(-width / 2, width / 2), r.range(-size / 2, size / 2), r.range(1, 3), r.range(1, 2.5));
-    color.restore();
-  };
+    return { width: color.measureText(text).width, size, flecks: text.length * 6 };
+  });
+  /**
+   * The network's logo in stencil paint, `length` pixels long. The part is laid on the canvas
+   * `across` times as large around it as along it (LIVERY_ACROSS), so the logo is drawn as much
+   * higher, and keeps its proportions on the part.
+   */
+  const logo = (x: number, y: number, length: number, across: number) => stencilled(x, y, () => {
+    const size = (length / logoAspect('network')) * across;
+    const image = logoCanvas('network', stencilColors('#181a20'), length * 2, (length * 2) / logoAspect('network'));
+    color.globalAlpha = 0.85;
+    color.drawImage(image, -length / 2, -size / 2, length, size);
+    color.globalAlpha = 1;
+    return { width: length, size, flecks: 90 };
+  });
   /** A large scuff: the paint scraped off down to the metal in an irregular patch, scratched along one direction. */
   const scuff = (x: number, y: number, size: number) => {
     const angle = r.range(0, Math.PI);
@@ -2818,7 +2942,7 @@ export function networkLivery(): Surface {
   color.fillRect(0.66 * W, stage.top + 0.02 * stage.height, 12, stage.height * 0.96);
   bump.fillStyle = '#d0d0d0';
   bump.fillRect(0.66 * W, stage.top + 0.02 * stage.height, 12, stage.height * 0.96);
-  stencil('ORBITAL FREEDOM', 0.2 * W, stage.top + 0.45 * stage.height, 34);
+  logo(0.2 * W, stage.top + 0.45 * stage.height, 300, LIVERY_ACROSS.stage);
   stencil('INTERNET FOR ALL', 0.45 * W, stage.top + 0.4 * stage.height, 16);
   stencil('OFN-7', 0.88 * W, stage.top + 0.12 * stage.height, 20);
   stencil('NO STEP', 0.62 * W, stage.top + 0.2 * stage.height, 9);
@@ -2847,8 +2971,8 @@ export function networkLivery(): Surface {
   for (const u of [0.33, 0.67]) seam(u * W, fairing.top + 0.4 * fairing.height, 1.5, fairing.height * 0.6);
   color.fillStyle = '#b8389e';
   color.fillRect(0, fairing.top + 0.89 * fairing.height, W, 0.04 * fairing.height);
-  // 30 px of monospace is about 270 px of text: it ends above the band, well before the fairing's base
-  stencil('ORBITAL FREEDOM', 0.5 * W, fairing.top + 0.5 * fairing.height, 30);
+  // on the barrel, between the nose and the band
+  logo(0.5 * W, fairing.top + 0.64 * fairing.height, 160, LIVERY_ACROSS.fairing);
   stencil('INTERNET FOR ALL', 0.26 * W, fairing.top + 0.6 * fairing.height, 18);
   scuff(0.75 * W, fairing.top + 0.8 * fairing.height, 80);
   scuff(0.4 * W, fairing.top + 0.48 * fairing.height, 60);

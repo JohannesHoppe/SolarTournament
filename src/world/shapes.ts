@@ -9,10 +9,11 @@ import {
   LIVERY_FAIRING,
   LIVERY_LINING,
   LIVERY_STAGE,
+  LOGO_LIGHT,
+  logoSign,
   networkLivery,
   ravagedSurface,
   shine,
-  signTexture,
   solarWing,
   surfaced,
   WING_BACK,
@@ -209,7 +210,7 @@ const FOIL_TONES = ['gold', 'gold', 'gold', 'silver', 'gold', 'gold', 'silver', 
  * template pointing along its longest axis: a flat satellite with its single long solar wing
  * (whole, or shredded, its wing broken off in pieces and its foil torn), a spent upper stage with
  * its cold engine, half of a payload fairing, a stack of flat satellites that was never released,
- * one of them still lighting the network's name in neon. A satellite's bus is wrapped in
+ * one of them still lighting the network's logo in neon. A satellite's bus is wrapped in
  * crinkled gold or silver foil (see foilSurface) and carries its antennas: the flat phased array
  * underneath, two dishes and a star tracker on top, a white radiator on its flank, thrusters at
  * its front; its wing shows deep blue cells on the front and a white sheet behind (see
@@ -235,7 +236,7 @@ export function debrisSet(): TemplateSet {
   const cells = new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 0.4 });
   const livery = new THREE.MeshStandardMaterial({ ...surfaced(networkLivery(), RELIEF), envMap: shine(), envMapIntensity: 0.5 });
   const hardware = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, envMap: shine(), envMapIntensity: 0.5, side: THREE.DoubleSide });
-  const neon = new THREE.MeshBasicMaterial({ map: signTexture('ORBITAL FREEDOM', '#ff4fd8'), color: new THREE.Color().setScalar(1.5), toneMapped: false });
+  const neon = new THREE.MeshBasicMaterial({ map: logoSign('network'), color: new THREE.Color().setScalar(LOGO_LIGHT), toneMapped: false });
   const near: THREE.Object3D[] = [];
   for (let i = 0; i < DEBRIS_COUNT; i++) {
     const length = DEBRIS_SIZE * r.range(1.4, 2.4);
@@ -388,8 +389,8 @@ export function debrisSet(): TemplateSet {
       outline.push(lid);
       parts.push(tint(lid, DARK));
       if (kind === 'sign') {
-        // the network's name, still lit in neon on the stack's flank: painted across the satellites'
-        // foil, a band on each, turned as its satellite sits, so the name breaks where they do
+        // the network's logo, still lit in neon on the stack's flank: painted across the satellites'
+        // foil, a band on each, turned as its satellite sits, so the logo breaks where they do
         const [low, high] = [-L * 0.075, L * 0.075];
         const bands = turns.flatMap((loose, k) => {
           const y = (k - (layers - 1) / 2) * L * 0.04;

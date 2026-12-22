@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
-import { boxUv } from '../view/surfaces';
+import { COLA_RED } from '../game/satire-ads';
+import { boxUv, canPrint } from '../view/surfaces';
 import { calendarTexture, coffeeRingTexture, furTexture, paperTexture, spineTexture, stickyTexture, tagTexture } from '../view/paper';
 import { sparkTexture } from '../view/textures';
 import { mug, paintedSteel, tube, upholstery } from './fittings';
@@ -485,13 +486,19 @@ export function firstAid(clutter: Clutter, at: THREE.Vector3, turn: number, open
   clutter.add(steel('red'), cross.map((g) => placed(g, at.x, at.y, at.z, turn)), 4);
 }
 
-/** Drink cans (33 cl) at `spots`, standing or knocked over, in Victory Cola's red. */
+/** A drink can's radius and height. */
+const [CAN_RADIUS, CAN_HEIGHT] = [0.33, 2.3];
+
+/** Drink cans (33 cl) at `spots`, standing or knocked over, in Victory Cola's red with its logo up the side. */
 export function cans(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean])[]) {
   const list = spots.map(([x, y, z, down]) => {
-    const can = new THREE.CylinderGeometry(0.33, 0.33, 2.3, 10);
-    return down ? rotateZ(can, Math.PI / 2).translate(x, y + 0.33, z) : can.translate(x, y + 1.15, z);
+    const can = new THREE.CylinderGeometry(CAN_RADIUS, CAN_RADIUS, CAN_HEIGHT, 16);
+    // the lids are bare metal, as the print's rims are
+    const { normal, uv } = can.attributes;
+    for (let i = 0; i < uv.count; i++) if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, 0.5, 0.01);
+    return down ? rotateZ(can, Math.PI / 2).translate(x, y + CAN_RADIUS, z) : can.translate(x, y + CAN_HEIGHT / 2, z);
   });
-  clutter.add(steel('red'), list, 2);
+  clutter.add(look('can', () => new THREE.MeshStandardMaterial({ map: canPrint(COLA_RED, 2 * Math.PI * CAN_RADIUS, CAN_HEIGHT), roughness: 0.4, metalness: 0.5 })), list, 0);
 }
 
 /** A mop in its bucket, leaning against a wall. */
