@@ -239,11 +239,12 @@ describe('the Host deck', () => {
 });
 
 describe('the Ministry’s cruiser at the Ninth', () => {
-  it('lights its paint from below with the disk’s warm light, the hook keeping the haze', () => {
+  it('lights its paint from below with the disk’s warm light, the sun’s glint on it held, the hook keeping the haze', () => {
     const material = rimLit(new THREE.MeshStandardMaterial());
-    const shader = { uniforms: {} as Record<string, THREE.IUniform>, fragmentShader: '#include <common>\n#include <emissivemap_fragment>', vertexShader: '' };
+    const shader = { uniforms: {} as Record<string, THREE.IUniform>, fragmentShader: '#include <common>\n#include <emissivemap_fragment>\n#include <lights_fragment_end>', vertexShader: '' };
     material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain('rimColor');
+    expect(shader.fragmentShader).toContain('reflectedLight.directSpecular = min(');
     expect(shader.uniforms.rimTowards.value.y).toBeLessThan(0);
     expect(shader.uniforms.fogColor).toBeDefined();
     expect(material.customProgramCacheKey()).toBe('rim-lit');

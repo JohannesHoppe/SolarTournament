@@ -11,9 +11,13 @@ import { acos, atan, cos, pow, tan } from '../detmath';
  * mesh, so the disk's far side behind it is in the picture to be bent into the halo over and
  * under the shadow; the shadow is black but for the disk's near side crossing in front of it,
  * its gas summed along each pixel's ray up to the shadow (see world/landmarks, diskGas). What
- * lies in front of the hole (by the depth) is neither bent nor lent to the bent picture. It
- * also draws the disk's gas in front of a rock or ship inside the disk's slab, which the disk's
- * own mesh leaves out there, so the lens is on wherever the hole lies.
+ * the scene's depth holds, the ships and rocks, is seen where it stands (hidden by the shadow
+ * where it lies behind the hole), and bent only into its second image close to the ring (see
+ * ARCS_WITHIN): a real lens bends a thing the more the farther behind the hole it lies, from
+ * nothing in the hole's own plane to the full bend of the sky, but the picture knows only the full
+ * one, which would cut a ship lying across that plane in two. It also draws the disk's gas in front
+ * of a rock or ship inside the disk's slab, which the disk's own mesh leaves out there, so the lens
+ * is on wherever the hole lies.
  *
  * Every angle is measured along each pixel's own ray, around the line to the hole: the shadow
  * and the photon ring are cones about it, so wherever the hole stands, in the middle of the
@@ -31,6 +35,12 @@ const EINSTEIN = 2.4;
  * photon ring stay, unbent.
  */
 const BEND_FADE = 0.3;
+/**
+ * Within this many Einstein rings of the hole the light of a ship or rock behind it is bent too: its
+ * second image, drawn out into an arc along the ring as a real lens shows it beside the first, which
+ * is seen where the thing stands. Farther out a second image would only be a doubled ship.
+ */
+const ARCS_WITHIN = 1.7;
 /** A bent ray's source beyond the picture's edge by this share of it or more shows the pixel's own unbent light; the fade begins half as far inside the edge (see the shader's outside). */
 const EDGE_FADE = 0.04;
 /**
@@ -109,7 +119,7 @@ const uniforms = {
   /** The sphere the shadow is (units): the gas behind it is hidden. */
   shadowRadius: { value: 0 },
   tDiffuse: { value: null as THREE.Texture | null },
-  /** The scene's depth: only what lies beyond the hole along a ray is bent. */
+  /** The scene's depth: only the sky, where it holds nothing, is bent. */
   tDepth: { value: null as THREE.Texture | null },
   /** The shadow and the Einstein ring, as the angles they span around the line to the hole (rad). */
   shadowAngle: { value: 0 },
@@ -162,6 +172,10 @@ const common = /* glsl */ `
   }
   bool beyond(float depth, vec3 r) {
     return depth > -dot(r, eye) * dot(r, axis);
+  }
+  // whether what lies depth ahead is the sky (or the disk's gas before it, which has no depth): all the lens bends
+  bool sky(float depth) {
+    return depth > 0.98 * farPlane;
   }
   // what is drawn at uv, seen along r and lying depth ahead of the camera, with the disk's gas in
   // front of it where it lies inside the gas's slab: the disk's own mesh is depth-tested at the
@@ -225,10 +239,11 @@ const lensShader = /* glsl */ `
       gl_FragColor = vec4(far > near ? diskGasIn(flatEye, flatRay, near, far, diskFine > 0.0 ? 8.0 : 5.0, 0.0) : vec3(0.0), 1.0);
       return;
     }
-    // the lens bends only light from beyond the hole: where a ship or rock in front of it
-    // covers the source, the light is looked for a little farther out on the same ray, and
-    // where none is found (or it lies behind the camera) the pixel shows unbent; so nothing
-    // near is ever seen twice
+    // the lens bends only the light of the sky and the disk: where a ship or rock covers the
+    // source, the light is looked for a little farther out on the same ray, and where none is
+    // found (or it lies behind the camera) the pixel shows unbent, so nothing near is ever seen
+    // twice; a ship or rock behind the hole is seen where it stands, the ring's light before it,
+    // and close to the ring a second time as an arc
     vec2 shown = vUv;
     vec3 ray = rd;
     float shownDepth = depth;
@@ -237,7 +252,7 @@ const lensShader = /* glsl */ `
     // unbent light about the edge (see EDGE_FADE) instead of smearing the edge's pixels across
     // the picture, and a thing the edge cuts off fades out instead of showing the cut
     float outside = -1.0;
-    if (bend > 0.0) {
+    if (bend > 0.0 && sky(depth)) {
       float beta = theta - bend * ringAngle * ringAngle / theta;
       vec3 across = normalize(rd - toHole * c);
       for (int i = 0; i < 6; i++) {
@@ -253,7 +268,7 @@ const lensShader = /* glsl */ `
         vec2 raw = clip.xy / clip.w * 0.5 + 0.5;
         vec2 source = clamp(raw, 0.0, 1.0);
         float there = ahead(source);
-        if (beyond(there, r)) {
+        if (sky(there) || (theta < ${ARCS_WITHIN.toFixed(1)} * ringAngle && beyond(there, r))) {
           shown = source;
           ray = r;
           shownDepth = there;
