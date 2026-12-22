@@ -5,12 +5,14 @@ import { storageGet, storageSet } from '../storage';
 import type { DeathCause } from '../game/deaths';
 import type { Perks } from '../game/hangar';
 import type { Cabin } from '../game/ports';
+import { SPARE_NAME } from '../game/solo';
+import { evenSkills, type Skills, skillsOf } from '../ship/bots';
 import { TORPEDOES } from '../game/torpedoes';
 import { CAMPAIGN, CAST_NAMES, castOf, HEDDA, KESH, RASK, SPARE } from '../music/lines';
 import { type BeatWorld, trialBeat } from './beats';
 import { beforeOf, debtHolder, FIRST_PAY, type Payday, paydayOf } from './debt';
 import { Grumbles } from './grumble';
-import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, styleRatings, trialPassed } from './campaign';
+import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, spareSkills, styleRatings, trialPassed } from './campaign';
 import { CAMPAIGN_KEY } from './finds';
 import { pitWaves } from './missions';
 import { scar, scarOf } from './scars';
@@ -32,7 +34,7 @@ export interface RunWorld extends BeatWorld {
 export interface RunCues {
   /** A round of the flight school, the mission's drills (see Game.startRound). */
   fly(): void;
-  /** A trial's round: a solo round of its mode in its arena against the Games' default rivals, the Host's own choice of a solo round kept (see Mission.trial). */
+  /** A trial's round: a solo round of its mode in its arena against the Games' default rivals or its own (see Mission.trial, rivals), the Host's own choice of a solo round kept (see Mission.trial). */
   flyTrial(trial: NonNullable<Mission['trial']>): void;
   /** The job board shut, if it is open. */
   closeBoard(): void;
@@ -218,6 +220,14 @@ export class CampaignRun {
     this.cues.flyTrial(mission.trial!);
   }
 
+  /** A rival's skills in the round flown now: its own in a trial with a field of its own, Spare's in the first round of the Games (the Host's habits until Io), else the house pilot's of that name. */
+  rivalSkills(name: string): Skills {
+    const trial = this.trialOf?.trial;
+    if (trial?.house && name === SPARE_NAME) return spareSkills(this.campaign.habits);
+    const at = trial?.rivals?.names.indexOf(name) ?? -1;
+    return at >= 0 ? evenSkills(trial!.rivals!.skills[at]) : skillsOf(name);
+  }
+
   /** Whether the trial just judged was failed and its round can be flown again at once (see again). */
   get canRetry(): boolean {
     return !!this.failed;
@@ -261,6 +271,8 @@ export class CampaignRun {
         this.cabin.say([CAMPAIGN.firstRoundDone, CAMPAIGN.remember, CAMPAIGN.certified, this.campaign.choices.includes('askedForSpare') ? SPARE.medical : HEDDA.medical], 'lesson');
       }
     }
+    const verdict = passed ? trial.won : trial.lost;
+    if (verdict) this.cabin.say(verdict, 'lesson');
     if (!passed) {
       this.failed = mission;
       return t('{mission} failed. It waits on the job board.', { mission: t(mission.name) });

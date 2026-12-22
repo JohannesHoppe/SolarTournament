@@ -365,7 +365,7 @@ describe('the campaign Lot 7731', () => {
     expect(trialPassed({ mode: 'flag', arena: 'rings', podium: 1 }, outcome)).toBe(false);
     expect(trialPassed({ mode: 'flag', arena: 'rings', podium: 1 }, { ...outcome, sideLeads: true })).toBe(true);
     expect(trialPassed({ mode: 'fleet', arena: 'rings', podium: 1 }, { ...outcome, battleshipDown: true })).toBe(true);
-    expect(MISSIONS.filter((mission) => mission.trial).map((mission) => mission.trial!.mode)).toEqual(['race', 'deathmatch', 'flag', 'fleet', 'deathmatch']);
+    expect(MISSIONS.filter((mission) => mission.trial).map((mission) => mission.trial!.mode)).toEqual(['race', 'race', 'deathmatch', 'flag', 'fleet', 'deathmatch']);
   });
 
   it('fits the overdrive for the Sweep and Thrusters II for the Geyser Field, Thrusters III for the Heart Run: the Loose’s hack, and the thrusters two and three steps past stock, each paid as the laser is', () => {

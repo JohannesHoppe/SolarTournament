@@ -709,7 +709,7 @@ export const CAMPAIGN = {
   hazeDuel: 'There he is, somewhere. Wear him down. He has never died. Not once.',
   hazeDuelBreaks: 'He is breaking off, Host. Before his clone can die. He always does.',
   hazeDuelDone: 'He ran. The Undying, running from us. Nobody on the broadcast said it, but everyone saw it.',
-  circuitFinal: 'The Circuit Final. The same loop, the same field, and only the first one home counts.',
+  circuitFinal: 'The Circuit Final. The Throat of Kraken Mare, one run from sea to sea, against the same field. Only the first one home counts.',
   circuitFinalLost: 'Someone was home before us. We race the final again.',
   circuitFinalDone: 'We won the Circuit, Host. Victory Cola is already printing the cans.',
   echoSevenCall: 'The old frequency, low over the sea, under the haze. The eye will not find it, Host. The radar will. Hold us still where it is.',
@@ -1142,6 +1142,7 @@ export const PERIHELION = {
   paper: "Your benefactor? The Ministry, scrap. They bought your paper at Phobos. Bring you in, and I'm in the Games.",
   last: "So that's what it feels lik—",
   podium: "On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.",
+  leading: 'In front of me, scrap? On my Circuit? Enjoy the view while it lasts.',
 } as const;
 
 /**

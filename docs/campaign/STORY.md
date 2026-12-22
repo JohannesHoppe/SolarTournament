@@ -173,7 +173,7 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 | 9.1 | Qualifying Heat | race | Victory Cola's fin goes on as the race begins, and Crisp and Nicole name it in flight. Three laps through Titan's haze over Kraken Mare, eight coils whose loop runs 150 m over the deck on one side and dips 300 m into the thick air on the other; Perihelion, holding back on the sponsor's own Circuit (skill 0.45), and four of the Circuit (0.25 to 0.35). Top three. (built) | ☉ 4,000 · 400 | Race; Jupiter's air on Titan |
 | 9.2 | Pit Fight | arena | A three-minute deathmatch in the haze, five of the Circuit and the Host, every ship for itself, placed by kills. Place top three. (built) | ☉ 4,000 · 500 | Deathmatch; air |
 | 9.3 | Haze Duel | duel | Perihelion alone, in air where the eye sees 600 m and the radar twice that: a sharp shot (aim 0.55) with quick reflexes (0.65) who never takes a risk his clone could die of (daring 0.4). Win. He breaks off at 35 % of his hull, before his clone dies (he always does): "Not today. I don't die for a cola." (built) | ☉ 3,000 · 400 | Duel; the senses in haze |
-| 9.4 | Circuit Final | race | The final: the Qualifying Heat's loop and field, win it. (built) | ☉ 6,000 · 800 | Race |
+| 9.4 | Circuit Final | race | The final is a whole race round down the Throat of Kraken Mare, one run from the northern basin to the southern one, against the Qualifying Heat's field (Perihelion racing for the win at skill 0.6, four of the Circuit of 0.25 to 0.35), whose skill sets their pace (160 to 188 m/s): win it. Lost, it is flown again at once from the results. (built) | ☉ 6,000 · 800 | A race round in the Throat |
 | 9.5 | Methane Echo | exploration | Echo 7, low over the methane sea, where the haze hides it from the eye but not from the radar. (built) | 40 | Markers; radar |
 | 10.1 | Plume Yacht | escort | As it begins, the Circuit's second tube (☉ 2,000) and its thruster nozzles (Thrusters I, ☉ 1,000), named by Pim in flight. Escort Crisp's yacht through the plumes. Staged "bandits" fire to miss, for the cameras. Then real raiders shoot the actors and go for the yacht. (built: three raiders of skill 0.5, one after another, the next once the one before is down; 400 of their hits on the yacht fail it; while they come, a grey hull without a transponder keeps pace with the yacht at the radar's edge and never fires) | ☉ 5,000 · 500 | Escort; scripted waves |
 | 10.2 | Hello, Host | story duel | As it begins, the voice board out of Crisp's yacht (Nicole's own voice, free) and his people's plating of the second grade (☉ 3,000), named by Pim in flight. A grey interceptor with "SPARE" sprayed on its flank fights exactly like the Host and breaks off at half health. His hail. (built: a bot with the Host's own aim and daring from its fights until Io, see section 10) | · 300 | Duel; new: a bot flying the Host's habits (see section 10) |
@@ -926,7 +926,11 @@ As long as the hull lacks its left fin, the air drags its nose round towards the
 
 ### Circuit Final (chapter 9, built)
 
-**NICOLE**: The Circuit Final. The same loop, the same field, and only the first one home counts.
+**NICOLE**: The Circuit Final. The Throat of Kraken Mare, one run from sea to sea, against the same field. Only the first one home counts.
+
+**PERIHELION** *(the Host leading him, two fifths of the track flown or more)*: In front of me, scrap? On my Circuit? Enjoy the view while it lasts.
+
+**NICOLE** *(not first)*: Someone was home before us. We race the final again.
 
 **NICOLE** *(home first)*: We won the Circuit, Host. Victory Cola is already printing the cans.
 

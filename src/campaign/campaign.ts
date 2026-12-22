@@ -212,7 +212,7 @@ export interface Mission {
   /** Where its clones are printed and face, if not where the place's story starts (see ArenaProfile.start). */
   start?: { at: readonly [number, number, number]; toward: readonly [number, number, number] };
   /**
-   * A trial of the Games (the Ring Trials): after its drills, a whole round of `mode` in `arena`
+   * A trial of the Games (the Ring Trials) or the Circuit Final: after its drills, a whole round of `mode` in `arena`
    * against the Games' rivals, flown in the campaign's hull; passed when the Host places among
    * the first `podium` (a race, a deathmatch), the Host's side leads at the end (Capture the
    * Flag) or the battleship is down (the President's Fleet). Failed, the round is flown again.
@@ -223,6 +223,11 @@ export interface Mission {
     podium: number;
     /** Flown against the Games' whole roster of house pilots, all eight, and Spare among them in his grey (the first round of the Games, see game/solo, houseRivals). */
     house?: boolean;
+    /** Flown against these instead of the Games' rivals, each with its skill (the Circuit Final's field). */
+    rivals?: { readonly names: readonly string[]; readonly skills: readonly number[] };
+    /** What Nicole says as it is won, and as it is lost. */
+    won?: string;
+    lost?: string;
   };
   /**
    * A side trip (Mercury, Venus): offered on the job board beside the next job once the mission

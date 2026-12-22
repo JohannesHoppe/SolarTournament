@@ -1311,7 +1311,8 @@ const fluxTubeRace: Drill = {
  * (HEAT_REACH by HEAT_DEPTH) whose one side runs HEAT_HIGH over Titan's haze deck and whose
  * other dips HEAT_LOW into it, where the air brakes and hides (see world/air). The Qualifying
  * Heat (9.1): HEAT_LAPS laps against Perihelion and four of the Circuit, home among the first
- * HEAT_PODIUM; the Circuit Final (9.4) the same loop, home first.
+ * HEAT_PODIUM. The Circuit Final (9.4) is a round of its own: a race down the Throat of Kraken
+ * Mare (world/throat) against the same field, home first (see Mission.trial).
  */
 export const HEAT_RINGS = 8;
 const HEAT_REACH = 44000;
@@ -1326,10 +1327,16 @@ export const HEAT_START = heat.start;
 /**
  * The Circuit's field: Perihelion holding back on the sponsor's own Circuit, and four of its
  * racers. A middling Host with both fins (Sponsor Night) won 1 of 4 seeds of the Qualifying Heat
- * and 2 of 5 of the Final against 0.65 and 0.35 to 0.45, its clones shot down in the haze; at
- * these skills 3 of 3 each.
+ * against 0.65 and 0.35 to 0.45, its clones shot down in the haze; at these skills 3 of 3.
  */
 const CIRCUIT_RIVALS = { names: ['Perihelion', 'Vasquez', 'Fizz', 'Kade', 'Vega'], skills: [0.45, 0.35, 0.3, 0.3, 0.25] };
+/**
+ * The Final's field, the same but Perihelion racing for the win. A round's bot flies at its skill's
+ * pace (see raceSpeedOf in ship/bots): the four at 160 to 168 m/s, 143 to 148 s down the Throat,
+ * Perihelion at 188 m/s, 130 s. A simulated Host alone on the track takes 110 to 131 s in free
+ * drift by its hands, 77 to 79 s with the autopilot.
+ */
+const FINAL_RIVALS = { names: CIRCUIT_RIVALS.names, skills: [0.6, ...CIRCUIT_RIVALS.skills.slice(1)] };
 
 const qualifyingHeat = race({
   line: CAMPAIGN.qualifyingHeat,
@@ -1340,19 +1347,6 @@ const qualifyingHeat = race({
   pipes: null,
   rivals: CIRCUIT_RIVALS,
   podium: 3,
-  mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
-});
-
-/** The Circuit Final (9.4): the Qualifying Heat's loop over Kraken Mare, against the same field, home first. */
-const circuitFinal = race({
-  line: CAMPAIGN.circuitFinal,
-  lost: CAMPAIGN.circuitFinalLost,
-  arena: 'titan',
-  marks: HEAT_COURSE,
-  laps: HEAT_LAPS,
-  pipes: null,
-  rivals: CIRCUIT_RIVALS,
-  podium: 1,
   mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
 });
 
@@ -4793,7 +4787,7 @@ const GOALS: Partial<Record<MissionId, string>> = {
   qualifyingHeat: msg('Three laps of my Circuit down in Titan’s haze! Top three, or you’re out!'),
   pitFight: msg('Three minutes in the pit, every ship for itself! Place in the top three!'),
   hazeDuel: msg('Find Perihelion somewhere in the haze, and wear the Undying down!'),
-  circuitFinal: msg('The Circuit Final! Same loop, same field, and only first place counts!'),
+  circuitFinal: msg('The Circuit Final! Down the Throat of Kraken Mare, and only first place counts!'),
   methaneEcho: msg('The old frequency, low over the methane sea. The radar finds it.'),
   plumeYacht: msg('Escort my yacht through the plumes, and look brave for the cameras!'),
   helloHost: msg('A grey ship without a transponder is hailing us. Meet it and listen.'),
@@ -4939,7 +4933,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   { id: 'qualifyingHeat', name: msg('Qualifying Heat'), drills: [job(announcing(qualifyingHeat, ANNOUNCER_TITAN), HEDDA.titan, CRISP.fin, CAMPAIGN.finFitted), said(CAMPAIGN.qualifyingHeatDone, 'titan')], pay: 4000, ratings: 400, start: HEAT_START, outfit: fitFin },
   { id: 'pitFight', name: msg('Pit Fight'), drills: [job(pitFight), said(CAMPAIGN.pitFightDone, 'titan')], pay: 4000, ratings: 500 },
   { id: 'hazeDuel', name: msg('Haze Duel'), drills: [job(hazeDuel, undefined, CAMPAIGN.hazeDuelIntro), said(CAMPAIGN.hazeDuelDone, 'titan')], pay: 3000, ratings: 400 },
-  { id: 'circuitFinal', name: msg('Circuit Final'), drills: [job(circuitFinal), said(CAMPAIGN.circuitFinalDone, 'titan')], pay: 6000, ratings: 800, start: HEAT_START },
+  { id: 'circuitFinal', name: msg('Circuit Final'), drills: [said(CAMPAIGN.circuitFinal, 'titan')], pay: 6000, ratings: 800, trial: { mode: 'race', arena: 'throat', podium: 1, rivals: FINAL_RIVALS, won: CAMPAIGN.circuitFinalDone, lost: CAMPAIGN.circuitFinalLost } },
   { id: 'methaneEcho', name: msg('Methane Echo'), drills: [job(echoAt(CAMPAIGN.echoSevenCall, 'titan', ECHO_SEVEN)), said(CAMPAIGN.echoSeven, 'titan'), said(CAMPAIGN.echoSevenHeard, 'titan')], pay: 0, ratings: 40 },
   // chapter 10, the Plumes at Enceladus: Crisp's show, and the raiders who were not in it; the
   // Circuit's second tube and thruster nozzles go on for it

@@ -1018,6 +1018,21 @@ test('the Haze Duel: Perihelion breaks off once his hull is worn down, before hi
   expect(errors).toEqual([]);
 });
 
+test('the Circuit Final: after its briefing a race round down the Throat against the Circuit’s field; second fails it, first home wins it', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await takeJobFrom(page, titanHull('qualifyingHeat', 'pitFight', 'hazeDuel'));
+  const racing = () => page.waitForFunction(() => window.game.state === 'playing' && !window.game.school && window.game.venue?.id === 'throat' && window.game.roundMode === 'race' && window.game.ships.length === 6 && window.game.roundEndsAt > window.game.time, null, { timeout: 240_000 });
+  await racing();
+  expect(await page.evaluate(() => window.game.ships.filter((ship: unknown) => ship !== window.game.me).map((ship: { name: string }) => ship.name))).toEqual(['Perihelion', 'Vasquez', 'Fizz', 'Kade', 'Vega']);
+  await trialEnds(page, 2, 1, 'Circuit Final');
+  await page.locator('#retry').click();
+  await racing();
+  await trialEnds(page, 1, 2, 'Circuit Final');
+  await expect(page.locator('#retry')).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('circuitFinal'))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('Methane Echo: the hull held still low over Kraken Mare hears the seventh echo', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, titanHull('qualifyingHeat', 'pitFight', 'hazeDuel', 'circuitFinal'));
@@ -1118,8 +1133,8 @@ test('Last of the Tallymen: Ma Tally sends her two escorts round her tug at Iape
 /** Chapter 11 flown too: the hull with Drive II, for the Ring Trials. */
 const trialsHull = (...done: string[]) => ({ ...iapetusHull('theRidge', 'officeHours', 'driveTwo', 'lastTallymen', ...done), parts: [...iapetusHull().parts, 'driveTwo', 'radiatorsTwo'] });
 
-/** The first trial's race over: the Host home at `own` seconds, its rivals at `rivals`, the clock run out, and the scoreboard shows the trial. */
-async function trialEnds(page: Page, own: number, rivals: number) {
+/** A trial's race over: the Host home at `own` seconds, its rivals at `rivals`, the clock run out, and the scoreboard shows the trial. */
+async function trialEnds(page: Page, own: number, rivals: number, name = 'Trial I') {
   await page.evaluate(
     ([own, rivals]) => {
       const game = window.game;
@@ -1129,7 +1144,7 @@ async function trialEnds(page: Page, own: number, rivals: number) {
     [own, rivals],
   );
   await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 30_000 });
-  await expect(page.locator('#results-next')).toContainText('Trial I');
+  await expect(page.locator('#results-next')).toContainText(name);
 }
 
 test('Trial I: after its briefing a whole race of the Games in the Rings, flown in the campaign’s hull; last at the end fails it and Again flies its round once more at once; first at the end passes it, paid in the campaign and not in the hangar', async ({ page }) => {

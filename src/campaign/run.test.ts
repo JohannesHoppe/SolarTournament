@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../i18n/i18n';
 import { CAMPAIGN, HEDDA, KESH, RASK, RASK_GRUMBLES, SPARE } from '../music/lines';
 import { BOT_GEAR, STOCK } from '../game/hangar';
+import { SPARE_NAME } from '../game/solo';
+import { skillsOf } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import { recordingCabin, shipFor, type Call } from '../test/round';
-import { BLACK_PRINT_PRICE, BOND_MAX, goldOf, hasMedal, hullOf, MEDAL_SHARE, MISSIONS, nextMission, PRINT_PRICE, rankOf, SHAKEDOWN_RATINGS, sideJobAt, styleRatings, type Mission } from './campaign';
+import { BLACK_PRINT_PRICE, BOND_MAX, goldOf, hasMedal, hullOf, MEDAL_SHARE, MISSIONS, nextMission, PRINT_PRICE, rankOf, SHAKEDOWN_RATINGS, sideJobAt, spareSkills, styleRatings, type Mission } from './campaign';
 import { CampaignRun, lacking, type RunWorld } from './run';
 import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS, LAST_WORDS, LOYALTY_FREE } from './prints';
 import { coinText, goldText, masterText, medalText, salvageText, scarText, skillScales, standingText } from './texts';
@@ -23,6 +25,7 @@ function flown() {
     roundEndsAt: 300,
     flags: null,
     fleet: null,
+    course: null,
     place: 1,
     standings: () => [...Array<Ship>(world.place - 1).fill(shipFor('rival')), me],
     school: null,
@@ -494,6 +497,27 @@ describe('a mission’s end', () => {
     expect(run.judgeTrial()).toBe(`${nameOf(trial)} failed. It waits on the job board.`);
   });
 
+  it('flies the Circuit Final against its own field, and has Nicole say how it went', () => {
+    const { run, world, cabin } = flown();
+    const final = byId('circuitFinal');
+    const { rivals, won, lost } = final.trial!;
+    run.startTrial(final);
+    expect(rivals!.names.map((name) => run.rivalSkills(name).aim)).toEqual(rivals!.skills);
+    // a house pilot's own skills are untouched where a field of its own does not name it, and in every other round
+    expect(run.rivalSkills('Halley')).toEqual(skillsOf('Halley'));
+    world.place = 2;
+    cabin.calls.length = 0;
+    run.judgeTrial();
+    expect(cabin.calls).toContainEqual(['say', lost, 'lesson']);
+    run.again();
+    world.place = 1;
+    run.judgeTrial();
+    expect(cabin.calls).toContainEqual(['say', won, 'lesson']);
+    expect(run.rivalSkills('Vega')).toEqual(skillsOf('Vega'));
+    run.trialOf = byId('firstRound');
+    expect(run.rivalSkills(SPARE_NAME)).toEqual(spareSkills(run.campaign.habits));
+  });
+
   it('judges Capture the Flag by the side leading and the President’s Fleet by the battleship down', () => {
     const { run, world, me } = flown();
     me.team = 1;
@@ -624,7 +648,7 @@ describe('a mission’s end', () => {
 
   it('lets whoever holds the debt grumble about a clone lost in a job now and then, under the print’s price', () => {
     const me = shipFor('me', 'human', true);
-    const world = { me, time: 0, roundEndsAt: 300, flags: null, fleet: null, standings: () => [me], school: null };
+    const world = { me, time: 0, roundEndsAt: 300, flags: null, fleet: null, course: null, standings: () => [me], school: null };
     const cabin = recordingCabin();
     // never silent
     const run = new CampaignRun(world, cabin, { fly() {}, flyTrial() {}, closeBoard() {}, fetchCast() {}, clearSchoolHud() {}, showMenu() {}, showBoard() {}, notice() {}, payday() {}, hidePayday() {}, body() {}, recorded() {}, glitch() {} }, () => 0, () => 0.99);

@@ -33,7 +33,7 @@ import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
 import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { BLACK_GLITCH, BLACK_SHAKE, BLACK_TREMOR, cloneLabel, cloneNumber, hullOf, PROLOGUE, spareSkills, startsAtOnce } from '../campaign/campaign';
+import { BLACK_GLITCH, BLACK_SHAKE, BLACK_TREMOR, cloneLabel, cloneNumber, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
 import { Director } from './director';
@@ -50,7 +50,7 @@ import { Reentry } from '../view/reentry';
 import { Arena, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
 import { FlightSchool, schoolSteps, type SchoolCourse } from './school';
-import { defaultRivals, houseRivals, SPARE_NAME, type SoloChoice } from './solo';
+import { defaultRivals, houseRivals, type SoloChoice } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
@@ -1242,7 +1242,7 @@ export class Game implements OnlineGame {
     if (this.school) this.scene.add(this.school.root);
     // the flight school has no radio (the campaign has, its music by situation, and its volume); the share button stays in its corner
     this.menu.silent(mode === 'school' && !this.mission);
-    if (mode === 'solo') this.setBotCount(this.solo.rivals.length, [], this.solo.rivals, (name) => (name === SPARE_NAME && this.run.trialOf?.trial?.house ? spareSkills(this.campaign.habits) : skillsOf(name)));
+    if (mode === 'solo') this.setBotCount(this.solo.rivals.length, [], this.solo.rivals, (name) => this.run.rivalSkills(name));
     this.respawn(this.me);
 
     // online the round is unknown until the lead browser tells it (see Tournament.sync)
@@ -1859,7 +1859,7 @@ export class Game implements OnlineGame {
       title: t(MODE_NAMES[this.roundMode]),
       arena: t(this.venue.name),
       tagline: t(this.venue.tagline),
-      pilots: pilots.map((ship) => ({ name: ship.name, kind: ship.kind, tint: shownTint(ship), glow: ship.trophy?.glow ?? null, skills: ship.kind === 'bot' ? skillScales(skillsOf(ship.name)) : '', own: ship === this.me })),
+      pilots: pilots.map((ship) => ({ name: ship.name, kind: ship.kind, tint: shownTint(ship), glow: ship.trophy?.glow ?? null, skills: ship.kind === 'bot' ? skillScales(this.run.rivalSkills(ship.name)) : '', own: ship === this.me })),
       skip: t('Skip'),
       onSkip: () => this.opening.skipIntro(),
     });
@@ -2180,7 +2180,7 @@ export class Game implements OnlineGame {
       const chosen = this.solo;
       this.teacher.clear();
       // the first round of the Games: the house pilots' whole roster, and Spare among them, flying the Host's habits until Io
-      this.solo = { mode: trial.mode, arena: trial.arena, rivals: trial.house ? houseRivals() : defaultRivals() };
+      this.solo = { mode: trial.mode, arena: trial.arena, rivals: trial.rivals ? [...trial.rivals.names] : trial.house ? houseRivals() : defaultRivals() };
       this.startRound('solo');
       this.solo = chosen;
     },
