@@ -842,7 +842,7 @@ describe('the parts tried at once and the flights in to a job', () => {
     const { off, lines } = fly(true);
     // closed up from 600 m or more to some 130 m off, held there, then farther and farther until he is gone
     expect(off[0]).toBeGreaterThan(12000);
-    for (let k = 55; k < 195; k++) expect(off[k]).toBeCloseTo(Math.hypot(1200, 300, 2200), 3);
+    for (let k = 55; k < 195; k++) expect(off[k]).toBeCloseTo(new THREE.Vector3(1200, 300, 2200).length(), 3);
     for (let k = 1; k < off.length; k++) if (off[k - 1] < 60000) expect(Math.abs(off[k] - off[k - 1])).toBeLessThan(1000);
     expect(off[340]).toBeGreaterThan(40000);
     expect(off[360]).toBeNaN();
