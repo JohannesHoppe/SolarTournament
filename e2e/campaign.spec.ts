@@ -1316,8 +1316,13 @@ test('Rung Two: a scavenger’s cable hauls the fuel barge off to their den unti
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, ladderHull('haumeaRing'));
   await page.waitForFunction(() => window.game.venue?.id === 'eris' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
-  await page.waitForFunction(() => window.game.school.markers.hookedBy[0] && window.game.school.attempt.lit, null, { timeout: 120_000 });
-  await page.evaluate(() => (window.game.jumpers.bots[0].ship.alive = false));
+  // whoever holds the cable is shot down in the very frame it is seen, so nothing comes between the two on a slow machine
+  await page.waitForFunction(() => {
+    const holder = window.game.school.markers.hookedBy[0];
+    if (!holder || !window.game.school.attempt.lit) return false;
+    holder.alive = false;
+    return true;
+  }, null, { timeout: 120_000 });
   await page.waitForFunction(() => !window.game.school.markers.hookedBy[0] && !window.game.school.attempt.lit, null, { timeout: 60_000 });
   expect(errors).toEqual([]);
 });
