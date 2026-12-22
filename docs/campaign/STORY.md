@@ -195,9 +195,9 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 | 14.3 | The Memorial | exploration | The Derelict: into the bow's torn end and up the bridge tower's decks to its log (echo 9), past the Navy's guard (two of its four, at skill 0.35, one of them out at a time, the second once the first is down; at Grave Shift all four, at 0.5, give chase). (built: the bridge tower torn off the bow and drifting before its torn end, four decks of 80 m, in from below where it tore and up through each deck's hatch, 60 m a side on alternate sides, to the log on the bridge, held still there) | ☉ 4,000 · 400 | The existing Derelict arena |
 | 14.4 | Grave Shift | fight | Out again with the guard on the Magpie's tail; reach the arena's edge. (built) | ☉ 3,000 · 300 | Deathmatch; the edge as the goal |
 | 15.1 | Heart Run | race | Thrusters III (☉ 5,000) fitted as it begins. The Feeder pilots' race over the nitrogen plain of Pluto's heart. Win it, and the Feeders take Patience on. Then The File: Spare comes aboard Patience unarmed (in person, in the galley). (built) | ☉ 5,000 · 500 | Race; surface; a scene |
-| 15.3 | Last Light | escort | Patience joins a Feeder convoy past Charon; the Ministry's pickets (skill 0.5) check every ship. (built: Patience moored where the convoy forms up, three pickets firing at her one after another, the next once the one before is down) | ☉ 6,000 · 400 | Escort |
+| 15.3 | Last Light | stealth or fight | Patience joins a Feeder convoy past Charon; the Ministry's pickets (skill 0.5) check every ship. (built: her Feeder papers brought to Patience where the convoy forms up, three pickets circling her: silent through a gap between them without a shot, or, once they have seen the ship, a fight in which they go for her one after another, the next once the one before is down) | ☉ 6,000 · 400 | Smuggling run, escort |
 | 16.1 | Haumea's Ring | race | The Feeders' plate of the third grade (☉ 6,000) fitted as it begins. The depot crews' race between beacons on Haumea's ring while the elongated body turns beneath it once in four hours. Win. (built) | ☉ 6,000 · 600 | Race; ice of the Rings |
-| 16.2 | Rung Two | escort | A fuel barge to the depot at Eris. (built: three scavengers, skill 0.45, 0.5 and 0.55, one after another, the next once the one before is down) | ☉ 6,000 · 400 | Escort |
+| 16.2 | Rung Two | tug-of-war | A fuel barge to the depot at Eris. (built: a tug-of-war: three scavengers, skill 0.45, 0.5 and 0.55, one after another harpoon the barge and haul it off to their den until they are shot down; free, it flies on for the depot from where it is) | ☉ 6,000 · 400 | Escort, the Ice Run's harpoons |
 | 16.3 | The Hunter | duel | Perihelion and two Navy fighters at Eris. Win; he breaks off again, swearing, and gloats who the benefactor is: the Ministry, which bought the debt at Phobos and promised him the Games for the Host. (built) | ☉ 5,000 · 600 | Duel |
 | 17.1 | Kiln | story | Main Drive III and Radiators III from the Ladder's depot (☉ 5,000 each) fitted as it begins. The settlers on Lantern who bought plots on the Ninth, with their brochures. Carry their letters to the Feeders; their brochures of "the President's Planet" give its coordinates, which Nicole knows as her own course. (built: six beacons in turn within four minutes) | · 200 | A courier run between buoys |
 | 17.2 | Granary | stealth | Slip into the Feeders' store of ice, out of the tugs' sensor cones, to the comet bound for the Ninth. Seen twice fails it. (built) | · 400 | Searchlight cones again |
@@ -1140,6 +1140,16 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 *(A Host's first round of a mode opens with Nicole's briefing of it, once a browser; a Host who flew Capture the Flag or the battleship before the trials does not hear it again, so the trials' own lines say how.)*
 
+*(Inside each round one line comes over the comm, the moment the Host has earned it, never a second one. A failed trial offers "Again" on the results screen: its round starts at once, without the board and without the briefing.)*
+
+**PERIHELION** *(trial one, the Host among the first three from the second lap on)*: On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.
+
+**SPARE** *(trial two, the Host's first kill)*: Nice shot, Host. I'm watching the feed. I'd have fired half a second later.
+
+**PIM** *(trial three, their core in tow)*: You've got their core! Tow it like you nicked it. Which you did.
+
+**QUILL** *(trial four, the first part shot off the battleship)*: Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!
+
 ### The Invitation and Verona (chapters 12 and 13, built)
 
 *The Verona Drop's descent begins with the invitation over the comm, in flight:*
@@ -1242,6 +1252,12 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **HEDDA**: Eris. Rung two. A fuel barge goes from the ice to the depot, and the scavengers out here don't ask whose fuel it is. Bring it in.
 
+**NICOLE**: The barge flies to the depot, Host. Scavengers will come for it. Keep them off.
+
+**NICOLE** *(the first cable on it)*: He has a cable on the barge and hauls it off to his den. Shoot him off it, Host.
+
+**NICOLE** *(hauled into the den)*: The barge is in their den. We will not see that fuel again. Once more.
+
 **NICOLE** *(docked)*: The barge is docked at the depot. Rung two, fuelled.
 
 **HEDDA**: Perihelion's here. Not racing. The Ministry made him a hunter, and you're the job. Two Navy with him.
@@ -1304,11 +1320,13 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **NICOLE**: She is sorry. For me. She knew they would take her voice and make something of it. They made me.
 
-**HEDDA**: Ministry pickets, and they know whose hull you are. Keep them off Patience.
+**HEDDA**: Ministry pickets, three, circling Patience, and they know whose hull you are. You've got the Feeders' papers. Bring them in quietly.
 
-**NICOLE**: Ministry pickets, Host, three of them, and they are not checking papers. They are shooting at Patience. Keep them off her.
+**NICOLE**: Burn out here, Host. Then drive off, no shots, and coast in between two of them. If they see us, we fight all three.
 
-**NICOLE** *(all six down)*: The pickets are down and the convoy is moving. Patience is a Feeder now, Host.
+**NICOLE** *(seen)*: They have seen us. They go for Patience, one after another. Keep them off her, Host.
+
+**NICOLE** *(alongside unseen, or all three down)*: The papers are aboard and the convoy is moving. Patience is a Feeder now, Host.
 
 **PIM** *(Plating III, in the flight of Haumea's Ring)*: Feeder plate, third grade, six thousand. Built for ice hitting at a hundredth of light. Should stop a laser.
 

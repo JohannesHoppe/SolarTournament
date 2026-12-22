@@ -668,6 +668,7 @@ export class Game implements OnlineGame {
         resume: () => this.resume(),
         endRound: () => this.endRound(),
         showMenu: () => this.showMenu(),
+        retryTrial: () => this.run.again(),
         pause: () => this.pause(),
         lacking: () => this.lacking(),
       },
@@ -1544,7 +1545,7 @@ export class Game implements OnlineGame {
     // a round flown to its end is cheered; one left from the pause menu is not
     if (this.time >= this.roundEndsAt) this.crowd.finale();
     this.scoreboard.render();
-    this.menu.results(this.run.trialOf ? this.run.judgeTrial() : '');
+    this.menu.results(this.run.trialOf ? this.run.judgeTrial() : '', this.run.canRetry);
     this.sayChatter('roundOver');
     this.setScreen('results');
   }
@@ -1731,6 +1732,7 @@ export class Game implements OnlineGame {
     this.shipContacts.collideShips(now);
     if (this.flags) this.flagPlay.play(this.flags, dt, now);
     if (this.fleet) this.fleetPlay.play(this.fleet, dt, now);
+    this.run.beat();
     this.hookOwn(now);
     this.selfDestructOwn(now);
     this.mineOwn(now, dt);

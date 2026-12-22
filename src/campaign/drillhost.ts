@@ -354,7 +354,7 @@ export class DrillActors {
     if (me) me.team = -1;
   }
 
-  flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3) {
+  flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3, burning = false) {
     while (this.flockShips.length > positions.length) this.world.removeShip(this.flockShips.pop()!);
     positions.forEach((at, i) => {
       let ship = this.flockShips[i];
@@ -367,6 +367,7 @@ export class DrillActors {
       }
       ship.flight.position.copy(at);
       ship.flight.velocity.copy(velocity);
+      if (burning) ship.loudAt = this.world.time;
     });
   }
 }
@@ -544,7 +545,7 @@ export function lendActors<T extends object>(context: T, actors: DrillActors): T
     },
     wingman: (name, skill, at) => actors.wingman(name, skill, at),
     removeWingman: () => actors.removeWingman(),
-    flock: (positions, names, velocity) => actors.flock(positions, names, velocity),
+    flock: (positions, names, velocity, burning) => actors.flock(positions, names, velocity, burning),
   };
   return Object.defineProperties(context, Object.getOwnPropertyDescriptors(lent)) as T & ActorContext;
 }
