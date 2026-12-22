@@ -306,7 +306,8 @@ export function gullet(): THREE.Group {
     [COUNTER_X - 2, COUNTER_HEIGHT, -40, false, 1], [COUNTER_X + 2, COUNTER_HEIGHT, 24, false, 0], [COUNTER_X - 3, COUNTER_HEIGHT, 36, true, 2],
     [30, 0, -30, true, 0], [70, 0, 20, true, 1], [-20, 0, -60, true, 2], [96, 0, -40, true, 0],
   ]);
-  cans(clutter, [[40, 0, -20, true], [10, 0, 30, true], [52, 20.7, 56, false], [26, 0, -64, true]]);
+  // one can stands on the counter under the bulb, its logo towards the guests
+  cans(clutter, [[40, 0, -20, true], [10, 0, 30, true], [52, 20.7, 56, false], [26, 0, -64, true], [COUNTER_X + 6, COUNTER_HEIGHT, -4.5, false, -Math.PI / 2]]);
   // the night's glasses: a row of them along the counter, four or five on every table, some
   // knocked over, a few rolled onto the floor; more bottles, full ashtrays on the counter and
   // the tables, and the empties back in their crates, stacked by the counter's end and in the corner

@@ -2881,35 +2881,6 @@ body:has(#sponsor:not([hidden]))::after {
   pointer-events: none;
 }
 
-@media (max-height: 480px) {
-  #sponsor {
-    gap: 8px;
-    padding: 8px 16px 72px;
-  }
-
-  #sponsor .sponsor-pitch {
-    font-size: 0.95rem;
-  }
-
-  #ad-slot {
-    min-height: 0;
-    padding: 12px;
-  }
-
-  .satire-art {
-    width: 56px;
-    height: 56px;
-  }
-
-  .satire-show .hologram {
-    height: 120px;
-  }
-
-  #ad-slot .satire-brand .logo {
-    height: 56px;
-  }
-}
-
 /* The sponsor's own neon sign, in the complementary blue. */
 .sponsor-pitch {
   margin: 0;
@@ -3069,6 +3040,64 @@ body:has(#sponsor:not([hidden]))::after {
 @keyframes satire-run {
   from {
     transform: scaleX(0);
+  }
+}
+
+/* a low screen: everything closer together, and after the rules above, which it overrides */
+@media (max-height: 480px) {
+  #sponsor {
+    gap: 8px;
+    padding: 8px 16px 72px;
+  }
+
+  #sponsor .sponsor-pitch {
+    font-size: 0.95rem;
+  }
+
+  #ad-slot {
+    min-height: 0;
+    padding: 12px;
+  }
+
+  .satire-art {
+    width: 56px;
+    height: 56px;
+  }
+
+  .satire-show .hologram {
+    height: 120px;
+  }
+
+  #ad-slot .satire-brand .logo {
+    height: 56px;
+  }
+}
+
+/* a phone held sideways: the product beside the logo and the words, so the whole ad is seen without scrolling */
+@media (max-height: 480px) and (min-width: 560px) {
+  #ad-slot {
+    width: min(600px, 100%);
+  }
+
+  .satire-ad {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    justify-items: center;
+    align-items: center;
+    gap: 4px 16px;
+  }
+
+  .satire-show {
+    grid-column: 1;
+    grid-row: 1 / 5;
+  }
+
+  .satire-ad > :not(.satire-show, .satire-progress) {
+    grid-column: 2;
+  }
+
+  .satire-progress {
+    grid-column: 1 / -1;
   }
 }
 

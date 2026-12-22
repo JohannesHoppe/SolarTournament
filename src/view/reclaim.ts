@@ -138,7 +138,7 @@ function droneModel(): THREE.Group {
   root.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(RIM + 0.2, RIM + 0.2, 3.6, 48, 1, true).translate(0, 0.25, 0), 2 * Math.PI * RIM, 3.6, 40), azure));
   // the sensor lens at its nose, azure glass in a steel ring
   const steel = lacquer(new THREE.MeshPhysicalMaterial({ color: 0xb8bec6, roughness: 0.18, metalness: 1, envMap: shine(), envMapIntensity: 1.2, clearcoat: 0.6 }));
-  root.add(new THREE.Mesh(new THREE.SphereGeometry(3, 16, 10).scale(1, 0.7, 0.5).translate(0, 3.2, RIM - 3.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(1.8), toneMapped: false })));
+  root.add(new THREE.Mesh(new THREE.SphereGeometry(3, 16, 10).scale(1, 0.7, 0.5).translate(0, 3.2, RIM - 3.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(0.9), toneMapped: false })));
   const metal: THREE.BufferGeometry[] = [new THREE.TorusGeometry(3, 0.5, 6, 20).scale(1, 0.7, 1).translate(0, 3.2, RIM - 2.4)];
   // four thrusters let into the rim, between the signs, their puffs
   for (let k = 0; k < 4; k++) {
@@ -149,7 +149,7 @@ function droneModel(): THREE.Group {
     const puff = new THREE.Sprite(puffMaterial());
     puff.name = 'puff';
     puff.position.set(x * (RIM + 4), -1, z * (RIM + 4));
-    puff.scale.setScalar(10);
+    puff.scale.setScalar(PUFF_IDLE);
     root.add(puff);
   }
   // two slim grab arms under it, bent forward, each ending in a three-fingered claw
@@ -162,15 +162,17 @@ function droneModel(): THREE.Group {
   // PrintMe's logo in neon bent round the band on all four sides, every tube lit (a rich company's sign)
   const neon = new THREE.MeshBasicMaterial({ map: logoSign('printme', { aspect: 15 / 3.4 }), transparent: true, toneMapped: false });
   for (let k = 0; k < 4; k++) root.add(new THREE.Mesh(wrappedSign(15, 3.4, RIM + 0.35, k).translate(0, 0.25, 0), neon));
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8).translate(0, 8.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(3), toneMapped: false }));
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8).translate(0, 8.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(1.5), toneMapped: false }));
   beacon.name = 'beacon';
   root.add(beacon);
   return root;
 }
 
+/** A thruster's puff while the drone hovers (units): small and dim enough that its glow leaves the signs beside it readable. */
+const PUFF_IDLE = 5;
 let puffLook: THREE.SpriteMaterial | null = null;
 function puffMaterial(): THREE.SpriteMaterial {
-  return (puffLook ??= new THREE.SpriteMaterial({ map: radialTexture([[0, '#ffffff'], [0.2, '#cfe0ff'], [0.6, 'rgba(120,150,200,0.25)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+  return (puffLook ??= new THREE.SpriteMaterial({ color: 0x8a96a8, map: radialTexture([[0, '#ffffff'], [0.2, '#cfe0ff'], [0.6, 'rgba(120,150,200,0.25)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
 }
 
 const look = new THREE.Vector3();
@@ -231,7 +233,7 @@ export class ReclaimView {
     // the thrusters puff as it flies, harder the faster it goes (looks only: Math.random)
     const push = Math.min(1, drone.velocity.length() / 3000);
     this.drone.traverse((child) => {
-      if (child.name === 'puff') child.scale.setScalar(8 + 22 * push * (0.6 + 0.4 * Math.random()));
+      if (child.name === 'puff') child.scale.setScalar(PUFF_IDLE + 22 * push * (0.6 + 0.4 * Math.random()));
     });
     if (this.cable.visible) {
       // from the claws to the body: a cable TOW_LINE long once it tows

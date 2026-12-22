@@ -489,16 +489,17 @@ export function firstAid(clutter: Clutter, at: THREE.Vector3, turn: number, open
 /** A drink can's radius and height. */
 const [CAN_RADIUS, CAN_HEIGHT] = [0.33, 2.3];
 
-/** Drink cans (33 cl) at `spots`, standing or knocked over, in Victory Cola's red with its logo up the side. */
-export function cans(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean])[]) {
-  const list = spots.map(([x, y, z, down]) => {
+/** Drink cans (33 cl) at `spots`, standing or knocked over, in Victory Cola's red with its logo up the side, facing -z or turned about y by the last number (radians). The print is lacquer, which takes a room's light where bare metal without a reflection stays black. */
+export function cans(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean, number?])[]) {
+  const list = spots.map(([x, y, z, down, turn = 0]) => {
     const can = new THREE.CylinderGeometry(CAN_RADIUS, CAN_RADIUS, CAN_HEIGHT, 16);
     // the lids are bare metal, as the print's rims are
     const { normal, uv } = can.attributes;
     for (let i = 0; i < uv.count; i++) if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, 0.5, 0.01);
+    if (turn) rotateY(can, turn);
     return down ? rotateZ(can, Math.PI / 2).translate(x, y + CAN_RADIUS, z) : can.translate(x, y + CAN_HEIGHT / 2, z);
   });
-  clutter.add(look('can', () => new THREE.MeshStandardMaterial({ map: canPrint(COLA_RED, 2 * Math.PI * CAN_RADIUS, CAN_HEIGHT), roughness: 0.4, metalness: 0.5 })), list, 0);
+  clutter.add(look('can', () => new THREE.MeshStandardMaterial({ map: canPrint(COLA_RED, 2 * Math.PI * CAN_RADIUS, CAN_HEIGHT), roughness: 0.4, metalness: 0.1 })), list, 0);
 }
 
 /** A mop in its bucket, leaning against a wall. */
