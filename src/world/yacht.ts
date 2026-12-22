@@ -98,13 +98,15 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
     root.add(new THREE.Mesh(throat, glow));
   }
 
-  // the brand's neon on both flanks, laid on the lacquer along the body's swell, a hair off it
+  // the brand's neon on both flanks, laid on the lacquer along the body's swell, a hair off it, turned
+  // up round the body so its lower edge clears the fins that stand out from the middle of the flanks, and set aft of the gold ring
   const sign = new THREE.MeshBasicMaterial({ map: logoSign('cola'), toneMapped: false });
-  const signAt = 0.45 * YACHT_HALF;
+  const signAt = 0.51 * YACHT_HALF;
+  const lift = (130 / 2 + 25) / profile((signAt + YACHT_HALF) / (2 * YACHT_HALF));
   for (const side of [-1, 1]) {
     const band = sleeveSign(520, 130, (x) => profile((signAt + side * x + YACHT_HALF) / (2 * YACHT_HALF)) + 3, 0.11);
     if (side < 0) rotateY(band, Math.PI);
-    root.add(new THREE.Mesh(band.translate(signAt, 0, 0), sign));
+    root.add(new THREE.Mesh(rotateX(band, -side * lift).translate(signAt, 0, 0), sign));
   }
 
   // what collides: the body in three boxes, the fins, the bells
