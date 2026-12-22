@@ -429,6 +429,53 @@ describe('a mission’s end', () => {
     expect([run.trialOf, run.mission, campaign.done]).toEqual([null, null, []]);
   });
 
+  it('flies a failed trial’s round again at once, neither board nor briefing between, and offers none once it is passed or left', () => {
+    const { run, cues, world, campaign } = flown();
+    const trial = byId('trialRace');
+    run.mission = trial;
+    run.finish();
+    world.place = trial.trial!.podium + 1;
+    run.judgeTrial();
+    expect(run.canRetry).toBe(true);
+    run.again();
+    expect([run.trialOf, run.mission, run.canRetry]).toEqual([trial, trial, false]);
+    expect(cues).toEqual([['flyTrial', 'race'], ['flyTrial', 'race']]);
+    // left for the menu from the results: gone
+    run.judgeTrial();
+    run.leave();
+    run.again();
+    expect([run.trialOf, run.canRetry, cues.length]).toEqual([null, false, 2]);
+    // passed the second time, it is paid as any other
+    run.startTrial(trial);
+    world.place = 1;
+    run.judgeTrial();
+    expect([run.canRetry, campaign.done]).toEqual([false, [trial.id]]);
+  });
+
+  it('says a trial’s beat once a round, held until there is silence for it', () => {
+    const { run, me, cabin } = flown();
+    run.beat();
+    run.startTrial(byId('trialDeathmatch'));
+    run.beat();
+    expect(cabin.calls).toEqual([]);
+    me.kills = 1;
+    const say = cabin.say;
+    cabin.say = () => false;
+    run.beat();
+    expect(cabin.calls).toEqual([]);
+    cabin.say = say;
+    run.beat();
+    run.beat();
+    expect(cabin.calls).toEqual([
+      ['say', SPARE.trial, undefined],
+      ['flash', 300, `Spare: ${SPARE.trial}`, 5],
+    ]);
+    // a round flown again has its beat again
+    run.startTrial(byId('trialDeathmatch'));
+    run.beat();
+    expect(cabin.calls).toHaveLength(4);
+  });
+
   it('pays a trial passed, and only turns the counter of one flown again', () => {
     const { run, world, campaign } = flown();
     const trial = byId('trialDeathmatch');
@@ -451,16 +498,16 @@ describe('a mission’s end', () => {
     const { run, world, me } = flown();
     me.team = 1;
     run.trialOf = byId('trialFlag');
-    world.flags = { leading: 0 };
+    world.flags = { leading: 0, carrying: () => -1 };
     expect(run.judgeTrial()).toContain('failed');
     run.trialOf = byId('trialFlag');
-    world.flags = { leading: 1 };
+    world.flags = { leading: 1, carrying: () => -1 };
     expect(run.judgeTrial()).not.toContain('failed');
     run.trialOf = byId('trialCarrier');
-    world.fleet = { down: false };
+    world.fleet = { down: false, zones: [], broken: () => false };
     expect(run.judgeTrial()).toContain('failed');
     run.trialOf = byId('trialCarrier');
-    world.fleet = { down: true };
+    world.fleet = { down: true, zones: [], broken: () => false };
     expect(run.judgeTrial()).not.toContain('failed');
   });
 

@@ -2847,4 +2847,9 @@ export const DE: Catalog = {
   'Remember.': 'Erinnere dich.',
   "Hedda. Off the books. The President's carrier keeps a medical deck, the last one that can thaw a sleeper. Fly well in his Fleet.": 'Hedda. Inoffiziell. Der Träger des Präsidenten hat ein Medizindeck, das letzte, das einen Schläfer auftauen kann. Flieg gut in seiner Flotte.',
   "You asked for me. Nobody asks for strays. So: the carrier's medical deck can thaw her. See you in the Fleet.": 'Du hast um mich gebeten. Niemand bittet um Streuner. Also: Das Medizindeck des Trägers kann sie auftauen. Wir sehen uns in der Flotte.',
+  'Again <kbd>Enter</kbd>': 'Nochmal <kbd>Enter</kbd>',
+  "On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.": 'Auf dem Podium, Schrotthaufen? Ich sitze heute auf der Tribüne. Gewinn ruhig. Ich jage ungern einen Verlierer.',
+  "Nice shot, Host. I'm watching the feed. I'd have fired half a second later.": 'Schöner Schuss, Host. Ich schaue die Übertragung. Ich hätte eine halbe Sekunde später geschossen.',
+  "You've got their core! Tow it like you nicked it. Which you did.": 'Du hast ihren Kern! Schlepp ihn, als hättest du ihn geklaut. Hast du ja auch.',
+  'Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!': 'Oh, Host! Das war sein Lieblingsstück! Formular zweiundachtzig, Schaden am Präsidenten. Nein, nein, schieß weiter!',
 };

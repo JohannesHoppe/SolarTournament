@@ -2808,4 +2808,9 @@ export const FR: Catalog = {
   'Remember.': 'Souviens-toi.',
   "Hedda. Off the books. The President's carrier keeps a medical deck, the last one that can thaw a sleeper. Fly well in his Fleet.": 'Hedda. Officieusement. Le porte-vaisseaux du Président a un pont médical, le dernier capable de réveiller une dormeuse. Vole bien dans sa Flotte.',
   "You asked for me. Nobody asks for strays. So: the carrier's medical deck can thaw her. See you in the Fleet.": 'Tu as demandé à me garder. Personne ne demande les errants. Alors : le pont médical du porte-vaisseaux peut la réveiller. On se voit dans la Flotte.',
+  'Again <kbd>Enter</kbd>': 'Encore <kbd>Enter</kbd>',
+  "On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.": 'Sur le podium, la ferraille ? Je suis dans les tribunes ce soir. Gagne donc. Je n’aime pas traquer un perdant.',
+  "Nice shot, Host. I'm watching the feed. I'd have fired half a second later.": 'Joli tir, Hôte. Je regarde la diffusion. Moi, j’aurais tiré une demi-seconde plus tard.',
+  "You've got their core! Tow it like you nicked it. Which you did.": 'T’as leur noyau ! Remorque-le comme si tu l’avais piqué. Ce qui est le cas.',
+  'Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!': 'Oh, Hôte ! Celle-là, c’était sa préférée ! Formulaire quatre-vingt-deux, dommages au Président. Non, non, continue de tirer !',
 };

@@ -68,6 +68,8 @@ export interface MenuCues {
   endRound(): void;
   /** Back to the menu. */
   showMenu(): void;
+  /** The failed trial's round flown again at once (see campaign/run, again). */
+  retryTrial(): void;
   /** The round pauses. */
   pause(): void;
   /** What the controls sheet strikes through (see campaign/run, lacking). */
@@ -157,6 +159,7 @@ export class Menu {
   /** The scoreboard's buttons, the radio's box, fullscreen, and the menu's lead. */
   bindRadio(share: () => void) {
     $('again').addEventListener('click', () => this.cues.showMenu());
+    $('retry').addEventListener('click', () => this.cues.retryTrial());
     $('invite').addEventListener('click', share);
     $('radio').addEventListener('click', () => this.toggleRadio());
     // the radio page opens in this tab, so the game is left and only the radio page plays; a
@@ -357,10 +360,17 @@ export class Menu {
     $('resume').focus();
   }
 
-  /** The scoreboard's line on what comes next (a trial's verdict) and its button back to the hangar. */
-  results(next: string) {
+  /** The scoreboard's line on what comes next (a trial's verdict) and its buttons: back to the hangar, and with `retry` (a trial failed) its round once more, which Enter then does. */
+  results(next: string, retry: boolean) {
     $('results-next').textContent = next;
-    $('again').innerHTML = `${t('Back to hangar')} <kbd>Enter</kbd>`;
+    this.offerRetry(retry);
+    $('again').innerHTML = `${t('Back to hangar')} <kbd>${retry ? 'Esc' : 'Enter'}</kbd>`;
+  }
+
+  /** The scoreboard's button for a failed trial's round, the one Enter leads with while it is shown. */
+  private offerRetry(retry: boolean) {
+    $('retry').hidden = !retry;
+    $('again').classList.toggle('primary', !retry);
   }
 
   /** Whether the scoreboard is on screen. */
@@ -399,6 +409,8 @@ export class Menu {
     $('pause').hidden = state !== 'paused';
     this.parts.round.close();
     $('results').hidden = state !== 'results';
+    // an online round's scoreboard lies over the running game and has no trial to fly again
+    if (state !== 'results') this.offerRetry(false);
     // a phone held upright is asked to turn sideways while a round is flown (see #turn-phone)
     document.body.classList.toggle('playing', state === 'playing');
     $('invite').hidden = !this.world.online;
@@ -484,7 +496,8 @@ export class Menu {
         if (action === 'quit') cues.endRound();
         break;
       case 'results':
-        if (action === 'confirm' || action === 'back') cues.showMenu();
+        if (action === 'confirm' && !$('retry').hidden) cues.retryTrial();
+        else if (action === 'confirm' || action === 'back' || action === 'pause') cues.showMenu();
         break;
     }
     return true;

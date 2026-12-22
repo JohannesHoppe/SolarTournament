@@ -1140,6 +1140,16 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 *(A Host's first round of a mode opens with Nicole's briefing of it, once a browser; a Host who flew Capture the Flag or the battleship before the trials does not hear it again, so the trials' own lines say how.)*
 
+*(Inside each round one line comes over the comm, the moment the Host has earned it, never a second one. A failed trial offers "Again" on the results screen: its round starts at once, without the board and without the briefing.)*
+
+**PERIHELION** *(trial one, the Host among the first three from the second lap on)*: On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.
+
+**SPARE** *(trial two, the Host's first kill)*: Nice shot, Host. I'm watching the feed. I'd have fired half a second later.
+
+**PIM** *(trial three, their core in tow)*: You've got their core! Tow it like you nicked it. Which you did.
+
+**QUILL** *(trial four, the first part shot off the battleship)*: Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!
+
 ### The Invitation and Verona (chapters 12 and 13, built)
 
 *The Verona Drop's descent begins with the invitation over the comm, in flight:*

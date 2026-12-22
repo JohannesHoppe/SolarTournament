@@ -979,6 +979,7 @@ export const PIM = {
   suit: "Proper suit, gel in the lining. Don't die in it, it was expensive. If you do, fetch it back.",
   logbook: "And that's the logbook. Every last thing your clones said. Some of them are funny. Most of them aren't.",
   ugly: "Oi. That's you. Ugly.",
+  core: "You've got their core! Tow it like you nicked it. Which you did.",
 } as const;
 
 /** Captain Hedda Kroll of the ore hauler Patience: Rockborn, sixties, short sentences, a voice of gravel. Her own voice (see tools/voice). */
@@ -1102,6 +1103,7 @@ export const SPARE = {
   echo: 'Something spoke in the static, just before. A woman. A dark mass, and a burn at the bottom of its well.',
   cellar: 'Go on, Host. One of us should get out of the cellar.',
   medical: "You asked for me. Nobody asks for strays. So: the carrier's medical deck can thaw her. See you in the Fleet.",
+  trial: "Nice shot, Host. I'm watching the feed. I'd have fired half a second later.",
 } as const;
 
 /**
@@ -1119,6 +1121,7 @@ export const QUILL = {
   nothing: 'Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.',
   body: "Oh, don't mind the face. It's my ninth. I liked the seventh better, but you know how it is.",
   stray: "The stray? Oh, Host, he's ours. But you'll see him every round, on the roster! Form nine: visiting rights. Ha!",
+  turret: 'Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!',
 } as const;
 
 /** Fleet Admiral Corwin Vey of the Navy, at Triton, on his fortieth or so body: courtly, gentle, drifting between centuries. His own voice (see tools/voice). */
@@ -1136,6 +1139,7 @@ export const PERIHELION = {
   attempt: 'They pay me per attempt, scrap. I can do this all year.',
   paper: "Your benefactor? The Ministry, scrap. They bought your paper at Phobos. Bring you in, and I'm in the Games.",
   last: "So that's what it feels lik—",
+  podium: "On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.",
 } as const;
 
 /**

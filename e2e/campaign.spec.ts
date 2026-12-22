@@ -1116,13 +1116,25 @@ test('Last of the Tallymen: Ma Tally sends her two escorts round her tug at Iape
 /** Chapter 11 flown too: the hull with Drive II, for the Ring Trials. */
 const trialsHull = (...done: string[]) => ({ ...iapetusHull('theRidge', 'officeHours', 'driveTwo', 'lastTallymen', ...done), parts: [...iapetusHull().parts, 'driveTwo', 'radiatorsTwo'] });
 
-test('Trial I: after its briefing a whole race of the Games in the Rings, flown in the campaign’s hull; first at the end passes it, paid in the campaign and not in the hangar', async ({ page }) => {
+test('Trial I: after its briefing a whole race of the Games in the Rings, flown in the campaign’s hull; last at the end fails it and Again flies its round once more at once; first at the end passes it, paid in the campaign and not in the hangar', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, trialsHull());
   // the briefing said (its drills of words alone end as the voice falls silent), the trial’s round begins
   await page.waitForFunction(() => !window.game.school && window.game.venue?.id === 'rings' && window.game.roundMode === 'race' && window.game.ships.length === 8, null, { timeout: 240_000 });
   expect(await page.evaluate(() => window.game.me.type)).toBe('magpie');
   const coins = await page.evaluate(() => localStorage.getItem('solartournament.hangar'));
+  // every rival home before the Host, who comes in last and so ends the race: failed, and Again starts the round once more
+  await page.evaluate(() => {
+    const game = window.game;
+    for (const ship of game.ships) ship.finish = ship === game.me ? 2 : 1;
+    game.roundEndsAt = game.time;
+  });
+  await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 30_000 });
+  await expect(page.locator('#results-next')).toContainText('Trial I');
+  await page.locator('#retry').click();
+  await page.waitForFunction(() => window.game.state === 'playing' && !window.game.school && window.game.roundMode === 'race' && window.game.ships.length === 8 && window.game.roundEndsAt > window.game.time, null, { timeout: 60_000 });
+  await expect(page.locator('#results')).toBeHidden();
+  expect(await page.evaluate(() => window.game.me.type)).toBe('magpie');
   // the Host first home, the clock run out
   await page.evaluate(() => {
     const game = window.game;
@@ -1131,6 +1143,7 @@ test('Trial I: after its briefing a whole race of the Games in the Rings, flown 
   });
   await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 30_000 });
   await expect(page.locator('#results-next')).toContainText('Trial I');
+  await expect(page.locator('#retry')).toBeHidden();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('trialRace'))).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('solartournament.hangar'))).toBe(coins);
   expect(errors).toEqual([]);
