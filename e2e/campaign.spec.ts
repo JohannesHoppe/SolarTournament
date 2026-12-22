@@ -1116,6 +1116,20 @@ test('Last of the Tallymen: Ma Tally sends her two escorts round her tug at Iape
 /** Chapter 11 flown too: the hull with Drive II, for the Ring Trials. */
 const trialsHull = (...done: string[]) => ({ ...iapetusHull('theRidge', 'officeHours', 'driveTwo', 'lastTallymen', ...done), parts: [...iapetusHull().parts, 'driveTwo', 'radiatorsTwo'] });
 
+/** The first trial's race over: the Host home at `own` seconds, its rivals at `rivals`, the clock run out, and the scoreboard shows the trial. */
+async function trialEnds(page: Page, own: number, rivals: number) {
+  await page.evaluate(
+    ([own, rivals]) => {
+      const game = window.game;
+      for (const ship of game.ships) ship.finish = ship === game.me ? own : rivals;
+      game.roundEndsAt = game.time;
+    },
+    [own, rivals],
+  );
+  await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 30_000 });
+  await expect(page.locator('#results-next')).toContainText('Trial I');
+}
+
 test('Trial I: after its briefing a whole race of the Games in the Rings, flown in the campaign’s hull; last at the end fails it and Again flies its round once more at once; first at the end passes it, paid in the campaign and not in the hangar', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, trialsHull());
@@ -1124,25 +1138,13 @@ test('Trial I: after its briefing a whole race of the Games in the Rings, flown 
   expect(await page.evaluate(() => window.game.me.type)).toBe('magpie');
   const coins = await page.evaluate(() => localStorage.getItem('solartournament.hangar'));
   // every rival home before the Host, who comes in last and so ends the race: failed, and Again starts the round once more
-  await page.evaluate(() => {
-    const game = window.game;
-    for (const ship of game.ships) ship.finish = ship === game.me ? 2 : 1;
-    game.roundEndsAt = game.time;
-  });
-  await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 30_000 });
-  await expect(page.locator('#results-next')).toContainText('Trial I');
+  await trialEnds(page, 2, 1);
   await page.locator('#retry').click();
   await page.waitForFunction(() => window.game.state === 'playing' && !window.game.school && window.game.roundMode === 'race' && window.game.ships.length === 8 && window.game.roundEndsAt > window.game.time, null, { timeout: 60_000 });
   await expect(page.locator('#results')).toBeHidden();
   expect(await page.evaluate(() => window.game.me.type)).toBe('magpie');
   // the Host first home, the clock run out
-  await page.evaluate(() => {
-    const game = window.game;
-    game.me.finish = 1;
-    game.roundEndsAt = game.time;
-  });
-  await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 30_000 });
-  await expect(page.locator('#results-next')).toContainText('Trial I');
+  await trialEnds(page, 1, 2);
   await expect(page.locator('#retry')).toBeHidden();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('trialRace'))).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('solartournament.hangar'))).toBe(coins);
@@ -1261,10 +1263,36 @@ test('The File at the Heart Run’s end: Spare aboard Patience in the flesh, Hed
   expect(errors).toEqual([]);
 });
 
-test('Last Light: Ministry pickets fire at Patience moored at the last dock one after another; all three down wins, and the next job begins with the Feeders’ plate fitted', async ({ page }) => {
-  test.setTimeout(300_000);
+/** Last Light begun: three pickets circling Patience, none after her yet. */
+async function pickets(page: Page) {
   const errors = await takeJobFrom(page, plutoHull('heartRun', 'plutoEcho'));
-  await page.waitForFunction(() => window.game.venue?.id === 'pluto' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
+  await page.waitForFunction(() => window.game.venue?.id === 'pluto' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
+  expect(await page.evaluate(() => [window.game.ships.filter((ship: { name: string }) => ship.name.startsWith('Warden')).length, window.game.jumpers?.bots.length ?? 0])).toEqual([3, 0]);
+  return errors;
+}
+
+test('Last Light, silent: the papers brought to Patience’s side past the pickets win without a shot', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await pickets(page);
+  await page.evaluate(() => {
+    window.game.me.loudAt = -Infinity;
+    window.game.me.flight.velocity.set(0, 0, 0);
+    // 200 m over her: within the 300 m the papers are over at
+    window.game.me.flight.position.set(20000, 2000, -20000);
+  });
+  await page.waitForFunction(() => (window.game.school?.stepIndex ?? Infinity) >= 1, null, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.game.jumpers?.bots.length ?? 0)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('Last Light, seen: a hot ship brings the pickets on Patience one after another; all three down wins, and the next job begins with the Feeders’ plate fitted', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await pickets(page);
+  await page.evaluate(() => {
+    window.game.me.loudAt = window.game.time;
+    window.game.me.flight.position.set(20000, 8000, -20000);
+  });
+  await page.waitForFunction(() => window.game.jumpers?.bots.length === 1, null, { timeout: 60_000 });
   await downInTurns(page, 1);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('lastLight')), { timeout: 120_000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).parts.includes('platingThree')), { timeout: 120_000 }).toBe(true);
@@ -1279,6 +1307,16 @@ test('chapter 16 on the Ladder: four depot crews line up at eight rings in Haume
   const errors = await takeJobFrom(page, ladderHull());
   await page.waitForFunction(() => window.game.venue?.id === 'haumea' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.racers?.bots.length === 4, null, { timeout: 180_000 });
   expect(await page.evaluate(() => window.game.school.attempt.points.length)).toBe(8);
+  expect(errors).toEqual([]);
+});
+
+test('Rung Two: a scavenger’s cable hauls the fuel barge off to their den until he is shot down, and it flies on for the depot', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await takeJobFrom(page, ladderHull('haumeaRing'));
+  await page.waitForFunction(() => window.game.venue?.id === 'eris' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
+  await page.waitForFunction(() => window.game.school.markers.hookedBy[0] && window.game.school.attempt.lit, null, { timeout: 120_000 });
+  await page.evaluate(() => (window.game.jumpers.bots[0].ship.alive = false));
+  await page.waitForFunction(() => !window.game.school.markers.hookedBy[0] && !window.game.school.attempt.lit, null, { timeout: 60_000 });
   expect(errors).toEqual([]);
 });
 

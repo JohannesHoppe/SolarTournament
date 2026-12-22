@@ -14,12 +14,13 @@ import { testField } from '../test/field';
 import { flyRings, SHIP_RADIUS } from '../test/pilot';
 import { POST_AT, POST_HALF } from '../world/callisto';
 import { fluxStatic } from '../world/io';
-import { ECHO_SIX, JACK_WATCH, DEAL_START, BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
+import { ECHO_SIX, JACK_WATCH, DEAL_START, BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, DEN_AT, LAST_START, PICKET_SIGHT, picketsAt, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
 import { PSYCHE_FALL } from '../world/yard';
 import { bridgeTower, HATCH_HALF, LOG } from '../world/bridgetower';
 import { BOOST_RADIUS } from '../game/race';
 import { ARENA_LIMIT } from '../world/arena';
 import { faceAt } from '../world/miranda';
+import { surfaceHeight as plutoHeight } from '../world/pluto';
 import { DECK } from '../world/venus';
 import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
 import { BILLBOARD_HALF } from '../world/yacht';
@@ -210,6 +211,29 @@ describe('the races of the campaign', () => {
     const depot = new THREE.Vector3(...arenaById('eris')!.references![0].position.toArray());
     expect(FUEL_FROM.length()).toBeLessThan(ARENA_LIMIT);
     expect(depot.length()).toBeLessThan(ARENA_LIMIT);
+    expect(DEN_AT.length()).toBeLessThan(ARENA_LIMIT);
+  });
+
+  it('the way in to Patience at Last Light begins beyond the pickets’ sight, inside the arena, and it and their ring lie clear of Pluto’s ground', () => {
+    const start = new THREE.Vector3(...LAST_START.at);
+    const berth = new THREE.Vector3(...LAST_START.toward);
+    expect(start.length()).toBeLessThan(ARENA_LIMIT);
+    const pickets = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let s = 0; s < 120; s++) {
+      picketsAt(s, pickets);
+      for (const picket of pickets) {
+        expect(picket.distanceTo(start)).toBeGreaterThan(PICKET_SIGHT);
+        // from anywhere on their ring they see a hot ship at Patience's side
+        expect(picket.distanceTo(berth)).toBeLessThan(PICKET_SIGHT);
+        expect(picket.length()).toBeLessThan(ARENA_LIMIT);
+        expect(picket.y - plutoHeight(picket.x, picket.z), `picket at ${s} s`).toBeGreaterThan(SHIP_RADIUS);
+      }
+    }
+    const at = new THREE.Vector3();
+    for (let k = 0; k <= 50; k++) {
+      at.lerpVectors(start, berth, k / 50);
+      expect(at.y - plutoHeight(at.x, at.z), `way ${k}`).toBeGreaterThan(SHIP_RADIUS);
+    }
   });
 
   it('the Heart Run on Pluto is flown by a middling bot: both laps over the heart through every ring, nothing missed, without a crash', () => {
@@ -900,7 +924,7 @@ describe('the story’s fights in turns, and eased', () => {
     // the collectors one fewer, and the races' rivals less skilled
     expect(fight('debtDay').sent).toHaveLength(2);
     expect(fight('debtDay', 0, true).sent).toHaveLength(1);
-    for (const id of ['debtDay', 'iceRun', 'repoMen', 'oreBarge', 'theMemorial', 'lastTallymen', 'feedersComet', 'peakRun', 'stickneyGrand', 'fluxTubeRace']) {
+    for (const id of ['debtDay', 'iceRun', 'repoMen', 'oreBarge', 'theMemorial', 'lastTallymen', 'feedersComet', 'peakRun', 'stickneyGrand', 'fluxTubeRace', 'lastLight', 'rungTwo']) {
       const drills = MISSIONS.find((mission) => mission.id === id)!.drills;
       expect(drills.some((drill) => drill.ease), id).toBe(true);
     }
@@ -1118,5 +1142,188 @@ describe('the grey hull that watches, and the later fights’ ends', () => {
     expect(calls).toContain('standDown');
     a.seconds += 5;
     expect(drill.done(run, a, markers)).toBe(true);
+  });
+});
+
+describe('the late chapters’ fights with a twist', () => {
+  type Raid = { rig: THREE.Vector3; name: string; skill: number; hooks: boolean };
+  /** A drill flown by hand: the raiders sent, the flock's size, what is said, the markers' cable and barge. */
+  function bench(id: string, kept: number[] = [], eased = false) {
+    const drill = MISSIONS.find((mission) => mission.id === id)!.drills[0];
+    const raids: Raid[] = [];
+    const said: string[] = [];
+    const state = { silent: true, flock: -1, moved: new THREE.Vector3(), tether: null as THREE.Vector3 | null, removed: 0 };
+    const flight = new FlightModel();
+    const ctx = {
+      now: 0,
+      eased,
+      jumpersDown: 0,
+      rigWear: 0,
+      me: { flight, heat: 0, overheated: false, silent: () => state.silent },
+      flock: (positions: readonly THREE.Vector3[]) => void (state.flock = positions.length),
+      say: (lines: string[]) => (said.push(...lines), true),
+      spawnJumpers: (_rock: null, rig: THREE.Vector3, _count: number, skill: number, names: readonly string[], _hold: number, _guard = false, hooks = false) => {
+        raids.push({ rig: rig.clone(), name: names[0], skill, hooks });
+        ctx.jumpersDown = 0;
+        ctx.rigWear = 0;
+      },
+      moveJumpers: (to: THREE.Vector3) => void state.moved.copy(to),
+      removeJumpers: () => {
+        state.removed++;
+        ctx.jumpersDown = 0;
+        ctx.rigWear = 0;
+      },
+    };
+    const hookedBy: unknown[] = [null];
+    const markers = new Proxy({ hookedBy, tether: (_: number, from: THREE.Vector3 | null) => void (state.tether = from) } as Record<string, unknown>, { get: (own, key) => own[key as string] ?? (() => undefined) }) as unknown as Markers;
+    const run = ctx as unknown as SchoolContext;
+    const a = { count: -1, next: 0, jinks: 0, seconds: 0, lastShot: 0, lit: false, told: false, site: new THREE.Vector3(), points: [], kept } as unknown as Attempt;
+    drill.enter!(run, a, markers);
+    /** Flies on for `seconds` in steps of a tenth, or until done. */
+    const fly = (seconds: number) => {
+      for (let k = 0; k < seconds * 10; k++) {
+        a.seconds += 0.1;
+        if (drill.done(run, a, markers)) return true;
+      }
+      return false;
+    };
+    return { drill, raids, said, state, ctx, run, a, hookedBy, flight, fly };
+  }
+  const berth = new THREE.Vector3(...LAST_START.toward);
+  /** The first picket's place `seconds` into the attempt, `off` units outside it. */
+  const besidePicket = (seconds: number, off: number) => {
+    const at = [new THREE.Vector3()];
+    picketsAt(seconds, at);
+    return at[0].clone().sub(berth).setLength(at[0].distanceTo(berth) + off).add(berth);
+  };
+
+  it('Last Light: silent to Patience’s side the papers are over without a shot, wherever the attempt began', () => {
+    const { drill, raids, said, state, run, a, flight, fly } = bench('lastLight');
+    expect(flight.position.toArray()).toEqual([...LAST_START.at]);
+    expect(state.flock).toBe(3);
+    expect(drill.waypoint!(run, a)!.toArray()).toEqual([...LAST_START.toward]);
+    expect(fly(5)).toBe(false);
+    expect([drill.mark!(run, a), drill.warn!(run, a), drill.turn!(run, a)]).toEqual(['Patience · running silent', false, undefined]);
+    expect(drill.keep!(run, a)).toEqual([]);
+    flight.position.copy(berth);
+    expect(fly(1)).toBe(true);
+    expect([raids, said]).toEqual([[], []]);
+  });
+
+  it('Last Light: hot, it is warned short of a picket’s sight and seen inside it, silent only within a kilometer', () => {
+    const hot = bench('lastLight');
+    hot.state.silent = false;
+    expect(hot.fly(1)).toBe(false);
+    expect(hot.drill.warn!(hot.run, hot.a)).toBe(false);
+    hot.flight.position.copy(besidePicket(hot.a.seconds, PICKET_SIGHT + 4000));
+    hot.fly(0.1);
+    expect(hot.a.lit).toBe(false);
+    expect(hot.drill.warn!(hot.run, hot.a)).toBe(true);
+    expect(hot.drill.mark!(hot.run, hot.a)).toMatch(/^Patience · running hot · seen in (19|20)\d m$/);
+    hot.flight.position.copy(besidePicket(hot.a.seconds, PICKET_SIGHT - 2000));
+    hot.fly(0.1);
+    expect(hot.a.lit).toBe(true);
+    const silent = bench('lastLight');
+    silent.flight.position.copy(besidePicket(0, 25000));
+    silent.fly(0.1);
+    expect(silent.a.lit).toBe(false);
+    silent.flight.position.copy(besidePicket(silent.a.seconds, 15000));
+    silent.fly(0.1);
+    expect(silent.a.lit).toBe(true);
+  });
+
+  it('Last Light: seen, the pickets go for Patience in turns, the nearest first from where it flew; all three down wins, too many hits lose', () => {
+    const { drill, raids, said, state, ctx, run, a, flight, fly } = bench('lastLight', [], true);
+    state.silent = false;
+    fly(1);
+    flight.position.copy(besidePicket(a.seconds, 10000));
+    fly(0.1);
+    expect(said).toEqual([CAMPAIGN.lastLightSeen]);
+    expect(state.flock).toBe(0);
+    expect(raids).toHaveLength(1);
+    // spawnJumpers sets a lone raider beside and over its target: this one so where the picket flew
+    expect(raids[0].rig.clone().add(new THREE.Vector3(12000, 6000, 0)).distanceTo(besidePicket(a.seconds, 0))).toBeLessThan(1);
+    expect(raids[0].skill).toBeCloseTo(0.4, 6);
+    expect(state.moved.toArray()).toEqual([...LAST_START.toward]);
+    expect(drill.turn!(run, a)).toBe('fight');
+    ctx.rigWear = 250;
+    expect(drill.mark!(run, a)).toBe('Pickets 3/3 · Patience 50 %');
+    ctx.jumpersDown = 1;
+    expect(fly(1)).toBe(false);
+    ctx.jumpersDown = 1;
+    expect(drill.keep!(run, a)).toEqual([1, 2]);
+    fly(1);
+    expect(raids.map((raid) => raid.name)).toEqual(['Warden 1', 'Warden 2', 'Warden 3']);
+    ctx.jumpersDown = 1;
+    expect(drill.fail!(run, a)).toBeNull();
+    ctx.rigWear = 250;
+    expect(drill.fail!(run, a)).toBe(CAMPAIGN.lastLightLost);
+    expect(fly(1)).toBe(true);
+    drill.leave!(run);
+    expect(state.flock).toBe(0);
+  });
+
+  it('Last Light: a clone lost in the fight is printed near it with the pickets shot down still down; lost with the last of them, the job is won', () => {
+    const fought = bench('lastLight', [1, 2]);
+    expect(fought.state.flock).toBe(0);
+    expect(fought.flight.position.toArray()).not.toEqual([...LAST_START.at]);
+    fought.fly(1);
+    expect(fought.raids.map((raid) => raid.name)).toEqual(['Warden 3']);
+    // the attempt after a death counts only once it was not done (see Attempt.armed): not in its first moment
+    const won = bench('lastLight', [1, 3]);
+    expect(won.fly(0.1)).toBe(false);
+    expect(won.fly(2)).toBe(true);
+    expect(won.raids).toEqual([]);
+  });
+
+  it('Rung Two: the barge flies for the depot, a cable on it hauls it to the den until its raider is down, and docked it is won', () => {
+    const { drill, raids, said, state, ctx, run, a, hookedBy, fly } = bench('rungTwo');
+    expect(a.site.toArray()).toEqual(FUEL_FROM.toArray());
+    expect(drill.mark!(run, a)).toMatch(/^Barge · depot in \d+ m · scavengers 0\/3$/);
+    fly(12);
+    expect(raids.map(({ name, skill, hooks }) => ({ name, skill, hooks }))).toEqual([{ name: 'Drift', skill: 0.45, hooks: true }]);
+    const free = a.site.distanceTo(DEN_AT);
+    const raider = { alive: true, flight: { position: new THREE.Vector3(1, 2, 3) } };
+    hookedBy[0] = raider;
+    fly(5);
+    // 25 m/s towards the den: 2,500 units in five seconds
+    expect(free - a.site.distanceTo(DEN_AT)).toBeCloseTo(2500, 0);
+    expect(said).toEqual([CAMPAIGN.rungTwoHooked]);
+    expect(state.tether).toBe(raider.flight.position);
+    expect(state.moved.distanceTo(a.site)).toBe(0);
+    expect(drill.warn!(run, a)).toBe(true);
+    expect(drill.mark!(run, a)).toMatch(/^Barge towed · their den in \d+ m$/);
+    expect(drill.fail!(run, a)).toBeNull();
+    // shot down: the barge goes on from where it is, and the next comes further along
+    raider.alive = false;
+    ctx.jumpersDown = 1;
+    const held = a.site.clone();
+    fly(0.1);
+    expect([hookedBy[0], state.tether, drill.warn!(run, a)]).toEqual([null, null, false]);
+    expect(a.site.distanceTo(held)).toBeCloseTo(90, 0);
+    expect(drill.keep!(run, a)).toEqual([1, ...a.site.toArray()]);
+    expect(drill.waypoint!(run, a)).toBe(a.site);
+    expect(fly(300)).toBe(true);
+    expect(raids.length).toBeGreaterThan(1);
+    drill.leave!(run);
+    expect(ctx.jumpersDown).toBe(0);
+  });
+
+  it('Rung Two: hauled into the den it is lost; a clone lost leaves the barge where it was, and at the depot already the job is won', () => {
+    const lost = bench('rungTwo');
+    lost.hookedBy[0] = { alive: true, flight: { position: new THREE.Vector3() } };
+    expect(lost.fly(200)).toBe(false);
+    expect(lost.drill.fail!(lost.run, lost.a)).toBe(CAMPAIGN.rungTwoLost);
+    const on = bench('rungTwo', [2, 0, 100, 200], true);
+    expect(on.a.site.toArray()).toEqual([0, 100, 200]);
+    on.fly(9);
+    expect(on.raids).toEqual([]);
+    on.fly(40);
+    expect(on.raids.map((raid) => raid.name)).toEqual(['Talus']);
+    expect(on.raids[0].skill).toBeCloseTo(0.45, 6);
+    const depot = arenaById('eris')!.references![0].position;
+    const docked = bench('rungTwo', [3, ...depot.toArray()]);
+    expect(docked.fly(0.1)).toBe(false);
+    expect(docked.fly(2)).toBe(true);
   });
 });

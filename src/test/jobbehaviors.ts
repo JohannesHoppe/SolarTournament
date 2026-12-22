@@ -339,6 +339,9 @@ const smuggle: Behavior = (world) => {
   return { goto: world.waypoint, quiet: near, fire: !near && world.me.sink > MAX_HEAT * SINK_LOW && world.me.heat < MAX_HEAT * SINK_LOW };
 };
 
+/** Bringing Patience her papers (Last Light): silent past the pickets as past a smuggling run's patrols while they circle, and once they have seen the ship, the fight. */
+const coastIn: Behavior = (world, pilot) => (world.formation.length ? smuggle(world, pilot) : standard(world, pilot));
+
 /**
  * Dodging the tourists' fire about the yard (Live Target), as a Host jinks: a point somewhere in
  * the zone's inner JINK_ROOM flown for at JINK_CRUISE, a new one once near it or after JINK_LEG
@@ -466,8 +469,16 @@ const orbitHole: Behavior = (world) => circle(world);
  */
 export const CASUAL_DROPS: readonly string[] = ['liveTarget', 'sawBrothers'];
 
-/** The behaviors of a job as a Host of `casual` hands has them (see CASUAL_DROPS). */
-export const behaviorsOf = (job: string, casual = false): Record<number, Behavior> | undefined => (casual && CASUAL_DROPS.includes(job) ? undefined : BEHAVIORS[job]);
+/**
+ * Where a job can be won two ways, the casual Host's: at Last Light it comes for Patience
+ * shooting, is seen by the pickets and has to win the fight the middling Host slips past.
+ */
+const CASUAL_WAYS: Record<string, Record<number, Behavior>> = {
+  lastLight: { 0: (world, pilot) => (world.formation.length ? { goto: world.waypoint, fire: true } : standard(world, pilot)) },
+};
+
+/** The behaviors of a job as a Host of `casual` hands has them (see CASUAL_DROPS, CASUAL_WAYS). */
+export const behaviorsOf = (job: string, casual = false): Record<number, Behavior> | undefined => (casual && CASUAL_DROPS.includes(job) ? undefined : ((casual && CASUAL_WAYS[job]) || BEHAVIORS[job]));
 
 export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   liveTarget: { 0: jink },
@@ -486,6 +497,7 @@ export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   lastOrbit: { 0: towInOrbit },
   theMemorial: { 0: climb },
   wallRun: { 0: leadBarge },
+  lastLight: { 0: coastIn },
   pestControl: { 0: vent },
   stuntDouble: { 0: ram },
   ...Object.fromEntries(COURIER_PLACES.map(([place]) => [`smuggle:${place}`, { 0: smuggle }])),

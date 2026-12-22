@@ -13,7 +13,7 @@ import { ARENA_LIMIT } from '../world/arena';
 import { crackMiddle, LAND as EUROPA_LAND, stationPlacement } from '../world/europa';
 import { SEA as SEA_LEVEL } from '../world/titan';
 import { FLUX_AT, fluxStatic, LAND as IO_LAND, surfaceHeight as ioHeight } from '../world/io';
-import { BARGE_BOW, BARGE_STERN, iceTug, sulfurFreighter, tug } from '../world/barge';
+import { BARGE_BOW, BARGE_STERN, sulfurFreighter, tug } from '../world/barge';
 import { DEPOT_AT } from '../world/ladder';
 import { COMET_AT, COURIER_BUOYS, inSensor } from '../world/granary';
 import { DOME_HEIGHT, surfaceHeight as moonHeight } from '../world/moon';
@@ -28,7 +28,6 @@ import { BILLBOARD_HALF, colaBillboard, yacht } from '../world/yacht';
 import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
 import { P0, P_FAINT, RAT_SECONDS, VALVE_STICK, VALVES, vent } from './vent';
 import { setFromAxisAngle } from '../detthree';
-import type { HullBox } from '../world/boxes';
 import { LAND as ENCELADUS_LAND, STRIPE_NAMES, STRIPE_WAY, VENTS } from '../world/enceladus';
 import type { Asteroid, RayHit } from '../world/asteroids';
 import { MAIN_THRUST } from '../ship/flight';
@@ -1031,6 +1030,12 @@ function turnsStart(ctx: SchoolContext, a: Attempt) {
 /** The raiders of a fight in turns shot down so far, and their hits on what they shot at (see inTurns). */
 const turnsDown = (ctx: SchoolContext, a: Attempt) => a.next + ctx.jumpersDown;
 const turnsWear = (ctx: SchoolContext, a: Attempt) => a.jinks + ctx.rigWear;
+/**
+ * A drill that keeps its progress over a clone's death (see Drill.keep) is done no sooner than
+ * this many seconds in: a clone lost the moment the last raider went down hands on a drill
+ * already done, and an attempt after a death counts only once it was not (see Attempt.armed).
+ */
+const TAKEN_UP = 1;
 
 /**
  * Saw Brothers (2.3): JUMPERS claim-jumpers of JUMPER_SKILL saw at the rig nearest the place's
@@ -1759,15 +1764,6 @@ const haumeaRing = race({
   podium: 1,
   mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
 });
-
-/**
- * Rung Two (16.2): a fuel barge of the depot's (an ice tug's build) from the far side of the field
- * to the depot at Eris, three scavengers on it one after another. Measured against a Host of
- * middling skill (see src/test/jobsuite): two waves of three at once (0.5, then 0.55) won none
- * of 3 seeds; one after another, 3 of 3.
- */
-export const FUEL_FROM = point(48000, 2000, 36000);
-const rungTwo = bargeRun({ line: CAMPAIGN.rungTwo, lost: CAMPAIGN.rungTwoLost, arena: 'eris', from: FUEL_FROM, to: DEPOT_AT, speed: 400, quiet: 20, count: 1, skills: [0.45, 0.5, 0.55], names: ['Drift', 'Scree', 'Talus'], hold: 10000, hull: 400, kind: iceTug });
 
 /** The Hunter (16.3): Perihelion (skill 0.7), the Ministry's hunter now, and two Navy fighters (0.5) at Eris; at 35 % of his hull he breaks off again. */
 const hunter = duel({ line: CAMPAIGN.hunter, arena: 'eris', name: 'Perihelion', skill: 0.7, field: point(-10000, 0, 0), breakAt: 35, gone: point(-60000, 20000, 40000), breaks: CAMPAIGN.hunterBreaks, taunts: [PERIHELION.attempt, PERIHELION.paper], mark: msg('Perihelion · hull {hull} %'), escorts: { names: ['Lt. Ames', 'Ens. Kolb'], skill: 0.5 } });
@@ -3516,34 +3512,188 @@ const plumeYacht: Drill = {
 
 /**
  * Last Light (15.3): Patience moored where the Feeder convoy forms up (LAST_BERTH), PICKETS
- * Ministry pickets of PICKET_SKILL firing at her one after another, the next once the one before
- * is down (see inTurns), holding PICKET_HOLD off; all of them down wins, PATIENCE_HULL of their
- * hits on her start it over. Measured against a Host of middling skill (see src/test/jobsuite):
- * six of 0.55 at once won none of 3 seeds; four of 0.5 in turns 3 of 5, three 3 of 3.
+ * Ministry pickets circling her PICKET_RING off (one round in PICKET_ORBIT seconds), and the
+ * Feeders' papers to bring her from LAST_START: within PAPERS_REACH of her they are over, and the
+ * job is won without a shot. A hot ship (its drive burning, or fired within SILENT_AFTER) is seen
+ * within PICKET_SIGHT of a picket, a silent one only within SILENT_RANGE, so a Host who burns
+ * outside, cuts the drive and coasts through a gap between two of them slips in: the gaps lie
+ * open a good two fifths of the time. The pickets burn to hold their circle, so the HUD marks them
+ * from the start and the Host can time the gap. PICKET_SIGHT reaches past the ring's middle, so no way
+ * round, over or under it is flown hot. Seen, the job is not lost but a fight: the pickets go
+ * for Patience one after another from where they flew, the nearest first, the next once the one
+ * before is down (see inTurns), of PICKET_SKILL, holding PICKET_HOLD off her; all of them down
+ * wins, PATIENCE_HULL of their hits on her start it over, and a clone lost in the fight is
+ * printed near it (LAST_NEAR), those shot down staying down. Measured (see src/test/jobsuite): a Host of middling
+ * skill coasts in unseen on 5 of 5 seeds, within 40 s; a casual one that comes shooting and has
+ * to fight wins 5 of 5, in two to five minutes. Six pickets of 0.55 at once won a middling Host
+ * none of 3 seeds, four of 0.5 in turns 3 of 5.
  */
 const LAST_BERTH = point(20000, -2000, -20000);
+export const LAST_START = { at: [-43000, 3000, 43000], toward: [20000, -2000, -20000] } as const;
+const LAST_NEAR = point(50000, 0, 30000);
 const PICKETS = 3;
 const PICKET_SKILL = 0.5;
 const PICKET_HOLD = 12000;
 const PATIENCE_HULL = 500;
+/** How far off Patience the pickets circle (units, 1.8 km), and the seconds of one round (94 m/s). */
+const PICKET_RING = 36000;
+const PICKET_ORBIT = 120;
+/** How far off a picket sees a hot ship (units, 2.1 km). */
+export const PICKET_SIGHT = 42000;
+/** A hot ship is warned within this many times PICKET_SIGHT: 500 m before it is seen, two seconds at the speed limit, as long as a cut drive takes to run silent (SILENT_AFTER). */
+const PICKET_NEAR = 1.25;
+const lastStart = new THREE.Vector3(...LAST_START.at);
+/** The papers are over this close to Patience (units, 300 m). */
+const PAPERS_REACH = 6000;
 /** The pickets' names (never translated). */
-const PICKET_NAMES = ['Warden 1', 'Warden 2', 'Warden 3', 'Warden 4', 'Warden 5', 'Warden 6'];
+const PICKET_NAMES = ['Warden 1', 'Warden 2', 'Warden 3'];
+const picketsNow = PICKET_NAMES.map(() => new THREE.Vector3());
+const picketVelocity = new THREE.Vector3();
+const picketRig = new THREE.Vector3();
+
+/** Where the pickets are `seconds` into the attempt: on their ring round Patience, a third of it apart. */
+export function picketsAt(seconds: number, out: THREE.Vector3[]) {
+  for (let i = 0; i < out.length; i++) {
+    const angle = (seconds / PICKET_ORBIT + i / PICKETS) * 2 * Math.PI;
+    out[i].set(LAST_BERTH.x + cos(angle) * PICKET_RING, LAST_BERTH.y, LAST_BERTH.z + sin(angle) * PICKET_RING);
+  }
+}
+
+/** How far the nearest picket is from the own ship. */
+function picketOff(ctx: SchoolContext): number {
+  let off = Infinity;
+  for (const picket of picketsNow) off = Math.min(off, picket.distanceTo(ctx.me.flight.position));
+  return off;
+}
+
 const lastLight: Drill = {
   ...escort(CAMPAIGN.lastLight, 'pluto'),
-  turn: () => 'fight',
+  turn: (_, a) => (a.lit ? 'fight' : undefined),
   enter(ctx, a, markers) {
     startEscort(ctx, a, markers);
     markers.hauler(LAST_BERTH);
+    markers.zone(LAST_BERTH, PAPERS_REACH);
     turnsStart(ctx, a);
+    // a.lit: the pickets have seen the ship, kept with those shot down from a clone lost in the fight
+    a.lit = a.kept[0] === 1;
+    a.count = a.next = a.kept[1] ?? 0;
+    // every attempt from its start, at rest: one begun again beside the pickets would be seen at once
+    ctx.me.flight.position.copy(a.lit ? LAST_NEAR : lastStart);
+    picketsAt(0, picketsNow);
+    // a.points: where the pickets were as they saw it, in the order they come
+    a.points = picketsNow.map((picket) => picket.clone());
+    ctx.flock(a.lit ? [] : picketsNow, PICKET_NAMES, picketVelocity, true);
   },
   done(ctx, a) {
-    inTurns(ctx, a, PICKETS, 1, (count, before) => ctx.spawnJumpers(null, LAST_BERTH, count, PICKET_SKILL, PICKET_NAMES.slice(before), PICKET_HOLD));
-    return turnsDown(ctx, a) >= PICKETS;
+    if (!a.lit) {
+      picketsAt(a.seconds, picketsNow);
+      ctx.flock(picketsNow, PICKET_NAMES, picketVelocity, true);
+      if (picketOff(ctx) >= (ctx.me.silent(ctx.now) ? SILENT_RANGE : PICKET_SIGHT)) return ctx.me.flight.position.distanceTo(LAST_BERTH) < PAPERS_REACH;
+      a.lit = true;
+      const at = ctx.me.flight.position;
+      a.points = picketsNow.map((picket) => picket.clone()).sort((p, q) => p.distanceTo(at) - q.distanceTo(at));
+      ctx.flock([], PICKET_NAMES, picketVelocity);
+      ctx.say([CAMPAIGN.lastLightSeen]);
+    }
+    inTurns(ctx, a, PICKETS, 1, (count, before) => {
+      // printed where it flew (see DrillActors.spawnJumpers, which sets a lone raider beside and over its target), then sent for Patience
+      picketRig.copy(a.points[before]);
+      picketRig.x -= PICKET_HOLD;
+      picketRig.y -= PICKET_HOLD / 2;
+      ctx.spawnJumpers(null, picketRig, count, easedSkill(ctx, PICKET_SKILL), PICKET_NAMES.slice(before), PICKET_HOLD);
+      ctx.moveJumpers(LAST_BERTH);
+    });
+    return a.seconds >= TAKEN_UP && turnsDown(ctx, a) >= PICKETS;
   },
+  keep: (ctx, a) => (a.lit ? [1, turnsDown(ctx, a)] : []),
   fail: (ctx, a) => (turnsWear(ctx, a) >= PATIENCE_HULL ? CAMPAIGN.lastLightLost : null),
-  leave: (ctx) => ctx.removeJumpers(),
+  ease: CAMPAIGN.easeTurret,
+  leave(ctx) {
+    ctx.removeJumpers();
+    ctx.flock([], PICKET_NAMES, picketVelocity);
+  },
   waypoint: () => LAST_BERTH,
-  mark: (ctx, a) => t('Pickets {n}/{total} · Patience {hull} %', { n: PICKETS - turnsDown(ctx, a), total: PICKETS, hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / PATIENCE_HULL))) }),
+  // hot and not yet seen: how much farther it may fly so
+  warn: (ctx, a) => !a.lit && !ctx.me.silent(ctx.now) && picketOff(ctx) < PICKET_SIGHT * PICKET_NEAR,
+  mark(ctx, a) {
+    if (a.lit) return t('Pickets {n}/{total} · Patience {hull} %', { n: PICKETS - turnsDown(ctx, a), total: PICKETS, hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / PATIENCE_HULL))) });
+    if (ctx.me.silent(ctx.now)) return t('Patience · running silent');
+    return t('Patience · running hot · seen in {m} m', { m: Math.round(Math.max(0, picketOff(ctx) - PICKET_SIGHT) * 0.05) });
+  },
+};
+
+/**
+ * Rung Two (16.2): a tug-of-war over a fuel barge of the depot's (an ice tug's build). It flies
+ * from FUEL_FROM for the depot at Eris at FUEL_SPEED, from wherever it is, while nobody holds it;
+ * three scavengers who want it whole come one after another, each once the barge has done its
+ * share of the way (FUEL_SHARES) and the one before is down. They harpoon it (see
+ * SchoolContext.spawnJumpers, `hooks`), and one with his cable on it hauls it off to their den at
+ * FUEL_TOW until he is shot down. Docked at the depot it is won, whoever still flies; within
+ * DEN_REACH of the den it is gone, and the attempt starts over. A clone lost leaves the barge
+ * where it was and those shot down stay down. Measured (see src/test/jobsuite): a Host of middling
+ * skill and a casual one both win 5 of 5 seeds, in two and a half to seven minutes, the barge
+ * hauled into the den on some of them once.
+ */
+export const FUEL_FROM = point(48000, 2000, 36000);
+export const DEN_AT = point(-10000, 14000, 52000);
+/** The barge under its own drive (units/s, 45 m/s: the whole way in some two minutes, a scavenger every half minute of it), and hauled by a scavenger, whose drive has its mass to move (25 m/s). */
+const FUEL_SPEED = 900;
+const FUEL_TOW = 500;
+/** The barge is the scavengers' this close to their den (units, 300 m). */
+const DEN_REACH = 6000;
+const FUEL_SHARES = [0.08, 0.3, 0.55] as const;
+const FUEL_SKILLS = [0.45, 0.5, 0.55] as const;
+/** How far off the barge the scavengers hold (units, 250 m): the reach of their harpoons, as the Loose's. */
+const FUEL_HOLD = 5000;
+/** A new clone has this long (s) before the next scavenger comes for the barge. */
+const FUEL_QUIET = 10;
+/** The scavengers' names (never translated). */
+const FUEL_NAMES = ['Drift', 'Scree', 'Talus'];
+const FUEL_TURN = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(-1, 0, 0), new THREE.Vector3().subVectors(DEPOT_AT, FUEL_FROM).normalize());
+
+/** Moves `at` towards `to` by at most `step`; whether it is there. */
+function haulTo(at: THREE.Vector3, to: THREE.Vector3, step: number): boolean {
+  const left = at.distanceTo(to);
+  at.lerp(to, left > step ? step / left : 1);
+  return left <= step;
+}
+
+const rungTwo: Drill = {
+  ...escort(CAMPAIGN.rungTwo, 'eris'),
+  enter(ctx, a, markers) {
+    startEscort(ctx, a, markers);
+    turnsStart(ctx, a);
+    // a.site: the barge, kept with the scavengers shot down from a clone lost on the way (see keep)
+    const [down = 0, x = FUEL_FROM.x, y = FUEL_FROM.y, z = FUEL_FROM.z] = a.kept;
+    a.count = a.next = down;
+    a.site.set(x, y, z);
+    // a.lit: a cable is on the barge now; a.told: Nicole has named the first
+    a.lit = false;
+    a.lastShot = a.seconds;
+    markers.iceTugAt(0, a.site, FUEL_TURN);
+    markers.zone(DEN_AT, DEN_REACH);
+  },
+  done(ctx, a, markers) {
+    const dt = stepOf(a);
+    if (markers.hookedBy[0] && !markers.hookedBy[0].alive) markers.hookedBy[0] = null;
+    const held = markers.hookedBy[0];
+    a.lit = !!held;
+    if (held && !a.told) a.told = ctx.say([CAMPAIGN.rungTwoHooked]);
+    const docked = haulTo(a.site, held ? DEN_AT : DEPOT_AT, (held ? FUEL_TOW : FUEL_SPEED) * dt) && !held;
+    markers.iceTugAt(0, a.site, FUEL_TURN);
+    markers.tether(0, held ? held.flight.position : null);
+    ctx.moveJumpers(a.site);
+    const share = 1 - a.site.distanceTo(DEPOT_AT) / FUEL_FROM.distanceTo(DEPOT_AT);
+    if (a.seconds >= FUEL_QUIET && share >= (FUEL_SHARES[a.count] ?? 1)) inTurns(ctx, a, FUEL_SKILLS.length, 1, (count, before) => ctx.spawnJumpers(null, a.site, count, easedSkill(ctx, FUEL_SKILLS[before]), FUEL_NAMES.slice(before), FUEL_HOLD, false, true));
+    return a.seconds >= TAKEN_UP && docked;
+  },
+  keep: (ctx, a) => [turnsDown(ctx, a), a.site.x, a.site.y, a.site.z],
+  fail: (_, a) => (a.site.distanceTo(DEN_AT) < DEN_REACH ? CAMPAIGN.rungTwoLost : null),
+  ease: CAMPAIGN.easeTurret,
+  leave: (ctx) => ctx.removeJumpers(),
+  waypoint: (_, a) => a.site,
+  warn: (_, a) => a.lit,
+  mark: (ctx, a) => (a.lit ? t('Barge towed · their den in {m} m', { m: Math.round(Math.max(0, a.site.distanceTo(DEN_AT) - DEN_REACH) * 0.05) }) : t('Barge · depot in {m} m · scavengers {n}/{total}', { m: Math.round(a.site.distanceTo(DEPOT_AT) * 0.05), n: turnsDown(ctx, a), total: FUEL_SKILLS.length })),
 };
 
 /** Plating I, on for the Flux Tube Race (7.1): plating of the first grade, every hit hurting less (see hullOf), at PLATING_PRICE. */
@@ -3950,7 +4100,6 @@ interface BargeRun {
   names: readonly string[];
   hold: number;
   hull: number;
-  kind?: () => { root: THREE.Group; boxes: readonly HullBox[] };
 }
 const bargeNow = new THREE.Vector3();
 
@@ -3984,7 +4133,7 @@ function bargeRun(run: BargeRun): Drill {
       // both kept from a clone lost on the way (see keep): the barge waits where it was
       a.reach = a.kept[0] ?? 0;
       a.next = Math.min(a.kept[1] ?? 0, waves);
-      markers.bargeAt(bargeAt(run, a.reach, bargeNow), turn, run.kind);
+      markers.bargeAt(bargeAt(run, a.reach, bargeNow), turn);
       // a.count: the waves sent; a.jinks: the hits of the waves before this one
       a.count = a.next;
       a.jinks = 0;
@@ -3993,7 +4142,7 @@ function bargeRun(run: BargeRun): Drill {
     },
     done(ctx, a, markers) {
       bargeAt(run, a.reach + a.seconds, bargeNow);
-      markers.bargeAt(bargeNow, turn, run.kind);
+      markers.bargeAt(bargeNow, turn);
       ctx.moveJumpers(bargeNow);
       if (a.count === a.next && a.count < waves && a.seconds >= run.quiet) {
         ctx.spawnJumpers(null, bargeNow, run.count, easedSkill(ctx, run.skills[a.count]), waveNames(run, a.count), run.hold);
@@ -4005,7 +4154,7 @@ function bargeRun(run: BargeRun): Drill {
       }
       // every wave down (those cleared by a clone before this one sent none now)
       const cleared = a.count === a.next || ctx.jumpersDown >= run.count;
-      return a.count >= waves && cleared && bargeNow.distanceTo(run.to) < 1;
+      return a.seconds >= TAKEN_UP && a.count >= waves && cleared && bargeNow.distanceTo(run.to) < 1;
     },
     keep: (ctx, a) => [a.reach + a.seconds, a.count > a.next ? a.count - 1 + (ctx.jumpersDown >= run.count ? 1 : 0) : a.next],
     fail: (ctx, a) => (a.jinks + ctx.rigWear >= run.hull ? run.lost : null),
@@ -4661,9 +4810,9 @@ const GOALS: Partial<Record<MissionId, string>> = {
   graveShift: msg('The guard is on our tail. Out to the arena’s edge, no fighting.'),
   heartRun: msg('Two laps over Pluto’s heart against the Feeders’ best. Only first counts.'),
   plutoEcho: msg('The old frequency once more, from the mountains’ edge. Hold still over it.'),
-  lastLight: msg('Keep three Ministry pickets off Patience at Pluto’s last dock.'),
+  lastLight: msg('Bring Patience her papers at Pluto’s dock, past three Ministry pickets, silent or shooting.'),
   haumeaRing: msg('Win two laps round Haumea’s ring, and the depot fuels us for free.'),
-  rungTwo: msg('Bring a fuel barge from the ice to Eris’s depot past the scavengers.'),
+  rungTwo: msg('Bring a fuel barge to Eris’s depot while scavengers haul it to their den.'),
   theHunter: msg('Perihelion hunts us for the Ministry now, two Navy with him. Wear him down.'),
   kiln: msg('Carry six families’ letters to six beacons, one after the other.'),
   granary: msg('Reach the comet bound for the Ninth, out of the tugs’ sensor cones.'),
@@ -4849,7 +4998,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
     outfit: fitThrustersThree,
   },
   { id: 'plutoEcho', name: msg('Pluto Echo'), drills: [job(echoAt(CAMPAIGN.echoTenCall, 'pluto', ECHO_TEN)), said(CAMPAIGN.echoTen, 'pluto'), said(CAMPAIGN.echoTenHeard, 'pluto')], pay: 0, ratings: 40 },
-  { id: 'lastLight', name: msg('Last Light'), drills: [job(lastLight, HEDDA.lastLight), said(CAMPAIGN.lastLightDone, 'pluto')], pay: 6000, ratings: 400 },
+  { id: 'lastLight', name: msg('Last Light'), drills: [job(lastLight, HEDDA.lastLight), said(CAMPAIGN.lastLightDone, 'pluto')], pay: 6000, ratings: 400, start: LAST_START },
   // chapter 16, the Long Ladder: Haumea's ring (the Feeders' plate on), a fuel barge to Eris's depot, Perihelion hunting
   { id: 'haumeaRing', name: msg('Haumea’s Ring'), drills: [job(haumeaRing, HEDDA.haumea, PIM.platingThree), said(CAMPAIGN.haumeaRingDone, 'haumea')], pay: 6000, ratings: 600, start: HAUMEA_START, outfit: fitPlatingThree },
   { id: 'rungTwo', name: msg('Rung Two'), drills: [job(rungTwo, HEDDA.rungTwo), said(CAMPAIGN.rungTwoDone, 'eris')], pay: 6000, ratings: 400 },
