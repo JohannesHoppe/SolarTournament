@@ -239,7 +239,10 @@ describe('the target drone, the sparring bot, the wingman and a flock', () => {
     ]);
     expect(flock[0].flight.forward(new THREE.Vector3()).z).toBeLessThan(-0.99);
     at[0].set(500, 0, 0);
-    actors.flock(at.slice(0, 2), ['Ana', 'Bo'], velocity);
+    expect(flock[0].silent(10)).toBe(true);
+    actors.flock(at.slice(0, 2), ['Ana', 'Bo'], velocity, true);
+    // its drives lit, the sensors find it from afar
+    expect(flock[0].silent(flock[0].loudAt)).toBe(false);
     expect(actors.flockShips).toEqual(flock.slice(0, 2));
     expect(flock[0].flight.position.x).toBe(500);
     expect(flock[0].flight.velocity.z).toBe(-100);
@@ -294,6 +297,9 @@ describe('the flight school\'s context', () => {
     context.removeWingman();
     context.flock([new THREE.Vector3()], ['Ana'], new THREE.Vector3());
     expect(actors.flockShips).toHaveLength(1);
+    actors.flockShips[0].loudAt = -Infinity;
+    context.flock([new THREE.Vector3()], ['Ana'], new THREE.Vector3(), true);
+    expect(actors.flockShips[0].loudAt).toBeGreaterThan(-Infinity);
     context.removeBot();
     context.removeDrone();
     expect([context.drone, context.bot, actors.jumpers, actors.racers, actors.ally]).toEqual([null, null, null, null, null]);

@@ -773,7 +773,8 @@ export const CAMPAIGN = {
   haumeaRingLost: 'Someone was home before us. Again.',
   haumeaRingDone: 'First. The depot fuels Patience for nothing. The crews are buying Hedda drinks.',
   rungTwo: 'The barge flies to the depot, Host. Scavengers will come for it. Keep them off.',
-  rungTwoLost: 'The barge is holed and venting. Again.',
+  rungTwoHooked: 'He has a cable on the barge and hauls it off to his den. Shoot him off it, Host.',
+  rungTwoLost: 'The barge is in their den. We will not see that fuel again. Once more.',
   rungTwoDone: 'The barge is docked at the depot. Rung two, fuelled.',
   hunter: 'Perihelion and two Navy fighters, Host. He hunts for the Ministry now. Wear him down.',
   hunterBreaks: 'He is breaking off again. Swearing, this time. I heard him.',
@@ -785,9 +786,10 @@ export const CAMPAIGN = {
   echoTenCall: 'The old frequency, Host, once more, from the mountains’ edge. Hold us still over it.',
   echoTen: 'If you are hearing this, you have my voice, and I have no idea what they made of it. I am sorry.',
   echoTenHeard: 'She is sorry. For me. She knew they would take her voice and make something of it. They made me.',
-  lastLight: 'Ministry pickets, Host, three of them, and they are not checking papers. They are shooting at Patience. Keep them off her.',
+  lastLight: 'Burn out here, Host. Then drive off, no shots, and coast in between two of them. If they see us, we fight all three.',
+  lastLightSeen: 'They have seen us. They go for Patience, one after another. Keep them off her, Host.',
   lastLightLost: 'Patience is holed. Hedda pulls her back to the dock. Again.',
-  lastLightDone: 'The pickets are down and the convoy is moving. Patience is a Feeder now, Host.',
+  lastLightDone: 'The papers are aboard and the convoy is moving. Patience is a Feeder now, Host.',
   wells: 'I remember wells, Host. Burn until I say stable, then let go. Half a turn.',
   geyserField: 'Coils past the geysers, a minute from the first. Fly past them, not through.',
   geyserFieldMissed: 'A coil missed. Again.',
@@ -979,6 +981,7 @@ export const PIM = {
   suit: "Proper suit, gel in the lining. Don't die in it, it was expensive. If you do, fetch it back.",
   logbook: "And that's the logbook. Every last thing your clones said. Some of them are funny. Most of them aren't.",
   ugly: "Oi. That's you. Ugly.",
+  core: "You've got their core! Tow it like you nicked it. Which you did.",
 } as const;
 
 /** Captain Hedda Kroll of the ore hauler Patience: Rockborn, sixties, short sentences, a voice of gravel. Her own voice (see tools/voice). */
@@ -1003,7 +1006,7 @@ export const HEDDA = {
   mercury: "Mercury. The sun miners in Caloris race the Terminator Run every morning, before the heat of noon comes. Side money, and they pay well. Mind the glare.",
   hunter: "Perihelion's here. Not racing. The Ministry made him a hunter, and you're the job. Two Navy with him.",
   pluto: 'Pluto. The Feeders take on haulers, if their pilots think we can fly. Win the heart.',
-  lastLight: 'Ministry pickets, and they know whose hull you are. Keep them off Patience.',
+  lastLight: "Ministry pickets, three, circling Patience, and they know whose hull you are. You've got the Feeders' papers. Bring them in quietly.",
   triton: "Triton. The Navy's oldest admiral lives past the geysers. Mind them. They throw ships.",
   memorial: "The Derelict. A Navy guard on it, four of them. The bridge log's in the bow. Get it and get out.",
   miranda: "Miranda. Spare's people live in the cliff face. We go down to them, slowly.",
@@ -1102,6 +1105,7 @@ export const SPARE = {
   echo: 'Something spoke in the static, just before. A woman. A dark mass, and a burn at the bottom of its well.',
   cellar: 'Go on, Host. One of us should get out of the cellar.',
   medical: "You asked for me. Nobody asks for strays. So: the carrier's medical deck can thaw her. See you in the Fleet.",
+  trial: "Nice shot, Host. I'm watching the feed. I'd have fired half a second later.",
 } as const;
 
 /**
@@ -1119,6 +1123,7 @@ export const QUILL = {
   nothing: 'Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.',
   body: "Oh, don't mind the face. It's my ninth. I liked the seventh better, but you know how it is.",
   stray: "The stray? Oh, Host, he's ours. But you'll see him every round, on the roster! Form nine: visiting rights. Ha!",
+  turret: 'Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!',
 } as const;
 
 /** Fleet Admiral Corwin Vey of the Navy, at Triton, on his fortieth or so body: courtly, gentle, drifting between centuries. His own voice (see tools/voice). */
@@ -1136,6 +1141,7 @@ export const PERIHELION = {
   attempt: 'They pay me per attempt, scrap. I can do this all year.',
   paper: "Your benefactor? The Ministry, scrap. They bought your paper at Phobos. Bring you in, and I'm in the Games.",
   last: "So that's what it feels lik—",
+  podium: "On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.",
 } as const;
 
 /**

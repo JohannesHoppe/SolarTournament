@@ -66,7 +66,7 @@ export default defineConfig({
       thresholds: {
         'functions/**': { statements: 99.3, branches: 95.2, functions: 100, lines: 99.2 },
         'src/*.ts': { statements: 60.8, branches: 62.2, functions: 44.5, lines: 62.3 },
-        'src/campaign/**': { statements: 93.4, branches: 82.8, functions: 93.9, lines: 94.4 },
+        'src/campaign/**': { statements: 93.6, branches: 83.6, functions: 94.1, lines: 94.6 },
         'src/game/**': { statements: 96.1, branches: 90.9, functions: 97.3, lines: 97.2 },
         'src/handbook/**': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/i18n/**': { statements: 67.6, branches: 66.1, functions: 76.7, lines: 64.4 },

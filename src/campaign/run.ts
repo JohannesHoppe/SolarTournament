@@ -7,6 +7,7 @@ import type { Perks } from '../game/hangar';
 import type { Cabin } from '../game/ports';
 import { TORPEDOES } from '../game/torpedoes';
 import { CAMPAIGN, CAST_NAMES, castOf, HEDDA, KESH, RASK, SPARE } from '../music/lines';
+import { type BeatWorld, trialBeat } from './beats';
 import { beforeOf, debtHolder, FIRST_PAY, type Payday, paydayOf } from './debt';
 import { Grumbles } from './grumble';
 import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, styleRatings, trialPassed } from './campaign';
@@ -18,13 +19,11 @@ import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS, cardOf, collect, LAST_WORDS_GAP, LAST
 import { coinText, goldText, masterText, medalText, scarText, standingText } from './texts';
 
 /** The round as the campaign's run reads it: the own clone, the clock and the round's end, how the round stands, and the flight school flown. */
-export interface RunWorld {
-  readonly me: Ship | null;
+export interface RunWorld extends BeatWorld {
   readonly time: number;
   readonly roundEndsAt: number;
-  readonly flags: { readonly leading: number } | null;
-  readonly fleet: { readonly down: boolean } | null;
-  standings(): readonly Ship[];
+  readonly flags: (NonNullable<BeatWorld['flags']> & { readonly leading: number }) | null;
+  readonly fleet: (NonNullable<BeatWorld['fleet']> & { readonly down: boolean }) | null;
   /** The flight school flown now, with the mission it flies (null: a course), or null in a round of the Games. */
   readonly school: { readonly mission: object | null } | null;
 }
@@ -78,6 +77,10 @@ export class CampaignRun {
   mission: Mission | null = null;
   /** The mission whose trial round is being flown (see Mission.trial), its drills done. */
   trialOf: Mission | null = null;
+  /** The trial just judged and failed, while its results are on screen (see again). */
+  private failed: Mission | null = null;
+  /** The running trial's round has had its story beat (see beat). */
+  private beatSaid = false;
   /** The mission flown is one done before, flown again for nothing: it keeps no drill reached and runs on into no other. */
   flyingAgain = false;
   /** What the running mission's pay is cut by, as its attempt stands (see SchoolContext.fine). */
@@ -211,7 +214,31 @@ export class CampaignRun {
   /** A trial's round (see Mission.trial), flown in the campaign's hull. */
   startTrial(mission: Mission) {
     this.trialOf = mission;
+    this.beatSaid = false;
     this.cues.flyTrial(mission.trial!);
+  }
+
+  /** Whether the trial just judged was failed and its round can be flown again at once (see again). */
+  get canRetry(): boolean {
+    return !!this.failed;
+  }
+
+  /** The failed trial's round once more, straight from the results screen: neither the job board nor its briefing in between. */
+  again() {
+    const mission = this.failed;
+    if (!mission) return;
+    this.failed = null;
+    this.mission = mission;
+    this.startTrial(mission);
+  }
+
+  /** The story's beat inside a trial's round (see campaign/beats), once a round: said into the first silence while what it is about still holds, its words on screen. */
+  beat() {
+    if (!this.trialOf || this.beatSaid) return;
+    const line = trialBeat(this.trialOf.trial!, this.world);
+    if (!line || !this.cabin.say(line)) return;
+    this.beatSaid = true;
+    this.cabin.flash(this.world.time, t('{who}: {line}', { who: t(CAST_NAMES[castOf(line)!]), line: t(line) }), 5);
   }
 
   /**
@@ -222,7 +249,7 @@ export class CampaignRun {
   judgeTrial(): string {
     const mission = this.trialOf!;
     const trial = mission.trial!;
-    this.trialOf = this.mission = null;
+    this.trialOf = this.mission = this.failed = null;
     const me = this.world.me!;
     const passed = this.world.time >= this.world.roundEndsAt && trialPassed(trial, { place: this.world.standings().indexOf(me) + 1, sideLeads: !!this.world.flags && this.world.flags.leading === me.team, battleshipDown: !!this.world.fleet?.down });
     // the first round of the Games over: the certified Nicole's cheer, a lost one's sulk, and
@@ -234,7 +261,10 @@ export class CampaignRun {
         this.cabin.say([CAMPAIGN.firstRoundDone, CAMPAIGN.remember, CAMPAIGN.certified, this.campaign.choices.includes('askedForSpare') ? SPARE.medical : HEDDA.medical], 'lesson');
       }
     }
-    if (!passed) return t('{mission} failed. It waits on the job board.', { mission: t(mission.name) });
+    if (!passed) {
+      this.failed = mission;
+      return t('{mission} failed. It waits on the job board.', { mission: t(mission.name) });
+    }
     if (this.flyingAgain) {
       this.flyingAgain = false;
       // flown again, it turns Rask's counter as every job does (see Campaign.flown)
@@ -318,7 +348,7 @@ export class CampaignRun {
 
   /** The menu: a mission or a trial's round left for it ends there, so no round after it spawns at its start. */
   leave() {
-    this.trialOf = this.mission = null;
+    this.trialOf = this.mission = this.failed = null;
     this.flyingAgain = false;
     if (this.paying) {
       this.paying = null;

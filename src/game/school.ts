@@ -139,8 +139,8 @@ export interface SchoolContext {
   eased: boolean;
   /** The Host took an easing in this mission: its medal, gold and master's run are out of reach (see campaign/run, CampaignRun.ease). */
   ease(): void;
-  /** A flock of ships held at `positions` this frame, flying at `velocity`, named from `names` (the Parade's other new Hosts' clones); none for an empty list. */
-  flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3): void;
+  /** A flock of ships held at `positions` this frame, flying at `velocity`, named from `names` (the Parade's other new Hosts' clones); none for an empty list; `burning`, their drives lit, so the sensors find them from afar (see detectable in ship/ship). */
+  flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3, burning?: boolean): void;
   /** The raider named first (a bounty's target) carries a bot's gear of the Games, the hook and the nanobots (see hangar, BOT_GEAR), and hooks and shoves as their bots do (Hollow Jack). */
   armLeader(): void;
   /** The announcer says `line` on the broadcast (Radio 2584's voice). */
