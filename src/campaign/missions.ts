@@ -27,7 +27,7 @@ import { BIODOME_FOUR, DECK as VENUS_DECK, hallAt, HALL_HALF } from '../world/ve
 import { BILLBOARD_HALF, colaBillboard, yacht } from '../world/yacht';
 import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
 import { P0, P_FAINT, RAT_SECONDS, VALVE_STICK, VALVES, vent } from './vent';
-import { setFromAxisAngle } from '../detthree';
+import { setFromAxisAngle, slerp } from '../detthree';
 import { LAND as ENCELADUS_LAND, STRIPE_NAMES, STRIPE_WAY, VENTS } from '../world/enceladus';
 import type { Asteroid, RayHit } from '../world/asteroids';
 import { MAIN_THRUST } from '../ship/flight';
@@ -1606,6 +1606,51 @@ const SWEEP_SECONDS = 180;
 const SWEEP_NAMES = ['Lt. Marr', 'Lt. Okafor', 'Ens. Vale', 'Ens. Brandt', 'Ens. Sato', 'Lt. Reyes'];
 const SWEEP_FROM = point(30000, -6000, 50000);
 
+/**
+ * The Quiet Man let go over Europa (Choice 'quietManSpared') comes for the Sweep's first seconds,
+ * without a word: he comes up from behind (WING_FAR off) onto the Host's wing (WING_AT off, units: 60 m to
+ * the right, 15 m up and 110 m ahead by the Host's nose, where the Host sees him; he follows its
+ * turns by WING_FOLLOW a second) within WING_CLOSE seconds, keeps there until WING_SECONDS, then burns away
+ * along WING_AWAY (units/s², 3 g) and is gone WING_GONE seconds later. He fires at nobody and
+ * nobody at him (see SchoolContext.flock), so the fight is the same with him and without. Nicole
+ * names him once he is there.
+ */
+const WING_AT = point(1200, 300, -2200);
+const WING_FAR = point(1500, 800, 14500);
+const WING_FOLLOW = 1.2;
+const WING_CLOSE = 5;
+const WING_SECONDS = 20;
+const WING_AWAY = point(-420, 360, -200);
+const WING_GONE = 15;
+const QUIET_MAN: readonly string[] = ['The Quiet Man'];
+const wingAt = new THREE.Vector3();
+const wingFlight = new THREE.Vector3();
+const wingLeft = new THREE.Vector3();
+/** The attitude he keeps formation by: the Host's as the attempt began, following it. */
+const wingTurn = new THREE.Quaternion();
+const wing: readonly THREE.Vector3[] = [wingAt];
+function onTheWing(ctx: SchoolContext, a: Attempt) {
+  if (a.seconds > WING_SECONDS + WING_GONE || !ctx.chose('quietManSpared')) {
+    ctx.flock([], QUIET_MAN, wingFlight);
+    return;
+  }
+  const away = a.seconds - WING_SECONDS;
+  if (away <= 0) {
+    const far = 1 - THREE.MathUtils.smoothstep(a.seconds, 0, WING_CLOSE);
+    const me = ctx.me.flight;
+    if (a.seconds <= ctx.dt) wingTurn.copy(me.orientation);
+    else slerp(wingTurn, me.orientation, Math.min(1, WING_FOLLOW * ctx.dt));
+    a.site.copy(WING_AT).addScaledVector(WING_FAR, far).applyQuaternion(wingTurn).add(me.position);
+    wingAt.copy(a.site);
+    wingFlight.copy(wingLeft.copy(ctx.me.flight.velocity));
+  } else {
+    wingAt.copy(a.site).addScaledVector(wingLeft, away).addScaledVector(WING_AWAY, (away * away) / 2);
+    wingFlight.copy(wingLeft).addScaledVector(WING_AWAY, away);
+  }
+  ctx.flock(wing, QUIET_MAN, wingFlight, true);
+  if (!a.told && a.seconds >= WING_CLOSE) a.told = ctx.say([CAMPAIGN.sweepQuietMan]);
+}
+
 const theSweep: Drill = {
   line: CAMPAIGN.sweep,
   keys: ['turn', 'drive', 'fire'],
@@ -1625,6 +1670,7 @@ const theSweep: Drill = {
     a.lastShot = a.seconds;
   },
   done(ctx, a) {
+    onTheWing(ctx, a);
     const dt = stepOf(a);
     a.jinks = ctx.jumperNear(VERONA_MOUTH, SWEEP_REACH) ? a.jinks + dt : 0;
     return a.seconds >= SWEEP_SECONDS || ctx.jumpersDown >= SWEEPERS;
@@ -1633,6 +1679,7 @@ const theSweep: Drill = {
   leave(ctx) {
     ctx.removeJumpers();
     ctx.removeWingman();
+    ctx.flock([], QUIET_MAN, wingFlight);
   },
   waypoint: () => VERONA_MOUTH,
   mark: (ctx, a) => t('Navy {n}/{total} · {seconds} s left', { n: SWEEPERS - ctx.jumpersDown, total: SWEEPERS, seconds: Math.max(0, Math.ceil(SWEEP_SECONDS - a.seconds)) }),
@@ -1762,7 +1809,7 @@ const haumeaRing = race({
 /** The Hunter (16.3): Perihelion (skill 0.7), the Ministry's hunter now, and two Navy fighters (0.5) at Eris; at 35 % of his hull he breaks off again. */
 const hunter = duel({ line: CAMPAIGN.hunter, arena: 'eris', name: 'Perihelion', skill: 0.7, field: point(-10000, 0, 0), breakAt: 35, gone: point(-60000, 20000, 40000), breaks: CAMPAIGN.hunterBreaks, taunts: [PERIHELION.attempt, PERIHELION.paper], mark: msg('Perihelion · hull {hull} %'), escorts: { names: ['Lt. Ames', 'Ens. Kolb'], skill: 0.5 } });
 
-/** Main drive III and Radiators III, from the Ladder's depot, on for Kiln (17.1): each the hangar's third step (see hullOf), at DRIVE_THREE_PRICE each. */
+/** Main drive III and Radiators III, from the Ladder's depot, on for Granary (17.1), as the letters are flown: each the hangar's third step (see hullOf), at DRIVE_THREE_PRICE each. */
 const fitDriveThree = (campaign: Campaign) => {
   for (const part of ['driveThree', 'radiatorsThree'] as const) {
     if (campaign.parts.includes(part)) continue;
@@ -1772,18 +1819,20 @@ const fitDriveThree = (campaign: Campaign) => {
 };
 
 /**
- * Kiln (17.1): the settlers' letters from Lantern, the courier calling at each of their beacons
- * (COURIER_BUOYS, see world/granary) in turn, within COURIER_REACH, inside KILN_WINDOW seconds.
+ * The way to Granary (17.1) leads by Kiln over Lantern: the settlers' letters, the courier calling
+ * at the first KILN_CALLS of their beacons (COURIER_BUOYS, see world/granary) in turn, within
+ * COURIER_REACH, inside KILN_WINDOW seconds.
  */
 const COURIER_REACH = 1600;
-const KILN_WINDOW = 240;
+const KILN_CALLS = 3;
+const KILN_WINDOW = 120;
 const kiln: Drill = {
   line: CAMPAIGN.kiln,
   keys: ['turn', 'drive', 'brake'],
   arena: 'lantern',
   autopilot: true,
   enter(_, a, markers) {
-    a.points = COURIER_BUOYS.map((buoy) => buoy.clone());
+    a.points = COURIER_BUOYS.slice(0, KILN_CALLS).map((buoy) => buoy.clone());
     surveyMarkers(a, markers);
   },
   done(ctx, a, markers) {
@@ -1817,7 +1866,7 @@ function cometPiece(ctx: SchoolContext): Asteroid | null {
 }
 
 /**
- * Granary (17.2): into the Feeders' store, to the comet bound for the Ninth (cometOf), within
+ * Granary itself (17.1): into the Feeders' store, to the comet bound for the Ninth (cometOf), within
  * COMET_REACH of it; a tug's sensor cone holding the hull SENSOR_HOLD seconds sees it once (see
  * inSensor); seen twice fails it.
  */
@@ -1851,11 +1900,11 @@ const granaryStealth: Drill = {
   mark: (_, a) => t('Seen {n} of 2', { n: a.count }),
 };
 
-/** The eleventh echo (17.3), among the parked comets at Granary. */
+/** The eleventh echo (17.2), among the parked comets at Granary. */
 export const ECHO_ELEVEN = point(-30000, 4000, 10000);
 
 /**
- * Ride the Comet (17.4): the comet hooked and held on to for RIDE_SECONDS while Patience pushes it
+ * Ride the Comet (17.3): the comet hooked and held on to for RIDE_SECONDS while Patience pushes it
  * out. As it is pushed it sheds its shower: while the hull hangs on the hook, every SHED_EVERY
  * seconds a piece of SHED_RADIUS breaks off the comet's face towards the hull at SHED_SPEED,
  * aimed where the hull will be, give or take SHED_SPREAD, so swinging on the cable takes it out of
@@ -2759,7 +2808,7 @@ export const COURIER_PLACES: readonly (readonly [ArenaId, MissionId, number])[] 
   ['pluto', 'heartRun', 15],
   ['haumea', 'haumeaRing', 16],
   ['eris', 'rungTwo', 16],
-  ['lantern', 'kiln', 18],
+  ['lantern', 'granary', 18],
   ['granary', 'granary', 16],
   ['ballroom', 'parade', 17],
 ];
@@ -4809,8 +4858,7 @@ const GOALS: Partial<Record<MissionId, string>> = {
   haumeaRing: msg('Win two laps round Haumea’s ring, and the depot fuels us for free.'),
   rungTwo: msg('Bring a fuel barge to Eris’s depot while scavengers haul it to their den.'),
   theHunter: msg('Perihelion hunts us for the Ministry now, two Navy with him. Wear him down.'),
-  kiln: msg('Carry six families’ letters to six beacons, one after the other.'),
-  granary: msg('Reach the comet bound for the Ninth, out of the tugs’ sensor cones.'),
+  granary: msg('Collect three families’ letters, then reach the Ninth’s comet past the tugs’ sensor cones.'),
   granaryEcho: msg('The old frequency among the parked comets. Hold us still over it.'),
   rideComet: msg('Hook the comet and ride it out, swinging clear of what it sheds.'),
   theDrain: msg('Learn the hole’s orbit, then find what Nicole’s course was looking for.'),
@@ -4999,8 +5047,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   { id: 'rungTwo', name: msg('Rung Two'), drills: [job(rungTwo, HEDDA.rungTwo), said(CAMPAIGN.rungTwoDone, 'eris')], pay: 6000, ratings: 400 },
   { id: 'theHunter', name: msg('The Hunter'), drills: [job(hunter, HEDDA.hunter), said(CAMPAIGN.hunterDone, 'eris')], pay: 5000, ratings: 600 },
   // chapter 17, Lantern and Granary: the settlers' letters (the depot's bells on), the Feeders' store, the comet bound for the Ninth
-  { id: 'kiln', name: msg('Kiln'), drills: [job(kiln, HEDDA.lantern, PIM.driveThree), said(CAMPAIGN.kilnDone, 'lantern')], pay: 0, ratings: 200, outfit: fitDriveThree },
-  { id: 'granary', name: msg('Granary'), drills: [job(granaryStealth, HEDDA.granary), said(CAMPAIGN.granaryDone, 'granary')], pay: 0, ratings: 400 },
+  { id: 'granary', name: msg('Granary'), drills: [job(kiln, HEDDA.lantern, PIM.driveThree), said(CAMPAIGN.kilnDone, 'lantern'), job(granaryStealth, HEDDA.granary), said(CAMPAIGN.granaryDone, 'granary')], pay: 0, ratings: 600, outfit: fitDriveThree },
   { id: 'granaryEcho', name: msg('Granary Echo'), drills: [job(echoAt(CAMPAIGN.echoElevenCall, 'granary', ECHO_ELEVEN)), said(CAMPAIGN.echoEleven, 'granary'), said(CAMPAIGN.echoElevenHeard, 'granary')], pay: 0, ratings: 40 },
   { id: 'rideComet', name: msg('Ride the Comet'), drills: [job(rideComet), said(CAMPAIGN.rideCometDone, 'granary')], pay: 0, ratings: 500 },
   // chapter 18, the Ninth: the hole, Nicole's wells learnt in an orbit about it (the Feeders' tubes

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
+import { rotateTowards } from '../detthree';
 import { t } from '../i18n/i18n';
 import { Bot, evenSkills, pressOn, skillsFrom, type Skill } from '../ship/bots';
 import type { Ship } from '../ship/ship';
@@ -33,6 +34,9 @@ const RIVAL_GAP = 1200;
 const jumperAt = new THREE.Vector3();
 const rivalAt = new THREE.Vector3();
 const flockAhead = new THREE.Vector3();
+/** A ship of a flock turns its nose into the way it is held along, this fast at most (rad/s); one moved less than FLOCK_STILL in a step (units) keeps it where it points. */
+const FLOCK_TURN = 1.5;
+const FLOCK_STILL = 5;
 const upward = new THREE.Vector3();
 const facing = new THREE.Matrix4();
 /** A gunner's shot: its direction, its end, and where it passed the own hull. */
@@ -73,6 +77,8 @@ export class DrillActors {
   ally: Bot | null = null;
   /** A drill's flock (see SchoolContext.flock): ships held where the drill puts them, flying no will of their own (the Parade's other new Hosts' clones). */
   readonly flockShips: Ship[] = [];
+  /** When the flock was put in its places last (s). */
+  private flockedAt = 0;
   /**
    * A mission's raiders at a target (see campaign/missions): the Saw Brothers sawing at a rig
    * (`rock` the rock it stands on), or scrappers at an ore barge (no rock: the hull the drill set
@@ -355,6 +361,8 @@ export class DrillActors {
   }
 
   flock(positions: readonly THREE.Vector3[], names: readonly string[], velocity: THREE.Vector3, burning = false) {
+    const dt = Math.max(0, this.world.time - this.flockedAt);
+    this.flockedAt = this.world.time;
     while (this.flockShips.length > positions.length) this.world.removeShip(this.flockShips.pop()!);
     positions.forEach((at, i) => {
       let ship = this.flockShips[i];
@@ -365,6 +373,7 @@ export class DrillActors {
         ship.protectedUntil = Infinity;
         this.flockShips.push(ship);
       }
+      if (dt > 0 && at.distanceTo(ship.flight.position) > FLOCK_STILL) rotateTowards(ship.flight.orientation, lookingAt(ship.flight.position, at, upward.set(0, 1, 0)), FLOCK_TURN * dt);
       ship.flight.position.copy(at);
       ship.flight.velocity.copy(velocity);
       if (burning) ship.loudAt = this.world.time;

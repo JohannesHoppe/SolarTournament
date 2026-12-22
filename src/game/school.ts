@@ -169,6 +169,8 @@ export interface SchoolContext {
   jumperNear(point: THREE.Vector3, reach: number): boolean;
   /** The Host made a choice the story remembers (see Campaign.choices). */
   choose(choice: Choice): void;
+  /** Whether the Host made that choice in an earlier job. */
+  chose(choice: Choice): boolean;
   /** Whether the raider named first (a bounty's target, see spawnJumpers) is shot down. */
   readonly leaderDown: boolean;
   /** A race against `count` rivals of `skill` (or each of its own `skills`) named from `names` through openings of `radius` at `rings` (facing `normals`), `laps` laps, from beside `start` (see campaign/drillhost, DrillActors.racers). */

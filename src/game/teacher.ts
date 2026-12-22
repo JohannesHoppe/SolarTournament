@@ -62,7 +62,7 @@ export interface TeachWorld {
   readonly brakePhase: 'off' | 'brake' | 'return';
   readonly tethers: ReadonlyMap<Ship, Pick<Tether, 'anchor' | 'flying'>>;
   readonly stage: unknown;
-  readonly campaign: Pick<Campaign, 'gullet' | 'habits' | 'snatches' | 'spare'>;
+  readonly campaign: Pick<Campaign, 'choices' | 'gullet' | 'habits' | 'snatches' | 'spare'>;
   readonly torpedoes: Pick<Torpedoes, 'list'>;
   readonly probes: Pick<Probes, 'drop' | 'list' | 'park'>;
   readonly wrecks: Pick<Wrecks, 'clear'>;
@@ -352,6 +352,7 @@ export class Teacher {
           if (hull?.alive) parts.combat.applyLaserHit(hull, at, direction, null, undefined, 'shower', PELT_WEIGHT);
         },
         choose: (choice) => parts.run.choose(choice),
+        chose: (choice) => world.campaign.choices.includes(choice),
         get brokenAt() {
           return teacher.brokenAt;
         },

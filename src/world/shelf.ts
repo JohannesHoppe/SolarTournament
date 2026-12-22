@@ -44,7 +44,7 @@ const intoRoom = (plane: THREE.PlaneGeometry) => rotateY(plane, Math.PI / 2);
 /** The shelf, built once: its group, each memento by the job it comes from, and the rail's tags. */
 let built: { root: THREE.Group; mementos: Map<string, THREE.Object3D>; tags: THREE.BufferGeometry } | null = null;
 
-/** The Settlers' brochure of the Ninth (Kiln): warm sea, white beach, the President's sun. */
+/** The Settlers' brochure of the Ninth (from Kiln, on the way to Granary): warm sea, white beach, the President's sun. */
 function brochure(): THREE.Texture {
   if (typeof document === 'undefined') return new THREE.Texture();
   const [element, g] = canvas(256, 320);
@@ -152,7 +152,7 @@ export function shelf(): THREE.Group {
 
   // Kiln: a settler's brochure of the Ninth, pinned to the wall above the boards
   const leaflet = new THREE.Mesh(intoRoom(new THREE.PlaneGeometry(6.4, 8)), new THREE.MeshStandardMaterial({ map: brochure(), roughness: 0.9 }));
-  memento('kiln', leaflet.translateX(WALL + 0.2).translateY(HIGH + 9).translateZ(-36),metal([box(0.4, 0.4, 0.4, WALL + 0.5, HIGH + 12.6, -36)]));
+  memento('granary', leaflet.translateX(WALL + 0.2).translateY(HIGH + 9).translateZ(-36),metal([box(0.4, 0.4, 0.4, WALL + 0.5, HIGH + 12.6, -36)]));
 
   // the rail of tags right of the porthole, every tag stamped steel on its chain, shown as far as found
   const railMid = (RAIL_FROM + RAIL_TO) / 2;

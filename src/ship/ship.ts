@@ -1178,9 +1178,9 @@ export class Ship {
     this.show(dt, now);
   }
 
-  /** Shows the ship where it flies now, blinking while spawn protection is active, its drive burning. */
+  /** Shows the ship where it flies now, blinking while spawn protection is active (never one held in formation, protected for good), its drive burning. */
   private show(dt: number, now: number) {
-    this.model.visible = now >= this.protectedUntil || Math.floor(now * 8) % 2 === 0;
+    this.model.visible = now >= this.protectedUntil || this.protectedUntil === Infinity || Math.floor(now * 8) % 2 === 0;
     this.syncTransform();
     this.animateEngine(dt);
     this.radiate(dt);

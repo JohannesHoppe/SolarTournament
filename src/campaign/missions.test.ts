@@ -816,6 +816,42 @@ describe('the parts tried at once and the flights in to a job', () => {
     }
   });
 
+  it('has the Quiet Man, let go over Europa, close up on the Host’s wing in the Sweep, keep there, burn away and be gone; shot down, he never comes', () => {
+    const drill = first('theSweep', 1);
+    const fly = (spared: boolean) => {
+      const { ctx, run, attempt } = bench();
+      const a = Object.assign(attempt(), { site: new THREE.Vector3(), jinks: 0, lastShot: 0 });
+      const off: number[] = [];
+      const lines: string[] = [];
+      let flown: readonly THREE.Vector3[] = [];
+      Object.assign(ctx, {
+        jumpersDown: 0,
+        jumperNear: () => false,
+        chose: () => spared,
+        say: (said: string[]) => lines.push(...said),
+        flock: (at: readonly THREE.Vector3[]) => (flown = at),
+      });
+      ctx.me.flight.velocity.set(3000, 0, 0);
+      for (a.seconds = 0; a.seconds < 40; a.seconds += 0.1) {
+        ctx.me.flight.position.x += 300;
+        drill.done(run, a, null as unknown as Markers);
+        off.push(flown.length ? flown[0].distanceTo(ctx.me.flight.position) : NaN);
+      }
+      return { off, lines };
+    };
+    const { off, lines } = fly(true);
+    // closed up from 600 m or more to some 130 m off, held there, then farther and farther until he is gone
+    expect(off[0]).toBeGreaterThan(12000);
+    for (let k = 55; k < 195; k++) expect(off[k]).toBeCloseTo(Math.hypot(1200, 300, 2200), 3);
+    for (let k = 1; k < off.length; k++) if (off[k - 1] < 60000) expect(Math.abs(off[k] - off[k - 1])).toBeLessThan(1000);
+    expect(off[340]).toBeGreaterThan(40000);
+    expect(off[360]).toBeNaN();
+    expect(lines).toEqual([CAMPAIGN.sweepQuietMan]);
+    const never = fly(false);
+    expect(never.off.every(Number.isNaN)).toBe(true);
+    expect(never.lines).toEqual([]);
+  });
+
   it('tells chapter 1’s lore at its beats in flight: the link at the second beacon lit, the missing name with the first canister in tow, the restarts with the third', () => {
     const beat = (id: string, line: string, next: number) => MISSIONS.find((mission) => mission.id === id)!.drills.flatMap((drill) => drill.asides ?? []).find((aside) => aside.line === line)!.when!(null as unknown as SchoolContext, { next } as Attempt);
     expect([beat('lamplighter', CAMPAIGN.bootLink, 1), beat('lamplighter', CAMPAIGN.bootLink, 2)]).toEqual([false, true]);

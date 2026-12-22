@@ -226,8 +226,8 @@ describe('the target drone, the sparring bot, the wingman and a flock', () => {
     actors.removeWingman();
   });
 
-  it('holds a flock where the drill puts it, never a target, and lets go of those it no longer names', () => {
-    const { actors, ships } = drill();
+  it('holds a flock where the drill puts it, never a target, its nose turned into its way, and lets go of those it no longer names', () => {
+    const { actors, ships, world } = drill();
     const velocity = new THREE.Vector3(0, 0, -100);
     const at = [new THREE.Vector3(100, 0, 0), new THREE.Vector3(-100, 0, 0), new THREE.Vector3(0, 100, 0)];
     actors.flock(at, ['Ana', 'Bo'], velocity);
@@ -247,6 +247,19 @@ describe('the target drone, the sparring bot, the wingman and a flock', () => {
     expect(flock[0].flight.position.x).toBe(500);
     expect(flock[0].flight.velocity.z).toBe(-100);
     expect(ships.includes(flock[2])).toBe(false);
+    // held along another way, it turns its nose into it, no faster than FLOCK_TURN; held still, it keeps it
+    const nose = new THREE.Vector3();
+    for (let k = 0; k < 5; k++) {
+      Object.assign(world, { time: world.time + 0.1 });
+      at[0].x += 100;
+      actors.flock(at.slice(0, 1), ['Ana'], velocity);
+    }
+    expect(flock[0].flight.forward(nose).x).toBeGreaterThan(0.5);
+    expect(nose.x).toBeLessThan(0.95);
+    const kept = flock[0].flight.orientation.clone();
+    Object.assign(world, { time: world.time + 0.1 });
+    actors.flock(at.slice(0, 1), ['Ana'], velocity);
+    expect(flock[0].flight.orientation.equals(kept)).toBe(true);
     actors.clear();
     expect([actors.flockShips.length, actors.drone, actors.sparring, actors.ally, actors.jumpers, actors.racers]).toEqual([0, null, null, null, null, null]);
   });

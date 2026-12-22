@@ -29,7 +29,7 @@ const LANTERN_SIZE = LANTERN_DISTANCE * sin(0.26);
 const FLARES = 140;
 const LIGHTNING = 60;
 
-/** The settlers' beacons at Kiln, in the order a courier calls at them (units). */
+/** The settlers' beacons at Kiln, in the order they blink (units); the campaign's courier calls at the first of them (see campaign/missions, KILN_CALLS). */
 export const COURIER_BUOYS: readonly THREE.Vector3[] = [
   [40000, 3000, 20000],
   [10000, -4000, 45000],
@@ -179,7 +179,7 @@ const BEACON_BLINK = 2;
 const BEACON_COLOR = new THREE.Color(1, 0.62, 0.2).multiplyScalar(3);
 const BEACON_SEED = 17002;
 
-/** Kiln's beacons (COURIER_BUOYS): their drums and their lamps, blinking one after another in a courier's order. */
+/** Kiln's beacons (COURIER_BUOYS): their drums and their lamps, blinking one after another in their order. */
 function kiln(): { group: THREE.Group; material: THREE.ShaderMaterial } {
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(BEACON_SEED), 1), color: 0x6c6a64, emissive: 0x141210 });
   const drum = boxUv(new THREE.CylinderGeometry(30, 30, 100, 10).toNonIndexed(), 200);

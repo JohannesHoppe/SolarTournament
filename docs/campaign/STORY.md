@@ -190,7 +190,7 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 | # | Mission | Type | Goal / failure | Pays | Built from |
 |---|---|---|---|---|---|
 | 13.1 | Verona Drop | exploration | Rank Contender: Quill's invitation to the Final Trial at the Ninth Planet comes over the comm as the descent begins, with the trials' prize, a third tube (☉ 1,500), fitted. Down the face of Verona Rupes to a hangar in the cliff: under 150 m/s (250 m/s is every ship's limit), never more than 300 m off the face, through six buoys. (built) | · 300 | Surface; markers |
-| 13.3 | The Sweep | defense | Spare welcomes the Host among the Loose; their overdrive (☉ 3,000), a reactor dump the Games license and the Loose hack in, goes on and is fired once into open space at once, its key shown large (20 s; never failed, 10 ratings more if fired in time). Then a Navy sweep (three at skill 0.5) comes in for the hideout's mouth; Spare flies as the Host's wingman. Keep the mouth clear for 3 min. (built: one of them 20 s in a row within 300 m of the mouth fails it; all three down wins early) | ☉ 6,000 · 500 | Deathmatch with an ally (Capture the Flag's sides) |
+| 13.3 | The Sweep | defense | Spare welcomes the Host among the Loose; their overdrive (☉ 3,000), a reactor dump the Games license and the Loose hack in, goes on and is fired once into open space at once, its key shown large (20 s; never failed, 10 ratings more if fired in time). Then a Navy sweep (three at skill 0.5) comes in for the hideout's mouth; Spare flies as the Host's wingman. The Quiet Man, if he was let go over Europa, flies on the Host's other wing for its first 20 s, without a word and without a shot, then burns away. Keep the mouth clear for 3 min. (built: one of them 20 s in a row within 300 m of the mouth fails it; all three down wins early) | ☉ 6,000 · 500 | Deathmatch with an ally (Capture the Flag's sides) |
 | 14.1 | Geyser Field | race | The Loose's Thrusters II (☉ 2,500) fitted as it begins. Through Triton's nitrogen geysers to the Navy's Memorial Station; a geyser's column shoves a ship it catches. Then The Old Admiral: Fleet Admiral Vey's confession over the comm while the Host flies 2 km out past his station. (built: a time trial past the geysers, each column pushing 6 g up, more than the thrusters) | ☉ 3,000 · 300 | Race; new: columns that shove |
 | 14.3 | The Memorial | exploration | The Derelict: into the bow's torn end and up the bridge tower's decks to its log (echo 9), past the Navy's guard (two of its four, at skill 0.35, one of them out at a time, the second once the first is down; at Grave Shift all four, at 0.5, give chase). (built: the bridge tower torn off the bow and drifting before its torn end, four decks of 80 m, in from below where it tore and up through each deck's hatch, 60 m a side on alternate sides, to the log on the bridge, held still there) | ☉ 4,000 · 400 | The existing Derelict arena |
 | 14.4 | Grave Shift | fight | Out again with the guard on the Magpie's tail; reach the arena's edge. (built) | ☉ 3,000 · 300 | Deathmatch; the edge as the goal |
@@ -199,9 +199,8 @@ The Host flies; the story is told while it does (built, `Drill.flying`, `Drill.l
 | 16.1 | Haumea's Ring | race | The Feeders' plate of the third grade (☉ 6,000) fitted as it begins. The depot crews' race between beacons on Haumea's ring while the elongated body turns beneath it once in four hours. Win. (built) | ☉ 6,000 · 600 | Race; ice of the Rings |
 | 16.2 | Rung Two | tug-of-war | A fuel barge to the depot at Eris. (built: a tug-of-war: three scavengers, skill 0.45, 0.5 and 0.55, one after another harpoon the barge and haul it off to their den until they are shot down; free, it flies on for the depot from where it is) | ☉ 6,000 · 400 | Escort, the Ice Run's harpoons |
 | 16.3 | The Hunter | duel | Perihelion and two Navy fighters at Eris. Win; he breaks off again, swearing, and gloats who the benefactor is: the Ministry, which bought the debt at Phobos and promised him the Games for the Host. (built) | ☉ 5,000 · 600 | Duel |
-| 17.1 | Kiln | story | Main Drive III and Radiators III from the Ladder's depot (☉ 5,000 each) fitted as it begins. The settlers on Lantern who bought plots on the Ninth, with their brochures. Carry their letters to the Feeders; their brochures of "the President's Planet" give its coordinates, which Nicole knows as her own course. (built: six beacons in turn within four minutes) | · 200 | A courier run between buoys |
-| 17.2 | Granary | stealth | Slip into the Feeders' store of ice, out of the tugs' sensor cones, to the comet bound for the Ninth. Seen twice fails it. (built) | · 400 | Searchlight cones again |
-| 17.3 | Ride the Comet | story | Hook the comet's nucleus and hold on in its coma while it is pushed out; its shower is the danger. (built: hooked and held 30 s; while it hangs on the hook, every 1.6 s a piece of 3 m breaks off the comet's face towards the hull at 80 m/s, aimed where the hull will be give or take 30 m, and strikes as hard as a piece of the Games' shower) | · 500 | Comets; the hook |
+| 17.1 | Granary | story, stealth | Main Drive III and Radiators III from the Ladder's depot (☉ 5,000 each) fitted as it begins. The way leads by Kiln, over Lantern, where the settlers who bought plots on the Ninth wait with their brochures: their letters to the Feeders are collected at three of its six beacons, in turn, within two minutes. Their brochures of "the President's Planet" give its coordinates, which Nicole knows as her own course. Then into the Feeders' store of ice, out of the tugs' sensor cones, to the comet bound for the Ninth; seen twice fails it, and only that part is flown again. (built) | · 600 | A courier run between buoys; searchlight cones again |
+| 17.2 | Ride the Comet | story | Hook the comet's nucleus and hold on in its coma while it is pushed out; its shower is the danger. (built: hooked and held 30 s; while it hangs on the hook, every 1.6 s a piece of 3 m breaks off the comet's face towards the hull at 80 m/s, aimed where the hull will be give or take 30 m, and strikes as hard as a piece of the Games' shower) | · 500 | Comets; the hook |
 
 ### Act IV's end: The Ninth
 
@@ -242,7 +241,7 @@ A data chip holds a track of Radio 2584, its title made of the station's own wor
 
 Once a place's first job is done, the job board offers a **free flight** there: no job, no clock, nothing to fail ("No job and no clock, Host. Fly where you like. Black boxes and data chips drift out here, and I will ping when we are close. The pause menu takes us back to the board."), left through the pause menu for the board, which shows per place what it still hides ("Tags 1/3 · chip found") and the count of all ("Dog tags 7/75 · data chips 3/25").
 
-**Patience's galley** keeps what the road has left: from Rheasilvia on the job board offers a visit ("Patience’s Galley"), and the galley's every scene shows it too. On two boards left of the porthole a memento of each of ten jobs once it is done: a Saw Brothers' saw blade (Saw Brothers), the cracked lens of a Wall searchlight (Wall Run), Lanes Watch's ON AIR light (Pilot Episode), a cluster of Io's sulfur crystals (Flux Tube Race), the tip of Hollow Jack's harpoon (Hollow Jack), a Victory Cola bottle (Sponsor Night), Ma Tally's ledger (Last of the Tallymen), a shard of the President's carrier, polished and gilded (Trial IV), a settler's brochure of "The President's Planet" (Kiln) and Perihelion's cracked visor (First Death). Right of the porthole, under the crew's hand-painted NOT FORGOTTEN, a rail of stamped tags, one for every black box found. Pim, on a visit: "That's the shelf. Everything you dragged home is on it. And the tags on the rail, one for every black box. Somebody's got to remember them."
+**Patience's galley** keeps what the road has left: from Rheasilvia on the job board offers a visit ("Patience’s Galley"), and the galley's every scene shows it too. On two boards left of the porthole a memento of each of ten jobs once it is done: a Saw Brothers' saw blade (Saw Brothers), the cracked lens of a Wall searchlight (Wall Run), Lanes Watch's ON AIR light (Pilot Episode), a cluster of Io's sulfur crystals (Flux Tube Race), the tip of Hollow Jack's harpoon (Hollow Jack), a Victory Cola bottle (Sponsor Night), Ma Tally's ledger (Last of the Tallymen), a shard of the President's carrier, polished and gilded (Trial IV), a settler's brochure of "The President's Planet" (Granary) and Perihelion's cracked visor (First Death). Right of the porthole, under the crew's hand-painted NOT FORGOTTEN, a rail of stamped tags, one for every black box found. Pim, on a visit: "That's the shelf. Everything you dragged home is on it. And the tags on the rail, one for every black box. Somebody's got to remember them."
 
 ### The clone's kit and its last body (built)
 
@@ -338,7 +337,7 @@ The Magpie starts below the Games' stock interceptor in every respect and ends a
 | 13 | Thrusters II | 2,500 | The hangar's second step (built: on for the Geyser Field) |
 | 14 | Thrusters III | 5,000 | The hangar's third step (built: on for the Heart Run) |
 | 15 | Plating III | 6,000 | The hangar's third step (built: Feeder plate, on for Haumea's Ring) |
-| 16 | Main drive III, radiators III | 5,000 each | Each the hangar's third step (built: on for Kiln) |
+| 16 | Main drive III, radiators III | 5,000 each | Each the hangar's third step (built: on for Granary) |
 | 17 | Torpedo tubes II, III | 3,000, 6,000 | Complete (built: on for the Drain) |
 
 The looks come from Pim and cost little: neon trim and drive flame on the hangar's three steps each, from chapter 9 on, at its prices. The nova core is the sponsors' and appears only as a probe, from rank Sponsored on.
@@ -1184,6 +1183,8 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **SPARE**: On your wing, Host. Like old times. Well. Like one time.
 
+**NICOLE** *(the Quiet Man on the Host's wing, if he was let go in chapter 6)*: Europa. He remembers. So do I.
+
 **NICOLE** *(the sweep turned back)*: The sweep has turned back. The Loose are safe, for now.
 
 **SPARE**: Thanks, Host. You fly like me. I mean, I fly like you. You know what I mean.
@@ -1278,13 +1279,13 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **NICOLE**: He will come back, Host. He always comes back.
 
-**PIM** *(Drive III, in Kiln's flight)*: Depot crews swap drive bells like spoons. Third grade, and radiators to match, five thousand each. Fuel's free. Parts aren't.
+**PIM** *(Drive III, on the way by Kiln)*: Depot crews swap drive bells like spoons. Third grade, and radiators to match, five thousand each. Fuel's free. Parts aren't.
 
 ### Lantern and Granary (chapter 17, built)
 
 **HEDDA**: Lantern. Settlers, all of them waiting for passage to the Ninth. They bought plots from brochures. They want their letters carried to the Feeders. Free. Do it anyway.
 
-**NICOLE**: Six beacons, Host, six families’ letters. Call at each in turn.
+**NICOLE**: Letters first, Host. Three beacons, three families. Call at each in turn.
 
 **NICOLE** *(every letter aboard)*: Every letter aboard. Their brochures sell the President’s Planet, Host: blue seas, a gentle sun, and its coordinates. They are my course. The dark mass.
 

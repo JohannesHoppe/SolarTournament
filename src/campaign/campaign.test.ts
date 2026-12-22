@@ -381,10 +381,10 @@ describe('the campaign Lot 7731', () => {
     expect(campaign.bond).toBe(20000 + OVERDRIVE_PRICE + THRUSTERS_TWO_PRICE + THRUSTERS_THREE_PRICE);
   });
 
-  it('fits Main Drive III and Radiators III off the Ladder for Kiln: each the hangar’s third step, each paid as the laser is', () => {
+  it('fits Main Drive III and Radiators III off the Ladder for Granary: each the hangar’s third step, each paid as the laser is', () => {
     const campaign = { ...freshCampaign(), coins: 0, bond: 20000, parts: ['drive' as const, 'driveOne' as const, 'driveTwo' as const, 'radiators' as const, 'radiatorsTwo' as const] };
     const before = hullOf(campaign).cooling;
-    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'kiln')!);
+    outfitFor(campaign, MISSIONS.find((mission) => mission.id === 'granary')!);
     expect(hullOf(campaign).drive).toBeCloseTo(STOCK.drive + 3 * DRIVE_STEP, 10);
     expect(hullOf(campaign).cooling).toBeCloseTo(before + RADIATOR_STEP, 10);
     expect(campaign.bond).toBe(20000 + 2 * DRIVE_THREE_PRICE);

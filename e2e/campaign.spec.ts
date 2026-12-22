@@ -1181,16 +1181,28 @@ test('Verona Drop: down the cliff’s face through six buoys to the hideout’s 
   expect(errors).toEqual([]);
 });
 
-test('The Sweep: three Navy fighters for the hideout’s mouth, Spare on the Host’s wing on its side, all of them down wins', async ({ page }) => {
+test('The Sweep: three Navy fighters for the hideout’s mouth, Spare on the Host’s wing on its side and for its first seconds the Quiet Man let go over Europa, all of them down wins', async ({ page }) => {
   test.setTimeout(300_000);
   // the overdrive fitted as it begins and tried first (on by itself after its 20 s)
-  const errors = await takeJobFrom(page, mirandaHull('veronaDrop'));
+  const errors = await takeJobFrom(page, { ...mirandaHull('veronaDrop'), choices: ['quietManSpared'] });
   await page.waitForFunction(() => window.game.venue?.id === 'miranda' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 3, null, { timeout: 180_000 });
   const sides = await page.evaluate(() => {
     const spare = window.game.ships.find((ship: { name: string }) => ship.name === 'Spare');
     return { spare: !!spare, ally: spare?.allyOf(window.game.me), enemy: spare?.allyOf(window.game.jumpers.bots[0].ship) };
   });
   expect(sides).toEqual({ spare: true, ally: true, enemy: false });
+  // the Quiet Man some 130 m off the own hull, in the picture frame after frame
+  await page.waitForFunction(() => {
+    const quiet = window.game.ships.find((ship: { name: string }) => ship.name === 'The Quiet Man');
+    return quiet?.alive && quiet.flight.position.distanceTo(window.game.me.flight.position) < 3000;
+  }, null, { timeout: 60_000 });
+  const seen = await page.evaluate(async () => {
+    const quiet = window.game.ships.find((ship: { name: string }) => ship.name === 'The Quiet Man');
+    const shown: boolean[] = [];
+    for (const until = window.game.time + 1; window.game.time < until; await new Promise(requestAnimationFrame)) shown.push(quiet.model.visible);
+    return shown;
+  });
+  expect(seen).not.toContain(false);
   expect(await page.evaluate(() => window.game.me.perks.overdrive)).toBe(true);
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
@@ -1355,15 +1367,14 @@ test('The Hunter: Perihelion and two Navy fighters at Eris; worn down to a third
 /** Chapter 16 flown too: the hull with Drive III, at Lantern. */
 const lanternHull = (...done: string[]) => ({ ...ladderHull('haumeaRing', 'rungTwo', 'theHunter', 'driveThree', ...done), parts: [...ladderHull().parts, 'driveThree', 'radiatorsThree'] });
 
-test('chapter 17: Kiln’s six beacons called at in turn over Lantern; at Granary the comet bound for the Ninth is reached', async ({ page }) => {
+test('Granary: three of Kiln’s beacons called at in turn over Lantern, then the comet bound for the Ninth reached in the Feeders’ store', async ({ page }) => {
   test.setTimeout(400_000);
   const errors = await takeJobFrom(page, lanternHull());
   await page.waitForFunction(() => window.game.venue?.id === 'lantern' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
-  expect(await page.evaluate(() => window.game.school.attempt.points.length)).toBe(6);
+  expect(await page.evaluate(() => window.game.school.attempt.points.length)).toBe(3);
   await visitPoints(page, 0);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('kiln')), { timeout: 120_000 }).toBe(true);
   // Granary: the hull set beside the comet, out of every cone
-  await page.waitForFunction(() => window.game.venue?.id === 'granary' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
+  await page.waitForFunction(() => window.game.venue?.id === 'granary' && window.game.school?.stepIndex === 2 && window.game.school.attempt?.live, null, { timeout: 180_000 });
   await page.evaluate(() => {
     const game = window.game;
     game.me.flight.position.copy(game.school.attempt.points[0]).add({ x: 0, y: 4000, z: 0 } as never);
@@ -1374,7 +1385,7 @@ test('chapter 17: Kiln’s six beacons called at in turn over Lantern; at Granar
 });
 
 /** Chapter 17 flown too: the hull with every tube, at the Ninth. */
-const ninthHull = (...done: string[]) => ({ ...lanternHull('kiln', 'granary', 'granaryEcho', 'rideComet', 'tubesComplete', ...done), parts: [...lanternHull().parts, 'tubesTwo', 'tubesThree'] });
+const ninthHull = (...done: string[]) => ({ ...lanternHull('granary', 'granaryEcho', 'rideComet', 'tubesComplete', ...done), parts: [...lanternHull().parts, 'tubesTwo', 'tubesThree'] });
 
 test('The Drain: Scout One lies among the Feeders’ ice by the hole, named on the HUD; the crosshair held on her scans her', async ({ page }) => {
   test.setTimeout(300_000);
@@ -1486,7 +1497,7 @@ test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over
 
 test('Ride the Comet: the comet hooked sheds its shower at the hull on the cable', async ({ page }) => {
   test.setTimeout(300_000);
-  const errors = await takeJobFrom(page, lanternHull('kiln', 'granary', 'granaryEcho'));
+  const errors = await takeJobFrom(page, lanternHull('granary', 'granaryEcho'));
   await page.waitForFunction(() => window.game.venue?.id === 'granary' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
   // the hull at rest 250 m from the comet's face, its nose on the comet, and the hook fired
   await page.evaluate(() => {

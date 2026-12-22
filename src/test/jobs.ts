@@ -960,6 +960,10 @@ export class JobWorld implements SchoolContext {
     if (!this.choices.includes(choice)) this.choices.push(choice);
   }
 
+  chose(choice: Choice): boolean {
+    return this.choices.includes(choice);
+  }
+
   /** Probes are not in any job (see the school context's spawnProbe in game/teacher); one asked for waits where it is put. */
   spawnProbe(position: THREE.Vector3, _kind: ItemKind): THREE.Vector3 {
     return position.clone();
