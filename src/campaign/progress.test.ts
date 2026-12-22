@@ -191,7 +191,9 @@ describe('standing and the side jobs under the counter', () => {
     field.generate(arenaById(arena)!.layout);
     const drill = mission(`smuggle:${arena}`).drills.find((d) => d.arena === arena && d.done)!;
     const position = new THREE.Vector3();
-    const ctx = { me: { flight: { position, velocity: new THREE.Vector3(), angularVelocity: new THREE.Vector3() }, silent: () => true }, field, now: 0, dt: 0.1, flock: () => {} } as never;
+    // whether the cutters' drives burn, for the Host's sensors to mark them from afar
+    const lit: boolean[] = [];
+    const ctx = { me: { flight: { position, velocity: new THREE.Vector3(), angularVelocity: new THREE.Vector3() }, silent: () => true }, field, now: 0, dt: 0.1, flock: (_at: unknown, _names: unknown, _velocity: unknown, burning = false) => lit.push(burning) } as never;
     const markers = { zone: () => {} } as never;
     const seenAt = (distance: number) => {
       const a = { seconds: 0, held: 0, warned: false } as { seconds: number; held: number; warned: boolean };
@@ -204,6 +206,7 @@ describe('standing and the side jobs under the counter', () => {
     };
     expect(seenAt(SILENT_RANGE / 2)).toBe(true);
     expect(seenAt(SILENT_RANGE * 2)).toBe(false);
+    expect(lit).toEqual([true, true, true, true]);
   });
 });
 

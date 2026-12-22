@@ -3042,7 +3042,8 @@ export const wantedFriends = (mission: Mission) => !!mission.bounty && escortsOf
  * course's last beacon, the drop. Two of the Ministry's patrol cutters circle beside the straight
  * lane to it (SMUGGLE_PATROLS, SMUGGLE_ASIDE off the lane, SMUGGLE_CIRCLE round), so that a ship
  * coasting along the lane passes them farther than SILENT_RANGE (1 km) and nearer than
- * SMUGGLE_SIGHT: silent, it slips by, though a patrol within SILENT_RANGE sees it all the same;
+ * SMUGGLE_SIGHT. Their drives burn, so the Host's sensors mark them from the start of the lane,
+ * wherever no rock hides them, and the Host knows when to go silent. Silent, it slips by, though a patrol within SILENT_RANGE sees it all the same;
  * hot (its drive burning, or fired within SILENT_AFTER), a patrol within SMUGGLE_SIGHT sees it.
  * Seen, the attempt starts over, from the lane's start. Held at the drop within
  * SMUGGLE_REACH, slower than SMUGGLE_REST for SMUGGLE_HOLD seconds, the cargo is handed over;
@@ -3100,14 +3101,14 @@ function smuggling(arena: ArenaId): Drill {
       stop(ctx);
       markers.zone(lane.drop, SMUGGLE_REACH);
       patrolsAt(lane.patrols, 0, cutters);
-      ctx.flock(cutters, PATROL_NAMES, patrolVelocity);
+      ctx.flock(cutters, PATROL_NAMES, patrolVelocity, true);
       // a.warned: a patrol saw the ship hot
       a.warned = false;
       a.held = 0;
     },
     done(ctx, a) {
       patrolsAt(lane!.patrols, a.seconds, cutters);
-      ctx.flock(cutters, PATROL_NAMES, patrolVelocity);
+      ctx.flock(cutters, PATROL_NAMES, patrolVelocity, true);
       // a hot ship is seen within SMUGGLE_SIGHT, a silent one too within SILENT_RANGE (see Ship.detectable)
       const sight = ctx.me.silent(ctx.now) ? SILENT_RANGE : SMUGGLE_SIGHT;
       if (cutters.some((cutter) => cutter.distanceTo(ctx.me.flight.position) < sight)) a.warned = true;
