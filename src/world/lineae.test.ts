@@ -34,36 +34,47 @@ describe('the slab of ice across the Crack', () => {
   });
 
   it('lies within SLAB_BAND of every face of its box, wherever a ray from outside meets it', () => {
-    const ray = new THREE.Raycaster();
-    const start = new THREE.Vector3();
-    const direction = new THREE.Vector3();
-    const deepest: number[] = [];
     // rays straight in on a grid over each face, from just outside it, a little in from its edges
+    const [columns, rows, outside] = [40, 12, 10];
     const faces = [
       { axis: 'y', a: 'x', b: 'z' },
       { axis: 'z', a: 'x', b: 'y' },
       { axis: 'x', a: 'z', b: 'y' },
     ] as const;
+    // each triangle held only against the rays that pass its bounds: every ray against every triangle takes a minute
+    const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+    const ray = new THREE.Ray();
+    const met = new THREE.Vector3();
     for (const { axis, a, b } of faces) {
       for (const sign of [1, -1]) {
-        let worst = 0;
-        for (let i = 1; i < 40; i++) {
-          for (let j = 1; j < 12; j++) {
-            start.set(0, 0, 0);
-            start[a] = -half[a] + (2 * half[a] * i) / 40;
-            start[b] = -half[b] + (2 * half[b] * j) / 12;
-            start[axis] = sign * (half[axis] + 10);
-            direction.set(0, 0, 0);
-            direction[axis] = -sign;
-            ray.set(start, direction);
-            const hit = ray.intersectObjects(meshes, false)[0];
-            expect(hit, `${axis}${sign > 0 ? '+' : '-'} ${start.toArray().map(Math.round)}`).toBeDefined();
-            worst = Math.max(worst, hit.distance - 10);
+        const depth = new Float64Array(columns * rows).fill(Infinity);
+        ray.direction.set(0, 0, 0);
+        ray.direction[axis] = -sign;
+        for (const mesh of meshes) {
+          const at = mesh.geometry.getAttribute('position');
+          const index = mesh.geometry.getIndex();
+          // what the material does not draw, a ray does not meet either
+          const front = (mesh.material as THREE.Material).side === THREE.FrontSide;
+          for (let k = 0; k < (index ?? at).count; k += 3) {
+            corners.forEach((corner, n) => corner.fromBufferAttribute(at, index ? index.getX(k + n) : k + n).applyMatrix4(mesh.matrixWorld));
+            const [p, q, r] = corners;
+            const line = (value: number, along: 'x' | 'y' | 'z', lines: number) => ((value + half[along]) / (2 * half[along])) * lines;
+            const first = (along: 'x' | 'y' | 'z', lines: number) => Math.max(1, Math.ceil(line(Math.min(p[along], q[along], r[along]), along, lines) - 1e-6));
+            const last = (along: 'x' | 'y' | 'z', lines: number) => Math.min(lines - 1, Math.floor(line(Math.max(p[along], q[along], r[along]), along, lines) + 1e-6));
+            for (let i = first(a, columns); i <= last(a, columns); i++) {
+              for (let j = first(b, rows); j <= last(b, rows); j++) {
+                ray.origin[a] = -half[a] + (2 * half[a] * i) / columns;
+                ray.origin[b] = -half[b] + (2 * half[b] * j) / rows;
+                ray.origin[axis] = sign * (half[axis] + outside);
+                if (ray.intersectTriangle(p, q, r, front, met)) depth[i * rows + j] = Math.min(depth[i * rows + j], met.distanceTo(ray.origin) - outside);
+              }
+            }
           }
         }
-        deepest.push(worst);
+        for (let i = 1; i < columns; i++) {
+          for (let j = 1; j < rows; j++) expect(depth[i * rows + j], `${axis}${sign > 0 ? '+' : '-'} ray ${i}/${j}`).toBeLessThanOrEqual(SLAB_BAND + 0.5);
+        }
       }
     }
-    for (const depth of deepest) expect(depth).toBeLessThanOrEqual(SLAB_BAND + 0.5);
   });
 });
