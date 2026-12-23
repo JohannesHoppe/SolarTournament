@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setFromAxisAngle } from '../detthree';
-import { footing, footShade } from './footing';
+import { footing, footingOn, footShade } from './footing';
 import { gridFrom, gridHeight } from './groundlod';
 
 describe('a building’s footing', () => {
@@ -29,5 +29,17 @@ describe('a building’s footing', () => {
     }
     expect(Math.abs(at.getX(brightest) - 800)).toBeLessThan(120);
     expect([color.getX(0), color.getW(0)]).toEqual([0, 0]);
+  });
+
+  it('lies in the ground’s own frame when the ground lays it, under the building standing on it', () => {
+    const grid = gridFrom({ x: 15000, z: 15000 }, (x) => x * 0.1);
+    const mesh = footingOn({ prints: [print], lamps: [], x: 3000, z: -2000, rise: 700, turn: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), 0.4) }, grid);
+    expect(mesh.position.toArray()).toEqual([3000, expect.closeTo(1000, 3), -2000]);
+    mesh.updateMatrixWorld();
+    const p = new THREE.Vector3();
+    for (let k = 0; k < mesh.geometry.getAttribute('position').count; k += 37) {
+      mesh.localToWorld(p.fromBufferAttribute(mesh.geometry.getAttribute('position'), k));
+      expect(p.y - gridHeight(grid, p.x, p.z)).toBeCloseTo(6, 1);
+    }
   });
 });

@@ -3,11 +3,11 @@ import { reliefGround } from './boneyard';
 import { behindAll, moonBeyond } from './horizon';
 import { Noise } from './noise';
 import { Randomizer } from '../random';
-import { listeningPost } from './valhalla';
-import { POST_SITE } from './callisto';
+import { listeningPost, postStand } from './valhalla';
+import { POST_HALF, POST_SITE } from './callisto';
 import { shine, solarWing, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
 import { cos, sin } from '../detmath';
-import { CAMP_AT, GROUND_HALF, groundRelief, MERCURY_SUN, surfaceHeight } from './mercury';
+import { CAMP_AT, campPlacement, GROUND_HALF, groundRelief, MERCURY_SUN, surfaceHeight } from './mercury';
 import type { TracePlan } from './traces';
 
 /**
@@ -28,13 +28,13 @@ const patches = new Noise(20103);
 const plainTone = (x: number, z: number, color: THREE.Color) => color.copy(PLAIN).lerp(DARK, THREE.MathUtils.smoothstep(patches.fractal(x / 120000, 0.2, z / 120000, 3), 0.1, 0.45));
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/mercury gives, in the plain's tones (see reliefGround). */
-export const mercuryGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, plainTone, MERCURY_GLOW, { traces: MERCURY_TRACES });
+export const mercuryGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, plainTone, MERCURY_GLOW, { traces: MERCURY_TRACES, stands: [postStand(campPlacement(0, POST_HALF), surfaceHeight, CAMP_PAINT.lit)] });
 
 /** The sun miners' camp the one site, worked for generations: their crawlers out to the solar fields, their sleds, their landers (see world/traces). */
 const MERCURY_TRACES: TracePlan = { seed: 4296, sites: [{ x: CAMP_AT.x, z: CAMP_AT.z, size: POST_SITE, busy: 0.7, pads: 2 }] };
 
 /** The sun miners' camp: the listening post's build (see world/valhalla) in their paint, bleached by a sun seven times as strong as at Earth. */
-const CAMP_PAINT = { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'] };
+const CAMP_PAINT = { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'], lit: [0, 1, 3, 4, 6, 8, 9, 11, 13, 14, 15], even: 0.7 };
 export const minersCamp = (half: THREE.Vector3): THREE.Group => listeningPost(half, CAMP_PAINT);
 
 /**

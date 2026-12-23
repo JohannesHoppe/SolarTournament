@@ -18,6 +18,16 @@ export interface GroundLamp {
   light: THREE.Color;
 }
 
+/** A building standing on a ground, for the ground to lay its footing (see reliefGround): its footprint and lamps in its frame, where its frame's middle stands, how far over the ground there, and how it is turned. */
+export interface Stand {
+  prints: readonly Footprint[];
+  lamps: readonly GroundLamp[];
+  x: number;
+  z: number;
+  rise: number;
+  turn: THREE.Quaternion;
+}
+
 /** The sheet's cells (units, 3 m), and how far it reaches round the building (units, 60 m). */
 const CELL = 60;
 const REACH = 1200;
@@ -103,5 +113,14 @@ export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp
   material.onBeforeCompile = (shader) => hazeUniforms(shader, material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData.shadowless = true;
+  return mesh;
+}
+
+/** The footing of `stand` in the frame of the ground it stands on, whose drawn grid is `grid`. */
+export function footingOn(stand: Stand, grid: GroundGrid): THREE.Mesh {
+  const at = new THREE.Vector3(stand.x, gridHeight(grid, stand.x, stand.z) + stand.rise, stand.z);
+  const mesh = footing(stand.prints, stand.lamps, grid, new THREE.Matrix4().makeRotationFromQuaternion(stand.turn).setPosition(at));
+  mesh.position.copy(at);
+  mesh.quaternion.copy(stand.turn);
   return mesh;
 }

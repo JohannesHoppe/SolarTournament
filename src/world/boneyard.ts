@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
+import { footingOn, type Stand } from './footing';
 import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
@@ -376,8 +377,8 @@ const SHADE_LIGHT = 0x949084;
 /** A plating's color as it takes that light: drawn towards an even grey, so its darkest patches do not drop out. */
 export const soften = (color: string) => `mix( vec3( 0.14 ), ${color}, 0.55 )`;
 
-/** The plating of platingOf in a paint of its own (`key` names it), for whatever else is built of the yards' modules (a hauler). Its geometry needs both texture coordinates (see macroUv). */
-export function patchedPlating(key: string, paint: { seed: number; tint: number; texts: readonly string[] }): THREE.MeshStandardMaterial {
+/** The plating of platingOf in a paint of its own (`key` names it), for whatever else is built of the yards' modules (a hauler). `even` (0..1) draws its plates towards one tone, for a small building whose plates would read as bricks. Its geometry needs both texture coordinates (see macroUv). */
+export function patchedPlating(key: string, paint: { seed: number; tint: number; texts: readonly string[]; even?: number }): THREE.MeshStandardMaterial {
   const kept = platings.get(key);
   if (kept) return kept;
   const hull = stationSurface(paint.seed, paint.texts);
@@ -390,11 +391,15 @@ export function patchedPlating(key: string, paint: { seed: number; tint: number;
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     shader.uniforms.patchMap = { value: patchMap };
+    shader.uniforms.even = { value: paint.even ?? 0 };
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform sampler2D patchMap;\nvoid main() {')
+      .replace('void main() {', 'uniform sampler2D patchMap;\nuniform float even;\nvoid main() {')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+  // the plates' tone read from a level of the map a few texels wide: their seams and rivets stay, their colors meet
+  vec3 plates = textureLod( map, vMapUv, 3.0 ).rgb;
+  diffuseColor.rgb *= mix( vec3( 1.0 ), ( vec3( 0.2 ) + 0.02 ) / ( plates + 0.02 ), even );
   vec4 mended = texture2D( patchMap, vAoMapUv * ${(MACRO_TILE / PATCH_TILE).toFixed(3)} + 0.31 );
   diffuseColor.rgb = mix( diffuseColor.rgb, mended.rgb, mended.a );
   diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).rgb;`,
@@ -1086,6 +1091,8 @@ export interface ReliefGroundOptions {
   traces?: TracePlan;
   /** What the ground's small relief is made of (see world/soil): dust unless a place's is ice. */
   soil?: SoilKind;
+  /** The buildings standing on it, whose shade and lamps' pools it shows (see world/footing). */
+  stands?: readonly Stand[];
 }
 
 /** Each vertex of `geometry` in its own tone (a color attribute): `tone` read at the world's (x, z) that `at` gives for the vertex's own x and z (the same unless the ground is built in other axes). */
@@ -1146,7 +1153,7 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
  * always take the relief itself. On an airless world `traces` lays the traces people left on it
  * (see world/traces), on the ground as it is drawn.
  */
-export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, emissive: number, { cell = RELIEF_CELL, shade, traces, soil }: ReliefGroundOptions = {}): THREE.Group {
+export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, emissive: number, { cell = RELIEF_CELL, shade, traces, soil, stands = [] }: ReliefGroundOptions = {}): THREE.Group {
   const land = typeof color === 'function' ? color : undefined;
   const geometry = flatGrid(half, cell);
   const position = geometry.getAttribute('position');
@@ -1175,6 +1182,7 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   // the traces among the tiles, each chunk following its tile's level; the grid the ground is drawn on marked for the hulls' scrape marks
   const grid = gridOf(geometry, widthSegments, heightSegments);
   if (traces) ground.add(groundTraces(traces, grid, true));
+  for (const stand of stands) ground.add(footingOn(stand, grid));
   drawnOn(ground, grid);
   const [tint, plain] = [new THREE.Color(), new THREE.Color(typeof color === 'number' ? color : 0xffffff)];
   ground.add(groundStones(grid, (traces?.seed ?? 0) + 500, land ?? ((x, z, out) => (shade?.(x, z, tint), out.copy(plain).multiply(shade ? tint : plain).multiplyScalar(0.35))), traces?.sites ?? []));
