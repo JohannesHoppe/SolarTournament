@@ -33,6 +33,8 @@ export interface Look {
   lens: number;
   /** Whether the fine traces people left on a world's ground are drawn (see world/traces, setTraceDetail): the bootprints and the sleds' runners; the wide ones (tracks, treads, scars, blast rings and the ships' scrapes) are drawn on every rung. */
   traces: boolean;
+  /** Whether the stones strewn over a world's ground are drawn (see world/stones, setStones). */
+  stones: boolean;
   /** How many of a room's lamps cast soft shadows in a scene in person (see world/lamps, setLampShadows), the best first; 0 none, the baked contact shadows under what stands on the floor still there. */
   lampShadows: number;
   /** Edge of each lamp's shadow map (px). */
@@ -42,7 +44,7 @@ export interface Look {
 /** Knobs whose change compiles shaders anew: the governor turns them only where a hitch goes unseen (see Look, safe). */
 export const COMPILING: readonly (keyof Look)[] = ['shadows', 'lacquer', 'lampShadows'];
 
-const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 4096, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, lampShadows: 3, lampMap: 1024 };
+const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 4096, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, stones: true, lampShadows: 3, lampMap: 1024 };
 
 /**
  * The ladder, each rung a change to the one above it: the largest saving for the least loss
@@ -75,7 +77,7 @@ const STEPS: Partial<Look>[] = [
   { pixelRatio: 1.25, showcase: { pixelRatio: 1, shadows: false, every: 1 } },
   { particles: 0.5, belt: 0.5, landmark: 0.25, traces: false },
   { shadows: 0, lampShadows: 0 },
-  { pixelRatio: 1, rocks: 0, belt: 0.25, showcase: { pixelRatio: 1, shadows: false, every: 2 }, spokes: false, lens: 2 },
+  { pixelRatio: 1, stones: false, rocks: 0, belt: 0.25, showcase: { pixelRatio: 1, shadows: false, every: 2 }, spokes: false, lens: 2 },
   { bloom: 0 },
   { pixelRatio: 0.75, particles: 0.35, lacquer: false },
 ];

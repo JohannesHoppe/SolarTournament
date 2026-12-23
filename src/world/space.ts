@@ -145,6 +145,14 @@ export const sunToward = (sun: { direction?: THREE.Vector3 }): THREE.Vector3 => 
 /** The dust's streaks are this much brighter than the dust's motes, in the dust's tint. */
 const STREAK_GAIN = 1.2;
 
+/**
+ * Over the bare ground of a world without air the eye settles on the sunlit ground: the sun
+ * lights it this much stronger and the sky, black there, this much less, so the shadows are deep
+ * and every hollow and stone of the ground shows in the low sun.
+ */
+const BARE_SUN = 1.8;
+const BARE_SKY = 0.45;
+
 /** How much larger the sun looks at a solar flare's height. */
 const FLARE_SWELL = 2.5;
 /** How much brighter it lights the field then. */
@@ -404,7 +412,7 @@ export class Space {
   }
 
   /** The sun of an arena: where it stands (SUN_DIRECTION but for a place's own), the ground its sky is turned to (a place's), its size in the sky, and how bright and in which color it lights the field. */
-  setSun(sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3; ground?: Ground }) {
+  setSun(sun: { size: number; intensity: number; color: number; direction?: THREE.Vector3; ground?: Ground }, bare = false) {
     const toward = sunToward(sun);
     if (!toward.equals(this.sunDirection) || sun.ground !== this.sunGround) {
       this.sunDirection.copy(toward);
@@ -416,7 +424,7 @@ export class Space {
       this.starmap?.turn(skyTurn(toward, sun.ground));
     }
     this.sunBase.size = sun.size;
-    this.sunBase.intensity = sun.intensity;
+    this.sunBase.intensity = sun.intensity * (bare ? BARE_SUN : 1);
     this.sunBase.color.set(sun.color);
     this.flare(0);
   }
@@ -426,11 +434,11 @@ export class Space {
    * nebulae, how bright its stars show, the dust's tint. The color grade is the output pass's
    * (see view/grade).
    */
-  setMood(mood: Mood) {
+  setMood(mood: Mood, bare = false) {
     this.background.set(mood.space);
     this.skyColor.set(mood.sky);
     this.groundColor.set(mood.ground);
-    this.skyIntensity = mood.ambient;
+    this.skyIntensity = mood.ambient * (bare ? BARE_SKY : 1);
     this.skyLight.position.copy(mood.sunward ? this.sunDirection : THREE.Object3D.DEFAULT_UP);
     this.realSky = mood.starmap;
     this.starShare = mood.stars;

@@ -7,9 +7,11 @@ import { Randomizer } from '../random';
 import { behindAll, moonBeyond } from './horizon';
 import { Noise } from './noise';
 import { hazeUniforms } from '../view/haze';
+import { litWindows, type Pane } from '../view/windows';
 import type { Jets } from './plumes';
 import { sleeveSign } from './fittings';
-import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, MEMORIAL_SINK, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
+import { footing } from './footing';
+import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, drawnGrid, memorialPlacement, MEMORIAL_SINK, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
 import type { TracePlan } from './traces';
 
 /**
@@ -24,7 +26,7 @@ import type { TracePlan } from './traces';
 const TRITON_GLOW = 0x48404a;
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/triton gives, in the plain's tones (see reliefGround). */
-export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, TRITON_GLOW, { traces: TRITON_TRACES });
+export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, TRITON_GLOW, { soil: 'ice', traces: TRITON_TRACES });
 
 /** The Navy's Memorial Station the one site, its pilgrims' landers set down beside it and their prints (see world/traces); Triton's seasonal nitrogen frost and its geysers' dark fallout soften a trace far from the station by half over centuries. */
 const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: MEMORIAL_SITE, busy: 0.4, pads: 2 }], weathering: 0.5 };
@@ -36,9 +38,9 @@ const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, text
 const MEMORIAL_STEEL_SEED = 14102;
 const MEMORIAL_SEED = 14103;
 /** The plating's color under light from all sides (GLSL): its contrast held back, so its tile, a few meters wide, never shows as a pattern over a wall of 160 m. */
-const soften = (color: string) => `mix( vec3( 0.2 ), ${color}, 0.35 )`;
+const soften = (color: string) => `mix( vec3( 0.14 ), ${color}, 0.55 )`;
 /** What Triton's bright ice throws back at the station's walls. */
-const ICE_LIGHT = 0xd2c8d0;
+const ICE_LIGHT = 0x968e94;
 /** How bright the plinth's lamps light the spire at its foot, and how far up half of it is gone (units, 40 m). */
 const LAMP_LEVEL = 0.75;
 const LAMP_REACH = 800;
@@ -79,21 +81,36 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   };
   group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(plated), PLATING_TILE), 0.4), plating));
   group.add(spireLight(shaft, floor + 160, plating.map));
+  // windows along the hall's flanks, half dark, a room behind each (see view/windows)
+  const panes: Pane[] = [];
+  for (const side of [-1, 1]) {
+    for (let x = hall.x - hall.length / 2 + 120; x < hall.x + hall.length / 2 - 80; x += 160) {
+      for (const y of [floor + 140, floor + 320]) panes.push({ at: new THREE.Vector3(x, y, side * (hall.across / 2 + 6)), half: [44, 32], facing: new THREE.Vector3(0, 0, side), lit: r.nextFloat() < 0.55 });
+    }
+  }
+  group.add(litWindows(panes));
+  // the ground round its foot: the walls' shade, the pools of the plinth's lamps and of the lit windows
+  const pose = new THREE.Matrix4().makeRotationFromQuaternion(memorialPlacement(0, half).orientation).setPosition(memorialPlacement(0, half).position);
+  const lampsAt = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(spire.x + sx * 430, floor + 185, sz * 430)));
+  const glows = panes.filter((pane) => pane.lit).map(({ at, facing }) => ({ at: at.clone().addScaledVector(facing, 20), light: new THREE.Color(9, 7, 4.6) }));
+  group.add(footing(
+    [
+      [hall.x - hall.length / 2, -hall.across / 2, hall.x + hall.length / 2, hall.across / 2],
+      ...[-1, 1].map((side) => [hall.x - 1100, side * (hall.across / 2 + 250) - 250, hall.x - 100, side * (hall.across / 2 + 250) + 250] as const),
+      [spire.x - 450, -450, spire.x + 450, 450],
+    ],
+    [...glows, ...lampsAt.map((at) => ({ at: at.clone().setY(at.y + 60), light: new THREE.Color(44, 48, 54) }))],
+    drawnGrid(),
+    pose,
+  ));
   // the mast on the hall's roof and its dish, tilted at the sky
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c, emissive: 0x26252a });
   const roof = floor + hall.high + hall.across / 2;
   const mastHalf = new THREE.Vector3(60, 300, 60);
   group.add(new THREE.Mesh(boxUv(mergeGeometries(lattice(mastHalf, 150).map((part) => noUv(part.translate(hall.x - 1100, roof + mastHalf.y - 40, 0)))), 400), steel));
   group.add(new THREE.Mesh(rotateZ(rotateX(new THREE.SphereGeometry(300, 20, 6, 0, Math.PI * 2, 0, 0.7), Math.PI).translate(0, 300, 0), -0.5).translate(hall.x - 1100, roof + mastHalf.y * 2 - 40, 0), steel));
-  // windows along the hall's flanks, half dark; lamps at the plinth's corners lighting the spire; the beacon
-  const windows: THREE.BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
-    for (let x = hall.x - hall.length / 2 + 120; x < hall.x + hall.length / 2 - 80; x += 160) {
-      for (const y of [floor + 140, floor + 320]) if (r.nextFloat() < 0.5) windows.push(block(80, 60, 10, x, y, side * (hall.across / 2 + 4)));
-    }
-  }
-  group.add(new THREE.Mesh(mergeGeometries(windows), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.85, 1).multiplyScalar(1.2), toneMapped: false })));
-  const lamps = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => block(50, 50, 50, spire.x + sx * 430, floor + 185, sz * 430)));
+  // lamps at the plinth's corners lighting the spire; the beacon
+  const lamps = lampsAt.map(({ x, y, z }) => block(50, 50, 50, x, y, z));
   group.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(2.5), toneMapped: false })));
   group.add(new THREE.Mesh(block(60, 60, 60, spire.x, floor + 160 + spire.high + 30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false })));
   // the neon along both flanks of the vault, laid on its curve, one sign facing each way
@@ -151,5 +168,5 @@ export function triton(): THREE.Group {
   const neptune = new THREE.Mesh(new THREE.SphereGeometry(NEPTUNE_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color: NEPTUNE_COLOR, roughness: 1, metalness: 0, emissive: 0x08101c })));
   neptune.position.copy(NEPTUNE_AT);
   neptune.userData.shadowless = true;
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, iceTone, TRITON_GLOW).add(neptune);
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, iceTone, TRITON_GLOW, 'ice').add(neptune);
 }

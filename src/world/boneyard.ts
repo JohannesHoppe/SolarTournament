@@ -3,6 +3,8 @@ import { hazeUniforms } from '../view/haze';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
+import { groundStones } from './stones';
+import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
@@ -31,7 +33,7 @@ import { wallPiece } from './solarwall';
 import { occatorDome, occatorGround, occatorStep } from './occator';
 import { STEPS } from './ceres';
 import { vestaGround } from './rheasilvia';
-import { drawnOn, gridOf, tiledGround } from './groundlod';
+import { drawnOn, gridOf, tiledGround, RELIEF_CELL } from './groundlod';
 import { LAND_FROM } from './horizon';
 import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan } from './traces';
 
@@ -1014,17 +1016,20 @@ function relief(list: readonly Pit[], x: number, z: number): number {
  * another scale names what a unit of its coordinates spans (`tile`, units), so the patches keep
  * their size on it.
  */
-export function groundMaterial(color: number, emissive: number, metalness: number, tile = DUST_TILE): THREE.MeshStandardMaterial {
+export function groundMaterial(color: number, emissive: number, metalness: number, tile = DUST_TILE, soil: SoilKind = 'dust'): THREE.MeshStandardMaterial {
   grime ??= grimeTexture();
   const middle = groundPhoto();
-  const material = new THREE.MeshStandardMaterial({ map: dustTexture(), roughness: 0.9, metalness, color, emissive, aoMap: grime, aoMapIntensity: 0 });
+  const material = new THREE.MeshStandardMaterial({ map: dustTexture(), roughness: 0.9, metalness, color, emissive: groundGlow(emissive), aoMap: grime, aoMapIntensity: 0 });
   const dustPatches = dustPatchTexture();
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     shader.uniforms.middleMap = { value: middle };
     shader.uniforms.dustPatchMap = { value: dustPatches };
+    shader.uniforms.soilMap = { value: soilTexture(soil) };
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform sampler2D middleMap;\nuniform sampler2D dustPatchMap;\nvoid main() {')
+      .replace('void main() {', `uniform sampler2D middleMap;\nuniform sampler2D dustPatchMap;\n${SOIL_UNIFORMS}void main() {`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${SOIL_NORMAL}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${SOIL_GLOW}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -1036,7 +1041,8 @@ export function groundMaterial(color: number, emissive: number, metalness: numbe
   vec2 layersIn = min( vRimAt - RIM_MIN, RIM_MAX - vRimAt );
   float layersRim = smoothstep( 0.0, RIM_FADE, min( layersIn.x, layersIn.y ) );
   diffuseColor.rgb = mix( vec3( 1.0 ), diffuseColor.rgb / ${LAYERS_MEAN.toFixed(3)}, ${LAYERS_CONTRAST.toFixed(2)} * layersRim );
-  #endif`,
+  #endif${soilRead('groundAt')}
+  diffuseColor.rgb *= soilOpen;`,
       );
   };
   // one program for each scale the patches are read at
@@ -1064,9 +1070,6 @@ export function flatGrid(half: THREE.Vector3, cell: number): THREE.PlaneGeometry
   return geometry;
 }
 
-/** The ground's grid of a relief piece by default: cells of RELIEF_CELL (units, 75 m) over its square. */
-const RELIEF_CELL = 1500;
-
 /** What a place asks of its ground besides the relief and the tint (see reliefGround). */
 /** A ground's tone at (x, z), written into `color`. */
 export type Tone = (x: number, z: number, color: THREE.Color) => void;
@@ -1075,6 +1078,8 @@ export interface ReliefGroundOptions {
   cell?: number;
   shade?: Tone;
   traces?: TracePlan;
+  /** What the ground's small relief is made of (see world/soil): dust unless a place's is ice. */
+  soil?: SoilKind;
 }
 
 /** Each vertex of `geometry` in its own tone (a color attribute): `tone` read at the world's (x, z) that `at` gives for the vertex's own x and z (the same unless the ground is built in other axes). */
@@ -1135,13 +1140,13 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
  * always take the relief itself. On an airless world `traces` lays the traces people left on it
  * (see world/traces), on the ground as it is drawn.
  */
-export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, emissive: number, { cell = RELIEF_CELL, shade, traces }: ReliefGroundOptions = {}): THREE.Group {
+export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, emissive: number, { cell = RELIEF_CELL, shade, traces, soil }: ReliefGroundOptions = {}): THREE.Group {
   const land = typeof color === 'function' ? color : undefined;
   const geometry = flatGrid(half, cell);
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) position.setY(i, Math.min(half.y, relief(position.getX(i), position.getZ(i))));
   geometry.computeVertexNormals();
-  const material = groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04);
+  const material = groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04, DUST_TILE, soil);
   // a ground of more than one tone: the land's at every vertex (its layers' detail over it, see
   // LAYERS_MEAN), its shadows fading out where the land beyond lies under its rim (from LAND_FROM
   // of its half width on, see moonBeyond), or each vertex's own over the tint (Valhalla's bare ice)
@@ -1165,6 +1170,8 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   const grid = gridOf(geometry, widthSegments, heightSegments);
   if (traces) ground.add(groundTraces(traces, grid, true));
   drawnOn(ground, grid);
+  const [tint, plain] = [new THREE.Color(), new THREE.Color(typeof color === 'number' ? color : 0xffffff)];
+  ground.add(groundStones(grid, (traces?.seed ?? 0) + 500, land ?? ((x, z, out) => (shade?.(x, z, tint), out.copy(plain).multiply(shade ? tint : plain).multiplyScalar(0.35))), traces?.sites ?? []));
   return withCollider(ground, half);
 }
 

@@ -23,7 +23,7 @@ import { POST_SITE } from './callisto';
 const ICE_TINT = 0xffffff;
 const EUROPA_GLOW = 0x3a2e22;
 /** Ice is smoother than dust: the low sun glints off it. */
-const ICE_ROUGHNESS = 0.6;
+const ICE_ROUGHNESS = 0.92;
 
 /** The ice's tones over the ground's grain (see icy): plain ice, the cleanest ice in a rift's walls, a little bluer, and the stain of the cracks. */
 const ICE = new THREE.Color(0.96, 1, 1.06);
@@ -79,11 +79,11 @@ function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
 
 /** A ground of Europa's ice on `relief`, its tones from `paint`, the traces of `traces` on it. */
 function iceGround(half: THREE.Vector3, relief: (x: number, z: number) => number, paint: (x: number, z: number, color: THREE.Color) => void, traces: TracePlan): THREE.Group {
-  const group = reliefGround(half, relief, ICE_TINT, EUROPA_GLOW, { cell: GROUND_CELL, shade: paint, traces });
-  // the ground's tiles share one material: made icy once
+  const group = reliefGround(half, relief, ICE_TINT, EUROPA_GLOW, { soil: 'ice', cell: GROUND_CELL, shade: paint, traces });
+  // the ground's tiles share one material: made icy once (the stones on it carry no map)
   const materials = new Set<THREE.MeshStandardMaterial>();
   group.traverse((object) => {
-    if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial) materials.add(object.material);
+    if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial && object.material.map) materials.add(object.material);
   });
   materials.forEach(icy);
   return group;
@@ -206,7 +206,7 @@ export function iceSlab(half: THREE.Vector3): THREE.Group {
     position.setXYZ(i, x - sx * end * (Math.abs(x) / half.x), y - top * ((y + half.y) / (2 * half.y)) + under * ((half.y - y) / (2 * half.y)), z - sz * side * (Math.abs(z) / half.z));
   }
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(macroUv(boxUv(geometry, DUST_TILE), 0.5, DUST_TILE), icy(groundMaterial(SLAB_TINT, EUROPA_GLOW, 0.04)));
+  const mesh = new THREE.Mesh(macroUv(boxUv(geometry, DUST_TILE), 0.5, DUST_TILE), icy(groundMaterial(SLAB_TINT, EUROPA_GLOW, 0.04, DUST_TILE, 'ice')));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return withCollider(new THREE.Group().add(mesh), half);
@@ -229,10 +229,10 @@ const paintShell = (stained: (x: number, z: number) => number) => (x: number, z:
 
 /** The shell beyond the field's ground, from 3.4 km out to its horizon some 25 km away, drawn behind everything. */
 export function europa(): THREE.Group {
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, paintShell((x, z) => lineaeTones(x, z, false, tones).stain), EUROPA_GLOW);
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, paintShell((x, z) => lineaeTones(x, z, false, tones).stain), EUROPA_GLOW, 'ice');
 }
 
 /** The shell around the race world's ground (see world/crack), from 2.5 km out to some 35 km away, the rift running on beyond the ground's end. */
 export function crackBeyond(): THREE.Group {
-  return moonBeyond(CRACK_GROUND_HALF.x, 35 * 20000, riftHeight, paintShell((x, z) => crackTones(x, z, tones).stain), EUROPA_GLOW);
+  return moonBeyond(CRACK_GROUND_HALF.x, 35 * 20000, riftHeight, paintShell((x, z) => crackTones(x, z, tones).stain), EUROPA_GLOW, 'ice');
 }

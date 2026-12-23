@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
+import { hazeUniforms } from '../view/haze';
 import { flatGrid, reliefGround, withCollider } from './boneyard';
 import { throatLandRelief, throatSeaRelief } from './throat';
 import { pixelTexture } from '../view/textures';
@@ -28,6 +29,19 @@ export function seaPiece(half: THREE.Vector3): THREE.Group {
   return withCollider(new THREE.Group().add(seaSheet(half, (x, z) => half.y + seaHeight(x, z) - SEA)), half);
 }
 
+/** The bright haze the sea mirrors (linear light), and the long swells that carry the ripples, as read from the ripples' map at two larger scales (units a tile: RIPPLE_TILE times 9 and 61). */
+const SEA_MIRROR = `
+  {
+    vec2 swell = texture2D( normalMap, vNormalMapUv / 9.0 ).xy + texture2D( normalMap, vNormalMapUv.yx / 61.0 ).xy - 1.0;
+    vec3 surface = normalize( normal + ( viewMatrix * vec4( 0.22 * swell.x, 0.0, 0.22 * swell.y, 0.0 ) ).xyz );
+    float facing = clamp( dot( surface, normalize( vViewPosition ) ), 0.0, 1.0 );
+    // a liquid mirrors a few hundredths of the light straight from above and nearly all of it at a glance
+    float mirrored = 0.03 + 0.97 * pow( 1.0 - facing, 5.0 );
+    // the sky overhead is the brightest under the deck
+    float up = inverseTransformDirection( reflect( -normalize( vViewPosition ), surface ), viewMatrix ).y;
+    totalEmissiveRadiance += mirrored * mix( vec3( 0.42, 0.21, 0.06 ), vec3( 0.75, 0.42, 0.14 ), clamp( up, 0.0, 1.0 ) );
+  }`;
+
 /** A sheet of the sea over a box `half` its half extents, its surface at `surface` (the box's coordinates). */
 function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number): THREE.Mesh {
   const geometry = flatGrid(half, SEA_CELL);
@@ -39,6 +53,11 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
   }
   geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({ color: 0x241a10, roughness: 0.12, metalness: 0.7, normalMap: rippleTexture(), normalScale: new THREE.Vector2(0.25, 0.25) });
+  material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', SEA_MIRROR);
+  };
+  material.customProgramCacheKey = () => 'methane';
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   // nothing it would shade is ever seen: under it lies only the bed under the water
@@ -54,7 +73,7 @@ const SHORE_CELL = 500;
 
 /** The race world's ground in the Throat (see world/throat): its banks, bluffs and the bed under the water on the shores' grid, and the sea's sheet over the water. */
 export function throatGround(half: THREE.Vector3): THREE.Group {
-  return reliefGround(half, throatLandRelief, SHORE_TINT, SHORE_GLOW, { cell: SHORE_CELL }).add(seaSheet(half, throatSeaRelief));
+  return reliefGround(half, throatLandRelief, SHORE_TINT, SHORE_GLOW, { soil: 'sand', cell: SHORE_CELL }).add(seaSheet(half, throatSeaRelief));
 }
 
 /** The ripples of the sea as a normal map: soft swells from a tiling noise. */

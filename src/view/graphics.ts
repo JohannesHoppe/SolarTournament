@@ -12,6 +12,7 @@ import type { ReferencePlane } from './plane';
 import type { Showcase } from './showcase';
 import { setHologramLook } from './hologram';
 import { setLacquer } from './surfaces';
+import { setStones } from '../world/stones';
 import { setTraceDetail } from '../world/traces';
 import { setLampShadows } from '../world/lamps';
 
@@ -143,6 +144,7 @@ export class Graphics {
     this.mining.setShare(next.particles);
     this.lensing.setSamples(next.lens);
     setTraceDetail(next.traces);
+    setStones(next.stones);
     setLampShadows(next.lampShadows, next.lampMap);
     if (next.pixelRatio !== before.pixelRatio) this.resize();
   }

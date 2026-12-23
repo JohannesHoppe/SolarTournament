@@ -18,7 +18,7 @@ import { GROUND_HALF, groundRelief, PLUME_END, PLUME_REACH, PLUME_START, stripeR
 const ENCELADUS_GLOW = 0x4a5058;
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/enceladus gives, in the plain's tones (see reliefGround). */
-export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, ENCELADUS_GLOW, { traces: ENCELADUS_TRACES });
+export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, ENCELADUS_GLOW, { soil: 'ice', traces: ENCELADUS_TRACES });
 
 /** Nobody stays at the Plumes, only a few lone lines of prints out on the plain (see world/traces): the plumes' snow falls on the south pole by a millimeter or so a year, burying an old landing site's ring within centuries: only fresh lines of prints, faint already. */
 const ENCELADUS_TRACES: TracePlan = { seed: 4297, sites: [], wilds: 2, landings: 0, weathering: 0.6 };
@@ -35,7 +35,7 @@ function iceTone(x: number, z: number, color: THREE.Color) {
 
 /** The polar plain beyond the field's ground, from 3.4 km out to its horizon some 20 km away, drawn behind everything; the plumes over the field. */
 export function enceladus(): THREE.Group {
-  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, iceTone, ENCELADUS_GLOW);
+  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, iceTone, ENCELADUS_GLOW, 'ice');
 }
 
 /**

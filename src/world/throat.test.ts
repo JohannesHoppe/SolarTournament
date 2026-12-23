@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ARCH_CLEARANCE, ARCH_HALF, BENDS, CANYON_LINE, LANDMARKS, legStart, RIG_HALF, SIGN_HALF, STRAIT, THROAT_AIR, THROAT_GROUND_HALF, THROAT_TRACK, throatGround, throatRelief, throatSea, BEACON_HALF, TRACK_LIFT, WRECK_HALF } from './throat';
+import { ARCH_CLEARANCE, ARCH_HALF, BENDS, CANYON_LINE, LANDMARKS, legStart, RIG_HALF, SIGN_HALF, STRAIT, THROAT_AIR, THROAT_GROUND_HALF, THROAT_TRACK, throatGround, throatLand, throatRelief, throatSea, BEACON_HALF, TRACK_LIFT, WRECK_HALF } from './throat';
 import { airStep, altitudeIn, densityIn, reachIn, safeSpeed, SIGHT_DEPTH } from './air';
 import { RADIATE, MAX_HEAT } from '../ship/ship';
 import { reliefOutside } from '../test/field';
@@ -140,6 +140,10 @@ describe("Kraken Mare's Throat as a race world", () => {
         expect(ARCH_CLEARANCE - TRACK_LIFT).toBeGreaterThan(60 * M);
       } else expect(nearest - reach, mark.kind).toBeGreaterThan(80 * M);
     }
+  });
+
+  it('keeps its bed 20 m under the open water all along the strait, never level with the surface, which it would flicker through', () => {
+    for (let i = 0; i < STRAIT.x.length; i++) expect(throatSea(STRAIT.x[i], STRAIT.z[i]) - throatLand(STRAIT.x[i], STRAIT.z[i])).toBeGreaterThan(395);
   });
 
   it('stands its gates 1 km apart or more, the first the start and the last the finish', () => expectGatesApart(raceWorld('throat').course));

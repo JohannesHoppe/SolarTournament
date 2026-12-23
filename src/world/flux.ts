@@ -43,7 +43,7 @@ function plasmaTorus(): THREE.Mesh {
 const IO_GLOW = 0x2a2214;
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/io gives, in the plains' tones (see reliefGround). */
-export const ioGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, sulfurTone, IO_GLOW);
+export const ioGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, sulfurTone, IO_GLOW, { soil: 'sand' });
 
 /** The lava lake: a crust of dark rock cracked over molten lava, glowing orange through the cracks; a disk on the patera's floor, a little short of its rim. */
 const LAVA_GLOW = new THREE.Color(1, 0.36, 0.08).multiplyScalar(1.6);
@@ -154,5 +154,5 @@ function sulfurTone(x: number, z: number, color: THREE.Color) {
 
 /** The plains beyond the field's ground, from 3.4 km out to their horizon some 25 km away, drawn behind everything. */
 export function io(): THREE.Group {
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, sulfurTone, IO_GLOW).add(fluxScenery(), plasmaTorus());
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, sulfurTone, IO_GLOW, 'sand').add(fluxScenery(), plasmaTorus());
 }

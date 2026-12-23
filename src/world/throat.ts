@@ -467,7 +467,7 @@ const OPEN = 0.6;
 /**
  * How high the land rises at (x, z) by a line's water, given its nearest sample `i` and the square
  * distance to it: `share` of the way from the bed to the land's top (0 in the water, 1 on top),
- * and on the outside of a tight bend the sand banked up there, `berm` over the sea (units).
+ * and on the outside of a tight bend the sand banked up there, `berm` over the sea (units; the bed's depth where none is).
  */
 const banked = { share: 0, berm: 0 };
 function bankOf(line: Line, i: number, x: number, z: number, d2: number): { share: number; berm: number } {
@@ -485,7 +485,7 @@ function bankOf(line: Line, i: number, x: number, z: number, d2: number): { shar
   banked.share = THREE.MathUtils.smoothstep((d - width) / line.bank[i], -0.3, 1);
   // sand banked up on the outside of a tight bend: the outside lies to the right of a bend to the left
   const tight = THREE.MathUtils.smoothstep(Math.abs(line.curve[i]), 1 / BERM_FROM, 1 / BERM_FULL);
-  banked.berm = 0;
+  banked.berm = -SHOAL;
   if (tight > 0) {
     const left = (x - line.x[i]) * -line.tz[i] + (z - line.z[i]) * line.tx[i];
     if (left * line.curve[i] < 0) banked.berm = -SHOAL + (SHOAL + tight * BERM) * THREE.MathUtils.smoothstep(d - width, 0, BERM_RUN);

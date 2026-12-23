@@ -1,0 +1,60 @@
+# The look of worlds and rooms
+
+How a place in SolarTournament gets its atmosphere: the rules for every world, building and room, the ones that stand and the ones still to come. Read this before building or changing a place, and hold its pictures against the checklist at the end. The numbers live in the code's constants; the README's section on the light of a world without air says them for players.
+
+A place looks sterile for the same few reasons every time: light from everywhere, so nothing casts a shape; bare smooth surfaces; nothing to judge a size by; things that stand on the ground without touching it; windows that are white tiles. Each rule below removes one of them.
+
+## Light
+
+- **One light leads.** The sun does the work and everything else is far weaker. On a world without air the sky is black and gives almost nothing back: the ground gets a stronger sun and less than half of the sky's light (`BARE_SUN`, `BARE_SKY` in `src/world/space.ts`, set by `src/view/render.ts` for a place with a ground and no air).
+- **A shadow is dark, but not empty.** A place's own glow is cut down (`groundGlow` in `src/world/soil.ts`) and shaped by the ground's small relief, so a shadow still shows form. Never lift a place that looks too dark with an even glow: turn the sun, or give it a lamp that is there to be seen.
+- **The sun stands low** wherever the place allows it. A low sun draws every bump; one overhead flattens everything.
+- **No fog and no rays of light in vacuum.** Haze belongs to worlds with air (`src/world/air.ts`, `src/view/haze.ts`); smoke and dust in the air belong to rooms.
+- **A thing glows only if it is a lamp.** A wall that has to be seen in the dark gets a lamp near it, not an emissive color.
+
+## Ground
+
+- **Every ground has small relief**, from footprints to hills: `src/world/soil.ts` lays one tile on at four scales that never line up. A new ground gets it through `reliefGround` or `groundMaterial`, the land beyond it through `moonBeyond` or `horizonMesh` with the same soil, so the two meet unseen.
+- **The relief says what made the world.** Choose the soil by its history:
+  - `dust`: old rock and old ice (the Moon, Mercury, Phobos, Callisto): craters on craters.
+  - `ice`: young, moving ice (Europa, Enceladus, Triton, Pluto's plain): cracks between plates, hardly a crater.
+  - `sand`: where volcanoes bury the craters or air stops what falls (Io, Titan): the wind's ripples, no crater.
+  - A world none of them fits gets a soil of its own, reckoned from what is known of it.
+- **Something to judge a size by.** Stones from 50 cm to 8 m lie in fields, not evenly (`src/world/stones.ts`), and people leave traces (`src/world/traces.ts`). What people cleared stays clear.
+- **Regular is wrong.** Cracks, ripples and stones fade out in places and wander; a pattern the eye can follow to its repeat is too strong.
+
+- **A liquid mirrors its sky**, a little seen from above and nearly all of it at a glance, broken up by swells (`seaSheet` in `src/world/kraken.ts`); its bed lies well below the surface, never level with it.
+
+## Buildings
+
+- **A building touches its ground.** It gets a footing (`src/world/footing.ts`): the shade round its walls and the pools its lamps and windows throw.
+- **A window has a room behind it** (`src/view/windows.ts`), some dark, some lit, no two alike. A flat bright rectangle is a placeholder.
+- **Its surface keeps its contrast**: plates, seams, grime and patches at their true scale (`src/view/surfaces.ts`), new and polished only where the elite owns it.
+
+## Rooms
+
+Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `src/view/contact.ts`, clutter in `src/world/clutter.ts`.
+
+- **Every light in a room has a lamp to see**, with a soft edge, and the room falls off into the dark away from it.
+- **Everything that stands casts a shadow** or has contact shade under it.
+- **A room is used**: things lie about at their true size, worn, some broken, and somebody is there.
+- Planned: reflections of the room in its metal and marble, bounced light, shade in the corners, cones of light and dust in the air.
+
+## What it may cost
+
+- A looks-only effect never touches the shared world: no collider, no `Math.random()` in where things lie, everything from a seed.
+- Each costly part has a knob on the quality ladder (`src/view/quality.ts`, `src/view/graphics.ts`) and is off or cheap on the low tier, the phone's. The place has to look right there too: light, soil, windows and footings stay on every tier, stones go.
+- What is baked for longer than a blink is baked in a worker, with a plain stand-in until it is done.
+
+## Before a place is done
+
+Take pictures on the machine's GPU, low over the ground and from a distance, towards the sun and away from it, on the high, medium and low tier, and look for:
+
+1. Can the sun's direction be told from any part of the picture?
+2. Does a shadow still show form, and is nothing in it evenly grey?
+3. Is there something near the camera whose size everyone knows?
+4. Does everything that stands on the ground touch it?
+5. Does any pattern repeat, or any edge run dead straight through the ground or the sky?
+6. Do two surfaces fight (blocks, flicker, holes), above all water over its bed and ground against the land beyond?
+7. Does the relief fit the world's history?
+8. Is any window, wall or sign a flat bright patch?

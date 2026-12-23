@@ -189,8 +189,9 @@ export class Render {
   scenery(arena: ArenaProfile) {
     const { space, output, landmarks, scene, haze, belt, mining } = this.parts;
     this.shadersWarm = false;
-    space.setSun(arena.sun);
-    space.setMood(arena.mood);
+    const bare = !arena.layout.air && !!arena.layout.placements?.some((placement) => placement.ground);
+    space.setSun(arena.sun, bare);
+    space.setMood(arena.mood, bare);
     output.set(arena.mood.grade);
     setGlint(arena.sun.intensity);
     landmarks.show(arena);

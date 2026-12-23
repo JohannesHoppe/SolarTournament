@@ -4,6 +4,7 @@ import type { Placement, Relief } from './asteroids';
 import { distanceHigh, distanceLow, type Ceiling } from './ceiling';
 import { Randomizer } from '../random';
 import { hazeUniforms } from '../view/haze';
+import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 
 /**
  * The land around a place of the campaign beyond its own near ground (Vesta's basin, Ceres's
@@ -16,11 +17,21 @@ import { hazeUniforms } from '../view/haze';
 const BEHIND_ALL = 0.99999;
 
 /** A material drawn behind all that flies (see BEHIND_ALL), whatever its distance. */
-export function behindAll<M extends THREE.Material>(material: M): M {
+export function behindAll<M extends THREE.Material>(material: M, soil?: SoilKind): M {
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
+    if (soil) {
+      shader.uniforms.soilMap = { value: soilTexture(soil) };
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec2 vLandAt;\nvoid main() {\n  vLandAt = position.xz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', `varying vec2 vLandAt;\n${SOIL_UNIFORMS}void main() {`)
+        .replace('#include <color_fragment>', `#include <color_fragment>${soilRead('vLandAt')}\n  diffuseColor.rgb *= soilOpen;`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${SOIL_NORMAL}`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${SOIL_GLOW}`);
+    }
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n  gl_Position.z = gl_Position.w * ${BEHIND_ALL};`);
   };
+  if (soil) material.customProgramCacheKey = () => 'land';
   return material;
 }
 
@@ -122,6 +133,8 @@ export interface Horizon {
   paint(x: number, z: number, color: THREE.Color): void;
   /** A faint light of the land's own, so its shadow side never goes black. */
   glow: number;
+  /** What the land's small relief is made of (see world/soil), as the ground's before it. */
+  soil?: SoilKind;
 }
 
 /** Where a moon's land beyond its place's ground begins: this share of the ground's half width, so the two overlap all round the ground's rim. */
@@ -133,8 +146,8 @@ export const LAND_FROM = 0.85;
  * 360 spokes, at the moon's `height`, in the colors `paint` gives, lit faintly by `glow`; a group
  * the rest of its scenery is added to.
  */
-export function moonBeyond(half: number, reach: number, height: Horizon['height'], paint: Horizon['paint'], glow: number): THREE.Group {
-  return new THREE.Group().add(horizonMesh({ rings: 140, spokes: 360, first: half * LAND_FROM, reach, height, paint, glow }));
+export function moonBeyond(half: number, reach: number, height: Horizon['height'], paint: Horizon['paint'], glow: number, soil?: SoilKind): THREE.Group {
+  return new THREE.Group().add(horizonMesh({ rings: 140, spokes: 360, first: half * LAND_FROM, reach, height, paint, glow, soil }));
 }
 
 /**
@@ -177,7 +190,7 @@ export function horizonMesh(horizon: Horizon): THREE.Group {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.setIndex(whole);
   geometry.computeVertexNormals();
-  const material = behindAll(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, emissive: horizon.glow, transparent: true, depthWrite: false }));
+  const material = behindAll(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, emissive: groundGlow(horizon.glow), transparent: true, depthWrite: false }), horizon.soil ?? 'dust');
   const group = new THREE.Group();
   const corner = new THREE.Vector3();
   for (let band = 0; band < BANDS; band++) {

@@ -234,6 +234,16 @@ export function gridOf(full: THREE.BufferGeometry, nx: number, nz: number): Grou
   };
 }
 
+/** The size of a relief ground's cells unless a place needs them finer (units, 75 m, see reliefGround in world/boneyard). */
+export const RELIEF_CELL = 1500;
+
+/** The grid a relief ground of the half extents `half` is drawn on (see reliefGround), its heights taken from the place's `surface` where one is asked for. */
+export function gridFrom(half: { x: number; z: number }, surface: (x: number, z: number) => number, cell = RELIEF_CELL): GroundGrid {
+  const [nx, nz] = [Math.round((half.x * 2) / cell), Math.round((half.z * 2) / cell)];
+  const [cellX, cellZ] = [(half.x * 2) / nx, (half.z * 2) / nz];
+  return { x0: -half.x, z0: -half.z, cellX, cellZ, nx, nz, height: (ix, iz) => surface(ix * cellX - half.x, iz * cellZ - half.z) };
+}
+
 /**
  * The ground of `full`, a grid of `nx` by `nz` cells laid out as world/boneyard's flatGrid lays it
  * (a vertex `ix + iz * (nx + 1)`, its faces wound as THREE.PlaneGeometry winds them), in tiles of

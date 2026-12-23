@@ -1,0 +1,121 @@
+import * as THREE from 'three';
+import { hazeUniforms } from './haze';
+
+/**
+ * Lit windows of a building with a room behind each pane, without modelling one: the pane's
+ * shader follows the line of sight through the glass into a box as deep as the room and finds
+ * its back wall, side walls, floor or ceiling, so the room shifts behind its frame as a ship
+ * passes by. Each room has a lamp under its ceiling, a tone of its own, furniture dark against the
+ * light, now and then a blind half down or somebody standing there; the glass is dirty towards
+ * its edges. One draw call for a building.
+ */
+
+/** A window: its middle, half its width and height (units), the way it faces (level), and whether its room is lit. */
+export interface Pane {
+  at: THREE.Vector3;
+  half: readonly [number, number];
+  facing: THREE.Vector3;
+  lit: boolean;
+}
+
+const VERTEX = /* glsl */ `
+  attribute vec3 facing;
+  attribute vec4 room;
+  varying vec2 vPane;
+  varying vec3 vSight;
+  varying vec4 vRoom;
+  void windowsight() {
+    vec3 out_ = normalize( facing );
+    vec3 along = normalize( cross( vec3( 0.0, 1.0, 0.0 ), out_ ) );
+    vec3 eye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;
+    vec3 sight = position - eye;
+    // the line of sight in the pane's own frame, in halves of its width and height
+    vSight = vec3( dot( sight, along ) / room.x, sight.y / room.y, -dot( sight, out_ ) / room.x );
+    vPane = uv * 2.0 - 1.0;
+    vRoom = room;
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  varying vec2 vPane;
+  varying vec3 vSight;
+  varying vec4 vRoom;
+  float windowHash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
+  vec3 windowRoom() {
+    float seed = vRoom.z;
+    float deep = 2.4 + 1.6 * windowHash( seed );
+    vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
+    vec2 side = ( sign( way.xy ) * vec2( 1.7, 1.25 ) - vPane ) / ( way.xy + vec2( 1e-5 ) );
+    float back = deep / way.z;
+    float reach = min( back, min( side.x, side.y ) );
+    vec3 hit = vec3( vPane, 0.0 ) + way * reach;
+    // the lamp under the ceiling, in the room's middle
+    float lamp = 1.0 / ( 0.5 + 0.55 * dot( hit - vec3( 0.0, 1.1, deep * 0.55 ), hit - vec3( 0.0, 1.1, deep * 0.55 ) ) );
+    vec3 tone = mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.72, 0.86, 1.0 ), step( 0.55, windowHash( seed + 3.0 ) ) );
+    vec3 wall = vec3( 0.55 );
+    if ( reach == back ) {
+      // shelves and lockers along the back wall
+      vec2 cell = vec2( floor( hit.x * 3.0 ), floor( hit.y * 2.5 ) );
+      wall *= 0.35 + 0.65 * windowHash( seed + cell.x * 7.0 + cell.y * 13.0 );
+      // somebody standing before it
+      float someone = step( 0.7, windowHash( seed + 5.0 ) );
+      float spot = windowHash( seed + 6.0 ) * 2.0 - 1.0;
+      float body = min( length( ( hit.xy - vec2( spot, 0.25 ) ) * vec2( 6.0, 5.0 ) ), length( max( abs( hit.xy - vec2( spot, -0.6 ) ) - vec2( 0.14, 0.55 ), 0.0 ) ) * 14.0 );
+      wall *= mix( 1.0, smoothstep( 0.7, 1.0, body ), someone );
+    } else if ( reach == side.y ) {
+      wall *= way.y > 0.0 ? 0.9 : 0.4;
+      // the lamp itself
+      if ( way.y > 0.0 ) wall += 7.0 * smoothstep( 0.5, 0.35, max( abs( hit.x ) * 0.7, abs( hit.z - deep * 0.55 ) * 1.6 ) );
+    } else wall *= 0.6 + 0.3 * step( 0.5, fract( hit.z * 2.0 ) );
+    // a blind half down
+    float blind = step( 0.72, windowHash( seed + 9.0 ) ) * step( 1.0 - 1.5 * windowHash( seed + 10.0 ), vPane.y );
+    vec3 light = mix( wall * lamp * tone * 1.7, tone * ( 0.16 + 0.1 * step( 0.5, fract( vPane.y * 6.0 ) ) ), blind );
+    light *= vRoom.w;
+    // dirt towards the frame, and the frame with a bar down its middle
+    light *= 1.0 - 0.45 * pow( max( abs( vPane.x ), abs( vPane.y ) ), 6.0 );
+    float frame = step( 0.93, max( abs( vPane.x ), abs( vPane.y ) * 0.985 ) ) + step( abs( vPane.x ), 0.035 );
+    return mix( light, vec3( 0.012 ), min( frame, 1.0 ) );
+  }
+`;
+
+let material: THREE.MeshBasicMaterial | null = null;
+function paneMaterial(): THREE.MeshBasicMaterial {
+  if (material) return material;
+  const made = new THREE.MeshBasicMaterial({ toneMapped: false });
+  made.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, made);
+    shader.vertexShader = shader.vertexShader.replace('void main() {', `${VERTEX}\nvoid main() {\n  windowsight();`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${FRAGMENT}\nvoid main() {`).replace('#include <map_fragment>', 'diffuseColor.rgb = windowRoom();');
+  };
+  made.customProgramCacheKey = () => 'panes';
+  return (material = made);
+}
+
+/** The windows of a building as one mesh, in the building's frame. */
+export function litWindows(panes: readonly Pane[]): THREE.Mesh {
+  const geometry = new THREE.BufferGeometry();
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const facings: number[] = [];
+  const rooms: number[] = [];
+  const index: number[] = [];
+  const along = new THREE.Vector3();
+  panes.forEach(({ at, half: [wide, high], facing, lit }, k) => {
+    along.crossVectors(THREE.Object3D.DEFAULT_UP, facing).normalize();
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      positions.push(at.x + along.x * (u * 2 - 1) * wide, at.y + (v * 2 - 1) * high, at.z + along.z * (u * 2 - 1) * wide);
+      uvs.push(u, v);
+      facings.push(facing.x, facing.y, facing.z);
+      rooms.push(wide, high, k + 1, lit ? 1 : 0.03);
+    }
+    index.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+  });
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('facing', new THREE.Float32BufferAttribute(facings, 3));
+  geometry.setAttribute('room', new THREE.Float32BufferAttribute(rooms, 4));
+  geometry.setIndex(index);
+  const mesh = new THREE.Mesh(geometry, paneMaterial());
+  mesh.userData.shadowless = true;
+  return mesh;
+}
