@@ -3,10 +3,11 @@ import { cos, sin } from '../detmath';
 import { hazeUniforms } from '../view/haze';
 import { flatGrid, reliefGround, withCollider } from './boneyard';
 import type { Stand } from './footing';
-import { BEACON_HALF, type Landmark, LANDMARKS, SIGN_HALF, throatLand, throatLandRelief, throatSeaRelief, WRECK_HALF } from './throat';
+import { ARCH_HALF, BEACON_HALF, type Landmark, LANDMARKS, SIGN_HALF, throatLand, throatLandRelief, throatSeaRelief, WRECK_HALF } from './throat';
 import { pixelTexture } from '../view/textures';
 import { Noise } from './noise';
 import { DETAIL_RES, tileNoise } from './rocks';
+import { drawnGround, type GroundGrid } from './groundlod';
 import { SEA, seaHeight, TITAN_AIR } from './titan';
 import type { Air } from './air';
 
@@ -30,22 +31,131 @@ export function seaPiece(half: THREE.Vector3): THREE.Group {
   return withCollider(new THREE.Group().add(seaSheet(half, (x, z) => half.y + seaHeight(x, z) - SEA)), half);
 }
 
-/** The bright haze the sea mirrors (linear light), and the long swells that carry the ripples, as read from the ripples' map at two larger scales (units a tile: RIPPLE_TILE times 9 and 61); from farther than the ripples can be told apart its glance is that of a calm sheet, so the sea lies as one dark mirror brightening towards the horizon, never grainy as sand. */
+/**
+ * What the sea mirrors, by the eye's ray thrown back off its surface: the haze's light, brightest
+ * overhead, and the shores beside it, found by following that ray over a map of the shores' heights
+ * (`shores`, one texel a vertex of their grid, in the sheet's frame) in steps that grow with the
+ * way, so the bluffs stand on their heads in the water, drawn out by its ripples, and pale in the
+ * haze the farther they lie. The ripples drift slowly: two layers of one map across each other,
+ * calmed with distance, where they are finer than a pixel. `seaSteps` is in how many
+ * steps the picture's quality lets a ray be followed.
+ */
 const SEA_MIRROR = `
   {
-    vec2 swell = texture2D( normalMap, vNormalMapUv / 9.0 ).xy + texture2D( normalMap, vNormalMapUv.yx / 61.0 ).xy - 1.0;
-    float calm = smoothstep( 6000.0, 60000.0, length( vViewPosition ) );
-    vec3 surface = normalize( mix( normal, normalize( vNormal ), calm ) + ( 1.0 - 0.75 * calm ) * ( viewMatrix * vec4( 0.22 * swell.x, 0.0, 0.22 * swell.y, 0.0 ) ).xyz );
-    float facing = clamp( dot( surface, normalize( vViewPosition ) ), 0.0, 1.0 );
+    float far = length( vViewPosition );
+    float calm = smoothstep( 1500.0, 40000.0, far );
+    vec2 swell = texture2D( normalMap, vSea.xz / 5200.0 + seaTime * vec2( 0.004, 0.0025 ) ).xy + texture2D( normalMap, vSea.zx / 1900.0 - seaTime * vec2( 0.006, 0.009 ) ).xy - 1.0;
+    vec2 ripple = texture2D( normalMap, vSea.xz / 420.0 + seaTime * vec2( 0.021, 0.013 ) ).xy + texture2D( normalMap, vSea.zx / 310.0 - seaTime * vec2( 0.017, 0.024 ) ).xy - 1.0;
+    vec2 lean = mix( 0.1, 0.05, calm ) * swell + 0.09 * ( 1.0 - smoothstep( 1500.0, 16000.0, far ) ) * ripple;
+    vec3 surface = normalize( vec3( lean.x, 1.0, lean.y ) );
+    vec3 sight = normalize( vSea - vSeaEye );
+    float facing = clamp( - dot( surface, sight ), 0.0, 1.0 );
     // a liquid mirrors a few hundredths of the light straight from above and nearly all of it at a glance
-    float mirrored = 0.03 + 0.97 * pow( 1.0 - facing, 5.0 );
-    // the sky overhead is the brightest under the deck
-    float up = inverseTransformDirection( reflect( -normalize( vViewPosition ), surface ), viewMatrix ).y;
-    totalEmissiveRadiance += mirrored * mix( vec3( 0.3, 0.15, 0.045 ), vec3( 0.6, 0.33, 0.11 ), clamp( up, 0.0, 1.0 ) );
+    float mirrored = 0.03 + 0.97 * pow( 1.0 - facing, 4.0 );
+    vec3 back = reflect( sight, surface );
+    back.y = max( back.y, 0.004 );
+    vec3 sky = mix( vec3( 0.62, 0.36, 0.13 ), vec3( 0.42, 0.225, 0.075 ), sqrt( clamp( back.y, 0.0, 1.0 ) ) );
+    float way = 60.0;
+    float before = 0.0;
+    // the steps grow so that few of them reach as far as many, some 5 km
+    float growth = pow( 1700.0, 1.0 / float( seaSteps ) );
+    float shore = 0.0;
+    // how near a ray that clears the shores came to them, by its way: the soft edge of their mirror
+    float clear = 1.0;
+    for ( int i = 0; i < 20; i ++ ) {
+      if ( i >= seaSteps ) break;
+      vec3 at = vSea + back * way;
+      float land = texture2D( shores, ( at.xz - shoreFrame.xy ) * shoreFrame.zw ).r;
+      if ( land > at.y ) {
+        // halfway back into the last step, again and again, to where the ray met the shore
+        float near = before;
+        for ( int k = 0; k < 4; k ++ ) {
+          float middle = 0.5 * ( near + way );
+          vec3 point = vSea + back * middle;
+          if ( texture2D( shores, ( point.xz - shoreFrame.xy ) * shoreFrame.zw ).r > point.y ) way = middle; else near = middle;
+        }
+        shore = 1.0;
+        break;
+      }
+      clear = min( clear, ( at.y - land ) / way );
+      before = way;
+      way *= growth;
+    }
+    if ( shore == 0.0 ) shore = 1.0 - smoothstep( 0.0, 0.035, clear );
+    // what stands in the water or spans it: boxes, each turned about the upright
+    if ( seaSteps > 7 ) {
+      for ( int i = 0; i < SEA_BOXES; i ++ ) {
+        vec4 turned = seaBoxTurns[ i ];
+        vec3 from = vSea - seaBoxes[ i ];
+        from.xz = vec2( turned.x * from.x - turned.y * from.z, turned.y * from.x + turned.x * from.z );
+        vec3 ray = vec3( turned.x * back.x - turned.y * back.z, back.y, turned.y * back.x + turned.x * back.z );
+        vec3 a = ( - seaBoxHalves[ i ] - from ) / ray;
+        vec3 b = ( seaBoxHalves[ i ] - from ) / ray;
+        vec3 near = min( a, b );
+        vec3 last = max( a, b );
+        float enters = max( near.x, max( near.y, near.z ) );
+        if ( enters > 0.0 && enters < min( last.x, min( last.y, last.z ) ) && ( shore < 1.0 || enters < way ) ) {
+          way = enters;
+          shore = 1.0;
+        }
+      }
+    }
+    vec3 bluff = mix( vec3( 0.045, 0.024, 0.009 ), vec3( 0.3, 0.165, 0.055 ), 1.0 - exp( - way / 45000.0 ) );
+    totalEmissiveRadiance += mirrored * mix( sky, bluff, shore );
   }`;
 
-/** A sheet of the sea over a box `half` its half extents, its surface at `surface` (the box's coordinates). */
-function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number): THREE.Mesh {
+/** The sea's time (s), and the steps a mirrored ray is followed (see setSeaMirror), shared by every sheet. */
+const seaTime = { value: 0 };
+const seaSteps = { value: 20 };
+/** Whether the sea lies still: where the Host's device asks for less motion. */
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** How far the sea's mirror is followed at a share of the landmarks' detail (see view/quality, Look.landmark): in 20 steps, in 12 from half on, below that in 7, the shores alone without what stands in the water; never none, or the sea would read as sand. */
+export function setSeaMirror(detail: number) {
+  seaSteps.value = detail >= 1 ? 20 : detail >= 0.5 ? 12 : 7;
+}
+
+/** The heights of the shores on their grid as a map the sea reads (see SEA_MIRROR), and where it lies: its first texel's middle at the grid's corner. */
+function shoreMap(grid: GroundGrid): { shores: { value: THREE.DataTexture }; shoreFrame: { value: THREE.Vector4 } } {
+  const [wide, deep] = [grid.nx + 1, grid.nz + 1];
+  const heights = new Uint16Array(wide * deep);
+  for (let iz = 0; iz < deep; iz++) for (let ix = 0; ix < wide; ix++) heights[ix + iz * wide] = THREE.DataUtils.toHalfFloat(grid.height(ix, iz));
+  const shores = new THREE.DataTexture(heights, wide, deep, THREE.RedFormat, THREE.HalfFloatType);
+  shores.minFilter = shores.magFilter = THREE.LinearFilter;
+  shores.needsUpdate = true;
+  return { shores: { value: shores }, shoreFrame: { value: new THREE.Vector4(grid.x0 - grid.cellX / 2, grid.z0 - grid.cellZ / 2, 1 / (wide * grid.cellX), 1 / (deep * grid.cellZ)) } };
+}
+/** The boxes the sea mirrors besides its shores: their middles and half extents in the sheet's frame, the cosine and sine of their turns about y. */
+interface Mirrored {
+  seaBoxes: { value: THREE.Vector3[] };
+  seaBoxHalves: { value: THREE.Vector3[] };
+  seaBoxTurns: { value: THREE.Vector4[] };
+}
+/** What stands in the Throat's water or spans it, as the boxes it mirrors: the rig's deck, quarters, derrick and legs (in m, as world/strait builds it: half extents, then the middle), the arches whole. */
+const RIG_BOXES = [[52, 4.5, 42, 0, -1.5, 0], [12, 11, 11, -34, 13, 25], [4.5, 36, 4.5, 16, 39, 2], ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [3.4, 40, 3.4, x * 42, -45, z * 32]))] as const;
+function throatMirrored(): Mirrored {
+  const boxes: Mirrored = { seaBoxes: { value: [] }, seaBoxHalves: { value: [] }, seaBoxTurns: { value: [] } };
+  for (const { kind, position, orientation } of LANDMARKS) {
+    const parts = kind === 'rig' ? RIG_BOXES : kind === 'arch' ? [[ARCH_HALF.x / 20, ARCH_HALF.y / 20, ARCH_HALF.z / 20, 0, 0, 0]] : [];
+    const { y, w } = orientation;
+    for (const [hx, hy, hz, cx, cy, cz] of parts) {
+      const middle = new THREE.Vector3(cx * 20, cy * 20, cz * 20).applyQuaternion(orientation).add(position);
+      middle.y += throatLandRelief(position.x, position.z) - throatLand(position.x, position.z);
+      boxes.seaBoxes.value.push(middle);
+      boxes.seaBoxHalves.value.push(new THREE.Vector3(hx * 20, hy * 20, hz * 20));
+      boxes.seaBoxTurns.value.push(new THREE.Vector4(1 - 2 * y * y, 2 * y * w, 0, 0));
+    }
+  }
+  return boxes;
+}
+/** The open sea: nothing stands in it. */
+const NOTHING_MIRRORED: Mirrored = { seaBoxes: { value: [] }, seaBoxHalves: { value: [] }, seaBoxTurns: { value: [] } };
+/** The open sea's shores: none, far under it. */
+const NO_SHORES: GroundGrid = { x0: 0, z0: 0, cellX: 1, cellZ: 1, nx: 0, nz: 0, height: () => -60000 };
+
+/** A sheet of the sea over a box `half` its half extents, its surface at `surface` (the box's coordinates), mirroring the shores drawn on `grid` and the boxes of `mirrored`. */
+function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number, grid = NO_SHORES, mirrored = NOTHING_MIRRORED): THREE.Mesh {
+  const boxes = mirrored.seaBoxes.value.length;
+  const shores = shoreMap(grid);
   const geometry = flatGrid(half, SEA_CELL);
   const position = geometry.getAttribute('position');
   const uv = geometry.getAttribute('uv');
@@ -54,14 +164,20 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
     uv.setXY(i, position.getX(i) / RIPPLE_TILE, position.getZ(i) / RIPPLE_TILE);
   }
   geometry.computeVertexNormals();
-  const material = new THREE.MeshStandardMaterial({ color: 0x0e0a07, roughness: 0.12, metalness: 0.7, normalMap: rippleTexture(), normalScale: new THREE.Vector2(0.25, 0.25) });
+  const material = new THREE.MeshStandardMaterial({ color: 0x0a0705, roughness: 0.16, metalness: 0.2, normalMap: rippleTexture(), normalScale: new THREE.Vector2(0.12, 0.12) });
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', SEA_MIRROR);
+    Object.assign(shader.uniforms, shores, mirrored, { seaTime, seaSteps });
+    const seen = 'varying vec3 vSea;\nvarying vec3 vSeaEye;';
+    shader.vertexShader = `${seen}\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSea = position;\n  vSeaEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;');
+    shader.fragmentShader = `${seen}\nuniform sampler2D shores;\nuniform vec4 shoreFrame;\nuniform float seaTime;\nuniform int seaSteps;\n${boxes ? `uniform vec3 seaBoxes[ ${boxes} ];\nuniform vec3 seaBoxHalves[ ${boxes} ];\nuniform vec4 seaBoxTurns[ ${boxes} ];\n` : ''}${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', boxes ? SEA_MIRROR.replace('SEA_BOXES', String(boxes)) : SEA_MIRROR.replace(/ {4}\/\/ what stands in the water[\s\S]*? {4}vec3 bluff/, '    vec3 bluff'));
   };
-  material.customProgramCacheKey = () => 'methane';
+  material.customProgramCacheKey = () => `methane-${boxes}`;
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
+  mesh.onBeforeRender = () => {
+    seaTime.value = still ? 0 : performance.now() / 1000;
+  };
   // nothing it would shade is ever seen: under it lies only the bed under the water
   mesh.userData.shadowless = true;
   return mesh;
@@ -88,7 +204,8 @@ function shoreStands(): Stand[] {
 
 /** The race world's ground in the Throat (see world/throat): its banks, bluffs and the bed under the water on the shores' grid, and the sea's sheet over the water. */
 export function throatGround(half: THREE.Vector3): THREE.Group {
-  return reliefGround(half, throatLandRelief, SHORE_TINT, SHORE_GLOW, { soil: 'sand', cell: SHORE_CELL, stands: shoreStands() }).add(seaSheet(half, throatSeaRelief));
+  const shores = reliefGround(half, throatLandRelief, SHORE_TINT, SHORE_GLOW, { soil: 'sand', cell: SHORE_CELL, stands: shoreStands() });
+  return shores.add(seaSheet(half, throatSeaRelief, drawnGround(shores)!.grid, throatMirrored()));
 }
 
 /** The ripples of the sea as a normal map: soft swells from a tiling noise. */

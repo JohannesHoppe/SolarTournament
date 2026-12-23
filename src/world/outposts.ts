@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { block, lattice, macroUv, noUv, patchedPlating, type PlatingPaint, PLATING_TILE, withCollider } from './boneyard';
-import { boxUv, foilSurface, industrialSurface, shine, solarWing, surfaced, tiledUv, unindexed, WING_FRONT } from '../view/surfaces';
+import { block, lattice, macroUv, noUv, patchedPlating, type PlatingPaint, PLATING_TILE, withCollider, wrapped } from './boneyard';
+import { boxUv, foilSurface, industrialSurface, shine, solarWing, surfaced, unindexed, WING_FRONT } from '../view/surfaces';
 import { CentripetalCurve, mergeVertices, rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
@@ -55,8 +55,6 @@ const steel = (color: number) => {
 const loose = (part: THREE.BufferGeometry) => noUv(unindexed(part));
 /** Parts in one mesh of steel, or of an outpost's plating. */
 const inSteel = (parts: THREE.BufferGeometry[], material: THREE.Material) => new THREE.Mesh(boxUv(mergeGeometries(parts.map(loose)), 400), material);
-/** A round part `radius` through its middle and `along` from end to end (units), its plates laid round it, a whole number of tiles; laid from the box's sides (boxUv) they would tear where the sides meet on the curve. */
-const wrapped = (part: THREE.BufferGeometry, radius: number, along: number) => unindexed(tiledUv(part, Math.max(1, Math.round((2 * Math.PI * radius) / PLATING_TILE)) * PLATING_TILE, along, PLATING_TILE));
 const inRoundPlating = (parts: THREE.BufferGeometry[], { paint }: Outpost, shift: number) => new THREE.Mesh(macroUv(mergeGeometries(parts), shift), patchedPlating(paint.key, paint));
 const inPlating = (parts: THREE.BufferGeometry[], { paint }: Outpost, shift: number) => new THREE.Mesh(macroUv(boxUv(mergeGeometries(parts.map(loose)), PLATING_TILE), shift), patchedPlating(paint.key, paint));
 const lamps = (parts: THREE.BufferGeometry[], color = RED_LAMP) => new THREE.Mesh(mergeGeometries(parts.map(loose)), new THREE.MeshBasicMaterial({ color, toneMapped: false }));

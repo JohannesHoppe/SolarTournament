@@ -23,7 +23,7 @@ import { crackBeyond, europa } from './lineae';
 import { CRACK_JUPITER } from './crack';
 import { io } from './flux';
 import { ganymede } from './yards';
-import { hazeBackdrop, hazeDeck } from './kraken';
+import { hazeBackdrop, hazeDeck, setSeaMirror } from './kraken';
 import { throatBeyond } from './strait';
 import { THROAT_GROUND_HALF } from './throat';
 import { SATURN_AT, SATURN_SIZE } from './titan';
@@ -1011,6 +1011,7 @@ export class Landmarks {
    * holeDetail says.
    */
   setDetail(share: number) {
+    setSeaMirror(share);
     this.detailShare = share;
     this.holeDetail(share);
     this.sharpWanted = share >= 0.5;

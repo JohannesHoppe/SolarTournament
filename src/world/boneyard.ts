@@ -7,7 +7,7 @@ import { groundStones } from './stones';
 import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
 import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
-import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
+import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, unindexed, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
 import { litWindows, type Pane } from '../view/windows';
 import { wrappedSign } from './fittings';
@@ -425,6 +425,9 @@ export function patchedPlating(key: string, paint: PlatingPaint): THREE.MeshStan
   platings.set(key, material);
   return material;
 }
+
+/** A round part `radius` through its middle and `along` from end to end (units), its plates laid round it, a whole number of tiles; laid from the box's sides (boxUv) they would tear where the sides meet on the curve. */
+export const wrapped = (part: THREE.BufferGeometry, radius: number, along: number) => unindexed(tiledUv(part, Math.max(1, Math.round((2 * Math.PI * radius) / PLATING_TILE)) * PLATING_TILE, along, PLATING_TILE));
 
 /** The second texture coordinates the patches and the grime are read with: the first ones (one unit every `tile`) at MACRO_TILE, shifted by `shift` so neighbouring parts differ. */
 export function macroUv(geometry: THREE.BufferGeometry, shift: number, tile = PLATING_TILE): THREE.BufferGeometry {
