@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { block, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, withCollider } from './boneyard';
+import { block, lattice, macroUv, noUv, patchedPlating, type PlatingPaint, PLATING_TILE, withCollider } from './boneyard';
 import { boxUv, industrialSurface, shine, surfaced, unindexed } from '../view/surfaces';
 import { CentripetalCurve, rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { POST_HALF } from './callisto';
-import { quads, sides, type Storey, storeyCorners } from './plates';
+import { evenRows, quads, sides, skin, type Storey, storeyCorners } from './plates';
 import type { Footprint, GroundLamp, Stand } from './footing';
 import type { Placement } from './asteroids';
 import { litWindows, type Pane } from '../view/windows';
@@ -22,7 +22,7 @@ import { litWindows, type Pane } from '../view/windows';
 
 /** An outpost: its plating (see patchedPlating), its windows, what of it stands on the ground, how high the ground is banked up against that (units; nothing where it stands on feet), and its lamps outside. */
 interface Outpost {
-  paint: { key: string; seed: number; tint: number; texts: readonly string[]; even: number };
+  paint: PlatingPaint & { key: string };
   panes: readonly Pane[];
   prints: readonly Footprint[];
   bank?: number;
@@ -46,8 +46,11 @@ export function outpostStand({ position, orientation }: Placement, surface: (x: 
   };
 }
 
-/** The steel of an outpost's frames, legs and dishes. */
-const steel = (color: number) => new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(5102), 2), color });
+/** The steel of an outpost's frames, legs and dishes; what the ground throws back reaches it in the shade as it does the plating. */
+const steel = (color: number) => {
+  const surface = industrialSurface(5102);
+  return new THREE.MeshStandardMaterial({ ...surfaced(surface, 2), color, emissive: color, emissiveMap: surface.map, emissiveIntensity: 0.16 });
+};
 /** A part ready to join any other: no index, no texture coordinates of its own. */
 const loose = (part: THREE.BufferGeometry) => noUv(unindexed(part));
 /** Parts in one mesh of steel, or of an outpost's plating. */
@@ -84,9 +87,10 @@ function dish(r: Randomizer, radius: number, lost: number): { panels: THREE.Buff
   return { panels: quads(panels), frame };
 }
 
-/** The faces of a block through `storeys` with its flat roof, as plain walls. */
-function mass(storeys: readonly Storey[]): THREE.BufferGeometry {
-  const rings = storeys.map((storey) => storeyCorners(storey));
+/** The faces of a block through `storeys` with its flat roof, as plain walls; `under` how far it is drawn in under armor (units). */
+function mass(storeys: readonly Storey[], under = 0): THREE.BufferGeometry {
+  const rings = storeys.map((storey) => storeyCorners(storey, under));
+  for (const corner of rings[rings.length - 1]) corner.y -= under;
   const roof = rings[rings.length - 1];
   return quads([...rings.slice(1).flatMap((ring, k) => sides(rings[k], ring)), ...[[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]].map(([a, b, c, d]) => [roof[a], roof[b], roof[c], roof[d]] as const)]);
 }
@@ -97,10 +101,26 @@ const BUNKER: readonly Storey[] = [
   { y: FLOOR + 470, wide: 545, fore: -365, aft: 365, nose: 165, heel: 165 },
   { y: FLOOR + 560, wide: 470, fore: -300, aft: 300, nose: 140, heel: 140 },
 ];
+/** How its armor is cut, and how many units its plates' texture repeats after. */
+const BUNKER_ARMOR = { short: 200, long: 520, gap: 12, lift: 14, bevel: 9 };
+const BUNKER_TILE = 480;
+/** The bunker's armor over its walls and roof, a strake of the walls left open for the slit, a plate here and there gone. */
+function bunkerArmor(r: Randomizer): THREE.Mesh {
+  const rings = BUNKER.map((storey) => storeyCorners(storey));
+  const roof = rings[2];
+  const plates = [
+    ...sides(rings[0], rings[1]).flatMap((face) => skin(r, face, [[0, 0.41], [0.41, 0.82], [0.95, 1]], [], BUNKER_ARMOR, BUNKER_TILE)),
+    ...sides(rings[1], rings[2]).flatMap((face) => skin(r, face, evenRows(1), [], BUNKER_ARMOR, BUNKER_TILE)),
+    ...[[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]].flatMap(([a, b, c, d]) => skin(r, [roof[a], roof[b], roof[c], roof[d]], evenRows(2), [], BUNKER_ARMOR, BUNKER_TILE)),
+  ].filter(() => r.nextFloat() > 0.05);
+  const armor = patchedPlating(`${LISTENING_POST.paint.key}-armor`, LISTENING_POST.paint);
+  armor.vertexColors = true;
+  return new THREE.Mesh(macroUv(mergeGeometries(plates), 0.4, BUNKER_TILE), armor);
+}
 /** The lamp over its door, still burning on the last cell. */
 const DOOR_LAMP = v(-720, FLOOR + 430, 0);
 /** The Navy's old listening post on Callisto: old olive, stencilled, patched where it was hit; long dead, nobody has kept it up. */
-export const LISTENING_POST: Outpost = { paint: { key: 'navy-post', seed: 5101, tint: 0x8c9480, texts: ['UEN LP-3', 'NAVY', 'NO ENTRY', 'RESTRICTED', 'CALLISTO'], even: 0.3 }, panes: [], prints: [[-690, -490, 690, 490]], bank: 90, floods: [{ at: DOOR_LAMP.clone().add(v(-50, 0, 0)), light: new THREE.Color(60, 34, 10) }] };
+export const LISTENING_POST: Outpost = { paint: { key: 'navy-post', seed: 5101, tint: 0x8c9480, texts: ['UEN LP-3', 'NAVY', 'NO ENTRY', 'RESTRICTED', 'CALLISTO'], even: 0.75, tone: 0.34, worn: 0.6, light: 2.2 }, panes: [], prints: [[-690, -490, 690, 490]], bank: 90, floods: [{ at: DOOR_LAMP.clone().add(v(-50, 0, 0)), light: new THREE.Color(60, 34, 10) }] };
 
 /**
  * The Navy's listening post: a bunker of sloped walls dug into the ground, a slit under its roof's
@@ -114,7 +134,7 @@ export function listeningPost(half: THREE.Vector3): THREE.Group {
   const roof = FLOOR + 560;
   const grey = steel(0x7b7f78);
   const porch = mass([{ y: FLOOR, wide: 150, fore: -170, aft: 170, nose: 40, heel: 40 }, { y: FLOOR + 400, wide: 110, fore: -120, aft: 120, nose: 30, heel: 30 }]).translate(-560, 0, 0);
-  group.add(inPlating([mass(BUNKER), porch, drum(190, 60, 60, roof, 0), drum(60, 130, -330, roof, 150)], LISTENING_POST, 0.4));
+  group.add(inSteel([mass(BUNKER, 24)], steel(0x2c2e2b)), inPlating([porch, drum(190, 60, 60, roof, 0), drum(60, 130, -330, roof, 150)], LISTENING_POST, 0.4), bunkerArmor(r));
   // the slit all round under the roof's edge, dark glass between posts
   const slit = [1, 1.01].map((out, k): Storey => ({ y: FLOOR + 395 + k * 44, wide: (568 - k * 14) * out, fore: -(385 - k * 12) * out, aft: (385 - k * 12) * out, nose: 172, heel: 172 }));
   group.add(new THREE.Mesh(quads(sides(storeyCorners(slit[0]), storeyCorners(slit[1]))), new THREE.MeshStandardMaterial({ color: 0x07090a, roughness: 0.2, metalness: 0.3 })));
@@ -155,7 +175,7 @@ const stationPanes = MODULES.flatMap(({ x, half, radius }, m) =>
 );
 const LEGS = MODULES.flatMap(({ x, half, radius }) => [-1, 1].flatMap((end) => [-1, 1].map((side) => ({ x: x + end * half * 0.62, z: side * (radius + 70), top: side * radius * 0.6 }))));
 /** The science station on Europa: an outfit's white, its stencils, worn by the cold; one window lit, its last scientist's. */
-export const SCIENCE_STATION: Outpost = { paint: { key: 'europa-station', seed: 6101, tint: 0xd8d6cc, texts: ['EUROPA SCIENCE', 'OCEAN PROBE 4', 'LIFE?', 'KEEP OUT', 'DEEP STATION'], even: 0.7 }, panes: stationPanes, prints: [...LEGS.map(({ x, z }) => [x, z, 20] as const), [470, -60, 630, 60]] };
+export const SCIENCE_STATION: Outpost = { paint: { key: 'europa-station', seed: 6101, tint: 0xd8d6cc, texts: ['EUROPA SCIENCE', 'OCEAN PROBE 4', 'LIFE?', 'KEEP OUT', 'DEEP STATION'], even: 0.85, tone: 0.62, worn: 0.3 }, panes: stationPanes, prints: [...LEGS.map(({ x, z }) => [x, z, 20] as const), [470, -60, 630, 60]] };
 
 /**
  * The science station: three octagonal modules in line, joined by bellows, on jacks with broad
@@ -232,11 +252,11 @@ const CAMP_FLOODS = [-2, 0, 2].map((k) => {
   return v(sin(angle) * (MIRRORS.radius - 70), CAMP_LEVEL + 640, 480 - MIRRORS.radius + cos(angle) * (MIRRORS.radius - 70));
 });
 /** The sun miners' camp on Mercury: their paint bleached by a sun seven times as strong as at Earth. */
-export const MINERS_CAMP: Outpost = { paint: { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'], even: 0.7 }, panes: campPanes, prints: DOMES, bank: 130, floods: CAMP_FLOODS.map((at) => ({ at: at.clone().add(v(0, 0, -330)), light: new THREE.Color(70, 59, 40) })) };
+export const MINERS_CAMP: Outpost = { paint: { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'], even: 0.8, tone: 0.45, worn: 0.45, light: 1.8 }, panes: campPanes, prints: DOMES, bank: 130, floods: CAMP_FLOODS.map((at) => ({ at: at.clone().add(v(0, 0, -330)), light: new THREE.Color(70, 59, 40) })) };
 
 /**
  * The sun miners' camp, the sun in front of it (+z, see world/mercury): a wall of mirrors 60 m wide
- * and 45 m high bent round it on lattice posts, throwing the sun back, a few of them cracked blind
+ * and 45 m high bent round it on steel posts and rails, its glued backs to the camp, throwing the sun back, a few of them cracked blind
  * or hanging; in its shade three domes in the plain's dust heaped up against them, joined by a
  * tube, an airlock, tanks, a rack of solar cells for mending, a mast that sees over the wall.
  */
@@ -253,16 +273,22 @@ export function minersCamp(half: THREE.Vector3): THREE.Group {
     const foot = v(sin(angle) * radius, 0, 480 - radius + cos(angle) * radius);
     // a post behind every seam, and every other one stayed
     const tall = from + up * high + 200;
-    metal.push(...lattice(v(18, tall / 2, 18), 110).map((part) => rotateY(part, angle).translate(foot.x - sin(angle) * 40, FLOOR + tall / 2, foot.z - cos(angle) * 40)));
+    metal.push(rotateY(block(26, tall, 44, 0, 0, 0), angle).translate(foot.x - sin(angle) * 40, FLOOR + tall / 2, foot.z - cos(angle) * 40));
     if (i % 2) metal.push(rotateY(rotateX(block(16, 760, 16, 0, 380, 0), 0.32), angle).translate(foot.x - sin(angle) * 290, FLOOR + 100, foot.z - cos(angle) * 290));
     if (i === across) continue;
     const turn = angle + arc / across;
+    // the rails the mirrors hang on, from post to post
+    for (let k = 0; k <= up; k++) metal.push(rotateY(block(wide, 14, 20, 0, 0, 0), turn).translate(sin(turn) * (radius - 24), CAMP_LEVEL + from + k * high, 480 - radius + cos(turn) * (radius - 24)));
     for (let k = 0; k < up; k++) {
       const luck = r.nextFloat();
       if (luck < 0.05) continue;
       const pane = new THREE.BoxGeometry(wide - 10, high - 10, 8);
       if (luck < 0.1) rotateZ(pane.translate(wide / 2, 0, 0), 0.22).translate(-wide / 2, -20, 0);
-      rotateY(rotateX(pane, r.range(-0.03, 0.03)), turn).translate(sin(turn) * radius, CAMP_LEVEL + from + (k + 0.5) * high, 480 - radius + cos(turn) * radius);
+      const tilt = r.range(-0.008, 0.008);
+      // the mirror looks at the sun; the camp sees the steel back it is glued to
+      const back = pane.clone().translate(0, 0, -9);
+      for (const sheet of [pane, back]) rotateY(rotateX(sheet, tilt), turn).translate(sin(turn) * radius, CAMP_LEVEL + from + (k + 0.5) * high, 480 - radius + cos(turn) * radius);
+      metal.push(back);
       (luck > 0.88 ? blind : mirrors).push(pane);
     }
   }

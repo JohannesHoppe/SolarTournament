@@ -256,13 +256,12 @@ export function paintMaterial(lettering: Lettering, seed: number): THREE.MeshSta
   return material;
 }
 
-/** A hull's lettering painted on one face of its armor (`face` from its foot up, against the clock from outside), `length` long round the middle, `up` (0..1) of the way up it; `along` the face's edge it is read along: its foot, or the ship's axis up it. */
-export function paintOn([a, b, c, d]: Face, lettering: Lettering, seed: number, length: number, up: number, along: 'foot' | 'axis' = 'foot'): THREE.Mesh {
+/** A hull's lettering painted on one face of its armor (`face` from its foot up, against the clock from outside), `length` long round the middle, `up` (0..1) of the way up it, read along its foot. */
+export function paintOn([a, b, c, d]: Face, lettering: Lettering, seed: number, length: number, up: number): THREE.Mesh {
   const foot = b.clone().sub(a).normalize();
   const out = foot.clone().cross(d.clone().sub(a)).normalize();
-  const line = along === 'foot' ? foot : out.clone().cross(foot);
   const print = new THREE.Mesh(new THREE.PlaneGeometry(length, length / PAINT_ASPECT), paintMaterial(lettering, seed));
-  print.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(line, out.clone().cross(line), out));
+  print.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(foot, out.clone().cross(foot), out));
   // just proud of the armor's plates
   print.position.copy(a).add(b).multiplyScalar(0.5 * (1 - up)).addScaledVector(c.clone().add(d), 0.5 * up).addScaledVector(out, PAINT_OVER_PLATES);
   print.userData.shadowless = true;

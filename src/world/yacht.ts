@@ -6,7 +6,7 @@ import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
 import { COLA_RED } from '../game/satire-ads';
 import { litWindows, type Pane } from '../view/windows';
-import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polishedGold, shine, solarWing, tiledUv, unindexed, WING_BACK, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
+import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polishedGold, shine, solarWing, tiledUv, unindexed, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
 
 /**
  * The Victory Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
@@ -206,9 +206,9 @@ export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] 
     }
     const root0 = at + side * (BUS.half.x - 14);
     trim.push(tiledUv(rotateZ(new THREE.CylinderGeometry(8, 8, 70, 10), Math.PI / 2), 50, 70, GOLD_TILE).translate(root0 + side * 24, 0, 0));
-    // the wing: its cells towards +z, its sheet behind, in a gold frame
+    // the wing: cells on both sides, since the sign turns to its viewers and never to the sun, in a gold frame
     const middle = side * (BUS.x + BUS.half.x + WING.long / 2 + 40);
-    for (const [turn, rows] of [[0, WING_FRONT], [Math.PI, WING_BACK]] as const) {
+    for (const [turn, rows] of [[0, WING_FRONT], [Math.PI, WING_FRONT]] as const) {
       const sheet = new THREE.PlaneGeometry(WING.long, WING.wide);
       const uv = sheet.getAttribute('uv');
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (WING.long / WING.wide) * (WING_CELLS_ACROSS / WING_CELLS_ALONG), rows[0] + uv.getY(i) * (rows[1] - rows[0]));

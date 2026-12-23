@@ -321,11 +321,11 @@ function armored(r: Randomizer, storeys: readonly Storey[], strakes: number, fre
 
 /** The Steadfast's armor and the frames under it as materials: her plates' own tones on the Navy's paint, and her innards in the shade's light. */
 function armorLooks() {
-  const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.8 });
+  const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.85, tone: 0.32, worn: 0.5, light: 2.6 });
   armor.vertexColors = true;
   // what the bright ground throws back into the shade reaches the frames and decks as it does the plating
   const bare = surfaced(wreckInnards(), 1.5);
-  return { armor, inside: new THREE.MeshStandardMaterial({ ...bare, color: 0x9a9a88, emissive: 0x8c8878, emissiveMap: bare.map, emissiveIntensity: 0.3 }) };
+  return { armor, inside: new THREE.MeshStandardMaterial({ ...bare, color: 0x62625e, emissive: 0x6c6a64, emissiveMap: bare.map, emissiveIntensity: 0.3 }) };
 }
 
 /** A block of armor's two meshes. */
@@ -337,7 +337,7 @@ function armorMeshes({ plates, bared }: { plates: THREE.BufferGeometry[]; bared:
 /** What is fitted to her armor, guns and sensors, in gunmetal. */
 function gunmetal(parts: THREE.BufferGeometry[]): THREE.Mesh {
   const steel = industrialSurface(5194, []);
-  return new THREE.Mesh(boxUv(mergeGeometries(parts.map(noUv)), 400), new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x7a7d80, emissive: 0x6a6860, emissiveMap: steel.map, emissiveIntensity: 0.3 }));
+  return new THREE.Mesh(boxUv(mergeGeometries(parts.map(noUv)), 400), new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x45484b, emissive: 0x6a6860, emissiveMap: steel.map, emissiveIntensity: 0.22 }));
 }
 
 /**
@@ -370,7 +370,7 @@ export function cruiserTower(half: THREE.Vector3): THREE.Group {
     const panes = Math.max(1, Math.round(face[0].distanceTo(face[1]) / 130));
     for (let p = 0; p <= panes; p++) {
       const [a, b] = [onFace(face, p / panes, 0), onFace(face, p / panes, 1)];
-      steel.push(block(16, 134, 16, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
+      steel.push(block(10, 134, 10, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
     }
     if (k !== 1 && k !== 4) continue;
     const lit: Face = [onFace(inner[k], 0.3, 0.1), onFace(inner[k], 0.3 + 0.8 / panes, 0.1), onFace(inner[k], 0.3 + 0.8 / panes, 0.9), onFace(inner[k], 0.3, 0.9)];
@@ -455,9 +455,9 @@ export function clonePad(half: THREE.Vector3): THREE.Group {
     const c = storeyCorners(at);
     return [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]].map(([a, b, d, e]) => [c[a], c[b], c[d], c[e]] as const);
   };
-  const steel = industrialSurface(5188);
-  const deck = new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x5d6068, emissive: 0x6a7080, emissiveMap: steel.map, emissiveIntensity: 0.35 });
-  group.add(new THREE.Mesh(boxUv(quads(cap(deckAt(top, w))), 400), deck));
+  // its deck: the Navy's plates, laid so their tops are the pad's
+  const deck = cap(deckAt(top - ARMOR.lift, w)).flatMap((face) => skin(r, face, evenRows(3), [], ARMOR, ARMOR_TILE));
+  group.add(...armorMeshes({ plates: deck, bared: cap(deckAt(top - 40, w)) }, 0.6));
   // its rim, and the skirt under it drawn in
   const rim = [...sides(storeyCorners(deckAt(top - 46, w)), storeyCorners(deckAt(top, w)))];
   const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
@@ -469,13 +469,13 @@ export function clonePad(half: THREE.Vector3): THREE.Group {
   const ticks = Array.from({ length: 4 }, (_, k) => rotateY(block(w * 0.2, 3, 26, w * 0.78, top + 2, 0), (k * Math.PI) / 2));
   group.add(new THREE.Mesh(mergeGeometries([ring, ...ticks].map(noUv)), new THREE.MeshStandardMaterial({ color: 0xc9c4b4, roughness: 0.85, emissive: 0x4a4840 })));
   const corners = storeyCorners(deckAt(top, w - 18));
-  const lamps = corners.flatMap((a, k) => [0, 0.5].map((t) => a.clone().lerp(corners[(k + 1) % 8], t))).map((p) => block(20, 16, 20, p.x, top + 8, p.z));
-  group.add(new THREE.Mesh(mergeGeometries(lamps), glowing(3, 1.86, 0.45)));
+  const lamps = corners.flatMap((a, k) => [0, 0.5].map((t) => a.clone().lerp(corners[(k + 1) % 8], t))).map((p) => block(14, 10, 14, p.x, top + 5, p.z));
+  group.add(new THREE.Mesh(mergeGeometries(lamps), glowing(1.7, 1.05, 0.28)));
   // the printer's vats hung under the skirt, their pipes, and the girders into the ice
   const works: THREE.BufferGeometry[] = [];
   for (const [k, side] of [[0, 1], [1, 1], [2, 1], [0, -1], [1, -1]] as const) works.push(new THREE.CapsuleGeometry(74, 150, 6, 14).translate(side * w * 0.8, top - 210, (k - 1) * 230).toNonIndexed(), block(60, 24, 24, side * w * 0.72, top - 140, (k - 1) * 230));
   for (const x of [-1, 1]) for (const z of [-1, 1]) works.push(...lattice(new THREE.Vector3(34, 420, 34), 130).map((part) => part.translate(x * w * 0.62, top - 640, z * w * 0.62)));
-  group.add(plated(works, patchedPlating('navy-post', { seed: 5101, tint: 0x8c9480, texts: ['UEN', 'PRINT BAY', 'KEEP CLEAR'] }), 0.5));
+  group.add(plated(works, patchedPlating('clone-pad', { seed: 5101, tint: 0x8c9480, texts: ['UEN', 'PRINT BAY', 'KEEP CLEAR'] }), 0.5));
   // the stub of ice, rough and wider towards its foot
   const foot = top - 250;
   const stub = new THREE.CylinderGeometry(w * 0.66, w * 1.02, foot + half.y, 40, 24, true).translate(0, (foot - half.y) / 2, 0);

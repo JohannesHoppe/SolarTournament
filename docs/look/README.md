@@ -58,6 +58,13 @@ Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `
 - **Used air is seen** (`src/world/shafts.ts`): in a smoky or dusty room a lamp throws a cone with motes in it (`air` on the lamp). A clean room of the elite has none. The cone never veils the face of whoever speaks.
 - Planned: bounced light in its surface's color.
 
+## Hulls and buildings in the shade
+
+- **Shade has a side too**: what the lit ground throws back comes from one side, so the walls of a hull in the shade stand apart (`light` of a plating's paint in `src/world/boneyard.ts`), and steel gets it as the plating does; nothing drops to plain black.
+- **A big hull shows few patches** (`worn`): the welded patches have the size of a plate on a hut, and strewn over hundreds of meters they read as confetti.
+- **A paint is what its owner would choose** (`tone`, `tint`): an outfit's white stays white under its wear.
+- **Lattices far away turn into noise**: where a frame carries sheets, it is of solid posts and rails.
+
 ## What it may cost
 
 - A looks-only effect never touches the shared world: no collider, no `Math.random()` in where things lie, everything from a seed.

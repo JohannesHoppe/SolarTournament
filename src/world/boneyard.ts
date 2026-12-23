@@ -378,8 +378,19 @@ const SHADE_LIGHT = 0x949084;
 /** A plating's color as it takes that light: drawn towards an even grey, so its darkest patches do not drop out. */
 export const soften = (color: string) => `mix( vec3( 0.14 ), ${color}, 0.55 )`;
 
-/** The plating of platingOf in a paint of its own (`key` names it), for whatever else is built of the yards' modules (a hauler). `even` (0..1) draws its plates towards one tone, for a small building whose plates would read as bricks. Its geometry needs both texture coordinates (see macroUv). */
-export function patchedPlating(key: string, paint: { seed: number; tint: number; texts: readonly string[]; even?: number }): THREE.MeshStandardMaterial {
+/** A plating's paint (see patchedPlating). */
+export interface PlatingPaint {
+  seed: number;
+  tint: number;
+  texts: readonly string[];
+  even?: number;
+  tone?: number;
+  worn?: number;
+  light?: number;
+}
+
+/** The plating of platingOf in a paint of its own (`key` names it), for whatever else is built of the yards' modules (a hauler). `even` (0..1) draws its plates towards one tone, for a small building whose plates would read as bricks: `tone` (linear light, 0.2 unless given), which its tint then colors; `worn` (0..1) how much of the welded patches and the grime it shows, `light` how strongly the shade's light answers on it, then from one side, so its walls stand apart in the shade. Its geometry needs both texture coordinates (see macroUv). */
+export function patchedPlating(key: string, paint: PlatingPaint): THREE.MeshStandardMaterial {
   const kept = platings.get(key);
   if (kept) return kept;
   const hull = stationSurface(paint.seed, paint.texts);
@@ -393,19 +404,23 @@ export function patchedPlating(key: string, paint: { seed: number; tint: number;
     hazeUniforms(shader, material);
     shader.uniforms.patchMap = { value: patchMap };
     shader.uniforms.even = { value: paint.even ?? 0 };
+    shader.uniforms.tone = { value: paint.tone ?? 0.2 };
+    shader.uniforms.worn = { value: paint.worn ?? 1 };
+    shader.uniforms.shadeLight = { value: paint.light ?? 1 };
+    shader.uniforms.shadeForm = { value: paint.light ? 1 : 0 };
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform sampler2D patchMap;\nuniform float even;\nvoid main() {')
+      .replace('void main() {', 'uniform sampler2D patchMap;\nuniform float even;\nuniform float tone;\nuniform float worn;\nuniform float shadeLight;\nuniform float shadeForm;\nvoid main() {')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
   // the plates' tone read from a level of the map a few texels wide: their seams and rivets stay, their colors meet
   vec3 plates = textureLod( map, vMapUv, 3.0 ).rgb;
-  diffuseColor.rgb *= mix( vec3( 1.0 ), ( vec3( 0.2 ) + 0.02 ) / ( plates + 0.02 ), even );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), ( vec3( tone ) + 0.02 ) / ( plates + 0.02 ), even );
   vec4 mended = texture2D( patchMap, vAoMapUv * ${(MACRO_TILE / PATCH_TILE).toFixed(3)} + 0.31 );
-  diffuseColor.rgb = mix( diffuseColor.rgb, mended.rgb, mended.a );
-  diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).rgb;`,
+  diffuseColor.rgb = mix( diffuseColor.rgb, mended.rgb, mended.a * worn );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), texture2D( aoMap, vAoMapUv ).rgb, worn );`,
       )
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= ${soften('diffuseColor.rgb')};`);
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= shadeLight * mix( 1.0, 0.62 + 0.6 * dot( normal, normalize( ( viewMatrix * vec4( 0.55, 0.6, 0.58, 0.0 ) ).xyz ) ), shadeForm ) * ${soften('diffuseColor.rgb')};`);
   };
   platings.set(key, material);
   return material;
