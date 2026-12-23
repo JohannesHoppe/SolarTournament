@@ -4459,7 +4459,7 @@ const geyserField = timeTrial({ line: CAMPAIGN.geyserField, arena: 'triton', poi
  * GUARDS at GUARD_SKILL, on the hull's tail, out of the tower to the arena's edge (within
  * EDGE_SHARE of ARENA_LIMIT).
  */
-export const TOWER_AT = point(-8000, -2600, -3600);
+export const TOWER_AT = point(-8000, -2600, -5100);
 export const ECHO_NINE = TOWER_AT.clone().add(LOG);
 const TOWER_HATCHES = HATCHES.map((hatch) => hatch.clone().add(TOWER_AT));
 const TOWER_TURN = new THREE.Quaternion();

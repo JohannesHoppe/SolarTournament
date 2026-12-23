@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { exp, sin } from '../detmath';
+import { atan2, exp, sin } from '../detmath';
 import { Noise } from './noise';
 import { craterField, reliefPiece, reliefTop } from './horizon';
 import { setFromAxisAngle } from '../detthree';
@@ -104,11 +104,11 @@ const piece = reliefPiece(surfaceHeight, GROUND_HALF, GROUND_TOP, surfaceCeiling
 export const groundRelief = piece.relief;
 export const groundPlacement = piece.placement;
 
-/** The sun miners' camp at the field's middle: its box's half extents are the listening post's (see world/callisto), its foot BURIED (units, 10 m) in the plain. */
+/** The sun miners' camp at the field's middle: its box's half extents are the listening post's (see world/callisto), its foot BURIED (units, 10 m) in the plain, its front (+z) to the sun on the horizon. */
 const BURIED = 200;
 export const CAMP_AT = new THREE.Vector3(0, surfaceHeight(0, 0), 0);
 export function campPlacement(type: number, half: THREE.Vector3): Placement {
   const at = CAMP_AT.clone();
   at.y += half.y - BURIED;
-  return { kind: 'rack', type, scale: 1, position: at, orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), -0.4), solid: true };
+  return { kind: 'rack', type, scale: 1, position: at, orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), atan2(MERCURY_SUN.x, MERCURY_SUN.z)), solid: true };
 }

@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
-import { block, groundUv, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
-import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced, wreckInnards } from '../view/surfaces';
-import { paint } from './worldship';
+import { block, groundUv, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
+import { boxUv, hazardSurface, industrialSurface, surfaced, wreckInnards } from '../view/surfaces';
+import { paint, paintOn } from './worldship';
 import { cos, exp, sin } from '../detmath';
-import { rotateX, rotateY, rotateZ } from '../detthree';
+import { rotateX, rotateY, rotateZ, setFromAxisAngle } from '../detthree';
 import { Noise } from './noise';
 import { CALLISTO_TINT } from './valhalla';
 import { BATTLE_GROUND_CELL, battleHeight, battleRelief, CROSS, freshIce, HALL, HALL_Y, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
 import type { TracePlan } from './traces';
-import { evenRows, type Face, quads, skin } from './plates';
+import { evenRows, type Face, onFace, quads, sides, skin, type Storey, storeyCorners } from './plates';
 import type { Stand } from './footing';
 
 /**
@@ -18,8 +18,7 @@ import type { Stand } from './footing';
  * the dark dust of Callisto with bright ice where the scarps' cliffs and the cruiser's furrow
  * laid it bare; the cruiser Steadfast's two halves in the Navy's old grey-olive, sooted at their
  * torn ends, frost on their backs, the frames and cable runs of their halls lit by the last
- * emergency lamps, her name still on her flanks and in neon on the bridge tower, a tube or two
- * dead; the ice bridges over the gorges; the clones' pads round the edge.
+ * emergency lamps, her name still on her flanks and her number on the command citadel; the ice bridges over the gorges; the clones' pads round the edge.
  */
 
 /** The Navy's plating as the cruiser wears it: grey-olive, stencilled, patched; and sooted where she broke. */
@@ -55,18 +54,6 @@ const BATTLE_TRACES: TracePlan = {
   wilds: 1,
   landings: 0,
 };
-
-/** Old neon: dark for a moment now and then, lit for good where motion is to be reduced. */
-const reducedMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-function failing(material: THREE.MeshBasicMaterial, mesh: THREE.Mesh) {
-  if (reducedMotion) return;
-  let darkUntil = 0;
-  mesh.onBeforeRender = () => {
-    const now = performance.now();
-    if (now > darkUntil + 400 && Math.random() < 0.01) darkUntil = now + 40 + Math.random() * 260;
-    material.opacity = now < darkUntil ? 0.2 : 1;
-  };
-}
 
 /** Frosted ice on a tile (20 m): white, a little grey and blue in the hollows between its grains; drawn once. */
 let frosted: THREE.Texture | null = null;
@@ -255,13 +242,7 @@ export function cruiserHalf(half: THREE.Vector3, bow: boolean): THREE.Group {
   const soot = patchedPlating('steadfast-soot', SOOT);
   group.add(plated(hull, navy, bow ? 0.1 : 0.6), plated(sooted, soot, bow ? 0.3 : 0.8));
   const { plates, bared } = wornArmor(r);
-  const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.8 });
-  armor.vertexColors = true;
-  group.add(new THREE.Mesh(macroUv(mergeGeometries(plates), bow ? 0.2 : 0.7, ARMOR_TILE), armor));
-  // what the bright ground throws back into the shade reaches the frames and decks as it does the plating
-  const bare = surfaced(wreckInnards(), 1.5);
-  const inside = new THREE.MeshStandardMaterial({ ...bare, color: 0x9a9a88, emissive: 0x8c8878, emissiveMap: bare.map, emissiveIntensity: 0.3 });
-  group.add(new THREE.Mesh(boxUv(mergeGeometries([...innards, quads(bared)].map(noUv)), 400), inside));
+  group.add(...armorMeshes({ plates, bared }, bow ? 0.2 : 0.7, innards));
   if (!bow) group.add(...deadBells(navy));
   // frost drifted on her back and in the lee of the turrets
   const frost: THREE.BufferGeometry[] = [];
@@ -316,33 +297,123 @@ function deadBells(steel: THREE.Material): THREE.Mesh[] {
   return [plated([bells[0]], steel, 0.5), new THREE.Mesh(bells[1], new THREE.MeshStandardMaterial({ color: 0x17130f, emissive: 0x070605, roughness: 0.95, metalness: 0.2, side: THREE.DoubleSide }))];
 }
 
-/** The bridge tower on the stern half's back (`half` its half extents): plated, its windows dark but for two lit by emergency power, her name over them in neon gone half dead, a mast with a beacon. */
-export function cruiserTower(half: THREE.Vector3): THREE.Group {
-  const group = new THREE.Group();
-  group.add(plated([block(half.x * 2, half.y * 2, half.z * 2), block(half.x * 2.3, 40, half.z * 2.2, 0, half.y * 0.4, 0)], patchedPlating('steadfast', NAVY), 0.4));
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.15, metalness: 0.6 });
-  group.add(new THREE.Mesh(block(10, 120, half.z * 1.7, -half.x - 5, half.y * 0.55, 0), glass));
-  group.add(new THREE.Mesh(mergeGeometries([block(12, 100, 160, -half.x - 6, half.y * 0.55, -200), block(12, 100, 160, -half.x - 6, half.y * 0.55, 260)]), glowing(1.6, 1.1, 0.55)));
-  // flat: either face, never both, so one pass
-  const neon = new THREE.MeshBasicMaterial({ map: signTexture('STEADFAST', '#4d91ff', [2, 6]), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
-  // on the tower's plating, a hair off it, never a board standing off its face
-  const sign = new THREE.Mesh(rotateY(new THREE.PlaneGeometry(half.z * 1.8, half.z * 0.45), -Math.PI / 2).translate(-half.x - 1.5, half.y * 0.05, 0), neon);
-  failing(neon, sign);
-  group.add(sign);
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(5186), 2), color: 0x6f736f });
-  group.add(new THREE.Mesh(boxUv(block(16, 500, 16, half.x * 0.4, half.y + 250, 0), 400), steel));
-  group.add(new THREE.Mesh(block(30, 30, 30, half.x * 0.4, half.y + 510, 0), glowing(3, 0.3, 0.2)));
-  return withCollider(group, half);
+/** The faces of a block of armor through `storeys`, and under them those of its structure, drawn in by BARED. */
+function armored(r: Randomizer, storeys: readonly Storey[], strakes: number, free: (stretch: number, face: number) => readonly (readonly [number, number])[] = () => []): { plates: THREE.BufferGeometry[]; bared: Face[]; faces: Face[][] } {
+  const plates: THREE.BufferGeometry[] = [];
+  const bared: Face[] = [];
+  const faces: Face[][] = [];
+  const cut = { ...ARMOR, short: 160, long: 460 };
+  for (let i = 0; i + 1 < storeys.length; i++) {
+    const outside = sides(storeyCorners(storeys[i]), storeyCorners(storeys[i + 1]));
+    faces.push(outside);
+    bared.push(...sides(storeyCorners(storeys[i], BARED), storeyCorners(storeys[i + 1], BARED)));
+    for (const [k, face] of outside.entries()) for (const plate of skin(r, face, evenRows(Math.max(1, Math.round(face[1].distanceTo(face[2]) / strakes))), free(i, k), cut, ARMOR_TILE)) if (r.nextFloat() > 0.07) plates.push(plate);
+  }
+  // its roof: plates across it, and the structure under them
+  const c = storeyCorners(storeys[storeys.length - 1]);
+  const low = c.map((p) => p.clone().setY(p.y - BARED));
+  for (const [a, b, d, e] of [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]]) {
+    plates.push(...skin(r, [c[a], c[b], c[d], c[e]], evenRows(2), [], cut, ARMOR_TILE));
+    bared.push([low[a], low[b], low[d], low[e]]);
+  }
+  return { plates, bared, faces };
 }
 
-/** A turret on the bow half's back (`half` its half extents): a plated drum with two barrels, one snapped short. */
-export function cruiserTurret(half: THREE.Vector3): THREE.Group {
+/** The Steadfast's armor and the frames under it as materials: her plates' own tones on the Navy's paint, and her innards in the shade's light. */
+function armorLooks() {
+  const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.8 });
+  armor.vertexColors = true;
+  // what the bright ground throws back into the shade reaches the frames and decks as it does the plating
+  const bare = surfaced(wreckInnards(), 1.5);
+  return { armor, inside: new THREE.MeshStandardMaterial({ ...bare, color: 0x9a9a88, emissive: 0x8c8878, emissiveMap: bare.map, emissiveIntensity: 0.3 }) };
+}
+
+/** A block of armor's two meshes. */
+function armorMeshes({ plates, bared }: { plates: THREE.BufferGeometry[]; bared: Face[] }, shift: number, extra: THREE.BufferGeometry[] = []): THREE.Mesh[] {
+  const { armor, inside } = armorLooks();
+  return [new THREE.Mesh(macroUv(mergeGeometries(plates), shift, ARMOR_TILE), armor), new THREE.Mesh(boxUv(mergeGeometries([...extra, quads(bared)].map(noUv)), 400), inside)];
+}
+
+/** What is fitted to her armor, guns and sensors, in gunmetal. */
+function gunmetal(parts: THREE.BufferGeometry[]): THREE.Mesh {
+  const steel = industrialSurface(5194, []);
+  return new THREE.Mesh(boxUv(mergeGeometries(parts.map(noUv)), 400), new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x7a7d80, emissive: 0x6a6860, emissiveMap: steel.map, emissiveIntensity: 0.3 }));
+}
+
+/**
+ * The command citadel on the stern half's back (`half` its half extents, the bow towards -x): a
+ * low wedge of armor grown out of the hull, raked on every side, a slit of glass round its brow
+ * dark but for two panes on emergency power; her number painted on both flanks; on
+ * its roof the fire control's flat array, a mast broken over, a beacon.
+ */
+export function cruiserTower(half: THREE.Vector3): THREE.Group {
+  const r = new Randomizer(5190);
   const group = new THREE.Group();
-  const drum = new THREE.CylinderGeometry(half.x, half.x * 1.05, half.y * 2, 18).toNonIndexed();
-  group.add(plated([drum, block(half.x * 1.4, half.y, half.z * 1.2, -half.x * 0.3, half.y * 0.5, 0)], patchedPlating('steadfast', NAVY), 0.7));
-  const barrels = [-1, 1].map((side) => rotateZ(new THREE.CylinderGeometry(14, 18, side < 0 ? 700 : 320, 10), Math.PI / 2).translate(-half.x - (side < 0 ? 350 : 160), half.y * 0.3, side * 80).toNonIndexed());
-  group.add(plated(barrels, patchedPlating('steadfast-soot', SOOT), 0.2));
-  return withCollider(group, half);
+  const { x, y, z } = half;
+  const floor = -y;
+  const brow = floor + y * 1.3;
+  // laid out with its prow towards -z, as storeys are, then turned to the bow
+  const storeys: Storey[] = [
+    { y: floor - 40, wide: z * 1.25, fore: -x * 1.9, aft: x * 1.5, nose: z * 0.85, heel: z * 0.4 },
+    { y: brow, wide: z * 0.92, fore: -x * 1.05, aft: x * 1.05, nose: z * 0.5, heel: z * 0.28 },
+    { y: brow + 130, wide: z * 0.9, fore: -x * 1.02, aft: x * 1.02, nose: z * 0.49, heel: z * 0.27 },
+    { y, wide: z * 0.68, fore: -x * 0.62, aft: x * 0.8, nose: z * 0.36, heel: z * 0.2 },
+  ];
+  const slit = 1;
+  const built = armored(r, storeys, 190, (i) => (i === slit ? [[0, 1]] : []));
+  const steel: THREE.BufferGeometry[] = [];
+  const glass: THREE.BufferGeometry[] = [];
+  const awake: THREE.BufferGeometry[] = [];
+  const inner = sides(storeyCorners(storeys[slit], 24), storeyCorners(storeys[slit + 1], 24));
+  for (const [k, face] of built.faces[slit].entries()) {
+    glass.push(quads([inner[k]]));
+    const panes = Math.max(1, Math.round(face[0].distanceTo(face[1]) / 130));
+    for (let p = 0; p <= panes; p++) {
+      const [a, b] = [onFace(face, p / panes, 0), onFace(face, p / panes, 1)];
+      steel.push(block(16, 134, 16, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
+    }
+    if (k !== 1 && k !== 4) continue;
+    const lit: Face = [onFace(inner[k], 0.3, 0.1), onFace(inner[k], 0.3 + 0.8 / panes, 0.1), onFace(inner[k], 0.3 + 0.8 / panes, 0.9), onFace(inner[k], 0.3, 0.9)];
+    const out = lit[1].clone().sub(lit[0]).cross(lit[3].clone().sub(lit[0])).setLength(4);
+    awake.push(quads([lit.map((p) => p.add(out)) as unknown as Face]));
+  }
+  // the fire control's array, a hexagon leaning towards the bow on its turntable; a mast broken over; lockers and vents
+  steel.push(new THREE.CylinderGeometry(150, 170, 90, 12).translate(0, y + 45, 90).toNonIndexed());
+  steel.push(rotateX(new THREE.CylinderGeometry(230, 240, 50, 6), -Math.PI / 2 + 0.35).translate(0, y + 250, 60).toNonIndexed());
+  steel.push(block(26, 420, 26, -170, y + 210, 320), rotateX(block(20, 380, 20, 0, 190, 0), 1.1).translate(-170, y + 415, 320));
+  for (let k = 0; k < 4; k++) steel.push(block(r.range(50, 130), r.range(30, 70), r.range(60, 150), r.range(-240, 240), y + 25, r.range(-180, 330)));
+  group.add(...armorMeshes(built, 0.4), gunmetal(steel));
+  group.add(new THREE.Mesh(mergeGeometries(glass.map(noUv)), new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.15, metalness: 0.6 })));
+  group.add(new THREE.Mesh(mergeGeometries(awake.map(noUv)), glowing(1.6, 1.1, 0.55)));
+  // her number on both raked flanks
+  group.add(...[0, 4].map((k) => paintOn(built.faces[0][k], { emblem: true, name: 'BC-07' }, 5186 + k, 700, 0.55)));
+  group.add(new THREE.Mesh(block(30, 30, 30, 120, y + 505, 60), glowing(3, 0.3, 0.2)));
+  // the storeys' prow, -z, turned to the bow's -x
+  const turned = new THREE.Group().add(group);
+  turned.children[0].quaternion.copy(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), Math.PI / 2));
+  return withCollider(turned, half);
+}
+
+/** A gun turret on the bow half's back (`half` its half extents, its guns towards -x): an armored gunhouse raked on every side on its ring, three guns in their sleeves, one snapped short and one sagging, a rangefinder across its back. */
+export function cruiserTurret(half: THREE.Vector3): THREE.Group {
+  const r = new Randomizer(5191);
+  const inner = new THREE.Group();
+  const { x, y } = half;
+  const built = armored(r, [
+    { y: -y * 0.55, wide: x * 1.02, fore: -x * 1.15, aft: x * 1.25, nose: x * 0.42, heel: x * 0.4 },
+    { y: y * 0.1, wide: x * 1.02, fore: -x * 1.2, aft: x * 1.3, nose: x * 0.42, heel: x * 0.4 },
+    { y, wide: x * 0.72, fore: -x * 0.35, aft: x * 1.05, nose: x * 0.25, heel: x * 0.25 },
+  ], 150);
+  const steel: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(x * 1.02, x * 1.12, y * 0.6, 28).translate(0, -y * 0.85, 0).toNonIndexed(), block(x * 2.5, 60, 70, 0, y * 0.72, x * 0.72)];
+  for (const [k, [long, sag]] of ([[1150, 0.09], [1150, 0.16], [420, 0.09]] as const).entries()) {
+    const at = (k - 1) * x * 0.5;
+    const barrel = (radius: number, end: number, from: number, to: number) => rotateX(new THREE.CylinderGeometry(end, radius, to - from, 14).translate(0, (from + to) / 2, 0), -Math.PI / 2 - sag + 0.14).translate(at, y * 0.12, -x * 0.95).toNonIndexed();
+    steel.push(barrel(62, 56, -60, 200), barrel(42, 38, 190, 560 < long ? 560 : long), new THREE.SphereGeometry(78, 14, 8).translate(at, y * 0.12, -x * 0.95).toNonIndexed());
+    if (long > 560) steel.push(barrel(30, 26, 550, long), barrel(36, 36, long - 70, long));
+  }
+  inner.add(...armorMeshes(built, 0.7), gunmetal(steel));
+  inner.quaternion.copy(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), Math.PI / 2));
+  return withCollider(new THREE.Group().add(inner), half);
 }
 
 /** An ice bridge over a gorge (`half` its half extents): what is left of the ice after the gorge's floor fell away, its top level to fly over, its flanks broken and narrowest in the middle, its underside an arch thickening into both walls, hung with icicles; within 2 m of its collider's box where a ship meets it from above. */
@@ -368,17 +439,55 @@ export function iceBridge(half: THREE.Vector3): THREE.Group {
   return withCollider(new THREE.Group().add(mesh), half);
 }
 
-/** A clone's pad (`half` its half extents, its top the deck): a deck of steel on a plated pedestal sunk into the ice, a hazard ring, lamps round its edge. */
+/**
+ * A clone's pad (`half` its half extents, its top the deck): a landing deck with its corners cut
+ * off, worn steel plates in a rim of hazard paint, its circle and number painted on, lamps along
+ * the edge; under it a skirt of plating with the printer's vats and its pipes, on girders frozen
+ * into a stub of the ice left standing when the ground round it was cut away.
+ */
 export function clonePad(half: THREE.Vector3): THREE.Group {
+  const r = new Randomizer(5192);
+  const lumps = new Noise(5193);
   const group = new THREE.Group();
-  group.add(plated([block(half.x * 1.9, half.y * 2 - 40, half.z * 1.9, 0, -20, 0)], patchedPlating('navy-post', { seed: 5101, tint: 0x8c9480, texts: ['UEN', 'PRINT BAY', 'KEEP CLEAR'] }), 0.5));
+  const [w, top] = [half.x, half.y];
+  const deckAt = (y: number, wide: number): Storey => ({ y, wide, fore: -wide, aft: wide, nose: wide * 0.42, heel: wide * 0.42 });
+  const cap = (at: Storey): Face[] => {
+    const c = storeyCorners(at);
+    return [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]].map(([a, b, d, e]) => [c[a], c[b], c[d], c[e]] as const);
+  };
   const steel = industrialSurface(5188);
   const deck = new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x5d6068, emissive: 0x6a7080, emissiveMap: steel.map, emissiveIntensity: 0.35 });
-  group.add(new THREE.Mesh(boxUv(block(half.x * 2, 40, half.z * 2, 0, half.y - 20, 0), 400), deck));
+  group.add(new THREE.Mesh(boxUv(quads(cap(deckAt(top, w))), 400), deck));
+  // its rim, and the skirt under it drawn in
+  const rim = [...sides(storeyCorners(deckAt(top - 46, w)), storeyCorners(deckAt(top, w)))];
   const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
-  const stripes = [-1, 1].flatMap((side) => [block(half.x * 2, 4, 60, 0, half.y + 2, side * (half.z - 30)), block(60, 4, half.z * 2 - 120, side * (half.x - 30), half.y + 2, 0)]);
-  group.add(new THREE.Mesh(boxUv(mergeGeometries(stripes), 120), hazard));
-  const lamps = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => block(30, 20, 30, sx * (half.x - 15), half.y + 10, sz * (half.z - 15))));
+  group.add(new THREE.Mesh(boxUv(quads(rim), 120), hazard));
+  const skirt = armored(r, [deckAt(top - 260, w * 0.72), deckAt(top - 46, w * 0.96)], 214);
+  group.add(...armorMeshes(skirt, 0.3));
+  // the circle a clone's ship is printed over, and the lamps
+  const ring = rotateX(new THREE.RingGeometry(w * 0.62, w * 0.67, 48), -Math.PI / 2).translate(0, top + 2, 0).toNonIndexed();
+  const ticks = Array.from({ length: 4 }, (_, k) => rotateY(block(w * 0.2, 3, 26, w * 0.78, top + 2, 0), (k * Math.PI) / 2));
+  group.add(new THREE.Mesh(mergeGeometries([ring, ...ticks].map(noUv)), new THREE.MeshStandardMaterial({ color: 0xc9c4b4, roughness: 0.85, emissive: 0x4a4840 })));
+  const corners = storeyCorners(deckAt(top, w - 18));
+  const lamps = corners.flatMap((a, k) => [0, 0.5].map((t) => a.clone().lerp(corners[(k + 1) % 8], t))).map((p) => block(20, 16, 20, p.x, top + 8, p.z));
   group.add(new THREE.Mesh(mergeGeometries(lamps), glowing(3, 1.86, 0.45)));
+  // the printer's vats hung under the skirt, their pipes, and the girders into the ice
+  const works: THREE.BufferGeometry[] = [];
+  for (const [k, side] of [[0, 1], [1, 1], [2, 1], [0, -1], [1, -1]] as const) works.push(new THREE.CapsuleGeometry(74, 150, 6, 14).translate(side * w * 0.8, top - 210, (k - 1) * 230).toNonIndexed(), block(60, 24, 24, side * w * 0.72, top - 140, (k - 1) * 230));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) works.push(...lattice(new THREE.Vector3(34, 420, 34), 130).map((part) => part.translate(x * w * 0.62, top - 640, z * w * 0.62)));
+  group.add(plated(works, patchedPlating('navy-post', { seed: 5101, tint: 0x8c9480, texts: ['UEN', 'PRINT BAY', 'KEEP CLEAR'] }), 0.5));
+  // the stub of ice, rough and wider towards its foot
+  const foot = top - 250;
+  const stub = new THREE.CylinderGeometry(w * 0.66, w * 1.02, foot + half.y, 40, 24, true).translate(0, (foot - half.y) / 2, 0);
+  const at = stub.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const out = 1 + 0.55 * lumps.fractal(x / 380, y / 300, z / 380, 4) * Math.min(1, (foot - y) / 160 + 0.25);
+    at.setXYZ(i, x * out, y, z * out);
+  }
+  stub.computeVertexNormals();
+  const ice = new THREE.Mesh(groundUv(stub.toNonIndexed()), iceMaterial());
+  ice.castShadow = ice.receiveShadow = true;
+  group.add(ice);
   return withCollider(group, half);
 }

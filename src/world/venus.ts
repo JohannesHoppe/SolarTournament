@@ -35,14 +35,21 @@ export const DECK = -1 * KM;
 export const VENUS_AIR: Air = { center: new THREE.Vector3(0, DECK - VENUS_RADIUS, 0), radius: VENUS_RADIUS, kelvin: 300, lapse: 155 / 20000, heatCapacity: 850 };
 
 /**
- * The city's platform: a square PLATFORM_HALF_SIDE from its middle to each flank (units, 550 m)
- * and PLATFORM_THICK thick (units, 60 m), its top PLATFORM_TOP under the field's middle (units,
- * 100 m); solid as the box it is.
+ * The city's deck: a round one DECK_RADIUS from its middle (units, 550 m) and PLATFORM_THICK thick
+ * (units, 60 m), its top PLATFORM_TOP under the field's middle (units, 100 m), and under it the hull
+ * full of the air that carries it. Both solid as a twelve-sided round: SLABS boxes across it, each
+ * reaching from one of its sides to the one opposite (PLATFORM_HALF and HULL_HALF their half
+ * extents), turned a twelfth of a turn from the last.
  */
-export const PLATFORM_HALF_SIDE = 11000;
+export const DECK_RADIUS = 11000;
 export const PLATFORM_THICK = 1200;
 export const PLATFORM_TOP = -2000;
-export const PLATFORM_HALF = new THREE.Vector3(PLATFORM_HALF_SIDE, PLATFORM_THICK / 2, PLATFORM_HALF_SIDE);
+export const SLABS = 6;
+const slab = (radius: number, high: number) => new THREE.Vector3(radius * cos(Math.PI / 12), high / 2, radius * sin(Math.PI / 12));
+export const PLATFORM_HALF = slab(DECK_RADIUS, PLATFORM_THICK);
+/** The solid of the hull under the deck: narrower than the round it is drawn as at its top, about as wide at its foot (units, 380 m by 110 m). */
+export const HULL_SOLID = { radius: 7600, deep: 2200 };
+export const HULL_HALF = slab(HULL_SOLID.radius, HULL_SOLID.deep);
 
 /**
  * The halls: HALLS glass halls on the platform, HALL_RING from its middle (units, 380 m), each
@@ -80,15 +87,17 @@ const UP = new THREE.Vector3(0, 1, 0);
 const turned = (angle: number) => setFromAxisAngle(new THREE.Quaternion(), UP, angle);
 
 /**
- * The city as the field's pieces: the platform (`platform`), the halls (`hall`), the bottle's
+ * The city as the field's pieces: the platform's slabs (`platform`, the first,
+ * drawn whole, and `slab`) and its hull's (`hull`), the halls (`hall`), the bottle's
  * body (`bottle`, drawn whole) and its neck (`neck`, a collider only).
  */
-export function cityPlacements(types: { platform: number; hall: number; bottle: number; neck: number }): Placement[] {
+export function cityPlacements(types: { platform: number; hall: number; bottle: number; neck: number; slab: number; hull: number }): Placement[] {
   const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const piece = (type: number, position: THREE.Vector3, angle: number): Placement => ({ kind: 'rack', type, scale: 1, position, orientation: turned(angle), solid: true });
   const middle = PLATFORM_TOP - PLATFORM_THICK / 2;
   return [
-    piece(types.platform, at(0, middle, 0), 0),
+    ...Array.from({ length: SLABS }, (_, k) => piece(k ? types.slab : types.platform, at(0, middle, 0), (k / SLABS) * Math.PI)),
+    ...Array.from({ length: SLABS }, (_, k) => piece(types.hull, at(0, PLATFORM_TOP - PLATFORM_THICK - HULL_SOLID.deep / 2, 0), (k / SLABS) * Math.PI)),
     ...Array.from({ length: HALLS }, (_, k) => piece(types.hall, hallAt(k), -hallBearing(k) - Math.PI / 2)),
     piece(types.bottle, at(0, PLATFORM_TOP + BODY_HEIGHT / 2, 0), 0),
     piece(types.neck, at(0, PLATFORM_TOP + NECK_FROM + NECK_HALF.y, 0), 0),

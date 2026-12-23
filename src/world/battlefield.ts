@@ -213,7 +213,7 @@ const ROOF = 35 * M;
 export const CROSS = 70 * M;
 const GAP = 300 * M;
 const BURIED = 10 * M;
-/** The halves' parts' half extents (units): the floor under the hall, the roof over it, a stretch of wall beside it (four a half, the cross tunnel between them), the bridge tower on the stern half's roof, a turret on the bow half's. */
+/** The halves' parts' half extents (units): the floor under the hall, the roof over it, a stretch of wall beside it (four a half, the cross tunnel between them), the command citadel on the stern half's roof, a turret on the bow half's. */
 const WALL_THICK = HULL_HALF.z - HALL.width / 2;
 export const FLOOR_HALF = new THREE.Vector3(HULL_HALF.x, FLOOR / 2, HULL_HALF.z);
 export const ROOF_HALF = new THREE.Vector3(HULL_HALF.x, ROOF / 2, HULL_HALF.z);
@@ -248,7 +248,7 @@ function partsOf(bow: boolean): { part: HullPart; at: THREE.Vector3 }[] {
     { part: 'roof', at: new THREE.Vector3(0, HULL_HALF.y - ROOF / 2, 0) },
   ];
   for (const x of [-wallX, wallX]) for (const z of [-wallZ, wallZ]) parts.push({ part: 'wall', at: new THREE.Vector3(x, HALL_Y, z) });
-  // the stern half carries the bridge tower aft of its cross tunnel, the bow half two turrets
+  // the stern half carries the command citadel aft of its cross tunnel, the bow half two turrets
   if (bow) for (const x of [-170 * M, 120 * M]) parts.push({ part: 'turret', at: new THREE.Vector3(x, HULL_HALF.y + TURRET_HALF.y, 0) });
   else parts.push({ part: 'tower', at: new THREE.Vector3(150 * M, HULL_HALF.y + TOWER_HALF.y, 0) });
   return parts;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BODY_HEIGHT, BOTTLE_HEIGHT, DECK, hallAt, HALL_HALF, HALLS, PLATFORM_HALF_SIDE, PLATFORM_THICK, PLATFORM_TOP, VENUS_AIR } from './venus';
+import { BODY_HEIGHT, BOTTLE_HEIGHT, DECK, DECK_RADIUS, hallAt, HALL_HALF, HALLS, HULL_SOLID, PLATFORM_THICK, PLATFORM_TOP, VENUS_AIR } from './venus';
 import { testField } from '../test/field';
 import { arenaById } from './arenas';
 import { DETAIL } from './rocks';
@@ -16,16 +16,20 @@ describe('Highball over Venus', () => {
     expect(PLATFORM_TOP - PLATFORM_THICK).toBeGreaterThan(DECK);
   });
 
-  it('collides as the square its platform is: solid out to near each corner and each flank, open just beyond them', () => {
+  it('collides as the round its deck is and the hull under it, open just beyond them', () => {
     const middle = PLATFORM_TOP - PLATFORM_THICK / 2;
-    for (let k = 0; k < 8; k++) {
-      // the flanks' middles on the axes, the corners on the diagonals
-      const angle = (k / 8) * Math.PI * 2;
-      const reach = k % 2 === 0 ? PLATFORM_HALF_SIDE : PLATFORM_HALF_SIDE * Math.SQRT2;
-      const at = (share: number) => new THREE.Vector3(cos(angle) * reach * share, middle, sin(angle) * reach * share);
-      expect(field.overlap(at(0.97), 50), `${k}`).not.toBeNull();
-      expect(field.overlap(at(1.03), 50), `${k}`).toBeNull();
+    const belly = PLATFORM_TOP - PLATFORM_THICK - HULL_SOLID.deep / 2;
+    for (let k = 0; k < 48; k++) {
+      const angle = (k / 48) * Math.PI * 2;
+      const at = (reach: number, y: number) => new THREE.Vector3(cos(angle) * reach, y, sin(angle) * reach);
+      // a twelve-sided round: 3.4 % narrower at the middles of its sides than at its corners
+      for (const [radius, y] of [[DECK_RADIUS, middle], [HULL_SOLID.radius, belly]]) {
+        expect(field.overlap(at(radius * 0.96, y), 20), `${k}`).not.toBeNull();
+        expect(field.overlap(at(radius * 0.5, y), 20), `${k}`).not.toBeNull();
+        expect(field.overlap(at(radius * 1.01, y), 20), `${k}`).toBeNull();
+      }
     }
+    expect(field.overlap(new THREE.Vector3(0, PLATFORM_TOP - PLATFORM_THICK - HULL_SOLID.deep - 100, 0), 50)).toBeNull();
   });
 
   it('stands its halls and the bottle solid on it, and the air over the bottle’s cap free', () => {

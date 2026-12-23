@@ -6,7 +6,7 @@ import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
 import { COLA_RED } from '../game/satire-ads';
 import { litWindows, type Pane } from '../view/windows';
-import { armorSurface, ARMOR_TILE, GOLD_TILE, lacquer, logoSign, polishedGold, shine, tiledUv } from '../view/surfaces';
+import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polishedGold, shine, solarWing, tiledUv, unindexed, WING_BACK, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
 
 /**
  * The Victory Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
@@ -144,44 +144,82 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   return built;
 }
 
-/** Crisp's billboard's half extents (units: 30 m wide, 10 m high, 1.5 m thick), on its pylon BILLBOARD_POST below it (units, 25 m). */
+/** Crisp's billboard's half extents (units: 60 m wide, 20 m high, 3 m thick). */
 export const BILLBOARD_HALF = new THREE.Vector3(600, 200, 30);
-const BILLBOARD_POST = 500;
 /** The neon sign on its face (units). */
-const BILLBOARD_SIGN = { x: 1100, y: 330 } as const;
+const BILLBOARD_SIGN = { x: 1080, y: 324 } as const;
+/** The satellite's buses at the board's ends: their middles along x, their half extents (units); and a solar wing's length and width. */
+const BUS = { x: BILLBOARD_HALF.x + 105, half: new THREE.Vector3(75, 120, 75) } as const;
+const WING = { long: 760, wide: 190 } as const;
 
 let board: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 
 /**
- * Victory Cola's billboard for Bellamy Crisp's stunt shoot (see campaign/missions, Stunt Double):
- * new, as only what the rich own is: a board of red lacquer over polished plates in a frame of
- * engraved gold, the brand's logo in neon across its face, TASTE THE WIN under it, lamps along its
- * foot, on a gold-trimmed pylon. Built in its own frame (the board's middle at the origin, its face
- * towards +z), solid as boxes (see world/boxes).
+ * Victory Cola's billboard for Bellamy Crisp's stunt shoot (see campaign/missions, Stunt Double),
+ * new, as only what the rich own is: a satellite that is nothing but a sign. A panel of red lacquer
+ * in a rounded frame of engraved gold with a chain of bulbs round it, the brand's logo in neon and TASTE THE
+ * WIN on both faces; at either end a slim bus in white with its thrusters, which holds it still, and
+ * a solar wing reaching out that feeds it; gold girders over its back edges. Built in its own frame
+ * (the board's middle at the origin, a face towards +z), solid as boxes (see world/boxes).
  */
 export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] } {
   if (board) return board;
   const root = new THREE.Group();
   const { paint, gold } = brandFinish(PLATES);
   const { x, y, z } = BILLBOARD_HALF;
+  const level = () => new THREE.Quaternion();
   const boxes: HullBox[] = [
-    { center: new THREE.Vector3(), half: BILLBOARD_HALF.clone(), turn: new THREE.Quaternion() },
-    { center: new THREE.Vector3(0, -y - BILLBOARD_POST / 2, 0), half: new THREE.Vector3(25, BILLBOARD_POST / 2, 25), turn: new THREE.Quaternion() },
+    { center: new THREE.Vector3(), half: BILLBOARD_HALF.clone(), turn: level() },
+    ...[-1, 1].flatMap((side) => [
+      { center: new THREE.Vector3(side * BUS.x, 0, 0), half: BUS.half.clone(), turn: level() },
+      { center: new THREE.Vector3(side * (BUS.x + BUS.half.x + WING.long / 2 + 40), 0, 0), half: new THREE.Vector3(WING.long / 2, WING.wide / 2, 4), turn: level() },
+    ]),
   ];
-  root.add(new THREE.Mesh(tiledUv(new THREE.BoxGeometry(x * 2, y * 2, z * 2), x * 2, y * 2, ARMOR_TILE), paint(RED)));
-  const frame = [
-    new THREE.BoxGeometry(x * 2 + 30, 15, z * 2 + 10).translate(0, y + 7, 0),
-    new THREE.BoxGeometry(x * 2 + 30, 15, z * 2 + 10).translate(0, -y - 7, 0),
-    new THREE.BoxGeometry(15, y * 2, z * 2 + 10).translate(x + 7, 0, 0),
-    new THREE.BoxGeometry(15, y * 2, z * 2 + 10).translate(-x - 7, 0, 0),
-    new THREE.BoxGeometry(50, BILLBOARD_POST, 50).translate(0, -y - BILLBOARD_POST / 2, 0),
-  ].map((piece) => tiledUv(piece.toNonIndexed(), 60, 60, GOLD_TILE));
-  root.add(new THREE.Mesh(mergeGeometries(frame), gold));
-  const neon = new THREE.Mesh(new THREE.PlaneGeometry(BILLBOARD_SIGN.x, BILLBOARD_SIGN.y), new THREE.MeshBasicMaterial({ map: logoSign('cola', { aspect: BILLBOARD_SIGN.x / BILLBOARD_SIGN.y, under: 'TASTE THE WIN' }), transparent: true, toneMapped: false }));
-  neon.position.set(0, 0, z + 1);
-  root.add(neon);
-  const lamps = new THREE.Mesh(new THREE.BoxGeometry(x * 2, 6, 10).translate(0, -y - 20, z + 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.9, 0.75).multiplyScalar(2), toneMapped: false }));
-  root.add(lamps);
+  // the panel, its corners rounded, a bevel round it
+  const outline = (wide: number, high: number, round: number) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-wide + round, -high).lineTo(wide - round, -high).quadraticCurveTo(wide, -high, wide, -high + round).lineTo(wide, high - round).quadraticCurveTo(wide, high, wide - round, high).lineTo(-wide + round, high).quadraticCurveTo(-wide, high, -wide, high - round).lineTo(-wide, -high + round).quadraticCurveTo(-wide, -high, -wide + round, -high);
+    return shape;
+  };
+  const panel = new THREE.ExtrudeGeometry(outline(x - 14, y - 14, 70), { depth: z * 2 - 16, bevelEnabled: true, bevelSize: 6, bevelThickness: 8, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, -z + 8);
+  root.add(new THREE.Mesh(boxUv(panel, ARMOR_TILE), new THREE.MeshPhysicalMaterial({ color: RED, metalness: 0.35, roughness: 0.32, envMap: shine(), envMapIntensity: 0.7 })));
+  // the frame: a rounded band of gold standing proud of both faces, and the chain of bulbs on it
+  const rim = outline(x, y, 84);
+  rim.holes.push(outline(x - 30, y - 30, 60));
+  const trim: THREE.BufferGeometry[] = [boxUv(new THREE.ExtrudeGeometry(rim, { depth: z * 2, bevelEnabled: true, bevelSize: 4, bevelThickness: 6, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -z), GOLD_TILE)];
+  const bulb = new THREE.SphereGeometry(5.5, 8, 6);
+  const bulbs = outline(x - 15, y - 15, 70).getSpacedPoints(96).flatMap((p) => [-1, 1].map((face) => bulb.clone().translate(p.x, p.y, face * (z + 8))));
+  root.add(new THREE.Mesh(mergeGeometries(bulbs), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.6).multiplyScalar(2.2), toneMapped: false })));
+  const face = new THREE.PlaneGeometry(BILLBOARD_SIGN.x, BILLBOARD_SIGN.y);
+  const neon = mergeGeometries([face.clone().translate(0, 0, z + 3), rotateY(face, Math.PI).translate(0, 0, -z - 3)]);
+  root.add(new THREE.Mesh(neon, new THREE.MeshBasicMaterial({ map: logoSign('cola', { aspect: BILLBOARD_SIGN.x / BILLBOARD_SIGN.y, under: 'TASTE THE WIN' }), transparent: true, toneMapped: false })));
+  // the buses: white capsules with gold bands, thruster clusters at both ends, the wing's boom and drive
+  const white: THREE.BufferGeometry[] = [];
+  const cells: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const at = side * BUS.x;
+    white.push(tiledUv(new THREE.CapsuleGeometry(62, 116, 10, 28), 390, 240, ARMOR_TILE).translate(at, 0, 0));
+    for (const h of [-46, 46]) trim.push(tiledUv(new THREE.TorusGeometry(62, 6, 8, 40), 390, 38, GOLD_TILE).applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0))).translate(at, h, 0));
+    for (const h of [-1, 1]) {
+      trim.push(tiledUv(new THREE.BoxGeometry(60, 14, 14).toNonIndexed(), 60, 14, GOLD_TILE).translate(side * (x + 20), h * 40, 0));
+      for (const face of [-1, 1]) trim.push(tiledUv(rotateX(new THREE.CylinderGeometry(9, 15, 26, 12, 1, true), (face * Math.PI) / 2), 60, 26, GOLD_TILE).translate(at, h * 88, face * 62));
+    }
+    const root0 = at + side * (BUS.half.x - 14);
+    trim.push(tiledUv(rotateZ(new THREE.CylinderGeometry(8, 8, 70, 10), Math.PI / 2), 50, 70, GOLD_TILE).translate(root0 + side * 24, 0, 0));
+    // the wing: its cells towards +z, its sheet behind, in a gold frame
+    const middle = side * (BUS.x + BUS.half.x + WING.long / 2 + 40);
+    for (const [turn, rows] of [[0, WING_FRONT], [Math.PI, WING_BACK]] as const) {
+      const sheet = new THREE.PlaneGeometry(WING.long, WING.wide);
+      const uv = sheet.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (WING.long / WING.wide) * (WING_CELLS_ACROSS / WING_CELLS_ALONG), rows[0] + uv.getY(i) * (rows[1] - rows[0]));
+      cells.push(rotateY(sheet.translate(0, 0, 2), turn).translate(middle, 0, 0));
+    }
+    for (const h of [-1, 1]) trim.push(tiledUv(new THREE.BoxGeometry(WING.long, 7, 9).toNonIndexed(), WING.long, 9, GOLD_TILE).translate(middle, (h * WING.wide) / 2, 0));
+    for (let k = 0; k <= 4; k++) trim.push(tiledUv(new THREE.BoxGeometry(7, WING.wide, 9).toNonIndexed(), 9, WING.wide, GOLD_TILE).translate(middle + (k / 4 - 0.5) * WING.long, 0, 0));
+  }
+  const { map, orm } = solarWing();
+  root.add(new THREE.Mesh(mergeGeometries(white), paint(WHITE)), new THREE.Mesh(mergeGeometries(cells), new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMap: shine() })));
+  root.add(new THREE.Mesh(mergeGeometries(trim.map(unindexed)), gold));
   board = { root, boxes };
   return board;
 }

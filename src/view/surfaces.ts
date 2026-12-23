@@ -2548,6 +2548,9 @@ export function boxAxis(normal: THREE.BufferAttribute | THREE.InterleavedBufferA
   return nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2;
 }
 
+/** A part without an index, its texture coordinates kept, so parts built every way join into one mesh. */
+export const unindexed = (part: THREE.BufferGeometry): THREE.BufferGeometry => (part.index ? part.toNonIndexed() : part);
+
 /**
  * Texture coordinates for flat-faced parts: each face takes the surface at the same density
  * (one tile per `tile` units), projected along its dominant axis, so long and short parts look

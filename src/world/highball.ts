@@ -6,18 +6,19 @@ import { Noise } from './noise';
 import { Randomizer } from '../random';
 import { pixelTexture } from '../view/textures';
 import { wrappedSign } from './fittings';
-import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv } from '../view/surfaces';
-import { rotateX, rotateY, rotateZ } from '../detthree';
+import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv, unindexed } from '../view/surfaces';
+import { CentripetalCurve, rotateX, rotateY, rotateZ } from '../detthree';
 import { brandFinish } from './yacht';
 import { COLA_RED } from '../game/satire-ads';
 import { cos, pow, sin } from '../detmath';
-import { BODY_HEIGHT, BOTTLE_HEIGHT, BOTTLE_RADIUS, NECK_RADIUS, PLATFORM_THICK, VENUS_AIR } from './venus';
+import { BODY_HEIGHT, BOTTLE_HEIGHT, BOTTLE_RADIUS, DECK_RADIUS, HALLS, NECK_RADIUS, PLATFORM_THICK, VENUS_AIR } from './venus';
 
 /**
  * How Highball over Venus looks (where things are in world/venus): Victory Cola's floating city,
- * new as only what the rich own is: a square platform of polished plates, white over the
- * brand's red, a gold rim and the brand's neon along its edges, lamps under it; six glass halls
- * of gardens in gold frames, their air lifting the city; at its middle the tower, a Victory Cola
+ * new as only what the rich own is: an airship as wide as a town, its hull in the brand's red
+ * lacquer and gold ribs under a round white deck inlaid with gold, propellers in ducts round it, the
+ * brand's neon bent round its collar; six vaults of glass full of gardens in gold ribs; at its
+ * middle the tower, a Victory Cola
  * bottle 400 m high in dark red glass lit from within, its label in neon. Under the city the top
  * of the acid clouds as a sheet at the deck, the yellow haze all around the eye under it.
  */
@@ -45,52 +46,86 @@ function plated(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   return geometry;
 }
 
-/** The platform's underside: how many bays its girders part it into each way, how deep they are (units, 6 m, a looks-only rim under the box it collides as). */
-const UNDER_BAYS = 8;
-const UNDER_DEEP = 120;
+/** The hull under the deck: how deep it reaches (units, 170 m), its widest a little inside the rim; its gold ribs. */
+const HULL_DEEP = 3400;
+const HULL_WIDE = DECK_RADIUS * 0.94;
+const HULL_RIBS = 24;
+/** The hull's outline, from its keel up to the deck's underside. */
+const hullOutline = (under: number) => Array.from({ length: 25 }, (_, i) => {
+  const t = (i / 24) * (Math.PI / 2);
+  return new THREE.Vector2(Math.max(1, HULL_WIDE * pow(sin(t), 0.8)), under - HULL_DEEP * cos(t));
+});
 
-/** The platform in its box's frame (`half` its half extents): white on top over red flanks, a gold rim, the brand's neon twice on each flank, beneath it gold girders, the bellies of its lifting cells and lamps. */
+/**
+ * The city's body in its deck's box's frame (`half` its half extents), looks for the whole round of
+ * it: an airship as wide as a town. Its hull a shallow keel of red lacquer in gold ribs, full of the
+ * air that carries it; round it a white collar with the brand's neon and gold rails, ducted
+ * propellers on arms that hold it against the wind; on the collar the round deck, a promenade
+ * inlaid with gold rings and rays, its glass balustrade, lamps, and landing rounds for the guests.
+ */
 export function platform(half: THREE.Vector3): THREE.Group {
   const { paint, gold, sign } = cityMaterials();
   const group = new THREE.Group();
-  const deck = plated(new THREE.BoxGeometry(half.x * 2, PLATFORM_THICK, half.z * 2));
-  // a box's faces: the flanks red, the top white, the bottom red
-  group.add(new THREE.Mesh(deck, [paint(RED), paint(RED), paint(WHITE), paint(RED), paint(RED), paint(RED)]));
-  for (const side of [-1, 1]) {
-    group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(half.x * 2 + 60, 80, 60).translate(0, half.y - 40, side * (half.z + 30)), GOLD_TILE), gold));
-    group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(60, 80, half.z * 2 + 60).translate(side * (half.x + 30), half.y - 40, 0), GOLD_TILE), gold));
+  const [top, under] = [half.y, -half.y];
+  const ring = (radius: number, thick: number, y: number) => tiledUv(rotateX(new THREE.TorusGeometry(radius, thick, 8, 144), Math.PI / 2), 2 * Math.PI * radius, 2 * Math.PI * thick, GOLD_TILE).translate(0, y, 0);
+  const trim: THREE.BufferGeometry[] = [ring(DECK_RADIUS + 10, 55, top - 10), ring(DECK_RADIUS + 10, 45, under + 40), ring(HULL_WIDE * 0.66, 34, under - HULL_DEEP * 0.8)];
+  // the hull and its ribs
+  const outline = hullOutline(under);
+  group.add(new THREE.Mesh(tiledUv(new THREE.LatheGeometry(outline, 96), 2 * Math.PI * HULL_WIDE, HULL_WIDE + HULL_DEEP, ARMOR_TILE), paint(RED)));
+  const keel = new CentripetalCurve(outline.filter((_, i) => i % 3 === 0).map((p) => new THREE.Vector3(p.x + 8, p.y, 0)));
+  for (let k = 0; k < HULL_RIBS; k++) trim.push(tiledUv(rotateY(new THREE.TubeGeometry(keel, 28, 26, 6), (k / HULL_RIBS) * Math.PI * 2), HULL_WIDE, 160, GOLD_TILE));
+  // the collar, and the brand's neon bent round it
+  group.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(DECK_RADIUS, DECK_RADIUS * 0.975, PLATFORM_THICK, 144, 1, true), 2 * Math.PI * DECK_RADIUS, PLATFORM_THICK, ARMOR_TILE), paint(WHITE)));
+  const boards = Array.from({ length: 8 }, (_, k) => wrappedSign(3400, 850, DECK_RADIUS + 14, k / 2));
+  group.add(new THREE.Mesh(mergeGeometries(boards), sign));
+  // the deck: white, its gold inlay lying on it
+  const deck = rotateX(new THREE.CircleGeometry(DECK_RADIUS, 144), -Math.PI / 2).translate(0, top, 0);
+  const uv = deck.getAttribute('uv');
+  const at = deck.getAttribute('position');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getX(i) / ARMOR_TILE, at.getZ(i) / ARMOR_TILE);
+  group.add(new THREE.Mesh(deck, paint(WHITE)));
+  const inlay = (inner: number, outer: number, y = top + 5) => boxUv(rotateX(new THREE.RingGeometry(inner, outer, 144), -Math.PI / 2).translate(0, y, 0), GOLD_TILE);
+  trim.push(inlay(2300, 2420), inlay(5600, 5660), inlay(9700, 9800));
+  for (let k = 0; k < 12; k++) trim.push(boxUv(rotateY(rotateX(new THREE.PlaneGeometry(7300, k % 2 ? 26 : 60), -Math.PI / 2).translate(6050, top + 5, 0), (k / 12) * Math.PI * 2), GOLD_TILE));
+  // a red carpet of lacquer round the tower's foot, steps up to it
+  for (const [radius, high] of [[2300, 50], [2150, 100], [2000, 150]]) {
+    group.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(radius, radius, high, 96), 2 * Math.PI * radius, high, ARMOR_TILE).translate(0, top + high / 2, 0), paint(radius === 2150 ? WHITE : RED)));
+    trim.push(ring(radius, 9, top + high));
   }
-  // the brand's neon, 160 m long, twice on each flank
-  for (let k = 0; k < 4; k++) {
-    const angle = (k / 4) * Math.PI * 2;
-    const out = half.x + 20;
-    for (const along of [-0.45, 0.45]) {
-      const board = rotateY(new THREE.PlaneGeometry(3200, 800), Math.PI / 2 - angle).translate(cos(angle) * out - sin(angle) * along * half.x, -60, sin(angle) * out + cos(angle) * along * half.x);
-      group.add(new THREE.Mesh(board, sign));
-    }
+  // the guests' landing rounds, between the halls, near the rim
+  const lit: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < HALLS; k++) {
+    const bearing = (k / HALLS) * Math.PI * 2;
+    const [x, z] = [cos(bearing) * 8300, sin(bearing) * 8300];
+    group.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(780, 820, 60, 64), 5000, 60, ARMOR_TILE).translate(x, top + 30, z), paint(k % 2 ? RED : 0xd8d2c4)));
+    for (const [inner, outer] of [[700, 740], [300, 330]]) trim.push(inlay(inner, outer, top + 63).translate(x, 0, z));
+    for (let n = 0; n < 12; n++) lit.push(new THREE.SphereGeometry(16, 8, 6).translate(x + cos((n / 12) * Math.PI * 2) * 770, top + 72, z + sin((n / 12) * Math.PI * 2) * 770));
   }
-  // under it what bears it: gold girders both ways, and between them the bellies of the cells of
-  // air that lift the city (air floats on Venus's carbon dioxide)
-  const pitch = (half.x * 2) / UNDER_BAYS;
-  const girders: THREE.BufferGeometry[] = [];
-  const cells: THREE.BufferGeometry[] = [];
-  for (let i = 0; i <= UNDER_BAYS; i++) {
-    const at = Math.min(half.x - 40, Math.max(40 - half.x, i * pitch - half.x));
-    girders.push(new THREE.BoxGeometry(80, UNDER_DEEP, half.z * 2).translate(at, -half.y - UNDER_DEEP / 2, 0), new THREE.BoxGeometry(half.x * 2, UNDER_DEEP, 80).translate(0, -half.y - UNDER_DEEP / 2, at));
+  // the balustrade: glass between gold posts round the rim; lamps on the posts, and on the hull's ribs below
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(DECK_RADIUS - 60, DECK_RADIUS - 60, 90, 144, 1, true).translate(0, top + 45, 0), hallGlass());
+  group.add(glass);
+  trim.push(ring(DECK_RADIUS - 60, 8, top + 92));
+  for (let k = 0; k < 72; k++) {
+    const angle = (k / 72) * Math.PI * 2;
+    const [c, s] = [cos(angle), sin(angle)];
+    trim.push(boxUv(new THREE.CylinderGeometry(9, 9, 150, 6).translate(c * (DECK_RADIUS - 60), top + 75, s * (DECK_RADIUS - 60)), GOLD_TILE));
+    lit.push(new THREE.SphereGeometry(20, 8, 6).translate(c * (DECK_RADIUS - 60), top + 165, s * (DECK_RADIUS - 60)));
+    if (k % 3 === 0) for (const p of [outline[8], outline[15]]) lit.push(new THREE.SphereGeometry(34, 8, 6).translate(cos(angle) * (p.x + 50), p.y, sin(angle) * (p.x + 50)));
   }
-  for (let i = 0; i < UNDER_BAYS; i++) {
-    for (let j = 0; j < UNDER_BAYS; j++) {
-      cells.push(new THREE.SphereGeometry(1, 20, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(pitch * 0.46, UNDER_DEEP * 0.9, pitch * 0.46).translate((i + 0.5) * pitch - half.x, -half.y, (j + 0.5) * pitch - half.z));
-    }
+  // the propellers in their ducts, on arms under the collar, two facing each way
+  const blades: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 8; k++) {
+    const angle = ((k + 0.5) / 8) * Math.PI * 2;
+    const place = (part: THREE.BufferGeometry) => rotateY(part.translate(DECK_RADIUS + 620, under - 260, 0), angle);
+    group.add(new THREE.Mesh(place(tiledUv(rotateX(new THREE.LatheGeometry([[470, -230], [520, -160], [540, 0], [505, 190], [478, 230], [462, 160], [455, 0], [470, -230]].map(([x, y]) => new THREE.Vector2(x, y)), 48), Math.PI / 2), 3200, 1000, ARMOR_TILE)), paint(WHITE)));
+    trim.push(place(tiledUv(new THREE.TorusGeometry(476, 14, 8, 48).translate(0, 0, 225), 3000, 90, GOLD_TILE)));
+    trim.push(place(boxUv(rotateX(new THREE.CapsuleGeometry(70, 190, 8, 20), Math.PI / 2), GOLD_TILE)));
+    trim.push(place(boxUv(new THREE.BoxGeometry(900, 90, 130).translate(-900, 130, 0), GOLD_TILE)), place(boxUv(new THREE.BoxGeometry(940, 26, 60), GOLD_TILE)));
+    for (let b = 0; b < 5; b++) blades.push(place(rotateZ(rotateY(new THREE.BoxGeometry(80, 380, 10), 0.5).translate(0, 250, 90), (b / 5) * Math.PI * 2)));
   }
-  group.add(new THREE.Mesh(boxUv(mergeGeometries(girders), GOLD_TILE), gold), new THREE.Mesh(plated(mergeGeometries(cells)), paint(WHITE)));
-  // lamps under the platform, warm, where the girders cross
-  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.55).multiplyScalar(2.4), toneMapped: false });
-  const bulbs: THREE.BufferGeometry[] = [];
-  for (let i = 1; i < UNDER_BAYS; i++) {
-    for (let j = 1; j < UNDER_BAYS; j++) bulbs.push(new THREE.SphereGeometry(50, 8, 6).translate(i * pitch - half.x, -half.y - UNDER_DEEP - 20, j * pitch - half.z));
-  }
-  group.add(new THREE.Mesh(mergeGeometries(bulbs), lamp));
+  group.add(new THREE.Mesh(mergeGeometries(blades), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.4, metalness: 0.7 })));
+  group.add(new THREE.Mesh(mergeGeometries(trim.map(unindexed)), gold));
+  group.add(new THREE.Mesh(mergeGeometries(lit), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.55).multiplyScalar(2.4), toneMapped: false })));
   return withCollider(group, half);
 }
 
@@ -128,7 +163,11 @@ function trees(half: THREE.Vector3, ground: number): THREE.Group {
   const rows = Math.max(2, Math.floor((half.z * 2 - 300) / TREE_ROW) + 1);
   for (let row = 0; row < rows; row++) {
     const z = (row / (rows - 1) - 0.5) * (half.z * 2 - 400);
-    for (let x = -half.x + 200; x < half.x - 150; x += TREE_STEP) if (r.nextFloat() < 0.85) spots.push(new THREE.Vector4(x + r.range(-40, 40), 0, z + r.range(-40, 40), r.range(0.7, 1.25)));
+    for (let x = -half.x + 200; x < half.x - 150; x += TREE_STEP) {
+      const spot = new THREE.Vector4(x + r.range(-40, 40), 0, z + r.range(-40, 40), r.range(0.7, 1.25));
+      // none whose crown would reach the glass
+      if (r.nextFloat() < 0.85 && vaultAt(half, Math.abs(spot.x) + 100, Math.abs(spot.z) + 100) * half.y * 2 > PLINTH + 400 * spot.w) spots.push(spot);
+    }
   }
   const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(80, 2).scale(1, 1.15, 1), new THREE.MeshStandardMaterial({ roughness: 0.95, emissive: 0x16240c }), spots.length);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(7, 10, 130, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 }), spots.length);
@@ -144,34 +183,68 @@ function trees(half: THREE.Vector3, ground: number): THREE.Group {
   return group;
 }
 
-/** A hall in its box's frame (`half` its half extents): gardens under a vaulted roof of warm glass in gold frames. */
+/** The warm glass of the city's halls and balustrades, made once. */
+let glassKept: THREE.MeshPhysicalMaterial | null = null;
+const hallGlass = () => (glassKept ??= new THREE.MeshPhysicalMaterial({ color: 0xfff2d8, emissive: 0x3a2a10, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.24, envMap: shine(), envMapIntensity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+
+/** How high a hall's glass stands over (x, z) of its floor, over its height: a vault with rounded ends, `half` its half extents. */
+export function vaultAt(half: THREE.Vector3, x: number, z: number): number {
+  const along = Math.max(0, Math.abs(x) - (half.x - half.z)) / half.z;
+  return Math.sqrt(Math.max(0, 1 - along * along - (z / half.z) * (z / half.z)));
+}
+
+/** A hall in its box's frame (`half` its half extents): gardens under one long vault of warm glass with rounded ends, its panes in gold ribs and hoops, on a white plinth; a gold lantern along its crown, a glazed porch on each long side. */
 export function hall(half: THREE.Vector3): THREE.Group {
   const { gold, paint } = cityMaterials();
   const group = new THREE.Group();
   const floor = -half.y;
-  const wall = half.y * 1.1;
-  // the beds, lit from within the glass
+  const high = half.y * 2 - PLINTH - 60;
+  const straight = half.x - half.z;
+  /** The vault's floor plan, and a point on its glass: `t` round it (0..1), `up` over the floor (0..1, the crown's line at 1). */
+  const plan = new THREE.Shape();
+  plan.absarc(straight, 0, half.z, -Math.PI / 2, Math.PI / 2, false);
+  plan.absarc(-straight, 0, half.z, Math.PI / 2, (3 * Math.PI) / 2, false);
+  plan.closePath();
+  const beds = rotateX(new THREE.ShapeGeometry(plan, 24), -Math.PI / 2).translate(0, floor + PLINTH + 2, 0);
   const garden = gardenTexture();
   garden.wrapS = garden.wrapT = THREE.RepeatWrapping;
-  garden.repeat.set(half.x / 400, half.z / 400);
-  const beds = rotateX(new THREE.PlaneGeometry(half.x * 2, half.z * 2), -Math.PI / 2);
-  group.add(new THREE.Mesh(beds.translate(0, floor + PLINTH + 2, 0), new THREE.MeshStandardMaterial({ map: garden, emissiveMap: garden, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.9 })));
-  // a white plinth round its foot
-  group.add(new THREE.Mesh(plated(new THREE.BoxGeometry(half.x * 2, PLINTH, half.z * 2).translate(0, floor + PLINTH / 2, 0)), paint(WHITE)));
+  // a shape's texture coordinates are its own units: a bed's texture every 40 m
+  garden.repeat.set(1 / 800, 1 / 800);
+  group.add(new THREE.Mesh(beds, new THREE.MeshStandardMaterial({ map: garden, emissiveMap: garden, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.9 })));
+  group.add(new THREE.Mesh(plated(rotateX(new THREE.ExtrudeGeometry(plan, { depth: PLINTH, bevelEnabled: false, curveSegments: 24 }), -Math.PI / 2).translate(0, floor, 0)), paint(WHITE)));
   group.add(trees(half, floor + PLINTH));
-  // the glass: walls up to `wall`, a vaulted roof over them
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xfff2d8, emissive: 0x3a2a10, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.24, envMap: shine(), envMapIntensity: 0.7, side: THREE.DoubleSide, depthWrite: false });
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, wall, half.z * 2, 1, 1, 1).translate(0, floor + wall / 2, 0), glass));
-  const roof = rotateZ(new THREE.CylinderGeometry(half.z, half.z, half.x * 2, 24, 1, true, -Math.PI / 2, Math.PI), Math.PI / 2).scale(1, (half.y * 2 - wall) / half.z, 1).translate(0, floor + wall, 0);
-  group.add(new THREE.Mesh(roof, glass));
-  // the gold frames: ribs over the roof every 40 m, down both walls to the plinth, the eaves along both sides
-  const ribs = Math.round(half.x / 400);
-  for (let k = -ribs; k <= ribs; k++) {
-    const rib = rotateY(tiledUv(new THREE.TorusGeometry(half.z, 14, 6, 24, Math.PI), (Math.PI * (half.z + half.y * 2 - wall)) / 2, 2 * Math.PI * 14, GOLD_TILE), Math.PI / 2).scale(1, (half.y * 2 - wall) / half.z, 1).translate((k / ribs) * half.x * 0.98, floor + wall, 0);
-    group.add(new THREE.Mesh(rib, gold));
-    for (const side of [-1, 1]) group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(28, wall - PLINTH, 28).translate((k / ribs) * half.x * 0.98, floor + (wall + PLINTH) / 2, side * half.z), GOLD_TILE), gold));
+  // the glass: a half capsule, as high as the box
+  const vault = rotateZ(new THREE.CapsuleGeometry(half.z, straight * 2, 16, 48), Math.PI / 2);
+  const kept = vault.toNonIndexed();
+  const corner = kept.getAttribute('position');
+  const over: number[] = [];
+  for (let i = 0; i < corner.count; i += 3) if (corner.getY(i) + corner.getY(i + 1) + corner.getY(i + 2) > 1) for (let k = 0; k < 3; k++) over.push(corner.getX(i + k), Math.max(0, corner.getY(i + k)) * (high / half.z), corner.getZ(i + k));
+  const glass = new THREE.BufferGeometry();
+  glass.setAttribute('position', new THREE.Float32BufferAttribute(over, 3));
+  glass.computeVertexNormals();
+  group.add(new THREE.Mesh(glass.translate(0, floor + PLINTH, 0), hallGlass()));
+  // the gold: hoops across the straight, meridians round both ends, three rails along the vault, the lantern
+  const ribs: THREE.BufferGeometry[] = [];
+  const rib = (points: THREE.Vector3[], thick: number, closed = false) => ribs.push(tiledUv(new THREE.TubeGeometry(new CentripetalCurve(points, closed), points.length * 2, thick, 6, closed), points.length * 100, thick * 6, GOLD_TILE));
+  const on = (x: number, y: number, z: number) => new THREE.Vector3(x, floor + PLINTH + y * high, z);
+  const HOOPS = 6;
+  const arch = (way: (t: number) => THREE.Vector3) => Array.from({ length: 13 }, (_, i) => way(i / 12));
+  for (let k = 0; k <= HOOPS; k++) rib(arch((t) => on((k / HOOPS - 0.5) * 2 * straight, sin(t * Math.PI), -cos(t * Math.PI) * half.z)), 15);
+  for (const end of [-1, 1]) for (let k = 1; k < 6; k++) {
+    const bearing = (k / 6 - 0.5) * Math.PI;
+    rib(arch((t) => on(end * (straight + cos(bearing) * cos((t * Math.PI) / 2) * half.z), sin((t * Math.PI) / 2), sin(bearing) * cos((t * Math.PI) / 2) * half.z)), 12);
   }
-  for (const side of [-1, 1]) group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(half.x * 2, 30, 30).translate(0, floor + wall, side * half.z), GOLD_TILE), gold));
+  for (const [lift, thick] of [[0, 26], [0.36, 10], [0.7, 10]]) {
+    const out = Math.sqrt(1 - lift * lift) * half.z;
+    const round = [-1, 1].flatMap((side) => Array.from({ length: 13 }, (_, i) => on(side * (straight + sin((i / 12) * Math.PI) * out), lift, -side * cos((i / 12) * Math.PI) * out)));
+    rib(round, thick, true);
+  }
+  ribs.push(boxUv(new THREE.BoxGeometry(straight * 2, 26, 90).translate(0, floor + PLINTH + high + 6, 0).toNonIndexed(), GOLD_TILE));
+  for (const side of [-1, 1]) {
+    ribs.push(boxUv(new THREE.BoxGeometry(240, 14, 170).translate(0, floor + PLINTH + 190, side * (half.z + 10)).toNonIndexed(), GOLD_TILE));
+    for (const x of [-110, 110]) ribs.push(boxUv(new THREE.CylinderGeometry(10, 10, 190, 8).translate(x, floor + PLINTH + 95, side * (half.z + 80)).toNonIndexed(), GOLD_TILE));
+  }
+  group.add(new THREE.Mesh(mergeGeometries(ribs.map(unindexed)), gold));
   return withCollider(group, half);
 }
 

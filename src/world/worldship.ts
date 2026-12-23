@@ -6,6 +6,7 @@ import { rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
 import { SUN_DIRECTION } from './space';
 import { letteringTexture, PAINT_ASPECT, type Lettering } from '../view/lettering';
+import type { Face } from './plates';
 
 /**
  * What the hull of the world ship PAAA 01 carries besides its plating (see hullSet in
@@ -222,12 +223,8 @@ export function setHullFrost(on: boolean) {
 /** Painted parts: a decal over the plating, a hair off it so it never fights with it. */
 const PAINT_LIFT = 0.5;
 
-/**
- * The paint of a stretch of hull as a decal on both flanks, each reading the right way from
- * outside: `length` long and an eighth of that high (see PAINT_ASPECT), centered on (x, y) of
- * the flanks at ±`z`. Transparent and lit like the hull; it casts no shadow of its own.
- */
-export function paint(lettering: Lettering, seed: number, x: number, y: number, z: number, length: number): THREE.Mesh {
+/** The paint of a hull's lettering as a decal's material: transparent, lit like the hull, its edges crisp up close; for a plane PAINT_ASPECT times as long as high. */
+export function paintMaterial(lettering: Lettering, seed: number): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     map: letteringTexture(lettering, seed),
     transparent: true,
@@ -256,13 +253,37 @@ export function paint(lettering: Lettering, seed: number, x: number, y: number, 
     );
   };
   material.customProgramCacheKey = () => 'paint';
+  return material;
+}
+
+/** A hull's lettering painted on one face of its armor (`face` from its foot up, against the clock from outside), `length` long round the middle, `up` (0..1) of the way up it; `along` the face's edge it is read along: its foot, or the ship's axis up it. */
+export function paintOn([a, b, c, d]: Face, lettering: Lettering, seed: number, length: number, up: number, along: 'foot' | 'axis' = 'foot'): THREE.Mesh {
+  const foot = b.clone().sub(a).normalize();
+  const out = foot.clone().cross(d.clone().sub(a)).normalize();
+  const line = along === 'foot' ? foot : out.clone().cross(foot);
+  const print = new THREE.Mesh(new THREE.PlaneGeometry(length, length / PAINT_ASPECT), paintMaterial(lettering, seed));
+  print.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(line, out.clone().cross(line), out));
+  // just proud of the armor's plates
+  print.position.copy(a).add(b).multiplyScalar(0.5 * (1 - up)).addScaledVector(c.clone().add(d), 0.5 * up).addScaledVector(out, PAINT_OVER_PLATES);
+  print.userData.shadowless = true;
+  return print;
+}
+/** How far paint on a face of plated armor lies over its face (units, 1 m): over the plates, which stand 0.7 to 0.9 m proud. */
+const PAINT_OVER_PLATES = 20;
+
+/**
+ * The paint of a stretch of hull as a decal on both flanks, each reading the right way from
+ * outside: `length` long and an eighth of that high (see PAINT_ASPECT), centered on (x, y) of
+ * the flanks at ±`z`. Transparent and lit like the hull; it casts no shadow of its own.
+ */
+export function paint(lettering: Lettering, seed: number, x: number, y: number, z: number, length: number): THREE.Mesh {
   // both flanks in one draw call
   const flanks = [1, -1].map((side) => {
     const plane = new THREE.PlaneGeometry(length, length / PAINT_ASPECT);
     if (side < 0) rotateY(plane, Math.PI);
     return plane.translate(x, y, side * (z + PAINT_LIFT));
   });
-  const decal = new THREE.Mesh(mergeGeometries(flanks), material);
+  const decal = new THREE.Mesh(mergeGeometries(flanks), paintMaterial(lettering, seed));
   decal.userData.shadowless = true;
   return decal;
 }

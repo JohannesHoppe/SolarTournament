@@ -1,0 +1,286 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { block, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, withCollider } from './boneyard';
+import { boxUv, industrialSurface, shine, surfaced, unindexed } from '../view/surfaces';
+import { CentripetalCurve, rotateX, rotateY, rotateZ } from '../detthree';
+import { cos, sin } from '../detmath';
+import { Randomizer } from '../random';
+import { POST_HALF } from './callisto';
+import { quads, sides, type Storey, storeyCorners } from './plates';
+import type { Footprint, GroundLamp, Stand } from './footing';
+import type { Placement } from './asteroids';
+import { litWindows, type Pane } from '../view/windows';
+
+/**
+ * The outposts people keep, or kept, on the airless moons, each the shape its work gives it, all
+ * within one box (POST_HALF, see world/callisto) they collide as: the Navy's listening post on
+ * Callisto, a sloped bunker under a dish that fills the sky; the science station on Europa, its
+ * modules on legs over ice nothing may melt into, a drill's derrick at its end; the sun miners'
+ * camp on Mercury, mounded domes in the shade of a wall of mirrors. Each in its box's frame, its
+ * floor (-y of the box) under the ground.
+ */
+
+/** An outpost: its plating (see patchedPlating), its windows, what of it stands on the ground, how high the ground is banked up against that (units; nothing where it stands on feet), and its lamps outside. */
+interface Outpost {
+  paint: { key: string; seed: number; tint: number; texts: readonly string[]; even: number };
+  panes: readonly Pane[];
+  prints: readonly Footprint[];
+  bank?: number;
+  floods?: readonly GroundLamp[];
+}
+
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const FLOOR = -POST_HALF.y;
+const RED_LAMP = new THREE.Color(1, 0.12, 0.08).multiplyScalar(3);
+
+/** What an outpost at `placement` casts on the ground whose height is `surface`: its walls' shade, its lit windows' pools, the ground banked against it (see world/footing). */
+export function outpostStand({ position, orientation }: Placement, surface: (x: number, z: number) => number, { panes, prints, bank, floods = [] }: Outpost): Stand {
+  return {
+    prints,
+    lamps: [...floods, ...panes.filter((pane) => pane.lit).map(({ at, facing }) => ({ at: at.clone().addScaledVector(facing, 20), light: new THREE.Color(9, 7, 4.6) }))],
+    x: position.x,
+    z: position.z,
+    rise: position.y - surface(position.x, position.z),
+    turn: orientation,
+    bank: bank === undefined ? undefined : { high: bank },
+  };
+}
+
+/** The steel of an outpost's frames, legs and dishes. */
+const steel = (color: number) => new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(5102), 2), color });
+/** A part ready to join any other: no index, no texture coordinates of its own. */
+const loose = (part: THREE.BufferGeometry) => noUv(unindexed(part));
+/** Parts in one mesh of steel, or of an outpost's plating. */
+const inSteel = (parts: THREE.BufferGeometry[], material: THREE.Material) => new THREE.Mesh(boxUv(mergeGeometries(parts.map(loose)), 400), material);
+const inPlating = (parts: THREE.BufferGeometry[], { paint }: Outpost, shift: number) => new THREE.Mesh(macroUv(boxUv(mergeGeometries(parts.map(loose)), PLATING_TILE), shift), patchedPlating(paint.key, paint));
+const lamps = (parts: THREE.BufferGeometry[], color = RED_LAMP) => new THREE.Mesh(mergeGeometries(parts.map(loose)), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+/** A drum of `radius`, `long`, about y with its foot at `y`. */
+const drum = (radius: number, long: number, x: number, y: number, z: number, top = radius, round = 24) => new THREE.CylinderGeometry(top, radius, long, round).translate(x, y + long / 2, z);
+
+/** A round of a paraboloid looking up along y, its middle at the origin, `deep` at its rim. */
+const bowl = (radius: number, deep: number, out: number, angle: number) => v(cos(angle) * radius * out, deep * out * out, sin(angle) * radius * out);
+
+/** A great dish looking up along y: panels on ribs, some gone (`lost`, 0..1), the rim's hoop, the feed on its three legs; the panels apart from the steel. */
+function dish(r: Randomizer, radius: number, lost: number): { panels: THREE.BufferGeometry; frame: THREE.BufferGeometry[] } {
+  const deep = radius * 0.3;
+  const ROUND = 24;
+  const RINGS = [0.1, 0.4, 0.7, 1];
+  const panels: (readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3])[] = [];
+  const frame: THREE.BufferGeometry[] = [];
+  const tube = (points: THREE.Vector3[], thick: number) => frame.push(new THREE.TubeGeometry(new CentripetalCurve(points), points.length * 2, thick, 5));
+  for (let k = 0; k < ROUND; k++) {
+    const [a, b] = [(k / ROUND) * Math.PI * 2, ((k + 1) / ROUND) * Math.PI * 2];
+    for (let i = 0; i + 1 < RINGS.length; i++) if (r.nextFloat() > lost) panels.push([bowl(radius, deep, RINGS[i], b), bowl(radius, deep, RINGS[i], a), bowl(radius, deep, RINGS[i + 1], a), bowl(radius, deep, RINGS[i + 1], b)]);
+    if (k % 2) continue;
+    // a rib behind the panels, deeper towards the hub
+    tube([0.08, 0.36, 0.68, 1].map((out) => bowl(radius, deep, out, a).setY(deep * out * out - 8 - (1 - out) * radius * 0.16)), 7);
+    tube([0.1, 0.55, 1].map((out) => bowl(radius, deep, out, a).setY(deep * out * out - 8)), 5);
+  }
+  for (const out of [0.4, 0.7, 1]) frame.push(rotateX(new THREE.TorusGeometry(radius * out, out === 1 ? 12 : 6, 5, 48), Math.PI / 2).translate(0, deep * out * out - 6, 0));
+  frame.push(new THREE.CylinderGeometry(radius * 0.14, radius * 0.18, radius * 0.24, 16).translate(0, -radius * 0.12, 0));
+  const focus = v(0, radius * 0.72, 0);
+  for (let k = 0; k < 3; k++) tube([bowl(radius, deep, 0.62, k * 2.094), bowl(radius, deep, 0.31, k * 2.094).lerp(focus, 0.5), focus], 6);
+  frame.push(new THREE.CylinderGeometry(26, 40, 70, 10).translate(0, focus.y, 0));
+  return { panels: quads(panels), frame };
+}
+
+/** The faces of a block through `storeys` with its flat roof, as plain walls. */
+function mass(storeys: readonly Storey[]): THREE.BufferGeometry {
+  const rings = storeys.map((storey) => storeyCorners(storey));
+  const roof = rings[rings.length - 1];
+  return quads([...rings.slice(1).flatMap((ring, k) => sides(rings[k], ring)), ...[[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]].map(([a, b, c, d]) => [roof[a], roof[b], roof[c], roof[d]] as const)]);
+}
+
+/** The post's bunker (units): walls leaning in from the ground to a flat roof 18 m over it, their corners cut off. */
+const BUNKER: readonly Storey[] = [
+  { y: FLOOR, wide: 690, fore: -490, aft: 490, nose: 210, heel: 210 },
+  { y: FLOOR + 470, wide: 545, fore: -365, aft: 365, nose: 165, heel: 165 },
+  { y: FLOOR + 560, wide: 470, fore: -300, aft: 300, nose: 140, heel: 140 },
+];
+/** The lamp over its door, still burning on the last cell. */
+const DOOR_LAMP = v(-720, FLOOR + 430, 0);
+/** The Navy's old listening post on Callisto: old olive, stencilled, patched where it was hit; long dead, nobody has kept it up. */
+export const LISTENING_POST: Outpost = { paint: { key: 'navy-post', seed: 5101, tint: 0x8c9480, texts: ['UEN LP-3', 'NAVY', 'NO ENTRY', 'RESTRICTED', 'CALLISTO'], even: 0.3 }, panes: [], prints: [[-690, -490, 690, 490]], bank: 90, floods: [{ at: DOOR_LAMP.clone().add(v(-50, 0, 0)), light: new THREE.Color(60, 34, 10) }] };
+
+/**
+ * The Navy's listening post: a bunker of sloped walls dug into the ground, a slit under its roof's
+ * edge, its blast door in a porch at one end; on its roof the ear it was built for, a dish 46 m
+ * across in its yoke on a turntable, panels fallen out of it, still turned up at the sky; a second
+ * one collapsed beside it, aerials, vents, cables; one red beacon and the lamp over the door left.
+ */
+export function listeningPost(half: THREE.Vector3): THREE.Group {
+  const group = new THREE.Group();
+  const r = new Randomizer(LISTENING_POST.paint.seed + 7);
+  const roof = FLOOR + 560;
+  const grey = steel(0x7b7f78);
+  const porch = mass([{ y: FLOOR, wide: 150, fore: -170, aft: 170, nose: 40, heel: 40 }, { y: FLOOR + 400, wide: 110, fore: -120, aft: 120, nose: 30, heel: 30 }]).translate(-560, 0, 0);
+  group.add(inPlating([mass(BUNKER), porch, drum(190, 60, 60, roof, 0), drum(60, 130, -330, roof, 150)], LISTENING_POST, 0.4));
+  // the slit all round under the roof's edge, dark glass between posts
+  const slit = [1, 1.01].map((out, k): Storey => ({ y: FLOOR + 395 + k * 44, wide: (568 - k * 14) * out, fore: -(385 - k * 12) * out, aft: (385 - k * 12) * out, nose: 172, heel: 172 }));
+  group.add(new THREE.Mesh(quads(sides(storeyCorners(slit[0]), storeyCorners(slit[1]))), new THREE.MeshStandardMaterial({ color: 0x07090a, roughness: 0.2, metalness: 0.3 })));
+  // the dish in its yoke, tilted 40° off the zenith
+  const { panels, frame } = dish(r, 460, 0.13);
+  const hub = v(60, roof + 330, 0);
+  const tilt = (geometry: THREE.BufferGeometry) => rotateZ(geometry.translate(0, 60, 0), -0.7).translate(hub.x, hub.y, hub.z);
+  const metal: THREE.BufferGeometry[] = frame.map(tilt);
+  for (const side of [-1, 1]) metal.push(rotateX(block(120, 360, 44, 0, 160, 0), side * 0.16).translate(hub.x, roof + 40, side * 150), rotateX(drum(46, 50, 0, 0, 0), Math.PI / 2).translate(hub.x, hub.y, side * 100 - 25));
+  metal.push(block(70, 90, 220, hub.x, hub.y, 0));
+  // aerials, vents and hatches on the roof, cables down to the ground, the door
+  for (const [x, z, high] of [[-400, -200, 760], [-400, 60, 520]]) metal.push(...lattice(v(14, high / 2, 14), 90).map((part) => part.translate(x, roof + high / 2, z)));
+  for (let k = 0; k < 5; k++) metal.push(block(r.range(50, 110), r.range(24, 60), r.range(50, 110), r.range(-300, -170), roof + 20, r.range(-230, 20)));
+  for (const z of [-90, 90]) metal.push(rotateZ(block(16, 520, 16, 0, 0, 0), -0.3).translate(560, FLOOR + 300, z));
+  metal.push(block(10, 190, 150, -706, FLOOR + 285, 0));
+  // the second dish, off its mount and lying against the wall
+  const fallen = dish(r, 210, 0.3);
+  const lying = (geometry: THREE.BufferGeometry) => rotateY(rotateX(geometry, 0.95), 0.4).translate(330, FLOOR + 330, 410);
+  metal.push(...fallen.frame.map(lying));
+  group.add(inSteel(metal, grey));
+  const skin = steel(0x9a9c90);
+  skin.side = THREE.DoubleSide;
+  group.add(inSteel([tilt(panels), lying(fallen.panels)], skin));
+  group.add(lamps([block(26, 26, 26, -400, roof + 775, -200)]), lamps([block(20, 18, 70, DOOR_LAMP.x, DOOR_LAMP.y, 0)], new THREE.Color(1, 0.6, 0.2).multiplyScalar(2.6)));
+  return withCollider(group, half);
+}
+
+/** The station's modules (units): where each middle stands along x, half its length, its radius; the deck they stand at, their middles over the floor. */
+const MODULES = [{ x: -500, half: 170, radius: 165 }, { x: -60, half: 215, radius: 225 }, { x: 330, half: 130, radius: 150 }] as const;
+const DECK = 470;
+/** A module's cross-section is an octagon lying on a flat side: how far its flats stand off the middle, over its radius. */
+const FLAT = cos(Math.PI / 8);
+const stationPanes = MODULES.flatMap(({ x, half, radius }, m) =>
+  [-1, 1].flatMap((side) => {
+    const count = Math.round(half / 60);
+    return Array.from({ length: count }, (_, k): Pane => ({ at: v(x + ((k + 0.5) / count - 0.5) * half * 1.6, FLOOR + DECK + 10, side * (radius * FLAT + 5)), half: [30, m === 1 ? 44 : 26], facing: v(0, 0, side), lit: m === 1 && side > 0 && k === 1 }));
+  }),
+);
+const LEGS = MODULES.flatMap(({ x, half, radius }) => [-1, 1].flatMap((end) => [-1, 1].map((side) => ({ x: x + end * half * 0.62, z: side * (radius + 70), top: side * radius * 0.6 }))));
+/** The science station on Europa: an outfit's white, its stencils, worn by the cold; one window lit, its last scientist's. */
+export const SCIENCE_STATION: Outpost = { paint: { key: 'europa-station', seed: 6101, tint: 0xd8d6cc, texts: ['EUROPA SCIENCE', 'OCEAN PROBE 4', 'LIFE?', 'KEEP OUT', 'DEEP STATION'], even: 0.7 }, panes: stationPanes, prints: [...LEGS.map(({ x, z }) => [x, z, 20] as const), [470, -60, 630, 60]] };
+
+/**
+ * The science station: three octagonal modules in line, joined by bellows, on jacks with broad
+ * feet well over the ice, so their warmth never melts it and they can be jacked up when it moves;
+ * the middle one the mess, two decks high with its tall windows; a stair, radiators on the roofs,
+ * a mast; and at the end the derrick over the borehole down to the ocean, its pipes racked beside it.
+ */
+export function scienceStation(half: THREE.Vector3): THREE.Group {
+  const group = new THREE.Group();
+  const deck = FLOOR + DECK;
+  /** An octagonal tube along x, lying on a flat side. */
+  const tube = (x: number, long: number, radius: number, end = radius) => rotateZ(rotateY(new THREE.CylinderGeometry(end, radius, long, 8), Math.PI / 8), Math.PI / 2).translate(x, deck, 0).toNonIndexed();
+  const shells: THREE.BufferGeometry[] = [];
+  const bands: THREE.BufferGeometry[] = [];
+  const bellows: THREE.BufferGeometry[] = [];
+  const metal: THREE.BufferGeometry[] = [];
+  for (const { x, half: long, radius } of MODULES) {
+    shells.push(tube(x, long * 2 - 80, radius), tube(x - long + 20, 40, radius * 0.86, radius).clone(), tube(x + long - 20, 40, radius, radius * 0.86));
+    for (const end of [-1, 1]) bands.push(tube(x + end * long * 0.7, 34, radius + 4));
+    // the radiators, standing on edge along the roof
+    for (const side of [-1, 1]) metal.push(rotateX(block(long * 1.3, 90, 6, 0, 45, 0), side * 0.35).translate(x, deck + radius * FLAT, side * radius * 0.28));
+  }
+  for (let i = 0; i + 1 < MODULES.length; i++) {
+    const from = MODULES[i].x + MODULES[i].half - 30;
+    const to = MODULES[i + 1].x - MODULES[i + 1].half + 30;
+    for (let x = from; x < to; x += 14) bellows.push(tube(x, 9, 98), tube(x + 7, 7, 84));
+  }
+  // the legs: a jack from the module's shoulder down to a broad foot, and a brace
+  for (const { x, z, top } of LEGS) {
+    metal.push(rotateX(new THREE.CylinderGeometry(24, 24, 260, 10), 0).translate(x, deck - 60, z), new THREE.CylinderGeometry(14, 14, DECK - 90, 8).translate(x, FLOOR + (DECK - 90) / 2 + 60, z));
+    metal.push(new THREE.CylinderGeometry(58, 74, 22, 8).translate(x, FLOOR + 118, z), block(46, 40, Math.abs(z - top), x, deck - 40, (z + top) / 2), block(46, 30, Math.abs(z - top), x, deck + 50, (z + top) / 2));
+  }
+  // the stair up to the middle module, and a mast with its small dish
+  for (let k = 0; k < 9; k++) metal.push(block(80, 6, 24, 90, FLOOR + 130 + k * 26, 420 - k * 22));
+  for (const x of [48, 132]) metal.push(rotateX(block(6, 330, 10, x, 0, 0), -0.7).translate(0, FLOOR + 240, 330));
+  metal.push(...lattice(v(12, 260, 12), 80).map((part) => part.translate(-560, deck + 150 + 260, 0)), rotateZ(new THREE.SphereGeometry(90, 20, 6, 0, Math.PI * 2, 0, 0.8), 2.3).translate(-500, deck + 620, 0));
+  // the derrick over the borehole, tapering, its crown and block, the string hanging in it, the pipes racked beside it
+  const [foot, top] = [FLOOR + 60, half.y - 60];
+  const [wide, narrow, x0] = [120, 34, 550];
+  const corner = (u: number, w: number, t: number) => v(x0 + u * (wide + (narrow - wide) * t), foot + (top - foot) * t, w * (wide + (narrow - wide) * t));
+  const beam = (a: THREE.Vector3, b: THREE.Vector3, thick: number) => metal.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, thick, 4));
+  const BAYS = 9;
+  for (const [u, w, u2, w2] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) {
+    beam(corner(u, w, 0), corner(u, w, 1), 11);
+    for (let k = 0; k < BAYS; k++) {
+      beam(corner(u, w, k / BAYS), corner(u2, w2, k / BAYS), 6);
+      beam(corner(u, w, k / BAYS), corner(u2, w2, (k + 1) / BAYS), 5);
+    }
+  }
+  metal.push(block(110, 40, 110, x0, top, 0), drum(9, top - foot, x0, foot, 0, 9, 6), block(60, 90, 40, x0, top - 420, 0), drum(80, 60, x0, FLOOR + 90, 0), block(260, 14, 260, x0, FLOOR + 170, 0));
+  for (let k = 0; k < 9; k++) metal.push(rotateX(drum(9, 760, 0, 0, 0, 9, 6), 0.13).translate(x0 - 70 + k * 18, FLOOR + 100, -210));
+  group.add(inPlating(shells, SCIENCE_STATION, 0.4), inPlating(bands, { ...SCIENCE_STATION, paint: { ...SCIENCE_STATION.paint, key: 'europa-station-band', tint: 0x3f6fae } }, 0.2));
+  group.add(new THREE.Mesh(mergeGeometries(bellows.map(loose)), new THREE.MeshStandardMaterial({ color: 0x24262a, roughness: 0.9 })));
+  group.add(inSteel(metal, steel(0x858b90)), litWindows(stationPanes, 1.6), lamps([block(26, 26, 26, x0, top + 34, 0), block(16, 16, 16, -560, deck + 680, 0)]));
+  return withCollider(group, half);
+}
+
+/** The camp's domes (units): middle x and z, radius; the drum between the first two. */
+const DOMES = [[-330, -190, 290], [250, -230, 240], [560, 60, 120]] as const;
+const CAMP_LEVEL = FLOOR + 200;
+/** The domes' portholes, each looking out of the shade; nearly all lit: a shift sleeps, a shift eats. */
+const campPanes = DOMES.flatMap(([x, z, radius], d) =>
+  [-2, -1, 0, 1, 2].slice(d === 2 ? 1 : 0, d === 2 ? 4 : 5).map((k): Pane => {
+    const facing = v(sin(k * 0.62), 0, -cos(k * 0.62));
+    const out = Math.sqrt(1 - 0.36);
+    return { at: v(x, CAMP_LEVEL + radius * 0.6, z).addScaledVector(facing, radius * out + 6), half: [30, 24], facing, lit: k !== 1 || d === 1 };
+  }),
+);
+/** The wall of mirrors: how many across and up, the arc it stands on (its radius and half its angle), and where it starts over the ground (units). */
+const MIRRORS = { across: 11, up: 5, radius: 1500, arc: 0.43, from: 60, high: 170 };
+/** The floodlights on the wall's posts, down into its shade. */
+const CAMP_FLOODS = [-2, 0, 2].map((k) => {
+  const angle = (k / MIRRORS.across) * 2 * MIRRORS.arc;
+  return v(sin(angle) * (MIRRORS.radius - 70), CAMP_LEVEL + 640, 480 - MIRRORS.radius + cos(angle) * (MIRRORS.radius - 70));
+});
+/** The sun miners' camp on Mercury: their paint bleached by a sun seven times as strong as at Earth. */
+export const MINERS_CAMP: Outpost = { paint: { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'], even: 0.7 }, panes: campPanes, prints: DOMES, bank: 130, floods: CAMP_FLOODS.map((at) => ({ at: at.clone().add(v(0, 0, -330)), light: new THREE.Color(70, 59, 40) })) };
+
+/**
+ * The sun miners' camp, the sun in front of it (+z, see world/mercury): a wall of mirrors 60 m wide
+ * and 45 m high bent round it on lattice posts, throwing the sun back, a few of them cracked blind
+ * or hanging; in its shade three domes in the plain's dust heaped up against them, joined by a
+ * tube, an airlock, tanks, a rack of solar cells for mending, a mast that sees over the wall.
+ */
+export function minersCamp(half: THREE.Vector3): THREE.Group {
+  const group = new THREE.Group();
+  const r = new Randomizer(20107);
+  const metal: THREE.BufferGeometry[] = [];
+  const mirrors: THREE.BufferGeometry[] = [];
+  const blind: THREE.BufferGeometry[] = [];
+  const { across, up, radius, arc, from, high } = MIRRORS;
+  const wide = (2 * arc * radius) / across;
+  for (let i = 0; i <= across; i++) {
+    const angle = (i / across - 0.5) * 2 * arc;
+    const foot = v(sin(angle) * radius, 0, 480 - radius + cos(angle) * radius);
+    // a post behind every seam, and every other one stayed
+    const tall = from + up * high + 200;
+    metal.push(...lattice(v(18, tall / 2, 18), 110).map((part) => rotateY(part, angle).translate(foot.x - sin(angle) * 40, FLOOR + tall / 2, foot.z - cos(angle) * 40)));
+    if (i % 2) metal.push(rotateY(rotateX(block(16, 760, 16, 0, 380, 0), 0.32), angle).translate(foot.x - sin(angle) * 290, FLOOR + 100, foot.z - cos(angle) * 290));
+    if (i === across) continue;
+    const turn = angle + arc / across;
+    for (let k = 0; k < up; k++) {
+      const luck = r.nextFloat();
+      if (luck < 0.05) continue;
+      const pane = new THREE.BoxGeometry(wide - 10, high - 10, 8);
+      if (luck < 0.1) rotateZ(pane.translate(wide / 2, 0, 0), 0.22).translate(-wide / 2, -20, 0);
+      rotateY(rotateX(pane, r.range(-0.03, 0.03)), turn).translate(sin(turn) * radius, CAMP_LEVEL + from + (k + 0.5) * high, 480 - radius + cos(turn) * radius);
+      (luck > 0.88 ? blind : mirrors).push(pane);
+    }
+  }
+  const shells: THREE.BufferGeometry[] = [];
+  const cups: THREE.BufferGeometry[] = [];
+  for (const [x, z, size] of DOMES) {
+    shells.push(new THREE.SphereGeometry(size, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, CAMP_LEVEL, z), drum(size, 200, x, FLOOR, z, size, 32));
+    cups.push(drum(size * 0.2, 40, x, CAMP_LEVEL + size - 10, z));
+    for (let k = 0; k < 8; k++) metal.push(rotateY(new THREE.TorusGeometry(size + 4, 7, 5, 16, Math.PI / 2), (k / 8) * Math.PI * 2).translate(x, CAMP_LEVEL, z));
+  }
+  // the tube between the domes, the airlock on the small one, tanks and a rack of cells beside them
+  shells.push(rotateZ(new THREE.CylinderGeometry(80, 80, 240, 14), Math.PI / 2).translate(-30, CAMP_LEVEL + 70, -205), rotateX(new THREE.CylinderGeometry(76, 76, 220, 14), Math.PI / 2).translate(560, CAMP_LEVEL + 66, -70));
+  for (let k = 0; k < 3; k++) shells.push(rotateX(new THREE.CapsuleGeometry(56, 190, 6, 14), Math.PI / 2).translate(-600 - (k % 2) * 6, CAMP_LEVEL + 60 + (k === 2 ? 98 : 0), 190 + (k === 2 ? 60 : k * 120)));
+  for (let k = 0; k < 6; k++) blind.push(rotateX(block(200, 130, 6, 0, 65, 0), 0.25).translate(30, CAMP_LEVEL, 150 + k * 16));
+  metal.push(block(110, 130, 8, 560, CAMP_LEVEL + 70, -184), ...lattice(v(16, 620, 16), 110).map((part) => part.translate(40, CAMP_LEVEL + 620, -330)));
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xdfe4ea, metalness: 1, roughness: 0.08, envMap: shine(), envMapIntensity: 1.3 });
+  group.add(inPlating([...shells, ...cups], MINERS_CAMP, 0.4), inSteel(metal, steel(0x8d8778)), new THREE.Mesh(mergeGeometries(mirrors.map(loose)), glass), inSteel(blind, steel(0x3b3a38)));
+  group.add(litWindows(campPanes, 1.6), lamps([block(26, 26, 26, 40, CAMP_LEVEL + 1255, -330)]));
+  group.add(lamps(CAMP_FLOODS.map((at) => block(60, 26, 20, at.x, at.y, at.z)), new THREE.Color(1, 0.86, 0.6).multiplyScalar(2.6)));
+  return withCollider(group, half);
+}

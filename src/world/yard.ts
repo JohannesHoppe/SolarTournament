@@ -17,7 +17,7 @@ import { GROUND_HALF as TRITON_HALF, groundRelief as tritonRelief, MEMORIAL_HALF
 import { GROUND_HALF as PLUTO_HALF, groundRelief as plutoRelief } from './pluto';
 import { DOME_HALF, GROUND_HALF as MOON_HALF, groundRelief as moonRelief } from './moon';
 import { GROUND_HALF as MERCURY_HALF, groundRelief as mercuryRelief } from './mercury';
-import { BODY_HALF, HALL_HALF, NECK_HALF, PLATFORM_HALF } from './venus';
+import { BODY_HALF, HALL_HALF, HULL_HALF as CITY_HULL_HALF, NECK_HALF, PLATFORM_HALF } from './venus';
 import { BRIDGE_HALF as SLAB_HALF, CRACK_GROUND_HALF, crackRelief } from './crack';
 import { ARCH_HALF, BEACON_HALF, RIG_HALF, SIGN_HALF, THROAT_GROUND_HALF, throatRelief, WRECK_HALF } from './throat';
 import { BATTLE_GROUND_HALF, battleRelief, BRIDGE_HALF, FLOOR_HALF, PAD_HALF, ROOF_HALF, TOWER_HALF, TURRET_HALF, WALL_HALF as HULL_WALL_HALF, type BattleTypes } from './battlefield';
@@ -152,8 +152,8 @@ export const HOPPER = v(DEPOT_LAYOUT.crusher.center.x, GROUND + 1000 + 300, DEPO
  * an empty frame, then the depot's parts, then the slope under Vesta's claims (VESTA_GROUND_TYPE,
  * see world/vesta), then Occator's terrace, steps and domes (from OCCATOR_TYPE, see world/ceres), then the places after them in PLACE_BOXES.
  */
-/** The templates of the campaign's later places, in order: the Solar Wall (see world/wall), Phobos's ground at Stickney (see world/phobos), Callisto's at Valhalla and the Navy's listening post there (see world/callisto), Europa's at the Lineae and the science station in its Crack (see world/europa), Io's at Flux (see world/io), Ganymede's under the Tug Yards (see world/ganymede), the sea of Kraken Mare on Titan (see world/titan), Enceladus's polar plain at the Plumes (see world/enceladus), Iapetus's ridge at Two Faces (see world/iapetus), Miranda's cliff at Verona (see world/miranda), Triton's plain at Memorial and the Navy's Memorial Station on it (see world/triton), Pluto's heart at Last Light (see world/pluto), the Moon's plain at the Ballroom and the Ballroom's dome on it (see world/moon), Mercury's plain at Caloris and the sun miners' camp on it (see world/mercury), Highball's platform, a hall, the bottle's body and neck over Venus (see world/venus), the ground of Europa's Crack as a race world (see world/crack), the Throat of Kraken Mare's as another (see world/throat), Valhalla's as a world fought over with the cruiser Steadfast's parts, the ice bridges and the clones' pads (see world/battlefield). Then the Throat's landmarks (see world/throat): a drilling rig, a sign's pylon, an arch of rock, a beacon tower and an ice tug's wreck; a slab of ice fallen across the Crack's rift (see world/crack), and the Lineae's ground as a world fought over, its chaos terrain on it (see world/europa). */
-const PLACE_BOXES = [WALL_HALF, PHOBOS_HALF, CALLISTO_HALF, POST_HALF, EUROPA_HALF, POST_HALF, IO_HALF, GANYMEDE_HALF, SEA_HALF, ENCELADUS_HALF, IAPETUS_HALF, MIRANDA_HALF, TRITON_HALF, MEMORIAL_HALF, PLUTO_HALF, MOON_HALF, DOME_HALF, MERCURY_HALF, POST_HALF, PLATFORM_HALF, HALL_HALF, BODY_HALF, NECK_HALF, CRACK_GROUND_HALF, THROAT_GROUND_HALF, BATTLE_GROUND_HALF, FLOOR_HALF, FLOOR_HALF, ROOF_HALF, HULL_WALL_HALF, TOWER_HALF, TURRET_HALF, BRIDGE_HALF, PAD_HALF, RIG_HALF, SIGN_HALF, ARCH_HALF, BEACON_HALF, WRECK_HALF, SLAB_HALF, EUROPA_HALF];
+/** The templates of the campaign's later places, in order: the Solar Wall (see world/wall), Phobos's ground at Stickney (see world/phobos), Callisto's at Valhalla and the Navy's listening post there (see world/callisto), Europa's at the Lineae and the science station in its Crack (see world/europa), Io's at Flux (see world/io), Ganymede's under the Tug Yards (see world/ganymede), the sea of Kraken Mare on Titan (see world/titan), Enceladus's polar plain at the Plumes (see world/enceladus), Iapetus's ridge at Two Faces (see world/iapetus), Miranda's cliff at Verona (see world/miranda), Triton's plain at Memorial and the Navy's Memorial Station on it (see world/triton), Pluto's heart at Last Light (see world/pluto), the Moon's plain at the Ballroom and the Ballroom's dome on it (see world/moon), Mercury's plain at Caloris and the sun miners' camp on it (see world/mercury), Highball's platform, a hall, the bottle's body and neck over Venus (see world/venus), the ground of Europa's Crack as a race world (see world/crack), the Throat of Kraken Mare's as another (see world/throat), Valhalla's as a world fought over with the cruiser Steadfast's parts, the ice bridges and the clones' pads (see world/battlefield). Then the Throat's landmarks (see world/throat): a drilling rig, a sign's pylon, an arch of rock, a beacon tower and an ice tug's wreck; a slab of ice fallen across the Crack's rift (see world/crack), and the Lineae's ground as a world fought over, its chaos terrain on it (see world/europa); a slab of Highball's round deck and one of the hull under it (see world/venus). */
+const PLACE_BOXES = [WALL_HALF, PHOBOS_HALF, CALLISTO_HALF, POST_HALF, EUROPA_HALF, POST_HALF, IO_HALF, GANYMEDE_HALF, SEA_HALF, ENCELADUS_HALF, IAPETUS_HALF, MIRANDA_HALF, TRITON_HALF, MEMORIAL_HALF, PLUTO_HALF, MOON_HALF, DOME_HALF, MERCURY_HALF, POST_HALF, PLATFORM_HALF, HALL_HALF, BODY_HALF, NECK_HALF, CRACK_GROUND_HALF, THROAT_GROUND_HALF, BATTLE_GROUND_HALF, FLOOR_HALF, FLOOR_HALF, ROOF_HALF, HULL_WALL_HALF, TOWER_HALF, TURRET_HALF, BRIDGE_HALF, PAD_HALF, RIG_HALF, SIGN_HALF, ARCH_HALF, BEACON_HALF, WRECK_HALF, SLAB_HALF, EUROPA_HALF, PLATFORM_HALF, CITY_HULL_HALF];
 export const RACK_BOXES: readonly THREE.Vector3[] = [...[0, 1, 2].map(() => v(RACK_LENGTH / 2, RACK_HEIGHT / 2, RACK_DEPTH / 2)), ...DEPOT_PARTS.map((part) => DEPOT_LAYOUT[part].half), SLOPE_HALF, ...OCCATOR_BOXES, ...PLACE_BOXES];
 /** The template of the slope under Vesta's claims in the yards' set. */
 export const VESTA_GROUND_TYPE = DEPOT_TYPE + DEPOT_PARTS.length;
@@ -169,7 +169,7 @@ export const CALLISTO_TYPE = WALL_TYPE + 2;
 export const POST_TYPE = WALL_TYPE + 3;
 /** Europa's ground at the Lineae (see world/europa): a box whose top is the shell's relief, the Crack cut into it. */
 export const EUROPA_TYPE = WALL_TYPE + 4;
-/** The science station on the Crack's floor (see world/europa), built as the listening post. */
+/** The science station on the Crack's floor (see world/europa, world/outposts). */
 export const STATION_TYPE = WALL_TYPE + 5;
 /** Io's ground at Flux (see world/io): a box whose top is the moon's relief, the patera and the mesa on it. */
 export const IO_TYPE = WALL_TYPE + 6;
@@ -195,15 +195,15 @@ export const MOON_TYPE = WALL_TYPE + 15;
 export const BALLROOM_TYPE = WALL_TYPE + 16;
 /** Mercury's ground at Caloris (see world/mercury): a box whose top is its relief. */
 export const MERCURY_TYPE = WALL_TYPE + 17;
-/** The sun miners' camp at Caloris (see world/mercury), built as the listening post. */
+/** The sun miners' camp at Caloris (see world/mercury, world/outposts). */
 export const CAMP_TYPE = WALL_TYPE + 18;
-/** Highball's pieces over Venus (see world/venus, cityPlacements): the platform, a hall, the bottle's body and its neck. */
-export const CITY_TYPES = { platform: WALL_TYPE + 19, hall: WALL_TYPE + 20, bottle: WALL_TYPE + 21, neck: WALL_TYPE + 22 };
+/** Highball's pieces over Venus (see world/venus, cityPlacements): the platform, a hall, the bottle's body and its neck, a slab of the round deck and one of the hull. */
+export const CITY_TYPES = { platform: WALL_TYPE + 19, hall: WALL_TYPE + 20, bottle: WALL_TYPE + 21, neck: WALL_TYPE + 22, slab: WALL_TYPE + 41, hull: WALL_TYPE + 42 };
 /** The ground of Europa's Crack as a race world (see world/crack): a box whose top is the Lineae's relief, longer along the Crack. */
 export const CRACK_TYPE = WALL_TYPE + 23;
 /** The ground of the Throat of Kraken Mare as a race world (see world/throat): a box whose top is the strait's sea and banks. */
 export const THROAT_TYPE = WALL_TYPE + 24;
-/** Valhalla as a world fought over (see world/battlefield): its ground, the cruiser Steadfast's bow and stern halves (each its floor, with the half's looks), roof, walls, bridge tower and turrets, an ice bridge and a clone's pad. */
+/** Valhalla as a world fought over (see world/battlefield): its ground, the cruiser Steadfast's bow and stern halves (each its floor, with the half's looks), roof, walls, command citadel and turrets, an ice bridge and a clone's pad. */
 export const BATTLE_TYPES: BattleTypes = { ground: WALL_TYPE + 25, bow: WALL_TYPE + 26, stern: WALL_TYPE + 27, roof: WALL_TYPE + 28, wall: WALL_TYPE + 29, tower: WALL_TYPE + 30, turret: WALL_TYPE + 31, bridge: WALL_TYPE + 32, pad: WALL_TYPE + 33 };
 /** The Throat's landmarks (see world/throat, LANDMARKS): the drilling rig, the sign's pylon, an arch of rock, the beacon tower, the ice tug's wreck. */
 export const STRAIT_TYPES = { rig: WALL_TYPE + 34, sign: WALL_TYPE + 35, arch: WALL_TYPE + 36, tower: WALL_TYPE + 37, wreck: WALL_TYPE + 38 } as const;

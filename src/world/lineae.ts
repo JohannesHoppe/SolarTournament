@@ -7,7 +7,7 @@ import { fightRelief, GROUND_CELL, GROUND_HALF, groundRelief, lineaeTones, STATI
 import { CRACK_GROUND_HALF, crackRelief, crackTones, riftHeight, STATION_SPOTS, stationPlacements } from './crack';
 import type { TracePlan } from './traces';
 import type { Stand } from './footing';
-import { listeningPost, postStand } from './valhalla';
+import { outpostStand, SCIENCE_STATION } from './outposts';
 import { POST_HALF, POST_SITE } from './callisto';
 
 /**
@@ -90,10 +90,10 @@ export const europaGround = (half: THREE.Vector3): THREE.Group => iceGround(half
 export const lineaeGround = (half: THREE.Vector3): THREE.Group => iceGround(half, fightRelief, lineaePaint(true), LINEAE_TRACES, stationStand());
 
 /** The race world's ground on the Crack (see world/crack): the same ice on its rift, along its longer box. */
-export const crackGround = (half: THREE.Vector3): THREE.Group => iceGround(half, crackRelief, crackPaint, CRACK_TRACES, stationPlacements(0, POST_HALF).map((at) => postStand(at, riftHeight, STATION_PAINT.lit)));
+export const crackGround = (half: THREE.Vector3): THREE.Group => iceGround(half, crackRelief, crackPaint, CRACK_TRACES, stationPlacements(0, POST_HALF).map((at) => outpostStand(at, riftHeight, SCIENCE_STATION)));
 
 /** The station's footing on the Crack's floor at the Lineae. */
-const stationStand = () => [postStand(stationPlacement(0, POST_HALF), surfaceHeight, STATION_PAINT.lit)];
+const stationStand = () => [outpostStand(stationPlacement(0, POST_HALF), surfaceHeight, SCIENCE_STATION)];
 
 /** The science station on the Crack's floor the one site at the Lineae, its crews' tracks along the floor and up onto the ice (see world/traces). */
 const LINEAE_TRACES: TracePlan = { seed: 4300, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: POST_SITE, busy: 0.6, pads: 2 }] };
@@ -208,12 +208,6 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
   mesh.receiveShadow = true;
   return withCollider(new THREE.Group().add(mesh), box);
 }
-
-/** The science station's plating: an outfit's white, its stencils, worn by the cold; one window lit, its last scientist's, in the gable over the ice. */
-const STATION_PAINT = { key: 'europa-station', seed: 6101, tint: 0xd8d6cc, texts: ['EUROPA SCIENCE', 'OCEAN PROBE 4', 'LIFE?', 'KEEP OUT', 'DEEP STATION'], lit: [14], even: 0.7 };
-
-/** The science station on the Crack's floor (see world/europa): the listening post's build in the outfit's white. */
-export const scienceStation = (half: THREE.Vector3): THREE.Group => listeningPost(half, STATION_PAINT);
 
 /** Europa's colors beyond the field: white ice, streaked with reddish brown where the shell cracked, in long bands. */
 const SHELL = new THREE.Color(0.8, 0.83, 0.88);

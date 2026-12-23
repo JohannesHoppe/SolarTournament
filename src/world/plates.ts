@@ -147,6 +147,21 @@ export function sides(foot: readonly THREE.Vector3[], top: readonly THREE.Vector
   return foot.map((a, k) => [a, foot[(k + 1) % foot.length], top[(k + 1) % foot.length], top[k]] as const);
 }
 
+/** An outline of a hull's block at the height `y`: `wide` to each side, from `fore` (towards -z) to `aft`, its two fore corners cut off by `nose` and its two aft ones by `heel` (units), so a block between two of them stands faceted, never as a crate. */
+export interface Storey {
+  y: number;
+  wide: number;
+  fore: number;
+  aft: number;
+  nose: number;
+  heel: number;
+}
+/** The eight corners of a storey drawn in by `under`, against the clock seen from above: the face after corner 0 is the flank at +x, then the cut corner, the front (2), the cut corner, the flank at -x (4), the cut corner, the stern (6), the cut corner. */
+export function storeyCorners({ y, wide, fore, aft, nose, heel }: Storey, under = 0): THREE.Vector3[] {
+  const [w, f, a] = [wide - under, fore + under, aft - under];
+  return [[w, a - heel], [w, f + nose], [w - nose, f], [nose - w, f], [-w, f + nose], [-w, a - heel], [heel - w, a], [w - heel, a]].map(([x, z]) => new THREE.Vector3(x, y, z));
+}
+
 /** Faces as plain quads, for the structure under the armor. */
 export function quads(faces: readonly Face[]): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry().setFromPoints(faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]));

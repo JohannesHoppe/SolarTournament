@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Randomizer } from '../random';
-import { evenRows, type Face, plate, platedStretch, quads, rect, sides, skin, strake } from './plates';
+import { evenRows, type Face, plate, platedStretch, quads, rect, sides, skin, storeyCorners, strake } from './plates';
 
 const wall = { at: new THREE.Vector3(0, 0, 700), along: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 const cut = { short: 90, long: 260, gap: 6, lift: 10, bevel: 5 };
+
+describe('a storey', () => {
+  it('has eight corners against the clock, drawn in all round, that a skin closes with its faces outwards', () => {
+    const storey = { y: 100, wide: 300, fore: -500, aft: 400, nose: 120, heel: 80 };
+    const corners = storeyCorners(storey);
+    expect(corners.map((c) => c.toArray())).toEqual([[300, 100, 320], [300, 100, -380], [180, 100, -500], [-180, 100, -500], [-300, 100, -380], [-300, 100, 320], [-220, 100, 400], [220, 100, 400]]);
+    const inner = new THREE.Box3().setFromPoints(storeyCorners(storey, 20));
+    expect([inner.min.toArray(), inner.max.toArray()]).toEqual([[-280, 100, -480], [280, 100, 380]]);
+    const normal = quads(sides(corners, storeyCorners({ ...storey, y: 200 }))).getAttribute('normal');
+    // the face after corner 0 is the flank at +x, 2 the front, 4 the flank at -x, 6 the stern
+    const facing = [0, 2, 4, 6].map((face) => [Math.round(normal.getX(face * 6)) + 0, Math.round(normal.getZ(face * 6)) + 0]);
+    expect(facing).toEqual([[1, 0], [0, -1], [-1, 0], [0, 1]]);
+  });
+});
 
 describe('armor of plates', () => {
   it('stands a plate out of its patch, its face outwards and its bevels to all four sides', () => {
