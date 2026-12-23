@@ -54,7 +54,7 @@ export function loadFigure(who: Cast): Promise<THREE.Group> {
  * figure as instances and breathing, shifting its weight, sipping or bowing (see view/crowd); or a
  * rigged figure of their own dancing in `motion` (one of moves.glb's), turning about `orbit`'s
  * middle at its rate (rad/s) with a partner; or a person's rigged figure standing about in its idle
- * motion (`cast`; the parade's clones, `figure` 'clone', in Spare's suit with a light, mirrored
+ * motion (`cast`; the parade's clones, `figure` 'clone', in Spare's suit with a mirrored gold
  * visor). At `at` (world units: the floor under the feet, or the seat under a sitting figure),
  * facing `facing` (rad about y, 0 towards +z), `size` times as tall as built, its clothes in
  * `tint` (sRGB hex) where its figure is made to be tinted.
@@ -70,8 +70,8 @@ export interface Extra {
   tint?: number;
 }
 
-/** The parade's clones' visor: a pilot's sun visor, light gold and mirrored, catching the hall's light, no face behind it to be seen. */
-const SUN_VISOR = new THREE.MeshPhysicalMaterial({ color: 0xead9b0, metalness: 1, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+/** The parade's clones' visor: a pilot's sun visor, mirrored in a full gold that stands out from the pale marble it mirrors, no face behind it to be seen. */
+const SUN_VISOR = new THREE.MeshPhysicalMaterial({ color: 0xb8842c, metalness: 1, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
 
 /** A rigged figure's materials, each its own copy, the clothes' (`<who>_cloth`) in `tint`, a parade clone's visor its light sun visor. */
 export function dress(person: THREE.Object3D, tint: number | undefined, sunVisor: boolean) {

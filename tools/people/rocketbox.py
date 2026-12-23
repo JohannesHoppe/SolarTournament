@@ -2144,8 +2144,8 @@ def helmet(color, verts):
     """The clone's helmet over the head, the suit's own (docs/campaign/STORY.md, "A clone is printed
     into its suit"): the astronaut's helmet (see SUIT_ASTRONAUT), its shell in the suit's worn
     composite of `color`, its trim in the suit's orange, its visor down over the face, frosted
-    grey and scratched all over so no face shows through it (the game gives the parade's clones a
-    clear, light one, see src/view/stage.ts); fitted round the head as it stands, its rim on the
+    grey and scratched all over so no face shows through it (the game gives the parade's clones a mirrored
+    gold one, see src/view/stage.ts); fitted round the head as it stands, its rim on the
     suit's neck ring, skinned to the head. Returns the objects to join into the body."""
     weights = {g.index: g.name for g in body.vertex_groups}
     head = [p for p, v in zip(verts, body.data.vertices) if any(weights[g.group] == 'Bip01 Head' and g.weight > 0.5 for g in v.groups)]
@@ -2195,11 +2195,12 @@ def helmet(color, verts):
     out = bpy.data.meshes.new('helmet')
     bm.to_mesh(out)
     bm.free()
+    # read before the materials are cleared: Blender sets every face to the first one then
+    kind_of = [kinds[poly.material_index] for poly in out.polygons]
     out.materials.clear()
     for mat in (shell, trim, visor):
         out.materials.append(mat)
-    for poly in out.polygons:
-        kind = kinds[poly.material_index]
+    for poly, kind in zip(out.polygons, kind_of):
         # the pack's palette: its accent is the shell's white, its light the orange trim, its grey the visor
         poly.material_index = 2 if 'Grey' in kind else 0 if 'Accent' in kind else 1
     obj = bpy.data.objects.new('helmet', out)
