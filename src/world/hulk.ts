@@ -4,12 +4,13 @@ import { Randomizer } from '../random';
 import { block, groundUv, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
 import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced, wreckInnards } from '../view/surfaces';
 import { paint } from './worldship';
-import { cos, sin } from '../detmath';
+import { cos, exp, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Noise } from './noise';
 import { CALLISTO_TINT } from './valhalla';
-import { BATTLE_GROUND_CELL, battleHeight, battleRelief, CROSS, freshIce, HALL, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
+import { BATTLE_GROUND_CELL, battleHeight, battleRelief, CROSS, freshIce, HALL, HALL_Y, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
 import type { TracePlan } from './traces';
+import { evenRows, type Face, quads, skin } from './plates';
 import type { Stand } from './footing';
 
 /**
@@ -137,11 +138,67 @@ function plated(parts: THREE.BufferGeometry[], material: THREE.Material, shift: 
   return new THREE.Mesh(macroUv(boxUv(mergeGeometries(parts.map(noUv)), PLATING_TILE), shift), material);
 }
 
+/** The Steadfast's armor (units): how it is cut into plates (12 to 35 m long, half a meter thick), how much of the paint one plate shows, and how far its edge along her back slopes in (13 m) over how much of the flank's top (10 m). */
+const ARMOR = { short: 240, long: 700, gap: 12, lift: 14, bevel: 9 };
+const ARMOR_TILE = 480;
+const SLOPE = { in: 260, down: 200 };
+/** How deep under the armor the frames it hung on lie (units, 1.5 m). */
+const BARED = 30;
+
+/**
+ * The armor a half still wears, in the hull's frame, and the frames bared where it is gone: both
+ * flanks, the slope along her back's edges and her back, plate by plate, none over the tunnel's
+ * mouths; whole amidships but for a plate here and there and two gashes where torpedoes went in,
+ * more and more of it gone towards both torn ends. `bared` the faces the frames are drawn on.
+ */
+function wornArmor(r: Randomizer): { plates: THREE.BufferGeometry[]; bared: Face[] } {
+  const [L, H, W] = [HULL_HALF.x, HULL_HALF.y, HULL_HALF.z];
+  const [hallBottom, hallTop] = [HALL_Y - HALL.height / 2, HALL_Y + HALL.height / 2];
+  const tunnel = [[0.5 - CROSS / 4 / L, 0.5 + CROSS / 4 / L]] as const;
+  /** A stretch from end to end between two edges (y, z), each with its outside in that depth under the armor. */
+  const face = (y0: number, z0: number, y1: number, z1: number, side: number, x = L): Face =>
+    [new THREE.Vector3(-side * x, y0, side * z0), new THREE.Vector3(side * x, y0, side * z0), new THREE.Vector3(side * x, y1, side * z1), new THREE.Vector3(-side * x, y1, side * z1)];
+  const gashes = [0, 1].map(() => new THREE.Vector3(r.range(-0.7, 0.7) * L, r.range(0.2, 0.9) * H, r.nextFloat() < 0.5 ? -W : W));
+  const plates: THREE.BufferGeometry[] = [];
+  const bared: Face[] = [];
+  const middle = new THREE.Vector3();
+  const lay = (at: Face, rows: number, free: readonly (readonly [number, number])[]) => {
+    for (const plate of skin(r, at, evenRows(rows), free, ARMOR, ARMOR_TILE)) {
+      plate.computeBoundingBox();
+      plate.boundingBox!.getCenter(middle);
+      const gone = 0.04 + 0.85 * exp(-(L - Math.abs(middle.x)) / 500) + gashes.reduce((sum, gash) => sum + 0.9 * exp(-gash.distanceToSquared(middle) / 160000), 0);
+      if (r.nextFloat() > gone) plates.push(plate);
+    }
+  };
+  for (const side of [-1, 1]) {
+    lay(face(-H, W, hallBottom, W, side), 1, []);
+    lay(face(hallBottom, W, hallTop, W, side), 3, tunnel);
+    lay(face(hallTop, W, H - SLOPE.down, W, side), 1, []);
+    lay(face(H - SLOPE.down, W, H, W - SLOPE.in, side), 1, []);
+    const deep = W - BARED;
+    bared.push(face(-H, deep, hallBottom, deep, side), face(hallTop, deep, H - SLOPE.down, deep, side), face(H - SLOPE.down, deep, H - BARED, W - SLOPE.in - BARED / 2, side));
+    for (const end of [-1, 1]) {
+      const [a, b] = [Math.min(end * L, (end * CROSS) / 2), Math.max(end * L, (end * CROSS) / 2)];
+      const wall = face(hallBottom, deep, hallTop, deep, side);
+      for (const corner of wall) corner.x = corner.x < 0 ? a : b;
+      bared.push(wall);
+    }
+  }
+  const back = (y: number, z: number): Face => [new THREE.Vector3(-L, y, z), new THREE.Vector3(L, y, z), new THREE.Vector3(L, y, -z), new THREE.Vector3(-L, y, -z)];
+  lay(back(H, W - SLOPE.in), 6, []);
+  bared.push(back(H - BARED, W - SLOPE.in - BARED / 2));
+  return { plates, bared };
+}
+
+/** The drive's bells round the hall's mouth at the stern (their middles in the hull's frame, y and z): three over it, one beside it on each flank, crushed out of round as she came down. */
+const BELLS = [[850, -880], [860, 0], [850, 880], [-60, -1150], [-60, 1150]] as const;
+
 /**
  * A half of the cruiser Steadfast in its floor's frame (`half` the floor's half extents; the
- * floor lies at the bottom of the hull, see world/battlefield): the hull's plating as its pieces
- * collide, the hall's frames, cable runs and emergency lamps, torn plates bent out at both its
- * ends, frost on its back, her name on both flanks; `bow` the bow half, else the stern.
+ * floor lies at the bottom of the hull, see world/battlefield): the hull as its pieces collide in
+ * what is left of its armor (see wornArmor), the frames bared under it, her drive's dead bells at
+ * the stern, the hall's frames, cable runs and emergency lamps, torn plates and bent ribs at both
+ * its ends, frost on its back, her name on both flanks; `bow` the bow half, else the stern.
  */
 export function cruiserHalf(half: THREE.Vector3, bow: boolean): THREE.Group {
   const r = new Randomizer(bow ? 5182 : 5183);
@@ -154,8 +211,11 @@ export function cruiserHalf(half: THREE.Vector3, bow: boolean): THREE.Group {
   const wallX = CROSS / 2 + (L - CROSS / 2) / 2;
   const wallLength = L - CROSS / 2;
   const wallThick = W - HALL.width / 2;
-  const hull = [block(L * 2, half.y * 2, W * 2, 0, -H + half.y, 0), block(L * 2, H - hallTop, W * 2, 0, (H + hallTop) / 2, 0)];
-  for (const x of [-wallX, wallX]) for (const z of [-1, 1]) hull.push(block(wallLength, HALL.height, wallThick, x, (hallBottom + hallTop) / 2, z * (W - wallThick / 2)));
+  // the hull's body, under the frames its armor hung on
+  const body = BARED + 10;
+  const under = H - SLOPE.down;
+  const hull = [block(L * 2, half.y * 2, (W - body) * 2, 0, -H + half.y, 0), block(L * 2, under - hallTop, (W - body) * 2, 0, (under + hallTop) / 2, 0), block(L * 2, SLOPE.down - body, (W - SLOPE.in - body) * 2, 0, under + (SLOPE.down - body) / 2, 0)];
+  for (const x of [-wallX, wallX]) for (const z of [-1, 1]) hull.push(block(wallLength, HALL.height, wallThick - body, x, (hallBottom + hallTop) / 2, z * (W - body - (wallThick - body) / 2)));
   // armor belts along the flanks, a meter proud of the plating, broken where the tunnel runs
   for (const x of [-wallX, wallX]) for (const z of [-1, 1]) hull.push(block(wallLength * 0.96, 120, 20, x, hallBottom - 60, z * (W + 10)));
   const sooted: THREE.BufferGeometry[] = [];
@@ -182,16 +242,30 @@ export function cruiserHalf(half: THREE.Vector3, bow: boolean): THREE.Group {
       const turn = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(r.range(-0.4, 0.4), r.range(-0.4, 0.4), r.range(-0.4, 0.4), 1).normalize());
       sooted.push(plate.applyMatrix4(turn).translate(end * (L + r.range(0, 120)), y, z));
     }
-    sooted.push(block(30, H * 2 - 40, W * 2 + 40, end * (L - 600), 0, 0));
+    if (bow || end < 0) innards.push(...brokenDecks(r, end));
+    // the ribs the armor hung on, bent out of both flanks and her back past the end
+    for (let k = 0; k < 9; k++) {
+      const rib = block(r.range(200, 620), 26, 26, 0, 0, 0);
+      const turn = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(0, r.range(-0.12, 0.12), r.range(-0.12, 0.12), 1).normalize());
+      const flank = k % 3;
+      sooted.push(rib.applyMatrix4(turn).translate(end * L, flank === 2 ? H - 60 : r.range(-H * 0.5, H - 260), flank === 2 ? r.range(-W + 400, W - 400) : (flank ? 1 : -1) * (W - 60)));
+    }
   }
   const navy = patchedPlating('steadfast', NAVY);
   const soot = patchedPlating('steadfast-soot', SOOT);
   group.add(plated(hull, navy, bow ? 0.1 : 0.6), plated(sooted, soot, bow ? 0.3 : 0.8));
-  const inside = new THREE.MeshStandardMaterial({ ...surfaced(wreckInnards(), 1.5), color: 0x9a9a88 });
-  group.add(new THREE.Mesh(boxUv(mergeGeometries(innards.map(noUv)), 400), inside));
+  const { plates, bared } = wornArmor(r);
+  const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.8 });
+  armor.vertexColors = true;
+  group.add(new THREE.Mesh(macroUv(mergeGeometries(plates), bow ? 0.2 : 0.7, ARMOR_TILE), armor));
+  // what the bright ground throws back into the shade reaches the frames and decks as it does the plating
+  const bare = surfaced(wreckInnards(), 1.5);
+  const inside = new THREE.MeshStandardMaterial({ ...bare, color: 0x9a9a88, emissive: 0x8c8878, emissiveMap: bare.map, emissiveIntensity: 0.3 });
+  group.add(new THREE.Mesh(boxUv(mergeGeometries([...innards, quads(bared)].map(noUv)), 400), inside));
+  if (!bow) group.add(...deadBells(navy));
   // frost drifted on her back and in the lee of the turrets
   const frost: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 14; k++) frost.push(drift(r, r.range(-L + 1000, L - 1000), H, r.range(-W * 0.6, W * 0.6), r.range(300, 1000), r.range(200, W * 0.7), W - 20));
+  for (let k = 0; k < 14; k++) frost.push(drift(r, r.range(-L + 1000, L - 1000), H, r.range(-W * 0.6, W * 0.6), r.range(300, 1000), r.range(200, W * 0.7), W - SLOPE.in - 10));
   const laid = new THREE.Mesh(groundUv(mergeGeometries(frost)), iceMaterial(true));
   laid.userData.shadowless = true;
   group.add(laid);
@@ -199,12 +273,47 @@ export function cruiserHalf(half: THREE.Vector3, bow: boolean): THREE.Group {
   const lamps: THREE.BufferGeometry[] = [];
   for (let x = -L + 400; x < L - 300; x += 800) for (const z of [-1, 1]) lamps.push(block(60, 30, 10, x + (z > 0 ? 400 : 0), hallBottom + 200, z * (HALL.width / 2 - 5)));
   group.add(new THREE.Mesh(mergeGeometries(lamps), glowing(2.6, 1.3, 0.35)));
-  const beacons = [-L + 600, 0, L - 600].map((x) => block(40, 40, 40, x, H + 20, W - 100));
+  const beacons = [-L + 600, 0, L - 600].map((x) => block(40, 40, 40, x, H + 20, W - SLOPE.in - 60));
   group.add(new THREE.Mesh(mergeGeometries(beacons), glowing(3, 0.3, 0.2)));
   // her name on both flanks, as the Navy painted it, on the plating over the hall beside the tunnel's mouth, never across it
   group.add(paint({ emblem: true, name: 'STEADFAST', registry: 'BC-07' }, bow ? 5184 : 5185, bow ? -wallX : wallX, (H + hallTop) / 2, W + 22, wallLength * 0.92));
   for (const child of group.children) child.position.y += lift;
   return withCollider(group, half);
+}
+
+/** A torn end of a half (`end` -1 or 1 along x) round the hall's mouth: the decks and bulkheads she broke through, each ending where it tore, and the frames between them. */
+function brokenDecks(r: Randomizer, end: number): THREE.BufferGeometry[] {
+  const [L, H, W] = [HULL_HALF.x, HULL_HALF.y, HULL_HALF.z];
+  const [hallBottom, hallTop, wide] = [HALL_Y - HALL.height / 2, HALL_Y + HALL.height / 2, HALL.width / 2];
+  const parts: THREE.BufferGeometry[] = [];
+  const slab = (y0: number, y1: number, z0: number, z1: number, out: number) => parts.push(block(out, y1 - y0, z1 - z0, end * (L + out / 2), (y0 + y1) / 2, (z0 + z1) / 2));
+  // what lies behind them, dark between the decks
+  for (const [y0, y1, z0, z1] of [[hallTop, H - SLOPE.down, 60 - W, W - 60], [H - SLOPE.down, H - 50, SLOPE.in - W, W - SLOPE.in], [hallBottom, hallTop, 60 - W, -wide - 20], [hallBottom, hallTop, wide + 20, W - 60], [60 - H, hallBottom - 20, 60 - W, W - 60]] as const) slab(y0, y1, z0, z1, 4);
+  // a deck every 9 m, in stretches between the bulkheads, none across the hall
+  for (let y = -H + 200; y < H - 120; y += 180) {
+    const beside = y > hallBottom - 30 && y < hallTop + 30;
+    const reach = y > H - SLOPE.down ? W - SLOPE.in : W - 60;
+    for (let z = -reach; z < reach - 60;) {
+      const to = Math.min(reach, z + r.range(220, 520));
+      if (!beside || to < -wide - 20 || z > wide + 20) slab(y, y + 18, z, to, r.range(30, 230));
+      if (r.nextFloat() < 0.6 && (!beside || Math.abs(to) > wide + 60)) slab(y, Math.min(y + 180, H - 60), to - 14, to, r.range(20, 150));
+      z = to;
+    }
+  }
+  return parts;
+}
+
+/** The drive's bells at the stern's end (see BELLS), short of it as far as they were crushed in: a rim and a cone of her plating, soot black inside. */
+function deadBells(steel: THREE.Material): THREE.Mesh[] {
+  const [rims, throats]: THREE.BufferGeometry[][] = [[], []];
+  for (const [k, [y, z]] of BELLS.entries()) {
+    const wide = 1 - 0.06 * (k % 3);
+    const place = (geometry: THREE.BufferGeometry, x: number) => rotateZ(geometry, -Math.PI / 2).scale(1, 1, wide).translate(HULL_HALF.x + x, y, z);
+    rims.push(place(new THREE.CylinderGeometry(270, 215, 110, 40, 1, true), 55), place(new THREE.TorusGeometry(268, 12, 8, 40).applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)), 108));
+    throats.push(place(new THREE.CylinderGeometry(262, 90, 100, 40, 1, true), 56), place(new THREE.CircleGeometry(215, 40).applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)), 8));
+  }
+  const bells = [rims, throats].map((parts) => mergeGeometries(parts.map((part) => noUv(part.toNonIndexed()))));
+  return [plated([bells[0]], steel, 0.5), new THREE.Mesh(bells[1], new THREE.MeshStandardMaterial({ color: 0x17130f, emissive: 0x070605, roughness: 0.95, metalness: 0.2, side: THREE.DoubleSide }))];
 }
 
 /** The bridge tower on the stern half's back (`half` its half extents): plated, its windows dark but for two lit by emergency power, her name over them in neon gone half dead, a mast with a beacon. */
