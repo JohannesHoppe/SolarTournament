@@ -38,6 +38,8 @@ const MARBLE_TILE = 120;
 /** The dais's three steps: their radii (units, 8, 6.5 and 5 m), each 0.25 m high. */
 const STEPS = [160, 130, 100];
 const STEP_HEIGHT = 5;
+/** The sides a step's round and its gold rim are drawn with: the clone stands 1.5 m from the lowest, 16 m across, where each side is a quarter of a meter and its corners do not show. */
+const DAIS_ROUND = 192;
 /** The dais's top over the floor (units). */
 export const DAIS_TOP = STEPS.length * STEP_HEIGHT;
 /** The carpet: from the dais's foot this far towards +z (units, 25 m), this wide (units, 3 m). */
@@ -183,7 +185,7 @@ const goldCylinder = (top: number, bottom: number, height: number, segments: num
 /** A ring of the gold (three.js's torus of this radius and tube), its engraving along the ring and round the tube. */
 const goldRing = (radius: number, tube: number, tubular: number, arc = Math.PI * 2) => tiledUv(new THREE.TorusGeometry(radius, tube, 6, tubular, arc), arc * radius, 2 * Math.PI * tube, GOLD_TILE);
 /** A ring of the gold lying flat at height `y`. */
-const flatRing = (radius: number, tube: number, y: number) => goldRing(radius, tube, Math.max(24, Math.round(radius / 8))).applyMatrix4(FLAT).translate(0, y, 0);
+const flatRing = (radius: number, tube: number, y: number, sides = Math.max(24, Math.round(radius / 8))) => goldRing(radius, tube, sides).applyMatrix4(FLAT).translate(0, y, 0);
 /** A round part turned on the lathe from a profile of (radius, height) pairs (units), its surface at its true size. */
 const turned = (profile: readonly (readonly [number, number])[], segments: number, tile: number) => {
   const outline = profile.map(([r, y]) => new THREE.Vector2(r, y));
@@ -583,8 +585,8 @@ function quartet(parts: Parts) {
 /** The President's dais: three round steps of marble, each with a rim of gold; the carpet up to it; his flags behind it on gold poles. */
 function dais(parts: Parts, marble: THREE.BufferGeometry[]) {
   STEPS.forEach((radius, k) => {
-    marble.push(loose(boxUv(new THREE.CylinderGeometry(radius, radius, STEP_HEIGHT, 64).translate(0, STEP_HEIGHT * (k + 0.5), 0), MARBLE_TILE)));
-    parts.gold.push(loose(flatRing(radius, 0.8, STEP_HEIGHT * (k + 1))));
+    marble.push(loose(boxUv(new THREE.CylinderGeometry(radius, radius, STEP_HEIGHT, DAIS_ROUND).translate(0, STEP_HEIGHT * (k + 0.5), 0), MARBLE_TILE)));
+    parts.gold.push(loose(flatRing(radius, 0.8, STEP_HEIGHT * (k + 1), DAIS_ROUND)));
   });
   for (const side of [-1, 1]) {
     const x = side * FLAG_SIDE;
