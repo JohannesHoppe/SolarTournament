@@ -35,6 +35,9 @@ const POST_STEEL_SEED = 5102;
 const BUNKER = { x: -100, half: 600, high: 360, across: 360 };
 const TOWER = { x: 560, half: 80 };
 
+/** How high the ground is banked up against the bunker's walls on average (units, 4.5 m), under its windows. */
+const POST_BANK = 90;
+
 /** The bunker's windows, seven along each flank under the roof's edge, over the ground it is dug into; `lit` names the ones somebody has light behind (0 to 6 on the flank at -z, 7 to 13 at +z), and one high in each gable, over ice that has buried the walls (14 at -x, 15 at +x). */
 function postPanes(half: THREE.Vector3, lit: readonly number[]): Pane[] {
   const flanks = Array.from({ length: 14 }, (_, k): Pane => {
@@ -57,6 +60,7 @@ export function postStand({ position, orientation }: Placement, surface: (x: num
     z: position.z,
     rise: position.y - surface(position.x, position.z),
     turn: orientation,
+    bank: { high: POST_BANK },
   };
 }
 

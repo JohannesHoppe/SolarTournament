@@ -8,8 +8,9 @@ import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Noise } from './noise';
 import { CALLISTO_TINT } from './valhalla';
-import { BATTLE_GROUND_CELL, battleRelief, CROSS, freshIce, HALL, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
+import { BATTLE_GROUND_CELL, battleHeight, battleRelief, CROSS, freshIce, HALL, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
 import type { TracePlan } from './traces';
+import type { Stand } from './footing';
 
 /**
  * How Valhalla looks as a world fought over (where things are in world/battlefield): its ground,
@@ -33,7 +34,17 @@ const BARE = new THREE.Color(1.45, 1.5, 1.62);
 
 /** The ground of the arena in its box's frame (`half` its half extents): Callisto's dust, bright where the ice lies bare (see freshIce). */
 export function battleGround(half: THREE.Vector3): THREE.Group {
-  return reliefGround(half, battleRelief, CALLISTO_TINT, BATTLE_GLOW, { cell: BATTLE_GROUND_CELL, shade: (x, z, color) => color.copy(DUST).lerp(BARE, freshIce(x, z)), traces: BATTLE_TRACES });
+  return reliefGround(half, battleRelief, CALLISTO_TINT, BATTLE_GLOW, { cell: BATTLE_GROUND_CELL, shade: (x, z, color) => color.copy(DUST).lerp(BARE, freshIce(x, z)), traces: BATTLE_TRACES, stands: battleStands() });
+}
+
+/** What stands on the ground (see world/footing): the Steadfast's halves in the dust and ice they threw up as they ploughed in (8 m), and the clones' pads, their foot packed in (1.5 m, under the deck). */
+function battleStands(): Stand[] {
+  const over = ({ x, y, z }: THREE.Vector3) => ({ x, z, rise: y - battleHeight(x, z), lamps: [] });
+  const foot = PAD_HALF.x * 0.95;
+  return [
+    ...HALVES.map(({ position, orientation }): Stand => ({ ...over(position), turn: orientation, prints: [[-HULL_HALF.x, -HULL_HALF.z, HULL_HALF.x, HULL_HALF.z]], bank: { high: 160 } })),
+    ...PAD_AT.map((top): Stand => ({ ...over(top), turn: new THREE.Quaternion(), prints: [[-foot, -foot, foot, foot]], bank: { high: 30 } })),
+  ];
 }
 
 /** The Steadfast's halves the busiest sites, picked over by salvagers ever since she came down; the clones' pads lone sites of their own, their crews' prints round them (see world/traces). */

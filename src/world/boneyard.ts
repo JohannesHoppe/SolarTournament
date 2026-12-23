@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
-import { footingOn, footings, type Footprint, type Stand } from './footing';
+import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
 import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
@@ -1029,11 +1029,13 @@ function depotFeet() {
         box('habLeft', 1000, HAB_RADIUS * 0.6),
         box('habRight', 1000, HAB_RADIUS * 0.6),
       ] as Footprint[],
+      // the hall's floor swept clean
+      bank: { high: 80, doors: [[BAY_MOUTH - 200, 60 - VAULT_RADIUS, BAY_BACK, VAULT_RADIUS - 60]] as Footprint[] },
       lamps: [{ at: new THREE.Vector3(BAY_MOUTH - 200, 800, 0), light: DOOR_POOL }],
     },
-    { prints: [round('tower', TOWER_RADIUS)], ...none },
-    { prints: [round('printer', DOME_RADIUS)], ...none },
-    { prints: [box('crusher', DEPOT_LAYOUT.crusher.half.x, DEPOT_LAYOUT.crusher.half.z)], ...none },
+    { prints: [round('tower', TOWER_RADIUS)], bank: { high: 45 }, ...none },
+    { prints: [round('printer', DOME_RADIUS)], bank: { high: 70 }, ...none },
+    { prints: [box('crusher', DEPOT_LAYOUT.crusher.half.x, DEPOT_LAYOUT.crusher.half.z)], bank: { high: 90 }, ...none },
     { prints: (['tankA', 'tankB', 'tankC'] as const).map((tank) => round(tank, TANK_RADIUS * 0.6)), ...none },
     { prints: [box('dish', 80, 80)], ...none },
     ...DEPOT_PARTS.filter((part) => DEPOT_LAYOUT[part].shape === 'mast').map((mast) => ({ prints: [box(mast, 60, 60)], lamps: [{ at: new THREE.Vector3(at(mast).x, 1600, at(mast).z), light: FLOOD_POOL }] })),
@@ -1215,6 +1217,13 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   const grid = gridOf(geometry, widthSegments, heightSegments);
   if (traces) ground.add(groundTraces(traces, grid, true));
   for (const stand of stands) ground.add(footingOn(stand, grid, soil));
+  const banked = banks(stands, grid);
+  if (banked) {
+    if (land || shade) vertexTones(banked, (land ?? shade)!);
+    const mesh = new THREE.Mesh(groundUv(banked), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    ground.add(mesh);
+  }
   drawnOn(ground, grid);
   const [tint, plain] = [new THREE.Color(), new THREE.Color(typeof color === 'number' ? color : 0xffffff)];
   ground.add(groundStones(grid, (traces?.seed ?? 0) + 500, land ?? ((x, z, out) => (shade?.(x, z, tint), out.copy(plain).multiply(shade ? tint : plain).multiplyScalar(0.35))), traces?.sites ?? []));
@@ -1237,6 +1246,8 @@ function crater(): THREE.Group {
   const feet = footings(depotFeet().map((building) => ({ ...building, grid })));
   feet.position.y = half.y;
   group.add(feet);
+  // Psyche's dust banked up against the depot's walls
+  const banked = banks(depotFeet().map((building) => ({ ...building, x: 0, z: 0, rise: 0, turn: new THREE.Quaternion() })), grid)!.translate(0, half.y, 0);
   const wall = new THREE.LatheGeometry(
     [
       new THREE.Vector2(CRATER_CREST + 60000, -2000),
@@ -1261,9 +1272,10 @@ function crater(): THREE.Group {
     wallPosition.setY(i, half.y + y * k);
   }
   wall.computeVertexNormals();
-  for (const geometry of [floor, wall]) {
+  for (const geometry of [floor, wall, banked]) {
     const mesh = new THREE.Mesh(groundUv(geometry), material);
     mesh.receiveShadow = true;
+    mesh.castShadow = geometry === banked;
     group.add(mesh);
   }
   group.add(boulders(list, half.y, material));

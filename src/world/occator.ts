@@ -6,7 +6,7 @@ import { Noise } from './noise';
 import { boxUv, hazardSurface, industrialSurface, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
 import { litWindows, type Pane } from '../view/windows';
 import { groundMaterial, landTone, macroUv, patchedPlating, withCollider } from './boneyard';
-import { footings } from './footing';
+import { banks, footings } from './footing';
 import { gridFrom } from './groundlod';
 import { behindAll, horizonMesh } from './horizon';
 import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, planHeight, saltAt, STEPS, STEP_DEPTH, stepFace, stepTop, SURFACE_REACH, surfaceHeight, TERRACE, TERRACE_EDGE, TERRACE_HALF } from './ceres';
@@ -88,9 +88,10 @@ function sheet(xs: number[], zs: number[], place: (i: number, j: number) => [num
 /**
  * Where the town meets its ground (see world/footing), in the place's axes from `center`: every
  * dome's shade with the pools of the lamps round its foot, and the market's light falling out of
- * its mouth on the terrace.
+ * its mouth on the terrace; and the bank of the terrace's dust round every dome, for the ground's
+ * own sheet.
  */
-function townFeet(center: THREE.Vector3): THREE.Mesh {
+function townFeet(center: THREE.Vector3): { feet: THREE.Mesh; bank: THREE.BufferGeometry } {
   const level = (y: number) => gridFrom({ x: NEAR_REACH, z: NEAR_REACH }, () => y, NEAR_REACH);
   // laid out along w and u, as the ground's dust is, so the relief in the light is the ground's own
   const light = new THREE.Color(60, 38, 11);
@@ -101,6 +102,7 @@ function townFeet(center: THREE.Vector3): THREE.Mesh {
       return { at: new THREE.Vector3(at.z + radius * 1.02 * sin(a), at.y + 160, at.x + radius * 1.02 * cos(a)), light };
     }),
     grid: level(at.y),
+    bank: { high: 60 },
   }));
   const market = {
     prints: [[-MARKET_HALF.x * 2, CLIFF_X, MARKET_HALF.x * 2, CLIFF_X + 60] as const],
@@ -109,9 +111,20 @@ function townFeet(center: THREE.Vector3): THREE.Mesh {
   };
   const feet = footings([...domes, market]);
   // w and u swapped into u and w: a mirror, so the faces that look up are the back ones
-  feet.geometry.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, -center.x, 0, 1, 0, -center.y, 1, 0, 0, -center.z, 0, 0, 0, 1));
+  const swap = new THREE.Matrix4().set(0, 0, 1, -center.x, 0, 1, 0, -center.y, 1, 0, 0, -center.z, 0, 0, 0, 1);
+  feet.geometry.applyMatrix4(swap);
   (feet.material as THREE.Material).side = THREE.BackSide;
-  return feet;
+  // the terrace's dust banked up against the domes, its faces turned back round after the mirror
+  const bank = mergeGeometries(domes.map(({ prints, bank, grid }) => banks([{ prints, bank, lamps: [], x: 0, z: 0, rise: 0, turn: new THREE.Quaternion() }], grid)!)).applyMatrix4(swap);
+  const [index, at] = [bank.getIndex()!, bank.getAttribute('position')];
+  for (let i = 0; i < index.count; i += 3) {
+    const first = index.getX(i);
+    index.setX(i, index.getX(i + 1)).setX(i + 1, first);
+  }
+  const uv = new Float32Array(at.count * 2);
+  for (let i = 0; i < at.count; i++) uv.set([(at.getZ(i) + center.z) / TILE, (at.getX(i) + center.x) / TILE], i * 2);
+  bank.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return { feet, bank: bank.toNonIndexed() };
 }
 
 /**
@@ -143,12 +156,13 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
       }));
     }
   });
-  const geometry = macroUv(mergeGeometries(parts), 0.5, TILE);
+  const { feet, bank } = townFeet(center);
+  const geometry = macroUv(mergeGeometries([...parts, bank]), 0.5, TILE);
   const material = groundMaterial(0xffffff, CERES_GLOW, 0.02);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.castShadow = true;
-  const group = placed(new THREE.Group().add(mesh, townFeet(center)), half);
+  const group = placed(new THREE.Group().add(mesh, feet), half);
   // turned into the world's axes: x = -(w - center.z), z = u - center.x; in the land's tone, its
   // shadows fading out over the band where the land beyond lies under its rim
   const rim = new THREE.Box2(new THREE.Vector2(center.z - NEAR_REACH, -NEAR_REACH - center.x), new THREE.Vector2(center.z + NEAR_REACH, NEAR_REACH - center.x));

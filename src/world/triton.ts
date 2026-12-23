@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { setFromAxisAngle } from '../detthree';
 import { Noise } from './noise';
-import { gridFrom } from './groundlod';
 import { reliefPiece } from './horizon';
 import { Randomizer } from '../random';
 import type { Column, Placement } from './asteroids';
@@ -61,8 +60,6 @@ const GROUND_TOP = LAND + BUMPS;
 const piece = reliefPiece(surfaceHeight, GROUND_HALF, GROUND_TOP, surfaceCeiling);
 export const groundRelief = piece.relief;
 export const groundPlacement = piece.placement;
-/** The plain as its ground is drawn, in the field's frame, for what is laid on it (see world/footing). */
-export const drawnGrid = () => gridFrom(GROUND_HALF, surfaceHeight);
 
 /**
  * The geysers: GEYSERS of them seeded over the field, none nearer each other than GEYSER_GAP

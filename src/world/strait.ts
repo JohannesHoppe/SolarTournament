@@ -139,8 +139,8 @@ export function tugWreck(half: THREE.Vector3): THREE.Group {
   const scale = (half.z * 2) / 4300;
   tug.scale.setScalar(scale);
   const turned = new THREE.Group().add(tug);
-  // a quarter turn about y lays its length along z; then rolled 20° onto its side, its nose 5° down
-  setFromEuler(turned.quaternion, -0.09, Math.PI / 2, 0.35, 'YXZ');
+  // its nose 5° down (about its own z), rolled 20° onto its side (about its length, x), and a quarter turn about y laying its length along z
+  setFromEuler(turned.quaternion, 0.35, Math.PI / 2, 0.09, 'YXZ');
   turned.position.y = -half.y * 0.35;
   return withCollider(new THREE.Group().add(turned), half);
 }

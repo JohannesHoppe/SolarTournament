@@ -215,19 +215,21 @@ const CHUNKS = {
     #ifdef USE_FOG
       vec4 hazed = hazeAlong( cameraPosition, vHazeWorld );
       gl_FragColor.rgb = hazeAdditive > 0.5 ? gl_FragColor.rgb * hazed.a : mix( hazed.rgb, gl_FragColor.rgb, hazed.a );
+      if ( hazeAdditive > 1.5 ) gl_FragColor.a *= hazed.a;
     #endif
   `,
 };
 
 /**
  * Gives a material's shader the haze's uniforms (shared) and its own blending's (an additive
- * glow only fades), and the fog uniforms three.js refreshes for any material with `fog` on. Every
+ * glow only fades, a sheet that adds light and dims what lies under it, blended its own way as
+ * world/footing's is, fades in both), and the fog uniforms three.js refreshes for any material with `fog` on. Every
  * material calls it before it compiles (see installHaze); one with an onBeforeCompile of its own
  * calls it there.
  */
 export function hazeUniforms(shader: { uniforms: Record<string, THREE.IUniform> }, material: THREE.Material) {
   Object.assign(shader.uniforms, HAZE_UNIFORMS);
-  shader.uniforms.hazeAdditive = { value: material.blending === THREE.AdditiveBlending ? 1 : 0 };
+  shader.uniforms.hazeAdditive = { value: material.blending === THREE.AdditiveBlending ? 1 : material.blending === THREE.CustomBlending && material.blendSrc === THREE.OneFactor ? 2 : 0 };
   shader.uniforms.fogColor ??= { value: new THREE.Color() };
   shader.uniforms.fogNear ??= { value: 1 };
   shader.uniforms.fogFar ??= { value: 1000 };

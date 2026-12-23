@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { hazeUniforms } from '../view/haze';
 import { flatGrid, reliefGround, withCollider } from './boneyard';
-import { throatLandRelief, throatSeaRelief } from './throat';
+import type { Stand } from './footing';
+import { BEACON_HALF, type Landmark, LANDMARKS, SIGN_HALF, throatLand, throatLandRelief, throatSeaRelief, WRECK_HALF } from './throat';
 import { pixelTexture } from '../view/textures';
 import { Noise } from './noise';
 import { DETAIL_RES, tileNoise } from './rocks';
@@ -71,9 +72,22 @@ const SHORE_GLOW = 0x5a3a1c;
 /** The shores' grid (units, 25 m): fine enough to draw the banks' slopes. */
 const SHORE_CELL = 500;
 
+/** What stands on the shores (see world/footing), its sand blown up against it: the sign's pylon, the beacon tower's base, the tug's wreck. */
+function shoreStands(): Stand[] {
+  const feet: Partial<Record<Landmark['kind'], Pick<Stand, 'prints' | 'bank'>>> = {
+    sign: { prints: [[-SIGN_HALF.x, -SIGN_HALF.z, SIGN_HALF.x, SIGN_HALF.z]], bank: { high: 60 } },
+    tower: { prints: [[-BEACON_HALF.x, -BEACON_HALF.z, BEACON_HALF.x, BEACON_HALF.z]], bank: { high: 50 } },
+    wreck: { prints: [[-WRECK_HALF.x * 0.6, -WRECK_HALF.z * 0.85, WRECK_HALF.x * 0.6, WRECK_HALF.z * 0.85]], bank: { high: 110 } },
+  };
+  return LANDMARKS.flatMap(({ kind, position: { x, y, z }, orientation }) => {
+    const foot = feet[kind];
+    return foot ? [{ prints: foot.prints, bank: foot.bank, lamps: [], x, z, rise: y - throatLand(x, z), turn: orientation }] : [];
+  });
+}
+
 /** The race world's ground in the Throat (see world/throat): its banks, bluffs and the bed under the water on the shores' grid, and the sea's sheet over the water. */
 export function throatGround(half: THREE.Vector3): THREE.Group {
-  return reliefGround(half, throatLandRelief, SHORE_TINT, SHORE_GLOW, { soil: 'sand', cell: SHORE_CELL }).add(seaSheet(half, throatSeaRelief));
+  return reliefGround(half, throatLandRelief, SHORE_TINT, SHORE_GLOW, { soil: 'sand', cell: SHORE_CELL, stands: shoreStands() }).add(seaSheet(half, throatSeaRelief));
 }
 
 /** The ripples of the sea as a normal map: soft swells from a tiling noise. */

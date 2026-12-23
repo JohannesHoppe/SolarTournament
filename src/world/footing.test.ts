@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setFromAxisAngle } from '../detthree';
-import { footing, footingOn, footings, footShade } from './footing';
+import { banks, footing, footingOn, footings, footShade, type Stand } from './footing';
 import { gridFrom, gridHeight } from './groundlod';
 
 describe('a building’s footing', () => {
@@ -57,5 +57,35 @@ describe('a building’s footing', () => {
     for (let i = 0; i < at.count; i++) expect(Math.sqrt((at.getX(i) - 100) * (at.getX(i) - 100) + at.getZ(i) * at.getZ(i))).toBeGreaterThan(299.9);
     geometry.computeVertexNormals();
     expect(geometry.getAttribute('normal').getY(100)).toBeCloseTo(1, 6);
+  });
+
+  it('banks the ground up against its walls: over it at the wall, under it where it ends, facing up, let down at a door', () => {
+    const grid = gridFrom({ x: 15000, z: 15000 }, (x, z) => x * 0.05 + z * 0.02);
+    // a wreck lying on its side: its walls meet the ground beside the feet of an upright one
+    const stand: Stand = { prints: [print, [1800, 0, 150]], lamps: [], x: 1000, z: 500, rise: 300, turn: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(1, 0, 0), 0.15), bank: { high: 100, doors: [[400, -300, 600, 300]] } };
+    expect(banks([{ ...stand, bank: undefined }], grid)).toBeNull();
+    const geometry = banks([stand], grid)!;
+    const [at, normal] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
+    const over = Array.from({ length: at.count }, (_, k) => at.getY(k) - gridHeight(grid, at.getX(k), at.getZ(k)));
+    // the first sheet's rings: its spokes at the wall first, those where it ends last
+    const spokes = over.findIndex((h) => Math.abs(h + 8) < 0.01);
+    expect(Math.max(...over)).toBeGreaterThan(80);
+    expect(Math.max(...over)).toBeLessThan(300);
+    expect(Math.min(...over)).toBeGreaterThan(-20);
+    expect(spokes).toBeGreaterThan(0);
+    for (let k = 0; k < normal.count; k++) expect(normal.getY(k)).toBeGreaterThan(0);
+    // at the door (the wall at x = 500) the bank lies no higher than its lumps
+    const door = over.filter((_, k) => Math.abs(at.getX(k) - 1500) < 60 && Math.abs(at.getZ(k) - 540) < 80);
+    expect(door.length).toBeGreaterThan(5);
+    expect(Math.max(...door)).toBeLessThan(5);
+  });
+
+  it('lays the shade and the light on the bank as on the ground, over it all the way', () => {
+    const grid = gridFrom({ x: 15000, z: 15000 }, () => 0);
+    const stand: Stand = { prints: [print], lamps: [], x: 0, z: 0, rise: 0, turn: new THREE.Quaternion(), bank: { high: 60 } };
+    const bank = banks([stand], grid)!.getAttribute('position');
+    const sheet = footingOn(stand, grid).geometry.getAttribute('position');
+    const from = sheet.count - bank.count;
+    for (let k = 0; k < bank.count; k++) expect([sheet.getX(from + k), sheet.getY(from + k), sheet.getZ(from + k)]).toEqual([expect.closeTo(bank.getX(k), 2), expect.closeTo(bank.getY(k) + 6, 2), expect.closeTo(bank.getZ(k), 2)]);
   });
 });

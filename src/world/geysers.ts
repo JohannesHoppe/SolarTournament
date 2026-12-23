@@ -10,8 +10,8 @@ import { hazeUniforms } from '../view/haze';
 import { litWindows, type Pane } from '../view/windows';
 import type { Jets } from './plumes';
 import { sleeveSign } from './fittings';
-import { footing } from './footing';
-import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, drawnGrid, memorialPlacement, MEMORIAL_SINK, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
+import type { Stand } from './footing';
+import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, MEMORIAL_HALF, memorialPlacement, MEMORIAL_SINK, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
 import type { TracePlan } from './traces';
 
 /**
@@ -26,7 +26,7 @@ import type { TracePlan } from './traces';
 const TRITON_GLOW = 0x48404a;
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/triton gives, in the plain's tones (see reliefGround). */
-export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, TRITON_GLOW, { soil: 'ice', traces: TRITON_TRACES });
+export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, TRITON_GLOW, { soil: 'ice', traces: TRITON_TRACES, stands: [memorialStand()] });
 
 /** The Navy's Memorial Station the one site, its pilgrims' landers set down beside it and their prints (see world/traces); Triton's seasonal nitrogen frost and its geysers' dark fallout soften a trace far from the station by half over centuries. */
 const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: MEMORIAL_SITE, busy: 0.4, pads: 2 }], weathering: 0.5 };
@@ -43,6 +43,49 @@ const ICE_LIGHT = 0x968e94;
 const LAMP_LEVEL = 0.75;
 const LAMP_REACH = 800;
 
+/** The station's hall (units: its middle along x, its length, its walls' height, its width) and where its spire's plinth stands along x, half of it to each side. */
+const MEMORIAL_HALL = { x: -600, length: 3200, high: 480, across: 1120 };
+const MEMORIAL_SPIRE = { x: 1700, half: 450 };
+
+/** The windows along the hall's flanks in the station's frame, the ground at `floor`: half of them dark. */
+function memorialPanes(floor: number): Pane[] {
+  const hall = MEMORIAL_HALL;
+  const r = new Randomizer(MEMORIAL_SEED);
+  const panes: Pane[] = [];
+  for (const side of [-1, 1]) {
+    for (let x = hall.x - hall.length / 2 + 120; x < hall.x + hall.length / 2 - 80; x += 160) {
+      for (const y of [floor + 140, floor + 320]) panes.push({ at: new THREE.Vector3(x, y, side * (hall.across / 2 + 6)), half: [44, 32], facing: new THREE.Vector3(0, 0, side), lit: r.nextFloat() < 0.55 });
+    }
+  }
+  return panes;
+}
+
+/** The lamps on the plinth's corners, the ground at `floor`. */
+const plinthLamps = (floor: number) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(MEMORIAL_SPIRE.x + sx * 430, floor + 185, sz * 430)));
+
+/** The station on the plain (see world/footing): the walls' shade, the pools of the plinth's lamps and of the lit windows, the ice its crews banked up against the hall and its wings; the pilgrims keep the plinth clear. */
+function memorialStand(): Stand {
+  const { position, orientation } = memorialPlacement(0, MEMORIAL_HALF);
+  const [hall, spire] = [MEMORIAL_HALL, MEMORIAL_SPIRE];
+  const floor = MEMORIAL_SINK - MEMORIAL_HALF.y;
+  const glows = memorialPanes(floor).filter((pane) => pane.lit).map(({ at, facing }) => ({ at: at.clone().addScaledVector(facing, 20), light: new THREE.Color(9, 7, 4.6) }));
+  const corners = plinthLamps(floor).map((at) => ({ at: at.setY(at.y + 60), light: new THREE.Color(44, 48, 54) }));
+  const plinth = [spire.x - spire.half, -spire.half, spire.x + spire.half, spire.half] as const;
+  return {
+    prints: [
+      [hall.x - hall.length / 2, -hall.across / 2, hall.x + hall.length / 2, hall.across / 2],
+      ...[-1, 1].map((side) => [hall.x - 1100, side * (hall.across / 2 + 250) - 250, hall.x - 100, side * (hall.across / 2 + 250) + 250] as const),
+      plinth,
+    ],
+    lamps: [...glows, ...corners],
+    x: position.x,
+    z: position.z,
+    rise: position.y - surfaceHeight(position.x, position.z),
+    turn: orientation,
+    bank: { high: 65, doors: [plinth] },
+  };
+}
+
 /**
  * The Memorial Station (where it stands in world/triton), in its box's frame (`half` its half
  * extents): the Navy's oldest base, a hall of 160 m under a vault with two wings beside it, rows
@@ -53,19 +96,17 @@ const LAMP_REACH = 800;
  */
 export function memorialStation(half: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
-  const r = new Randomizer(MEMORIAL_SEED);
   // the ground it stands on in its box's frame: the box is sunk, so what stands on the ground starts here
   const floor = MEMORIAL_SINK - half.y;
   const plated: THREE.BufferGeometry[] = [];
   // the hall, its vault, the wings
-  const hall = { x: -600, length: 3200, high: 480, across: 1120 };
+  const [hall, spire] = [MEMORIAL_HALL, { ...MEMORIAL_SPIRE, high: 2 * half.y - MEMORIAL_SINK - 220 }];
   // a block standing on the ground, its foundation reaching down into it
   const standing = (x: number, high: number, z: number, cx: number, cz: number) => block(x, high + MEMORIAL_SINK, z, cx, floor + (high - MEMORIAL_SINK) / 2, cz);
   plated.push(standing(hall.length, hall.high, hall.across, hall.x, 0));
   plated.push(rotateZ(new THREE.CylinderGeometry(hall.across / 2, hall.across / 2, hall.length, 20, 1, false, 0, Math.PI), Math.PI / 2).translate(hall.x, floor + hall.high, 0).toNonIndexed());
   for (const side of [-1, 1]) plated.push(standing(1000, 360, 500, hall.x - 600, side * (hall.across / 2 + 250)));
   // the memorial: a square spire on its plinth beyond the hall's end
-  const spire = { x: 1700, high: 2 * half.y - MEMORIAL_SINK - 220 };
   plated.push(standing(900, 160, 900, spire.x, 0));
   const shaft = rotateY(new THREE.CylinderGeometry(140, 300, spire.high, 4, 24), Math.PI / 4).translate(spire.x, floor + 160 + spire.high / 2, 0).toNonIndexed();
   plated.push(shaft);
@@ -75,28 +116,7 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(plated), PLATING_TILE), 0.4), plating));
   group.add(spireLight(shaft, floor + 160, plating.map));
   // windows along the hall's flanks, half dark, a room behind each (see view/windows)
-  const panes: Pane[] = [];
-  for (const side of [-1, 1]) {
-    for (let x = hall.x - hall.length / 2 + 120; x < hall.x + hall.length / 2 - 80; x += 160) {
-      for (const y of [floor + 140, floor + 320]) panes.push({ at: new THREE.Vector3(x, y, side * (hall.across / 2 + 6)), half: [44, 32], facing: new THREE.Vector3(0, 0, side), lit: r.nextFloat() < 0.55 });
-    }
-  }
-  group.add(litWindows(panes));
-  // the ground round its foot: the walls' shade, the pools of the plinth's lamps and of the lit windows
-  const pose = new THREE.Matrix4().makeRotationFromQuaternion(memorialPlacement(0, half).orientation).setPosition(memorialPlacement(0, half).position);
-  const lampsAt = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(spire.x + sx * 430, floor + 185, sz * 430)));
-  const glows = panes.filter((pane) => pane.lit).map(({ at, facing }) => ({ at: at.clone().addScaledVector(facing, 20), light: new THREE.Color(9, 7, 4.6) }));
-  group.add(footing(
-    [
-      [hall.x - hall.length / 2, -hall.across / 2, hall.x + hall.length / 2, hall.across / 2],
-      ...[-1, 1].map((side) => [hall.x - 1100, side * (hall.across / 2 + 250) - 250, hall.x - 100, side * (hall.across / 2 + 250) + 250] as const),
-      [spire.x - 450, -450, spire.x + 450, 450],
-    ],
-    [...glows, ...lampsAt.map((at) => ({ at: at.clone().setY(at.y + 60), light: new THREE.Color(44, 48, 54) }))],
-    drawnGrid(),
-    pose,
-    'ice',
-  ));
+  group.add(litWindows(memorialPanes(floor)));
   // the mast on the hall's roof and its dish, tilted at the sky
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c, emissive: 0x26252a });
   const roof = floor + hall.high + hall.across / 2;
@@ -104,7 +124,7 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   group.add(new THREE.Mesh(boxUv(mergeGeometries(lattice(mastHalf, 150).map((part) => noUv(part.translate(hall.x - 1100, roof + mastHalf.y - 40, 0)))), 400), steel));
   group.add(new THREE.Mesh(rotateZ(rotateX(new THREE.SphereGeometry(300, 20, 6, 0, Math.PI * 2, 0, 0.7), Math.PI).translate(0, 300, 0), -0.5).translate(hall.x - 1100, roof + mastHalf.y * 2 - 40, 0), steel));
   // lamps at the plinth's corners lighting the spire; the beacon
-  const lamps = lampsAt.map(({ x, y, z }) => block(50, 50, 50, x, y, z));
+  const lamps = plinthLamps(floor).map(({ x, y, z }) => block(50, 50, 50, x, y, z));
   group.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(2.5), toneMapped: false })));
   group.add(new THREE.Mesh(block(60, 60, 60, spire.x, floor + 160 + spire.high + 30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false })));
   // the neon along both flanks of the vault, laid on its curve, one sign facing each way
