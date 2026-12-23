@@ -3354,7 +3354,7 @@ const fitRadiators = (campaign: Campaign) => {
  * harpoons (see Markers.hook), and they fight a ship that comes near. A harpooned tug is dragged
  * off its lane at DRAG while its raider lives and glides back once it is shot down; dragged
  * TUG_GONE off its lane, it is lost. The convoy at its lane's end with at most one tug lost wins;
- * a second lost fails it.
+ * a second lost fails it. A clone lost leaves the convoy where it was (see keepEscort).
  */
 const CONVOY = 3;
 const CONVOY_GAP = 8000;
@@ -3440,6 +3440,14 @@ function startEscort(ctx: SchoolContext, a: Attempt, markers: Markers) {
   ctx.me.heat = 0;
   ctx.me.overheated = false;
 }
+/** What an escort keeps when its clone dies (see Drill.keep): the raiders shot down, and how long its ships have flown (s). */
+const keepEscort = (ctx: SchoolContext, a: Attempt) => [turnsDown(ctx, a), a.reach + a.seconds];
+/** Takes the escort up where a lost clone left it (see keepEscort): the raiders shot down stay down, and a.reach is how long its ships had flown (s; 0 on a new attempt). Called after turnsStart. */
+function takeUpEscort(a: Attempt) {
+  const [down = 0, flown = 0] = a.kept;
+  a.count = a.next = down;
+  a.reach = flown;
+}
 /** The seconds since the attempt's last step (kept in a.lastShot). */
 function stepOf(a: Attempt): number {
   const dt = a.seconds - a.lastShot;
@@ -3452,27 +3460,33 @@ const iceRun: Drill = {
   enter(ctx, a, markers) {
     startEscort(ctx, a, markers);
     turnsStart(ctx, a);
-    convoyLost.length = 0;
-    for (let i = 0; i < CONVOY; i++) {
-      convoyOff[i].set(0, 0, 0);
-      convoyLost.push(false);
-      markers.iceTugAt(i, convoyAt(i, 0, tugNow), CONVOY_TURN);
+    takeUpEscort(a);
+    // the tugs as a lost clone left them, one lost gone for good; a new attempt has all of them on their lane
+    if (!a.kept.length) {
+      convoyLost.length = 0;
+      for (let i = 0; i < CONVOY; i++) {
+        convoyOff[i].set(0, 0, 0);
+        convoyLost.push(false);
+      }
     }
+    for (let i = 0; i < CONVOY; i++) markers.iceTugAt(i, convoyAt(i, a.reach, tugNow).add(convoyOff[i]), CONVOY_TURN);
   },
+  keep: keepEscort,
   done(ctx, a, markers) {
     const dt = stepOf(a);
-    const front = haul(markers, dt, CONVOY, (i, out) => convoyAt(i, a.seconds, out), CONVOY_SIDE, CONVOY_TURN, convoyOff, convoyLost, () => {
+    const flown = a.reach + a.seconds;
+    const front = haul(markers, dt, CONVOY, (i, out) => convoyAt(i, flown, out), CONVOY_SIDE, CONVOY_TURN, convoyOff, convoyLost, () => {
       if (convoyLost.filter(Boolean).length === 1) ctx.say([CAMPAIGN.iceRunTugLost]);
     });
-    ctx.moveJumpers(front ?? convoyAt(0, a.seconds, tugNow));
+    ctx.moveJumpers(front ?? convoyAt(0, flown, tugNow));
     if (a.seconds >= LOOSE_QUIET) inTurns(ctx, a, easedCount(ctx, ICE_RAIDERS), 1, (count, before) => ctx.spawnJumpers(null, front ?? tugNow, count, easedSkill(ctx, ICE_RAIDER_SKILL), LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
     const home = CONVOY_LENGTH + (CONVOY - 1) * CONVOY_GAP;
-    return a.seconds * CONVOY_SPEED >= home && convoyLost.filter(Boolean).length <= 1;
+    return a.seconds >= TAKEN_UP && flown * CONVOY_SPEED >= home && convoyLost.filter(Boolean).length <= 1;
   },
   fail: () => (convoyLost.filter(Boolean).length > 1 ? CAMPAIGN.iceRunLost : null),
   ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
-  waypoint: (_, a) => convoyAt(1, a.seconds, waypointAt).add(convoyOff[1]),
+  waypoint: (_, a) => convoyAt(1, a.reach + a.seconds, waypointAt).add(convoyOff[1]),
   mark: () => t('Tugs {n}/{total} · lost {lost}', { n: CONVOY - convoyLost.filter(Boolean).length, total: CONVOY, lost: convoyLost.filter(Boolean).length }),
 };
 
@@ -4580,6 +4594,7 @@ const echoFour = echoAt(CAMPAIGN.echoFourCall, 'europa', ECHO_FOUR);
  * one before is down (see inTurns; all three at once, the dose full in 150 s, won none of 3
  * seeds against a Host of middling skill, see src/test/jobsuite; two in turns, the dose full in
  * 240 s, 1 of 4 once a raider's shove spins the hull; one, 3 of 3); dragged off its lane it is lost.
+ * A clone lost leaves the tanker where it was (see keepEscort), and the next has taken no dose.
  */
 const TANKER_SPEED = 500;
 const BELT_RISE = 6000;
@@ -4633,22 +4648,26 @@ const doseRun: Drill = {
   enter(ctx, a, markers) {
     startEscort(ctx, a, markers);
     turnsStart(ctx, a);
-    tankerOff[0].set(0, 0, 0);
+    // the tanker where a lost clone left it; the new clone has taken no dose
+    takeUpEscort(a);
+    if (!a.kept.length) tankerOff[0].set(0, 0, 0);
     tankerLost[0] = false;
     a.told = false;
     a.warned = false;
   },
+  keep: keepEscort,
   done(ctx, a, markers) {
     const dt = stepOf(a);
-    const leg = tankerAt(a.seconds, tugNow);
+    const flown = a.reach + a.seconds;
+    const leg = tankerAt(flown, tugNow);
     tankerSide.subVectors(TANKER_LANE[leg], TANKER_LANE[leg - 1]).normalize();
     tankerTurn.setFromUnitVectors(BOW, tankerSide);
     tankerSide.set(-tankerSide.z, 0, tankerSide.x).normalize();
-    tankerClock.seconds = a.seconds;
+    tankerClock.seconds = flown;
     // the Loose go for the tanker where it is, on its cable or not (haul leaves it in tugNow)
     haul(markers, dt, 1, tankerLane, tankerSide, tankerTurn, tankerOff, tankerLost, noLoss);
     ctx.moveJumpers(tugNow);
-    if (leg > TANKER_OUT) inTurns(ctx, a, TANKER_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, tugNow, count, LOOSE_SKILL, LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
+    if (leg > TANKER_OUT && (a.reach === 0 || a.seconds >= LOOSE_QUIET)) inTurns(ctx, a, TANKER_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, tugNow, count, LOOSE_SKILL, LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
     // the dose, as long as the clone lives; a full one is more than it can take
     if (ctx.me.alive) a.taken = Math.min(1, a.taken + doseRate(ctx.me.flight.position) * dt);
     if (a.taken >= DOSE_WARN && !a.told) {
@@ -4659,12 +4678,12 @@ const doseRun: Drill = {
       a.warned = true;
       ctx.agony(3);
     }
-    return !a.warned && !tankerLost[0] && a.seconds * TANKER_SPEED >= laneTotal;
+    return a.seconds >= TAKEN_UP && !a.warned && !tankerLost[0] && flown * TANKER_SPEED >= laneTotal;
   },
   fail: (_, a) => (a.warned ? CAMPAIGN.doseFull : tankerLost[0] ? CAMPAIGN.doseLost : null),
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: (_, a) => {
-    tankerAt(a.seconds, waypointAt);
+    tankerAt(a.reach + a.seconds, waypointAt);
     return waypointAt.add(tankerOff[0]);
   },
   mark: (_, a) => t('Tanker · dose {dose} %', { dose: Math.floor(a.taken * 100) }),

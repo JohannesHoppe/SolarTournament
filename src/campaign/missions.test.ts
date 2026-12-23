@@ -1183,9 +1183,9 @@ describe('the grey hull that watches, and the later fights’ ends', () => {
 
 describe('the late chapters’ fights with a twist', () => {
   type Raid = { rig: THREE.Vector3; name: string; skill: number; hooks: boolean };
-  /** A drill flown by hand: the raiders sent, the flock's size, what is said, the markers' cable and barge. */
-  function bench(id: string, kept: number[] = [], eased = false) {
-    const drill = MISSIONS.find((mission) => mission.id === id)!.drills[0];
+  /** A mission's drill (its first, or `step`) flown by hand: the raiders sent, the flock's size, what is said, the markers' cable and barge. */
+  function bench(id: string, kept: number[] = [], eased = false, step = 0) {
+    const drill = MISSIONS.find((mission) => mission.id === id)!.drills[step];
     const raids: Raid[] = [];
     const said: string[] = [];
     const state = { silent: true, flock: -1, moved: new THREE.Vector3(), tether: null as THREE.Vector3 | null, removed: 0 };
@@ -1361,5 +1361,29 @@ describe('the late chapters’ fights with a twist', () => {
     const docked = bench('rungTwo', [3, ...depot.toArray()]);
     expect(docked.fly(0.1)).toBe(false);
     expect(docked.fly(2)).toBe(true);
+  });
+
+  it.each([
+    ['iceRun', 0, 1, 150, 'Salvo'],
+    ['dose', 1, 0, 200, 'Driftwood'],
+  ] as const)('%s: a clone lost leaves the ships where they had flown to and the raiders down, the next raider after 15 s, and the lane goes on to its end', (id, step, down, flown, next) => {
+    // a run from its start: what it keeps is how long its ships have flown
+    const start = bench(id, [], false, step);
+    start.fly(12);
+    expect(start.drill.keep!(start.run, start.a)[1]).toBeCloseTo(12, 6);
+    const there = start.drill.waypoint!(start.run, start.a)!.clone();
+    const on = bench(id, [down, flown], false, step);
+    expect(on.drill.waypoint!(on.run, on.a)!.distanceTo(there)).toBeGreaterThan(50000);
+    on.fly(14);
+    expect(on.raids).toEqual([]);
+    on.fly(2);
+    expect(on.raids.map((raid) => raid.name)).toEqual([next]);
+    // a second clone lost keeps the whole way, both attempts' together
+    expect(on.drill.keep!(on.run, on.a)[1]).toBeCloseTo(flown + 16, 6);
+    expect(on.fly(120)).toBe(true);
+    // lost right at the lane's end: won, but not in the attempt's first moment (see Attempt.armed)
+    const home = bench(id, [down, 400], false, step);
+    expect(home.fly(0.5)).toBe(false);
+    expect(home.fly(1)).toBe(true);
   });
 });
