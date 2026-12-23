@@ -12,7 +12,7 @@ import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
 import { litWindows, type Pane } from '../view/windows';
 import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
-import { setFromEuler } from '../detthree';
+import { rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
 import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPE, LINEAE_TYPE, RACK_RELIEFS } from './yard';
 import { bottle, colliderOnly, hall, platform } from './highball';
@@ -658,24 +658,6 @@ function anchors(group: THREE.Group, looks: ReturnType<typeof depotLooks>, steel
   group.add(new THREE.Mesh(boxUv(mergeGeometries(plates.map(noUv)), 200), steel));
 }
 
-/** A plated box `half` large, with its second texture coordinates for patches and grime. */
-/**
- * A box of plating, each tile's worth of its faces (PLATING_TILE square) taking the plating at a
- * shift of its own, in whole plates (an eighth of the tile across, a sixteenth up) so the seams
- * still meet: a big face never shows the same tile over and over.
- */
-function platedBox(half: THREE.Vector3, shift: number) {
-  const cells = (extent: number) => Math.max(1, Math.round((extent * 2) / PLATING_TILE));
-  const geometry = boxUv(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2, cells(half.x), cells(half.y), cells(half.z)).toNonIndexed(), PLATING_TILE);
-  const uv = geometry.getAttribute('uv');
-  const r = new Randomizer(YARD_SEED + 90 + Math.round(shift * 100));
-  for (let quad = 0; quad < uv.count; quad += 6) {
-    const [du, dv] = [Math.floor(r.range(0, 8)) / 8, Math.floor(r.range(0, 16)) / 16];
-    for (let i = quad; i < quad + 6; i++) uv.setXY(i, uv.getX(i) + du, uv.getY(i) + dv);
-  }
-  return macroUv(geometry, shift);
-}
-
 /**
  * One part of the depot within its collider box (see world/yard), round as a station in space is:
  * the hangar's vault (half a cylinder of plating with ribs, the door's arch in hazard paint with
@@ -696,7 +678,6 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
   const shift = DEPOT_PARTS.indexOf(part) * 0.37;
   const center = DEPOT_LAYOUT[part].center;
   const local = (point: THREE.Vector3) => point.clone().sub(center);
-  const plated = (geometries: THREE.BufferGeometry[]) => group.add(new THREE.Mesh(mergeGeometries(geometries), platingOf(part)));
   const hang = (count: number) => {
     const list = cablesOn(r, half, count);
     if (list.length) group.add(new THREE.Mesh(mergeGeometries(list.map(noUv)), looks.cable));
@@ -851,7 +832,22 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       break;
     }
     case 'crusher': {
-      plated([platedBox(half, shift)]);
+      // the machine in its frame: a squat body, its jaw's housing sloping up to the hopper, a
+      // flywheel as high as a house on either side with its belt guard, posts and braces round it,
+      // and the chute at its foot where the shredded steel falls out
+      const jaw = new THREE.CylinderGeometry(half.x * 0.62, half.x * 1.05, half.y, 4, 1, false).applyMatrix4(EIGHTH_TURN).toNonIndexed();
+      const body = [block(half.x * 1.55, half.y * 0.8, half.z * 1.55, 0, -half.y * 0.6, 0), noUv(jaw).translate(0, half.y * 0.3, 0)];
+      const chute = new THREE.BoxGeometry(half.x * 0.7, 60, half.z * 0.9).applyQuaternion(setFromEuler(new THREE.Quaternion(), 0.45, 0, 0)).translate(0, -half.y * 0.72, half.z * 0.8).toNonIndexed();
+      group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries([...body, chute].map(noUv)), PLATING_TILE), shift), platingOf(part)));
+      const frame: THREE.BufferGeometry[] = [];
+      for (const x of [-1, 1]) {
+        for (const z of [-1, 1]) frame.push(block(50, half.y * 2, 50, x * (half.x - 30), 0, z * (half.z - 30)));
+        for (const y of [-0.15, 0.95]) frame.push(block(40, 40, half.z * 2 - 60, x * (half.x - 30), half.y * y, 0), block(half.x * 2 - 60, 40, 40, 0, half.y * y, x * (half.z - 30)));
+        // the flywheel: rim, hub and spokes
+        const wheel = [new THREE.TorusGeometry(270, 38, 8, 28).toNonIndexed(), rotateX(new THREE.CylinderGeometry(60, 60, 110, 12), Math.PI / 2).toNonIndexed(), ...[0, 1, 2].map((k) => rotateZ(new THREE.BoxGeometry(520, 34, 30), (k * Math.PI) / 3).toNonIndexed())];
+        for (const geometry of wheel) frame.push(rotateY(geometry, Math.PI / 2).translate(x * (half.x - 45), -half.y * 0.3, 0));
+      }
+      add(frame, steel);
       // the hopper: an open funnel of four sides on top, hazard stripes round its rim
       const hopper = new THREE.CylinderGeometry(half.x * 1.1, half.x * 0.5, 400, 4, 1, true).translate(0, half.y + 200, 0);
       hopper.applyMatrix4(EIGHTH_TURN);
@@ -1110,6 +1106,34 @@ export function groundMaterial(color: number, emissive: number, metalness: numbe
   return material;
 }
 
+/** How steep a face (its normal's height under this) takes its layers from the side instead of from above: steeper than 60°. */
+const SIDE_FROM = 0.5;
+/**
+ * The layers read from the side on a steep face (a rift's walls, a bluff, a scarp, which the grid
+ * laid on from above would smear into streaks down the wall): along the wall and up it, by
+ * whichever of x and z the face looks along more, at the same scales (DUST_TILE, and MACRO_TILE
+ * for the photograph, the grime and the patches on the second coordinates, see macroUv).
+ */
+const sideLayers = () => `
+  vec3 sideNormal = normalize(vSideNormal);
+  bool fromSide = sideNormal.y < ${SIDE_FROM.toFixed(2)};
+  vec2 sideUv = fromSide ? (abs(sideNormal.x) > abs(sideNormal.z) ? vSidePos.zy : vSidePos.xy) / ${DUST_TILE.toFixed(1)} : vMapUv;
+  vec2 sideAoUv = fromSide ? vAoMapUv + (sideUv - vMapUv) * ${(DUST_TILE / MACRO_TILE).toFixed(5)} : vAoMapUv;
+  diffuseColor *= texture2D( map, sideUv );`;
+const SIDE_VARYINGS = 'varying vec3 vSidePos;\nvarying vec3 vSideNormal;\n';
+/** groundMaterial's `material` reading every layer at a steep face's own coordinates. */
+export function steepSides(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const compile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    shader.vertexShader = `${SIDE_VARYINGS}${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSidePos = position;\n  vSideNormal = normal;')}`;
+    shader.fragmentShader = `${SIDE_VARYINGS}${shader.fragmentShader.replaceAll('vAoMapUv', 'sideAoUv').replaceAll('vMapUv', 'sideUv').replace('#include <map_fragment>', sideLayers())}`;
+  };
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key}-sides`;
+  return material;
+}
+
 /** A ground's texture coordinates for groundMaterial: laid on from above, its dust every DUST_TILE, the photograph and the grime on the second set. */
 export function groundUv(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   const p = geometry.getAttribute('position');
@@ -1208,7 +1232,7 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) position.setY(i, Math.min(half.y, relief(position.getX(i), position.getZ(i))));
   geometry.computeVertexNormals();
-  const material = groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04, DUST_TILE, soil);
+  const material = steepSides(groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04, DUST_TILE, soil));
   // a ground of more than one tone: the land's at every vertex (its layers' detail over it, see
   // LAYERS_MEAN), its shadows fading out where the land beyond lies under its rim (from LAND_FROM
   // of its half width on, see moonBeyond), or each vertex's own over the tint (Valhalla's bare ice)

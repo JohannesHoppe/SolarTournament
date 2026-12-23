@@ -30,4 +30,9 @@ describe('a building’s windows', () => {
     expect(geometry.getAttribute('room').getW(0)).toBe(2.5);
     expect([geometry.getAttribute('cold').getX(0), geometry.getAttribute('cold').getX(4)]).toEqual([1, -1]);
   });
+
+  it('tell a tunnel’s mouth from a room', () => {
+    const { geometry } = litWindows([{ at: new THREE.Vector3(), half: [40, 20], facing: new THREE.Vector3(0, 0, 1), lit: true, tunnel: true }]);
+    expect(geometry.getAttribute('cold').getX(0)).toBe(2);
+  });
 });

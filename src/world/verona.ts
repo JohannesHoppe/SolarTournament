@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pow } from '../detmath';
 import { macroUv, patchedPlating, PLATING_TILE, reliefGround } from './boneyard';
 import { boxUv, hazardSurface, surfaced } from '../view/surfaces';
+import { litWindows } from '../view/windows';
 import type { TracePlan } from './traces';
 import { behindAll, moonBeyond } from './horizon';
 import { Noise } from './noise';
@@ -28,7 +28,7 @@ export const mirandaGround = (half: THREE.Vector3): THREE.Group => reliefGround(
 /** The Loose's hideout the one site, at the foot under its mouth in the face; its traffic flies, so little of it walks or drives (see world/traces). */
 const MIRANDA_TRACES: TracePlan = { seed: 4293, sites: [{ x: MOUTH.x, z: MOUTH.z, size: 1500, busy: 0.3, pads: 1 }] };
 
-/** The hideout's mouth: a dark door MOUTH_WIDE by MOUTH_HIGH (units, 90 by 35 m) in the face, its frame of lamps (LAMP_SIZE, 2 m) in the Loose's amber. */
+/** The hideout's mouth: a door MOUTH_WIDE by MOUTH_HIGH (units, 90 by 35 m) in the face, its frame of lamps (LAMP_SIZE, 2 m) in the Loose's amber. */
 const MOUTH_WIDE = 1800;
 const MOUTH_HIGH = 700;
 const LAMP_SIZE = 40;
@@ -44,27 +44,15 @@ const COLLAR_BACK = 600;
 const LOOSE_PAINT = { key: 'loose-hideout', seed: 13101, tint: 0x77726a, texts: ['KEEP OUT', 'NO NAVY', 'BAY 1', 'STRAYS ONLY', 'VERONA'] };
 
 /**
- * The hideout's mouth in the face, facing south out of it: the dark of the hangar, the rings of
- * work lamps along its tunnel drawn smaller and smaller towards its end, a collar of patched
+ * The hideout's mouth in the face, facing south out of it: the hangar's tunnel running back
+ * into the ice between rings of work lamps (see view/windows), a collar of patched
  * plating set into the ice round it with a sill in hazard paint, lamps along its frame, a few out.
  */
 export function hideout(): THREE.Group {
   const group = new THREE.Group();
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(MOUTH_WIDE, MOUTH_HIGH), new THREE.MeshBasicMaterial({ color: 0x050607 }));
-  group.add(door);
   const wide = MOUTH_WIDE / 2;
   const high = MOUTH_HIGH / 2;
-  // the tunnel's lamps, ring after ring towards its end, the floor's line leading in
-  const rings: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 5; k++) {
-    const s = 0.86 * pow(0.74, k);
-    const y = -high + high * s;
-    const d = Math.max(6, 18 * s);
-    rings.push(new THREE.BoxGeometry(wide * 2 * s, d, d).translate(0, y + high * s, 4), new THREE.BoxGeometry(d, high * 2 * s, d).translate(-wide * s, y, 4), new THREE.BoxGeometry(d, high * 2 * s, d).translate(wide * s, y, 4));
-  }
-  rings.push(new THREE.BoxGeometry(10, 10, 10).translate(0, -high + 20, 4));
-  const tunnel = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.7, 0.35).multiplyScalar(1.3), toneMapped: false });
-  group.add(new THREE.Mesh(mergeGeometries(rings.map((g) => g.toNonIndexed())), tunnel));
+  group.add(litWindows([{ at: new THREE.Vector3(), half: [wide, high], facing: new THREE.Vector3(0, 0, 1), lit: true, tunnel: true }]));
   // the collar round the door, reaching back into the ice
   const depth = COLLAR_FRONT + COLLAR_BACK;
   const middle = (COLLAR_FRONT - COLLAR_BACK) / 2;

@@ -25,6 +25,8 @@ function unhazed(text: string): string[] {
     if (!hook) return;
     const rhs = hook[1].replace(/;$/, '').trim();
     if (NAMED.includes(rhs)) return;
+    // a depth material draws into the sun's shadow map, where there is no haze
+    if (/new THREE\.MeshDepthMaterial\(/.test(lines[i - 1] ?? '')) return;
     const body = lines.slice(i, i + REACH + 1).join('\n');
     if (!/hazeUniforms\(|\bcompile\(/.test(body)) found.push(`${i + 1}: ${line.trim()}`);
   });

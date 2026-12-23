@@ -86,11 +86,37 @@ function memorialStand(): Stand {
   };
 }
 
+/** The spire's blades: which corner each stands at, how much of its height it still has. */
+const SPIRE_BLADES = [{ x: -1, z: -1, high: 1 }, { x: 1, z: -1, high: 1 }, { x: 1, z: 1, high: 0.62 }, { x: -1, z: 1, high: 1 }] as const;
+/** How far from the spire's axis a blade's middle stands at the foot and at the top, and half its width there (units). */
+const SPIRE_FOOT = 205;
+const SPIRE_TOP = 75;
+const BLADE_FOOT = 105;
+const BLADE_TOP = 32;
+/** A blade from its foot at y 0 to `part` of the spire's `high`, narrowing on its way up as the whole one would; a snapped one ends askew. */
+function blade(high: number, part: number): THREE.BufferGeometry {
+  const geometry = new THREE.BoxGeometry(2, high * part, 2, 1, 24, 1).translate(0, (high * part) / 2, 0);
+  const at = geometry.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const wide = BLADE_FOOT + (BLADE_TOP - BLADE_FOOT) * (y / high);
+    const torn = part < 1 && y > high * part - 1 ? (x + 0.6 * z) * 130 : 0;
+    at.setXYZ(i, x * wide, y + torn, z * wide);
+  }
+  geometry.computeVertexNormals();
+  return geometry.toNonIndexed();
+}
+/** Leans what stands at the corner (x, z) in towards the spire's axis on its way up `high`. */
+const leaning = (x: number, z: number, high: number) => {
+  const lean = (SPIRE_TOP - SPIRE_FOOT) / high;
+  return new THREE.Matrix4().set(1, x * lean, 0, 0, 0, 1, 0, 0, 0, z * lean, 1, 0, 0, 0, 0, 1);
+};
+
 /**
  * The Memorial Station (where it stands in world/triton), in its box's frame (`half` its half
  * extents): the Navy's oldest base, a hall of 160 m under a vault with two wings beside it, rows
  * of small windows, half of them dark; MEMORIAL STATION · NEVER FORGET in blue neon along both its
- * flanks, tubes gone dead; the memorial, a square spire of 149 m on its plinth with a red beacon
+ * flanks, tubes gone dead; the memorial, a spire of 149 m on its plinth, four blades of hull plate leaning together, one snapped off where it was hit, with a red beacon
  * on top and lamps lighting it from the plinth's corners; a mast with the dish on the hall's roof.
  * All of it in the Navy's oldest grey, patched where it was hit.
  */
@@ -108,7 +134,8 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   for (const side of [-1, 1]) plated.push(standing(1000, 360, 500, hall.x - 600, side * (hall.across / 2 + 250)));
   // the memorial: a square spire on its plinth beyond the hall's end
   plated.push(standing(900, 160, 900, spire.x, 0));
-  const shaft = rotateY(new THREE.CylinderGeometry(140, 300, spire.high, 4, 24), Math.PI / 4).translate(spire.x, floor + 160 + spire.high / 2, 0).toNonIndexed();
+  // four blades of hull plate leaning together, a slot of dark between them, one snapped off where it was hit
+  const shaft = mergeGeometries(SPIRE_BLADES.map(({ x, z, high }) => blade(spire.high, high).translate(x * SPIRE_FOOT, 0, z * SPIRE_FOOT).applyMatrix4(leaning(x, z, spire.high)).translate(spire.x, floor + 160, 0)));
   plated.push(shaft);
   const plating = patchedPlating(MEMORIAL_PAINT.key, MEMORIAL_PAINT);
   // the bright ice all round throws its light back at the walls

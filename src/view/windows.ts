@@ -8,17 +8,21 @@ import { hazeUniforms } from './haze';
  * passes by. Each room has a lamp under its ceiling, a tone of its own, furniture dark against the
  * light, now and then a blind half down or somebody standing there; the glass is dirty towards
  * its edges. From afar, a few pixels wide, a pane is a plain light in its room's tone. One draw
- * call for a building.
+ * call for a building. A pane can also be the mouth of a tunnel running back into the rock: its
+ * walls ribbed, a ring of lamps every few meters lighting them, its end in the dark.
  */
 
-/** A window: its middle, half its width and height (units), the way it faces (level or leaning, on a round hull; never straight up or down), whether its room is lit, and in which light (warm or cold as it comes, unless it says). */
+/** A window: its middle, half its width and height (units), the way it faces (level or leaning, on a round hull; never straight up or down), whether its room is lit, and in which light (warm or cold as it comes, unless it says); or a tunnel's mouth, its far end TUNNEL_DEEP halves of its width back. */
 export interface Pane {
   at: THREE.Vector3;
   half: readonly [number, number];
   facing: THREE.Vector3;
   lit: boolean;
   cold?: boolean;
+  tunnel?: boolean;
 }
+
+const TUNNEL_DEEP = 14;
 
 const VERTEX = /* glsl */ `
   attribute vec3 facing;
@@ -48,7 +52,31 @@ const FRAGMENT = /* glsl */ `
   varying vec4 vRoom;
   varying float vCold;
   float windowHash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
+  vec3 tunnelMouth() {
+    vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
+    vec2 side = ( sign( way.xy ) - vPane ) / ( way.xy + vec2( 1e-5 ) );
+    float back = ${TUNNEL_DEEP.toFixed(1)} / way.z;
+    float reach = min( back, min( side.x, side.y ) );
+    vec3 hit = vec3( vPane, 0.0 ) + way * reach;
+    // a ring of lamps every 1.6 halves of the width, lighting the walls round it, the farther in the dimmer
+    float ring = abs( fract( hit.z / 1.6 ) - 0.5 ) * 2.0;
+    float fade = exp( -hit.z * 0.16 );
+    float glow = mix( 0.12, 1.0, ring * ring * ring );
+    float floor_ = reach == side.y && way.y < 0.0 ? 1.0 : 0.0;
+    // rough walls, ribs beside the lamps, rails along the floor
+    float rough = 0.6 + 0.4 * windowHash( floor( hit.z * 5.0 ) + 17.0 * floor( ( reach == side.x ? hit.y : hit.x ) * 4.0 ) + vRoom.z );
+    float rib = step( 0.8, ring ) * step( ring, 0.93 );
+    vec3 wall = vec3( 0.2, 0.17, 0.14 ) * rough * ( 1.0 - 0.6 * rib );
+    wall *= mix( 1.0, 0.45 + 1.1 * step( abs( abs( hit.x ) - 0.3 ), 0.03 ), floor_ );
+    vec3 light = wall * glow * fade * vec3( 1.0, 0.72, 0.42 ) * 1.6;
+    // the lamps themselves, under the ceiling and down the walls to half their height
+    float lamp = step( 0.965, ring ) * ( 1.0 - floor_ ) * step( -0.1, hit.y ) * step( 0.35, fract( ( hit.x + hit.y ) * 4.0 ) );
+    light += lamp * fade * vec3( 1.0, 0.72, 0.42 ) * 1.8;
+    if ( reach == back ) light = vec3( 0.004 );
+    return light * vRoom.w;
+  }
   vec3 windowRoom() {
+    if ( vCold > 1.5 ) return tunnelMouth();
     float seed = vRoom.z;
     float deep = 2.4 + 1.6 * windowHash( seed );
     vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
@@ -112,7 +140,7 @@ export function litWindows(panes: readonly Pane[], bright = 1): THREE.Mesh {
   const index: number[] = [];
   const along = new THREE.Vector3();
   const upward = new THREE.Vector3();
-  panes.forEach(({ at, half: [wide, high], facing, lit, cold }, k) => {
+  panes.forEach(({ at, half: [wide, high], facing, lit, cold, tunnel }, k) => {
     along.crossVectors(THREE.Object3D.DEFAULT_UP, facing).normalize();
     upward.crossVectors(facing, along).normalize();
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
@@ -122,7 +150,7 @@ export function litWindows(panes: readonly Pane[], bright = 1): THREE.Mesh {
       uvs.push(u, v);
       facings.push(facing.x, facing.y, facing.z);
       rooms.push(wide, high, k + 1, lit ? bright : 0.03);
-      colds.push(cold === undefined ? -1 : cold ? 1 : 0);
+      colds.push(tunnel ? 2 : cold === undefined ? -1 : cold ? 1 : 0);
     }
     index.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
   });

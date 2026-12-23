@@ -1216,6 +1216,19 @@ function rockBound(material: THREE.MeshStandardMaterial, rocks: THREE.IUniform, 
   return material;
 }
 
+/** What draws a rockBound mesh into the sun's shadow map: its vertices in their rock's frame as they are seen. */
+function rockBoundDepth(rocks: THREE.IUniform): THREE.MeshDepthMaterial {
+  const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rocks = rocks;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${ROCK_GLSL}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed = ( rockMatrix() * vec4( transformed, 1.0 ) ).xyz;');
+  };
+  material.customProgramCacheKey = () => 'mining-depth';
+  return material;
+}
+
 /** The Rockborn's mining in the Belt, built for its field (see planMining) and kept in step with its rocks. */
 export class Mining {
   readonly group = new THREE.Group();
@@ -1258,6 +1271,7 @@ export class Mining {
       const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
       mesh.geometry.dispose();
       mesh.material.dispose();
+      mesh.customDepthMaterial?.dispose();
     }
     this.layoutKey = field.layout!.key;
     const plan = planMining(field);
@@ -1269,7 +1283,11 @@ export class Mining {
     const rocks = this.rocks;
     const steel = new THREE.Mesh(plan.steel.geometry(), rockBound(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(STEEL_SEED, STEEL_WEAR), 1.5), vertexColors: true, envMap: shine(), envMapIntensity: 0.35 }), rocks, true));
     const stone = new THREE.Mesh(plan.stone.geometry(), rockBound(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, flatShading: false, map: paints().saw }), rocks));
-    for (const mesh of [steel, stone]) mesh.receiveShadow = true;
+    for (const mesh of [steel, stone]) {
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      mesh.customDepthMaterial = rockBoundDepth(rocks);
+    }
     const additive = { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true };
     const common = { rocks, time: this.time, viewport: this.viewport };
     const glow = new THREE.Mesh(plan.glow.geometry(), new THREE.ShaderMaterial({

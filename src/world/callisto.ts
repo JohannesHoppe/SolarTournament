@@ -167,7 +167,7 @@ export const POST_HALF = new THREE.Vector3(700, 900, 500);
 export const POST_SITE = 900;
 // a flat stretch between the craters: the ground under the box within 3 m of level
 const POST_SPOT = [10000, -34000] as const;
-const BURIED = 200;
+export const BURIED = 200;
 export const POST_AT = new THREE.Vector3(POST_SPOT[0], surfaceHeight(POST_SPOT[0], POST_SPOT[1]) + POST_HALF.y - BURIED, POST_SPOT[1]);
 
 /** The post as the field's piece of kind 'rack' (type `type` in the yards' set). */

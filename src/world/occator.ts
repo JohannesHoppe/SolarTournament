@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cos, pow, sin } from '../detmath';
+import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
 import { boxUv, hazardSurface, industrialSurface, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
@@ -37,7 +37,10 @@ const planHalf = (half: THREE.Vector3) => new THREE.Vector3(half.z, half.y, half
 /** A group built along the place's own axes, turned into the world, with its collider (`half` in the world). */
 function placed(group: THREE.Group, half: THREE.Vector3): THREE.Group {
   group.traverse((object) => {
-    if (object instanceof THREE.Mesh) object.geometry.applyMatrix4(PLACE_TURN);
+    if (!(object instanceof THREE.Mesh)) return;
+    object.geometry.applyMatrix4(PLACE_TURN);
+    // a window's pane keeps the way it faces beside its corners (see view/windows)
+    object.geometry.getAttribute('facing')?.applyMatrix4(PLACE_TURN);
   });
   return withCollider(group, half);
 }
@@ -55,6 +58,41 @@ function groundHeight(stretch: number, x: number, z: number): number {
   const box = stretch === 0 ? (x < TERRACE_EDGE ? surface : TERRACE) : x < stepFace(STEPS) + STEP_DEPTH ? stepTop(stretch) : surface;
   const t = Math.min(1, Math.max(0, (Math.abs(z) - TERRACE_HALF.z) / EASE));
   return box + (surface - box) * t * t * (3 - 2 * t);
+}
+
+/** A step's face as rock: how deep its hollows go behind its box's face (units, 10 m), how far apart its corners stand (units along it, rows up it), how thick its beds are (units, 45 m), how much darker its deepest hollow is. */
+const FACE_DEEP = 200;
+const FACE_CELL = 320;
+const FACE_ROWS = 20;
+const HOLLOW = 0.85;
+/** The scree at a face's foot: how far out it lies and how high it leans on the wall at the most (units, 40 m and 6 m; looks only, like a building's bank of dust). */
+const SCREE_OUT = 800;
+const SCREE_HIGH = 120;
+const BED = 900;
+const rock = new Noise(3207);
+const smooth = (from: number, to: number, value: number) => {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+/**
+ * How far step k's face lies behind its box's face at (z, y): buttresses and bays, clefts up the
+ * wall, beds of hard and soft ice and rock across them; flush along the lip, round the market's portal and where the
+ * wall eases into the surface beside the boxes.
+ */
+function faceRecess(k: number, y: number, z: number): number {
+  const bays = 0.5 + 1.3 * rock.fractal(z / 3200, k * 7.3, y / 7000, 3);
+  const bed = y / BED + 0.7 * rock.sample(z / 16000, k * 3.1, 0.5);
+  const soft = smooth(0.35, 0.6, Math.abs((bed - Math.floor(bed)) * 2 - 1));
+  // clefts running up the wall, a little crooked
+  const cleft = 1 - smooth(0.02, 0.14, Math.abs(rock.sample(z / 1700 + 0.5 * rock.sample(y / 2200, k * 5.7, z / 9000), k * 11.9, y / 14000)));
+  const portal = k === 1 ? smooth(1, 2, Math.max(Math.abs(z - MARKET_PLAN.z) / (MARKET_HALF.x + 500), Math.abs(y - MARKET_PLAN.y) / (MARKET_HALF.y + 500))) : 1;
+  return FACE_DEEP * Math.min(1, Math.max(0, 0.45 * bays + 0.3 * soft + 0.7 * cleft)) * portal * (1 - smooth(stepTop(k) - 700, stepTop(k) - 100, y)) * (1 - smooth(TERRACE_HALF.z - 4000, TERRACE_HALF.z, Math.abs(z)));
+}
+/** The shallowest the face lies over a patch `w` by `h` (half sizes) round (z, y): where something built onto it sits. */
+function shallowest(k: number, y: number, z: number, w: number, h: number): number {
+  let least = FACE_DEEP;
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) least = Math.min(least, faceRecess(k, y + b * h, z + a * w));
+  return least;
 }
 
 /** The stretches of ground between the faces, along u: the terrace and the land before it, each step, the last reaching out past the crest. */
@@ -150,9 +188,23 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
     }));
     // the face rising to this stretch from the one below, facing the field
     if (k > 0) {
-      parts.push(sheet([0, 1], zs, (i, j) => {
-        const y = groundHeight(i === 0 ? k - 1 : k, x0, zs[j]);
-        return [x0 - center.x, y - center.y, zs[j] - center.z, zs[j] / TILE, y / TILE];
+      const along = [...zs.filter((z) => z < -TERRACE_HALF.z), ...Array.from({ length: (2 * TERRACE_HALF.z) / FACE_CELL + 1 }, (_, j) => -TERRACE_HALF.z + j * FACE_CELL), ...zs.filter((z) => z > TERRACE_HALF.z)];
+      parts.push(sheet(Array.from({ length: FACE_ROWS + 1 }, (_, i) => i / FACE_ROWS), along, (i, j) => {
+        const z = along[j];
+        const foot = groundHeight(k - 1, x0, z);
+        const y = foot + (i / FACE_ROWS) * (groundHeight(k, x0, z) - foot);
+        // the photograph drawn out along the wall, so its craters read as the wall's beds
+        return [x0 + (i === 0 ? 0 : faceRecess(k, y, z)) - center.x, y - center.y, z - center.z, z / (TILE * 5), y / TILE];
+      }));
+      // the scree fallen from it, in heaps under the clefts, thinning out to nothing
+      const inside = along.filter((z) => Math.abs(z) <= TERRACE_HALF.z);
+      parts.push(sheet(Array.from({ length: 6 }, (_, i) => 1 - i / 5), inside, (i, j) => {
+        const z = inside[j];
+        const heap = Math.min(1, Math.max(0, 0.45 + 1.4 * rock.fractal(z / 2400, k * 17.3, 0.7, 3))) * (1 - smooth(TERRACE_HALF.z - 4000, TERRACE_HALF.z, Math.abs(z)));
+        const up = i / 5;
+        const x = x0 + FACE_DEEP - (1 - up) * (FACE_DEEP + 100 + SCREE_OUT * heap);
+        const y = groundHeight(k - 1, x0 - 1, z) - 8 + (SCREE_HIGH * heap + 12) * up * up * (1 + 0.5 * rock.sample(z / 500, k, i));
+        return [x - center.x, y - center.y, z - center.z, z / TILE, x / TILE];
       }));
     }
   });
@@ -167,22 +219,29 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
   // shadows fading out over the band where the land beyond lies under its rim
   const rim = new THREE.Box2(new THREE.Vector2(center.z - NEAR_REACH, -NEAR_REACH - center.x), new THREE.Vector2(center.z + NEAR_REACH, NEAR_REACH - center.x));
   landTone(geometry, material, ceresTone, rim, NEAR_REACH - LAND_FIRST, (x, z) => [x - center.z, z + center.x]);
+  // less of the sky's light in the faces' hollows
+  const [at, tone] = [geometry.getAttribute('position'), geometry.getAttribute('color')];
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getZ(i) + center.x, at.getY(i) + center.y, center.z - at.getX(i)];
+    const k = Math.floor((x - CLIFF_X) / STEP_DEPTH) + 1;
+    if (k < 1 || k > STEPS || x - stepFace(k) > FACE_DEEP + 1 || y > stepTop(k) - 1 || y < stepTop(k - 1) + 1) continue;
+    const share = 1 - HOLLOW * Math.min(1, faceRecess(k, y, z) / FACE_DEEP);
+    tone.setXYZ(i, tone.getX(i) * share, tone.getY(i) * share, tone.getZ(i) * share);
+  }
   return group;
 }
 
 /** The way the steps' faces look, in their own frame: out over the crater. */
 const OUT = new THREE.Vector3(-1, 0, 0);
 
-/** The town's materials: the galleries' lamp rings, the dark of a gallery's mouth, the lamps, the domes' galleries. */
+/** The town's materials: the lit shafts, the lamps, the domes' galleries. */
 function townLooks() {
-  const windows = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.5).multiplyScalar(1.4), toneMapped: false });
   const cold = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.85, 1).multiplyScalar(1.2), toneMapped: false });
-  const dark = new THREE.MeshBasicMaterial({ color: 0x050506 });
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.15).multiplyScalar(3), toneMapped: false });
   const beacon = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false });
   const gallery = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(3104), 1), color: 0x565b62, emissive: 0x0c0d10 });
   const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
-  return { windows, cold, dark, lamp, beacon, gallery, hazard };
+  return { cold, lamp, beacon, gallery, hazard };
 }
 type TownLooks = ReturnType<typeof townLooks>;
 let looks: TownLooks | null = null;
@@ -217,33 +276,26 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
   const r = new Randomizer(3200 + step);
   const face = -half.x;
+  /** Where the rock stands at (y, z) in the box's frame, over a patch of half sizes w and h. */
+  const on = (y: number, z: number, w: number, h: number) => face + shallowest(step, y + stepTop(step) - half.y, z, w, h);
   // the box's own frame: its middle stands half its height over the terrace's base
   const yOf = (y: number) => y - (stepTop(step) - half.y);
   const top = yOf(stepTop(step));
   const foot = top - (stepTop(step) - (step === 1 ? TERRACE : stepTop(step - 1)));
-  const dark: THREE.BufferGeometry[] = [];
-  const lit: THREE.BufferGeometry[] = [];
+  const panes: Pane[] = [];
+  const tunnels: Pane[] = [];
   const cold: THREE.BufferGeometry[] = [];
   const lamps: THREE.BufferGeometry[] = [];
   const frames: THREE.BufferGeometry[] = [];
   const sills: THREE.BufferGeometry[] = [];
-  /** A rectangle's outline of thin strips on the face, `out` units proud of it (`d` the strips' thickness). */
-  const outline = (list: THREE.BufferGeometry[], z: number, y: number, w: number, h: number, d: number, out: number) => {
-    list.push(new THREE.BoxGeometry(d, d, w * 2 + d).translate(face - out, y + h, z), new THREE.BoxGeometry(d, d, w * 2 + d).translate(face - out, y - h, z));
-    for (const side of [-1, 1]) list.push(new THREE.BoxGeometry(d, h * 2, d).translate(face - out, y, z + side * w));
-  };
   /**
-   * A gallery's mouth: its dark opening, the rings of lamps along the gallery's ceiling drawn
-   * smaller and smaller towards its end (`rings` of them), lamps over it; the market's (`portal`)
+   * A gallery's mouth: the gallery running back into the rock between its rings of lamps (see
+   * view/windows), lamps over it; the market's (`portal`)
    * framed in plating proud of the rock with a sill in hazard paint.
    */
-  const mouth = (z: number, y: number, w: number, h: number, rings: number, portal = false) => {
-    dark.push(new THREE.BoxGeometry(40, h * 2, w * 2).translate(face - 10, y, z));
-    for (let k = 1; k <= rings; k++) {
-      const s = 0.9 * pow(0.78, k - 1);
-      outline(lit, z, y - h * (1 - s) * 0.5, w * s, h * s, 14, 34);
-    }
-    for (const side of [-1, 1]) lamps.push(new THREE.BoxGeometry(40, 40, 40).translate(face - 30, y + h + 60, z + side * w * 0.8));
+  const mouth = (z: number, y: number, w: number, h: number, portal = false) => {
+    tunnels.push({ at: new THREE.Vector3(on(y, z, w, h) - 30, y, z), half: [w, h], facing: OUT, lit: true, tunnel: true });
+    for (const side of [-1, 1]) lamps.push(new THREE.BoxGeometry(40, 40, 40).translate(on(y, z, w, h) - 30, y + h + 60, z + side * w * 0.8));
     if (!portal) return;
     const t = 220;
     frames.push(
@@ -255,15 +307,14 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
     // the dock's lamps along the sill, leading in
     for (let k = -4; k <= 4; k++) lamps.push(new THREE.BoxGeometry(30, 30, 30).translate(face - 170, y - h + 20, z + (k / 4) * w * 0.9));
   };
-  if (step === 1) mouth(MARKET_PLAN.z, yOf(MARKET_PLAN.y), MARKET_HALF.x, MARKET_HALF.y, 4, true);
+  if (step === 1) mouth(MARKET_PLAN.z, yOf(MARKET_PLAN.y), MARKET_HALF.x, MARKET_HALF.y, true);
   for (let k = 0; k < 5; k++) {
     const z = r.range(-1, 1) * (half.z - 3000);
     if (step === 1 && Math.abs(z - MARKET_PLAN.z) < 6000) continue;
-    mouth(z, foot + r.range(600, 1400), r.range(300, 700), r.range(250, 450), 2);
+    mouth(z, foot + r.range(600, 1400), r.range(300, 700), r.range(250, 450));
   }
   // dwellings cut into the rock, a room behind each window (see view/windows): clusters of small windows, warm and now and then cold, some dark,
   // here and there a lift's shaft lit from inside running up between their bands
-  const panes: Pane[] = [];
   const bands = 7;
   const bandHeight = (top - foot - 900) / bands;
   for (let band = 0; band < bands; band++) {
@@ -277,9 +328,11 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
       const gap = r.range(40, 70);
       const chill = r.nextFloat() < 0.2;
       const y = y0 + r.range(0, Math.max(0, bandHeight - rows * (h + gap)));
+      const [wide, tall] = [(cols * (w + gap)) / 2, (rows * (h + gap)) / 2];
+      const out = on(y + tall, z + wide, wide, tall);
       for (let c = 0; c < cols; c++) {
         for (let row = 0; row < rows; row++) {
-          panes.push({ at: new THREE.Vector3(face - 14, y + row * (h + gap), z + c * (w + gap)), half: [w / 2, h / 2], facing: OUT, lit: r.nextFloat() >= 0.25, cold: chill });
+          panes.push({ at: new THREE.Vector3(out - 14, y + row * (h + gap), z + c * (w + gap)), half: [w / 2, h / 2], facing: OUT, lit: r.nextFloat() >= 0.25, cold: chill });
         }
       }
     }
@@ -288,16 +341,14 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
     const z = r.range(-1, 1) * (half.z - 2000);
     const from = foot + r.range(300, 1500);
     const length = r.range(1200, top - from - 300);
-    cold.push(new THREE.BoxGeometry(12, length, 26).translate(face - 8, from + length / 2, z));
+    cold.push(new THREE.BoxGeometry(12, length, 26).translate(on(from + length / 2, z, 20, length / 2) - 8, from + length / 2, z));
   }
   // the step's lip, lined with work lamps every 35 m so each step's edge reads from afar
   for (let z = -half.z + 300; z < half.z; z += 700) lamps.push(new THREE.BoxGeometry(30, 24, 30).translate(face - 20, top - 40, z));
   const add = (list: THREE.BufferGeometry[], material: THREE.Material) => {
     if (list.length) group.add(new THREE.Mesh(mergeGeometries(list.map((g) => g.toNonIndexed())), material));
   };
-  add(dark, looks.dark);
-  add(lit, looks.windows);
-  group.add(litWindows(panes, 3.2));
+  group.add(litWindows(panes, 3.2), litWindows(tunnels));
   add(cold, looks.cold);
   add(lamps, looks.lamp);
   if (frames.length) {

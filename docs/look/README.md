@@ -37,6 +37,9 @@ A place looks sterile for the same few reasons every time: light from everywhere
 - **Gold is a mirror, not orange.** Gold trim is a round moulding or has a bevel, so it catches a line of light; a flat bar of it reads as orange paint.
 - **Glass shows what is behind it.** A glass dome or hall has its floor, its lamps and whatever stands in it, seen from outside too; bare ground under a glass roof is a placeholder.
 - **A window has a room behind it** (`src/view/windows.ts`), some dark, some lit, no two alike. A flat bright rectangle is a placeholder. From afar, where a pane is a few pixels wide, it is a plain light, so a town still glows. Which windows are lit tells who lives there: none at the dead listening post on Callisto, one at the science station on Europa, whose last scientist keeps looking, most of them at the sun miners' camp. `litWindows` takes how bright a building's rooms are.
+- **A tunnel, a gallery or a hangar's door runs back into the dark** (a pane with `tunnel` in `src/view/windows.ts`): walls, ribs and lamps that get smaller with the way in. Frames drawn one inside the other on a flat door are a placeholder.
+- **A rock wall is rock**: bays, buttresses and beds, its foot spilling onto the ground, its picture laid on from the side (`steepSides` in `src/world/boneyard.ts`), never the ground's craters on a dead flat wall.
+- **An outpost has what people need to live in it**: a way in with an airlock, tanks, pipes, vents, and no two of the same build with the same ones.
 - **Its surface keeps its contrast**: plates, seams, grime and patches at their true scale (`src/view/surfaces.ts`), new and polished only where the elite owns it.
 
 ## Rooms

@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
 import { boxUv, industrialSurface, surfaced } from '../view/surfaces';
-import { rotateX, rotateZ } from '../detthree';
+import { rotateX, rotateY, rotateZ } from '../detthree';
+import { Randomizer } from '../random';
 import { moonBeyond } from './horizon';
 import { Noise } from './noise';
-import { GROUND_HALF, groundRelief, POST_AT, POST_HALF, POST_SITE, postPlacement, surfaceHeight } from './callisto';
+import { BURIED, GROUND_HALF, groundRelief, POST_AT, POST_HALF, POST_SITE, postPlacement, surfaceHeight } from './callisto';
 import type { TracePlan } from './traces';
 import type { Stand } from './footing';
 import type { Placement } from './asteroids';
@@ -67,7 +68,7 @@ export function postStand({ position, orientation }: Placement, surface: (x: num
 /**
  * The Navy's old listening post (where it stands in world/callisto), in its box's frame (`half`
  * its half extents): a bunker dug into the ground under a curved roof, its windows dark but the paint's `lit`; a lattice tower beside it
- * carrying a dish 40 m across, turned up at the sky; two aerial masts; a red beacon on the tower;
+ * carrying a dish 40 m across, turned up at the sky; two aerial masts; an airlock's porch, tanks and vents, their number and side each post's own; a red beacon on the tower;
  * long dead, nobody has kept it up. The same build in another `paint` serves for other outposts
  * (the science station in Europa's Crack).
  */
@@ -81,11 +82,28 @@ export function listeningPost(half: THREE.Vector3, paint = POST_PAINT): THREE.Gr
   const roof = rotateZ(new THREE.CylinderGeometry(BUNKER.across, BUNKER.across, BUNKER.half * 2, 16, 1, false, 0, Math.PI), Math.PI / 2).translate(BUNKER.x, floor + BUNKER.high, 0).toNonIndexed();
   for (const geometry of [bunker, roof]) group.add(new THREE.Mesh(macroUv(boxUv(geometry, PLATING_TILE), 0.4), plating));
   group.add(litWindows(postPanes(half, paint.lit), 1.6));
+  // what people need to live in it: an airlock's porch at the gable with its hatch, tanks of air and
+  // water on their cradles beside it, pipes from them into the wall, vents on the roof between its
+  // hoops; how many and on which side differs from post to post
+  const r = new Randomizer(paint.seed + 7);
+  const beside = r.nextFloat() < 0.5 ? -1 : 1;
+  const level = floor + BURIED;
+  const gable = BUNKER.x - BUNKER.half;
+  const porch = rotateZ(new THREE.CylinderGeometry(105, 105, 200, 14, 1, false), Math.PI / 2).translate(gable - 80, level + 70, 0).toNonIndexed();
+  const spots = Array.from({ length: 1 + (r.nextInt() % 2) }, (_, k) => beside * (185 + k * 120));
+  const tanks = spots.map((z) => new THREE.CapsuleGeometry(50, 130, 6, 14).translate(gable - 75, level + 135, z).toNonIndexed());
+  group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries([porch, ...tanks].map(noUv)), PLATING_TILE), 0.7), plating));
+  const fittings: THREE.BufferGeometry[] = [];
+  for (let x = -BUNKER.half; x <= BUNKER.half; x += 200) fittings.push(rotateY(new THREE.TorusGeometry(BUNKER.across + 3, 9, 5, 24, Math.PI), Math.PI / 2).translate(BUNKER.x + x, floor + BUNKER.high, 0).toNonIndexed());
+  for (const z of spots) fittings.push(block(90, 16, 16, gable - 40, level + 240, z), block(110, 60, 110, gable - 75, level + 5, z));
+  for (let k = 0; k < 3; k++) fittings.push(new THREE.CylinderGeometry(24, 24, 90, 8).translate(BUNKER.x + r.range(-480, 480), floor + BUNKER.high + BUNKER.across + 20, r.range(-60, 60)).toNonIndexed());
+  fittings.push(block(10, 130, 90, gable - 183, level + 75, 0));
+  group.add(new THREE.Mesh(boxUv(mergeGeometries(fittings.map(noUv)), 400), steel));
   // the tower at the bunker's end, 65 m, and the dish on it, tilted towards the sky
   const towerTop = half.y - 450;
   const towerHalf = new THREE.Vector3(TOWER.half, (towerTop - floor) / 2, TOWER.half);
   const struts = lattice(towerHalf, 160).map((part) => part.translate(TOWER.x, floor + towerHalf.y, 0));
-  const masts = [-1, 1].flatMap((side) => lattice(new THREE.Vector3(20, half.y * 0.6, 20), 200).map((part) => part.translate(-600, floor + half.y * 0.6, side * 420)));
+  const masts = [-1, 1].flatMap((side) => lattice(new THREE.Vector3(20, half.y * 0.6, 20), 200).map((part) => part.translate(-675, floor + half.y * 0.6, side * 440)));
   group.add(new THREE.Mesh(boxUv(mergeGeometries([...struts, ...masts].map(noUv)), 400), steel));
   // a cap of a sphere, its hollow turned up and tilted half a radian off the zenith
   const dish = rotateZ(rotateX(new THREE.SphereGeometry(400, 24, 8, 0, Math.PI * 2, 0, 0.7), Math.PI).translate(0, 400, 0), -0.5).translate(560, towerTop, 0);

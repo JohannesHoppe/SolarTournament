@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withCollider } from './boneyard';
 import { hazeBackdrop, hazeDeck } from './kraken';
 import { Noise } from './noise';
@@ -44,7 +45,11 @@ function plated(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   return geometry;
 }
 
-/** The platform in its box's frame (`half` its half extents): white on top over red flanks, a gold rim, the brand's neon twice on each flank, lamps beneath. */
+/** The platform's underside: how many bays its girders part it into each way, how deep they are (units, 6 m, a looks-only rim under the box it collides as). */
+const UNDER_BAYS = 8;
+const UNDER_DEEP = 120;
+
+/** The platform in its box's frame (`half` its half extents): white on top over red flanks, a gold rim, the brand's neon twice on each flank, beneath it gold girders, the bellies of its lifting cells and lamps. */
 export function platform(half: THREE.Vector3): THREE.Group {
   const { paint, gold, sign } = cityMaterials();
   const group = new THREE.Group();
@@ -64,16 +69,28 @@ export function platform(half: THREE.Vector3): THREE.Group {
       group.add(new THREE.Mesh(board, sign));
     }
   }
-  // lamps under the platform, warm, in a grid
-  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.55).multiplyScalar(2.4), toneMapped: false });
-  const bulb = new THREE.SphereGeometry(60, 8, 6);
-  for (let i = -4; i <= 4; i++) {
-    for (let j = -4; j <= 4; j++) {
-      const light = new THREE.Mesh(bulb, lamp);
-      light.position.set((i / 4.5) * half.x, -half.y - 30, (j / 4.5) * half.z);
-      group.add(light);
+  // under it what bears it: gold girders both ways, and between them the bellies of the cells of
+  // air that lift the city (air floats on Venus's carbon dioxide)
+  const pitch = (half.x * 2) / UNDER_BAYS;
+  const girders: THREE.BufferGeometry[] = [];
+  const cells: THREE.BufferGeometry[] = [];
+  for (let i = 0; i <= UNDER_BAYS; i++) {
+    const at = Math.min(half.x - 40, Math.max(40 - half.x, i * pitch - half.x));
+    girders.push(new THREE.BoxGeometry(80, UNDER_DEEP, half.z * 2).translate(at, -half.y - UNDER_DEEP / 2, 0), new THREE.BoxGeometry(half.x * 2, UNDER_DEEP, 80).translate(0, -half.y - UNDER_DEEP / 2, at));
+  }
+  for (let i = 0; i < UNDER_BAYS; i++) {
+    for (let j = 0; j < UNDER_BAYS; j++) {
+      cells.push(new THREE.SphereGeometry(1, 20, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(pitch * 0.46, UNDER_DEEP * 0.9, pitch * 0.46).translate((i + 0.5) * pitch - half.x, -half.y, (j + 0.5) * pitch - half.z));
     }
   }
+  group.add(new THREE.Mesh(boxUv(mergeGeometries(girders), GOLD_TILE), gold), new THREE.Mesh(plated(mergeGeometries(cells)), paint(WHITE)));
+  // lamps under the platform, warm, where the girders cross
+  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.55).multiplyScalar(2.4), toneMapped: false });
+  const bulbs: THREE.BufferGeometry[] = [];
+  for (let i = 1; i < UNDER_BAYS; i++) {
+    for (let j = 1; j < UNDER_BAYS; j++) bulbs.push(new THREE.SphereGeometry(50, 8, 6).translate(i * pitch - half.x, -half.y - UNDER_DEEP - 20, j * pitch - half.z));
+  }
+  group.add(new THREE.Mesh(mergeGeometries(bulbs), lamp));
   return withCollider(group, half);
 }
 
