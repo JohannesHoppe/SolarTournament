@@ -1990,6 +1990,10 @@ def coif(tree, color, face_x, eye_z, head_only):
 # straight shaft up to BOOT_SHAFT over the floor (mid-shin) round the leg in it, SHAFT_ROOM off it (m)
 SHOE_TOP = 0.11
 BOOT_ROOM, BOOT_SHAFT, SHAFT_ROOM = 0.006, 0.25, 0.005
+# the least and the widest leg a shaft is laced round (its radius at the shaft's top, m; a wider
+# trouser is tucked in, see tuck), how far from the shin the leg is looked for (the other leg lies
+# beyond) and how far over the shaft a tucked trouser falls back to its own width
+SHAFT_LEG, LEG_REACH, TUCK = (0.04, 0.056), 0.105, 0.09
 
 
 def unshod():
@@ -2025,6 +2029,25 @@ def unshod():
     bm.to_mesh(body.data)
     bm.free()
     return feet
+
+
+def tuck(shin, leg):
+    """A trouser's leg tucked into the boot's shaft: the cloth round the axis `shin(z)` drawn in to
+    `leg` (m) at the shaft's top and below, less and less up to TUCK over it, where it falls as wide
+    as it was cut. A leg no wider than `leg` stays as it is."""
+    to_world, to_local = body.matrix_world, body.matrix_world.inverted()
+    for v in body.data.vertices:
+        p = to_world @ v.co
+        if p.z > BOOT_SHAFT + TUCK:
+            continue
+        centre = shin(p.z)
+        away = Vector((p.x - centre.x, p.y - centre.y, 0))
+        wide = away.length
+        if not leg < wide < LEG_REACH:
+            continue
+        t = max(0.0, p.z - BOOT_SHAFT) / TUCK
+        share = t * t * (3 - 2 * t)
+        v.co = to_local @ (p + away * ((leg + (wide - leg) * share) / wide - 1))
 
 
 def boots(tree, feet, color, polished):
@@ -2073,19 +2096,28 @@ def boots(tree, feet, color, polished):
             f = t - k
             return tuple(slices[k][i] * (1 - f) + slices[k + 1][i] * f for i in range(2))
 
-        # the shaft as wide as the leg in it at its top: the leg's reach from the shin's axis there
+        # the shaft round the leg in it at its top: from the shin's axis there to the leg's far side
+        # (a ray inwards from beyond LEG_REACH would meet the other leg first), each direction
+        # against its opposite: half the two is the leg's radius, half their difference how far its
+        # middle lies off the bone (the calf's muscle behind it)
         axis = (calf - foot).normalized()
 
-        def shin(z):
+        def bone(z):
             return foot + axis * ((z - foot.z) / max(1e-3, axis.z))
 
-        top_centre = shin(BOOT_SHAFT)
-        reach = []
+        reach, outs = [], []
         for s in range(16):
             out = ahead * math.cos(2 * math.pi * s / 16) + across * math.sin(2 * math.pi * s / 16)
-            found = hit(tree, top_centre + out * 0.2, -out)
-            reach.append((found[0] - top_centre).dot(out) if found else 0.05)
-        leg = max(0.045, min(0.075, max(reach))) + SHAFT_ROOM
+            found = hit(tree, bone(BOOT_SHAFT) + out * LEG_REACH, -out)
+            reach.append(max(0.0, (found[0] - bone(BOOT_SHAFT)).dot(out)) if found else 0.05)
+            outs.append(out)
+        leg = max(SHAFT_LEG[0], min(SHAFT_LEG[1], max((reach[s] + reach[s + 8]) / 2 for s in range(8)))) + SHAFT_ROOM
+        off = ahead * ((reach[0] - reach[8]) / 2) + across * ((reach[4] - reach[12]) / 2)
+
+        def shin(z, bone=bone, off=off, foot=foot):
+            return bone(z) + off * min(1.0, max(0.0, (z - foot.z) / (BOOT_SHAFT - foot.z)))
+
+        tuck(shin, leg - SHAFT_ROOM)
         shape = boot.Boot(foot, ahead, across, back, front, width, shin, leg, BOOT_SHAFT)
 
         def skinned(p):
@@ -2306,6 +2338,12 @@ def apron(tree, near):
     return made
 
 
+# how near a texel's tone (its color over its channels' sum) lies to the cheek's where it is skin, and
+# how light it is at least (a dark brown cloth has skin's tone, never
+# its light); a person of CAST whose cloth or skin needs others says so (`skin`)
+SKIN_TONE, SKIN_LIGHT = 0.07, 0.3
+
+
 def cloth():
     """A tinted guest's clothes (CAST's `tint`): the body's faces that its map paints as cloth (not
     skin, not a white shirt, not a gold pin) moved to a material of their own, `<who>_cloth`, its
@@ -2319,7 +2357,11 @@ def cloth():
     # the skin told by the head's own: near the cheek's color on the head's map (the maps share their skin's tone)
     u, v, _ = head_regions(HEAD_BEFORE.shape[:2])
     cheek = np.median(HEAD_BEFORE[(u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)], axis=0)
-    skin = np.linalg.norm(px - cheek, axis=-1) < 0.13
+    # by its tone, whatever the light painted into it: a forearm's shaded side or a shin's highlight
+    # is as much skin as the cheek
+    near, lit = person.get('skin', (SKIN_TONE, SKIN_LIGHT))
+    tone = px / np.maximum(px.sum(axis=-1, keepdims=True), 1e-3)
+    skin = (np.linalg.norm(px - cheek, axis=-1) < 0.13) | ((np.linalg.norm(tone - cheek / cheek.sum(), axis=-1) < near) & (light > lit))
     keep = skin | ((light > 0.72) & (s_ < 0.14))
     uv = body.data.uv_layers.active.data
     rows, cols = px.shape[:2]
@@ -2331,10 +2373,12 @@ def cloth():
     for poly in body.data.polygons:
         if poly.material_index != slot:
             continue
+        # most of the face decides: its middle and halfway from there to each corner
         us = [uv[li].uv for li in poly.loop_indices]
-        u = sum(p.x for p in us) / len(us)
-        v = sum(p.y for p in us) / len(us)
-        if not keep[min(rows - 1, int(v * rows)), min(cols - 1, int(u * cols))]:
+        middle_uv = (sum(p.x for p in us) / len(us), sum(p.y for p in us) / len(us))
+        spots = [middle_uv] + [((p.x + middle_uv[0]) / 2, (p.y + middle_uv[1]) / 2) for p in us]
+        kept = sum(bool(keep[min(rows - 1, max(0, int(v * rows))), min(cols - 1, max(0, int(u * cols)))]) for u, v in spots)
+        if kept * 2 <= len(spots):
             poly.material_index = index
             moved += 1
     # the cloth's light alone: each pixel's light against the cloth's middle light, its contrast eased

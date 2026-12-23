@@ -12,7 +12,7 @@ turning (`shifts`: (bone, offset in m), the lids closed over the eyes of one asl
 (a lidded tumbler, a champagne flute, a silver tray of flutes), set at the hand as posed."""
 import math
 import bmesh, bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 import numpy as np
 import dress
 
@@ -68,17 +68,17 @@ CAST = {
     # rocketbox.py), a flute in hand lifted to the lips now and then (`idle` 'lift'), or talking
     # and listening with their hands still ('breathe')
     'gala': dict(avatar='Business_Female_02', rough={'_body': 0.42}, tint=True, dress=dict(pin='ministry', boots=((0.42, 0.05, 0.06), True)), pose=dict(motion='f_drink_idle', frame=40, anchor='feet', holds=[('flute', 'R')], idle='lift')),
-    'debutante': dict(avatar='Business_Female_01', rough={'_body': 0.42}, tint=True, dress=dict(boots=((0.05, 0.12, 0.08), True)), pose=dict(motion='f_gestic_listen_neutral_01', frame=30, anchor='feet', idle='breathe')),
+    'debutante': dict(avatar='Business_Female_01', rough={'_body': 0.42}, tint=True, skin=(0.09, 0.14), dress=dict(boots=((0.05, 0.12, 0.08), True)), pose=dict(motion='f_gestic_listen_neutral_01', frame=30, anchor='feet', idle='breathe')),
     'magnate': dict(avatar='Business_Male_04', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.06, 0.05, 0.05), True)), pose=dict(motion='m_drink_idle', frame=40, anchor='feet', holds=[('flute', 'R')], idle='lift')),
     'minister': dict(avatar='Business_Male_02', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.2, 0.08, 0.05), True)), pose=dict(motion='m_gestic_talk_relaxed_01', frame=45, anchor='feet', idle='breathe')),
-    'heiress': dict(avatar='Female_Party_02', rough={'_body': 0.42}, tint=True, dress=dict(boots=((0.3, 0.05, 0.1), True)), pose=dict(motion='f_drink_idle', frame=70, anchor='feet', holds=[('flute', 'R')], idle='lift')),
+    'heiress': dict(avatar='Female_Party_02', rough={'_body': 0.42}, tint=True, skin=(0.1, 0.3), dress=dict(boots=((0.3, 0.05, 0.1), True)), pose=dict(motion='f_drink_idle', frame=70, anchor='feet', holds=[('flute', 'R')], idle='lift')),
     'officer': dict(avatar='Pilot_Male_02', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_gestic_listen_neutral_01', frame=30, anchor='feet', idle='breathe')),
     'elder': dict(avatar='Male_Adult_03', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.12, 0.06, 0.04), True)), pose=dict(motion='m_drink_idle', frame=70, anchor='feet', holds=[('flute', 'R')], idle='lift')),
     # the dancers: rigged, no pose, dancing in the game (see src/view/stage.ts, Extra.motion)
     'beau': dict(avatar='Pilot_Male_01', rough={'_body': 0.5}, tint=True, dress=dict(boots=((0.03, 0.03, 0.035), True)), rigged=True),
     'swain': dict(avatar='Business_Male_03', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.08, 0.05, 0.04), True)), rigged=True),
-    'belle': dict(avatar='Female_Party_01', rough={'_body': 0.42}, tint=True, dress=dict(boots=((0.5, 0.42, 0.3), True)), rigged=True),
-    'muse': dict(avatar='Business_Female_03', rough={'_body': 0.42}, tint=True, dress=dict(boots=((0.25, 0.04, 0.08), True)), rigged=True),
+    'belle': dict(avatar='Business_Female_01', rough={'_body': 0.42}, tint=True, skin=(0.09, 0.14), dress=dict(boots=((0.05, 0.05, 0.06), True)), rigged=True),
+    'muse': dict(avatar='Business_Female_03', rough={'_body': 0.42}, tint=True, skin=(0.07, 0.6), dress=dict(boots=((0.25, 0.04, 0.08), True)), rigged=True),
     # the string quartet by the dais, seated, its bows moving (`idle` 'bow'): their hands set where
     # their instruments need them (`plays`, see play())
     'violin': dict(avatar='Business_Male_06', rough={'_body': 0.5}, tint=True, dress=dict(boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='violin', idle='bow')),
@@ -319,15 +319,46 @@ def props(rig, holds):
     return made
 
 
-def reach(rig, side, target):
-    """Sets the hand of `side` at `target` (world, m): the forearm and the upper arm bent to it (Blender's IK), kept as posed."""
-    empty = bpy.data.objects.new(f'reach-{side}', None)
-    empty.location = target
-    bpy.context.scene.collection.objects.link(empty)
-    ik = rig.pose.bones[f'Bip01 {side} Forearm'].constraints.new('IK')
-    ik.target = empty
-    ik.chain_count = 2
+def turn_whole(rig, name, turn):
+    """Turns a bone by the quaternion `turn` (world) about its head, the bones under it following."""
+    bone = rig.pose.bones[f'Bip01 {name}']
+    head = head_of(rig, name)
+    about = Matrix.Translation(head) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-head)
+    bone.matrix = rig.matrix_world.inverted() @ about @ rig.matrix_world @ bone.matrix
     bpy.context.view_layer.update()
+
+
+def reach(rig, side, target, fingers, palm, elbow, curl):
+    """Lays the hand of `side` round what it holds at `target` (world, m): the hand from its wrist
+    along `fingers`, its palm facing `palm`, `target` in the crook of its fingers; the arm bent to
+    that wrist between shoulder, elbow and wrist as joints (a Rocketbox bone's own tail lies nowhere
+    near the next joint, so Blender's IK would miss), its elbow out towards `elbow`; each finger's
+    three joints bent by `curl` (degrees) into the palm."""
+    fingers = fingers.normalized()
+    palm = (palm - fingers * palm.dot(fingers)).normalized()
+    shoulder, was, wrist = (head_of(rig, f'{side} {n}') for n in ('UpperArm', 'Forearm', 'Hand'))
+    upper, fore = (was - shoulder).length, (wrist - was).length
+    knuckles = (head_of(rig, f'{side} Finger2') - wrist).length
+    goal = target - fingers * (knuckles + 0.012) - palm * 0.028
+    way = goal - shoulder
+    far = min(way.length, (upper + fore) * 0.995)
+    way.normalize()
+    if (goal - shoulder).length > far + 1e-4:
+        print('REACH short by', side, round((goal - shoulder).length - far, 3))
+    along = (upper ** 2 - fore ** 2 + far ** 2) / (2 * far)
+    out = (elbow - way * elbow.dot(way)).normalized()
+    joint = shoulder + way * along + out * math.sqrt(max(0.0, upper ** 2 - along ** 2))
+    aim(rig, f'{side} UpperArm', f'{side} Forearm', joint)
+    aim(rig, f'{side} Forearm', f'{side} Hand', shoulder + way * far)
+    wrist = head_of(rig, f'{side} Hand')
+    aim(rig, f'{side} Hand', f'{side} Finger2', wrist + fingers)
+    # the hand rolled about its length until its palm faces as asked: across it from the little finger's knuckle to the index's
+    across = head_of(rig, f'{side} Finger1') - head_of(rig, f'{side} Finger4')
+    faces = across.cross(fingers) if side == 'R' else fingers.cross(across)
+    faces = (faces - fingers * faces.dot(fingers)).normalized()
+    turn_whole(rig, f'{side} Hand', Quaternion(fingers, math.atan2(faces.cross(palm).dot(fingers), faces.dot(palm))))
+    bend = tuple(fingers.cross(palm))
+    turn_bones(rig, [(f'{side} Finger{k}{joint}', bend, degrees) for k in range(1, 5) for joint, degrees in zip(('', '1', '2'), curl)])
 
 
 # the strings' instruments (m): the body's length, its half widths along it from the tail (shares
@@ -338,6 +369,10 @@ STRINGS = {
     'viola': dict(length=0.4, widths=[(0.0, 0.0), (0.04, 0.08), (0.24, 0.118), (0.44, 0.09), (0.55, 0.063), (0.66, 0.08), (0.8, 0.094), (0.95, 0.068), (1.0, 0.0)], ribs=0.018, arch=0.009, neck=0.28, scroll=0.02),
     'cello': dict(length=0.755, widths=[(0.0, 0.0), (0.04, 0.15), (0.24, 0.22), (0.44, 0.17), (0.55, 0.12), (0.66, 0.15), (0.8, 0.172), (0.95, 0.125), (1.0, 0.0)], ribs=0.06, arch=0.02, neck=0.46, scroll=0.035),
 }
+
+
+# how far a cello's endpin holds its body off the floor (m, along the instrument)
+CELLO_PIN = 0.4
 
 
 def varnished(h, w, seed):
@@ -422,7 +457,7 @@ def instrument(kind, tail, along, top, wood, ebony, hair, iron):
     v, f, u = dress.tube(tail + along * (length * 0.42) + top * lift - side * spec['scroll'] * 0.5, side, spec['scroll'], 0.004 * length / 0.356, sides=4, rings=1)
     obj(f'{kind}-bridge', v, f, u, hair)
     if kind == 'cello':
-        v, f, u = dress.tube(tail, -along, 0.25, 0.006, sides=8, rings=1, taper=0.5)
+        v, f, u = dress.tube(tail, -along, CELLO_PIN, 0.006, sides=8, rings=1, taper=0.5)
         obj('cello-pin', v, f, u, iron)
     else:
         v, f, u = dress.disc(tail + along * 0.03 + top * (lift + 0.004) + side * 0.03, top, 0.03, 0.01)
@@ -456,16 +491,18 @@ def play(rig, kind, bone_at, save):
     hair = dress.material(f'{kind}_hair', *dress.fabric(32, 128, 303, (0.85, 0.82, 0.74)), strength=1, roughness=0.7, save=save)
     iron = dress.material(f'{kind}_steel', *dress.composite(32, 64, 304, (0.7, 0.7, 0.68)), strength=1, roughness=0.3, metallic=0.9, save=save)
     if kind == 'cello':
-        turn_bones(rig, [('L Thigh', (0, 0, 1), 18), ('R Thigh', (0, 0, 1), -18), ('Head', (0, 1, 0), -8)])
+        turn_bones(rig, [('L Thigh', (0, 0, 1), 24), ('R Thigh', (0, 0, 1), -24), ('Spine1', (1, 0, 0), 14), ('Head', (0, 1, 0), -8)])
         pelvis = bone_at('Pelvis')
-        pin = Vector((pelvis.x, pelvis.y, 0)) + forward * 0.6
+        pin = Vector((pelvis.x, pelvis.y, 0)) + forward * 0.54
         shoulder = bone_at('L UpperArm')
-        along = ((shoulder + forward * 0.2 + up * 0.08) - pin).normalized()
+        along = ((shoulder + forward * 0.09 - left * 0.05 + up * 0.1) - pin).normalized()
         top = (forward - along * forward.dot(along)).normalized()
-        tail = pin + along * 0.25
+        tail = pin + along * CELLO_PIN
         spec = STRINGS[kind]
-        reach(rig, 'L', tail + along * (spec['length'] + spec['neck'] * 0.45) + left * 0.03 - top * 0.02)
-        bridge = tail + along * (spec['length'] * 0.42) + top * 0.09
+        # the left hand before the neck, its fingers across the strings and pressing them
+        reach(rig, 'L', tail + along * (spec['length'] + spec['neck'] * 0.45) + top * 0.02, -left - up * 0.15, -top, left - up * 0.4, (35, 45, 30))
+        # the bow between the bridge and the fingerboard
+        bridge = tail + along * (spec['length'] * 0.63) + top * 0.09
     else:
         turn_bones(rig, [('Head', (0, 1, 0), -14), ('Head', (0, 0, 1), 12)])
         neck = bone_at('Neck')
@@ -474,13 +511,15 @@ def play(rig, kind, bone_at, save):
         top = (top - along * top.dot(along)).normalized()
         tail = neck + left * 0.06 + forward * 0.04 - up * 0.05
         spec = STRINGS[kind]
-        reach(rig, 'L', tail + along * (spec['length'] + spec['neck'] * 0.55) - top * 0.025)
+        # the left hand under the neck and up its far side, its fingers bent over the strings
+        reach(rig, 'L', tail + along * (spec['length'] + spec['neck'] * 0.55) + top * 0.01, top + along * 0.25, along.cross(top) * (-1 if along.cross(top).dot(left) > 0 else 1), -up, (30, 60, 40))
         bridge = tail + along * (spec['length'] * 0.42) + top * 0.035
     side = along.cross(top).normalized()
     if side.dot(left) > 0:
         side = -side
-    frog = bridge + side * 0.24 + top * 0.01
-    reach(rig, 'R', frog)
+    frog = bridge + side * (0.24 if kind != 'cello' else 0.17) + top * 0.01
+    # the bow hand over the stick at the frog, palm down, its fingers falling over it
+    reach(rig, 'R', frog + top * 0.012, -side * 0.75 + along * (0.45 if kind != 'cello' else -0.35) - top * 0.2, -top, -left - up * 0.6, (25, 35, 25))
     made = instrument(kind, tail, along, top, wood, ebony, hair, iron)
     made += bow(frog, bridge - side * (0.5 if kind != 'cello' else 0.45), top, wood, hair)
     return made
