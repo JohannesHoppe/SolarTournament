@@ -46,7 +46,7 @@ const PORTHOLE = 16;
  * hull lets no sunlight in but through the porthole (the sun's shadows round a room, see
  * Render.stage).
  */
-const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 9, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 2.2, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, bounce: 0.9, bounceAt: [0, HALF.y, 0] }];
+const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 9, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 2.2, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, air: 2.4e-4, bounce: 0.9, bounceAt: [0, HALF.y, 0] }];
 /**
  * The spill round the galley's lights: the hot plate's orange (a kicker on Pim's side at the
  * counter), the rota's green, the crew's blue sign; the lamp's light thrown back off the table

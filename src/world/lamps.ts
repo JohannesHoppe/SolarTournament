@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampShaft } from './shafts';
 
 /**
  * The lamps of a room in person (Rask's office, Patience's galley, the Gullet, the Ballroom): each
@@ -36,6 +37,8 @@ export interface Lamp {
   bounceAt?: readonly [number, number, number];
   /** How soft its shadow's edge is (texels of its map; SHADOW_SOFTNESS unless a lamp is wider, a chandelier's ring of candles). */
   soft?: number;
+  /** How thick the air under it is with smoke and dust (see world/shafts, `air`); none, and its cone is not seen. */
+  air?: number;
 }
 
 /** A neon sign's spill onto what is near it: where it glows (units, in the room's frame), its color, how bright and how far (units). */
@@ -90,6 +93,7 @@ export function hangLamps(root: THREE.Object3D, lamps: readonly Lamp[], spills: 
     const entry = { light: spot, rank: lamp.rank ?? Infinity };
     hung.push(entry);
     shadowOf(entry);
+    if (lamp.air) root.add(lampShaft({ at, aim, color: lamp.color, intensity: spot.intensity, angle: lamp.angle, air: lamp.air }));
     if (lamp.bounce) {
       const bounce = new THREE.PointLight(lamp.color, lamp.level * lamp.bounce, lamp.reach, 0);
       bounce.position.set(...(lamp.bounceAt ?? lamp.at));

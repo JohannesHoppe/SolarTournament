@@ -50,7 +50,7 @@ const RASK_CHAIR = new THREE.Vector3(-434, 0, 0);
  * the yard outside the glass stays as the low sun lights it.
  */
 const OFFICE_LAMPS: readonly Lamp[] = [
-  { at: [DESK.x, ROOM.height - 11, DESK.z], aim: [DESK.x + 4, 0, DESK.z], color: 0xffc88a, level: 2.6, angle: 0.95, penumbra: 0.7, reach: 300, rank: 0, bounce: 0.8, bounceAt: [(ROOM.front + ROOM.back) / 2, ROOM.height / 2, 0] },
+  { at: [DESK.x, ROOM.height - 11, DESK.z], aim: [DESK.x + 4, 0, DESK.z], color: 0xffc88a, level: 2.6, angle: 0.95, penumbra: 0.7, reach: 300, rank: 0, air: 2e-4, bounce: 0.8, bounceAt: [(ROOM.front + ROOM.back) / 2, ROOM.height / 2, 0] },
 ];
 /**
  * The spill round the office's lights: the crane console's screens' green and amber behind Hedda

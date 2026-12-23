@@ -33,14 +33,15 @@ A place looks sterile for the same few reasons every time: light from everywhere
 
 ## Rooms
 
-Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `src/view/contact.ts`, the room's reflections in `src/view/mirror.ts`, the shade in its corners in `src/view/occlusion.ts`, clutter in `src/world/clutter.ts`.
+Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `src/view/contact.ts`, the room's reflections in `src/view/mirror.ts`, the shade in its corners in `src/view/occlusion.ts`, the lamps' cones in the air in `src/world/shafts.ts`, clutter in `src/world/clutter.ts`.
 
 - **Every light in a room has a lamp to see**, with a soft edge, and the room falls off into the dark away from it.
 - **Everything that stands casts a shadow** or has contact shade under it.
 - **A room is used**: things lie about at their true size, worn, some broken, and somebody is there.
 - **Metal, marble and glass mirror the room they stand in** (`src/view/mirror.ts`), never deep space: gold in a hall shows its lamps, and a ceiling gets the light the floor throws back.
 - **Corners and creases are darker** (`src/view/occlusion.ts`): under a counter's edge, along a step, behind a locker. If the shade shows a pattern or a dirty rim round people, it is too strong.
-- Planned: bounced light in its surface's color, cones of light and dust in the air.
+- **Used air is seen** (`src/world/shafts.ts`): in a smoky or dusty room a lamp throws a cone with motes in it (`air` on the lamp). A clean room of the elite has none. The cone never veils the face of whoever speaks.
+- Planned: bounced light in its surface's color.
 
 ## What it may cost
 

@@ -75,13 +75,13 @@ const LABELS = [new THREE.Color(0.75, 0.68, 0.5), new THREE.Color(0.6, 0.22, 0.1
  */
 const GULLET_LAMPS: readonly Lamp[] = [
   // the bulb over the counter, on Kesh, the counter's top and her shelves
-  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, bounce: 0.5, bounceAt: [-60, HALF.y, -6] },
+  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, air: 4e-4, bounce: 0.5, bounceAt: [-60, HALF.y, -6] },
   // the low bulb over the guests' side of the counter, on the stools, the glasses and the floor
-  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.7, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1 },
+  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.7, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1, air: 2.5e-4 },
   // the bare bulb hanging low over the drunk's table, on him slumped over it
-  { at: [62, 35.5, -14], aim: [62, 0, -14], color: 0xffc890, level: 1.5, angle: 0.95, penumbra: 0.85, reach: 110, rank: 2 },
+  { at: [62, 35.5, -14], aim: [62, 0, -14], color: 0xffc890, level: 1.5, angle: 0.95, penumbra: 0.85, reach: 110, rank: 2, air: 2.5e-4 },
   // the bulb over the middle of the room, its light slanting onto the hauler's table
-  { at: [40, 48.5, 10], aim: [22, 0, -44], color: 0xffc890, level: 1.3, angle: 1.0, penumbra: 0.8, reach: 200, bounce: 0.42, bounceAt: [40, HALF.y, 0] },
+  { at: [40, 48.5, 10], aim: [22, 0, -44], color: 0xffc890, level: 1.3, angle: 1.0, penumbra: 0.8, reach: 200, air: 2.5e-4, bounce: 0.42, bounceAt: [40, HALF.y, 0] },
 ];
 const GULLET_SPILLS: readonly Spill[] = [
   // the bar's green over the shelves and the counter, and round Kesh's outline

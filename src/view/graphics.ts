@@ -15,6 +15,7 @@ import { setLacquer } from './surfaces';
 import { setStones } from '../world/stones';
 import { setTraceDetail } from '../world/traces';
 import { setLampShadows } from '../world/lamps';
+import { setBeams } from '../world/shafts';
 
 /**
  * The picture's quality as the game draws it: the rung of the ladder (see view/quality) the
@@ -144,6 +145,7 @@ export class Graphics {
     this.mining.setShare(next.particles);
     this.lensing.setSamples(next.lens);
     setTraceDetail(next.traces);
+    setBeams(next.beams);
     setStones(next.stones);
     setLampShadows(next.lampShadows, next.lampMap);
     if (next.pixelRatio !== before.pixelRatio) this.resize();

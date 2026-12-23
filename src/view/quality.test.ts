@@ -36,6 +36,7 @@ describe('the quality ladder', () => {
       if (!above.lacquer) expect(below.lacquer).toBe(false);
       expect(below.occlusion).toBeLessThanOrEqual(above.occlusion);
       if (!above.mirrors) expect(below.mirrors).toBe(false);
+      if (!above.beams) expect(below.beams).toBe(false);
       if (!above.traces) expect(below.traces).toBe(false);
       if (!above.showcase.shadows) expect(below.showcase.shadows).toBe(false);
       // every rung changes something
