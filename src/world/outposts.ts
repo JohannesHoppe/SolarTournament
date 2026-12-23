@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block, lattice, macroUv, noUv, patchedPlating, type PlatingPaint, PLATING_TILE, withCollider } from './boneyard';
-import { boxUv, industrialSurface, shine, surfaced, unindexed } from '../view/surfaces';
+import { boxUv, foilSurface, industrialSurface, shine, solarWing, surfaced, tiledUv, unindexed, WING_FRONT } from '../view/surfaces';
 import { CentripetalCurve, rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
@@ -16,7 +16,7 @@ import { litWindows, type Pane } from '../view/windows';
  * within one box (POST_HALF, see world/callisto) they collide as: the Navy's listening post on
  * Callisto, a sloped bunker under a dish that fills the sky; the science station on Europa, its
  * modules on legs over ice nothing may melt into, a drill's derrick at its end; the sun miners'
- * camp on Mercury, mounded domes in the shade of a wall of mirrors. Each in its box's frame, its
+ * camp on Mercury, mounded domes in the shade of a sail of gold foil. Each in its box's frame, its
  * floor (-y of the box) under the ground.
  */
 
@@ -55,6 +55,9 @@ const steel = (color: number) => {
 const loose = (part: THREE.BufferGeometry) => noUv(unindexed(part));
 /** Parts in one mesh of steel, or of an outpost's plating. */
 const inSteel = (parts: THREE.BufferGeometry[], material: THREE.Material) => new THREE.Mesh(boxUv(mergeGeometries(parts.map(loose)), 400), material);
+/** A round part `radius` through its middle and `along` from end to end (units), its plates laid round it, a whole number of tiles; laid from the box's sides (boxUv) they would tear where the sides meet on the curve. */
+const wrapped = (part: THREE.BufferGeometry, radius: number, along: number) => unindexed(tiledUv(part, Math.max(1, Math.round((2 * Math.PI * radius) / PLATING_TILE)) * PLATING_TILE, along, PLATING_TILE));
+const inRoundPlating = (parts: THREE.BufferGeometry[], { paint }: Outpost, shift: number) => new THREE.Mesh(macroUv(mergeGeometries(parts), shift), patchedPlating(paint.key, paint));
 const inPlating = (parts: THREE.BufferGeometry[], { paint }: Outpost, shift: number) => new THREE.Mesh(macroUv(boxUv(mergeGeometries(parts.map(loose)), PLATING_TILE), shift), patchedPlating(paint.key, paint));
 const lamps = (parts: THREE.BufferGeometry[], color = RED_LAMP) => new THREE.Mesh(mergeGeometries(parts.map(loose)), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
 /** A drum of `radius`, `long`, about y with its foot at `y`. */
@@ -244,68 +247,122 @@ const campPanes = DOMES.flatMap(([x, z, radius], d) =>
     return { at: v(x, CAMP_LEVEL + radius * 0.6, z).addScaledVector(facing, radius * out + 6), half: [30, 24], facing, lit: k !== 1 || d === 1 };
   }),
 );
-/** The wall of mirrors: how many across and up, the arc it stands on (its radius and half its angle), and where it starts over the ground (units). */
-const MIRRORS = { across: 11, up: 5, radius: 1500, arc: 0.43, from: 60, high: 170 };
-/** The floodlights on the wall's posts, down into its shade. */
-const CAMP_FLOODS = [-2, 0, 2].map((k) => {
-  const angle = (k / MIRRORS.across) * 2 * MIRRORS.arc;
-  return v(sin(angle) * (MIRRORS.radius - 70), CAMP_LEVEL + 640, 480 - MIRRORS.radius + cos(angle) * (MIRRORS.radius - 70));
-});
+/** The sun sail: how many bays between its masts, the arc they stand on (its radius and half its angle), the sail's foot and head at a mast over the camp's level, and how deep a bay's edges sag and its cloth billows (units). */
+const SAIL = { bays: 4, radius: 1500, arc: 0.43, foot: 90, head: 1000, sag: 70, billow: 95 };
+const SAIL_BACK = 480 - SAIL.radius;
+/** A mast's bearing from the arc's middle. */
+const mastAngle = (k: number) => (k / SAIL.bays - 0.5) * 2 * SAIL.arc;
+/** The floodlights on the three masts in the middle, down into the sail's shade. */
+const CAMP_FLOODS = [1, 2, 3].map((k) => v(sin(mastAngle(k)) * (SAIL.radius - 60), CAMP_LEVEL + 640, SAIL_BACK + cos(mastAngle(k)) * (SAIL.radius - 60)));
 /** The sun miners' camp on Mercury: their paint bleached by a sun seven times as strong as at Earth. */
 export const MINERS_CAMP: Outpost = { paint: { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'], even: 0.8, tone: 0.45, worn: 0.45, light: 1.8 }, panes: campPanes, prints: DOMES, bank: 130, floods: CAMP_FLOODS.map((at) => ({ at: at.clone().add(v(0, 0, -330)), light: new THREE.Color(70, 59, 40) })) };
 
 /**
- * The sun miners' camp, the sun in front of it (+z, see world/mercury): a wall of mirrors 60 m wide
- * and 45 m high bent round it on steel posts and rails, its glued backs to the camp, throwing the sun back, a few of them cracked blind
- * or hanging; in its shade three domes in the plain's dust heaped up against them, joined by a
- * tube, an airlock, tanks, a rack of solar cells for mending, a mast that sees over the wall.
+ * One bay of the sun sail between mast `k` and the next: foil sheets sewn side by side, hung from
+ * the masts' heads and held at their feet, its upper and lower edge sagging between them, its
+ * cloth blown towards the sun by nothing but its own tension; its sheets from `from` to `to` (0..1).
+ */
+function sailBay(k: number, from: number, to: number): THREE.BufferGeometry {
+  const sheet = new THREE.PlaneGeometry(1, 1, 16, 14).toNonIndexed();
+  const position = sheet.attributes.position;
+  const uv = sheet.attributes.uv;
+  const long = (2 * SAIL.arc * SAIL.radius) / SAIL.bays;
+  for (let i = 0; i < position.count; i++) {
+    const across = from + (to - from) * (position.getX(i) + 0.5);
+    const up = position.getY(i) + 0.5;
+    const bow = 4 * across * (1 - across);
+    const angle = mastAngle(k + across);
+    const out = SAIL.radius + SAIL.billow * bow * (0.35 + 2.6 * up * (1 - up));
+    // the edges sag towards the sail's middle, which is pulled taut
+    position.setXYZ(i, sin(angle) * out, CAMP_LEVEL + SAIL.foot + SAIL.sag * bow + up * (SAIL.head - SAIL.foot - 2 * SAIL.sag * bow), SAIL_BACK + cos(angle) * out);
+    uv.setXY(i, ((k + across) * long) / SAIL_TILE, (up * SAIL.head) / SAIL_TILE);
+  }
+  const smooth = mergeVertices(sheet.deleteAttribute('normal'));
+  smooth.computeVertexNormals();
+  return smooth.toNonIndexed();
+}
+
+/** How large a repeat of the foil's crinkles is on the sail (units, 13 m). */
+const SAIL_TILE = 260;
+
+/** A steel rope from `a` to `b` (units), `thick` through. */
+function rope(a: THREE.Vector3, b: THREE.Vector3, thick = 3): THREE.BufferGeometry {
+  return new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, thick, 5);
+}
+
+/**
+ * The sun miners' camp, the sun in front of it (+z, see world/mercury): a sail of gold foil 60 m
+ * wide and 45 m high strung between five lattice masts, stayed by ropes to anchors on both
+ * sides, sewn of sheets, one mended in silver and one torn off; in its shade three domes in the
+ * plain's dust heaped up against them, joined by a tube, an airlock, tanks, two solar panels
+ * out for mending, a mast that sees over the sail.
  */
 export function minersCamp(half: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
-  const r = new Randomizer(20107);
   const metal: THREE.BufferGeometry[] = [];
-  const mirrors: THREE.BufferGeometry[] = [];
-  const blind: THREE.BufferGeometry[] = [];
-  const { across, up, radius, arc, from, high } = MIRRORS;
-  const wide = (2 * arc * radius) / across;
-  for (let i = 0; i <= across; i++) {
-    const angle = (i / across - 0.5) * 2 * arc;
-    const foot = v(sin(angle) * radius, 0, 480 - radius + cos(angle) * radius);
-    // a post behind every seam, and every other one stayed
-    const tall = from + up * high + 200;
-    metal.push(rotateY(block(26, tall, 44, 0, 0, 0), angle).translate(foot.x - sin(angle) * 40, FLOOR + tall / 2, foot.z - cos(angle) * 40));
-    if (i % 2) metal.push(rotateY(rotateX(block(16, 760, 16, 0, 380, 0), 0.32), angle).translate(foot.x - sin(angle) * 290, FLOOR + 100, foot.z - cos(angle) * 290));
-    if (i === across) continue;
-    const turn = angle + arc / across;
-    // the rails the mirrors hang on, from post to post
-    for (let k = 0; k <= up; k++) metal.push(rotateY(block(wide, 14, 20, 0, 0, 0), turn).translate(sin(turn) * (radius - 24), CAMP_LEVEL + from + k * high, 480 - radius + cos(turn) * (radius - 24)));
-    for (let k = 0; k < up; k++) {
-      const luck = r.nextFloat();
-      if (luck < 0.05) continue;
-      const pane = new THREE.BoxGeometry(wide - 10, high - 10, 8);
-      if (luck < 0.1) rotateZ(pane.translate(wide / 2, 0, 0), 0.22).translate(-wide / 2, -20, 0);
-      const tilt = r.range(-0.008, 0.008);
-      // the mirror looks at the sun; the camp sees the steel back it is glued to
-      const back = pane.clone().translate(0, 0, -9);
-      for (const sheet of [pane, back]) rotateY(rotateX(sheet, tilt), turn).translate(sin(turn) * radius, CAMP_LEVEL + from + (k + 0.5) * high, 480 - radius + cos(turn) * radius);
-      metal.push(back);
-      (luck > 0.88 ? blind : mirrors).push(pane);
+  const foil: Record<'gold' | 'silver', THREE.BufferGeometry[]> = { gold: [], silver: [] };
+  for (let k = 0; k <= SAIL.bays; k++) {
+    const angle = mastAngle(k);
+    const on = (out: number, y: number) => v(sin(angle) * out, y, SAIL_BACK + cos(angle) * out);
+    const tall = CAMP_LEVEL + SAIL.head + 50 - FLOOR;
+    // the lattice mast behind the sail, a yard at its head and one at its foot, the ropes the sail hangs on
+    const foot = on(SAIL.radius - 45, FLOOR + tall / 2);
+    metal.push(...lattice(v(30, tall / 2, 30), 130).map((part) => rotateY(part, angle).translate(foot.x, foot.y, foot.z)));
+    for (const y of [SAIL.foot, SAIL.head]) metal.push(rotateY(block(18, 18, 74, 0, 0, 0), angle).translate(on(SAIL.radius - 20, 0).x, CAMP_LEVEL + y, on(SAIL.radius - 20, 0).z));
+    // its stays: two back into the shade, one out to the sun, each to an anchor block in the ground
+    const head = on(SAIL.radius - 45, CAMP_LEVEL + SAIL.head + 30);
+    for (const [out, aside] of [[SAIL.radius - 330, -60], [SAIL.radius - 330, 60]] as const) {
+      const anchor = on(out, FLOOR + 190).add(v(cos(angle) * aside, 0, -sin(angle) * aside));
+      metal.push(rope(head, anchor), rotateY(block(44, 60, 44, 0, 0, 0), angle).translate(anchor.x, FLOOR + 170, anchor.z));
+    }
+    if (k === SAIL.bays) continue;
+    // four sheets to a bay: a silver one for a mended one, a gap where one tore off
+    for (let sheet = 0; sheet < 4; sheet++) {
+      const seam = k * 4 + sheet;
+      if (seam === 13) continue;
+      foil[seam === 5 || seam === 6 ? 'silver' : 'gold'].push(sailBay(k, sheet / 4 + 0.004, (sheet + 1) / 4 - 0.004));
+    }
+    // the edges' ropes, along the sag of the head and the foot
+    for (const up of [0, 1]) {
+      const points = Array.from({ length: 9 }, (_, n) => {
+        const across = n / 8;
+        const bow = 4 * across * (1 - across);
+        const out = SAIL.radius + SAIL.billow * bow * 0.35;
+        const bearing = mastAngle(k + across);
+        return v(sin(bearing) * out, CAMP_LEVEL + (up ? SAIL.head - SAIL.sag * bow : SAIL.foot + SAIL.sag * bow), SAIL_BACK + cos(bearing) * out);
+      });
+      metal.push(new THREE.TubeGeometry(new CentripetalCurve(points), 16, 5, 6));
     }
   }
   const shells: THREE.BufferGeometry[] = [];
   const cups: THREE.BufferGeometry[] = [];
   for (const [x, z, size] of DOMES) {
-    shells.push(new THREE.SphereGeometry(size, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, CAMP_LEVEL, z), drum(size, 200, x, FLOOR, z, size, 32));
+    shells.push(wrapped(new THREE.SphereGeometry(size, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), size, Math.PI * size).translate(x, CAMP_LEVEL, z), wrapped(drum(size, 200, x, FLOOR, z, size, 32), size, 200));
     cups.push(drum(size * 0.2, 40, x, CAMP_LEVEL + size - 10, z));
     for (let k = 0; k < 8; k++) metal.push(rotateY(new THREE.TorusGeometry(size + 4, 7, 5, 16, Math.PI / 2), (k / 8) * Math.PI * 2).translate(x, CAMP_LEVEL, z));
   }
-  // the tube between the domes, the airlock on the small one, tanks and a rack of cells beside them
-  shells.push(rotateZ(new THREE.CylinderGeometry(80, 80, 240, 14), Math.PI / 2).translate(-30, CAMP_LEVEL + 70, -205), rotateX(new THREE.CylinderGeometry(76, 76, 220, 14), Math.PI / 2).translate(560, CAMP_LEVEL + 66, -70));
-  for (let k = 0; k < 3; k++) shells.push(rotateX(new THREE.CapsuleGeometry(56, 190, 6, 14), Math.PI / 2).translate(-600 - (k % 2) * 6, CAMP_LEVEL + 60 + (k === 2 ? 98 : 0), 190 + (k === 2 ? 60 : k * 120)));
-  for (let k = 0; k < 6; k++) blind.push(rotateX(block(200, 130, 6, 0, 65, 0), 0.25).translate(30, CAMP_LEVEL, 150 + k * 16));
+  // the tube between the domes, the airlock on the small one, tanks beside them
+  shells.push(rotateZ(wrapped(new THREE.CylinderGeometry(80, 80, 240, 14), 80, 240), Math.PI / 2).translate(-30, CAMP_LEVEL + 70, -205), rotateX(wrapped(new THREE.CylinderGeometry(76, 76, 220, 14), 76, 220), Math.PI / 2).translate(560, CAMP_LEVEL + 66, -70));
+  for (let k = 0; k < 3; k++) shells.push(rotateX(wrapped(new THREE.CapsuleGeometry(56, 190, 6, 14), 56, 190 + Math.PI * 56), Math.PI / 2).translate(-600 - (k % 2) * 6, CAMP_LEVEL + 60 + (k === 2 ? 98 : 0), 190 + (k === 2 ? 60 : k * 120)));
+  // two solar panels out for mending, leant on a trestle, their cells to the eye
+  const panels: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const at = (part: THREE.BufferGeometry) => part.translate(30 + side * 125, CAMP_LEVEL - 10, 170);
+    const face = new THREE.PlaneGeometry(210, 150).rotateY(Math.PI);
+    const uv = face.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.7, WING_FRONT[0] + (WING_FRONT[1] - WING_FRONT[0]) * uv.getY(i));
+    panels.push(at(rotateX(face.translate(0, 80, -5), 0.45)));
+    metal.push(at(rotateX(block(222, 162, 8, 0, 80, 0), 0.45)), ...[-80, 80].map((x) => at(rotateX(block(10, 150, 10, x, 70, 60), -0.35))));
+  }
   metal.push(block(110, 130, 8, 560, CAMP_LEVEL + 70, -184), ...lattice(v(16, 620, 16), 110).map((part) => part.translate(40, CAMP_LEVEL + 620, -330)));
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xdfe4ea, metalness: 1, roughness: 0.08, envMap: shine(), envMapIntensity: 1.3 });
-  group.add(inPlating([...shells, ...cups], MINERS_CAMP, 0.4), inSteel(metal, steel(0x8d8778)), new THREE.Mesh(mergeGeometries(mirrors.map(loose)), glass), inSteel(blind, steel(0x3b3a38)));
+  // the sun behind it glows faintly through the foil's pinholes and creases, so the shade's side is never black
+  const cloth = (tone: 'gold' | 'silver', glow: number) => {
+    const { map, normalMap } = foilSurface(tone);
+    return new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.42, metalness: 0.7, envMap: shine(), envMapIntensity: 0.8, emissive: glow, emissiveMap: map, emissiveIntensity: 0.22, side: THREE.DoubleSide });
+  };
+  const cells = solarWing();
+  const sail = (parts: THREE.BufferGeometry[], material: THREE.Material) => new THREE.Mesh(mergeGeometries(parts), material);
+  group.add(inRoundPlating(shells, MINERS_CAMP, 0.4), inPlating(cups, MINERS_CAMP, 0.4), inSteel(metal, steel(0x8d8778)), sail(foil.gold, cloth('gold', 0xe8c898)), sail(foil.silver, cloth('silver', 0xb8b0a0)), sail(panels, new THREE.MeshStandardMaterial({ map: cells.map, roughnessMap: cells.orm, metalnessMap: cells.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1, emissive: 0xffffff, emissiveMap: cells.map, emissiveIntensity: 0.25 })));
   group.add(litWindows(campPanes, 1.6), lamps([block(26, 26, 26, 40, CAMP_LEVEL + 1255, -330)]));
   group.add(lamps(CAMP_FLOODS.map((at) => block(60, 26, 20, at.x, at.y, at.z)), new THREE.Color(1, 0.86, 0.6).multiplyScalar(2.6)));
   return withCollider(group, half);
