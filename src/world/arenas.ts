@@ -12,7 +12,7 @@ import { atan2, cos, pow, sin } from '../detmath';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { KEEL_HALF, KEEL_TYPE } from './shapes';
 import { BAY_MOUTH, boneyardRacks, GROUND, PSYCHE_CENTER, PSYCHE_FALL, PSYCHE_RADIUS, RACK_Y, YARD_END, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPE, LINEAE_TYPE } from './yard';
-import { BIODOME_FOUR, cityPlacements, hallAt, VENUS_AIR, VENUS_FALL } from './venus';
+import { BIODOME_FOUR, cityPlacements, hallAt, VENUS_AIR, VENUS_FALL, VENUS_SUN } from './venus';
 import { VENUS_DECK_LIGHT, VENUS_DEEP_LIGHT } from './highball';
 import { CALORIS_GROUND, CAMP_AT, campPlacement, groundPlacement as mercuryGround, MERCURY_FALL, MERCURY_SUN } from './mercury';
 import { CALLISTO_FALL, groundPlacement as callistoGround, JUPITER_AT, POST_HALF, postPlacement, VALHALLA_MARK } from './callisto';
@@ -741,7 +741,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0xa89a70,
     sky: 0xe8dcb0,
     ground: 0x8a7440,
-    ambient: 1.6,
+    ambient: 0.95,
     nebulae: [],
     stars: 0,
     starmap: false,
@@ -1146,13 +1146,13 @@ export const PLACES: readonly ArenaProfile[] = [
   {
     id: 'venus',
     name: msg('Highball'),
-    tagline: msg('Victory Cola’s floating city over Venus: a platform of red and gold on the air, gardens under glass, a bottle for a tower, and the acid clouds below.'),
+    tagline: msg('Victory Cola’s floating city over Venus: an airship of red and gold, gardens under glass, a hotel in the shape of the bottle, and the acid clouds below.'),
     // nothing loose: the city, on the air over the acid clouds
     layout: { key: 'venus', seed: 21000, kind: 'rock', count: 0, minScale: 1, maxScale: 1, radius: FIELD_RADIUS, inner: 0, spin: 0, toughness: 800, placements: cityPlacements(CITY_TYPES), fall: VENUS_FALL, air: VENUS_AIR },
     sunlight: 2600,
     storms: false,
     // 0.72 AU from the sun: 1.4 times as wide as at Earth, softened by the thick air over the city
-    sun: { size: 42000, intensity: 3.6, color: 0xfff2d6 },
+    sun: { size: 42000, intensity: 5, color: 0xfff2d6, direction: VENUS_SUN },
     mood: MOODS.venus,
     hazeLight: { deck: VENUS_DECK_LIGHT, deep: VENUS_DEEP_LIGHT },
     preview: { from: [30000, 4000, 30000], at: [0, -2000, 0] },

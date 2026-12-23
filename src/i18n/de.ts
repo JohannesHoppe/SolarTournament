@@ -2358,7 +2358,7 @@ export const DE: Catalog = {
   "Cloud Line": "Wolkenlinie",
   "Venus Echo": "Venus-Echo",
   "Highball": "Highball",
-  "Victory Cola’s floating city over Venus: a platform of red and gold on the air, gardens under glass, a bottle for a tower, and the acid clouds below.": "Victory Colas schwebende Stadt über der Venus: eine Plattform in Rot und Gold auf der Luft, Gärten unter Glas, eine Flasche als Turm und darunter die Säurewolken.",
+  "Victory Cola’s floating city over Venus: an airship of red and gold, gardens under glass, a hotel in the shape of the bottle, and the acid clouds below.": "Victory Colas schwebende Stadt über der Venus: ein Luftschiff in Rot und Gold, Gärten unter Glas, ein Hotel in Form der Flasche und darunter die Säurewolken.",
   "Biodome four": "Biodom vier",
   "The Cloud Line, Host: two laps, eight rings, half of them under the acid clouds. Down there it is hot, and it eats paint. Victory Cola’s own pilots against us. Only first counts.": "Die Wolkenlinie, Host: zwei Runden, acht Ringe, die Hälfte davon unter den Säurewolken. Da unten ist es heiß, und es frisst Lack. Victory Colas eigene Piloten gegen uns. Nur der Erste zählt.",
   "Victory Cola’s own pilots were home before us. The sponsor is not amused. Again.": "Victory Colas eigene Piloten waren vor uns im Ziel. Der Sponsor ist nicht amüsiert. Noch einmal.",

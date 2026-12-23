@@ -6,20 +6,21 @@ import { Noise } from './noise';
 import { Randomizer } from '../random';
 import { pixelTexture } from '../view/textures';
 import { wrappedSign } from './fittings';
-import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv, unindexed } from '../view/surfaces';
-import { CentripetalCurve, rotateX, rotateY, rotateZ } from '../detthree';
+import { ARMOR_TILE, armorSurface, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv, unindexed } from '../view/surfaces';
+import { CentripetalCurve, mergeVertices, rotateX, rotateY, rotateZ } from '../detthree';
 import { brandFinish } from './yacht';
 import { COLA_RED } from '../game/satire-ads';
 import { cos, pow, sin } from '../detmath';
-import { BODY_HEIGHT, BOTTLE_HEIGHT, BOTTLE_RADIUS, DECK_RADIUS, HALLS, NECK_RADIUS, PLATFORM_THICK, VENUS_AIR } from './venus';
+import { BOTTLE_HEIGHT, DECK_RADIUS, HALLS, PLATFORM_THICK, VENUS_AIR, VENUS_SUN } from './venus';
 
 /**
  * How Highball over Venus looks (where things are in world/venus): Victory Cola's floating city,
  * new as only what the rich own is: an airship as wide as a town, its hull in the brand's red
  * lacquer and gold ribs under a round white deck inlaid with gold, propellers in ducts round it, the
- * brand's neon bent round its collar; six vaults of glass full of gardens in gold ribs; at its
- * middle the tower, a Victory Cola
- * bottle 400 m high in dark red glass lit from within, its label in neon. Under the city the top
+ * brand's neon bent round its collar; a promenade of planted beds and pavilions; six vaults of
+ * glass full of gardens in gold ribs; at its middle the hotel, a Victory Cola bottle 400 m high,
+ * its lit rooms behind fluted red glass, lamps climbing it like fizz: the brand's largest
+ * advertisement. Under the city the top
  * of the acid clouds as a sheet at the deck, the yellow haze all around the eye under it.
  */
 
@@ -38,12 +39,82 @@ function cityMaterials() {
   return (materials = { paint, gold, sign });
 }
 
-/** A geometry's texture coordinates laid on at the plates' true size, from its box projection along y (top and bottom) and round it. */
-function plated(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
-  const position = geometry.getAttribute('position');
-  const uv = geometry.getAttribute('uv');
-  for (let i = 0; i < position.count; i++) uv.setXY(i, (position.getX(i) + position.getZ(i)) / ARMOR_TILE, (position.getY(i) + position.getZ(i)) / ARMOR_TILE);
-  return geometry;
+/** The stone of the deck and its kerbs, made once: matt, so the sun's light and the shadows on it are what the eye sees, never a mirrored sky. */
+let stoneKept: THREE.MeshStandardMaterial | null = null;
+function stone(): THREE.MeshStandardMaterial {
+  if (stoneKept) return stoneKept;
+  const { map, normal } = armorSurface(PLATES);
+  return (stoneKept = new THREE.MeshStandardMaterial({ color: 0xe9dfcb, map, normalMap: normal, roughness: 0.82, metalness: 0 }));
+}
+
+/** Gold lying flat, matt gold leaf, made once: polished, it would mirror the empty sky and read as brown paint. */
+let leafKept: THREE.MeshStandardMaterial | null = null;
+const flatGold = () => (leafKept ??= new THREE.MeshStandardMaterial({ color: 0xe0a63c, roughness: 0.5, metalness: 0.15 }));
+
+/** The deck's paving: a tile of slabs (units, 40 m across, a slab 5 m), each in a tone of its own, its joints dark, its veins faint. */
+const PAVING_TILE = 800;
+let slabs: THREE.CanvasTexture | null = null;
+function paving(tone: number): THREE.MeshStandardMaterial {
+  if (!slabs) {
+    const veins = new Noise(21112);
+    const random = new Randomizer(21113);
+    const tones = Array.from({ length: 64 }, () => random.range(0.84, 1));
+    slabs = pixelTexture(512, (x, y, rgb) => {
+      const [u, w] = [x % 64, y % 64];
+      const joint = u < 2 || w < 2 ? 0.62 : u < 3 || w < 3 ? 0.85 : 1;
+      const vein = 1 - 0.1 * Math.max(0, 1 - 9 * Math.abs(veins.fractal(x / 40, 0.4, y / 40, 4)));
+      rgb.fill(tones[(y >> 6) * 8 + (x >> 6)] * joint * vein);
+    });
+    slabs.anisotropy = 16;
+  }
+  return new THREE.MeshStandardMaterial({ color: tone, map: slabs, roughness: 0.7, metalness: 0 });
+}
+
+/** The promenade's planted beds round the deck: the ring they lie on, how many, a bed's half length and half width, its kerb's height (units, 1.5 m). */
+const BEDS = { ring: 5150, count: 24, long: 430, wide: 130, kerb: 30 };
+/** The pavilions on the promenade, one before each landing round: their ring and radius (units). */
+const PAVILIONS = { ring: 6900, radius: 330 };
+/** The promenade between the tower and the halls: beds in stone kerbs with a hedge and clipped trees, and round pavilions under awnings striped in the brand's red and white, on gold posts. `top` the deck's height. */
+function promenade(top: number): THREE.Group {
+  const { gold } = cityMaterials();
+  const group = new THREE.Group();
+  const kerbs: THREE.BufferGeometry[] = [];
+  const hedges: THREE.BufferGeometry[] = [];
+  const spots: THREE.Vector4[] = [];
+  const r = new Randomizer(21104);
+  for (let k = 0; k < BEDS.count; k++) {
+    const angle = ((k + 0.5) / BEDS.count) * Math.PI * 2;
+    const place = (part: THREE.BufferGeometry) => rotateY(part.translate(BEDS.ring, top, 0), angle);
+    kerbs.push(place(boxUv(new THREE.BoxGeometry(BEDS.wide * 2, BEDS.kerb, BEDS.long * 2).translate(0, BEDS.kerb / 2, 0), ARMOR_TILE)));
+    hedges.push(place(new THREE.BoxGeometry(BEDS.wide * 1.6, 34, BEDS.long * 1.88).translate(0, BEDS.kerb + 17, 0)));
+    for (const z of [-0.66, -0.22, 0.22, 0.66]) {
+      const spot = rotateY(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(BEDS.ring, 0, z * BEDS.long)]), angle).getAttribute('position');
+      spots.push(new THREE.Vector4(spot.getX(0), 0, spot.getZ(0), r.range(0.8, 1.1)));
+    }
+  }
+  group.add(new THREE.Mesh(mergeGeometries(kerbs), stone()), new THREE.Mesh(mergeGeometries(hedges), new THREE.MeshStandardMaterial({ color: 0x2c4a1c, roughness: 1 })));
+  group.add(plantTrees(spots, top + BEDS.kerb, r));
+  const red: THREE.BufferGeometry[] = [];
+  const white: THREE.BufferGeometry[] = [];
+  const posts: THREE.BufferGeometry[] = [];
+  const GORES = 16;
+  for (let k = 0; k < HALLS; k++) {
+    const bearing = (k / HALLS) * Math.PI * 2;
+    const [x, z] = [cos(bearing) * PAVILIONS.ring, sin(bearing) * PAVILIONS.ring];
+    for (let n = 0; n < GORES; n++) {
+      const from = (n / GORES) * Math.PI * 2;
+      const gore = new THREE.LatheGeometry([new THREE.Vector2(PAVILIONS.radius, 132), new THREE.Vector2(PAVILIONS.radius, 160), new THREE.Vector2(PAVILIONS.radius * 0.45, 215), new THREE.Vector2(4, 290)], 3, from, (Math.PI * 2) / GORES);
+      (n % 2 ? red : white).push(gore.translate(x, top, z));
+      if (n % 2) posts.push(boxUv(new THREE.CylinderGeometry(7, 7, 160, 6).translate(x + sin(from) * (PAVILIONS.radius - 14), top + 80, z + cos(from) * (PAVILIONS.radius - 14)), GOLD_TILE));
+    }
+    posts.push(boxUv(new THREE.SphereGeometry(24, 12, 8).translate(x, top + 300, z), GOLD_TILE));
+    // the bar under the awning
+    white.push(new THREE.CylinderGeometry(110, 110, 26, 24).translate(x, top + 40, z));
+    red.push(new THREE.CylinderGeometry(95, 95, 40, 24).translate(x, top + 20, z));
+  }
+  const cloth = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide });
+  group.add(new THREE.Mesh(mergeGeometries(red), cloth(RED)), new THREE.Mesh(mergeGeometries(white), cloth(WHITE)), new THREE.Mesh(mergeGeometries(posts), gold));
+  return group;
 }
 
 /** The hull under the deck: how deep it reaches (units, 170 m), its widest a little inside the rim; its gold ribs. */
@@ -78,15 +149,19 @@ export function platform(half: THREE.Vector3): THREE.Group {
   group.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(DECK_RADIUS, DECK_RADIUS * 0.975, PLATFORM_THICK, 144, 1, true), 2 * Math.PI * DECK_RADIUS, PLATFORM_THICK, ARMOR_TILE), paint(WHITE)));
   const boards = Array.from({ length: 8 }, (_, k) => wrappedSign(3400, 850, DECK_RADIUS + 14, k / 2));
   group.add(new THREE.Mesh(mergeGeometries(boards), sign));
-  // the deck: white, its gold inlay lying on it
-  const deck = rotateX(new THREE.CircleGeometry(DECK_RADIUS, 144), -Math.PI / 2).translate(0, top, 0);
-  const uv = deck.getAttribute('uv');
-  const at = deck.getAttribute('position');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getX(i) / ARMOR_TILE, at.getZ(i) / ARMOR_TILE);
-  group.add(new THREE.Mesh(deck, paint(WHITE)));
+  // the deck: paved in rings about the hotel, ivory within, honey round the halls, ivory along the rim
+  for (const [inner, outer, tone] of [[0, 5600, 0xf1e9d8], [5600, 9700, 0xd9bf94], [9700, DECK_RADIUS, 0xf1e9d8]]) {
+    const ringed = rotateX(new THREE.RingGeometry(Math.max(1, inner), outer, 144, 12), -Math.PI / 2).translate(0, top, 0);
+    const uv = ringed.getAttribute('uv');
+    const at = ringed.getAttribute('position');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getX(i) / PAVING_TILE, at.getZ(i) / PAVING_TILE);
+    group.add(new THREE.Mesh(ringed, paving(tone)));
+  }
+  group.add(promenade(top));
+  const brass: THREE.BufferGeometry[] = [];
   const inlay = (inner: number, outer: number, y = top + 5) => boxUv(rotateX(new THREE.RingGeometry(inner, outer, 144), -Math.PI / 2).translate(0, y, 0), GOLD_TILE);
-  trim.push(inlay(2300, 2420), inlay(5600, 5660), inlay(9700, 9800));
-  for (let k = 0; k < 12; k++) trim.push(boxUv(rotateY(rotateX(new THREE.PlaneGeometry(7300, k % 2 ? 26 : 60), -Math.PI / 2).translate(6050, top + 5, 0), (k / 12) * Math.PI * 2), GOLD_TILE));
+  brass.push(inlay(2300, 2420), inlay(5570, 5630), inlay(9660, 9740));
+  for (let k = 0; k < 12; k++) brass.push(boxUv(rotateY(rotateX(new THREE.PlaneGeometry(7300, k % 2 ? 26 : 60), -Math.PI / 2).translate(6050, top + 5, 0), (k / 12) * Math.PI * 2), GOLD_TILE));
   // a red carpet of lacquer round the tower's foot, steps up to it
   for (const [radius, high] of [[2300, 50], [2150, 100], [2000, 150]]) {
     group.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(radius, radius, high, 96), 2 * Math.PI * radius, high, ARMOR_TILE).translate(0, top + high / 2, 0), paint(radius === 2150 ? WHITE : RED)));
@@ -98,11 +173,11 @@ export function platform(half: THREE.Vector3): THREE.Group {
     const bearing = (k / HALLS) * Math.PI * 2;
     const [x, z] = [cos(bearing) * 8300, sin(bearing) * 8300];
     group.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(780, 820, 60, 64), 5000, 60, ARMOR_TILE).translate(x, top + 30, z), paint(k % 2 ? RED : 0xd8d2c4)));
-    for (const [inner, outer] of [[700, 740], [300, 330]]) trim.push(inlay(inner, outer, top + 63).translate(x, 0, z));
+    for (const [inner, outer] of [[700, 740], [300, 330]]) brass.push(inlay(inner, outer, top + 63).translate(x, 0, z));
     for (let n = 0; n < 12; n++) lit.push(new THREE.SphereGeometry(16, 8, 6).translate(x + cos((n / 12) * Math.PI * 2) * 770, top + 72, z + sin((n / 12) * Math.PI * 2) * 770));
   }
   // the balustrade: glass between gold posts round the rim; lamps on the posts, and on the hull's ribs below
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(DECK_RADIUS - 60, DECK_RADIUS - 60, 90, 144, 1, true).translate(0, top + 45, 0), hallGlass());
+  const glass = new THREE.Mesh(clear(new THREE.CylinderGeometry(DECK_RADIUS - 60, DECK_RADIUS - 60, 90, 144, 1, true).translate(0, top + 45, 0)), hallGlass());
   group.add(glass);
   trim.push(ring(DECK_RADIUS - 60, 8, top + 92));
   for (let k = 0; k < 72; k++) {
@@ -124,7 +199,7 @@ export function platform(half: THREE.Vector3): THREE.Group {
     for (let b = 0; b < 5; b++) blades.push(place(rotateZ(rotateY(new THREE.BoxGeometry(80, 380, 10), 0.5).translate(0, 250, 90), (b / 5) * Math.PI * 2)));
   }
   group.add(new THREE.Mesh(mergeGeometries(blades), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.4, metalness: 0.7 })));
-  group.add(new THREE.Mesh(mergeGeometries(trim.map(unindexed)), gold));
+  group.add(new THREE.Mesh(mergeGeometries(trim.map(unindexed)), gold), new THREE.Mesh(mergeGeometries(brass.map(unindexed)), flatGold()));
   group.add(new THREE.Mesh(mergeGeometries(lit), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.55).multiplyScalar(2.4), toneMapped: false })));
   return withCollider(group, half);
 }
@@ -132,50 +207,77 @@ export function platform(half: THREE.Vector3): THREE.Group {
 /** A piece of the city that only collides: the bottle's neck (see cityPlacements). */
 export const colliderOnly = (half: THREE.Vector3): THREE.Group => withCollider(new THREE.Group(), half);
 
-/** The gardens' beds seen through the glass: rows of crops in greens, paths between them, a few beds of red fruit. */
-function gardenTexture(): THREE.CanvasTexture {
-  const leaves = new Noise(21102);
-  return pixelTexture(256, (x, y, rgb) => {
-    const row = y % 16;
-    if (row < 3) {
-      rgb[0] = 0.45;
-      rgb[1] = 0.4;
-      rgb[2] = 0.33;
-      return;
-    }
-    const green = 0.25 + 0.2 * leaves.fractal(x / 6, 0.2, y / 6, 3);
-    const fruit = (Math.floor(y / 16) % 5 === 3 && leaves.fractal(x / 3, 0.9, y / 3, 2) > 0.25) ? 1 : 0;
-    rgb[0] = fruit ? 0.75 : green * 0.45;
-    rgb[1] = fruit ? 0.12 : green;
-    rgb[2] = fruit ? 0.08 : green * 0.3;
-  });
+/** The stone foot a hall's gardens stand on (units, 3 m). */
+const PLINTH = 60;
+
+/** A geometry with its corners shared, so its light runs smoothly over its faces. */
+function rounded(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  geometry.deleteAttribute('normal');
+  geometry.deleteAttribute('uv');
+  return mergeVertices(geometry);
 }
 
-/** The white plinth a hall's gardens stand on (units, 3 m). */
-const PLINTH = 60;
-/** The trees of a hall: a row every TREE_ROW units across it, one some TREE_STEP along it (35 m and 14 m). */
-const TREE_ROW = 700;
-const TREE_STEP = 280;
-/** A hall's trees between the beds, clipped into rounds as gardeners keep them, on `ground` in the hall's frame (two draw calls). */
-function trees(half: THREE.Vector3, ground: number): THREE.Group {
-  const r = new Randomizer(21103);
-  const spots: THREE.Vector4[] = [];
-  const rows = Math.max(2, Math.floor((half.z * 2 - 300) / TREE_ROW) + 1);
-  for (let row = 0; row < rows; row++) {
-    const z = (row / (rows - 1) - 0.5) * (half.z * 2 - 400);
-    for (let x = -half.x + 200; x < half.x - 150; x += TREE_STEP) {
-      const spot = new THREE.Vector4(x + r.range(-40, 40), 0, z + r.range(-40, 40), r.range(0.7, 1.25));
-      // none whose crown would reach the glass
-      if (r.nextFloat() < 0.85 && vaultAt(half, Math.abs(spot.x) + 100, Math.abs(spot.z) + 100) * half.y * 2 > PLINTH + 400 * spot.w) spots.push(spot);
+/** A tree's crown (units, some 8 m across): clumps of leaves about its middle, rough, their undersides and the hollows between them dark; a `bush` a single clump, since a hall has hundreds. */
+function crownGeometry(bush = false): THREE.BufferGeometry {
+  const r = new Randomizer(21105);
+  const rough = new Noise(21106);
+  const clumps = [[0, 30, 0, 62], ...Array.from({ length: 6 }, (_, k) => {
+    const angle = (k / 6) * Math.PI * 2;
+    return [cos(angle) * 48, r.range(-28, 18), sin(angle) * 48, r.range(40, 54)];
+  })].slice(0, bush ? 1 : 7).map(([x, y, z, size]) => {
+    if (bush) [y, size] = [0, 88];
+    const clump = rounded(new THREE.IcosahedronGeometry(size, bush ? 2 : 1)).translate(x, y, z);
+    const position = clump.getAttribute('position');
+    const at = new THREE.Vector3();
+    const middle = new THREE.Vector3(x, y, z);
+    for (let i = 0; i < position.count; i++) {
+      at.fromBufferAttribute(position, i);
+      const swell = 0.7 + 0.75 * rough.fractal(at.x / 13 + 50, at.y / 13 + 50, at.z / 13 + 50, 3);
+      at.sub(middle).multiplyScalar(swell).add(middle);
+      position.setXYZ(i, at.x, at.y, at.z);
     }
+    return clump;
+  });
+  const crown = mergeGeometries(clumps);
+  crown.computeVertexNormals();
+  const position = crown.getAttribute('position');
+  const shade: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const out = Math.sqrt(position.getX(i) * position.getX(i) + position.getZ(i) * position.getZ(i) + position.getY(i) * position.getY(i)) / 95;
+    const light = Math.min(1, Math.max(0.18, 0.25 + 0.5 * out + position.getY(i) / 220));
+    shade.push(light, light, light);
   }
-  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(80, 2).scale(1, 1.15, 1), new THREE.MeshStandardMaterial({ roughness: 0.95, emissive: 0x16240c }), spots.length);
+  return crown.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+}
+
+let crownKept: THREE.BufferGeometry | null = null;
+let bushKept: THREE.BufferGeometry | null = null;
+/** The undergrowth at `spots` on `ground` (one draw call); it throws no shadow, the hill it covers and the trees over it do. */
+function plantBushes(spots: readonly THREE.Vector4[], ground: number, r: Randomizer): THREE.InstancedMesh {
+  bushKept ??= crownGeometry(true);
+  const bushes = new THREE.InstancedMesh(bushKept, new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), spots.length);
+  const place = new THREE.Matrix4();
+  const green = new THREE.Color();
+  for (const [k, { x, z, w }] of spots.entries()) {
+    const turn = r.range(0, Math.PI * 2);
+    bushes.setMatrixAt(k, place.makeBasis(new THREE.Vector3(cos(turn) * w, 0, sin(turn) * w), new THREE.Vector3(0, w, 0), new THREE.Vector3(-sin(turn) * w, 0, cos(turn) * w)).setPosition(x, ground + 40 * w, z));
+    bushes.setColorAt(k, green.setRGB(r.range(0.1, 0.26), r.range(0.25, 0.45), r.range(0.05, 0.12)));
+  }
+  bushes.userData.shadowless = true;
+  return bushes;
+}
+
+/** Trees at `spots` (x and z, and their size as w) on `ground` (two draw calls). */
+function plantTrees(spots: readonly THREE.Vector4[], ground: number, r: Randomizer): THREE.Group {
+  crownKept ??= crownGeometry();
+  const crown = new THREE.InstancedMesh(crownKept, new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), spots.length);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(7, 10, 130, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 }), spots.length);
   const place = new THREE.Matrix4();
   const green = new THREE.Color();
   for (const [k, { x, z, w }] of spots.entries()) {
-    crown.setMatrixAt(k, place.makeScale(w, w, w).setPosition(x, ground + 180 * w, z));
-    crown.setColorAt(k, green.setRGB(r.range(0.1, 0.2), r.range(0.24, 0.4), r.range(0.06, 0.12)));
+    const turn = r.range(0, Math.PI * 2);
+    crown.setMatrixAt(k, place.makeBasis(new THREE.Vector3(cos(turn) * w, 0, sin(turn) * w), new THREE.Vector3(0, w, 0), new THREE.Vector3(-sin(turn) * w, 0, cos(turn) * w)).setPosition(x, ground + 170 * w, z));
+    crown.setColorAt(k, green.setRGB(r.range(0.12, 0.22), r.range(0.27, 0.42), r.range(0.07, 0.12)));
     trunk.setMatrixAt(k, place.makeScale(w, w, w).setPosition(x, ground + 65 * w, z));
   }
   const group = new THREE.Group();
@@ -183,9 +285,181 @@ function trees(half: THREE.Vector3, ground: number): THREE.Group {
   return group;
 }
 
-/** The warm glass of the city's halls and balustrades, made once. */
+/** A palm (units, 13 m high): a leaning ringed trunk, and fronds arching out of its top, each a blade folded along its rib. */
+function palmGeometry(): { trunk: THREE.BufferGeometry; crown: THREE.BufferGeometry } {
+  const HIGH = 230;
+  const r = new Randomizer(21109);
+  const trunk = new THREE.CylinderGeometry(6, 11, HIGH, 7, 10).translate(0, HIGH / 2, 0);
+  const bark = trunk.getAttribute('position');
+  const lean = (y: number) => (22 * y * y) / (HIGH * HIGH);
+  for (let i = 0; i < bark.count; i++) {
+    const ringed = Math.round((bark.getY(i) / HIGH) * 10) % 2 ? 1.18 : 1;
+    bark.setXYZ(i, bark.getX(i) * ringed + lean(bark.getY(i)), bark.getY(i), bark.getZ(i) * ringed);
+  }
+  trunk.computeVertexNormals();
+  const corners: number[] = [];
+  const shades: number[] = [];
+  const FRONDS = 15;
+  const STEPS = 7;
+  for (let k = 0; k < FRONDS; k++) {
+    const angle = (k / FRONDS) * Math.PI * 2 * 2 + r.range(-0.15, 0.15);
+    const [c, z] = [cos(angle), sin(angle)];
+    const long = r.range(105, 135);
+    const rise = k < FRONDS / 2 ? r.range(50, 75) : r.range(5, 30);
+    /** The rib and the blade's two edges at `t` along the frond. */
+    const at = (t: number, side: number) => {
+      const out = long * t;
+      const wide = side * 17 * sin(Math.PI * Math.min(1, 0.12 + t * 0.9));
+      return [lean(HIGH) + c * out - z * wide, HIGH + rise * t * 2 - (rise * 2 + 62) * t * t - Math.abs(side) * 9, z * out + c * wide];
+    };
+    for (let n = 0; n < STEPS; n++) for (const side of [-1, 1]) {
+      const [t, u] = [n / STEPS, (n + 1) / STEPS];
+      const [a, b, p, q] = [at(t, 0), at(u, 0), at(t, side), at(u, side)];
+      corners.push(...a, ...b, ...p, ...p, ...b, ...q);
+      for (const share of [t, u, t, t, u, u]) {
+        const light = 0.45 + 0.55 * share;
+        shades.push(light, light, light);
+      }
+    }
+  }
+  const crown = new THREE.BufferGeometry();
+  crown.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+  crown.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+  crown.computeVertexNormals();
+  return { trunk, crown };
+}
+
+/** A stretch of tomato vines on their trellis (units, 12 m long, 4 m high): leaves in lumps, hung with fruit. */
+function vineGeometry(): THREE.BufferGeometry {
+  const rough = new Noise(21110);
+  const vine = new THREE.BoxGeometry(240, 80, 26, 30, 10, 4).translate(0, 40, 0);
+  const position = vine.getAttribute('position');
+  const normal = vine.getAttribute('normal');
+  const colors: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const lump = rough.fractal(x / 14 + 40, y / 14 + 40, z / 14 + 40, 2);
+    const out = lump * 22 - 6;
+    position.setXYZ(i, x + normal.getX(i) * out * 0.3, y + (normal.getY(i) > 0.5 ? out : 0), z + (Math.abs(z) > 12 ? Math.sign(z) * out : 0));
+    const fruit = rough.fractal(x / 5 + 90, y / 5 + 90, z / 5 + 90, 1) > 0.42 && y < 66;
+    const light = (0.35 + 0.65 * (y / 80)) * (0.6 + 0.6 * Math.max(0, lump));
+    colors.push(...(fruit ? [0.7, 0.05, 0.03] : [0.17 * light, 0.38 * light, 0.08 * light]));
+  }
+  vine.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  vine.computeVertexNormals();
+  return vine;
+}
+
+/** The hills at a hall's two ends: how many steps, a step's height (units, 5 m), and the share of the vault's end the lowest covers. */
+const TERRACES = { steps: 3, high: 100, wide: 0.84 };
+/** The pond at a hall's middle (units, 16 m across its radius). */
+const POND = 320;
+
+let growth: { palm: ReturnType<typeof palmGeometry>; vine: THREE.BufferGeometry; bark: THREE.Material; leaf: THREE.Material; earth: THREE.Material; water: THREE.Material } | null = null;
+/** What grows in the halls and what it stands in, made once. */
+const grown = () => (growth ??= {
+  palm: palmGeometry(),
+  vine: vineGeometry(),
+  bark: new THREE.MeshStandardMaterial({ color: 0x6b5238, roughness: 1 }),
+  leaf: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }),
+  earth: new THREE.MeshStandardMaterial({ color: 0x2c2415, roughness: 1 }),
+  water: new THREE.MeshPhysicalMaterial({ color: 0x0d3a3c, roughness: 0.04, metalness: 0, envMap: shine(), envMapIntensity: 1.2 }),
+});
+
+/**
+ * A hall's gardens on `ground` in its frame: at each end a hill in steps of stone, planted with
+ * palms and clipped trees; between them the tomatoes on their trellises, row by row; a pond in the
+ * middle where the paths of pale stone cross.
+ */
+function gardens(half: THREE.Vector3, ground: number): THREE.Group {
+  const { gold } = cityMaterials();
+  const { palm, vine, bark, leaf, earth, water } = grown();
+  const r = new Randomizer(21103);
+  const group = new THREE.Group();
+  const straight = half.x - half.z;
+  const paved: THREE.BufferGeometry[] = [];
+  const soil: THREE.BufferGeometry[] = [];
+  const palms: THREE.Vector4[] = [];
+  const low: THREE.Vector4[][] = Array.from({ length: TERRACES.steps }, () => []);
+  for (const end of [-1, 1]) {
+    for (let step = 0; step < TERRACES.steps; step++) {
+      const radius = half.z * TERRACES.wide * (1 - step * 0.27);
+      const y = ground + step * TERRACES.high;
+      const x = end * (straight + 40);
+      paved.push(boxUv(new THREE.CylinderGeometry(radius, radius + 8, TERRACES.high, 48).translate(x, y + TERRACES.high / 2, 0), ARMOR_TILE));
+      soil.push(new THREE.CylinderGeometry(radius - 16, radius - 16, 12, 48).translate(x, y + TERRACES.high + 4, 0));
+      // the planted ring of the step, thick with green, palms among it, one group on the top
+      const inner = step === TERRACES.steps - 1 ? 0 : half.z * TERRACES.wide * (1 - (step + 1) * 0.27);
+      const count = step === TERRACES.steps - 1 ? 12 : 26 - step * 6;
+      for (let n = 0; n < count; n++) {
+        const angle = ((n + r.range(-0.3, 0.3)) / count) * Math.PI * 2;
+        const out = inner + 45 + (radius - inner - 90) * r.nextFloat();
+        const [px, pz] = [x + cos(angle) * out, sin(angle) * out];
+        const room = vaultAt(half, Math.abs(px) + 60, Math.abs(pz) + 60) * (half.y * 2 - PLINTH) - (step + 1) * TERRACES.high;
+        if (n % 3 === 0 && room > 420) palms.push(new THREE.Vector4(px, y + TERRACES.high, pz, Math.min(1.7, room / 330) * r.range(0.8, 1)));
+        else if (room > 130) low[step].push(new THREE.Vector4(px, 0, pz, Math.min(0.62, room / 300) * r.range(0.7, 1)));
+      }
+    }
+  }
+  const under: THREE.Vector4[][] = Array.from({ length: TERRACES.steps }, () => []);
+  // the undergrowth: bushes shoulder to shoulder over every step's earth, over its edge here and there
+  for (const end of [-1, 1]) for (let step = 0; step < TERRACES.steps; step++) {
+    const radius = half.z * TERRACES.wide * (1 - step * 0.27);
+    const inner = step === TERRACES.steps - 1 ? 0 : half.z * TERRACES.wide * (1 - (step + 1) * 0.27);
+    for (let out = radius - 26; out > inner + 20; out -= 74) for (let n = 0, count = Math.floor((out * Math.PI * 2) / 92); n < count; n++) {
+      const angle = ((n + r.range(-0.4, 0.4)) / count) * Math.PI * 2;
+      under[step].push(new THREE.Vector4(end * (straight + 40) + cos(angle) * out, 0, sin(angle) * out, r.range(0.5, 0.75)));
+    }
+  }
+  for (const [step, spots] of under.entries()) group.add(plantBushes(spots, ground + (step + 1) * TERRACES.high, r));
+  for (const [step, spots] of low.entries()) group.add(plantTrees(spots, ground + (step + 1) * TERRACES.high - 34, r));
+  // the pond, its rim of stone and gold
+  paved.push(boxUv(rotateX(new THREE.TorusGeometry(POND, 16, 8, 64), Math.PI / 2).translate(0, ground + 14, 0), ARMOR_TILE));
+  group.add(new THREE.Mesh(rotateX(new THREE.CircleGeometry(POND, 64), -Math.PI / 2).translate(0, ground + 16, 0), water));
+  for (let k = 0; k < 8; k++) {
+    const angle = ((k + 0.5) / 8) * Math.PI * 2;
+    palms.push(new THREE.Vector4(cos(angle) * (POND + 90), ground, sin(angle) * (POND + 90), r.range(1, 1.35)));
+  }
+  // the trellises, off the two paths and the pond
+  const rows: THREE.Matrix4[] = [];
+  const frames: THREE.BufferGeometry[] = [];
+  const reach = straight - half.z * TERRACES.wide * 0.3;
+  for (let z = -half.z + 150; z <= half.z - 150; z += 75) {
+    if (Math.abs(z) < 70) continue;
+    for (let x = -reach + 120; x <= reach - 120; x += 250) {
+      if (Math.abs(x) < 190 && Math.abs(z) < POND + 190) continue;
+      if (Math.sqrt(x * x + z * z) < POND + 210 || [-1, 1].some((end) => Math.sqrt((x - end * (straight + 40)) * (x - end * (straight + 40)) + z * z) < half.z * TERRACES.wide + 130)) continue;
+      rows.push(new THREE.Matrix4().makeTranslation(x, ground + 6, z));
+      soil.push(new THREE.BoxGeometry(246, 12, 44).translate(x, ground + 6, z));
+      for (const post of [-120, 120]) frames.push(boxUv(new THREE.BoxGeometry(4, 104, 4).translate(x + post, ground + 52, z), GOLD_TILE));
+    }
+  }
+  const vines = new THREE.InstancedMesh(vine, leaf, rows.length);
+  for (const [k, row] of rows.entries()) vines.setMatrixAt(k, row);
+  if (rows.length) group.add(vines);
+  if (frames.length) group.add(new THREE.Mesh(mergeGeometries(frames), gold));
+  // the palms
+  const trunks = new THREE.InstancedMesh(palm.trunk, bark, palms.length);
+  const crowns = new THREE.InstancedMesh(palm.crown, leaf, palms.length);
+  const place = new THREE.Matrix4();
+  const green = new THREE.Color();
+  for (const [k, { x, y, z, w }] of palms.entries()) {
+    const turn = r.range(0, Math.PI * 2);
+    place.makeBasis(new THREE.Vector3(cos(turn) * w, 0, sin(turn) * w), new THREE.Vector3(0, w, 0), new THREE.Vector3(-sin(turn) * w, 0, cos(turn) * w)).setPosition(x, y, z);
+    trunks.setMatrixAt(k, place);
+    crowns.setMatrixAt(k, place);
+    crowns.setColorAt(k, green.setRGB(r.range(0.2, 0.32), r.range(0.42, 0.58), r.range(0.1, 0.16)));
+  }
+  group.add(trunks, crowns);
+  group.add(new THREE.Mesh(mergeGeometries(paved), stone()), new THREE.Mesh(mergeGeometries(soil), earth));
+  return group;
+}
+
+/** The warm glass of the city's halls and balustrades, made once; a pane's own share of mist in its vertex color's alpha. */
 let glassKept: THREE.MeshPhysicalMaterial | null = null;
-const hallGlass = () => (glassKept ??= new THREE.MeshPhysicalMaterial({ color: 0xfff2d8, emissive: 0x3a2a10, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.24, envMap: shine(), envMapIntensity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+const hallGlass = () => (glassKept ??= new THREE.MeshPhysicalMaterial({ color: 0xf4f8ee, vertexColors: true, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.09, envMap: shine(), envMapIntensity: 1.1, side: THREE.DoubleSide, depthWrite: false }));
+/** `geometry` with the same clear glass all over. */
+const clear = (geometry: THREE.BufferGeometry) => geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(geometry.getAttribute('position').count * 4).fill(1), 4));
 
 /** How high a hall's glass stands over (x, z) of its floor, over its height: a vault with rounded ends, `half` its half extents. */
 export function vaultAt(half: THREE.Vector3, x: number, z: number): number {
@@ -193,99 +467,271 @@ export function vaultAt(half: THREE.Vector3, x: number, z: number): number {
   return Math.sqrt(Math.max(0, 1 - along * along - (z / half.z) * (z / half.z)));
 }
 
-/** A hall in its box's frame (`half` its half extents): gardens under one long vault of warm glass with rounded ends, its panes in gold ribs and hoops, on a white plinth; a gold lantern along its crown, a glazed porch on each long side. */
+/** The vault's frame: hoops along the straight, ribs round each end, rails from the wall to the crown. */
+const HOOPS = 14;
+const END_RIBS = 12;
+const RAILS = 9;
+/** The wall under the glass (units, 5 m). */
+const WALL = 100;
+
+/**
+ * A hall in its box's frame (`half` its half extents): the city's gardens (see gardens) under one
+ * long vault with rounded ends. A stone wall with a porch on each long side carries it; its glass
+ * is set pane by pane in a narrow gold frame, no two lying quite alike, some misted by the
+ * gardens' breath, some along the crown stood open; the plants' lamps hang under the crown.
+ */
 export function hall(half: THREE.Vector3): THREE.Group {
-  const { gold, paint } = cityMaterials();
+  const { gold } = cityMaterials();
   const group = new THREE.Group();
   const floor = -half.y;
+  const ground = floor + PLINTH;
   const high = half.y * 2 - PLINTH - 60;
   const straight = half.x - half.z;
-  /** The vault's floor plan, and a point on its glass: `t` round it (0..1), `up` over the floor (0..1, the crown's line at 1). */
-  const plan = new THREE.Shape();
-  plan.absarc(straight, 0, half.z, -Math.PI / 2, Math.PI / 2, false);
-  plan.absarc(-straight, 0, half.z, Math.PI / 2, (3 * Math.PI) / 2, false);
-  plan.closePath();
-  const beds = rotateX(new THREE.ShapeGeometry(plan, 24), -Math.PI / 2).translate(0, floor + PLINTH + 2, 0);
-  const garden = gardenTexture();
-  garden.wrapS = garden.wrapT = THREE.RepeatWrapping;
-  // a shape's texture coordinates are its own units: a bed's texture every 40 m
-  garden.repeat.set(1 / 800, 1 / 800);
-  group.add(new THREE.Mesh(beds, new THREE.MeshStandardMaterial({ map: garden, emissiveMap: garden, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.9 })));
-  group.add(new THREE.Mesh(plated(rotateX(new THREE.ExtrudeGeometry(plan, { depth: PLINTH, bevelEnabled: false, curveSegments: 24 }), -Math.PI / 2).translate(0, floor, 0)), paint(WHITE)));
-  group.add(trees(half, floor + PLINTH));
-  // the glass: a half capsule, as high as the box
-  const vault = rotateZ(new THREE.CapsuleGeometry(half.z, straight * 2, 16, 48), Math.PI / 2);
-  const kept = vault.toNonIndexed();
-  const corner = kept.getAttribute('position');
-  const over: number[] = [];
-  for (let i = 0; i < corner.count; i += 3) if (corner.getY(i) + corner.getY(i + 1) + corner.getY(i + 2) > 1) for (let k = 0; k < 3; k++) over.push(corner.getX(i + k), Math.max(0, corner.getY(i + k)) * (high / half.z), corner.getZ(i + k));
-  const glass = new THREE.BufferGeometry();
-  glass.setAttribute('position', new THREE.Float32BufferAttribute(over, 3));
-  glass.computeVertexNormals();
-  group.add(new THREE.Mesh(glass.translate(0, floor + PLINTH, 0), hallGlass()));
-  // the gold: hoops across the straight, meridians round both ends, three rails along the vault, the lantern
+  /** The hall's floor plan drawn in by `inset`. */
+  const plan = (inset: number) => {
+    const shape = new THREE.Shape();
+    shape.absarc(straight, 0, half.z - inset, -Math.PI / 2, Math.PI / 2, false);
+    shape.absarc(-straight, 0, half.z - inset, Math.PI / 2, (3 * Math.PI) / 2, false);
+    shape.closePath();
+    return shape;
+  };
+  const raised = (shape: THREE.Shape, depth: number, y: number) => boxUv(rotateX(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 32 }), -Math.PI / 2).translate(0, y, 0), ARMOR_TILE);
+  const ringed = plan(-14);
+  ringed.holes.push(plan(16));
+  group.add(new THREE.Mesh(mergeGeometries([raised(plan(-60), PLINTH, floor), raised(ringed, WALL, ground)]), stone()));
+  group.add(gardens(half, ground + 2));
+
+  // a point of the vault: `round` it from one end's middle along both long sides (0..1), `up` its curve (0 at the wall, 1 at the crown)
+  const on = (bay: number, up: number) => {
+    const rise = (up * Math.PI) / 2;
+    const [out, y] = [cos(rise) * half.z, ground + WALL + sin(rise) * (high - WALL)];
+    const k = bay % BAYS;
+    // the bays: one long side, an end, the other side, the other end
+    if (k < HOOPS) return new THREE.Vector3(-straight + (k / HOOPS) * 2 * straight, y, out);
+    if (k < HOOPS + END_RIBS) {
+      const angle = ((k - HOOPS) / END_RIBS) * Math.PI;
+      return new THREE.Vector3(straight + sin(angle) * out, y, cos(angle) * out);
+    }
+    if (k < HOOPS * 2 + END_RIBS) return new THREE.Vector3(straight - ((k - HOOPS - END_RIBS) / HOOPS) * 2 * straight, y, -out);
+    const angle = ((k - HOOPS * 2 - END_RIBS) / END_RIBS) * Math.PI;
+    return new THREE.Vector3(-straight - sin(angle) * out, y, -cos(angle) * out);
+  };
+  const BAYS = (HOOPS + END_RIBS) * 2;
+  const r = new Randomizer(21111);
+  const corners: number[] = [];
+  const normals: number[] = [];
+  const mist: number[] = [];
   const ribs: THREE.BufferGeometry[] = [];
-  const rib = (points: THREE.Vector3[], thick: number, closed = false) => ribs.push(tiledUv(new THREE.TubeGeometry(new CentripetalCurve(points, closed), points.length * 2, thick, 6, closed), points.length * 100, thick * 6, GOLD_TILE));
-  const on = (x: number, y: number, z: number) => new THREE.Vector3(x, floor + PLINTH + y * high, z);
-  const HOOPS = 6;
-  const arch = (way: (t: number) => THREE.Vector3) => Array.from({ length: 13 }, (_, i) => way(i / 12));
-  for (let k = 0; k <= HOOPS; k++) rib(arch((t) => on((k / HOOPS - 0.5) * 2 * straight, sin(t * Math.PI), -cos(t * Math.PI) * half.z)), 15);
-  for (const end of [-1, 1]) for (let k = 1; k < 6; k++) {
-    const bearing = (k / 6 - 0.5) * Math.PI;
-    rib(arch((t) => on(end * (straight + cos(bearing) * cos((t * Math.PI) / 2) * half.z), sin((t * Math.PI) / 2), sin(bearing) * cos((t * Math.PI) / 2) * half.z)), 12);
+  const [across, down, out] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let bay = 0; bay < BAYS; bay++) {
+    const side = bay < HOOPS || (bay >= HOOPS + END_RIBS && bay < HOOPS * 2 + END_RIBS);
+    for (let rail = 0; rail < RAILS; rail++) {
+      const [a, b, c, d] = [on(bay, rail / RAILS), on(bay + 1, rail / RAILS), on(bay + 1, (rail + 1) / RAILS), on(bay, (rail + 1) / RAILS)];
+      out.crossVectors(across.subVectors(b, a), down.subVectors(d, a)).normalize();
+      // along the crown of the straight some panes stand open, hinged at their upper edge
+      if (side && rail === RAILS - 2 && r.nextFloat() < 0.4) for (const low of [a, b]) low.addScaledVector(out, 60);
+      out.x += r.range(-0.035, 0.035);
+      out.y += r.range(-0.035, 0.035);
+      out.z += r.range(-0.035, 0.035);
+      out.normalize();
+      const breath = r.nextFloat() < 0.12 ? r.range(2.5, 4.5) : r.range(0.7, 1.15);
+      for (const p of [a, b, c, a, c, d]) {
+        corners.push(p.x, p.y, p.z);
+        normals.push(out.x, out.y, out.z);
+        mist.push(1, 1, 1, breath);
+      }
+    }
+    // the frame: every other hoop a strong one
+    ribs.push(tiledUv(new THREE.TubeGeometry(new CentripetalCurve(Array.from({ length: RAILS + 1 }, (_, i) => on(bay, i / RAILS))), 18, bay % 2 ? 6 : 13, 5), 1600, 60, GOLD_TILE));
   }
-  for (const [lift, thick] of [[0, 26], [0.36, 10], [0.7, 10]]) {
-    const out = Math.sqrt(1 - lift * lift) * half.z;
-    const round = [-1, 1].flatMap((side) => Array.from({ length: 13 }, (_, i) => on(side * (straight + sin((i / 12) * Math.PI) * out), lift, -side * cos((i / 12) * Math.PI) * out)));
-    rib(round, thick, true);
+  for (let rail = 0; rail < RAILS; rail++) ribs.push(tiledUv(new THREE.TubeGeometry(new CentripetalCurve(Array.from({ length: BAYS }, (_, bay) => on(bay, rail / RAILS)), true), BAYS * 2, rail ? 5 : 20, 5, true), 9000, 60, GOLD_TILE));
+  const glass = new THREE.BufferGeometry();
+  glass.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+  glass.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  glass.setAttribute('color', new THREE.Float32BufferAttribute(mist, 4));
+  group.add(new THREE.Mesh(glass, hallGlass()));
+  ribs.push(tiledUv(rotateZ(new THREE.CapsuleGeometry(24, straight * 2, 6, 14), Math.PI / 2), 4000, 150, GOLD_TILE).translate(0, ground + high + 4, 0));
+
+  // the plants' lamps, on their cables under the crown
+  const lit: THREE.BufferGeometry[] = [];
+  for (const z of [-0.4, 0, 0.4]) for (let k = 0; k < 6; k++) {
+    const x = ((k + 0.5) / 6 - 0.5) * 2 * straight;
+    const y = ground + WALL + (high - WALL) * vaultAt(half, x, z * half.z);
+    lit.push(new THREE.BoxGeometry(130, 5, 16).translate(x, y - 130, z * half.z));
+    ribs.push(boxUv(new THREE.BoxGeometry(138, 12, 24).translate(x, y - 120, z * half.z), GOLD_TILE));
+    for (const wire of [-55, 55]) ribs.push(boxUv(new THREE.BoxGeometry(2, 120, 2).translate(x + wire, y - 58, z * half.z), GOLD_TILE));
   }
-  ribs.push(boxUv(new THREE.BoxGeometry(straight * 2, 26, 90).translate(0, floor + PLINTH + high + 6, 0).toNonIndexed(), GOLD_TILE));
+  group.add(new THREE.Mesh(mergeGeometries(lit), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.62).multiplyScalar(2), toneMapped: false })));
+
+  // the porches: stone piers and a gold roof before dark glass doors
+  const piers: THREE.BufferGeometry[] = [];
+  const doors: THREE.BufferGeometry[] = [];
+  const leaf: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
-    ribs.push(boxUv(new THREE.BoxGeometry(240, 14, 170).translate(0, floor + PLINTH + 190, side * (half.z + 10)).toNonIndexed(), GOLD_TILE));
-    for (const x of [-110, 110]) ribs.push(boxUv(new THREE.CylinderGeometry(10, 10, 190, 8).translate(x, floor + PLINTH + 95, side * (half.z + 80)).toNonIndexed(), GOLD_TILE));
+    const z = side * (half.z + 20);
+    for (const x of [-150, 150]) piers.push(boxUv(new THREE.BoxGeometry(40, 190, 120).translate(x, ground + 95, z), ARMOR_TILE));
+    piers.push(boxUv(new THREE.BoxGeometry(360, 20, 220).translate(0, ground - 30, side * (half.z + 120)), ARMOR_TILE));
+    // a barrel roof of gold over the porch
+    leaf.push(tiledUv(rotateX(new THREE.CylinderGeometry(196, 196, 190, 24, 1, true, -Math.PI / 2, Math.PI), -Math.PI / 2), 620, 190, GOLD_TILE).scale(1, 0.55, 1).translate(0, ground + 186, z + side * 20));
+    leaf.push(boxUv(new THREE.BoxGeometry(404, 14, 194).translate(0, ground + 190, z + side * 20), GOLD_TILE));
+    for (const x of [-46, 46]) doors.push(new THREE.BoxGeometry(86, 170, 6).translate(x, ground + 85, z));
   }
+  group.add(new THREE.Mesh(mergeGeometries(piers), stone()), new THREE.Mesh(mergeGeometries(leaf.map(unindexed)), flatGold()));
+  group.add(new THREE.Mesh(mergeGeometries(doors), new THREE.MeshPhysicalMaterial({ color: 0x14201c, roughness: 0.08, metalness: 0.2, envMap: shine(), emissive: 0x2a1c0c })));
   group.add(new THREE.Mesh(mergeGeometries(ribs.map(unindexed)), gold));
   return withCollider(group, half);
 }
 
-/** The bottle's profile: its radius at height `h` over its foot (units): the body, its waist, the shoulders, the neck, the lip under the cap. */
+/** The bottle's outline: height over its foot and radius there (units): the foot, the waist, the belly the label lies on, the shoulders, the neck and its lip. */
+const OUTLINE = [[0, 1540], [160, 1720], [1150, 1500], [2150, 1790], [3250, 1790], [4400, 1480], [5600, 880], [6700, 710], [7500, 700], [7560, 800], [7800, 800], [7860, 700], [BOTTLE_HEIGHT, 700]] as const;
+/** Its radius at height `h`, smooth from one point of OUTLINE to the next. */
 function bottleRadius(h: number): number {
-  if (h < BODY_HEIGHT) {
-    // the body, a little waisted as the brand's bottle is
-    const t = h / BODY_HEIGHT;
-    return BOTTLE_RADIUS * (1 - 0.12 * sin(Math.PI * t) * sin(Math.PI * t));
-  }
-  const t = Math.min(1, (h - BODY_HEIGHT) / (BOTTLE_HEIGHT - BODY_HEIGHT));
-  // the shoulders curve in to the neck over the first third, then the neck runs straight
-  const shoulder = Math.min(1, t * 3);
-  return NECK_RADIUS + (BOTTLE_RADIUS - NECK_RADIUS) * pow(1 - shoulder, 1.6);
+  let k = 0;
+  while (k < OUTLINE.length - 2 && h > OUTLINE[k + 1][0]) k++;
+  const [[from, a], [to, b]] = [OUTLINE[k], OUTLINE[k + 1]];
+  const t = Math.min(1, Math.max(0, (h - from) / (to - from)));
+  return a + (b - a) * t * t * (3 - 2 * t);
+}
+/** The label's band (units over the foot). */
+const LABEL = [2200, 3200] as const;
+/** The flutes pressed into the glass: how many, how deep (a share of the radius), and where: under the label and on the shoulders, let out towards the label and the neck. */
+const FLUTES = 24;
+const fluted = (h: number) => 0.035 * Math.max(0, Math.min(1, (h - 200) / 500, Math.max((LABEL[0] - 100 - h) / 400, Math.min((h - LABEL[1] - 100) / 400, (6600 - h) / 900))));
+/** A hotel's storey and the width of a room's window (units, 4.4 m each), and how many of each the glass's picture holds. */
+const STOREY = 88;
+const ROOMS = 32;
+const STOREYS = 16;
+
+/** The hotel behind the glass: storeys of rooms, half of them lit, some with the curtain drawn, seen red through the glass. */
+function roomsTexture(): THREE.CanvasTexture {
+  const r = new Randomizer(21107);
+  const rooms = Array.from({ length: ROOMS * STOREYS }, () => (r.nextFloat() < 0.42 ? r.range(0.5, 1) : 0));
+  const drawn = rooms.map(() => r.nextFloat() < 0.3);
+  const TEXELS = 512;
+  return pixelTexture(TEXELS, (x, y, rgb) => {
+    const [across, down] = [(x / TEXELS) * ROOMS, (y / TEXELS) * STOREYS];
+    const room = Math.floor(down) * ROOMS + Math.floor(across);
+    const [u, w] = [across % 1, down % 1];
+    const pane = u > 0.27 && u < 0.73 && w > 0.3 && w < 0.78;
+    const light = pane ? rooms[room] * (drawn[room] ? 0.45 : 0.6 + 0.4 * (1 - w)) : 0;
+    // the glass's own deep red, the slabs a shade darker through it
+    const glow = w > 0.9 ? 0.2 : 0.32;
+    rgb[0] = glow + light * 0.68;
+    rgb[1] = glow * 0.03 + light * 0.72;
+    rgb[2] = glow * 0.04 + light * 0.36;
+  });
 }
 
-/** The bottle in its body's box's frame (`half` its half extents): dark red glass lit from within, a white band of label with the brand's neon, a gold cap. */
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The fizz: lamps on the glass that climb from the foot to the cap as bubbles do: how many, and how long the fastest takes (s). */
+const BUBBLES = 300;
+const SIZE = new THREE.Vector2();
+const RISE = 26;
+/** The bubbles' points: their clock and the picture's height set as they are drawn (a class of its own, so a copy of the model keeps it). */
+class Fizz extends THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  override onBeforeRender = (renderer: THREE.WebGLRenderer) => {
+    const { time, height } = this.material.uniforms;
+    time.value = still ? 0 : performance.now() / 1000;
+    height.value = renderer.getDrawingBufferSize(SIZE).y / 2;
+  };
+}
+/** The bubbles of light rising round the bottle (one draw call), its foot at `foot`. */
+function fizz(foot: number): THREE.Points {
+  const r = new Randomizer(21108);
+  const seeds: number[] = [];
+  for (let k = 0; k < BUBBLES; k++) seeds.push(r.nextFloat(), r.nextFloat(), r.range(0.35, 1));
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(seeds, 3));
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, foot + BOTTLE_HEIGHT / 2, 0), BOTTLE_HEIGHT * 0.6);
+  const SAMPLES = 32;
+  const uniforms = { time: { value: 0 }, height: { value: 1 }, radii: { value: Array.from({ length: SAMPLES + 1 }, (_, i) => bottleRadius((i / SAMPLES) * 7500)) } };
+  return new Fizz(geometry, new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    // position: where round the bottle, where on its way up, its size
+    vertexShader: /* glsl */ `
+      uniform float time;
+      uniform float height;
+      uniform float radii[${SAMPLES + 1}];
+      varying float glow;
+      void main() {
+        float way = fract(position.y + time * (0.5 + 0.5 * position.z) / ${RISE.toFixed(1)});
+        float step = way * ${SAMPLES.toFixed(1)};
+        int at = int(min(step, ${(SAMPLES - 1).toFixed(1)}));
+        float radius = mix(radii[at], radii[at + 1], step - float(at)) * 1.045;
+        float angle = 6.2831853 * position.x + 0.05 * sin(time * 1.7 + position.x * 90.0);
+        vec4 seen = modelViewMatrix * vec4(cos(angle) * radius, ${foot.toFixed(1)} + way * 7500.0, sin(angle) * radius, 1.0);
+        gl_Position = projectionMatrix * seen;
+        float size = 130.0 * position.z * projectionMatrix[1][1] * height / max(1.0, -seen.z);
+        gl_PointSize = clamp(size, 1.5, 96.0);
+        // off the label, and gone where they are smaller than a pixel
+        float over = way * 7500.0;
+        float label = smoothstep(${LABEL[0] - 150}.0, ${LABEL[0]}.0, over) * (1.0 - smoothstep(${LABEL[1]}.0, ${LABEL[1] + 150}.0, over));
+        glow = (1.0 - label) * smoothstep(0.0, 0.04, way) * (1.0 - smoothstep(0.96, 1.0, way)) * min(1.0, size / 1.5);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float glow;
+      void main() {
+        float out_ = length(gl_PointCoord - 0.5) * 2.0;
+        // a bright rim and a heart, as a bubble catches the light
+        float light = (1.0 - smoothstep(0.75, 1.0, out_)) * (0.35 + 0.65 * smoothstep(0.4, 0.8, out_)) + 0.6 * (1.0 - smoothstep(0.0, 0.35, out_));
+        gl_FragColor = vec4(vec3(1.0, 0.72, 0.45) * light * glow * 1.25, 1.0);
+      }`,
+  }));
+}
+
+/**
+ * The bottle in its body's box's frame (`half` its half extents): Victory Cola's largest
+ * advertisement and the hotel its guests sleep in. A bottle of fluted red glass 400 m high, its
+ * storeys of lit rooms behind the glass, the label's neon bent round it, lamps climbing it like
+ * fizz, a gold crown cork with the bar under it.
+ */
 export function bottle(half: THREE.Vector3): THREE.Group {
   const { gold, sign, paint } = cityMaterials();
   const group = new THREE.Group();
   const foot = -half.y;
-  const points: THREE.Vector2[] = [new THREE.Vector2(1, 0)];
-  const STEPS = 60;
-  for (let i = 0; i <= STEPS; i++) {
-    const h = (i / STEPS) * BOTTLE_HEIGHT;
-    points.push(new THREE.Vector2(bottleRadius(h), h));
+  const STEPS = 100;
+  const profile = Array.from({ length: STEPS + 1 }, (_, i) => new THREE.Vector2(bottleRadius((i / STEPS) * BOTTLE_HEIGHT), (i / STEPS) * BOTTLE_HEIGHT));
+  const glass = new THREE.LatheGeometry(profile, FLUTES * 8);
+  const position = glass.getAttribute('position');
+  const uv = glass.getAttribute('uv');
+  for (let i = 0; i < position.count; i++) {
+    const h = position.getY(i);
+    // ribs of glass, round outside, a sharp groove between two
+    const press = 1 + fluted(h) * (2 * Math.abs(sin(uv.getX(i) * Math.PI * FLUTES)) - 1);
+    position.setXYZ(i, position.getX(i) * press, h, position.getZ(i) * press);
+    uv.setXY(i, uv.getX(i) * 4, h / (STOREY * STOREYS));
   }
-  const glass = new THREE.LatheGeometry(points, 48).translate(0, foot, 0);
-  group.add(new THREE.Mesh(glass, lacquer(new THREE.MeshPhysicalMaterial({ color: 0x5a0a10, emissive: 0x7a0c14, emissiveIntensity: 0.6, metalness: 0.1, roughness: 0.06, envMap: shine(), envMapIntensity: 1.8, clearcoat: 1, clearcoatRoughness: 0.03 }))));
-  // the label: a white band round the body's waist, the neon on it front and back
-  const middle = foot + BODY_HEIGHT * 0.5;
-  const label = plated(new THREE.CylinderGeometry(bottleRadius(BODY_HEIGHT * 0.5) * 1.01, bottleRadius(BODY_HEIGHT * 0.5) * 1.01, 900, 48, 1, true).translate(0, middle, 0));
-  group.add(new THREE.Mesh(label, paint(WHITE)));
-  for (let k = 0; k < 4; k++) {
-    // bent round the label, never a flat board before the round glass
-    const board = wrappedSign(2000, 500, bottleRadius(BODY_HEIGHT * 0.5) * 1.02, [1, 0, 3, 2][k]).translate(0, middle, 0);
-    group.add(new THREE.Mesh(board, sign));
+  glass.computeVertexNormals();
+  const rooms = roomsTexture();
+  rooms.anisotropy = 8;
+  group.add(new THREE.Mesh(glass.translate(0, foot, 0), lacquer(new THREE.MeshPhysicalMaterial({ color: 0x4a070c, emissive: 0xffffff, emissiveMap: rooms, emissiveIntensity: 0.75, metalness: 0, roughness: 0.12, envMap: shine(), envMapIntensity: 0.55, clearcoat: 1, clearcoatRoughness: 0.05 }))));
+  // the label: a dark band the brand's neon is bent round, between gold rails
+  const middle = (LABEL[0] + LABEL[1]) / 2;
+  const round = 1790 * 1.015;
+  group.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(round, round, LABEL[1] - LABEL[0], 96, 1, true), 2 * Math.PI * round, LABEL[1] - LABEL[0], ARMOR_TILE).translate(0, foot + middle, 0), paint(0x14090a)));
+  group.add(new THREE.Mesh(mergeGeometries(Array.from({ length: 4 }, (_, k) => wrappedSign(2700, 675, round + 8, k).translate(0, foot + middle, 0))), sign));
+  const trim: THREE.BufferGeometry[] = [];
+  const ring = (radius: number, thick: number, y: number) => trim.push(tiledUv(rotateX(new THREE.TorusGeometry(radius, thick, 10, 96), Math.PI / 2), 2 * Math.PI * radius, 2 * Math.PI * thick, GOLD_TILE).translate(0, foot + y, 0));
+  ring(round, 36, LABEL[0]);
+  ring(round, 36, LABEL[1]);
+  ring(1740, 80, 190);
+  // the crown cork: a domed gold cap, its skirt pressed into teeth
+  const TEETH = 21;
+  const cork = new THREE.LatheGeometry([[1040, 0], [1010, 60], [900, 210], [850, 330], [760, 390], [420, 420], [1, 425]].map(([x, y]) => new THREE.Vector2(x, y)), TEETH * 8);
+  const cap = cork.getAttribute('position');
+  for (let i = 0; i < cap.count; i++) {
+    const press = 1 + 0.07 * Math.max(0, 1 - cap.getY(i) / 230) * cos(cork.getAttribute('uv').getX(i) * Math.PI * 2 * TEETH);
+    cap.setXYZ(i, cap.getX(i) * press, cap.getY(i), cap.getZ(i) * press);
   }
-  // the cap, gold, fluted
-  const cap = tiledUv(new THREE.CylinderGeometry(NECK_RADIUS * 1.1, NECK_RADIUS * 1.15, 300, 21), Math.PI * NECK_RADIUS * 2.25, 300, GOLD_TILE).translate(0, foot + BOTTLE_HEIGHT + 150, 0);
-  group.add(new THREE.Mesh(cap, gold));
+  cork.computeVertexNormals();
+  trim.push(tiledUv(cork, 2 * Math.PI * 900, 1200, GOLD_TILE).translate(0, foot + BOTTLE_HEIGHT - 130, 0));
+  group.add(new THREE.Mesh(mergeGeometries(trim), gold));
+  // the bar under the cork: a ring of light
+  group.add(new THREE.Mesh(new THREE.CylinderGeometry(812, 812, 120, 96, 1, true).translate(0, foot + 7680, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.72, 0.36).multiplyScalar(1.7), toneMapped: false })));
+  group.add(fizz(foot));
   return withCollider(group, half);
 }
 
@@ -294,7 +740,59 @@ const VENUS_DECK = new THREE.Color(0.8, 0.74, 0.5);
 export const VENUS_DECK_LIGHT = new THREE.Color(0.7, 0.6, 0.3);
 export const VENUS_DEEP_LIGHT = new THREE.Color(0.22, 0.15, 0.05);
 
-/** Highball's sky: the top of the acid clouds as a sheet at the deck, and the haze all around the eye under it. */
+/** The sky dome's radius (units, 12 km), drawn behind everything and round the eye. */
+const DOME = 240000;
+/**
+ * The air over the acid clouds: pale at the horizon, deeper and browner overhead, a wide glow round
+ * the sun, and high veils of haze drawn out by the wind, which runs round Venus in four days.
+ */
+function skyDome(): THREE.Mesh {
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME, 48, 32), new THREE.ShaderMaterial({
+    uniforms: { sun: { value: VENUS_SUN } },
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec3 way;
+      void main() {
+        way = position;
+        gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0);
+        gl_Position.z = gl_Position.w * 0.9999995;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 sun;
+      varying vec3 way;
+      float cell(vec2 p) {
+        p = fract(p * vec2(0.1031, 0.1030));
+        p += dot(p, p.yx + 33.33);
+        return fract((p.x + p.y) * p.y);
+      }
+      float soft(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = p - i;
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(cell(i), cell(i + vec2(1.0, 0.0)), f.x), mix(cell(i + vec2(0.0, 1.0)), cell(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec3 view = normalize(way);
+        float up = max(view.y, 0.0);
+        vec3 color = mix(vec3(0.72, 0.64, 0.36), vec3(0.4, 0.29, 0.12), 1.0 - exp(-up * 2.6));
+        // the veils on a flat layer far over the city, thinning out towards the horizon
+        vec2 at = view.xz / (up + 0.12) * vec2(0.9, 3.2) + 40.0;
+        at += 0.9 * vec2(soft(at * 0.6 + 7.0), soft(at * 0.6 + 19.0));
+        float veil = 0.5 * soft(at) + 0.28 * soft(at * 2.3 + 5.0) + 0.14 * soft(at * 5.1 + 11.0) + 0.08 * soft(at * 11.0 + 3.0);
+        veil = smoothstep(0.42, 0.78, veil) * smoothstep(0.02, 0.3, up);
+        float near = max(dot(view, normalize(sun)), 0.0);
+        color = mix(color, vec3(0.8, 0.71, 0.46), veil * 0.65);
+        color += vec3(1.0, 0.86, 0.55) * (0.22 * pow(near, 6.0) + 0.5 * pow(near, 60.0)) * (1.0 - 0.4 * veil);
+        gl_FragColor = vec4(color, 1.0);
+      }`,
+  }));
+  dome.frustumCulled = false;
+  dome.renderOrder = -2;
+  return dome;
+}
+
+/** Highball's sky: the air over the clouds, the top of the acid clouds as a sheet at the deck, and the haze all around the eye under it. */
 export function highball(): THREE.Group {
-  return new THREE.Group().add(hazeDeck(VENUS_AIR, VENUS_DECK), hazeBackdrop());
+  return new THREE.Group().add(skyDome(), hazeDeck(VENUS_AIR, VENUS_DECK), hazeBackdrop());
 }
