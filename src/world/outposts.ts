@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block, lattice, macroUv, noUv, patchedPlating, type PlatingPaint, PLATING_TILE, withCollider } from './boneyard';
 import { boxUv, foilSurface, industrialSurface, shine, solarWing, surfaced, tiledUv, unindexed, WING_FRONT } from '../view/surfaces';
-import { CentripetalCurve, rotateX, rotateY, rotateZ } from '../detthree';
+import { CentripetalCurve, mergeVertices, rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { POST_HALF } from './callisto';
@@ -348,7 +348,7 @@ export function minersCamp(half: THREE.Vector3): THREE.Group {
   const panels: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     const at = (part: THREE.BufferGeometry) => part.translate(30 + side * 125, CAMP_LEVEL - 10, 170);
-    const face = new THREE.PlaneGeometry(210, 150).rotateY(Math.PI);
+    const face = rotateY(new THREE.PlaneGeometry(210, 150), Math.PI);
     const uv = face.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.7, WING_FRONT[0] + (WING_FRONT[1] - WING_FRONT[0]) * uv.getY(i));
     panels.push(at(rotateX(face.translate(0, 80, -5), 0.45)));
