@@ -49,7 +49,13 @@ describe('a building’s footing', () => {
     expect(footShade([round], 100, 310)).toBeGreaterThan(footShade([round], 100, 600));
     const grid = gridFrom({ x: 15000, z: 15000 }, () => 0);
     const alone = [[print], [round]].map((prints) => footing(prints, [], grid, new THREE.Matrix4()).geometry.getAttribute('position').count);
-    const both = footings([{ prints: [print], lamps: [] }, { prints: [round], lamps: [] }], grid);
+    const both = footings([{ prints: [print], lamps: [], grid }, { prints: [round], lamps: [], grid }]);
     expect(both.geometry.getAttribute('position').count).toBe(alone[0] + alone[1]);
+    // a round building's sheet leaves the ground under it alone, and its faces look up as a square one's do
+    const { geometry } = footing([round], [], grid, new THREE.Matrix4());
+    const at = geometry.getAttribute('position');
+    for (let i = 0; i < at.count; i++) expect(Math.sqrt((at.getX(i) - 100) * (at.getX(i) - 100) + at.getZ(i) * at.getZ(i))).toBeGreaterThan(299.9);
+    geometry.computeVertexNormals();
+    expect(geometry.getAttribute('normal').getY(100)).toBeCloseTo(1, 6);
   });
 });

@@ -5,7 +5,7 @@ import { pixelTexture } from '../view/textures';
 import { atan2, cos, hypot, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { DOME_RADIUS, surfaceHeight } from './moon';
-import { domeGlass } from './ballroom';
+import { domeGlass, HALL_FLOOR_LIFT as FLOOR, HALL_ROUND as HALL_RADIUS, HALL_SIDES as BAYS, HALL_TOP as CEILING, HALL_WALL as WALL } from './ballroom';
 import type { Surface } from '../view/contact';
 import { hangLamps, type Lamp } from './lamps';
 
@@ -27,12 +27,6 @@ import { hangLamps, type Lamp } from './lamps';
 
 /** The plain at the dome's middle (units), where the dome's glass stands. */
 const PLAIN = surfaceHeight(0, 0);
-/** The floor over the plain (units): over the highest the ground gets under the dome (its hummocks), sampled every 20 m, and 0.5 m more. */
-const FLOOR = (() => {
-  let top = -Infinity;
-  for (let x = -DOME_RADIUS; x <= DOME_RADIUS; x += 400) for (let z = -DOME_RADIUS; z <= DOME_RADIUS; z += 400) if (x * x + z * z <= DOME_RADIUS * DOME_RADIUS) top = Math.max(top, surfaceHeight(x, z));
-  return top - PLAIN + 10;
-})();
 /** The marble's tile (units, 6 m: four slabs of 1.5 m a side). */
 const MARBLE_TILE = 120;
 /** The dais's three steps: their radii (units, 8, 6.5 and 5 m), each 0.25 m high. */
@@ -48,11 +42,6 @@ const CARPET_WIDTH = 60;
 /** The carpet's top over the floor (units, 3 cm): where whoever stands on it stands. */
 export const CARPET_TOP = 0.6;
 
-/** The rotunda's wall: a polygon of BAYS sides (units, 50 m from the middle to its corners), as high as the ceiling (units, 20.5 m), 1.5 m thick. */
-const HALL_RADIUS = 1000;
-const BAYS = 16;
-const CEILING = 410;
-const WALL = 30;
 /** The wall's inner face at a bay's middle (units). */
 const APOTHEM = HALL_RADIUS * cos(Math.PI / BAYS);
 /** A bay's window: an arch 9 m wide, its sill 2 m over the floor, springing at 10.5 m, its crown 15 m up (units). */

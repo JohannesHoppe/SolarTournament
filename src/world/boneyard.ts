@@ -1233,7 +1233,8 @@ function crater(): THREE.Group {
   for (let i = 0; i < position.count; i++) position.setY(i, relief(list, position.getX(i), position.getZ(i)));
   floor.computeVertexNormals();
   floor.translate(0, half.y, 0);
-  const feet = footings(depotFeet(), gridFrom({ x: reach, z: reach }, (x, z) => relief(list, x, z), (reach * 2) / FLOOR_CELLS));
+  const grid = gridFrom({ x: reach, z: reach }, (x, z) => relief(list, x, z), (reach * 2) / FLOOR_CELLS);
+  const feet = footings(depotFeet().map((building) => ({ ...building, grid })));
   feet.position.y = half.y;
   group.add(feet);
   const wall = new THREE.LatheGeometry(

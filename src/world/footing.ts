@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { exp, hypot } from '../detmath';
+import { cos, exp, hypot, sin } from '../detmath';
 import { hazeUniforms } from '../view/haze';
 import { type GroundGrid, gridHeight } from './groundlod';
 import { SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
@@ -64,8 +64,36 @@ export function footShade(prints: readonly Footprint[], x: number, z: number): n
   return 1 - open;
 }
 
-/** The footing of a building of `prints` and `lamps`, in its frame, on `grid`; `pose` takes the building's frame into the ground's, whose small relief is of `soil`. */
-export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp[], grid: GroundGrid, pose: THREE.Matrix4, soil: SoilKind = 'dust'): THREE.Mesh {
+/** A sheet's corners in the building's frame, `nx` by `nz` cells: where corner (ix, iz) lies, and how much of the sheet shows there. */
+interface Sheet {
+  nx: number;
+  nz: number;
+  at(ix: number, iz: number): [number, number];
+  rim(ix: number, iz: number): number;
+}
+
+/** The rings a round building's sheet has, closer together towards its wall, and how long the stretch between two spokes is at the wall (units, 10 m). */
+const RINGS = 20;
+const SPOKE = 200;
+
+/** The sheet round one round building: rings from its wall out, nothing under it. */
+function roundSheet([x, z, radius]: readonly [number, number, number]): Sheet {
+  const nx = Math.max(48, Math.ceil((2 * Math.PI * radius) / SPOKE));
+  const out = (iz: number) => (REACH * iz * iz) / (RINGS * RINGS);
+  return {
+    nx,
+    nz: RINGS,
+    at: (ix, iz) => {
+      // turning against the clock seen from above, so the faces look up
+      const a = (-ix / nx) * 2 * Math.PI;
+      return [x + (radius + out(iz)) * cos(a), z + (radius + out(iz)) * sin(a)];
+    },
+    rim: (_, iz) => fade(REACH - out(iz)),
+  };
+}
+
+/** The sheet over `prints`: a grid over all of them and REACH round them. */
+function squareSheet(prints: readonly Footprint[]): Sheet {
   const box = new THREE.Box2();
   for (const print of prints) {
     const [x0, z0, x1, z1] = print.length === 3 ? [print[0] - print[2], print[1] - print[2], print[0] + print[2], print[1] + print[2]] : print;
@@ -74,6 +102,19 @@ export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp
   box.expandByScalar(REACH);
   const size = box.getSize(new THREE.Vector2());
   const [nx, nz] = [Math.ceil(size.x / CELL), Math.ceil(size.y / CELL)];
+  return {
+    nx,
+    nz,
+    at: (ix, iz) => [box.min.x + (ix / nx) * size.x, box.min.y + (iz / nz) * size.y],
+    rim: (ix, iz) => fade(Math.min(ix, nx - ix) * (size.x / nx)) * fade(Math.min(iz, nz - iz) * (size.y / nz)),
+  };
+}
+
+/** The footing of a building of `prints` and `lamps`, in its frame, on `grid`; `pose` takes the building's frame into the ground's, whose small relief is of `soil`. */
+export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp[], grid: GroundGrid, pose: THREE.Matrix4, soil: SoilKind = 'dust'): THREE.Mesh {
+  const [first] = prints;
+  const sheet = prints.length === 1 && first.length === 3 ? roundSheet(first) : squareSheet(prints);
+  const { nx, nz } = sheet;
   const positions = new Float32Array((nx + 1) * (nz + 1) * 3);
   const colors = new Float32Array((nx + 1) * (nz + 1) * 4);
   // where a corner lies on the ground, and the way from there to the lamps that light it, level over upright
@@ -85,14 +126,14 @@ export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp
   for (let iz = 0; iz <= nz; iz++) {
     for (let ix = 0; ix <= nx; ix++) {
       const k = iz * (nx + 1) + ix;
-      const [x, z] = [box.min.x + (ix / nx) * size.x, box.min.y + (iz / nz) * size.y];
+      const [x, z] = sheet.at(ix, iz);
       p.set(x, 0, z).applyMatrix4(pose);
       p.y = gridHeight(grid, p.x, p.z) + LIFT;
       ground.set([p.x, p.z], k * 4);
       p.applyMatrix4(back);
       p.toArray(positions, k * 3);
       // nothing left of either at the sheet's rim
-      const rim = fade(Math.min(ix, nx - ix) * (size.x / nx)) * fade(Math.min(iz, nz - iz) * (size.y / nz));
+      const rim = sheet.rim(ix, iz);
       lit.setRGB(0, 0, 0);
       lean.set(0, 1e-9, 0);
       for (const lamp of lamps) {
@@ -159,9 +200,9 @@ export function footingOn(stand: Stand, grid: GroundGrid, soil?: SoilKind): THRE
   return mesh;
 }
 
-/** The footings of several buildings standing on one ground (`grid`), all in the ground's frame, as one draw call. */
-export function footings(buildings: readonly { prints: readonly Footprint[]; lamps: readonly GroundLamp[] }[], grid: GroundGrid): THREE.Mesh {
-  const sheets = buildings.map(({ prints, lamps }) => footing(prints, lamps, grid, new THREE.Matrix4()));
+/** The footings of several buildings in their ground's frame, each on the `grid` it stands on, as one draw call. */
+export function footings(buildings: readonly { prints: readonly Footprint[]; lamps: readonly GroundLamp[]; grid: GroundGrid }[]): THREE.Mesh {
+  const sheets = buildings.map(({ prints, lamps, grid }) => footing(prints, lamps, grid, new THREE.Matrix4()));
   const [first] = sheets;
   first.geometry = mergeGeometries(sheets.map((sheet) => sheet.geometry));
   return first;

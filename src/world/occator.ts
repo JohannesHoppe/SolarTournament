@@ -3,9 +3,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, pow, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
-import { boxUv, hazardSurface, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
+import { boxUv, hazardSurface, industrialSurface, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
 import { litWindows, type Pane } from '../view/windows';
 import { groundMaterial, landTone, macroUv, patchedPlating, withCollider } from './boneyard';
+import { footings } from './footing';
+import { gridFrom } from './groundlod';
 import { behindAll, horizonMesh } from './horizon';
 import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, planHeight, saltAt, STEPS, STEP_DEPTH, stepFace, stepTop, SURFACE_REACH, surfaceHeight, TERRACE, TERRACE_EDGE, TERRACE_HALF } from './ceres';
 
@@ -84,6 +86,35 @@ function sheet(xs: number[], zs: number[], place: (i: number, j: number) => [num
 }
 
 /**
+ * Where the town meets its ground (see world/footing), in the place's axes from `center`: every
+ * dome's shade with the pools of the lamps round its foot, and the market's light falling out of
+ * its mouth on the terrace.
+ */
+function townFeet(center: THREE.Vector3): THREE.Mesh {
+  const level = (y: number) => gridFrom({ x: NEAR_REACH, z: NEAR_REACH }, () => y, NEAR_REACH);
+  // laid out along w and u, as the ground's dust is, so the relief in the light is the ground's own
+  const light = new THREE.Color(60, 38, 11);
+  const domes = DOMES.map(({ at, radius }) => ({
+    prints: [[at.z, at.x, radius] as const],
+    lamps: Array.from({ length: 16 }, (_, k) => {
+      const a = (k / 16) * Math.PI * 2;
+      return { at: new THREE.Vector3(at.z + radius * 1.02 * sin(a), at.y + 160, at.x + radius * 1.02 * cos(a)), light };
+    }),
+    grid: level(at.y),
+  }));
+  const market = {
+    prints: [[-MARKET_HALF.x * 2, CLIFF_X, MARKET_HALF.x * 2, CLIFF_X + 60] as const],
+    lamps: [-1, 0, 1].map((side) => ({ at: new THREE.Vector3(MARKET_PLAN.z + side * MARKET_HALF.x * 0.8, MARKET_PLAN.y - MARKET_HALF.y, CLIFF_X - 200), light: new THREE.Color(900, 640, 330) })),
+    grid: level(TERRACE),
+  };
+  const feet = footings([...domes, market]);
+  // w and u swapped into u and w: a mirror, so the faces that look up are the back ones
+  feet.geometry.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, -center.x, 0, 1, 0, -center.y, 1, 0, 0, -center.z, 0, 0, 0, 1));
+  (feet.material as THREE.Material).side = THREE.BackSide;
+  return feet;
+}
+
+/**
  * The terrace and the wall's steps as one ground, in the terrace box's frame (its half extents
  * `half` in the world), built along the place's axes: each stretch between two faces a sheet of world/ceres's heights on a grid of 75 m, and
  * each step's face a wall of its own between the stretches below and above it (so its rock is
@@ -117,7 +148,7 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.castShadow = true;
-  const group = placed(new THREE.Group().add(mesh), half);
+  const group = placed(new THREE.Group().add(mesh, townFeet(center)), half);
   // turned into the world's axes: x = -(w - center.z), z = u - center.x; in the land's tone, its
   // shadows fading out over the band where the land beyond lies under its rim
   const rim = new THREE.Box2(new THREE.Vector2(center.z - NEAR_REACH, -NEAR_REACH - center.x), new THREE.Vector2(center.z + NEAR_REACH, NEAR_REACH - center.x));
@@ -128,25 +159,25 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
 /** The way the steps' faces look, in their own frame: out over the crater. */
 const OUT = new THREE.Vector3(-1, 0, 0);
 
-/** The town's materials: the galleries' lamp rings, the dark of a gallery's mouth, the lamps, the domes' glass. */
+/** The town's materials: the galleries' lamp rings, the dark of a gallery's mouth, the lamps, the domes' galleries. */
 function townLooks() {
   const windows = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.5).multiplyScalar(1.4), toneMapped: false });
   const cold = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.85, 1).multiplyScalar(1.2), toneMapped: false });
   const dark = new THREE.MeshBasicMaterial({ color: 0x050506 });
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.15).multiplyScalar(3), toneMapped: false });
   const beacon = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x2a3440, roughness: 0.15, metalness: 0.6, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0.25, transparent: true, opacity: 0.85 });
+  const gallery = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(3104), 1), color: 0x565b62, emissive: 0x0c0d10 });
   const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
-  return { windows, cold, dark, lamp, beacon, glass, hazard };
+  return { windows, cold, dark, lamp, beacon, gallery, hazard };
 }
 type TownLooks = ReturnType<typeof townLooks>;
 let looks: TownLooks | null = null;
 
 /** The Rockborn's paints of their domes: patched plating in their own colors, stencils of the capital. */
 const DOME_PAINTS = [
-  { seed: 3101, tint: 0xc9b9a0, texts: ['OCCATOR', 'RING 4', 'AIRLOCK', 'HAB 12', 'CERES FREE'] },
-  { seed: 3102, tint: 0xa9b8b0, texts: ['HAB 7', 'ROCKBORN', 'O2', 'NO WALL', 'MARKET'] },
-  { seed: 3103, tint: 0xc7a184, texts: ['HAB 31', 'CLINIC', 'WATER', 'DOCK 2'] },
+  { seed: 3101, tint: 0xc9b9a0, texts: ['OCCATOR', 'RING 4', 'AIRLOCK', 'HAB 12', 'CERES FREE'], even: 0.6 },
+  { seed: 3102, tint: 0xa9b8b0, texts: ['HAB 7', 'ROCKBORN', 'O2', 'NO WALL', 'MARKET'], even: 0.6 },
+  { seed: 3103, tint: 0xc7a184, texts: ['HAB 31', 'CLINIC', 'WATER', 'DOCK 2'], even: 0.6 },
 ];
 
 /** Neon of the capital: what is written along the steps' faces (text, color, on which step, how wide in units: the market's 280 m over its mouth, the others up to 700 m, as high as a step's face allows). */
@@ -270,8 +301,8 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
 
 /**
  * A habitat dome in its box's frame (`half` its half extents, the box inside the half sphere on
- * the ground): a half sphere of patched plating in a Rockborn paint, a band of glass round it lit
- * warm from inside, ribs, lamps round its foot, an antenna with its beacon on top.
+ * the ground): a half sphere of patched plating in a Rockborn paint, a gallery of lit windows
+ * round it, lamps round its foot, an antenna with its beacon on top.
  */
 export function occatorDome(index: number, half: THREE.Vector3): THREE.Group {
   looks ??= townLooks();
@@ -283,9 +314,19 @@ export function occatorDome(index: number, half: THREE.Vector3): THREE.Group {
   const uv = shell.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * dome.radius) / 400, (uv.getY(i) * Math.PI * dome.radius * 0.5) / 400);
   group.add(new THREE.Mesh(macroUv(shell, index * 0.37), patchedPlating(`occator-dome-${index % DOME_PAINTS.length}`, paint)));
-  // the band of glass, a little proud of the shell, and the town's light through it
+  // the gallery round the dome: a band of dark steel, a little proud of the shell, and the windows in it, a room behind each
   const band = new THREE.SphereGeometry(dome.radius * 1.004, 40, 2, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.08).translate(0, base, 0);
-  group.add(new THREE.Mesh(band, looks.glass));
+  group.add(new THREE.Mesh(band, looks.gallery));
+  const r = new Randomizer(3300 + index);
+  const panes: Pane[] = [];
+  const [out, up] = [sin(Math.PI * 0.34), cos(Math.PI * 0.34)];
+  const count = Math.floor((2 * Math.PI * dome.radius * out) / 260);
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2;
+    const facing = new THREE.Vector3(out * cos(a), up, out * sin(a));
+    panes.push({ at: facing.clone().multiplyScalar(dome.radius * 1.004 + 14).add(new THREE.Vector3(0, base, 0)), half: [95, dome.radius * 0.085], facing, lit: r.nextFloat() < 0.6, cold: r.nextFloat() < 0.15 });
+  }
+  group.add(litWindows(panes, 1));
   const lamps: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
