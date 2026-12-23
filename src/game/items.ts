@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { rotateX, setRotation } from '../detthree';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
 import { hash } from '../music/songs';
 import { textSeed } from '../random';
 import { FIELD_RADIUS, type AsteroidField } from '../world/asteroids';
@@ -8,7 +9,7 @@ import type { Ship } from '../ship/ship';
 import { msg } from '../i18n/i18n';
 import { inGrip, WELL_WARNING } from './alarms';
 import { hazeUniforms } from '../view/haze';
-import { shine, solarWing, surfaced, WING_BACK, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT, wornSurface, type Wear } from '../view/surfaces';
+import { boxUv, foilSurface, shine, solarWing, surfaced, unindexed, WING_BACK, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT, wornSurface, type Wear } from '../view/surfaces';
 
 /** The wear of a sponsor's probe (see wornSurface). */
 const PROBE_WEAR: Wear = { rust: 0.3, chips: 0.15, grime: 0.75, scratches: 0.6, seams: 0.85, dents: 0.4, stencils: ['PROPERTY OF SPONSOR', 'SN 0451', 'DO NOT OPEN'], roughness: 0.55, metalness: 0.4 };
@@ -192,52 +193,120 @@ export interface Probe {
  * NEON_CLOSE (units, 15 m) and in full from NEON_FULL on (100 m): from afar it blooms so a
  * pilot sees what a probe carries, up close its glow no longer swamps the probe it rings.
  */
-const NEON_NEAR = 0.35;
+const NEON_NEAR = 0.45;
 const NEON_CLOSE = 300;
 const NEON_FULL = 2000;
 
-/** A neon material that dims up close (see NEON_NEAR), by its depth in the view, in its own shaders; in a planet's haze it fades as everything does. */
+/** A neon material that dims up close (see NEON_NEAR), by its depth in the view, in its own shaders; up close it shows as a tube of tinted white, whitest where it faces the eye, its color along its edges; in a planet's haze it fades as everything does. */
 function nearDim(material: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial {
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
-    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vNeon;\nvoid main() {').replace('#include <project_vertex>', `#include <project_vertex>\n  vNeon = mix(${NEON_NEAR.toFixed(2)}, 1.0, smoothstep(${NEON_CLOSE.toFixed(1)}, ${NEON_FULL.toFixed(1)}, -mvPosition.z));`);
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float vNeon;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vNeon;');
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vNeon;\nvarying float vFacing;\nvoid main() {').replace('#include <project_vertex>', `#include <project_vertex>\n  vFacing = abs(dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz)));\n  vNeon = mix(${NEON_NEAR.toFixed(2)}, 1.0, smoothstep(${NEON_CLOSE.toFixed(1)}, ${NEON_FULL.toFixed(1)}, -mvPosition.z));`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float vNeon;\nvarying float vFacing;\nvoid main() {').replace('#include <color_fragment>', `#include <color_fragment>\n  float near = (1.0 - vNeon) / ${(1 - NEON_NEAR).toFixed(2)};\n  diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, diffuseColor.rgb + 1.7, smoothstep(0.55, 1.0, vFacing)), near) * vNeon;`);
   };
   material.customProgramCacheKey = () => 'probe-neon';
   return material;
 }
 
-/** The solar wings' box, both wings in one (units: 28 m span, 40 cm thick, 7.5 m wide). */
-const WING = [560, 8, 150] as const;
+/** A solar panel's box (units: 4.8 m long, 30 cm thick, 6 m wide); two of them on a boom to each side make the wings. */
+const PANEL = [96, 6, 120] as const;
+/** Where the panels' middles lie out along their booms, and how far behind the probe's middle (units), clear of the neon ring's plane. */
+const PANELS_OUT = [118, 217] as const;
+const WINGS_BACK = -80;
+/** The neon ring: its radius, its tube's and where it stands before the probe's middle (units). */
+const RING = 200;
+const RING_TUBE = 8;
+const RING_AT = 34;
+/** The bus the frame is built round: an octagon of this radius (units), from its stern to its bow. */
+const BUS = 66;
+const BUS_STERN = -128;
+const BUS_BOW = 92;
+/** How large a repeat of the worn hull's plates and of the foil's crinkles is (units). */
+const HULL_TILE = 230;
+const FOIL_TILE = 150;
 
 /**
- * The solar wing's texture on the wings' box (see solarWing): cells on the face towards +y, the
+ * The solar wing's texture on a panel's box (see solarWing): cells on the face towards +y, the
  * white back on the one towards -y, the frame's row on the edges; the cells as wide as the
- * junk's, WING_CELLS_ACROSS of them across the wing. BoxGeometry's faces in its order: ±x, ±y, ±z.
+ * junk's, WING_CELLS_ACROSS of them across the panel. BoxGeometry's faces in its order: ±x, ±y, ±z.
  */
 function cells(box: THREE.BoxGeometry): THREE.BoxGeometry {
   const uv = box.attributes.uv;
-  const tile = (WING[2] / WING_CELLS_ACROSS) * WING_CELLS_ALONG;
+  const tile = (PANEL[2] / WING_CELLS_ACROSS) * WING_CELLS_ALONG;
   for (let i = 0; i < uv.count; i++) {
     const face = Math.floor(i / 4);
     const [from, to] = face === 2 ? WING_FRONT : face === 3 ? WING_BACK : [WING_FRONT[1], WING_FRONT[1]];
-    uv.setXY(i, (uv.getX(i) * WING[0]) / tile, from + (to - from) * uv.getY(i));
+    uv.setXY(i, (uv.getX(i) * PANEL[0]) / tile, from + (to - from) * uv.getY(i));
   }
   return box;
 }
 
+/** A turned part along z: its profile as [radius, z] pairs, from the outside of one end round to the inside. */
+const turned = (profile: readonly (readonly [number, number])[], sides: number) => rotateX(new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(Math.max(r, 0.01), z)), sides), Math.PI / 2);
+/** An octagonal section of the bus along z, its faces flat. */
+const section = (radius: number, from: number, to: number) => {
+  const drum = rotateX(new THREE.CylinderGeometry(radius, radius, to - from, 8), Math.PI / 2).translate(0, 0, (from + to) / 2).toNonIndexed();
+  drum.computeVertexNormals();
+  return drum;
+};
+
 /**
- * A small probe: a body, two wide solar wings, a dish, a beacon on a mast and a neon ring
- * around it in the color of what it carries, so it shows from afar (about 30 m wide).
+ * A small probe (about 27 m wide), a drone built round an octagonal bus: its middle wrapped in
+ * crinkled foil between worn collars, the drive's bell at its stern, at its bow the load in a drum
+ * held by four clamps that open towards the ship it docks with. Four struts carry a hoop of steel
+ * with the neon ring clipped to it, in the color of what the probe carries, so it shows from afar
+ * (a thin tube of the same color rings the load's drum);
+ * at each strut's end sits a block of thrusters. Two solar panels stand on a boom to each side
+ * behind the ring, a dish hangs below the bus and a beacon blinks on a mast above it.
  */
 function probeParts() {
-  const body = rotateX(new THREE.CylinderGeometry(70, 90, 160, 6), Math.PI / 2);
-  const wing = cells(new THREE.BoxGeometry(WING[0], WING[1], WING[2]));
-  const dish = rotateX(new THREE.ConeGeometry(70, 40, 10, 1, true), -Math.PI / 2).translate(0, 0, -110);
-  const mast = new THREE.CylinderGeometry(6, 6, 90, 4).translate(0, 90, 0);
-  const beacon = new THREE.SphereGeometry(34, 10, 6).translate(0, 140, 0);
-  const ring = new THREE.TorusGeometry(200, 10, 6, 32);
-  return { body, wing, dish, mast, beacon, ring };
+  const steel: THREE.BufferGeometry[] = [];
+  const collar = (radius: number, from: number, to: number) => steel.push(section(radius, from, to));
+  collar(BUS + 5, BUS_STERN, BUS_STERN + 26);
+  collar(BUS + 5, -8, 8);
+  collar(BUS + 5, BUS_BOW - 26, BUS_BOW);
+  // the drive's bell, open to its throat
+  steel.push(turned([[20, BUS_STERN], [26, BUS_STERN - 14], [44, BUS_STERN - 52], [40, BUS_STERN - 52], [22, BUS_STERN - 14], [0, BUS_STERN - 6]], 20));
+  // the load's drum between its rims, and the clamps round it, each an arm with a claw bent inwards
+  steel.push(turned([[0, BUS_BOW + 62], [36, BUS_BOW + 62], [42, BUS_BOW + 56], [42, BUS_BOW + 48], [37, BUS_BOW + 46], [37, BUS_BOW + 14], [42, BUS_BOW + 12], [42, BUS_BOW]], 20));
+  for (let k = 0; k < 4; k++) {
+    const turn = (k + 0.5) * (Math.PI / 2);
+    const out = (part: THREE.BufferGeometry) => steel.push(rotateZ(part, turn));
+    out(new THREE.BoxGeometry(12, 18, 84).translate(58, 0, BUS_BOW + 38));
+    out(rotateY(new THREE.BoxGeometry(10, 16, 34), -0.7).translate(50, 0, BUS_BOW + 90));
+    // the strut out to the hoop, a brace under it, the thrusters' block at its end with a nozzle to each side
+    const reach = RING - BUS;
+    out(new THREE.BoxGeometry(reach, 10, 14).translate(BUS + reach / 2, 0, RING_AT - 16));
+    out(rotateY(new THREE.BoxGeometry(reach * 0.82, 6, 6), 0.52).translate(BUS + reach * 0.36, 0, RING_AT - 52));
+    out(new THREE.BoxGeometry(26, 34, 30).translate(RING + 4, 0, RING_AT - 20));
+    for (const side of [-1, 1]) out(rotateX(new THREE.CylinderGeometry(4, 9, 14, 10), side > 0 ? Math.PI : 0).translate(RING + 6, side * 23, RING_AT - 20));
+  }
+  // the clips that hold the tube
+  for (let k = 0; k < 8; k++) steel.push(rotateZ(new THREE.BoxGeometry(RING_TUBE * 2 + 8, 9, RING_TUBE * 2 + 14).translate(RING, 0, RING_AT - 3), (k + 0.5) * (Math.PI / 4)));
+  // the wings' booms, with a cross rib under every panel
+  for (const side of [-1, 1]) {
+    const tip = PANELS_OUT[1] + PANEL[0] / 2;
+    steel.push(rotateZ(new THREE.CylinderGeometry(6, 6, tip - BUS + 10, 8), Math.PI / 2).translate(side * (BUS - 10 + (tip - BUS + 10) / 2), -9, WINGS_BACK));
+    for (const x of PANELS_OUT) for (const along of [-1, 1]) steel.push(new THREE.BoxGeometry(5, 8, PANEL[2] * 0.96).translate(side * (x + along * PANEL[0] * 0.3), -6, WINGS_BACK));
+  }
+  // the dish below, open downwards, its horn on a stalk; the mast above with its lamp's socket
+  const dish = turned([[6, 0], [30, 8], [52, 26], [50, 28], [28, 12], [0, 5]], 24);
+  steel.push(rotateX(dish, Math.PI / 2 + 0.35).translate(0, -BUS - 26, -40));
+  steel.push(rotateX(turned([[2.5, 0], [2.5, 34], [7, 36], [7, 42], [0, 42]], 8), Math.PI / 2 + 0.35).translate(0, -BUS - 26, -40));
+  steel.push(new THREE.CylinderGeometry(7, 9, 34, 8).translate(0, -BUS - 12, -40));
+  steel.push(new THREE.CylinderGeometry(4, 6, 62, 8).translate(0, BUS + 30, -30), new THREE.CylinderGeometry(16, 12, 10, 12).translate(0, BUS + 62, -30));
+  // the hoop behind the neon, its plates laid along it
+  const hoop = unindexed(new THREE.TorusGeometry(RING, 7, 8, 56).translate(0, 0, RING_AT - 14));
+  const uv = hoop.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * RING) / HULL_TILE, (uv.getY(i) * 2 * Math.PI * 7) / HULL_TILE);
+  const wing = mergeGeometries([-1, 1].flatMap((side) => PANELS_OUT.map((x) => cells(new THREE.BoxGeometry(...PANEL)).translate(side * x, 0, WINGS_BACK))));
+  return {
+    body: mergeGeometries([boxUv(mergeGeometries(steel.map(unindexed)), HULL_TILE), hoop]),
+    foil: boxUv(section(BUS, BUS_STERN + 10, BUS_BOW - 10), FOIL_TILE),
+    wing,
+    beacon: new THREE.SphereGeometry(15, 14, 10).translate(0, BUS + 76, -30),
+    ring: mergeGeometries([new THREE.TorusGeometry(RING, RING_TUBE, 10, 72).translate(0, 0, RING_AT), new THREE.TorusGeometry(38, 4, 8, 32).translate(0, 0, BUS_BOW + 30)]),
+  };
 }
 
 /**
@@ -262,9 +331,11 @@ export class Probes {
   private readonly ahead = new Map<string, number>();
   private readonly parts = probeParts();
   /** A sponsor's probe is cheap and used again and again: grimy, dented, scratched, a serial and the sponsor's warning stenciled on, a little sheen of the sky on its metal. */
-  private readonly hull = new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(11, PROBE_WEAR), 1.2), color: 0xa8afb8, flatShading: true, envMap: shine(), envMapIntensity: 0.5 });
+  private readonly hull = new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(11, PROBE_WEAR), 1.2), color: 0xa8afb8, envMap: shine(), envMapIntensity: 0.5 });
   /** The wings' solar cells under glass (see solarWing): a sheen of the sky runs over them as the probe turns. */
   private readonly panels = new THREE.MeshStandardMaterial({ map: solarWing().map, roughnessMap: solarWing().orm, metalnessMap: solarWing().orm, roughness: 1, metalness: 1, emissive: 0x050a18, envMap: shine(), envMapIntensity: 1.2 });
+  /** The bus's blanket of crinkled gold foil (see foilSurface). */
+  private readonly foil = new THREE.MeshStandardMaterial({ map: foilSurface('gold').map, normalMap: foilSurface('gold').normalMap, roughness: 0.44, metalness: 0.7, envMap: shine(), envMapIntensity: 1 });
   private readonly beacons = new Map<ItemKind, THREE.MeshBasicMaterial>();
   private readonly sealed = nearDim(new THREE.MeshBasicMaterial({ toneMapped: false }));
 
@@ -274,9 +345,9 @@ export class Probes {
 
   /** A probe's parts in every one of its materials, never shown, for the shaders compiled with the round's (see Render.warmShaders in view/render), so the first probe to show up does not stall a frame. */
   samples(): THREE.Group {
-    const { body, wing } = this.parts;
+    const { body, foil, wing } = this.parts;
     const neons = [this.sealed, ...this.beacons.values()].map((neon) => new THREE.Mesh(body, neon));
-    return new THREE.Group().add(new THREE.Mesh(body, this.hull), new THREE.Mesh(wing, this.panels), ...neons);
+    return new THREE.Group().add(new THREE.Mesh(body, this.hull), new THREE.Mesh(foil, this.foil), new THREE.Mesh(wing, this.panels), ...neons);
   }
 
   /** A new round: no probes, and the arena's probes count from the start. */
@@ -389,12 +460,12 @@ export class Probes {
   private add(id: string, kind: ItemKind, position: THREE.Vector3, velocity: THREE.Vector3, now: number, life: number, luck: number | null) {
     if (this.find(id) || this.gone(id, now)) return;
     const until = now + life;
-    const { body, wing, dish, mast, beacon: light, ring } = this.parts;
+    const { body, foil, wing, beacon: light, ring } = this.parts;
     const mesh = new THREE.Group();
     // a sealed probe runs through every color: nobody knows what it holds
     const neon = luck === null ? this.beacons.get(kind)! : this.sealed;
     const beacon = new THREE.Mesh(light, neon);
-    mesh.add(new THREE.Mesh(body, this.hull), new THREE.Mesh(wing, this.panels), new THREE.Mesh(dish, this.hull), new THREE.Mesh(mast, this.hull), beacon, new THREE.Mesh(ring, neon));
+    mesh.add(new THREE.Mesh(body, this.hull), new THREE.Mesh(foil, this.foil), new THREE.Mesh(wing, this.panels), beacon, new THREE.Mesh(ring, neon));
     mesh.position.copy(position);
     this.group.add(mesh);
     this.list.push({ id, kind, luck, position: mesh.position, velocity, mass: probeMass(kind), slot: position.clone(), slotVelocity: velocity.clone(), holder: null, astray: false, docking: false, until, mesh, beacon });
