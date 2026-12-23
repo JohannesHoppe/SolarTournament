@@ -252,37 +252,34 @@ function crownGeometry(bush = false): THREE.BufferGeometry {
 
 let crownKept: THREE.BufferGeometry | null = null;
 let bushKept: THREE.BufferGeometry | null = null;
-/** The undergrowth at `spots` on `ground` (one draw call); it throws no shadow, the hill it covers and the trees over it do. */
-function plantBushes(spots: readonly THREE.Vector4[], ground: number, r: Randomizer): THREE.InstancedMesh {
-  bushKept ??= crownGeometry(true);
-  const bushes = new THREE.InstancedMesh(bushKept, new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), spots.length);
+/** Leaves at `spots` (x and z, and their size as w), each `crown` turned its own way in its own green, its middle at `level` (one draw call). */
+function foliage(crown: THREE.BufferGeometry, spots: readonly THREE.Vector4[], level: (size: number) => number, r: Randomizer): THREE.InstancedMesh {
+  const leaves = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), spots.length);
   const place = new THREE.Matrix4();
   const green = new THREE.Color();
   for (const [k, { x, z, w }] of spots.entries()) {
     const turn = r.range(0, Math.PI * 2);
-    bushes.setMatrixAt(k, place.makeBasis(new THREE.Vector3(cos(turn) * w, 0, sin(turn) * w), new THREE.Vector3(0, w, 0), new THREE.Vector3(-sin(turn) * w, 0, cos(turn) * w)).setPosition(x, ground + 40 * w, z));
-    bushes.setColorAt(k, green.setRGB(r.range(0.1, 0.26), r.range(0.25, 0.45), r.range(0.05, 0.12)));
+    leaves.setMatrixAt(k, place.makeBasis(new THREE.Vector3(cos(turn) * w, 0, sin(turn) * w), new THREE.Vector3(0, w, 0), new THREE.Vector3(-sin(turn) * w, 0, cos(turn) * w)).setPosition(x, level(w), z));
+    leaves.setColorAt(k, green.setRGB(r.range(0.11, 0.24), r.range(0.26, 0.44), r.range(0.06, 0.12)));
   }
+  return leaves;
+}
+
+/** The undergrowth at `spots` on `ground`; it throws no shadow, the hill it covers and the trees over it do. */
+function plantBushes(spots: readonly THREE.Vector4[], ground: number, r: Randomizer): THREE.InstancedMesh {
+  bushKept ??= crownGeometry(true);
+  const bushes = foliage(bushKept, spots, (size) => ground + 40 * size, r);
   bushes.userData.shadowless = true;
   return bushes;
 }
 
-/** Trees at `spots` (x and z, and their size as w) on `ground` (two draw calls). */
+/** Trees at `spots` on `ground` (two draw calls). */
 function plantTrees(spots: readonly THREE.Vector4[], ground: number, r: Randomizer): THREE.Group {
   crownKept ??= crownGeometry();
-  const crown = new THREE.InstancedMesh(crownKept, new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), spots.length);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(7, 10, 130, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 }), spots.length);
   const place = new THREE.Matrix4();
-  const green = new THREE.Color();
-  for (const [k, { x, z, w }] of spots.entries()) {
-    const turn = r.range(0, Math.PI * 2);
-    crown.setMatrixAt(k, place.makeBasis(new THREE.Vector3(cos(turn) * w, 0, sin(turn) * w), new THREE.Vector3(0, w, 0), new THREE.Vector3(-sin(turn) * w, 0, cos(turn) * w)).setPosition(x, ground + 170 * w, z));
-    crown.setColorAt(k, green.setRGB(r.range(0.12, 0.22), r.range(0.27, 0.42), r.range(0.07, 0.12)));
-    trunk.setMatrixAt(k, place.makeScale(w, w, w).setPosition(x, ground + 65 * w, z));
-  }
-  const group = new THREE.Group();
-  group.add(crown, trunk);
-  return group;
+  for (const [k, { x, z, w }] of spots.entries()) trunk.setMatrixAt(k, place.makeScale(w, w, w).setPosition(x, ground + 65 * w, z));
+  return new THREE.Group().add(foliage(crownKept, spots, (size) => ground + 170 * size, r), trunk);
 }
 
 /** A palm (units, 13 m high): a leaning ringed trunk, and fronds arching out of its top, each a blade folded along its rib. */
