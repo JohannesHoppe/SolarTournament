@@ -99,10 +99,13 @@ export const MEMORIAL_HALF = new THREE.Vector3(2400, 1700, 1400);
 /** The radius (units, 145 m) round the station where the traces people left start (see world/traces, TraceSite): past its box's corners. */
 export const MEMORIAL_SITE = 2900;
 
+/** How deep the station's box is sunk into the plain (units, 10 m), so no corner of it hangs over a dimple. */
+export const MEMORIAL_SINK = 200;
+
 /** The Memorial Station as the field's piece of `type`, `half` its box, standing on the plain. */
 export function memorialPlacement(type: number, half: THREE.Vector3): Placement {
   const at = STATION_AT.clone();
-  at.y += half.y - 200;
+  at.y += half.y - MEMORIAL_SINK;
   return { kind: 'rack', type, scale: 1, position: at, orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), 0.6), solid: true };
 }
 

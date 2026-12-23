@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
-import { block, groundMaterial, groundUv, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
+import { block, groundUv, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
 import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced, wreckInnards } from '../view/surfaces';
 import { paint } from './worldship';
+import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
+import { Noise } from './noise';
 import { CALLISTO_TINT } from './valhalla';
 import { BATTLE_GROUND_CELL, battleRelief, CROSS, freshIce, HALL, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
 import type { TracePlan } from './traces';
@@ -22,8 +24,7 @@ import type { TracePlan } from './traces';
 const NAVY = { seed: 5180, tint: 0x7f877a, texts: ['UEN', 'STEADFAST', 'BC-07', 'DECK 4', 'DAMAGE CONTROL', 'NO ENTRY', 'FRAME 212'] };
 const SOOT = { seed: 5181, tint: 0x3b3936, texts: ['UEN', 'BC-07', 'HULL BREACH'] };
 /** Ice: frost on the cruiser's back, the bridges over the gorges; bright, cold, a little blue. */
-const ICE_TINT = 0xe8eef6;
-const ICE_GLOW = 0x1c2026;
+const ICE_GLOW = 0x34373a;
 /** Dust and laid-bare ice on the ground, multiplied over Callisto's tint. */
 const DUST = new THREE.Color(1, 1, 1);
 /** Jupiter's cream glow on the ground, stronger than on the campaign's place: the fights are low over it, often in the scarps' shade. */
@@ -53,6 +54,68 @@ function failing(material: THREE.MeshBasicMaterial, mesh: THREE.Mesh) {
     if (now > darkUntil + 400 && Math.random() < 0.01) darkUntil = now + 40 + Math.random() * 260;
     material.opacity = now < darkUntil ? 0.2 : 1;
   };
+}
+
+/** Frosted ice on a tile (20 m): white, a little grey and blue in the hollows between its grains; drawn once. */
+let frosted: THREE.Texture | null = null;
+function frostTexture(): THREE.Texture {
+  if (frosted) return frosted;
+  const size = 256;
+  const noise = new Noise(5189);
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // round two circles, so the tile meets itself without a seam
+      const [u, v] = [(x / size) * Math.PI * 2, (y / size) * Math.PI * 2];
+      const wide = noise.fractal(cos(u) * 1.5 + 7, sin(u) * 1.5 + cos(v) * 1.5, sin(v) * 1.5, 3);
+      const fine = noise.fractal(cos(u) * 14 + 7, sin(u) * 14 + cos(v) * 14, sin(v) * 14, 2);
+      const tone = THREE.MathUtils.clamp(205 + 45 * wide + 40 * fine, 120, 255);
+      data.set([tone * 0.96, tone * 0.985, tone, 255], (y * size + x) * 4);
+    }
+  }
+  frosted = new THREE.DataTexture(data, size, size);
+  frosted.colorSpace = THREE.SRGBColorSpace;
+  frosted.wrapS = frosted.wrapT = THREE.RepeatWrapping;
+  frosted.generateMipmaps = true;
+  frosted.minFilter = THREE.LinearMipmapLinearFilter;
+  frosted.magFilter = THREE.LinearFilter;
+  frosted.anisotropy = 4;
+  frosted.needsUpdate = true;
+  return frosted;
+}
+
+/** The ice's material; `laid`: frost lying on a deck, thinning out into it by its geometry's alpha (see drift). */
+const iceMaterial = (laid = false) =>
+  new THREE.MeshStandardMaterial({ map: frostTexture(), roughness: 0.75, metalness: 0, emissive: ICE_GLOW, ...(laid && { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }) });
+
+/**
+ * A drift of frost lying flat on a deck at height `y`, middle (x, z), `long` and `wide` half
+ * across, its rim uneven and thinning out into the plating, kept within ±`edge` across the hull.
+ */
+function drift(r: Randomizer, x: number, y: number, z: number, long: number, wide: number, edge: number): THREE.BufferGeometry {
+  const around = 48;
+  const waves = [2, 3, 5, 9].map((times) => ({ times, high: r.range(0.2, 0.45) / times, from: r.range(0, Math.PI * 2) }));
+  const at = (ring: number, k: number) => {
+    const turn = ((k % around) / around) * Math.PI * 2;
+    const out = ring * waves.reduce((sum, wave) => sum + wave.high * sin(turn * wave.times + wave.from), 0.8);
+    return [x + cos(turn) * out * long, y + 3, THREE.MathUtils.clamp(z + sin(turn) * out * wide, -edge, edge)];
+  };
+  const points: number[] = [];
+  const cover: number[] = [];
+  const rings = [[0, 0.95], [0.45, 0.85], [0.75, 0.45], [1, 0]];
+  for (let ring = 1; ring < rings.length; ring++) {
+    const [[near, thick], [far, thin]] = [rings[ring - 1], rings[ring]];
+    for (let k = 0; k < around; k++) {
+      const [a, b, c, d] = [at(near, k), at(near, k + 1), at(far, k + 1), at(far, k)];
+      points.push(...a, ...b, ...c, ...a, ...c, ...d);
+      for (const alpha of [thick, thick, thin, thick, thin, thin]) cover.push(1, 1, 1, alpha);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(cover, 4));
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** Light that shines on its own: the emergency lamps, beacons. */
@@ -117,16 +180,18 @@ export function cruiserHalf(half: THREE.Vector3, bow: boolean): THREE.Group {
   group.add(new THREE.Mesh(boxUv(mergeGeometries(innards.map(noUv)), 400), inside));
   // frost drifted on her back and in the lee of the turrets
   const frost: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 14; k++) frost.push(block(r.range(400, 1600), r.range(10, 30), r.range(300, W * 1.6), r.range(-L + 800, L - 800), H + 4, r.range(-W * 0.3, W * 0.3)));
-  group.add(new THREE.Mesh(groundUv(mergeGeometries(frost.map(noUv))), groundMaterial(ICE_TINT, ICE_GLOW, 0.02)));
+  for (let k = 0; k < 14; k++) frost.push(drift(r, r.range(-L + 1000, L - 1000), H, r.range(-W * 0.6, W * 0.6), r.range(300, 1000), r.range(200, W * 0.7), W - 20));
+  const laid = new THREE.Mesh(groundUv(mergeGeometries(frost)), iceMaterial(true));
+  laid.userData.shadowless = true;
+  group.add(laid);
   // the emergency lamps along the hall, amber, every 40 m on both walls, and red beacons on her back
   const lamps: THREE.BufferGeometry[] = [];
   for (let x = -L + 400; x < L - 300; x += 800) for (const z of [-1, 1]) lamps.push(block(60, 30, 10, x + (z > 0 ? 400 : 0), hallBottom + 200, z * (HALL.width / 2 - 5)));
   group.add(new THREE.Mesh(mergeGeometries(lamps), glowing(2.6, 1.3, 0.35)));
   const beacons = [-L + 600, 0, L - 600].map((x) => block(40, 40, 40, x, H + 20, W - 100));
   group.add(new THREE.Mesh(mergeGeometries(beacons), glowing(3, 0.3, 0.2)));
-  // her name on both flanks, as the Navy painted it
-  group.add(paint({ emblem: true, name: 'STEADFAST', registry: 'BC-07' }, bow ? 5184 : 5185, bow ? L * 0.15 : -L * 0.2, H * 0.35, W + 22, L * 1.1));
+  // her name on both flanks, as the Navy painted it, on the plating over the hall beside the tunnel's mouth, never across it
+  group.add(paint({ emblem: true, name: 'STEADFAST', registry: 'BC-07' }, bow ? 5184 : 5185, bow ? -wallX : wallX, (H + hallTop) / 2, W + 22, wallLength * 0.92));
   for (const child of group.children) child.position.y += lift;
   return withCollider(group, half);
 }
@@ -165,7 +230,7 @@ export function iceBridge(half: THREE.Vector3): THREE.Group {
   const r = new Randomizer(5187);
   const parts = [block(half.x * 2, half.y * 2, half.z * 2)];
   for (let k = 0; k < 12; k++) parts.push(rotateX(new THREE.ConeGeometry(r.range(20, 50), r.range(60, 140), 6), Math.PI).translate(r.range(-half.x * 0.6, half.x * 0.6), -half.y - 40, r.range(-half.z * 0.8, half.z * 0.8)).toNonIndexed());
-  const mesh = new THREE.Mesh(groundUv(mergeGeometries(parts.map(noUv))), groundMaterial(ICE_TINT, ICE_GLOW, 0.02));
+  const mesh = new THREE.Mesh(groundUv(mergeGeometries(parts.map(noUv))), iceMaterial());
   mesh.castShadow = mesh.receiveShadow = true;
   return withCollider(new THREE.Group().add(mesh), half);
 }

@@ -21,18 +21,47 @@ const SPACE_WIDTH = 2;
 
 /**
  * The stencil glyphs as rectangles [x, y, width, height] in units (y down), with the stencil's
- * bridges as gaps a quarter unit wide where a bar meets a stem. Only the letters the hull carries.
+ * bridges as gaps a quarter unit wide where a bar meets a stem: every capital, every digit and the
+ * hyphen, so no hull's name ever reads with a letter missing.
  */
-const GLYPHS: Record<string, readonly (readonly [number, number, number, number])[]> = {
-  P: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [3, 1, 1, 2], [1.25, 3, 2.75, 1]],
-  E: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [1.25, 2.5, 2, 1], [1.25, 5, 2.75, 1]],
-  R: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [3, 1, 1, 2], [1.25, 3, 2.75, 1], [3, 4.25, 1, 1.75]],
+export const GLYPHS: Record<string, readonly (readonly [number, number, number, number])[]> = {
   A: [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 0, 1.5, 1], [1.25, 3, 1.5, 1]],
-  S: [[0, 0, 4, 1], [0, 1.25, 1, 1.25], [0, 2.5, 4, 1], [3, 3.75, 1, 1.25], [0, 5, 4, 1]],
+  B: [[0, 0, 1, 6], [1.25, 0, 1.75, 1], [3, 1, 1, 1.5], [1.25, 2.5, 1.75, 1], [3, 3.5, 1, 1.5], [1.25, 5, 1.75, 1]],
+  C: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [1.25, 5, 2.75, 1]],
   D: [[0, 0, 1, 6], [1.25, 0, 2, 1], [3, 1.25, 1, 3.5], [1.25, 5, 2, 1]],
+  E: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [1.25, 2.5, 2, 1], [1.25, 5, 2.75, 1]],
+  F: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [1.25, 2.5, 2, 1]],
+  G: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [2, 2.75, 2, 1], [3, 3.75, 1, 1], [1.25, 5, 2.75, 1]],
+  H: [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 2.5, 1.5, 1]],
+  I: [[0.5, 0, 3, 1], [1.5, 1.25, 1, 3.5], [0.5, 5, 3, 1]],
+  J: [[3, 0, 1, 4.75], [0, 3.5, 1, 1.25], [0, 5, 4, 1]],
+  K: [[0, 0, 1, 6], [3, 0, 1, 2.25], [1.25, 2.5, 2, 1], [3, 3.75, 1, 2.25]],
+  L: [[0, 0, 1, 6], [1.25, 5, 2.75, 1]],
+  M: [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 0, 1.5, 1], [1.5, 1.25, 1, 2.25]],
+  N: [[0, 0, 1, 6], [3, 0, 1, 6], [1, 1, 0.75, 1.25], [1.5, 2.25, 1, 1.5], [2.25, 3.75, 0.75, 1.25]],
+  O: [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 0, 1.5, 1], [1.25, 5, 1.5, 1]],
+  P: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [3, 1, 1, 2], [1.25, 3, 2.75, 1]],
+  Q: [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 0, 1.5, 1], [1.25, 5, 1.5, 1], [1.75, 3.5, 1, 1.25]],
+  R: [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [3, 1, 1, 2], [1.25, 3, 2.75, 1], [3, 4.25, 1, 1.75]],
+  S: [[0, 0, 4, 1], [0, 1.25, 1, 1.25], [0, 2.5, 4, 1], [3, 3.75, 1, 1.25], [0, 5, 4, 1]],
   T: [[0, 0, 4, 1], [1.5, 1.25, 1, 4.75]],
+  U: [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 5, 1.5, 1]],
+  V: [[0, 0, 1, 3.75], [3, 0, 1, 3.75], [0.5, 3.75, 1, 1.25], [2.5, 3.75, 1, 1.25], [1.25, 5, 1.5, 1]],
+  W: [[0, 0, 1, 6], [3, 0, 1, 6], [1.5, 2.5, 1, 2.25], [1.25, 5, 1.5, 1]],
+  X: [[0, 0, 1, 2.25], [3, 0, 1, 2.25], [1, 2.25, 2, 1.5], [0, 3.75, 1, 2.25], [3, 3.75, 1, 2.25]],
+  Y: [[0, 0, 1, 2.25], [3, 0, 1, 2.25], [0, 2.5, 4, 1], [1.5, 3.75, 1, 2.25]],
+  Z: [[0, 0, 4, 1], [2.75, 1.25, 1, 1.25], [1.5, 2.5, 1, 1], [0.25, 3.5, 1, 1.25], [0, 5, 4, 1]],
   '0': [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 0, 1.5, 1], [1.25, 5, 1.5, 1], [1.75, 2.5, 0.5, 1]],
-  '1': [[2, 0, 1, 6], [0.75, 0, 1, 1], [0.75, 5, 3, 1]],
+  '1': [[2, 0, 1, 6], [0.75, 0, 1, 1], [0.75, 5, 1, 1], [3.25, 5, 0.75, 1]],
+  '2': [[0, 0, 4, 1], [3, 1.25, 1, 1.25], [0, 2.5, 4, 1], [0, 3.75, 1, 1.25], [0, 5, 4, 1]],
+  '3': [[0, 0, 4, 1], [3, 1.25, 1, 1.25], [1, 2.5, 3, 1], [3, 3.75, 1, 1.25], [0, 5, 4, 1]],
+  '4': [[0, 0, 1, 3.5], [1.25, 2.5, 1.5, 1], [3, 0, 1, 6]],
+  '5': [[0, 0, 4, 1], [0, 1.25, 1, 1.25], [0, 2.5, 4, 1], [3, 3.75, 1, 1.25], [0, 5, 4, 1]],
+  '6': [[0, 0, 1, 6], [1.25, 0, 2.75, 1], [1.25, 2.5, 2.75, 1], [3, 3.75, 1, 1.25], [1.25, 5, 2.75, 1]],
+  '7': [[0, 0, 4, 1], [3, 1.25, 1, 4.75]],
+  '8': [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 0, 1.5, 1], [1.25, 2.5, 1.5, 1], [1.25, 5, 1.5, 1]],
+  '9': [[0, 0, 1, 3.5], [1.25, 0, 1.5, 1], [1.25, 2.5, 1.5, 1], [3, 0, 1, 6], [0, 5, 2.75, 1]],
+  '-': [[0.75, 2.5, 2.5, 1]],
 };
 
 /** Whether every character of `text` has a stencil glyph (or is a space). */
@@ -273,17 +302,29 @@ export function decal(color: CanvasRenderingContext2D, coverage: CanvasRendering
   return texture;
 }
 
+/**
+ * A stretch's line of paint in pixels: a stroke of the name (`unit`) and of the registry
+ * (`small`), the gap between the parts, the emblem's and the name's width and the whole line's;
+ * the letters 70 % of the stretch high, all of it smaller where the line would run past its ends.
+ */
+export function lineLayout(lettering: Lettering, width: number, height: number) {
+  const parts = [lettering.emblem, lettering.name, lettering.registry].filter(Boolean).length;
+  const laid = (scale: number) => {
+    const unit = ((height * 0.7) / GLYPH_HEIGHT) * scale;
+    const small = unit * 0.5;
+    const gap = unit * 4;
+    const emblemSize = lettering.emblem ? height * 0.92 * scale : 0;
+    const nameWidth = lettering.name ? textWidth(lettering.name) * unit : 0;
+    const registryWidth = lettering.registry ? textWidth(lettering.registry) * small : 0;
+    return { unit, small, gap, emblemSize, nameWidth, total: emblemSize + nameWidth + registryWidth + gap * (parts - 1) };
+  };
+  return laid(Math.min(1, (width * 0.97) / laid(1).total));
+}
+
 /** Lays out and paints a stretch's lettering (see letteringTexture) in its colors, or with `coverage` all of it in white. */
 function lay(g: CanvasRenderingContext2D, lettering: Lettering, width: number, height: number, coverage: boolean) {
   const ink = (paint: string) => (coverage ? '#fff' : paint);
-  const unit = (height * 0.7) / GLYPH_HEIGHT;
-  const small = unit * 0.5;
-  const gap = unit * 4;
-  const emblemSize = lettering.emblem ? height * 0.92 : 0;
-  const nameWidth = lettering.name ? textWidth(lettering.name) * unit : 0;
-  const registryWidth = lettering.registry ? textWidth(lettering.registry) * small : 0;
-  const parts = [emblemSize, nameWidth, registryWidth].filter((w) => w > 0);
-  const total = parts.reduce((sum, w) => sum + w, 0) + gap * (parts.length - 1);
+  const { unit, small, gap, emblemSize, nameWidth, total } = lineLayout(lettering, width, height);
   let x = (width - total) / 2;
   const top = (height - GLYPH_HEIGHT * unit) / 2;
   // the livery's stripes, the full length of the stretch

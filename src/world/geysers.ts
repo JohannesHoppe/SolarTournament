@@ -6,9 +6,10 @@ import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
 import { behindAll, moonBeyond } from './horizon';
 import { Noise } from './noise';
+import { hazeUniforms } from '../view/haze';
 import type { Jets } from './plumes';
 import { sleeveSign } from './fittings';
-import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
+import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, MEMORIAL_SINK, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
 import type { TracePlan } from './traces';
 
 /**
@@ -34,32 +35,52 @@ const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, text
 /** The station's steel (masts, the dish) and the seed its windows are lit from. */
 const MEMORIAL_STEEL_SEED = 14102;
 const MEMORIAL_SEED = 14103;
+/** The plating's color under light from all sides (GLSL): its contrast held back, so its tile, a few meters wide, never shows as a pattern over a wall of 160 m. */
+const soften = (color: string) => `mix( vec3( 0.2 ), ${color}, 0.35 )`;
+/** What Triton's bright ice throws back at the station's walls. */
+const ICE_LIGHT = 0xd2c8d0;
+/** How bright the plinth's lamps light the spire at its foot, and how far up half of it is gone (units, 40 m). */
+const LAMP_LEVEL = 0.75;
+const LAMP_REACH = 800;
 
 /**
  * The Memorial Station (where it stands in world/triton), in its box's frame (`half` its half
  * extents): the Navy's oldest base, a hall of 160 m under a vault with two wings beside it, rows
  * of small windows, half of them dark; MEMORIAL STATION · NEVER FORGET in blue neon along both its
- * flanks, tubes gone dead; the memorial, a square spire of 155 m on its plinth with a red beacon
+ * flanks, tubes gone dead; the memorial, a square spire of 149 m on its plinth with a red beacon
  * on top and lamps lighting it from the plinth's corners; a mast with the dish on the hall's roof.
  * All of it in the Navy's oldest grey, patched where it was hit.
  */
 export function memorialStation(half: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
   const r = new Randomizer(MEMORIAL_SEED);
-  const floor = -half.y;
+  // the ground it stands on in its box's frame: the box is sunk, so what stands on the ground starts here
+  const floor = MEMORIAL_SINK - half.y;
   const plated: THREE.BufferGeometry[] = [];
   // the hall, its vault, the wings
   const hall = { x: -600, length: 3200, high: 480, across: 1120 };
-  plated.push(block(hall.length, hall.high, hall.across, hall.x, floor + hall.high / 2, 0));
+  // a block standing on the ground, its foundation reaching down into it
+  const standing = (x: number, high: number, z: number, cx: number, cz: number) => block(x, high + MEMORIAL_SINK, z, cx, floor + (high - MEMORIAL_SINK) / 2, cz);
+  plated.push(standing(hall.length, hall.high, hall.across, hall.x, 0));
   plated.push(rotateZ(new THREE.CylinderGeometry(hall.across / 2, hall.across / 2, hall.length, 20, 1, false, 0, Math.PI), Math.PI / 2).translate(hall.x, floor + hall.high, 0).toNonIndexed());
-  for (const side of [-1, 1]) plated.push(block(1000, 360, 500, hall.x - 600, floor + 180, side * (hall.across / 2 + 250)));
+  for (const side of [-1, 1]) plated.push(standing(1000, 360, 500, hall.x - 600, side * (hall.across / 2 + 250)));
   // the memorial: a square spire on its plinth beyond the hall's end
-  const spire = { x: 1700, high: 2 * half.y - 300 };
-  plated.push(block(900, 160, 900, spire.x, floor + 80, 0));
-  plated.push(rotateY(new THREE.CylinderGeometry(140, 300, spire.high, 4, 1), Math.PI / 4).translate(spire.x, floor + 160 + spire.high / 2, 0).toNonIndexed());
-  group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(plated), PLATING_TILE), 0.4), patchedPlating(MEMORIAL_PAINT.key, MEMORIAL_PAINT)));
+  const spire = { x: 1700, high: 2 * half.y - MEMORIAL_SINK - 220 };
+  plated.push(standing(900, 160, 900, spire.x, 0));
+  const shaft = rotateY(new THREE.CylinderGeometry(140, 300, spire.high, 4, 24), Math.PI / 4).translate(spire.x, floor + 160 + spire.high / 2, 0).toNonIndexed();
+  plated.push(shaft);
+  const plating = patchedPlating(MEMORIAL_PAINT.key, MEMORIAL_PAINT);
+  // the bright ice all round throws its light back at the walls
+  plating.emissive.setHex(ICE_LIGHT);
+  const compile = plating.onBeforeCompile;
+  plating.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= ${soften('diffuseColor.rgb')};`);
+  };
+  group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(plated), PLATING_TILE), 0.4), plating));
+  group.add(spireLight(shaft, floor + 160, plating.map));
   // the mast on the hall's roof and its dish, tilted at the sky
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c });
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c, emissive: 0x26252a });
   const roof = floor + hall.high + hall.across / 2;
   const mastHalf = new THREE.Vector3(60, 300, 60);
   group.add(new THREE.Mesh(boxUv(mergeGeometries(lattice(mastHalf, 150).map((part) => noUv(part.translate(hall.x - 1100, roof + mastHalf.y - 40, 0)))), 400), steel));
@@ -83,6 +104,32 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
     group.add(new THREE.Mesh(sign.translate(hall.x, floor + hall.high, 0), neon));
   }
   return withCollider(group, half);
+}
+
+/**
+ * The light the lamps at the plinth's corners throw up the spire (`shaft`, its foot at height
+ * `foot`): the plating's own picture added once more, brightest at the foot and falling off
+ * upwards as a lamp's light does, half of it gone LAMP_REACH up. No light of the scene's: a
+ * change in their number would recompile every lit material.
+ */
+function spireLight(shaft: THREE.BufferGeometry, foot: number, map: THREE.Texture | null): THREE.Mesh {
+  const lit = boxUv(shaft.clone(), PLATING_TILE);
+  const position = lit.getAttribute('position');
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const up = (position.getY(i) - foot) / LAMP_REACH;
+    const level = LAMP_LEVEL / (1 + up * up);
+    colors.set([level * 0.85, level * 0.92, level], i * 3);
+  }
+  lit.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const material = new THREE.MeshBasicMaterial({ map, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb = ${soften('diffuseColor.rgb')};`);
+  };
+  const mesh = new THREE.Mesh(lit, material);
+  mesh.userData.shadowless = true;
+  return mesh;
 }
 
 /** The geysers: dark dust rising at 60 m/s, from 15 m wide at the vent to their column's width, bending with the wind at their tops (see world/plumes, Jets). */
