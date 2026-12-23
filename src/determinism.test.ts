@@ -19,7 +19,7 @@ import { longTest } from './test/timeout';
  * tournament computes it itself. A minute and a half of every arena's field (a rock broken every
  * fifteen seconds, the round's comets running down what stands in their way, the pieces meeting
  * each other), its race course and racing line, the round's probes, and a ship flown by the flight
- * model, hashed to the last bit. The workflow CI runs it on x64 and ARM, Linux and macOS: a pinned
+ * model, hashed to the last bit. The workflow CI runs it on x64 and ARM Linux: a pinned
  * hash that comes out differently on one of them means something computes with a function that
  * differs between machines (see src/detmath.ts).
  */

@@ -1,6 +1,6 @@
 # Every push to main is checked here before anything of it goes live: the voice sprites are
 # rendered, then types, duplicates, the unit tests and the site's build; the unit tests run again
-# on ARM and on macOS, since the shared world must come out bit for bit alike on every machine
+# on ARM, since the shared world must come out bit for bit alike on every machine
 # (src/detmath.ts). Only a commit that passes them all is moved on to the branches Cloudflare
 # Pages builds the site from: stage_test (the test stage) and, as long as the game has no players
 # yet, stage_prod (production). Cloudflare builds only those two and takes this run's sprites from
@@ -83,15 +83,16 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # The unit tests once more on ARM (Linux) and on macOS, beside the check job's x64 Linux: every
+  # The unit tests once more on ARM (Linux), beside the check job's x64 Linux: every
   # browser computes the shared world itself, so it has to come out bit for bit the same on every
   # processor and system (src/detmath.ts), and the tests pin its bits. Like the check job, these
-  # run our code and may only read.
+  # run our code and may only read. No macOS here: GitHub often has no such machine free for hours,
+  # which would hold every commit back from the stages; the developers' `npm run check` runs there.
   platforms:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, macos-latest]
+        os: [ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:

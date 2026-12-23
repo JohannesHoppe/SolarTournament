@@ -442,7 +442,7 @@ function digest(values: number[]): string {
 }
 
 describe('detmath: the same bits on every machine', () => {
-  it('gives the pinned bits for a fixed set of inputs (run by the workflow CI on x64 and ARM, Linux and macOS)', () => {
+  it('gives the pinned bits for a fixed set of inputs (run by the workflow CI on x64 and ARM Linux)', () => {
     const g = generator(301);
     const wide = Array.from({ length: 4000 }, () => g.exponent(-1074, 1023, true));
     const angles = Array.from({ length: 4000 }, () => g.uniform(-20, 20));
