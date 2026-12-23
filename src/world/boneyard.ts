@@ -651,7 +651,7 @@ function platedBox(half: THREE.Vector3, shift: number) {
 /**
  * One part of the depot within its collider box (see world/yard), round as a station in space is:
  * the hangar's vault (half a cylinder of plating with ribs, the door's arch in hazard paint with
- * lamps, the bay's number painted over it, light panels under the shell), its closed end with
+ * lamps, the bay's number painted over it, light tubes in steel boxes under the shell), its closed end with
  * the control room's windows and the pad in front of it, pipes along its inner walls; the
  * habitation cylinders on their saddles, their ends domed, windows in rows, a tube over to the
  * vault; the office tower, a column with its lift, and the round, glazed cab of Rask's office on
@@ -699,10 +699,18 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
         lamps.push(block(30, 30, 30, -half.x - 30, base + (VAULT_RADIUS - 60) * sin(a), (VAULT_RADIUS - 60) * cos(a)));
       }
       add(lamps, looks.lamp);
-      // the bay's number painted over the door, light panels under the shell, a beacon on top
+      // the bay's number painted over the door, light tubes under the shell, a beacon on top
       group.add(new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000 / PAINT_ASPECT).applyMatrix4(FACING_OUT).translate(-half.x - 25, base + VAULT_RADIUS * 0.82, 0), looks.sign));
       const panels: THREE.BufferGeometry[] = [];
-      for (let x = -half.x + 250; x < half.x; x += 400) for (const z of [-0.4, 0.4]) panels.push(block(200, 8, 260, x, base + BAY_HEIGHT + 60, z * BAY_HALF_WIDTH));
+      // each a box of sheet steel with two tubes under it, a tube here and there burnt out
+      const boxes: THREE.BufferGeometry[] = [];
+      for (let x = -half.x + 250; x < half.x; x += 400) {
+        for (const z of [-0.4, 0.4]) {
+          boxes.push(block(220, 14, 150, x, base + BAY_HEIGHT + 67, z * BAY_HALF_WIDTH));
+          for (const side of [-1, 1]) if (r.nextFloat() > 0.2) panels.push(block(200, 8, 14, x, base + BAY_HEIGHT + 56, z * BAY_HALF_WIDTH + side * 40));
+        }
+      }
+      add(boxes, steel);
       add(panels, looks.light);
       add([block(50, 50, 50, half.x * 0.5, base + VAULT_RADIUS + 25, 0)], looks.beacon);
       anchors(group, looks, steel, r, [-1, 1].flatMap((side) => [-0.7, 0, 0.7].map((k) => [new THREE.Vector3(k * half.x, base + VAULT_RADIUS * 0.7, side * VAULT_RADIUS * 0.7), new THREE.Vector3(k * half.x, base, side * (VAULT_RADIUS + 700))] as const)));
@@ -855,9 +863,9 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
   return withCollider(group, half);
 }
 
-/** The pad in the hangar hall, centered at `at` on the floor (local to the part it is drawn with): a disk ringed in hazard paint, lamps round it, a row of lamps leading in from the door. */
+/** The pad in the hangar hall, centered at `at` on the floor (local to the part it is drawn with): a disk ringed in hazard paint, its stencils half a turn about so they read for a ship facing the door, lamps round it, a row of lamps leading in from the door. */
 function pad(group: THREE.Group, at: THREE.Vector3, looks: ReturnType<typeof depotLooks>) {
-  group.add(new THREE.Mesh(new THREE.CylinderGeometry(PAD_RADIUS, PAD_RADIUS, 12, 48).translate(at.x, at.y + 6, at.z), looks.pad));
+  group.add(new THREE.Mesh(new THREE.CylinderGeometry(PAD_RADIUS, PAD_RADIUS, 12, 48).scale(-1, 1, -1).translate(at.x, at.y + 6, at.z), looks.pad));
   const ring = new THREE.RingGeometry(PAD_RADIUS, PAD_RADIUS * 1.25, 48, 1).applyMatrix4(FLAT).translate(at.x, at.y + 13, at.z);
   const uv = ring.getAttribute('uv');
   const position = ring.getAttribute('position');

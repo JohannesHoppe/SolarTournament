@@ -6,8 +6,9 @@ import { INTRO_HOLD, INTRO_SECONDS } from '../game/opening';
 import { MAX_SPEED } from '../ship/flight';
 import type { Ship } from '../ship/ship';
 import { emptyField, groundPlace, overGround, shipFor } from '../test/round';
-import { ARENAS, DEFAULT_ARENA, type ArenaId, type ArenaProfile } from '../world/arenas';
-import { BOOST_FADE, BOOST_FOV, CameraRig, CINEMA_DISTANCE, KICK_FADE, NEAR_FOV, SPEED_FOV, type CameraCues, type CameraWorld } from './camera';
+import { ARENAS, DEFAULT_ARENA, PLACES, type ArenaId, type ArenaProfile } from '../world/arenas';
+import { BAY_BACK, BAY_MOUTH, PAD } from '../world/yard';
+import { BOOST_FADE, BOOST_FOV, CameraRig, CINEMA_DISTANCE, KICK_FADE, NEAR_FOV, SPEED_FOV, WALL_NEAREST, type CameraCues, type CameraWorld } from './camera';
 import { CAMERA_FOV, CHASE_DISTANCE, CHASE_HEIGHT } from './chase';
 
 const STEP = 1 / 60;
@@ -70,6 +71,23 @@ describe('the chase camera', () => {
     expect(camera.quaternion.angleTo(me.flight.orientation)).toBeLessThan(1e-6);
     expect(setup.rig.riding).toBe(me.flight.velocity);
     expect(camera.fov).toBeCloseTo(CAMERA_FOV, 6);
+  });
+
+  it("stays in the hall before its back wall, not behind it, and hangs at its distance again out in the lane", () => {
+    const yard = PLACES.find((place) => place.id === 'boneyard')!;
+    const setup = rig(yard);
+    setup.world.field.generate(yard.layout);
+    const { me, camera } = setup;
+    // on the pad, nose out of the door (-x)
+    me.flight.position.copy(PAD).setY(PAD.y + me.radius + 100);
+    me.flight.orientation.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0));
+    fly(setup, 2);
+    expect(camera.position.x).toBeLessThan(BAY_BACK - 20);
+    expect(camera.position.x).toBeGreaterThan(PAD.x + me.radius * WALL_NEAREST * 0.9);
+    me.flight.position.x = BAY_MOUTH - 6000;
+    fly(setup, 2);
+    me.flight.toWorld(goal.set(0, me.radius * CHASE_HEIGHT, me.radius * CHASE_DISTANCE), goal);
+    expect(camera.position.distanceTo(goal)).toBeLessThan(1);
   });
 
   it('hangs back by more in cinema mode, which the page is told of', () => {

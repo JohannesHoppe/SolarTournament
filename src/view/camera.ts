@@ -8,7 +8,7 @@ import { HOVER_HEIGHT, HOVER_REACH, MAX_SPEED } from '../ship/flight';
 import type { Ship } from '../ship/ship';
 import { altitudeIn } from '../world/air';
 import { arenaById, DEFAULT_ARENA, PREVIEW_FROM, type ArenaId, type ArenaProfile } from '../world/arenas';
-import type { AsteroidField } from '../world/asteroids';
+import type { AsteroidField, RayHit } from '../world/asteroids';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from './chase';
 
 /** A full burn widens the view by this much (degrees) and shakes the chase camera by this share of the ship radius: the drive is felt. */
@@ -53,6 +53,13 @@ export const GROUND_TILT = 0.087;
 export const GROUND_LEAN = 0.35;
 export const LEAN_MOST = 0.17;
 export const GROUND_LOOK_EASE = 2;
+/**
+ * The chase camera stays on the ship's side of what is built or lies fast behind it (the wall of
+ * Rask's hall, a world's ground): it hangs WALL_ROOM before it (units, 1.5 m, beyond the camera's
+ * near plane), never nearer to the ship than WALL_NEAREST ship radii.
+ */
+export const WALL_ROOM = 30;
+export const WALL_NEAREST = 1.3;
 /** A gate's coil boost (see race.ts) widens the view by BOOST_FOV degrees for a moment, fading at BOOST_FADE (1/s) (the clone feels the coil's throw as a jolt, see Ship.felt). */
 export const BOOST_FOV = 9;
 export const BOOST_FADE = 2.5;
@@ -80,6 +87,8 @@ const groundLean = new THREE.Quaternion();
 const shipTurn = new THREE.Quaternion();
 const cameraAim = new THREE.Quaternion();
 const leanNormal = new THREE.Vector3();
+const backwards = new THREE.Vector3();
+const behind: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3() };
 
 /** The round as the camera reads it each frame: the round replaces its own ship, its field and its arena. */
 export interface CameraWorld {
@@ -176,6 +185,7 @@ export class CameraRig {
       const film = this.cinema ? 1 : 0;
       const drift = world.time * CINEMA_DRIFT;
       flight.toWorld(cameraGoal.set(film * me.radius * sin(drift), me.radius * (CHASE_HEIGHT + film * (0.35 + 0.25 * cos(drift * 0.7))), me.radius * (CHASE_DISTANCE + film * CINEMA_DISTANCE + lag)), cameraGoal);
+      this.keepInFront(flight.position, me.radius);
       const soft = this.cinema ? CINEMA_SOFTNESS : 1;
       this.camera.position.lerp(cameraGoal, 1 - exp(-CAMERA_FOLLOW * soft * dt));
       // along the nose, over a world's ground a little down past it and leaning with the ground (see GROUND_TILT)
@@ -200,6 +210,13 @@ export class CameraRig {
     world.kick *= exp(-KICK_FADE * dt);
     // the HUD projects with this frame's camera, not the one of the last rendered frame
     this.camera.updateMatrixWorld();
+  }
+
+  /** Pulls the chase camera's goal in before a wall or a ground between it and the ship at `ship`, of `radius` (see WALL_ROOM). */
+  private keepInFront(ship: THREE.Vector3, radius: number) {
+    const reach = backwards.subVectors(cameraGoal, ship).length();
+    const hit = this.world.field.raycast(ship, backwards.divideScalar(reach), reach + WALL_ROOM, false, behind);
+    if (hit?.asteroid?.kind === 'rack') cameraGoal.copy(ship).addScaledVector(backwards, Math.max(radius * WALL_NEAREST, Math.min(reach, hit.distance - WALL_ROOM)));
   }
 
   /**

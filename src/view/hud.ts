@@ -541,7 +541,7 @@ export class Hud {
    * things and the mode's bases, each a small dim glyph with its label (and distance), where it
    * lies on screen or at the edge as the ships' arrows are. They give way first: one that would
    * sit on a ship's mark or its name at the screen's edge, the waypoint, the crosshair or a reference before it is left out, and
-   * one whose label would run into a ship's name keeps only its glyph. Called after updateMarkers.
+   * one whose label would run into a ship's name or the waypoint's keeps only its glyph. Called after updateMarkers.
    */
   setReferences(camera: THREE.Camera, me: Ship, references: readonly Reference[]) {
     const marks = this.referenceMarks;
@@ -588,7 +588,8 @@ export class Hud {
         const box = blocked[i];
         taken = left < box.right + PANEL_ROOM && right > box.left - PANEL_ROOM && top < box.bottom + PANEL_ROOM && spot.y + GLYPH > box.top - PANEL_ROOM;
       }
-      // a ship's name at the screen's edge stands first
+      // the waypoint's name stands first, and a ship's at the screen's edge
+      taken ||= !this.waypoint.hidden && this.onWaypointLabel(spot.x - GLYPH, spot.x + GLYPH, spot.y - GLYPH, spot.y + GLYPH);
       taken ||= hits(this.tagBoxes, left, top, right, spot.y + GLYPH);
       if (taken) continue;
       shown++;
@@ -597,8 +598,8 @@ export class Hud {
         mark.glyph = reference.glyph;
         mark.element.dataset.glyph = reference.glyph;
       }
-      // its label only where it runs into no name written before it
-      let crowded = false;
+      // its label only where it runs into no name written before it, the waypoint's either
+      let crowded = !this.waypoint.hidden && this.onWaypointLabel(left, right, spot.offscreen ? spot.y - GLYPH : top, spot.offscreen ? spot.y + GLYPH : spot.y - GLYPH);
       for (let i = 0; !crowded && i < placed.length; i += 2) crowded = Math.abs(placed[i] - spot.x) < LABEL_WIDTH && Math.abs(placed[i + 1] - spot.y) < LABEL_HEIGHT;
       placed.push(spot.x, spot.y);
       setClass(mark.element, 'crowded', crowded);
@@ -608,6 +609,13 @@ export class Hud {
       setText(mark.label, text);
     }
     for (; shown < marks.length; shown++) setHidden(marks[shown].element, true);
+  }
+
+  /** Whether a label's box (px) would run into the waypoint's name, under its mark or, low on the screen, over it (see .low). */
+  private onWaypointLabel(left: number, right: number, top: number, bottom: number): boolean {
+    const half = ((this.waypointLabel.textContent?.length ?? 0) * WAYPOINT_CHAR) / 2;
+    const y = this.waypointAt.y + (this.waypointLow ? -WAYPOINT_NAME : WAYPOINT_NAME);
+    return left < this.waypointAt.x + half && right > this.waypointAt.x - half && top < y + 10 && bottom > y - 10;
   }
 
   /** Measures the boxes of the panels shown (see panels). */
@@ -1268,6 +1276,9 @@ const PANEL_ROOM = 4;
 
 /** A fixed reference keeps this far from any other mark (px), or it is left out. */
 const REFERENCE_ROOM = 30;
+/** The waypoint's name: its middle this far from the mark's (px), and about this wide a character (px, letter spacing included). */
+const WAYPOINT_NAME = 27;
+const WAYPOINT_CHAR = 7.2;
 
 /** Whether two points on screen lie within `room` of each other (px). */
 const near = (x: number, y: number, x2: number, y2: number, room: number) => Math.abs(x - x2) < room && Math.abs(y - y2) < room;
