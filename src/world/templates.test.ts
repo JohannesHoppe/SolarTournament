@@ -45,11 +45,11 @@ let racks: TemplateSet;
 let rackTemplates: THREE.Object3D[];
 
 describe('the yards\' pieces (kind rack)', () => {
-  // every piece built: a few seconds, many times that under coverage on a busy machine
+  // every piece built: a few seconds, many times that under coverage beside the other files on a busy machine
   beforeAll(() => {
     racks = rackSet();
     rackTemplates = racks.builds!.map((build, type) => (build ? build() : racks.near[type]));
-  }, longTest(60_000));
+  }, longTest(180_000));
 
   it('a template for every box of RACK_BOXES, those of the tournament\'s worlds built at once, the campaign\'s when first placed', () => {
     expect(racks.near).toHaveLength(RACK_BOXES.length);

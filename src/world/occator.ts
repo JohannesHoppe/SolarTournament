@@ -189,21 +189,24 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
     // the face rising to this stretch from the one below, facing the field
     if (k > 0) {
       const along = [...zs.filter((z) => z < -TERRACE_HALF.z), ...Array.from({ length: (2 * TERRACE_HALF.z) / FACE_CELL + 1 }, (_, j) => -TERRACE_HALF.z + j * FACE_CELL), ...zs.filter((z) => z > TERRACE_HALF.z)];
+      const feet = along.map((z) => groundHeight(k - 1, x0, z));
+      const lips = along.map((z) => groundHeight(k, x0, z));
       parts.push(sheet(Array.from({ length: FACE_ROWS + 1 }, (_, i) => i / FACE_ROWS), along, (i, j) => {
         const z = along[j];
-        const foot = groundHeight(k - 1, x0, z);
-        const y = foot + (i / FACE_ROWS) * (groundHeight(k, x0, z) - foot);
+        const y = feet[j] + (i / FACE_ROWS) * (lips[j] - feet[j]);
         // the photograph drawn out along the wall, so its craters read as the wall's beds
         return [x0 + (i === 0 ? 0 : faceRecess(k, y, z)) - center.x, y - center.y, z - center.z, z / (TILE * 5), y / TILE];
       }));
       // the scree fallen from it, in heaps under the clefts, thinning out to nothing
       const inside = along.filter((z) => Math.abs(z) <= TERRACE_HALF.z);
+      const level = inside.map((z) => groundHeight(k - 1, x0 - 1, z));
+      const heaps = inside.map((z) => Math.min(1, Math.max(0, 0.45 + 1.4 * rock.fractal(z / 2400, k * 17.3, 0.7, 3))) * (1 - smooth(TERRACE_HALF.z - 4000, TERRACE_HALF.z, Math.abs(z))));
       parts.push(sheet(Array.from({ length: 6 }, (_, i) => 1 - i / 5), inside, (i, j) => {
         const z = inside[j];
-        const heap = Math.min(1, Math.max(0, 0.45 + 1.4 * rock.fractal(z / 2400, k * 17.3, 0.7, 3))) * (1 - smooth(TERRACE_HALF.z - 4000, TERRACE_HALF.z, Math.abs(z)));
+        const heap = heaps[j];
         const up = i / 5;
         const x = x0 + FACE_DEEP - (1 - up) * (FACE_DEEP + 100 + SCREE_OUT * heap);
-        const y = groundHeight(k - 1, x0 - 1, z) - 8 + (SCREE_HIGH * heap + 12) * up * up * (1 + 0.5 * rock.sample(z / 500, k, i));
+        const y = level[j] - 8 + (SCREE_HIGH * heap + 12) * up * up * (1 + 0.5 * rock.sample(z / 500, k, i));
         return [x - center.x, y - center.y, z - center.z, z / TILE, x / TILE];
       }));
     }
@@ -222,10 +225,10 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
   // less of the sky's light in the faces' hollows
   const [at, tone] = [geometry.getAttribute('position'), geometry.getAttribute('color')];
   for (let i = 0; i < at.count; i++) {
-    const [x, y, z] = [at.getZ(i) + center.x, at.getY(i) + center.y, center.z - at.getX(i)];
+    const [x, y] = [at.getZ(i) + center.x, at.getY(i) + center.y];
     const k = Math.floor((x - CLIFF_X) / STEP_DEPTH) + 1;
     if (k < 1 || k > STEPS || x - stepFace(k) > FACE_DEEP + 1 || y > stepTop(k) - 1 || y < stepTop(k - 1) + 1) continue;
-    const share = 1 - HOLLOW * Math.min(1, faceRecess(k, y, z) / FACE_DEEP);
+    const share = 1 - HOLLOW * Math.min(1, Math.max(0, x - stepFace(k)) / FACE_DEEP);
     tone.setXYZ(i, tone.getX(i) * share, tone.getY(i) * share, tone.getZ(i) * share);
   }
   return group;

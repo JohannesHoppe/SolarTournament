@@ -1011,8 +1011,11 @@ const YARD_CLEAR_Z = 23000;
 function relief(list: readonly Pit[], x: number, z: number): number {
   let height = 0;
   for (const pit of list) {
-    const d = hypot(x - pit.x, z - pit.z) / pit.radius;
-    if (d > 1.8) continue;
+    // most pits lie too far off to matter: held to the square of the distance first
+    const [dx, dz, reach] = [x - pit.x, z - pit.z, 1.8 * pit.radius];
+    const square = dx * dx + dz * dz;
+    if (square > reach * reach) continue;
+    const d = Math.sqrt(square) / pit.radius;
     if (d < 1) height += pit.depth * (d * d - 1) + pit.depth * 0.33 * d * d * d * d;
     else height += pit.depth * 0.33 * exp(-((d - 1) * (d - 1)) / 0.08);
   }
