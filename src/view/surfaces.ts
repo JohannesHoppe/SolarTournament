@@ -1257,13 +1257,13 @@ function patchwork(r: Randomizer, m: PlatingMaps) {
     [168, 166, 160, 0.4, 0.75], // bare steel
     [150, 142, 120, 0.8, 0.1], // sand
   ];
-  for (let k = 0; k < 14; k++) {
+  for (let k = 0; k < 7; k++) {
     const [red, green, blue, rough, metal] = paints[r.nextInt() % paints.length];
     const x = Math.floor(r.range(0, 8)) * 64;
     const y = Math.floor(r.range(0, 16)) * 32;
     const w = [64, 128, 192][r.nextInt() % 3];
     const h = [32, 64, 96][r.nextInt() % 3];
-    const strength = r.range(0.45, 0.8);
+    const strength = r.range(0.3, 0.6);
     for (let v = 0; v < h; v++) {
       for (let u = 0; u < w; u++) {
         const i = m.at(x + u, y + v);

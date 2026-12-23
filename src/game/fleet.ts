@@ -63,7 +63,7 @@ export type ZoneKind = 'battery' | 'drive' | 'reactor';
 /** What hits a part: a ship's laser, a torpedo, a nova core. */
 export type FleetWeapon = 'laser' | 'torpedo' | 'nova';
 /**
- * The battleship's size (a factor). Its hull, superstructure and parts are laid out in design
+ * The battleship's size (a factor). Its hull, citadels and parts are laid out in design
  * units and grown by FLEET_SCALE into the world, while its hangar deck keeps its size in world
  * units, made for a fighter to fly through (see HANGAR_WIDTH): at 1.5 the hull is 1,065 m long
  * and a tunnel 75 m wide is a narrow slot in its flank, as a hangar is in a ship of that size.
@@ -281,7 +281,7 @@ type Section = { z: number; half: number; top: number; belt: number; keelHalf: n
 /**
  * The hull from bow to stern (design units), straight between its sections: a dagger 83 m wide
  * at the bow, its keel rising there, widening to 285 m 350 m aft and to 345 m at the
- * superstructure's back, narrowing again over the drive section to the stern plate 1,065 m
+ * citadel's back, narrowing again over the drive section to the stern plate 1,065 m
  * from the bow.
  */
 const SECTIONS: readonly Section[] = [
@@ -296,7 +296,22 @@ const SECTIONS: readonly Section[] = [
  * every side.
  */
 const ORBIT = FIELD_RADIUS * 1.05 + sized(Math.max(...SECTIONS.map((s) => s.half)));
-/** Where the batteries sit (design units, in its frame): two on sponsons forward, two on the deck's edges beside the superstructure, two under the keel. */
+/**
+ * The citadels (design units, in its frame): low wedges of armor on the hull's back and, turned
+ * over, on its belly, from their fore ends to the drive section: half their width at the foot and
+ * their height at each station, their flanks leaning in by CITADEL_SLOPE of the width. The upper
+ * one starts narrow enough to leave the batteries beside it their arcs, the lower one behind the
+ * battery under the keel.
+ */
+const CITADEL_SLOPE = 0.45;
+const CITADELS: readonly { side: 1 | -1; foot: number; lines: readonly { z: number; half: number; high: number }[] }[] = [
+  { side: 1, foot: DECK_TOP, lines: [{ z: 500, half: 450, high: 90 }, { z: 2100, half: 1350, high: 560 }, { z: 4200, half: 1950, high: 820 }, { z: 5400, half: 1800, high: 760 }, { z: 6800, half: 1100, high: 260 }] },
+  { side: -1, foot: KEEL, lines: [{ z: 3000, half: 250, high: 80 }, { z: 3900, half: 850, high: 480 }, { z: 5400, half: 1050, high: 620 }, { z: 6800, half: 700, high: 200 }] },
+];
+/** The radiators' roots and tips (design units, x out to a side and y): the upper pair's, the lower pair's. */
+const RADIATOR_UP = [[1750, 1150], [2550, 2500]] as const;
+const RADIATOR_DOWN = [[1550, -500], [2700, -1400]] as const;
+/** Where the batteries sit (design units, in its frame): two on sponsons forward, two on the deck's edges beside the citadel, two under the keel. */
 const BATTERY_MOUNTS: readonly (readonly [number, number, number])[] = [
   [1800, DECK_TOP + 150, -4000],
   [-1800, DECK_TOP + 150, -4000],
@@ -837,7 +852,7 @@ export class Fleet implements Obstacle {
     lane?: number,
   ) {
     // A carrier refitted for the President, fresh from the newest dock: a heavy hull of dark
-    // armor, polished, gilded on its edges, its turrets and its bridge; the runway in the
+    // armor, polished, gilded on its edges, its turrets and its citadels; the runway in the
     // regime's deep red, warm light in its hangars and in rows of windows, the regime's orange
     // neon running along the deck's edges in a procession
     // The armor is dark gunmetal, not a black mirror: metal enough to glint and mirror the sky
@@ -1265,47 +1280,89 @@ export class Fleet implements Obstacle {
       });
     }
 
-    // the superstructure, stepped up towards the stern in tiers of armor, each sloping up from
-    // its front, gilded along its roof's edges, rows of windows in its flanks and its front
-    const tier = (z0: number, z1: number, w0: number, w1: number, base: number, h0: number, h1: number) => {
-      shaped(taper(z0, z1, w0, h0, w1, h1, base + h0 / 2, base + h1 / 2), armor);
-      const middle = (z0 + z1) / 2;
-      for (const [za, zb] of [
-        [z0, middle],
-        [middle, z1],
-      ]) {
-        const t = ((za + zb) / 2 - z0) / (z1 - z0);
-        const h = THREE.MathUtils.lerp(h0, h1, t);
-        solid([0, base + h / 2, (za + zb) / 2], [THREE.MathUtils.lerp(w0, w1, t), h, zb - za]);
-      }
-      for (const side of [-1, 1]) {
-        bar(new THREE.Vector3((side * w0) / 2, base + h0, z0), new THREE.Vector3((side * w1) / 2, base + h1, z1), 60, 60, gold);
-        for (const y of h0 > 400 ? [base + h0 * 0.35, base + h0 * 0.7] : [base + h0 * 0.55]) {
-          for (let z = z0 + 100; z < z1 - 60; z += 110) {
-            const t = (z - z0) / (z1 - z0);
-            put(new THREE.BoxGeometry(24, 50, 50).translate((side * THREE.MathUtils.lerp(w0, w1, t)) / 2, y, z), lit);
+    // the citadels: the command decks sunk into the hull's back as a low wedge of armor sloping
+    // in from every side, and another out of its belly, since out here no side is up; gilded
+    // along their edges, slits of windows round them. Each collides as boxes, one the width of
+    // its foot and one narrower over it
+    for (const { side, foot, lines } of CITADELS) {
+      const at = (k: number, share: number, x: number) => new THREE.Vector3(x * lines[k].half * (1 - share * CITADEL_SLOPE), foot + side * lines[k].high * share, lines[k].z);
+      const faces: THREE.Vector3[][] = [];
+      for (let k = 0; k + 1 < lines.length; k++) {
+        // the flanks from under the hull's skin up, and the roof between them
+        for (const x of [-1, 1]) {
+          const sunk = (index: number) => at(index, 0, x).setY(foot - side * 250);
+          faces.push([sunk(k), sunk(k + 1), at(k + 1, 0, x), at(k, 0, x)], [at(k, 0, x), at(k + 1, 0, x), at(k + 1, 1, x), at(k, 1, x)]);
+          for (const share of [0, 1]) bar(at(k, share, x), at(k + 1, share, x), 50, 50, gold);
+          const long = lines[k + 1].z - lines[k].z;
+          for (const share of [0.38, 0.62]) {
+            for (let z = 120; z < long - 80; z += 110) {
+              const lamp = at(k, share, x).lerp(at(k + 1, share, x), z / long);
+              const high = THREE.MathUtils.lerp(lines[k].high, lines[k + 1].high, z / long);
+              if (high > 250) put(new THREE.BoxGeometry(24, 40, 56).translate(lamp.x, lamp.y, lamp.z), lit);
+            }
           }
         }
+        faces.push([at(k, 1, -1), at(k + 1, 1, -1), at(k + 1, 1, 1), at(k, 1, 1)]);
+        const pieces = Math.ceil((lines[k + 1].z - lines[k].z) / 700);
+        for (let piece = 0; piece < pieces; piece++) {
+          const t = (piece + 0.5) / pieces;
+          const half = THREE.MathUtils.lerp(lines[k].half, lines[k + 1].half, t);
+          const high = THREE.MathUtils.lerp(lines[k].high, lines[k + 1].high, t);
+          const deep = (lines[k + 1].z - lines[k].z) / pieces;
+          const z = lines[k].z + deep * (piece + 0.5);
+          solid([0, foot + (side * high) / 4, z], [2 * half * (1 - CITADEL_SLOPE / 4), high / 2, deep]);
+          solid([0, foot + (side * high) / 2, z], [2 * half * (1 - (CITADEL_SLOPE * 3) / 4), high, deep]);
+        }
       }
-      bar(new THREE.Vector3(-w0 / 2, base + h0, z0), new THREE.Vector3(w0 / 2, base + h0, z0), 60, 60, gold);
-      for (let x = -w0 / 2 + 100; x < w0 / 2 - 60; x += 110) put(new THREE.BoxGeometry(50, 50, 24).translate(x, base + h0 * 0.55, z0), lit);
-    };
-    tier(600, 5400, 2600, 3400, DECK_TOP, 300, 700);
-    tier(1700, 5400, 1800, 2500, DECK_TOP + 300, 450, 800);
-    tier(2900, 5300, 1200, 1700, DECK_TOP + 800, 450, 700);
-    // the bridge tower at the stern: its command deck spread wide above everything, a band of
-    // windows all around it, the sensor house on its roof, two masts above
-    block([0, 3200, 4000], [900, 1400, 1000], armor);
-    for (const side of [-1, 1]) for (const y of [2750, 3050, 3350, 3650]) for (let z = 3580; z <= 4420; z += 70) put(new THREE.BoxGeometry(24, 60, 40).translate(side * 455, y, z), lit);
-    block([0, 4125, 3900], [2600, 450, 1200], armor);
-    for (let x = -1240; x <= 1240; x += 80) put(new THREE.BoxGeometry(50, 100, 24).translate(x, 4150, 3300), lit);
-    for (const side of [-1, 1]) for (let z = 3360; z <= 4440; z += 80) put(new THREE.BoxGeometry(24, 100, 50).translate(side * 1300, 4150, z), lit);
-    for (const side of [-1, 1]) bar(new THREE.Vector3(side * 1310, 4350, 3300), new THREE.Vector3(side * 1310, 4350, 4500), 60, 60, gold);
-    bar(new THREE.Vector3(-1310, 4350, 3300), new THREE.Vector3(1310, 4350, 3300), 60, 60, gold);
-    block([0, 4475, 4000], [1000, 250, 800], armor);
-    for (const side of [-1, 1]) {
-      block([side * 600, 5025, 4200], [70, 1350, 70], gunmetal);
-      for (const y of [4900, 5300]) block([side * 600, y, 4200], [40, 40, 500], gunmetal, false);
+      const last = lines.length - 1;
+      faces.push([at(0, 0, -1), at(0, 0, 1), at(0, 1, 1), at(0, 1, -1)], [at(last, 0, -1), at(last, 0, 1), at(last, 1, 1), at(last, 1, -1)]);
+      // each face turned outwards, away from the citadel's middle
+      const middle = new THREE.Vector3(0, foot, (lines[0].z + lines[last].z) / 2);
+      const points = faces.flatMap((corners) => {
+        const normal = new THREE.Vector3().subVectors(corners[1], corners[0]).cross(new THREE.Vector3().subVectors(corners[2], corners[0]));
+        const center = corners.reduce((sum, p) => sum.add(p), new THREE.Vector3()).multiplyScalar(1 / 4);
+        const [a, b, c, d] = normal.dot(center.sub(middle)) < 0 ? [...corners].reverse() : corners;
+        return [a, b, c, a, c, d];
+      });
+      const wedge = new THREE.BufferGeometry().setFromPoints(points);
+      wedge.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(points.length * 2).fill(0), 2));
+      wedge.computeVertexNormals();
+      wedge.setIndex(points.map((_, k) => k));
+      shaped(wedge, armor);
+    }
+
+    // the radiators: four great fins off the drive section, two up and two down, sheds of the
+    // reactor's heat in dark panels glowing a dull red, coolest at their tips, framed in gold.
+    // Each collides as a stair of boxes
+    const radiator = plated(0x1c1210, 3, 0.5, { emissive: 0x160301 });
+    for (const x of [-1, 1]) for (const y of [-1, 1]) {
+      const [root, tip] = y > 0 ? RADIATOR_UP : RADIATOR_DOWN;
+      const edge = (out: number, z: number) => new THREE.Vector3(x * THREE.MathUtils.lerp(root[0], tip[0], out), THREE.MathUtils.lerp(root[1], tip[1], out), z);
+      const [fore, aft] = [(out: number) => 5500 + 700 * out, (out: number) => 6850 + 150 * out];
+      const PANELS = 5;
+      for (let k = 0; k < PANELS; k++) {
+        const [a, b] = [k / PANELS + 0.01, (k + 1) / PANELS - 0.01];
+        for (const [from, to] of [[0, 0.49], [0.51, 1]]) {
+          const z = (out: number, share: number) => THREE.MathUtils.lerp(fore(out), aft(out), share);
+          const corners = [edge(a, z(a, from)), edge(a, z(a, to)), edge(b, z(b, to)), edge(b, z(b, from))];
+          const thick = new THREE.Vector3().subVectors(corners[1], corners[0]).cross(new THREE.Vector3().subVectors(corners[3], corners[0])).setLength(14);
+          const flat = new THREE.BufferGeometry().setFromPoints([1, -1].flatMap((face) => {
+            const [p, q, r, s] = corners.map((corner) => corner.clone().addScaledVector(thick, face));
+            return face > 0 ? [p, q, r, p, r, s] : [p, r, q, p, s, r];
+          }));
+          flat.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(24).fill(0), 2));
+          flat.computeVertexNormals();
+          flat.setIndex(Array.from({ length: 12 }, (_, i) => i));
+          shaped(flat, radiator);
+        }
+        const [low, high] = [edge(k / PANELS, 0), edge((k + 1) / PANELS, 0)];
+        const out = (k + 0.5) / PANELS;
+        solid([(low.x + high.x) / 2, (low.y + high.y) / 2, (fore(out) + aft(out)) / 2], [Math.abs(high.x - low.x) + 40, Math.abs(high.y - low.y), aft(out) - fore(out)]);
+      }
+      const spar = (share: number) => (out: number) => edge(out, THREE.MathUtils.lerp(fore(out), aft(out), share));
+      for (const share of [0, 1]) bar(spar(share)(-0.1), spar(share)(1), 50, 50, gold);
+      bar(spar(0.5)(-0.1), spar(0.5)(1), 40, 60, gunmetal);
+      bar(spar(0)(1), spar(1)(1), 50, 50, gold);
     }
 
     // parked on the deck: two fighters on the catapults, four beside the reactor's dome; each
@@ -1348,7 +1405,7 @@ export class Fleet implements Obstacle {
     this.root.add(new THREE.Mesh(this.geometry(mergeGeometries(lights)), this.procession));
     for (const geometry of [...[...parts.values()].flat(), ...lights]) geometry.dispose();
 
-    // the Ministry of War's seal, large on both flanks and on the bridge tower; the slogans along
+    // the Ministry of War's seal, large on both flanks and on the citadel's roof; the slogans along
     // the slopes under the hangars' mouths; the President's slogan painted along the runway in letters thirty meters high
     const seal = crestTexture();
     const sealed = this.material(new THREE.MeshBasicMaterial({ map: seal, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(1.25, 1.1, 0.9) }));
@@ -1362,7 +1419,7 @@ export class Fleet implements Obstacle {
       this.root.add(new THREE.Mesh(this.geometry(grow(onBelt(side, SEAL_Z, 480, 1100, 1100, 8))), sealed));
       sign(signTexture(t(SLOGANS[side < 0 ? 1 : 2])), onSlope(side, 2800, 4400, 400));
     }
-    this.root.add(new THREE.Mesh(this.geometry(grow(rotateY(new THREE.PlaneGeometry(800, 800), Math.PI).translate(0, 3250, 3496))), sealed));
+    this.root.add(new THREE.Mesh(this.geometry(grow(rotateY(rotateX(new THREE.PlaneGeometry(1300, 1300), -Math.PI / 2 + 0.05), Math.PI).translate(0, DECK_TOP + 830, 4750))), sealed));
     sign(signTexture(t(SLOGANS[0]), '#ffcf5a', 4096, 800, true), rotateY(rotateX(new THREE.PlaneGeometry(3600, 760), -Math.PI / 2), Math.PI / 2).translate(0, DECK_TOP + 10, -4200), new THREE.Color(1.2, 1, 0.7));
 
     // the dome over the reactor, an armored hatch on the deck: armor while it is closed (see
@@ -1472,7 +1529,7 @@ export class Fleet implements Obstacle {
   /** The lane its orbit runs at in `field` (see LANE_MAX), clear of a `sheet` that half thick through the field's plane. */
   private laneOf(field: AsteroidField, sheet: number): number {
     // a level hull on its orbit reaches out to its flanks across it, along it to bow and stern,
-    // and from the keel up to the masts
+    // and from the batteries under its keel up to its radiators' tips
     let flank = 0;
     let length = 0;
     let low = 0;
@@ -1501,7 +1558,8 @@ export class Fleet implements Obstacle {
     let lane = heights[0];
     let fewest = Infinity;
     for (const height of heights) {
-      if (sheet > 0 && height + low < sheet + ROCK_CLEAR && height + high > -sheet - ROCK_CLEAR) continue;
+      // a sheet is flown over, never under
+      if (sheet > 0 && height + low < sheet + ROCK_CLEAR) continue;
       const inner = ORBIT - flank;
       const outer = hypot(entryRadius(height) + flank, length);
       const crossing = paths.filter(({ at, reach }) =>

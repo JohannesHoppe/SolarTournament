@@ -733,13 +733,15 @@ function rig(plan: Plan, site: Site, r: Randomizer, cutter: boolean) {
   solid(plan, site, frame, v3(-6 * M, level + 6 * M, 10 * M), v3(8 * M, 5 * M, 5.2 * M));
   solid(plan, site, frame, v3(12.5 * M, level + 4.2 * M, -10 * M), v3(3.2 * M, 3 * M, 3 * M));
   if (!cutter) return;
+  // where the strut under the boom takes it: on the boom's own line, 40 m out
+  const held = v3(40 * M, level + tall * 0.75 + (30 * M - tall * 0.75) * (40 / 46), 0);
   solidBeam(plan, site, frame, v3(0, level + tall * 0.75, 0), v3(46 * M, level + 30 * M, 0), 1.8 * M);
-  solidBeam(plan, site, frame, v3(0, level, 0), v3(40 * M, level + 28 * M, 0), 1.4 * M);
+  solidBeam(plan, site, frame, v3(0, level, 0), held, 1.4 * M);
   solid(plan, site, frame, v3(46 * M, level + 30 * M, 0), v3(2.5 * M, 2.5 * M, 2.5 * M));
   // the boom and its cutting head, reaching out over the rock
   const head = v3(46 * M, level + 30 * M, 0);
   add(strut(v3(0, level + tall * 0.75, 0), head, 1.8 * M), hazard, 0.04, 1);
-  add(strut(v3(0, level, 0), v3(40 * M, level + 28 * M, 0), 1.4 * M), steel);
+  add(strut(v3(0, level, 0), held, 1.4 * M), steel);
   add(new THREE.BoxGeometry(5 * M, 5 * M, 5 * M).translate(head.x, head.y, head.z), steel);
   const nozzle = head.clone().setY(head.y - 3 * M).applyMatrix4(frame);
   addLight(plan.lights, site.slot, nozzle, WHITE, 2 * M);

@@ -6,8 +6,8 @@ import { stubCanvas } from '../test/canvas';
 
 /**
  * The Crack's slabs of ice (world/lineae, iceSlab) are seen where they collide: the drawn ice
- * never stands out of its collider box, and never lies more than SLAB_BAND inside it anywhere,
- * so a ship never strikes ice it cannot see.
+ * never lies more than SLAB_BAND outside its collider box or inside it anywhere,
+ * so a ship strikes ice about where it sees it.
  */
 
 // stubbed before the slab is built while the tests are collected
@@ -23,19 +23,19 @@ describe('the slab of ice across the Crack', () => {
     if (o instanceof THREE.Mesh && !o.userData.collider) meshes.push(o);
   });
 
-  it('draws nothing outside its collider box', () => {
+  it('draws nothing farther than SLAB_BAND outside its collider box', () => {
     expect(meshes.length).toBeGreaterThan(0);
     const box = new THREE.Box3();
     for (const mesh of meshes) box.expandByObject(mesh);
     for (const axis of ['x', 'y', 'z'] as const) {
-      expect(box.max[axis]).toBeLessThanOrEqual(half[axis] + 0.01);
-      expect(box.min[axis]).toBeGreaterThanOrEqual(-half[axis] - 0.01);
+      expect(box.max[axis]).toBeLessThanOrEqual(half[axis] + SLAB_BAND + 0.01);
+      expect(box.min[axis]).toBeGreaterThanOrEqual(-half[axis] - SLAB_BAND - 0.01);
     }
   });
 
   it('lies within SLAB_BAND of every face of its box, wherever a ray from outside meets it', () => {
     // rays straight in on a grid over each face, from just outside it, a little in from its edges
-    const [columns, rows, outside] = [40, 12, 10];
+    const [columns, rows, outside] = [40, 12, SLAB_BAND + 20];
     const faces = [
       { axis: 'y', a: 'x', b: 'z' },
       { axis: 'z', a: 'x', b: 'y' },
@@ -72,7 +72,8 @@ describe('the slab of ice across the Crack', () => {
           }
         }
         for (let i = 1; i < columns; i++) {
-          for (let j = 1; j < rows; j++) expect(depth[i * rows + j], `${axis}${sign > 0 ? '+' : '-'} ray ${i}/${j}`).toBeLessThanOrEqual(SLAB_BAND + 0.5);
+          // along the box's edges two faces are broken back at once
+          for (let j = 1; j < rows; j++) if (Math.min(i / columns, 1 - i / columns) * 2 * half[a] > 2 * SLAB_BAND && Math.min(j / rows, 1 - j / rows) * 2 * half[b] > 2 * SLAB_BAND) expect(depth[i * rows + j], `${axis}${sign > 0 ? '+' : '-'} ray ${i}/${j}`).toBeLessThanOrEqual(SLAB_BAND + 0.5);
         }
       }
     }

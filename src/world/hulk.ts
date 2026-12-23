@@ -345,11 +345,24 @@ export function cruiserTurret(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** An ice bridge over a gorge (`half` its half extents): a slab of old ice, its underside hung with a few icicles. */
+/** An ice bridge over a gorge (`half` its half extents): what is left of the ice after the gorge's floor fell away, its top level to fly over, its flanks broken and narrowest in the middle, its underside an arch thickening into both walls, hung with icicles; within 2 m of its collider's box where a ship meets it from above. */
 export function iceBridge(half: THREE.Vector3): THREE.Group {
   const r = new Randomizer(5187);
-  const parts = [block(half.x * 2, half.y * 2, half.z * 2)];
-  for (let k = 0; k < 12; k++) parts.push(rotateX(new THREE.ConeGeometry(r.range(20, 50), r.range(60, 140), 6), Math.PI).translate(r.range(-half.x * 0.6, half.x * 0.6), -half.y - 40, r.range(-half.z * 0.8, half.z * 0.8)).toNonIndexed());
+  const lumps = new Noise(5189);
+  // its top on the box, its flanks and underside worn in from it, reaching past the box's ends into the ice
+  const body = new THREE.BoxGeometry(half.x * 2.3, half.y * 2, half.z * 2, 36, 6, 12);
+  const at = body.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const out = Math.min(1, Math.abs(x) / half.x);
+    const down = (half.y - y) / (2 * half.y);
+    const rough = lumps.fractal(x / 420, y / 260, z / 420, 3);
+    const flank = Math.abs(z) / half.z;
+    at.setXYZ(i, x, y - down * down * 260 * out * out * out + rough * (y > half.y - 1 ? 30 : 200), z * (1 - (0.05 + 0.13 * down) * (1 - out * out)) + Math.sign(z) * flank * flank * rough * 240);
+  }
+  body.computeVertexNormals();
+  const parts = [body.toNonIndexed()];
+  for (let k = 0; k < 12; k++) parts.push(rotateX(new THREE.ConeGeometry(r.range(20, 50), r.range(60, 140), 6), Math.PI).translate(r.range(-half.x * 0.5, half.x * 0.5), -half.y - 40, r.range(-half.z * 0.6, half.z * 0.6)).toNonIndexed());
   const mesh = new THREE.Mesh(groundUv(mergeGeometries(parts.map(noUv))), iceMaterial());
   mesh.castShadow = mesh.receiveShadow = true;
   return withCollider(new THREE.Group().add(mesh), half);

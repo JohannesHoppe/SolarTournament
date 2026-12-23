@@ -510,7 +510,7 @@ function depotLooks() {
   return { hazard, pad, lamp, flood, beacon, light, glow, sign, cable, glass, room, raskSign, slogan };
 }
 
-/** A lattice within a box along its long axis: four rails at its corners and braces between them every `step` units. */
+/** A lattice within a box along its long axis: four rails at its corners, and on each of its four faces a brace from rail to rail every `step` units and a diagonal in every bay between two, leaning the other way from bay to bay. */
 export function lattice(half: THREE.Vector3, step: number): THREE.BufferGeometry[] {
   const parts: THREE.BufferGeometry[] = [];
   const along = half.y > half.x && half.y > half.z ? 'y' : half.x > half.z ? 'x' : 'z';
@@ -532,14 +532,29 @@ export function lattice(half: THREE.Vector3, step: number): THREE.BufferGeometry
       parts.push(block(s.x, s.y, s.z, p.x, p.y, p.z));
     }
   }
-  for (let s = -half[along] + step / 2; s < half[along]; s += step) {
-    for (const [width, depth] of [[half[a as 'x'] * 2, rail * 0.6], [rail * 0.6, half[b as 'x'] * 2]]) {
-      const p = at(0, 0, s);
-      const box = { x: 0, y: 0, z: 0 };
-      box[a as 'x'] = width;
-      box[b as 'x'] = depth;
-      box[along] = rail * 0.6;
-      parts.push(block(box.x, box.y, box.z, p.x, p.y, p.z));
+  const thin = rail * 0.6;
+  const bays = Math.max(1, Math.round(length / step));
+  const bay = length / bays;
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const brace = (u0: number, w0: number, s0: number, u1: number, w1: number, s1: number) => {
+    from.copy(at(u0, w0, s0) as THREE.Vector3);
+    to.copy(at(u1, w1, s1) as THREE.Vector3);
+    const reach = from.distanceTo(to);
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), to.clone().sub(from).divideScalar(reach));
+    parts.push(block(reach, thin, thin, 0, 0, 0).applyQuaternion(turn).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2));
+  };
+  // the rails' middles: what the braces run between
+  const [u, w] = [half[a as 'x'] - rail / 2, half[b as 'x'] - rail / 2];
+  for (let k = 0; k <= bays; k++) {
+    const s = -half[along] + Math.min(length - thin / 2, Math.max(thin / 2, k * bay));
+    const lean = k % 2 ? 1 : -1;
+    for (const side of [-1, 1]) {
+      brace(-u, side * w, s, u, side * w, s);
+      brace(side * u, -w, s, side * u, w, s);
+      if (k === bays) continue;
+      brace(-lean * u, side * w, s, lean * u, side * w, s + bay);
+      brace(side * u, -lean * w, s, side * u, lean * w, s + bay);
     }
   }
   return parts;

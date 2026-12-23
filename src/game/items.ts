@@ -553,7 +553,7 @@ const bouncing = { position: new THREE.Vector3(), velocity: new THREE.Vector3(),
 const hull = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), mass: IMMOVABLE };
 
 /** A push out of one part of an obstacle may leave a probe in the next (two boxes of a hull meeting, a gap narrower than the probe between the keel and a battery's barrels below it): it is pushed out this many times at most. */
-const BOUNCE_PASSES = 8;
+const BOUNCE_PASSES = 16;
 
 /**
  * Whether a sphere at `position` of `radius` touches something solid: if it does, `position` is

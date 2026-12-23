@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { withCollider } from './boneyard';
 import { hazeBackdrop, hazeDeck } from './kraken';
 import { Noise } from './noise';
+import { Randomizer } from '../random';
 import { pixelTexture } from '../view/textures';
 import { wrappedSign } from './fittings';
 import { ARMOR_TILE, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv } from '../view/surfaces';
@@ -98,6 +99,34 @@ function gardenTexture(): THREE.CanvasTexture {
   });
 }
 
+/** The white plinth a hall's gardens stand on (units, 3 m). */
+const PLINTH = 60;
+/** The trees of a hall: a row every TREE_ROW units across it, one some TREE_STEP along it (35 m and 14 m). */
+const TREE_ROW = 700;
+const TREE_STEP = 280;
+/** A hall's trees between the beds, clipped into rounds as gardeners keep them, on `ground` in the hall's frame (two draw calls). */
+function trees(half: THREE.Vector3, ground: number): THREE.Group {
+  const r = new Randomizer(21103);
+  const spots: THREE.Vector4[] = [];
+  const rows = Math.max(2, Math.floor((half.z * 2 - 300) / TREE_ROW) + 1);
+  for (let row = 0; row < rows; row++) {
+    const z = (row / (rows - 1) - 0.5) * (half.z * 2 - 400);
+    for (let x = -half.x + 200; x < half.x - 150; x += TREE_STEP) if (r.nextFloat() < 0.85) spots.push(new THREE.Vector4(x + r.range(-40, 40), 0, z + r.range(-40, 40), r.range(0.7, 1.25)));
+  }
+  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(80, 2).scale(1, 1.15, 1), new THREE.MeshStandardMaterial({ roughness: 0.95, emissive: 0x16240c }), spots.length);
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(7, 10, 130, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 }), spots.length);
+  const place = new THREE.Matrix4();
+  const green = new THREE.Color();
+  for (const [k, { x, z, w }] of spots.entries()) {
+    crown.setMatrixAt(k, place.makeScale(w, w, w).setPosition(x, ground + 180 * w, z));
+    crown.setColorAt(k, green.setRGB(r.range(0.1, 0.2), r.range(0.24, 0.4), r.range(0.06, 0.12)));
+    trunk.setMatrixAt(k, place.makeScale(w, w, w).setPosition(x, ground + 65 * w, z));
+  }
+  const group = new THREE.Group();
+  group.add(crown, trunk);
+  return group;
+}
+
 /** A hall in its box's frame (`half` its half extents): gardens under a vaulted roof of warm glass in gold frames. */
 export function hall(half: THREE.Vector3): THREE.Group {
   const { gold, paint } = cityMaterials();
@@ -109,19 +138,21 @@ export function hall(half: THREE.Vector3): THREE.Group {
   garden.wrapS = garden.wrapT = THREE.RepeatWrapping;
   garden.repeat.set(half.x / 400, half.z / 400);
   const beds = rotateX(new THREE.PlaneGeometry(half.x * 2, half.z * 2), -Math.PI / 2);
-  group.add(new THREE.Mesh(beds.translate(0, floor + 10, 0), new THREE.MeshStandardMaterial({ map: garden, emissiveMap: garden, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.9 })));
+  group.add(new THREE.Mesh(beds.translate(0, floor + PLINTH + 2, 0), new THREE.MeshStandardMaterial({ map: garden, emissiveMap: garden, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.9 })));
   // a white plinth round its foot
-  group.add(new THREE.Mesh(plated(new THREE.BoxGeometry(half.x * 2, 60, half.z * 2).translate(0, floor + 30, 0)), paint(WHITE)));
+  group.add(new THREE.Mesh(plated(new THREE.BoxGeometry(half.x * 2, PLINTH, half.z * 2).translate(0, floor + PLINTH / 2, 0)), paint(WHITE)));
+  group.add(trees(half, floor + PLINTH));
   // the glass: walls up to `wall`, a vaulted roof over them
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xfff2d8, emissive: 0x3a2a10, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.16, envMap: shine(), envMapIntensity: 0.7, side: THREE.DoubleSide, depthWrite: false });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xfff2d8, emissive: 0x3a2a10, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.24, envMap: shine(), envMapIntensity: 0.7, side: THREE.DoubleSide, depthWrite: false });
   group.add(new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, wall, half.z * 2, 1, 1, 1).translate(0, floor + wall / 2, 0), glass));
   const roof = rotateZ(new THREE.CylinderGeometry(half.z, half.z, half.x * 2, 24, 1, true, -Math.PI / 2, Math.PI), Math.PI / 2).scale(1, (half.y * 2 - wall) / half.z, 1).translate(0, floor + wall, 0);
   group.add(new THREE.Mesh(roof, glass));
-  // the gold frames: ribs over the roof every 40 m, the eaves along both sides
+  // the gold frames: ribs over the roof every 40 m, down both walls to the plinth, the eaves along both sides
   const ribs = Math.round(half.x / 400);
   for (let k = -ribs; k <= ribs; k++) {
     const rib = rotateY(tiledUv(new THREE.TorusGeometry(half.z, 14, 6, 24, Math.PI), (Math.PI * (half.z + half.y * 2 - wall)) / 2, 2 * Math.PI * 14, GOLD_TILE), Math.PI / 2).scale(1, (half.y * 2 - wall) / half.z, 1).translate((k / ribs) * half.x * 0.98, floor + wall, 0);
     group.add(new THREE.Mesh(rib, gold));
+    for (const side of [-1, 1]) group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(28, wall - PLINTH, 28).translate((k / ribs) * half.x * 0.98, floor + (wall + PLINTH) / 2, side * half.z), GOLD_TILE), gold));
   }
   for (const side of [-1, 1]) group.add(new THREE.Mesh(boxUv(new THREE.BoxGeometry(half.x * 2, 30, 30).translate(0, floor + wall, side * half.z), GOLD_TILE), gold));
   return withCollider(group, half);

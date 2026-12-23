@@ -3,7 +3,7 @@ import { cos, sin } from '../detmath';
 import { rotateY, rotateZ, setFromEuler } from '../detthree';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block, groundMaterial, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, withCollider } from './boneyard';
-import { iceTug } from './barge';
+import { deadTug } from './barge';
 import { moonBeyond } from './horizon';
 import { Noise } from './noise';
 import { throatGround, throatSea } from './throat';
@@ -68,17 +68,28 @@ export function drillingRig(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** The sponsor's sign: a plated pylon, and over it the brand in neon as a wide panel facing along the strait, lit on both sides. */
+/** The sponsor's sign: a lattice pylon on a plated foot, and on it a billboard, a dark board a side in a steel frame with the brand in neon on it, a catwalk and lamps under it. */
 export function sponsorSign(half: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
   const plating = patchedPlating(RIG_PAINT.key, RIG_PAINT);
-  const pylon = block(half.x * 1.6, half.y * 2 - 30 * M, half.z * 1.6, 0, -15 * M, 0);
-  group.add(new THREE.Mesh(macroUv(boxUv(pylon, PLATING_TILE), 0.4), plating));
+  const middle = half.y - 16 * M;
+  const pylon = lattice(new THREE.Vector3(half.x * 0.7, half.y - 17 * M, half.z * 0.7), 14 * M).map((part) => part.translate(0, -17 * M, 0));
+  const foot = block(half.x * 1.9, 9 * M, half.z * 1.9, 0, -half.y + 4.5 * M, 0);
+  // two boards back to back, the pylon's head and the frame's braces between them
+  const boards = [-1, 1].map((side) => block(134 * M, 32 * M, 0.6 * M, 0, middle, side * 2.6 * M));
+  group.add(new THREE.Mesh(macroUv(boxUv(foot, PLATING_TILE), 0.4), plating));
+  group.add(new THREE.Mesh(boxUv(mergeGeometries(boards), 400), new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(STEEL_SEED), 1), color: 0x2a2320 })));
   const neon = new THREE.MeshBasicMaterial({ map: logoSign('cola'), color: new THREE.Color(1, 1, 1).multiplyScalar(LOGO_LIGHT), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   // a panel each way, back to back, so the brand reads the right way round from both
-  for (const turn of [0, Math.PI]) group.add(new THREE.Mesh(rotateY(new THREE.PlaneGeometry(130 * M, 32 * M), turn).translate(0, half.y - 14 * M, 0), neon));
-  const frame = block(132 * M, 1.5 * M, 1.5 * M, 0, half.y - 30.5 * M, 0);
-  group.add(new THREE.Mesh(boxUv(frame, 400), steel()));
+  for (const turn of [0, Math.PI]) group.add(new THREE.Mesh(rotateY(new THREE.PlaneGeometry(130 * M, 32 * M), turn).translate(0, middle, turn ? -3.1 * M : 3.1 * M), neon));
+  const frame = [-1, 1].flatMap((side) => [block(137 * M, 1.6 * M, 7 * M, 0, middle + side * 16 * M, 0), block(1.6 * M, 32 * M, 7 * M, side * 67.7 * M, middle, 0)]);
+  for (let x = -54; x <= 54; x += 18) frame.push(block(0.8 * M, 32 * M, 4.6 * M, x * M, middle, 0));
+  // the catwalk under the boards, its rails, and the lamps that light them from below
+  frame.push(block(134 * M, 0.5 * M, 12 * M, 0, middle - 18 * M, 0));
+  for (const side of [-1, 1]) frame.push(block(134 * M, 0.3 * M, 0.3 * M, 0, middle - 16.4 * M, side * 6 * M));
+  group.add(new THREE.Mesh(boxUv(mergeGeometries([...pylon, ...frame].map(noUv)), 400), steel()));
+  const lights = [-1, 1].flatMap((side) => Array.from({ length: 7 }, (_, k) => block(2.4 * M, 0.6 * M, 0.6 * M, (k - 3) * 19 * M, middle - 17.4 * M, side * 5 * M)));
+  group.add(new THREE.Mesh(mergeGeometries(lights), lamp()));
   return withCollider(group, half);
 }
 
@@ -132,10 +143,10 @@ export function beaconTower(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** The ice tug's wreck: one of the Jupiter lanes' tugs (see world/barge), run aground long ago, half sunk in the sand, rolled over on its side and broken at the nose. */
+/** The ice tug's wreck: one of the Jupiter lanes' tugs (see world/barge), dark, most of its ice gone, run aground long ago, half sunk in the sand, rolled over on its side and broken at the nose. */
 export function tugWreck(half: THREE.Vector3): THREE.Group {
-  const tug = iceTug().root.clone();
-  // built along x, its bow at -x: turned to lie along z, rolled, its nose down, sunk to its hoppers
+  const tug = deadTug().root.clone();
+  // built along x, its bow at -x: turned to lie along z, rolled, its nose down, sunk to its girder
   const scale = (half.z * 2) / 4300;
   tug.scale.setScalar(scale);
   const turned = new THREE.Group().add(tug);

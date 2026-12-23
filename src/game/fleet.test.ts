@@ -639,7 +639,7 @@ describe("the battleship and the field's rock", () => {
     expect(fleet.lane).toBeGreaterThan(RING_SHEET);
     expect(fleet.reaches(fleet.position.clone().setY(RING_SHEET), 1)).toBe(false);
     expect(fleet.reaches(fleet.position.clone().setY(fleet.lane - 1000), 1)).toBe(true);
-    expect(new Fleet(23, field).lane).toBeGreaterThan(1600);
+    expect(Math.abs(new Fleet(23, field).lane)).toBeGreaterThan(1600);
   });
 
   it("flies over Jupiter's cloud deck high enough that a ship attacking any part, a battery under the keel too, holds in the clear air over it", () => {

@@ -242,6 +242,8 @@ const STERN_SHIFT = 3000;
 /** Where a point along the stern's axis lies, `offset` units from where it broke. */
 export const sternAt = (offset: number) => [offset * cos(STERN_TILT), -STERN_DROP + offset * sin(STERN_TILT)] as const;
 
+/** Where the engine blocks sit along the stern half (units from its tilt's middle): their fore faces against its last section's end. */
+const ENGINE_AT = 34800;
 /** The hull of the wrecked world ship: two halves broken apart, hull sections of `hullSet` (1 torn, 2 engine, 3 tower, 4 spar; 5, 6, 7 sections with its paint: PER ASPERA, emblem and registry, AD ASTRA). */
 function derelict(): Placement[] {
   const pieces: Placement[] = [];
@@ -271,7 +273,7 @@ function derelict(): Placement[] {
   add(1, 7, x1, y1, STERN_SHIFT, Math.PI, -STERN_TILT);
   const [x2, y2] = sternAt(25000);
   add(7, 7, x2, y2, STERN_SHIFT, 0, STERN_TILT);
-  const [x3, y3] = sternAt(37000);
+  const [x3, y3] = sternAt(ENGINE_AT);
   add(2, 7, x3, y3, STERN_SHIFT - 3000, 0, STERN_TILT);
   add(2, 7, x3, y3, STERN_SHIFT + 3000, 0, STERN_TILT);
   // the spar across the stern tilts with its hull: level across, turned about the hull's tilt

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import type { HullBox } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
-import { boxUv } from '../view/surfaces';
+import { boxUv, industrialSurface, surfaced } from '../view/surfaces';
 import { Clutter, deadRat } from './clutter';
 import { setFromAxisAngle } from '../detthree';
 
@@ -67,6 +67,64 @@ export function bridgeTower(): { root: THREE.Group; boxes: readonly HullBox[] } 
     box(hatch.x, y, (TOWER_HALF + HATCH_HALF) / 2, HATCH_HALF, WALL / 2, (TOWER_HALF - HATCH_HALF) / 2);
   }
   root.add(new THREE.Mesh(macroUv(mergeGeometries(parts), r.range(0, 1)), patchedPlating(PAINT.key, PAINT)));
+
+  // outside it reads as the ship's bridge: a belt of steel at every deck, ribs up its walls, and
+  // rows of windows, dark since the power failed, a few on the emergency circuit still lit
+  const ribs: THREE.BufferGeometry[] = [];
+  const dark: THREE.BufferGeometry[] = [];
+  const awake: THREE.BufferGeometry[] = [];
+  for (let wall = 0; wall < 4; wall++) {
+    const turn = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), (wall * Math.PI) / 2);
+    const on = (list: THREE.BufferGeometry[], w: number, h: number, d: number, x: number, y: number) => list.push(new THREE.BoxGeometry(w, h, d).translate(x, y, outer + d / 2).applyQuaternion(turn).toNonIndexed());
+    for (let deck = 0; deck <= DECKS; deck++) on(ribs, outer * 2 + 50, 70, 25, 0, Math.min(height, deck * DECK_HEIGHT + 35));
+    for (let k = -4; k <= 4; k++) on(ribs, 36, height, 16, (k * outer) / 4, height / 2);
+    for (let deck = 0; deck < DECKS; deck++) {
+      const bridge = deck === DECKS - 1;
+      const cabins = [Math.floor(r.range(-10, 4)), Math.floor(r.range(-10, 4))];
+      for (const row of bridge ? [0.62] : [0.68]) {
+        for (let k = -11.5; k <= 11.5; k++) {
+          // a band round the bridge, below it only where cabins lie; none behind a rib
+          if (!bridge && !cabins.some((from) => k > from && k < from + 6)) continue;
+          if (Math.abs((k * 112) / (outer / 4) - Math.round((k * 112) / (outer / 4))) < 0.13) continue;
+          const lit = r.nextFloat() < (bridge ? 0.12 : 0.05);
+          on(lit ? awake : dark, bridge ? 96 : 60, bridge ? 150 : 64, 6, k * 112, (deck + row) * DECK_HEIGHT);
+        }
+      }
+    }
+  }
+  // the bridge's wings, reaching out over the hull's flanks as they once did, glazed all round,
+  // each held by two braces; pipes up the shaft; and at its foot the plating torn off in strips
+  const wings: THREE.BufferGeometry[] = [];
+  const wingY = (DECKS - 0.42) * DECK_HEIGHT;
+  for (const side of [-1, 1]) {
+    const middle = side * (outer + 650);
+    boxes.push({ center: new THREE.Vector3(middle, wingY, 0), half: new THREE.Vector3(650, 330, 850), turn: new THREE.Quaternion() });
+    wings.push(new THREE.BoxGeometry(1300, 660, 1700).translate(middle, wingY, 0).toNonIndexed());
+    ribs.push(...[-1, 1].map((up) => new THREE.BoxGeometry(1330, 50, 1760).translate(middle, wingY + up * 330, 0).toNonIndexed()));
+    for (const z of [-1, 1]) {
+      for (let k = -5; k <= 5; k++) dark.push(new THREE.BoxGeometry(100, 170, 8).translate(middle + k * 114, wingY + 40, z * 852).toNonIndexed());
+      ribs.push(new THREE.BoxGeometry(60, 1500, 60).applyQuaternion(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 0, 1), -side * 0.72)).translate(side * (outer + 480), wingY - 850, z * 600).toNonIndexed());
+    }
+    for (let k = -7; k <= 7; k++) (r.nextFloat() < 0.15 ? awake : dark).push(new THREE.BoxGeometry(8, 170, 96).translate(middle + side * 652, wingY + 40, k * 110).toNonIndexed());
+    for (const z of [-520, -380, 700]) ribs.push(new THREE.CylinderGeometry(45, 45, height * 0.82, 10).translate(side * (outer + 50), height * 0.41, z).toNonIndexed());
+  }
+  root.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(wings), PLATING_TILE), r.range(0, 1)), patchedPlating(PAINT.key, PAINT)));
+  for (let wall = 0; wall < 4; wall++) {
+    const turn = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), (wall * Math.PI) / 2);
+    for (let x = -outer; x < outer - 60; ) {
+      const wide = r.range(90, 260);
+      const long = r.range(120, 620);
+      // bent out where the tower was ripped off, each strip its own way
+      const bent = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(1, 0, 0), r.range(-0.25, 0.75));
+      const strip = new THREE.BoxGeometry(wide, long, 14).translate(0, -long / 2, 0).applyQuaternion(bent).translate(Math.min(x + wide / 2, outer - wide / 2), 20, outer - 20);
+      ribs.push(strip.applyQuaternion(turn).toNonIndexed());
+      x += wide * r.range(1, 1.5);
+    }
+  }
+  const steel = industrialSurface(14031);
+  root.add(new THREE.Mesh(boxUv(mergeGeometries(ribs), 400), new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x6d7076 })));
+  root.add(new THREE.Mesh(mergeGeometries(dark), new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.12, metalness: 0.4 })));
+  root.add(new THREE.Mesh(mergeGeometries(awake), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.2).multiplyScalar(0.9), toneMapped: false })));
 
   // dim red emergency lamps on every deck's walls, and the log's console glowing on the bridge
   const lamps: THREE.BufferGeometry[] = [];

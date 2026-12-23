@@ -742,7 +742,15 @@ export const LANDMARKS: readonly Landmark[] = (() => {
   const marks: Landmark[] = [];
   const mid = (leg: number) => Math.round((LEG_STARTS[leg] + LEG_STARTS[leg + 1]) / 2);
   const stand = (kind: Landmark['kind'], position: THREE.Vector3, orientation: THREE.Quaternion, half: THREE.Vector3, onWater = false) => {
-    const floor = onWater ? throatSea(position.x, position.z) - SHOAL : throatGround(position.x, position.z);
+    // on the bank it stands on the lowest ground under its foot, so no corner hangs over a slope
+    let floor = throatSea(position.x, position.z) - SHOAL;
+    if (!onWater) {
+      floor = Infinity;
+      for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) {
+        const corner = new THREE.Vector3(x * half.x, 0, z * half.z).applyQuaternion(orientation).add(position);
+        floor = Math.min(floor, throatGround(corner.x, corner.z));
+      }
+    }
     position.y = floor + half.y - (onWater ? 0 : 6 * M);
     marks.push({ kind, position, orientation });
   };
@@ -762,7 +770,15 @@ export const LANDMARKS: readonly Landmark[] = (() => {
   // the tower on the Mesa's tip, between the strait and the canyon 700 m past the split
   const split = LEG_STARTS[LOOP_FIRST] + Math.round((900 * M) / FINE);
   const fork = Math.round((900 * M) / FINE);
-  const tip = at(STRAIT, split).add(at(CANYON_LINE, fork)).multiplyScalar(0.5);
+  // its foot on the flattest of the ground between the two ways there, never on the Mesa's face
+  const [left, right] = [at(STRAIT, split), at(CANYON_LINE, fork)];
+  const spread = (position: THREE.Vector3) => {
+    const heights = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => throatGround(position.x + x * BEACON_HALF.x * 1.5, position.z + z * BEACON_HALF.z * 1.5)));
+    return Math.max(...heights) - Math.min(...heights);
+  };
+  const tip = Array.from({ length: 41 }, (_, k) => left.clone().lerp(right, 0.1 + k * 0.02))
+    .filter((position) => throatGround(position.x, position.z) > throatSea(position.x, position.z) + 20 * M)
+    .reduce((best, position) => (spread(position) < spread(best) ? position : best));
   stand('tower', tip, across(STRAIT, split), BEACON_HALF);
   // the wreck beached on the outside of the long sweeper after the Elbow
   const sweep = mid(SWEEPER_LEG);

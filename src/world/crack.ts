@@ -307,28 +307,39 @@ export const crackRelief = piece.relief;
 export const crackGroundPlacement = piece.placement;
 
 /**
- * A slab of ice fallen across the rift (half extents, units): 600 m long, 60 m thick, 200 m wide,
+ * A slab of ice fallen across the rift (half extents, units): 1,050 m long, 60 m thick, 200 m wide,
  * its underside BRIDGE_CLEAR over the floor (90 m; in the gorge GORGE_CLEAR, 120 m), its ends
- * resting deep in the walls, some 400 m of it spanning the rift. Ice 60 m thick over that span holds its own
- * weight under Europa's eighth of a g (a bending stress of some 1 MPa, about what cold ice bears).
+ * buried in the walls, some 800 m of it spanning the rift over the walls' foot. Jammed between two
+ * walls it bears as a flat arch, pressed together, never bent: under Europa's eighth of a g that
+ * is some 2 MPa, a tenth of what cold ice bears pressed.
  */
-export const BRIDGE_HALF = new THREE.Vector3(6000, 600, 2000);
+export const BRIDGE_HALF = new THREE.Vector3(10500, 600, 2000);
 const BRIDGE_CLEAR = 1800;
 const GORGE_CLEAR = 2400;
-/** The slabs as pieces of the field (type `type`), turned across the rift where each lies. */
+/**
+ * The slabs as pieces of the field (type `type`), turned across the rift where each lies; on
+ * each a second raft that came down with it lies askew, turned by RAFT_TURN and tipped by RAFT_TIP
+ * (rad), its middle RAFT_AT up and along the rift from the first one's (units), never lower than it.
+ */
+const RAFT_TURN = 0.17;
+const RAFT_TIP = 0.05;
+const RAFT_AT = [900, 1500] as const;
 export function bridgePlacements(type: number): Placement[] {
-  return BRIDGES.map(({ z, gorge }) => {
+  return BRIDGES.flatMap(({ z, gorge }, k) => {
+    const side = k % 2 ? -1 : 1;
     const middle = gorge ? gorgeMiddle : riftMiddle;
     const across = atan2(middle(z + 200) - middle(z - 200), 400);
-    return {
+    const low = LAND - RIFT_DEPTH + (gorge ? GORGE_CLEAR : BRIDGE_CLEAR) + BRIDGE_HALF.y;
+    const laid = (y: number, at: number, turn: number, tip: number): Placement => ({
       kind: 'rack',
       type,
       scale: 1,
-      position: new THREE.Vector3(middle(z), LAND - RIFT_DEPTH + (gorge ? GORGE_CLEAR : BRIDGE_CLEAR) + BRIDGE_HALF.y, z),
-      orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), across),
+      position: new THREE.Vector3(middle(at), y, at),
+      orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), turn).multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(1, 0, 0), tip)),
       solid: true,
       spanned: true,
-    };
+    });
+    return [laid(low, z, across, 0), laid(low + RAFT_AT[0], z + side * RAFT_AT[1], across + side * RAFT_TURN, -side * RAFT_TIP)];
   });
 }
 
@@ -346,14 +357,17 @@ const OUTPOSTS: readonly [number, number][] = [
   [-3.2 * KM, 1],
   [-6.4 * KM, 1],
 ];
+/** How far in from the rim's edge an outpost stands (units, 170 m): on the level plain, clear of the walls' jag. */
+const OUTPOST_IN = 3400;
 /** Where the station (first) and the outposts stand, in x and z (units). */
-export const STATION_SPOTS: readonly THREE.Vector3[] = [new THREE.Vector3(riftMiddle(STATION_Z) + STATION_OFF, 0, STATION_Z), ...OUTPOSTS.map(([z, side]) => new THREE.Vector3(riftMiddle(z) + side * (floorHalf(z) + WALL_STEPS * WALL_STEP + 2400), 0, z))];
+export const STATION_SPOTS: readonly THREE.Vector3[] = [new THREE.Vector3(riftMiddle(STATION_Z) + STATION_OFF, 0, STATION_Z), ...OUTPOSTS.map(([z, side]) => new THREE.Vector3(riftMiddle(z) + side * (floorHalf(z) + FOOT_RUN + WALL_STEPS * WALL_STEP + OUTPOST_IN), 0, z))];
 
-/** The station and the outposts as pieces of the field (type `type`, half extents `half`), standing on the ground beneath their middles, sunk in by a little. */
+/** The station and the outposts as pieces of the field (type `type`, half extents `half`), standing on the lowest ground under their corners, sunk in by a little. */
 export function stationPlacements(type: number, half: THREE.Vector3): Placement[] {
   return STATION_SPOTS.map((spot, k) => {
     const at = spot.clone();
-    at.y = riftHeight(at.x, at.z) + half.y - 200;
+    const [x, z] = k ? [half.z, half.x] : [half.x, half.z];
+    at.y = Math.min(...[-1, 0, 1].flatMap((u) => [-1, 0, 1].map((w) => riftHeight(at.x + u * x, at.z + w * z)))) + half.y - 100;
     return { kind: 'rack', type, scale: 1, position: at, orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), k ? Math.PI / 2 : 0), solid: true };
   });
 }
