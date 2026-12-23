@@ -84,10 +84,10 @@ const NECK_FROM = BODY_HEIGHT + (BOTTLE_HEIGHT - BODY_HEIGHT) / 3;
 export const NECK_HALF = new THREE.Vector3(NECK_RADIUS * INSIDE, (BOTTLE_HEIGHT - NECK_FROM) / 2, NECK_RADIUS * INSIDE);
 
 /**
- * Towards the place's own sun: as every arena's bearing, but 35° up. A sun near the horizon only
+ * Towards the place's own sun: as every arena's bearing, but 25° up, about as high as it climbs in a sky with Saturn's pole up (docs/truths/sky.md, SKY-20). A sun near the horizon only
  * grazes the flat deck, and what stands on it throws no shadow the eye finds in the sky's light.
  */
-export const VENUS_SUN = new THREE.Vector3(0.25, 0.72, -1).normalize();
+export const VENUS_SUN = new THREE.Vector3(0.25, 0.48, -1).normalize();
 
 const UP = new THREE.Vector3(0, 1, 0);
 const turned = (angle: number) => setFromAxisAngle(new THREE.Quaternion(), UP, angle);
