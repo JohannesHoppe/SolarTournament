@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { exp } from '../detmath';
 import { joined, laid, tube } from './fittings';
-import { cushion, drape, enamel, lidGlass, PANEL_TILE, FLOOR_TILE, resin, stainless, wool } from './clinic';
+import { coat, cushion, drape, enamel, lidGlass, PANEL_TILE, FLOOR_TILE, resin, stainless, wool } from './clinic';
 import { polishedGold, screenTexture, signTexture } from '../view/surfaces';
 import type { Surface } from '../view/contact';
 import { hangLamps, type Lamp, type Spill } from './lamps';
@@ -85,18 +85,19 @@ const NAVY = 0x1f2c4c;
  * The deck's light (see world/lamps): the ward dim, every couch in a pool of its own lamp's light,
  * warm white and soft at its edge; the one over the far row's middle couch, straight across from
  * the Host, casts its sleeper's shadow first, then the Host's own (far too bright for eyes that
- * never opened). Pim's face lit from the aisle's downlight before her. Two strips along the aisle
- * fill the room low and even, thrown back off the floor and the white walls; the vitals' green
+ * never opened). Pim's face lit from the aisle's downlight before her. Two strips along the aisle,
+ * turned down to a cool night light, fill the room low and even, thrown back off the floor and the
+ * white walls; the vitals' green
  * spilling at each couch's head.
  */
-const COUCH_LAMP = (side: number, k: number, rank?: number): Lamp => ({ at: [ALONG[k], HALF.y * 2 - 3, middleOf(side) - side * 6], aim: [ALONG[k], COUCH.top, middleOf(side)], color: 0xffe8cc, level: 3, angle: 0.6, penumbra: 0.85, reach: 110, rank, bounce: 0.04 });
+const COUCH_LAMP = (side: number, k: number, rank?: number): Lamp => ({ at: [ALONG[k], HALF.y * 2 - 3, middleOf(side) - side * 6], aim: [ALONG[k], COUCH.top, middleOf(side)], color: 0xffe8cc, level: 3.2, angle: 0.56, penumbra: 0.8, reach: 110, rank, bounce: 0.02 });
 const LAMPS: readonly Lamp[] = [
   COUCH_LAMP(1, OWN, 0),
   { at: [34, HALF.y * 2 - 3, -46], aim: [56, 30, -22], color: 0xfff4e8, level: 1.6, angle: 0.32, penumbra: 0.9, reach: 90, rank: 1 },
   COUCH_LAMP(-1, OWN, 2),
   ...ALONG.flatMap((_, k) => (k === OWN ? [] : [COUCH_LAMP(1, k), COUCH_LAMP(-1, k)])),
-  { at: [-80, HALF.y * 2 - 2, 0], aim: [-80, 0, 0], color: 0xe6eeff, level: 0.2, angle: 1.2, penumbra: 0.7, reach: 200, bounce: 0.3, bounceAt: [-80, HALF.y, 0] },
-  { at: [80, HALF.y * 2 - 2, 0], aim: [80, 0, 0], color: 0xe6eeff, level: 0.2, angle: 1.2, penumbra: 0.7, reach: 200, bounce: 0.3, bounceAt: [80, HALF.y, 0] },
+  { at: [-80, HALF.y * 2 - 2, 0], aim: [-80, 0, 0], color: 0xb4c8ff, level: 0.17, angle: 1.2, penumbra: 0.7, reach: 200, bounce: 0.3, bounceAt: [-80, HALF.y, 0] },
+  { at: [80, HALF.y * 2 - 2, 0], aim: [80, 0, 0], color: 0xb4c8ff, level: 0.17, angle: 1.2, penumbra: 0.7, reach: 200, bounce: 0.3, bounceAt: [80, HALF.y, 0] },
 ];
 const SPILLS: readonly Spill[] = [
   ...ALONG.flatMap((x): Spill[] => [
@@ -280,7 +281,7 @@ export function couches(): THREE.Group {
       blankets.push(blanketOver(hips, side, 3.6, -lidLength / 2, legsUnder));
     }
   }
-  root.add(laid(frames, enamel(SEED + 2, FRAME), PANEL_TILE / 2));
+  root.add(laid(frames, coat(SEED + 2, FRAME), PANEL_TILE / 2));
   root.add(laid(pads, cushion(SEED + 3, PAD), 8));
   root.add(laid(metal, steel, 10));
   root.add(new THREE.Mesh(joined(cables), new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.55, metalness: 0 })));
@@ -329,7 +330,7 @@ export function couches(): THREE.Group {
   root.add(laid(housings, steel, 10));
   light(faces, new THREE.Color(1, 0.95, 0.86).multiplyScalar(3));
   root.add(laid([box(hx * 2 - 40, 1.4, 4, 0, hy * 2 - 0.7, -26), box(hx * 2 - 40, 1.4, 4, 0, hy * 2 - 0.7, 26)], steel, 10));
-  light([box(hx * 2 - 44, 0.3, 1.6, 0, hy * 2 - 1.5, -26), box(hx * 2 - 44, 0.3, 1.6, 0, hy * 2 - 1.5, 26)], new THREE.Color(0.9, 0.94, 1).multiplyScalar(1.1));
+  light([box(hx * 2 - 44, 0.3, 1.6, 0, hy * 2 - 1.5, -26), box(hx * 2 - 44, 0.3, 1.6, 0, hy * 2 - 1.5, 26)], new THREE.Color(0.55, 0.68, 1).multiplyScalar(0.7));
   hangLamps(root, LAMPS, SPILLS);
   root.userData.surfaces = SURFACES;
 
@@ -350,7 +351,7 @@ export function couches(): THREE.Group {
 
   // the trolley of medical supplies by couch 14: a steel tray with its syringes and a dressing
   // pack, a white case of the Ministry's beside it, more cases on the shelf under it
-  root.add(laid([box(24, 1.5, 14, -30, 18, -16), box(24, 1.2, 14, -30, 6, -16), box(6, 3, 4.5, -23, 20.25, -19), box(7, 3.6, 5, -36, 8.4, -16), box(6, 3, 5, -26, 8.1, -14)], enamel(SEED + 2, FRAME), PANEL_TILE / 2));
+  root.add(laid([box(24, 1.5, 14, -30, 18, -16), box(24, 1.2, 14, -30, 6, -16), box(6, 3, 4.5, -23, 20.25, -19), box(7, 3.6, 5, -36, 8.4, -16), box(6, 3, 5, -26, 8.1, -14)], coat(SEED + 2, FRAME), PANEL_TILE / 2));
   root.add(laid([box(1.2, 18, 1.2, -41, 9, -22), box(1.2, 18, 1.2, -19, 9, -22), box(1.2, 18, 1.2, -41, 9, -10), box(1.2, 18, 1.2, -19, 9, -10), box(10, 0.5, 6, -33, 19, -15)], steel, 10));
   root.add(
     new THREE.Mesh(

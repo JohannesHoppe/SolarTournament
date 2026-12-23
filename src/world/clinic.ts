@@ -74,6 +74,17 @@ export function panelPixels(seed: number): Pixels {
   return p;
 }
 
+/** The same enamel baked onto a thing of its own (a couch's frame, a pedestal, the trolley) in one coat: the orange peel in its gloss, no seam. */
+export function coatPixels(seed: number): Pixels {
+  const p = blank();
+  const r = new Randomizer(seed);
+  for (let i = 0; i < CLINIC_SIZE * CLINIC_SIZE; i++) {
+    const peel = r.range(-1, 1);
+    put(p, i, [222 + peel * 2, 226 + peel * 2, 231 + peel * 2], 0.32 + peel * 0.02, 0, 1);
+  }
+  return p;
+}
+
 /**
  * The floor: a resin in sheets of a meter, each a shade of its own in a cool grey, flecked light
  * and dark through its depth, polished (its gloss a little uneven from sheet to sheet), the welds
@@ -124,7 +135,7 @@ export function woolPixels(seed: number): Pixels {
 export function brushedPixels(seed: number): Pixels {
   const p = blank();
   const r = new Randomizer(seed);
-  const rows = Array.from({ length: CLINIC_SIZE }, () => r.range(-14, 14));
+  const rows = Array.from({ length: CLINIC_SIZE }, () => r.range(-11, 11));
   for (let y = 0; y < CLINIC_SIZE; y++) {
     for (let x = 0; x < CLINIC_SIZE; x++) {
       const i = y * CLINIC_SIZE + x;
@@ -260,11 +271,22 @@ const keep = <M extends THREE.Material>(key: string, make: () => M) => {
   return material;
 };
 
+/** How strongly the enamel mirrors the deck: faintly, since the mirror lights it evenly from all round and the ward is dim between its lamps. */
+const ENAMEL_MIRROR = 0.18;
+
 /** The wall panels' enamel in `tint` (see panelPixels). */
 export function enamel(seed: number, tint = 0xffffff): THREE.MeshStandardMaterial {
   return keep(`enamel:${seed}:${tint}`, () => {
     const t = textures(panelPixels(seed), 3);
-    return new THREE.MeshStandardMaterial({ color: tint, map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: 0.35 });
+    return new THREE.MeshStandardMaterial({ color: tint, map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: ENAMEL_MIRROR });
+  });
+}
+
+/** The seamless enamel of the ward's furniture in `tint` (see coatPixels). */
+export function coat(seed: number, tint: number): THREE.MeshStandardMaterial {
+  return keep(`coat:${seed}:${tint}`, () => {
+    const t = textures(coatPixels(seed), 1);
+    return new THREE.MeshStandardMaterial({ color: tint, map: t.map, roughnessMap: t.orm, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: ENAMEL_MIRROR });
   });
 }
 
@@ -272,7 +294,7 @@ export function enamel(seed: number, tint = 0xffffff): THREE.MeshStandardMateria
 export function resin(seed: number): THREE.MeshStandardMaterial {
   return keep(`resin:${seed}`, () => {
     const t = textures(floorPixels(seed), 2);
-    return new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: 0.7 });
+    return new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: 0.3 });
   });
 }
 
@@ -296,7 +318,7 @@ export function cushion(seed: number, color: number): THREE.MeshStandardMaterial
 export function stainless(seed: number): THREE.MeshStandardMaterial {
   return keep(`stainless:${seed}`, () => {
     const t = textures(brushedPixels(seed), 1);
-    return new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, metalnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(0.3, 0.3), roughness: 1, metalness: 1, envMap: deckMirror(), envMapIntensity: 1 });
+    return new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, metalnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(0.3, 0.3), roughness: 1, metalness: 1, envMap: deckMirror(), envMapIntensity: 0.45 });
   });
 }
 
@@ -314,7 +336,7 @@ export function lidGlass(seed: number): THREE.MeshPhysicalMaterial {
       depthWrite: false,
       side: THREE.DoubleSide,
       envMap: deckMirror(),
-      envMapIntensity: 1.2,
+      envMapIntensity: 0.6,
       specularIntensity: 1,
       ior: 1.5,
     });

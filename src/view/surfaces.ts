@@ -2187,8 +2187,9 @@ export function marbleSurface(): Surface {
     }
   }
   // the gold inlay between the slabs: bright, metallic, a hair proud of the stone
-  g.fillStyle = '#d9a640';
-  orm[1].fillStyle = ormColor(0.2, 1);
+  // (half metal: a mirror on the floor reflects the dark dome, and the strips would read as black joints)
+  g.fillStyle = '#e0ae48';
+  orm[1].fillStyle = ormColor(0.35, 0.45);
   bump[1].fillStyle = '#a0a0a0';
   for (let k = 0; k < MARBLE_TILES; k++) {
     for (const target of [g, orm[1], bump[1]]) {

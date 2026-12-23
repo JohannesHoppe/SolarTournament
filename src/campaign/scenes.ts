@@ -132,9 +132,9 @@ function ballroomPlan(): ScenePlan {
 const GUESTS = ['gala', 'magnate', 'heiress', 'minister', 'debutante', 'officer', 'elder'] as const;
 /** What the guests wear, the elite's colors (sRGB): black, midnight, claret, emerald, charcoal, ivory, gold, plum, royal blue, crimson, bronze. */
 const GALA_TINTS = [0x15151c, 0x1c2848, 0x6a1424, 0x145a40, 0x38383f, 0xf0e6cc, 0xd8b35a, 0x4a1e66, 0x1d44a0, 0xa01428, 0x7a5424];
-/** The guests in groups (units, in the hall's frame: their middle, how many): beside the clone and behind it along the carpet, behind the dais, and among the tables of the inner ring. */
+/** The guests in groups (units, in the hall's frame: their middle, how many): beside the clone and behind it along the carpet, behind the dais where the clone looks, and among the tables of the inner ring. */
 const GROUPS: readonly (readonly [number, number, number])[] = [
-  [-200, 170, 4], [215, 250, 4], [-110, 330, 5], [110, 320, 4], [-115, 500, 4], [120, 470, 4], [-140, -250, 5], [140, -280, 4], [-400, 120, 5], [400, -130, 4],
+  [-200, 170, 4], [215, 250, 4], [-110, 330, 5], [110, 320, 4], [-230, -165, 4], [15, -320, 4], [-140, -250, 5], [140, -280, 4], [-400, 120, 5], [400, -130, 4],
 ];
 /** The dancing couples on the cleared floor right of the dais (units: their middle; how fast the couple turns, rad/s). */
 const COUPLES: readonly (readonly [number, number, number])[] = [

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { brushedPixels, CLEAR, CLINIC_SIZE, cushion, deckMirror, drape, enamel, floorPixels, lidGlass, mistAt, MISTED, mistPixels, panelPixels, resin, stainless, wool, woolPixels } from './clinic';
+import { brushedPixels, CLEAR, CLINIC_SIZE, coat, coatPixels, cushion, deckMirror, drape, enamel, floorPixels, lidGlass, mistAt, MISTED, mistPixels, panelPixels, resin, stainless, wool, woolPixels } from './clinic';
 
 /**
  * The Ministry's clinical surfaces (world/clinic): computed pixel by pixel, the same from a seed
@@ -15,11 +15,18 @@ const rough = (data: Uint8Array, x: number, y: number) => data[(y * S + x) * 4 +
 
 describe('the Ministry’s clinical surfaces', () => {
   it('draws the same pixels from the same seed, and others from another', () => {
-    for (const make of [panelPixels, floorPixels, woolPixels, brushedPixels]) {
+    for (const make of [panelPixels, coatPixels, floorPixels, woolPixels, brushedPixels]) {
       expect(make(7).color).toEqual(make(7).color);
       expect(make(7).color).not.toEqual(make(8).color);
     }
     expect(mistPixels(3).alpha).toEqual(mistPixels(3).alpha);
+  });
+
+  it('coats the furniture in the same white enamel without a seam', () => {
+    const { color, heights } = coatPixels(1);
+    for (const x of [0, 40, S / 2]) expect(Math.abs(lum(color, x, 0) - lum(panelPixels(1).color, 40, 60))).toBeLessThan(8);
+    expect(new Set(heights).size).toBe(1);
+    expect(coat(1, 0xffffff)).toBe(coat(1, 0xffffff));
   });
 
   it('grooves the wall panels a meter apart, dark and rougher in the groove, smooth white enamel on the face', () => {
