@@ -193,16 +193,16 @@ export interface Probe {
  * NEON_CLOSE (units, 15 m) and in full from NEON_FULL on (100 m): from afar it blooms so a
  * pilot sees what a probe carries, up close its glow no longer swamps the probe it rings.
  */
-const NEON_NEAR = 0.45;
+const NEON_NEAR = 0.35;
 const NEON_CLOSE = 300;
 const NEON_FULL = 2000;
 
-/** A neon material that dims up close (see NEON_NEAR), by its depth in the view, in its own shaders; up close it shows as a tube of tinted white, whitest where it faces the eye, its color along its edges; in a planet's haze it fades as everything does. */
+/** A neon material that dims up close (see NEON_NEAR), by its depth in the view, in its own shaders; up close it shows as a tube of tinted white, whitest where it faces the eye, its color along its edges (a white one's a cool blue); in a planet's haze it fades as everything does. */
 function nearDim(material: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial {
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vNeon;\nvarying float vFacing;\nvoid main() {').replace('#include <project_vertex>', `#include <project_vertex>\n  vFacing = abs(dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz)));\n  vNeon = mix(${NEON_NEAR.toFixed(2)}, 1.0, smoothstep(${NEON_CLOSE.toFixed(1)}, ${NEON_FULL.toFixed(1)}, -mvPosition.z));`);
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float vNeon;\nvarying float vFacing;\nvoid main() {').replace('#include <color_fragment>', `#include <color_fragment>\n  float near = (1.0 - vNeon) / ${(1 - NEON_NEAR).toFixed(2)};\n  diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, diffuseColor.rgb + 1.7, smoothstep(0.55, 1.0, vFacing)), near) * vNeon;`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float vNeon;\nvarying float vFacing;\nvoid main() {').replace('#include <color_fragment>', `#include <color_fragment>\n  float most = max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 1e-4));\n  float pale = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / most;\n  float near = (1.0 - vNeon) / ${(1 - NEON_NEAR).toFixed(2)};\n  diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * mix(vec3(1.0), vec3(0.45, 0.6, 0.95), pale), diffuseColor.rgb + mix(2.3, 0.45, pale), smoothstep(0.35, 1.0, vFacing)), near) * vNeon;`);
   };
   material.customProgramCacheKey = () => 'probe-neon';
   return material;
