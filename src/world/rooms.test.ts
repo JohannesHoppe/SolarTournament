@@ -244,10 +244,12 @@ describe('the Ministry’s cruiser at the Ninth', () => {
     const shader = { uniforms: {} as Record<string, THREE.IUniform>, fragmentShader: '#include <common>\n#include <emissivemap_fragment>\n#include <lights_fragment_end>', vertexShader: '' };
     material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain('rimColor');
-    expect(shader.fragmentShader).toContain('reflectedLight.directSpecular = min(');
+    expect(shader.fragmentShader).toMatch(/reflectedLight\.directSpecular \*= min\(1\.0, 4\.00 \/ max\(/);
     expect(shader.uniforms.rimTowards.value.y).toBeLessThan(0);
     expect(shader.uniforms.fogColor).toBeDefined();
-    expect(material.customProgramCacheKey()).toBe('rim-lit');
+    // a material lit otherwise is a program of its own
+    expect(rimLit(new THREE.MeshStandardMaterial()).customProgramCacheKey()).toBe(material.customProgramCacheKey());
+    expect(rimLit(new THREE.MeshStandardMaterial(), 0.3, 0.2).customProgramCacheKey()).not.toBe(material.customProgramCacheKey());
   });
 
   it('holds a fighter between the arms of each flank’s cradle without touching them, and its hull is solid all round them', () => {

@@ -11,6 +11,7 @@ import type { Claim } from '../world/mining';
 import { controlLabels, type Command, type Controls, type Device } from '../input/input';
 import { keyboardLayout } from '../input/keys';
 import type { Ship } from '../ship/ship';
+import { throwsShadows } from '../world/shadows';
 import { SUN_DIRECTION } from '../world/space';
 import { CAMPAIGN, type Cast, CAST_NAMES, castOf, SCHOOL, SCHOOL_PRAISE } from '../music/lines';
 import type { Mood } from '../music/radio';
@@ -2231,7 +2232,7 @@ export class Markers {
     const { root } = patience();
     root.position.copy(position);
     root.updateMatrixWorld();
-    this.root.add(root);
+    this.root.add(throwsShadows(root));
     this.patience = root;
   }
 
@@ -2245,7 +2246,7 @@ export class Markers {
     while (this.convoy.length <= index) {
       const built = kind();
       const hull = built.root.clone();
-      this.root.add(hull);
+      this.root.add(throwsShadows(hull));
       this.convoy.push({ hull, boxes: built.boxes });
       this.hookedBy.push(null);
       this.tethers.push(null);
@@ -2303,7 +2304,7 @@ export class Markers {
   tugAt(position: THREE.Vector3, quaternion: THREE.Quaternion) {
     if (!this.tug) {
       this.tug = tug().root;
-      this.root.add(this.tug);
+      this.root.add(throwsShadows(this.tug));
       this.winchHits = 0;
     }
     this.tug.position.copy(position);
@@ -2354,7 +2355,7 @@ export class Markers {
       const built = kind();
       this.barge = built.root;
       this.bargeBoxes = built.boxes;
-      this.root.add(this.barge);
+      this.root.add(throwsShadows(this.barge));
     }
     this.barge.position.copy(position);
     this.barge.quaternion.copy(quaternion);

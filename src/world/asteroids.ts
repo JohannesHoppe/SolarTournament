@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { colliderBox } from '../assets';
 import { Randomizer, textSeed } from '../random';
+import { throwsShadows } from './shadows';
 import { Surface, tangentDirections } from './surface';
 import { boxContact, rayBox } from './boxes';
 import { SHAPE_FILL } from './shapes';
@@ -949,11 +950,7 @@ export class AsteroidField {
       object = lod;
     }
     object.scale.multiplyScalar(scale);
-    // what is see-through (glass, paint) casts no shadow
-    object.traverse((o) => {
-      o.receiveShadow = o instanceof THREE.Mesh;
-      o.castShadow = o.receiveShadow && !o.userData.shadowless;
-    });
+    throwsShadows(object);
     // a billboard is too thin and flat to cast or receive a believable shadow
     if (object instanceof THREE.LOD && object.children[2]) object.children[2].castShadow = object.children[2].receiveShadow = false;
     this.group.add(object);

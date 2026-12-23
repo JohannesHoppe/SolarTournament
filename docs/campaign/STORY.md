@@ -1369,7 +1369,7 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 ### The deal (chapter 18, built, flown: Quill over the comm while the Host flies to her cruiser)
 
-*The Ministry's cruiser Clemency holds station over the hole's disk, fresh from the dock: 570 m long (a 480 m hull and a 90 m bow), in the regime's navy blue with bands of gold, three turrets along its spine, a lit bridge of two tiers, rows of lit ports and lit hangar mouths, its name, "MINISTRY OF WAR" and the seal painted on its flanks under floodlights, the disk's warm light on its rim; on each flank a cradle of two clamp arms lit azure along their inner faces. In the far cradle the Navy holds Spare's grey interceptor. The clone is printed 1.5 km off the near cradle, facing it.*
+*The Ministry's cruiser Clemency holds station over the hole's disk, fresh from the dock: a warship of space 570 m long, alike above and below: a long sharp bow, a waist, a drive block with three gold bells and four swept radiators glowing a dull red, on both its backs a low armored citadel with a slit of lit windows and three turrets; in the regime's navy blue, clean plate by plate, lined in gold; rows of lit ports and lit hangars behind armored glass, its name and the Ministry of War's seal painted on its flanks under floodlights, the disk's warm light on its rim; on each flank a cradle of two clamp arms lit azure along their inner faces. In the far cradle the Navy holds Spare's grey interceptor. The clone is printed 1.5 km off the near cradle, facing it.*
 
 **QUILL**: Host! Congratulations on your Final Trial! The highest ratings since the Memorial Games. The President would love to meet you.
 
