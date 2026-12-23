@@ -20,33 +20,30 @@ test('a deathmatch in the belt looks up no program frame after frame', async ({ 
   await page.evaluate(async () => {
     for (let frame = 0; frame < 20; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
   });
-  const framesLooking = await page.evaluate(async () => {
+  // how many of 30 frames each material looks its program up in
+  const looking = await page.evaluate(async () => {
     const game = window.game;
-    let count = 0;
-    const counted = new Set<object>();
+    let frame = 0;
+    const seen = new Map<object, { name: string; frames: Set<number> }>();
     for (const scene of [game.scene, game.hudScene]) {
-      scene.traverse((object: { material?: unknown }) => {
-        for (const material of ([] as Array<{ customProgramCacheKey: () => string }>).concat((object.material ?? []) as never)) {
-          if (counted.has(material)) continue;
-          counted.add(material);
+      scene.traverse((object: { name?: string; type?: string; material?: unknown }) => {
+        for (const material of ([] as Array<{ type: string; name: string; customProgramCacheKey: () => string }>).concat((object.material ?? []) as never)) {
+          if (seen.has(material)) continue;
+          const looks = { name: `${object.type} ${object.name} ${material.type} ${material.name}`, frames: new Set<number>() };
+          seen.set(material, looks);
           const key = material.customProgramCacheKey;
           material.customProgramCacheKey = function () {
-            count++;
+            looks.frames.add(frame);
             return key.call(this);
           };
         }
       });
     }
-    let looking = 0;
-    for (let frame = 0; frame < 30; frame++) {
-      const before = count;
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      if (count > before) looking++;
-    }
-    return looking;
+    for (; frame < 30; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    return [...seen.values()].filter(({ frames }) => frames.size).map(({ name, frames }) => ({ name, frames: [...frames] }));
   });
-  // of 30 frames, at most two look a program up
-  expect(framesLooking).toBeLessThanOrEqual(2);
+  // a material looks its program up when it is first drawn or its lights changed, never frame after frame
+  expect(looking.filter(({ frames }) => frames.length > 2)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
