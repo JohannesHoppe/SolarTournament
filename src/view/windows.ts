@@ -7,20 +7,24 @@ import { hazeUniforms } from './haze';
  * its back wall, side walls, floor or ceiling, so the room shifts behind its frame as a ship
  * passes by. Each room has a lamp under its ceiling, a tone of its own, furniture dark against the
  * light, now and then a blind half down or somebody standing there; the glass is dirty towards
- * its edges. One draw call for a building.
+ * its edges. From afar, a few pixels wide, a pane is a plain light in its room's tone. One draw
+ * call for a building.
  */
 
-/** A window: its middle, half its width and height (units), the way it faces (level), and whether its room is lit. */
+/** A window: its middle, half its width and height (units), the way it faces (level), whether its room is lit, and in which light (warm or cold as it comes, unless it says). */
 export interface Pane {
   at: THREE.Vector3;
   half: readonly [number, number];
   facing: THREE.Vector3;
   lit: boolean;
+  cold?: boolean;
 }
 
 const VERTEX = /* glsl */ `
   attribute vec3 facing;
   attribute vec4 room;
+  attribute float cold;
+  varying float vCold;
   varying vec2 vPane;
   varying vec3 vSight;
   varying vec4 vRoom;
@@ -33,6 +37,7 @@ const VERTEX = /* glsl */ `
     vSight = vec3( dot( sight, along ) / room.x, sight.y / room.y, -dot( sight, out_ ) / room.x );
     vPane = uv * 2.0 - 1.0;
     vRoom = room;
+    vCold = cold;
   }
 `;
 
@@ -40,6 +45,7 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vPane;
   varying vec3 vSight;
   varying vec4 vRoom;
+  varying float vCold;
   float windowHash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
   vec3 windowRoom() {
     float seed = vRoom.z;
@@ -51,7 +57,7 @@ const FRAGMENT = /* glsl */ `
     vec3 hit = vec3( vPane, 0.0 ) + way * reach;
     // the lamp under the ceiling, in the room's middle
     float lamp = 1.0 / ( 0.5 + 0.55 * dot( hit - vec3( 0.0, 1.1, deep * 0.55 ), hit - vec3( 0.0, 1.1, deep * 0.55 ) ) );
-    vec3 tone = mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.72, 0.86, 1.0 ), step( 0.55, windowHash( seed + 3.0 ) ) );
+    vec3 tone = mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.72, 0.86, 1.0 ), vCold < 0.0 ? step( 0.55, windowHash( seed + 3.0 ) ) : vCold );
     vec3 wall = vec3( 0.55 );
     if ( reach == back ) {
       // shelves and lockers along the back wall
@@ -74,7 +80,10 @@ const FRAGMENT = /* glsl */ `
     // dirt towards the frame, and the frame with a bar down its middle
     light *= 1.0 - 0.45 * pow( max( abs( vPane.x ), abs( vPane.y ) ), 6.0 );
     float frame = step( 0.93, max( abs( vPane.x ), abs( vPane.y ) * 0.985 ) ) + step( abs( vPane.x ), 0.035 );
-    return mix( light, vec3( 0.012 ), min( frame, 1.0 ) );
+    vec3 near = mix( light, vec3( 0.012 ), min( frame, 1.0 ) );
+    // a pane a few pixels wide has no room to show: it is its lamp's light, seen from afar
+    vec2 pixel = fwidth( vPane );
+    return mix( near, tone * 0.62 * vRoom.w, smoothstep( 0.1, 0.4, max( pixel.x, pixel.y ) ) );
   }
 `;
 
@@ -91,22 +100,24 @@ function paneMaterial(): THREE.MeshBasicMaterial {
   return (material = made);
 }
 
-/** The windows of a building as one mesh, in the building's frame. */
-export function litWindows(panes: readonly Pane[]): THREE.Mesh {
+/** The windows of a building as one mesh, in the building's frame; `bright`: how bright its lit rooms are, for a town that has to glow from afar. */
+export function litWindows(panes: readonly Pane[], bright = 1): THREE.Mesh {
   const geometry = new THREE.BufferGeometry();
   const positions: number[] = [];
   const uvs: number[] = [];
   const facings: number[] = [];
   const rooms: number[] = [];
+  const colds: number[] = [];
   const index: number[] = [];
   const along = new THREE.Vector3();
-  panes.forEach(({ at, half: [wide, high], facing, lit }, k) => {
+  panes.forEach(({ at, half: [wide, high], facing, lit, cold }, k) => {
     along.crossVectors(THREE.Object3D.DEFAULT_UP, facing).normalize();
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       positions.push(at.x + along.x * (u * 2 - 1) * wide, at.y + (v * 2 - 1) * high, at.z + along.z * (u * 2 - 1) * wide);
       uvs.push(u, v);
       facings.push(facing.x, facing.y, facing.z);
-      rooms.push(wide, high, k + 1, lit ? 1 : 0.03);
+      rooms.push(wide, high, k + 1, lit ? bright : 0.03);
+      colds.push(cold === undefined ? -1 : cold ? 1 : 0);
     }
     index.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
   });
@@ -114,6 +125,7 @@ export function litWindows(panes: readonly Pane[]): THREE.Mesh {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('facing', new THREE.Float32BufferAttribute(facings, 3));
   geometry.setAttribute('room', new THREE.Float32BufferAttribute(rooms, 4));
+  geometry.setAttribute('cold', new THREE.Float32BufferAttribute(colds, 1));
   geometry.setIndex(index);
   const mesh = new THREE.Mesh(geometry, paneMaterial());
   mesh.userData.shadowless = true;

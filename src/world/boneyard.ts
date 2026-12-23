@@ -8,6 +8,7 @@ import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilR
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
+import { litWindows, type Pane } from '../view/windows';
 import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
 import { setFromEuler } from '../detthree';
@@ -473,10 +474,9 @@ function cabRoom(): THREE.Texture {
   return texture;
 }
 
-/** The depot's materials besides the platings and the racks' steel: lit windows, the pad and its hazard ring, the lamps, the bay's painted number, cables. */
+/** The depot's materials besides the platings and the racks' steel: the pad and its hazard ring, the lamps, the bay's painted number, cables. */
 function depotLooks() {
   const steelSurface = industrialSurface(YARD_SEED, YARD_STENCILS);
-  const windows = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.5).multiplyScalar(1.3), toneMapped: false });
   const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
   const pad = new THREE.MeshStandardMaterial({ ...surfaced(steelSurface, 1), color: 0x5d6068, emissive: 0x9098a8, emissiveMap: steelSurface.map, emissiveIntensity: 0.5 });
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.15).multiplyScalar(3), toneMapped: false });
@@ -496,7 +496,7 @@ function depotLooks() {
   const neon = (text: string, dead: number[]) => new THREE.MeshBasicMaterial({ map: signTexture(text, '#ff9d00', dead), toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
   const raskSign = neon('RASK SALVAGE', [6]);
   const slogan = neon('EVERY BOLT A BARGAIN', [16]);
-  return { windows, hazard, pad, lamp, flood, beacon, light, glow, sign, cable, glass, room, raskSign, slogan };
+  return { hazard, pad, lamp, flood, beacon, light, glow, sign, cable, glass, room, raskSign, slogan };
 }
 
 /** A lattice within a box along its long axis: four rails at its corners and braces between them every `step` units. */
@@ -722,9 +722,9 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       // the vault's closed end: half a disc of plating, the control room's windows in it looking down on the pad
       const base = -center.y + GROUND;
       group.add(new THREE.Mesh(macroUv(planarUv(new THREE.CircleGeometry(VAULT_RADIUS, 48, 0, Math.PI).applyMatrix4(FACING_OUT).translate(0, base, 0)), shift), platingOf(part)));
-      const strips: THREE.BufferGeometry[] = [];
-      for (let z = -BAY_HALF_WIDTH + 100; z < BAY_HALF_WIDTH - 100; z += 220) if (r.nextFloat() > 0.25) strips.push(block(8, 70, 160, -half.x - 4, base + BAY_HEIGHT * 0.75, z + 80));
-      add(strips, looks.windows);
+      const strips: Pane[] = [];
+      for (let z = -BAY_HALF_WIDTH + 100; z < BAY_HALF_WIDTH - 100; z += 220) strips.push({ at: new THREE.Vector3(-half.x - 8, base + BAY_HEIGHT * 0.75, z + 80), half: [80, 35], facing: new THREE.Vector3(-1, 0, 0), lit: r.nextFloat() > 0.25 });
+      group.add(litWindows(strips, 2.2));
       pad(group, local(PAD), looks);
       hang(3);
       break;
@@ -740,9 +740,9 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       const saddles: THREE.BufferGeometry[] = [];
       for (const x of [-0.6, 0, 0.6]) saddles.push(block(80, HAB_LIFT_DRAWN, radius * 1.4, x * half.x, -radius - HAB_LIFT_DRAWN / 2 + 40, 0), arch(radius + 12, 30, 80, x * half.x, 0));
       add(saddles, steel);
-      const lit: THREE.BufferGeometry[] = [];
-      for (let x = -half.x + 80; x < half.x - 40; x += 120) for (const a of [0.35, -0.35]) if (r.nextFloat() < 0.45) lit.push(block(50, 30, 6, x, radius * sin(a) * 0.98, radius * cos(a) * 0.98 * -Math.sign(center.z)));
-      add(lit, looks.windows);
+      const lit: Pane[] = [];
+      for (const outward of [-1, 1]) for (let x = -half.x + 80; x < half.x - 40; x += 120) for (const a of [0.35, -0.35]) lit.push({ at: new THREE.Vector3(x, radius * sin(a), (radius * cos(a) + 8) * outward), half: [25, 15], facing: new THREE.Vector3(0, 0, outward), lit: r.nextFloat() < 0.45 });
+      group.add(litWindows(lit));
       const tube = new THREE.CylinderGeometry(80, 80, 360, 12).applyMatrix4(Y_TO_Z).translate(0, -radius * 0.3, Math.sign(center.z) * -(radius + 160));
       group.add(new THREE.Mesh(macroUv(planarUv(tube), shift), platingOf(part)));
       anchors(group, looks, steel, r, [-0.8, 0.8].map((k) => [new THREE.Vector3(k * half.x, radius * 0.6, Math.sign(center.z) * radius * 0.6), new THREE.Vector3(k * half.x, -center.y + GROUND, Math.sign(center.z) * (radius + 600))] as const));
@@ -756,12 +756,12 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       const rings: THREE.BufferGeometry[] = [];
       for (let y = -half.y + 200; y < half.y; y += 400) rings.push(new THREE.TorusGeometry(TOWER_RADIUS + 10, 14, 6, 32).applyMatrix4(FLAT).translate(0, y, 0));
       add(rings, steel);
-      const lit: THREE.BufferGeometry[] = [];
+      const lit: Pane[] = [];
       for (let y = -half.y + 200; y < half.y - 100; y += 160) if (r.nextFloat() < 0.35) {
         const a = r.range(0, Math.PI * 2);
-        lit.push(block(30, 40, 30, (TOWER_RADIUS + 2) * cos(a), y, (TOWER_RADIUS + 2) * sin(a)));
+        lit.push({ at: new THREE.Vector3((TOWER_RADIUS + 4) * cos(a), y, (TOWER_RADIUS + 4) * sin(a)), half: [15, 20], facing: new THREE.Vector3(cos(a), 0, sin(a)), lit: true });
       }
-      add(lit, looks.windows);
+      group.add(litWindows(lit));
       anchors(group, looks, steel, r, [0, 1, 2, 3].map((k) => {
         const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
         return [new THREE.Vector3(TOWER_RADIUS * cos(a), half.y * 0.6, TOWER_RADIUS * sin(a)), new THREE.Vector3(1400 * cos(a), -half.y, 1400 * sin(a))] as const;

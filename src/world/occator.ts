@@ -4,6 +4,7 @@ import { cos, pow, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
 import { boxUv, hazardSurface, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
+import { litWindows, type Pane } from '../view/windows';
 import { groundMaterial, landTone, macroUv, patchedPlating, withCollider } from './boneyard';
 import { behindAll, horizonMesh } from './horizon';
 import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, planHeight, saltAt, STEPS, STEP_DEPTH, stepFace, stepTop, SURFACE_REACH, surfaceHeight, TERRACE, TERRACE_EDGE, TERRACE_HALF } from './ceres';
@@ -124,7 +125,10 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
   return group;
 }
 
-/** The town's materials: lit windows, the dark of a gallery's mouth, the lamps, the domes' glass. */
+/** The way the steps' faces look, in their own frame: out over the crater. */
+const OUT = new THREE.Vector3(-1, 0, 0);
+
+/** The town's materials: the galleries' lamp rings, the dark of a gallery's mouth, the lamps, the domes' glass. */
 function townLooks() {
   const windows = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.5).multiplyScalar(1.4), toneMapped: false });
   const cold = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.85, 1).multiplyScalar(1.2), toneMapped: false });
@@ -212,8 +216,9 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
     if (step === 1 && Math.abs(z - MARKET_PLAN.z) < 6000) continue;
     mouth(z, foot + r.range(600, 1400), r.range(300, 700), r.range(250, 450), 2);
   }
-  // dwellings cut into the rock: clusters of small windows, warm and now and then cold, some dark,
+  // dwellings cut into the rock, a room behind each window (see view/windows): clusters of small windows, warm and now and then cold, some dark,
   // here and there a lift's shaft lit from inside running up between their bands
+  const panes: Pane[] = [];
   const bands = 7;
   const bandHeight = (top - foot - 900) / bands;
   for (let band = 0; band < bands; band++) {
@@ -229,8 +234,7 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
       const y = y0 + r.range(0, Math.max(0, bandHeight - rows * (h + gap)));
       for (let c = 0; c < cols; c++) {
         for (let row = 0; row < rows; row++) {
-          if (r.nextFloat() < 0.25) continue;
-          (chill ? cold : lit).push(new THREE.BoxGeometry(12, h, w).translate(face - 8, y + row * (h + gap), z + c * (w + gap)));
+          panes.push({ at: new THREE.Vector3(face - 14, y + row * (h + gap), z + c * (w + gap)), half: [w / 2, h / 2], facing: OUT, lit: r.nextFloat() >= 0.25, cold: chill });
         }
       }
     }
@@ -248,6 +252,7 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
   };
   add(dark, looks.dark);
   add(lit, looks.windows);
+  group.add(litWindows(panes, 3.2));
   add(cold, looks.cold);
   add(lamps, looks.lamp);
   if (frames.length) {
