@@ -52,6 +52,9 @@ export default defineConfig({
         // the WebGL renderer, the composer's passes and the scene drawn once a frame, which Node cannot run; a frame's
         // steps are game/roundclock's steps, tested
         'src/view/render.ts',
+        // the room's picture drawn into a cube and the shade in its corners, both on the GPU, which Node has not; they decide nothing of the round
+        'src/view/mirror.ts',
+        'src/view/occlusion.ts',
         // the round's looks and the air's sounds besides the HUD (novas, charges' lamps, the flare, exhaust, dust, patter,
         // a planet's air) in WebGL, Web Audio and the page's classes, which Node has not; they decide nothing of the round
         'src/view/roundfx.ts',

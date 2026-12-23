@@ -34,6 +34,8 @@ describe('the quality ladder', () => {
       expect(below.showcase.pixelRatio).toBeLessThanOrEqual(above.showcase.pixelRatio);
       expect(below.showcase.every).toBeGreaterThanOrEqual(above.showcase.every);
       if (!above.lacquer) expect(below.lacquer).toBe(false);
+      expect(below.occlusion).toBeLessThanOrEqual(above.occlusion);
+      if (!above.mirrors) expect(below.mirrors).toBe(false);
       if (!above.traces) expect(below.traces).toBe(false);
       if (!above.showcase.shadows) expect(below.showcase.shadows).toBe(false);
       // every rung changes something
@@ -54,6 +56,12 @@ describe('the quality ladder', () => {
     expect(LADDER[TIER_RUNGS.medium].lampShadows).toBeLessThan(3);
     expect(LADDER[TIER_RUNGS.medium].lampShadows).toBeGreaterThan(0);
     expect(LADDER[TIER_RUNGS.low].lampShadows).toBe(0);
+  });
+
+  it('lets a room in person mirror itself and shade its corners on high and medium, not on low', () => {
+    expect(LADDER[TIER_RUNGS.high]).toMatchObject({ mirrors: true, occlusion: 1 });
+    expect(LADDER[TIER_RUNGS.medium]).toMatchObject({ mirrors: true, occlusion: 0.5 });
+    expect(LADDER[TIER_RUNGS.low]).toMatchObject({ mirrors: false, occlusion: 0 });
   });
 });
 

@@ -32,6 +32,8 @@ import type { Lensing } from './lensing';
 import { TIER_RUNGS, type BenchFeature } from './quality';
 import type { Stage } from './stage';
 import { refreshLampShadows } from '../world/lamps';
+import { RoomMirror } from './mirror';
+import { OcclusionPass } from './occlusion';
 import { darkness, grid, LOOK_FROM, masks, outline, PEOPLE_HEIGHT, SHADE_HEIGHT, sheet, type Surface, SURFACE_ABOVE, SURFACE_BELOW } from './contact';
 
 /** How long after the last of a scene's people came in its contact shadows are baked again (ms): the figures come in one by one as they are fetched. */
@@ -108,6 +110,11 @@ export class Render {
   private cameraNear: number | undefined;
   /** The contact shadows' sheets of the scene in person, in the scene beside its stage (the stage's group holds the set and its people alone), in the set's frame. */
   private sheets: THREE.Group | null = null;
+  /** What the scene in person mirrors, and for which bake of its contact shadows it was drawn (-1: not yet). */
+  private readonly mirror: RoomMirror;
+  private mirrorFor = -1;
+  /** The shade in a room's corners (see view/occlusion). */
+  private readonly occlusion: OcclusionPass;
   private contactsFor = -1;
   /** Whether the last bake took in the people's own shade, the lamps throwing none (see contacts). */
   private contactsUnlit = false;
@@ -123,6 +130,8 @@ export class Render {
     // no multisampled canvas: the composer draws the scene into its own targets and only puts
     // the finished picture on the canvas, so the canvas's samples would smooth nothing
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.mirror = new RoomMirror(this.renderer, scene);
+    this.occlusion = new OcclusionPass(scene, camera);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -134,6 +143,7 @@ export class Render {
     // the scene's depth stays readable, so the black hole's lens bends only what lies behind it
     for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) target.depthTexture = new THREE.DepthTexture(1, 1);
     this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(this.occlusion);
     this.composer.addPass(lensing.pass);
     // the flight computer's lines in space go straight into the display, after the lens: it bends
     // the picture of space, never the HUD (they are drawn over everything, so they need no depth)
@@ -225,6 +235,8 @@ export class Render {
     camera.updateProjectionMatrix();
     this.contactsFor = -1;
     this.dropContacts();
+    this.mirror.drop();
+    this.mirrorFor = -1;
     // the room's lamps (and leaving them) change the lights every lit shader counts: compiled before the first picture
     this.shadersWarm = false;
     // where none of the sun's light falls in, its shadows are kept as they are
@@ -377,9 +389,17 @@ export class Render {
     const staged = this.staged;
     if (staged) space.shadowAround(camera.position, ROOM_SHADOW_REACH);
     else space.shadowAround(field.grounded ? camera.position : null);
+    this.occlusion.enabled = !!staged && this.parts.graphics.look.occlusion > 0;
     if (staged) {
+      this.occlusion.setShare(this.parts.graphics.look.occlusion);
       this.contacts(staged, performance.now());
       refreshLampShadows(scene);
+      if (!this.parts.graphics.look.mirrors) this.mirror.drop();
+      else if (!this.mirror.hung || this.mirrorFor !== this.contactsFor) {
+        // drawn again with every bake of the contact shadows, once more of the room stands in it
+        this.mirrorFor = this.contactsFor;
+        this.mirror.bake(staged.set, staged.root.children.filter((part) => part !== staged.set), camera.position);
+      }
     }
     // the edge's grid is the flight computer's: in a round's cockpit only, never on the menu's
     // backdrop, in cinema mode or in the kill cam's replay
