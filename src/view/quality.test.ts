@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACKOFF_SECONDS, CAP_STEPS, COOLDOWN_SECONDS, DOWN_SECONDS, Governor, Governors, guessTier, LADDER, STABLE_SECONDS, tierOf, TIER_RUNGS, UP_SECONDS, type DeviceHints, type Scene } from './quality';
+import { BACKOFF_SECONDS, CAP_STEPS, COOLDOWN_SECONDS, DOWN_SECONDS, edgeSamples, Governor, Governors, guessTier, LADDER, STABLE_SECONDS, tierOf, TIER_RUNGS, UP_SECONDS, type DeviceHints, type Scene } from './quality';
 import { log2, pow } from '../detmath';
 
 /** Feeds the governor `seconds` of frames at `fps`, each with `busy` (share of the frame) of own work; returns the rungs it switched to. */
@@ -35,6 +35,7 @@ describe('the quality ladder', () => {
       expect(below.showcase.every).toBeGreaterThanOrEqual(above.showcase.every);
       if (!above.lacquer) expect(below.lacquer).toBe(false);
       expect(below.occlusion).toBeLessThanOrEqual(above.occlusion);
+      expect(below.edges).toBeLessThanOrEqual(above.edges);
       if (!above.mirrors) expect(below.mirrors).toBe(false);
       if (!above.beams) expect(below.beams).toBe(false);
       if (!above.traces) expect(below.traces).toBe(false);
@@ -63,6 +64,11 @@ describe('the quality ladder', () => {
     expect(LADDER[TIER_RUNGS.high]).toMatchObject({ mirrors: true, occlusion: 1 });
     expect(LADDER[TIER_RUNGS.medium]).toMatchObject({ mirrors: true, occlusion: 0.5 });
     expect(LADDER[TIER_RUNGS.low]).toMatchObject({ mirrors: false, occlusion: 0 });
+  });
+
+  it('smooths the edges on a screen of coarse pixels on high and medium, never on low or on a fine screen', () => {
+    expect([TIER_RUNGS.high, TIER_RUNGS.medium, TIER_RUNGS.low].map((rung) => edgeSamples(LADDER[rung], 1))).toEqual([4, 2, 0]);
+    for (const look of LADDER) expect(edgeSamples(look, 2)).toBe(0);
   });
 });
 

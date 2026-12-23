@@ -41,6 +41,8 @@ export interface Look {
   beams: boolean;
   /** The share of the picture's resolution the shade in a room's corners is reckoned at (see view/occlusion), 0 for none. */
   occlusion: number;
+  /** Samples per pixel the scene's edges are smoothed with on a screen of coarse pixels (see edgeSamples), 0 for none. */
+  edges: number;
   /** How many of a room's lamps cast soft shadows in a scene in person (see world/lamps, setLampShadows), the best first; 0 none, the baked contact shadows under what stands on the floor still there. */
   lampShadows: number;
   /** Edge of each lamp's shadow map (px). */
@@ -50,7 +52,7 @@ export interface Look {
 /** Knobs whose change compiles shaders anew: the governor turns them only where a hitch goes unseen (see Look, safe). */
 export const COMPILING: readonly (keyof Look)[] = ['shadows', 'lacquer', 'lampShadows', 'mirrors'];
 
-const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 4096, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, stones: true, mirrors: true, beams: true, occlusion: 1, lampShadows: 3, lampMap: 1024 };
+const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 4096, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, stones: true, mirrors: true, beams: true, occlusion: 1, edges: 4, lampShadows: 3, lampMap: 1024 };
 
 /**
  * The ladder, each rung a change to the one above it: the largest saving for the least loss
@@ -77,10 +79,10 @@ const STEPS: Partial<Look>[] = [
   { bloom: 0.5, lens: 4, occlusion: 0.5 },
   { rocks: 0.5 },
   { rocks: 0.25, landmark: 0.5 },
-  { shadows: 2048, lampMap: 512 },
+  { shadows: 2048, lampMap: 512, edges: 2 },
   { pixelRatio: 1.5, showcase: { pixelRatio: 1.5, shadows: true, every: 1 }, lampShadows: 2 },
   { shadows: 1024, lampShadows: 1 },
-  { pixelRatio: 1.25, occlusion: 0, showcase: { pixelRatio: 1, shadows: false, every: 1 } },
+  { pixelRatio: 1.25, occlusion: 0, edges: 0, showcase: { pixelRatio: 1, shadows: false, every: 1 } },
   { particles: 0.5, belt: 0.5, landmark: 0.25, traces: false, beams: false },
   { shadows: 0, lampShadows: 0, mirrors: false },
   { pixelRatio: 1, stones: false, rocks: 0, belt: 0.25, showcase: { pixelRatio: 1, shadows: false, every: 2 }, spokes: false, lens: 2 },
@@ -90,6 +92,14 @@ const STEPS: Partial<Look>[] = [
 
 /** The looks of the ladder's rungs, from the full picture (0) to the cheapest. */
 export const LADDER: readonly Look[] = STEPS.reduce<Look[]>((rungs, step) => [...rungs, { ...(rungs.at(-1) ?? FULL), ...step }], []);
+
+/** From this many device pixels per CSS pixel on a screen's own pixels are too fine for a stair on an edge to show, and a picture of four times the pixels, each sampled several times, would cost the memory of a small graphics card. */
+const FINE_SCREEN = 1.5;
+
+/** The samples per pixel a look's edges are smoothed with on a screen of `ratio` device pixels per CSS pixel: by the screen's own ratio, never the ladder's, so a coarser picture never costs samples a finer one went without. */
+export function edgeSamples(look: Look, ratio: number): number {
+  return ratio < FINE_SCREEN ? look.edges : 0;
+}
 
 /** The menu's fixed choices: presets on the ladder. */
 export const TIERS = ['low', 'medium', 'high'] as const;

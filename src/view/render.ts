@@ -29,7 +29,7 @@ import type { GuideLine } from './guide';
 import type { Haze } from './haze';
 import type { Hud } from './hud';
 import type { Lensing } from './lensing';
-import { TIER_RUNGS, type BenchFeature } from './quality';
+import { edgeSamples, TIER_RUNGS, type BenchFeature } from './quality';
 import type { Stage } from './stage';
 import { refreshLampShadows } from '../world/lamps';
 import { RoomMirror } from './mirror';
@@ -379,10 +379,28 @@ export class Render {
     }
   }
 
+  /**
+   * The buffers a picture starts with: the scene is always drawn into the composer's second one,
+   * the only one that takes several samples a pixel (see view/quality, edgeSamples), so the
+   * full-screen passes after it, which have no edges, mostly write a plain one. The graphics card
+   * puts the samples together, the depth's too, before the first pass reads them.
+   */
+  private startBuffers() {
+    const { composer } = this;
+    composer.writeBuffer = composer.renderTarget1;
+    composer.readBuffer = composer.renderTarget2;
+    const samples = edgeSamples(this.parts.graphics.look, window.devicePixelRatio);
+    if (samples === composer.readBuffer.samples) return;
+    composer.readBuffer.samples = samples;
+    // made anew with its samples the next time it is drawn into
+    composer.readBuffer.dispose();
+  }
+
   /** Draws the scene as the camera sees it: the sky around it, the arena's edge, its landmarks, a black hole's lens. */
   paint() {
     const { state, me, venue, field, riding, bench } = this.world;
     const { space, camera, arena, landmarks, mining, lensing, scene } = this.parts;
+    this.startBuffers();
     space.follow(camera, state === 'menu' ? null : riding);
     // over a world's ground, kilometers past the shadow map's reach, the map follows the eye; in a
     // room in person it takes in the room alone, so the sun through a window throws sharp shadows
