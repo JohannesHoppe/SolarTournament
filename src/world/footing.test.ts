@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setFromAxisAngle } from '../detthree';
-import { footing, footingOn, footShade } from './footing';
+import { footing, footingOn, footings, footShade } from './footing';
 import { gridFrom, gridHeight } from './groundlod';
 
 describe('a building’s footing', () => {
@@ -41,5 +41,15 @@ describe('a building’s footing', () => {
       mesh.localToWorld(p.fromBufferAttribute(mesh.geometry.getAttribute('position'), k));
       expect(p.y - gridHeight(grid, p.x, p.z)).toBeCloseTo(6, 1);
     }
+  });
+
+  it('spreads evenly round a round foot, and lays several buildings’ sheets as one', () => {
+    const round = [100, 0, 300] as const;
+    expect(footShade([round], 100, 350)).toBeCloseTo(footShade([round], 450, 0), 9);
+    expect(footShade([round], 100, 310)).toBeGreaterThan(footShade([round], 100, 600));
+    const grid = gridFrom({ x: 15000, z: 15000 }, () => 0);
+    const alone = [[print], [round]].map((prints) => footing(prints, [], grid, new THREE.Matrix4()).geometry.getAttribute('position').count);
+    const both = footings([{ prints: [print], lamps: [] }, { prints: [round], lamps: [] }], grid);
+    expect(both.geometry.getAttribute('position').count).toBe(alone[0] + alone[1]);
   });
 });

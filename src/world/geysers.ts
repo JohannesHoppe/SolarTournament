@@ -95,6 +95,7 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
     [...glows, ...lampsAt.map((at) => ({ at: at.clone().setY(at.y + 60), light: new THREE.Color(44, 48, 54) }))],
     drawnGrid(),
     pose,
+    'ice',
   ));
   // the mast on the hall's roof and its dish, tilted at the sky
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c, emissive: 0x26252a });

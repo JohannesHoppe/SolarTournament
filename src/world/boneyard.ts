@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
-import { footingOn, type Stand } from './footing';
+import { footingOn, footings, type Footprint, type Stand } from './footing';
 import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, tiledUv, wornSurface } from '../view/surfaces';
@@ -35,7 +35,7 @@ import { wallPiece } from './solarwall';
 import { occatorDome, occatorGround, occatorStep } from './occator';
 import { STEPS } from './ceres';
 import { vestaGround } from './rheasilvia';
-import { drawnOn, gridOf, tiledGround, RELIEF_CELL } from './groundlod';
+import { drawnOn, gridFrom, gridOf, tiledGround, RELIEF_CELL } from './groundlod';
 import { LAND_FROM } from './horizon';
 import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan } from './traces';
 
@@ -1008,6 +1008,38 @@ function relief(list: readonly Pit[], x: number, z: number): number {
   return height;
 }
 
+/** The cells of the crater floor's grid along each side. */
+const FLOOR_CELLS = 320;
+/** What a floodlight's head and the lit hall throw on the crater floor (see GroundLamp's light): strong lamps high up, their pools wide and soft. */
+const FLOOD_POOL = new THREE.Color(1150, 960, 700);
+const DOOR_POOL = new THREE.Color(420, 330, 220);
+
+/** The depot's buildings on the crater floor, in the ground's frame over its flat middle: the hall by the feet of its vault, open towards the yard, its light falling out of the door; the habitation cylinders, the tower, the dome, the crusher, the tanks, the dish and every mast with its pool. */
+function depotFeet() {
+  const at = (part: DepotPart) => DEPOT_LAYOUT[part].center;
+  const box = (part: DepotPart, x: number, z: number): Footprint => [at(part).x - x, at(part).z - z, at(part).x + x, at(part).z + z];
+  const round = (part: DepotPart, radius: number): Footprint => [at(part).x, at(part).z, radius];
+  const none = { lamps: [] };
+  return [
+    {
+      prints: [
+        [BAY_MOUTH, -VAULT_RADIUS - 40, BAY_BACK + 200, -VAULT_RADIUS + 60],
+        [BAY_MOUTH, VAULT_RADIUS - 60, BAY_BACK + 200, VAULT_RADIUS + 40],
+        [BAY_BACK, -VAULT_RADIUS, BAY_BACK + 200, VAULT_RADIUS],
+        box('habLeft', 1000, HAB_RADIUS * 0.6),
+        box('habRight', 1000, HAB_RADIUS * 0.6),
+      ] as Footprint[],
+      lamps: [{ at: new THREE.Vector3(BAY_MOUTH - 200, 800, 0), light: DOOR_POOL }],
+    },
+    { prints: [round('tower', TOWER_RADIUS)], ...none },
+    { prints: [round('printer', DOME_RADIUS)], ...none },
+    { prints: [box('crusher', DEPOT_LAYOUT.crusher.half.x, DEPOT_LAYOUT.crusher.half.z)], ...none },
+    { prints: (['tankA', 'tankB', 'tankC'] as const).map((tank) => round(tank, TANK_RADIUS * 0.6)), ...none },
+    { prints: [box('dish', 80, 80)], ...none },
+    ...DEPOT_PARTS.filter((part) => DEPOT_LAYOUT[part].shape === 'mast').map((mast) => ({ prints: [box(mast, 60, 60)], lamps: [{ at: new THREE.Vector3(at(mast).x, 1600, at(mast).z), light: FLOOD_POOL }] })),
+  ];
+}
+
 /**
  * The crater the yard lies in, local to the ground's box: its floor (the box's top) out to
  * CRATER_RADIUS, pitted by smaller craters (see pits; the yard itself cleared and flat), and its
@@ -1182,7 +1214,7 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   // the traces among the tiles, each chunk following its tile's level; the grid the ground is drawn on marked for the hulls' scrape marks
   const grid = gridOf(geometry, widthSegments, heightSegments);
   if (traces) ground.add(groundTraces(traces, grid, true));
-  for (const stand of stands) ground.add(footingOn(stand, grid));
+  for (const stand of stands) ground.add(footingOn(stand, grid, soil));
   drawnOn(ground, grid);
   const [tint, plain] = [new THREE.Color(), new THREE.Color(typeof color === 'number' ? color : 0xffffff)];
   ground.add(groundStones(grid, (traces?.seed ?? 0) + 500, land ?? ((x, z, out) => (shade?.(x, z, tint), out.copy(plain).multiply(shade ? tint : plain).multiplyScalar(0.35))), traces?.sites ?? []));
@@ -1196,11 +1228,14 @@ function crater(): THREE.Group {
   const material = groundMaterial(0xe6ddd0, 0x2e2a26, 0.15);
   const list = pits();
   const reach = CRATER_RADIUS + 2000;
-  const floor = new THREE.PlaneGeometry(reach * 2, reach * 2, 320, 320).applyMatrix4(FLAT);
+  const floor = new THREE.PlaneGeometry(reach * 2, reach * 2, FLOOR_CELLS, FLOOR_CELLS).applyMatrix4(FLAT);
   const position = floor.getAttribute('position');
   for (let i = 0; i < position.count; i++) position.setY(i, relief(list, position.getX(i), position.getZ(i)));
   floor.computeVertexNormals();
   floor.translate(0, half.y, 0);
+  const feet = footings(depotFeet(), gridFrom({ x: reach, z: reach }, (x, z) => relief(list, x, z), (reach * 2) / FLOOR_CELLS));
+  feet.position.y = half.y;
+  group.add(feet);
   const wall = new THREE.LatheGeometry(
     [
       new THREE.Vector2(CRATER_CREST + 60000, -2000),
@@ -1231,7 +1266,7 @@ function crater(): THREE.Group {
     group.add(mesh);
   }
   group.add(boulders(list, half.y, material));
-  group.add(groundTraces(YARD_TRACES, gridOf(floor, 320, 320)));
+  group.add(groundTraces(YARD_TRACES, gridOf(floor, FLOOR_CELLS, FLOOR_CELLS)));
   return group;
 }
 

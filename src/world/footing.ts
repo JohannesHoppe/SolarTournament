@@ -1,17 +1,20 @@
 import * as THREE from 'three';
-import { exp } from '../detmath';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { exp, hypot } from '../detmath';
 import { hazeUniforms } from '../view/haze';
 import { type GroundGrid, gridHeight } from './groundlod';
+import { SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 
 /**
  * Where a building meets the ground: the dust round its foot darker, the sky and the bright
- * ground hidden from it by the walls, and the pools its lamps and lit windows throw on it. One
+ * ground hidden from it by the walls, and the pools its lamps and lit windows throw on it, the
+ * ground's small relief (see world/soil) standing out in their light, away from the lamp. One
  * sheet laid on the ground as it is drawn, seen from above only, light and shade baked into its
  * corners; one draw call, on every rung of the picture's quality.
  */
 
-/** A building's footprint in its own frame (units): a box from x0, z0 to x1, z1. */
-export type Footprint = readonly [number, number, number, number];
+/** A building's footprint in its own frame (units): a box from x0, z0 to x1, z1, or a round one of a middle x, z and a radius. */
+export type Footprint = readonly [number, number, number, number] | readonly [number, number, number];
 /** A lamp in the building's frame: where it hangs and its light: what it adds to the ground straight below it from 1 m. */
 export interface GroundLamp {
   at: THREE.Vector3;
@@ -37,10 +40,18 @@ const FOOT = [{ spread: 40, dark: 0.55 }, { spread: 300, dark: 0.4 }] as const;
 const LIFT = 6;
 
 /** The way from (x, z) to a footprint, 0 inside it. */
-function away([x0, z0, x1, z1]: Footprint, x: number, z: number): number {
+function away(print: Footprint, x: number, z: number): number {
+  if (print.length === 3) return Math.max(0, hypot(x - print[0], z - print[1]) - print[2]);
+  const [x0, z0, x1, z1] = print;
   const dx = Math.max(x0 - x, 0, x - x1);
   const dz = Math.max(z0 - z, 0, z - z1);
   return Math.sqrt(dx * dx + dz * dz);
+}
+
+/** How much of the sheet shows `d` units in from its rim: nothing at the rim, all of it 45 m in, eased at both ends. */
+function fade(d: number): number {
+  const t = Math.min(1, d / 900);
+  return t * t * (3 - 2 * t);
 }
 
 /** The shade (0..1) round `prints` at (x, z). */
@@ -53,16 +64,22 @@ export function footShade(prints: readonly Footprint[], x: number, z: number): n
   return 1 - open;
 }
 
-/** The footing of a building of `prints` and `lamps`, in its frame, on `grid`; `pose` takes the building's frame into the ground's. */
-export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp[], grid: GroundGrid, pose: THREE.Matrix4): THREE.Mesh {
+/** The footing of a building of `prints` and `lamps`, in its frame, on `grid`; `pose` takes the building's frame into the ground's, whose small relief is of `soil`. */
+export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp[], grid: GroundGrid, pose: THREE.Matrix4, soil: SoilKind = 'dust'): THREE.Mesh {
   const box = new THREE.Box2();
-  for (const [x0, z0, x1, z1] of prints) box.expandByPoint(new THREE.Vector2(x0, z0)).expandByPoint(new THREE.Vector2(x1, z1));
+  for (const print of prints) {
+    const [x0, z0, x1, z1] = print.length === 3 ? [print[0] - print[2], print[1] - print[2], print[0] + print[2], print[1] + print[2]] : print;
+    box.expandByPoint(new THREE.Vector2(x0, z0)).expandByPoint(new THREE.Vector2(x1, z1));
+  }
   box.expandByScalar(REACH);
   const size = box.getSize(new THREE.Vector2());
   const [nx, nz] = [Math.ceil(size.x / CELL), Math.ceil(size.y / CELL)];
   const positions = new Float32Array((nx + 1) * (nz + 1) * 3);
   const colors = new Float32Array((nx + 1) * (nz + 1) * 4);
+  // where a corner lies on the ground, and the way from there to the lamps that light it, level over upright
+  const ground = new Float32Array((nx + 1) * (nz + 1) * 4);
   const back = pose.clone().invert();
+  const lean = new THREE.Vector3();
   const p = new THREE.Vector3();
   const lit = new THREE.Color();
   for (let iz = 0; iz <= nz; iz++) {
@@ -71,11 +88,13 @@ export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp
       const [x, z] = [box.min.x + (ix / nx) * size.x, box.min.y + (iz / nz) * size.y];
       p.set(x, 0, z).applyMatrix4(pose);
       p.y = gridHeight(grid, p.x, p.z) + LIFT;
+      ground.set([p.x, p.z], k * 4);
       p.applyMatrix4(back);
       p.toArray(positions, k * 3);
       // nothing left of either at the sheet's rim
-      const rim = Math.min(1, (4 * Math.min(ix, nx - ix)) / nx, (4 * Math.min(iz, nz - iz)) / nz);
+      const rim = fade(Math.min(ix, nx - ix) * (size.x / nx)) * fade(Math.min(iz, nz - iz) * (size.y / nz));
       lit.setRGB(0, 0, 0);
+      lean.set(0, 1e-9, 0);
       for (const lamp of lamps) {
         const [dx, dy, dz] = [p.x - lamp.at.x, lamp.at.y - p.y, p.z - lamp.at.z];
         const d2 = dx * dx + dy * dy + dz * dz + 400;
@@ -83,7 +102,12 @@ export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp
         lit.r += lamp.light.r * share;
         lit.g += lamp.light.g * share;
         lit.b += lamp.light.b * share;
+        lean.x -= dx * share * lamp.light.g;
+        lean.y += Math.max(0, dy) * share * lamp.light.g;
+        lean.z -= dz * share * lamp.light.g;
       }
+      lean.transformDirection(pose);
+      ground.set([lean.x / lean.y, lean.z / lean.y], k * 4 + 2);
       colors.set([lit.r * rim, lit.g * rim, lit.b * rim, footShade(prints, x, z) * rim], k * 4);
     }
   }
@@ -97,6 +121,7 @@ export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4));
+  geometry.setAttribute('ground', new THREE.BufferAttribute(ground, 4));
   geometry.setIndex(index);
   // the light added, the ground under it dimmed by the shade, in one blend
   const material = new THREE.MeshBasicMaterial({
@@ -110,17 +135,34 @@ export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
   });
-  material.onBeforeCompile = (shader) => hazeUniforms(shader, material);
+  material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
+    shader.uniforms.soilMap = { value: soilTexture(soil) };
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec4 ground;\nvarying vec4 vGround;\nvoid main() {\n  vGround = ground;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `varying vec4 vGround;\n${SOIL_UNIFORMS}void main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${soilRead('vGround.xy')}
+  // a slope towards the lamp takes more of its light, one away from it less, a hollow least
+  diffuseColor.rgb *= clamp( 1.0 - dot( soilSlope, vGround.zw ), 0.0, 2.5 ) * soilOpen * soilOpen;`);
+  };
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData.shadowless = true;
   return mesh;
 }
 
 /** The footing of `stand` in the frame of the ground it stands on, whose drawn grid is `grid`. */
-export function footingOn(stand: Stand, grid: GroundGrid): THREE.Mesh {
+export function footingOn(stand: Stand, grid: GroundGrid, soil?: SoilKind): THREE.Mesh {
   const at = new THREE.Vector3(stand.x, gridHeight(grid, stand.x, stand.z) + stand.rise, stand.z);
-  const mesh = footing(stand.prints, stand.lamps, grid, new THREE.Matrix4().makeRotationFromQuaternion(stand.turn).setPosition(at));
+  const mesh = footing(stand.prints, stand.lamps, grid, new THREE.Matrix4().makeRotationFromQuaternion(stand.turn).setPosition(at), soil);
   mesh.position.copy(at);
   mesh.quaternion.copy(stand.turn);
   return mesh;
+}
+
+/** The footings of several buildings standing on one ground (`grid`), all in the ground's frame, as one draw call. */
+export function footings(buildings: readonly { prints: readonly Footprint[]; lamps: readonly GroundLamp[] }[], grid: GroundGrid): THREE.Mesh {
+  const sheets = buildings.map(({ prints, lamps }) => footing(prints, lamps, grid, new THREE.Matrix4()));
+  const [first] = sheets;
+  first.geometry = mergeGeometries(sheets.map((sheet) => sheet.geometry));
+  return first;
 }
