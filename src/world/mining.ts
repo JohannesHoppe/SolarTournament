@@ -1115,31 +1115,40 @@ function atlasTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/** Soft clouds of dust, four variants in a 2 × 2 atlas, from seeded value noise (see world/nebula, noise). */
+/**
+ * Soft clouds of dust, four variants in a 2 × 2 atlas, from seeded value noise (see world/nebula,
+ * noise): drawn out along the tile and shoved about by a coarser noise, so the dust hangs in
+ * faint, uneven veils, fine down to a few meters on a cloud of 1 km, thinning out to nothing
+ * well inside the tile.
+ */
 function cloudTexture(): THREE.CanvasTexture {
-  const size = 256;
+  const size = 512;
   const tile = size / 2;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const image = ctx.createImageData(size, size);
-  const grid = 8;
   for (let t = 0; t < 4; t++) {
+    const seed = 1977 + t * 11;
     for (let y = 0; y < tile; y++) {
       for (let x = 0; x < tile; x++) {
+        const u = x / tile;
+        const v = y / tile;
+        const across = u + (noise(u * 3, v * 3, seed) - 0.5) * 0.2 + (noise(u * 9, v * 9, seed + 1) - 0.5) * 0.05;
+        const along = v + (noise(u * 3, v * 3, seed + 2) - 0.5) * 0.2 + (noise(u * 9, v * 9, seed + 3) - 0.5) * 0.05;
         let value = 0;
-        let weight = 0.55;
-        for (let o = 0; o < 3; o++) {
-          const n = grid * pow(2, o);
-          value += weight * noise((x / tile) * n, (y / tile) * n, 1977 + t * 3 + o);
-          weight *= 0.5;
+        let weight = 0.5;
+        for (let o = 0, n = 2; o < 5; o++, n *= 2.1) {
+          value += weight * noise(across * n * 1.7 + 7, along * n + 7, seed + 4 + o);
+          weight *= 0.52;
         }
-        const dx = (x / tile) * 2 - 1;
-        const dy = (y / tile) * 2 - 1;
-        const falloff = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy));
-        const density = Math.max(0, Math.min(1, (value - 0.25) * 1.6)) * falloff * falloff;
+        const dx = u * 2 - 1;
+        const dy = v * 2 - 1;
+        // the noise pushes the rim in and out, so no cloud shows the round of its tile
+        const rim = Math.max(0, Math.min(1, 1.25 - 1.45 * Math.sqrt(dx * dx + dy * dy) + (value - 0.48) * 1.2));
+        const veil = Math.max(0, Math.min(1, (value - 0.22) * 1.7));
         const i = ((Math.floor(t / 2) * tile + y) * size + (t % 2) * tile + x) * 4;
-        image.data[i] = image.data[i + 1] = image.data[i + 2] = Math.round(density * 255);
+        image.data[i] = image.data[i + 1] = image.data[i + 2] = Math.round(105 * rim * rim * (3 - 2 * rim) * veil * (0.3 + 0.7 * veil));
         image.data[i + 3] = 255;
       }
     }

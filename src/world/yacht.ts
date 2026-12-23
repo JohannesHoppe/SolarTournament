@@ -5,13 +5,14 @@ import { rotateX, rotateY, rotateZ } from '../detthree';
 import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
 import { COLA_RED } from '../game/satire-ads';
+import { litWindows, type Pane } from '../view/windows';
 import { armorSurface, ARMOR_TILE, GOLD_TILE, lacquer, logoSign, polishedGold, shine, tiledUv } from '../view/surfaces';
 
 /**
  * The Victory Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
  * what the rich own is: one long body of revolution, YACHT_HALF long on each side of its middle,
  * in the brand's red lacquer over polished plates with no rivet or scratch on them, a white band
- * and a gold ring at its waist, a lounge of warm glass on its back, two swept fins, twin drive
+ * and a gold ring at its waist, a glazed lounge on its back, dark glass between gold ribs with its lit rooms behind, two swept fins, twin drive
  * bells and the brand's neon on both flanks. Built along x, the bow at -x, as the working hulls of
  * world/barge are; solid as the boxes it is built of.
  */
@@ -25,6 +26,21 @@ const profile = (t: number) => YACHT_RADIUS * pow(sin(Math.PI * Math.min(1, t * 
 const RED = COLA_RED;
 const WHITE = 0xf2efe8;
 const GOLD = 0xe2aa3e;
+/** The lounge: a long low dome of glass, its middle along the body and over it, its half axes (units), how high up the dome its windows sit (rad), and where along it they stand, seven a side, a gold rib between two of them. */
+const LOUNGE = { x: -0.35 * YACHT_HALF, y: YACHT_RADIUS * 0.82, long: 420, high: 70, wide: 110, rise: 0.42, step: 92 };
+
+/** The lounge's windows, each flat against the dome where it stands, every one lit: the party never ends. */
+function loungePanes(): Pane[] {
+  const { x, y, long, high, wide, rise, step } = LOUNGE;
+  return [-1, 1].flatMap((side) =>
+    [-3, -2, -1, 0, 1, 2, 3].map((k): Pane => {
+      const at = new THREE.Vector3(k * step, high * sin(rise), 0);
+      at.z = side * wide * Math.sqrt(1 - (at.x / long) * (at.x / long) - (at.y / high) * (at.y / high));
+      const facing = new THREE.Vector3(at.x / (long * long), at.y / (high * high), at.z / (wide * wide)).normalize();
+      return { at: at.add(new THREE.Vector3(x, y, 0)).addScaledVector(facing, 4), half: [36, 21], facing, lit: true, cold: false };
+    }),
+  );
+}
 /** The plates' seed (see armorSurface). */
 const PLATES = 10101;
 
@@ -47,7 +63,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   if (built) return built;
   const root = new THREE.Group();
   const { paint, gold } = brandFinish(PLATES);
-  const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.5).multiplyScalar(1.4), toneMapped: false });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x1a0f0a, roughness: 0.08, metalness: 0.2, envMap: shine(), envMapIntensity: 1.6, emissive: 0x2a1608 });
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.35, 0.3).multiplyScalar(2.2), toneMapped: false });
 
   // the body: a lathe along x, its plates laid on at their true size
@@ -68,11 +84,18 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   rotateY(ring, Math.PI / 2).translate(waist + 140, 0, 0);
   root.add(new THREE.Mesh(ring, gold));
 
-  // the lounge on its back: a long dome of warm glass behind the bow, framed in gold
-  const lounge = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(420, 70, 110).translate(-0.35 * YACHT_HALF, YACHT_RADIUS * 0.82, 0);
-  root.add(new THREE.Mesh(lounge, glass));
+  // the lounge on its back: a long dome of dark, polished glass behind the bow, its rooms lit behind the panes, ribbed and framed in gold
+  const lounge = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(LOUNGE.long, LOUNGE.high, LOUNGE.wide).translate(LOUNGE.x, LOUNGE.y, 0);
+  root.add(new THREE.Mesh(lounge, glass), litWindows(loungePanes(), 1.8));
+  const ribs = [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].map((k) => {
+    const x = k * LOUNGE.step;
+    const round = Math.sqrt(1 - (x / LOUNGE.long) * (x / LOUNGE.long));
+    const arch = tiledUv(new THREE.TorusGeometry(1, 0.05, 6, 24, Math.PI), Math.PI * LOUNGE.wide * round, 30, GOLD_TILE);
+    return rotateY(arch, Math.PI / 2).scale(100, LOUNGE.high * round, LOUNGE.wide * round).translate(LOUNGE.x + x, LOUNGE.y, 0);
+  });
+  root.add(new THREE.Mesh(mergeGeometries(ribs), gold));
   // its gold along the rim (about the round of the 425 by 115 oval) and round its tube
-  const rim = rotateX(tiledUv(new THREE.TorusGeometry(1, 0.06, 6, 48), Math.PI * (425 + 115), 2 * Math.PI * 0.06 * 200, GOLD_TILE), Math.PI / 2).scale(425, 200, 115).translate(-0.35 * YACHT_HALF, YACHT_RADIUS * 0.82, 0);
+  const rim = rotateX(tiledUv(new THREE.TorusGeometry(1, 0.06, 6, 48), Math.PI * (425 + 115), 2 * Math.PI * 0.06 * 200, GOLD_TILE), Math.PI / 2).scale(425, 200, 115).translate(LOUNGE.x, LOUNGE.y, 0);
   root.add(new THREE.Mesh(rim, gold));
 
   // two fins swept back from the waist, white, edged in gold
