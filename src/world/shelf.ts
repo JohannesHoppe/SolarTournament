@@ -3,8 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { TAG_IDS } from '../campaign/finds';
+import { ALBUM_ROWS, CARDS, type Card } from '../campaign/prints';
 import { boxUv, hazardSurface, industrialSurface, logoPaint, logoSign, signTexture, surfaced } from '../view/surfaces';
 import { stencilColors } from '../view/logos';
+import { paperTexture } from '../view/paper';
 import { canvas, toTexture } from '../view/textures';
 import { wrappedSign } from './fittings';
 import { brandFinish } from './yacht';
@@ -16,7 +18,10 @@ export const GALLEY_STENCILS = ['PATIENCE', 'RING 2', 'GALLEY'] as const;
  * The shelf in Patience's galley (docs/campaign/STORY.md, "Something to collect"): mementos of the
  * road on two boards bolted to the wall left of the porthole, each there once the job it comes
  * from is done, and right of it a rail of small stamped tags, one for every black box of the dead
- * the Host has found (see campaign/finds), under the crew's hand-painted NOT FORGOTTEN. Low poly,
+ * the Host has found (see campaign/finds), under the crew's hand-painted NOT FORGOTTEN. From the
+ * lower board hang two books on cords (see campaign/prints): the logbook of the clones' last
+ * words, there from the first of them on, and the death album, open, with a card stuck in for
+ * each way of dying collected, there from its first card on. Low poly,
  * in the galley's frame (the floor's middle at the origin, y up, the porthole's wall at x = -90).
  */
 
@@ -41,8 +46,109 @@ const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.
 /** A plane (facing +z) turned to face into the room from the porthole's wall (+x). */
 const intoRoom = (plane: THREE.PlaneGeometry) => rotateY(plane, Math.PI / 2);
 
-/** The shelf, built once: its group, each memento by the job it comes from, and the rail's tags. */
-let built: { root: THREE.Group; mementos: Map<string, THREE.Object3D>; tags: THREE.BufferGeometry } | null = null;
+/** The books hanging from the lower board: their middles along the wall (z) and their size (units: the logbook 26 by 36 cm, the album open 56 by 38 cm); they clear the crates and the carrier's shard under them. */
+const LOGBOOK = { z: -24.5, width: 5.2, height: 7.2 };
+const ALBUM = { z: -34, width: 11.2, height: 7.6 };
+/** The books' upper edge (units over the floor), their cords going up to the board. */
+const BOOKS_TOP = LOW - 2.6;
+
+/** The shelf, built once: its group, each memento by the job it comes from, the rail's tags and the two books with the album's open pages. */
+let built: { root: THREE.Group; mementos: Map<string, THREE.Object3D>; tags: THREE.BufferGeometry; logbook: THREE.Object3D; album: THREE.Object3D; pages: THREE.MeshStandardMaterial } | null = null;
+
+/** What the campaign keeps that the shelf shows (see campaign/campaign, Campaign). */
+export interface ShelfKeeps {
+  readonly done: readonly string[];
+  readonly tags: readonly unknown[];
+  readonly album: readonly Card[];
+  readonly lastWords: readonly unknown[];
+}
+
+/** The logbook's cover: worn cloth, a strip of tape with LAST WORDS written on it by hand, thumbed at the corner. */
+function logbookCover(): THREE.Texture {
+  if (typeof document === 'undefined') return new THREE.Texture();
+  const [element, g] = canvas(192, 256);
+  g.fillStyle = '#33443c';
+  g.fillRect(0, 0, 192, 256);
+  g.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  g.fillRect(0, 0, 22, 256);
+  g.fillStyle = 'rgba(190, 180, 150, 0.25)';
+  g.fillRect(0, 0, 192, 5);
+  g.fillRect(187, 0, 5, 256);
+  g.fillStyle = 'rgba(20, 14, 8, 0.4)';
+  g.beginPath();
+  g.arc(186, 250, 46, 0, Math.PI * 2);
+  g.fill();
+  g.save();
+  g.translate(106, 92);
+  g.transform(1, -0.05, 0.05, 1, 0, 0);
+  g.fillStyle = '#d9d0b4';
+  g.fillRect(-72, -34, 144, 68);
+  g.fillStyle = '#1c1c22';
+  g.textAlign = 'center';
+  g.font = 'bold 30px "Bradley Hand", "Segoe Print", cursive, sans-serif';
+  g.fillText('LAST', 0, -4, 130);
+  g.fillText('WORDS', 0, 26, 130);
+  g.restore();
+  return toTexture(element);
+}
+
+/** The colors of the album's rows of cards, one a row (see ALBUM_ROWS). */
+const ROW_TINTS = ['#a98f6a', '#c2553a', '#e0a02e', '#6a5aa8', '#4a8fa8'];
+
+/** The album's open pages: PrintMe's collectors' club, a place for each way of dying in its rows, a card with a skull stuck in where the Host has it, a star at the end of a full row. */
+function albumPages(album: readonly Card[]): THREE.Texture {
+  if (typeof document === 'undefined') return new THREE.Texture();
+  const [element, g] = canvas(512, 348);
+  g.fillStyle = '#e6dcc2';
+  g.fillRect(0, 0, 512, 348);
+  // the fold between the pages
+  const fold = g.createLinearGradient(226, 0, 286, 0);
+  fold.addColorStop(0, 'rgba(60, 45, 25, 0)');
+  fold.addColorStop(0.5, 'rgba(60, 45, 25, 0.55)');
+  fold.addColorStop(1, 'rgba(60, 45, 25, 0)');
+  g.fillStyle = fold;
+  g.fillRect(226, 0, 60, 348);
+  g.fillStyle = '#5a4630';
+  g.textAlign = 'center';
+  g.font = 'bold 20px sans-serif';
+  g.fillText('COLLECT THEM ALL', 126, 26, 220);
+  g.fillText(`${album.length} / ${CARDS.length}`, 386, 26, 220);
+  ALBUM_ROWS.forEach((row, line) => {
+    const y = 38 + line * 61;
+    row.forEach((card, k) => {
+      const x = 18 + k * 112 + (k > 1 ? 44 : 0);
+      if (!album.includes(card)) {
+        g.strokeStyle = 'rgba(90, 70, 48, 0.55)';
+        g.lineWidth = 2;
+        g.setLineDash([6, 5]);
+        g.strokeRect(x, y, 88, 54);
+        return;
+      }
+      g.fillStyle = '#fbf7ea';
+      g.fillRect(x - 2, y - 2, 92, 58);
+      g.fillStyle = ROW_TINTS[line];
+      g.fillRect(x + 3, y + 3, 82, 48);
+      // a skull: its dome, the jaw, the eyes
+      g.fillStyle = '#f6efdc';
+      g.beginPath();
+      g.arc(x + 44, y + 23, 15, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(x + 36, y + 32, 16, 12);
+      g.fillStyle = '#241c14';
+      g.beginPath();
+      g.arc(x + 38, y + 24, 4, 0, Math.PI * 2);
+      g.arc(x + 50, y + 24, 4, 0, Math.PI * 2);
+      g.fill();
+      for (const dx of [40, 44, 48]) g.fillRect(x + dx - 0.5, y + 37, 1.5, 7);
+    });
+    if (row.every((card) => album.includes(card))) {
+      g.fillStyle = '#d98a00';
+      g.font = 'bold 30px sans-serif';
+      g.fillText('★', 498, y + 38, 28);
+    }
+  });
+  return toTexture(element);
+}
 
 /** The Settlers' brochure of the Ninth (from Kiln, on the way to Granary): warm sea, white beach, the President's sun. */
 function brochure(): THREE.Texture {
@@ -172,13 +278,41 @@ export function shelf(): THREE.Group {
   const sign = new THREE.Mesh(intoRoom(new THREE.PlaneGeometry(24, 6)), new THREE.MeshBasicMaterial({ map: signTexture('NOT FORGOTTEN', '#ff9d00'), toneMapped: false }));
   root.add(sign.translateX(WALL + 0.3).translateY(42).translateZ(railMid));
   root.add(new THREE.Mesh(boxUv(box(0.3, 1.2, RAIL_TO - RAIL_FROM, WALL + 0.2, 13, railMid), 6), new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 0.4) })));
-  built = { root, mementos, tags };
+
+  // the two books on their cords under the lower board: covers, pages between them, a pencil on the logbook's string
+  const cloth = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.3), color: 0x3a3a34, metalness: 0 });
+  const paper = new THREE.MeshStandardMaterial({ map: paperTexture(), roughness: 0.95 });
+  const pages = new THREE.MeshStandardMaterial({ map: albumPages([]), roughness: 0.6 });
+  const book = (at: { z: number; width: number; height: number }, thick: number, front: THREE.Material, ...more: THREE.BufferGeometry[]) => {
+    const { z, width, height } = at;
+    const y = BOOKS_TOP - height / 2;
+    const cords = [-1, 1].map((side) => box(0.15, LOW - 1 - BOOKS_TOP, 0.15, WALL + 1 + thick / 2, (LOW - 1 + BOOKS_TOP) / 2, z + side * width * 0.3));
+    const group = new THREE.Group();
+    group.add(
+      metal([box(0.3, height, width, WALL + 1, y, z), ...cords, ...more], cloth),
+      new THREE.Mesh(boxUv(box(thick, height - 0.4, width - 0.4, WALL + 1 + thick / 2, y, z), 6), paper),
+      new THREE.Mesh(intoRoom(new THREE.PlaneGeometry(width - 0.2, height - 0.2)).translate(WALL + 1.05 + thick, y, z), front),
+    );
+    group.visible = false;
+    root.add(group);
+    return group;
+  };
+  const pencil = [box(0.1, 5, 0.1, WALL + 2.4, BOOKS_TOP - 2.5, LOGBOOK.z + 3), box(0.35, 3, 0.35, WALL + 2.4, BOOKS_TOP - 6.5, LOGBOOK.z + 3)];
+  const logbook = book(LOGBOOK, 1.2, new THREE.MeshStandardMaterial({ map: logbookCover(), roughness: 0.9 }), ...pencil);
+  const album = book(ALBUM, 0.8, pages);
+  built = { root, mementos, tags, logbook, album, pages };
   return root;
 }
 
-/** Shows the mementos of the jobs `done` and the first `tags` tags on the rail. */
-export function showShelf(done: readonly string[], tags: number) {
+/** Shows what the campaign `keeps`: the mementos of the jobs done, a tag for every black box found, the logbook once it holds a word, the album with its cards. */
+export function showShelf(keeps: ShelfKeeps) {
   shelf();
-  for (const [job, memento] of built!.mementos) memento.visible = done.includes(job);
-  built!.tags.setDrawRange(0, Math.min(tags, TAG_IDS.length) * TAG_VERTICES);
+  const { mementos, tags, logbook, album, pages } = built!;
+  for (const [job, memento] of mementos) memento.visible = keeps.done.includes(job);
+  tags.setDrawRange(0, Math.min(keeps.tags.length, TAG_IDS.length) * TAG_VERTICES);
+  logbook.visible = keeps.lastWords.length > 0;
+  album.visible = keeps.album.length > 0;
+  if (!album.visible) return;
+  pages.map?.dispose();
+  pages.map = albumPages(keeps.album);
 }

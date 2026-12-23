@@ -1128,7 +1128,7 @@ export class Game implements OnlineGame {
    * (nothing is projected on a clone's eyes), the people's lines said in the room; null climbs back in.
    */
   private setStage(name: SceneName | null) {
-    this.stage = this.render.stage(this.stage, name, this.campaign.done, this.campaign.tags.length);
+    this.stage = this.render.stage(this.stage, name, this.campaign);
     this.speaker.inPerson = !!name;
     this.stageName = name;
     this.hud.inPerson(!!this.stage);

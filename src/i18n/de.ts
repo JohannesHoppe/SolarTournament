@@ -767,7 +767,7 @@ export const DE: Catalog = {
   'First Cut': 'Erster Schnitt',
   'Docking Lane': 'Andockschneise',
   "The canopy opens. Your clone climbs out and takes the lift up to Rask's office.": 'Die Kanzel öffnet sich. Dein Klon steigt aus und fährt mit dem Lift hinauf in Rasks Büro.',
-  Unrated: 'Ohne Quote',
+  Unrated: 'Unbekannt',
   Background: 'Im Hintergrund',
   'Local Feed': 'Lokalprogramm',
   'Regional Feed': 'Regionalprogramm',

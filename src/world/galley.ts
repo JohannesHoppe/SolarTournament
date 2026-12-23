@@ -46,7 +46,7 @@ const PORTHOLE = 16;
  * hull lets no sunlight in but through the porthole (the sun's shadows round a room, see
  * Render.stage).
  */
-const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 16, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 1.9, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, bounce: 0.9, bounceAt: [0, HALF.y, 0] }];
+const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 9, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 2.2, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, bounce: 0.9, bounceAt: [0, HALF.y, 0] }];
 /**
  * The spill round the galley's lights: the hot plate's orange (a kicker on Pim's side at the
  * counter), the rota's green, the crew's blue sign; the lamp's light thrown back off the table
@@ -190,9 +190,9 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   metal([box(1, 12, 18, hx - 0.5, 30, -30)]);
   rota = new THREE.Mesh(new THREE.PlaneGeometry(16, 10).applyMatrix4(FACING_MINUS_X).translate(hx - 1.1, 30, -30), new THREE.MeshBasicMaterial({ map: rotaOf(place), toneMapped: false }));
   root.add(rota);
-  // a lamp over the table on its short cable, and its warm light
-  metal([box(0.6, 12, 0.6, tx, hy * 2 - 6, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(tx, hy * 2 - 13, 0).toNonIndexed()]);
-  light([new THREE.SphereGeometry(2.4, 10, 6).translate(tx, hy * 2 - 15, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
+  // a lamp over the table on its short cable, over the heads at the table's end as the door sees them, and its warm light
+  metal([box(0.6, 5, 0.6, tx, hy * 2 - 2.5, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(tx, hy * 2 - 6, 0).toNonIndexed()]);
+  light([new THREE.SphereGeometry(2.4, 10, 6).translate(tx, hy * 2 - 8, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
   hangLamps(root, GALLEY_LAMPS, GALLEY_SPILLS);
   root.userData.surfaces = GALLEY_SURFACES;
   // the crew's sign over the counter, painted by hand (flat: either face, never both, so one pass)
