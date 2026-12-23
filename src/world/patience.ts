@@ -6,6 +6,7 @@ import { type HullBox, type Pose, rayHull, touchHull } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
 import { paint } from './worldship';
 import { boxUv } from '../view/surfaces';
+import { litWindows, type Pane } from '../view/windows';
 
 /**
  * Patience, Captain Hedda Kroll's ore hauler (docs/campaign/STORY.md, section 7): 600 m of ore
@@ -132,22 +133,18 @@ export function patience(): { root: THREE.Group; colliders: readonly Collider[] 
   // its name and registry on the foremost bins' flanks (see view/lettering)
   root.add(paint({ name: 'PATIENCE', registry: 'MV 0921' }, PATIENCE_SEED, BIN_FIRST, 0, BIN_Z + BIN_RADIUS + 2, BIN_HALF * 2));
   // lit windows along the bridge and the ring, and red beacons at bow and stern
-  const windows = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3), toneMapped: false });
+  const panes: Pane[] = [];
   const beacon = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false });
-  for (let k = 0; k < 10; k++) {
-    if (r.nextFloat() < 0.3) continue;
+  for (let k = 1; k < 10; k++) {
     const angle = (k / 10) * Math.PI - Math.PI / 2;
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(60, 30, 30), windows);
-    pane.position.set(BRIDGE_X - BRIDGE_HALF * 0.4, (BRIDGE_RADIUS + 2) * sin(angle), (BRIDGE_RADIUS + 2) * cos(angle));
-    root.add(pane);
+    const facing = new THREE.Vector3(0, sin(angle), cos(angle));
+    panes.push({ at: facing.clone().multiplyScalar(BRIDGE_RADIUS + 5).setX(BRIDGE_X - BRIDGE_HALF * 0.4), half: [32, 17], facing, lit: r.nextFloat() >= 0.3 });
   }
   for (let k = 0; k < 24; k++) {
-    if (r.nextFloat() < 0.4) continue;
     const angle = (k / 24) * Math.PI * 2;
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(24, 30, 50), windows);
-    pane.position.set(RING_X - RING_TUBE - 2, RING_RADIUS * cos(angle), RING_RADIUS * sin(angle));
-    root.add(pane);
+    panes.push({ at: new THREE.Vector3(RING_X - RING_TUBE - 14, RING_RADIUS * cos(angle), RING_RADIUS * sin(angle)), half: [25, 15], facing: new THREE.Vector3(-1, 0, 0), lit: r.nextFloat() >= 0.4 });
   }
+  root.add(litWindows(panes, 1.8));
   for (const x of [BRIDGE_X - BRIDGE_HALF - BRIDGE_RADIUS, DRIVE_X]) {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(24, 8, 6), beacon);
     lamp.position.set(x, x > 0 ? DRIVE_RADIUS + 20 : 0, 0);

@@ -6,6 +6,7 @@ import { joined } from './fittings';
 import { ARMOR_TILE, GOLD_TILE, tiledUv } from '../view/surfaces';
 import { canvas, radialTexture, toTexture } from '../view/textures';
 import { hazeUniforms } from '../view/haze';
+import { litWindows, type Pane } from '../view/windows';
 
 /**
  * The Ministry of War's cruiser at the Ninth (The Deal, chapter 18): Quill's ship, fresh from the
@@ -112,12 +113,25 @@ function paintedName(text: string): THREE.Texture {
   return texture;
 }
 
-/** The Ministry's seal (public/crest.svg) painted on, as the page fetches it (blank where it cannot). */
+/** Where the seal and the name are painted on a flank, and how long each is (units); no port is cut there, and the seal stands clear of the gold bands. */
+const SEAL = [-4300, 400] as const;
+const NAME = [-1800, 1900] as const;
+const PAINTED = [SEAL, NAME];
+/** The seal's texture, a side (texels). */
+const SEAL_TEXELS = 1024;
+
+/** The Ministry's seal (public/crest.svg) painted on, as the page fetches it (blank where it cannot): drawn on a canvas first, since a drawing without a size of its own reaches the GPU tiny or not at all. */
 function seal(): THREE.Texture {
-  if (typeof document === 'undefined') return new THREE.Texture();
-  const texture = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}crest.svg`);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return new THREE.Texture();
+  const [element, g] = canvas(SEAL_TEXELS);
+  const texture = toTexture(element);
   texture.anisotropy = 8;
+  const drawing = new Image();
+  drawing.onload = () => {
+    g.drawImage(drawing, 0, 0, SEAL_TEXELS, SEAL_TEXELS);
+    texture.needsUpdate = true;
+  };
+  drawing.src = `${import.meta.env.BASE_URL}crest.svg`;
   return texture;
 }
 
@@ -156,7 +170,15 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const gilded = (geometry: THREE.BufferGeometry, w: number, h: number) => tiledUv(geometry.toNonIndexed(), w, h, GOLD_TILE);
   const hull: THREE.BufferGeometry[] = [];
   const trim: THREE.BufferGeometry[] = [];
-  const lit: THREE.BufferGeometry[] = [];
+  const panes: Pane[] = [];
+  /** A band of windows `long` units long round a middle, facing out along x or z. */
+  const band = (x: number, y: number, z: number, long: number, high: number, facing: THREE.Vector3) => {
+    const count = Math.round(long / 95);
+    for (let k = 0; k < count; k++) {
+      const along = ((k + 0.5) / count - 0.5) * long;
+      panes.push({ at: new THREE.Vector3(x + (facing.x ? 0 : along), y, z + (facing.x ? along : 0)), half: [long / count / 2 - 4, high / 2], facing, lit: true, cold: false });
+    }
+  };
 
   // the hull, a spine along its back and a keel under it; the bow a four-sided wedge drawn to a point at -x
   hull.push(
@@ -167,8 +189,8 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   );
   // the bridge tower aft in two tiers, its windows lit warm along its front and its flanks
   hull.push(plated(new THREE.BoxGeometry(1100, 420, 460).translate(2700, HEIGHT + 310, 0), 1100, 420), plated(new THREE.BoxGeometry(600, 260, 340).translate(2900, HEIGHT + 650, 0), 600, 260));
-  for (const [x, y, w, d] of [[2150 - 4, HEIGHT + 400, 8, 380], [2600 - 4, HEIGHT + 720, 8, 280]] as const) lit.push(new THREE.BoxGeometry(w, 50, d).translate(x, y, 0));
-  for (const s of [-1, 1]) for (const [x, y, z] of [[2700, HEIGHT + 400, 230], [2900, HEIGHT + 720, 170]] as const) lit.push(new THREE.BoxGeometry(900 - (y > HEIGHT + 500 ? 400 : 0), 40, 8).translate(x, y, s * (z + 4)));
+  for (const [x, y, d] of [[2150 - 6, HEIGHT + 400, 380], [2600 - 6, HEIGHT + 720, 280]] as const) band(x, y, 0, d, 50, new THREE.Vector3(-1, 0, 0));
+  for (const s of [-1, 1]) for (const [x, y, z] of [[2700, HEIGHT + 400, 230], [2900, HEIGHT + 720, 170]] as const) band(x, y, s * (z + 6), y > HEIGHT + 500 ? 500 : 900, 40, new THREE.Vector3(0, 0, s));
   // the mast over the bridge
   hull.push(new THREE.CylinderGeometry(14, 22, 500, 8).translate(2950, HEIGHT + 1030, 0));
   // three turrets on the spine, two forward of the bridge and one abaft it, each a low drum with twin barrels to the bow
@@ -182,13 +204,13 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   for (const s of [-1, 1]) {
     for (const y of [HEIGHT * 0.15, -HEIGHT * 0.25]) {
       for (let x = -CRUISER_HALF + 300; x < CRUISER_HALF - 300; x += 140) {
-        if (HANGARS.some((h) => Math.abs(x - h) < MOUTH[0] / 2 + 150) || Math.abs(x - CLAMP_AT.x) < ARM_SPREAD + 200) continue;
-        lit.push(new THREE.BoxGeometry(56, 26, 6).translate(x, y, s * (BEAM + 2)));
+        if (HANGARS.some((h) => Math.abs(x - h) < MOUTH[0] / 2 + 150) || Math.abs(x - CLAMP_AT.x) < ARM_SPREAD + 200 || PAINTED.some(([at, long]) => Math.abs(x - at) < long / 2 + 40)) continue;
+        panes.push({ at: new THREE.Vector3(x, y, s * (BEAM + 5)), half: [28, 13], facing: new THREE.Vector3(0, 0, s), lit: true, cold: false });
       }
     }
   }
   root.add(new THREE.Mesh(joined(hull), steel));
-  root.add(new THREE.Mesh(joined(lit), glow(new THREE.Color(1, 0.86, 0.62).multiplyScalar(1.3))));
+  root.add(litWindows(panes, 2.4));
 
   // the Ministry's gold: two bands the length of each flank, a ring round the bow's root, the bells, the turrets' rims, the hangars' frames
   for (const side of [-1, 1]) for (const y of [HEIGHT * 0.62, -HEIGHT * 0.55]) trim.push(gilded(new THREE.BoxGeometry(CRUISER_HALF * 2, y > 0 ? 36 : 18, 10).translate(0, y, side * (BEAM + 5)), CRUISER_HALF * 2, 36));
@@ -240,9 +262,9 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const wash = new THREE.MeshBasicMaterial({ map: radialWash(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   for (const side of [-1, 1]) {
     const out = (g: THREE.BufferGeometry, x: number, y: number, lift: number) => rotateY(g, side > 0 ? 0 : Math.PI).translate(x, y, side * (BEAM + lift));
-    root.add(new THREE.Mesh(out(new THREE.PlaneGeometry(1900, 240), -1800, 60, 3), name));
-    root.add(new THREE.Mesh(out(new THREE.PlaneGeometry(1300, 162), -1800, -130, 3), ministry));
-    root.add(new THREE.Mesh(out(new THREE.PlaneGeometry(560, 560), -4300, 0, 3), crest));
+    root.add(new THREE.Mesh(out(new THREE.PlaneGeometry(NAME[1], 240), NAME[0], 60, 3), name));
+    root.add(new THREE.Mesh(out(new THREE.PlaneGeometry(1300, 162), NAME[0], -130, 3), ministry));
+    root.add(new THREE.Mesh(out(new THREE.PlaneGeometry(SEAL[1], SEAL[1]), SEAL[0], HEIGHT * 0.035, 3), crest));
     for (const [x, w] of [[-1800, 2600], [-4300, 1000], [HANGARS[0], 1300], [HANGARS[1], 1500], [CRUISER_HALF - 600, 1100]] as const) root.add(new THREE.Mesh(out(new THREE.PlaneGeometry(w, 760), x, 0, 4), wash));
   }
 

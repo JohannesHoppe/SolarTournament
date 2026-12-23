@@ -28,6 +28,8 @@ A place looks sterile for the same few reasons every time: light from everywhere
 ## Buildings
 
 - **A building touches its ground.** It gets a footing (`src/world/footing.ts`): the shade round its walls and the pools its lamps and windows throw.
+- **The shade side shows its surface.** The light a wall gets from the ground around it is taken by the wall's own color (`patchedPlating` in `src/world/boneyard.ts`), so seams, patches and dents are still there in the shadow. An even glow over everything paints them out.
+- **Lettering and signs lie on clear plating.** No port, band or pipe runs through a name or a seal.
 - **A window has a room behind it** (`src/view/windows.ts`), some dark, some lit, no two alike. A flat bright rectangle is a placeholder. From afar, where a pane is a few pixels wide, it is a plain light, so a town still glows; `litWindows` takes how bright a building's rooms are.
 - **Its surface keeps its contrast**: plates, seams, grime and patches at their true scale (`src/view/surfaces.ts`), new and polished only where the elite owns it.
 

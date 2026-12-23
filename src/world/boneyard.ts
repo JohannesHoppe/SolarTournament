@@ -371,6 +371,11 @@ function platingOf(part: DepotPart): THREE.MeshStandardMaterial {
   return patchedPlating(name, MODULE_PAINT[name]);
 }
 
+/** What the ground and the floodlights throw back at a plating's shadow side (its emissive light, taken by the plating's own color, so seams and patches show in the shade too). */
+const SHADE_LIGHT = 0x949084;
+/** A plating's color as it takes that light: drawn towards an even grey, so its darkest patches do not drop out. */
+export const soften = (color: string) => `mix( vec3( 0.14 ), ${color}, 0.55 )`;
+
 /** The plating of platingOf in a paint of its own (`key` names it), for whatever else is built of the yards' modules (a hauler). Its geometry needs both texture coordinates (see macroUv). */
 export function patchedPlating(key: string, paint: { seed: number; tint: number; texts: readonly string[] }): THREE.MeshStandardMaterial {
   const kept = platings.get(key);
@@ -380,7 +385,7 @@ export function patchedPlating(key: string, paint: { seed: number; tint: number;
   patches ??= patchTexture();
   // the grime rides in the AO slot only for its texture coordinates of channel 1; it darkens the color itself, not the ambient light
   // both sides: a vault and a dome are seen from inside too
-  const material = new THREE.MeshStandardMaterial({ map: hull.map, roughnessMap: hull.orm, metalnessMap: hull.orm, roughness: 1, metalness: 1, normalMap: hull.normal, color: paint.tint, emissive: 0x2c2a26, aoMap: grime, aoMapIntensity: 0, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ map: hull.map, roughnessMap: hull.orm, metalnessMap: hull.orm, roughness: 1, metalness: 1, normalMap: hull.normal, color: paint.tint, emissive: SHADE_LIGHT, aoMap: grime, aoMapIntensity: 0, side: THREE.DoubleSide });
   const patchMap = patches;
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
@@ -393,7 +398,8 @@ export function patchedPlating(key: string, paint: { seed: number; tint: number;
   vec4 mended = texture2D( patchMap, vAoMapUv * ${(MACRO_TILE / PATCH_TILE).toFixed(3)} + 0.31 );
   diffuseColor.rgb = mix( diffuseColor.rgb, mended.rgb, mended.a );
   diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).rgb;`,
-      );
+      )
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= ${soften('diffuseColor.rgb')};`);
   };
   platings.set(key, material);
   return material;

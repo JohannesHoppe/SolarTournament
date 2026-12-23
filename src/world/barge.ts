@@ -5,6 +5,7 @@ import { Randomizer } from '../random';
 import { type HullBox, type Pose, rayHull, touchHull } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
 import { boxUv, industrialSurface, surfaced, tiledUv } from '../view/surfaces';
+import { litWindows, type Pane } from '../view/windows';
 
 /**
  * The working hulls of the Belt the campaign meets, built alike: a flat spine, a small cab at the
@@ -156,15 +157,14 @@ function working(kind: HullKind): { root: THREE.Group; boxes: readonly HullBox[]
     boxes.push({ center: at, half: new THREE.Vector3(BELL_LENGTH / 2, BELL_RADIUS, BELL_RADIUS), turn: new THREE.Quaternion() });
   }
   // the cab's windows, lamps along the spine, a red beacon at each end
-  const windows = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3), toneMapped: false });
+  const panes: Pane[] = [];
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.15).multiplyScalar(3), toneMapped: false });
   const beacon = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false });
   for (let k = 0; k < 6; k++) {
     const angle = (k / 5 - 0.5) * 1.6;
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(20, 50, 70), windows);
-    pane.position.set(-SPINE_HALF - CAB_HALF.x * 2 - 4, CAB_HALF.y * 1.3 - SPINE_SECTION.y, sin(angle) * CAB_HALF.z * 0.8);
-    root.add(pane);
+    panes.push({ at: new THREE.Vector3(-SPINE_HALF - CAB_HALF.x * 2 - 14, CAB_HALF.y * 1.3 - SPINE_SECTION.y, sin(angle) * CAB_HALF.z * 0.8), half: [35, 25], facing: new THREE.Vector3(-1, 0, 0), lit: true });
   }
+  root.add(litWindows(panes, 1.8));
   for (let x = -SPINE_HALF + 200; x < SPINE_HALF; x += 600) {
     for (const side of [-1, 1]) {
       const light = new THREE.Mesh(new THREE.BoxGeometry(30, 20, 20), lamp);

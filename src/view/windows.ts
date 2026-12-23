@@ -11,7 +11,7 @@ import { hazeUniforms } from './haze';
  * call for a building.
  */
 
-/** A window: its middle, half its width and height (units), the way it faces (level), whether its room is lit, and in which light (warm or cold as it comes, unless it says). */
+/** A window: its middle, half its width and height (units), the way it faces (level or leaning, on a round hull; never straight up or down), whether its room is lit, and in which light (warm or cold as it comes, unless it says). */
 export interface Pane {
   at: THREE.Vector3;
   half: readonly [number, number];
@@ -31,10 +31,11 @@ const VERTEX = /* glsl */ `
   void windowsight() {
     vec3 out_ = normalize( facing );
     vec3 along = normalize( cross( vec3( 0.0, 1.0, 0.0 ), out_ ) );
+    vec3 upward = cross( out_, along );
     vec3 eye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;
     vec3 sight = position - eye;
     // the line of sight in the pane's own frame, in halves of its width and height
-    vSight = vec3( dot( sight, along ) / room.x, sight.y / room.y, -dot( sight, out_ ) / room.x );
+    vSight = vec3( dot( sight, along ) / room.x, dot( sight, upward ) / room.y, -dot( sight, out_ ) / room.x );
     vPane = uv * 2.0 - 1.0;
     vRoom = room;
     vCold = cold;
@@ -110,10 +111,14 @@ export function litWindows(panes: readonly Pane[], bright = 1): THREE.Mesh {
   const colds: number[] = [];
   const index: number[] = [];
   const along = new THREE.Vector3();
+  const upward = new THREE.Vector3();
   panes.forEach(({ at, half: [wide, high], facing, lit, cold }, k) => {
     along.crossVectors(THREE.Object3D.DEFAULT_UP, facing).normalize();
+    upward.crossVectors(facing, along).normalize();
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-      positions.push(at.x + along.x * (u * 2 - 1) * wide, at.y + (v * 2 - 1) * high, at.z + along.z * (u * 2 - 1) * wide);
+      const a = (u * 2 - 1) * wide;
+      const b = (v * 2 - 1) * high;
+      positions.push(at.x + along.x * a + upward.x * b, at.y + upward.y * b, at.z + along.z * a + upward.z * b);
       uvs.push(u, v);
       facings.push(facing.x, facing.y, facing.z);
       rooms.push(wide, high, k + 1, lit ? bright : 0.03);

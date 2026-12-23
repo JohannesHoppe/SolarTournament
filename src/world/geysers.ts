@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { block, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
+import { soften, block, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
 import { boxUv, industrialSurface, signTexture, surfaced } from '../view/surfaces';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
@@ -37,8 +37,6 @@ const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, text
 /** The station's steel (masts, the dish) and the seed its windows are lit from. */
 const MEMORIAL_STEEL_SEED = 14102;
 const MEMORIAL_SEED = 14103;
-/** The plating's color under light from all sides (GLSL): its contrast held back, so its tile, a few meters wide, never shows as a pattern over a wall of 160 m. */
-const soften = (color: string) => `mix( vec3( 0.14 ), ${color}, 0.55 )`;
 /** What Triton's bright ice throws back at the station's walls. */
 const ICE_LIGHT = 0x968e94;
 /** How bright the plinth's lamps light the spire at its foot, and how far up half of it is gone (units, 40 m). */
@@ -74,11 +72,6 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   const plating = patchedPlating(MEMORIAL_PAINT.key, MEMORIAL_PAINT);
   // the bright ice all round throws its light back at the walls
   plating.emissive.setHex(ICE_LIGHT);
-  const compile = plating.onBeforeCompile;
-  plating.onBeforeCompile = (shader, renderer) => {
-    compile(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= ${soften('diffuseColor.rgb')};`);
-  };
   group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(plated), PLATING_TILE), 0.4), plating));
   group.add(spireLight(shaft, floor + 160, plating.map));
   // windows along the hall's flanks, half dark, a room behind each (see view/windows)
