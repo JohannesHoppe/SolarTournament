@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ARCH_CLEARANCE, ARCH_HALF, BENDS, CANYON_LINE, LANDMARKS, legStart, RIG_HALF, SIGN_HALF, STRAIT, THROAT_AIR, THROAT_GROUND_HALF, THROAT_TRACK, throatGround, throatLand, throatRelief, throatSea, BEACON_HALF, TRACK_LIFT, WRECK_HALF } from './throat';
+import { BENDS, CANYON_LINE, EROSION_STANDS, LANDMARKS, legStart, RIG_HALF, SIGN_HALF, STRAIT, THROAT_AIR, THROAT_GROUND_HALF, THROAT_TRACK, throatGround, throatLand, throatRelief, throatSea, BEACON_HALF, TRACK_LIFT, WRECK_HALF } from './throat';
 import { airStep, altitudeIn, densityIn, reachIn, safeSpeed, SIGHT_DEPTH } from './air';
 import { RADIATE, MAX_HEAT } from '../ship/ship';
 import { reliefOutside } from '../test/field';
@@ -121,25 +121,28 @@ describe("Kraken Mare's Throat as a race world", () => {
     expect(burnt).toBe(0);
   });
 
-  it('stands its landmarks clear of the track: the arches high over it and over its gates, the rest beside it', () => {
+  it('stands its landmarks clear of the track, beside it', () => {
     const { points, branches } = THROAT_TRACK;
     const all = [...points, ...branches.flatMap((branch) => branch.points)];
-    const halves = { rig: RIG_HALF, sign: SIGN_HALF, arch: ARCH_HALF, tower: BEACON_HALF, wreck: WRECK_HALF };
+    const halves = { rig: RIG_HALF, sign: SIGN_HALF, tower: BEACON_HALF, wreck: WRECK_HALF };
     for (const mark of LANDMARKS) {
       const half = halves[mark.kind];
       const reach = Math.max(half.x, half.z);
       const nearest = Math.min(...all.map((p) => Math.sqrt((p.x - mark.position.x) * (p.x - mark.position.x) + (p.z - mark.position.z) * (p.z - mark.position.z))));
-      if (mark.kind === 'arch') {
-        // over the water: its underside 110 m over the sea, the gates' rings nowhere under it
-        expect(mark.position.y - half.y - throatSea(mark.position.x, mark.position.z)).toBeCloseTo(ARCH_CLEARANCE);
-        for (const gate of THROAT_TRACK.gates) {
-          const g = points[gate];
-          expect(Math.sqrt((g.x - mark.position.x) * (g.x - mark.position.x) + (g.z - mark.position.z) * (g.z - mark.position.z)), `gate ${gate}`).toBeGreaterThan(ARCH_HALF.z + 60 * M);
-        }
-        // a ship on the line passes 65 m under it
-        expect(ARCH_CLEARANCE - TRACK_LIFT).toBeGreaterThan(60 * M);
-      } else expect(nearest - reach, mark.kind).toBeGreaterThan(80 * M);
+      expect(nearest - reach, mark.kind).toBeGreaterThan(80 * M);
     }
+  });
+
+  it('leads between and under the rock washed out of its banks: 35 m and more clear of it on the line, no gate in it', () => {
+    const { field } = raceWorld('throat');
+    const { points, gates, branches } = THROAT_TRACK;
+    const [at, hit] = [new THREE.Vector3(), new THREE.Vector3()];
+    const ways = [points, ...branches.map((branch) => branch.points)];
+    for (const way of ways) for (let i = 1; i < way.length; i++) for (let k = 0; k < 10; k++) {
+      at.lerpVectors(way[i - 1], way[i], k / 10);
+      for (const { position } of EROSION_STANDS) if (position.distanceTo(at) < 600 * M) expect(field.overlap(hit.copy(at), 35 * M), `${at.toArray()}`).toBeNull();
+    }
+    for (const gate of gates) for (const { position } of EROSION_STANDS) expect(position.distanceTo(points[gate]), `gate ${gate}`).toBeGreaterThan(180 * M);
   });
 
   it('keeps its bed 20 m under the open water all along the strait, never level with the surface, which it would flicker through', () => {

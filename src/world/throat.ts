@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type ArchForm, archPlacements, crownHalf } from './arch';
+import { type ErodedForm, erodedBoxes } from './eroded';
 import { atan2, cos, sin } from '../detmath';
 import { setFromAxisAngle } from '../detthree';
 import type { Air } from './air';
@@ -26,7 +26,7 @@ import { TITAN_AIR, TITAN_RADIUS } from './titan';
  * The strait is laid as a course of bends (LEGS), each its own: out of the northern basin, the
  * Gate (a bend of 600 m between two bluffs, flown flat out on the thrusters alone), the Esses
  * (three bends of 250 to 260 m that only carving takes at full speed), a sweeper, the Narrows (the
- * water a quarter kilometer wide between bluffs up to 200 m high, arches of rock over it), the
+ * water a quarter kilometer wide between bluffs up to 200 m high, worn into arches and stacks), the
  * Kraken's Elbow (a bend of 255 m turning 125°), a long sweeper, the Loop round the Mesa (a raised
  * block of the land that the river canyon cuts straight through: the Throat's branch, shorter
  * and narrower between walls up to 400 m high, see Branch), a last sweeper, and out into the
@@ -706,23 +706,51 @@ export const THROAT_PREVIEW = (() => {
 /**
  * The landmarks standing by the strait, each in its own box of the yards' set (see world/yard):
  * a Rockborn drilling rig on its stilts in the water by the Gate, a sponsor's hologram sign on its
- * pylon over the Esses, two arches of rock across the Narrows, a beacon tower on the Mesa's tip
+ * pylon over the Esses, a beacon tower on the Mesa's tip
  * where the canyon splits off, and an ice tug's wreck beached on the long sweeper after the Elbow.
  * Their half extents (units), each built along its own x across the strait, y up, z along it.
  */
 export const RIG_HALF = new THREE.Vector3(60 * M, 85 * M, 50 * M);
 export const SIGN_HALF = new THREE.Vector3(9 * M, 70 * M, 9 * M);
-/** The arches of rock (see world/arch): 32 m thick and 61 m wide at the crown, their feet deep in the bluffs; their box here is the crown's. */
-export const ROCK_ARCH: ArchForm = { thick: 16 * M, reach: (NARROWS + FACE + 40) * M, rise: 120 * M, lean: -0.14, swell: 1.9, spread: 0.5, sway: 14 * M, seed: 83 };
-export const ARCH_HALF = crownHalf(ROCK_ARCH);
 export const BEACON_HALF = new THREE.Vector3(12 * M, 80 * M, 12 * M);
 export const WRECK_HALF = new THREE.Vector3(22 * M, 30 * M, 80 * M);
-/** The arches' undersides over the sea at the crown (units, 110 m). */
-export const ARCH_CLEARANCE = 110 * M;
+/** Rock the methane has washed out of the banks (see world/eroded): where it stands on which line, how far it is turned from straight across, and its form (m, x to the right of the way, the sea at y 0). */
+interface Erosion { line: Line; at: number; skew: number; form: ErodedForm }
+/**
+ * Titan's rains and tides wear the bluffs as a sea wears a cliff, every age of it standing at
+ * once: a wall of harder rock left running out of the bluff, a window broken through it, the
+ * window grown into an arch, the crown fallen and a stack left on its own, a stump and blocks in
+ * the water. The way leads between and under them, never nearer than 35 m on its line.
+ */
+export const EROSIONS: readonly Erosion[] = [
+  // where the Narrows begin: a young wall with its first window, a stack before it
+  { line: STRAIT, at: 706, skew: -0.3, form: { seed: 9301, walls: [{ from: -270, to: -80, face: -150, thick: 15, top: [138, 96], vaults: [{ x: -113, wide: 15, high: 44, lean: 5 }] }], stacks: [{ x: -72, z: 58, wide: 9, high: 47, lean: [3, 4] }], blocks: [[-64, -1, 22, 8], [-82, 0, 84, 9], [-98, 2, 40, 10], [-120, 2, 50, 7]] } },
+  // the great arch, grown from the right bluff, its last leg standing in the water
+  { line: STRAIT, at: 728, skew: 0.34, form: { seed: 9302, walls: [{ from: 270, to: -112, face: 130, thick: 17, top: [156, 134], vaults: [{ x: 2, wide: 80, high: 108, lean: 16 }] }], stacks: [{ x: -96, z: -72, wide: 10, high: 34 }], blocks: [[-92, 2, 38, 11], [-74, -2, 52, 8], [88, 3, 44, 13], [74, -1, 60, 8], [100, 4, -40, 10]] } },
+  // an arch whose crown has fallen: its stump overhangs from the right, its leg stands alone, the crown lies between
+  { line: STRAIT, at: 786, skew: -0.22, form: { seed: 9303, walls: [{ from: 270, to: 52, face: 130, thick: 18, top: [150, 124], vaults: [{ x: 6, wide: 84, high: 101, lean: 6 }] }], stacks: [{ x: -90, z: 6, wide: 15, high: 116, lean: [9, -3] }], blocks: [[-34, -3, 8, 11], [-8, -4, -12, 13], [22, -3, 6, 10], [44, -2, -20, 9], [-58, 0, -22, 12], [70, 3, 30, 12], [-70, 2, 34, 9]] } },
+  // an old arch from the left, worn thin
+  { line: STRAIT, at: 820, skew: -0.42, form: { seed: 9304, walls: [{ from: -270, to: 113, face: -130, thick: 13, top: [146, 116], vaults: [{ x: 0, wide: 82, high: 98, lean: -14 }, { x: -108, wide: 11, high: 30, lean: 4 }] }], blocks: [[86, 1, 36, 11], [70, -2, -34, 9], [-84, 2, 40, 12], [-98, 3, -42, 10]] } },
+  // stacks where the Narrows open again
+  { line: STRAIT, at: 850, skew: 0, form: { seed: 9305, stacks: [{ x: 84, z: -20, wide: 13, high: 92, lean: [-6, 3] }, { x: 108, z: 34, wide: 12, high: 66, lean: [4, 5] }, { x: 82, z: 78, wide: 9, high: 21 }, { x: -98, z: 26, wide: 12, high: 74, lean: [3, -7] }, { x: -92, z: -36, wide: 10, high: 15 }], blocks: [[70, -1, 24, 8], [96, 1, 4, 9], [-80, 0, -4, 8], [100, 0, 66, 10]] } },
+  // the canyon's wall, a tall window in it
+  { line: CANYON_LINE, at: 150, skew: 0.3, form: { seed: 9306, walls: [{ from: -240, to: -76, face: -118, thick: 14, top: [230, 168], vaults: [{ x: -96, wide: 11, high: 66, lean: 5 }] }], blocks: [[-78, 1, 34, 9], [-92, 3, -38, 11]] } },
+  // the low shore of the sweeper before the Narrows
+  { line: STRAIT, at: 640, skew: 0.35, form: { seed: 9307, walls: [{ from: -330, to: -122, face: -215, thick: 14, top: [38, 41], vaults: [{ x: -156, wide: 17, high: 25, lean: 4 }] }], stacks: [{ x: -104, z: 34, wide: 9, high: 36, lean: [-3, 3] }, { x: -88, z: 62, wide: 8, high: 14 }], blocks: [[-120, 0, 46, 8], [-138, 1, -30, 9]] } },
+  // the Mesa's foot on the Loop
+  { line: STRAIT, at: 1410, skew: -0.3, form: { seed: 9308, walls: [{ from: -360, to: -158, face: -232, thick: 19, top: [190, 128], vaults: [{ x: -194, wide: 20, high: 70, lean: -7 }] }], stacks: [{ x: -138, z: 48, wide: 14, high: 88, lean: [5, 4] }, { x: -120, z: 98, wide: 11, high: 40 }, { x: -112, z: 134, wide: 9, high: 12 }], blocks: [[-150, 1, 28, 11], [-128, 0, 74, 9], [-176, 3, -42, 13]] } },
+];
+/** Each erosion's boxes in units about its largest's middle, which the piece is placed by; that middle in the form's frame. */
+export const EROSION_BOXES = EROSIONS.map(({ form }) => {
+  const boxes = erodedBoxes(form).map(({ center, half }) => ({ center: center.multiplyScalar(M), half: half.multiplyScalar(M) }));
+  const middle = boxes[0].center.clone();
+  boxes.forEach(({ center }) => center.sub(middle));
+  return { middle, half: boxes[0].half, parts: boxes.slice(1) };
+});
 
 /** What stands where (see RIG_HALF): its middle, its turn about y, which of the landmarks. */
 export interface Landmark {
-  readonly kind: 'rig' | 'sign' | 'arch' | 'tower' | 'wreck';
+  readonly kind: 'rig' | 'sign' | 'tower' | 'wreck';
   readonly position: THREE.Vector3;
   readonly orientation: THREE.Quaternion;
 }
@@ -763,17 +791,6 @@ export const LANDMARKS: readonly Landmark[] = (() => {
   // the sign's pylon on the bank outside the Esses' middle bend, where the racers look as they come into it
   const ess = mid(ESS_LEG);
   stand('sign', beside(STRAIT, ess, outside(ess) * (STRAIT.width[ess] + 60 * M)), across(STRAIT, ess), SIGN_HALF);
-  // the arches across the Narrows, a third and two thirds along, clear of the gates
-  for (const share of [0.3, 0.72]) {
-    const i = Math.round(LEG_STARTS[NARROWS_LEG] + (LEG_STARTS[NARROWS_LEG + 1] - LEG_STARTS[NARROWS_LEG]) * share);
-    const middle = at(STRAIT, i);
-    // the second the other way round, its long shoulder on the other bank; its crown off the middle by its lean
-    const orientation = across(STRAIT, i);
-    if (share > 0.5) orientation.multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), Math.PI));
-    const position = new THREE.Vector3(ROCK_ARCH.lean * ROCK_ARCH.reach, 0, 0).applyQuaternion(orientation).add(middle);
-    position.y = throatSea(position.x, position.z) + ARCH_CLEARANCE + ARCH_HALF.y;
-    marks.push({ kind: 'arch', position, orientation });
-  }
   // the tower on the Mesa's tip, between the strait and the canyon 700 m past the split
   const split = LEG_STARTS[LOOP_FIRST] + Math.round((900 * M) / FINE);
   const fork = Math.round((900 * M) / FINE);
@@ -793,9 +810,21 @@ export const LANDMARKS: readonly Landmark[] = (() => {
   return marks;
 })();
 
-/** The landmarks as pieces of the field (see Landmark), their types in the yards' set by kind (see world/yard). */
-export function landmarkPlacements(types: Readonly<Record<Landmark['kind'], number>>, rib: number): Placement[] {
-  return LANDMARKS.flatMap((mark): Placement[] => mark.kind === 'arch' ? archPlacements(ROCK_ARCH, { crown: types.arch, rib }, mark.position, mark.orientation, { ground: true }) : [{ kind: 'rack', type: types[mark.kind], scale: 1, position: mark.position.clone(), orientation: mark.orientation.clone(), solid: true }]);
+/** Where each erosion stands (see EROSIONS): its largest box's middle, its turn. */
+export const EROSION_STANDS = EROSIONS.map(({ line, at: i, skew }, k) => {
+  const orientation = across(line, i).multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), skew));
+  const position = EROSION_BOXES[k].middle.clone().applyQuaternion(orientation).add(at(line, i));
+  position.y += throatSea(line.x[i], line.z[i]);
+  return { position, orientation };
+});
+
+/** The landmarks and the washed-out rock as pieces of the field (see Landmark, EROSIONS), their types in the yards' set (see world/yard). */
+export function landmarkPlacements(types: Readonly<Record<Landmark['kind'], number>>, rocks: readonly number[]): Placement[] {
+  return [
+    ...LANDMARKS.map((mark): Placement => ({ kind: 'rack', type: types[mark.kind], scale: 1, position: mark.position.clone(), orientation: mark.orientation.clone(), solid: true })),
+    // the way leads between and under them: its line never bows round them
+    ...EROSION_STANDS.map(({ position, orientation }, k): Placement => ({ kind: 'rack', type: rocks[k], scale: 1, position: position.clone(), orientation: orientation.clone(), solid: true, spanned: true })),
+  ];
 }
 
 /** Where the bends' names stand along the strait, for the docs and the tests: the sample of each. */

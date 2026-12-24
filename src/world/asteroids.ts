@@ -107,7 +107,7 @@ export type TemplateKind = 'rock' | 'ice' | 'debris' | 'hull' | 'rack';
  * however light `near` is drawn; without it, `near` itself is measured (a shape that is never
  * simplified for drawing, or a test field that does not care).
  */
-/** A ray's nearest hit (see AsteroidField.raycast): the rock (null for the well's body or an obstacle), the distance along the ray, and the center of what it hit. */
+/** A ray's nearest hit (see AsteroidField.raycast): the rock (null for the well's body or an obstacle), the distance along the ray, and the center of what it hit (of rock spanning a track, see Placement.spanned, the part met). */
 /** Where a ray met the field: the piece, how far along, its center; `part` when it met what stands on the piece (a rig, a buoy: see attach), not the piece itself. */
 export type RayHit = { asteroid: Asteroid | null; distance: number; center: THREE.Vector3; part?: boolean };
 
@@ -586,7 +586,9 @@ const sight = new THREE.Vector3();
 let castRock: Asteroid | null = null;
 /** Whether castRock was met on what stands on it, and whether rayInto's last hit was (see RayHit.part). */
 let castPart = false;
-let rayPart = false;
+let rayPart: Attachment | null = null;
+/** The middle of the part of a piece spanning a track that castRock was met on (see RayHit). */
+const castMiddle = new THREE.Vector3();
 let castCenter: THREE.Vector3 | null = null;
 
 /**
@@ -1571,12 +1573,12 @@ export class AsteroidField {
    */
   rayInto(asteroid: Asteroid, origin: THREE.Vector3, direction: THREE.Vector3, max = Infinity): number | null {
     let distance = asteroid.box ? rayPiece(asteroid, origin, direction, max) : asteroid.surface ? raySurface(asteroid, asteroid.surface, origin, direction) : rayEllipsoid(asteroid, origin, direction);
-    rayPart = false;
+    rayPart = null;
     for (const part of this.attachments.get(asteroid.id) ?? NONE) {
       const along = rayAttachment(asteroid, part, origin, direction);
       if (along !== null && (distance === null || along < distance)) {
         distance = along;
-        rayPart = true;
+        rayPart = part;
       }
     }
     return distance;
@@ -1617,7 +1619,9 @@ export class AsteroidField {
         best = distance;
         castRock = asteroid;
         castCenter = asteroid.object.position;
-        castPart = rayPart;
+        castPart = !!rayPart;
+        // rock standing over a track is no lump about a middle: what was hit of it is the part met
+        if (castPart && asteroid.spanned) castCenter = castMiddle.setFromMatrixPosition(rayPart!.matrix).applyMatrix4(asteroid.object.matrixWorld);
         if (any) return best;
       }
     }

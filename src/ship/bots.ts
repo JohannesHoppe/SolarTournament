@@ -230,6 +230,10 @@ const HAND_TIME_FAST = 0.12;
 const RESPAWN_GAP = 1;
 /** Seconds ahead a bot checks its flight path for asteroids. */
 const AVOID_HORIZON = 5;
+/** How far ahead it looks for rock standing over a track (s of its flight, see Placement.spanned): the way bends on under and between it, so what lies straight ahead farther off is seldom in it. */
+const SPANNED_HORIZON = 2;
+/** The middle of what lies nearest on its way (see wayAhead), reused. */
+const wayMiddle = new THREE.Vector3();
 /** The way a bot checks is a tube this many ship radii wide around its line of flight (about 50 m): its hull's sweep with room to spare. */
 const AVOID_TUBE = 3;
 /**
@@ -1261,7 +1265,12 @@ export class Bot {
       // a sheet of junk (a wing's panels, a fairing, a stage's tank) is none either: the hull punches through it (see world/junk)
       const junk = hit.asteroid?.junk;
       if (junk && !onCore(junk.build, wayPoint.copy(wayOrigin).addScaledVector(direction, hit.distance).applyMatrix4(hit.asteroid!.inverse)) && !this.roundSheet(junk.build, hit.distance)) continue;
-      if (!best || hit.distance < best.distance) best = Object.assign(wayBest, hit);
+      // rock standing over a track is flown under and between: past it only once it lies close ahead, and past the part met, never the middle of the whole
+      if (hit.asteroid?.spanned && hit.distance > this.ship.flight.velocity.length() * SPANNED_HORIZON) continue;
+      if (!best || hit.distance < best.distance) {
+        best = Object.assign(wayBest, hit);
+        best.center = wayMiddle.copy(hit.center);
+      }
     }
     return best;
   }

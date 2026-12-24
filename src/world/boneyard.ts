@@ -14,14 +14,14 @@ import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
 import { rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
-import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPES, RIB_TYPE, LINEAE_TYPE, RACK_RELIEFS } from './yard';
+import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, EROSION_TYPES, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_PARTS, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPES, RIB_TYPE, LINEAE_TYPE, RACK_RELIEFS } from './yard';
 import { bottle, colliderOnly, hall, platform } from './highball';
 import { battleGround, clonePad, cruiserHalf, cruiserTower, cruiserTurret, iceBridge } from './hulk';
 import { seaPiece, SHORE_TINT, throatGround } from './kraken';
 import { ICE_BRIDGE } from './battlefield';
-import { ROCK_ARCH } from './throat';
+import { EROSION_BOXES, EROSIONS } from './throat';
 import { ICE_ARCHES } from './crack';
-import { beaconTower, drillingRig, rockArch, sponsorSign, tugWreck } from './strait';
+import { beaconTower, drillingRig, erodedRock, sponsorSign, tugWreck } from './strait';
 import { mercuryGround } from './caloris';
 import { enceladusGround } from './plumes';
 import { iapetusGround } from './twofaces';
@@ -158,7 +158,8 @@ export function rackSet(): TemplateSet {
     if (type === BATTLE_TYPES.pad) return clonePad(half);
     if (type === STRAIT_TYPES.rig) return drillingRig(half);
     if (type === STRAIT_TYPES.sign) return sponsorSign(half);
-    if (type === STRAIT_TYPES.arch) return rockArch(ROCK_ARCH, SHORE_TINT);
+    const eroded = EROSION_TYPES.indexOf(type);
+    if (eroded >= 0) return erodedRock(EROSIONS[eroded].form, EROSION_BOXES[eroded], SHORE_TINT);
     if (type === STRAIT_TYPES.tower) return beaconTower(half);
     if (type === STRAIT_TYPES.wreck) return tugWreck(half);
     if (type === BRIDGE_TYPES[0] || type === BRIDGE_TYPES[1]) return iceArch(ICE_ARCHES[BRIDGE_TYPES.indexOf(type)]);
@@ -197,6 +198,7 @@ export function rackSet(): TemplateSet {
     return withCollider(group, half);
   };
   const near = RACK_BOXES.map((half, type) => (PUBLIC_TYPES.has(type) ? build(type) : withCollider(new THREE.Group(), half)));
+  RACK_PARTS.forEach((parts, type) => (near[type].userData.parts = parts));
   const builds = RACK_BOXES.map((_, type) => (PUBLIC_TYPES.has(type) ? null : () => build(type)));
   return { near, far: [], box: true, reliefs: RACK_RELIEFS, builds };
 }

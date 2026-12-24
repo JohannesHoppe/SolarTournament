@@ -11,7 +11,7 @@ import { HYDROGEN_HEAT, JUPITER_KELVIN, JUPITER_LAPSE } from './air';
 import { atan2, cos, pow, sin } from '../detmath';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { KEEL_HALF, KEEL_TYPE } from './shapes';
-import { BAY_MOUTH, boneyardRacks, RIB_TYPE, GROUND, PSYCHE_CENTER, PSYCHE_FALL, PSYCHE_RADIUS, RACK_Y, YARD_END, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPES, LINEAE_TYPE } from './yard';
+import { BAY_MOUTH, boneyardRacks, EROSION_TYPES, RIB_TYPE, GROUND, PSYCHE_CENTER, PSYCHE_FALL, PSYCHE_RADIUS, RACK_Y, YARD_END, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPES, LINEAE_TYPE } from './yard';
 import { BIODOME_FOUR, cityPlacements, hallAt, VENUS_AIR, VENUS_FALL, VENUS_SUN } from './venus';
 import { VENUS_DECK_LIGHT, VENUS_DEEP_LIGHT } from './highball';
 import { CALORIS_GROUND, CAMP_AT, campPlacement, groundPlacement as mercuryGround, MERCURY_FALL, MERCURY_SUN } from './mercury';
@@ -1381,7 +1381,7 @@ export const RACE_WORLDS: readonly ArenaProfile[] = [
       inner: 0,
       spin: 0,
       toughness: 800,
-      placements: [throatGroundPlacement(THROAT_TYPE), ...landmarkPlacements(STRAIT_TYPES, RIB_TYPE)],
+      placements: [throatGroundPlacement(THROAT_TYPE), ...landmarkPlacements(STRAIT_TYPES, EROSION_TYPES)],
       fall: TITAN_FALL,
       air: THROAT_AIR,
       course: { form: 'track', points: THROAT_TRACK.points, gates: THROAT_TRACK.gates, branches: THROAT_TRACK.branches },

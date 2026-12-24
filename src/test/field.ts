@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AsteroidField, FIELD_RADIUS, type FieldLayout, type Placement, type TemplateSet } from '../world/asteroids';
 import { fractureSet } from '../world/fracture';
-import { RACK_BOXES, RACK_RELIEFS } from '../world/yard';
+import { RACK_BOXES, RACK_PARTS, RACK_RELIEFS } from '../world/yard';
 import { createRocks, DETAIL, DISTANT_DETAIL, FAR_DETAIL } from '../world/rocks';
 import { claimsOf, planMining, standClaims, type Claim, type Plan } from '../world/mining';
 import { fieldSolid, obstacleSolid, type Probes, type Solid } from '../game/items';
@@ -30,6 +30,7 @@ function box(half: THREE.Vector3): THREE.Group {
  * templates there are never changes how a job is flown.
  */
 const RACKS = RACK_BOXES.map(box);
+RACK_PARTS.forEach((parts, type) => (RACKS[type].userData.parts = parts));
 
 /**
  * A layout of nothing but one hull box at the field's middle (in `testField`, half extents

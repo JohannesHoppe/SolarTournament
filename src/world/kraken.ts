@@ -4,8 +4,8 @@ import { cos, sin } from '../detmath';
 import { hazeUniforms } from '../view/haze';
 import { flatGrid, reliefGround, withCollider } from './boneyard';
 import type { Stand } from './footing';
-import { archLine, RIB_HALF } from './arch';
-import { BEACON_HALF, type Landmark, LANDMARKS, ROCK_ARCH, SIGN_HALF, throatLand, throatLandRelief, throatSeaRelief, WRECK_HALF } from './throat';
+import { erodedBoxes } from './eroded';
+import { BEACON_HALF, EROSION_BOXES, EROSION_STANDS, EROSIONS, type Landmark, LANDMARKS, SIGN_HALF, throatLand, throatLandRelief, throatSeaRelief, WRECK_HALF } from './throat';
 import { pixelTexture } from '../view/textures';
 import { Noise } from './noise';
 import { DETAIL_RES, tileNoise } from './rocks';
@@ -149,25 +149,24 @@ interface Mirrored {
 }
 /** What stands in the Throat's water or spans it, as the boxes it mirrors: the rig's deck, quarters, derrick and legs (in m, as world/strait builds it: half extents, then the middle), the arches whole. */
 const RIG_BOXES = [[52, 4.5, 42, 0, -1.5, 0], [12, 11, 11, -34, 13, 25], [4.5, 36, 4.5, 16, 39, 2], ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [3.4, 40, 3.4, x * 42, -45, z * 32]))] as const;
-/** An arch as the water shows it (in m, in its crown's frame): level boxes along its middle line over the open water. */
-const ARCH_BOXES = [-0.62, -0.38, -0.14, 0.12, 0.38, 0.6].map((u) => {
-  const at = new THREE.Vector3();
-  const thick = (archLine(ROCK_ARCH, u, at) * ROCK_ARCH.thick) / 20;
-  return [(0.13 * ROCK_ARCH.reach) / 20, thick, (thick * RIB_HALF.z) / RIB_HALF.y, at.x / 20, at.y / 20, at.z / 20] as const;
-});
+/** How many boxes of each washed-out rock the water shows, the largest: its walls, its arch's crown and legs. */
+const ROCK_BOXES = 4;
+const MIRRORED_ROCK = EROSIONS.map(({ form }, k) => erodedBoxes(form, 24).slice(0, ROCK_BOXES).map(({ center, half }) => ({ center: center.multiplyScalar(20).sub(EROSION_BOXES[k].middle), half: half.multiplyScalar(20) })));
 function throatMirrored(): Mirrored {
   const boxes: Mirrored = { seaBoxes: { value: [] }, seaBoxHalves: { value: [] }, seaBoxTurns: { value: [] } };
+  const add = (position: THREE.Vector3, turn: THREE.Quaternion, center: THREE.Vector3, half: THREE.Vector3) => {
+    const middle = center.clone().applyQuaternion(turn).add(position);
+    middle.y += throatLandRelief(position.x, position.z) - throatLand(position.x, position.z);
+    boxes.seaBoxes.value.push(middle);
+    boxes.seaBoxHalves.value.push(half);
+    boxes.seaBoxTurns.value.push(new THREE.Vector4(1 - 2 * turn.y * turn.y, 2 * turn.y * turn.w, 0, 0));
+  };
   for (const { kind, position, orientation } of LANDMARKS) {
-    const parts = kind === 'rig' ? RIG_BOXES : kind === 'arch' ? ARCH_BOXES : [];
-    const { y, w } = orientation;
-    for (const [hx, hy, hz, cx, cy, cz] of parts) {
-      const middle = new THREE.Vector3(cx * 20, cy * 20, cz * 20).applyQuaternion(orientation).add(position);
-      middle.y += throatLandRelief(position.x, position.z) - throatLand(position.x, position.z);
-      boxes.seaBoxes.value.push(middle);
-      boxes.seaBoxHalves.value.push(new THREE.Vector3(hx * 20, hy * 20, hz * 20));
-      boxes.seaBoxTurns.value.push(new THREE.Vector4(1 - 2 * y * y, 2 * y * w, 0, 0));
-    }
+    if (kind === 'rig') for (const [hx, hy, hz, cx, cy, cz] of RIG_BOXES) add(position, orientation, new THREE.Vector3(cx, cy, cz).multiplyScalar(20), new THREE.Vector3(hx, hy, hz).multiplyScalar(20));
   }
+  EROSION_STANDS.forEach(({ position, orientation }, k) => {
+    for (const { center, half } of MIRRORED_ROCK[k]) add(position, orientation, center, half);
+  });
   return boxes;
 }
 /** The open sea: nothing stands in it. */

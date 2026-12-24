@@ -20,7 +20,7 @@ import { GROUND_HALF as MERCURY_HALF, groundRelief as mercuryRelief } from './me
 import { BODY_HALF, HALL_HALF, HULL_HALF as CITY_HULL_HALF, NECK_HALF, PLATFORM_HALF } from './venus';
 import { RIB_HALF, crownHalf } from './arch';
 import { CRACK_GROUND_HALF, crackRelief, ICE_ARCHES } from './crack';
-import { ARCH_HALF, BEACON_HALF, RIG_HALF, SIGN_HALF, THROAT_GROUND_HALF, throatRelief, WRECK_HALF } from './throat';
+import { BEACON_HALF, EROSION_BOXES, RIG_HALF, SIGN_HALF, THROAT_GROUND_HALF, throatRelief, WRECK_HALF } from './throat';
 import { BATTLE_GROUND_HALF, battleRelief, BRIDGE_HALF, FLOOR_HALF, PAD_HALF, ROOF_HALF, TOWER_HALF, TURRET_HALF, WALL_HALF as HULL_WALL_HALF, type BattleTypes } from './battlefield';
 import type { Relief } from './asteroids';
 
@@ -154,7 +154,7 @@ export const HOPPER = v(DEPOT_LAYOUT.crusher.center.x, GROUND + 1000 + 300, DEPO
  * see world/vesta), then Occator's terrace, steps and domes (from OCCATOR_TYPE, see world/ceres), then the places after them in PLACE_BOXES.
  */
 /** The templates of the campaign's later places, in order: the Solar Wall (see world/wall), Phobos's ground at Stickney (see world/phobos), Callisto's at Valhalla and the Navy's listening post there (see world/callisto), Europa's at the Lineae and the science station in its Crack (see world/europa), Io's at Flux (see world/io), Ganymede's under the Tug Yards (see world/ganymede), the sea of Kraken Mare on Titan (see world/titan), Enceladus's polar plain at the Plumes (see world/enceladus), Iapetus's ridge at Two Faces (see world/iapetus), Miranda's cliff at Verona (see world/miranda), Triton's plain at Memorial and the Navy's Memorial Station on it (see world/triton), Pluto's heart at Last Light (see world/pluto), the Moon's plain at the Ballroom and the Ballroom's dome on it (see world/moon), Mercury's plain at Caloris and the sun miners' camp on it (see world/mercury), Highball's platform, a hall, the bottle's body and neck over Venus (see world/venus), the ground of Europa's Crack as a race world (see world/crack), the Throat of Kraken Mare's as another (see world/throat), Valhalla's as a world fought over with the cruiser Steadfast's parts, the ice bridges and the clones' pads (see world/battlefield). Then the Throat's landmarks (see world/throat): a drilling rig, a sign's pylon, an arch of rock, a beacon tower and an ice tug's wreck; a long block of the ice fallen across the Crack's rift (see world/crack), and the Lineae's ground as a world fought over, its chaos terrain on it (see world/europa); a slab of Highball's round deck and one of the hull under it (see world/venus); a short block of the Crack's ice. */
-const PLACE_BOXES = [WALL_HALF, PHOBOS_HALF, CALLISTO_HALF, POST_HALF, EUROPA_HALF, POST_HALF, IO_HALF, GANYMEDE_HALF, SEA_HALF, ENCELADUS_HALF, IAPETUS_HALF, MIRANDA_HALF, TRITON_HALF, MEMORIAL_HALF, PLUTO_HALF, MOON_HALF, DOME_HALF, MERCURY_HALF, POST_HALF, PLATFORM_HALF, HALL_HALF, BODY_HALF, NECK_HALF, CRACK_GROUND_HALF, THROAT_GROUND_HALF, BATTLE_GROUND_HALF, FLOOR_HALF, FLOOR_HALF, ROOF_HALF, HULL_WALL_HALF, TOWER_HALF, TURRET_HALF, BRIDGE_HALF, PAD_HALF, RIG_HALF, SIGN_HALF, ARCH_HALF, BEACON_HALF, WRECK_HALF, crownHalf(ICE_ARCHES[0]), EUROPA_HALF, PLATFORM_HALF, CITY_HULL_HALF, crownHalf(ICE_ARCHES[1]), RIB_HALF];
+const PLACE_BOXES = [WALL_HALF, PHOBOS_HALF, CALLISTO_HALF, POST_HALF, EUROPA_HALF, POST_HALF, IO_HALF, GANYMEDE_HALF, SEA_HALF, ENCELADUS_HALF, IAPETUS_HALF, MIRANDA_HALF, TRITON_HALF, MEMORIAL_HALF, PLUTO_HALF, MOON_HALF, DOME_HALF, MERCURY_HALF, POST_HALF, PLATFORM_HALF, HALL_HALF, BODY_HALF, NECK_HALF, CRACK_GROUND_HALF, THROAT_GROUND_HALF, BATTLE_GROUND_HALF, FLOOR_HALF, FLOOR_HALF, ROOF_HALF, HULL_WALL_HALF, TOWER_HALF, TURRET_HALF, BRIDGE_HALF, PAD_HALF, RIG_HALF, SIGN_HALF, EROSION_BOXES[0].half, BEACON_HALF, WRECK_HALF, crownHalf(ICE_ARCHES[0]), EUROPA_HALF, PLATFORM_HALF, CITY_HULL_HALF, crownHalf(ICE_ARCHES[1]), RIB_HALF, ...EROSION_BOXES.slice(1).map(({ half }) => half)];
 export const RACK_BOXES: readonly THREE.Vector3[] = [...[0, 1, 2].map(() => v(RACK_LENGTH / 2, RACK_HEIGHT / 2, RACK_DEPTH / 2)), ...DEPOT_PARTS.map((part) => DEPOT_LAYOUT[part].half), SLOPE_HALF, ...OCCATOR_BOXES, ...PLACE_BOXES];
 /** The template of the slope under Vesta's claims in the yards' set. */
 export const VESTA_GROUND_TYPE = DEPOT_TYPE + DEPOT_PARTS.length;
@@ -208,8 +208,12 @@ export const THROAT_TYPE = WALL_TYPE + 24;
 export const RIB_TYPE = WALL_TYPE + 44;
 /** Valhalla as a world fought over (see world/battlefield): its ground, the cruiser Steadfast's bow and stern halves (each its floor, with the half's looks), roof, walls, command citadel and turrets, an ice bridge and a clone's pad. */
 export const BATTLE_TYPES: BattleTypes = { ground: WALL_TYPE + 25, bow: WALL_TYPE + 26, stern: WALL_TYPE + 27, roof: WALL_TYPE + 28, wall: WALL_TYPE + 29, tower: WALL_TYPE + 30, turret: WALL_TYPE + 31, bridge: WALL_TYPE + 32, pad: WALL_TYPE + 33, rib: RIB_TYPE };
-/** The Throat's landmarks (see world/throat, LANDMARKS): the drilling rig, the sign's pylon, an arch of rock, the beacon tower, the ice tug's wreck. */
-export const STRAIT_TYPES = { rig: WALL_TYPE + 34, sign: WALL_TYPE + 35, arch: WALL_TYPE + 36, tower: WALL_TYPE + 37, wreck: WALL_TYPE + 38 } as const;
+/** The Throat's landmarks (see world/throat, LANDMARKS): the drilling rig, the sign's pylon, the beacon tower, the ice tug's wreck. */
+export const STRAIT_TYPES = { rig: WALL_TYPE + 34, sign: WALL_TYPE + 35, tower: WALL_TYPE + 37, wreck: WALL_TYPE + 38 } as const;
+/** The rock washed out of the Throat's banks (see world/throat, EROSIONS), each piece its largest box, the others reaching out of it (RACK_PARTS). */
+export const EROSION_TYPES: readonly number[] = EROSION_BOXES.map((_, k) => WALL_TYPE + (k ? 44 + k : 36));
+/** The boxes a template collides as besides its own (units, about its middle; see AsteroidField.attach), by its type. */
+export const RACK_PARTS = new Map(EROSION_TYPES.map((type, k) => [type, EROSION_BOXES[k].parts]));
 /** The arches of ice across the Crack's rift as a race world, the rift's and the gorge's (see world/crack, ICE_ARCHES), each drawn by its crown. */
 export const BRIDGE_TYPES = [WALL_TYPE + 39, WALL_TYPE + 43] as const;
 /** The Lineae's ground as a world fought over (see world/europa, fightHeight): a box whose top is the shell's relief, the Crack cut into it and the chaos's rafts beside it. */

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { rotateY, setFromEuler } from '../detthree';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { type ArchForm, archBody, crownHalf } from './arch';
+import { erodedBody, type ErodedForm } from './eroded';
 import { block, groundBody, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, withCollider, wrapped } from './boneyard';
 import { deadTug } from './barge';
 import { tube } from './fittings';
@@ -15,7 +15,7 @@ import { litWindows, type Pane } from '../view/windows';
 /**
  * How the Throat's landmarks look (where they stand in world/throat, LANDMARKS), each built in its
  * box of the yards' set, x across the strait, y up, z along it, the box's middle at the origin:
- * the drilling rig on its stilts in the methane, the sponsor's sign on its pylon, an arch of rock,
+ * the drilling rig on its stilts in the methane, the sponsor's sign on its pylon, rock the methane washed out of the banks,
  * the beacon tower on the Mesa's tip, the ice tug's wreck beached on the bank; and Titan's land
  * beyond the race world's ground out to the horizon, its basins opening into the sea.
  */
@@ -235,13 +235,16 @@ export function sponsorSign(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** The rock of the arches is the bluffs': Titan's water ice, hard as rock at its cold, under a crust of the haze's dark sand; how much darker its deepest hollows stand. */
-const ARCH_SHADE = 0.35;
-/** An arch of rock across the strait (see world/arch), in the bluffs' own rock (`tint`), its beds standing out on its sides. */
-export function rockArch(form: ArchForm, tint: number): THREE.Group {
-  const { geometry, depth } = archBody(form);
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from(depth).flatMap((deep) => { const lit = 1 - ARCH_SHADE * deep; return [lit, lit, lit]; }), 3));
-  return withCollider(new THREE.Group().add(groundBody(geometry, tint, 'sand')), crownHalf(form));
+/** The rock is the bluffs' own: Titan's water ice, hard as rock at its cold, under a crust of the haze's dark sand; the methane wets it dark up to here over the sea (m). */
+const WET = 7;
+/** Rock washed out of the strait's banks (see world/eroded), in the bluffs' rock (`tint`): drawn about the middle of the box its piece is placed by, `half` its half extents. */
+export function erodedRock(form: ErodedForm, { middle, half }: { middle: THREE.Vector3; half: THREE.Vector3 }, tint: number): THREE.Group {
+  const geometry = erodedBody(form);
+  const at = geometry.getAttribute('position');
+  const lit = Array.from({ length: at.count }, (_, i) => 0.5 + 0.5 * THREE.MathUtils.smoothstep(at.getY(i), WET - 4, WET));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(lit.flatMap((l) => [l, l, l]), 3));
+  geometry.scale(M, M, M).translate(-middle.x, -middle.y, -middle.z);
+  return withCollider(new THREE.Group().add(groundBody(geometry, tint, 'sand')), half);
 }
 
 /** The beacon tower's levels (m over its box's middle): the top of its footing, its lamp's gallery. */
