@@ -72,19 +72,25 @@ const LIFT = 30;
 const ROUGH = 18;
 /** Its foot stands this deep in the ground (units, 10 m). */
 const FOOT = 200;
-/** The grid of its sides (units: 6.5 m along) and its rows from the foot to the lip; the rings of its top as shares of the way to its middle. */
-const STEP = 130;
-const ROWS = 7;
-const RINGS = [0.12, 0.45] as const;
+/** How finely a block is drawn: the grid of its sides (`step`, units along), its rows from the foot to the lip, the rings of its top as shares of the way to its middle. */
+interface Detail {
+  step: number;
+  rows: number;
+  rings: readonly number[];
+}
+/** Close by every scoop (9 m along); from FAR on (units, 1.1 km from a chunk's middle, so no block nearer than some 600 m) the outline and the light and dark of its sides, an eighth of the triangles. */
+const NEAR: Detail = { step: 180, rows: 6, rings: [0.12, 0.45] };
+const COARSE: Detail = { step: 480, rows: 3, rings: [0.2] };
+const FAR = 22000;
 /** The rafts drawn together (units, 700 m): out of view, none of them is drawn. */
 const CHUNK = 14000;
 /** A raft under this share of its height is left to the ground's own relief. */
 const STANDING = 0.3;
 
 /** The lines of one raft's block: each row a closed loop of `around` points from the foot up over the lip to the rings of its top, and its middle. */
-function blockOf(raft: Raft, ground: RaftGround, face: number, position: number[], tone: number[], index: number[]) {
+function blockOf(raft: Raft, ground: RaftGround, face: number, { step, rows: sides, rings }: Detail, position: number[], tone: number[], index: number[]) {
   const { x, z, c, s, hu, hv } = raft;
-  const [nu, nv] = [Math.max(3, Math.round((2 * hu) / STEP)), Math.max(3, Math.round((2 * hv) / STEP))];
+  const [nu, nv] = [Math.max(3, Math.round((2 * hu) / step)), Math.max(3, Math.round((2 * hv) / step))];
   const around = 2 * (nu + nv);
   const first = position.length / 3;
   const top = (du: number, dv: number) => {
@@ -112,25 +118,25 @@ function blockOf(raft: Raft, ground: RaftGround, face: number, position: number[
     at += 2 * long;
   }
   const height = (du: number, dv: number) => top(du, dv);
-  for (let row = 0; row < ROWS; row++) {
-    const up = row / (ROWS - 1);
+  for (let row = 0; row < sides; row++) {
+    const up = row / (sides - 1);
     for (const { du, dv, iu, iv, at: way } of rim) {
       const lip = height(du, dv);
       const foot = Math.min(lip, ground.plain(x + du * c - dv * s, z + du * s + dv * c)) - FOOT;
       const y = foot + (lip - foot) * up;
       const deep = cliff(way, y, face);
       const back = SIDE[0] + (SIDE[1] - SIDE[0]) * Math.min(1, deep * 1.1 + 0.15 * up) + CORNER * Math.max(0, 1 - (hu - Math.abs(du) + hv - Math.abs(dv)) / 400) * (0.5 + 0.5 * cells.sample(way / 300, y / 500, face + 5.1));
-      put(du + iu * back, y - (row === ROWS - 1 ? ROUGH * deep : 0), dv + iv * back, Math.max(0.05, deep));
+      put(du + iu * back, y - (row === sides - 1 ? ROUGH * deep : 0), dv + iv * back, Math.max(0.05, deep));
     }
   }
-  for (const ring of RINGS) {
+  for (const ring of rings) {
     for (const { du, dv, iu, iv } of rim) {
       const [pu, pv] = [(du + iu * SIDE[1]) * (1 - ring), (dv + iv * SIDE[1]) * (1 - ring)];
       put(pu, height(pu, pv) - ROUGH * (0.5 + 0.5 * cells.sample((x + pu) / 260, 3.7, (z + pv) / 260)), pv, 0);
     }
   }
   put(0, height(0, 0), 0, 0);
-  const rows = ROWS + RINGS.length;
+  const rows = sides + rings.length;
   for (let row = 0; row < rows - 1; row++) {
     for (let k = 0; k < around; k++) {
       const [a, b] = [first + row * around + k, first + row * around + ((k + 1) % around)];
@@ -141,38 +147,98 @@ function blockOf(raft: Raft, ground: RaftGround, face: number, position: number[
   for (let k = 0; k < around; k++) index.push(last + k, first + rows * around, last + ((k + 1) % around));
 }
 
+/** The turns the chunks of one ground take: how many there are, how often one was asked for its level, from which turn on the next may be built. */
+interface Pace {
+  chunks: number;
+  turn: number;
+  free: number;
+}
+const [eye, here] = [new THREE.Vector3(), new THREE.Vector3()];
+/**
+ * A chunk drawn coarse until the camera first comes near it, its near level built then, one chunk
+ * a frame at most: all of them at once take most of a second, on a phone long enough for an
+ * online round to take the browser for cut off (CUT_OFF_MS in net/session).
+ */
+class ChunkLOD extends THREE.LOD {
+  constructor(
+    private build: (() => THREE.Object3D) | null = null,
+    private pace: Pace = { chunks: 1, turn: 0, free: 0 },
+  ) {
+    super();
+  }
+
+  /** The field places clones of its shapes: each brings its near level the same way. */
+  override copy(source: this) {
+    super.copy(source);
+    [this.build, this.pace] = [source.build, source.pace];
+    return this;
+  }
+
+  override update(camera: THREE.Camera) {
+    const turn = ++this.pace.turn;
+    if (this.build && turn >= this.pace.free && eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(here.setFromMatrixPosition(this.matrixWorld)) < FAR) {
+      // every chunk is asked once a frame, so this many turns on it is the next frame
+      this.pace.free = turn + this.pace.chunks;
+      Object.assign(this.levels[0], { distance: FAR, hysteresis: 0.05 });
+      this.addLevel(this.build(), 0);
+      this.build = null;
+    }
+    super.update(camera);
+  }
+}
+
 /**
  * The blocks of `rafts` on `ground`, in chunks drawn only where they are in view, in the
  * ground's own `material`; `paint` gives each point its tone from where it stands and how broken
  * the ice is there (0 on the top, up to 1 in the deepest scoop of a side). Flat faces, so every
- * ridge between two scoops is sharp.
+ * ridge between two scoops is sharp. A chunk far off is drawn coarser (see COARSE, ChunkLOD). Normals and
+ * tones are kept in bytes: the Lineae's blocks alone have some half a million triangles.
  */
 export function raftBlocks(rafts: readonly Raft[], ground: RaftGround, material: THREE.Material, paint: (x: number, z: number, broken: number, color: THREE.Color) => void, dress: (geometry: THREE.BufferGeometry) => THREE.BufferGeometry): THREE.Group {
-  const chunks = new Map<string, { position: number[]; tone: number[]; index: number[] }>();
+  const chunks = new Map<string, { raft: Raft; face: number }[]>();
   rafts.forEach((raft, k) => {
     if (raft.rise * ground.share(raft.x, raft.z) < STANDING * raft.rise) return;
     const key = `${Math.floor(raft.x / CHUNK)}:${Math.floor(raft.z / CHUNK)}`;
-    let chunk = chunks.get(key);
-    if (!chunk) chunks.set(key, (chunk = { position: [], tone: [], index: [] }));
-    blockOf(raft, ground, 20 * k, chunk.position, chunk.tone, chunk.index);
+    const chunk = chunks.get(key) ?? [];
+    chunks.set(key, chunk);
+    chunk.push({ raft, face: 20 * k });
   });
-  const group = new THREE.Group();
   const color = new THREE.Color();
-  for (const { position, tone, index } of chunks.values()) {
+  /** The blocks of a chunk in one mesh, its geometry about `middle`. */
+  const drawn = (chunk: readonly { raft: Raft; face: number }[], detail: Detail, middle: THREE.Vector3) => {
+    const [position, tone, index]: number[][] = [[], [], []];
+    for (const { raft, face } of chunk) blockOf(raft, ground, face, detail, position, tone, index);
     const joined = new THREE.BufferGeometry();
     joined.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    const colors = new Float32Array(tone.length * 3);
+    const colors = new Uint8Array(tone.length * 3);
     tone.forEach((broken, i) => {
       paint(position[3 * i], position[3 * i + 2], broken, color);
-      color.toArray(colors, 3 * i);
+      colors.set([color.r, color.g, color.b].map((share) => Math.round(255 * Math.min(1, share))), 3 * i);
     });
-    joined.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    joined.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
     joined.setIndex(index);
     const flat = joined.toNonIndexed();
     flat.computeVertexNormals();
-    const mesh = new THREE.Mesh(dress(flat), material);
+    // its texture laid by where it stands in the world, so both levels carry the same
+    const dressed = dress(flat).translate(-middle.x, -middle.y, -middle.z);
+    const normals = dressed.getAttribute('normal');
+    dressed.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(normals.array, (share) => Math.round(127 * share)), 3, true));
+    const mesh = new THREE.Mesh(dressed, material);
     mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+    return mesh;
+  };
+  const group = new THREE.Group();
+  const pace: Pace = { chunks: 0, turn: 0, free: 0 };
+  for (const [key, chunk] of chunks) {
+    const [i, j] = key.split(':').map(Number);
+    const [x, z] = [(i + 0.5) * CHUNK, (j + 0.5) * CHUNK];
+    // built once, shared by every clone of the ground
+    let near: THREE.Mesh | null = null;
+    const lod: ChunkLOD = new ChunkLOD(() => (near ??= drawn(chunk, NEAR, lod.position)).clone(), pace);
+    lod.position.set(x, ground.plain(x, z), z);
+    lod.addLevel(drawn(chunk, COARSE, lod.position), 0);
+    pace.chunks++;
+    group.add(lod);
   }
   return group;
 }

@@ -55,7 +55,7 @@ import { defaultRivals, houseRivals, type SoloChoice } from './solo';
 import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
-import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
+import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
 import { Landmarks } from '../world/landmarks';
 import { Mining } from '../world/mining';
 import { Lensing } from '../view/lensing';
@@ -801,6 +801,8 @@ export class Game implements OnlineGame {
     let session: Session | null = null;
     try {
       history.replaceState(null, '', `${location.pathname}${location.search}${roomFragment(room)}`);
+      // the worlds a round may lead to, built while nobody waits for this browser yet
+      await this.field.prepare(TOURNAMENT_ARENAS.map((arena) => arena.layout));
       // ?local=1 connects tabs of this browser instead of going over the internet
       session = await Session.join(room.code, new URLSearchParams(location.search).has('local'));
       // the Host started something else while the connection was being set up

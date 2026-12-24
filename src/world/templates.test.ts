@@ -51,7 +51,7 @@ describe('the yards\' pieces (kind rack)', () => {
     rackTemplates = racks.builds!.map((build, type) => (build ? build() : racks.near[type]));
   }, longTest(180_000));
 
-  it('a template for every box of RACK_BOXES, those of the tournament\'s worlds built at once, the campaign\'s when first placed', () => {
+  it('a template for every box of RACK_BOXES, the Throat\'s and Valhalla\'s built at once, Europa\'s and the campaign\'s when first placed', () => {
     expect(racks.near).toHaveLength(RACK_BOXES.length);
     expect(racks.builds).toHaveLength(RACK_BOXES.length);
     expect(racks.box).toBe(true);

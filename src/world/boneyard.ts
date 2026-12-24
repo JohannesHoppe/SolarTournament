@@ -94,15 +94,15 @@ export const noUv = (geometry: THREE.BufferGeometry) => {
   return geometry;
 };
 
-/** The pieces of kind 'rack' the worlds of a tournament stand on and among (the race worlds, the worlds fought over): built with the page; the campaign's places are built the first time a place is entered (see TemplateSet.builds). */
-const PUBLIC_TYPES = new Set([CRACK_TYPE, STATION_TYPE, ...BRIDGE_TYPES, THROAT_TYPE, LINEAE_TYPE, ...Object.values(BATTLE_TYPES), ...Object.values(STRAIT_TYPES)]);
+/** The pieces of kind 'rack' the worlds of a tournament stand on and among (the Throat, Valhalla): built with the page; Europa's two worlds, their chaos some half a million triangles of ice, and the campaign's places are built the first time one is entered (see TemplateSet.builds). */
+const PUBLIC_TYPES = new Set([THROAT_TYPE, ...Object.values(BATTLE_TYPES), ...Object.values(STRAIT_TYPES)]);
 
 /**
  * The racks: girders (posts at both ends and at every cradle, rails along top and bottom and at
  * every tier, cross braces), three tiers of cradles and the fighters on them; a full rack, one with gaps, an
  * empty frame. Each within its collider box (RACK_BOXES), which is its collision shape. With them
- * every other piece of kind 'rack' (see world/yard): those of a tournament's worlds built at once,
- * the campaign's only when the field first places them, each standing in by its collider box till then.
+ * every other piece of kind 'rack' (see world/yard): those of the Throat and Valhalla built at once,
+ * Europa's and the campaign's only when the field first places them, each standing in by its collider box till then.
  */
 export function rackSet(): TemplateSet {
   let looks: { steel: THREE.MeshStandardMaterial; paint: THREE.MeshStandardMaterial; grey: THREE.MeshStandardMaterial; depot: ReturnType<typeof depotLooks> } | null = null;
@@ -1267,14 +1267,6 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   else if (shade) {
     vertexTones(geometry, shade);
     material.vertexColors = true;
-    // the faint glow takes the vertex's tone too: soot stays dark however the ice is lit
-    const compile = material.onBeforeCompile;
-    material.onBeforeCompile = (shader, renderer) => {
-      compile(shader, renderer);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;');
-    };
-    const key = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => `${key}-toned`;
   }
   // drawn in tiles, each in less detail the farther it lies (see world/groundlod)
   const { widthSegments, heightSegments } = geometry.parameters;
@@ -1300,7 +1292,7 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
 function crater(): THREE.Group {
   const half = DEPOT_LAYOUT.ground.half;
   const group = new THREE.Group();
-  // the sun stands low over the crater: Psyche's bright metal dust and the yard's floodlights keep the floor from going black
+  // Psyche's bright metal dust
   const material = groundMaterial(0xe6ddd0, 0.15);
   const list = pits();
   const reach = CRATER_RADIUS + 2000;

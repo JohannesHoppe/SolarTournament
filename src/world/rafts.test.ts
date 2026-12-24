@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { raftBlocks, scoops } from './rafts';
 import { crackRafts, crackRelief } from './crack';
-import { chaosAt, chaosRafts, fightRafts, fightRelief } from './europa';
+import { chaosAt, chaosRafts, fightRafts, fightRelief, GROUND_HALF } from './europa';
 
 /** The rafts of Europa's chaos terrain are seen where they collide: the blocks drawn stand on the very relief a ship meets. */
 
@@ -30,14 +30,38 @@ describe.each([
   ['on the Crack', crackRafts, crackRelief],
   ['at the Lineae fought over', fightRafts, fightRelief],
 ] as const)('the blocks %s', (_name, chaos, relief) => {
-  const group = build(chaos());
+  // a clone, as the field places it
+  const group = build(chaos()).clone();
+  group.updateMatrixWorld(true);
+  const lods = group.children as THREE.LOD[];
+  const camera = new THREE.PerspectiveCamera();
+  /** A frame seen from the middle of a chunk; how many chunks have their near level after it. */
+  const frame = (at: THREE.LOD) => {
+    camera.position.copy(at.position);
+    camera.updateMatrixWorld();
+    lods.forEach((lod) => lod.update(camera));
+    return lods.filter((lod) => lod.levels.length === 2).length;
+  };
+
+  it('build their near level only as the camera comes near, one chunk a frame', () => {
+    expect(lods.every((lod) => lod.levels.length === 1)).toBe(true);
+    expect(frame(lods[0])).toBe(1);
+    expect(frame(lods[0])).toBe(2);
+    for (const lod of lods) for (let before = -1, now = 0; before !== now; ) [before, now] = [now, frame(lod)];
+    expect(lods.every((lod) => lod.levels.length === 2 && lod.levels[0].distance === 0)).toBe(true);
+    frame(lods[0]);
+    expect(lods[0].levels[0].object.visible).toBe(true);
+    expect(lods[0].levels[1].object.visible).toBe(false);
+  });
+
+  /** The blocks as they stand close by (level 0) or far off (1), in the ground's frame. */
+  const level = (k: number) => lods.map((lod) => (lod.levels[k].object as THREE.Mesh).geometry.getAttribute('position').clone().applyMatrix4(lod.matrixWorld));
   const [a, b, c, normal, middle] = Array.from({ length: 5 }, () => new THREE.Vector3());
 
   it('stand on the ground, their tops at most 1.5 m over it', () => {
     let tops = 0;
     let worst = 0;
-    for (const mesh of group.children as THREE.Mesh[]) {
-      const at = mesh.geometry.getAttribute('position');
+    for (const at of level(0)) {
       for (let i = 0; i < at.count; i += 3) {
         a.fromBufferAttribute(at, i), b.fromBufferAttribute(at, i + 1), c.fromBufferAttribute(at, i + 2);
         normal.subVectors(b, a).cross(middle.subVectors(c, a)).normalize();
@@ -55,8 +79,7 @@ describe.each([
 
   it('face outwards all round', () => {
     // a closed block's faces seen from outside enclose its volume with a positive sign, but for its open foot far below
-    for (const mesh of group.children as THREE.Mesh[]) {
-      const at = mesh.geometry.getAttribute('position');
+    for (const at of [...level(0), ...level(1)]) {
       let up = 0;
       for (let i = 0; i < at.count; i += 3) {
         a.fromBufferAttribute(at, i), b.fromBufferAttribute(at, i + 1), c.fromBufferAttribute(at, i + 2);
@@ -64,5 +87,23 @@ describe.each([
       }
       expect(up).toBeGreaterThan(0);
     }
+  });
+
+  it('are light enough to draw: a share of the triangles far off, standing in the same bounds', () => {
+    const [near, far] = [level(0), level(1)].map((chunks) => chunks.reduce((sum, at) => sum + at.count / 3, 0));
+    expect(near).toBeLessThan(600000);
+    expect(far).toBeLessThan(near / 5);
+    const [close, coarse] = [level(0), level(1)].map((chunks) => chunks.map((at) => new THREE.Box3().setFromBufferAttribute(at as THREE.BufferAttribute)));
+    close.forEach((box, i) => {
+      for (const end of ['min', 'max'] as const) expect(box[end].distanceTo(coarse[i][end]), `chunk ${i}`).toBeLessThan(250);
+    });
+  });
+});
+
+describe('the rafts of the Lineae fought over', () => {
+  it('stand on their ground whole, none reaching over its edge', () => {
+    const box = new THREE.Box3().setFromObject(build(fightRafts()));
+    expect(Math.max(-box.min.x, box.max.x)).toBeLessThanOrEqual(GROUND_HALF.x);
+    expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(GROUND_HALF.z);
   });
 });

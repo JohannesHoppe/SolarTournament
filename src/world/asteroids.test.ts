@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ARENAS, RING_SHEET } from './arenas';
 import { ARENA_LIMIT } from './arena';
-import { CRUMBLE_AFTER, CRUMBLE_SECONDS, fragmentSpeed, impostorDistance, IMPOSTOR_MIN, KNOCKED, SPIN_RATE, type AsteroidField } from './asteroids';
+import { CRUMBLE_AFTER, CRUMBLE_SECONDS, fragmentSpeed, impostorDistance, IMPOSTOR_MIN, KNOCKED, SPIN_RATE, AsteroidField, type TemplateSet } from './asteroids';
 import { boxLayout, testField } from '../test/field';
 import { DETAIL } from './rocks';
 import { hillTide, hillTurn } from './orbits';
@@ -10,6 +10,31 @@ import { cbrt, cos, sin } from '../detmath';
 import { setFromEuler } from '../detthree';
 
 const positions = (field: ReturnType<typeof testField>) => [...field.asteroids.values()].map((a) => `${a.id}:${a.object.position.toArray().map((v) => v.toFixed(3)).join(',')}`);
+
+describe('shapes built late', () => {
+  it('are built once: ahead for the layouts a tournament may play, else where a field first places them', async () => {
+    const built: number[] = [];
+    const box = () => {
+      const collider = new THREE.Mesh(new THREE.BoxGeometry(2000, 400, 400));
+      collider.userData.collider = true;
+      return new THREE.Group().add(collider);
+    };
+    const none: TemplateSet = { near: [], far: [] };
+    const late: TemplateSet = { near: [box(), box(), box()], far: [], box: true, builds: [0, 1, null].map((type) => (type === null ? null : () => (built.push(type), box()))) };
+    const field = new AsteroidField({ rock: none, ice: none, debris: none, hull: late, rack: none });
+    const layout = (type: number) => {
+      const plain = boxLayout();
+      return { ...plain, placements: plain.placements!.map((placement) => ({ ...placement, type })) };
+    };
+    await field.prepare([layout(1), layout(1), layout(2), { ...boxLayout(), placements: undefined }]);
+    expect(built).toEqual([1]);
+    field.generate(layout(1));
+    expect(built).toEqual([1]);
+    field.generate(layout(0));
+    await field.prepare([layout(0)]);
+    expect(built).toEqual([1, 0]);
+  });
+});
 
 describe('the field of an arena', () => {
   it('is the same for the same layout, on every browser', () => {

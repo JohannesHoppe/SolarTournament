@@ -294,7 +294,8 @@ const FIGHT_CHAOS = 6113;
 export const fightHeight = (x: number, z: number) => surfaceHeight(x, z) + chaosAt(x, z, FIGHT_CHAOS) * smooth((x - CHAOS_FROM) / CHAOS_RAMP);
 /** The rafts of the world fought over and the ground they stand on, in the frame of its box (see world/rafts). */
 export const fightRafts = () => ({
-  rafts: chaosRafts(CHAOS_FROM, -GROUND_HALF.z, GROUND_HALF.x, GROUND_HALF.z, FIGHT_CHAOS),
+  // none that reaches over the ground's edge, where nothing would lie under it
+  rafts: chaosRafts(CHAOS_FROM, -GROUND_HALF.z, GROUND_HALF.x, GROUND_HALF.z, FIGHT_CHAOS).filter(({ x, z, c, s, hu, hv }) => Math.abs(x) + Math.abs(c) * hu + Math.abs(s) * hv < GROUND_HALF.x && Math.abs(z) + Math.abs(s) * hu + Math.abs(c) * hv < GROUND_HALF.z),
   ground: { plain: (x: number, z: number) => surfaceHeight(x, z) - fightGroundPlacement(0).position.y, share: (x: number) => smooth((x - CHAOS_FROM) / CHAOS_RAMP) },
 });
 /** The most fightHeight gives over the rectangle (see world/ceiling): the place's ground's, and the chaos at its most, by the most of its ramp where it rises over the plain, else by the least. */

@@ -565,6 +565,13 @@ interface Template {
   build?: (() => THREE.Object3D) | null;
 }
 
+/** Builds a shape's looks where they are not built yet (see Template.build). */
+function buildLooks(template: Template) {
+  if (!template.build) return;
+  template.object = template.build();
+  template.build = null;
+}
+
 /** The path of a piece in its shape's fracture tree from its id (`12.2.0`: piece 0 of piece 2 of rock 12), [] for a whole rock. */
 export const piecePath = (id: string): number[] => id.split('.').slice(1).map(Number);
 
@@ -673,6 +680,19 @@ export class AsteroidField {
     this.templates = { rock: templates(sets.rock), ice: templates(sets.ice), debris: templates(sets.debris), hull: templates(sets.hull), rack: templates(sets.rack) };
     for (const list of Object.values(this.templates)) for (const t of list) t.mean = (t.semiAxes.x + t.semiAxes.y + t.semiAxes.z) / 3;
     this.fractures = { rock: sets.rock.fracture, ice: sets.ice.fracture, debris: sets.debris.fracture, hull: sets.hull.fracture, rack: sets.rack.fracture };
+  }
+
+  /**
+   * Builds what `layouts` place and nothing has placed yet (see TemplateSet.builds), a shape a
+   * task, so the page answers in between: before an online tournament connects, since a pause of
+   * CUT_OFF_MS (net/session) at the start of a round would cut this browser off from the others.
+   */
+  async prepare(layouts: readonly FieldLayout[]) {
+    for (const template of new Set(layouts.flatMap(({ placements = [] }) => placements.map(({ kind, type }) => this.templates[kind][type])))) {
+      if (!template.build) continue;
+      await new Promise((next) => setTimeout(next));
+      buildLooks(template);
+    }
   }
 
   /** How each kind breaks along its shapes' fracture trees, if it does (see world/fracture). */
@@ -923,10 +943,7 @@ export class AsteroidField {
     solid = false,
     spinRate = solid ? 0 : (this.layout?.spin ?? 0),
   ): Asteroid {
-    if (template.build) {
-      template.object = template.build();
-      template.build = null;
-    }
+    buildLooks(template);
     const s = template.scale * scale;
     const meanRadius = template.mean * s;
     let object: THREE.Object3D = template.object.clone(true);
