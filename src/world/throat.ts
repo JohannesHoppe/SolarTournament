@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { type ArchForm, archPlacements, crownHalf } from './arch';
 import { atan2, cos, sin } from '../detmath';
 import { setFromAxisAngle } from '../detthree';
 import type { Air } from './air';
@@ -711,10 +712,12 @@ export const THROAT_PREVIEW = (() => {
  */
 export const RIG_HALF = new THREE.Vector3(60 * M, 85 * M, 50 * M);
 export const SIGN_HALF = new THREE.Vector3(9 * M, 70 * M, 9 * M);
-export const ARCH_HALF = new THREE.Vector3((NARROWS + FACE + 70) * M, 28 * M, 40 * M);
+/** The arches of rock (see world/arch): 32 m thick and 61 m wide at the crown, their feet deep in the bluffs; their box here is the crown's. */
+export const ROCK_ARCH: ArchForm = { thick: 16 * M, reach: (NARROWS + FACE + 40) * M, rise: 120 * M, lean: -0.14, swell: 1.9, spread: 0.5, sway: 14 * M, seed: 83 };
+export const ARCH_HALF = crownHalf(ROCK_ARCH);
 export const BEACON_HALF = new THREE.Vector3(12 * M, 80 * M, 12 * M);
 export const WRECK_HALF = new THREE.Vector3(22 * M, 30 * M, 80 * M);
-/** The arches' undersides over the sea (units, 110 m). */
+/** The arches' undersides over the sea at the crown (units, 110 m). */
 export const ARCH_CLEARANCE = 110 * M;
 
 /** What stands where (see RIG_HALF): its middle, its turn about y, which of the landmarks. */
@@ -763,9 +766,13 @@ export const LANDMARKS: readonly Landmark[] = (() => {
   // the arches across the Narrows, a third and two thirds along, clear of the gates
   for (const share of [0.3, 0.72]) {
     const i = Math.round(LEG_STARTS[NARROWS_LEG] + (LEG_STARTS[NARROWS_LEG + 1] - LEG_STARTS[NARROWS_LEG]) * share);
-    const position = at(STRAIT, i);
+    const middle = at(STRAIT, i);
+    // the second the other way round, its long shoulder on the other bank; its crown off the middle by its lean
+    const orientation = across(STRAIT, i);
+    if (share > 0.5) orientation.multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), Math.PI));
+    const position = new THREE.Vector3(ROCK_ARCH.lean * ROCK_ARCH.reach, 0, 0).applyQuaternion(orientation).add(middle);
     position.y = throatSea(position.x, position.z) + ARCH_CLEARANCE + ARCH_HALF.y;
-    marks.push({ kind: 'arch', position, orientation: across(STRAIT, i) });
+    marks.push({ kind: 'arch', position, orientation });
   }
   // the tower on the Mesa's tip, between the strait and the canyon 700 m past the split
   const split = LEG_STARTS[LOOP_FIRST] + Math.round((900 * M) / FINE);
@@ -787,8 +794,8 @@ export const LANDMARKS: readonly Landmark[] = (() => {
 })();
 
 /** The landmarks as pieces of the field (see Landmark), their types in the yards' set by kind (see world/yard). */
-export function landmarkPlacements(types: Readonly<Record<Landmark['kind'], number>>): Placement[] {
-  return LANDMARKS.map((mark) => ({ kind: 'rack', type: types[mark.kind], scale: 1, position: mark.position.clone(), orientation: mark.orientation.clone(), solid: true, ground: mark.kind === 'arch' }));
+export function landmarkPlacements(types: Readonly<Record<Landmark['kind'], number>>, rib: number): Placement[] {
+  return LANDMARKS.flatMap((mark): Placement[] => mark.kind === 'arch' ? archPlacements(ROCK_ARCH, { crown: types.arch, rib }, mark.position, mark.orientation, { ground: true }) : [{ kind: 'rack', type: types[mark.kind], scale: 1, position: mark.position.clone(), orientation: mark.orientation.clone(), solid: true }]);
 }
 
 /** Where the bends' names stand along the strait, for the docs and the tests: the sample of each. */

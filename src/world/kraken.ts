@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { SEA_RINGS, seaRings } from './searings';
 import { cos, sin } from '../detmath';
 import { hazeUniforms } from '../view/haze';
 import { flatGrid, reliefGround, withCollider } from './boneyard';
 import type { Stand } from './footing';
-import { ARCH_HALF, BEACON_HALF, type Landmark, LANDMARKS, SIGN_HALF, throatLand, throatLandRelief, throatSeaRelief, WRECK_HALF } from './throat';
+import { archLine, RIB_HALF } from './arch';
+import { BEACON_HALF, type Landmark, LANDMARKS, ROCK_ARCH, SIGN_HALF, throatLand, throatLandRelief, throatSeaRelief, WRECK_HALF } from './throat';
 import { pixelTexture } from '../view/textures';
 import { Noise } from './noise';
 import { DETAIL_RES, tileNoise } from './rocks';
@@ -37,7 +39,7 @@ export function seaPiece(half: THREE.Vector3): THREE.Group {
  * (`shores`, one texel a vertex of their grid, in the sheet's frame) in steps that grow with the
  * way, so the bluffs stand on their heads in the water, drawn out by its ripples, and pale in the
  * haze the farther they lie. The ripples drift slowly: two layers of one map across each other,
- * calmed with distance, where they are finer than a pixel. `seaSteps` is in how many
+ * calmed with distance, where they are finer than a pixel. A race's rings shine in it too (see world/searings). `seaSteps` is in how many
  * steps the picture's quality lets a ray be followed.
  */
 const SEA_MIRROR = `
@@ -101,7 +103,22 @@ const SEA_MIRROR = `
       }
     }
     vec3 bluff = mix( vec3( 0.045, 0.024, 0.009 ), vec3( 0.3, 0.165, 0.055 ), 1.0 - exp( - way / 45000.0 ) );
-    totalEmissiveRadiance += mirrored * mix( sky, bluff, shore );
+    vec3 light = mix( sky, bluff, shore );
+    // a race's rings over the water: where the ray thrown back crosses a ring's plane in the band of its windings
+    if ( seaSteps > 7 ) {
+      for ( int i = 0; i < SEA_RINGS; i ++ ) {
+        if ( i >= seaRingCount ) break;
+        vec3 off = seaRingAt[ i ].xyz - vSeaAt - vSea;
+        float slope = dot( back, seaRingFacing[ i ] );
+        float along = dot( off, seaRingFacing[ i ] ) / ( abs( slope ) < 0.02 ? 0.02 : slope );
+        if ( along <= 0.0 || ( shore > 0.5 && along > way ) ) continue;
+        float aside = abs( length( back * along - off ) - seaRingAt[ i ].w - 50.0 );
+        // the ripples spread the band the farther the ray went
+        float wide = 70.0 + 0.012 * along;
+        light += seaRingGlow[ i ] * ( 70.0 / wide ) * ( 1.0 - smoothstep( 0.4 * wide, wide, aside ) ) * exp( - ( along + far ) / 45000.0 );
+      }
+    }
+    totalEmissiveRadiance += mirrored * light;
   }`;
 
 /** The sea's time (s), and the steps a mirrored ray is followed (see setSeaMirror), shared by every sheet. */
@@ -132,10 +149,16 @@ interface Mirrored {
 }
 /** What stands in the Throat's water or spans it, as the boxes it mirrors: the rig's deck, quarters, derrick and legs (in m, as world/strait builds it: half extents, then the middle), the arches whole. */
 const RIG_BOXES = [[52, 4.5, 42, 0, -1.5, 0], [12, 11, 11, -34, 13, 25], [4.5, 36, 4.5, 16, 39, 2], ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [3.4, 40, 3.4, x * 42, -45, z * 32]))] as const;
+/** An arch as the water shows it (in m, in its crown's frame): level boxes along its middle line over the open water. */
+const ARCH_BOXES = [-0.62, -0.38, -0.14, 0.12, 0.38, 0.6].map((u) => {
+  const at = new THREE.Vector3();
+  const thick = (archLine(ROCK_ARCH, u, at) * ROCK_ARCH.thick) / 20;
+  return [(0.13 * ROCK_ARCH.reach) / 20, thick, (thick * RIB_HALF.z) / RIB_HALF.y, at.x / 20, at.y / 20, at.z / 20] as const;
+});
 function throatMirrored(): Mirrored {
   const boxes: Mirrored = { seaBoxes: { value: [] }, seaBoxHalves: { value: [] }, seaBoxTurns: { value: [] } };
   for (const { kind, position, orientation } of LANDMARKS) {
-    const parts = kind === 'rig' ? RIG_BOXES : kind === 'arch' ? [[ARCH_HALF.x / 20, ARCH_HALF.y / 20, ARCH_HALF.z / 20, 0, 0, 0]] : [];
+    const parts = kind === 'rig' ? RIG_BOXES : kind === 'arch' ? ARCH_BOXES : [];
     const { y, w } = orientation;
     for (const [hx, hy, hz, cx, cy, cz] of parts) {
       const middle = new THREE.Vector3(cx * 20, cy * 20, cz * 20).applyQuaternion(orientation).add(position);
@@ -167,10 +190,10 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
   const material = new THREE.MeshStandardMaterial({ color: 0x0a0705, roughness: 0.16, metalness: 0.2, normalMap: rippleTexture(), normalScale: new THREE.Vector2(0.12, 0.12) });
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
-    Object.assign(shader.uniforms, shores, mirrored, { seaTime, seaSteps });
-    const seen = 'varying vec3 vSea;\nvarying vec3 vSeaEye;';
-    shader.vertexShader = `${seen}\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSea = position;\n  vSeaEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;');
-    shader.fragmentShader = `${seen}\nuniform sampler2D shores;\nuniform vec4 shoreFrame;\nuniform float seaTime;\nuniform int seaSteps;\n${boxes ? `uniform vec3 seaBoxes[ ${boxes} ];\nuniform vec3 seaBoxHalves[ ${boxes} ];\nuniform vec4 seaBoxTurns[ ${boxes} ];\n` : ''}${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', boxes ? SEA_MIRROR.replace('SEA_BOXES', String(boxes)) : SEA_MIRROR.replace(/ {4}\/\/ what stands in the water[\s\S]*? {4}vec3 bluff/, '    vec3 bluff'));
+    Object.assign(shader.uniforms, shores, mirrored, seaRings, { seaTime, seaSteps });
+    const seen = 'varying vec3 vSea;\nvarying vec3 vSeaEye;\nvarying vec3 vSeaAt;';
+    shader.vertexShader = `${seen}\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSea = position;\n  vSeaAt = modelMatrix[ 3 ].xyz;\n  vSeaEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;');
+    shader.fragmentShader = `${seen}\nuniform sampler2D shores;\nuniform vec4 shoreFrame;\nuniform float seaTime;\nuniform int seaSteps;\nuniform vec4 seaRingAt[ ${SEA_RINGS} ];\nuniform vec3 seaRingFacing[ ${SEA_RINGS} ];\nuniform vec3 seaRingGlow[ ${SEA_RINGS} ];\nuniform int seaRingCount;\n${boxes ? `uniform vec3 seaBoxes[ ${boxes} ];\nuniform vec3 seaBoxHalves[ ${boxes} ];\nuniform vec4 seaBoxTurns[ ${boxes} ];\n` : ''}${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', (boxes ? SEA_MIRROR.replace('SEA_BOXES', String(boxes)) : SEA_MIRROR.replace(/ {4}\/\/ what stands in the water[\s\S]*? {4}vec3 bluff/, '    vec3 bluff')).replace('SEA_RINGS', String(SEA_RINGS)));
   };
   material.customProgramCacheKey = () => `methane-${boxes}`;
   const mesh = new THREE.Mesh(geometry, material);
@@ -184,7 +207,7 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
 }
 
 /** Titan's dark shores (tholin sand, organic dust settled out of the haze): their tint. */
-const SHORE_TINT = 0xb08a62;
+export const SHORE_TINT = 0xb08a62;
 /** The shores' grid (units, 25 m): fine enough to draw the banks' slopes. */
 const SHORE_CELL = 500;
 

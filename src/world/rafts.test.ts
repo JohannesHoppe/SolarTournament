@@ -24,6 +24,34 @@ describe('the rafts listed', () => {
   it('are the ones the ground is made of', () => {
     for (const raft of chaosRafts(0, 0, 40000, 40000, 6511)) expect(chaosAt(raft.x, raft.z, 6511)).toBeGreaterThanOrEqual(raft.rise - 1e-6);
   });
+
+  const rafts = chaosRafts(-40000, -40000, 40000, 40000, 6511);
+  const inside = ({ sides }: (typeof rafts)[number], x: number, z: number) => Math.min(...sides.map(({ nx, nz, off }) => nx * x + nz * z + off));
+
+  it('are irregular polygons of all sizes, never rows of rectangles', () => {
+    const counts = rafts.map(({ corners }) => corners.length);
+    expect(new Set(counts).size).toBeGreaterThanOrEqual(5);
+    expect(counts.filter((count) => count === 4).length).toBeLessThan(0.35 * rafts.length);
+    const reach = rafts.map(({ x, z, corners }) => Math.max(...corners.map(([cx, cz]) => Math.sqrt((cx - x) * (cx - x) + (cz - z) * (cz - z))))).sort((a, b) => a - b);
+    expect(reach[Math.floor(reach.length * 0.95)]).toBeGreaterThan(1.5 * reach[Math.floor(reach.length * 0.05)]);
+  });
+
+  it('stand apart, no corner of one in another', () => {
+    for (const raft of rafts) for (const other of rafts) if (other !== raft && Math.abs(other.x - raft.x) < 9000 && Math.abs(other.z - raft.z) < 9000) for (const [x, z] of raft.corners) expect(inside(other, x, z)).toBeLessThan(0);
+  });
+
+  it('fit each other: most sides run along a neighbor’s, as two shards’ do', () => {
+    let fitting = 0;
+    let all = 0;
+    for (const raft of rafts.filter(({ x, z }) => Math.abs(x) < 30000 && Math.abs(z) < 30000)) {
+      const near = rafts.filter((other) => other !== raft && Math.abs(other.x - raft.x) < 9000 && Math.abs(other.z - raft.z) < 9000);
+      for (const { nx, nz } of raft.sides) {
+        all++;
+        if (near.some(({ sides }) => sides.some((side) => side.nx * nx + side.nz * nz < -0.999999))) fitting++;
+      }
+    }
+    expect(fitting / all).toBeGreaterThan(0.55);
+  });
 });
 
 describe.each([

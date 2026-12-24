@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { type ArchForm, archPlacements, crownHalf } from './arch';
 import { cos, hypot, sin } from '../detmath';
 import { setFromEuler } from '../detthree';
 import { Noise } from './noise';
@@ -264,6 +265,7 @@ export interface BattleTypes {
   tower: number;
   turret: number;
   bridge: number;
+  rib: number;
   pad: number;
 }
 
@@ -287,13 +289,14 @@ function cruiserPlacements(types: BattleTypes): Placement[] {
 }
 
 /**
- * The ice bridges (units): a slab of BRIDGE_HALF (140 m long, 20 m thick, 50 m wide) across the
- * gorge at a scarp's foot, its top 10 m over the plain, resting on the gorge's lips; some 60 m
- * of open gorge under it to fly through. Ice of the world, so its ground too: the hover field
- * carries a ship over it, and a hull meeting it glides. At the scarps of BRIDGES (each by its
- * number along x, and how far out from the furrow, units).
+ * The ice bridges over the gorges at the scarps' feet (see world/arch): what is left of the ice
+ * after the gorge's floor fell away, 20 m thick and 38 m wide at the crown, its top 10 m over the
+ * plain, its feet in the gorge's lips; some 60 m of open gorge under it to fly through. Ice of the
+ * world, so its ground too: the hover field carries a ship over it, and a hull meeting it glides.
+ * At the scarps of BRIDGES (each by its number along x, and how far out from the furrow, units).
  */
-export const BRIDGE_HALF = new THREE.Vector3(70 * M, 10 * M, 25 * M);
+export const ICE_BRIDGE: ArchForm = { thick: 10 * M, reach: 48 * M, rise: 24 * M, lean: 0.1, swell: 1.5, spread: 0.7, sway: 7 * M, seed: 59 };
+export const BRIDGE_HALF = crownHalf(ICE_BRIDGE);
 const BRIDGES: readonly [number, number][] = [
   [-2, 560 * M],
   [-1, -720 * M],
@@ -342,7 +345,7 @@ export function battlefieldPlacements(types: BattleTypes): Placement[] {
   return [
     groundPiece.placement(types.ground),
     ...cruiserPlacements(types),
-    ...BRIDGE_AT.map((at) => solidPiece(types.bridge, at.clone(), level.clone(), true)),
+    ...BRIDGE_AT.flatMap((at) => archPlacements(ICE_BRIDGE, { crown: types.bridge, rib: types.rib }, at, level, { ground: true })),
     ...PAD_AT.map((top) => solidPiece(types.pad, new THREE.Vector3(top.x, top.y - PAD_HALF.y, top.z), level.clone(), true)),
   ];
 }

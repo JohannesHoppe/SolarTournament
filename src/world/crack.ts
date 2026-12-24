@@ -5,7 +5,8 @@ import { Noise } from './noise';
 import { reliefPiece } from './horizon';
 import type { Placement } from './asteroids';
 import { EUROPA_POLE, JUPITER_ORBIT, type Ground } from './starmap';
-import { bump, bumpHigh, chaosAt, chaosCeiling, chaosRafts, CHAOS_TOP, EUROPA_RADIUS, LAND, smooth } from './europa';
+import { type ArchForm, archPlacements } from './arch';
+import { bump, bumpHigh, chaosAt, chaosCeiling, chaosDrawn, chaosRafts, CHAOS_TOP, EUROPA_RADIUS, LAND, type Raft, smooth } from './europa';
 import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, sineLow, type Span } from './ceiling';
 
 /**
@@ -21,8 +22,8 @@ import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, si
  * terrain between the two segments in a lane among its rafts, drops into the second, runs its
  * 8 km down to the narrows (the floor 190 m wide), up its head again, swings round over the plain
  * and runs back over the double ridges to the finish, some 26 km in all. Its long straight down
- * the second segment heads straight at Jupiter. Slabs of ice that fell across the rift and broke
- * lie jammed in it as arches of blocks (ARCH), high enough to fly under. It splits twice into two ways that join again
+ * the second segment heads straight at Jupiter. Arches of ice span the rift (ICE_ARCHES),
+ * high enough to fly under. It splits twice into two ways that join again
  * (see Branch): in the second segment the rift swings out to the east in a wide bow, the track's
  * own way, while a gorge, the shorter and riskier way, cuts straight through a block of ice raised
  * between them, 220 m wide and 700 m deep; at the bend the track's own way swings wide over the
@@ -114,7 +115,7 @@ export const gorgeMiddle = (z: number) => RIFT_SWAY * sin((Math.PI * 2 * z) / RI
 export const riftMiddle = (z: number) => gorgeMiddle(z) + BOW * bowAt(z);
 /** The rift's depth under the plain at z: full in its segments, rising to nothing in their heads, nothing between them. */
 export const riftDepth = (z: number) => RIFT_DEPTH * Math.max(smooth((z - (HEAD_A - HEAD_RUN)) / HEAD_RUN), smooth((HEAD_B - z) / HEAD_RUN) * smooth((z - HEAD_C) / HEAD_RUN));
-/** Where the arches of fallen ice lie across the rift along z (their middles, units), and whether in the gorge; the rift's floor narrows under them to BRIDGE_FLOOR (170 m) over BRIDGE_EASE (150 m) either way, so their ends rest in its walls. */
+/** Where the arches of ice stand across the rift along z (their middles, units), and whether in the gorge; the rift's floor narrows under them to BRIDGE_FLOOR (170 m) over BRIDGE_EASE (150 m) either way, so their ends rest in its walls. */
 const BRIDGES: readonly { z: number; gorge: boolean }[] = [
   { z: 9.3 * KM, gorge: false },
   { z: -1.4 * KM, gorge: false },
@@ -307,7 +308,7 @@ const chaosShare = (x: number, z: number) => {
 /** The chaos field's rafts and the ground they stand on, in the frame of the ground's box (see world/rafts); none where the rift is cut. */
 export const crackRafts = () => ({
   rafts: chaosRafts(-CRACK_GROUND_HALF.x, CHAOS_SOUTH, CRACK_GROUND_HALF.x, CHAOS_NORTH, CHAOS_SEED).filter(({ x, z }) => riftHeight(x, z) === plainHeight(x, z)),
-  ground: { plain: (x: number, z: number) => plainHeight(x, z) - chaosAt(x, z, CHAOS_SEED) * chaosShare(x, z) - crackGroundPlacement(0).position.y, share: chaosShare },
+  ground: { plain: (x: number, z: number) => plainHeight(x, z) - chaosAt(x, z, CHAOS_SEED) * chaosShare(x, z) - crackGroundPlacement(0).position.y, share: chaosShare, chaos: (x: number, z: number, standing: ReadonlySet<Raft>) => chaosDrawn(x, z, CHAOS_SEED, standing) },
 });
 /** Its box's top: over the highest the ground gets there, a raft of the chaos on a ridge, the gorge's block. */
 const GROUND_TOP = LAND + Math.max(MASSIF, CHAOS_TOP + 2 * RIDGE) + 2 * BUMPS;
@@ -317,46 +318,29 @@ export const crackRelief = piece.relief;
 export const crackGroundPlacement = piece.placement;
 
 /**
- * The blocks of ice a slab broke into as it fell across the rift (half extents, units): long ones,
- * 420 m by 65 m by 210 m, their far ends buried in the walls, and short, thicker ones, 280 m by
- * 80 m by 170 m, wedged between them. Jammed end against end between two walls they bear as an
- * arch does, pressed together, never bent: under Europa's eighth of a g that is some 2 MPa, a
- * tenth of what cold ice bears pressed.
+ * The arches of ice across the rift (see world/arch): what is left of the shelf that once roofed
+ * it, the rest long fallen. Pressed together between two walls, never bent, under Europa's eighth
+ * of a g the ice carries some 2.5 MPa, about a tenth of what cold ice bears pressed. Across the rift
+ * the arch is 56 m thick and 106 m wide at its crown and more than twice that where it comes out of the walls;
+ * in the gorge a slimmer one, 38 m thick.
  */
-export const BRIDGE_BLOCKS = [new THREE.Vector3(4200, 650, 2100), new THREE.Vector3(2800, 800, 1700)] as const;
-/** How high the arch's middle clears the floor at least (units: 90 m; in the gorge 120 m). */
-const BRIDGE_CLEAR = 1800;
-const GORGE_CLEAR = 2400;
-/**
- * How the blocks of an arch lie: which of BRIDGE_BLOCKS, its middle across the rift, up from
- * the lowest the arch's underside may hang and along the rift (units), how far it is turned askew
- * and how far tipped (rad; its end towards the east up). The long ones lean up out of the walls,
- * the short ones sit jammed between them, no two at a height or an angle, and one lies on top
- * where it came down last.
- */
-const ARCH: readonly { block: 0 | 1; at: readonly [number, number, number]; turn: number; tip: number }[] = [
-  { block: 0, at: [-7300, 750, -250], turn: 0.1, tip: 0.13 },
-  { block: 1, at: [-1700, 1500, 450], turn: -0.2, tip: 0.07 },
-  { block: 1, at: [2500, 1250, -500], turn: 0.14, tip: -0.09 },
-  { block: 0, at: [7600, 800, 300], turn: -0.07, tip: -0.16 },
-  { block: 1, at: [-4600, 2700, 900], turn: 0.55, tip: 0.19 },
+export const ICE_ARCHES: readonly ArchForm[] = [
+  { thick: 560, reach: 13000, rise: 3600, lean: 0.12, swell: 2.6, spread: 0.5, sway: 700, seed: 21 },
+  { thick: 380, reach: 3400, rise: 1700, lean: -0.15, swell: 3.2, spread: 0.5, sway: 260, seed: 47 },
 ];
-/** The blocks as pieces of the field (`types`: those of BRIDGE_BLOCKS), an arch turned across the rift at each of BRIDGES, every other one the other way round. */
-export function bridgePlacements(types: readonly [number, number]): Placement[] {
+/** How high the crown's underside clears the floor (units: 150 m; in the gorge 130 m). */
+const ARCH_CLEAR = [3000, 2600] as const;
+/** The arches as pieces of the field (`crowns`: the types that draw ICE_ARCHES, `rib` the one of their ribs), one turned across the rift at each of BRIDGES, every other one the other way round. */
+export function bridgePlacements(crowns: readonly number[], rib: number): Placement[] {
   return BRIDGES.flatMap(({ z, gorge }, k) => {
-    const side = k % 2 ? -1 : 1;
+    const kind = gorge ? 1 : 0;
+    const form = ICE_ARCHES[kind];
     const middle = gorge ? gorgeMiddle : riftMiddle;
-    const across = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), atan2(middle(z + 200) - middle(z - 200), 400));
-    const low = LAND - RIFT_DEPTH + (gorge ? GORGE_CLEAR : BRIDGE_CLEAR);
-    return ARCH.map(({ block, at, turn, tip }): Placement => ({
-      kind: 'rack',
-      type: types[block],
-      scale: 1,
-      position: new THREE.Vector3(side * at[0], at[1], at[2]).applyQuaternion(across).add(new THREE.Vector3(middle(z), low, z)),
-      orientation: across.clone().multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), side * turn)).multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 0, 1), side * tip)),
-      solid: true,
-      spanned: true,
-    }));
+    const heading = atan2(middle(z + 200) - middle(z - 200), 400) + (k % 2 ? Math.PI : 0);
+    const across = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), heading);
+    // the crown stands off the rift's middle by the arch's lean, its feet as deep in either wall
+    const at = new THREE.Vector3(form.lean * form.reach, 0, 0).applyQuaternion(across).add(new THREE.Vector3(middle(z), LAND - RIFT_DEPTH + ARCH_CLEAR[kind] + form.thick, z));
+    return archPlacements(form, { crown: crowns[kind], rib }, at, across, { spanned: true });
   });
 }
 

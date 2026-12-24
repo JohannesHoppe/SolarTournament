@@ -4,6 +4,7 @@ import { Randomizer } from '../random';
 import { ARENA_LIMIT } from '../world/arena';
 import type { AsteroidField, CircuitName, CourseForm } from '../world/asteroids';
 import { GateKit } from '../world/gates';
+import { addSeaRing, clearSeaRings, glowSeaRing } from '../world/searings';
 import { bendRadius, BOW_RADIUS, CLEARANCE, RacingLine } from './racingline';
 import { inGrip, WELL_CAUTION } from './alarms';
 import { ROUND_SECONDS } from '../music/songs';
@@ -454,6 +455,8 @@ export class Course {
   private readonly otherPoints: (THREE.Vector3 | null)[];
   private readonly otherNormals: (THREE.Vector3 | null)[];
   private readonly otherRings: (THREE.Mesh | null)[];
+  /** Each gate's rings among those a sea under them mirrors (see world/searings). */
+  private readonly mirrored: number[][] = [];
   private readonly lines: RacingLine[] = [];
   /** For each branch, whether its other way is the shorter and riskier one (see world/crack Branch). */
   private readonly riskyOther: boolean[] = [];
@@ -478,12 +481,15 @@ export class Course {
     this.lines.push(this.line);
     if (form?.form === 'track') this.layBranches(form);
     this.flashUntil = new Array<number>(this.count).fill(-Infinity);
+    clearSeaRings();
     for (let i = 0; i < this.count; i++) {
       const gate = this.kit.build(this.points[i], this.normals[i], this.faint);
       this.rings.push(gate.coil);
       this.root.add(gate.root);
+      this.mirrored.push([addSeaRing(this.points[i], this.normals[i], GATE_RADIUS)]);
       const other = this.otherPoints[i];
       if (!other) continue;
+      this.mirrored[i].push(addSeaRing(other, this.otherNormals[i]!, GATE_RADIUS));
       const beside = this.kit.build(other, this.otherNormals[i]!, this.faint);
       this.otherRings[i] = beside.coil;
       this.root.add(beside.root);
@@ -872,6 +878,7 @@ export class Course {
       const material = now < this.flashUntil[i] ? this.fired : i === next ? this.next : i === after ? this.after : i === 0 || (this.track && i === this.count - 1) ? this.finish : this.faint;
       this.rings[i].material = material;
       if (this.otherRings[i]) this.otherRings[i]!.material = material;
+      for (const ring of this.mirrored[i]) glowSeaRing(ring, material);
     }
     this.kit.blink(now);
   }
@@ -951,6 +958,7 @@ export class Course {
   }
 
   dispose() {
+    clearSeaRings();
     this.root.clear();
     this.kit.dispose();
   }

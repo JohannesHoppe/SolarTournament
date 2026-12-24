@@ -179,7 +179,7 @@ export interface Placement {
   weld?: number;
   /** A world's ground under a place (see world/vesta): ships fly over it, and a racing line keeps over it without bowing round it as round a rock. */
   ground?: boolean;
-  /** A piece spanning a race's track overhead (a block of ice jammed across the Crack's rift, see world/crack): its racing line runs under it without bowing round it as round a rock. */
+  /** A piece spanning a race's track overhead (an arch of ice across the Crack's rift, see world/crack): its racing line runs under it without bowing round it as round a rock. */
   spanned?: boolean;
 }
 

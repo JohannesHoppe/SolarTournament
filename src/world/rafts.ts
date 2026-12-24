@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Noise } from './noise';
+import { hypot } from '../detmath';
 import type { Raft } from './europa';
 
 /**
@@ -62,6 +63,8 @@ export function hollowed(depth: number, color: THREE.Color): THREE.Color {
 export interface RaftGround {
   plain(x: number, z: number): number;
   share(x: number, z: number): number;
+  /** The rafts' height over it as the ground draws it where those `standing` are blocks (see chaosDrawn in world/europa). */
+  chaos(x: number, z: number, standing: ReadonlySet<Raft>): number;
 }
 /** The block's side lies between these inside its raft's edge (units: 2 to 9 m, where the relief falls off), scooped between them. */
 const SIDE = [30, 200] as const;
@@ -87,45 +90,49 @@ const CHUNK = 14000;
 /** A raft under this share of its height is left to the ground's own relief. */
 const STANDING = 0.3;
 
+/** The rafts that stand high enough on `ground` to be drawn as blocks. */
+export const standingRafts = (rafts: readonly Raft[], ground: RaftGround): Raft[] => rafts.filter(({ x, z }) => ground.share(x, z) >= STANDING);
+
 /** The lines of one raft's block: each row a closed loop of `around` points from the foot up over the lip to the rings of its top, and its middle. */
 function blockOf(raft: Raft, ground: RaftGround, face: number, { step, rows: sides, rings }: Detail, position: number[], tone: number[], index: number[]) {
-  const { x, z, c, s, hu, hv } = raft;
-  const [nu, nv] = [Math.max(3, Math.round((2 * hu) / step)), Math.max(3, Math.round((2 * hv) / step))];
-  const around = 2 * (nu + nv);
+  const { x, z, corners } = raft;
   const first = position.length / 3;
-  const top = (du: number, dv: number) => {
-    const [px, pz] = [x + du * c - dv * s, z + du * s + dv * c];
-    return ground.plain(px, pz) + (raft.rise + raft.leanU * du + raft.leanV * dv) * ground.share(px, pz) + LIFT;
-  };
+  const height = (du: number, dv: number) => ground.plain(x + du, z + dv) + (raft.rise + raft.leanX * du + raft.leanZ * dv) * ground.share(x + du, z + dv) + LIFT;
   const put = (du: number, y: number, dv: number, shade: number) => {
-    position.push(x + du * c - dv * s, y, z + du * s + dv * c);
+    position.push(x + du, y, z + dv);
     tone.push(shade);
   };
-  const sizes = [nu, nv, nu, nv];
-  // the four sides in turn: a point of the rim, how far along the whole way round it lies, and inwards from there
-  const rim: { du: number; dv: number; iu: number; iv: number; at: number }[] = [];
+  /** Each side: where it begins, the way along it and the way inwards from it, its length. */
+  const edges = corners.map(([ax, az], k) => {
+    const [bx, bz] = corners[(k + 1) % corners.length];
+    const long = Math.max(1, hypot(bx - ax, bz - az));
+    const [ex, ez] = [(bx - ax) / long, (bz - az) / long];
+    return { ax: ax - x, az: az - z, ex, ez, nx: -ez, nz: ex, long };
+  });
+  // the sides in turn: a point of the rim, the way inwards from there, how far along the whole way round it lies, how far off the next corner
+  const rim: { du: number; dv: number; iu: number; iv: number; at: number; corner: number }[] = [];
   let at = 0;
-  for (let side = 0; side < 4; side++) {
-    const long = side % 2 ? hv : hu;
-    for (let k = 0; k < sizes[side]; k++) {
-      const run = -1 + (2 * k) / sizes[side];
-      const along = side < 2 ? run : -run;
-      const [du, dv] = side % 2 ? [side === 1 ? hu : -hu, along * hv] : [along * hu, side === 0 ? -hv : hv];
-      // a corner goes in on both sides, the points beside it on their own
-      const corner = k === 0;
-      rim.push({ du, dv, iu: side % 2 || corner ? -Math.sign(du) : 0, iv: side % 2 === 0 || corner ? -Math.sign(dv) : 0, at: at + (run + 1) * long });
+  edges.forEach(({ ax, az, ex, ez, nx, nz, long }, k) => {
+    const before = edges[(k + edges.length - 1) % edges.length];
+    const parts = Math.max(1, Math.round(long / step));
+    for (let p = 0; p < parts; p++) {
+      const run = (long * p) / parts;
+      // a corner goes in from both its sides, a sharp one no farther than half again as deep
+      const both = Math.max(0.6, 1 + nx * before.nx + nz * before.nz);
+      const [iu, iv] = p ? [nx, nz] : [(nx + before.nx) / both, (nz + before.nz) / both];
+      rim.push({ du: ax + ex * run, dv: az + ez * run, iu, iv, at: at + run, corner: Math.min(run, long - run) });
     }
-    at += 2 * long;
-  }
-  const height = (du: number, dv: number) => top(du, dv);
+    at += long;
+  });
+  const around = rim.length;
   for (let row = 0; row < sides; row++) {
     const up = row / (sides - 1);
-    for (const { du, dv, iu, iv, at: way } of rim) {
+    for (const { du, dv, iu, iv, at: way, corner } of rim) {
       const lip = height(du, dv);
-      const foot = Math.min(lip, ground.plain(x + du * c - dv * s, z + du * s + dv * c)) - FOOT;
+      const foot = Math.min(lip, ground.plain(x + du, z + dv)) - FOOT;
       const y = foot + (lip - foot) * up;
       const deep = cliff(way, y, face);
-      const back = SIDE[0] + (SIDE[1] - SIDE[0]) * Math.min(1, deep * 1.1 + 0.15 * up) + CORNER * Math.max(0, 1 - (hu - Math.abs(du) + hv - Math.abs(dv)) / 400) * (0.5 + 0.5 * cells.sample(way / 300, y / 500, face + 5.1));
+      const back = SIDE[0] + (SIDE[1] - SIDE[0]) * Math.min(1, deep * 1.1 + 0.15 * up) + CORNER * Math.max(0, 1 - corner / 400) * (0.5 + 0.5 * cells.sample(way / 300, y / 500, face + 5.1));
       put(du + iu * back, y - (row === sides - 1 ? ROUGH * deep : 0), dv + iv * back, Math.max(0.05, deep));
     }
   }
@@ -196,8 +203,7 @@ class ChunkLOD extends THREE.LOD {
  */
 export function raftBlocks(rafts: readonly Raft[], ground: RaftGround, material: THREE.Material, paint: (x: number, z: number, broken: number, color: THREE.Color) => void, dress: (geometry: THREE.BufferGeometry) => THREE.BufferGeometry): THREE.Group {
   const chunks = new Map<string, { raft: Raft; face: number }[]>();
-  rafts.forEach((raft, k) => {
-    if (raft.rise * ground.share(raft.x, raft.z) < STANDING * raft.rise) return;
+  standingRafts(rafts, ground).forEach((raft, k) => {
     const key = `${Math.floor(raft.x / CHUNK)}:${Math.floor(raft.z / CHUNK)}`;
     const chunk = chunks.get(key) ?? [];
     chunks.set(key, chunk);

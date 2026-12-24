@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { rotateY, setFromEuler } from '../detthree';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { block, groundMaterial, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, withCollider, wrapped } from './boneyard';
+import { type ArchForm, archBody, crownHalf } from './arch';
+import { block, groundBody, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, withCollider, wrapped } from './boneyard';
 import { deadTug } from './barge';
 import { tube } from './fittings';
 import { moonBeyond } from './horizon';
@@ -234,32 +235,13 @@ export function sponsorSign(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** The rock of the arches: Titan's water ice, hard as rock at its cold, under a crust of the haze's dark sand. */
-const ARCH_TINT = 0x8a6e52;
-const archNoise = new Noise(9203);
-
-/** The rock of an arch: its texture coordinates laid on with one unit every this far (units, 150 m), its dust and grain once each; the patches of dust and bare rock read at their own size on it (see groundMaterial). */
-const ARCH_TILE = 3000;
-
-/** An arch of rock across the strait: a slab spanning from bluff to bluff, its faces broken and its underside sagging into a curve. */
-export function rockArch(half: THREE.Vector3): THREE.Group {
-  const geometry = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2, 48, 6, 8);
-  const position = geometry.getAttribute('position');
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i);
-    const y = position.getY(i);
-    const z = position.getZ(i);
-    // the underside rises towards the middle, the whole of it broken up by the noise
-    const share = Math.abs(x) / half.x;
-    const sag = y < 0 ? half.y * 0.8 * (1 - share * share) : 0;
-    const rough = archNoise.fractal(x / 1200, y / 1200, z / 1200, 3) * 9 * M;
-    position.setXYZ(i, x, y + sag * 0.6 + rough * 0.4, z + rough);
-  }
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(boxUv(geometry.toNonIndexed(), ARCH_TILE), groundMaterial(ARCH_TINT, 0.02, ARCH_TILE, 'sand'));
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return withCollider(new THREE.Group().add(mesh), half);
+/** The rock of the arches is the bluffs': Titan's water ice, hard as rock at its cold, under a crust of the haze's dark sand; how much darker its deepest hollows stand. */
+const ARCH_SHADE = 0.35;
+/** An arch of rock across the strait (see world/arch), in the bluffs' own rock (`tint`), its beds standing out on its sides. */
+export function rockArch(form: ArchForm, tint: number): THREE.Group {
+  const { geometry, depth } = archBody(form);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from(depth).flatMap((deep) => { const lit = 1 - ARCH_SHADE * deep; return [lit, lit, lit]; }), 3));
+  return withCollider(new THREE.Group().add(groundBody(geometry, tint, 'sand')), crownHalf(form));
 }
 
 /** The beacon tower's levels (m over its box's middle): the top of its footing, its lamp's gallery. */

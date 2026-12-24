@@ -159,19 +159,29 @@ export const JUPITER_AT = new THREE.Vector3(cos(JUPITER_UP) * 0.8, sin(JUPITER_U
 export const JUPITER_SIZE = JUPITER_DISTANCE * sin(JUPITER_ANGLE);
 
 /**
- * Chaos terrain: where Europa's shell broke into rafts of ice that drifted, tilted and froze in
- * again (Conamara Chaos is the real one), a field of them on a jittered grid of CHAOS_CELL (units,
- * 140 m). A cell holds one raft or stays open (one in five: the lanes between them): a block
- * CHAOS_SIZE across (60–110 m), CHAOS_RISE high over the frozen matrix around it (20–55 m),
- * turned any way and tilted up to CHAOS_TILT, its sides falling over CHAOS_EDGE (12 m); the
- * matrix itself lies CHAOS_SINK under the plain (8 m).
+ * Chaos terrain: where the shell broke up, its plates drifted, tilted and froze in again
+ * (Conamara Chaos is the real one). The shell cracks into polygons as every brittle sheet does, so
+ * a raft is what lies nearer to its own point than to any other's (points on a jittered grid of
+ * CHAOS_CELL, units, 140 m; their Voronoi cells): three to eight sides, small beside large, a
+ * raft's edge running along its neighbor's as two shards' do. Each has drawn back from its cracks
+ * by CHAOS_GAP (12–32 m a side), CHAOS_BROKEN of them cracked once more across, CHAOS_GONE of
+ * them sunk. It stands CHAOS_RISE high over the frozen matrix around it (20–55 m), tilted up to
+ * CHAOS_TILT along each axis, its edge never more than CHAOS_LEAN over its middle, its sides
+ * falling over CHAOS_EDGE (12 m); the matrix itself lies CHAOS_SINK under the plain (8 m). A
+ * shard whose middle lies less than CHAOS_LEAST from its edge (22 m) is lost in the matrix.
  */
 const CHAOS_CELL = 2800;
-const CHAOS_SIZE = [1200, 2200] as const;
+const CHAOS_GAP = [240, 640] as const;
+const CHAOS_BROKEN = 0.35;
+const CHAOS_GONE = 0.28;
+const CHAOS_LEAST = 440;
 const CHAOS_RISE = [400, 1100] as const;
 const CHAOS_TILT = 0.22;
+const CHAOS_LEAN = 484;
 const CHAOS_EDGE = 240;
 export const CHAOS_SINK = 160;
+/** The scree at a drawn raft's foot, over the plain (units: 6 m over the matrix). */
+const CHAOS_SCREE = -40;
 /** An integer hash of a cell and a channel, as a number in [0, 1). */
 function cellHash(i: number, j: number, channel: number, seed: number): number {
   let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(channel + 1, 2147483647) ^ seed;
@@ -180,104 +190,168 @@ function cellHash(i: number, j: number, channel: number, seed: number): number {
   return (h & 0xffff) / 65536;
 }
 
-/**
- * The chaos terrain's height over the plain at (x, z) (units; -CHAOS_SINK on the matrix between
- * the rafts), from the field of rafts of `seed`: the highest raft whose footprint holds the point.
- */
-export function chaosAt(x: number, z: number, seed: number): number {
-  const ci = Math.floor(x / CHAOS_CELL);
-  const cj = Math.floor(z / CHAOS_CELL);
-  let height = -CHAOS_SINK;
-  for (let i = ci - 1; i <= ci + 1; i++) {
-    for (let j = cj - 1; j <= cj + 1; j++) {
-      if (cellHash(i, j, 0, seed) < 0.2) continue;
-      const cx = (i + 0.3 + 0.4 * cellHash(i, j, 1, seed)) * CHAOS_CELL;
-      const cz = (j + 0.3 + 0.4 * cellHash(i, j, 2, seed)) * CHAOS_CELL;
-      // turned by a unit vector drawn from the hash (no trigonometry: the same bits everywhere)
-      const c = 2 * cellHash(i, j, 3, seed) - 1;
-      const s = Math.sqrt(1 - c * c);
-      const du = (x - cx) * c + (z - cz) * s;
-      const dv = (z - cz) * c - (x - cx) * s;
-      const hu = (CHAOS_SIZE[0] + (CHAOS_SIZE[1] - CHAOS_SIZE[0]) * cellHash(i, j, 4, seed)) / 2;
-      const hv = (CHAOS_SIZE[0] + (CHAOS_SIZE[1] - CHAOS_SIZE[0]) * cellHash(i, j, 5, seed)) / 2;
-      const inside = Math.min(hu - Math.abs(du), hv - Math.abs(dv));
-      if (inside <= 0) continue;
-      const rise = CHAOS_RISE[0] + (CHAOS_RISE[1] - CHAOS_RISE[0]) * cellHash(i, j, 6, seed);
-      const top = rise + CHAOS_TILT * ((2 * cellHash(i, j, 7, seed) - 1) * du + (2 * cellHash(i, j, 8, seed) - 1) * dv);
-      height = Math.max(height, -CHAOS_SINK + (top + CHAOS_SINK) * smooth(inside / CHAOS_EDGE));
-    }
-  }
-  return height;
-}
-
-/** One raft of the chaos as it stands: its middle, its axes turned by (c, s), its half extents along them, its top's height over the plain at its middle and how it leans along each axis (units a unit). */
+/** One raft of the chaos as it stands: its middle, its corners (x, z) in turn round it (from +x towards +z), its sides as lines (the way inwards, and how far the origin lies inside), its top's height over the plain at its middle and how it leans along x and z (units a unit). */
 export interface Raft {
   x: number;
   z: number;
-  c: number;
-  s: number;
-  hu: number;
-  hv: number;
+  corners: readonly (readonly [number, number])[];
+  sides: readonly { nx: number; nz: number; off: number }[];
   rise: number;
-  leanU: number;
-  leanV: number;
+  leanX: number;
+  leanZ: number;
 }
+type Side = Raft['sides'][number];
+type Corners = [number, number][];
+
+/** The convex polygon of `corners` cut down to what lies inside of `side`. */
+function cut(corners: Corners, { nx, nz, off }: Side): Corners {
+  const kept: Corners = [];
+  corners.forEach(([x, z], k) => {
+    const [toX, toZ] = corners[(k + 1) % corners.length];
+    const here = nx * x + nz * z + off;
+    const there = nx * toX + nz * toZ + off;
+    if (here >= 0) kept.push([x, z]);
+    if (here >= 0 !== there >= 0) {
+      const t = here / (here - there);
+      kept.push([x + (toX - x) * t, z + (toZ - z) * t]);
+    }
+  });
+  return kept;
+}
+
+/** The point of a cell of the grid its raft lies round. */
+const seedX = (i: number, j: number, seed: number) => (i + 0.2 + 0.6 * cellHash(i, j, 1, seed)) * CHAOS_CELL;
+const seedZ = (i: number, j: number, seed: number) => (j + 0.2 + 0.6 * cellHash(i, j, 2, seed)) * CHAOS_CELL;
+
+/** The rafts of one cell: none where it sank, two where it cracked across. */
+function breakCell(i: number, j: number, seed: number): Raft[] {
+  if (cellHash(i, j, 0, seed) < CHAOS_GONE) return [];
+  const [x, z] = [seedX(i, j, seed), seedZ(i, j, seed)];
+  const gap = CHAOS_GAP[0] + (CHAOS_GAP[1] - CHAOS_GAP[0]) * cellHash(i, j, 3, seed);
+  // no point of a cell lies farther than 1.14 cells from its own, so no neighbor more than three away bounds it
+  const sides: Side[] = [];
+  const reach = 1.2 * CHAOS_CELL;
+  let whole: Corners = [[x - reach, z - reach], [x + reach, z - reach], [x + reach, z + reach], [x - reach, z + reach]];
+  for (let a = i - 3; a <= i + 3; a++) {
+    for (let b = j - 3; b <= j + 3; b++) {
+      if (a === i && b === j) continue;
+      const [ox, oz] = [seedX(a, b, seed), seedZ(a, b, seed)];
+      const apart = Math.sqrt((x - ox) * (x - ox) + (z - oz) * (z - oz));
+      const [nx, nz] = [(x - ox) / apart, (z - oz) / apart];
+      const side = { nx, nz, off: -(nx * (x + ox) + nz * (z + oz)) / 2 - gap };
+      whole = cut(whole, side);
+      sides.push(side);
+    }
+  }
+  if (whole.length < 3) return [];
+  let halves: Side[] = [];
+  if (cellHash(i, j, 4, seed) < CHAOS_BROKEN) {
+    // across its middle, more or less, whichever way
+    const nx = 2 * cellHash(i, j, 5, seed) - 1;
+    const nz = Math.sqrt(1 - nx * nx);
+    const mid = nx * mean(whole, 0) + nz * mean(whole, 1) + CHAOS_LEAST * (2 * cellHash(i, j, 6, seed) - 1);
+    halves = [{ nx, nz, off: -mid - CHAOS_GAP[0] / 2 }, { nx: -nx, nz: -nz, off: mid - CHAOS_GAP[0] / 2 }];
+  }
+  const pieces = halves.length ? halves.map((half) => ({ corners: cut(whole, half), half })) : [{ corners: whole, half: null }];
+  return pieces.flatMap(({ corners, half }, k) => {
+    if (corners.length < 3) return [];
+    const [mx, mz] = [mean(corners, 0), mean(corners, 1)];
+    // the lines that bound it alone: those two of its corners lie on
+    const own = (half ? [...sides, half] : sides).filter(({ nx, nz, off }) => corners.filter(([cx, cz]) => Math.abs(nx * cx + nz * cz + off) < 0.01).length > 1);
+    if (insideOf(own, mx, mz) < CHAOS_LEAST) return [];
+    const draw = (channel: number) => cellHash(i, j, channel + 10 * k, seed);
+    const [leanX, leanZ] = [CHAOS_TILT * (2 * draw(8) - 1), CHAOS_TILT * (2 * draw(9) - 1)];
+    // a wide raft tilts less, or its edge would stand out over all others
+    const most = Math.max(...corners.map(([cx, cz]) => Math.abs(leanX * (cx - mx) + leanZ * (cz - mz))));
+    const less = Math.min(1, CHAOS_LEAN / most);
+    return [{ x: mx, z: mz, corners, sides: own, rise: CHAOS_RISE[0] + (CHAOS_RISE[1] - CHAOS_RISE[0]) * draw(7), leanX: leanX * less, leanZ: leanZ * less }];
+  });
+}
+const mean = (corners: Corners, axis: 0 | 1) => corners.reduce((sum, corner) => sum + corner[axis], 0) / corners.length;
+/** How deep (x, z) lies inside the sides of a raft (units), negative outside. */
+function insideOf(sides: readonly Side[], x: number, z: number): number {
+  let inside = Infinity;
+  for (const { nx, nz, off } of sides) inside = Math.min(inside, nx * x + nz * z + off);
+  return inside;
+}
+
+/** The cells broken so far, by seed and cell: a ground asks for the same few thousand again and again. */
+const broken = new Map<number, Map<number, { x: number; z: number; rafts: Raft[] }>>();
+function cellAt(i: number, j: number, seed: number) {
+  let field = broken.get(seed);
+  if (!field) broken.set(seed, (field = new Map()));
+  const key = (i + 32768) * 65536 + j + 32768;
+  let cell = field.get(key);
+  if (!cell) field.set(key, (cell = { x: seedX(i, j, seed), z: seedZ(i, j, seed), rafts: breakCell(i, j, seed) }));
+  return cell;
+}
+
+/**
+ * The chaos terrain's height over the plain at (x, z) (units; -CHAOS_SINK on the matrix between
+ * the rafts), from the field of rafts of `seed`: that of the raft whose cell holds the point.
+ */
+export function chaosAt(x: number, z: number, seed: number): number {
+  let height = -CHAOS_SINK;
+  for (const raft of cellsRound(x, z, seed)) {
+    const inside = insideOf(raft.sides, x, z);
+    if (inside <= 0) continue;
+    const top = raft.rise + raft.leanX * (x - raft.x) + raft.leanZ * (z - raft.z);
+    height = Math.max(height, -CHAOS_SINK + (top + CHAOS_SINK) * smooth(inside / CHAOS_EDGE));
+  }
+  return height;
+}
+/** The rafts of the cell (x, z) lies in: that of the nearest point. */
+function cellsRound(x: number, z: number, seed: number): readonly Raft[] {
+  const ci = Math.floor(x / CHAOS_CELL);
+  const cj = Math.floor(z / CHAOS_CELL);
+  // the nearest point is never more than a cell away: its own cell's lies within 1.14, the next but one's 1.2 off
+  let nearest = cellAt(ci, cj, seed);
+  let least = Infinity;
+  for (let i = ci - 1; i <= ci + 1; i++) {
+    for (let j = cj - 1; j <= cj + 1; j++) {
+      const cell = cellAt(i, j, seed);
+      const apart = (x - cell.x) * (x - cell.x) + (z - cell.z) * (z - cell.z);
+      if (apart < least) [least, nearest] = [apart, cell];
+    }
+  }
+  return nearest.rafts;
+}
+
+/**
+ * The chaos terrain's height as it is drawn (see chaosAt) where the rafts `standing` on it are
+ * blocks of their own (world/rafts): under each only the scree at its foot, CHAOS_SCREE high, or
+ * the ground's grid of 25 m would draw the raft's sheer sides out over the matrix as cones.
+ */
+export function chaosDrawn(x: number, z: number, seed: number, standing: ReadonlySet<Raft>): number {
+  const height = chaosAt(x, z, seed);
+  if (height <= CHAOS_SCREE) return height;
+  for (const raft of cellsRound(x, z, seed)) if (standing.has(raft) && insideOf(raft.sides, x, z) > 0) return CHAOS_SCREE;
+  return height;
+}
+
 /** The rafts of `seed` whose cells meet the rectangle [x0, x1] × [z0, z1], the very ones chaosAt gives the ground (for their looks, see world/rafts). */
 export function chaosRafts(x0: number, z0: number, x1: number, z1: number, seed: number): Raft[] {
   const rafts: Raft[] = [];
   for (let i = Math.floor(x0 / CHAOS_CELL); i <= Math.floor(x1 / CHAOS_CELL); i++) {
-    for (let j = Math.floor(z0 / CHAOS_CELL); j <= Math.floor(z1 / CHAOS_CELL); j++) {
-      const draw = (channel: number) => cellHash(i, j, channel, seed);
-      if (draw(0) < 0.2) continue;
-      const across = ([least, most]: readonly [number, number], channel: number) => least + (most - least) * draw(channel);
-      const c = 2 * draw(3) - 1;
-      rafts.push({
-        x: (i + 0.3 + 0.4 * draw(1)) * CHAOS_CELL,
-        z: (j + 0.3 + 0.4 * draw(2)) * CHAOS_CELL,
-        c,
-        s: Math.sqrt(1 - c * c),
-        hu: across(CHAOS_SIZE, 4) / 2,
-        hv: across(CHAOS_SIZE, 5) / 2,
-        rise: across(CHAOS_RISE, 6),
-        leanU: CHAOS_TILT * (2 * draw(7) - 1),
-        leanV: CHAOS_TILT * (2 * draw(8) - 1),
-      });
-    }
+    for (let j = Math.floor(z0 / CHAOS_CELL); j <= Math.floor(z1 / CHAOS_CELL); j++) rafts.push(...cellAt(i, j, seed).rafts);
   }
   return rafts;
 }
 
 /**
  * The most chaosAt gives over the rectangle [x0, x1] × [z0, z1] (see world/ceiling): every raft
- * a point of it may ask, at its highest. A raft reaches no point where it is not inside; inside,
- * its top is a plane in (du, dv), at most at the rectangle's corner its tilt leans to, and the
- * edge's smoothstep at most where the rectangle comes deepest into the raft.
+ * a point of it may ask, at its highest: its top a plane, at most at the rectangle's corner it
+ * leans to, the edge's smoothstep at most where the rectangle comes deepest inside each side.
  */
 export function chaosCeiling(x0: number, z0: number, x1: number, z1: number, seed: number): number {
   let height = -CHAOS_SINK;
-  for (let i = Math.floor(x0 / CHAOS_CELL) - 1; i <= Math.floor(x1 / CHAOS_CELL) + 1; i++) {
-    for (let j = Math.floor(z0 / CHAOS_CELL) - 1; j <= Math.floor(z1 / CHAOS_CELL) + 1; j++) {
-      if (cellHash(i, j, 0, seed) < 0.2) continue;
-      const cx = (i + 0.3 + 0.4 * cellHash(i, j, 1, seed)) * CHAOS_CELL;
-      const cz = (j + 0.3 + 0.4 * cellHash(i, j, 2, seed)) * CHAOS_CELL;
-      const c = 2 * cellHash(i, j, 3, seed) - 1;
-      const s = Math.sqrt(1 - c * c);
-      // du = (x - cx) c + (z - cz) s and dv = (z - cz) c - (x - cx) s over the rectangle
-      const duLo = planeLow(x0 - cx, z0 - cz, x1 - cx, z1 - cz, c, s);
-      const duHi = planeHigh(x0 - cx, z0 - cz, x1 - cx, z1 - cz, c, s);
-      const dvLo = planeLow(x0 - cx, z0 - cz, x1 - cx, z1 - cz, -s, c);
-      const dvHi = planeHigh(x0 - cx, z0 - cz, x1 - cx, z1 - cz, -s, c);
-      const hu = (CHAOS_SIZE[0] + (CHAOS_SIZE[1] - CHAOS_SIZE[0]) * cellHash(i, j, 4, seed)) / 2;
-      const hv = (CHAOS_SIZE[0] + (CHAOS_SIZE[1] - CHAOS_SIZE[0]) * cellHash(i, j, 5, seed)) / 2;
-      const inside = Math.min(hu - absLow(duLo, duHi), hv - absLow(dvLo, dvHi));
-      if (inside <= 0) continue;
-      const rise = CHAOS_RISE[0] + (CHAOS_RISE[1] - CHAOS_RISE[0]) * cellHash(i, j, 6, seed);
-      const a = 2 * cellHash(i, j, 7, seed) - 1;
-      const b = 2 * cellHash(i, j, 8, seed) - 1;
-      const top = rise + CHAOS_TILT * (Math.max(a * duLo, a * duHi) + Math.max(b * dvLo, b * dvHi));
-      // a top under the matrix leaves the raft under it too
-      if (top + CHAOS_SINK > 0) height = Math.max(height, -CHAOS_SINK + (top + CHAOS_SINK) * smooth(inside / CHAOS_EDGE));
-    }
+  for (const { x, z, sides, rise, leanX, leanZ } of chaosRafts(x0 - CHAOS_CELL, z0 - CHAOS_CELL, x1 + CHAOS_CELL, z1 + CHAOS_CELL, seed)) {
+    let inside = Infinity;
+    for (const { nx, nz, off } of sides) inside = Math.min(inside, planeHigh(x0, z0, x1, z1, nx, nz) + off);
+    if (inside <= 0) continue;
+    const top = rise + planeHigh(x0 - x, z0 - z, x1 - x, z1 - z, leanX, leanZ);
+    // a top under the matrix leaves the raft under it too
+    if (top + CHAOS_SINK > 0) height = Math.max(height, -CHAOS_SINK + (top + CHAOS_SINK) * smooth(inside / CHAOS_EDGE));
   }
   return height;
 }
@@ -291,12 +365,12 @@ export function chaosCeiling(x0: number, z0: number, x1: number, z1: number, see
 const CHAOS_FROM = 16000;
 const CHAOS_RAMP = 4000;
 const FIGHT_CHAOS = 6113;
-export const fightHeight = (x: number, z: number) => surfaceHeight(x, z) + chaosAt(x, z, FIGHT_CHAOS) * smooth((x - CHAOS_FROM) / CHAOS_RAMP);
+export const fightHeight = (x: number, z: number) => surfaceHeight(x, z) + (x > CHAOS_FROM ? chaosAt(x, z, FIGHT_CHAOS) * smooth((x - CHAOS_FROM) / CHAOS_RAMP) : 0);
 /** The rafts of the world fought over and the ground they stand on, in the frame of its box (see world/rafts). */
 export const fightRafts = () => ({
   // none that reaches over the ground's edge, where nothing would lie under it
-  rafts: chaosRafts(CHAOS_FROM, -GROUND_HALF.z, GROUND_HALF.x, GROUND_HALF.z, FIGHT_CHAOS).filter(({ x, z, c, s, hu, hv }) => Math.abs(x) + Math.abs(c) * hu + Math.abs(s) * hv < GROUND_HALF.x && Math.abs(z) + Math.abs(s) * hu + Math.abs(c) * hv < GROUND_HALF.z),
-  ground: { plain: (x: number, z: number) => surfaceHeight(x, z) - fightGroundPlacement(0).position.y, share: (x: number) => smooth((x - CHAOS_FROM) / CHAOS_RAMP) },
+  rafts: chaosRafts(CHAOS_FROM, -GROUND_HALF.z, GROUND_HALF.x, GROUND_HALF.z, FIGHT_CHAOS).filter(({ corners }) => corners.every(([x, z]) => Math.abs(x) < GROUND_HALF.x && Math.abs(z) < GROUND_HALF.z)),
+  ground: { plain: (x: number, z: number) => surfaceHeight(x, z) - fightGroundPlacement(0).position.y, share: (x: number) => smooth((x - CHAOS_FROM) / CHAOS_RAMP), chaos: (x: number, z: number, standing: ReadonlySet<Raft>) => chaosDrawn(x, z, FIGHT_CHAOS, standing) },
 });
 /** The most fightHeight gives over the rectangle (see world/ceiling): the place's ground's, and the chaos at its most, by the most of its ramp where it rises over the plain, else by the least. */
 function fightCeiling(x0: number, z0: number, x1: number, z1: number): number {
@@ -304,7 +378,7 @@ function fightCeiling(x0: number, z0: number, x1: number, z1: number): number {
   return surfaceCeiling(x0, z0, x1, z1) + chaos * smooth(((chaos > 0 ? x1 : x0) - CHAOS_FROM) / CHAOS_RAMP);
 }
 /** How far a raft can stand over the ground under it (units): its highest rise, tilted. */
-export const CHAOS_TOP = CHAOS_RISE[1] + CHAOS_TILT * CHAOS_SIZE[1];
+export const CHAOS_TOP = CHAOS_RISE[1] + CHAOS_LEAN;
 const fightPiece = reliefPiece(fightHeight, GROUND_HALF, GROUND_TOP + CHAOS_TOP, fightCeiling);
 export const fightRelief = fightPiece.relief;
 export const fightGroundPlacement = fightPiece.placement;

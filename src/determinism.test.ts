@@ -5,6 +5,8 @@ import { testField } from './test/field';
 import { DISTANT_DETAIL } from './world/rocks';
 import { HULL_BOXES } from './world/shapes';
 import { FIGHT_WORLDS, RACE_ARENAS, TOURNAMENT_ARENAS } from './world/arenas';
+import { fightHeight as lineaeHeight } from './world/europa';
+import { riftHeight } from './world/crack';
 import { FieldContacts } from './world/contacts';
 import { Randomizer } from './random';
 import { cometEnd, cometStart, headAt, roundComets, runDown } from './game/comet';
@@ -101,14 +103,23 @@ describe('the shared world on every machine', () => {
       hole: '6e291c3a694efc42',
       // the Derelict's wreck held as one body by its keel's girder, its segments in the field
       derelict: '3bdaefc78d893a2a',
-      crack: 'c011bcca3a94a88e',
-      throat: '53f7406d2060cf1d',
-      valhalla: 'ccfdfa724f2e5966',
+      crack: '758e236bf342ad8d',
+      throat: 'bcccbe9675dde4d9',
+      valhalla: '1d3d5b24658f870b',
       lineae: '8ceda99699816829',
     });
   });
 
   it('flies a ship to the pinned bits', () => {
     expect(flown()).toBe('36652332d754215f');
+  });
+
+  it("shapes Europa's ground, its rafts of ice among it, to the pinned bits", () => {
+    const values = (height: (x: number, z: number) => number, reachX: number, reachZ: number) => {
+      const heights: number[] = [];
+      for (let i = -80; i <= 80; i++) for (let j = -80; j <= 80; j++) heights.push(height((i * reachX) / 80 + 7, (j * reachZ) / 80 - 11));
+      return digest(heights);
+    };
+    expect({ lineae: values(lineaeHeight, 60000, 60000), crack: values(riftHeight, 60000, 230000) }).toEqual({ lineae: '886bd1b17245ee2e', crack: '2d6298deebc6d53d' });
   });
 });
