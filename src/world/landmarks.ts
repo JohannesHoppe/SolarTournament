@@ -303,9 +303,10 @@ const planetVertex = /* glsl */ `
 
 /**
  * A gas planet's clouds from its map (cylindrical: longitude across, latitude up, in the planet's
- * own frame, turned by `frame` and slowly spinning east). The map is sampled by the longitude
- * whose change across the pixel is smaller of two that wrap at opposite sides, so its seam never
- * shows as a line (Jupiter's cap takes the cloud deck's shader instead, see world/jupiter). Lit by the arena's sun (`light`: its color and strength,
+ * own frame, turned by `frame` and slowly spinning east). The map's level of detail is taken from
+ * the longitude's change across the pixel, the smaller of two that wrap at opposite sides, and
+ * handed to the sampler: read off the coordinate itself it would jump where the longitude wraps,
+ * and the pixels there would show the map's mean color, as a line or as specks (Jupiter's cap takes the cloud deck's shader instead, see world/jupiter). Lit by the arena's sun (`light`: its color and strength,
  * Lambert's diffuse light), with a soft terminator where the upper air scatters it red; on the
  * night side lightning in the storms (dark where motion is to be reduced, `motion`) and aurora over the poles (`storms`); haze along the limb.
  * With RING, the ring's shadow: the way from the cloud tops to the sun crosses the ring's plane
@@ -339,8 +340,11 @@ const gasFragment = /* glsl */ `
     vec2 uv = vec2(longitude - atan(q.z, q.x) / 6.2831853, 0.5 + lat / 3.14159265);
     float east = fract(uv.x);
     float west = fract(uv.x + 0.5) - 0.5;
-    uv.x = fwidth(east) <= fwidth(west) ? east : west;
-    vec3 color = texture2D(map, uv).rgb;
+    vec2 acrossX = vec2(dFdx(east), dFdx(west));
+    vec2 acrossY = vec2(dFdy(east), dFdy(west));
+    vec2 gradX = vec2(abs(acrossX.x) < abs(acrossX.y) ? acrossX.x : acrossX.y, dFdx(uv.y));
+    vec2 gradY = vec2(abs(acrossY.x) < abs(acrossY.y) ? acrossY.x : acrossY.y, dFdy(uv.y));
+    vec3 color = textureGrad(map, uv, gradX, gradY).rgb;
     vec3 n = normalize(vNormal);
     vec3 view = normalize(cameraPosition - vWorld);
     vec3 toSun = normalize(sun);
