@@ -30,9 +30,18 @@ export interface Stack { x: number; z: number; wide: number; high: number; lean?
 /** A fallen block: its middle and its half size (m), sunk or lying dry. */
 export type Block = readonly [x: number, y: number, z: number, size: number];
 
-/** What stands together at one place, the water's surface at y 0 (m); `seed` tells its breaks from another's. */
-export interface ErodedForm { seed: number; walls?: readonly Wall[]; stacks?: readonly Stack[]; blocks?: readonly Block[] }
+/**
+ * A plate of ice broken off a wall: its foot (m), its half width, its half thickness, its length from
+ * foot to top, how far it leans in x and z for every meter it rises, and how far its broad face is
+ * turned from looking along x.
+ */
+export interface Plate { x: number; y: number; z: number; wide: number; thick: number; high: number; lean: readonly [number, number]; turn?: number }
 
+/** What stands together at one place, the water's surface at y 0 (m); `seed` tells its breaks from another's. */
+export interface ErodedForm { seed: number; walls?: readonly Wall[]; stacks?: readonly Stack[]; plates?: readonly Plate[]; blocks?: readonly Block[] }
+
+/** 1 m in units. */
+const METER = 20;
 /** Rock lies under the water down to here (m), below the bed. */
 const ROOT = -24;
 /** Weather wears its surface in and out by no more than this (m). */
@@ -94,10 +103,49 @@ function stackOf({ x: at, z: across, wide, high, lean = [0, 0] }: Stack, noise: 
   };
 }
 
+/** A plate's own axes: up along it, through its broad face, across it. */
+function plateAxes({ lean, turn = 0 }: Plate) {
+  const up = new THREE.Vector3(lean[0], 1, lean[1]).normalize();
+  const through = new THREE.Vector3(1, 0, turn);
+  through.addScaledVector(up, -through.dot(up)).normalize();
+  return { up, through, across: new THREE.Vector3().crossVectors(up, through) };
+}
+/** How deep a plate's foot is sunk in the rubble it stands in (m). */
+const SUNK = 34;
+/** A plate cleaves flat along its broad faces and breaks in steps along its sides and its top; a layer of it has split off above a ragged line. */
+function plateOf(plate: Plate, noise: Noise): Solid {
+  const { x: at, y: foot, z: along, wide, thick, high } = plate;
+  const { up, through, across } = plateAxes(plate);
+  return (x, y, z) => {
+    const [dx, dy, dz] = [x - at, y - foot, z - along];
+    const s = dx * up.x + dy * up.y + dz * up.z;
+    const t = dx * through.x + dy * through.y + dz * through.z;
+    const v = dx * across.x + dy * across.y + dz * across.z;
+    const far = Math.max(Math.abs(t) - thick, Math.abs(v) - 1.35 * wide, s - 1.12 * high, -SUNK - s);
+    if (far > WORN + 4) return far;
+    const side = Math.sign(v);
+    // the breaks run in straight stretches from joint to joint, not in curves
+    const jag = (value: number, stretch: number, row: number) => {
+      const k = Math.floor(value / stretch);
+      const share = value / stretch - k;
+      const [a, b] = [noise.sample(k * 3.7, row, at), noise.sample((k + 1) * 3.7, row, at)];
+      return a + (b - a) * Math.min(1, share * 2.5);
+    };
+    const edge = wide * (1.02 + 0.08 * jag(s, 64, 2.5 + side)) - 0.12 * side * s;
+    const top = high * (0.94 + 0.16 * jag(v, 27, 8.5)) - 0.35 * Math.abs(v + 0.4 * wide);
+    const split = high * (0.55 + 0.4 * jag(v, 33, 13.5));
+    const face = s > split && t < 0 ? thick * 0.45 : thick;
+    // shallow scoops in the broad faces, the grain of the break on its sides
+    const scoop = 1.8 * Math.abs(noise.fractal(s / 45, t / 60, v / 45, 2));
+    return both(both(Math.abs(t) - face + scoop, side * v - edge, 7), both(s - top, -SUNK - s, 7), 7);
+  };
+}
+
 /** The form's distances to its surface (see Solid). */
 export function erodedSolid(form: ErodedForm): Solid {
   const noise = new Noise(form.seed);
   const parts = [...(form.walls ?? []).map((wall) => wallOf(wall, noise)), ...(form.stacks ?? []).map((stack) => stackOf(stack, noise))];
+  const plates = (form.plates ?? []).map((plate) => plateOf(plate, noise));
   const blocks = form.blocks ?? [];
   const standing: Solid = (x, y, z) => {
     let d = Infinity;
@@ -113,7 +161,8 @@ export function erodedSolid(form: ErodedForm): Solid {
     return d - 2.4 * hard + 3.4 * joint - 1.8 * rough;
   };
   return (x, y, z) => {
-    let d = standing(x, y, z);
+    let d = parts.length ? standing(x, y, z) : Infinity;
+    for (const plate of plates) d = Math.min(d, plate(x, y, z));
     for (const [bx, by, bz, size] of blocks) {
       // a block is a box turned any way, sharp where it broke, one corner gone
       const turn = noise.sample(bx, by, bz);
@@ -129,7 +178,7 @@ export function erodedSolid(form: ErodedForm): Solid {
 }
 
 /** The room a form takes (m): its corners, deep into its cliffs and the bed. */
-export function erodedRoom({ walls = [], stacks = [], blocks = [] }: ErodedForm): THREE.Box3 {
+export function erodedRoom({ walls = [], stacks = [], plates = [], blocks = [] }: ErodedForm): THREE.Box3 {
   const room = new THREE.Box3();
   for (const { from, to, thick, top } of walls) {
     const wide = thick * 1.3 + 34 + 16;
@@ -139,6 +188,12 @@ export function erodedRoom({ walls = [], stacks = [], blocks = [] }: ErodedForm)
   for (const { x, z, wide, high, lean = [0, 0] } of stacks) {
     const r = wide * 1.8 + 14;
     for (const share of [0, 1]) room.expandByPoint(new THREE.Vector3(x + lean[0] * share - r, ROOT, z + lean[1] * share - r)).expandByPoint(new THREE.Vector3(x + lean[0] * share + r, high + 14, z + lean[1] * share + r));
+  }
+  for (const plate of plates) {
+    const { up, through, across } = plateAxes(plate);
+    for (const s of [-SUNK - 4, plate.high * 1.12]) for (const t of [-1, 1]) for (const v of [-1, 1]) {
+      room.expandByPoint(new THREE.Vector3(plate.x, plate.y, plate.z).addScaledVector(up, s).addScaledVector(through, t * (plate.thick + 6)).addScaledVector(across, v * (1.35 * plate.wide + 6)));
+    }
   }
   for (const [x, y, z, size] of blocks) room.expandByPoint(new THREE.Vector3(x - size * 2, ROOT, z - size * 2)).expandByPoint(new THREE.Vector3(x + size * 2, y + size * 2, z + size * 2));
   return room;
@@ -157,6 +212,14 @@ function sampled(form: ErodedForm, cell: number) {
 
 /** A box of a form (m): its middle and its half extents. */
 export interface ErodedBox { center: THREE.Vector3; half: THREE.Vector3 }
+
+/** The form as a piece of the field: its boxes in units about its largest's middle, which the piece is placed by; that middle in the form's frame (`parts` the boxes besides the largest, `cell` how fine, m). */
+export function erodedPiece(form: ErodedForm, cell = 9): { middle: THREE.Vector3; half: THREE.Vector3; parts: ErodedBox[] } {
+  const boxes = erodedBoxes(form, cell).map(({ center, half }) => ({ center: center.multiplyScalar(METER), half: half.multiplyScalar(METER) }));
+  const middle = boxes[0].center.clone();
+  boxes.forEach(({ center }) => center.sub(middle));
+  return { middle, half: boxes[0].half, parts: boxes.slice(1) };
+}
 
 /** The form as boxes (m), the largest first: its solid cells of `cell` joined into as few as grow out of them. */
 export function erodedBoxes(form: ErodedForm, cell = 9): ErodedBox[] {

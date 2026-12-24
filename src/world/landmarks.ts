@@ -21,6 +21,8 @@ import { BATTLE_GROUND_HALF, battleHeight } from './battlefield';
 import { JUPITER_AT, JUPITER_SIZE } from './callisto';
 import { crackBeyond, europa } from './lineae';
 import { CRACK_JUPITER } from './crack';
+import { mirrorGiant } from './frost';
+import { CHARON_AT, CHARON_SIZE } from './pluto';
 import { io } from './flux';
 import { ganymede } from './yards';
 import { hazeBackdrop, hazeDeck, setSeaMirror } from './kraken';
@@ -824,6 +826,16 @@ const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-
 /** A stuttering sign's opacity for a frame's dice `roll` (0..1): dark on 3 % of frames, lit for good where motion is to be reduced (`still`). */
 export const signLight = (roll: number, still: boolean) => (!still && roll < 0.03 ? 0.25 : 1);
 
+/** What stands over a world of ice, for its bare ice to mirror (see world/frost, mirrorGiant): where, how large, its mean color, by the scenery's id. */
+const MIRRORED: Record<string, { at: THREE.Vector3; size: number; color: number } | undefined> = {
+  europa: { at: EUROPA_JUPITER_AT, size: EUROPA_JUPITER_SIZE, color: 0xd8bd98 },
+  crack: { at: CRACK_JUPITER, size: EUROPA_JUPITER_SIZE, color: 0xd8bd98 },
+  enceladus: { at: ENCELADUS_SATURN_AT, size: ENCELADUS_SATURN_SIZE, color: 0xd9c79c },
+  pluto: { at: CHARON_AT, size: CHARON_SIZE, color: 0x8c8884 },
+};
+/** The share of the sun's light on a planet its mirror shows. */
+const MIRRORED_LIGHT = 0.7;
+
 /** The scenery of every arena, built once; only the one of the arena in play is shown. */
 export class Landmarks {
   readonly group = new THREE.Group();
@@ -920,6 +932,8 @@ export class Landmarks {
     this.light.set(arena.sun.color).multiplyScalar(arena.sun.intensity / Math.PI);
     // the planets in the sky lit from where the arena's sun stands (a place's own, as on the Crack)
     for (const material of this.timed) material.uniforms.sun?.value.copy(arena.sun.direction ?? SUN_DIRECTION);
+    const over = MIRRORED[shown];
+    mirrorGiant(over?.at, over?.size, over && new THREE.Color(over.color).multiply(this.light).multiplyScalar(MIRRORED_LIGHT));
     if (arena.id === 'giant') this.jupiter.shine();
     else this.jupiter.calm();
   }

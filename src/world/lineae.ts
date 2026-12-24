@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DUST_TILE, groundBody, groundMaterial, steepSides, macroUv, reliefGround, withCollider } from './boneyard';
 import { boxUv } from '../view/surfaces';
 import { moonBeyond } from './horizon';
-import { type ArchForm, archBody, crownHalf } from './arch';
+import { type ErodedForm, erodedBody } from './eroded';
 import { hollowed, raftBlocks, standingRafts } from './rafts';
 import { Noise } from './noise';
 import { fightRafts, fightRelief, GROUND_CELL, GROUND_HALF, groundRelief, lineaeTones, STATION_AT, stationPlacement, surfaceHeight } from './europa';
@@ -126,24 +126,28 @@ const LINEAE_TRACES: TracePlan = { seed: 4300, sites: [{ x: STATION_AT.x, z: STA
 /** On the Crack the station on its floor and the Rockborn's outposts on its eastern rim, a road from each to the nearest other a rover or a crawler can reach, round the rift's walls by a valley head. */
 const CRACK_TRACES: TracePlan = { seed: 4301, sites: STATION_SPOTS.map(({ x, z }, k) => ({ x, z, size: POST_SITE, busy: k ? 0.35 : 0.6, pads: 1 })) };
 
-/** The arches' ice: the rift walls' clean blue-white. */
+/** Broken ice: the rift walls' clean blue-white. */
 const SLAB_TINT = 0x8ea6bc;
 /** Broken ice stands bright in the sun: its faces take this share of the tint, so their scoops show and never wash out to white. */
 const SLAB_LIGHT = 0.85;
 const breaks = new Noise(6011);
-/** An arch of ice across the rift (see world/arch), broken out in scoops and notches, bluer the deeper; its layers froze in more or less dirt, some of them grey. */
-export function iceArch(form: ArchForm): THREE.Group {
-  const { geometry, depth } = archBody(form);
+/** Plates of ice broken off a rift's walls (see world/crack, ICE_FORMS), drawn about the middle of the box their piece is placed by, `half` its half extents: bluer where they are broken deep, their layers frozen in more or less dirt, some of them grey. */
+export function icePlates(form: ErodedForm, { middle, half }: { middle: THREE.Vector3; half: THREE.Vector3 }): THREE.Group {
+  const geometry = erodedBody(form);
+  geometry.scale(20, 20, 20);
   const position = geometry.getAttribute('position');
   const dirt = new Float32Array(position.count * 3);
   const tone = new THREE.Color();
   for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i) + 40 * breaks.fractal(position.getX(i) / 1500, 3.1, position.getZ(i) / 1500, 2);
-    const clean = Math.min(1, 0.72 + 0.9 * Math.max(0, breaks.sample(0.3, y / 95, 7.7) + 0.35));
-    hollowed(depth[i], tone.setRGB(clean, clean * 0.985, clean * 0.96 + 0.03).multiplyScalar(SLAB_LIGHT)).toArray(dirt, i * 3);
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const layer = y + 0.3 * x + 300 * breaks.fractal(x / 1500, 3.1, z / 1500, 2);
+    const clean = Math.min(1, 0.72 + 0.9 * Math.max(0, breaks.sample(0.3, layer / 260, 7.7) + 0.35));
+    const deep = Math.max(0, breaks.fractal(x / 700, y / 700, z / 700, 2) + 0.1);
+    hollowed(deep, tone.setRGB(clean, clean * 0.985, clean * 0.96 + 0.03).multiplyScalar(SLAB_LIGHT)).toArray(dirt, i * 3);
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(dirt, 3));
-  return withCollider(new THREE.Group().add(groundBody(geometry, SLAB_TINT, 'ice', icy)), crownHalf(form));
+  geometry.translate(-middle.x, -middle.y, -middle.z);
+  return withCollider(new THREE.Group().add(groundBody(geometry, SLAB_TINT, 'ice', icy)), half);
 }
 
 /** Europa's colors beyond the field: white ice, streaked with reddish brown where the shell cracked, in long bands. */

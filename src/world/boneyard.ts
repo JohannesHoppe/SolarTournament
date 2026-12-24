@@ -14,13 +14,14 @@ import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
 import { rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
-import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, EROSION_TYPES, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_PARTS, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPES, RIB_TYPE, LINEAE_TYPE, RACK_RELIEFS } from './yard';
+import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, EROSION_TYPES, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_PARTS, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, ICE_TYPES, RIB_TYPE, LINEAE_TYPE, RACK_RELIEFS } from './yard';
 import { bottle, colliderOnly, hall, platform } from './highball';
 import { battleGround, clonePad, cruiserHalf, cruiserTower, cruiserTurret, iceBridge } from './hulk';
 import { seaPiece, SHORE_TINT, throatGround } from './kraken';
 import { ICE_BRIDGE } from './battlefield';
 import { EROSION_BOXES, EROSIONS } from './throat';
-import { ICE_ARCHES } from './crack';
+import { ICE_BOXES, ICE_FORMS } from './crack';
+import { FROST_VALUES, frosted } from './frost';
 import { beaconTower, drillingRig, erodedRock, sponsorSign, tugWreck } from './strait';
 import { mercuryGround } from './caloris';
 import { enceladusGround } from './plumes';
@@ -31,7 +32,7 @@ import { plutoGround } from './heart';
 import { ballroom, moonGround } from './ballroom';
 import { ganymedeGround } from './yards';
 import { ioGround } from './flux';
-import { crackGround, europaGround, iceArch, lineaeGround } from './lineae';
+import { crackGround, europaGround, icePlates, lineaeGround } from './lineae';
 import { phobosGround } from './stickney';
 import { callistoGround } from './valhalla';
 import { listeningPost, minersCamp, scienceStation } from './outposts';
@@ -162,7 +163,8 @@ export function rackSet(): TemplateSet {
     if (eroded >= 0) return erodedRock(EROSIONS[eroded].form, EROSION_BOXES[eroded], SHORE_TINT);
     if (type === STRAIT_TYPES.tower) return beaconTower(half);
     if (type === STRAIT_TYPES.wreck) return tugWreck(half);
-    if (type === BRIDGE_TYPES[0] || type === BRIDGE_TYPES[1]) return iceArch(ICE_ARCHES[BRIDGE_TYPES.indexOf(type)]);
+    const fallen = ICE_TYPES.indexOf(type);
+    if (fallen >= 0) return icePlates(ICE_FORMS[fallen], ICE_BOXES[fallen]);
     if (type === RIB_TYPE) return colliderOnly(half);
     if (type === LINEAE_TYPE) return lineaeGround(half);
     if (type > OCCATOR_TYPE + STEPS) return occatorDome(type - OCCATOR_TYPE - STEPS - 1, half);
@@ -1162,6 +1164,7 @@ export function steepSides(material: THREE.MeshStandardMaterial, soil?: SoilKind
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
     shader.uniforms.rockMap = { value: soilTexture('rock') };
+    if (soil === 'ice') Object.assign(shader.uniforms, FROST_VALUES);
     shader.vertexShader = `${SIDE_VARYINGS}${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSidePos = position;\n  vSideNormal = normal;')}`;
     const sided = shader.fragmentShader
       .replaceAll('vAoMapUv', 'sideAoUv')
@@ -1169,7 +1172,7 @@ export function steepSides(material: THREE.MeshStandardMaterial, soil?: SoilKind
       .replace('#include <map_fragment>', sideLayers())
       .replace('  diffuseColor.rgb *= soilOpen;', `${rockRead('vSidePos', 'sideNormal', ROCK_PLAIN, bold)}\n  diffuseColor.rgb *= soilOpen;`)
       .replace(SOIL_NORMAL, SOIL_NORMAL + ROCK_NORMAL);
-    shader.fragmentShader = `${ROCK_WHITE}${SIDE_VARYINGS}${ROCK_UNIFORMS}${sided}`;
+    shader.fragmentShader = `${ROCK_WHITE}${SIDE_VARYINGS}${ROCK_UNIFORMS}${soil === 'ice' ? frosted(sided) : sided}`;
   };
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${key}-sides:${bold}`;

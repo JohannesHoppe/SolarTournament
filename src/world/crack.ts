@@ -5,7 +5,7 @@ import { Noise } from './noise';
 import { reliefPiece } from './horizon';
 import type { Placement } from './asteroids';
 import { EUROPA_POLE, JUPITER_ORBIT, type Ground } from './starmap';
-import { type ArchForm, archPlacements } from './arch';
+import { type ErodedForm, erodedPiece } from './eroded';
 import { bump, bumpHigh, chaosAt, chaosCeiling, chaosDrawn, chaosRafts, CHAOS_TOP, EUROPA_RADIUS, LAND, type Raft, smooth } from './europa';
 import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, sineLow, type Span } from './ceiling';
 
@@ -22,8 +22,8 @@ import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, si
  * terrain between the two segments in a lane among its rafts, drops into the second, runs its
  * 8 km down to the narrows (the floor 190 m wide), up its head again, swings round over the plain
  * and runs back over the double ridges to the finish, some 26 km in all. Its long straight down
- * the second segment heads straight at Jupiter. Arches of ice span the rift (ICE_ARCHES),
- * high enough to fly under. It splits twice into two ways that join again
+ * the second segment heads straight at Jupiter. Plates of ice have broken off its
+ * walls and lean where they fell (ICE_FALLS), to be flown under. It splits twice into two ways that join again
  * (see Branch): in the second segment the rift swings out to the east in a wide bow, the track's
  * own way, while a gorge, the shorter and riskier way, cuts straight through a block of ice raised
  * between them, 220 m wide and 700 m deep; at the bend the track's own way swings wide over the
@@ -115,19 +115,10 @@ export const gorgeMiddle = (z: number) => RIFT_SWAY * sin((Math.PI * 2 * z) / RI
 export const riftMiddle = (z: number) => gorgeMiddle(z) + BOW * bowAt(z);
 /** The rift's depth under the plain at z: full in its segments, rising to nothing in their heads, nothing between them. */
 export const riftDepth = (z: number) => RIFT_DEPTH * Math.max(smooth((z - (HEAD_A - HEAD_RUN)) / HEAD_RUN), smooth((HEAD_B - z) / HEAD_RUN) * smooth((z - HEAD_C) / HEAD_RUN));
-/** Where the arches of ice stand across the rift along z (their middles, units), and whether in the gorge; the rift's floor narrows under them to BRIDGE_FLOOR (170 m) over BRIDGE_EASE (150 m) either way, so their ends rest in its walls. */
-const BRIDGES: readonly { z: number; gorge: boolean }[] = [
-  { z: 9.3 * KM, gorge: false },
-  { z: -1.4 * KM, gorge: false },
-  { z: -1.7 * KM, gorge: true },
-];
-const BRIDGE_FLOOR = 3400;
-const BRIDGE_EASE = 3000;
 /** The floor's half width at z. */
 function floorHalf(z: number): number {
   let half = FLOOR_HALF + FLOOR_SWAY * sin((Math.PI * 2 * z) / (3.7 * KM));
   half += (NARROW_HALF - half) * smooth((NARROW_FROM - z) / NARROW_EASE) * smooth((z - NARROW_TO) / NARROW_EASE);
-  for (const bridge of BRIDGES) if (!bridge.gorge) half += (BRIDGE_FLOOR - half) * bump(z - bridge.z, BRIDGE_EASE * 2);
   return half;
 }
 /**
@@ -210,13 +201,6 @@ function floorRange(z0: number, z1: number, out: Span): Span {
   const narrowLo = smooth((NARROW_FROM - z1) / NARROW_EASE) * smooth((z0 - NARROW_TO) / NARROW_EASE);
   const narrowHi = smooth((NARROW_FROM - z0) / NARROW_EASE) * smooth((z1 - NARROW_TO) / NARROW_EASE);
   [lo, hi] = [blendLow(lo, hi, NARROW_HALF, narrowLo, narrowHi), blendHighest(lo, hi, NARROW_HALF, narrowLo, narrowHi)];
-  for (const bridge of BRIDGES) {
-    if (bridge.gorge) continue;
-    // the bump's least at the z farthest from the bridge, its most at the nearest
-    const least = bump(absHigh(z0 - bridge.z, z1 - bridge.z), BRIDGE_EASE * 2);
-    const most = bumpHigh(z0 - bridge.z, z1 - bridge.z, BRIDGE_EASE * 2);
-    [lo, hi] = [blendLow(lo, hi, BRIDGE_FLOOR, least, most), blendHighest(lo, hi, BRIDGE_FLOOR, least, most)];
-  }
   out.lo = lo;
   out.hi = hi;
   return out;
@@ -318,31 +302,54 @@ export const crackRelief = piece.relief;
 export const crackGroundPlacement = piece.placement;
 
 /**
- * The arches of ice across the rift (see world/arch): what is left of the shelf that once roofed
- * it, the rest long fallen. Pressed together between two walls, never bent, under Europa's eighth
- * of a g the ice carries some 2.5 MPa, about a tenth of what cold ice bears pressed. Across the rift
- * the arch is 56 m thick and 106 m wide at its crown and more than twice that where it comes out of the walls;
- * over the gorge a slimmer one, 48 m thick, a last piece of its roof, level with the plain.
+ * Where plates of ice have broken off the rift's walls. Europa's shell is pulled and pressed anew
+ * with every turn about Jupiter, some three and a half days, and its walls split along upright
+ * cracks: a plate leans out, its foot slides, and it falls against the other wall, against the
+ * plate that fell before it, or stands in its own rubble. Under an eighth of a g one of 300 m
+ * carries its own weight standing. In the gorge (`gorge`) a form's x runs from its middle to its
+ * east wall, elsewhere from the edge of the rift's floor up into the wall on `side`; y 0 is the
+ * floor, z along the rift (all m).
  */
-export const ICE_ARCHES: readonly ArchForm[] = [
-  { thick: 560, reach: 13000, rise: 3600, lean: 0.12, swell: 2.6, spread: 0.5, sway: 700, seed: 21 },
-  { thick: 480, reach: 3600, rise: 1700, lean: -0.1, swell: 2.4, spread: 0.5, sway: 260, seed: 47 },
+export interface IceFall { z: number; gorge?: boolean; side?: 1 | -1; form: number }
+export const ICE_FORMS: readonly ErodedForm[] = [
+  // two across the gorge, the second fallen the other way, a slab of the first's still standing at its wall
+  { seed: 6701, plates: [{ x: -112, y: 0, z: 0, wide: 58, thick: 13, high: 430, lean: [0.55, 0.03], turn: 0.08 }, { x: 78, y: 0, z: -150, wide: 38, thick: 9, high: 210, lean: [0.17, -0.05], turn: -0.12 }], blocks: [[-84, 4, 58, 13], [-62, 2, 84, 7], [-98, 6, -52, 16], [-74, 1, -78, 6], [92, 3, -96, 11], [64, 1, -112, 5]] },
+  // one wedged between the walls before it reached the floor, a steep one behind it
+  { seed: 6702, plates: [{ x: -118, y: 118, z: 0, wide: 46, thick: 12, high: 330, lean: [1.05, -0.12], turn: -0.2 }, { x: 110, y: 0, z: 170, wide: 64, thick: 14, high: 450, lean: [-0.46, 0.04], turn: 0.08 }], blocks: [[86, 5, 236, 15], [70, 2, 96, 8], [98, 3, 82, 12], [-92, 3, 24, 10], [-78, 1, -20, 6]] },
+  // a heap of three against the east wall, and one broken across, its top lying in the rubble
+  { seed: 6703, plates: [{ x: 66, y: 0, z: 40, wide: 44, thick: 9, high: 190, lean: [0.27, 0.12], turn: 0.2 }, { x: 84, y: 0, z: -46, wide: 36, thick: 8, high: 255, lean: [0.13, -0.1], turn: -0.16 }, { x: -86, y: 0, z: -10, wide: 52, thick: 13, high: 84, lean: [-0.22, 0.04], turn: 0.12 }], blocks: [[-70, 6, 66, 17], [-92, 4, 96, 12], [-60, 2, -76, 8], [-84, 5, -92, 15], [58, 2, 98, 8], [80, 4, -108, 12]] },
+  // out in the rift: a plate that slid out onto the floor and fell back on the next, which stands in the scree before a third
+  { seed: 6704, plates: [{ x: -78, y: 0, z: 0, wide: 72, thick: 13, high: 285, lean: [0.8, 0.07], turn: 0.14 }, { x: 78, y: 16, z: -24, wide: 98, thick: 17, high: 270, lean: [0.3, -0.04], turn: -0.1 }, { x: 214, y: 58, z: 40, wide: 84, thick: 14, high: 230, lean: [0.55, 0.05], turn: 0.18 }], blocks: [[-96, 5, 66, 16], [-118, 2, 28, 8], [-88, 3, -84, 12], [-130, 1, -46, 6], [-60, 6, 108, 19], [10, 6, 128, 14], [30, 14, -148, 18]] },
+  // a row toppling along the wall like books on a shelf
+  { seed: 6705, plates: [{ x: 40, y: 4, z: -190, wide: 66, thick: 12, high: 205, lean: [0.34, 0.42], turn: 0.7 }, { x: 62, y: 8, z: -70, wide: 82, thick: 14, high: 262, lean: [0.3, 0.34], turn: 0.55 }, { x: 96, y: 18, z: 70, wide: 74, thick: 16, high: 236, lean: [0.36, 0.16], turn: 0.3 }], blocks: [[-34, 5, -214, 15], [-52, 2, -150, 8], [-22, 4, -20, 12], [-46, 2, 24, 7], [6, 6, 142, 16], [-28, 2, 168, 7]] },
 ];
-/** How high the crown's underside clears the floor (units: 150 m; over the gorge 655 m, its top at the plain's height). */
-const ARCH_CLEAR = [3000, 13100] as const;
-/** The arches as pieces of the field (`crowns`: the types that draw ICE_ARCHES, `rib` the one of their ribs), one turned across the rift at each of BRIDGES, every other one the other way round. */
-export function bridgePlacements(crowns: readonly number[], rib: number): Placement[] {
-  return BRIDGES.flatMap(({ z, gorge }, k) => {
-    const kind = gorge ? 1 : 0;
-    const form = ICE_ARCHES[kind];
+/** Where each form lies: from the start's segment to the narrows, the gorge's one after the other. */
+export const ICE_FALLS: readonly IceFall[] = [
+  { z: 9.1 * KM, side: 1, form: 3 },
+  { z: 8.75 * KM, side: -1, form: 4 },
+  { z: 0.95 * KM, side: -1, form: 4 },
+  { z: -1.5 * KM, side: 1, form: 3 },
+  { z: -3 * KM, side: 1, form: 4 },
+  { z: -0.55 * KM, gorge: true, form: 0 },
+  { z: -1.35 * KM, gorge: true, form: 1 },
+  { z: -2.1 * KM, gorge: true, form: 2 },
+  { z: -2.75 * KM, gorge: true, side: -1, form: 0 },
+];
+/** How fine a plate's boxes are (m): coarser than worn rock's, a leaning plate is a stair of them. */
+export const ICE_CELL = 12;
+/** Each form as a piece of the field (see erodedPiece). */
+export const ICE_BOXES = ICE_FORMS.map((form) => erodedPiece(form, ICE_CELL));
+/** The fallen plates as pieces of the field, the type of each form from `types`: the way leads under and between them, its line never bows round them. */
+export const icePlacements = (types: readonly number[]): Placement[] =>
+  ICE_FALLS.map(({ z, gorge, side = 1, form }) => {
     const middle = gorge ? gorgeMiddle : riftMiddle;
-    const heading = atan2(middle(z + 200) - middle(z - 200), 400) + (k % 2 ? Math.PI : 0);
-    const across = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), heading);
-    // the crown stands off the rift's middle by the arch's lean, its feet as deep in either wall
-    const at = new THREE.Vector3(form.lean * form.reach, 0, 0).applyQuaternion(across).add(new THREE.Vector3(middle(z), LAND - RIFT_DEPTH + ARCH_CLEAR[kind] + form.thick, z));
-    return archPlacements(form, { crown: crowns[kind], rib }, at, across, { spanned: true });
+    const heading = atan2(middle(z + 200) - middle(z - 200), 400) + (side < 0 ? Math.PI : 0);
+    const orientation = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), heading);
+    const position = ICE_BOXES[form].middle.clone();
+    if (!gorge) position.x += floorHalf(z);
+    position.applyQuaternion(orientation).add(new THREE.Vector3(middle(z), LAND - RIFT_DEPTH, z));
+    return { kind: 'rack', type: types[form], scale: 1, position, orientation, solid: true, spanned: true };
   });
-}
 
 /**
  * The science station on the second segment's floor, east of the track's line, STATION_Z along

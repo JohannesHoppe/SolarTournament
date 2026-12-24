@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { asin, cos } from '../detmath';
-import { crownHalf, RIB_HALF } from './arch';
-import { bridgePlacements, CRACK_GROUND_HALF, CRACK_JUPITER, CRACK_SUN, CRACK_TRACK, crackRelief, gorgeMiddle, ICE_ARCHES, RIFT_DEPTH, riftDepth, riftHeight, riftMiddle, TRACK_LIFT } from './crack';
+import { ICE_TYPES } from './yard';
+import { CRACK_GROUND_HALF, CRACK_JUPITER, CRACK_SUN, CRACK_TRACK, crackRelief, gorgeMiddle, ICE_BOXES, ICE_FALLS, ICE_FORMS, icePlacements, RIFT_DEPTH, riftDepth, riftHeight, riftMiddle, TRACK_LIFT } from './crack';
 import { LAND } from './europa';
 import { reliefOutside } from '../test/field';
 import { GATE_RADIUS } from '../game/race';
 import { bendRadius } from '../game/racingline';
 import { expectGatesApart, expectStartsClear, raceWorld } from '../test/track';
-import { SHIP_RADIUS } from '../test/pilot';
 
 const KM = 20000;
+/** 1 m in units. */
+const M = 20;
 const length = (way: readonly THREE.Vector3[]) => way.reduce((sum, point, i) => sum + (i ? point.distanceTo(way[i - 1]) : 0), 0);
 
 describe("Europa's Crack as a race world", () => {
@@ -74,31 +75,37 @@ describe("Europa's Crack as a race world", () => {
     expect(CRACK_SUN.y).toBeGreaterThan(0.15);
   });
 
-  it('spans the rift with arches of ice high enough to fly under, the track passing beneath every one, their feet in the walls', () => {
-    const pieces = bridgePlacements([0, 1], 2);
+  it('lays its fallen plates of ice clear of every way and every gate, some of them right over it', () => {
+    const { field, course } = raceWorld('crack');
     const { points, branches } = CRACK_TRACK;
-    const ways = [points, ...branches.map((branch) => branch.points)].flat();
-    const starts = pieces.flatMap(({ position }, i) => (i === 0 || position.distanceTo(pieces[i - 1].position) > 6000 ? [i] : []));
-    expect(starts).toHaveLength(3);
-    const local = new THREE.Vector3();
-    starts.forEach((start, k) => {
-      const arch = pieces.slice(start, starts[k + 1]);
-      let under = 0;
-      for (const { position, orientation, scale, type } of arch) {
-        const half = type === 2 ? RIB_HALF.clone().multiplyScalar(scale) : crownHalf(ICE_ARCHES[type]);
-        const back = orientation.clone().invert();
-        for (const point of ways) {
-          // straight up from the track: where that line runs through the rib's underside
-          local.copy(point).sub(position).applyQuaternion(back);
-          const up = new THREE.Vector3(0, 1, 0).applyQuaternion(back);
-          const rise = (-half.y - local.y) / up.y;
-          if (Math.abs(local.x + up.x * rise) > half.x || Math.abs(local.z + up.z * rise) > half.z) continue;
-          under++;
-          expect(rise, `arch ${k} over ${point.toArray()}`).toBeGreaterThan(SHIP_RADIUS * 1.5);
+    const at = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    const falls = icePlacements(ICE_TYPES);
+    let under = 0;
+    for (const way of [points, ...branches.map((branch) => branch.points)]) for (let i = 0; i + 1 < way.length; i++) for (let share = 0; share < 1; share += 0.1) {
+      at.lerpVectors(way[i], way[i + 1], share);
+      if (!falls.some(({ position }) => position.distanceTo(at) < 12000)) continue;
+      const near = field.overlap(at, 30 * M);
+      expect(near && !near.ground ? at.toArray() : null).toBeNull();
+      if (field.raycast(at, up, 12000)?.asteroid?.spanned) under++;
+    }
+    expect(under).toBeGreaterThan(5);
+    for (const gate of course.points) for (const { position } of falls) expect(position.distanceTo(gate)).toBeGreaterThan(180 * M);
+  });
+
+  it('stands every fallen plate in the ground, none afloat, but the one wedged between the gorge\'s walls', () => {
+    const falls = icePlacements(ICE_TYPES);
+    const foot = new THREE.Vector3();
+    falls.forEach(({ position, orientation }, k) => {
+      const { form, gorge } = ICE_FALLS[k];
+      ICE_FORMS[form].plates!.forEach((plate, n) => {
+        if (gorge && plate.y > 100) return;
+        // the plate's sunk foot, both ends of it
+        for (const side of [-0.7, 0.7]) {
+          foot.set(plate.x - 34 * plate.lean[0], plate.y - 26, plate.z + side * plate.wide).multiplyScalar(M).sub(ICE_BOXES[form].middle).applyQuaternion(orientation).add(position);
+          expect(foot.y, `plate ${n} of fall ${k}`).toBeLessThan(riftHeight(foot.x, foot.z) + 4 * M);
         }
-      }
-      expect(under, `the track under arch ${k}`).toBeGreaterThan(0);
-      for (const foot of [arch[0], arch.at(-1)!]) expect(riftHeight(foot.position.x, foot.position.z), `arch ${k} held by the wall`).toBeGreaterThan(foot.position.y);
+      });
     });
   });
 
@@ -119,7 +126,7 @@ describe("Europa's Crack as a race world", () => {
     expect(aloft.length).toBeLessThanOrEqual(3);
   });
 
-  it('prints a grid and new clones clear of the ground, the walls, the arches and the station, along the track', () => expectStartsClear('crack'));
+  it('prints a grid and new clones clear of the ground, the walls, the fallen ice and the station, along the track', () => expectStartsClear('crack'));
 
   it('splits twice into two ways that join again, one shorter and riskier, every point of either over the ground', () => {
     const { points, branches } = CRACK_TRACK;

@@ -4,6 +4,60 @@ How a place in SolarTournament gets its atmosphere: the rules for every world, b
 
 A place looks sterile for the same few reasons every time: light from everywhere, so nothing casts a shape; bare smooth surfaces; nothing to judge a size by; things that stand on the ground without touching it; windows that are white tiles. Each rule below removes one of them.
 
+## Before you make anything
+
+**This holds for every object, however small and however briefly asked for.**
+
+1. **Say in one sentence what it is for, who made it and who looks after it.** Its shape follows from the first, its surface from the other two.
+2. **Look up its kin in the catalogue below** and build it with the modules named there, by the rules named there. An object like one that stands already obeys the rules that one was made by; it never starts over from a box.
+3. **Give it a surface class** from the table below. A plain color is no surface.
+4. **Look at its picture alone, at full size**, against the checklist at the end. What does not convince is built anew before anybody sees it.
+5. **Write down what was learned.** A new kind of thing gets its row in the catalogue, a new lesson its rule in this guide, in the same commit, and every object of that kind that breaks the rule is mended too.
+
+### The catalogue
+
+| Kind of thing | Built with | An example to follow | What it must have |
+|---|---|---|---|
+| A world's ground | `reliefGround`, `soil.ts`, `stones.ts`, `traces.ts` | Callisto, `valhalla.ts` | a soil that tells its history, stones and traces for scale |
+| A cliff or a steep wall | `steepSides`, `rafts.ts` | Europa's rift, `lineae.ts` | read from the side, bays and beds, scree at its foot |
+| Rock worn by water or air | `eroded.ts` (walls, stacks, blocks) | Titan's strait, `throat.ts` | several ages of it at once, an origin, no two alike |
+| Broken ice | `eroded.ts` (plates), `rafts.ts`, `frost.ts` | the Crack's plates, `crack.ts` | flat faces, stepped edges, rubble, a wall it came from |
+| A rock or a chunk of ice adrift | `rocks.ts`, `ice.ts` | the Belt, the Rings | a relief map, a billboard from afar |
+| A liquid | `seaSheet` in `kraken.ts` | Kraken Mare | mirrors its shores and what stands in it |
+| A building on the ground | `outposts.ts`, `footing.ts`, `windows.ts` | the listening post | a form from its purpose, a footing and a bank, rooms behind its windows, an airlock |
+| A great ship or a hull of the rich | `plates.ts`, `fleetarmor.ts` | the Clemency, `cruiser.ts` | an outline that says spaceship, armor of plates, radiators, a drive |
+| A working hull | `patchedPlating`, `barge.ts` | Patience, `patience.ts` | loads strung along the drive's line, patches, no deck and no mast |
+| A structure of the Games | `gates.ts` | a race's gate | housings with depth, copper windings, struts, lamps under guards |
+| Small gear one flies up to (buoy, probe, core, canister) | `mining.ts`, `items.ts`, `powercore.ts` | the Belt's claim buoys | a body with parts, a lamp with a lens, a surface that catches the sun |
+| A wreck | `wrecks.ts`, `hulk.ts`, `bridgetower.ts` | the Steadfast | torn edges, frames and decks inside, the ground thrown up round it |
+| A sign or a logo | `view/logos.ts`, `richSign`, `wrappedSign` | Highball | the brand's logo, bent to the body it hangs on |
+| A room | `fittings.ts`, `lamps.ts`, `clutter.ts`, `mirror.ts` | Rask's office | lamps to see, shadows, things lying about, somebody there |
+| A person | `view/stage.ts`, `view/crowd.ts` | the Ballroom's guests | a real posed figure, clothes that fit who they are |
+
+### The surface classes
+
+What shines tells who looks after a thing. There are two kinds of surface, worn and dull or kept and polished, and both have to be seen for either to work. The numbers are the final ones, a map's value times its factor; the reflection is `envMapIntensity` with `shine()`; the glint is where `glintHeld` caps the sun's highlight, a white wall in the sun being about 1 and the bloom starting at 0.88. They are the values to start from; the picture decides.
+
+| Class | Roughness | Metalness | Reflection | Clearcoat | Glint | For |
+|---|---|---|---|---|---|---|
+| Rusted, dusty, sooty | 0.75–0.95 | 0.1–0.35 | none | none | free | wrecks, rigs, racks, depots |
+| Painted and worn | 0.6–0.75 | 0.2–0.45 | none to 1 | none | 2 | haulers, gates, stations |
+| Painted and kept | 0.3–0.4 | 0.1–0.3 | 1 | 0.5 | 4 | fighters' new plates, buoys, torpedoes |
+| Bare scraped metal | 0.25–0.45 | 0.85–1 | 0.8–1.1 | none | 2 | edges, tools, canisters |
+| Polished metal | 0.15–0.3 | 0.95–1 | 1.2–1.6 | to 0.6 | 3 | cores, copper, the drone's steel |
+| The elite's gold | 0.28–0.42 | 0.95 | 2.2–2.6 | 0.5 | 3 | the elite alone |
+| The elite's lacquer | 0.24–0.39 | 0.3 | 0.8–1.2 | 0.5–1 | 3, on walls over 50 m 1.6 | yacht, floating city, battleship |
+| Glass | 0.04–0.12 | 0 | 0.9–1.5 | to 1 | 2.5 | panes, domes, canopies, bottles |
+| Foil | 0.32–0.44 | 0.7 | 1–1.3 | none | 2.5 | satellites, probes, sails |
+| Solar cells | 0.22 | 0.35 | 1.2 | none | 2.5 | wings, solar fields |
+| Rubber, cloth, paper, stone | 0.7–0.95 | 0 | none | none | free | cables, fabrics, decks |
+
+- A metalness above 0.6 always has something to mirror, or it is black.
+- Glass is never metal.
+- Polished is only what somebody wipes: what the elite owns, and what lives depend on (a buoy, a suit's visor).
+- A flat wall is held lower than a curved part: it flashes whole.
+- Ice has its own way with the light, see below.
+
 ## Light
 
 - **One light leads.** The sun does the work and everything else is far weaker. On a world without air the sky is black and gives almost nothing back: the ground gets a stronger sun and less than half of the sky's light (`BARE_SUN`, `BARE_SKY` in `src/world/space.ts`), and so does a hull in open space (`OPEN_SKY`). When in doubt, a little darker: an evenly bright place has no depth. A thick air is dim too, never daylight all round (the sky and the haze's light in `src/world/highball.ts`, `kraken.ts`, `jupiter.ts`).
@@ -11,7 +65,7 @@ A place looks sterile for the same few reasons every time: light from everywhere
 - **The sun stands low** wherever the place allows it. A low sun draws every bump; one overhead flattens everything.
 - **No fog and no rays of light in vacuum.** Haze belongs to worlds with air (`src/world/air.ts`, `src/view/haze.ts`); smoke and dust in the air belong to rooms.
 - **A thing glows only if it is a lamp**, neon, a screen or hot. A wall that has to be seen in the dark gets a lamp near it, not an emissive color. `src/view/skylight.test.ts` names every file whose materials shine and why; a new one needs its reason there.
-- **The sun never blinds in a polish.** A flat plate of lacquer or gold mirrors the sun a thousand times as bright as a white wall, and the bloom washes the whole ship away: its glint is held (`glintHeld` in `src/view/skylight.ts`). Ice lets a little of the sun through its rim, never so much that a chunk looks like a lamp.
+- **The sun never blinds in a polish.** A flat plate of lacquer or gold mirrors the sun a thousand times as bright as a white wall, and the bloom washes the whole ship away: its glint is held (`glintHeld` in `src/view/skylight.ts`). Bare ice is the one exception: flown at against a low sun it dazzles for a moment.
 
 ## Ground
 
@@ -45,11 +99,13 @@ A place looks sterile for the same few reasons every time: light from everywhere
 - **A tunnel, a gallery or a hangar's door runs back into the dark** (a pane with `tunnel` in `src/view/windows.ts`): walls, ribs and lamps that get smaller with the way in. Frames drawn one inside the other on a flat door are a placeholder.
 - **A rock wall is rock**: bays, buttresses and beds, its foot spilling onto the ground, its picture laid on from the side (`steepSides` in `src/world/boneyard.ts`), never the ground's craters on a dead flat wall. Dust and craters lie only on ground level enough to hold them; every face of a ground steeper than about 50° is bare rock with ledges and joints (`rockRead` in `src/world/soil.ts`), a face of bright ice far more faintly (`ICE_BOLD`), or it breaks up into blotches in the sun.
 - **Ice breaks like glass**: sheer faces, shallow scoops that meet in sharp ridges, notches from lip to foot, blue where they go deep (`cliff`, `hollowed` in `src/world/rafts.ts`), scree at the foot. A smooth hump or a wall of even steps is no block of ice.
+- **Ice does more with the light than be pale blue** (`src/world/frost.ts`, on every ground of soil `ice`). It lies in two states side by side. Under frost it is white and dull, and single crystals glitter in the sun, mostly faint, few of them bright. Bare it is a dark blue glass: one looks into it, at cracks deep under the surface that shift against it as one flies by, and it mirrors the giant planet, the sunlit land and the sun. In shadow there is no glint and no sun's path.
+- **What nature repeats never matches**: two walls that face each other never show the same crack.
 - **What broke fits together**: a sheet of ice, rock or metal cracks into irregular polygons, three to eight sides, small beside large, an edge running along its neighbor's (`breakCell` in `src/world/europa.ts`). Rows of rectangles, all of a size, are never what nature leaves.
-- **What nature made shows how it came to be** (`src/world/eroded.ts`): waves and rain wear a cliff into walls, windows, arches, fallen arches, stacks, stumps and blocks in the water, so a place shows several of these ages at once, each running out of its own cliff at a slant, no two alike. One arch alone, square across the way from bank to bank with nothing fallen round it, is a bridge somebody built. Where a world has nothing that could wear rock so (no air, no rain, no sea), it has no arches: its ground breaks, slides and sublimes in ways of its own.
+- **What nature made shows how it came to be** (`src/world/eroded.ts`): waves and rain wear a cliff into walls, windows, arches, fallen arches, stacks, stumps and blocks in the water, so a place shows several of these ages at once, each running out of its own cliff at a slant, no two alike. One arch alone, square across the way from bank to bank with nothing fallen round it, is a bridge somebody built. Where a world has nothing that could wear rock so (no air, no rain, no sea), it has no arches: its ground breaks, slides and sublimes in ways of its own: Europa's tides crack its cliffs, and plates of ice lean where they fell (`ICE_FORMS` in `src/world/crack.ts`).
 - **A stack is a remnant**: sheer sides along upright joints, beds broken off in steps that differ on every side, a slab gone from its top. A round pillar with even swells is a chess piece.
 - **An arch bears by its shape** (`src/world/arch.ts`): its underside curves down into both walls, it is thinnest at the crown and grows from there on into its feet, one shoulder longer than the other, and it is of its walls' own rock or ice. A straight beam laid across is a bridge somebody built; one of even thickness is a log, one that thickens only at its ends a bone.
-- **Ice is bright, never a lamp**: bare ice in the low sun stays under the bloom's threshold, so its own surface can be seen.
+- **Ice is bright, never a lamp**: lit from behind one's back it stays under the bloom's threshold, so its own surface can be seen; only the sun's path on bare ice and a few crystals pass it.
 - **An outpost has what people need to live in it**: a way in with an airlock, tanks, pipes, vents, and no two of the same build with the same ones.
 - **Its surface keeps its contrast**: plates, seams, grime and patches at their true scale (`src/view/surfaces.ts`), new and polished only where the elite owns it.
 

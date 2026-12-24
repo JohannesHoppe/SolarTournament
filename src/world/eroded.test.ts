@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { erodedBody, erodedBoxes, erodedSolid } from './eroded';
+import { ICE_CELL, ICE_FORMS } from './crack';
 import { EROSIONS } from './throat';
 
 /** Rock washed out of a bank is struck where it is seen: its boxes and its body come from one solid. */
-describe.each(EROSIONS.map(({ form }) => [form.seed, form] as const))('the eroded rock %i', (_seed, form) => {
+describe.each([...EROSIONS.map(({ form }) => [form.seed, form, 9] as const), ...ICE_FORMS.map((form) => [form.seed, form, ICE_CELL] as const)])('the rock or ice %i', (_seed, form, cell) => {
   const solid = erodedSolid(form);
-  const boxes = erodedBoxes(form);
+  const boxes = erodedBoxes(form, cell);
   const body = erodedBody(form, 4).getAttribute('position');
 
   it('collides as few boxes that never lie in each other, the largest first', () => {
@@ -25,20 +26,26 @@ describe.each(EROSIONS.map(({ form }) => [form.seed, form] as const))('the erode
       if (p.y < 0) continue;
       all++;
       const off = Math.min(...boxes.map(({ center, half }) => new THREE.Box3(center.clone().sub(half), center.clone().add(half)).distanceToPoint(p)));
-      if (off > 6) far++;
+      if (off > (2 / 3) * cell) far++;
     }
     expect(far / all).toBeLessThan(0.02);
-    // and no box's corner over the water stands out of the body farther than a cell's own does (half its diagonal, 7.8 m, and the body's cell)
+    // and no box's corner over the water stands out of the body farther than a cell's own does (half its diagonal and the body's cell)
     let worst = 0;
+    const limit = 0.866 * cell + 4.3;
+    const points = body.array;
     for (const { center, half } of boxes) for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
       p.set(center.x + x * half.x, center.y + y * half.y, center.z + z * half.z);
       // a wall's end deep in its cliff is left open where nothing ever sees or meets it
       if (p.y < 0 || solid(p.x, p.y, p.z) <= 0 || (form.walls ?? []).some(({ from }) => Math.abs(p.x - from) < 20)) continue;
       let near = Infinity;
-      for (let i = 0; i < body.count; i += 3) near = Math.min(near, (body.getX(i) - p.x) * (body.getX(i) - p.x) + (body.getY(i) - p.y) * (body.getY(i) - p.y) + (body.getZ(i) - p.z) * (body.getZ(i) - p.z));
+      // near enough is enough: the search ends there
+      for (let i = 0; i < points.length && near > limit * limit; i += 3) {
+        const [dx, dy, dz] = [points[i] - p.x, points[i + 1] - p.y, points[i + 2] - p.z];
+        near = Math.min(near, dx * dx + dy * dy + dz * dz);
+      }
       worst = Math.max(worst, Math.sqrt(near));
     }
-    expect(worst).toBeLessThan(12);
+    expect(worst).toBeLessThan(limit);
   });
 
   it('faces outwards', () => {

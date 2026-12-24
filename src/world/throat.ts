@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type ErodedForm, erodedBoxes } from './eroded';
+import { type ErodedForm, erodedPiece } from './eroded';
 import { atan2, cos, sin } from '../detmath';
 import { setFromAxisAngle } from '../detthree';
 import type { Air } from './air';
@@ -741,12 +741,7 @@ export const EROSIONS: readonly Erosion[] = [
   { line: STRAIT, at: 1410, skew: -0.3, form: { seed: 9308, walls: [{ from: -360, to: -158, face: -232, thick: 19, top: [190, 128], vaults: [{ x: -194, wide: 20, high: 70, lean: -7 }] }], stacks: [{ x: -138, z: 48, wide: 14, high: 88, lean: [5, 4] }, { x: -120, z: 98, wide: 11, high: 40 }, { x: -112, z: 134, wide: 9, high: 12 }], blocks: [[-150, 1, 28, 11], [-128, 0, 74, 9], [-176, 3, -42, 13]] } },
 ];
 /** Each erosion's boxes in units about its largest's middle, which the piece is placed by; that middle in the form's frame. */
-export const EROSION_BOXES = EROSIONS.map(({ form }) => {
-  const boxes = erodedBoxes(form).map(({ center, half }) => ({ center: center.multiplyScalar(M), half: half.multiplyScalar(M) }));
-  const middle = boxes[0].center.clone();
-  boxes.forEach(({ center }) => center.sub(middle));
-  return { middle, half: boxes[0].half, parts: boxes.slice(1) };
-});
+export const EROSION_BOXES = EROSIONS.map(({ form }) => erodedPiece(form));
 
 /** What stands where (see RIG_HALF): its middle, its turn about y, which of the landmarks. */
 export interface Landmark {

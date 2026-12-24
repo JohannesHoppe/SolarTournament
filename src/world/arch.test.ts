@@ -2,12 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { archBody, type ArchForm, archRibs, crownHalf, RIB_HALF } from './arch';
 import { ICE_BRIDGE } from './battlefield';
-import { ICE_ARCHES } from './crack';
 
 /** A natural arch is struck where it is seen: the boxes a ship meets and the body drawn follow one line. */
 describe.each<[string, ArchForm]>([
-  ['across the Crack', ICE_ARCHES[0]],
-  ['in its gorge', ICE_ARCHES[1]],
   ['over a gorge at Valhalla', ICE_BRIDGE],
 ])('the arch %s', (_name, form) => {
   const ribs = archRibs(form);

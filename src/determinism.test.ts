@@ -103,7 +103,7 @@ describe('the shared world on every machine', () => {
       hole: '6e291c3a694efc42',
       // the Derelict's wreck held as one body by its keel's girder, its segments in the field
       derelict: '3bdaefc78d893a2a',
-      crack: 'e22ed3ffd8f32a89',
+      crack: '0379650b43ff33b7',
       throat: 'efe928a4c7f99952',
       valhalla: '1d3d5b24658f870b',
       lineae: '8ceda99699816829',
@@ -120,6 +120,6 @@ describe('the shared world on every machine', () => {
       for (let i = -80; i <= 80; i++) for (let j = -80; j <= 80; j++) heights.push(height((i * reachX) / 80 + 7, (j * reachZ) / 80 - 11));
       return digest(heights);
     };
-    expect({ lineae: values(lineaeHeight, 60000, 60000), crack: values(riftHeight, 60000, 230000) }).toEqual({ lineae: '886bd1b17245ee2e', crack: '2d6298deebc6d53d' });
+    expect({ lineae: values(lineaeHeight, 60000, 60000), crack: values(riftHeight, 60000, 230000) }).toEqual({ lineae: '886bd1b17245ee2e', crack: 'd065519b3b3cb301' });
   });
 });
