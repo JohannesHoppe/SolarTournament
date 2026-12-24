@@ -87,7 +87,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
 
   // the lounge on its back: a long dome of dark, polished glass behind the bow, its rooms lit behind the panes, ribbed and framed in gold
   const lounge = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(LOUNGE.long, LOUNGE.high, LOUNGE.wide).translate(LOUNGE.x, LOUNGE.y, 0);
-  root.add(new THREE.Mesh(lounge, glass), litWindows(loungePanes(), 1.8));
+  root.add(new THREE.Mesh(lounge, glass), litWindows(loungePanes(), 0.75));
   const ribs = [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].map((k) => {
     const x = k * LOUNGE.step;
     const round = Math.sqrt(1 - (x / LOUNGE.long) * (x / LOUNGE.long));
