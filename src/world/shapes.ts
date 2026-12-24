@@ -14,6 +14,7 @@ import {
   networkLivery,
   ravagedSurface,
   shine,
+  tiledUv,
   solarWing,
   surfaced,
   WING_BACK,
@@ -458,6 +459,8 @@ export const HULL_PAINT: Record<number, Lettering> = {
  */
 const DOME_RADIUS = 105;
 const DOME_RISE = 0.6;
+/** The hull template at the bow, with its shield (see bowShield). */
+const BOW_TYPE = 6;
 /** The livery's paint on the band along the flanks: off-white, worn, chipped and scratched over the centuries, the name's dark blue reading clearly on it. */
 const LIVERY: Wear = { rust: 0.15, chips: 0.5, grime: 0.6, scratches: 0.6, seams: 0.35, stencils: [], roughness: 0.75, metalness: 0.1 };
 /**
@@ -697,12 +700,180 @@ function keelFar(half: THREE.Vector3, ravaged: boolean): THREE.BufferGeometry[] 
   return [...keelChords(half, ravaged), block(half.x * 1.2, 6, half.z * 2 - 4, 0, half.y - 4)];
 }
 
+/** A box `x` long with its four long edges cut off by `cut`: an armored block along x, its ends closed. */
+function chamfered(x: number, y: number, z: number, cut: number, cx = 0, cy = 0, cz = 0): THREE.BufferGeometry {
+  const [h, w] = [y / 2, z / 2];
+  const outline = new THREE.Shape([[w, -h + cut], [w, h - cut], [w - cut, h], [-w + cut, h], [-w, h - cut], [-w, -h + cut], [-w + cut, -h], [w - cut, -h]].map(([a, b]) => new THREE.Vector2(a, b)));
+  // drawn across z and y, extruded along its own z, which turned a quarter is x
+  return rotateY(new THREE.ExtrudeGeometry(outline, { depth: x, bevelEnabled: false }).translate(0, 0, -x / 2), Math.PI / 2).translate(cx, cy, cz);
+}
+
+/** A round part along x (see revolve), its plating laid round it a whole number of times. */
+function turned(profile: readonly (readonly [number, number])[], cy = 0, cz = 0, segments = 28): THREE.BufferGeometry {
+  const widest = Math.max(...profile.map(([, radius]) => radius));
+  const long = Math.abs(profile[profile.length - 1][0] - profile[0][0]);
+  const part = tiledUv(revolve(profile, segments), Math.max(1, Math.round((2 * Math.PI * widest) / PLATING_TILE)) * PLATING_TILE, Math.max(long, PLATING_TILE / 2), PLATING_TILE).translate(0, cy, cz);
+  part.userData.laid = true;
+  return part;
+}
+
+/**
+ * Armor over one flat side: plates in courses about `course` high laid from `r` over [u0, u1] by
+ * [v0, v1] of the side, each standing out of it by its own thickness, a `lost` share of them
+ * torn off so the frames beneath show. `put` turns a plate (its length, its height, its
+ * thickness, its middle's u and v) into the box it is on that side.
+ */
+function armored(r: Randomizer, [u0, u1]: readonly [number, number], [v0, v1]: readonly [number, number], course: number, lost: number, put: (long: number, high: number, thick: number, u: number, v: number) => THREE.BufferGeometry): THREE.BufferGeometry[] {
+  const plates: THREE.BufferGeometry[] = [];
+  const courses = Math.max(1, Math.round((v1 - v0) / course));
+  const high = (v1 - v0) / courses;
+  for (let k = 0; k < courses; k++) {
+    for (let u = u0; u < u1 - 1; ) {
+      let long = r.range(0.8, 2.6) * high;
+      // the last plate of a course reaches to its end, never a sliver
+      if (u1 - u - long < high * 0.6) long = u1 - u;
+      if (r.nextFloat() >= lost) plates.push(put(long - 5, high - 5, r.range(5, 13), u + long / 2, v0 + (k + 0.5) * high));
+      u += long;
+    }
+  }
+  return plates;
+}
+
+/** The bow's shield (template units, from the box's end): two plates of armor across the hull, a gap between them where what the first stops bursts, on struts before the hull that starts BOW behind them. */
+const BOW = 190;
+function bowShield(half: THREE.Vector3, { parts, inside }: HullParts, r: Randomizer) {
+  const front = -half.x;
+  parts.push(chamfered(34, half.y * 2 - 60, half.z * 2 - 60, 90, front + 33));
+  // its face armored in slabs, scarred by a voyage of centuries
+  parts.push(...armored(r, [-half.z + 95, half.z - 95], [-half.y + 40, half.y - 40], 105, 0.06, (long, high, thick, u, v) => block(thick, high, long, front + 17 - thick / 2, v, u)));
+  parts.push(...armored(r, [-half.y + 130, half.y - 130], [-half.z + 36, -half.z + 92], 56, 0, (long, high, thick, u, v) => block(thick, long, high, front + 17 - thick / 2, u, v)));
+  parts.push(...armored(r, [-half.y + 130, half.y - 130], [half.z - 92, half.z - 36], 56, 0, (long, high, thick, u, v) => block(thick, long, high, front + 17 - thick / 2, u, v)));
+  // the second plate, wider, and the rim that ties both together
+  parts.push(chamfered(26, half.y * 2, half.z * 2, 80, front + 100));
+  for (const y of [-0.62, 0, 0.62]) for (const z of [-0.62, 0, 0.62]) {
+    inside.push(rotateZ(new THREE.CylinderGeometry(15, 15, 60, 10), Math.PI / 2).translate(front + 68, y * half.y, z * half.z));
+    inside.push(rotateZ(new THREE.CylinderGeometry(22, 26, BOW - 110, 10), Math.PI / 2).translate(front + 110 + (BOW - 110) / 2, y * half.y * 0.95, z * half.z * 0.95));
+  }
+  inside.push(block(BOW - 110, half.y * 0.9, half.z * 0.9, front + 110 + (BOW - 110) / 2));
+}
+
+/** An engine block (see hullSet): a thrust frame clad in armor, tanks lying in its corners, the pumps and pipes on its stern, three bells, cold. */
+function engine(half: THREE.Vector3, { parts, inside }: HullParts, r: Randomizer) {
+  const [fore, aft] = [-half.x, half.x * 0.2];
+  const long = aft - fore;
+  const middle = (fore + aft) / 2;
+  // the frame's core, collars at both ends and ribs between them, the armor in the bays
+  inside.push(chamfered(long - 20, half.y * 2 - 60, half.z * 2 - 60, 110, middle));
+  const ribs = [fore + 22, fore + long * 0.36, fore + long * 0.68, aft - 22];
+  for (const x of ribs) parts.push(chamfered(44, half.y * 2, half.z * 2, 110, x));
+  for (let k = 0; k + 1 < ribs.length; k++) {
+    const [from, to] = [ribs[k] + 26, ribs[k + 1] - 26];
+    for (const side of [1, -1]) {
+      parts.push(...armored(r, [-half.y + 116, half.y - 116], [from, to], 70, 0.13, (l, h, t, u, v) => block(h, l, t, v, u, side * (half.z - 30 + t / 2))));
+      parts.push(...armored(r, [-half.z + 116, half.z - 116], [from, to], 70, 0.13, (l, h, t, u, v) => block(h, t, l, v, side * (half.y - 30 + t / 2), u)));
+    }
+  }
+  // a tank in every corner, between the collars, banded
+  for (const y of [1, -1]) for (const z of [1, -1]) {
+    const [cy, cz] = [y * (half.y - 62), z * (half.z - 62)];
+    const [a, b] = [fore + 50, aft - 50];
+    parts.push(turned([[a, 0], [a + 6, 30], [a + 26, 52], [a + 50, 58], [b - 50, 58], [b - 26, 52], [b - 6, 30], [b, 0]], cy, cz, 20));
+    for (const share of [0.2, 0.5, 0.8]) inside.push(turned([[a + (b - a) * share - 8, 58], [a + (b - a) * share - 8, 62], [a + (b - a) * share + 8, 62], [a + (b - a) * share + 8, 58]], cy, cz, 20));
+  }
+  // the thrust plate, and on it the bells with their pumps, throats and the pipes between them
+  parts.push(chamfered(30, half.y * 1.72, half.z * 1.72, 140, aft + 12));
+  const bells = [[0.45, 0], [-0.3, 0.45], [-0.3, -0.45]] as const;
+  for (const [y, z] of bells) {
+    const [cy, cz] = [y * half.y, z * half.z];
+    const mouth = half.x - 4;
+    const deep = mouth - (aft + 80);
+    const wide = half.y * 0.48;
+    const at = (share: number, radius: number): [number, number] => [aft + 80 + deep * share, wide * radius];
+    const wall = [at(0, 0.3), at(0.12, 0.44), at(0.3, 0.63), at(0.55, 0.82), at(0.8, 0.94), at(1, 1)];
+    parts.push(turned(wall, cy, cz, 36));
+    // its lining, facing inwards, down to the throat
+    const lining = tiledUv(revolve([[aft + 60, 0], ...wall.map(([x, radius]): [number, number] => [x, radius - 5])], 36, { inward: true }), PLATING_TILE * 12, PLATING_TILE * 2, PLATING_TILE).translate(0, cy, cz);
+    lining.userData.laid = true;
+    inside.push(lining);
+    // stiffening hoops, the last one the lip
+    for (const share of [0.12, 0.3, 0.55, 0.8, 0.985]) {
+      const radius = wide * [0.44, 0.63, 0.82, 0.94, 0.985][[0.12, 0.3, 0.55, 0.8, 0.985].indexOf(share)];
+      const x = aft + 80 + deep * share;
+      inside.push(turned([[x - 5, radius - 4], [x - 5, radius + 6], [x + 5, radius + 6], [x + 5, radius - 4]], cy, cz, 36).translate(-3, 0, 0));
+    }
+    // the chamber, its gimbal and two pumps beside it
+    parts.push(turned([[aft + 20, 74], [aft + 44, 74], [aft + 60, 62], [aft + 84, 58]], cy, cz, 20));
+    for (let k = 0; k < 6; k++) {
+      const angle = (k * Math.PI) / 3 + 0.3;
+      inside.push(rotateZ(new THREE.CylinderGeometry(7, 7, 70, 8), Math.PI / 2 - 0.35).applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, sin(angle), cos(angle)), new THREE.Vector3(0, -cos(angle), sin(angle)))).translate(aft + 54, cy + 84 * sin(angle), cz + 84 * cos(angle)));
+    }
+  }
+  for (const [y, z, long] of [[0.42, 0.55, 150], [0.42, -0.55, 150], [-0.1, 0, 110], [-0.72, 0, 130]] as const) {
+    parts.push(turned([[aft + 20, 0], [aft + 24, 44], [aft + long * 0.7, 44], [aft + long * 0.86, 30], [aft + long, 0]], y * half.y, z * half.z, 18));
+    inside.push(block(12, 12, Math.abs(z) * half.z * 0.9 + 60, aft + 50, y * half.y, (z * half.z) / 2));
+  }
+}
+
+/** The bridge tower (see hullSet): storeys stepped in towards the top, each armored round its decks of windows, the bridge reaching out over them on both sides, a lattice mast with dishes. */
+function bridge(half: THREE.Vector3, { parts, inside, lights, beacons }: HullParts, r: Randomizer) {
+  /** A storey from `y0` to `y1`, `x` and `z` half wide: a chamfered core, ribs at its corners, armor over its four sides with a deck of windows left free every `deck`. */
+  const storey = (y0: number, y1: number, x: number, z: number, deck: number, lost: number) => {
+    const high = y1 - y0;
+    const upright = (wide: number, deep: number, cut: number, from: number, to: number) => rotateZ(chamfered(to - from, wide * 2, deep * 2, cut), Math.PI / 2).translate(0, (from + to) / 2, 0);
+    // a collar between two storeys has no deck of its own
+    if (high < 60) {
+      parts.push(upright(x, z, 38, y0, y1));
+      return;
+    }
+    inside.push(upright(x - 14, z - 14, 34, y0, y1));
+    parts.push(upright(x, z, 38, y0, y0 + 14), upright(x, z, 38, y1 - 14, y1));
+    const decks = Math.max(1, Math.round((high - 28) / deck));
+    for (let k = 0; k < decks; k++) {
+      const [low, top] = [y0 + 14 + ((high - 28) * k) / decks, y0 + 14 + ((high - 28) * (k + 1)) / decks];
+      for (const side of [1, -1]) {
+        const faces = [[z, (l: number, h: number, t: number, u: number, v: number) => block(t, h, l, side * (x - 14 + t / 2), v, u)], [x, (l: number, h: number, t: number, u: number, v: number) => block(l, h, t, u, v, side * (z - 14 + t / 2))]] as const;
+        for (const [wide, put] of faces) {
+          parts.push(...armored(r, [-wide + 40, wide - 40], [low + 12, top], top - low - 12, lost, put));
+          // the deck's windows, in the slot under its armor
+          const run = r.range(0.45, 0.85) * (wide - 44) * 2;
+          lights.push(put(run, 6, 3, r.range(-0.5, 0.5) * ((wide - 44) * 2 - run), low + 6));
+        }
+      }
+    }
+  };
+  const h = half.y;
+  storey(-h, -h * 0.55, half.x, half.z, 62, 0.05);
+  storey(-h * 0.55, -h * 0.05, half.x * 0.8, half.z * 0.82, 58, 0.08);
+  storey(-h * 0.05, h * 0.26, half.x * 0.62, half.z * 0.66, 62, 0.08);
+  // buttresses up the foot's shoulders
+  for (const x of [-0.5, 0, 0.5]) for (const side of [1, -1]) parts.push(rotateX(new THREE.BoxGeometry(26, 130, 24), side * -0.28).translate(x * half.x, -h * 0.47, side * half.z * 0.86));
+  // the bridge, reaching out over the storeys on both sides, a band of windows all round it
+  storey(h * 0.26, h * 0.31, half.x * 0.7, half.z * 0.86, 40, 0);
+  storey(h * 0.31, h * 0.48, half.x * 0.78, half.z, 46, 0.04);
+  storey(h * 0.48, h * 0.55, half.x * 0.5, half.z * 0.6, 40, 0.1);
+  // the mast: four rails leaning together, rungs, a yard, two dishes, one of them hanging
+  const [foot, head] = [h * 0.55, h - 10];
+  for (const x of [1, -1]) for (const z of [1, -1]) {
+    const rail = new THREE.BoxGeometry(7, head - foot, 7);
+    rotateX(rotateZ(rail, x * 0.12), z * -0.12);
+    inside.push(rail.translate(x * 20, (foot + head) / 2, z * 20));
+  }
+  for (let k = 1; k < 7; k++) {
+    const wide = 80 - k * 9;
+    const y = foot + ((head - foot) * k) / 7;
+    inside.push(block(wide, 5, 5, 0, y, 0), block(5, 5, wide, 0, y, 0));
+  }
+  inside.push(block(10, 8, half.z * 1.1, 0, h * 0.8));
+  parts.push(rotateZ(dish(60, 20), 0.5).translate(half.x * 0.42, h * 0.62, 0), rotateX(dish(42, 15), 2.1).translate(0, h * 0.78, half.z * 0.5));
+  beacons.push(0, h - 4, 0, 0, h * 0.8 + 8, half.z * 0.55, 0, h * 0.8 + 8, -half.z * 0.55);
+}
+
 /**
  * The hull sections of the world ship PAAA 01 (see README, "The universe"), industrial and
  * angular: boxes of plating on frames, a spine, containers along the flanks, a smooth band of
  * plating on each flank carrying the livery, rows of windows below it, all within the section's
  * collider box, which is its collision shape. 0 a hull section, 1 a section torn off at one end,
- * 2 an engine block with three nozzles, 3 a bridge tower, 4 a long truss; 5, 6 and 7 hull
+ * 2 an engine block with three bells (see engine), 3 the bridge tower (see bridge), 4 a long truss; 5, 6 and 7 hull
  * sections with the ship's paint (see HULL_PAINT). The sections carry shattered biodomes on
  * their backs. The ship died long ago: its plating, its break and its drive are cold and dark,
  * frost grows on its shadow side, and only the emergency power still lights some of its windows
@@ -719,12 +890,12 @@ export function hullSet(): TemplateSet {
   const garden = rimed();
   const livery = frosted(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(DEBRIS_SEED + 4, LIVERY), RELIEF), color: 0xc4c0b4 }));
   const r = new Randomizer(DEBRIS_SEED + 3);
+  const armor = new Randomizer(DEBRIS_SEED + 7);
   const L = HULL_LENGTH;
 
   /** A section's body: a core on frames, a spine on top, containers, the livery's band and window decks on both flanks, biodomes on its back with `domes`. */
-  const section = (half: THREE.Vector3, end: number, into: HullParts, domes: boolean) => {
+  const section = (half: THREE.Vector3, end: number, into: HullParts, domes: boolean, start = -half.x) => {
     const { parts } = into;
-    const start = -half.x;
     const length = end - start;
     const middle = (start + end) / 2;
     const frame = length / 7;
@@ -753,8 +924,11 @@ export function hullSet(): TemplateSet {
     for (let k = 1; k < 7; k += 2) biodome(r, start + 40 + (k + 0.5) * frame, half.y * 0.8, 0, DOME_RADIUS, DOME_RISE, into.glass, parts, into.garden);
   };
   const painted = (type: number) => (half: THREE.Vector3, into: HullParts) => {
-    section(half, half.x, into, true);
-    into.decals.push(paint(HULL_PAINT[type], DEBRIS_SEED + 10 + type, 0, half.y * 0.45, half.z, half.x * 1.8));
+    // the foremost section carries the bow's shield before it
+    const start = type === BOW_TYPE ? -half.x + BOW : -half.x;
+    section(half, half.x, into, true, start);
+    if (type === BOW_TYPE) bowShield(half, into, armor);
+    into.decals.push(paint(HULL_PAINT[type], DEBRIS_SEED + 10 + type, (start + half.x) / 2, half.y * 0.45, half.z, (half.x - start) * 0.9));
   };
 
   // each built within its collider box (see HULL_BOXES)
@@ -765,23 +939,8 @@ export function hullSet(): TemplateSet {
       section(half, half.x * BREACH_BULKHEAD, into, false);
       breach(half, into);
     },
-    (half, { parts }) => {
-      parts.push(block(half.x * 1.2, half.y * 2, half.z * 2, -half.x * 0.4));
-      // three nozzles out of the back, cold
-      for (const [y, z] of [[0.45, 0], [-0.3, 0.45], [-0.3, -0.45]]) {
-        parts.push(rotateZ(new THREE.CylinderGeometry(half.y * 0.32, half.y * 0.48, half.x * 0.8, 8, 1, true), Math.PI / 2).translate(half.x * 0.6, y * half.y, z * half.z).toNonIndexed());
-      }
-    },
-    (half, { parts, lights, beacons }) => {
-      // stepped levels, a bridge on top, and a mast with a beacon
-      for (let level = 0; level < 4; level++) {
-        const shrink = 1 - level * 0.18;
-        parts.push(block(half.x * 2 * shrink, half.y * 0.4, half.z * 2 * shrink, 0, -half.y + half.y * 0.2 + level * half.y * 0.4));
-        lights.push(block(half.x * 2 * shrink + 2, 8, half.z * 1.2 * shrink, 0, -half.y + half.y * 0.32 + level * half.y * 0.4));
-      }
-      parts.push(block(16, half.y * 0.4, 16, 0, half.y * 0.8));
-      beacons.push(0, half.y - 4, 0);
-    },
+    (half, into) => engine(half, into, armor),
+    (half, into) => bridge(half, into, armor),
     (half, { parts }) => {
       // a truss: four rails and their struts
       for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) parts.push(block(half.x * 2, 14, 14, 0, y * (half.y - 7), z * (half.z - 7)));
@@ -796,9 +955,10 @@ export function hullSet(): TemplateSet {
   const flat = (geometries: THREE.BufferGeometry[]) => mergeGeometries(geometries.map((p) => (p.hasAttribute('uv') ? p.deleteAttribute('uv') : p)));
   // each part takes the plating at its own place, mirrored or not, so neighbors never show the same stretch of it
   const plated = (geometries: THREE.BufferGeometry[], tile: number) =>
-    mergeGeometries(
+    merged(
       geometries.map((p) => {
-        const uv = boxUv(p, tile).getAttribute('uv');
+        // a round part brings its own (see turned), a flat one takes it from the box's sides
+        const uv = (p.userData.laid ? p : boxUv(p, tile)).getAttribute('uv');
         const [du, dv, mirror] = [uvs.nextFloat(), uvs.nextFloat(), uvs.nextFloat() < 0.5 ? -1 : 1];
         for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * mirror + du, uv.getY(i) + dv);
         return p;

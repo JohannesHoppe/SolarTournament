@@ -63,6 +63,8 @@ Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `
 - **Shade has a side too**: what the lit ground throws back comes from one side, so the walls of a hull in the shade stand apart (`light` of a plating's paint in `src/world/boneyard.ts`), and steel gets it as the plating does; nothing drops to plain black.
 - **A big hull shows few patches** (`worn`): the welded patches have the size of a plate on a hut, and strewn over hundreds of meters they read as confetti.
 - **A paint is what its owner would choose** (`tone`, `tint`): an outfit's white stays white under its wear.
+- **A tiled plating must not show its tile**: each tile starts elsewhere in the texture, scars gather on a few tiles, and the same plating read at five times its size gives a big hull its large tones (`frosted` in `src/world/worldship.ts`).
+- **A machine is built of what it does**: an engine block is a frame with tanks, pumps, throats and bells that have an inside, never a box with tubes stuck on.
 - **Lattices far away turn into noise**: where a frame carries sheets, it is of solid posts and rails.
 
 ## What it may cost

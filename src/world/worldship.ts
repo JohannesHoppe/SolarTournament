@@ -156,6 +156,9 @@ export function weldFrost(object: THREE.Object3D, weld: number): THREE.Matrix4 {
   return home.value;
 }
 
+/** A piece of three.js's shader reading its map where the plating's tile lies (see frosted). */
+const laidAside = (chunk: string) => chunk.replace(/texture2D\( (\w+), \w+ \)/g, 'textureGrad( $1, laid, laidX, laidY )');
+
 /**
  * With `plating` (the hull's plating, see ravagedSurface), the frost gathers in the plating's
  * recesses on either side (their depth in the red of the roughness map), deepest in the shadow,
@@ -183,11 +186,23 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, plati
         uniform vec3 frostSun;
         varying vec3 vFrostNormal;
         varying vec3 vFrostAt;
-        float rime;`,
+        float rime;
+        #ifdef PLATING
+          // where this tile of the plating reads its surface: each tile starts elsewhere in it, so
+          // its craters never line up in a pattern; the steps are the plain coordinates', which
+          // have no jump where two tiles meet
+          vec2 laid, laidX, laidY;
+        #endif`,
       )
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
+        `#ifdef PLATING
+          vec2 tileAt = floor(vMapUv);
+          laid = vMapUv + fract(vec2(dot(tileAt, vec2(0.7549, 0.5698)), dot(tileAt, vec2(0.3247, 0.8191))) * 7.13);
+          laidX = dFdx(vMapUv);
+          laidY = dFdy(vMapUv);
+        #endif
+        ${plating ? laidAside(THREE.ShaderChunk.map_fragment) : '#include <map_fragment>'}
         // patches tens of meters across, so they never shimmer, waves at odd angles and
         // frequencies so they never line up; thicker where the plating is dark (craters, seams)
         vec3 p = vFrostAt * 0.0011;
@@ -202,14 +217,24 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, plati
           float tone = 0.5 + 0.25 * sin(q.x * 0.9 + sin(q.y * 1.7 + q.z)) * sin(q.z * 1.3 + q.y * 0.7)
             + 0.25 * sin(q.x * 2.3 + q.z * 1.9 + 1.7 + sin(q.y * 2.1));
           diffuseColor.rgb *= mix(vec3(0.74, 0.72, 0.7), vec3(1.06), tone);
-          rime = max(rime, texture2D(roughnessMap, vRoughnessMapUv).r * (0.45 + 0.55 * shade));
+          // most tiles calmer than the rest: their craters and stains fade towards the plates' own tone, so scars gather here and there
+          float scarred = smoothstep(0.55, 1.0, fract(dot(tileAt, vec2(0.6180, 0.4142)) * 3.7));
+          vec3 plain = textureGrad(map, laid, laidX * 10.0 + vec2(0.06, 0.0), laidY * 10.0 + vec2(0.0, 0.06)).rgb;
+          vec3 marks = textureGrad(map, laid, laidX, laidY).rgb;
+          diffuseColor.rgb *= mix((max(marks, plain * 0.82) + 0.01) / (marks + 0.01), vec3(1.0), scarred);
+          // the same plating once more at five times its size, for its tone alone: armor sections, soot and scars seen from afar
+          vec3 wide = texture2D(map, vMapUv * 0.19 + 0.37).rgb;
+          vec3 mean = textureLod(map, vec2(0.5), 12.0).rgb;
+          diffuseColor.rgb *= clamp(mix(vec3(1.0), wide / (mean + 0.01), 0.55), 0.35, 1.5);
+          rime = max(rime, textureGrad(roughnessMap, laid, laidX, laidY).r * (0.45 + 0.55 * shade));
         #endif
         rime *= frost;
         diffuseColor.rgb = mix(diffuseColor.rgb, ${RIME}, rime * 0.75);`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, rime);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.0, rime);')
+      .replace('#include <roughnessmap_fragment>', `${plating ? laidAside(THREE.ShaderChunk.roughnessmap_fragment) : '#include <roughnessmap_fragment>'}\nroughnessFactor = mix(roughnessFactor, 0.85, rime);`)
+      .replace('#include <metalnessmap_fragment>', `${plating ? laidAside(THREE.ShaderChunk.metalnessmap_fragment) : '#include <metalnessmap_fragment>'}\nmetalnessFactor = mix(metalnessFactor, 0.0, rime);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += ${RIME_GLOW} * rime;`);
+    if (plating) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', laidAside(THREE.ShaderChunk.normal_fragment_maps));
   };
   material.customProgramCacheKey = () => (plating ? 'frosted-plating' : 'frosted');
   return material;
