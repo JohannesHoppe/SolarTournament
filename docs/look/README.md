@@ -21,6 +21,7 @@ A place looks sterile for the same few reasons every time: light from everywhere
 | A world's ground | `reliefGround`, `soil.ts`, `stones.ts`, `traces.ts` | Callisto, `valhalla.ts` | a soil that tells its history, stones and traces for scale |
 | A cliff or a steep wall | `steepSides`, `rafts.ts` | Europa's rift, `lineae.ts` | read from the side, bays and beds, scree at its foot |
 | Rock worn by water or air | `eroded.ts` (walls, stacks, blocks) | Titan's strait, `throat.ts` | several ages of it at once, an origin, no two alike |
+| Ice eaten by the sun | `eroded.ts` (spires) | Valhalla's spires, `battlefield.ts`, `hulk.ts` | groups of several shapes, runnels, dust at the foot, broken blocks |
 | Broken ice | `eroded.ts` (plates), `rafts.ts`, `frost.ts` | the Crack's plates, `crack.ts` | flat faces, stepped edges, rubble, a wall it came from |
 | A rock or a chunk of ice adrift | `rocks.ts`, `ice.ts` | the Belt, the Rings | a relief map, a billboard from afar |
 | A liquid | `seaSheet` in `kraken.ts` | Kraken Mare | mirrors its shores and what stands in it |
@@ -52,6 +53,8 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 | Solar cells | 0.22 | 0.35 | 1.2 | none | 2.5 | wings, solar fields |
 | Rubber, cloth, paper, stone | 0.7–0.95 | 0 | none | none | free | cables, fabrics, decks |
 
+- What is polished mirrors the place it is in (`shine`, drawn for every arena by `src/view/mirror.ts`): give a material `shine()` and it shows the planet and the ground around it; never paint a mirror picture for one object.
+- **What moves shows in a mirror too** (`src/view/shipmirror.ts`): every material with `shine()` shows the ships flying past it by itself; a surface that reckons its mirror in a shader of its own (bare ice, a sea) calls `mirroredShips` there.
 - A metalness above 0.6 always has something to mirror, or it is black.
 - Glass is never metal.
 - Polished is only what somebody wipes: what the elite owns, and what lives depend on (a buoy, a suit's visor).
@@ -104,7 +107,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - **What broke fits together**: a sheet of ice, rock or metal cracks into irregular polygons, three to eight sides, small beside large, an edge running along its neighbor's (`breakCell` in `src/world/europa.ts`). Rows of rectangles, all of a size, are never what nature leaves.
 - **What nature made shows how it came to be** (`src/world/eroded.ts`): waves and rain wear a cliff into walls, windows, arches, fallen arches, stacks, stumps and blocks in the water, so a place shows several of these ages at once, each running out of its own cliff at a slant, no two alike. One arch alone, square across the way from bank to bank with nothing fallen round it, is a bridge somebody built. Where a world has nothing that could wear rock so (no air, no rain, no sea), it has no arches: its ground breaks, slides and sublimes in ways of its own: Europa's tides crack its cliffs, and plates of ice lean where they fell (`ICE_FORMS` in `src/world/crack.ts`).
 - **A stack is a remnant**: sheer sides along upright joints, beds broken off in steps that differ on every side, a slab gone from its top. A round pillar with even swells is a chess piece.
-- **An arch bears by its shape** (`src/world/arch.ts`): its underside curves down into both walls, it is thinnest at the crown and grows from there on into its feet, one shoulder longer than the other, and it is of its walls' own rock or ice. A straight beam laid across is a bridge somebody built; one of even thickness is a log, one that thickens only at its ends a bone.
+- **Ice in the sun of an airless world turns to vapor** (`SPIRE_FORMS` in `src/world/battlefield.ts`): what is left are groups of spires, needles beside pairs and stumps, no two alike, their flanks cut by upright runnels, bright above and dark with their own dust at the foot, broken pieces lying round them.
 - **Ice is bright, never a lamp**: lit from behind one's back it stays under the bloom's threshold, so its own surface can be seen; only the sun's path on bare ice and a few crystals pass it.
 - **An outpost has what people need to live in it**: a way in with an airlock, tanks, pipes, vents, and no two of the same build with the same ones.
 - **Its surface keeps its contrast**: plates, seams, grime and patches at their true scale (`src/view/surfaces.ts`), new and polished only where the elite owns it.

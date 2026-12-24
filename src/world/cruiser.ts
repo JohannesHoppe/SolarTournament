@@ -6,7 +6,7 @@ import type { HullBox } from './boxes';
 import { type Cut, evenRows, type Face, onFace, plate, platedStretch, quads, rect, sides, skin, strake } from './plates';
 import { brandFinish } from './yacht';
 import { joined } from './fittings';
-import { ARMOR_TILE, GOLD_TILE, shine, tiledUv } from '../view/surfaces';
+import { ARMOR_TILE, GOLD_TILE, lacquer, shine, tiledUv } from '../view/surfaces';
 import { canvas, radialTexture, toTexture } from '../view/textures';
 import { hazeUniforms } from '../view/haze';
 import { heldGlint } from '../view/skylight';
@@ -345,16 +345,18 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
     material.envMapIntensity = 0.7;
     material.clearcoat = 0.4;
     material.clearcoatRoughness = 0.35;
-    return material;
+    // its own strength kept for when the picture's quality puts the lacquer back
+    return lacquer(material);
   };
   const steel = rimLit(satin(NAVY));
-  const armored = rimLit(satin(NAVY), RIM.fill, 0.35);
+  const armored = rimLit(satin(NAVY), RIM.fill, 0.9);
   armored.vertexColors = true;
   // what the gaps between the plates show: the structure under them, in the dark
   const under = rimLit(new THREE.MeshStandardMaterial({ color: 0x151d38, roughness: 0.7, metalness: 0.4 }), 0.4);
   // its mouldings are thin: a broad, soft glint on them, where a sharp one would break into dashes from afar
-  gold.roughness = 0.5;
+  gold.roughness = 1;
   gold.clearcoat = 0;
+  lacquer(gold);
   // a bell is a thin shell, seen from inside too
   gold.side = THREE.DoubleSide;
   rimLit(gold, 0.3, 0.2);

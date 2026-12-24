@@ -105,7 +105,7 @@ describe('the shared world on every machine', () => {
       derelict: '3bdaefc78d893a2a',
       crack: '0379650b43ff33b7',
       throat: 'efe928a4c7f99952',
-      valhalla: '1d3d5b24658f870b',
+      valhalla: '0b92f7ef23c5e7d5',
       lineae: '8ceda99699816829',
     });
   });

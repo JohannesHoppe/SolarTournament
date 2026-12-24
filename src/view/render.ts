@@ -32,7 +32,8 @@ import type { Lensing } from './lensing';
 import { edgeSamples, TIER_RUNGS, type BenchFeature } from './quality';
 import type { Stage } from './stage';
 import { refreshLampShadows } from '../world/lamps';
-import { RoomMirror } from './mirror';
+import { ArenaMirror, RoomMirror } from './mirror';
+import { ShipMirror } from './shipmirror';
 import { OcclusionPass } from './occlusion';
 import { darkness, grid, LOOK_FROM, masks, outline, PEOPLE_HEIGHT, SHADE_HEIGHT, sheet, type Surface, SURFACE_ABOVE, SURFACE_BELOW } from './contact';
 
@@ -113,6 +114,11 @@ export class Render {
   /** What the scene in person mirrors, and for which bake of its contact shadows it was drawn (-1: not yet). */
   private readonly mirror: RoomMirror;
   private mirrorFor = -1;
+  /** What everything polished mirrors outside, and the place and state it was drawn for (see mirrorArena). */
+  private readonly around: ArenaMirror;
+  private aroundFor = '';
+  /** The ships in everything polished (see view/shipmirror). */
+  private readonly shipMirror: ShipMirror;
   /** The shade in a room's corners (see view/occlusion). */
   private readonly occlusion: OcclusionPass;
   private contactsFor = -1;
@@ -131,6 +137,8 @@ export class Render {
     // the finished picture on the canvas, so the canvas's samples would smooth nothing
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.mirror = new RoomMirror(this.renderer, scene);
+    this.around = new ArenaMirror(this.renderer, scene);
+    this.shipMirror = new ShipMirror(this.renderer);
     this.occlusion = new OcclusionPass(scene, camera);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -396,6 +404,22 @@ export class Render {
     composer.readBuffer.dispose();
   }
 
+  /**
+   * The mirror of everything polished drawn anew once a place is entered, and once more as a round
+   * begins in it (the menu looks at it from elsewhere): its landmarks, and over a world its ground
+   * and what stands on it. Not before the sun's shadow map is there, which the ground reads.
+   */
+  private mirrorArena() {
+    const { state, venue, field } = this.world;
+    const key = `${venue.id}:${state === 'menu'}`;
+    const { space, camera, landmarks } = this.parts;
+    if (key === this.aroundFor || this.staged || (this.renderer.shadowMap.enabled && this.parts.graphics.look.shadows > 0 && !space.hasShadowMap)) return;
+    this.aroundFor = key;
+    const seen = new Set<THREE.Object3D>([landmarks.group]);
+    if (field.grounded) for (const piece of field.asteroids.values()) if (piece.kind === 'rack') seen.add(piece.object);
+    this.around.draw(seen, camera.position, space.sunDirection, !!venue.layout.air);
+  }
+
   /** Draws the scene as the camera sees it: the sky around it, the arena's edge, its landmarks, a black hole's lens. */
   paint() {
     const { state, me, venue, field, riding, bench } = this.world;
@@ -433,6 +457,11 @@ export class Render {
     // the scene is drawn into the composer's read buffer, which the lens reads right after
     lensing.update(camera, venue.id === 'hole' && well && !bench.has('lens') ? well.position : null, well?.radius ?? 0, this.composer.readBuffer.depthTexture);
     this.renderer.info.reset();
+    this.mirrorArena();
+    if (state === 'menu' || staged || !this.parts.graphics.look.mirrors) this.shipMirror.clear();
+    else this.shipMirror.update(this.world.ships, camera.position, space.sunDirection, space.daylight.sun, space.daylight.sky);
+    camera.updateMatrixWorld();
+    this.parts.output.lookAtSun(camera, space.sunDirection, space.daylight.sun.color, staged || !this.parts.graphics.look.mirrors || bench.has('post') ? 0 : 1);
     this.updateShadowMap();
     if (!this.shadersWarm) this.warmShaders();
     if (!bench.size) {

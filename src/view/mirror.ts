@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { shine } from './surfaces';
+import { atan2 } from '../detmath';
+import { mirrorTarget, paintedSpace, shine } from './surfaces';
 
 /**
  * What the metal, the marble and the glass of a room in person mirror: the room itself. Once the
@@ -75,5 +76,63 @@ export class RoomMirror {
       material.needsUpdate = true;
     }
     this.swapped.length = 0;
+  }
+}
+
+/** The painted deep space as what everything polished mirrors in `renderer`: a stage of its own (the title screen's pad) has no arena round it. */
+export function mirrorSpace(renderer: THREE.WebGLRenderer) {
+  const scene = new THREE.Scene();
+  scene.background = paintedSpace(true);
+  new THREE.CubeCamera(1, 10, mirrorTarget()).update(renderer, scene);
+  mirrorTarget().texture.needsPMREMUpdate = true;
+}
+
+/** The nearest and the farthest an arena's mirror sees (units: 20 m, past the sky). */
+const ARENA_NEAR = 400;
+const ARENA_FAR = 1e9;
+
+/**
+ * What everything polished in an arena mirrors (see shine): the arena itself, drawn once from the
+ * eye as a place is entered: its planet, its ring, its cloud deck, the ground and what stands on
+ * it. Ships, rocks and stars stay out of it, since they move or would be a texel wide; where
+ * nothing stands in the sky it shows the painted deep space, its sun turned to where the arena's
+ * is. So a hull over Saturn turns golden on Saturn's side, and a satellite's wing flashes with
+ * Earth.
+ */
+export class ArenaMirror {
+  private readonly camera = new THREE.CubeCamera(ARENA_NEAR, ARENA_FAR, mirrorTarget());
+
+  constructor(
+    private readonly renderer: THREE.WebGLRenderer,
+    private readonly scene: THREE.Scene,
+  ) {}
+
+  /** Draws `scenery` (objects in the scene) as seen from `from`, the sun towards `sun`, or the haze all round in a place with `air`. */
+  draw(scenery: ReadonlySet<THREE.Object3D>, from: THREE.Vector3, sun: THREE.Vector3, air: boolean) {
+    const { scene, renderer, camera } = this;
+    const hidden: THREE.Object3D[] = [];
+    const hide = (part: THREE.Object3D) => {
+      if (!part.visible) return;
+      part.visible = false;
+      hidden.push(part);
+    };
+    for (const part of scene.children) {
+      if (!scenery.has(part) && !(part as THREE.Light).isLight && !part.children.some((child) => (child as THREE.Light).isLight)) hide(part);
+      else part.traverseVisible((inner) => void ((inner as THREE.Points).isPoints && hidden.push(inner)));
+    }
+    for (const part of hidden) part.visible = false;
+    const before = { background: scene.background, shadows: renderer.shadowMap.autoUpdate };
+    if (!air) {
+      scene.background = paintedSpace();
+      scene.backgroundRotation.set(0, atan2(sun.z, -sun.x), 0);
+    }
+    renderer.shadowMap.autoUpdate = false;
+    camera.position.copy(from);
+    camera.update(renderer, scene);
+    renderer.shadowMap.autoUpdate = before.shadows;
+    scene.background = before.background;
+    scene.backgroundRotation.set(0, 0, 0);
+    for (const part of hidden) part.visible = true;
+    mirrorTarget().texture.needsPMREMUpdate = true;
   }
 }

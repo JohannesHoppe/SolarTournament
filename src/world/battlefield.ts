@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { type ArchForm, archPlacements, crownHalf } from './arch';
+import { type ErodedForm, erodedPiece } from './eroded';
+import { Randomizer } from '../random';
 import { cos, hypot, sin } from '../detmath';
-import { setFromEuler } from '../detthree';
+import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { Noise } from './noise';
 import { reliefPiece, reliefTop } from './horizon';
 import type { Placement } from './asteroids';
@@ -20,7 +21,8 @@ import { absHigh, absLow, blendHigh, distanceHigh, distanceLow, type Span } from
  * x, runs the furrow the Navy's battlecruiser Steadfast ploughed when it came down, long ago:
  * FURROW_HALF wide to each side of the middle, its floor FURROW_DEPTH under the plain, a berm of
  * thrown-up ice along both its lips; the cruiser lies in it broken in two, its halves apart with
- * a gorge of open space between them, half sunk into the ice. Ice bridges span a few gorges. The
+ * a gorge of open space between them, half sunk into the ice. On the gorges' far lips
+ * stand groups of ice spires, bright needles over dark dust, to fight between. The
  * clones are printed on pads round the arena's edge, on the ground. The arena is low and tight:
  * BOUNDS (1.4 km from the middle, 550 m over the plain), so a fight stays among the scarps.
  */
@@ -264,8 +266,7 @@ export interface BattleTypes {
   wall: number;
   tower: number;
   turret: number;
-  bridge: number;
-  rib: number;
+  spires: readonly number[];
   pad: number;
 }
 
@@ -287,25 +288,6 @@ function cruiserPlacements(types: BattleTypes): Placement[] {
   }
   return placements;
 }
-
-/**
- * The ice bridges over the gorges at the scarps' feet (see world/arch): what is left of the ice
- * after the gorge's floor fell away, 20 m thick and 38 m wide at the crown, its top 10 m over the
- * plain, its feet in the gorge's lips; some 60 m of open gorge under it to fly through. Ice of the
- * world, so its ground too: the hover field carries a ship over it, and a hull meeting it glides.
- * At the scarps of BRIDGES (each by its number along x, and how far out from the furrow, units).
- */
-export const ICE_BRIDGE: ArchForm = { thick: 10 * M, reach: 48 * M, rise: 24 * M, lean: 0.1, swell: 1.5, spread: 0.7, sway: 7 * M, seed: 59 };
-export const BRIDGE_HALF = crownHalf(ICE_BRIDGE);
-const BRIDGES: readonly [number, number][] = [
-  [-2, 560 * M],
-  [-1, -720 * M],
-  [0, 820 * M],
-  [1, -480 * M],
-];
-/** Where the gorge at the foot of scarp `k` runs at `z` (its x, units). */
-const gorgeX = (k: number, z: number) => (k + GORGE_AT) * RING_SPACING - PHASE - shiftAt(z);
-export const BRIDGE_AT: readonly THREE.Vector3[] = BRIDGES.map(([k, z]) => new THREE.Vector3(gorgeX(k, z), LAND, z));
 
 /**
  * The clones' pads round the arena's edge (units): PADS of them PAD_OUT from the middle, each
@@ -339,13 +321,77 @@ export const PAD_AT: readonly THREE.Vector3[] = Array.from({ length: PADS }, (_,
   return new THREE.Vector3(best.x, best.top, best.z);
 });
 
-/** Every piece of the battlefield: its ground, the cruiser's halves, the ice bridges and the pads (the bridges and the pads a world's ground too: the hover field carries a ship over them). */
+/**
+ * Spires of ice, as they stand on Callisto: where bright ice lay bare to the sun it turned to
+ * vapor bit by bit, the dark dust in it slid down and lay thick between, warmed and ate deeper, and
+ * what the dust never covered was left standing, needles and stumps up to 104 m. The shapes (m,
+ * see world/eroded), each a cluster of peaks of unlike height grown out of one foot, with what
+ * broke off lying round it: a needle among smaller ones, a slim pair, a serrated crest, a broad
+ * massif, a worn-down stump.
+ */
+export const SPIRE_FORMS: readonly ErodedForm[] = [
+  { seed: 7101, spires: [{ x: 0, z: 0, wide: 21, high: 104, lean: [8, -4] }, { x: 13, z: 9, wide: 14, high: 57, lean: [7, 5] }, { x: -13, z: 6, wide: 13, high: 38, lean: [-5, 3] }, { x: 3, z: -15, wide: 12, high: 26, lean: [1, -5] }], blocks: [[42, 1, 12, 5], [-35, 0, 24, 3]] },
+  { seed: 7102, spires: [{ x: -6, z: 0, wide: 18, high: 82, lean: [-7, 4] }, { x: 10, z: -4, wide: 16, high: 69, lean: [6, -5] }, { x: 3, z: 14, wide: 12, high: 31, lean: [2, 6] }], blocks: [[-38, 0, -14, 4]] },
+  { seed: 7103, spires: [{ x: -26, z: 3, wide: 15, high: 47, lean: [-5, 2] }, { x: -9, z: -2, wide: 18, high: 88, lean: [-3, -3] }, { x: 8, z: 1, wide: 16, high: 64, lean: [3, 2] }, { x: 24, z: 5, wide: 14, high: 41, lean: [6, 3] }], blocks: [[8, 1, -36, 6]] },
+  { seed: 7104, spires: [{ x: 0, z: 0, wide: 25, high: 76, lean: [4, 7] }, { x: -17, z: -10, wide: 18, high: 52, lean: [-7, -4], blunt: 0.3 }, { x: 16, z: -9, wide: 16, high: 44, lean: [6, -5] }, { x: 4, z: 18, wide: 14, high: 33, lean: [1, 6] }], blocks: [[46, 1, -9, 5], [34, 0, 30, 3]] },
+  { seed: 7105, spires: [{ x: 0, z: 0, wide: 17, high: 34, lean: [3, -2], blunt: 0.7 }, { x: -15, z: 8, wide: 12, high: 21, lean: [-4, 2] }, { x: 12, z: -11, wide: 11, high: 15, blunt: 0.6 }], blocks: [[31, 1, 15, 6], [-29, 0, 20, 4], [5, 0, -36, 5]] },
+];
+/** Each form as a piece of the field, its boxes 8 m fine. */
+export const SPIRE_BOXES = SPIRE_FORMS.map((form) => erodedPiece(form, 8));
+/** How often each form stands in a group. */
+const SPIRE_MIX = [0, 1, 2, 3, 4, 1, 4, 0];
+const UP = new THREE.Vector3(0, 1, 0);
+/** Where the gorge at the foot of scarp `k` runs at `z` (its x, units). */
+const gorgeX = (k: number, z: number) => (k + GORGE_AT) * RING_SPACING - PHASE - shiftAt(z);
+/**
+ * The groups, each by its gorge's scarp and how far out from the furrow (units): on the gorge's
+ * far lip, where the next slope begins; and how the spires of one lie: GROUP_LONG along the gorge
+ * to each side, from GROUP_FROM to GROUP_TO (55 m to 230 m) off its middle, SPIRE_GAP (96 m) from
+ * middle to middle at least, so a ship of 31 m flies between any two.
+ */
+const GROUPS: readonly [number, number][] = [
+  [-2, 640 * M],
+  [-1, -760 * M],
+  [0, 780 * M],
+  [0, -560 * M],
+  [1, 560 * M],
+];
+const GROUP_LONG = 210 * M;
+const GROUP_FROM = 75 * M;
+const GROUP_TO = 230 * M;
+export const SPIRE_GAP = 96 * M;
+/** The spires: which form, where its foot stands on the ground, how it is turned. */
+export const SPIRES: readonly { form: number; x: number; y: number; z: number; turn: number }[] = (() => {
+  const r = new Randomizer(7110);
+  const spires: { form: number; x: number; y: number; z: number; turn: number }[] = [];
+  for (const [k, along] of GROUPS) {
+    let stood = 0;
+    for (let tries = 0; tries < 400 && stood < SPIRE_MIX.length; tries++) {
+      const z = along + r.range(-GROUP_LONG, GROUP_LONG);
+      const x = gorgeX(k, z) + r.range(GROUP_FROM, GROUP_TO);
+      const turn = r.range(0, 2 * Math.PI);
+      if (spires.some((other) => hypot(other.x - x, other.z - z) < SPIRE_GAP) || hypot(x, z) > BOUNDS.radius - 120 * M) continue;
+      if (PAD_AT.some((pad) => hypot(pad.x - x, pad.z - z) < 160 * M)) continue;
+      // no steeper under it than its foot reaches down
+      const reach = 24 * M;
+      const heights = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([u, v]) => battleHeight(x + u * reach, z + v * reach));
+      if (Math.max(...heights) - Math.min(...heights) > 34 * M) continue;
+      spires.push({ form: SPIRE_MIX[stood++], x, y: Math.min(battleHeight(x, z), Math.min(...heights) + 14 * M), z, turn });
+    }
+  }
+  return spires;
+})();
+
+/** Every piece of the battlefield: its ground, the cruiser's halves, the spires of ice and the pads (these a world's ground too: the hover field carries a ship over them). */
 export function battlefieldPlacements(types: BattleTypes): Placement[] {
   const level = new THREE.Quaternion();
   return [
     groundPiece.placement(types.ground),
     ...cruiserPlacements(types),
-    ...BRIDGE_AT.flatMap((at) => archPlacements(ICE_BRIDGE, { crown: types.bridge, rib: types.rib }, at, level, { ground: true })),
+    ...SPIRES.map(({ form, x, y, z, turn }) => {
+      const orientation = setFromAxisAngle(new THREE.Quaternion(), UP, turn);
+      return solidPiece(types.spires[form], SPIRE_BOXES[form].middle.clone().applyQuaternion(orientation).add(new THREE.Vector3(x, y, z)), orientation);
+    }),
     ...PAD_AT.map((top) => solidPiece(types.pad, new THREE.Vector3(top.x, top.y - PAD_HALF.y, top.z), level.clone(), true)),
   ];
 }

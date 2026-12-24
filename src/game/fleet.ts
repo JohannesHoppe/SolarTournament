@@ -25,7 +25,7 @@ import { MAX_HEAT, OVERHEAT_RESUME, RADIATE, SUN_ABSORB } from '../ship/ship';
 import { deadInterceptor } from '../ship/models';
 import { PlumeLook } from '../view/plume';
 import { hazeUniforms } from '../view/haze';
-import { glintHeld } from '../view/skylight';
+import { glintHeld, mirrorPolished } from '../view/skylight';
 /** The glow of its drives' plume, hotter than a fighter's. */
 const PLUME_GLOW = new THREE.Color(1, 0.48, 0.18);
 
@@ -854,8 +854,8 @@ export class Fleet implements Obstacle {
     // armor plates with fine gold mouldings along its edges, its citadels in ivory; the runway in the
     // regime's deep red, warm light in its hangars and in rows of windows, the regime's orange
     // neon running along the deck's edges in a procession
-    // The armor is graphite in a satin lacquer: it shows the light along its plates' edges and
-    // no picture of the sky, so the sun never blinds in it. The citadels are the President's
+    // The armor is graphite in a satin lacquer: the light runs along its plates' edges and
+    // flashes in them, held low enough that a flank hundreds of meters long never turns white. The citadels are the President's
     // palace on a warship: the same plates in ivory. The gold is the elite's polished gold,
     // engraved (see polishedGold), in round mouldings that catch a line of light. The runway,
     // the barrels and gun mounts, the drive bells, the recesses and a burnt-out drive are the
@@ -863,34 +863,34 @@ export class Fleet implements Obstacle {
     const plating = armorSurface(seed);
     const satin = (color: number, plates: boolean) =>
       this.material(
-        glintHeld(lacquer(
+        glintHeld(mirrorPolished(lacquer(
           new THREE.MeshPhysicalMaterial({
             color,
             map: plating.map,
             roughnessMap: plating.orm,
             metalnessMap: plating.orm,
-            roughness: 1.3,
-            metalness: 0.5,
+            roughness: 0.36,
+            metalness: 0.65,
             normalMap: plating.normal,
             envMap: shine(),
-            envMapIntensity: 0.6,
-            clearcoat: 0.3,
-            clearcoatRoughness: 0.45,
+            envMapIntensity: 1.5,
+            clearcoat: 1,
+            clearcoatRoughness: 0.08,
             vertexColors: plates,
           }),
-        ), 0.5),
+        ), 0.2), 1.6),
       );
     const armor = satin(0x59606c, false);
     const plates = satin(0x59606c, true);
     const palace = satin(0xb3a68e, true);
-    const gold = this.material(glintHeld(polishedGold(0xd9b25c, 0.42, ARMOR_TILE), 0.8));
+    const gold = this.material(glintHeld(polishedGold(0xd9b25c, 0.42, ARMOR_TILE), 3));
     // the plates' maps (roughness and metalness scaled from the armor's own, see armorSurface) in another color and finish
     const plated = (color: number, roughness: number, metalness: number, more: THREE.MeshStandardMaterialParameters = {}) =>
-      this.material(glintHeld(new THREE.MeshStandardMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness, metalness, normalMap: plating.normal, ...more }), 0.4));
+      this.material(glintHeld(new THREE.MeshStandardMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness, metalness, normalMap: plating.normal, ...more }), 1.2));
     const runway = plated(0x4a0b10, 2, 0.5);
     const recess = plated(0x07080a, 3, 0.4);
-    const gunmetal = plated(0x3c414c, 1.5, 1, { flatShading: true });
-    const bell = plated(0x5d5852, 1.5, 0.8, { side: THREE.DoubleSide });
+    const gunmetal = plated(0x3c414c, 1.1, 1, { flatShading: true, envMap: shine(), envMapIntensity: 0.8 });
+    const bell = plated(0x5d5852, 1.1, 1, { side: THREE.DoubleSide, envMap: shine(), envMapIntensity: 0.9 });
     this.burnt = plated(0x0a0a0a, 4, 0.3);
     const light = (r: number, g: number, b: number, strength: number) => this.material(new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b).multiplyScalar(strength), toneMapped: false }));
     // warm light in the windows and hangars, white on the deck, the drives' plasma white-hot; the

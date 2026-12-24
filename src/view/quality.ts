@@ -35,7 +35,7 @@ export interface Look {
   traces: boolean;
   /** Whether the stones strewn over a world's ground are drawn (see world/stones, setStones). */
   stones: boolean;
-  /** Whether a room in person mirrors itself in its metal, marble and glass (see view/mirror). */
+  /** Whether a room in person mirrors itself in its metal, marble and glass (see view/mirror), and what is polished outside the ships flying past it (see view/shipmirror). */
   mirrors: boolean;
   /** Whether the air under a room's lamps shows their cones and its dust (see world/shafts, setBeams). */
   beams: boolean;

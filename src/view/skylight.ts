@@ -5,12 +5,18 @@ import { hazeUniforms } from './haze';
  * The sky's light on metal. three.js gives an ambient or a sky light to a material's paint only,
  * never to its metal: a hull of worn plating would be black wherever the sun does not reach, up to
  * the edge of its shadow. Worn metal scatters the light around it as paint does, in its own color,
- * so a metal without a reflection map of its own takes the scene's sky here, and its shade is as
+ * so a metal without a reflection map of its own takes the scene's sky here, and one with a map
+ * the more of it the rougher it is: polished it shows its mirror, rough the sky. Its shade is as
  * dark as the place's sky is. Nothing has to glow by itself to show its shape.
  */
 export const METAL_IN_SKYLIGHT = /* glsl */ `
-#if defined( STANDARD ) && defined( RE_IndirectDiffuse ) && ! defined( USE_ENVMAP )
-	reflectedLight.indirectSpecular += irradiance * RECIPROCAL_PI * diffuseColor.rgb * metalnessFactor;
+#if defined( STANDARD ) && defined( RE_IndirectDiffuse )
+	#ifdef USE_ENVMAP
+		float skyShare = smoothstep( 0.35, 0.7, material.roughness );
+	#else
+		float skyShare = 1.0;
+	#endif
+	reflectedLight.indirectSpecular += skyShare * irradiance * RECIPROCAL_PI * diffuseColor.rgb * metalnessFactor;
 #endif
 `;
 
@@ -27,8 +33,9 @@ export function installSkylight() {
  * Dimmed as a whole: cut channel by channel, a glint on gold would turn white. GLSL to follow
  * three.js's lights.
  */
-export const heldGlint = (most: number) => {
-  const held = (light: string) => `${light} *= min( 1.0, ${most.toFixed(2)} / max( 1e-4, max( ${light}.r, max( ${light}.g, ${light}.b ) ) ) );`;
+export const heldGlint = (most: number | string) => {
+  const cap = typeof most === 'number' ? most.toFixed(2) : most;
+  const held = (light: string) => `${light} *= min( 1.0, ${cap} / max( 1e-4, max( ${light}.r, max( ${light}.g, ${light}.b ) ) ) );`;
   return /* glsl */ `
   ${held('reflectedLight.directSpecular')}
   #ifdef USE_CLEARCOAT
@@ -36,12 +43,37 @@ export const heldGlint = (most: number) => {
   #endif`;
 };
 
-/** A material whose sun's glint never shines brighter than `most` (see heldGlint). */
+/**
+ * A material whose sun's glint never shines brighter than `most` (see heldGlint), whatever its
+ * shader does besides: the hook it has runs first. The cap is a uniform, so materials that differ
+ * in it alone share a program.
+ */
 export function glintHeld<M extends THREE.Material>(material: M, most: number): M {
-  material.onBeforeCompile = (shader) => {
+  const before = material.onBeforeCompile;
+  const key = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : '';
+  const cap = { value: most };
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
     hazeUniforms(shader, material);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${heldGlint(most)}`);
+    shader.uniforms.glintMost = cap;
+    shader.fragmentShader = `uniform float glintMost;\n${shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${heldGlint('glintMost')}`)}`;
   };
-  material.customProgramCacheKey = () => `glint-held:${most}`;
+  material.customProgramCacheKey = () => `glint-held:${key}`;
+  return material;
+}
+
+/**
+ * Lacquer polished to a mirror: a clear coat that throws back `share` of the light head on, where a
+ * common one throws back a twenty-fifth, so whoever flies past the elite's armor sees themselves in it.
+ */
+export function mirrorPolished<M extends THREE.MeshPhysicalMaterial>(material: M, share: number): M {
+  const before = material.onBeforeCompile;
+  const key = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : '';
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    hazeUniforms(shader, material);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n\tmaterial.clearcoatF0 = vec3( ${share.toFixed(3)} );\n#endif`);
+  };
+  material.customProgramCacheKey = () => `mirror-polished:${share}:${key}`;
   return material;
 }

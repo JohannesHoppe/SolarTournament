@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxContact } from './boxes';
+import { glintHeld } from '../view/skylight';
 import { hazardSurface, industrialSurface, LOGO_LIGHT, logoSign, shine, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
 import { Randomizer } from '../random';
 import { sponsorLogos } from '../game/satire-ads';
@@ -399,7 +400,7 @@ export class GateKit {
    * industrialSurface), tiled at the same density on every face, each housing in a paint of its
    * own (see PAINTS); its side away from the sun shows by the sky's light (see view/skylight).
    */
-  private readonly metal = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GATE_SEED), 1.5), color: 0xffffff, vertexColors: true, flatShading: true, envMap: shine(), envMapIntensity: 0.6 });
+  private readonly metal = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GATE_SEED), 1.5), color: 0xffffff, vertexColors: true, flatShading: true, roughness: 0.8, envMap: shine(), envMapIntensity: 1 }), 2);
   /** Worn hazard paint (see hazardSurface) along the housings' faces by the opening, around the struts' ends and across the module's foot. */
   private readonly hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), envMap: shine(), envMapIntensity: 0.4 });
   /** The sponsors' lit signs on the station modules, one sponsor a ring, in turn (see build). */
@@ -473,7 +474,7 @@ export class GateKit {
    */
   coilMaterial(color: THREE.ColorRepresentation, brightness: number, faint = false): THREE.Material {
     const wire = windingSurface();
-    const material = new THREE.MeshStandardMaterial({ map: wire.map, normalMap: wire.normal, roughness: 0.35, metalness: 1, envMap: shine(), envMapIntensity: 0.8, emissive: color, emissiveMap: wire.glow, emissiveIntensity: brightness * WIRE_GLOW, toneMapped: faint });
+    const material = new THREE.MeshStandardMaterial({ map: wire.map, normalMap: wire.normal, roughness: 0.28, metalness: 1, envMap: shine(), envMapIntensity: 1.6, emissive: color, emissiveMap: wire.glow, emissiveIntensity: brightness * WIRE_GLOW, toneMapped: faint });
     this.coils.push(material);
     return material;
   }

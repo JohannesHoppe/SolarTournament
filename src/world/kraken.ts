@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SEA_RINGS, seaRings } from './searings';
 import { cos, sin } from '../detmath';
+import { SHIP_MIRROR_GLSL } from '../view/shipmirror';
 import { hazeUniforms } from '../view/haze';
 import { flatGrid, reliefGround, withCollider } from './boneyard';
 import type { Stand } from './footing';
@@ -118,6 +119,7 @@ const SEA_MIRROR = `
         light += seaRingGlow[ i ] * ( 70.0 / wide ) * ( 1.0 - smoothstep( 0.4 * wide, wide, aside ) ) * exp( - ( along + far ) / 45000.0 );
       }
     }
+    if ( mirrorShipCount > 0 ) light = mirroredShips( vSeaAt + vSea, back, 0.1 + 0.1 * calm, light );
     totalEmissiveRadiance += mirrored * light;
   }`;
 
@@ -192,7 +194,7 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
     Object.assign(shader.uniforms, shores, mirrored, seaRings, { seaTime, seaSteps });
     const seen = 'varying vec3 vSea;\nvarying vec3 vSeaEye;\nvarying vec3 vSeaAt;';
     shader.vertexShader = `${seen}\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSea = position;\n  vSeaAt = modelMatrix[ 3 ].xyz;\n  vSeaEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;');
-    shader.fragmentShader = `${seen}\nuniform sampler2D shores;\nuniform vec4 shoreFrame;\nuniform float seaTime;\nuniform int seaSteps;\nuniform vec4 seaRingAt[ ${SEA_RINGS} ];\nuniform vec3 seaRingFacing[ ${SEA_RINGS} ];\nuniform vec3 seaRingGlow[ ${SEA_RINGS} ];\nuniform int seaRingCount;\n${boxes ? `uniform vec3 seaBoxes[ ${boxes} ];\nuniform vec3 seaBoxHalves[ ${boxes} ];\nuniform vec4 seaBoxTurns[ ${boxes} ];\n` : ''}${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', (boxes ? SEA_MIRROR.replace('SEA_BOXES', String(boxes)) : SEA_MIRROR.replace(/ {4}\/\/ what stands in the water[\s\S]*? {4}vec3 bluff/, '    vec3 bluff')).replace('SEA_RINGS', String(SEA_RINGS)));
+    shader.fragmentShader = `${seen}\nuniform sampler2D shores;\nuniform vec4 shoreFrame;\nuniform float seaTime;\nuniform int seaSteps;\nuniform vec4 seaRingAt[ ${SEA_RINGS} ];\nuniform vec3 seaRingFacing[ ${SEA_RINGS} ];\nuniform vec3 seaRingGlow[ ${SEA_RINGS} ];\nuniform int seaRingCount;\n${boxes ? `uniform vec3 seaBoxes[ ${boxes} ];\nuniform vec3 seaBoxHalves[ ${boxes} ];\nuniform vec4 seaBoxTurns[ ${boxes} ];\n` : ''}${shader.fragmentShader}`.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SHIP_MIRROR_GLSL}`).replace('#include <emissivemap_fragment>', (boxes ? SEA_MIRROR.replace('SEA_BOXES', String(boxes)) : SEA_MIRROR.replace(/ {4}\/\/ what stands in the water[\s\S]*? {4}vec3 bluff/, '    vec3 bluff')).replace('SEA_RINGS', String(SEA_RINGS)));
   };
   material.customProgramCacheKey = () => `methane-${boxes}`;
   const mesh = new THREE.Mesh(geometry, material);

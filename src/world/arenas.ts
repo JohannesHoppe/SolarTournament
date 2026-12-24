@@ -1416,7 +1416,7 @@ export const FIGHT_WORLDS: readonly ArenaProfile[] = [
     id: 'valhalla',
     name: msg('Valhalla'),
     tagline: msg("Callisto's ring zone packed tight, scarp after scarp, and in the furrow through them the Navy's battlecruiser Steadfast, broken in two."),
-    // its ground of scarps and gorges, the cruiser's halves, the ice bridges and the clones' pads (see world/battlefield)
+    // its ground of scarps and gorges, the cruiser's halves, the spires of ice and the clones' pads (see world/battlefield)
     layout: { key: 'valhalla', seed: 5100, kind: 'rock', count: 0, minScale: 1, maxScale: 1, radius: FIELD_RADIUS, inner: 0, spin: 0, toughness: 800, placements: battlefieldPlacements(BATTLE_TYPES), fall: CALLISTO_FALL },
     sunlight: 50,
     storms: false,

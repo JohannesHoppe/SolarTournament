@@ -184,6 +184,10 @@ export class Space {
   private readonly skyColor = new THREE.Color();
   private readonly groundColor = new THREE.Color();
   private skyIntensity = 1;
+  /** The sun's light and the sky's as they reach the camera, for what a shader lights itself (see view/shipmirror). */
+  get daylight() {
+    return { sun: this.sunLight, sky: this.skyLight };
+  }
   /** What the screen shows where nothing is drawn, in the arena's space (see setMood). */
   readonly background = new THREE.Color();
   /** The stars generated in code: the sky until the real one has loaded, and of a mood that asks for no real sky (see Mood.starmap). */

@@ -438,7 +438,7 @@ export class Torpedoes {
   private readonly geometry = torpedoGeometry();
   /** The casing lit by the scene, a little of the sky mirrored in its metal; what glows lit by itself alone. */
   private readonly material = [
-    new THREE.MeshStandardMaterial({ map: torpedoCasing(casingRow), roughness: 0.6, metalness: 0.2, envMap: shine(), envMapIntensity: 0.4 }),
+    new THREE.MeshStandardMaterial({ map: torpedoCasing(casingRow), roughness: 0.35, metalness: 0.3, envMap: shine(), envMapIntensity: 1 }),
     new THREE.MeshBasicMaterial({ vertexColors: true }),
   ];
 

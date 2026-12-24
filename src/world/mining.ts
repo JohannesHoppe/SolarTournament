@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cos, pow, sin } from '../detmath';
-import { rotateZ } from '../detthree';
+import { rotateX, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
 import { attachment, type Asteroid, type AsteroidField, type Attachment } from './asteroids';
 import { noise } from './nebula';
@@ -8,6 +8,7 @@ import { tangentDirections } from './surface';
 import { SUN_DIRECTION } from './space';
 import { hazeUniforms } from '../view/haze';
 import { rockTone } from './rocks';
+import { heldGlint } from '../view/skylight';
 import { boxUv, shine, surfaced, wornSurface, type Wear } from '../view/surfaces';
 
 /**
@@ -915,7 +916,20 @@ function graffiti(plan: Plan, site: Site, r: Randomizer, slogan: number) {
   plan.paint.push({ slot: site.slot, at: foot.center, up: foot.normal });
 }
 
-/** A buoy marking a claim: a can in orange and black stripes on a mast anchored in the rock, its amber light blinking slowly. */
+/** The share of hazard stripes that says a buoy's enamel (see ENAMEL_SURFACE), and how strongly the rigs' worn steel mirrors. */
+const ENAMEL = 2;
+const ORANGE = new THREE.Color(0.95, 0.3, 0.03);
+const BLACK = new THREE.Color(0.02, 0.02, 0.022);
+const STEEL_MIRROR = 0.35;
+/** A buoy's can from its foot to its shoulder, radius and height (m) about its middle: a rounded body with a proud band round its waist. */
+const CAN = [[0, -2.5], [1.3, -2.5], [1.9, -2.2], [2.1, -1.7], [2.1, -0.75], [2.2, -0.65], [2.2, 0.65], [2.1, 0.75], [2.1, 1.5], [1.8, 2.1], [1.1, 2.45], [0, 2.5]];
+
+/**
+ * A buoy marking a claim: a can of orange enamel with a black band on a mast anchored in the
+ * rock, a grapple's ring on its band, over it the cage that keeps its amber lamp from knocks.
+ * The Rockborn wipe it whenever they pass, since whoever does not see it flies into the claim's
+ * beams: among their rusty rigs it alone shines.
+ */
 function buoy(plan: Plan, site: Site, r: Randomizer) {
   const direction = outward(site, r);
   const foot = footing(site, direction, 4 * M);
@@ -924,7 +938,21 @@ function buoy(plan: Plan, site: Site, r: Randomizer) {
   const deep = foot.bottom * site.scale - 4 * M;
   const soil: Soil = { tone: rockColor(site, foot.normal), ground: foot.top * site.scale };
   addShape(plan.steel, site.slot, strut(v3(0, deep, 0), v3(0, tall, 0), 1.5 * M), frame, new THREE.Color(0.42, 0.41, 0.4), 0.04, 0, soil);
-  addShape(plan.steel, site.slot, new THREE.CylinderGeometry(2.2 * M, 2.2 * M, 5 * M, 10).translate(0, tall, 0), frame, new THREE.Color(0.9, 0.4, 0.06), 0.1, 1);
+  const lathe = (outline: readonly number[][]) => new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x * M, y * M)), 20).translate(0, tall, 0);
+  addShape(plan.steel, site.slot, lathe(CAN.slice(0, 5)), frame, ORANGE, 0, ENAMEL);
+  addShape(plan.steel, site.slot, lathe(CAN.slice(4, 8)), frame, BLACK, 0, ENAMEL);
+  addShape(plan.steel, site.slot, lathe(CAN.slice(7)), frame, ORANGE, 0, ENAMEL);
+  // the lamp's cage: four bars bent in over it to a ring, on a collar; the clamps that hold the mast
+  const bare = new THREE.Color(0.5, 0.5, 0.5);
+  addShape(plan.steel, site.slot, new THREE.CylinderGeometry(1.15 * M, 1.25 * M, 0.35 * M, 16).translate(0, tall + 2.6 * M, 0), frame, bare, 0);
+  for (let i = 0; i < 4; i++) {
+    const [x, z] = [cos((i * Math.PI) / 2), sin((i * Math.PI) / 2)];
+    addShape(plan.steel, site.slot, strut(v3(x * 1.1 * M, tall + 2.7 * M, z * 1.1 * M), v3(x * 1.1 * M, tall + 4 * M, z * 1.1 * M), 0.16 * M), frame, bare, 0);
+    addShape(plan.steel, site.slot, strut(v3(x * 1.1 * M, tall + 4 * M, z * 1.1 * M), v3(x * 0.3 * M, tall + 4.7 * M, z * 0.3 * M), 0.16 * M), frame, bare, 0);
+  }
+  addShape(plan.steel, site.slot, new THREE.CylinderGeometry(0.45 * M, 0.45 * M, 0.2 * M, 10).translate(0, tall + 4.7 * M, 0), frame, bare, 0);
+  addShape(plan.steel, site.slot, rotateX(new THREE.TorusGeometry(2.3 * M, 0.13 * M, 6, 24), Math.PI / 2).translate(0, tall, 0), frame, bare, 0);
+  for (const at of [0.35, 0.7]) addShape(plan.steel, site.slot, new THREE.CylinderGeometry(1.1 * M, 1.1 * M, 0.5 * M, 8).translate(0, tall * at, 0), frame, new THREE.Color(0.3, 0.29, 0.28), 0);
   // its mast and its can, solid
   solidBeam(plan, site, frame, v3(0, deep, 0), v3(0, tall, 0), 1.5 * M);
   solid(plan, site, frame, v3(0, tall, 0), v3(2.2 * M, 2.5 * M, 2.2 * M));
@@ -1184,7 +1212,7 @@ function sawTexture(): THREE.CanvasTexture {
  * turns to its mean, so the stripes never crawl or shimmer on a small screen.
  */
 const HAZARD_GLSL = /* glsl */ `
-  if (vHazard > 0.0) {
+  if (vHazard > 0.0 && vHazard < 1.5) {
     float x = (vPaint.x + vPaint.y) * ${(STEEL_TILE / STRIPE).toFixed(2)};
     float w = max(fwidth(x), 1e-4);
     float band = clamp((abs(fract(x) - 0.5) - 0.25) / w + 0.5, 0.0, 1.0);
@@ -1193,10 +1221,24 @@ const HAZARD_GLSL = /* glsl */ `
   }
 `;
 
+/** A buoy's enamel (hazard ENAMEL): smooth and hardly metal, its mirror clear, the sun's glint in it held. */
+const ENAMEL_SURFACE = /* glsl */ `
+  if (vHazard > 1.5) {
+    roughnessFactor = 0.2;
+    metalnessFactor = 0.1;
+  }
+`;
+const ENAMEL_LIGHT = /* glsl */ `
+  if (vHazard > 1.5) {
+    reflectedLight.indirectSpecular *= ${(1.2 / STEEL_MIRROR).toFixed(2)};
+    ${heldGlint(4)}
+  }
+`;
+
 /**
  * A lit material whose vertices stand in their rock's frame (see ROCK_GLSL), glowing by their
  * `glow`: a little in their surface's color (the work lights on them), a lit pane (glow above
- * 0.5) in its own color. With `hazard`, its vertices carry a `hazard` share of hazard stripes.
+ * 0.5) in its own color. With `hazard`, its vertices carry a `hazard` share of hazard stripes, or are ENAMEL.
  */
 function rockBound(material: THREE.MeshStandardMaterial, rocks: THREE.IUniform, hazard = false): THREE.MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {
@@ -1210,6 +1252,8 @@ function rockBound(material: THREE.MeshStandardMaterial, rocks: THREE.IUniform, 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vGlow;\n${hazard ? 'varying float vHazard;\nvarying vec2 vPaint;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${hazard ? HAZARD_GLSL : ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${hazard ? ENAMEL_SURFACE : ''}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${hazard ? ENAMEL_LIGHT : ''}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += ( vGlow > 0.5 ? vColor.rgb : diffuseColor.rgb ) * vGlow;');
   };
   material.customProgramCacheKey = () => (hazard ? 'mining-steel' : 'mining');
@@ -1281,7 +1325,7 @@ export class Mining {
     this.holes.length = 0;
     for (let i = 0; i < plan.holes.length; i++) this.holes.push({ at: new THREE.Vector3(), up: new THREE.Vector3(), live: false });
     const rocks = this.rocks;
-    const steel = new THREE.Mesh(plan.steel.geometry(), rockBound(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(STEEL_SEED, STEEL_WEAR), 1.5), vertexColors: true, envMap: shine(), envMapIntensity: 0.35 }), rocks, true));
+    const steel = new THREE.Mesh(plan.steel.geometry(), rockBound(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(STEEL_SEED, STEEL_WEAR), 1.5), vertexColors: true, envMap: shine(), envMapIntensity: STEEL_MIRROR }), rocks, true));
     const stone = new THREE.Mesh(plan.stone.geometry(), rockBound(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, flatShading: false, map: paints().saw }), rocks));
     for (const mesh of [steel, stone]) {
       mesh.receiveShadow = true;

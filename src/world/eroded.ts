@@ -37,8 +37,15 @@ export type Block = readonly [x: number, y: number, z: number, size: number];
  */
 export interface Plate { x: number; y: number; z: number; wide: number; thick: number; high: number; lean: readonly [number, number]; turn?: number }
 
-/** What stands together at one place, the water's surface at y 0 (m); `seed` tells its breaks from another's. */
-export interface ErodedForm { seed: number; walls?: readonly Wall[]; stacks?: readonly Stack[]; plates?: readonly Plate[]; blocks?: readonly Block[] }
+/**
+ * A spire of ice, what is left where the ice around it turned to vapor in the sun: its middle (m), its
+ * half width at the foot, its height, how far its tip stands off its foot in x and z; `blunt` from
+ * 0, a needle, to 1, a stump.
+ */
+export interface Spire { x: number; z: number; wide: number; high: number; lean?: readonly [number, number]; blunt?: number }
+
+/** What stands together at one place, the water's surface (or the ground) at y 0 (m); `seed` tells its breaks from another's. */
+export interface ErodedForm { seed: number; spires?: readonly Spire[]; walls?: readonly Wall[]; stacks?: readonly Stack[]; plates?: readonly Plate[]; blocks?: readonly Block[] }
 
 /** 1 m in units. */
 const METER = 20;
@@ -141,11 +148,36 @@ function plateOf(plate: Plate, noise: Noise): Solid {
   };
 }
 
+/** A spire: slender, its flanks sharp ribs with deep runnels between them that reach from its tip down into its foot, knobs where a harder layer held out longer, and close round its foot a low heap of what slid off. */
+function spireOf({ x: at, z: across, wide, high, lean = [0, 0], blunt = 0 }: Spire, noise: Noise): Solid {
+  return (x, y, z) => {
+    const share = Math.min(1.2, Math.max(-0.3, y / high));
+    const bend = share * Math.abs(share);
+    const [dx, dz] = [x - at - lean[0] * bend, z - across - lean[1] * bend];
+    const r = Math.sqrt(dx * dx + dz * dz);
+    const left = Math.max(0, 1 - Math.max(0, share));
+    const apron = Math.max(0, 1 - Math.max(0, y) / 10);
+    // under the ground it stands in it widens on, so a slope never bares its underside
+    const root = Math.max(0, -y) * 0.3;
+    const core = wide * (0.34 * left + 0.66 * left * left * left + blunt * 0.3 * Math.sqrt(left)) + 1.8 * Math.sqrt(left);
+    const far = Math.max(r - 1.5 * core - 0.45 * wide * apron * apron - 1.4 * root, y - high);
+    if (far > WORN + 4) return far;
+    // the ribs by the way round, read off a circle so they close on themselves, wandering a little on their way down
+    const [u, v] = [dx / Math.max(r, 1), dz / Math.max(r, 1)];
+    const rib = 1 - 2.6 * Math.abs(noise.sample(u * 1.9 + at * 0.37, 2.5 + y / 90, v * 1.9 + across * 0.37));
+    const fine = 1 - 2.2 * Math.abs(noise.sample(u * 4.6 + at, 7.5 + y / 55, v * 4.6 + across));
+    const knob = noise.sample(x / 40, y / 10, z / 40);
+    const girth = core * (0.86 + 0.42 * rib + 0.16 * fine + 0.2 * knob) + 0.28 * wide * apron * apron * (1 + 0.3 * rib) + root;
+    return both(0.8 * (r - girth), y - high + 0.8 * blunt * dx, 3);
+  };
+}
+
 /** The form's distances to its surface (see Solid). */
 export function erodedSolid(form: ErodedForm): Solid {
   const noise = new Noise(form.seed);
   const parts = [...(form.walls ?? []).map((wall) => wallOf(wall, noise)), ...(form.stacks ?? []).map((stack) => stackOf(stack, noise))];
   const plates = (form.plates ?? []).map((plate) => plateOf(plate, noise));
+  const spires = (form.spires ?? []).map((spire) => spireOf(spire, noise));
   const blocks = form.blocks ?? [];
   const standing: Solid = (x, y, z) => {
     let d = Infinity;
@@ -163,6 +195,7 @@ export function erodedSolid(form: ErodedForm): Solid {
   return (x, y, z) => {
     let d = parts.length ? standing(x, y, z) : Infinity;
     for (const plate of plates) d = Math.min(d, plate(x, y, z));
+    for (const spire of spires) d = d === Infinity ? spire(x, y, z) : either(d, spire(x, y, z), 5);
     for (const [bx, by, bz, size] of blocks) {
       // a block is a box turned any way, sharp where it broke, one corner gone
       const turn = noise.sample(bx, by, bz);
@@ -178,7 +211,7 @@ export function erodedSolid(form: ErodedForm): Solid {
 }
 
 /** The room a form takes (m): its corners, deep into its cliffs and the bed. */
-export function erodedRoom({ walls = [], stacks = [], plates = [], blocks = [] }: ErodedForm): THREE.Box3 {
+export function erodedRoom({ walls = [], stacks = [], plates = [], spires = [], blocks = [] }: ErodedForm): THREE.Box3 {
   const room = new THREE.Box3();
   for (const { from, to, thick, top } of walls) {
     const wide = thick * 1.3 + 34 + 16;
@@ -194,6 +227,11 @@ export function erodedRoom({ walls = [], stacks = [], plates = [], blocks = [] }
     for (const s of [-SUNK - 4, plate.high * 1.12]) for (const t of [-1, 1]) for (const v of [-1, 1]) {
       room.expandByPoint(new THREE.Vector3(plate.x, plate.y, plate.z).addScaledVector(up, s).addScaledVector(through, t * (plate.thick + 6)).addScaledVector(across, v * (1.35 * plate.wide + 6)));
     }
+  }
+  for (const { x, z, wide, high, lean = [0, 0], blunt = 0 } of spires) {
+    // at its foot under the ground it is broader yet
+    const r = wide * (2.2 + blunt) + 10;
+    for (const share of [0, 1]) room.expandByPoint(new THREE.Vector3(x + lean[0] * share - r * (1 - share), ROOT, z + lean[1] * share - r * (1 - share))).expandByPoint(new THREE.Vector3(x + lean[0] * share + r * (1 - share), high + 6, z + lean[1] * share + r * (1 - share)));
   }
   for (const [x, y, z, size] of blocks) room.expandByPoint(new THREE.Vector3(x - size * 2, ROOT, z - size * 2)).expandByPoint(new THREE.Vector3(x + size * 2, y + size * 2, z + size * 2));
   return room;

@@ -48,7 +48,7 @@ function iceTone(x: number, z: number, color: THREE.Color) {
  */
 const ICE_FLOOR = 0.35;
 const ICE_LIGHT = 0.6;
-function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+export function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   material.roughness = ICE_ROUGHNESS;
   const compile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {

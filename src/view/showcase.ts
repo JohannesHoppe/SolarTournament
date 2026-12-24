@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mirrorSpace } from './mirror';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Assets, ShipType } from '../assets';
 import type { Perks, UpgradeId } from '../game/hangar';
@@ -124,6 +125,7 @@ export class Showcase {
     private readonly assets: Assets,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    mirrorSpace(this.renderer);
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     this.renderer.setScissorTest(true);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

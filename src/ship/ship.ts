@@ -304,6 +304,8 @@ const GLOW_MAX_SCALE = 3;
 const GLOW_IDLE = 0.25;
 /** The drive light sits this far behind the ship's center (units, 20 m), where the exhaust glows. */
 const ENGINE_LIGHT_OFFSET = 400;
+/** How bright a tube of the neon trim really burns against a sunlit surface at 1: on the screen it is cut off at white, but a lacquer that mirrors a twenty-fifth of it still shows it. */
+const NEON_LIGHT = 12;
 /**
  * Beyond these distances from the camera (units) the looks' finest parts are not drawn: the neon
  * trim's racing stripes (2 km, where a 40 cm stripe is far below a pixel and the hull a few pixels long) and
@@ -730,6 +732,11 @@ export class Ship {
     if (this.perks.magpie) return MAGPIE_FLAME;
     return this.looks.flame === 0 && this.looks.drive > 0 ? STOCK_JET : FLAMES[this.looks.flame];
   }
+
+  /** Its drive's light as a mirror shows it (see view/shipmirror): how hard it burned in the last picture and in which color. */
+  readonly driveLight = { burn: 0, color: new THREE.Color() };
+  /** The light of the neon trim's stripes as a mirror takes it (NEON_LIGHT times its tint), black without any (see view/shipmirror). */
+  readonly neonLight = new THREE.Color(0);
 
   /** How large the maneuvering thrusters' puffs are drawn by the thrusters' step (more gas a second): a fifth larger a step. */
   get puffScale(): number {
@@ -1515,6 +1522,9 @@ export class Ship {
       glow.visible = this.drive > 0;
       glow.scale.set(glowScale, glowScale, 1);
     }
+    this.driveLight.burn = this.drive > 0 ? 6 * throttle : 0;
+    this.driveLight.color.copy(look.plume);
+    this.neonLight.copy(this.neonTint).multiplyScalar(this.looks.neon > 0 ? NEON_LIGHT : 0);
     if (this.engineLight) {
       this.engineLight.intensity = 1.5e5 * throttle;
       this.engineLight.color.copy(look.light);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BATTLE_GROUND_HALF, battleHeight, battleProbe, battleRelief, BOUNDS, BRIDGE_AT, BRIDGE_HALF, CROSS, HALL, HALL_Y, HALVES, HULL_HALF, onHalf, PAD_AT } from './battlefield';
+import { BATTLE_GROUND_HALF, battleHeight, battleProbe, battleRelief, BOUNDS, CROSS, HALL, HALL_Y, HALVES, HULL_HALF, onHalf, PAD_AT, SPIRE_FORMS, SPIRE_GAP, SPIRES } from './battlefield';
 import { FIGHT_WORLDS } from './arenas';
 import { reliefOutside, testField } from '../test/field';
 import { DETAIL } from './rocks';
@@ -64,14 +64,16 @@ describe('Valhalla as a world fought over', () => {
     }
   });
 
-  it('leaves 50 m or more of open gorge under every ice bridge, and the bridges solid', () => {
-    for (const at of BRIDGE_AT) {
-      const under = new THREE.Vector3(at.x, at.y - BRIDGE_HALF.y - SHIP - 200, at.z);
-      expect(touches(under), `under the bridge at ${at.toArray()}`).toBe(false);
-      expect(under.y - SHIP - battleHeight(under.x, under.z)).toBeGreaterThan(0);
-      expect(at.y - BRIDGE_HALF.y - battleHeight(at.x, at.z)).toBeGreaterThan(50 * M);
-      expect(touches(at)).toBe(true);
-    }
+  it('stands its spires of ice in groups, each solid, its foot in the ground all round, room for a ship between any two', () => {
+    expect(SPIRES.length).toBeGreaterThan(25);
+    expect(new Set(SPIRES.map(({ form }) => form)).size).toBe(SPIRE_FORMS.length);
+    SPIRES.forEach(({ form, x, y, z }, i) => {
+      const { high } = SPIRE_FORMS[form].spires![0];
+      expect(touches(new THREE.Vector3(x, y + high * 0.4 * M, z)), `spire ${i}`).toBe(true);
+      for (const [u, v] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) expect(battleHeight(x + u * 24 * M, z + v * 24 * M), `the foot of spire ${i}`).toBeGreaterThan(y - 24 * M);
+      expect(outsideArena(new THREE.Vector3(x, y, z), BOUNDS)).toBe(false);
+      for (const other of SPIRES.slice(0, i)) expect(new THREE.Vector2(other.x - x, other.z - z).length()).toBeGreaterThanOrEqual(SPIRE_GAP);
+    });
   });
 
   it('prints its clones on pads inside the arena, each resting a ship at the ride height clear of anything solid', () => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHIP_MIRROR_GLSL } from '../view/shipmirror';
 
 /**
  * How a world's ice answers the light, laid over the ground's layers. Ice lies in two states side
@@ -86,6 +87,13 @@ const FROST_GRAINS = /* glsl */ `
 		vec2 patchAt = abs( frostUp.y ) > 0.5 ? vSidePos.xz : vec2( vSidePos.x + vSidePos.z, vSidePos.y );
 		// what is too steep to hold frost is mostly bare
 		frostBare = smoothstep( 0.42, 0.62, 0.16 * smoothstep( 0.75, 0.4, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt / ${BARE_PATCH.toFixed(1)} ) + 0.35 * frostNoise( patchAt / ${(BARE_PATCH / 5.3).toFixed(1)} ) );
+		#ifdef FROST_DIRTY
+			// dust lies on it: neither bare nor glittering there
+			float clean = smoothstep( 0.25, 0.7, vColor.g );
+			frostBare *= clean;
+			frostSpot[ 0 ] *= clean;
+			frostSpot[ 1 ] *= clean;
+		#endif
 		// polished: the ground's own shape, its small relief worn down
 		frostSmooth = normalize( mix( normalize( normalMatrix * frostUp ), normal, 0.22 ) );
 		vec3 frostSight = inverseTransformDirection( normalize( vViewPosition ), viewMatrix );
@@ -136,6 +144,7 @@ const FROST_MIRROR = /* glsl */ `
 		float edge = 1.0 - frostGiant.w;
 		float belts = 0.72 + 0.28 * sin( ( back.y - frostGiant.y ) / sqrt( 2.0 * max( edge, 1e-6 ) ) * 14.0 );
 		seen = mix( seen, frostGiantLight * belts, smoothstep( frostGiant.w - 0.35 * edge, frostGiant.w + 0.2 * edge, giant ) );
+		if ( mirrorShipCount > 0 && mirrored > 0.01 ) seen = mirroredShips( cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz, back, 0.12, seen );
 		reflectedLight.indirectSpecular += mirrored * seen;
 	}
 `;
@@ -143,6 +152,6 @@ const FROST_MIRROR = /* glsl */ `
 /** A ground's fragment shader (see steepSides in world/boneyard, which hands on vSidePos and vSideNormal) made ice: its frost's glitter, bare ice's depth and mirror, the sun's path on it. The shader takes FROST_VALUES as uniforms. */
 export const frosted = (fragment: string): string =>
   fragment
-    .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${FROST_PARS}${FROST_DIRECT}`)
+    .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SHIP_MIRROR_GLSL}${FROST_PARS}${FROST_DIRECT}`)
     .replace('#include <lights_physical_fragment>', `${FROST_GRAINS}#include <lights_physical_fragment>`)
     .replace('#include <lights_fragment_end>', `${FROST_MIRROR}#include <lights_fragment_end>`);

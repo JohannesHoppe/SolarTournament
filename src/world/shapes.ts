@@ -24,6 +24,7 @@ import {
   wornSurface,
   type Wear,
 } from '../view/surfaces';
+import { glintHeld } from '../view/skylight';
 import type { Lettering } from '../view/lettering';
 import { beacons, biodome, domeGlass, FAILING_SHARE, frosted, paint, rimed, windowMaterials } from './worldship';
 import { atan2, cos, hypot, pow, sin } from '../detmath';
@@ -231,10 +232,10 @@ export function debrisSet(): TemplateSet {
   // the details have a sequence of their own, so the outlines draw the same numbers whatever details there are
   const d = new Randomizer(DEBRIS_SEED + 2);
   const foils = { gold: foilSurface('gold'), silver: foilSurface('silver') };
-  const foil = (tone: 'gold' | 'silver') => new THREE.MeshStandardMaterial({ map: foils[tone].map, normalMap: foils[tone].normalMap, roughness: 0.44, metalness: 0.7, envMap: shine(), envMapIntensity: 0.7 });
+  const foil = (tone: 'gold' | 'silver') => glintHeld(new THREE.MeshStandardMaterial({ map: foils[tone].map, normalMap: foils[tone].normalMap, roughness: 0.32, metalness: 0.7, envMap: shine(), envMapIntensity: 1.1 }), 2.5);
   const foilMaterials = { gold: foil('gold'), silver: foil('silver') };
   const panels = solarWing();
-  const cells = new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 0.4 });
+  const cells = new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1.2 });
   const livery = new THREE.MeshStandardMaterial({ ...surfaced(networkLivery(), RELIEF), envMap: shine(), envMapIntensity: 0.5 });
   const hardware = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, envMap: shine(), envMapIntensity: 0.5, side: THREE.DoubleSide });
   const neon = new THREE.MeshBasicMaterial({ map: logoSign('network'), color: new THREE.Color().setScalar(LOGO_LIGHT), toneMapped: false });

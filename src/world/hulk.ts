@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
-import { type ArchForm, archBody, crownHalf } from './arch';
+import { type ErodedForm, erodedBody } from './eroded';
+import { icy } from './lineae';
 import { block, groundBody, groundUv, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
 import { boxUv, hazardSurface, industrialSurface, surfaced, wreckInnards } from '../view/surfaces';
 import { paint, paintOn } from './worldship';
@@ -19,13 +20,13 @@ import type { Stand } from './footing';
  * the dark dust of Callisto with bright ice where the scarps' cliffs and the cruiser's furrow
  * laid it bare; the cruiser Steadfast's two halves in the Navy's old grey-olive, sooted at their
  * torn ends, frost on their backs, the frames and cable runs of their halls lit by the last
- * emergency lamps, her name still on her flanks and her number on the command citadel; the ice bridges over the gorges; the clones' pads round the edge.
+ * emergency lamps, her name still on her flanks and her number on the command citadel; the spires of bright ice at the gorges, dust at their feet; the clones' pads round the edge.
  */
 
 /** The Navy's plating as the cruiser wears it: grey-olive, stencilled, patched; and sooted where she broke. */
 const NAVY = { seed: 5180, tint: 0x7f877a, texts: ['UEN', 'STEADFAST', 'BC-07', 'DECK 4', 'DAMAGE CONTROL', 'NO ENTRY', 'FRAME 212'] };
 const SOOT = { seed: 5181, tint: 0x3b3936, texts: ['UEN', 'BC-07', 'HULL BREACH'] };
-/** The ice of the frost on the cruiser's back and of the bridges over the gorges: Callisto's under a little of her dust; laid bare it is bright beside the ground, never blinding in the low sun. */
+/** The ice of the frost on the cruiser's back: Callisto's under a little of her dust; laid bare it is bright beside the ground, never blinding in the low sun. */
 const ICE_TINT = 0x7d8388;
 /** Dust and laid-bare ice on the ground, multiplied over Callisto's tint. */
 const DUST = new THREE.Color(1, 1, 1);
@@ -414,19 +415,34 @@ export function cruiserTurret(half: THREE.Vector3): THREE.Group {
   return withCollider(new THREE.Group().add(inner), half);
 }
 
-/** An ice bridge over a gorge (see world/arch, ICE_BRIDGE): its flanks and underside broken out, hung with icicles. */
-export function iceBridge(form: ArchForm): THREE.Group {
-  const r = new Randomizer(5187);
-  const half = crownHalf(form);
-  const { geometry, depth } = archBody(form);
-  // dust on what lies whole, the ice bare where it broke, as on the ground
+/** The bright ice of a spire, and the dust lying at its foot and in its hollows, over the ice's tint. */
+const SPIRE_TINT = 0xa9b2b9;
+const SPIRE_DUST = new THREE.Color(CALLISTO_TINT).multiplyScalar(0.3);
+const stains = new Noise(5187);
+/** A spire of ice (see world/battlefield, SPIRE_FORMS) about the middle of the box its piece is placed by, `half` its half extents: bright ice, dark with the dust that slid off it round its foot and wherever it is flat enough to hold some. */
+export function iceSpire(form: ErodedForm, { middle, half }: { middle: THREE.Vector3; half: THREE.Vector3 }): THREE.Group {
+  const geometry = erodedBody(form, 2.5);
+  geometry.scale(20, 20, 20);
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const shade = new Float32Array(position.count * 3);
   const tone = new THREE.Color();
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from(depth).flatMap((deep) => tone.copy(DUST).lerp(BARE, 0.3 + 0.5 * deep).toArray()), 3));
-  const parts: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 12; k++) parts.push(rotateX(new THREE.ConeGeometry(r.range(14, 34), r.range(60, 150), 6), Math.PI).translate(r.range(-half.x, half.x), -half.y - 20, r.range(-half.z * 0.5, half.z * 0.5)).toNonIndexed());
-  const mesh = new THREE.Mesh(groundUv(mergeGeometries(parts.map(noUv))), iceMaterial());
-  mesh.castShadow = mesh.receiveShadow = true;
-  return withCollider(new THREE.Group().add(groundBody(geometry, CALLISTO_TINT, 'dust'), mesh), half);
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const patch = stains.fractal(x / 420, y / 420, z / 420, 3);
+    // the apron all dust, above it dust only where the ice is flat enough to hold it, and in streaks down the runnels
+    const foot = THREE.MathUtils.smoothstep(430 + 700 * patch - y, -200, 260);
+    const held = 0.9 * THREE.MathUtils.smoothstep(normal.getY(i) + 0.4 * patch, 0.55, 0.85);
+    const streak = 0.5 * THREE.MathUtils.smoothstep(stains.fractal(x / 130, y / 1600, z / 130, 2), 0.05, 0.4) * (1 - y / 2400);
+    tone.setRGB(0.95, 0.98, 1).lerp(SPIRE_DUST, Math.min(1, Math.max(foot, held, streak))).toArray(shade, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+  geometry.translate(-middle.x, -middle.y, -middle.z);
+  return withCollider(new THREE.Group().add(groundBody(geometry, SPIRE_TINT, 'ice', (material) => {
+    const ice = icy(material);
+    ice.defines = { ...ice.defines, FROST_DIRTY: '' };
+    return ice;
+  })), half);
 }
 
 /**

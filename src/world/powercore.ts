@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { glintHeld } from '../view/skylight';
 import { boxUv, industrialSurface, LOGO_LIGHT, logoSign, shine, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
 import type { Brand } from '../view/logos';
 import { cos, sin } from '../detmath';
@@ -121,7 +122,7 @@ export class CoreKit {
     };
     const sign = logoSign(brand, { tint });
     this.textures.push(sign);
-    const metal = material(new THREE.MeshStandardMaterial({ ...this.surface, color: ARMOR, flatShading: true, envMap: shine(), envMapIntensity: 0.45 }));
+    const metal = material(glintHeld(new THREE.MeshStandardMaterial({ ...this.surface, color: ARMOR, flatShading: true, roughness: 0.55, envMap: shine(), envMapIntensity: 1.2 }), 2));
     const wire = windingSurface();
     const glows = [HEART_GLOW, WINDING_GLOW].map((glow) =>
       material(new THREE.MeshStandardMaterial({ map: wire.map, normalMap: wire.normal, roughness: 0.35, metalness: 1, envMap: shine(), envMapIntensity: 0.8, emissive: color, emissiveMap: wire.glow, emissiveIntensity: glow * WIRE_GLOW, toneMapped: false })),

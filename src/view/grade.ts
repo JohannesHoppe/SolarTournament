@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FILM_LIGHT, LENS_LIGHT, LENS_PARS, LENS_UNIFORMS, lensSunOf } from './lens';
 
 type Rgb = readonly [number, number, number];
 
@@ -31,8 +32,8 @@ const READ = 'gl_FragColor = texture2D( tDiffuse, vUv );';
 
 /**
  * The output pass (tone mapping and the screen's encoding) with the bloom's glow added to the
- * picture (see view/bloom) and the arena's grade in the same shader: no pass of their own, a few
- * operations per pixel.
+ * picture (see view/bloom), the lens's reflections of the sun (see view/lens) and the arena's
+ * grade in the same shader: no pass of their own, a few operations per pixel.
  */
 export class GradedOutputPass extends OutputPass {
   constructor() {
@@ -42,19 +43,27 @@ export class GradedOutputPass extends OutputPass {
     if (!shader.includes(READ)) throw new Error('The output shader has no place for the bloom');
     this.uniforms.tBloom = { value: null };
     this.uniforms.bloomOn = { value: 0 };
+    Object.assign(this.uniforms, LENS_UNIFORMS());
     this.uniforms.gradeGain = { value: new THREE.Vector3(1, 1, 1) };
     this.uniforms.gradeLift = { value: new THREE.Vector3() };
     this.uniforms.gradeSaturation = { value: 1 };
     this.material.fragmentShader = shader
-      .replace('varying vec2 vUv;', 'varying vec2 vUv;\nuniform sampler2D tBloom;\nuniform float bloomOn;\nuniform vec3 gradeGain;\nuniform vec3 gradeLift;\nuniform float gradeSaturation;')
-      .replace(READ, `${READ}\nif (bloomOn > 0.0) gl_FragColor.rgb += texture2D(tBloom, vUv).rgb;`)
-      .replace(MARK, `${GRADE_GLSL}\n${MARK}`);
+      .replace('varying vec2 vUv;', 'varying vec2 vUv;\nuniform sampler2D tBloom;\nuniform float bloomOn;\nuniform vec3 gradeGain;\nuniform vec3 gradeLift;\nuniform float gradeSaturation;' + LENS_PARS)
+      .replace(READ, `${READ}\nif (bloomOn > 0.0) gl_FragColor.rgb += texture2D(tBloom, vUv).rgb;\n${LENS_LIGHT}`)
+      .replace(MARK, `${GRADE_GLSL}\n${FILM_LIGHT}\n${MARK}`);
   }
 
   /** The bloom's glow to add (see view/bloom), null for none. */
   setBloom(glow: THREE.Texture | null) {
     this.uniforms.tBloom.value = glow;
     this.uniforms.bloomOn.value = glow ? 1 : 0;
+  }
+
+  /** The sun the lens is looking into: seen by `camera` in `direction`, in `color`, answered with `strength` (0 for none). */
+  lookAtSun(camera: THREE.PerspectiveCamera, direction: THREE.Vector3, color: THREE.Color, strength: number) {
+    lensSunOf(camera, direction, strength, this.uniforms.lensSun.value);
+    this.uniforms.lensColor.value.copy(color);
+    this.uniforms.lensAspect.value = camera.aspect;
   }
 
   set(grade: Grade) {

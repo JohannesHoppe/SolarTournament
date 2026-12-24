@@ -2611,16 +2611,27 @@ export function setLacquer(on: boolean) {
   }
 }
 
-let mirrored: THREE.CubeTexture | null = null;
+/** The mirror's edge (px): a planet in it still has a rim. */
+const MIRROR_SIZE = 256;
+let around: THREE.WebGLCubeRenderTarget | null = null;
+
+/** The cube what is polished mirrors, drawn anew for every arena (see view/mirror, ArenaMirror). */
+export const mirrorTarget = () => (around ??= new THREE.WebGLCubeRenderTarget(MIRROR_SIZE, { type: THREE.HalfFloatType }));
+
+/** What everything polished mirrors: the place it flies in, one picture for all of it, so a new place costs no shader. */
+export const shine = (): THREE.CubeTexture => (drawable ? mirrorTarget().texture : new THREE.CubeTexture());
+
+const paintedSpaces = new Map<boolean, THREE.CubeTexture>();
 
 /**
- * What polished plates mirror, painted in code: deep space, the sun blazing on one side, and
- * the tournament's neon in streaks, orange and azure. The glint of metal turning in the light,
- * built once for everything that shines.
+ * What a mirror shows where a place has nothing to be mirrored, painted in code: deep space, the
+ * sun blazing on one side (world -x, three.js reads a painted cube turned about); on the title
+ * screen's stage (`neon`) the tournament's neon in streaks too, orange and azure, which out in an
+ * arena would shine in a mirror without a source.
  */
-export function shine(): THREE.CubeTexture {
-  if (mirrored) return mirrored;
-  if (!drawable) return new THREE.CubeTexture();
+export function paintedSpace(neon = false): THREE.CubeTexture {
+  const kept = paintedSpaces.get(neon);
+  if (kept) return kept;
   const face = (paint: (g: CanvasRenderingContext2D) => void) => {
     const [element, g] = canvas(128);
     const sky = g.createLinearGradient(0, 0, 0, 128);
@@ -2633,6 +2644,7 @@ export function shine(): THREE.CubeTexture {
     return element;
   };
   const streak = (color: string, y: number) => (g: CanvasRenderingContext2D) => {
+    if (!neon) return;
     g.fillStyle = color;
     g.fillRect(0, y, 128, 6);
   };
@@ -2645,9 +2657,10 @@ export function shine(): THREE.CubeTexture {
     g.fillRect(0, 0, 128, 128);
   };
   // +x, -x, +y, -y, +z, -z
-  mirrored = new THREE.CubeTexture([face(sun), face(streak('#ff9d00', 70)), face(() => {}), face(() => {}), face(streak('#4d91ff', 76)), face(streak('#ff9d00', 60))]);
+  const mirrored = new THREE.CubeTexture([face(sun), face(streak('#ff9d00', 70)), face(() => {}), face(() => {}), face(streak('#4d91ff', 76)), face(streak('#ff9d00', 60))]);
   mirrored.colorSpace = THREE.SRGBColorSpace;
   mirrored.needsUpdate = true;
+  paintedSpaces.set(neon, mirrored);
   return mirrored;
 }
 
