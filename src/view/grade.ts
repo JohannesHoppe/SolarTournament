@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FILM_LIGHT, LENS_LIGHT, LENS_PARS, LENS_UNIFORMS, lensSunOf, setMist } from './lens';
+import { LENS_LIGHT, LENS_PARS, LENS_UNIFORMS, lensSunOf, setMist } from './lens';
 
 type Rgb = readonly [number, number, number];
 
@@ -50,7 +50,7 @@ export class GradedOutputPass extends OutputPass {
     this.material.fragmentShader = shader
       .replace('varying vec2 vUv;', 'varying vec2 vUv;\nuniform sampler2D tBloom;\nuniform float bloomOn;\nuniform vec3 gradeGain;\nuniform vec3 gradeLift;\nuniform float gradeSaturation;' + LENS_PARS)
       .replace(READ, `${READ}\nif (bloomOn > 0.0) gl_FragColor.rgb += texture2D(tBloom, vUv).rgb;\n${LENS_LIGHT}`)
-      .replace(MARK, `${GRADE_GLSL}\n${FILM_LIGHT}\n${MARK}`);
+      .replace(MARK, `${GRADE_GLSL}\n${MARK}`);
   }
 
   /** The bloom's glow to add (see view/bloom), null for none. */

@@ -33,9 +33,8 @@ describe('the lens looking into the sun', () => {
     expect(uniforms.mistFrame.value.x / uniforms.mistFrame.value.y).toBeCloseTo(16 / 9, 5);
   });
 
-  it('lays no film over the picture by itself, and is off until it is shown a sun', () => {
+  it('is off until it is shown a sun', () => {
     const { uniforms, material } = new GradedOutputPass();
-    expect(uniforms.film.value).toBe(0);
     expect(uniforms.lensSun.value.z).toBe(0);
     expect(material.fragmentShader).toContain('lensGhost( here');
     // the pass is compiled as GLSL ES 1.00, which has no integer remainder

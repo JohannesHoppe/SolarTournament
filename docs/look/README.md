@@ -71,6 +71,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - **No fog and no rays of light in vacuum.** Haze belongs to worlds with air (`src/world/air.ts`, `src/view/haze.ts`); smoke and dust in the air belong to rooms.
 - **A thing glows only if it is a lamp**, neon, a screen or hot. A wall that has to be seen in the dark gets a lamp near it, not an emissive color. `src/view/skylight.test.ts` names every file whose materials shine and why; a new one needs its reason there.
 - **The sun never blinds in a polish.** A flat plate of lacquer or gold mirrors the sun a thousand times as bright as a white wall, and the bloom washes the whole ship away: its glint is held (`glintHeld` in `src/view/skylight.ts`). Bare ice is the one exception: flown at against a low sun it dazzles for a moment.
+- The picture stays clean and sharp everywhere, the kill cam and the rooms in person too: no film grain, no corners darkened as by a lens, no depth of field (Johannes' decision). What the lens may show is the sun's reflections and the halo in a mist of ice (`src/view/lens.ts`).
 
 ## Ground
 

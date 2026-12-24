@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 
 /**
- * The camera's lens and film, drawn in the output pass (see view/grade), no pass of their own:
+ * The camera's lens, drawn in the output pass (see view/grade), no pass of their own:
  * looking into the sun, its light is thrown to and fro between the lens's glasses, a chain of pale
  * ghosts lying across the picture through its middle, a thin ring and a fine streak through the sun
  * itself, all of it gone the moment a rock or a ship covers the sun. The shader looks for itself
  * how much of the sun is seen: a few reads of the picture round it. three.js compiles the output
  * pass as GLSL ES 1.00, which knows no remainder of integers (`%`). In a mist of ice grains (`mist`) the grains
  * scatter the light: a pale veil, brightest towards the sun, and round it the halo of light bent
- * through six-sided crystals, 22 degrees out, red on its inner edge, a mock sun on either side. `film` lays a fine grain over
- * the picture, strongest in its middle tones, and darkens its corners.
+ * through six-sided crystals, 22 degrees out, red on its inner edge, a mock sun on either side.
  */
 export const LENS_UNIFORMS = () => ({
   /** The sun on the picture (0 to 1 across and up) and how strongly the lens answers it, 0 for none. */
@@ -21,9 +20,6 @@ export const LENS_UNIFORMS = () => ({
   mistSun: { value: new THREE.Vector3(0, 0, -1) },
   mistUp: { value: new THREE.Vector3(0, 1, 0) },
   mistFrame: { value: new THREE.Vector2(1, 1) },
-  /** How strong the film's grain and its dark corners are, 0 for none, and its running number. */
-  film: { value: 0 },
-  filmFrame: { value: 0 },
 });
 
 export const LENS_PARS = /* glsl */ `
@@ -34,18 +30,11 @@ uniform float mist;
 uniform vec3 mistSun;
 uniform vec3 mistUp;
 uniform vec2 mistFrame;
-uniform float film;
-uniform float filmFrame;
 // a ghost of the lens's opening, six blades, its rim a little brighter than its middle
 float lensGhost( vec2 at, vec2 middle, float size ) {
 	vec2 d = abs( ( at - middle ) / size );
 	float blades = max( d.x * 0.866 + d.y * 0.5, d.y );
 	return smoothstep( 1.0, 0.94, blades ) * ( 0.45 + 0.55 * smoothstep( 0.5, 1.0, blades ) );
-}
-float filmHash( vec2 p ) {
-	vec3 q = fract( vec3( p.xyx ) * 0.1031 );
-	q += dot( q, q.yzx + 33.33 );
-	return fract( ( q.x + q.y ) * q.z );
 }
 `;
 
@@ -95,18 +84,6 @@ if ( lensSun.z > 0.0 ) {
 		thrown += 0.35 * spike * exp( - away * 13.0 );
 		gl_FragColor.rgb += lensSun.z * seen * lensColor * thrown;
 	}
-}
-`;
-
-/** On the graded picture, before the screen's encoding. */
-export const FILM_LIGHT = /* glsl */ `
-if ( film > 0.0 ) {
-	float corner = dot( vUv - 0.5, vUv - 0.5 );
-	gl_FragColor.rgb *= 1.0 - film * 0.9 * smoothstep( 0.12, 0.62, corner );
-	float bright = dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-	float grain = filmHash( gl_FragCoord.xy + 71.0 * filmFrame ) + filmHash( gl_FragCoord.yx + 37.0 * filmFrame + 11.0 ) - 1.0;
-	gl_FragColor.rgb += film * grain * 0.16 * sqrt( max( bright, 0.0 ) ) * ( 1.0 - 0.6 * min( bright, 1.0 ) );
-	gl_FragColor.rgb = max( gl_FragColor.rgb, 0.0 );
 }
 `;
 
