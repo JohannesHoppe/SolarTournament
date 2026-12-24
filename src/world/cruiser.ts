@@ -54,7 +54,7 @@ const AZURE = new THREE.Color(0, 0.38, 1).multiplyScalar(2.4);
  */
 const RIM = { towards: new THREE.Vector3(-0.55, -0.83, 0).normalize(), color: new THREE.Color(1, 0.62, 0.34), edge: 0.55, fill: 1.4, wrap: 0.45 } as const;
 /** The most the sun's glint on the hull shines (see heldGlint): it flashes, the plates still readable around it; its slopes are flat and hundreds of meters long, so more would drown the stern in white. */
-const GLINT = 1;
+export const GLINT = 1;
 /** The plates' seed (see armorSurface). */
 const PLATES = 81001;
 

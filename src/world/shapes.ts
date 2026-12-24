@@ -914,7 +914,10 @@ export function hullSet(): TemplateSet {
       // the band the livery is painted on, flush with the collider's flank
       into.livery.push(block(length * 0.94, half.y * 0.72, half.z * 0.1, middle, half.y * 0.45, side * half.z * 0.95));
       for (const deck of [-0.62, -0.38, -0.14]) {
-        const run = block(length * r.range(0.5, 0.9), 10, 6, middle + r.range(-0.1, 0.1) * length, deck * half.y, side * half.z * 0.81);
+        // shifted along the deck, but never past the section's ends
+        const share = r.range(0.5, 0.9);
+        const shift = r.range(-1, 1) * Math.min(0.1, 0.49 - share / 2);
+        const run = block(length * share, 10, 6, middle + shift * length, deck * half.y, side * half.z * 0.81);
         const circuit = r.nextFloat();
         (circuit < FAILING_SHARE ? into.failing[circuit < FAILING_SHARE / 2 ? 0 : 1] : into.lights).push(run);
       }

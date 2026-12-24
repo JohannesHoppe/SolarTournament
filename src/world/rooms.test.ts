@@ -5,7 +5,7 @@ import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
 import { gullet, GULLET_EYE } from './gullet';
 import { COUCH_EYE, couches, legsUnder, ownUnder, SLEEPERS } from './couches';
-import { CLAMP_AT, cruiser, rimLit } from './cruiser';
+import { CLAMP_AT, cruiser, GLINT, rimLit } from './cruiser';
 import { touchHull } from './boxes';
 import { SHIP_RADIUS } from '../test/pilot';
 import { planOf, type SceneName } from '../campaign/scenes';
@@ -245,7 +245,7 @@ describe('the Ministry’s cruiser at the Ninth', () => {
     const shader = { uniforms: {} as Record<string, THREE.IUniform>, fragmentShader: '#include <common>\n#include <emissivemap_fragment>\n#include <lights_fragment_end>', vertexShader: '' };
     material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain('rimColor');
-    expect(shader.fragmentShader).toContain(heldGlint(4));
+    expect(shader.fragmentShader).toContain(heldGlint(GLINT));
     expect(shader.uniforms.rimTowards.value.y).toBeLessThan(0);
     expect(shader.uniforms.fogColor).toBeDefined();
     // a material lit otherwise is a program of its own
