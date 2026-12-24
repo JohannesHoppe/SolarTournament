@@ -1,5 +1,5 @@
 import type { Voice } from '../music/band';
-import { CAMPAIGN, type Cast, castOf, clipKey } from '../music/lines';
+import { CAMPAIGN, type Cast, castOf, clipKey, soberly } from '../music/lines';
 import { loadVoice } from '../music/voice';
 import { t } from '../i18n/i18n';
 import { tanh } from '../detmath';
@@ -42,6 +42,8 @@ export class Speaker {
   /** Nicole's own voice before the campaign gives it back to her (see Module, 'voice'): thin, through a second-hand voice board's narrow band. */
   private readonly thinInput: GainNode;
   thin = false;
+  /** Nicole before the Ministry's variant of her: she never flirts (see soberly in music/lines). */
+  sober = false;
   /** The lines playing or waiting to play, by their source. */
   private readonly sources = new Map<AudioBufferSourceNode, string>();
   /** When each of the campaign's people's lines plays (the context's time, s), for whose mouth moves (see talking). */
@@ -147,13 +149,14 @@ export class Speaker {
     else this.stop();
     const waiting = new Set(this.sources.values());
     let said = false;
-    for (const line of typeof lines === 'string' ? [lines] : lines) {
+    for (const given of typeof lines === 'string' ? [lines] : lines) {
+      const line = this.sober ? soberly(given) : given;
       // the line in the Host's language: the sprite holds it rendered in each
       const who = castOf(line);
       const clip = voice.clips[clipKey(who ?? 'sys', t(line))];
       if (!clip) continue;
       said = true;
-      if (queued && waiting.has(line)) continue;
+      if (queued && waiting.has(given)) continue;
       const source = this.context.createBufferSource();
       source.buffer = voice.buffer;
       source.connect(who ? (this.inPerson ? this.room : this.comm) : this.thin && !CLEAN_LINES.has(line) ? this.thinInput : this.input);
@@ -176,7 +179,7 @@ export class Speaker {
         this.sources.delete(source);
         this.spoken.remove(source);
       };
-      this.sources.set(source, line);
+      this.sources.set(source, given);
       if (who) this.spoken.add(source, who, position, position + clip[1] / rate);
       position += clip[1] / rate + 0.3;
     }

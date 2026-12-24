@@ -72,6 +72,8 @@ export interface RoundHudWorld {
   readonly tethers: ReadonlyMap<Ship, Tether>;
   /** Nicole keeps a crackle in the campaign (see Campaign.crackle). */
   readonly crackle: boolean;
+  /** Nicole is the campaign's, before the Ministry's variant of her: she never flirts (see Speaker.sober). */
+  readonly sober: boolean;
   /** The flight school's marker and the racing line its HUD draws, as the frame's last step left them (see Teacher.teach), and the device its plate names keys for. */
   readonly schoolMark: THREE.Vector3 | null;
   readonly schoolTrack: { readonly line: RacingLine; readonly next: number } | null;
@@ -158,6 +160,7 @@ export class RoundHud {
     const radar = cues.aid('radar');
     // Nicole's own voice only once the campaign gives it back (see Speaker.thin), and only if the Host keeps it clean
     this.parts.speaker.thin = !cues.aid('voice') || (!!world.school?.mission && world.crackle);
+    this.parts.speaker.sober = world.sober;
     if ($('radar').hidden === radar) $('radar').hidden = !radar;
     if (radar && !bench.has('radar')) this.parts.radar.update(wallClock(), subject, world.ships, world.field, marks.sensed, marks.radarMarks(subject), world.storming);
     // in a planet's air the horizon is the planet's, from the ship's place (see world/air)

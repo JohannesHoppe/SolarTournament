@@ -566,6 +566,57 @@ export const CHATTER = {
   captured: [COMPUTER.captured, 'Core home. A point for us.', 'We scored!', 'That is a capture. Nicely towed.'],
 } as const satisfies Record<string, readonly string[]>;
 
+/** Each of `lines` answered by one of `sober` in turn, a sober one by itself. */
+function soberPool(lines: readonly string[], sober: readonly string[]): Record<string, string> {
+  return Object.fromEntries(lines.map((line, k) => [line, sober.includes(line) ? line : sober[k % sober.length]]));
+}
+/**
+ * What Nicole says in the campaign where the tournament's Nicole flirts: until the Ministry
+ * makes its variant of her at the Parade she calls the Host "Host" and never flirts (see
+ * docs/campaign/STORY.md, section 4). The chatter's flirting lines are answered by sober ones of their
+ * own pool; Speaker.sober tells when.
+ */
+const SOBER: Readonly<Record<string, string>> = {
+  [COMPUTER.arena]: 'Come back to the field.',
+  [COMPUTER.charge]: 'Back into the field, Host, before the Ministry blows us up.',
+  [COMPUTER.roundOver]: 'Round over.',
+  [COMPUTER.nova]: 'Nova core aboard. Your next shot sets it off. Keep friends away from us.',
+  [COMPUTER.novaReprint]: 'That took us with it. Here is your next clone.',
+  [COMPUTER.falseStart]: 'Too early. The drive stalled.',
+  [COMPUTER.finalLap]: 'Final lap, Host.',
+  [COMPUTER.flare]: 'Solar flare. It comes from the sun. Fly to the far side, and keep a rock between us and the light.',
+  [COMPUTER.lastClone]: 'This is your last clone, Host.',
+  [COMPUTER.out]: 'That was your last clone. We are out.',
+  [COMPUTER.survivor]: 'We are the last ones flying.',
+  [COMPUTER.coreGrabbed]: 'We have their core. Bring it home.',
+  [COMPUTER.captured]: 'We scored!',
+  [COMPUTER.battleship]: 'Battleship. Its batteries first, Host.',
+  [COMPUTER.reactorOpen]: 'The reactor is open. Now!',
+  [COMPUTER.reactorCritical]: 'Reactor critical! Get clear!',
+  [COMPUTER.hullCritical]: 'Hull failing. One more hit, and this clone is gone.',
+  [COMPUTER.holeNear]: 'Careful. The black hole is near.',
+  [COMPUTER.jupiterNear]: 'Careful. Jupiter is pulling at us.',
+  [COMPUTER.airHot]: 'The hull is getting hot. Slow down, or climb.',
+  [COMPUTER.airBurn]: 'We are burning up! Climb!',
+  [COMPUTER.clog]: 'The clouds are clogging our radiators. Get out of them.',
+  [COMPUTER.wellLost]: 'I am sorry, Host.',
+  [COMPUTER.orbitReady]: 'Orbit ready.',
+  [COMPUTER.comet]: 'Comet inbound! Its shower is a storm of rock. Get behind an asteroid.',
+  [COMPUTER.friend]: 'That is a friend! Hold your fire.',
+  [COMPUTER.friendHit]: 'You hit one of ours. Watch your aim.',
+  [TIPS.race]: 'A race, Host. Follow the line, and steer the X into the rings’ very centers: the coils throw us on.',
+  [TIPS.tail]: 'Someone is on our drive. Turn your nose to them, now.',
+  [TIPS.crossing]: 'It is crossing us. Slide on, and turn your nose onto it.',
+  [TIPS.sun]: 'This sun burns hulls. Stay in the shade.',
+  ...soberPool(SPONSOR_BREAK, SPONSOR_BREAK.slice(-4)),
+  ...soberPool(SPONSOR_HAPPY.filter((line) => /love|missed|for me|same old you|warm/.test(line)), ['Linked again. Same mind, new knees.', 'New body. It still smells of the printer.', 'Printed and plugged in. Off you go.']),
+  ...soberPool(CHATTER.launch.filter((line) => /sweetheart|like it when|as much as I do/.test(line)), ['Link is up. You have the stick.', 'Link holds. Drive warm. The rest is up to you.']),
+  ...soberPool(CHATTER.roundOver.filter((line) => /sweetheart/.test(line)), ['Round over. Breathe.']),
+  ...soberPool(CHATTER.passed.filter((line) => /handsome/.test(line)), ['Clean pass.']),
+};
+/** The line Nicole says in the campaign for `line`. */
+export const soberly = (line: string): string => SOBER[line] ?? line;
+
 /** How many other Hosts Nicole names by number when they shoot at the Host (see ATTACKED). */
 export const ATTACKER_HOSTS = 8;
 
@@ -1199,7 +1250,7 @@ export function allLines(language: Language): string[] {
       // lines keep their {name}: the renderer cuts them into the pieces around it, as the game does
       return [...ANNOUNCER_KILL, ...ANNOUNCER_TEAM_KILL, ...ANNOUNCER_ALIEN, ...ANNOUNCER_ROCK, ...ANNOUNCER_MINISTRY, ...ANNOUNCER_LEAD, ...ANNOUNCER_LAST_LAP, ...ANNOUNCER_WIN, ...ANNOUNCER_OUT, ...ANNOUNCER_SURVIVOR, ANNOUNCER_FLARE, ANNOUNCER_BOUNTY, ANNOUNCER_TITAN, ANNOUNCER_UNDYING, ANNOUNCER_ADMITTED, ...ANNOUNCER_COMET, ...ANNOUNCER_COMET_KILL,...ANNOUNCER_CAPTURE, ...Object.values(ANNOUNCER_MOMENT).flat(), ...Object.values(ANNOUNCER_FLEET).flat(), ...ANNOUNCER_OPEN, ...Object.values(ANNOUNCER_START).flat(), ...ANNOUNCER_PERFECT, ...Object.values(ANNOUNCER_ARENA), ...ANNOUNCER_NAMES];
     case 'sys':
-      return [...Object.values(SCHOOL), ...Object.values(SCHOOL_PRAISE), ...Object.values(CAMPAIGN), ...HOLDER_NOTES, ...Object.values(COMPUTER), ...Object.values(TIPS), ...SPONSOR_BREAK, ...SPONSOR_HAPPY, ...Object.values(CHATTER).flat(), ...Object.values(ATTACKED.bot), ...ATTACKED.host];
+      return [...Object.values(SCHOOL), ...Object.values(SCHOOL_PRAISE), ...Object.values(CAMPAIGN), ...HOLDER_NOTES, ...Object.values(COMPUTER), ...Object.values(TIPS), ...SPONSOR_BREAK, ...SPONSOR_HAPPY, ...Object.values(CHATTER).flat(), ...new Set(Object.values(SOBER)), ...Object.values(ATTACKED.bot), ...ATTACKED.host];
     case 'rask':
       return [...Object.values(RASK), ...RASK_GRUMBLES];
     case 'pim':

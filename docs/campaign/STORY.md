@@ -415,7 +415,7 @@ Nicole starts as a salvaged unit: she can fly the ship (the autopilot, the brake
 - *Voice II* (chapters 10 to 18): her own, warm and quick and brave, but nothing in her ever asks the Host to die for anyone.
 - *Ministry* (chapter 19 on): the tournament's Nicole, as she is: the variant the Ministry modified to keep its pilots going, who flirts and says "darling".
 
-In every stage before the Ministry's she calls the Host "Host", and she never flirts. The Host should still hear the tournament's Nicole in her, and wonder what the Ministry did to her to make the other one.
+In every stage before the Ministry's she calls the Host "Host", and she never flirts; that holds for the warnings, tips and chatter she shares with the tournament too: where the tournament's Nicole flirts in one, the campaign's says it soberly (`soberly` in `src/music/lines.ts`). The Host should still hear the tournament's Nicole in her, and wonder what the Ministry did to her to make the other one.
 
 After chapter 10 the campaign's hangar lets the Host choose the radio filter of her voice (salvage crackle or clean), as a look only (built: a button on the job board).
 

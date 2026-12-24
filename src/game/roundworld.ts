@@ -127,7 +127,7 @@ export interface RoundHost {
   kick: number;
   readonly autopilot: boolean;
   readonly campaignHull: boolean;
-  readonly run: Pick<CampaignRun, 'aid' | 'trialOf' | 'keep'>;
+  readonly run: Pick<CampaignRun, 'aid' | 'mission' | 'trialOf' | 'keep'>;
   readonly actors: Pick<DrillActors, 'sparring'>;
   readonly ease: Pick<Ease, 'level'>;
   readonly jumpers: RoundWorld['jumpers'];
@@ -232,6 +232,9 @@ export function roundWorld(game: RoundHost): RoundWorld {
     },
     get tethers() {
       return game.tethers;
+    },
+    get sober() {
+      return !!(game.run.mission ?? game.run.trialOf) && !game.campaign.done.includes('parade');
     },
     get crackle() {
       return game.campaign.crackle;
