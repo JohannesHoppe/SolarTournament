@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { groundGlow, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
+import { groundGlow, rockRead, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
 
 const SIZE = 256;
 
-describe.each(['dust', 'ice', 'sand'] as SoilKind[])('the small relief of a ground of %s', (kind) => {
+describe.each(['dust', 'ice', 'sand', 'rock'] as SoilKind[])('the small relief of a ground of %s', (kind) => {
   const heights = soilHeights(kind, SIZE);
   const tile = soilTile(kind, SIZE);
 
@@ -72,6 +72,11 @@ describe('the soil as a texture', () => {
 describe('the soil in a shader', () => {
   it('reads every layer at the place given', () => {
     expect(soilRead('vHere').match(/vec2 g = vHere;/g)).toHaveLength(4);
+  });
+  it('lays the rock upright on a steep face: every layer along both sides, its beds up the face', () => {
+    const read = rockRead('vHere', 'up', 'plain');
+    expect(read.match(/textureGrad\( rockMap, vHere\.zy /g)).toHaveLength(3);
+    expect(read.match(/textureGrad\( rockMap, vHere\.xy /g)).toHaveLength(3);
   });
   it('leaves a shadow little of the ground’s own glow', () => {
     expect(groundGlow(0xffffff).r).toBeCloseTo(0.4, 6);

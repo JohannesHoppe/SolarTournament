@@ -7,7 +7,8 @@ import { Randomizer } from '../random';
  * dust of the old rocky bodies (small craters with raised rims, stones, soft swells) and the
  * young ice of the active moons (cracks between plates pushed up against each other, blocks,
  * hardly a crater) and the sand of the worlds that bury or stop what falls on them (Titan under its
- * thick air, Io under its volcanoes: ripples laid by the wind, no crater), as a tile of slopes (how steep the ground rises
+ * thick air, Io under its volcanoes: ripples laid by the wind, no crater); and of a fourth, the
+ * bare rock of a steep face (beds, buttresses, joints), whose tile stands upright; as a tile of slopes (how steep the ground rises
  * along x and z) and hollows, baked once from a fixed seed and laid on at four scales that
  * never line up. A ground's shader (see groundMaterial in world/boneyard, horizonMesh in
  * world/horizon) leans its normal by the slopes and darkens the hollows, where less of the sky's
@@ -21,8 +22,8 @@ const SOIL_SEED = 258431;
 /** The steepest slope the tile holds (rise over run), at its bytes' ends. */
 export const SOIL_STEEPEST = 1.2;
 
-/** What a ground's small relief is made of: a rocky body's dust, an active moon's young ice, or wind-laid sand. */
-export type SoilKind = 'dust' | 'ice' | 'sand';
+/** What a ground's small relief is made of: a rocky body's dust, an active moon's young ice, wind-laid sand, or the bare rock of a steep face. */
+export type SoilKind = 'dust' | 'ice' | 'sand' | 'rock';
 
 /** Smooth noise in [-1, 1] of `cells` cells over a tile, wrapping at its edges, from the seeded values `r` gives. */
 function wrappedNoise(r: Randomizer, cells: number): (x: number, y: number) => number {
@@ -89,8 +90,53 @@ function sandRipples(r: Randomizer, size: number, heights: Float32Array) {
   }
 }
 
+/** The beds a rock face's tile holds, from its foot to its top. */
+const BEDS = 13;
+/**
+ * A face of rock over a tile, x along the wall and y up it: beds of uneven thickness standing out
+ * or drawn back, each a ledge over the next, their lines sagging a little along the wall; joints
+ * down through each bed at places of its own, wider where the rock is weak; buttresses and
+ * clefts between them running up through all the beds.
+ */
+function rockFace(r: Randomizer, size: number, heights: Float32Array) {
+  const [sag, bend, weak, worn] = [wrappedNoise(r, 4), wrappedNoise(r, 23), wrappedNoise(r, 7), wrappedNoise(r, 11)];
+  const lines = Array.from({ length: BEDS }, (_, k) => (k + r.range(-0.36, 0.36)) / BEDS);
+  const beds = lines.map(() => ({ out: r.range(-1, 1), joints: Array.from({ length: Math.floor(r.range(5, 14)) }, () => [r.range(0, 1), r.range(1.2, 4), r.range(0.2, 1), r.range(-0.03, 0.03)] as const) }));
+  const ribs = Array.from({ length: 9 }, () => [r.range(0, 1), r.range(0.03, 0.09), r.range(0.4, 1), r.range(0, 1)] as const);
+  const k = size / 1024;
+  const ease = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const [u, v] = [x / size, y / size];
+      const up = v + 0.02 * sag(u, v) + 0.004 * bend(u, v) + 2;
+      const at = up - Math.floor(up);
+      // the bed this height lies in, and how far over its foot
+      let bed = BEDS - 1;
+      for (let i = 0; i < BEDS; i++) if (at >= (lines[i] + 1) % 1 && (at < (lines[(i + 1) % BEDS] + 1) % 1 || (lines[(i + 1) % BEDS] + 1) % 1 < (lines[i] + 1) % 1)) bed = i;
+      const over = (((at - lines[bed]) % 1) + 1) % 1 * size;
+      const [here, below] = [beds[bed].out, beds[(bed + BEDS - 1) % BEDS].out];
+      let high = 9 * (below + (here - below) * ease(over / (7 * k)));
+      // the foot of a bed eaten back under it
+      high -= 2.6 * exp(-(over * over) / (18 * k * k));
+      const soft = Math.max(0, 0.55 + 0.9 * weak(u, v));
+      for (const [middle, wide, deep, lean] of beds[bed].joints) {
+        const d = u + 0.005 * bend(v, u) + (lean * over) / (size / BEDS) - middle;
+        const off = (d - Math.round(d)) * size;
+        if (Math.abs(off) < 4 * wide * k) high -= 7 * deep * soft * ease(over / (9 * k)) * exp(-(off * off) / (wide * wide * k * k));
+      }
+      for (const [middle, wide, deep, shift] of ribs) {
+        // each wanders on its own way up, and comes and goes from bed to bed
+        const d = u + 0.05 * sag((v + shift) % 1, middle) + 0.012 * bend(v, middle) - middle;
+        const off = (d - Math.round(d)) / wide;
+        if (Math.abs(off) < 2.5) high += 15 * deep * (0.75 + 0.75 * worn(middle, (v + shift) % 1)) * exp(-off * off);
+      }
+      heights[y * size + x] += k * high;
+    }
+  }
+}
+
 /** Craters a tile of each kind holds, by its edge in texels. */
-const CRATERS: Record<SoilKind, number> = { dust: 0.42, ice: 0.03, sand: 0 };
+const CRATERS: Record<SoilKind, number> = { dust: 0.42, ice: 0.03, sand: 0, rock: 0 };
 
 /** A tile's heights (in texels), wrapping at its edges. */
 export function soilHeights(kind: SoilKind = 'dust', size = SOIL_SIZE): Float32Array {
@@ -108,7 +154,7 @@ export function soilHeights(kind: SoilKind = 'dust', size = SOIL_SIZE): Float32A
     }
   };
   // soft swells: waves of whole periods over the tile, so they wrap
-  for (let k = 0; k < 14; k++) {
+  if (kind !== 'rock') for (let k = 0; k < 14; k++) {
     const [u, v] = [Math.floor(r.range(-7, 8)), Math.floor(r.range(-7, 8))];
     const phase = r.range(0, Math.PI * 2);
     const high = (size * 0.012) / (1 + Math.abs(u) + Math.abs(v));
@@ -122,6 +168,10 @@ export function soilHeights(kind: SoilKind = 'dust', size = SOIL_SIZE): Float32A
   }
   if (kind === 'ice') icePlates(r, size, heights);
   if (kind === 'sand') sandRipples(r, size, heights);
+  if (kind === 'rock') {
+    rockFace(r, size, heights);
+    return heights;
+  }
   // craters: many small, few large, from fresh and deep to worn nearly flat
   for (let k = 0; k < size * CRATERS[kind]; k++) {
     const u = r.nextFloat();
@@ -250,3 +300,46 @@ export const SOIL_NORMAL = `
     float soilUp = smoothstep( 0.45, 0.75, inverseTransformDirection( normal, viewMatrix ).y );
     normal = normalize( normal - soilUp * ( viewMatrix * vec4( soilSlope.x, 0.0, soilSlope.y, 0.0 ) ).xyz );
   }`;
+
+/** The scales the rock's tile is laid on a steep face at (units a tile: 60 m, 340 m, 1.7 km), and how strong its slopes show. */
+const ROCK_LAYERS = [
+  { tile: 1200, strength: 0.55 },
+  { tile: 6800, strength: 0.75 },
+  { tile: 34000, strength: 0.5 },
+] as const;
+/** From which lean on a face is rock: none of it where its normal stands this high (37° steep), all of it from the second on (51°). */
+const ROCK_FROM = [0.8, 0.63] as const;
+/** Declared before main() of the fragment shader of a ground with steep faces. */
+export const ROCK_UNIFORMS = 'uniform sampler2D rockMap;\nuniform mat3 normalMatrix;\n';
+/**
+ * A steep face made bare rock (see rockFace), after the soil is read: the tile stands upright on it
+ * (its beds level, `at` the point and `up` its normal, both in the ground's own frame), read
+ * along whichever of x and z it looks along less, both mixed at a corner. Gives `crag`, how much
+ * of the face is rock, and `cragLean`, what leans its normal; `soilOpen` and `soilSlope` become
+ * the rock's, and the ground's color `plain` (its layers' mean) with dust on the ledges.
+ */
+export const rockRead = (at: string, up: string, plain: string) => `
+  float crag = smoothstep( ${ROCK_FROM[0].toFixed(2)}, ${ROCK_FROM[1].toFixed(2)}, ${up}.y );
+  vec3 cragLean = vec3( 0.0 );
+  vec3 cragX = dFdx( ${at} ), cragY = dFdy( ${at} );
+  if ( crag > 0.0 ) {
+    vec2 cragSide = ${up}.xz * ${up}.xz;
+    cragSide *= cragSide;
+    cragSide /= cragSide.x + cragSide.y + 1e-6;
+    float cragOpen = 0.0;
+    vec3 rock;
+${ROCK_LAYERS.map(({ tile: span, strength }, k) =>
+  (['zy', 'xy'] as const).map((axes, side) => `    if ( cragSide.${'xy'[side]} > 0.04 ) {
+      rock = textureGrad( rockMap, ${at}.${axes} / ${span.toFixed(1)} + ${(0.37 * k + 0.19 * side).toFixed(2)}, cragX.${axes} / ${span.toFixed(1)}, cragY.${axes} / ${span.toFixed(1)} ).rgb * 2.0 - 1.004;
+      cragLean.${axes} += cragSide.${'xy'[side]} * ${(strength * SOIL_STEEPEST).toFixed(3)} * rock.xy;
+      cragOpen += cragSide.${'xy'[side]} * rock.z;
+    }`).join('\n'),
+).join('\n')}
+    float cragLedge = smoothstep( 0.35, 0.8, normalize( ${up} - cragLean ).y );
+    diffuseColor.rgb = mix( diffuseColor.rgb, ${plain} * mix( 1.12, 0.8, cragLedge ), crag );
+    soilOpen = mix( soilOpen, clamp( 1.0 + 0.8 * cragOpen, 0.3, 1.45 ), crag );
+    soilSlope = mix( soilSlope, cragLean.xz, crag );
+  }`;
+/** Leans a steep face's normal by its rock, after the soil has leaned it. */
+export const ROCK_NORMAL = `
+  normal = normalize( normal - crag * ( normalMatrix * cragLean ) );`;

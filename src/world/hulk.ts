@@ -25,7 +25,9 @@ import type { Stand } from './footing';
 const NAVY = { seed: 5180, tint: 0x7f877a, texts: ['UEN', 'STEADFAST', 'BC-07', 'DECK 4', 'DAMAGE CONTROL', 'NO ENTRY', 'FRAME 212'] };
 const SOOT = { seed: 5181, tint: 0x3b3936, texts: ['UEN', 'BC-07', 'HULL BREACH'] };
 /** Ice: frost on the cruiser's back, the bridges over the gorges; bright, cold, a little blue. */
-const ICE_GLOW = 0x34373a;
+const ICE_GLOW = 0x1c1f22;
+/** Callisto's ice under a little of her dust: laid bare it is bright beside the ground, never blinding in the low sun. */
+const ICE_TINT = 0x7d8388;
 /** Dust and laid-bare ice on the ground, multiplied over Callisto's tint. */
 const DUST = new THREE.Color(1, 1, 1);
 /** Jupiter's cream glow on the ground, stronger than on the campaign's place: the fights are low over it, often in the scarps' shade. */
@@ -85,7 +87,7 @@ function frostTexture(): THREE.Texture {
 
 /** The ice's material; `laid`: frost lying on a deck, thinning out into it by its geometry's alpha (see drift). */
 const iceMaterial = (laid = false) =>
-  new THREE.MeshStandardMaterial({ map: frostTexture(), roughness: 0.75, metalness: 0, emissive: ICE_GLOW, ...(laid && { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }) });
+  new THREE.MeshStandardMaterial({ map: frostTexture(), color: ICE_TINT, roughness: 0.75, metalness: 0, emissive: ICE_GLOW, ...(laid && { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }) });
 
 /**
  * A drift of frost lying flat on a deck at height `y`, middle (x, z), `long` and `wide` half

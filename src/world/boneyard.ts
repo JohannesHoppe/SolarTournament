@@ -5,7 +5,7 @@ import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
 import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
-import { groundGlow, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
+import { groundGlow, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, unindexed, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
@@ -1134,7 +1134,9 @@ const SIDE_FROM = 0.5;
  * The layers read from the side on a steep face (a rift's walls, a bluff, a scarp, which the grid
  * laid on from above would smear into streaks down the wall): along the wall and up it, by
  * whichever of x and z the face looks along more, at the same scales (DUST_TILE, and MACRO_TILE
- * for the photograph, the grime and the patches on the second coordinates, see macroUv).
+ * for the photograph, the grime and the patches on the second coordinates, see macroUv). Over
+ * them the face is bare rock (see rockRead in world/soil): dust and craters lie on level ground,
+ * and what is too steep to hold them shows its beds.
  */
 const sideLayers = () => `
   vec3 sideNormal = normalize(vSideNormal);
@@ -1143,13 +1145,23 @@ const sideLayers = () => `
   vec2 sideAoUv = fromSide ? vAoMapUv + (sideUv - vMapUv) * ${(DUST_TILE / MACRO_TILE).toFixed(5)} : vAoMapUv;
   diffuseColor *= texture2D( map, sideUv );`;
 const SIDE_VARYINGS = 'varying vec3 vSidePos;\nvarying vec3 vSideNormal;\n';
-/** groundMaterial's `material` reading every layer at a steep face's own coordinates. */
+/** The ground's layers' mean as a steep face's rock takes it: the ground's own color, a little warmer than grey, or white where its vertices carry the land's tone (see landTone). */
+const ROCK_PLAIN = 'ROCK_PLAIN';
+const ROCK_WHITE = `#ifdef LAND_TONE\n#define ROCK_PLAIN vec3( 1.0 )\n#else\n#define ROCK_PLAIN ( diffuse * vec3( ${[1.08, 1, 0.9].map((k) => (k * LAYERS_MEAN).toFixed(4)).join(', ')} ) )\n#endif\n`;
+/** groundMaterial's `material` reading every layer at a steep face's own coordinates, its steep faces bare rock. */
 export function steepSides(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   const compile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
+    shader.uniforms.rockMap = { value: soilTexture('rock') };
     shader.vertexShader = `${SIDE_VARYINGS}${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSidePos = position;\n  vSideNormal = normal;')}`;
-    shader.fragmentShader = `${SIDE_VARYINGS}${shader.fragmentShader.replaceAll('vAoMapUv', 'sideAoUv').replaceAll('vMapUv', 'sideUv').replace('#include <map_fragment>', sideLayers())}`;
+    const sided = shader.fragmentShader
+      .replaceAll('vAoMapUv', 'sideAoUv')
+      .replaceAll('vMapUv', 'sideUv')
+      .replace('#include <map_fragment>', sideLayers())
+      .replace('  diffuseColor.rgb *= soilOpen;', `${rockRead('vSidePos', 'sideNormal', ROCK_PLAIN)}\n  diffuseColor.rgb *= soilOpen;`)
+      .replace(SOIL_NORMAL, SOIL_NORMAL + ROCK_NORMAL);
+    shader.fragmentShader = `${ROCK_WHITE}${SIDE_VARYINGS}${ROCK_UNIFORMS}${sided}`;
   };
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${key}-sides`;

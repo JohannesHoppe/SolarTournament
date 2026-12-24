@@ -192,6 +192,8 @@ export class Space {
   /** Whether the arena's mood shows the real sky, and how bright its stars show (see setMood). */
   private realSky = false;
   private starShare = 1;
+  /** The share of the stars' light that reaches the camera: none from under a planet's cloud deck, whose lit haze outshines them (see shade). */
+  private starsThrough = 1;
   /** The sky's nebulae, MAX_NEBULAE sprites: an arena shows as many as it has, the rest are hidden (see setMood). */
   private readonly nebulae: THREE.Sprite[] = [];
   /** The clouds' shapes, made once; each arena tints, places and turns them (see setMood). */
@@ -403,11 +405,11 @@ export class Space {
   private showSky() {
     const real = this.realSky && !!this.starmap;
     // no stars at all where the sky is bright (Venus's thick air): drawn black they would speck it
-    this.stars.visible = !real && this.starShare > 0;
-    this.stars.material.color.setScalar(this.starShare);
+    this.stars.visible = !real && this.starShare * this.starsThrough > 0;
+    this.stars.material.color.setScalar(this.starShare * this.starsThrough);
     if (!this.starmap || !this.files) return;
     this.starmap.group.visible = real;
-    this.starmap.setBrightness(this.starShare);
+    this.starmap.setBrightness(this.starShare * this.starsThrough);
     this.starmap.setGlow((this.detail >= 0.5 && this.sharpGlow) || this.files.glow);
   }
 
@@ -476,10 +478,15 @@ export class Space {
   /**
    * The light in an arena's haze (see view/haze): `sun` of the sun's light and `sky` of the sky's
    * reach the camera; where the sun's light is lost, the sky's light takes the haze's colors, `deck`
-   * from above and `deep` from below (none outside any haze).
+   * from above and `deep` from below (none outside any haze), and no star shows through it.
    */
   shade(sun: number, sky: number, deck: THREE.Color | null, deep: THREE.Color | null) {
     this.sunShare = sun;
+    const stars = deck ? THREE.MathUtils.smoothstep(sun, 0.5, 0.95) : 1;
+    if (stars !== this.starsThrough) {
+      this.starsThrough = stars;
+      this.showSky();
+    }
     const light = this.skyLight;
     light.intensity = this.skyIntensity * sky;
     light.color.copy(this.skyColor);
