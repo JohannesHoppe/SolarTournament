@@ -24,8 +24,7 @@ import type { Stand } from './footing';
 /** The Navy's plating as the cruiser wears it: grey-olive, stencilled, patched; and sooted where she broke. */
 const NAVY = { seed: 5180, tint: 0x7f877a, texts: ['UEN', 'STEADFAST', 'BC-07', 'DECK 4', 'DAMAGE CONTROL', 'NO ENTRY', 'FRAME 212'] };
 const SOOT = { seed: 5181, tint: 0x3b3936, texts: ['UEN', 'BC-07', 'HULL BREACH'] };
-/** Ice: frost on the cruiser's back, the bridges over the gorges; bright, cold, a little blue. */
-/** Callisto's ice under a little of her dust: laid bare it is bright beside the ground, never blinding in the low sun. */
+/** The ice of the frost on the cruiser's back and of the bridges over the gorges: Callisto's under a little of her dust; laid bare it is bright beside the ground, never blinding in the low sun. */
 const ICE_TINT = 0x7d8388;
 /** Dust and laid-bare ice on the ground, multiplied over Callisto's tint. */
 const DUST = new THREE.Color(1, 1, 1);
@@ -318,11 +317,10 @@ function armored(r: Randomizer, storeys: readonly Storey[], strakes: number, fre
   return { plates, bared, faces };
 }
 
-/** The Steadfast's armor and the frames under it as materials: her plates' own tones on the Navy's paint, and her innards in the shade's light. */
+/** The Steadfast's armor and the frames under it as materials: her plates' own tones on the Navy's paint, and her innards. */
 function armorLooks() {
   const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.85, tone: 0.32, worn: 0.5 });
   armor.vertexColors = true;
-  // what the bright ground throws back into the shade reaches the frames and decks as it does the plating
   const bare = surfaced(wreckInnards(), 1.5);
   return { armor, inside: new THREE.MeshStandardMaterial({ ...bare, color: 0x62625e }) };
 }

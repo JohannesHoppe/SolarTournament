@@ -370,5 +370,5 @@ export function biodome(r: Randomizer, x: number, y: number, z: number, radius: 
 export const domeGlass = () =>
   new THREE.MeshStandardMaterial({ color: 0xbcd8ec, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false });
 
-/** The frozen gardens: everything rimed white, a little blue, with the cold glow ice keeps in the shadow. */
+/** The frozen gardens: everything rimed white, a little blue. */
 export const rimed = () => new THREE.MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.85, metalness: 0 });

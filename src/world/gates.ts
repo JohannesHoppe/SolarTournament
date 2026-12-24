@@ -397,8 +397,7 @@ export class GateKit {
   /**
    * Armor plating, riveted, patched and grimy, with stenciled coil numbers (see
    * industrialSurface), tiled at the same density on every face, each housing in a paint of its
-   * own (see PAINTS), with a faint glow of its own (the coils' heat and the arena's light), so its
-   * side away from the sun still shows.
+   * own (see PAINTS); its side away from the sun shows by the sky's light (see view/skylight).
    */
   private readonly metal = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GATE_SEED), 1.5), color: 0xffffff, vertexColors: true, flatShading: true, envMap: shine(), envMapIntensity: 0.6 });
   /** Worn hazard paint (see hazardSurface) along the housings' faces by the opening, around the struts' ends and across the module's foot. */

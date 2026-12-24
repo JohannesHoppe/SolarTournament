@@ -183,7 +183,7 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
   return mesh;
 }
 
-/** Titan's dark shores (tholin sand, organic dust settled out of the haze): their tint, and the glow of the haze's own orange light that keeps them from going black under it. */
+/** Titan's dark shores (tholin sand, organic dust settled out of the haze): their tint. */
 const SHORE_TINT = 0xb08a62;
 /** The shores' grid (units, 25 m): fine enough to draw the banks' slopes. */
 const SHORE_CELL = 500;
