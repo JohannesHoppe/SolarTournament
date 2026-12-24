@@ -86,7 +86,7 @@ const TUG: HullKind = {
 };
 
 /** What the loads lie open with: dark ore, or blocks of dirty ice glinting where they were cut (sulfur and propellant ride in tanks). */
-const CARGO = {
+export const CARGO = {
   ore: { color: 0x4a443e, roughness: 1, metalness: 0.15 },
   ice: { color: 0x7d929e, roughness: 0.3, metalness: 0 },
 } as const;
@@ -145,7 +145,7 @@ export const deadTug = () => working(DEAD_TUG);
 export const sulfurFreighter = () => working(SULFUR_FREIGHTER);
 
 /** A geometry's points pushed about by up to `by` of their distance from the middle, corners faces share moved alike, so it stays closed: a lump, a block broken off. */
-function lumpy(geometry: THREE.BufferGeometry, r: Randomizer, by: number): THREE.BufferGeometry {
+export function lumpy(geometry: THREE.BufferGeometry, r: Randomizer, by: number): THREE.BufferGeometry {
   const position = geometry.getAttribute('position');
   const moved = new Map<string, number>();
   for (let i = 0; i < position.count; i++) {
@@ -158,8 +158,14 @@ function lumpy(geometry: THREE.BufferGeometry, r: Randomizer, by: number): THREE
   return geometry;
 }
 
+/** A drive's bell along x, its throat at the origin, its mouth `radius` wide at +`long`. */
+export function bell(radius: number, long: number): THREE.BufferGeometry {
+  const profile = [[0.34, -0.3], [0.36, 0], [0.62, 0.22], [0.84, 0.55], [0.96, 0.85], [1, 1]].map(([wide, along]) => new THREE.Vector2(wide * radius, along * long));
+  return rotateZ(new THREE.LatheGeometry(profile, 28), -Math.PI / 2);
+}
+
 /** A beam of the square section `thick` from `a` to `b`. */
-function beam(a: THREE.Vector3, b: THREE.Vector3, thick: number): THREE.BufferGeometry {
+export function beam(a: THREE.Vector3, b: THREE.Vector3, thick: number): THREE.BufferGeometry {
   const reach = a.distanceTo(b);
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).divideScalar(reach));
   return new THREE.BoxGeometry(reach, thick, thick).applyQuaternion(turn).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
@@ -260,8 +266,7 @@ function working(kind: HullKind): { root: THREE.Group; boxes: readonly HullBox[]
   paint(1, drum(250, 260, engine, 0, 0, 200), drum(262, 30, engine + 90));
   const throats: THREE.BufferGeometry[] = [];
   for (const [y, z] of kind.bells) {
-    const profile = [[0.34, -0.3], [0.36, 0], [0.62, 0.22], [0.84, 0.55], [0.96, 0.85], [1, 1]].map(([wide, along]) => new THREE.Vector2(wide * BELL_RADIUS, along * BELL_LENGTH));
-    paint(1, rotateZ(new THREE.LatheGeometry(profile, 28), -Math.PI / 2).translate(S + POD_HALF.x * 2, y, z));
+    paint(1, bell(BELL_RADIUS, BELL_LENGTH).translate(S + POD_HALF.x * 2, y, z));
     frame(drum(BELL_RADIUS * 0.7, 18, S + POD_HALF.x * 2 + 80, y, z));
     throats.push(noUv(rotateY(new THREE.CircleGeometry(BELL_RADIUS * 0.4, 20), Math.PI / 2).translate(S + POD_HALF.x * 2 + 30, y, z)));
     box(new THREE.Vector3(S + POD_HALF.x * 2 + BELL_LENGTH / 2, y, z), new THREE.Vector3(BELL_LENGTH / 2, BELL_RADIUS, BELL_RADIUS));

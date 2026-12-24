@@ -67,11 +67,14 @@ export function warren(): { root: THREE.Group; boxes: readonly HullBox[] } {
     housings.push(boxUv(rotateX(new THREE.TorusGeometry(10, 1.2, 6, 16), Math.PI / 2).translate(lock.x, y + 18, lock.z).toNonIndexed(), 20));
     locks.push(boxUv(new THREE.BoxGeometry(8, 6, 8).translate(lock.x, lock.y, lock.z + 12).toNonIndexed(), 20));
   }
-  root.add(new THREE.Mesh(mergeGeometries(housings), steel), new THREE.Mesh(mergeGeometries(locks), hazard));
-  // dirty portholes along both flanks, a lamp still burning inside behind some of them
+  // dirty portholes in their collars along both flanks, a lamp still burning inside behind some of them
   const glass: THREE.BufferGeometry[] = [];
-  for (let k = -3; k <= 3; k++) for (const side of [-1, 1]) if (r.nextFloat() < 0.6) glass.push(rotateY(new THREE.CircleGeometry(9, 12), side > 0 ? 0 : Math.PI).translate(k * 100, 10, side * (z * 0.99 + 0.4)));
+  for (let k = -3; k <= 3; k++) for (const side of [-1, 1]) if (r.nextFloat() < 0.6) {
+    glass.push(rotateY(new THREE.CircleGeometry(9, 16), side > 0 ? 0 : Math.PI).translate(k * 100, 0, side * (z + 2)));
+    housings.push(boxUv(rotateX(new THREE.CylinderGeometry(12, 13, 8, 16, 1, true), Math.PI / 2).translate(k * 100, 0, side * z).toNonIndexed(), 20), boxUv(new THREE.TorusGeometry(11, 2, 6, 16).translate(k * 100, 0, side * (z + 4)).toNonIndexed(), 20));
+  }
   root.add(new THREE.Mesh(mergeGeometries(glass), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.72, 0.42).multiplyScalar(0.9), toneMapped: false })));
+  root.add(new THREE.Mesh(mergeGeometries(housings), steel), new THREE.Mesh(mergeGeometries(locks), hazard));
   // the old gallery's number in faded Rockborn green, laid on the drum's upper flank (tilted to lie on it, never a board before it)
   const tilt = atan2(0.5 / y, 0.866 / z);
   const sign = new THREE.Mesh(rotateX(new THREE.PlaneGeometry(90, 22), -tilt).translate(-x + 110, y * 0.5, z * 0.866 + 0.8), new THREE.MeshBasicMaterial({ map: signTexture('GALLERY 9', '#4dff6a', [2, 5]), transparent: true, toneMapped: false }));

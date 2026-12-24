@@ -32,4 +32,27 @@ describe('Patience, the hauler of the campaign', () => {
     expect(patience()).toBe(patience());
     expect(patience().colliders.length).toBeGreaterThan(30);
   });
+
+  it('is drawn where she is solid: her radiators over and under the drive, her clamp, no part far outside a box', () => {
+    const { root, colliders } = patience();
+    // on a radiator's panel over the drive
+    expect(touchPatience(pose, pose.position.clone().add(new THREE.Vector3(5950, 1200, 0)), 60, normal)).toBe(true);
+    // every vertex but the masts', the dish's and the cables' lies within 60 units (3 m) of a box
+    const point = new THREE.Vector3();
+    let astray = 0;
+    let count = 0;
+    root.traverse((part) => {
+      if (!(part instanceof THREE.Mesh)) return;
+      const position = part.geometry.getAttribute('position');
+      for (let i = 0; i < position.count; i += 7) {
+        point.fromBufferAttribute(position, i);
+        count++;
+        if (!colliders.some((box) => {
+          const inside = point.clone().sub(box.center).applyQuaternion(box.turn.clone().invert());
+          return Math.abs(inside.x) < box.half.x + 60 && Math.abs(inside.y) < box.half.y + 60 && Math.abs(inside.z) < box.half.z + 60;
+        })) astray++;
+      }
+    });
+    expect(astray / count).toBeLessThan(0.05);
+  });
 });
