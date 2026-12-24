@@ -37,7 +37,7 @@ function heartTone(x: number, z: number, color: THREE.Color) {
 }
 
 /** Charon: grey water ice. */
-const CHARON_COLOR = 0x8c8884;
+export const CHARON_COLOR = 0x8c8884;
 
 /** The plain beyond the field's ground, from 3.4 km out to its horizon some 25 km away, and Charon, drawn behind everything. */
 export function pluto(): THREE.Group {

@@ -196,7 +196,7 @@ function iceTone(x: number, z: number, color: THREE.Color) {
 }
 
 /** Neptune: a little bluer than Uranus's cyan, faint bands. */
-const NEPTUNE_COLOR = 0x6fa3dd;
+export const NEPTUNE_COLOR = 0x6fa3dd;
 
 /** The plain beyond the field's ground, from 3.4 km out to its horizon some 25 km away, and Neptune, drawn behind everything. */
 export function triton(): THREE.Group {

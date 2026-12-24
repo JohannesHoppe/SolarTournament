@@ -61,6 +61,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - A flat wall is held lower than a curved part: it flashes whole. So are a hull's long flat facets (the Sovereign's nose, the Clemency's slopes, a hangar's floor): the look towards the sun, along the hull, is the picture that shows it.
 - A bottle's glass is dark and rich, never milky: hardly any paint, glossy, its color from the light that comes through it, a paper label dull on it (`litGlass` in `src/world/gullet.ts`).
 - Ice has its own way with the light, see below.
+- A new world of ice names the planet over it in `MIRRORED` (`src/world/landmarks.ts`), so its bare ice mirrors what its sky shows; one without a planet mirrors the black sky.
 
 ## Light
 

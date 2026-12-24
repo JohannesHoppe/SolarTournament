@@ -11,12 +11,16 @@ import { SHIP_MIRROR_GLSL } from '../view/shipmirror';
  * path, and the mirror only what is there to be mirrored. Looks only.
  */
 
-/** The giant planet the ice mirrors (see mirrorGiant): where it stands (a unit vector) and the cosine of its half angle, and its light. */
-const frostGiant = { value: new THREE.Vector4(0, 1, 0, 2) };
+/** The giant planet the ice mirrors (see mirrorGiant): where it stands (a unit vector) and the cosine of its half angle, and its light; none where that cosine is NO_GIANT. */
+const NO_GIANT = 2;
+const frostGiant = { value: new THREE.Vector4(0, 1, 0, NO_GIANT) };
 const frostGiantLight = { value: new THREE.Color() };
 /** The ice mirrors a planet at `at` from the field's middle, `size` its radius (units), in the light of `color`; none without. */
 export function mirrorGiant(at?: THREE.Vector3, size = 0, color: THREE.ColorRepresentation = 0) {
-  if (!at) return void frostGiant.value.set(0, 1, 0, 2);
+  if (!at) {
+    frostGiantLight.value.set(0);
+    return void frostGiant.value.set(0, 1, 0, NO_GIANT);
+  }
   const far = at.length();
   frostGiant.value.set(at.x / far, at.y / far, at.z / far, Math.sqrt(1 - (size / far) * (size / far)));
   frostGiantLight.value.set(color);
@@ -149,10 +153,12 @@ const FROST_MIRROR = /* glsl */ `
 			float opposite = 0.5 - 0.5 * dot( normalize( back.xz + 1e-4 ), normalize( sunward.xz + 1e-4 ) );
 			seen += directionalLights[ 0 ].color * vec3( 0.045, 0.062, 0.08 ) * ( 0.15 + 0.85 * opposite ) * smoothstep( 0.6, 0.0, back.y ) * smoothstep( -0.5, 0.1, back.y );
 		#endif
-		float giant = dot( back, frostGiant.xyz );
-		float edge = 1.0 - frostGiant.w;
-		float belts = 0.72 + 0.28 * sin( ( back.y - frostGiant.y ) / sqrt( 2.0 * max( edge, 1e-6 ) ) * 14.0 );
-		seen = mix( seen, frostGiantLight * belts, smoothstep( frostGiant.w - 0.35 * edge, frostGiant.w + 0.2 * edge, giant ) );
+		if ( frostGiant.w < 1.0 ) {
+			float giant = dot( back, frostGiant.xyz );
+			float edge = 1.0 - frostGiant.w;
+			float belts = 0.72 + 0.28 * sin( ( back.y - frostGiant.y ) / sqrt( 2.0 * max( edge, 1e-6 ) ) * 14.0 );
+			seen = mix( seen, frostGiantLight * belts, smoothstep( frostGiant.w - 0.35 * edge, frostGiant.w + 0.2 * edge, giant ) );
+		}
 		if ( mirrorShipCount > 0 && mirrored > 0.01 ) seen = mirroredShips( cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz, back, 0.12, seen );
 		// what is mirrored takes the place of what comes out of the ice's depth: a dark hull shows dark
 		reflectedLight.directDiffuse *= 1.0 - mirrored;

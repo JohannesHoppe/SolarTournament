@@ -34,8 +34,9 @@ import { enceladus, ENCELADUS_JETS, GRAINS as JET_GRAINS, jets, type Jets } from
 import { RING_TILT as IAPETUS_RING_TILT, SATURN_AT as IAPETUS_SATURN_AT, SATURN_SIZE as IAPETUS_SATURN_SIZE } from './iapetus';
 import { iapetus } from './twofaces';
 import { miranda } from './verona';
-import { triton, TRITON_JETS } from './geysers';
-import { pluto } from './heart';
+import { NEPTUNE_COLOR, triton, TRITON_JETS } from './geysers';
+import { NEPTUNE_AT, NEPTUNE_SIZE } from './triton';
+import { CHARON_COLOR, pluto } from './heart';
 import { eris, haumea } from './ladder';
 import { GranaryScene, lantern } from './granary';
 import { moon } from './ballroom';
@@ -831,7 +832,9 @@ const MIRRORED: Record<string, { at: THREE.Vector3; size: number; color: number 
   europa: { at: EUROPA_JUPITER_AT, size: EUROPA_JUPITER_SIZE, color: 0xd8bd98 },
   crack: { at: CRACK_JUPITER, size: EUROPA_JUPITER_SIZE, color: 0xd8bd98 },
   enceladus: { at: ENCELADUS_SATURN_AT, size: ENCELADUS_SATURN_SIZE, color: 0xd9c79c },
-  pluto: { at: CHARON_AT, size: CHARON_SIZE, color: 0x8c8884 },
+  pluto: { at: CHARON_AT, size: CHARON_SIZE, color: CHARON_COLOR },
+  triton: { at: NEPTUNE_AT, size: NEPTUNE_SIZE, color: NEPTUNE_COLOR },
+  valhalla: { at: JUPITER_AT, size: JUPITER_SIZE, color: 0xd8bd98 },
 };
 /** The share of the sun's light on a planet its mirror shows. */
 const MIRRORED_LIGHT = 0.7;
