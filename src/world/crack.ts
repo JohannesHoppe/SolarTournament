@@ -322,14 +322,14 @@ export const crackGroundPlacement = piece.placement;
  * it, the rest long fallen. Pressed together between two walls, never bent, under Europa's eighth
  * of a g the ice carries some 2.5 MPa, about a tenth of what cold ice bears pressed. Across the rift
  * the arch is 56 m thick and 106 m wide at its crown and more than twice that where it comes out of the walls;
- * in the gorge a slimmer one, 38 m thick.
+ * over the gorge a slimmer one, 48 m thick, a last piece of its roof, level with the plain.
  */
 export const ICE_ARCHES: readonly ArchForm[] = [
   { thick: 560, reach: 13000, rise: 3600, lean: 0.12, swell: 2.6, spread: 0.5, sway: 700, seed: 21 },
-  { thick: 380, reach: 3400, rise: 1700, lean: -0.15, swell: 3.2, spread: 0.5, sway: 260, seed: 47 },
+  { thick: 480, reach: 3600, rise: 1700, lean: -0.1, swell: 2.4, spread: 0.5, sway: 260, seed: 47 },
 ];
-/** How high the crown's underside clears the floor (units: 150 m; in the gorge 130 m). */
-const ARCH_CLEAR = [3000, 2600] as const;
+/** How high the crown's underside clears the floor (units: 150 m; over the gorge 655 m, its top at the plain's height). */
+const ARCH_CLEAR = [3000, 13100] as const;
 /** The arches as pieces of the field (`crowns`: the types that draw ICE_ARCHES, `rib` the one of their ribs), one turned across the rift at each of BRIDGES, every other one the other way round. */
 export function bridgePlacements(crowns: readonly number[], rib: number): Placement[] {
   return BRIDGES.flatMap(({ z, gorge }, k) => {
