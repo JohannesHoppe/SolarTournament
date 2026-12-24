@@ -8,6 +8,8 @@ export default defineConfig({
     // the campaign's jobs, flown by a simulated Host, take a few minutes: `npm run jobs` (JOBS set) flies them
     exclude: process.env.JOBS ? configDefaults.exclude : [...configDefaults.exclude, 'src/campaign/jobs.*.test.ts'],
     environment: 'node',
+    // two test files at a time on a developer's machine, which other work shares (TEST_WORKERS=<n> for more); every core in CI
+    ...(process.env.CI ? {} : { maxWorkers: Number(process.env.TEST_WORKERS) || 2 }),
     // many tests fly whole rounds or courses, seconds of work on a busy machine and more on the
     // site's build machine, which runs them before every build; a test's verdict is its
     // assertions, never the wall clock; under coverage every test runs slower, and so may take longer (src/test/timeout.ts)
