@@ -92,6 +92,14 @@ function sandRipples(r: Randomizer, size: number, heights: Float32Array) {
 
 /** The beds a rock face's tile holds, from its foot to its top. */
 const BEDS = 13;
+/** How far a height lies over a bed's line, both as shares of a tile that wraps at its top. */
+const aboveLine = (at: number, line: number) => (((at - line) % 1) + 1) % 1;
+/** The bed a height (0 to 1) lies in: the one whose foot (`lines`, any of which may lie under the tile's edge) it stands over the least, round the wrap. */
+export function bedAt(at: number, lines: readonly number[]): number {
+  let bed = 0;
+  for (let i = 1; i < lines.length; i++) if (aboveLine(at, lines[i]) < aboveLine(at, lines[bed])) bed = i;
+  return bed;
+}
 /**
  * A face of rock over a tile, x along the wall and y up it: beds of uneven thickness standing out
  * or drawn back, each a ledge over the next, their lines sagging a little along the wall; joints
@@ -111,9 +119,8 @@ function rockFace(r: Randomizer, size: number, heights: Float32Array) {
       const up = v + 0.02 * sag(u, v) + 0.004 * bend(u, v) + 2;
       const at = up - Math.floor(up);
       // the bed this height lies in, and how far over its foot
-      let bed = BEDS - 1;
-      for (let i = 0; i < BEDS; i++) if (at >= (lines[i] + 1) % 1 && (at < (lines[(i + 1) % BEDS] + 1) % 1 || (lines[(i + 1) % BEDS] + 1) % 1 < (lines[i] + 1) % 1)) bed = i;
-      const over = (((at - lines[bed]) % 1) + 1) % 1 * size;
+      const bed = bedAt(at, lines);
+      const over = aboveLine(at, lines[bed]) * size;
       const [here, below] = [beds[bed].out, beds[(bed + BEDS - 1) % BEDS].out];
       let high = 9 * (below + (here - below) * ease(over / (7 * k)));
       // the foot of a bed eaten back under it

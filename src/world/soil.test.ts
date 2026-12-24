@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { rockRead, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
+import { bedAt, rockRead, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
 
 const SIZE = 256;
 
@@ -73,6 +73,13 @@ describe('the soil in a shader', () => {
   it('reads every layer at the place given', () => {
     expect(soilRead('vHere').match(/vec2 g = vHere;/g)).toHaveLength(4);
   });
+  it('gives every bed of a rock face its own span, over the tile\'s edge too', () => {
+    const lines = [-0.02, 0.1, 0.4, 0.9];
+    expect([0.99, 0, 0.09, 0.11, 0.39, 0.5, 0.89, 0.95].map((at) => bedAt(at, lines))).toEqual([0, 0, 0, 1, 1, 2, 2, 3]);
+    // the first line over the edge: what lies under it is the last bed's, from the tile before
+    expect([0, 0.04, 0.06].map((at) => bedAt(at, [0.05, 0.5]))).toEqual([1, 1, 0]);
+  });
+
   it('lays the rock upright on a steep face: every layer along both sides, its beds up the face', () => {
     const read = rockRead('vHere', 'up', 'plain');
     expect(read.match(/textureGrad\( rockMap, vHere\.zy /g)).toHaveLength(3);
