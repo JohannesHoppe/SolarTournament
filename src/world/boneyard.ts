@@ -5,7 +5,7 @@ import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
 import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
-import { groundGlow, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
+import { groundGlow, ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, unindexed, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
@@ -1148,9 +1148,10 @@ const SIDE_VARYINGS = 'varying vec3 vSidePos;\nvarying vec3 vSideNormal;\n';
 /** The ground's layers' mean as a steep face's rock takes it: the ground's own color, a little warmer than grey, or white where its vertices carry the land's tone (see landTone). */
 const ROCK_PLAIN = 'ROCK_PLAIN';
 const ROCK_WHITE = `#ifdef LAND_TONE\n#define ROCK_PLAIN vec3( 1.0 )\n#else\n#define ROCK_PLAIN ( diffuse * vec3( ${[1.08, 1, 0.9].map((k) => (k * LAYERS_MEAN).toFixed(4)).join(', ')} ) )\n#endif\n`;
-/** groundMaterial's `material` reading every layer at a steep face's own coordinates, its steep faces bare rock. */
-export function steepSides(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+/** groundMaterial's `material` reading every layer at a steep face's own coordinates, its steep faces bare rock, or the ice's beds where its `soil` is ice. */
+export function steepSides(material: THREE.MeshStandardMaterial, soil?: SoilKind): THREE.MeshStandardMaterial {
   const compile = material.onBeforeCompile;
+  const bold = soil === 'ice' ? ICE_BOLD : 1;
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
     shader.uniforms.rockMap = { value: soilTexture('rock') };
@@ -1159,12 +1160,12 @@ export function steepSides(material: THREE.MeshStandardMaterial): THREE.MeshStan
       .replaceAll('vAoMapUv', 'sideAoUv')
       .replaceAll('vMapUv', 'sideUv')
       .replace('#include <map_fragment>', sideLayers())
-      .replace('  diffuseColor.rgb *= soilOpen;', `${rockRead('vSidePos', 'sideNormal', ROCK_PLAIN)}\n  diffuseColor.rgb *= soilOpen;`)
+      .replace('  diffuseColor.rgb *= soilOpen;', `${rockRead('vSidePos', 'sideNormal', ROCK_PLAIN, bold)}\n  diffuseColor.rgb *= soilOpen;`)
       .replace(SOIL_NORMAL, SOIL_NORMAL + ROCK_NORMAL);
     shader.fragmentShader = `${ROCK_WHITE}${SIDE_VARYINGS}${ROCK_UNIFORMS}${sided}`;
   };
   const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => `${key}-sides`;
+  material.customProgramCacheKey = () => `${key}-sides:${bold}`;
   return material;
 }
 
@@ -1266,7 +1267,7 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) position.setY(i, Math.min(half.y, relief(position.getX(i), position.getZ(i))));
   geometry.computeVertexNormals();
-  const material = steepSides(groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04, DUST_TILE, soil));
+  const material = steepSides(groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04, DUST_TILE, soil), soil);
   // a ground of more than one tone: the land's at every vertex (its layers' detail over it, see
   // LAYERS_MEAN), its shadows fading out where the land beyond lies under its rim (from LAND_FROM
   // of its half width on, see moonBeyond), or each vertex's own over the tint (Valhalla's bare ice)
@@ -1280,7 +1281,8 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
       compile(shader, renderer);
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;');
     };
-    material.customProgramCacheKey = () => 'ground-toned';
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => `${key}-toned`;
   }
   // drawn in tiles, each in less detail the farther it lies (see world/groundlod)
   const { widthSegments, heightSegments } = geometry.parameters;

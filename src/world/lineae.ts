@@ -201,7 +201,7 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(dirt, 3));
   geometry.computeVertexNormals();
-  const material = icy(steepSides(groundMaterial(SLAB_TINT, EUROPA_GLOW, 0.04, DUST_TILE, 'ice')));
+  const material = icy(steepSides(groundMaterial(SLAB_TINT, EUROPA_GLOW, 0.04, DUST_TILE, 'ice'), 'ice'));
   material.vertexColors = true;
   const mesh = new THREE.Mesh(macroUv(boxUv(geometry, DUST_TILE), 0.5, DUST_TILE), material);
   mesh.castShadow = true;

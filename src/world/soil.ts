@@ -309,6 +309,8 @@ const ROCK_LAYERS = [
 ] as const;
 /** From which lean on a face is rock: none of it where its normal stands this high (37° steep), all of it from the second on (51°). */
 const ROCK_FROM = [0.8, 0.63] as const;
+/** How strongly a steep face of ice shows its beds beside one of rock: bright and glossy, it would break up into blotches in the sun. */
+export const ICE_BOLD = 0.4;
 /** Declared before main() of the fragment shader of a ground with steep faces. */
 export const ROCK_UNIFORMS = 'uniform sampler2D rockMap;\nuniform mat3 normalMatrix;\n';
 /**
@@ -316,9 +318,9 @@ export const ROCK_UNIFORMS = 'uniform sampler2D rockMap;\nuniform mat3 normalMat
  * (its beds level, `at` the point and `up` its normal, both in the ground's own frame), read
  * along whichever of x and z it looks along less, both mixed at a corner. Gives `crag`, how much
  * of the face is rock, and `cragLean`, what leans its normal; `soilOpen` and `soilSlope` become
- * the rock's, and the ground's color `plain` (its layers' mean) with dust on the ledges.
+ * the rock's, and the ground's color `plain` (its layers' mean) with dust on the ledges. `bold` scales how strongly the rock shows (see ICE_BOLD).
  */
-export const rockRead = (at: string, up: string, plain: string) => `
+export const rockRead = (at: string, up: string, plain: string, bold = 1) => `
   float crag = smoothstep( ${ROCK_FROM[0].toFixed(2)}, ${ROCK_FROM[1].toFixed(2)}, ${up}.y );
   vec3 cragLean = vec3( 0.0 );
   vec3 cragX = dFdx( ${at} ), cragY = dFdy( ${at} );
@@ -335,6 +337,8 @@ ${ROCK_LAYERS.map(({ tile: span, strength }, k) =>
       cragOpen += cragSide.${'xy'[side]} * rock.z;
     }`).join('\n'),
 ).join('\n')}
+    cragLean *= ${bold.toFixed(2)};
+    cragOpen *= ${bold.toFixed(2)};
     float cragLedge = smoothstep( 0.35, 0.8, normalize( ${up} - cragLean ).y );
     diffuseColor.rgb = mix( diffuseColor.rgb, ${plain} * mix( 1.12, 0.8, cragLedge ), crag );
     soilOpen = mix( soilOpen, clamp( 1.0 + 0.8 * cragOpen, 0.3, 1.45 ), crag );
