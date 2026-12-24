@@ -262,8 +262,9 @@ test('two tabs agree on a tug of war between their ships on one rope', async ({ 
   await a.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })));
   await play(a, 3);
   expect(await a.evaluate(() => window.game.me.flight.position.distanceTo(window.game.ships.find((s: { id: string }) => s.id !== window.game.me.id).flight.position))).toBeLessThan(2000);
-  // both turn away from each other and burn with full drives for 3 s of their own game time,
-  // at once (one after the other, the second would burn on alone while the first is told)
+  // both turn away from each other and burn with full drives for 1.5 s of their own game time,
+  // at once (one after the other, the second would burn on alone while the first is told); each burns in the other's plume,
+  // which kills after some 2.5 s and would leave the survivor to fly off alone
   await Promise.all(
     [a, b].map((page, i) =>
       page.evaluate(async (away) => {
@@ -271,11 +272,12 @@ test('two tabs agree on a tug of war between their ships on one rope', async ({ 
         game.me.flight.orientation.set(0, away * Math.SQRT1_2, 0, Math.SQRT1_2);
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
         const start = game.time;
-        while (game.time - start < 3) await new Promise((resolve) => requestAnimationFrame(resolve));
+        while (game.time - start < 1.5) await new Promise((resolve) => requestAnimationFrame(resolve));
         window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
       }, i === 0 ? 1 : -1),
     ),
   );
+  for (const page of [a, b]) expect(await page.evaluate(() => window.game.ships.every((s: { alive: boolean }) => s.alive))).toBe(true);
   // a stalemate: the pair has hardly moved, the rope held, and both tabs see the same
   const seen = (page: Page): Promise<Record<string, number[]>> => page.evaluate(() => Object.fromEntries(window.game.ships.map((s: { id: string; flight: { position: { toArray(): number[] } } }) => [s.id, s.flight.position.toArray()])));
   // (both asked at once: the pair drifts on, and asked one after the other the second is told a later moment)
