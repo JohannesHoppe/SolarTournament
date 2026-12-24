@@ -476,7 +476,7 @@ const PLATING_TILE = 96;
  */
 function plating(color: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
   const surface = ravagedSurface(DEBRIS_SEED + 1);
-  return frosted(new THREE.MeshStandardMaterial({ map: surface.map, roughnessMap: surface.orm, metalnessMap: surface.orm, roughness: 1, metalness: 1, normalMap: surface.normal, color }), true);
+  return frosted(new THREE.MeshStandardMaterial({ map: surface.map, roughnessMap: surface.orm, metalnessMap: surface.orm, roughness: 1, metalness: 1, normalMap: surface.normal, color }), 'plating');
 }
 
 /** What a hull template is built of before it is merged: plating, the runs of windows (steady and on the two failing circuits), the domes' glass and gardens, beacons, paint. */
@@ -888,7 +888,7 @@ export function hullSet(): TemplateSet {
   const windows = windowMaterials(windowTexture(DEBRIS_SEED + 2));
   const glass = domeGlass();
   const garden = rimed();
-  const livery = frosted(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(DEBRIS_SEED + 4, LIVERY), RELIEF), color: 0xc4c0b4 }));
+  const livery = frosted(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(DEBRIS_SEED + 4, LIVERY), RELIEF), color: 0xc4c0b4 }), 'paint');
   const r = new Randomizer(DEBRIS_SEED + 3);
   const armor = new Randomizer(DEBRIS_SEED + 7);
   const L = HULL_LENGTH;

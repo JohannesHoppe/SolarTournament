@@ -17,7 +17,7 @@ const shaderOf = (material: THREE.Material) => {
 
 describe("the world ship's frost", () => {
   it("lies where the hull was laid out: a welded body's pieces take materials of their own whose patches follow the body home", () => {
-    const plating = frosted(new THREE.MeshStandardMaterial(), true);
+    const plating = frosted(new THREE.MeshStandardMaterial(), 'plating');
     const plain = new THREE.MeshBasicMaterial();
     const piece = (material: THREE.Material) => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), material));
     const [a, b, other] = [piece(plating), piece(plating), piece(plating)];
@@ -38,6 +38,17 @@ describe("the world ship's frost", () => {
     expect(shader.uniforms.frostHome.value).toBe(home);
     expect(shader.vertexShader).toContain('frostHome * modelMatrix');
     expect(shaderOf(material(other)).uniforms.frostHome.value).not.toBe(home);
+  });
+
+  it("reads the plating and the livery's paint where each tile is laid, in every map alike, and anything else as it is mapped", () => {
+    for (const surface of ['plating', 'paint'] as const) {
+      const { fragmentShader } = shaderOf(frosted(new THREE.MeshStandardMaterial(), surface));
+      for (const map of ['map', 'roughnessMap', 'metalnessMap']) {
+        expect(fragmentShader).toContain(`textureGrad( ${map}, laid, laidX, laidY )`);
+        expect(fragmentShader).not.toMatch(new RegExp(`texture2D\\( ${map}, `));
+      }
+    }
+    expect(shaderOf(frosted(new THREE.MeshStandardMaterial())).fragmentShader).toContain('#include <map_fragment>');
   });
 
   it("rides on a half of the derelict a comet shoves", () => {

@@ -125,8 +125,8 @@ const RIME = 'vec3(0.86, 0.91, 0.98)';
 const RIME_GLOW = 'vec3(0.015, 0.025, 0.045)';
 /** At home: the hull where it was laid out (see frosted). */
 const HOME = { value: new THREE.Matrix4() };
-/** Every frosted material, and whether it is the plating's (see frosted). */
-const frostedPlating = new WeakMap<THREE.Material, boolean>();
+/** Every frosted material, and what surface it is (see frosted). */
+const frostedPlating = new WeakMap<THREE.Material, HullSurface>();
 /** Each welded body's way home and its copies of the frosted materials (see weldFrost). */
 const welds = new Map<number, { home: { value: THREE.Matrix4 }; copies: Map<THREE.Material, THREE.Material> }>();
 
@@ -144,10 +144,10 @@ export function weldFrost(object: THREE.Object3D, weld: number): THREE.Matrix4 {
   // laid out: at home
   home.value.identity();
   const own = (material: THREE.Material) => {
-    const plating = frostedPlating.get(material);
-    if (plating === undefined || !(material instanceof THREE.MeshStandardMaterial)) return material;
+    const surface = frostedPlating.get(material);
+    if (surface === undefined || !(material instanceof THREE.MeshStandardMaterial)) return material;
     let copy = copies.get(material);
-    if (!copy) copies.set(material, (copy = frosted(material.clone(), plating, home)));
+    if (!copy) copies.set(material, (copy = frosted(material.clone(), surface, home)));
     return copy;
   };
   object.traverse((o) => {
@@ -156,11 +156,16 @@ export function weldFrost(object: THREE.Object3D, weld: number): THREE.Matrix4 {
   return home.value;
 }
 
-/** A piece of three.js's shader reading its map where the plating's tile lies (see frosted). */
-const laidAside = (chunk: string) => chunk.replace(/texture2D\( (\w+), \w+ \)/g, 'textureGrad( $1, laid, laidX, laidY )');
+/** What a frosted surface is: the hull's plating, the paint of its livery's band, or something else, drawn as it is mapped. */
+type HullSurface = 'plating' | 'paint' | null;
+/** A piece of three.js's shader reading its map where the surface's tile lies (see frosted). */
+const laidAside = (chunk: string) => chunk.replace(/texture2D\( (\w+), \w+( \+ \w+)? \)/g, 'textureGrad( $1, laid$2, laidX, laidY )');
 
 /**
- * With `plating` (the hull's plating, see ravagedSurface), the frost gathers in the plating's
+ * The hull's plating and its livery's paint repeat over kilometers: each of their tiles starts
+ * elsewhere in the surface, most of them calmer than the rest, and the surface read once more at
+ * five times its size gives the hull its large tones, so no pattern shows. On the 'plating' (see
+ * ravagedSurface) the frost gathers in its
  * recesses on either side (their depth in the red of the roughness map), deepest in the shadow,
  * and the plating's tone varies in patches about a hundred meters across: plates replaced over
  * the centuries, soot of the battle. So neighboring stretches never look alike, and nothing that
@@ -169,9 +174,10 @@ const laidAside = (chunk: string) => chunk.replace(/texture2D\( (\w+), \w+ \)/g,
  * The patches lie where the hull was laid out: `home` takes a point of the hull from where its
  * body is now back there (see weldFrost), so they ride on the hull a comet shoves.
  */
-export function frosted<M extends THREE.MeshStandardMaterial>(material: M, plating = false, home = HOME): M {
-  if (plating) material.defines = { ...material.defines, PLATING: '' };
-  frostedPlating.set(material, plating);
+export function frosted<M extends THREE.MeshStandardMaterial>(material: M, surface: HullSurface = null, home = HOME): M {
+  if (surface) material.defines = { ...material.defines, LAID: '', ...(surface === 'plating' ? { PLATING: '' } : {}) };
+  const aside = (chunk: 'map_fragment' | 'roughnessmap_fragment' | 'metalnessmap_fragment') => (surface ? laidAside(THREE.ShaderChunk[chunk]) : `#include <${chunk}>`);
+  frostedPlating.set(material, surface);
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     Object.assign(shader.uniforms, frostUniforms, { frostHome: home });
@@ -187,8 +193,8 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, plati
         varying vec3 vFrostNormal;
         varying vec3 vFrostAt;
         float rime;
-        #ifdef PLATING
-          // where this tile of the plating reads its surface: each tile starts elsewhere in it, so
+        #ifdef LAID
+          // where this tile of the hull reads its surface: each tile starts elsewhere in it, so
           // its craters never line up in a pattern; the steps are the plain coordinates', which
           // have no jump where two tiles meet
           vec2 laid, laidX, laidY;
@@ -196,13 +202,13 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, plati
       )
       .replace(
         '#include <map_fragment>',
-        `#ifdef PLATING
+        `#ifdef LAID
           vec2 tileAt = floor(vMapUv);
           laid = vMapUv + fract(vec2(dot(tileAt, vec2(0.7549, 0.5698)), dot(tileAt, vec2(0.3247, 0.8191))) * 7.13);
           laidX = dFdx(vMapUv);
           laidY = dFdy(vMapUv);
         #endif
-        ${plating ? laidAside(THREE.ShaderChunk.map_fragment) : '#include <map_fragment>'}
+        ${aside('map_fragment')}
         // patches tens of meters across, so they never shimmer, waves at odd angles and
         // frequencies so they never line up; thicker where the plating is dark (craters, seams)
         vec3 p = vFrostAt * 0.0011;
@@ -217,26 +223,30 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, plati
           float tone = 0.5 + 0.25 * sin(q.x * 0.9 + sin(q.y * 1.7 + q.z)) * sin(q.z * 1.3 + q.y * 0.7)
             + 0.25 * sin(q.x * 2.3 + q.z * 1.9 + 1.7 + sin(q.y * 2.1));
           diffuseColor.rgb *= mix(vec3(0.74, 0.72, 0.7), vec3(1.06), tone);
+        #endif
+        #ifdef LAID
           // most tiles calmer than the rest: their craters and stains fade towards the plates' own tone, so scars gather here and there
           float scarred = smoothstep(0.55, 1.0, fract(dot(tileAt, vec2(0.6180, 0.4142)) * 3.7));
           vec3 plain = textureGrad(map, laid, laidX * 10.0 + vec2(0.06, 0.0), laidY * 10.0 + vec2(0.0, 0.06)).rgb;
           vec3 marks = textureGrad(map, laid, laidX, laidY).rgb;
           diffuseColor.rgb *= mix((max(marks, plain * 0.82) + 0.01) / (marks + 0.01), vec3(1.0), scarred);
-          // the same plating once more at five times its size, for its tone alone: armor sections, soot and scars seen from afar
+          // the same surface once more at five times its size, for its tone alone: armor sections, soot and scars seen from afar
           vec3 wide = texture2D(map, vMapUv * 0.19 + 0.37).rgb;
           vec3 mean = textureLod(map, vec2(0.5), 12.0).rgb;
           diffuseColor.rgb *= clamp(mix(vec3(1.0), wide / (mean + 0.01), 0.55), 0.35, 1.5);
+        #endif
+        #ifdef PLATING
           rime = max(rime, textureGrad(roughnessMap, laid, laidX, laidY).r * (0.45 + 0.55 * shade));
         #endif
         rime *= frost;
         diffuseColor.rgb = mix(diffuseColor.rgb, ${RIME}, rime * 0.75);`,
       )
-      .replace('#include <roughnessmap_fragment>', `${plating ? laidAside(THREE.ShaderChunk.roughnessmap_fragment) : '#include <roughnessmap_fragment>'}\nroughnessFactor = mix(roughnessFactor, 0.85, rime);`)
-      .replace('#include <metalnessmap_fragment>', `${plating ? laidAside(THREE.ShaderChunk.metalnessmap_fragment) : '#include <metalnessmap_fragment>'}\nmetalnessFactor = mix(metalnessFactor, 0.0, rime);`)
+      .replace('#include <roughnessmap_fragment>', `${aside('roughnessmap_fragment')}\nroughnessFactor = mix(roughnessFactor, 0.85, rime);`)
+      .replace('#include <metalnessmap_fragment>', `${aside('metalnessmap_fragment')}\nmetalnessFactor = mix(metalnessFactor, 0.0, rime);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += ${RIME_GLOW} * rime;`);
-    if (plating) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', laidAside(THREE.ShaderChunk.normal_fragment_maps));
+    if (surface) for (const chunk of ['bumpmap_pars_fragment', 'normal_fragment_maps'] as const) shader.fragmentShader = shader.fragmentShader.replace(`#include <${chunk}>`, laidAside(THREE.ShaderChunk[chunk]));
   };
-  material.customProgramCacheKey = () => (plating ? 'frosted-plating' : 'frosted');
+  material.customProgramCacheKey = () => `frosted-${surface}`;
   return material;
 }
 
