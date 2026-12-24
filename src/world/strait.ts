@@ -236,7 +236,6 @@ export function sponsorSign(half: THREE.Vector3): THREE.Group {
 
 /** The rock of the arches: Titan's water ice, hard as rock at its cold, under a crust of the haze's dark sand. */
 const ARCH_TINT = 0x8a6e52;
-const ARCH_GLOW = 0x3a2410;
 const archNoise = new Noise(9203);
 
 /** The rock of an arch: its texture coordinates laid on with one unit every this far (units, 150 m), its dust and grain once each; the patches of dust and bare rock read at their own size on it (see groundMaterial). */
@@ -257,7 +256,7 @@ export function rockArch(half: THREE.Vector3): THREE.Group {
     position.setXYZ(i, x, y + sag * 0.6 + rough * 0.4, z + rough);
   }
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(boxUv(geometry.toNonIndexed(), ARCH_TILE), groundMaterial(ARCH_TINT, ARCH_GLOW, 0.02, ARCH_TILE, 'sand'));
+  const mesh = new THREE.Mesh(boxUv(geometry.toNonIndexed(), ARCH_TILE), groundMaterial(ARCH_TINT, 0.02, ARCH_TILE, 'sand'));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return withCollider(new THREE.Group().add(mesh), half);
@@ -328,5 +327,5 @@ export function throatBeyond(half: THREE.Vector3): THREE.Group {
   return moonBeyond(Math.min(half.x, half.z), 30 * 20000, throatGround, (x, z, color) => {
     if (throatGround(x, z) <= throatSea(x, z) + 1) color.copy(METHANE);
     else color.copy(SAND).lerp(DUNE, Math.max(0, tone.fractal(x / 30000, 0.5, z / 30000, 3)));
-  }, 0x2a1a0c, 'sand');
+  }, 'sand');
 }

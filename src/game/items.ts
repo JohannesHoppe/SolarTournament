@@ -333,7 +333,7 @@ export class Probes {
   /** A sponsor's probe is cheap and used again and again: grimy, dented, scratched, a serial and the sponsor's warning stenciled on, a little sheen of the sky on its metal. */
   private readonly hull = new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(11, PROBE_WEAR), 1.2), color: 0xa8afb8, envMap: shine(), envMapIntensity: 0.5 });
   /** The wings' solar cells under glass (see solarWing): a sheen of the sky runs over them as the probe turns. */
-  private readonly panels = new THREE.MeshStandardMaterial({ map: solarWing().map, roughnessMap: solarWing().orm, metalnessMap: solarWing().orm, roughness: 1, metalness: 1, emissive: 0x050a18, envMap: shine(), envMapIntensity: 1.2 });
+  private readonly panels = new THREE.MeshStandardMaterial({ map: solarWing().map, roughnessMap: solarWing().orm, metalnessMap: solarWing().orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1.2 });
   /** The bus's blanket of crinkled gold foil (see foilSurface). */
   private readonly foil = new THREE.MeshStandardMaterial({ map: foilSurface('gold').map, normalMap: foilSurface('gold').normalMap, roughness: 0.44, metalness: 0.7, envMap: shine(), envMapIntensity: 1 });
   private readonly beacons = new Map<ItemKind, THREE.MeshBasicMaterial>();

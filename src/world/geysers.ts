@@ -22,11 +22,9 @@ import type { TracePlan } from './traces';
  * plain beyond with its dark streaks, drawn behind everything; and Neptune in the sky.
  */
 
-/** Triton's nitrogen ice lit by Neptune's glow. */
-const TRITON_GLOW = 0x48404a;
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/triton gives, in the plain's tones (see reliefGround). */
-export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, TRITON_GLOW, { soil: 'ice', traces: TRITON_TRACES, stands: [memorialStand()] });
+export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, { soil: 'ice', traces: TRITON_TRACES, stands: [memorialStand()] });
 
 /** The Navy's Memorial Station the one site, its pilgrims' landers set down beside it and their prints (see world/traces); Triton's seasonal nitrogen frost and its geysers' dark fallout soften a trace far from the station by half over centuries. */
 const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: MEMORIAL_SITE, busy: 0.4, pads: 2 }], weathering: 0.5 };
@@ -37,8 +35,6 @@ const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, text
 /** The station's steel (masts, the dish) and the seed its windows are lit from. */
 const MEMORIAL_STEEL_SEED = 14102;
 const MEMORIAL_SEED = 14103;
-/** What Triton's bright ice throws back at the station's walls. */
-const ICE_LIGHT = 0x968e94;
 /** How bright the plinth's lamps light the spire at its foot, and how far up half of it is gone (units, 40 m). */
 const LAMP_LEVEL = 0.75;
 const LAMP_REACH = 800;
@@ -138,14 +134,12 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
   const shaft = mergeGeometries(SPIRE_BLADES.map(({ x, z, high }) => blade(spire.high, high).translate(x * SPIRE_FOOT, 0, z * SPIRE_FOOT).applyMatrix4(leaning(x, z, spire.high)).translate(spire.x, floor + 160, 0)));
   plated.push(shaft);
   const plating = patchedPlating(MEMORIAL_PAINT.key, MEMORIAL_PAINT);
-  // the bright ice all round throws its light back at the walls
-  plating.emissive.setHex(ICE_LIGHT);
   group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(plated), PLATING_TILE), 0.4), plating));
   group.add(spireLight(shaft, floor + 160, plating.map));
   // windows along the hall's flanks, half dark, a room behind each (see view/windows)
   group.add(litWindows(memorialPanes(floor)));
   // the mast on the hall's roof and its dish, tilted at the sky
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c, emissive: 0x26252a });
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(MEMORIAL_STEEL_SEED), 2), color: 0x80858c });
   const roof = floor + hall.high + hall.across / 2;
   const mastHalf = new THREE.Vector3(60, 300, 60);
   group.add(new THREE.Mesh(boxUv(mergeGeometries(lattice(mastHalf, 150).map((part) => noUv(part.translate(hall.x - 1100, roof + mastHalf.y - 40, 0)))), 400), steel));
@@ -206,8 +200,8 @@ const NEPTUNE_COLOR = 0x6fa3dd;
 
 /** The plain beyond the field's ground, from 3.4 km out to its horizon some 25 km away, and Neptune, drawn behind everything. */
 export function triton(): THREE.Group {
-  const neptune = new THREE.Mesh(new THREE.SphereGeometry(NEPTUNE_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color: NEPTUNE_COLOR, roughness: 1, metalness: 0, emissive: 0x08101c })));
+  const neptune = new THREE.Mesh(new THREE.SphereGeometry(NEPTUNE_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color: NEPTUNE_COLOR, roughness: 1, metalness: 0 })));
   neptune.position.copy(NEPTUNE_AT);
   neptune.userData.shadowless = true;
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, iceTone, TRITON_GLOW, 'ice').add(neptune);
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, iceTone, 'ice').add(neptune);
 }

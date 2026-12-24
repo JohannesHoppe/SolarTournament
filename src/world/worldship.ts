@@ -120,9 +120,8 @@ export function beacons(positions: number[], r: Randomizer): THREE.Points {
  * while the derelict is in play (see setHullFrost), 0 elsewhere, where the same sections stand.
  */
 const frostUniforms = { frost: { value: 0 }, frostSun: { value: SUN_DIRECTION.clone() } };
-/** The rime's color, and the faint cold glow it keeps in the shadow (as ice does). */
+/** The rime's color. */
 const RIME = 'vec3(0.86, 0.91, 0.98)';
-const RIME_GLOW = 'vec3(0.015, 0.025, 0.045)';
 /** At home: the hull where it was laid out (see frosted). */
 const HOME = { value: new THREE.Matrix4() };
 /** Every frosted material, and what surface it is (see frosted). */
@@ -242,8 +241,7 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, surfa
         diffuseColor.rgb = mix(diffuseColor.rgb, ${RIME}, rime * 0.75);`,
       )
       .replace('#include <roughnessmap_fragment>', `${aside('roughnessmap_fragment')}\nroughnessFactor = mix(roughnessFactor, 0.85, rime);`)
-      .replace('#include <metalnessmap_fragment>', `${aside('metalnessmap_fragment')}\nmetalnessFactor = mix(metalnessFactor, 0.0, rime);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += ${RIME_GLOW} * rime;`);
+      .replace('#include <metalnessmap_fragment>', `${aside('metalnessmap_fragment')}\nmetalnessFactor = mix(metalnessFactor, 0.0, rime);`);
     if (surface) for (const chunk of ['bumpmap_pars_fragment', 'normal_fragment_maps'] as const) shader.fragmentShader = shader.fragmentShader.replace(`#include <${chunk}>`, laidAside(THREE.ShaderChunk[chunk]));
   };
   material.customProgramCacheKey = () => `frosted-${surface}`;
@@ -373,4 +371,4 @@ export const domeGlass = () =>
   new THREE.MeshStandardMaterial({ color: 0xbcd8ec, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false });
 
 /** The frozen gardens: everything rimed white, a little blue, with the cold glow ice keeps in the shadow. */
-export const rimed = () => new THREE.MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.85, metalness: 0, emissive: 0x0d1a2e, emissiveIntensity: 0.6 });
+export const rimed = () => new THREE.MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.85, metalness: 0 });

@@ -150,8 +150,14 @@ const STREAK_GAIN = 1.2;
  * lights it this much stronger and the sky, black there, this much less, so the shadows are deep
  * and every hollow and stone of the ground shows in the low sun.
  */
-const BARE_SUN = 1.8;
-const BARE_SKY = 0.45;
+const BARE_SUN = 1.35;
+const BARE_SKY = 0.4;
+/**
+ * In open space hardly anything throws light back: a side turned away from the sun gets this
+ * share of the arena's sky, just enough to tell a hull from the black. Only the Corona's sky,
+ * the sun's own scattered light (a "sunward" mood), and an air's keep all of theirs.
+ */
+const OPEN_SKY = 0.4;
 
 /** How much larger the sun looks at a solar flare's height. */
 const FLARE_SWELL = 2.5;
@@ -434,13 +440,13 @@ export class Space {
   /**
    * An arena's light and color mood (see Mood): its space's color, the sky's light, its
    * nebulae, how bright its stars show, the dust's tint. The color grade is the output pass's
-   * (see view/grade).
+   * (see view/grade). `bare` over the ground of a world without air, `open` in space without one.
    */
-  setMood(mood: Mood, bare = false) {
+  setMood(mood: Mood, bare = false, open = false) {
     this.background.set(mood.space);
     this.skyColor.set(mood.sky);
     this.groundColor.set(mood.ground);
-    this.skyIntensity = mood.ambient * (bare ? BARE_SKY : 1);
+    this.skyIntensity = mood.ambient * (bare ? BARE_SKY : open && !mood.sunward ? OPEN_SKY : 1);
     this.skyLight.position.copy(mood.sunward ? this.sunDirection : THREE.Object3D.DEFAULT_UP);
     this.realSky = mood.starmap;
     this.starShare = mood.stars;

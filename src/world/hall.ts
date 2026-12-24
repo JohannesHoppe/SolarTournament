@@ -635,7 +635,7 @@ export function hall(): THREE.Group {
   const materials: Record<keyof Parts, THREE.Material> = {
     ivory,
     gold,
-    crystal: new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: 0x5a4a30, roughness: 0.02, metalness: 0, envMap: shine(), envMapIntensity: 3, clearcoat: 1, clearcoatRoughness: 0.02 }),
+    crystal: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, envMap: shine(), envMapIntensity: 3, clearcoat: 1, clearcoatRoughness: 0.02 }),
     glow,
     glass: new THREE.MeshPhysicalMaterial({ color: 0xf4e2b8, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18, envMap: shine(), envMapIntensity: 1.2, side: THREE.DoubleSide, depthWrite: false }),
     linen: new THREE.MeshStandardMaterial({ map: linenTexture(), roughness: 0.85, metalness: 0 }),

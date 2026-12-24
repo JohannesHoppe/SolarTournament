@@ -25,18 +25,15 @@ import type { Stand } from './footing';
 const NAVY = { seed: 5180, tint: 0x7f877a, texts: ['UEN', 'STEADFAST', 'BC-07', 'DECK 4', 'DAMAGE CONTROL', 'NO ENTRY', 'FRAME 212'] };
 const SOOT = { seed: 5181, tint: 0x3b3936, texts: ['UEN', 'BC-07', 'HULL BREACH'] };
 /** Ice: frost on the cruiser's back, the bridges over the gorges; bright, cold, a little blue. */
-const ICE_GLOW = 0x1c1f22;
 /** Callisto's ice under a little of her dust: laid bare it is bright beside the ground, never blinding in the low sun. */
 const ICE_TINT = 0x7d8388;
 /** Dust and laid-bare ice on the ground, multiplied over Callisto's tint. */
 const DUST = new THREE.Color(1, 1, 1);
-/** Jupiter's cream glow on the ground, stronger than on the campaign's place: the fights are low over it, often in the scarps' shade. */
-const BATTLE_GLOW = 0x2e2a22;
 const BARE = new THREE.Color(1.45, 1.5, 1.62);
 
 /** The ground of the arena in its box's frame (`half` its half extents): Callisto's dust, bright where the ice lies bare (see freshIce). */
 export function battleGround(half: THREE.Vector3): THREE.Group {
-  return reliefGround(half, battleRelief, CALLISTO_TINT, BATTLE_GLOW, { cell: BATTLE_GROUND_CELL, shade: (x, z, color) => color.copy(DUST).lerp(BARE, freshIce(x, z)), traces: BATTLE_TRACES, stands: battleStands() });
+  return reliefGround(half, battleRelief, CALLISTO_TINT, { cell: BATTLE_GROUND_CELL, shade: (x, z, color) => color.copy(DUST).lerp(BARE, freshIce(x, z)), traces: BATTLE_TRACES, stands: battleStands() });
 }
 
 /** What stands on the ground (see world/footing): the Steadfast's halves in the dust and ice they threw up as they ploughed in (8 m), and the clones' pads, their foot packed in (1.5 m, under the deck). */
@@ -87,7 +84,7 @@ function frostTexture(): THREE.Texture {
 
 /** The ice's material; `laid`: frost lying on a deck, thinning out into it by its geometry's alpha (see drift). */
 const iceMaterial = (laid = false) =>
-  new THREE.MeshStandardMaterial({ map: frostTexture(), color: ICE_TINT, roughness: 0.75, metalness: 0, emissive: ICE_GLOW, ...(laid && { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }) });
+  new THREE.MeshStandardMaterial({ map: frostTexture(), color: ICE_TINT, roughness: 0.75, metalness: 0, ...(laid && { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }) });
 
 /**
  * A drift of frost lying flat on a deck at height `y`, middle (x, z), `long` and `wide` half
@@ -296,7 +293,7 @@ function deadBells(steel: THREE.Material): THREE.Mesh[] {
     throats.push(place(new THREE.CylinderGeometry(262, 90, 100, 40, 1, true), 56), place(new THREE.CircleGeometry(215, 40).applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)), 8));
   }
   const bells = [rims, throats].map((parts) => mergeGeometries(parts.map((part) => noUv(part.toNonIndexed()))));
-  return [plated([bells[0]], steel, 0.5), new THREE.Mesh(bells[1], new THREE.MeshStandardMaterial({ color: 0x17130f, emissive: 0x070605, roughness: 0.95, metalness: 0.2, side: THREE.DoubleSide }))];
+  return [plated([bells[0]], steel, 0.5), new THREE.Mesh(bells[1], new THREE.MeshStandardMaterial({ color: 0x17130f, roughness: 0.95, metalness: 0.2, side: THREE.DoubleSide }))];
 }
 
 /** The faces of a block of armor through `storeys`, and under them those of its structure, drawn in by BARED. */
@@ -323,11 +320,11 @@ function armored(r: Randomizer, storeys: readonly Storey[], strakes: number, fre
 
 /** The Steadfast's armor and the frames under it as materials: her plates' own tones on the Navy's paint, and her innards in the shade's light. */
 function armorLooks() {
-  const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.85, tone: 0.32, worn: 0.5, light: 2.6 });
+  const armor = patchedPlating('steadfast-armor', { ...NAVY, even: 0.85, tone: 0.32, worn: 0.5 });
   armor.vertexColors = true;
   // what the bright ground throws back into the shade reaches the frames and decks as it does the plating
   const bare = surfaced(wreckInnards(), 1.5);
-  return { armor, inside: new THREE.MeshStandardMaterial({ ...bare, color: 0x62625e, emissive: 0x6c6a64, emissiveMap: bare.map, emissiveIntensity: 0.3 }) };
+  return { armor, inside: new THREE.MeshStandardMaterial({ ...bare, color: 0x62625e }) };
 }
 
 /** A block of armor's two meshes. */
@@ -339,7 +336,7 @@ function armorMeshes({ plates, bared }: { plates: THREE.BufferGeometry[]; bared:
 /** What is fitted to her armor, guns and sensors, in gunmetal. */
 function gunmetal(parts: THREE.BufferGeometry[]): THREE.Mesh {
   const steel = industrialSurface(5194, []);
-  return new THREE.Mesh(boxUv(mergeGeometries(parts.map(noUv)), 400), new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x45484b, emissive: 0x6a6860, emissiveMap: steel.map, emissiveIntensity: 0.22 }));
+  return new THREE.Mesh(boxUv(mergeGeometries(parts.map(noUv)), 400), new THREE.MeshStandardMaterial({ ...surfaced(steel, 1), color: 0x45484b }));
 }
 
 /**
@@ -462,14 +459,14 @@ export function clonePad(half: THREE.Vector3): THREE.Group {
   group.add(...armorMeshes({ plates: deck, bared: cap(deckAt(top - 40, w)) }, 0.6));
   // its rim, and the skirt under it drawn in
   const rim = [...sides(storeyCorners(deckAt(top - 46, w)), storeyCorners(deckAt(top, w)))];
-  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
+  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1) });
   group.add(new THREE.Mesh(boxUv(quads(rim), 120), hazard));
   const skirt = armored(r, [deckAt(top - 260, w * 0.72), deckAt(top - 46, w * 0.96)], 214);
   group.add(...armorMeshes(skirt, 0.3));
   // the circle a clone's ship is printed over, and the lamps
   const ring = rotateX(new THREE.RingGeometry(w * 0.62, w * 0.67, 48), -Math.PI / 2).translate(0, top + 2, 0).toNonIndexed();
   const ticks = Array.from({ length: 4 }, (_, k) => rotateY(block(w * 0.2, 3, 26, w * 0.78, top + 2, 0), (k * Math.PI) / 2));
-  group.add(new THREE.Mesh(mergeGeometries([ring, ...ticks].map(noUv)), new THREE.MeshStandardMaterial({ color: 0xc9c4b4, roughness: 0.85, emissive: 0x4a4840 })));
+  group.add(new THREE.Mesh(mergeGeometries([ring, ...ticks].map(noUv)), new THREE.MeshStandardMaterial({ color: 0xc9c4b4, roughness: 0.85 })));
   const corners = storeyCorners(deckAt(top, w - 18));
   const lamps = corners.flatMap((a, k) => [0, 0.5].map((t) => a.clone().lerp(corners[(k + 1) % 8], t))).map((p) => block(14, 10, 14, p.x, top + 5, p.z));
   group.add(new THREE.Mesh(mergeGeometries(lamps), glowing(1.7, 1.05, 0.28)));

@@ -335,7 +335,7 @@ const TITAN_MOOD: Mood = {
   space: 0x030201,
   sky: 0xa07850,
   ground: 0x3a2410,
-  ambient: 1.4,
+  ambient: 1,
   nebulae: [
     { at: [-0.6, 0.5, -0.5], color: [0.07, 0.045, 0.02], size: 540000, shape: 1, turn: 2.2 },
     { at: [0.6, 0.3, 0.6], color: [0.04, 0.035, 0.03], size: 460000, shape: 0, turn: 1.1 },
@@ -345,12 +345,12 @@ const TITAN_MOOD: Mood = {
   dust: [0.8, 0.6, 0.38],
   grade: { gain: [1.05, 1, 0.9], lift: [0.002, 0.0012, 0.0005], saturation: 0.95 },
 };
-/** The Lineae: Europa's bright, cold ice under Jupiter's cream, the sky's light from the ice itself, bright (the ice throws back two thirds of what falls on it) and warmed from below by Jupiter's glow, so no shadow on it goes black; a grade cooler than Callisto's. */
+/** The Lineae: Europa's bright, cold ice under Jupiter's cream, the sky's light from the ice itself, warmed from below by Jupiter's glow, dim, so a shadow on it is dark and still shows its form; a grade cooler than Callisto's. */
 const EUROPA_MOOD: Mood = {
   space: 0x020203,
   sky: 0xaebccc,
   ground: 0x9c8470,
-  ambient: 2.1,
+  ambient: 1.5,
   nebulae: [
     { at: [-0.6, 0.5, -0.5], color: [0.055, 0.04, 0.03], size: 540000, shape: 2, turn: 1.3 },
     { at: [0.6, 0.3, 0.6], color: [0.03, 0.04, 0.055], size: 460000, shape: 0, turn: 0.4 },
@@ -366,7 +366,8 @@ const CALLISTO_MOOD: Mood = {
   space: 0x020202,
   sky: 0x9a8a70,
   ground: 0x24201a,
-  ambient: 1.3,
+  // Jupiter stands bright over the plain and reaches into every shadow: pilots fight in these gorges
+  ambient: 5,
   nebulae: [
     { at: [-0.6, 0.5, -0.5], color: [0.06, 0.04, 0.025], size: 540000, shape: 2, turn: 0.7 },
     { at: [0.6, 0.3, 0.6], color: [0.03, 0.035, 0.045], size: 460000, shape: 0, turn: 2.1 },
@@ -736,12 +737,12 @@ const MOODS: Record<ArenaId, Mood> = {
     dust: [0.75, 0.7, 0.62],
     grade: { gain: [1.03, 1, 0.96], lift: [0.0012, 0.0012, 0.0011], saturation: 0.9 },
   },
-  // Highball: a pale yellow-white sky of thick air over the acid clouds, the stars gone, the city's red and gold
+  // Highball: a dim, golden sky of thick air over the acid clouds, the stars gone, the city's red and gold and its lamps
   venus: {
-    space: 0xa89a70,
-    sky: 0xe8dcb0,
-    ground: 0x8a7440,
-    ambient: 0.95,
+    space: 0x5c4a2c,
+    sky: 0xc8a878,
+    ground: 0x6a5230,
+    ambient: 0.6,
     nebulae: [],
     stars: 0,
     starmap: false,
@@ -1152,7 +1153,7 @@ export const PLACES: readonly ArenaProfile[] = [
     sunlight: 2600,
     storms: false,
     // 0.72 AU from the sun: 1.4 times as wide as at Earth, softened by the thick air over the city
-    sun: { size: 42000, intensity: 5, color: 0xfff2d6, direction: VENUS_SUN },
+    sun: { size: 42000, intensity: 3.6, color: 0xffdca8, direction: VENUS_SUN },
     mood: MOODS.venus,
     hazeLight: { deck: VENUS_DECK_LIGHT, deep: VENUS_DEEP_LIGHT },
     preview: { from: [30000, 4000, 30000], at: [0, -2000, 0] },
@@ -1262,7 +1263,7 @@ export const ARENAS: readonly ArenaProfile[] = [
     },
     sunlight: 50,
     storms: false,
-    sun: { size: 30000, intensity: 3.4, color: 0xfff0dd },
+    sun: { size: 30000, intensity: 2.5, color: 0xfff0dd },
     mood: MOODS.giant,
     // straight down, and how high above the cloud deck
     references: [{ glyph: 'giant', label: msg('Jupiter'), position: JUPITER_CENTER, distance: true, radius: JUPITER_RADIUS }],

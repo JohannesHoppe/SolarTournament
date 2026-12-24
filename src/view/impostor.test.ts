@@ -34,9 +34,9 @@ describe("a billboard's views and light", () => {
     expect(fourth).toBeLessThan(IMPOSTOR_BLEND);
   });
 
-  it("is lit by the sun and the sky every billboard shares, and glows and lets the sun through only with a glow of its own", () => {
+  it("is lit by the sun and the sky every billboard shares, and lets the sun through only where the shape does", () => {
     const rock = impostorMaterial(atlas(), 100, look).uniforms;
-    const ice = impostorMaterial(atlas(), 100, { ...look, glow: { emissive: 0x0d1a2e, translucent: new THREE.Color(0.03, 0.09, 0.2) } }).uniforms;
+    const ice = impostorMaterial(atlas(), 100, { ...look, translucent: new THREE.Color(0.03, 0.09, 0.2) }).uniforms;
     // Space moves every billboard's light at once (see IMPOSTOR_SUN)
     for (const uniforms of [rock, ice]) {
       expect(uniforms.sunDirection).toBe(IMPOSTOR_SUN.direction);
@@ -45,10 +45,8 @@ describe("a billboard's views and light", () => {
       expect(uniforms.groundColor).toBe(IMPOSTOR_SUN.ground);
       expect(uniforms.skyUp).toBe(IMPOSTOR_SUN.up);
     }
-    expect(ice.emissive.value.getHex()).toBe(0x0d1a2e);
     expect(ice.translucent.value.b).toBeCloseTo(0.2, 6);
     // a rock's own billboard shows its relief map's colors and nothing else
-    expect(rock.emissive.value.getHex()).toBe(0);
     expect(rock.translucent.value.getHex()).toBe(0);
   });
 });

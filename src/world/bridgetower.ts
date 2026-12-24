@@ -305,16 +305,14 @@ function bow(r: Randomizer, boxes: HullBox[]): THREE.Object3D[] {
   }
   steel.push(bar(v(0, 8900, 0), v(0, 9900, 0), 60), bar(v(0, 9900, 0), v(420, 10500, 160), 34), bar(v(0, 8900, 330), v(0, 9500, 330), 30));
 
-  const paint = patchedPlating(`${PAINT.key}-armor`, { ...PAINT, even: 0.85, tone: 0.3, worn: 0.22, light: 2 });
+  const paint = patchedPlating(`${PAINT.key}-armor`, { ...PAINT, even: 0.85, tone: 0.3, worn: 0.22 });
   paint.vertexColors = true;
   const innards = surfaced(wreckInnards(), 1.5);
-  const inside = new THREE.MeshStandardMaterial({ ...innards, color: 0x5c5c60, emissive: 0x4c4c50, emissiveMap: innards.map, emissiveIntensity: 0.25, side: THREE.DoubleSide });
+  const inside = new THREE.MeshStandardMaterial({ ...innards, color: 0x5c5c60, side: THREE.DoubleSide });
   const bare = industrialSurface(PAINT.seed + 1);
   // on both flanks of the thickest part, read across the hull
   const flanks = sides(storeyCorners(LINES[4]), storeyCorners(LINES[5]));
   const name = [0, 4].map((k) => paintOn(flanks[k], { name: 'PAAA 01', registry: 'BRIDGE' }, PAINT.seed + 2, 3300, 0.42));
-  // the shade's light reaches the paint as it does the plating under it
-  for (const { material } of name) if (material instanceof THREE.MeshStandardMaterial) material.setValues({ emissive: 0x8a8880, emissiveMap: material.map, emissiveIntensity: 0.4 });
   return [
     new THREE.Mesh(macroUv(mergeGeometries(plates), 0.35, ARMOR_TILE), paint),
     new THREE.Mesh(macroUv(boxUv(mergeGeometries(tanks.map(noUv)), PLATING_TILE), 0.8), patchedPlating(PAINT.key, PAINT)),

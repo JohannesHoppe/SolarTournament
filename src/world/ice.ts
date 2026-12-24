@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
-import type { ImpostorGlow } from '../view/impostor';
 import {
   bakeCube,
   cachedRelief,
@@ -69,9 +68,8 @@ export const ICE_RAMP: IceLook[] = [
   { tint: [0.3, 0.27, 0.24], roughness: 0.88, through: 0, frost: 0 },
 ];
 
-/** The ice's color (a slightly cool white) and its cold glow in the shadow, up close and as a billboard alike. */
+/** The ice's color, a slightly cool white. */
 const ICE_COLOR = 0xf2f7ff;
-const ICE_EMISSIVE = 0x0d1a2e;
 
 /** How much of the shape's small crags the ice's relief keeps: little, frost and sublimation round them off. */
 const ICE_CRAGS = 0.15;
@@ -328,8 +326,8 @@ const ICE_GLINT_SHARPNESS = 70;
 /** How fast sunlight dies in the ice, by color, per mean radius it travels through it: red first, so what comes through is blue. */
 const ICE_EXTINCTION = [9, 5, 3.2];
 /** How much of the sunlight coming through a chunk scatters out every way, and how much more comes out towards an eye looking into the sun through it. */
-const ICE_SCATTER = 0.1;
-const ICE_FORWARD = 1.5;
+const ICE_SCATTER = 0.05;
+const ICE_FORWARD = 0.35;
 
 const glsl = (v: number) => v.toFixed(4);
 const glslVec = (v: readonly number[]) => `vec3( ${v.map(glsl).join(', ')} )`;
@@ -431,7 +429,7 @@ const ICE_THROUGH = /* glsl */ `
  * sunlight through it. One material per shape, for its own map; `piece` for the pieces of a broken chunk (see world/fracture), whose fracture faces show clear, glassy ice.
  */
 export function iceMaterial(index: number, closeUp: boolean, piece = false): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ ...iceSurface(), emissive: ICE_EMISSIVE, emissiveIntensity: 1 });
+  const material = new THREE.MeshStandardMaterial({ ...iceSurface() });
   const { axes } = rockRecipe(index);
   patchRelief(material, {
     kind: 'ice',
@@ -456,12 +454,12 @@ export function iceMaterial(index: number, closeUp: boolean, piece = false): THR
 /** What the ice's standard material is made of, its meshes' and its billboards' alike (its roughness the meshes then take by the kind of ice, see ICE_COLOR_CHUNK). */
 const iceSurface = () => ({ color: new THREE.Color(ICE_COLOR), roughness: 1, metalness: 0 });
 
-/** What an ice billboard glows with besides its color (see view/impostor): the mesh's glow, and the sunlight through it, blue. */
-const ICE_GLOW: ImpostorGlow = { emissive: ICE_EMISSIVE, translucent: new THREE.Color(0.03, 0.09, 0.2) };
+/** The sunlight an ice billboard lets through (see view/impostor), blue. */
+const ICE_TRANSLUCENT = new THREE.Color(0.012, 0.028, 0.055);
 
 /** A billboard of an ice shape (see world/rocks, shapeImpostor): the rock's silhouette, painted from the ice's own relief map as its meshes paint it (ICE_TINT_CHUNK). */
 export function iceImpostor(index: number): THREE.Mesh {
-  const impostor = shapeImpostor(index, { ...iceSurface(), relief: iceReliefMap(index), pars: ICE_PARS, chunk: WHOLE_SHAPE + ICE_TINT_CHUNK, glow: ICE_GLOW });
+  const impostor = shapeImpostor(index, { ...iceSurface(), relief: iceReliefMap(index), pars: ICE_PARS, chunk: WHOLE_SHAPE + ICE_TINT_CHUNK, translucent: ICE_TRANSLUCENT });
   impostor.name = `ice-impostor-${index}`;
   return impostor;
 }

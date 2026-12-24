@@ -19,8 +19,8 @@ import type { Air } from './air';
  */
 
 /** The haze's light (see view/haze): a dull orange right under the deck, a deep brown towards the sea. */
-export const TITAN_DECK_LIGHT = new THREE.Color(0.55, 0.3, 0.1);
-export const TITAN_DEEP_LIGHT = new THREE.Color(0.12, 0.06, 0.025);
+export const TITAN_DECK_LIGHT = new THREE.Color(0.33, 0.175, 0.06);
+export const TITAN_DEEP_LIGHT = new THREE.Color(0.075, 0.037, 0.016);
 
 /** The sea's grid: cells of SEA_CELL (units, 100 m), its ripples a normal map tiled every RIPPLE_TILE (units, 40 m). */
 const SEA_CELL = 2000;
@@ -185,7 +185,6 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
 
 /** Titan's dark shores (tholin sand, organic dust settled out of the haze): their tint, and the glow of the haze's own orange light that keeps them from going black under it. */
 const SHORE_TINT = 0xb08a62;
-const SHORE_GLOW = 0x5a3a1c;
 /** The shores' grid (units, 25 m): fine enough to draw the banks' slopes. */
 const SHORE_CELL = 500;
 
@@ -204,7 +203,7 @@ function shoreStands(): Stand[] {
 
 /** The race world's ground in the Throat (see world/throat): its banks, bluffs and the bed under the water on the shores' grid, and the sea's sheet over the water. */
 export function throatGround(half: THREE.Vector3): THREE.Group {
-  const shores = reliefGround(half, throatLandRelief, SHORE_TINT, SHORE_GLOW, { soil: 'sand', cell: SHORE_CELL, stands: shoreStands() });
+  const shores = reliefGround(half, throatLandRelief, SHORE_TINT, { soil: 'sand', cell: SHORE_CELL, stands: shoreStands() });
   return shores.add(seaSheet(half, throatSeaRelief, drawnGround(shores)!.grid, throatMirrored()));
 }
 

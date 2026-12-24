@@ -12,8 +12,6 @@ import { brightness, grooveAt, GROUND_HALF, groundRelief, surfaceHeight } from '
  * dark old terrain, drawn behind everything. The yard's blocks of ice are the field's ice.
  */
 
-/** Ganymede's ice lit faintly by Jupiter's glow. */
-const GANYMEDE_GLOW = 0x1c1c1e;
 
 /** Ganymede's colors: the bright terrain's pale grey ice, the dark terrain's brown-grey. */
 const BRIGHT_ICE = new THREE.Color(0.32, 0.32, 0.33);
@@ -46,9 +44,9 @@ function iceTone(x: number, z: number, color: THREE.Color) {
 }
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/ganymede gives, in the moon's tones (see reliefGround). */
-export const ganymedeGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, GANYMEDE_GLOW);
+export const ganymedeGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone);
 
 /** The moon beyond the field's ground, from 3.4 km out to its horizon some 30 km away, drawn behind everything. */
 export function ganymede(): THREE.Group {
-  return moonBeyond(GROUND_HALF.x, 30 * 20000, surfaceHeight, iceTone, GANYMEDE_GLOW);
+  return moonBeyond(GROUND_HALF.x, 30 * 20000, surfaceHeight, iceTone);
 }

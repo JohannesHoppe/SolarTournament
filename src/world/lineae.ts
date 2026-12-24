@@ -21,9 +21,8 @@ import { POST_HALF, POST_SITE } from './callisto';
  * The shell beyond, streaked with the same brown, drawn behind everything; the science station.
  */
 
-/** Europa's ice: white (it reflects some two thirds of the light), lit faintly by Jupiter's glow, which is warm. */
+/** Europa's ice before its layers and tones (see icy): white. */
 const ICE_TINT = 0xffffff;
-const EUROPA_GLOW = 0x3a2e22;
 /** Ice is smoother than dust: the low sun glints off it. */
 const ICE_ROUGHNESS = 0.92;
 
@@ -43,9 +42,11 @@ function iceTone(x: number, z: number, color: THREE.Color) {
 /**
  * The ground's layers (see groundMaterial) made ice: their grain kept but not their dust's warm
  * hue, and lifted towards white (ICE_FLOOR of the light at the least, the grain the rest), before
- * the ice's own tones; glossier than dust.
+ * the ice's own tones; glossier than dust. Europa's ice reflects some two thirds of the light
+ * (ICE_LIGHT): pale against the black, never glaring.
  */
 const ICE_FLOOR = 0.35;
+const ICE_LIGHT = 0.6;
 function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   material.roughness = ICE_ROUGHNESS;
   const compile = material.onBeforeCompile;
@@ -53,7 +54,7 @@ function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
     compile(shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
-      `diffuseColor.rgb = vec3(${ICE_FLOOR.toFixed(2)} + ${(1 - ICE_FLOOR).toFixed(2)} * dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));\n#include <color_fragment>`,
+      `diffuseColor.rgb = ${ICE_LIGHT.toFixed(2)} * vec3(${ICE_FLOOR.toFixed(2)} + ${(1 - ICE_FLOOR).toFixed(2)} * dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));\n#include <color_fragment>`,
     );
   };
   const key = material.customProgramCacheKey();
@@ -71,7 +72,7 @@ const raftPaint = (x: number, z: number, broken: number, color: THREE.Color) => 
 
 /** A ground of Europa's ice on `relief`, its tones from `paint`, the traces of `traces` on it, the rafts of a `chaos` standing on it as blocks (see world/rafts). */
 function iceGround(half: THREE.Vector3, relief: (x: number, z: number) => number, paint: (x: number, z: number, color: THREE.Color) => void, traces: TracePlan, stands: readonly Stand[], chaos?: ReturnType<typeof crackRafts>): THREE.Group {
-  const group = reliefGround(half, relief, ICE_TINT, EUROPA_GLOW, { soil: 'ice', cell: GROUND_CELL, shade: paint, traces, stands });
+  const group = reliefGround(half, relief, ICE_TINT, { soil: 'ice', cell: GROUND_CELL, shade: paint, traces, stands });
   // the ground's tiles share one material: made icy once (the stones on it carry no map)
   const materials = new Set<THREE.MeshStandardMaterial>();
   group.traverse((object) => {
@@ -79,7 +80,7 @@ function iceGround(half: THREE.Vector3, relief: (x: number, z: number) => number
   });
   materials.forEach(icy);
   if (chaos) {
-    const ice = icy(steepSides(groundMaterial(ICE_TINT, EUROPA_GLOW, 0.04, DUST_TILE, 'ice'), 'ice'));
+    const ice = icy(steepSides(groundMaterial(ICE_TINT, 0.04, DUST_TILE, 'ice'), 'ice'));
     ice.vertexColors = true;
     group.add(raftBlocks(chaos.rafts, chaos.ground, ice, raftPaint, (geometry) => macroUv(boxUv(geometry, DUST_TILE), 0.5, DUST_TILE)));
   }
@@ -225,7 +226,7 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(dirt, 3));
   geometry.computeVertexNormals();
-  const material = icy(steepSides(groundMaterial(SLAB_TINT, EUROPA_GLOW, 0.04, DUST_TILE, 'ice'), 'ice'));
+  const material = icy(steepSides(groundMaterial(SLAB_TINT, 0.04, DUST_TILE, 'ice'), 'ice'));
   material.vertexColors = true;
   const mesh = new THREE.Mesh(macroUv(boxUv(geometry, DUST_TILE), 0.5, DUST_TILE), material);
   mesh.castShadow = true;
@@ -244,10 +245,10 @@ const paintShell = (stained: (x: number, z: number) => number) => (x: number, z:
 
 /** The shell beyond the field's ground, from 3.4 km out to its horizon some 25 km away, drawn behind everything. */
 export function europa(): THREE.Group {
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, paintShell((x, z) => lineaeTones(x, z, false, tones).stain), EUROPA_GLOW, 'ice');
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, paintShell((x, z) => lineaeTones(x, z, false, tones).stain), 'ice');
 }
 
 /** The shell around the race world's ground (see world/crack), from 2.5 km out to some 35 km away, the rift running on beyond the ground's end. */
 export function crackBeyond(): THREE.Group {
-  return moonBeyond(CRACK_GROUND_HALF.x, 35 * 20000, riftHeight, paintShell((x, z) => crackTones(x, z, tones).stain), EUROPA_GLOW, 'ice');
+  return moonBeyond(CRACK_GROUND_HALF.x, 35 * 20000, riftHeight, paintShell((x, z) => crackTones(x, z, tones).stain), 'ice');
 }

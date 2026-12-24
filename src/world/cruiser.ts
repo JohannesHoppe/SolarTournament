@@ -9,6 +9,7 @@ import { joined } from './fittings';
 import { ARMOR_TILE, GOLD_TILE, shine, tiledUv } from '../view/surfaces';
 import { canvas, radialTexture, toTexture } from '../view/textures';
 import { hazeUniforms } from '../view/haze';
+import { heldGlint } from '../view/skylight';
 import { litWindows, type Pane } from '../view/windows';
 
 /**
@@ -51,12 +52,7 @@ const AZURE = new THREE.Color(0, 0.38, 1).multiplyScalar(2.4);
  * of what faces it; the disk is broad, so its light wraps round onto faces turned a little from it.
  */
 const RIM = { towards: new THREE.Vector3(-0.55, -0.83, 0).normalize(), color: new THREE.Color(1, 0.62, 0.34), edge: 0.55, fill: 1.4, wrap: 0.45 } as const;
-/**
- * The most the sun's glint on the hull shines (linear, before the tone mapping, a white wall in the
- * sun about 1): its flat armor is a mirror hundreds of meters long, and the sun caught in one at a low angle would
- * shine a thousand times as bright, the bloom washing the whole stern away in white. Held here it
- * flashes, the plates still readable around it.
- */
+/** The most the sun's glint on the hull shines (see heldGlint): it flashes, the plates still readable around it. */
 const GLINT = 4;
 /** The plates' seed (see armorSurface). */
 const PLATES = 81001;
@@ -89,12 +85,7 @@ export function rimLit<M extends THREE.MeshStandardMaterial>(material: M, fill: 
       )
       .replace(
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
-        // dimmed as a whole: cut channel by channel, a glint on gold would turn white
-        reflectedLight.directSpecular *= min(1.0, ${glint.toFixed(2)} / max(1e-4, max(reflectedLight.directSpecular.r, max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b))));
-        #ifdef USE_CLEARCOAT
-          clearcoatSpecularDirect *= min(1.0, ${glint.toFixed(2)} / max(1e-4, max(clearcoatSpecularDirect.r, max(clearcoatSpecularDirect.g, clearcoatSpecularDirect.b))));
-        #endif`,
+        `#include <lights_fragment_end>${heldGlint(glint)}`,
       );
   };
   material.customProgramCacheKey = () => `rim-lit:${fill}:${glint}`;

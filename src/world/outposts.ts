@@ -46,10 +46,10 @@ export function outpostStand({ position, orientation }: Placement, surface: (x: 
   };
 }
 
-/** The steel of an outpost's frames, legs and dishes; what the ground throws back reaches it in the shade as it does the plating. */
+/** The steel of an outpost's frames, legs and dishes. */
 const steel = (color: number) => {
   const surface = industrialSurface(5102);
-  return new THREE.MeshStandardMaterial({ ...surfaced(surface, 2), color, emissive: color, emissiveMap: surface.map, emissiveIntensity: 0.16 });
+  return new THREE.MeshStandardMaterial({ ...surfaced(surface, 2), color });
 };
 /** A part ready to join any other: no index, no texture coordinates of its own. */
 const loose = (part: THREE.BufferGeometry) => noUv(unindexed(part));
@@ -121,7 +121,7 @@ function bunkerArmor(r: Randomizer): THREE.Mesh {
 /** The lamp over its door, still burning on the last cell. */
 const DOOR_LAMP = v(-720, FLOOR + 430, 0);
 /** The Navy's old listening post on Callisto: old olive, stencilled, patched where it was hit; long dead, nobody has kept it up. */
-export const LISTENING_POST: Outpost = { paint: { key: 'navy-post', seed: 5101, tint: 0x8c9480, texts: ['UEN LP-3', 'NAVY', 'NO ENTRY', 'RESTRICTED', 'CALLISTO'], even: 0.75, tone: 0.34, worn: 0.6, light: 2.2 }, panes: [], prints: [[-690, -490, 690, 490]], bank: 90, floods: [{ at: DOOR_LAMP.clone().add(v(-50, 0, 0)), light: new THREE.Color(60, 34, 10) }] };
+export const LISTENING_POST: Outpost = { paint: { key: 'navy-post', seed: 5101, tint: 0x8c9480, texts: ['UEN LP-3', 'NAVY', 'NO ENTRY', 'RESTRICTED', 'CALLISTO'], even: 0.75, tone: 0.34, worn: 0.6 }, panes: [], prints: [[-690, -490, 690, 490]], bank: 90, floods: [{ at: DOOR_LAMP.clone().add(v(-50, 0, 0)), light: new THREE.Color(60, 34, 10) }] };
 
 /**
  * The Navy's listening post: a bunker of sloped walls dug into the ground, a slit under its roof's
@@ -253,7 +253,7 @@ const mastAngle = (k: number) => (k / SAIL.bays - 0.5) * 2 * SAIL.arc;
 /** The floodlights on the three masts in the middle, down into the sail's shade. */
 const CAMP_FLOODS = [1, 2, 3].map((k) => v(sin(mastAngle(k)) * (SAIL.radius - 60), CAMP_LEVEL + 640, SAIL_BACK + cos(mastAngle(k)) * (SAIL.radius - 60)));
 /** The sun miners' camp on Mercury: their paint bleached by a sun seven times as strong as at Earth. */
-export const MINERS_CAMP: Outpost = { paint: { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'], even: 0.8, tone: 0.45, worn: 0.45, light: 1.8 }, panes: campPanes, prints: DOMES, bank: 130, floods: CAMP_FLOODS.map((at) => ({ at: at.clone().add(v(0, 0, -330)), light: new THREE.Color(70, 59, 40) })) };
+export const MINERS_CAMP: Outpost = { paint: { key: 'sun-miners', seed: 20101, tint: 0xd8cbb0, texts: ['CALORIS SUN MINERS', 'SHIFT 4', 'SHADE ONLY', 'MIND THE GLARE', 'NOON IS DEATH'], even: 0.8, tone: 0.45, worn: 0.45 }, panes: campPanes, prints: DOMES, bank: 130, floods: CAMP_FLOODS.map((at) => ({ at: at.clone().add(v(0, 0, -330)), light: new THREE.Color(70, 59, 40) })) };
 
 /**
  * One bay of the sun sail between mast `k` and the next: foil sheets sewn side by side, hung from
@@ -353,14 +353,13 @@ export function minersCamp(half: THREE.Vector3): THREE.Group {
     metal.push(at(rotateX(block(222, 162, 8, 0, 80, 0), 0.45)), ...[-80, 80].map((x) => at(rotateX(block(10, 150, 10, x, 70, 60), -0.35))));
   }
   metal.push(block(110, 130, 8, 560, CAMP_LEVEL + 70, -184), ...lattice(v(16, 620, 16), 110).map((part) => part.translate(40, CAMP_LEVEL + 620, -330)));
-  // the sun behind it glows faintly through the foil's pinholes and creases, so the shade's side is never black
-  const cloth = (tone: 'gold' | 'silver', glow: number) => {
+  const cloth = (tone: 'gold' | 'silver') => {
     const { map, normalMap } = foilSurface(tone);
-    return new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.42, metalness: 0.7, envMap: shine(), envMapIntensity: 0.8, emissive: glow, emissiveMap: map, emissiveIntensity: 0.22, side: THREE.DoubleSide });
+    return new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.42, metalness: 0.7, envMap: shine(), envMapIntensity: 0.8, side: THREE.DoubleSide });
   };
   const cells = solarWing();
   const sail = (parts: THREE.BufferGeometry[], material: THREE.Material) => new THREE.Mesh(mergeGeometries(parts), material);
-  group.add(inRoundPlating(shells, MINERS_CAMP, 0.4), inPlating(cups, MINERS_CAMP, 0.4), inSteel(metal, steel(0x8d8778)), sail(foil.gold, cloth('gold', 0xe8c898)), sail(foil.silver, cloth('silver', 0xb8b0a0)), sail(panels, new THREE.MeshStandardMaterial({ map: cells.map, roughnessMap: cells.orm, metalnessMap: cells.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1, emissive: 0xffffff, emissiveMap: cells.map, emissiveIntensity: 0.25 })));
+  group.add(inRoundPlating(shells, MINERS_CAMP, 0.4), inPlating(cups, MINERS_CAMP, 0.4), inSteel(metal, steel(0x8d8778)), sail(foil.gold, cloth('gold')), sail(foil.silver, cloth('silver')), sail(panels, new THREE.MeshStandardMaterial({ map: cells.map, roughnessMap: cells.orm, metalnessMap: cells.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1 })));
   group.add(litWindows(campPanes, 1.6), lamps([block(26, 26, 26, 40, CAMP_LEVEL + 1255, -330)]));
   group.add(lamps(CAMP_FLOODS.map((at) => block(60, 26, 20, at.x, at.y, at.z)), new THREE.Color(1, 0.86, 0.6).multiplyScalar(2.6)));
   return withCollider(group, half);

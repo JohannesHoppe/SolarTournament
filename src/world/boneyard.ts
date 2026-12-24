@@ -5,7 +5,7 @@ import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
 import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
-import { groundGlow, ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_GLOW, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
+import { ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_SHADE, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, unindexed, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
@@ -365,17 +365,14 @@ let patches: THREE.Texture | null = null;
  * A module's plating in three layers that never line up: its own station surface (see
  * stationSurface) in its tint every PLATING_TILE, the patches and holes of patchTexture every
  * PATCH_TILE, the yard's grime multiplied over both every MACRO_TILE (both read with the
- * geometry's second texture coordinates, see macroUv); faintly lit by the yard's floodlights so
- * its shadow side never goes black.
+ * geometry's second texture coordinates, see macroUv).
  */
 function platingOf(part: DepotPart): THREE.MeshStandardMaterial {
   const name = PAINT_OF[part] ?? 'hall';
   return patchedPlating(name, MODULE_PAINT[name]);
 }
 
-/** What the ground and the floodlights throw back at a plating's shadow side (its emissive light, taken by the plating's own color, so seams and patches show in the shade too). */
-const SHADE_LIGHT = 0x949084;
-/** A plating's color as it takes that light: drawn towards an even grey, so its darkest patches do not drop out. */
+/** A plating's color as it takes a lamp's light: drawn towards an even grey, so its darkest patches do not drop out. */
 export const soften = (color: string) => `mix( vec3( 0.14 ), ${color}, 0.55 )`;
 
 /** A plating's paint (see patchedPlating). */
@@ -386,10 +383,9 @@ export interface PlatingPaint {
   even?: number;
   tone?: number;
   worn?: number;
-  light?: number;
 }
 
-/** The plating of platingOf in a paint of its own (`key` names it), for whatever else is built of the yards' modules (a hauler). `even` (0..1) draws its plates towards one tone, for a small building whose plates would read as bricks: `tone` (linear light, 0.2 unless given), which its tint then colors; `worn` (0..1) how much of the welded patches and the grime it shows, `light` how strongly the shade's light answers on it, then from one side, so its walls stand apart in the shade. Its geometry needs both texture coordinates (see macroUv). */
+/** The plating of platingOf in a paint of its own (`key` names it), for whatever else is built of the yards' modules (a hauler). `even` (0..1) draws its plates towards one tone, for a small building whose plates would read as bricks: `tone` (linear light, 0.2 unless given), which its tint then colors; `worn` (0..1) how much of the welded patches and the grime it shows. Its geometry needs both texture coordinates (see macroUv). */
 export function patchedPlating(key: string, paint: PlatingPaint): THREE.MeshStandardMaterial {
   const kept = platings.get(key);
   if (kept) return kept;
@@ -398,7 +394,7 @@ export function patchedPlating(key: string, paint: PlatingPaint): THREE.MeshStan
   patches ??= patchTexture();
   // the grime rides in the AO slot only for its texture coordinates of channel 1; it darkens the color itself, not the ambient light
   // both sides: a vault and a dome are seen from inside too
-  const material = new THREE.MeshStandardMaterial({ map: hull.map, roughnessMap: hull.orm, metalnessMap: hull.orm, roughness: 1, metalness: 1, normalMap: hull.normal, color: paint.tint, emissive: SHADE_LIGHT, aoMap: grime, aoMapIntensity: 0, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ map: hull.map, roughnessMap: hull.orm, metalnessMap: hull.orm, roughness: 1, metalness: 1, normalMap: hull.normal, color: paint.tint, aoMap: grime, aoMapIntensity: 0, side: THREE.DoubleSide });
   const patchMap = patches;
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
@@ -406,10 +402,8 @@ export function patchedPlating(key: string, paint: PlatingPaint): THREE.MeshStan
     shader.uniforms.even = { value: paint.even ?? 0 };
     shader.uniforms.tone = { value: paint.tone ?? 0.2 };
     shader.uniforms.worn = { value: paint.worn ?? 1 };
-    shader.uniforms.shadeLight = { value: paint.light ?? 1 };
-    shader.uniforms.shadeForm = { value: paint.light ? 1 : 0 };
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform sampler2D patchMap;\nuniform float even;\nuniform float tone;\nuniform float worn;\nuniform float shadeLight;\nuniform float shadeForm;\nvoid main() {')
+      .replace('void main() {', 'uniform sampler2D patchMap;\nuniform float even;\nuniform float tone;\nuniform float worn;\nvoid main() {')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -419,8 +413,7 @@ export function patchedPlating(key: string, paint: PlatingPaint): THREE.MeshStan
   vec4 mended = texture2D( patchMap, vAoMapUv * ${(MACRO_TILE / PATCH_TILE).toFixed(3)} + 0.31 );
   diffuseColor.rgb = mix( diffuseColor.rgb, mended.rgb, mended.a * worn );
   diffuseColor.rgb *= mix( vec3( 1.0 ), texture2D( aoMap, vAoMapUv ).rgb, worn );`,
-      )
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= shadeLight * mix( 1.0, 0.62 + 0.6 * dot( normal, normalize( ( viewMatrix * vec4( 0.55, 0.6, 0.58, 0.0 ) ).xyz ) ), shadeForm ) * ${soften('diffuseColor.rgb')};`);
+      );
   };
   platings.set(key, material);
   return material;
@@ -507,8 +500,8 @@ function cabRoom(): THREE.Texture {
 /** The depot's materials besides the platings and the racks' steel: the pad and its hazard ring, the lamps, the bay's painted number, cables. */
 function depotLooks() {
   const steelSurface = industrialSurface(YARD_SEED, YARD_STENCILS);
-  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
-  const pad = new THREE.MeshStandardMaterial({ ...surfaced(steelSurface, 1), color: 0x5d6068, emissive: 0x9098a8, emissiveMap: steelSurface.map, emissiveIntensity: 0.5 });
+  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1) });
+  const pad = new THREE.MeshStandardMaterial({ ...surfaced(steelSurface, 1), color: 0x5d6068 });
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.15).multiplyScalar(3), toneMapped: false });
   const flood = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.85).multiplyScalar(3), toneMapped: false });
   const beacon = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false });
@@ -1085,8 +1078,7 @@ function depotFeet() {
  */
 /**
  * A world's ground in the three layers of the crater floor (dust and pebbles, the photograph of a
- * real surface, the grime), in `color` and lit a little by `emissive` (a light that keeps it from
- * going black where the sun stands low); over them patches of fine dust and of bare rock some
+ * real surface, the grime), in `color`; over them patches of fine dust and of bare rock some
  * hundred meters to a kilometer across, as on the real bodies (see world/traces, dustPatches): in
  * the dust the pebbles and the photograph's relief smoothed away and the ground a little darker,
  * on bare rock the relief stronger and the ground a little brighter. Its geometries take their
@@ -1094,10 +1086,10 @@ function depotFeet() {
  * another scale names what a unit of its coordinates spans (`tile`, units), so the patches keep
  * their size on it.
  */
-export function groundMaterial(color: number, emissive: number, metalness: number, tile = DUST_TILE, soil: SoilKind = 'dust'): THREE.MeshStandardMaterial {
+export function groundMaterial(color: number, metalness: number, tile = DUST_TILE, soil: SoilKind = 'dust'): THREE.MeshStandardMaterial {
   grime ??= grimeTexture();
   const middle = groundPhoto();
-  const material = new THREE.MeshStandardMaterial({ map: dustTexture(), roughness: 0.9, metalness, color, emissive: groundGlow(emissive), aoMap: grime, aoMapIntensity: 0 });
+  const material = new THREE.MeshStandardMaterial({ map: dustTexture(), roughness: 0.9, metalness, color, aoMap: grime, aoMapIntensity: 0 });
   const dustPatches = dustPatchTexture();
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
@@ -1107,7 +1099,7 @@ export function groundMaterial(color: number, emissive: number, metalness: numbe
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `uniform sampler2D middleMap;\nuniform sampler2D dustPatchMap;\n${SOIL_UNIFORMS}void main() {`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${SOIL_NORMAL}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${SOIL_GLOW}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${SOIL_SHADE}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -1251,7 +1243,7 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
 /**
  * A ground whose top is a relief (see Relief), in its box's frame (`half` its half extents): the
  * relief on a grid of `cell` (units, 75 m unless a place needs it finer), in groundMaterial's
- * layers in `color` lit a little by `emissive`; the yards' set gives the field the same relief
+ * layers in `color`; the yards' set gives the field the same relief
  * (RACK_RELIEFS in world/yard), so it collides as this very ground; `shade` gives each vertex a tone of its own over the tint.
  * A `color` that is a Tone is the land's beyond the ground (the paint of moonBeyond in
  * world/horizon), which the ground takes on average at every vertex, its shadows fading out over
@@ -1261,13 +1253,13 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
  * always take the relief itself. On an airless world `traces` lays the traces people left on it
  * (see world/traces), on the ground as it is drawn.
  */
-export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, emissive: number, { cell = RELIEF_CELL, shade, traces, soil, stands = [] }: ReliefGroundOptions = {}): THREE.Group {
+export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, { cell = RELIEF_CELL, shade, traces, soil, stands = [] }: ReliefGroundOptions = {}): THREE.Group {
   const land = typeof color === 'function' ? color : undefined;
   const geometry = flatGrid(half, cell);
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) position.setY(i, Math.min(half.y, relief(position.getX(i), position.getZ(i))));
   geometry.computeVertexNormals();
-  const material = steepSides(groundMaterial(typeof color === 'number' ? color : 0xffffff, emissive, 0.04, DUST_TILE, soil), soil);
+  const material = steepSides(groundMaterial(typeof color === 'number' ? color : 0xffffff, 0.04, DUST_TILE, soil), soil);
   // a ground of more than one tone: the land's at every vertex (its layers' detail over it, see
   // LAYERS_MEAN), its shadows fading out where the land beyond lies under its rim (from LAND_FROM
   // of its half width on, see moonBeyond), or each vertex's own over the tint (Valhalla's bare ice)
@@ -1309,7 +1301,7 @@ function crater(): THREE.Group {
   const half = DEPOT_LAYOUT.ground.half;
   const group = new THREE.Group();
   // the sun stands low over the crater: Psyche's bright metal dust and the yard's floodlights keep the floor from going black
-  const material = groundMaterial(0xe6ddd0, 0x2e2a26, 0.15);
+  const material = groundMaterial(0xe6ddd0, 0.15);
   const list = pits();
   const reach = CRATER_RADIUS + 2000;
   const floor = new THREE.PlaneGeometry(reach * 2, reach * 2, FLOOR_CELLS, FLOOR_CELLS).applyMatrix4(FLAT);

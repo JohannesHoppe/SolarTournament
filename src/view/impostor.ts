@@ -146,7 +146,6 @@ uniform vec3 sunColor;
 uniform vec3 skyColor;
 uniform vec3 groundColor;
 uniform vec3 skyUp;
-uniform vec3 emissive;
 uniform vec3 translucent;
 ${pars}
 
@@ -185,7 +184,7 @@ void main() {
   // what lets the sun through (ice): its side away from the sun glows, most when the sun stands behind it
   float behind = max( -dot( normal, sunDirection ), 0.0 );
   float backlit = pow( max( -dot( vToCamera, sunDirection ), 0.0 ), 4.0 );
-  vec3 outgoingLight = ( diffuseColor.rgb * ( 1.0 - metalness ) * ( ambient + sunColor * lit ) + translucent * sunColor * behind * ( 0.25 + backlit ) ) * RECIPROCAL_PI + sunColor * lit * highlight + emissive;
+  vec3 outgoingLight = ( diffuseColor.rgb * ( 1.0 - metalness ) * ( ambient + sunColor * lit ) + translucent * sunColor * behind * ( 0.25 + backlit ) ) * RECIPROCAL_PI + sunColor * lit * highlight;
   gl_FragColor = vec4( outgoingLight, 1.0 );
   #include <fog_fragment>
 
@@ -221,17 +220,6 @@ export function impostorGeometry(radius: number): THREE.BufferGeometry {
   return geometry;
 }
 
-/**
- * A billboard's own light besides the sun's and the sky's on its color: what an ice piece's
- * billboard shows (see world/ice) as its meshes do, its cold glow in the shadow and the
- * sunlight it lets through on its side away from the sun.
- */
-export interface ImpostorGlow {
-  emissive: THREE.ColorRepresentation;
-  /** The share of the sun's light, by color, that comes through. */
-  translucent: THREE.ColorRepresentation;
-}
-
 /** How a shape's billboard paints its surface, as its meshes do: their relief map and their code. */
 export interface ImpostorLook {
   /** The shape's relief map (see world/rocks, reliefMap), the very one its meshes read. */
@@ -246,8 +234,8 @@ export interface ImpostorLook {
   chunk: string;
   /** The uniforms `pars` declares. */
   uniforms?: Record<string, THREE.IUniform>;
-  /** Its own light, none for rock. */
-  glow?: ImpostorGlow;
+  /** The share of the sun's light, by color, that comes through on its side away from the sun (ice); none for rock. */
+  translucent?: THREE.ColorRepresentation;
 }
 
 /**
@@ -271,8 +259,7 @@ export function impostorMaterial(atlas: THREE.DataArrayTexture, radius: number, 
       skyColor: IMPOSTOR_SUN.sky,
       groundColor: IMPOSTOR_SUN.ground,
       skyUp: IMPOSTOR_SUN.up,
-      emissive: { value: new THREE.Color(look.glow?.emissive ?? 0x000000) },
-      translucent: { value: new THREE.Color(look.glow?.translucent ?? 0x000000) },
+      translucent: { value: new THREE.Color(look.translucent ?? 0x000000) },
     },
     vertexShader,
     fragmentShader: fragmentShader(look.pars, look.chunk),

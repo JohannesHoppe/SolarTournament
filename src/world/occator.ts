@@ -19,8 +19,6 @@ import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, p
  * salt of Cerealia Facula, the far rim, and the Ministry's launch ring hanging over the crater.
  */
 
-/** Ceres's ground lit faintly by the town's own light. */
-const CERES_GLOW = 0x1e2026;
 
 /** The near ground's reach (units, 9 km) and its cells (75 m). */
 const NEAR_REACH = 180000;
@@ -213,7 +211,7 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
   });
   const { feet, bank } = townFeet(center);
   const geometry = macroUv(mergeGeometries([...parts, bank]), 0.5, TILE);
-  const material = groundMaterial(0xffffff, CERES_GLOW, 0.02);
+  const material = groundMaterial(0xffffff, 0.02);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.castShadow = true;
@@ -242,8 +240,8 @@ function townLooks() {
   const cold = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.85, 1).multiplyScalar(1.2), toneMapped: false });
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.15).multiplyScalar(3), toneMapped: false });
   const beacon = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(3), toneMapped: false });
-  const gallery = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(3104), 1), color: 0x565b62, emissive: 0x0c0d10 });
-  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 });
+  const gallery = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(3104), 1), color: 0x565b62 });
+  const hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1) });
   return { cold, lamp, beacon, gallery, hazard };
 }
 type TownLooks = ReturnType<typeof townLooks>;
@@ -431,7 +429,6 @@ export function ceres(): THREE.Group {
     reach: SURFACE_REACH,
     height: surfaceHeight,
     paint: ceresTone,
-    glow: CERES_GLOW,
   });
   return new THREE.Group().add(surface, launchRing());
 }
@@ -446,7 +443,7 @@ const RING_RADIUS = 60000;
  */
 function launchRing(): THREE.Group {
   const group = new THREE.Group();
-  const armor = behindAll(new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.25, metalness: 0.9, emissive: 0x10141c, transparent: true, depthWrite: false }));
+  const armor = behindAll(new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.25, metalness: 0.9, transparent: true, depthWrite: false }));
   const torus = new THREE.Mesh(new THREE.TorusGeometry(RING_RADIUS, 3000, 16, 96), armor);
   const lamps: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 48; k++) {

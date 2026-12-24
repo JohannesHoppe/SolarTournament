@@ -64,10 +64,10 @@ const PATIENCE_SEED = 921;
 
 /** The paints of the yards that mended its parts: a seed of their plating, a tint, their stencils. */
 const PAINTS = [
-  { key: 'patience-ochre', seed: PATIENCE_SEED + 1, tint: 0xb39462, texts: ['ORE', 'BIN', 'NO STEP', 'PATIENCE', 'VESTA DRYDOCK'], even: 0.6, light: 1.4 },
-  { key: 'patience-rust', seed: PATIENCE_SEED + 2, tint: 0x9b6d50, texts: ['ORE', 'MAX 40 KT', 'PATIENCE', 'CERES YARD 4'], even: 0.6, light: 1.4 },
-  { key: 'patience-blue', seed: PATIENCE_SEED + 3, tint: 0x8291a0, texts: ['ORE', 'BIN', 'HYGIEA', 'PATIENCE'], even: 0.6, light: 1.4 },
-  { key: 'patience-grey', seed: PATIENCE_SEED + 4, tint: 0xb5b2aa, texts: ['PATIENCE', 'CREW 9', 'AIRLOCK', 'CLAMP', 'NO SMOKING'], even: 0.6, light: 1.4 },
+  { key: 'patience-ochre', seed: PATIENCE_SEED + 1, tint: 0xb39462, texts: ['ORE', 'BIN', 'NO STEP', 'PATIENCE', 'VESTA DRYDOCK'], even: 0.6 },
+  { key: 'patience-rust', seed: PATIENCE_SEED + 2, tint: 0x9b6d50, texts: ['ORE', 'MAX 40 KT', 'PATIENCE', 'CERES YARD 4'], even: 0.6 },
+  { key: 'patience-blue', seed: PATIENCE_SEED + 3, tint: 0x8291a0, texts: ['ORE', 'BIN', 'HYGIEA', 'PATIENCE'], even: 0.6 },
+  { key: 'patience-grey', seed: PATIENCE_SEED + 4, tint: 0xb5b2aa, texts: ['PATIENCE', 'CREW 9', 'AIRLOCK', 'CLAMP', 'NO SMOKING'], even: 0.6 },
 ] as const;
 
 /** A collider: a box of its hull (see world/boxes), in Patience's frame. */

@@ -6,6 +6,7 @@ import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
 import { COLA_RED } from '../game/satire-ads';
 import { litWindows, type Pane } from '../view/windows';
+import { glintHeld } from '../view/skylight';
 import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polishedGold, shine, solarWing, tiledUv, unindexed, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
 
 /**
@@ -54,8 +55,8 @@ let built: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 export function brandFinish(plates: number): { paint: (color: number) => THREE.MeshPhysicalMaterial; gold: THREE.MeshPhysicalMaterial } {
   const plating = armorSurface(plates);
   const paint = (color: number) =>
-    lacquer(new THREE.MeshPhysicalMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness: 0.8, metalness: 0.5, normalMap: plating.normal, envMap: shine(), envMapIntensity: 1.4, clearcoat: 1, clearcoatRoughness: 0.06 }));
-  return { paint, gold: polishedGold(GOLD, 0.3) };
+    glintHeld(lacquer(new THREE.MeshPhysicalMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness: 0.8, metalness: 0.5, normalMap: plating.normal, envMap: shine(), envMapIntensity: 0.8, clearcoat: 1, clearcoatRoughness: 0.12 })), 0.8);
+  return { paint, gold: glintHeld(polishedGold(GOLD, 0.3), 1) };
 }
 
 /** The yacht's model and its boxes, built at its first use (a drill takes the model and poses it). */
@@ -63,7 +64,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   if (built) return built;
   const root = new THREE.Group();
   const { paint, gold } = brandFinish(PLATES);
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x1a0f0a, roughness: 0.08, metalness: 0.2, envMap: shine(), envMapIntensity: 1.6, emissive: 0x2a1608 });
+  const glass = glintHeld(new THREE.MeshPhysicalMaterial({ color: 0x1a0f0a, roughness: 0.08, metalness: 0.2, envMap: shine(), envMapIntensity: 0.9 }), 0.8);
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.35, 0.3).multiplyScalar(2.2), toneMapped: false });
 
   // the body: a lathe along x, its plates laid on at their true size

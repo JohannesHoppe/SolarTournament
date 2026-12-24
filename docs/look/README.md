@@ -6,11 +6,12 @@ A place looks sterile for the same few reasons every time: light from everywhere
 
 ## Light
 
-- **One light leads.** The sun does the work and everything else is far weaker. On a world without air the sky is black and gives almost nothing back: the ground gets a stronger sun and less than half of the sky's light (`BARE_SUN`, `BARE_SKY` in `src/world/space.ts`, set by `src/view/render.ts` for a place with a ground and no air).
-- **A shadow is dark, but not empty.** A place's own glow is cut down (`groundGlow` in `src/world/soil.ts`) and shaped by the ground's small relief, so a shadow still shows form. Never lift a place that looks too dark with an even glow: turn the sun, or give it a lamp that is there to be seen.
+- **One light leads.** The sun does the work and everything else is far weaker. On a world without air the sky is black and gives almost nothing back: the ground gets a stronger sun and less than half of the sky's light (`BARE_SUN`, `BARE_SKY` in `src/world/space.ts`), and so does a hull in open space (`OPEN_SKY`). When in doubt, a little darker: an evenly bright place has no depth. A thick air is dim too, never daylight all round (the sky and the haze's light in `src/world/highball.ts`, `kraken.ts`, `jupiter.ts`).
+- **A shadow is dark, but not empty.** What reaches it is the sky's light, shaped by the ground's small relief (`src/world/soil.ts`), so a shadow still shows form. Where pilots fight in the shade and a planet stands bright over it, the place's sky says so (Callisto's under Jupiter: `ambient` in `src/world/arenas.ts`). Never lift a place that looks too dark with an even glow: turn the sun, or give it a lamp that is there to be seen.
 - **The sun stands low** wherever the place allows it. A low sun draws every bump; one overhead flattens everything.
 - **No fog and no rays of light in vacuum.** Haze belongs to worlds with air (`src/world/air.ts`, `src/view/haze.ts`); smoke and dust in the air belong to rooms.
-- **A thing glows only if it is a lamp.** A wall that has to be seen in the dark gets a lamp near it, not an emissive color.
+- **A thing glows only if it is a lamp**, neon, a screen or hot. A wall that has to be seen in the dark gets a lamp near it, not an emissive color. `src/view/skylight.test.ts` names every file whose materials shine and why; a new one needs its reason there.
+- **The sun never blinds in a polish.** A flat plate of lacquer or gold mirrors the sun a thousand times as bright as a white wall, and the bloom washes the whole ship away: its glint is held (`glintHeld` in `src/view/skylight.ts`). Ice lets a little of the sun through its rim, never so much that a chunk looks like a lamp.
 
 ## Ground
 
@@ -29,7 +30,7 @@ A place looks sterile for the same few reasons every time: light from everywhere
 
 - **A building touches its ground.** It gets a footing (`src/world/footing.ts`): the shade round its walls and the pools its lamps and windows throw. Every lamp that shines on the ground has its pool there, and craters and cracks stand out in it, lit from the lamp's side: a floodlight over a dark, even ground is a placeholder. A ground lays the footing itself for the buildings named in its `stands` (`reliefGround`).
 - **Nothing stands on its ground like a box on a table.** People bank dust and rubble up against their walls, against radiation and cold; wind drives sand against them; a wreck throws the ground up as it ploughs in. Give every building and wreck a `bank` (see `Stand` in `src/world/footing.ts`): some 3 to 5 m high at a building's walls, less at a pad, more at a wreck, let down in front of doors, and check on a picture low over the ground that no edge floats and no straight line runs where wall and ground meet.
-- **The shade side shows its surface.** The light a wall gets from the ground around it is taken by the wall's own color (`patchedPlating` in `src/world/boneyard.ts`), so seams, patches and dents are still there in the shadow. An even glow over everything paints them out.
+- **The shade side shows its surface.** The sky's light on it is taken by the wall's own color, metal's too (`src/view/skylight.ts`), so seams, patches and dents are still there in the shadow. An even glow over everything paints them out.
 - **Lettering and signs lie on clear plating.** No port, band or pipe runs through a name or a seal.
 - **A hull is built, never a painted box.** A large wall is armor of plates that stand out of it with beveled edges and gaps between them (`src/world/plates.ts`), ports lie in it, frames show as ribs, an opening has a room's depth. That holds for the new ships of the rich too: clean and whole, no rust, no dirt, yet the light catches every edge and tells how large it is. Lines in a texture alone leave a flat box.
 - **A spaceship is a spaceship, never a sea ship and never a box.** It has no deck, no keel, no bridge tower and no mast: it is built round its drive, and what it carries (turrets, windows, thrusters) sits on every side of it. Its outline alone, black against the stars, has to say what it is: a long bow, a waist, a drive block, radiators to shed its heat. Look at the outline first; plates and paint never save a box.
@@ -62,7 +63,7 @@ Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `
 
 ## Hulls and buildings in the shade
 
-- **Shade has a side too**: what the lit ground throws back comes from one side, so the walls of a hull in the shade stand apart (`light` of a plating's paint in `src/world/boneyard.ts`), and steel gets it as the plating does; nothing drops to plain black.
+- **Shade has a side too**: the sky's light from above and what the ground throws back from below differ (`sky` and `ground` of a place's mood), so the walls of a hull in the shade stand apart, steel as well as plating.
 - **A big hull shows few patches** (`worn`): the welded patches have the size of a plate on a hut, and strewn over hundreds of meters they read as confetti.
 - **A paint is what its owner would choose** (`tone`, `tint`): an outfit's white stays white under its wear.
 - **A tiled plating must not show its tile**: each tile starts elsewhere in the texture, scars gather on a few tiles, and the same plating read at five times its size gives a big hull its large tones (`frosted` in `src/world/worldship.ts`).

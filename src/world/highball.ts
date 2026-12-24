@@ -574,7 +574,7 @@ export function hall(half: THREE.Vector3): THREE.Group {
     for (const x of [-46, 46]) doors.push(new THREE.BoxGeometry(86, 170, 6).translate(x, ground + 85, z));
   }
   group.add(new THREE.Mesh(mergeGeometries(piers), stone()), new THREE.Mesh(mergeGeometries(leaf.map(unindexed)), flatGold()));
-  group.add(new THREE.Mesh(mergeGeometries(doors), new THREE.MeshPhysicalMaterial({ color: 0x14201c, roughness: 0.08, metalness: 0.2, envMap: shine(), emissive: 0x2a1c0c })));
+  group.add(new THREE.Mesh(mergeGeometries(doors), new THREE.MeshPhysicalMaterial({ color: 0x14201c, roughness: 0.08, metalness: 0.2, envMap: shine() })));
   group.add(new THREE.Mesh(mergeGeometries(ribs.map(unindexed)), gold));
   return withCollider(group, half);
 }
@@ -732,15 +732,15 @@ export function bottle(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** The acid clouds' tops: a pale yellow, their haze's light a dull yellow under the deck and a brown far down (see view/haze). */
-const VENUS_DECK = new THREE.Color(0.8, 0.74, 0.5);
-export const VENUS_DECK_LIGHT = new THREE.Color(0.7, 0.6, 0.3);
-export const VENUS_DEEP_LIGHT = new THREE.Color(0.22, 0.15, 0.05);
+/** The acid clouds' tops in the late light the haze over them lets through: an old gold, their haze's light a dull yellow under the deck and a brown far down (see view/haze). */
+const VENUS_DECK = new THREE.Color(0.19, 0.145, 0.07);
+export const VENUS_DECK_LIGHT = new THREE.Color(0.16, 0.115, 0.05);
+export const VENUS_DEEP_LIGHT = new THREE.Color(0.055, 0.033, 0.012);
 
 /** The sky dome's radius (units, 12 km), drawn behind everything and round the eye. */
 const DOME = 240000;
 /**
- * The air over the acid clouds: pale at the horizon, deeper and browner overhead, a wide glow round
+ * The air over the acid clouds, dim as a late afternoon behind a dust storm, so the city's own lamps count: gold at the horizon, deep brown overhead, a wide glow round
  * the sun, and high veils of haze drawn out by the wind, which runs round Venus in four days.
  */
 function skyDome(): THREE.Mesh {
@@ -772,15 +772,15 @@ function skyDome(): THREE.Mesh {
       void main() {
         vec3 view = normalize(way);
         float up = max(view.y, 0.0);
-        vec3 color = mix(vec3(0.72, 0.64, 0.36), vec3(0.4, 0.29, 0.12), 1.0 - exp(-up * 2.6));
+        vec3 color = mix(vec3(0.19, 0.13, 0.058), vec3(0.055, 0.034, 0.018), 1.0 - exp(-up * 2.6));
         // the veils on a flat layer far over the city, thinning out towards the horizon
         vec2 at = view.xz / (up + 0.12) * vec2(0.9, 3.2) + 40.0;
         at += 0.9 * vec2(soft(at * 0.6 + 7.0), soft(at * 0.6 + 19.0));
         float veil = 0.5 * soft(at) + 0.28 * soft(at * 2.3 + 5.0) + 0.14 * soft(at * 5.1 + 11.0) + 0.08 * soft(at * 11.0 + 3.0);
         veil = smoothstep(0.42, 0.78, veil) * smoothstep(0.02, 0.3, up);
         float near = max(dot(view, normalize(sun)), 0.0);
-        color = mix(color, vec3(0.8, 0.71, 0.46), veil * 0.65);
-        color += vec3(1.0, 0.86, 0.55) * (0.22 * pow(near, 6.0) + 0.5 * pow(near, 60.0)) * (1.0 - 0.4 * veil);
+        color = mix(color, vec3(0.22, 0.155, 0.08), veil * 0.6);
+        color += vec3(1.0, 0.86, 0.55) * (0.12 * pow(near, 6.0) + 0.35 * pow(near, 60.0)) * (1.0 - 0.4 * veil);
         gl_FragColor = vec4(color, 1.0);
       }`,
   }));

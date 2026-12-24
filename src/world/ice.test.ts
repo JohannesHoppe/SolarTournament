@@ -128,9 +128,8 @@ describe('the ice set', () => {
       expect(own.reliefMap.value).not.toBe(reliefMap(index));
       expect((own.baseColor.value as THREE.Color).getHex()).toBe(mesh.color.getHex());
       expect(own.metalness.value).toBe(mesh.metalness);
-      // the kind of ice turns into its tint as on the meshes, and the ice glows and lets the sun through
+      // the kind of ice turns into its tint as on the meshes, and the ice lets the sun through
       expect(billboard.fragmentShader).toContain('mix( ICE_TINT[ iceAt ], ICE_TINT[ iceAt + 1 ], iceMix )');
-      expect((own.emissive.value as THREE.Color).getHex()).toBe(mesh.emissive.getHex());
       expect((own.translucent.value as THREE.Color).b).toBeGreaterThan((own.translucent.value as THREE.Color).r);
     }
   });

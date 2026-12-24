@@ -30,9 +30,9 @@ const DYSNOMIA_SIZE = 6000;
 /** The depot at Eris (Rung Two): where a fuel barge's lane ends, on the field's edge. */
 export const DEPOT_AT = new THREE.Vector3(-50000, 4000, -30000);
 
-/** A body of the Ladder: a ball (or an ellipsoid) in `color`, faintly lit by `glow`, drawn behind everything. */
-function body(at: THREE.Vector3, scale: THREE.Vector3, color: number, glow: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32).scale(scale.x, scale.y, scale.z), behindAll(new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, emissive: glow })));
+/** A body of the Ladder: a ball (or an ellipsoid) in `color`, drawn behind everything. */
+function body(at: THREE.Vector3, scale: THREE.Vector3, color: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32).scale(scale.x, scale.y, scale.z), behindAll(new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0 })));
   mesh.position.copy(at);
   mesh.userData.shadowless = true;
   return mesh;
@@ -40,7 +40,7 @@ function body(at: THREE.Vector3, scale: THREE.Vector3, color: number, glow: numb
 
 /** Haumea's sky: the elongated body below the ring, its long axis across the sky, a red spot on it. */
 export function haumea(): THREE.Group {
-  const group = new THREE.Group().add(body(HAUMEA_AT, HAUMEA_AXES, 0xe8eef2, 0x101418));
+  const group = new THREE.Group().add(body(HAUMEA_AT, HAUMEA_AXES, 0xe8eef2));
   // the dark red spot, a patch of its face richer in minerals: a flattened disc laid on it towards the field
   const spot = new THREE.Mesh(new THREE.CircleGeometry(HAUMEA_AXES.y * 0.25, 32), behindAll(new THREE.MeshStandardMaterial({ color: 0x9a5a48, roughness: 1, metalness: 0 })));
   const toField = HAUMEA_AT.clone().negate().normalize();
@@ -54,6 +54,6 @@ export function haumea(): THREE.Group {
 
 /** Eris's sky: the bright ball below the depot, Dysnomia beside it. */
 export function eris(): THREE.Group {
-  return new THREE.Group().add(body(ERIS_AT, new THREE.Vector3(ERIS_SIZE, ERIS_SIZE, ERIS_SIZE), 0xf6f6f4, 0x16181a), body(DYSNOMIA_AT, new THREE.Vector3(DYSNOMIA_SIZE, DYSNOMIA_SIZE, DYSNOMIA_SIZE), 0x5a5652, 0x080808));
+  return new THREE.Group().add(body(ERIS_AT, new THREE.Vector3(ERIS_SIZE, ERIS_SIZE, ERIS_SIZE), 0xf6f6f4), body(DYSNOMIA_AT, new THREE.Vector3(DYSNOMIA_SIZE, DYSNOMIA_SIZE, DYSNOMIA_SIZE), 0x5a5652));
 }
 

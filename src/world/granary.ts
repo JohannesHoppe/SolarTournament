@@ -82,9 +82,9 @@ export function inCone(i: number, point: THREE.Vector3, time: number): boolean {
 /** Whether a point is held in any tug's sensor cone at field time `time`. */
 export const inSensor = (point: THREE.Vector3, time: number) => TUGS.some((_, i) => inCone(i, point, time));
 
-/** A body below a field: a ball in `color`, faintly lit by `glow`, drawn behind everything. */
-function ball(at: THREE.Vector3, size: number, color: number, glow: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, emissive: glow })));
+/** A body below a field: a ball in `color`, drawn behind everything. */
+function ball(at: THREE.Vector3, size: number, color: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0 })));
   mesh.position.copy(at);
   mesh.userData.shadowless = true;
   return mesh;
@@ -181,7 +181,7 @@ const BEACON_SEED = 17002;
 
 /** Kiln's beacons (COURIER_BUOYS): their drums and their lamps, blinking one after another in their order. */
 function kiln(): { group: THREE.Group; material: THREE.ShaderMaterial } {
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(BEACON_SEED), 1), color: 0x6c6a64, emissive: 0x141210 });
+  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(BEACON_SEED), 1), color: 0x6c6a64 });
   const drum = boxUv(new THREE.CylinderGeometry(30, 30, 100, 10).toNonIndexed(), 200);
   const group = new THREE.Group();
   for (const at of COURIER_BUOYS) {
@@ -225,7 +225,7 @@ export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial;
   night.frustumCulled = false;
   night.renderOrder = -1;
   const beacons = kiln();
-  return { group: new THREE.Group().add(ball(LANTERN_AT, LANTERN_SIZE, 0x050506, 0x000000), night, beacons.group), material, lights: beacons.material };
+  return { group: new THREE.Group().add(ball(LANTERN_AT, LANTERN_SIZE, 0x050506), night, beacons.group), material, lights: beacons.material };
 }
 
 /** A tug's running lights in its own frame (units; its spine along x, 60 m each way): red to port, green to starboard, a white strobe on top blinking every TUG_STROBE seconds, a white lamp at bow and stern. */
@@ -247,7 +247,7 @@ export class GranaryScene {
   private static readonly UP = new THREE.Vector3(0, 1, 0);
 
   constructor() {
-    this.group.add(ball(GRANARY_AT, GRANARY_SIZE, 0xd8dce0, 0x0c0e10));
+    this.group.add(ball(GRANARY_AT, GRANARY_SIZE, 0xd8dce0));
     for (const at of TUGS) {
       const tug = iceTug().root.clone();
       tug.position.copy(at);

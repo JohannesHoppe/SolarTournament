@@ -46,6 +46,7 @@ import { Online, type OnlineGame } from '../net/online';
 import { roomFragment, roomLink, type Room } from '../net/room';
 import { Space } from '../world/space';
 import { Haze, installHaze } from '../view/haze';
+import { installSkylight } from '../view/skylight';
 import { Reentry } from '../view/reentry';
 import { Arena, type Bounds } from '../world/arena';
 import { Belt } from '../world/belt';
@@ -618,6 +619,7 @@ export class Game implements OnlineGame {
     this.scene.background = this.fx.background;
     // the haze of an arena's air goes into the shaders before any compiles (see view/haze)
     installHaze();
+    installSkylight();
     this.field = new AsteroidField(assets.fieldSets);
     this.belt = new Belt(assets.belt.near, assets.belt.impostor);
     this.landmarks = new Landmarks(assets.planets);

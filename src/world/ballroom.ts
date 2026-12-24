@@ -20,13 +20,11 @@ import { DOME_HEIGHT, DOME_RADIUS, EARTH_AT, EARTH_SIZE, GROUND_HALF, groundReli
  * beyond, drawn behind everything; and Earth in the sky, blue and white.
  */
 
-/** The Moon's regolith: grey, a little lighter and darker in broad patches, lit by earthshine. */
-const MOON_GLOW = 0x1e1e20;
 const regolith = new Noise(19010);
 const moonTone = (x: number, z: number, color: THREE.Color) => color.setScalar(0.27 + 0.07 * regolith.fractal(x / 50000, 0.3, z / 50000, 3));
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/moon gives, in the plain's tone (see reliefGround). */
-export const moonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, moonTone, MOON_GLOW, { traces: MOON_TRACES, stands: [ballroomStand()] });
+export const moonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, moonTone, { traces: MOON_TRACES, stands: [ballroomStand()] });
 
 /** The Ballroom the one site, the busiest: the guests' landers set down round it, its crews' and builders' tracks out over the plain (see world/traces). */
 const MOON_TRACES: TracePlan = { seed: 4295, sites: [{ x: 0, z: 0, size: DOME_RADIUS, busy: 1, pads: 4 }] };
@@ -56,7 +54,7 @@ function ballroomStand(): Stand {
 export function domeGlass(floor: number, inside = false): THREE.Mesh {
   return new THREE.Mesh(
     new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2).scale(DOME_RADIUS, DOME_HEIGHT, DOME_RADIUS).translate(0, floor, 0),
-    lacquer(new THREE.MeshPhysicalMaterial({ color: 0xe8c890, emissive: 0x6a4010, metalness: 0.2, roughness: 0.08, transparent: true, opacity: inside ? 0.3 : 0.55, envMap: shine(), envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.04, side: inside ? THREE.BackSide : THREE.FrontSide, depthWrite: !inside })),
+    lacquer(new THREE.MeshPhysicalMaterial({ color: 0xe8c890, metalness: 0.2, roughness: 0.08, transparent: true, opacity: inside ? 0.3 : 0.55, envMap: shine(), envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.04, side: inside ? THREE.BackSide : THREE.FrontSide, depthWrite: !inside })),
   );
 }
 
@@ -163,8 +161,8 @@ function earthTexture(): THREE.CanvasTexture {
 
 /** The plain beyond the field's ground, out to its horizon some 20 km away, and Earth over it, drawn behind everything. */
 export function moon(): THREE.Group {
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(EARTH_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.9, metalness: 0, emissive: 0x0a1426 })));
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(EARTH_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.9, metalness: 0 })));
   earth.position.copy(EARTH_AT);
   earth.userData.shadowless = true;
-  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, moonTone, MOON_GLOW).add(earth);
+  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, moonTone).add(earth);
 }

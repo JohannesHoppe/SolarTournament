@@ -400,9 +400,9 @@ export class GateKit {
    * own (see PAINTS), with a faint glow of its own (the coils' heat and the arena's light), so its
    * side away from the sun still shows.
    */
-  private readonly metal = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GATE_SEED), 1.5), color: 0xffffff, vertexColors: true, flatShading: true, emissive: 0x141c2a, emissiveIntensity: 1, envMap: shine(), envMapIntensity: 0.6 });
+  private readonly metal = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GATE_SEED), 1.5), color: 0xffffff, vertexColors: true, flatShading: true, envMap: shine(), envMapIntensity: 0.6 });
   /** Worn hazard paint (see hazardSurface) along the housings' faces by the opening, around the struts' ends and across the module's foot. */
-  private readonly hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x141c2a, envMap: shine(), envMapIntensity: 0.4 });
+  private readonly hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), envMap: shine(), envMapIntensity: 0.4 });
   /** The sponsors' lit signs on the station modules, one sponsor a ring, in turn (see build). */
   private readonly signs = sponsorLogos().map((brand) => new THREE.MeshBasicMaterial({ map: logoSign(brand), color: new THREE.Color(1, 1, 1).multiplyScalar(LOGO_LIGHT), toneMapped: false }));
   private readonly lights = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08), toneMapped: false });

@@ -121,7 +121,7 @@ export class CoreKit {
     };
     const sign = logoSign(brand, { tint });
     this.textures.push(sign);
-    const metal = material(new THREE.MeshStandardMaterial({ ...this.surface, color: ARMOR, flatShading: true, emissive: color.clone().multiplyScalar(0.04), envMap: shine(), envMapIntensity: 0.45 }));
+    const metal = material(new THREE.MeshStandardMaterial({ ...this.surface, color: ARMOR, flatShading: true, envMap: shine(), envMapIntensity: 0.45 }));
     const wire = windingSurface();
     const glows = [HEART_GLOW, WINDING_GLOW].map((glow) =>
       material(new THREE.MeshStandardMaterial({ map: wire.map, normalMap: wire.normal, roughness: 0.35, metalness: 1, envMap: shine(), envMapIntensity: 0.8, emissive: color, emissiveMap: wire.glow, emissiveIntensity: glow * WIRE_GLOW, toneMapped: false })),

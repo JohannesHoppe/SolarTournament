@@ -11,9 +11,8 @@ import { RISE, slopeGround, SURFACE_REACH, surfaceHeight, VESTA_GROUND } from '.
  * floor, the rim on the horizon.
  */
 
-/** Vesta's ground: grey basalt dust, a little brown (sRGB, times the ground's photograph and dust), lit faintly by the sunlit flank around it. */
+/** Vesta's ground: grey basalt dust, a little brown (sRGB, times the ground's photograph and dust). */
 const VESTA_TINT = 0xfff4e4;
-const VESTA_GLOW = 0x3a342c;
 
 /** A plane laid flat: its y turned into -z (a quarter turn about x, no trigonometry). */
 const FLAT = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
@@ -46,7 +45,7 @@ export function vestaGround(half: THREE.Vector3): THREE.Group {
     position.setXYZ(i, ...point.set(x, heights[i], z).applyMatrix4(intoBox).toArray());
   }
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(groundUv(geometry), groundMaterial(VESTA_TINT, VESTA_GLOW, 0.05));
+  const mesh = new THREE.Mesh(groundUv(geometry), groundMaterial(VESTA_TINT, 0.05));
   mesh.receiveShadow = true;
   const cell = (GROUND_REACH * 2) / GROUND_CELLS;
   const traces = groundTraces(VESTA_TRACES, { x0: -GROUND_REACH, z0: -GROUND_REACH, cellX: cell, cellZ: cell, nx: GROUND_CELLS, nz: GROUND_CELLS, height: (ix, iz) => heights[ix + iz * (GROUND_CELLS + 1)] });
@@ -91,7 +90,6 @@ export function vesta(): THREE.Group {
         const streak = Math.max(0, 1 - Math.abs(z) / 60000) * Math.max(0, Math.min(1, -x / 400000)) * 0.5;
         color.copy(BASALT).lerp(DARK, patch * 0.7).lerp(PALE, streak);
       },
-      glow: VESTA_GLOW,
     }),
   );
 }

@@ -17,13 +17,11 @@ import { GROUND_HALF, groundRelief, MOUTH, offFace, surfaceHeight, URANUS_AT, UR
  * from their edge.
  */
 
-/** Miranda's ice lit faintly by Uranus's glow. */
-const MIRANDA_GLOW = 0x1a1d20;
 /** The ground's grid (units, 25 m): fine enough that the face stands as steep as it collides. */
 const GROUND_CELL = 500;
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/miranda gives, in the moon's tones (see reliefGround). */
-export const mirandaGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, MIRANDA_GLOW, { cell: GROUND_CELL, traces: MIRANDA_TRACES });
+export const mirandaGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, { cell: GROUND_CELL, traces: MIRANDA_TRACES });
 
 /** The Loose's hideout the one site, at the foot under its mouth in the face; its traffic flies, so little of it walks or drives (see world/traces). */
 const MIRANDA_TRACES: TracePlan = { seed: 4293, sites: [{ x: MOUTH.x, z: MOUTH.z, size: 1500, busy: 0.3, pads: 1 }] };
@@ -63,7 +61,7 @@ export function hideout(): THREE.Group {
   ];
   group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(collar.map((g) => g.toNonIndexed())), PLATING_TILE), 0.3), patchedPlating(LOOSE_PAINT.key, LOOSE_PAINT)));
   const sill = new THREE.BoxGeometry(MOUTH_WIDE + COLLAR * 2, 50, 120).translate(0, -high + 25, COLLAR_FRONT - 60);
-  group.add(new THREE.Mesh(boxUv(sill, 200), new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), emissive: 0x3a3000, emissiveIntensity: 0.6 })));
+  group.add(new THREE.Mesh(boxUv(sill, 200), new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1) })));
   // lamps along the frame's front, a few out
   const lamp = new THREE.MeshBasicMaterial({ color: LAMP, toneMapped: false });
   const lamps: THREE.BufferGeometry[] = [];
@@ -98,7 +96,7 @@ const RING_OUTER = 2.0;
 
 /** Uranus in Miranda's sky: the ball and its faint rings, drawn behind everything that flies. */
 function uranus(): THREE.Group {
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(URANUS_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color: URANUS_COLOR, roughness: 1, metalness: 0, emissive: 0x0b1416 })));
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(URANUS_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color: URANUS_COLOR, roughness: 1, metalness: 0 })));
   planet.position.copy(URANUS_AT);
   planet.userData.shadowless = true;
   // flat: either face, never both, so one pass
@@ -114,5 +112,5 @@ function uranus(): THREE.Group {
 
 /** The moon beyond the field's ground, from 3.4 km out to its horizon some 20 km away, drawn behind everything; the hideout's mouth; Uranus in the sky. */
 export function miranda(): THREE.Group {
-  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, iceTone, MIRANDA_GLOW).add(hideout(), uranus());
+  return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, iceTone).add(hideout(), uranus());
 }

@@ -268,11 +268,6 @@ const LAYERS = [
 /** How dark a hollow is and how light a rim, at the tile's ends. */
 const HOLLOW = 0.9;
 
-/** How much of the faint glow a place gives its ground (its light from the sky and its own bright surroundings) reaches it: little, so a shadow on a world without air is nearly black, as it is out there. */
-const GLOW_SHARE = 0.4;
-/** A ground's glow as its material takes it (see GLOW_SHARE). */
-export const groundGlow = (glow: number): THREE.Color => new THREE.Color(glow).multiplyScalar(GLOW_SHARE);
-
 /** Declared before main() of a ground's fragment shader. */
 export const SOIL_UNIFORMS = 'uniform sampler2D soilMap;\n';
 /** Reads the soil at `at` (a vec2, the ground's x and z in units), into soilSlope (rise over run along x and z) and soilOpen (what light the hollows keep, about 1). */
@@ -291,9 +286,9 @@ ${LAYERS.map(({ tile: span, turn, strength }) => {
 }).join('\n')}
   soilSlope *= ${SOIL_STEEPEST.toFixed(2)};
   soilOpen = clamp( 1.0 + ${HOLLOW.toFixed(2)} * soilOpen, 0.45, 1.35 );`;
-/** The ground's faint glow shaped by the soil, after three.js has read the glow's map: brighter on slopes that face the bright land to one side, darker in the hollows, so the relief shows in a shadow too. */
-export const SOIL_GLOW = `
-  totalEmissiveRadiance *= soilOpen * clamp( 1.0 + 1.6 * dot( soilSlope, vec2( 0.6, 0.8 ) ), 0.3, 1.9 );`;
+/** The sky's light on the ground shaped by the soil, after three.js has summed it: brighter on slopes that face the bright land to one side, darker in the hollows, so the relief shows in a shadow too. */
+export const SOIL_SHADE = `
+  reflectedLight.indirectDiffuse *= soilOpen * clamp( 1.0 + 1.6 * dot( soilSlope, vec2( 0.6, 0.8 ) ), 0.3, 1.9 );`;
 /** Leans the normal by the soil's slopes, after three.js has read the maps' normals: on ground, none on a steep face, whose layers lie on it from the side. */
 export const SOIL_NORMAL = `
   {

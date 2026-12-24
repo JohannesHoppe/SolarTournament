@@ -201,7 +201,7 @@ export class Render {
     this.shadersWarm = false;
     const bare = !arena.layout.air && !!arena.layout.placements?.some((placement) => placement.ground);
     space.setSun(arena.sun, bare);
-    space.setMood(arena.mood, bare);
+    space.setMood(arena.mood, bare, !arena.layout.air);
     output.set(arena.mood.grade);
     setGlint(arena.sun.intensity);
     landmarks.show(arena);

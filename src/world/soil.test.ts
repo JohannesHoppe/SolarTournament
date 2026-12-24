@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { groundGlow, rockRead, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
+import { rockRead, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
 
 const SIZE = 256;
 
@@ -77,8 +77,5 @@ describe('the soil in a shader', () => {
     const read = rockRead('vHere', 'up', 'plain');
     expect(read.match(/textureGrad\( rockMap, vHere\.zy /g)).toHaveLength(3);
     expect(read.match(/textureGrad\( rockMap, vHere\.xy /g)).toHaveLength(3);
-  });
-  it('leaves a shadow little of the ground’s own glow', () => {
-    expect(groundGlow(0xffffff).r).toBeCloseTo(0.4, 6);
   });
 });

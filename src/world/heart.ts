@@ -13,11 +13,9 @@ import { CHARON_AT, CHARON_SIZE, GROUND_HALF, groundRelief, LAND, surfaceHeight 
  * Charon in the sky, grey.
  */
 
-/** The heart lit faintly by Charon's glow under a sun some 2,400 times dimmer than at Earth. */
-const PLUTO_GLOW = 0x3a3634;
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/pluto gives, in the heart's tones, the mountains in their own (see reliefGround). */
-export const plutoGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, heartTone, PLUTO_GLOW, { soil: 'ice', traces: PLUTO_TRACES });
+export const plutoGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, heartTone, { soil: 'ice', traces: PLUTO_TRACES });
 
 /** Nobody stays at Last Light: an old landing site on the plain and a few lone lines of prints (see world/traces). Pluto's thin nitrogen air frosts its plain over and its winds raise dunes of methane ice: centuries soften an old trace by half. */
 const PLUTO_TRACES: TracePlan = { seed: 4294, sites: [], wilds: 2, landings: 1, weathering: 0.5 };
@@ -46,5 +44,5 @@ export function pluto(): THREE.Group {
   const charon = new THREE.Mesh(new THREE.SphereGeometry(CHARON_SIZE, 48, 24), behindAll(new THREE.MeshStandardMaterial({ color: CHARON_COLOR, roughness: 1, metalness: 0 })));
   charon.position.copy(CHARON_AT);
   charon.userData.shadowless = true;
-  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, heartTone, PLUTO_GLOW, 'ice').add(charon);
+  return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, heartTone, 'ice').add(charon);
 }

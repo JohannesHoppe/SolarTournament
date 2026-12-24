@@ -96,7 +96,7 @@ const MOONS = [
   { direction: new THREE.Vector3(-0.92, 0.18, -0.34), size: 0.024, base: 0xf1ece2, mark: 0x9a4a2a, cracks: 1 },
 ];
 /** The deck's light from above, as a share of the lit map's (its haze: the light scattered under it); the depths', a share of that, tinted rust-brown. */
-const DECK_LIGHT = 0.7;
+const DECK_LIGHT = 0.5;
 const DEEP_LIGHT = new THREE.Color(0.32, 0.2, 0.13);
 /**
  * Wisps of cloud under the deck, streaming past a ship: soft streaks drawn out along the wind,
