@@ -252,9 +252,7 @@ const BARE_STEEL = new THREE.Color(0xb4b8be);
  * its hue; shows bare steel wherever the surface's metalness rises well above its paint's
  * (`userData.paint`, the wear's metalness), so that paint chipped down to the metal reads as
  * metal (scaled by the part's finish, so soot stays black); takes from each part's finish (see
- * paint) how much lacquer, polish and metal it has;
- * lets the skin glow faintly along its outline in `userData.rim` (black for none), brightest
- * where the hull turns away from the eye; takes the haze as every material does (see
+ * paint) how much lacquer, polish and metal it has; takes the haze as every material does (see
  * view/haze); and on a coat the plating renews (`userData.fresh`, see ship/plating) shows the
  * fresh plates of its step (`userData.platingStep`) in their own surface.
  */
@@ -262,7 +260,6 @@ function hullShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWi
   hazeUniforms(shader, this);
   shader.uniforms.glintPeak = glintPeak;
   shader.uniforms.paintMetal = { value: this.userData.paint };
-  shader.uniforms.rimGlow = { value: this.userData.rim ?? new THREE.Color(0) };
   const direct = 'clearcoatSpecularDirect';
   const capped = `${direct} * min( 1.0, glintPeak / max( max( ${direct}.r, ${direct}.g ), max( ${direct}.b, 1e-4 ) ) )`;
   const steel = `vec3( ${BARE_STEEL.r.toFixed(4)}, ${BARE_STEEL.g.toFixed(4)}, ${BARE_STEEL.b.toFixed(4)} )`;
@@ -281,11 +278,6 @@ function hullShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWi
 	metalnessFactor *= vColor.a;`,
     ],
     [
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-	totalEmissiveRadiance += rimGlow * pow( 1.0 - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 3.0 );`,
-    ],
-    [
       '#include <lights_physical_fragment>',
       `#include <lights_physical_fragment>${fresh.lights}
 	#ifdef USE_CLEARCOAT
@@ -295,7 +287,7 @@ function hullShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWi
 		material.iridescence *= vColor.a;
 	#endif`,
     ],
-  ].reduce((source, [from, to]) => swap(source, from, to), `uniform float glintPeak;\nuniform float paintMetal;\nuniform vec3 rimGlow;\n${fresh.head}${shader.fragmentShader}`);
+  ].reduce((source, [from, to]) => swap(source, from, to), `uniform float glintPeak;\nuniform float paintMetal;\n${fresh.head}${shader.fragmentShader}`);
 }
 
 /** Replaces `from` in a shader's source by `to`, and fails where the source lacks it: a line that silently fell out would still compile. */
@@ -395,9 +387,9 @@ function radiator(section: Section, back: End, front: End, warmth: (p: THREE.Vec
 /**
  * A coat of a hull: its painted `parts`, their `wear` drawn from `seed` (see hullSurface), what
  * of the material differs from the hull's lacquered paint (`look`), the color its surface's
- * glowing map glows in, if any (`glow`), and the faint glow along its outline (`rim`, see hullShader).
+ * glowing map glows in, if any (`glow`).
  */
-type Coat = { parts: THREE.BufferGeometry[]; wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; rim?: THREE.Color; fresh?: Fresh };
+type Coat = { parts: THREE.BufferGeometry[]; wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; fresh?: Fresh };
 
 /**
  * The plates the hangar's plating puts on a coat (see ship/plating): their `wear`, drawn from the
@@ -415,7 +407,7 @@ type FreshLook = Fresh & { plates: THREE.Texture; map: THREE.Texture; orm: THREE
  * chipped (see hullShader), its relief a normal map, mirroring the sky where it is smooth, under
  * a clear lacquer. The texture coordinates follow the facets (see boxUv), the normals the creases.
  */
-function coat({ parts, wear, seed, look, glow, rim, fresh }: Coat): THREE.Mesh {
+function coat({ parts, wear, seed, look, glow, fresh }: Coat): THREE.Mesh {
   const surface = hullSurface(seed, wear, !!glow);
   const make = () => lacquer(
     new THREE.MeshPhysicalMaterial({
@@ -442,7 +434,6 @@ function coat({ parts, wear, seed, look, glow, rim, fresh }: Coat): THREE.Mesh {
   const renewed = fresh && hullFinish(seed, { ...fresh.wear, relief: wear.relief });
   for (const material of materials) {
     material.userData.paint = wear.metalness;
-    material.userData.rim = rim;
     // for the hangar's marks over the plating (see view/showcase)
     material.userData.relief = wear.relief;
     material.onBeforeCompile = hullShader;
@@ -1571,8 +1562,6 @@ const CAPILLARY = new THREE.Color(0.1, 1, 0.75).multiplyScalar(0.25);
  * the sun too.
  */
 const FILM: THREE.MeshPhysicalMaterialParameters = { iridescence: 0.8, iridescenceIOR: 1.5, iridescenceThicknessMinimum: 280, iridescenceThicknessMaximum: 620, envMapIntensity: 2 * SHEEN };
-/** The skin's faint glow along its outline, violet (linear; see hullShader): a dark hull keeps its shape against the black of space. */
-const SKIN_GLOW = new THREE.Color(0.16, 0.08, 0.3);
 
 /** The alien interceptor's inner side blade, from its trailing edge to its leading edge (the right one). */
 const ALIEN_FIN: [End, End] = [{ z: 200, w: 70, h: 10, x: 60, y: -30 }, { z: 0, w: 40, h: 6, x: 60, y: -20 }];
@@ -1613,7 +1602,7 @@ export function alienInterceptor(original: THREE.Object3D): THREE.Object3D {
   const trim = racingStripes(fuselage(ALIEN_BODY, []), ALIEN_BODY[0].z + 30, ALIEN_BODY[2].z, null);
   // the inner side blades are its radiators, hottest at the body
   const radiators = pair(radiator(BLADE, ALIEN_FIN[0], ALIEN_FIN[1], (p) => 1 - 0.7 * THREE.MathUtils.smoothstep(Math.abs(p.x), 60, 130)));
-  const root = hull(original, 'alienHull', [{ parts, wear: SCARRED, seed: 23, look: FILM, glow: CAPILLARY, rim: SKIN_GLOW, fresh: GROWN }], ALIEN_NOZZLES, trim, radiators, { parts: veins, color: VEIN });
+  const root = hull(original, 'alienHull', [{ parts, wear: SCARRED, seed: 23, look: FILM, glow: CAPILLARY, fresh: GROWN }], ALIEN_NOZZLES, trim, radiators, { parts: veins, color: VEIN });
   // radiator fins standing out from the drive pods, a rack of tubes on each side blade's top
   root.add(boltOns(radiatorFins({ x: ALIEN_POD[1].x! + ALIEN_POD[1].w, y: ALIEN_POD[1].y!, z: ALIEN_POD[1].z }, true), tubeRack({ x: 118, y: -14, z: 200, length: 110 }, 18)));
   // its drives' ends, the pods' last stretch, for the hangar to point at

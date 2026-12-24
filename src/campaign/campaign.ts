@@ -75,7 +75,7 @@ export const TUBE_PRICE = 2000;
 export const DRIVE_ONE_PRICE = 1000;
 /** The hook (chapter 8): Hollow Jack's harpoon on a tug's winch, its fitting's price (☉), paid as the laser's is. */
 export const HOOK_PRICE = 1500;
-/** The second torpedo tube (chapter 9), from the Circuit's pits: two torpedoes a clone, a stock ship's; its price (☉), paid as the laser's is. */
+/** The second torpedo tube (chapter 9), from the Circuit's pits: two torpedoes a clone; its price (☉), paid as the laser's is. */
 export const SECOND_TUBE_PRICE = 2000;
 /** Thrusters I (chapter 9): the hangar's first step of the thrusters (see THRUSTER_STEP), its price (☉), paid as the laser's is. */
 export const THRUSTERS_ONE_PRICE = 1000;

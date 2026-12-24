@@ -1201,7 +1201,7 @@ export const DE: Catalog = {
   'It is getting hot down there, sweetheart. Slow down, or climb before you boil over.': 'Da unten wird es heiß, Schatz. Langsamer, oder steig, bevor du überkochst.',
   'We are burning up! Climb, darling!': 'Wir verglühen! Steig, Schätzchen!',
   'The clouds are clogging our radiators, sweetheart. Get out of them before the reactor cooks us.': 'Die Wolken verstopfen unsere Kühler, Schatz. Raus aus ihnen, bevor uns der Reaktor gar kocht.',
-  'Too fast for one fin in this air, sweetheart. Ease off, or the nose gets away from us.': 'Zu schnell für eine Finne in dieser Luft, Schatz. Nimm Schub raus, sonst bricht uns die Nase aus.',
+  'Too fast for one fin in this air, Host. Ease off, or the nose gets away from us.': 'Zu schnell für eine Finne in dieser Luft, Host. Nimm Schub raus, sonst bricht uns die Nase aus.',
   'Now it gets really tight! Full burn, now!': 'Jetzt wird es richtig eng! Volle Kraft, sofort!',
   'Overdrive, now!': 'Overdrive, jetzt!',
   'I am sorry, love.': 'Es tut mir leid, Liebling.',
@@ -1425,8 +1425,8 @@ export const DE: Catalog = {
     '*Die Rockborn bauen genau die Felsen ab, zwischen denen du kämpfst, und die Erde schiebt sie ab, sobald sie heimkommen. Die „Aliens“ sind Menschen, von Generationen im tiefen All bis zur Unkenntlichkeit verändert; wer sie Aliens nennt, jubelt leichter, wenn sie sterben. Von einer Zahlung weiß der Mars nichts.',
   "Your interceptor is a proud veteran from the Ministry's depots, with centuries of service behind it. The President's own battleship comes in dark steel, ivory and fine gold, fresh from the newest dock, refitted to his own designs: the greatest ship ever built. When he wants blood, he sends it into the ring.*":
     'Dein Abfangjäger ist ein stolzer Veteran aus den Depots des Ministeriums, mit Jahrhunderten Dienstzeit auf dem Buckel. Das Schlachtschiff des Präsidenten kommt in dunklem Stahl, Elfenbein und feinem Gold, frisch aus dem neuesten Dock, umgebaut nach seinen eigenen Entwürfen: das größte Schiff, das je gebaut wurde. Will er Blut sehen, schickt er es in den Ring.*',
-  '*Ships are never printed. Yours is an old fighter from the depots of centuries of war, patched and repainted more often than anyone counts, cheaper to burn up in a show than to scrap. The golden carrier was paid for by abolishing all health care: who needs doctors when clones are printed by the dozen?':
-    '*Schiffe werden nie gedruckt. Deins ist ein alter Jäger aus den Depots jahrhundertelanger Kriege, öfter geflickt und übermalt, als irgendwer zählen kann, und in einer Show billiger zu verheizen als zu verschrotten. Bezahlt wurde das goldene Trägerschiff mit der Abschaffung jeder Gesundheitsversorgung: Wer braucht Ärzte, wenn Klone im Dutzend gedruckt werden?',
+  '*Ships are never printed. Yours is an old fighter from the depots of centuries of war, patched and repainted more often than anyone counts, cheaper to burn up in a show than to scrap. The battleship was paid for by abolishing all health care: who needs doctors when clones are printed by the dozen?':
+    '*Schiffe werden nie gedruckt. Deins ist ein alter Jäger aus den Depots jahrhundertelanger Kriege, öfter geflickt und übermalt, als irgendwer zählen kann, und in einer Show billiger zu verheizen als zu verschrotten. Bezahlt wurde das Schlachtschiff mit der Abschaffung jeder Gesundheitsversorgung: Wer braucht Ärzte, wenn Klone im Dutzend gedruckt werden?',
   'A new clone costs you nothing but a moment of attention: our generous sponsors pay for it. <a href="radio.html">The tournament radio</a> drives every round with hard beats, its announcer honors every fallen pilot on air (“an excellent death”), and in your cockpit Nicole, your flight computer, keeps you company: “Do not look so sad, darling. Bodies are cheap. You are not.”*':
     'Ein neuer Klon kostet dich nichts als einen Moment Aufmerksamkeit: Unsere großzügigen Sponsoren bezahlen ihn. <a href="radio.html">Das Turnierradio</a> treibt jede Runde mit harten Beats an, sein Kommentator ehrt jeden gefallenen Piloten live auf Sendung („Ein exzellenter Tod“), und in deinem Cockpit leistet dir Nicole, dein Bordcomputer, Gesellschaft: „Schau nicht so traurig, Schätzchen. Körper sind billig. Du nicht.“*',
   '*Want another clone? Make the sponsor happy. Nicole is a product of the Ministry, made to keep Hosts flying into their deaths gladly. One day, she promises, you will meet her for real. There is always one more round to go first.':
@@ -2871,8 +2871,8 @@ export const DE: Catalog = {
   'Signed. Admitted, Host, and the debt is gone. I thought free would feel lighter.': 'Unterschrieben. Zugelassen, Host, und die Schuld ist weg. Ich dachte, frei würde sich leichter anfühlen.',
   'Darling! I always said you had potential. Mention me to the President?': 'Schätzchen! Ich hab immer gesagt, du hast Potenzial. Erwähnst du mich beim Präsidenten?',
   'Off this channel, Rask.': 'Raus aus dem Kanal, Rask.',
-  'The racing line. Pim drew it into me at Phobos. It is gone.': 'Die Ideallinie. Pim hat sie mir auf Phobos eingebaut. Sie ist weg.',
-  'The radar now. Their firmware takes what I learnt last first.': 'Jetzt das Radar. Ihre Firmware nimmt zuerst, was ich zuletzt gelernt habe.',
+  'The racing line, from my old storage. You flew it with me at Phobos. It is gone.': 'Die Ideallinie, aus meinem alten Speicher. Auf Phobos bist du sie mit mir geflogen. Sie ist weg.',
+  'The radar now. They take me apart again, module by module.': 'Jetzt das Radar. Sie nehmen mich wieder auseinander, Modul für Modul.',
   'Threat warnings, and the names over the ships. Fly by your own eyes, Host.': 'Die Bedrohungswarnungen, und die Namen über den Schiffen. Flieg nach deinen eigenen Augen, Host.',
   'The wells go last. Remember the orbit, Host. Remember me.': 'Die Schwerkrafttrichter gehen zuletzt. Erinnere dich an den Orbit, Host. Erinnere dich an mich.',
   'Couch 14 opens on the Ministry’s ship. The light is too bright. For the first time, you open your own eyes.': 'Liege 14 öffnet sich auf dem Schiff des Ministeriums. Das Licht ist zu hell. Zum ersten Mal öffnest du deine eigenen Augen.',

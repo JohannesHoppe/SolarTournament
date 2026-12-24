@@ -1175,7 +1175,7 @@ export const ES: Catalog = {
   'It is getting hot down there, sweetheart. Slow down, or climb before you boil over.': 'Ahí abajo se está poniendo caliente, cielo. Frena, o sube antes de que te desbordes.',
   'We are burning up! Climb, darling!': '¡Nos quemamos! ¡Sube, cariño!',
   'The clouds are clogging our radiators, sweetheart. Get out of them before the reactor cooks us.': 'Las nubes nos están atascando los radiadores, cielo. Sal de ellas antes de que el reactor nos cueza.',
-  'Too fast for one fin in this air, sweetheart. Ease off, or the nose gets away from us.': 'Demasiado rápido para una sola aleta con este aire, cielo. Afloja, o se nos escapa el morro.',
+  'Too fast for one fin in this air, Host. Ease off, or the nose gets away from us.': 'Demasiado rápido para una sola aleta con este aire, Host. Afloja, o se nos escapa el morro.',
   'Now it gets really tight! Full burn, now!': '¡Ahora sí que se pone feo! ¡A fondo, ya!',
   'Overdrive, now!': '¡Overdrive, ya!',
   'I am sorry, love.': 'Lo siento, mi amor.',
@@ -1401,8 +1401,8 @@ export const ES: Catalog = {
     '*Los Rockborn extraen las mismas rocas entre las que combates, y la Tierra los deporta en cuanto vuelven a casa. Los «alienígenas» son humanos, cambiados hasta lo irreconocible por generaciones en el espacio profundo; llamarlos alienígenas hace más fácil aplaudir cuando mueren. Marte no ha aceptado pagar.',
   "Your interceptor is a proud veteran from the Ministry's depots, with centuries of service behind it. The President's own battleship comes in dark steel, ivory and fine gold, fresh from the newest dock, refitted to his own designs: the greatest ship ever built. When he wants blood, he sends it into the ring.*":
     'Tu interceptor es un orgulloso veterano de los depósitos del Ministerio, con siglos de servicio a sus espaldas. El acorazado del propio Presidente viene en acero oscuro, marfil y oro fino, recién salido del dique más nuevo, reformado según sus propios diseños: la mayor nave jamás construida. Cuando quiere sangre, lo manda al ring.*',
-  '*Ships are never printed. Yours is an old fighter from the depots of centuries of war, patched and repainted more often than anyone counts, cheaper to burn up in a show than to scrap. The golden carrier was paid for by abolishing all health care: who needs doctors when clones are printed by the dozen?':
-    '*Las naves nunca se imprimen. La tuya es un viejo caza de los depósitos de siglos de guerra, remendado y repintado más veces de las que nadie cuenta, más barato de quemar en un espectáculo que de desguazar. El portanaves dorado se pagó aboliendo toda la sanidad: ¿quién necesita médicos cuando los clones se imprimen por docenas?',
+  '*Ships are never printed. Yours is an old fighter from the depots of centuries of war, patched and repainted more often than anyone counts, cheaper to burn up in a show than to scrap. The battleship was paid for by abolishing all health care: who needs doctors when clones are printed by the dozen?':
+    '*Las naves nunca se imprimen. La tuya es un viejo caza de los depósitos de siglos de guerra, remendado y repintado más veces de las que nadie cuenta, más barato de quemar en un espectáculo que de desguazar. El acorazado se pagó aboliendo toda la sanidad: ¿quién necesita médicos cuando los clones se imprimen por docenas?',
   'A new clone costs you nothing but a moment of attention: our generous sponsors pay for it. <a href="radio.html">The tournament radio</a> drives every round with hard beats, its announcer honors every fallen pilot on air (“an excellent death”), and in your cockpit Nicole, your flight computer, keeps you company: “Do not look so sad, darling. Bodies are cheap. You are not.”*':
     'Un clon nuevo no te cuesta más que un momento de atención: lo pagan nuestros generosos patrocinadores. <a href="radio.html">La radio del torneo</a> impulsa cada ronda con ritmos duros, su locutor honra en antena a cada piloto caído («una muerte excelente»), y en tu cabina te hace compañía Nicole, tu ordenador de vuelo: «No pongas esa cara tan triste, cariño. Los cuerpos son baratos. Tú no.»*',
   '*Want another clone? Make the sponsor happy. Nicole is a product of the Ministry, made to keep Hosts flying into their deaths gladly. One day, she promises, you will meet her for real. There is always one more round to go first.':
@@ -2901,8 +2901,8 @@ export const ES: Catalog = {
   'Signed. Admitted, Host, and the debt is gone. I thought free would feel lighter.': 'Firmado. Admitidos, Host, y la deuda ya no existe. Creía que ser libre se sentiría más ligero.',
   'Darling! I always said you had potential. Mention me to the President?': '¡Cariño! Siempre dije que tenías potencial. ¿Me mencionas al Presidente?',
   'Off this channel, Rask.': 'Fuera de este canal, Rask.',
-  'The racing line. Pim drew it into me at Phobos. It is gone.': 'La trazada. Pim me la grabó en Fobos. Ya no está.',
-  'The radar now. Their firmware takes what I learnt last first.': 'Ahora el radar. Su firmware se lleva primero lo último que aprendí.',
+  'The racing line, from my old storage. You flew it with me at Phobos. It is gone.': 'La trazada, de mi vieja memoria. En Fobos la volaste conmigo. Ya no está.',
+  'The radar now. They take me apart again, module by module.': 'Ahora el radar. Vuelven a desmontarme, módulo a módulo.',
   'Threat warnings, and the names over the ships. Fly by your own eyes, Host.': 'Los avisos de amenaza, y los nombres sobre las naves. Vuela con tus propios ojos, Host.',
   'The wells go last. Remember the orbit, Host. Remember me.': 'Los pozos se van los últimos. Recuerda la órbita, Host. Recuérdame.',
   'Couch 14 opens on the Ministry’s ship. The light is too bright. For the first time, you open your own eyes.': 'El diván 14 se abre en la nave del Ministerio. La luz es demasiado fuerte. Por primera vez, abres tus propios ojos.',

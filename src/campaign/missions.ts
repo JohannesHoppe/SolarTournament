@@ -2343,7 +2343,7 @@ export function slotAt(seconds: number, out: THREE.Vector3): THREE.Vector3 {
 /**
  * The certification in flight: the Ministry's firmware loads while the parade flies, and as the
  * hull passes each of these rings one of the aids Nicole earned on the road goes dark (see
- * SchoolContext.dim), in the order the firmware takes them, what she learnt last first, while she
+ * SchoolContext.dim), in the order the firmware takes them, while she
  * says her last words (see the parade's asides): the racing line, the radar, the threat warnings
  * and with them the marks over the ships, the wells' gauge and orbit; at the ninth her own voice
  * goes (CAMPAIGN.certification, cut off), and at the line's end the certified Nicole greets the Host.
