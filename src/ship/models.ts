@@ -222,6 +222,8 @@ const CREASE = Math.PI / 3;
  */
 const LACQUER = 0.5;
 const LACQUER_ROUGHNESS = 0.15;
+/** What is left of the lacquer on scrap, on surplus bolted on and under Pim's brush: matte, so what is kept and what the elite owns shines beside it. */
+const WORN_LACQUER = 0.1;
 /**
  * The brightest the lacquer mirrors a light, per unit of the sun's intensity (linear, before
  * the lacquer's strength; the bloom starts at 0.88). Out there no air dims the sun, and a
@@ -260,11 +262,12 @@ const BARE_STEEL = new THREE.Color(0xb4b8be);
 function hullShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWithUniforms) {
   hazeUniforms(shader, this);
   shader.uniforms.glintPeak = glintPeak;
+  shader.uniforms.glintShare = { value: this.userData.glint };
   shader.uniforms.paintMetal = { value: this.userData.paint };
   const steel = `vec3( ${BARE_STEEL.r.toFixed(4)}, ${BARE_STEEL.g.toFixed(4)}, ${BARE_STEEL.b.toFixed(4)} )`;
   const fresh = freshLines(this, shader);
   shader.fragmentShader = [
-    ['#include <lights_fragment_end>', `#include <lights_fragment_end>${heldGlint('glintPeak')}`],
+    ['#include <lights_fragment_end>', `#include <lights_fragment_end>${heldGlint('( glintPeak * glintShare )')}`],
     ['#include <map_fragment>', fresh.map],
     ['#include <color_fragment>', `#include <color_fragment>${fresh.color}`],
     ['#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${fresh.roughness}`],
@@ -286,7 +289,7 @@ function hullShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWi
 		material.iridescence *= vColor.a;
 	#endif`,
     ],
-  ].reduce((source, [from, to]) => swap(source, from, to), `uniform float glintPeak;\nuniform float paintMetal;\n${fresh.head}${shader.fragmentShader}`);
+  ].reduce((source, [from, to]) => swap(source, from, to), `uniform float glintPeak;\nuniform float glintShare;\nuniform float paintMetal;\n${fresh.head}${shader.fragmentShader}`);
 }
 
 /** Replaces `from` in a shader's source by `to`, and fails where the source lacks it: a line that silently fell out would still compile. */
@@ -388,7 +391,7 @@ function radiator(section: Section, back: End, front: End, warmth: (p: THREE.Vec
  * of the material differs from the hull's lacquered paint (`look`), the color its surface's
  * glowing map glows in, if any (`glow`).
  */
-type Coat = { parts: THREE.BufferGeometry[]; wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; fresh?: Fresh };
+type Coat = { parts: THREE.BufferGeometry[]; wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; fresh?: Fresh; glint?: number };
 
 /**
  * The plates the hangar's plating puts on a coat (see ship/plating): their `wear`, drawn from the
@@ -404,9 +407,9 @@ type FreshLook = Fresh & { plates: THREE.Texture; map: THREE.Texture; orm: THREE
 /**
  * A coat as one mesh: the paint's color times its surface's, worn down to bare steel where it
  * chipped (see hullShader), its relief a normal map, mirroring the sky where it is smooth, under
- * a clear lacquer. The texture coordinates follow the facets (see boxUv), the normals the creases.
+ * a clear lacquer, the sun in it no brighter than `glint` of the common peak. The texture coordinates follow the facets (see boxUv), the normals the creases.
  */
-function coat({ parts, wear, seed, look, glow, fresh }: Coat): THREE.Mesh {
+function coat({ parts, wear, seed, look, glow, fresh, glint = 1 }: Coat): THREE.Mesh {
   const surface = hullSurface(seed, wear, !!glow);
   const make = () => lacquer(
     new THREE.MeshPhysicalMaterial({
@@ -433,6 +436,7 @@ function coat({ parts, wear, seed, look, glow, fresh }: Coat): THREE.Mesh {
   const renewed = fresh && hullFinish(seed, { ...fresh.wear, relief: wear.relief });
   for (const material of materials) {
     material.userData.paint = wear.metalness;
+    material.userData.glint = glint;
     // for the hangar's marks over the plating (see view/showcase)
     material.userData.relief = wear.relief;
     material.onBeforeCompile = hullShader;
@@ -630,8 +634,8 @@ function boltOns(radiators: (step: number) => BoltOnSet, pods: (step: number) =>
     fins.visible = false;
     const skin = new THREE.Mesh(mergeGeometries(set.skins), new THREE.MeshBasicMaterial());
     skin.name = 'radiatorExtra';
-    fins.add(coat({ parts: set.plates, wear: BOLTED, seed: 7750 }), skin);
-    const rack = coat({ parts: pods(step), wear: BOLTED, seed: 7750 });
+    fins.add(coat({ parts: set.plates, wear: BOLTED, seed: 7750, look: { clearcoat: WORN_LACQUER } }), skin);
+    const rack = coat({ parts: pods(step), wear: BOLTED, seed: 7750, look: { clearcoat: WORN_LACQUER } });
     rack.name = `pods${step}`;
     rack.visible = false;
     group.add(fins, rack);
@@ -905,8 +909,8 @@ export function scrapInterceptor(original: THREE.Object3D): THREE.Object3D {
   const trim = magpieStripes();
   const radiators = RIBS.map((y) => radiator(RECTANGLE, { z: 266, w: 46, h: 2.5, y }, { z: 214, w: 46, h: 2.5, y }, (p) => 0.55 + 0.45 * THREE.MathUtils.smoothstep(p.z, 214, 266)));
   const coats: Coat[] = [
-    { parts, wear: SCRAP, seed: 7731 },
-    { parts: fins, wear: { ...SCRAP, relief: 'ribs' }, seed: 7732 },
+    { parts, wear: SCRAP, seed: 7731, look: { clearcoat: WORN_LACQUER } },
+    { parts: fins, wear: { ...SCRAP, relief: 'ribs' }, seed: 7732, look: { clearcoat: WORN_LACQUER } },
   ];
   const root = hull(original, 'humanHull', coats, HUMAN_NOZZLES, trim, radiators, { parts: lights, color: TAIL_LIGHT });
   // the scrap hull's own paint and parts in a group of their own, which the Magpie's livery replaces
@@ -1152,9 +1156,9 @@ function magpieHull(): THREE.Group {
     ...pair(loft(RECTANGLE, { z: 264, w: 4, h: 4, x: 30, y: 30 }, { z: 256, w: 4, h: 4, x: 30, y: 30 })),
   ];
   const bird = new THREE.Group().add(
-    coat({ parts, wear: BRUSHED, seed: 7740 }),
-    coat({ parts: fins, wear: { ...BRUSHED, relief: 'ribs', stencils: ['NO STEP'] }, seed: 7741 }),
-    coat({ parts: flip, wear: FLIPPED, seed: 7742, look: { iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessRange: [250, 650] } }),
+    coat({ parts, wear: BRUSHED, seed: 7740, look: { clearcoat: WORN_LACQUER } }),
+    coat({ parts: fins, wear: { ...BRUSHED, relief: 'ribs', stencils: ['NO STEP'] }, seed: 7741, look: { clearcoat: WORN_LACQUER } }),
+    coat({ parts: flip, wear: FLIPPED, seed: 7742, look: { iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessMinimum: 250, iridescenceThicknessMaximum: 650, envMapIntensity: 1.8 } }),
     new THREE.Mesh(mergeGeometries(lights), new THREE.MeshBasicMaterial({ color: TAIL_LIGHT, toneMapped: false })),
     magpieNeon(),
     looseKnot(),
@@ -1279,7 +1283,7 @@ function flankPanels(): THREE.Mesh {
     pair(paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), OLIVE_DARK))[1],
     pair(paint(loft(RECTANGLE, { z: 124, w: 114, h: 9, x: 170, y: 12 }, { z: 116, w: 114, h: 9, x: 170, y: 12 }), HEAT_TINT))[1],
   ];
-  const mesh = coat({ parts, wear: PANELLED, seed: 7736 });
+  const mesh = coat({ parts, wear: PANELLED, seed: 7736, look: { clearcoat: WORN_LACQUER } });
   mesh.name = 'panels';
   mesh.visible = false;
   return mesh;
@@ -1441,8 +1445,8 @@ export function sovereign(original: THREE.Object3D): THREE.Object3D {
   // the delta wings are its radiators, hottest at their roots towards the trailing edge
   const radiators = pair(radiator(BLADE, SOVEREIGN_WING[0], SOVEREIGN_WING[1], (p) => THREE.MathUtils.smoothstep(p.z, -40, 230) * (1 - 0.6 * THREE.MathUtils.smoothstep(Math.abs(p.x), 90, 270))));
   const coats: Coat[] = [
-    { parts, wear: GIFT, seed: 7 },
-    { parts: gold, wear: GILDED, seed: 8, look: { clearcoat: GOLD_LACQUER } },
+    { parts, wear: GIFT, seed: 7, glint: SOVEREIGN_GLINT, look: { clearcoat: 0.9, envMapIntensity: 1.3 } },
+    { parts: gold, wear: GILDED, seed: 8, glint: SOVEREIGN_GLINT, look: { clearcoat: GOLD_LACQUER, envMapIntensity: 2.2 } },
   ];
   const root = hull(original, 'sovereignHull', coats, HUMAN_NOZZLES, trim, radiators);
   root.add(hullNumber(), ...marks(THRUSTER_LAYOUTS.sovereign, driveBells([0, 0, 0], 0)));
@@ -1543,6 +1547,8 @@ export const GIFT: Wear = { rust: 0, chips: 0.05, grime: 0.1, scratches: 0.2, se
  */
 const GILDED: Wear = { rust: 0, chips: 0, grime: 0.06, scratches: 0.15, seams: 0.3, stencils: [], roughness: 0.36, metalness: 0.85, relief: 'engraved' };
 const GOLD_LACQUER = 0.2;
+/** How bright the sun shows in its polish (see coat): its long flat facets flash whole, so they are held as the battleship's walls are; at the common peak its nose drowns in white. */
+const SOVEREIGN_GLINT = 0.35;
 
 /**
  * The alien skin: a deep violet-black, light enough that its scales still show where the sun

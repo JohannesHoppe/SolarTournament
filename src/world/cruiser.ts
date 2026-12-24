@@ -9,7 +9,7 @@ import { joined } from './fittings';
 import { ARMOR_TILE, GOLD_TILE, lacquer, shine, tiledUv } from '../view/surfaces';
 import { canvas, radialTexture, toTexture } from '../view/textures';
 import { hazeUniforms } from '../view/haze';
-import { heldGlint } from '../view/skylight';
+import { glintHeld, heldGlint } from '../view/skylight';
 import { litWindows, type Pane } from '../view/windows';
 
 /**
@@ -52,8 +52,8 @@ const AZURE = new THREE.Color(0, 0.38, 1).multiplyScalar(2.4);
  * of what faces it; the disk is broad, so its light wraps round onto faces turned a little from it.
  */
 const RIM = { towards: new THREE.Vector3(-0.55, -0.83, 0).normalize(), color: new THREE.Color(1, 0.62, 0.34), edge: 0.55, fill: 1.4, wrap: 0.45 } as const;
-/** The most the sun's glint on the hull shines (see heldGlint): it flashes, the plates still readable around it. */
-const GLINT = 4;
+/** The most the sun's glint on the hull shines (see heldGlint): it flashes, the plates still readable around it; its slopes are flat and hundreds of meters long, so more would drown the stern in white. */
+const GLINT = 1;
 /** The plates' seed (see armorSurface). */
 const PLATES = 81001;
 
@@ -339,8 +339,8 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const root = new THREE.Group();
   const { paint, gold } = brandFinish(PLATES);
   /** A warship's paint: satin, so it shows the light along its plates and no picture of the sky. */
-  const satin = (color: number) => {
-    const material = paint(color);
+  const satin = (color: number, glint?: number) => {
+    const material = paint(color, glint);
     material.metalness = 0.25;
     material.envMapIntensity = 0.7;
     material.clearcoat = 0.4;
@@ -478,7 +478,7 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   root.add(new THREE.Mesh(joined(panels.map((g) => g.clone())), heat));
 
   // the hangars behind their mouths
-  const white = satin(0xd9d6cf);
+  const white = satin(0xd9d6cf, 0.4);
   white.vertexColors = true;
   white.emissive.set(0x8a7a62);
   white.emissiveMap = white.map;
@@ -488,7 +488,7 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
     new THREE.Mesh(joined(bays.steel.map((g) => plated(g, 200, 200))), steel),
     new THREE.Mesh(joined(bays.lamps), glow(new THREE.Color(1, 0.93, 0.8).multiplyScalar(2.4))),
     new THREE.Mesh(joined(bays.lines), glow(AZURE)),
-    new THREE.Mesh(joined(bays.glass), new THREE.MeshPhysicalMaterial({ color: 0x0c1220, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, envMap: shine(), envMapIntensity: 0.8 })),
+    new THREE.Mesh(joined(bays.glass), glintHeld(new THREE.MeshPhysicalMaterial({ color: 0x0c1220, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, envMap: shine(), envMapIntensity: 0.8 }), 1.6)),
   );
 
   // the clamp cradles, one on each flank: a padded back plate on the hull, two arms reaching out,

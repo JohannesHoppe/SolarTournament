@@ -58,7 +58,8 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - A metalness above 0.6 always has something to mirror, or it is black.
 - Glass is never metal.
 - Polished is only what somebody wipes: what the elite owns, and what lives depend on (a buoy, a suit's visor).
-- A flat wall is held lower than a curved part: it flashes whole.
+- A flat wall is held lower than a curved part: it flashes whole. So are a hull's long flat facets (the Sovereign's nose, the Clemency's slopes, a hangar's floor): the look towards the sun, along the hull, is the picture that shows it.
+- A bottle's glass is dark and rich, never milky: hardly any paint, glossy, its color from the light that comes through it, a paper label dull on it (`litGlass` in `src/world/gullet.ts`).
 - Ice has its own way with the light, see below.
 
 ## Light
@@ -98,7 +99,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - **Whatever is solid throws a shadow** (`throwsShadows` in `src/world/shadows.ts`), a hull a job sets out as much as a rock: without it the stones behind it lie in the sun as if it were not there.
 - **Gold is a mirror, not orange.** Gold trim is a round moulding or has a bevel, so it catches a line of light; a flat bar of it reads as orange paint.
 - **Glass shows what is behind it.** A glass dome or hall has its floor, its lamps and whatever stands in it, seen from outside too; bare ground under a glass roof is a placeholder.
-- **A window has a room behind it** (`src/view/windows.ts`), some dark, some lit, no two alike. A flat bright rectangle is a placeholder. From afar, where a pane is a few pixels wide, it is a plain light, so a town still glows. Which windows are lit tells who lives there: none at the dead listening post on Callisto, one at the science station on Europa, whose last scientist keeps looking, most of them at the sun miners' camp. `litWindows` takes how bright a building's rooms are.
+- **A window has a room behind it** (`src/view/windows.ts`), some dark, some lit, no two alike, and its glass mirrors the place outside, along the wall like a mirror, head on hardly at all. A flat bright rectangle is a placeholder. From afar, where a pane is a few pixels wide, it is a plain light, so a town still glows. Which windows are lit tells who lives there: none at the dead listening post on Callisto, one at the science station on Europa, whose last scientist keeps looking, most of them at the sun miners' camp. `litWindows` takes how bright a building's rooms are.
 - **A tunnel, a gallery or a hangar's door runs back into the dark** (a pane with `tunnel` in `src/view/windows.ts`): walls, ribs and lamps that get smaller with the way in. Frames drawn one inside the other on a flat door are a placeholder.
 - **A rock wall is rock**: bays, buttresses and beds, its foot spilling onto the ground, its picture laid on from the side (`steepSides` in `src/world/boneyard.ts`), never the ground's craters on a dead flat wall. Dust and craters lie only on ground level enough to hold them; every face of a ground steeper than about 50° is bare rock with ledges and joints (`rockRead` in `src/world/soil.ts`), a face of bright ice far more faintly (`ICE_BOLD`), or it breaks up into blotches in the sun.
 - **Ice breaks like glass**: sheer faces, shallow scoops that meet in sharp ridges, notches from lip to foot, blue where they go deep (`cliff`, `hollowed` in `src/world/rafts.ts`), scree at the foot. A smooth hump or a wall of even steps is no block of ice.

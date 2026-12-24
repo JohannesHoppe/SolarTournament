@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { atan2 } from '../detmath';
-import { mirrorTarget, paintedSpace, shine } from './surfaces';
+import { mirrorTarget, paintedSpace, paneSky, shine } from './surfaces';
 
 /**
  * What the metal, the marble and the glass of a room in person mirror: the room itself. Once the
@@ -128,7 +128,9 @@ export class ArenaMirror {
     }
     renderer.shadowMap.autoUpdate = false;
     camera.position.copy(from);
+    paneSky.value = paintedSpace();
     camera.update(renderer, scene);
+    paneSky.value = shine();
     renderer.shadowMap.autoUpdate = before.shadows;
     scene.background = before.background;
     scene.backgroundRotation.set(0, 0, 0);

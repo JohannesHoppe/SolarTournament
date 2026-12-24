@@ -355,7 +355,7 @@ export function minersCamp(half: THREE.Vector3): THREE.Group {
   metal.push(block(110, 130, 8, 560, CAMP_LEVEL + 70, -184), ...lattice(v(16, 620, 16), 110).map((part) => part.translate(40, CAMP_LEVEL + 620, -330)));
   const cloth = (tone: 'gold' | 'silver') => {
     const { map, normalMap } = foilSurface(tone);
-    return new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.42, metalness: 0.7, envMap: shine(), envMapIntensity: 0.8, side: THREE.DoubleSide });
+    return new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.34, metalness: 0.7, envMap: shine(), envMapIntensity: 1.2, side: THREE.DoubleSide });
   };
   const cells = solarWing();
   const sail = (parts: THREE.BufferGeometry[], material: THREE.Material) => new THREE.Mesh(mergeGeometries(parts), material);

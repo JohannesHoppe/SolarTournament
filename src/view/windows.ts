@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hazeUniforms } from './haze';
+import { paneSky } from './surfaces';
 
 /**
  * Lit windows of a building with a room behind each pane, without modelling one: the pane's
@@ -7,7 +8,8 @@ import { hazeUniforms } from './haze';
  * its back wall, side walls, floor or ceiling, so the room shifts behind its frame as a ship
  * passes by. Each room has a lamp under its ceiling, a tone of its own, furniture dark against the
  * light, now and then a blind half down or somebody standing there; the glass is dirty towards
- * its edges. From afar, a few pixels wide, a pane is a plain light in its room's tone. One draw
+ * its edges, and mirrors the place outside as glass does, hardly at all seen head on and like a
+ * mirror along the wall, so a dark pane shows the planet or the ground. From afar, a few pixels wide, a pane is a plain light in its room's tone. One draw
  * call for a building. A pane can also be the mouth of a tunnel running back into the rock: its
  * walls ribbed, a ring of lamps every few meters lighting them, its end in the dark.
  */
@@ -23,6 +25,8 @@ export interface Pane {
 }
 
 const TUNNEL_DEEP = 14;
+/** The brightest a pane mirrors (linear, a white wall in the sun about 1): the glint of glass in the look guide's surface classes. */
+const PANE_GLINT = 2.5;
 
 const VERTEX = /* glsl */ `
   attribute vec3 facing;
@@ -32,6 +36,8 @@ const VERTEX = /* glsl */ `
   varying vec2 vPane;
   varying vec3 vSight;
   varying vec4 vRoom;
+  varying vec3 vPaneSight;
+  varying vec3 vPaneOut;
   void windowsight() {
     vec3 out_ = normalize( facing );
     vec3 along = normalize( cross( vec3( 0.0, 1.0, 0.0 ), out_ ) );
@@ -43,6 +49,8 @@ const VERTEX = /* glsl */ `
     vPane = uv * 2.0 - 1.0;
     vRoom = room;
     vCold = cold;
+    vPaneSight = mat3( modelMatrix ) * sight;
+    vPaneOut = mat3( modelMatrix ) * out_;
   }
 `;
 
@@ -51,6 +59,9 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vSight;
   varying vec4 vRoom;
   varying float vCold;
+  varying vec3 vPaneSight;
+  varying vec3 vPaneOut;
+  uniform samplerCube paneSky;
   float windowHash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
   vec3 tunnelMouth() {
     vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
@@ -112,7 +123,14 @@ const FRAGMENT = /* glsl */ `
     vec3 near = mix( light, vec3( 0.012 ), min( frame, 1.0 ) );
     // a pane a few pixels wide has no room to show: it is its lamp's light, seen from afar
     vec2 pixel = fwidth( vPane );
-    return mix( near, tone * 0.62 * vRoom.w, smoothstep( 0.1, 0.4, max( pixel.x, pixel.y ) ) );
+    vec3 seen = mix( near, tone * 0.62 * vRoom.w, smoothstep( 0.1, 0.4, max( pixel.x, pixel.y ) ) );
+    // what the glass throws back of the place outside, by the angle it is seen at; the sun in it held
+    vec3 sight = normalize( vPaneSight );
+    vec3 out_ = normalize( vPaneOut );
+    float glancing = 1.0 - clamp( - dot( sight, out_ ), 0.0, 1.0 );
+    float share = 0.04 + 0.96 * glancing * glancing * glancing * glancing * glancing;
+    vec3 sky = min( textureCube( paneSky, reflect( sight, out_ ) ).rgb, vec3( ${PANE_GLINT.toFixed(1)} ) );
+    return mix( seen, sky, share * ( 1.0 - min( frame, 1.0 ) ) );
   }
 `;
 
@@ -122,6 +140,7 @@ function paneMaterial(): THREE.MeshBasicMaterial {
   const made = new THREE.MeshBasicMaterial({ toneMapped: false });
   made.onBeforeCompile = (shader) => {
     hazeUniforms(shader, made);
+    shader.uniforms.paneSky = paneSky;
     shader.vertexShader = shader.vertexShader.replace('void main() {', `${VERTEX}\nvoid main() {\n  windowsight();`);
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${FRAGMENT}\nvoid main() {`).replace('#include <map_fragment>', 'diffuseColor.rgb = windowRoom();');
   };

@@ -4,7 +4,7 @@ import { SUN_DIRECTION } from './space';
 import { EARTH_ALTITUDE, EARTH_CENTER, EARTH_DOWN, EARTH_RADIUS } from './arenas';
 import { BELT_INNER } from './belt';
 import { fbm, noise3 } from './landmarks';
-import { boxUv, industrialSurface, LOGO_LIGHT, logoSign, solarWing, surfaced } from '../view/surfaces';
+import { boxUv, industrialSurface, LOGO_LIGHT, logoSign, shine, solarWing, surfaced } from '../view/surfaces';
 import { wingUv } from './shapes';
 import { acos, asin, cos, pow, sin } from '../detmath';
 import { applyAxisAngle, rotateZ, setRotation } from '../detthree';
@@ -695,7 +695,7 @@ function billboard(): { group: THREE.Group; sign: THREE.Mesh } {
   );
   // the wing built flat with its cells on top (see wingUv), stood up a quarter turn to face as the sign does
   const panels = solarWing();
-  const wing = new THREE.Mesh(wingUv(new THREE.BoxGeometry(30000, 120, 5000), 5000), new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1 }));
+  const wing = new THREE.Mesh(wingUv(new THREE.BoxGeometry(30000, 120, 5000), 5000), new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1.2 }));
   wing.position.set(0, -11000, -400);
   setRotation(wing, 0.5 + Math.PI / 2, 0, 0);
   group.add(frame, sign, wing);

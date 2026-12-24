@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
-import { boxUv, hazardSurface, industrialSurface, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
+import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
 import { litWindows, type Pane } from '../view/windows';
 import { groundMaterial, landTone, macroUv, patchedPlating, withCollider } from './boneyard';
 import { banks, footings } from './footing';
@@ -443,7 +443,7 @@ const RING_RADIUS = 60000;
  */
 function launchRing(): THREE.Group {
   const group = new THREE.Group();
-  const armor = behindAll(new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.25, metalness: 0.9, transparent: true, depthWrite: false }));
+  const armor = behindAll(new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.25, metalness: 0.9, envMap: shine(), envMapIntensity: 1.5, transparent: true, depthWrite: false }));
   const torus = new THREE.Mesh(new THREE.TorusGeometry(RING_RADIUS, 3000, 16, 96), armor);
   const lamps: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 48; k++) {

@@ -52,10 +52,10 @@ let built: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
  * color over polished plates of seed `plates` (see armorSurface), with no rivet or scratch on
  * them, and the elite's polished gold, engraved (see polishedGold; its parts take it at GOLD_TILE).
  */
-export function brandFinish(plates: number): { paint: (color: number) => THREE.MeshPhysicalMaterial; gold: THREE.MeshPhysicalMaterial } {
+export function brandFinish(plates: number): { paint: (color: number, glint?: number) => THREE.MeshPhysicalMaterial; gold: THREE.MeshPhysicalMaterial } {
   const plating = armorSurface(plates);
-  const paint = (color: number) =>
-    glintHeld(lacquer(new THREE.MeshPhysicalMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness: 0.8, metalness: 0.5, normalMap: plating.normal, envMap: shine(), envMapIntensity: 1.1, clearcoat: 1, clearcoatRoughness: 0.12 })), 3);
+  const paint = (color: number, glint = 3) =>
+    glintHeld(lacquer(new THREE.MeshPhysicalMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness: 0.8, metalness: 0.5, normalMap: plating.normal, envMap: shine(), envMapIntensity: 1.1, clearcoat: 1, clearcoatRoughness: 0.12 })), glint);
   return { paint, gold: glintHeld(polishedGold(GOLD, 0.3), 3) };
 }
 
@@ -183,7 +183,7 @@ export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] 
     return shape;
   };
   const panel = new THREE.ExtrudeGeometry(outline(x - 14, y - 14, 70), { depth: z * 2 - 16, bevelEnabled: true, bevelSize: 6, bevelThickness: 8, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, -z + 8);
-  root.add(new THREE.Mesh(boxUv(panel, ARMOR_TILE), new THREE.MeshPhysicalMaterial({ color: RED, metalness: 0.35, roughness: 0.32, envMap: shine(), envMapIntensity: 0.7 })));
+  root.add(new THREE.Mesh(boxUv(panel, ARMOR_TILE), paint(RED)));
   // the frame: a rounded band of gold standing proud of both faces, and the chain of bulbs on it
   const rim = outline(x, y, 84);
   rim.holes.push(outline(x - 30, y - 30, 60));

@@ -2621,6 +2621,9 @@ export const mirrorTarget = () => (around ??= new THREE.WebGLCubeRenderTarget(MI
 /** What everything polished mirrors: the place it flies in, one picture for all of it, so a new place costs no shader. */
 export const shine = (): THREE.CubeTexture => (drawable ? mirrorTarget().texture : new THREE.CubeTexture());
 
+/** What a building's panes mirror (view/windows): the same cube, read as it is; the painted deep space while the cube itself is being drawn, since a picture cannot be read while it is painted. */
+export const paneSky: { value: THREE.CubeTexture } = { value: shine() };
+
 const paintedSpaces = new Map<boolean, THREE.CubeTexture>();
 
 /**

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cos, exp, sin } from '../detmath';
 import { angleTo, rotateX, rotateY, setFromAxisAngle } from '../detthree';
-import { boxUv, hazardSurface, industrialSurface, STATION_TILE, surfaced } from '../view/surfaces';
+import { boxUv, hazardSurface, industrialSurface, shine, STATION_TILE, surfaced } from '../view/surfaces';
 import { radialTexture } from '../view/textures';
 import { patience, rayPatience, touchPatience } from '../world/patience';
 import { barge, iceTug, rayTug, touchTug, tug, WINCH, WINCH_REACH } from '../world/barge';
@@ -1988,7 +1988,7 @@ export class Markers {
    * props were cleared.
    */
   beacon(lamp: THREE.Vector3, height: number): number {
-    this.beaconSteel ??= new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), flatShading: true });
+    this.beaconSteel ??= new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), envMap: shine(), envMapIntensity: 0.8, flatShading: true });
     if (!this.beaconHalo && typeof document !== 'undefined') this.beaconHalo = radialTexture([[0, 'rgba(255, 220, 160, 1)'], [0.2, 'rgba(255, 157, 0, 0.6)'], [1, 'rgba(255, 120, 0, 0)']]);
     const group = new THREE.Group();
     group.position.copy(lamp);
@@ -2176,7 +2176,7 @@ export class Markers {
       // lying along its own z, so it trails along the cable it hangs on
       rotateX(this.canisterGeometry, Math.PI / 2);
       this.canisterGeometry.computeVertexNormals();
-      this.canisterMaterial = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(CANISTER_SEED), 1.2), color: 0xb0a48a, flatShading: true });
+      this.canisterMaterial = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(CANISTER_SEED), 1.2), color: 0xb0a48a, roughness: 0.7, envMap: shine(), envMapIntensity: 0.8, flatShading: true });
     }
     const mesh = new THREE.Mesh(this.canisterGeometry, this.canisterMaterial!);
     mesh.position.copy(position);

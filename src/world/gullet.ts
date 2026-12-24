@@ -8,6 +8,7 @@ import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, tube, 
 import { boxUv, DECK_TILE, hazardSurface, industrialSurface, logoSign, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 import type { Surface } from '../view/contact';
+import { hazeUniforms } from '../view/haze';
 import { hangLamps, type Lamp, type Spill } from './lamps';
 
 /**
@@ -51,6 +52,24 @@ const WELL_FROM = new THREE.Vector2(-40, 50);
 const WELL_END = 10;
 const WELL_DEPTH = 56;
 const WELL_STEPS = 8;
+/** How much of the shelf's light comes through the bottles' glass, and how much light it throws back like paint (shares of its color): dark and rich, never milky. */
+const THROUGH_GLASS = 0.5;
+const GLASS_PAINT = 0.12;
+
+/** The bottles' glass: glossy, catching the room's lamps, and in its vertex colors what the strip under the shelf sends through it; where their alpha is 1, a paper label, dull and lit by the room alone. */
+function litGlass(): THREE.MeshStandardMaterial {
+  const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0 });
+  glass.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, glass);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= mix( ${GLASS_PAINT.toFixed(2)}, 1.0, vColor.a );`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, 0.85, vColor.a );')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * ${THROUGH_GLASS.toFixed(2)} * ( 1.0 - vColor.a );`);
+  };
+  glass.customProgramCacheKey = () => 'lit-glass';
+  return glass;
+}
+
 /**
  * The bottles' outlines, turned on a lathe (radius and height as shares of a bottle's own, from
  * its foot): a wine bottle's long neck, a spirit's high shoulder and short neck with its cap, a
@@ -248,29 +267,29 @@ export function gullet(): THREE.Group {
       const shape = BOTTLES[Math.floor(r.range(0, BOTTLES.length))];
       const radius = r.range(1, 1.5);
       const bottle = new THREE.LatheGeometry(shape.map(([out, up]) => new THREE.Vector2(out * radius, up * tall)), 10).toNonIndexed().translate(-hx + r.range(3, 6), y + 0.5, z);
-      // brighter at the foot, where the strip lights it; a label round the belly of most; a
-      // streak of the room's light down the side facing it
+      // brighter at the foot, where the strip lights it; a label round the belly of most
       const tint = glass[Math.floor(r.range(0, glass.length))];
       const label = r.nextFloat() < 0.7 ? LABELS[Math.floor(r.range(0, LABELS.length))] : null;
       const position = bottle.getAttribute('position');
-      const normal = bottle.getAttribute('normal');
-      const colors = new Float32Array(position.count * 3);
+      const colors = new Float32Array(position.count * 4);
       const tone = new THREE.Color();
       for (let i = 0; i < position.count; i++) {
         const up = (position.getY(i) - y - 0.5) / tall;
-        const lit = 0.75 - 0.45 * up;
-        tone.copy(label && up > 0.18 && up < 0.42 ? label : tint).multiplyScalar(lit);
-        if (normal.getX(i) > 0.93) tone.addScalar(0.22);
-        tone.toArray(colors, i * 3);
+        const paper = !!label && up > 0.18 && up < 0.42;
+        // the light from below dies away up the glass
+        tone.copy(paper ? label : tint);
+        if (!paper) tone.multiply(tint).multiplyScalar(0.12 + 0.9 * Math.max(0, 1 - 1.3 * up));
+        tone.toArray(colors, i * 4);
+        colors[i * 4 + 3] = paper ? 1 : 0;
       }
-      bottle.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      bottle.setAttribute('color', new THREE.BufferAttribute(colors, 4));
       bottle.deleteAttribute('uv');
       bottles.push(bottle);
     }
   }
   metal([...shelves, box(2, 34, 2, -hx + 4, 17, COUNTER_FROM + 4), box(2, 34, 2, -hx + 4, 17, COUNTER_TO - 4)]);
   light(strips, new THREE.Color(1, 0.8, 0.5).multiplyScalar(0.9));
-  root.add(new THREE.Mesh(mergeGeometries(bottles), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
+  root.add(new THREE.Mesh(mergeGeometries(bottles), litGlass()));
 
   // the neon: the bar's name over the shelves, a slogan of the Rockborn on one side wall, a
   // Victory Cola sign on the other, every tube lit (the rich keep their signs perfect)

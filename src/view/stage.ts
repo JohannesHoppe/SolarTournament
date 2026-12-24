@@ -6,6 +6,7 @@ import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { shadowed } from '../world/lamps';
 import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Mouth, type Role, roleOf } from './gestures';
 import { Crowd } from './crowd';
+import { shine } from './surfaces';
 
 /**
  * A scene in person (see campaign/scenes): a set the clone stands in, the people there in the
@@ -71,7 +72,7 @@ export interface Extra {
 }
 
 /** The parade's clones' visor: a pilot's sun visor, mirrored in a full gold that stands out from the pale marble it mirrors, no face behind it to be seen. */
-const SUN_VISOR = new THREE.MeshPhysicalMaterial({ color: 0xb8842c, metalness: 1, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+const SUN_VISOR = new THREE.MeshPhysicalMaterial({ color: 0xb8842c, metalness: 1, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMap: shine() });
 
 /** A rigged figure's materials, each its own copy, the clothes' (`<who>_cloth`) in `tint`, a parade clone's visor its light sun visor. */
 export function dress(person: THREE.Object3D, tint: number | undefined, sunVisor: boolean) {

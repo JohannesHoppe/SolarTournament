@@ -462,7 +462,7 @@ export class Render {
     else this.shipMirror.update(this.world.ships, camera.position, space.sunDirection, space.daylight.sun, space.daylight.sky);
     camera.updateMatrixWorld();
     this.parts.output.lookAtSun(camera, space.sunDirection, space.daylight.sun.color, staged || !this.parts.graphics.look.mirrors || bench.has('post') ? 0 : 1);
-    this.parts.output.standInMist(camera, space.sunDirection, staged ? 0 : Math.min(1, 1.6 * landmarks.plumeAt(camera.position)));
+    this.parts.output.standInMist(camera, space.sunDirection, staged || !this.parts.graphics.look.mirrors ? 0 : Math.min(1, 1.6 * landmarks.plumeAt(camera.position)));
     this.updateShadowMap();
     if (!this.shadersWarm) this.warmShaders();
     if (!bench.size) {
