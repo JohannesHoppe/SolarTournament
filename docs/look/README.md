@@ -132,6 +132,7 @@ Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `
 - **A tiled plating must not show its tile**: each tile starts elsewhere in the texture, scars gather on a few tiles, and the same plating read at five times its size gives a big hull its large tones (`frosted` in `src/world/worldship.ts`).
 - **A machine is built of what it does**: an engine block is a frame with tanks, pumps, throats and bells that have an inside, never a box with tubes stuck on.
 - **Lattices far away turn into noise**: where a frame carries sheets, it is of solid posts and rails.
+- **A pattern on a ground lies in space, never on a plane.** Patches of frost, dust or stain are read from noise in all three dimensions, turned out of the world's axes and warped. A plane chosen by the slope (from above on the flat, from the side on a wall) breaks the pattern at every ledge, and a lattice along the axes shows through as squares: a terraced wall turns into a checkerboard.
 
 ## What it may cost
 

@@ -56,12 +56,18 @@ vec3 frostHash( vec3 p ) {
 	p += dot( p, p.yxz + 33.33 );
 	return fract( ( p.xxy + p.yxx ) * p.zyx );
 }
-float frostNoise( vec2 p ) {
-	vec2 i = floor( p );
-	vec2 f = p - i;
+float frostNoise( vec3 p ) {
+	vec3 i = floor( p );
+	vec3 f = p - i;
 	f = f * f * ( 3.0 - 2.0 * f );
-	return mix( mix( frostHash( vec3( i, 1.0 ) ).x, frostHash( vec3( i + vec2( 1.0, 0.0 ), 1.0 ) ).x, f.x ), mix( frostHash( vec3( i + vec2( 0.0, 1.0 ), 1.0 ) ).x, frostHash( vec3( i + 1.0, 1.0 ) ).x, f.x ), f.y );
+	vec2 o = vec2( 1.0, 0.0 );
+	vec4 low = vec4( frostHash( i ).x, frostHash( i + o.xyy ).x, frostHash( i + o.yxy ).x, frostHash( i + o.xxy ).x );
+	vec4 high = vec4( frostHash( i + o.yyx ).x, frostHash( i + o.xyx ).x, frostHash( i + o.yxx ).x, frostHash( i + 1.0 ).x );
+	vec4 across = mix( low, high, f.z );
+	return mix( mix( across.x, across.y, f.x ), mix( across.z, across.w, f.x ), f.y );
 }
+// turned out of the world's axes: no wall and no plain runs along the noise's lattice
+const mat3 FROST_TURN = mat3( 0.36, 0.48, - 0.8, - 0.8, 0.6, 0.0, 0.48, 0.64, 0.6 );
 `;
 
 /** The grains of this pixel's cells at the two sizes nearest to what suits its distance, faded one into the other, and how bare the ice is here. */
@@ -84,9 +90,12 @@ const FROST_GRAINS = /* glsl */ `
 			frostSpot[ k ] = smoothstep( 1.1 * pixel, 0.3 * pixel, length( off ) ) * share * strong * strong * strong;
 			frostFacet[ k ] = normalize( normalMatrix * ( frostUp + ( frostHash( cell + 17.0 + level ) - 0.5 ) * 1.3 ) );
 		}
-		vec2 patchAt = abs( frostUp.y ) > 0.5 ? vSidePos.xz : vec2( vSidePos.x + vSidePos.z, vSidePos.y );
+		// the patches lie in space, not on a plane chosen by the slope: they run on over every edge, their rims drawn out
+		vec3 patchAt = FROST_TURN * vSidePos / ${BARE_PATCH.toFixed(1)};
+		float patchFine = frostNoise( FROST_TURN * patchAt * 5.3 );
+		patchAt += 0.7 * vec3( frostNoise( patchAt * 1.7 + 19.0 ), patchFine, frostNoise( patchAt * 1.7 + 47.0 ) );
 		// what is too steep to hold frost is mostly bare
-		frostBare = smoothstep( 0.42, 0.62, 0.16 * smoothstep( 0.75, 0.4, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt / ${BARE_PATCH.toFixed(1)} ) + 0.35 * frostNoise( patchAt / ${(BARE_PATCH / 5.3).toFixed(1)} ) );
+		frostBare = smoothstep( 0.42, 0.62, 0.1 * smoothstep( 0.8, 0.3, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt ) + 0.35 * patchFine );
 		#ifdef FROST_DIRTY
 			// dust lies on it: neither bare nor glittering there
 			float clean = smoothstep( 0.25, 0.7, vColor.g );
@@ -95,7 +104,7 @@ const FROST_GRAINS = /* glsl */ `
 			frostSpot[ 1 ] *= clean;
 		#endif
 		// polished: the ground's own shape, its small relief worn down
-		frostSmooth = normalize( mix( normalize( normalMatrix * frostUp ), normal, 0.22 ) );
+		frostSmooth = normalize( mix( normalize( normalMatrix * frostUp ), normal, 0.08 ) );
 		vec3 frostSight = inverseTransformDirection( normalize( vViewPosition ), viewMatrix );
 		vec3 frostInto = refract( - frostSight, frostUp, 0.76 );
 		float cracks = 0.0;
@@ -145,6 +154,9 @@ const FROST_MIRROR = /* glsl */ `
 		float belts = 0.72 + 0.28 * sin( ( back.y - frostGiant.y ) / sqrt( 2.0 * max( edge, 1e-6 ) ) * 14.0 );
 		seen = mix( seen, frostGiantLight * belts, smoothstep( frostGiant.w - 0.35 * edge, frostGiant.w + 0.2 * edge, giant ) );
 		if ( mirrorShipCount > 0 && mirrored > 0.01 ) seen = mirroredShips( cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz, back, 0.12, seen );
+		// what is mirrored takes the place of what comes out of the ice's depth: a dark hull shows dark
+		reflectedLight.directDiffuse *= 1.0 - mirrored;
+		reflectedLight.indirectDiffuse *= 1.0 - mirrored;
 		reflectedLight.indirectSpecular += mirrored * seen;
 	}
 `;
