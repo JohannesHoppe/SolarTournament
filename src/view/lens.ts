@@ -6,7 +6,9 @@ import * as THREE from 'three';
  * ghosts lying across the picture through its middle, a thin ring and a fine streak through the sun
  * itself, all of it gone the moment a rock or a ship covers the sun. The shader looks for itself
  * how much of the sun is seen: a few reads of the picture round it. three.js compiles the output
- * pass as GLSL ES 1.00, which knows no remainder of integers (`%`). `film` lays a fine grain over
+ * pass as GLSL ES 1.00, which knows no remainder of integers (`%`). In a mist of ice grains (`mist`) the grains
+ * scatter the light: a pale veil, brightest towards the sun, and round it the halo of light bent
+ * through six-sided crystals, 22 degrees out, red on its inner edge, a mock sun on either side. `film` lays a fine grain over
  * the picture, strongest in its middle tones, and darkens its corners.
  */
 export const LENS_UNIFORMS = () => ({
@@ -14,6 +16,11 @@ export const LENS_UNIFORMS = () => ({
   lensSun: { value: new THREE.Vector3() },
   lensColor: { value: new THREE.Color(1, 1, 1) },
   lensAspect: { value: 1 },
+  /** How thick the mist of ice round the camera is (0 to 1), the sun's direction as the camera sees it, and the picture's half extents at a distance of 1. */
+  mist: { value: 0 },
+  mistSun: { value: new THREE.Vector3(0, 0, -1) },
+  mistUp: { value: new THREE.Vector3(0, 1, 0) },
+  mistFrame: { value: new THREE.Vector2(1, 1) },
   /** How strong the film's grain and its dark corners are, 0 for none, and its running number. */
   film: { value: 0 },
   filmFrame: { value: 0 },
@@ -23,6 +30,10 @@ export const LENS_PARS = /* glsl */ `
 uniform vec3 lensSun;
 uniform vec3 lensColor;
 uniform float lensAspect;
+uniform float mist;
+uniform vec3 mistSun;
+uniform vec3 mistUp;
+uniform vec2 mistFrame;
 uniform float film;
 uniform float filmFrame;
 // a ghost of the lens's opening, six blades, its rim a little brighter than its middle
@@ -40,6 +51,18 @@ float filmHash( vec2 p ) {
 
 /** On the picture's light, before the tone mapping. */
 export const LENS_LIGHT = /* glsl */ `
+if ( mist > 0.0 ) {
+	vec3 along = normalize( vec3( ( vUv * 2.0 - 1.0 ) * mistFrame, - 1.0 ) );
+	float away = degrees( acos( clamp( dot( along, mistSun ), - 1.0, 1.0 ) ) );
+	// little inside the ring, its inner edge a breath of red, and a long pale fade outwards
+	vec3 past = vec3( away ) - vec3( 21.3, 21.8, 22.2 );
+	vec3 halo = smoothstep( vec3( - 1.1 ), vec3( 1.1 ), past ) * exp( - max( past, 0.0 ) / 3.2 );
+	// the mock suns, on the ring at the sun's own height
+	float level = degrees( asin( clamp( dot( along, mistUp ), - 1.0, 1.0 ) ) - asin( clamp( dot( mistSun, mistUp ), - 1.0, 1.0 ) ) );
+	halo *= 0.6 + 2.2 * exp( - level * level / 5.0 );
+	float veil = 0.006 + 0.07 * exp( - away / 9.0 ) + 0.02 * exp( - away / 40.0 );
+	gl_FragColor.rgb = gl_FragColor.rgb * ( 1.0 - 0.12 * mist ) + mist * lensColor * ( vec3( veil ) + 0.075 * halo );
+}
 if ( lensSun.z > 0.0 ) {
 	// how much of the sun is seen: its disk is far brighter than anything that could stand before it
 	float seen = 0.0;
@@ -97,4 +120,14 @@ export function lensSunOf(camera: THREE.PerspectiveCamera, direction: THREE.Vect
   const [x, y] = [scratch.x / width, scratch.y / height];
   const inside = 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(y)), 0.85, 1);
   return out.set(0.5 + 0.5 * x, 0.5 + 0.5 * y, strength * inside);
+}
+
+/** The mist's uniforms for `camera` in a mist as thick as `thick` (0 to 1), the sun in `direction`. */
+export function setMist(uniforms: Record<string, THREE.IUniform>, camera: THREE.PerspectiveCamera, direction: THREE.Vector3, thick: number) {
+  uniforms.mist.value = thick;
+  if (!thick) return;
+  uniforms.mistSun.value.copy(direction).transformDirection(camera.matrixWorldInverse);
+  uniforms.mistUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+  const { elements } = camera.projectionMatrix;
+  uniforms.mistFrame.value.set(1 / elements[0], 1 / elements[5]);
 }

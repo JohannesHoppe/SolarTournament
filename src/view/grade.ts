@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FILM_LIGHT, LENS_LIGHT, LENS_PARS, LENS_UNIFORMS, lensSunOf } from './lens';
+import { FILM_LIGHT, LENS_LIGHT, LENS_PARS, LENS_UNIFORMS, lensSunOf, setMist } from './lens';
 
 type Rgb = readonly [number, number, number];
 
@@ -64,6 +64,11 @@ export class GradedOutputPass extends OutputPass {
     lensSunOf(camera, direction, strength, this.uniforms.lensSun.value);
     this.uniforms.lensColor.value.copy(color);
     this.uniforms.lensAspect.value = camera.aspect;
+  }
+
+  /** The mist of ice `camera` stands in, `thick` from 0 to 1, lit by the sun in `direction`. */
+  standInMist(camera: THREE.PerspectiveCamera, direction: THREE.Vector3, thick: number) {
+    setMist(this.uniforms, camera, direction, thick);
   }
 
   set(grade: Grade) {

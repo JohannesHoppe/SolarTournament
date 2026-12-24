@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GradedOutputPass } from './grade';
-import { lensSunOf } from './lens';
+import { lensSunOf, setMist } from './lens';
 
 describe('the lens looking into the sun', () => {
   const camera = new THREE.PerspectiveCamera(70, 16 / 9, 1, 1000);
@@ -20,6 +20,17 @@ describe('the lens looking into the sun', () => {
   it('answers no sun behind the camera or out of the picture', () => {
     expect(at(0, 0, 1).z).toBe(0);
     expect(at(1, 0, -0.2).z).toBe(0);
+  });
+
+  it('stands in a mist only where there is one, its sun and its picture as the camera has them', () => {
+    const { uniforms } = new GradedOutputPass();
+    expect(uniforms.mist.value).toBe(0);
+    setMist(uniforms, camera, new THREE.Vector3(0, 0, -1), 0.5);
+    expect(uniforms.mist.value).toBe(0.5);
+    expect(uniforms.mistSun.value.z).toBeCloseTo(-1, 6);
+    // the picture's upper edge lies half its field of view off its middle
+    expect(uniforms.mistFrame.value.y).toBeCloseTo(0.7002, 3);
+    expect(uniforms.mistFrame.value.x / uniforms.mistFrame.value.y).toBeCloseTo(16 / 9, 5);
   });
 
   it('lays no film over the picture by itself, and is off until it is shown a sun', () => {

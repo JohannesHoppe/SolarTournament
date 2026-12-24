@@ -30,7 +30,7 @@ const GRAIN_PIXELS = 9;
 const GRAIN_CELL = 8;
 /** How bright a grain's glint is and how the sun's path lies on bare ice, shares of the sun's light. */
 const GRAIN_LIGHT = 8;
-const BARE_LIGHT = 5;
+const BARE_LIGHT = 2;
 /** How sharply a grain's face mirrors, and how sharply bare ice does (the exponents of their lobes). */
 const GRAIN_SHARPNESS = 90;
 const BARE_SHARPNESS = 260;

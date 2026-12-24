@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { heldGlint } from '../view/skylight';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxUv, hullFinish, hullSurface, lacquer, logoPaint, shine, type Wear } from '../view/surfaces';
 import { hazeUniforms } from '../view/haze';
@@ -248,8 +249,8 @@ const FRESH_COAT = 1.6;
 const BARE_STEEL = new THREE.Color(0xb4b8be);
 
 /**
- * The hull's shader: caps the lacquer's mirror image of the lights at the glint's peak, keeping
- * its hue; shows bare steel wherever the surface's metalness rises well above its paint's
+ * The hull's shader: caps the lights' mirror image in the lacquer and in the metal beneath it at
+ * the glint's peak, keeping its hue (see heldGlint); shows bare steel wherever the surface's metalness rises well above its paint's
  * (`userData.paint`, the wear's metalness), so that paint chipped down to the metal reads as
  * metal (scaled by the part's finish, so soot stays black); takes from each part's finish (see
  * paint) how much lacquer, polish and metal it has; takes the haze as every material does (see
@@ -260,12 +261,10 @@ function hullShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWi
   hazeUniforms(shader, this);
   shader.uniforms.glintPeak = glintPeak;
   shader.uniforms.paintMetal = { value: this.userData.paint };
-  const direct = 'clearcoatSpecularDirect';
-  const capped = `${direct} * min( 1.0, glintPeak / max( max( ${direct}.r, ${direct}.g ), max( ${direct}.b, 1e-4 ) ) )`;
   const steel = `vec3( ${BARE_STEEL.r.toFixed(4)}, ${BARE_STEEL.g.toFixed(4)}, ${BARE_STEEL.b.toFixed(4)} )`;
   const fresh = freshLines(this, shader);
   shader.fragmentShader = [
-    [`( ${direct} + clearcoatSpecularIndirect )`, `( ${capped} + clearcoatSpecularIndirect )`],
+    ['#include <lights_fragment_end>', `#include <lights_fragment_end>${heldGlint('glintPeak')}`],
     ['#include <map_fragment>', fresh.map],
     ['#include <color_fragment>', `#include <color_fragment>${fresh.color}`],
     ['#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${fresh.roughness}`],
