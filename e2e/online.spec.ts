@@ -278,7 +278,8 @@ test('two tabs agree on a tug of war between their ships on one rope', async ({ 
   );
   // a stalemate: the pair has hardly moved, the rope held, and both tabs see the same
   const seen = (page: Page): Promise<Record<string, number[]>> => page.evaluate(() => Object.fromEntries(window.game.ships.map((s: { id: string; flight: { position: { toArray(): number[] } } }) => [s.id, s.flight.position.toArray()])));
-  const [onA, onB] = [await seen(a), await seen(b)];
+  // (both asked at once: the pair drifts on, and asked one after the other the second is told a later moment)
+  const [onA, onB] = await Promise.all([seen(a), seen(b)]);
   const ids = Object.keys(onA);
   const middle = (seen: Record<string, number[]>) => (seen[ids[0]][0] + seen[ids[1]][0]) / 2;
   expect(Math.abs(middle(onA) - 3000)).toBeLessThan(4000);
@@ -356,9 +357,9 @@ test('two tabs of Capture the Flag agree on the sides and on who has a core in t
   const hosts = Object.entries(sidesA).filter(([id]) => id.startsWith('p:'));
   expect(new Set(hosts.map(([, team]) => team)).size).toBe(2);
   // the second tab's clone, 300 m in front of the other side's ring, its nose on the core,
-  // fires its harpoon at it once the round's start has let it go (a loaded
-  // machine may still be counting down); the lead hears of the bite, takes the core for it and
-  // tells both
+  // fires its harpoon at it once the round's start has let it go (a loaded machine may still be
+  // counting down) and the lead sees it there: a ship flies to its shot, and the lead judges the
+  // bite from where it sees the ship. The lead hears of the bite, takes the core for it and tells both
   await b.waitForFunction(() => window.game.countdown === 0, undefined, { timeout: 30_000 });
   const thief = await b.evaluate(() => {
     const game = window.game;
@@ -368,9 +369,18 @@ test('two tabs of Capture the Flag agree on the sides and on who has a core in t
     game.me.flight.velocity.set(0, 0, 0);
     game.me.flight.orientation.setFromUnitVectors(facing.clone().set(0, 0, -1), facing);
     game.autopilot = false;
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' }));
     return game.me.id;
   });
+  await a.waitForFunction(
+    (thief) => {
+      const game = window.game;
+      const ship = game.ships.find((ship: { id: string }) => ship.id === thief);
+      return ship.flight.position.distanceTo(game.flags.bases[1 - ship.team]) < 7000;
+    },
+    thief,
+    { timeout: 15_000 },
+  );
+  await b.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })));
   // the key comes up once the core is in tow (a second press before would let the harpoon go,
   // and a harpoon let go early takes nothing)
   const towed = (page: Page) => page.waitForFunction((thief) => window.game.flags.cores.some((core: { carrier: string | null }) => core.carrier === thief), thief, { timeout: 15_000 });
