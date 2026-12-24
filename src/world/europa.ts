@@ -210,6 +210,43 @@ export function chaosAt(x: number, z: number, seed: number): number {
   return height;
 }
 
+/** One raft of the chaos as it stands: its middle, its axes turned by (c, s), its half extents along them, its top's height over the plain at its middle and how it leans along each axis (units a unit). */
+export interface Raft {
+  x: number;
+  z: number;
+  c: number;
+  s: number;
+  hu: number;
+  hv: number;
+  rise: number;
+  leanU: number;
+  leanV: number;
+}
+/** The rafts of `seed` whose cells meet the rectangle [x0, x1] × [z0, z1], the very ones chaosAt gives the ground (for their looks, see world/rafts). */
+export function chaosRafts(x0: number, z0: number, x1: number, z1: number, seed: number): Raft[] {
+  const rafts: Raft[] = [];
+  for (let i = Math.floor(x0 / CHAOS_CELL); i <= Math.floor(x1 / CHAOS_CELL); i++) {
+    for (let j = Math.floor(z0 / CHAOS_CELL); j <= Math.floor(z1 / CHAOS_CELL); j++) {
+      const draw = (channel: number) => cellHash(i, j, channel, seed);
+      if (draw(0) < 0.2) continue;
+      const across = ([least, most]: readonly [number, number], channel: number) => least + (most - least) * draw(channel);
+      const c = 2 * draw(3) - 1;
+      rafts.push({
+        x: (i + 0.3 + 0.4 * draw(1)) * CHAOS_CELL,
+        z: (j + 0.3 + 0.4 * draw(2)) * CHAOS_CELL,
+        c,
+        s: Math.sqrt(1 - c * c),
+        hu: across(CHAOS_SIZE, 4) / 2,
+        hv: across(CHAOS_SIZE, 5) / 2,
+        rise: across(CHAOS_RISE, 6),
+        leanU: CHAOS_TILT * (2 * draw(7) - 1),
+        leanV: CHAOS_TILT * (2 * draw(8) - 1),
+      });
+    }
+  }
+  return rafts;
+}
+
 /**
  * The most chaosAt gives over the rectangle [x0, x1] × [z0, z1] (see world/ceiling): every raft
  * a point of it may ask, at its highest. A raft reaches no point where it is not inside; inside,
@@ -255,6 +292,11 @@ const CHAOS_FROM = 16000;
 const CHAOS_RAMP = 4000;
 const FIGHT_CHAOS = 6113;
 export const fightHeight = (x: number, z: number) => surfaceHeight(x, z) + chaosAt(x, z, FIGHT_CHAOS) * smooth((x - CHAOS_FROM) / CHAOS_RAMP);
+/** The rafts of the world fought over and the ground they stand on, in the frame of its box (see world/rafts). */
+export const fightRafts = () => ({
+  rafts: chaosRafts(CHAOS_FROM, -GROUND_HALF.z, GROUND_HALF.x, GROUND_HALF.z, FIGHT_CHAOS),
+  ground: { plain: (x: number, z: number) => surfaceHeight(x, z) - fightGroundPlacement(0).position.y, share: (x: number) => smooth((x - CHAOS_FROM) / CHAOS_RAMP) },
+});
 /** The most fightHeight gives over the rectangle (see world/ceiling): the place's ground's, and the chaos at its most, by the most of its ramp where it rises over the plain, else by the least. */
 function fightCeiling(x0: number, z0: number, x1: number, z1: number): number {
   const chaos = chaosCeiling(x0, z0, x1, z1, FIGHT_CHAOS);

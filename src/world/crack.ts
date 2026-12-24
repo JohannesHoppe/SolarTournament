@@ -5,7 +5,7 @@ import { Noise } from './noise';
 import { reliefPiece } from './horizon';
 import type { Placement } from './asteroids';
 import { EUROPA_POLE, JUPITER_ORBIT, type Ground } from './starmap';
-import { bump, bumpHigh, chaosAt, chaosCeiling, CHAOS_TOP, EUROPA_RADIUS, LAND, smooth } from './europa';
+import { bump, bumpHigh, chaosAt, chaosCeiling, chaosRafts, CHAOS_TOP, EUROPA_RADIUS, LAND, smooth } from './europa';
 import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, sineLow, type Span } from './ceiling';
 
 /**
@@ -299,6 +299,16 @@ function riftCeiling(x0: number, z0: number, x1: number, z1: number): number {
 
 /** How far the race world's ground reaches from the field's middle (units): 6 km across the rift, 23 km along it, as deep under its top as the gorge needs. */
 export const CRACK_GROUND_HALF = new THREE.Vector3(3 * KM, 12000, 11.5 * KM);
+/** How much of a raft's height the chaos field lets stand at (x, z): none in the lane, the whole well inside it. */
+const chaosShare = (x: number, z: number) => {
+  const line = Math.abs(x - riftMiddle(z));
+  return smooth((z - CHAOS_SOUTH) / 8000) * smooth((CHAOS_NORTH - z) / 8000) * smooth((CHAOS_REACH - line) / 6000) * smooth((line - LANE_HALF) / 2400);
+};
+/** The chaos field's rafts and the ground they stand on, in the frame of the ground's box (see world/rafts); none where the rift is cut. */
+export const crackRafts = () => ({
+  rafts: chaosRafts(-CRACK_GROUND_HALF.x, CHAOS_SOUTH, CRACK_GROUND_HALF.x, CHAOS_NORTH, CHAOS_SEED).filter(({ x, z }) => riftHeight(x, z) === plainHeight(x, z)),
+  ground: { plain: (x: number, z: number) => plainHeight(x, z) - chaosAt(x, z, CHAOS_SEED) * chaosShare(x, z) - crackGroundPlacement(0).position.y, share: chaosShare },
+});
 /** Its box's top: over the highest the ground gets there, a raft of the chaos on a ridge, the gorge's block. */
 const GROUND_TOP = LAND + Math.max(MASSIF, CHAOS_TOP + 2 * RIDGE) + 2 * BUMPS;
 /** The ground as the field's piece (see reliefPiece): its relief in its box's coordinates, and its placement as type `type` of the yards' set. */

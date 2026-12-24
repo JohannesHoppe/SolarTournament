@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { DUST_TILE, groundMaterial, steepSides, macroUv, reliefGround, withCollider } from './boneyard';
 import { boxUv } from '../view/surfaces';
 import { moonBeyond } from './horizon';
+import { cliff, hollowed, raftBlocks, scoops } from './rafts';
 import { Noise } from './noise';
-import { fightRelief, GROUND_CELL, GROUND_HALF, groundRelief, lineaeTones, STATION_AT, stationPlacement, surfaceHeight } from './europa';
-import { CRACK_GROUND_HALF, crackRelief, crackTones, riftHeight, STATION_SPOTS, stationPlacements } from './crack';
+import { fightRafts, fightRelief, GROUND_CELL, GROUND_HALF, groundRelief, lineaeTones, STATION_AT, stationPlacement, surfaceHeight } from './europa';
+import { CRACK_GROUND_HALF, crackRafts, crackRelief, crackTones, riftHeight, STATION_SPOTS, stationPlacements } from './crack';
 import type { TracePlan } from './traces';
 import type { Stand } from './footing';
 import { outpostStand, SCIENCE_STATION } from './outposts';
@@ -60,8 +61,16 @@ function icy(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   return material;
 }
 
-/** A ground of Europa's ice on `relief`, its tones from `paint`, the traces of `traces` on it. */
-function iceGround(half: THREE.Vector3, relief: (x: number, z: number) => number, paint: (x: number, z: number, color: THREE.Color) => void, traces: TracePlan, stands: readonly Stand[]): THREE.Group {
+/** A raft's tone: the shell's plain ice on its top, the clean blue of ice broken open down its sides, the deeper the bluer. */
+const raftPaint = (x: number, z: number, broken: number, color: THREE.Color) => {
+  tones.stain = 0;
+  tones.fresh = Math.min(1, broken * 1.5);
+  iceTone(x, z, color);
+  if (broken > 0) hollowed(broken, color).multiplyScalar(SLAB_LIGHT);
+};
+
+/** A ground of Europa's ice on `relief`, its tones from `paint`, the traces of `traces` on it, the rafts of a `chaos` standing on it as blocks (see world/rafts). */
+function iceGround(half: THREE.Vector3, relief: (x: number, z: number) => number, paint: (x: number, z: number, color: THREE.Color) => void, traces: TracePlan, stands: readonly Stand[], chaos?: ReturnType<typeof crackRafts>): THREE.Group {
   const group = reliefGround(half, relief, ICE_TINT, EUROPA_GLOW, { soil: 'ice', cell: GROUND_CELL, shade: paint, traces, stands });
   // the ground's tiles share one material: made icy once (the stones on it carry no map)
   const materials = new Set<THREE.MeshStandardMaterial>();
@@ -69,6 +78,11 @@ function iceGround(half: THREE.Vector3, relief: (x: number, z: number) => number
     if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial && object.material.map) materials.add(object.material);
   });
   materials.forEach(icy);
+  if (chaos) {
+    const ice = icy(steepSides(groundMaterial(ICE_TINT, EUROPA_GLOW, 0.04, DUST_TILE, 'ice'), 'ice'));
+    ice.vertexColors = true;
+    group.add(raftBlocks(chaos.rafts, chaos.ground, ice, raftPaint, (geometry) => macroUv(boxUv(geometry, DUST_TILE), 0.5, DUST_TILE)));
+  }
   return group;
 }
 
@@ -87,10 +101,10 @@ const crackPaint = (x: number, z: number, color: THREE.Color) => {
 export const europaGround = (half: THREE.Vector3): THREE.Group => iceGround(half, groundRelief, lineaePaint(false), LINEAE_TRACES, stationStand());
 
 /** The ground of the Lineae as a world fought over (see world/europa, fightHeight): the same ice with the chaos's rafts east of the Crack. */
-export const lineaeGround = (half: THREE.Vector3): THREE.Group => iceGround(half, fightRelief, lineaePaint(true), LINEAE_TRACES, stationStand());
+export const lineaeGround = (half: THREE.Vector3): THREE.Group => iceGround(half, fightRelief, lineaePaint(true), LINEAE_TRACES, stationStand(), fightRafts());
 
 /** The race world's ground on the Crack (see world/crack): the same ice on its rift, along its longer box. */
-export const crackGround = (half: THREE.Vector3): THREE.Group => iceGround(half, crackRelief, crackPaint, CRACK_TRACES, stationPlacements(0, POST_HALF).map((at) => outpostStand(at, riftHeight, SCIENCE_STATION)));
+export const crackGround = (half: THREE.Vector3): THREE.Group => iceGround(half, crackRelief, crackPaint, CRACK_TRACES, stationPlacements(0, POST_HALF).map((at) => outpostStand(at, riftHeight, SCIENCE_STATION)), crackRafts());
 
 /** The station's footing on the Crack's floor at the Lineae. */
 const stationStand = () => [outpostStand(stationPlacement(0, POST_HALF), surfaceHeight, SCIENCE_STATION)];
@@ -110,39 +124,40 @@ const SLAB_TINT = 0x8ea6bc;
 export const SLAB_BAND = 100;
 /**
  * The slab's relief within SLAB_BAND (units): its long sides torn back by up to SIDE_TORN where
- * it broke from the shelf it fell from, set back layer by layer by up to STRATUM_STEP along the
- * strata the ice froze in (STRATUM, 7.5 m, apart), calved in small faces by up to CALVED,
- * chipped by up to CHIP at its corners and along its top edges; its top tilted by up to TILT
+ * it broke from the shelf it fell from, broken out in scoops and notches up to SIDE_SCOOP deep that meet in
+ * sharp ridges (see cliff in world/rafts),
+ * chipped by up to CHIP at its corners and along its top edges; its top broken out in scoops of its own up to TOP_SCOOP deep, so its outline is ragged, tilted by up to TILT
  * from one side to the other as it settled, sagging SAG over its span, warped by up to WARP
  * along it, cracked across where it broke as it fell (CRACKS of them, up to CRACK_DEPTH deep
  * and CRACK_WIDTH wide); its underside broken off in chunks up to UNDERSIDE; its ends, buried
  * in the rift's walls, ragged by up to END_BREAK; every face lumpy by up to LUMP.
  */
-const SIDE_TORN = 60;
-const STRATUM = 150;
-const STRATUM_STEP = 80;
-const CALVED = 30;
+const SIDE_TORN = 40;
+const SIDE_SCOOP = 170;
 const CHIP = 90;
-const TILT = 50;
-const SAG = 30;
-const WARP = 50;
+const TILT = 25;
+const SAG = 15;
+const WARP = 20;
+const TOP_SCOOP = 120;
 const CRACKS = 12;
 const CRACK_DEPTH = 90;
 const CRACK_WIDTH = 70;
 const UNDERSIDE = 180;
 const END_BREAK = 24;
 const LUMP = 40;
-/** The grid the slab is built on (units: 2.5 m across the rift, 5 m along it, 2.5 m up, three rows to a layer). */
-const SLAB_CELL = [50, STRATUM / 3, 100] as const;
+/** The grid the slab is built on (units: 2.5 m across the rift, 5 m along it, 2.5 m up). */
+const SLAB_CELL = [50, 50, 100] as const;
+/** Broken ice stands bright in the sun: its faces take this share of the tint, so their scoops show and never wash out to white. */
+const SLAB_LIGHT = 0.85;
 const lumps = new Noise(6010);
 const breaks = new Noise(6011);
 
 /**
  * A slab of ice fallen across the rift (see world/crack, BRIDGE_HALF), in its box's frame: a raft
  * of ice broken off a shelf, its faces laid SLAB_BAND outside its collider box and broken back to at most as far inside it:
- * its long sides stepped along the layers the ice froze in and torn, its corners and top edges
- * chipped, its top tilted and sagging over the span with cracks across it where it broke as it
- * fell, its underside in chunks, every face lumpy; in the ground's layers of ice. Every point
+ * its long sides torn and broken out in scoops, its corners and top edges
+ * chipped, its top broken out, tilted and sagging over the span with cracks across it and down its
+ * sides where it broke as it fell, its underside in chunks, every face lumpy; in the ground's layers of ice. Every point
  * moves in from the box by what lies over it on each face, the same wherever faces meet, so no
  * seam opens. Its layers froze in more or less dirt, some of them grey.
  */
@@ -152,7 +167,7 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
   const geometry = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2, Math.round((half.x * 2) / cx), Math.max(2, Math.round((half.y * 2) / cy)), Math.round((half.z * 2) / cz));
   const position = geometry.getAttribute('position');
   // the cracks across the top, each wandering along z about a line across the rift
-  const cracks = Array.from({ length: CRACKS }, (_, k) => ({ at: (-0.8 + (1.6 * (k + 0.5)) / CRACKS) * half.x + breaks.sample(k * 3.1, 0.5, 0) * 600, depth: CRACK_DEPTH * (0.4 + 0.6 * Math.abs(breaks.sample(k * 1.7, 2.5, 0))), wander: k * 5.3 }));
+  const cracks = Array.from({ length: CRACKS }, (_, k) => ({ at: (-0.85 + (1.7 * (k + 0.5)) / CRACKS) * half.x + breaks.sample(k * 3.1 + 0.5, 0.5, 0.5) * 2600, depth: CRACK_DEPTH * (0.4 + 0.6 * Math.abs(breaks.sample(k * 1.7, 2.5, 0))), wander: k * 5.3 }));
   const crackAt = (x: number, z: number) => {
     let deepest = 0;
     for (const { at, depth, wander } of cracks) {
@@ -161,19 +176,26 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
     }
     return deepest;
   };
-  // how far a long side is broken back at a point: torn along its length, set back layer by layer, deepest at the corners
+  // how far a long side is broken back at a point: in scoops along the whole of it, torn wide on top of them, deepest at the corners
   const sideBreak = (x: number, y: number, side: number) => {
     const torn = SIDE_TORN * (0.5 + 0.5 * breaks.fractal(x / 1400, side * 7.7, 1.3, 4));
-    // each layer broken off in blocks some 20 to 60 m long, each block standing out or set back
-    // as a whole, so the strata show as ledges with sharp steps between the blocks
-    const layer = Math.floor((y + half.y) / STRATUM);
-    const block = Math.floor((x + half.x + 600 * breaks.sample(layer * 1.9, side * 4.3, 2.2)) / (400 + 800 * (0.5 + 0.5 * breaks.sample(layer * 3.7, side, 6.6))));
-    const stratum = STRATUM_STEP * (breaks.sample(layer * 2.3 + block * 0.71, side * 3.1, 4.2) > 0 ? 1 : 0.15);
-    const calved = CALVED * (0.5 + 0.5 * breaks.fractal(x / 700, y / 300, side * 5.3, 2));
     const corner = Math.max(0, Math.abs(x) / half.x - 0.9) / 0.1;
-    const edge = Math.max(0, (y - half.y + 60) / 60) * (breaks.sample(x / 300, side * 2.9, 8.1) > 0.1 ? 1 : 0.2);
-    return torn + stratum + calved + CHIP * Math.max(corner * corner, edge);
+    const edge = Math.max(0, (y - half.y + 100) / 100) * Math.max(0, breaks.sample(x / 500, side * 2.9, 8.1));
+    return torn + SIDE_SCOOP * cliff(x, y, side * 40) + CHIP * Math.max(corner * corner, edge);
   };
+  // where a crack runs down a long side (0 to 1), wandering a little on its way down
+  const fissure = (x: number, y: number, side: number) => {
+    let open = 0;
+    for (const { at, depth, wander } of cracks) {
+      // the deeper ones run all the way down, the others close up on their way
+      const down = Math.min(1, Math.max(0, depth / CRACK_DEPTH + 0.35 - (half.y - y) / (2 * half.y)) * 4);
+      const line = at + 260 * breaks.fractal(wander, (side * half.z) / 1500, 0.7, 2) + 700 * breaks.fractal(wander + 2.6, y / 900, side * 3.3, 4);
+      open = Math.max(open, down * (1 - Math.abs(x - line) / 45));
+    }
+    return Math.max(0, open);
+  };
+  // how deep the ice is broken at every point, for its light (see hollowed): a scoop, a notch, a crack
+  const deep = new Float32Array(position.count);
   const lump = (x: number, y: number, z: number) => LUMP * (0.5 + 0.5 * lumps.fractal(x / 900, y / 900, z / 900, 3));
   const on = (value: number, extent: number) => Math.abs(value) >= extent - 1;
   const band = (value: number) => Math.min(2 * SLAB_BAND, value);
@@ -187,17 +209,19 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
     // sides stepped and torn, the top settled tilted, sagging and cracked, the underside in chunks
     const end = band(END_BREAK * (0.5 + 0.5 * breaks.fractal(z / 1200, y / 600, sx * 9.1, 3)) + (on(x, half.x) ? lump(x, y, z) * 0.3 : 0));
     const side = band(sideBreak(x, y, sz) + (on(z, half.z) ? lump(x, y, z) * 0.5 : 0));
-    const top = band(TILT * (0.5 - (0.5 * z) / half.z) + SAG * (1 - (x / half.x) * (x / half.x)) + WARP * (0.5 + 0.5 * breaks.fractal(x / 1800, 6.1, z / 6000, 2)) + crackAt(x, z) + (on(y, half.y) && y > 0 ? lump(x, y, z) * 0.6 : 0));
-    const under = band(UNDERSIDE * (0.5 + 0.5 * breaks.fractal(x / 1100, z / 900, 3.7, 3)) + (on(y, half.y) && y < 0 ? lump(x, y, z) * 0.7 : 0));
+    const top = band(TILT * (0.5 - (0.5 * z) / half.z) + SAG * (1 - (x / half.x) * (x / half.x)) + WARP * (0.5 + 0.5 * breaks.fractal(x / 1800, 6.1, z / 6000, 2)) + crackAt(x, z) + TOP_SCOOP * scoops(x * 0.8, z * 0.8, 130) + (on(y, half.y) && y > 0 ? lump(x, y, z) * 0.6 : 0));
+    const under = band(UNDERSIDE * (0.2 + 0.2 * breaks.fractal(x / 1100, z / 900, 3.7, 3) + 0.6 * scoops(x * 0.7, z * 0.7, 170)) + (on(y, half.y) && y < 0 ? lump(x, y, z) * 0.7 : 0));
+    deep[i] = on(z, half.z) ? Math.max(cliff(x, y, sz * 40), 0.9 * fissure(x, y, sz)) : on(y, half.y) ? 0.4 * scoops(x * 0.8, z * 0.8, y > 0 ? 130 : 170) : 0.2;
     // a point inside moves by its share of the way to each face, so no face folds over the next
     position.setXYZ(i, x - sx * end * (Math.abs(x) / half.x), y - top * ((y + half.y) / (2 * half.y)) + under * ((half.y - y) / (2 * half.y)), z - sz * side * (Math.abs(z) / half.z));
   }
-  // the dirt frozen into its layers: clean ice, now and then a grey band
+  // the dirt frozen into its layers: clean ice, now and then a grey band, bluer the deeper a side is broken out
   const dirt = new Float32Array(position.count * 3);
+  const tone = new THREE.Color();
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i) + 40 * breaks.fractal(position.getX(i) / 1500, 3.1, position.getZ(i) / 1500, 2);
     const clean = Math.min(1, 0.72 + 0.9 * Math.max(0, breaks.sample(0.3, y / 95, 7.7) + 0.35));
-    dirt.set([clean, clean * 0.985, clean * 0.96 + 0.03], i * 3);
+    hollowed(deep[i], tone.setRGB(clean, clean * 0.985, clean * 0.96 + 0.03).multiplyScalar(SLAB_LIGHT)).toArray(dirt, i * 3);
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(dirt, 3));
   geometry.computeVertexNormals();
