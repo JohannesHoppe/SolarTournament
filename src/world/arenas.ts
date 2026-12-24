@@ -378,6 +378,9 @@ const CALLISTO_MOOD: Mood = {
   grade: { gain: [1.02, 1, 0.95], lift: [0.0015, 0.0012, 0.0008], saturation: 0.92 },
 };
 
+/** Valhalla's gorges: the pale ice of their sunlit walls throws its light down into the shade between them, on top of Jupiter's, so a rival over the floor is still seen. */
+const GORGE_MOOD: Mood = { ...CALLISTO_MOOD, sky: 0x9a9282, ambient: 9 };
+
 const LADDER_MOOD: Mood = {
   space: 0x010102,
   sky: 0x80848c,
@@ -595,7 +598,7 @@ const MOODS: Record<ArenaId, Mood> = {
   // the Throat as a race world: Kraken Mare's haze and sky
   throat: TITAN_MOOD,
   // the worlds fought over: their places' ground and sky
-  valhalla: CALLISTO_MOOD,
+  valhalla: GORGE_MOOD,
   lineae: EUROPA_MOOD,
   // Flux on Io: sulfur yellow under Jupiter's cream, the lava's orange from below, a warm grade
   io: {

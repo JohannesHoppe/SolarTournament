@@ -834,6 +834,7 @@ const MIRRORED: Record<string, { at: THREE.Vector3; size: number; color: number 
   enceladus: { at: ENCELADUS_SATURN_AT, size: ENCELADUS_SATURN_SIZE, color: 0xd9c79c },
   pluto: { at: CHARON_AT, size: CHARON_SIZE, color: CHARON_COLOR },
   triton: { at: NEPTUNE_AT, size: NEPTUNE_SIZE, color: NEPTUNE_COLOR },
+  ganymede: { at: GANYMEDE_JUPITER_AT, size: GANYMEDE_JUPITER_SIZE, color: 0xd8bd98 },
   valhalla: { at: JUPITER_AT, size: JUPITER_SIZE, color: 0xd8bd98 },
 };
 /** The share of the sun's light on a planet its mirror shows. */

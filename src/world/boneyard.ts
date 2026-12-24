@@ -1209,6 +1209,8 @@ export interface ReliefGroundOptions {
   traces?: TracePlan;
   /** What the ground's small relief is made of (see world/soil): dust unless a place's is ice. */
   soil?: SoilKind;
+  /** Ice under old dust: only where the land's tone is bright does it lie bare and glitter (see world/frost). */
+  dusty?: boolean;
   /** The buildings standing on it, whose shade and lamps' pools it shows (see world/footing). */
   stands?: readonly Stand[];
 }
@@ -1271,13 +1273,14 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
  * always take the relief itself. On an airless world `traces` lays the traces people left on it
  * (see world/traces), on the ground as it is drawn.
  */
-export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, { cell = RELIEF_CELL, shade, traces, soil, stands = [] }: ReliefGroundOptions = {}): THREE.Group {
+export function reliefGround(half: THREE.Vector3, relief: Relief, color: number | Tone, { cell = RELIEF_CELL, shade, traces, soil, dusty, stands = [] }: ReliefGroundOptions = {}): THREE.Group {
   const land = typeof color === 'function' ? color : undefined;
   const geometry = flatGrid(half, cell);
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) position.setY(i, Math.min(half.y, relief(position.getX(i), position.getZ(i))));
   geometry.computeVertexNormals();
   const material = steepSides(groundMaterial(typeof color === 'number' ? color : 0xffffff, 0.04, DUST_TILE, soil), soil);
+  if (dusty) material.defines = { ...material.defines, FROST_DIRTY: '' };
   // a ground of more than one tone: the land's at every vertex (its layers' detail over it, see
   // LAYERS_MEAN), its shadows fading out where the land beyond lies under its rim (from LAND_FROM
   // of its half width on, see moonBeyond), or each vertex's own over the tint (Valhalla's bare ice)
