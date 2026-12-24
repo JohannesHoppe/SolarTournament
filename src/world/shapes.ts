@@ -506,6 +506,8 @@ const BREACH_DECKS = [0.3, 0.92] as const;
 export const BREACH_CORE = 0.8;
 /** Decks inside a section: the floor and the ceiling and BREACH_DECK_COUNT - 1 between them. */
 export const BREACH_DECK_COUNT = 5;
+/** Where a section's window decks run along its flanks (shares of its half height). */
+const DECKS = [-0.62, -0.38, -0.14] as const;
 /** The plating's thickness (template units, 2.8 m on the derelict's 7-fold sections). */
 const SKIN = 8;
 const BREACH_SEED = DEBRIS_SEED + 6;
@@ -583,17 +585,13 @@ function breach(half: THREE.Vector3, into: HullParts) {
     inside.push(block(24, 20, hz * 2 - SKIN * 2, x, hy - SKIN - 10), block(24, 20, hz * 2 - SKIN * 2, x, -hy + SKIN + 10));
     for (const side of [1, -1]) inside.push(block(24, hy * 2 - SKIN * 2, 20, x, 0, side * (hz - SKIN - 10)));
   }
-  const rib = (half.z * 0.98 - hz) / 2;
-  for (let x = back + 90; x < half.x * 0.55; x += (half.x * 2) / 7) {
-    for (const side of [1, -1]) {
-      parts.push(block(60, half.y - hy, half.z * 1.96, x, side * (hy + (half.y - hy) / 2)));
-      parts.push(block(60, hy * 2, rib * 2, x, 0, side * (hz + rib)));
-    }
-  }
-  // the livery's band along each flank, torn off with the plating
-  for (const side of [1, -1]) {
-    const end = half.x * r.range(0.3, 0.75);
-    into.livery.push(block(end - back, half.y * 0.72, half.z * 0.1, (end + back) / 2, half.y * 0.45, side * half.z * 0.95));
+  for (let x = back + 90; x < half.x * 0.55; x += (half.x * 2) / 7) parts.push(...frameRing(half, x));
+  // the livery's band along each flank, torn off in strips with the plating
+  const strips = 6;
+  const wide = (half.y * 0.72) / strips;
+  for (const side of [1, -1]) for (let k = 0; k < strips; k++) {
+    const end = half.x * r.range(0.32, 0.64);
+    into.livery.push(block(end - back, wide, half.z * 0.1, (end + back) / 2, half.y * 0.09 + wide * (k + 0.5), side * half.z * 0.95));
   }
   // pipes and cable runs along the ceiling and the flanks, broken off and sagging out of the breach
   for (let p = 0; p < 8; p++) {
@@ -641,6 +639,41 @@ function keelChords(half: THREE.Vector3, ravaged: boolean): THREE.BufferGeometry
 }
 
 /**
+ * What braces a girder's four chords (`chord` thick) along x within `half`: a ring of members
+ * (`member` thick) at the end of each of its `bays` and a diagonal across each face of each bay,
+ * but those that are `gone`. Returns a bay's length and where its rings stand.
+ */
+function lattice(half: THREE.Vector3, bays: number, chord: number, member: number, into: THREE.BufferGeometry[], gone: () => boolean) {
+  const bay = (half.x * 2 - member) / bays;
+  const ring = (k: number) => -half.x + member / 2 + k * bay;
+  const y = half.y - chord / 2;
+  const z = half.z - chord / 2;
+  for (let k = 0; k <= bays; k++) {
+    const x = ring(k);
+    into.push(block(member, member, z * 2, x, y), block(member, member, z * 2, x, -y));
+    into.push(block(member, y * 2, member, x, 0, z), block(member, y * 2, member, x, 0, -z));
+  }
+  for (let k = 0; k < bays; k++) {
+    const middle = (ring(k) + ring(k + 1)) / 2;
+    const zig = k % 2 ? 1 : -1;
+    for (let face = 0; face < 4; face++) {
+      if (gone()) continue;
+      const side = face % 2 ? 1 : -1;
+      if (face < 2) {
+        // across a flank: in its x-y plane
+        const angle = atan2(zig * y * 2, bay);
+        into.push(rotateZ(new THREE.BoxGeometry(hypot(bay, y * 2), member, member), angle).translate(middle, 0, side * z).toNonIndexed());
+      } else {
+        // across the top or the bottom: in its x-z plane
+        const angle = atan2(zig * z * 2, bay);
+        into.push(rotateY(new THREE.BoxGeometry(hypot(bay, z * 2), member, member), -angle).translate(middle, side * y, 0).toNonIndexed());
+      }
+    }
+  }
+  return { bay, ring };
+}
+
+/**
  * A segment of the keel's girder (`half`, units), whole or `ravaged`: chords, rings and a
  * diagonal across each face of each bay, plating over part of it, pipes and a cable run inside,
  * carrying nothing; all of it within the segment's box, its collider.
@@ -649,33 +682,9 @@ function keel(half: THREE.Vector3, into: HullParts, ravaged: boolean) {
   const r = new Randomizer(BREACH_SEED + (ravaged ? 2 : 1));
   const { parts, inside } = into;
   parts.push(...keelChords(half, ravaged));
-  const bay = (half.x * 2 - MEMBER) / KEEL_BAYS;
-  const ring = (k: number) => -half.x + MEMBER / 2 + k * bay;
+  const { bay, ring } = lattice(half, KEEL_BAYS, CHORD, MEMBER, parts, () => ravaged && r.nextFloat() < 0.3);
   const y = half.y - CHORD / 2;
   const z = half.z - CHORD / 2;
-  for (let k = 0; k <= KEEL_BAYS; k++) {
-    const x = ring(k);
-    parts.push(block(MEMBER, MEMBER, z * 2, x, y), block(MEMBER, MEMBER, z * 2, x, -y));
-    parts.push(block(MEMBER, y * 2, MEMBER, x, 0, z), block(MEMBER, y * 2, MEMBER, x, 0, -z));
-  }
-  for (let k = 0; k < KEEL_BAYS; k++) {
-    const middle = (ring(k) + ring(k + 1)) / 2;
-    const zig = k % 2 ? 1 : -1;
-    for (let face = 0; face < 4; face++) {
-      // a ravaged segment lost some of its members
-      if (ravaged && r.nextFloat() < 0.3) continue;
-      const side = face % 2 ? 1 : -1;
-      if (face < 2) {
-        // across a flank: in its x-y plane
-        const angle = atan2(zig * y * 2, bay);
-        parts.push(rotateZ(new THREE.BoxGeometry(hypot(bay, y * 2), MEMBER, MEMBER), angle).translate(middle, 0, side * z).toNonIndexed());
-      } else {
-        // across the top or the bottom: in its x-z plane
-        const angle = atan2(zig * z * 2, bay);
-        parts.push(rotateY(new THREE.BoxGeometry(hypot(bay, z * 2), MEMBER, MEMBER), -angle).translate(middle, side * y, 0).toNonIndexed());
-      }
-    }
-  }
   if (ravaged) {
     // plating torn off but for a few plates, one bent off the face
     parts.push(block(bay * 1.6, 6, z * 1.6, ring(1), y + 4, r.range(-0.2, 0.2) * z));
@@ -708,6 +717,94 @@ function chamfered(x: number, y: number, z: number, cut: number, cx = 0, cy = 0,
   const outline = new THREE.Shape([[w, -h + cut], [w, h - cut], [w - cut, h], [-w + cut, h], [-w, h - cut], [-w, -h + cut], [-w + cut, -h], [w - cut, -h]].map(([a, b]) => new THREE.Vector2(a, b)));
   // drawn across z and y, extruded along its own z, which turned a quarter is x
   return rotateY(new THREE.ExtrudeGeometry(outline, { depth: x, bevelEnabled: false }).translate(0, 0, -x / 2), Math.PI / 2).translate(cx, cy, cz);
+}
+
+/**
+ * A frame round a section's core (see BREACH_CORE) at `x`: a girder of two flanges and a web set
+ * back between them, its corners cut off, open inside.
+ */
+function frameRing(half: THREE.Vector3, x: number): THREE.BufferGeometry[] {
+  const [hy, hz] = [half.y * BREACH_CORE, half.z * BREACH_CORE];
+  const hoop = (thick: number, back: number, at: number) => {
+    const [h, w, cut] = [half.y - back, half.z * 0.98 - back, 54];
+    const outline = new THREE.Shape([[w, -h + cut], [w, h - cut], [w - cut, h], [-w + cut, h], [-w, h - cut], [-w, -h + cut], [-w + cut, -h], [w - cut, -h]].map(([a, b]) => new THREE.Vector2(a, b)));
+    outline.holes.push(new THREE.Path([[hz, -hy], [-hz, -hy], [-hz, hy], [hz, hy]].map(([a, b]) => new THREE.Vector2(a, b))));
+    return rotateY(new THREE.ExtrudeGeometry(outline, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2), Math.PI / 2).translate(at, 0, 0);
+  };
+  return [hoop(12, 0, x - 24), hoop(36, 18, x), hoop(12, 0, x + 24)];
+}
+
+/**
+ * The outside of a section between its frames (`frames`, their places along x), from `start` to
+ * `end`: armor on its flanks in courses that leave the window decks their slots, on its back and
+ * its belly, some of it lost; tanks slung under the belly, a few missing; pipes along the flanks
+ * under the livery's band and cargo pods clamped on. All within its box, all solid as that box.
+ */
+function outfit(half: THREE.Vector3, frames: readonly number[], end: number, domes: boolean, { parts, inside }: HullParts, r: Randomizer) {
+  const [hy, hz] = [half.y * BREACH_CORE, half.z * BREACH_CORE];
+  // the flanks' courses, between the window decks (see DECKS)
+  const slots = DECKS.map((deck) => deck * half.y);
+  const rows = [[-hy + 28, slots[0] - 9], [slots[0] + 9, slots[1] - 9], [slots[1] + 9, slots[2] - 9], [slots[2] + 9, half.y * 0.1]] as const;
+  frames.forEach((frame, k) => {
+    const from = frame + 32;
+    const to = (frames[k + 1] ?? end + 32) - 32;
+    if (to - from < 40) return;
+    const middle = (from + to) / 2;
+    for (const side of [1, -1]) {
+      for (const [low, top] of rows) parts.push(...armored(r, [from, to], [low, top], top - low, 0.1, (long, high, thick, u, v) => block(long, high, thick, u, v, side * (hz + thick / 2))));
+      parts.push(...armored(r, [from, to], [-hz + 30, hz - 30], 95, 0.08, (long, high, thick, u, v) => block(long, thick, high, u, side * (hy + (side > 0 && domes && k % 2 ? 1.5 : thick / 2)), v)));
+      // two pipes in the shade of the band, hung from every frame, one of them torn away here and there
+      for (const [y, radius] of [[half.y * 0.05, 7], [half.y * 0.005, 4]] as const) if (r.nextFloat() < 0.85) inside.push(turned([[from - 8, radius], [to + 8, radius]], y, side * (hz + 22), 8));
+      // a pod of cargo on its clamps, ribbed, its ends drawn in
+      if (r.nextFloat() < 0.6) {
+        const long = r.range(0.45, 0.8) * (to - from);
+        const at = r.range(from + long / 2, to - long / 2);
+        const high = r.range(74, 118);
+        const y = r.range(-0.56, -0.3) * half.y;
+        const z = side * (hz + 26);
+        parts.push(chamfered(long, high, 34, 11, at, y, z));
+        const ribs = Math.max(3, Math.round(long / 24));
+        for (let n = 0; n < ribs; n++) parts.push(chamfered(5, high + 6, 40, 12, at - long / 2 + (long * (n + 0.5)) / ribs, y, z));
+        for (const share of [-0.32, 0.32]) inside.push(block(9, high + 22, 26, at + share * long, y, side * (hz + 13)));
+      }
+      // a tank under the belly, on saddles
+      if (r.nextFloat() < 0.75) {
+        const z = side * hz * 0.45;
+        const y = -hy - 33;
+        parts.push(turned([[from + 6, 0], [from + 10, 14], [from + 22, 24], [from + 36, 28], [to - 36, 28], [to - 22, 24], [to - 10, 14], [to - 6, 0]], y, z, 14));
+        for (const share of [0.22, 0.78]) inside.push(block(12, 40, 66, from + share * (to - from), -hy - 18, z));
+      }
+    }
+    // the belly's spine between the tanks, and valves on it
+    inside.push(chamfered(to - from + 20, 30, 40, 10, middle, -hy - 15), turned([[middle - 16, 16], [middle - 12, 24], [middle + 12, 24], [middle + 16, 16]], -hy - 30, 0, 12));
+  });
+}
+
+/** A spar (see hullSet): a girder across the hull that carried its antennas and its lines, tanks strapped into some of its bays, a cable run along it, some of its members gone. */
+function spar(half: THREE.Vector3, { parts, inside, beacons }: HullParts) {
+  const r = new Randomizer(BREACH_SEED + 3);
+  const chord = 16;
+  for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) parts.push(block(half.x * 2, chord, chord, 0, y * (half.y - chord / 2), z * (half.z - chord / 2)));
+  const { bay, ring } = lattice(half, 14, chord, 9, parts, () => r.nextFloat() < 0.12);
+  for (let k = 0; k < 14; k++) {
+    const [from, to] = [ring(k) + 12, ring(k) + bay - 12];
+    if (r.nextFloat() < 0.4) {
+      parts.push(turned([[from, 0], [from + 4, 22], [from + 18, 38], [from + 34, 44], [to - 34, 44], [to - 18, 38], [to - 4, 22], [to, 0]], -8, 0, 16));
+      for (const x of [from + 34, to - 34]) inside.push(block(8, 8, half.z * 2 - 12, x, -56), turned([[x - 5, 45], [x - 5, 48], [x + 5, 48], [x + 5, 45]], -8, 0, 16));
+    }
+    // the lines along its top, sagging where a hanger tore
+    const sag = r.nextFloat() < 0.3 ? r.range(20, 45) : 4;
+    const [angle, long] = [atan2(sag, bay / 2), hypot(bay / 2, sag)];
+    for (const z of [-34, -22, 30]) {
+      inside.push(rotateZ(new THREE.BoxGeometry(long, 6, 6).translate(long / 2, 0, 0), -angle).translate(ring(k), half.y - 26, z).toNonIndexed());
+      inside.push(rotateZ(new THREE.BoxGeometry(long, 6, 6).translate(-long / 2, 0, 0), angle).translate(ring(k) + bay, half.y - 26, z).toNonIndexed());
+    }
+  }
+  // what stood at its ends: a mounting plate, its struts, a beacon
+  for (const side of [1, -1]) {
+    parts.push(chamfered(14, half.y * 2 - 30, half.z * 2 - 30, 24, side * (half.x - 16)));
+    beacons.push(side * (half.x - 6), half.y - 8, 0);
+  }
 }
 
 /** A round part along x (see revolve), its plating laid round it a whole number of times. */
@@ -872,10 +969,11 @@ function bridge(half: THREE.Vector3, { parts, inside, lights, beacons }: HullPar
 
 /**
  * The hull sections of the world ship PAAA 01 (see README, "The universe"), industrial and
- * angular: boxes of plating on frames, a spine, containers along the flanks, a smooth band of
+ * angular: a core clad in armor between frames of girders, a spine on its back, tanks under its
+ * belly, pods of cargo and pipes along the flanks (see outfit), a smooth band of
  * plating on each flank carrying the livery, rows of windows below it, all within the section's
  * collider box, which is its collision shape. 0 a hull section, 1 a section torn off at one end,
- * 2 an engine block with three bells (see engine), 3 the bridge tower (see bridge), 4 a long truss; 5, 6 and 7 hull
+ * 2 an engine block with three bells (see engine), 3 the bridge tower (see bridge), 4 a long spar (see spar); 5, 6 and 7 hull
  * sections with the ship's paint (see HULL_PAINT). The sections carry shattered biodomes on
  * their backs. The ship died long ago: its plating, its break and its drive are cold and dark,
  * frost grows on its shadow side, and only the emergency power still lights some of its windows
@@ -883,7 +981,7 @@ function bridge(half: THREE.Vector3, { parts, inside, lights, beacons }: HullPar
  */
 export function hullSet(): TemplateSet {
   const metal = plating(0xb8bec8);
-  const dark = plating(0x4a4e57);
+  const dark = plating(0x7c818b);
   // the inside of the ship, bared at its torn ends: decks, frames and linings in dull paint
   const inner = plating(0x34373d);
   const uvs = new Randomizer(DEBRIS_SEED + 5);
@@ -893,27 +991,32 @@ export function hullSet(): TemplateSet {
   const livery = frosted(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(DEBRIS_SEED + 4, LIVERY), RELIEF), color: 0xc4c0b4 }), 'paint');
   const r = new Randomizer(DEBRIS_SEED + 3);
   const armor = new Randomizer(DEBRIS_SEED + 7);
+  const outside = new Randomizer(DEBRIS_SEED + 8);
   const L = HULL_LENGTH;
 
-  /** A section's body: a core on frames, a spine on top, containers, the livery's band and window decks on both flanks, biodomes on its back with `domes`. */
+  /** A section's body: a core on frames, a spine on top, its outfit, the livery's band and window decks on both flanks, biodomes on its back with `domes`. */
   const section = (half: THREE.Vector3, end: number, into: HullParts, domes: boolean, start = -half.x) => {
     const { parts } = into;
     const length = end - start;
     const middle = (start + end) / 2;
     const frame = length / 7;
-    parts.push(block(length, half.y * 1.6, half.z * 1.6, middle));
+    into.inside.push(chamfered(length, half.y * 1.6, half.z * 1.6, 28, middle));
     // the frames stop a hair short of the band's face, so the two never fight
-    for (let x = start + 40; x < end; x += frame) parts.push(block(60, half.y * 2, half.z * 1.96, x));
-    // the spine on top, broken by the domes where they sit
-    if (domes) for (let k = 0; k < 7; k += 2) parts.push(block(frame - 60, half.y * 0.2, half.z * 0.5, start + 40 + (k + 0.5) * frame, half.y * 0.9));
-    else parts.push(block(length * 0.9, half.y * 0.2, half.z * 0.5, middle, half.y * 0.9));
+    const frames = Array.from({ length: 7 }, (_, k) => start + 40 + k * frame);
+    for (const x of frames) parts.push(...frameRing(half, x));
+    // the spine on top, broken by the domes where they sit: a housing with its lids, a pipe on each side
+    frames.forEach((x, k) => {
+      const [from, to] = [x + 30, Math.min(x + frame - 30, end)];
+      if (domes && k % 2) return;
+      parts.push(chamfered(to - from, half.y * 0.19, half.z * 0.5, 18, (from + to) / 2, half.y * 0.89));
+      for (let at = from + 26; at < to - 20; at += 44) parts.push(chamfered(30, half.y * 0.2, half.z * 0.36, 12, at, half.y * 0.898));
+      for (const side of [1, -1]) into.inside.push(turned([[from, 9], [to, 9]], half.y * 0.85, side * half.z * 0.34, 8));
+    });
+    outfit(half, frames, end, domes, into, outside);
     for (const side of [1, -1]) {
-      for (let x = start + 120; x < end - 160; x += r.range(160, 260)) {
-        parts.push(block(r.range(90, 150), half.y * r.range(0.35, 0.6), half.z * 0.16, x, r.range(-0.3, 0.3) * half.y, side * half.z * 0.88));
-      }
       // the band the livery is painted on, flush with the collider's flank
       into.livery.push(block(length * 0.94, half.y * 0.72, half.z * 0.1, middle, half.y * 0.45, side * half.z * 0.95));
-      for (const deck of [-0.62, -0.38, -0.14]) {
+      for (const deck of DECKS) {
         // shifted along the deck, but never past the section's ends
         const share = r.range(0.5, 0.9);
         const shift = r.range(-1, 1) * Math.min(0.1, 0.49 - share / 2);
@@ -946,11 +1049,7 @@ export function hullSet(): TemplateSet {
     },
     (half, into) => engine(half, into, armor),
     (half, into) => bridge(half, into, armor),
-    (half, { parts }) => {
-      // a truss: four rails and their struts
-      for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) parts.push(block(half.x * 2, 14, 14, 0, y * (half.y - 7), z * (half.z - 7)));
-      for (let x = -half.x; x <= half.x; x += half.x / 10) parts.push(block(10, half.y * 2, 10, x), block(10, 10, half.z * 2, x));
-    },
+    spar,
     painted(5),
     painted(6),
     painted(7),
