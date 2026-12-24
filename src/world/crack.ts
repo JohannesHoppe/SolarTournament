@@ -21,8 +21,8 @@ import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, si
  * terrain between the two segments in a lane among its rafts, drops into the second, runs its
  * 8 km down to the narrows (the floor 190 m wide), up its head again, swings round over the plain
  * and runs back over the double ridges to the finish, some 26 km in all. Its long straight down
- * the second segment heads straight at Jupiter. Slabs of ice that fell across the rift and froze
- * in (BRIDGE_HALF) span it low enough to fly under. It splits twice into two ways that join again
+ * the second segment heads straight at Jupiter. Slabs of ice that fell across the rift and broke
+ * lie jammed in it as arches of blocks (ARCH), high enough to fly under. It splits twice into two ways that join again
  * (see Branch): in the second segment the rift swings out to the east in a wide bow, the track's
  * own way, while a gorge, the shorter and riskier way, cuts straight through a block of ice raised
  * between them, 220 m wide and 700 m deep; at the bend the track's own way swings wide over the
@@ -114,7 +114,7 @@ export const gorgeMiddle = (z: number) => RIFT_SWAY * sin((Math.PI * 2 * z) / RI
 export const riftMiddle = (z: number) => gorgeMiddle(z) + BOW * bowAt(z);
 /** The rift's depth under the plain at z: full in its segments, rising to nothing in their heads, nothing between them. */
 export const riftDepth = (z: number) => RIFT_DEPTH * Math.max(smooth((z - (HEAD_A - HEAD_RUN)) / HEAD_RUN), smooth((HEAD_B - z) / HEAD_RUN) * smooth((z - HEAD_C) / HEAD_RUN));
-/** Where the slabs fall across the rift along z (their middles, units), and whether in the gorge; the rift's floor narrows under them to BRIDGE_FLOOR (170 m) over BRIDGE_EASE (150 m) either way, so their ends rest in its walls. */
+/** Where the arches of fallen ice lie across the rift along z (their middles, units), and whether in the gorge; the rift's floor narrows under them to BRIDGE_FLOOR (170 m) over BRIDGE_EASE (150 m) either way, so their ends rest in its walls. */
 const BRIDGES: readonly { z: number; gorge: boolean }[] = [
   { z: 9.3 * KM, gorge: false },
   { z: -1.4 * KM, gorge: false },
@@ -317,39 +317,46 @@ export const crackRelief = piece.relief;
 export const crackGroundPlacement = piece.placement;
 
 /**
- * A slab of ice fallen across the rift (half extents, units): 1,050 m long, 60 m thick, 200 m wide,
- * its underside BRIDGE_CLEAR over the floor (90 m; in the gorge GORGE_CLEAR, 120 m), its ends
- * buried in the walls, some 800 m of it spanning the rift over the walls' foot. Jammed between two
- * walls it bears as a flat arch, pressed together, never bent: under Europa's eighth of a g that
- * is some 2 MPa, a tenth of what cold ice bears pressed.
+ * The blocks of ice a slab broke into as it fell across the rift (half extents, units): long ones,
+ * 420 m by 65 m by 210 m, their far ends buried in the walls, and short, thicker ones, 280 m by
+ * 80 m by 170 m, wedged between them. Jammed end against end between two walls they bear as an
+ * arch does, pressed together, never bent: under Europa's eighth of a g that is some 2 MPa, a
+ * tenth of what cold ice bears pressed.
  */
-export const BRIDGE_HALF = new THREE.Vector3(10500, 600, 2000);
+export const BRIDGE_BLOCKS = [new THREE.Vector3(4200, 650, 2100), new THREE.Vector3(2800, 800, 1700)] as const;
+/** How high the arch's middle clears the floor at least (units: 90 m; in the gorge 120 m). */
 const BRIDGE_CLEAR = 1800;
 const GORGE_CLEAR = 2400;
 /**
- * The slabs as pieces of the field (type `type`), turned across the rift where each lies; on
- * each a second raft that came down with it lies askew, turned by RAFT_TURN and tipped by RAFT_TIP
- * (rad), its middle RAFT_AT up and along the rift from the first one's (units), never lower than it.
+ * How the blocks of an arch lie: which of BRIDGE_BLOCKS, its middle across the rift, up from
+ * the lowest the arch's underside may hang and along the rift (units), how far it is turned askew
+ * and how far tipped (rad; its end towards the east up). The long ones lean up out of the walls,
+ * the short ones sit jammed between them, no two at a height or an angle, and one lies on top
+ * where it came down last.
  */
-const RAFT_TURN = 0.17;
-const RAFT_TIP = 0.05;
-const RAFT_AT = [900, 1500] as const;
-export function bridgePlacements(type: number): Placement[] {
+const ARCH: readonly { block: 0 | 1; at: readonly [number, number, number]; turn: number; tip: number }[] = [
+  { block: 0, at: [-7300, 750, -250], turn: 0.1, tip: 0.13 },
+  { block: 1, at: [-1700, 1500, 450], turn: -0.2, tip: 0.07 },
+  { block: 1, at: [2500, 1250, -500], turn: 0.14, tip: -0.09 },
+  { block: 0, at: [7600, 800, 300], turn: -0.07, tip: -0.16 },
+  { block: 1, at: [-4600, 2700, 900], turn: 0.55, tip: 0.19 },
+];
+/** The blocks as pieces of the field (`types`: those of BRIDGE_BLOCKS), an arch turned across the rift at each of BRIDGES, every other one the other way round. */
+export function bridgePlacements(types: readonly [number, number]): Placement[] {
   return BRIDGES.flatMap(({ z, gorge }, k) => {
     const side = k % 2 ? -1 : 1;
     const middle = gorge ? gorgeMiddle : riftMiddle;
-    const across = atan2(middle(z + 200) - middle(z - 200), 400);
-    const low = LAND - RIFT_DEPTH + (gorge ? GORGE_CLEAR : BRIDGE_CLEAR) + BRIDGE_HALF.y;
-    const laid = (y: number, at: number, turn: number, tip: number): Placement => ({
+    const across = setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), atan2(middle(z + 200) - middle(z - 200), 400));
+    const low = LAND - RIFT_DEPTH + (gorge ? GORGE_CLEAR : BRIDGE_CLEAR);
+    return ARCH.map(({ block, at, turn, tip }): Placement => ({
       kind: 'rack',
-      type,
+      type: types[block],
       scale: 1,
-      position: new THREE.Vector3(middle(at), y, at),
-      orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), turn).multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(1, 0, 0), tip)),
+      position: new THREE.Vector3(side * at[0], at[1], at[2]).applyQuaternion(across).add(new THREE.Vector3(middle(z), low, z)),
+      orientation: across.clone().multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), side * turn)).multiply(setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 0, 1), side * tip)),
       solid: true,
       spanned: true,
-    });
-    return [laid(low, z, across, 0), laid(low + RAFT_AT[0], z + side * RAFT_AT[1], across + side * RAFT_TURN, -side * RAFT_TIP)];
+    }));
   });
 }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { asin, cos } from '../detmath';
-import { BRIDGE_HALF, bridgePlacements, CRACK_GROUND_HALF, CRACK_JUPITER, CRACK_SUN, CRACK_TRACK, crackRelief, gorgeMiddle, RIFT_DEPTH, riftDepth, riftHeight, riftMiddle, TRACK_LIFT } from './crack';
+import { BRIDGE_BLOCKS, bridgePlacements, CRACK_GROUND_HALF, CRACK_JUPITER, CRACK_SUN, CRACK_TRACK, crackRelief, gorgeMiddle, RIFT_DEPTH, riftDepth, riftHeight, riftMiddle, TRACK_LIFT } from './crack';
 import { LAND } from './europa';
 import { reliefOutside } from '../test/field';
 import { GATE_RADIUS } from '../game/race';
@@ -73,16 +73,40 @@ describe("Europa's Crack as a race world", () => {
     expect(CRACK_SUN.y).toBeGreaterThan(0.15);
   });
 
-  it('lays slabs of ice across the rift high enough to fly under, the track passing beneath every one', () => {
-    const slabs = bridgePlacements(0);
-    expect(slabs.length).toBeGreaterThanOrEqual(3);
+  it('jams blocks of ice across the rift as arches high enough to fly under, the track passing beneath every one', () => {
+    const blocks = bridgePlacements([0, 1]);
+    const arches = [0, 5, 10].map((first) => blocks.slice(first, first + 5));
+    expect(blocks).toHaveLength(15);
     const { points, branches } = CRACK_TRACK;
-    const ways = [points, ...branches.map((branch) => branch.points)];
-    for (const slab of slabs) {
-      const under = slab.position.y - BRIDGE_HALF.y;
-      const below = ways.flat().filter((point) => Math.abs(point.z - slab.position.z) < BRIDGE_HALF.z && Math.abs(point.x - slab.position.x) < 4000);
-      expect(below.length, `the slab at ${slab.position.z}`).toBeGreaterThan(0);
-      for (const point of below) expect(under - point.y, `${point.toArray()}`).toBeGreaterThan(SHIP_RADIUS * 1.5);
+    const ways = [points, ...branches.map((branch) => branch.points)].flat();
+    const local = new THREE.Vector3();
+    for (const [k, arch] of arches.entries()) {
+      let under = 0;
+      for (const { position, orientation, type } of arch) {
+        const half = BRIDGE_BLOCKS[type];
+        const back = orientation.clone().invert();
+        for (const point of ways) {
+          // straight up from the track: where that line runs through the block's underside
+          local.copy(point).sub(position).applyQuaternion(back);
+          const up = new THREE.Vector3(0, 1, 0).applyQuaternion(back);
+          const rise = (-half.y - local.y) / up.y;
+          if (Math.abs(local.x + up.x * rise) > half.x || Math.abs(local.z + up.z * rise) > half.z) continue;
+          under++;
+          expect(rise, `arch ${k} over ${point.toArray()}`).toBeGreaterThan(SHIP_RADIUS * 1.5);
+        }
+      }
+      expect(under, `the track under arch ${k}`).toBeGreaterThan(0);
+      // its two ends lie in the rift's walls, and each block reaches into the next
+      for (const block of [arch[0], arch[3]]) {
+        const out = [-1, 1].map((end) => new THREE.Vector3(end * BRIDGE_BLOCKS[block.type].x, 0, 0).applyQuaternion(block.orientation).add(block.position));
+        expect(out.some((end) => riftHeight(end.x, end.z) > end.y), `arch ${k} held by the wall`).toBe(true);
+      }
+      for (let i = 0; i < 3; i++) {
+        const box = new THREE.Box3(BRIDGE_BLOCKS[arch[i].type].clone().negate(), BRIDGE_BLOCKS[arch[i].type].clone());
+        const next = arch[i + 1];
+        const touches = [-1, 1].some((end) => [-0.8, 0, 0.8].some((up) => box.containsPoint(new THREE.Vector3(end, up, 0).multiply(BRIDGE_BLOCKS[next.type]).applyQuaternion(next.orientation).add(next.position).sub(arch[i].position).applyQuaternion(arch[i].orientation.clone().invert()))));
+        expect(touches, `arch ${k}: block ${i + 1} against block ${i}`).toBe(true);
+      }
     }
   });
 
@@ -103,7 +127,7 @@ describe("Europa's Crack as a race world", () => {
     expect(aloft.length).toBeLessThanOrEqual(3);
   });
 
-  it('prints a grid and new clones clear of the ground, the walls, the slabs and the station, along the track', () => expectStartsClear('crack'));
+  it('prints a grid and new clones clear of the ground, the walls, the fallen ice and the station, along the track', () => expectStartsClear('crack'));
 
   it('splits twice into two ways that join again, one shorter and riskier, every point of either over the ground', () => {
     const { points, branches } = CRACK_TRACK;

@@ -115,23 +115,23 @@ const LINEAE_TRACES: TracePlan = { seed: 4300, sites: [{ x: STATION_AT.x, z: STA
 /** On the Crack the station on its floor and the Rockborn's outposts on its eastern rim, a road from each to the nearest other a rover or a crawler can reach, round the rift's walls by a valley head. */
 const CRACK_TRACES: TracePlan = { seed: 4301, sites: STATION_SPOTS.map(({ x, z }, k) => ({ x, z, size: POST_SITE, busy: k ? 0.35 : 0.6, pads: 1 })) };
 
-/** The slab's ice: the rift walls' clean blue-white, its faces lumpy. */
+/** The fallen blocks' ice: the rift walls' clean blue-white, its faces lumpy. */
 const SLAB_TINT = 0x8ea6bc;
 /**
- * How far the slab's drawn ice lies from its collider box at most anywhere, outside or inside
- * (units, 5 m of its 60 m of ice): a rock collides about where it is seen, so its broken look is
+ * How far a fallen block's drawn ice lies from its collider box at most anywhere, outside or inside
+ * (units, 5 m of its 65 m of ice): a rock collides about where it is seen, so its broken look is
  * relief round the box's faces, never a shape cut deep into it (lineae.test.ts holds it to that).
  */
 export const SLAB_BAND = 100;
 /**
- * The slab's relief within SLAB_BAND (units): its long sides torn back by up to SIDE_TORN where
+ * A block's relief within SLAB_BAND (units): its long sides torn back by up to SIDE_TORN where
  * it broke from the shelf it fell from, broken out in scoops and notches up to SIDE_SCOOP deep that meet in
  * sharp ridges (see cliff in world/rafts),
  * chipped by up to CHIP at its corners and along its top edges; its top broken out in scoops of its own up to TOP_SCOOP deep, so its outline is ragged, tilted by up to TILT
  * from one side to the other as it settled, sagging SAG over its span, warped by up to WARP
- * along it, cracked across where it broke as it fell (CRACKS of them, up to CRACK_DEPTH deep
- * and CRACK_WIDTH wide); its underside broken off in chunks up to UNDERSIDE; its ends, buried
- * in the rift's walls, ragged by up to END_BREAK; every face lumpy by up to LUMP.
+ * along it, cracked across where it strained as it fell (one every CRACK_EVERY, up to CRACK_DEPTH deep
+ * and CRACK_WIDTH wide); its underside broken off in chunks up to UNDERSIDE; its ends, where it broke
+ * from the next one, broken out as its sides are, up to END_BREAK; every face lumpy by up to LUMP.
  */
 const SIDE_TORN = 40;
 const SIDE_SCOOP = 170;
@@ -140,13 +140,13 @@ const TILT = 25;
 const SAG = 15;
 const WARP = 20;
 const TOP_SCOOP = 120;
-const CRACKS = 12;
+const CRACK_EVERY = 1750;
 const CRACK_DEPTH = 90;
 const CRACK_WIDTH = 70;
 const UNDERSIDE = 180;
-const END_BREAK = 24;
+const END_BREAK = 150;
 const LUMP = 40;
-/** The grid the slab is built on (units: 2.5 m across the rift, 5 m along it, 2.5 m up). */
+/** The grid a block is built on (units: 2.5 m across the rift, 5 m along it, 2.5 m up). */
 const SLAB_CELL = [50, 50, 100] as const;
 /** Broken ice stands bright in the sun: its faces take this share of the tint, so their scoops show and never wash out to white. */
 const SLAB_LIGHT = 0.85;
@@ -154,21 +154,24 @@ const lumps = new Noise(6010);
 const breaks = new Noise(6011);
 
 /**
- * A slab of ice fallen across the rift (see world/crack, BRIDGE_HALF), in its box's frame: a raft
- * of ice broken off a shelf, its faces laid SLAB_BAND outside its collider box and broken back to at most as far inside it:
+ * A block of the ice jammed across the rift (see world/crack, BRIDGE_BLOCKS), in its box's frame, the
+ * `kind`th of them, each broken in its own way: a piece of a raft broken off a shelf, its faces laid SLAB_BAND outside its collider box and broken back to at most as far inside it:
  * its long sides torn and broken out in scoops, its corners and top edges
  * chipped, its top broken out, tilted and sagging over the span with cracks across it and down its
- * sides where it broke as it fell, its underside in chunks, every face lumpy; in the ground's layers of ice. Every point
+ * sides where it strained as it fell, its underside in chunks, every face lumpy; in the ground's layers of ice. Every point
  * moves in from the box by what lies over it on each face, the same wherever faces meet, so no
  * seam opens. Its layers froze in more or less dirt, some of them grey.
  */
-export function iceSlab(box: THREE.Vector3): THREE.Group {
+export function iceBlock(box: THREE.Vector3, kind: number): THREE.Group {
+  // where in the noise this block's breaks are read
+  const own = kind * 31.7;
+  const count = Math.round((2 * box.x) / CRACK_EVERY);
   const half = box.clone().addScalar(SLAB_BAND);
   const [cx, cy, cz] = SLAB_CELL;
   const geometry = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2, Math.round((half.x * 2) / cx), Math.max(2, Math.round((half.y * 2) / cy)), Math.round((half.z * 2) / cz));
   const position = geometry.getAttribute('position');
   // the cracks across the top, each wandering along z about a line across the rift
-  const cracks = Array.from({ length: CRACKS }, (_, k) => ({ at: (-0.85 + (1.7 * (k + 0.5)) / CRACKS) * half.x + breaks.sample(k * 3.1 + 0.5, 0.5, 0.5) * 2600, depth: CRACK_DEPTH * (0.4 + 0.6 * Math.abs(breaks.sample(k * 1.7, 2.5, 0))), wander: k * 5.3 }));
+  const cracks = Array.from({ length: count }, (_, k) => ({ at: (-0.85 + (1.7 * (k + 0.5)) / count) * half.x + breaks.sample(k * 3.1 + 0.5 + own, 0.5, 0.5) * 1500, depth: CRACK_DEPTH * (0.4 + 0.6 * Math.abs(breaks.sample(k * 1.7 + own, 2.5, 0))), wander: k * 5.3 + own }));
   const crackAt = (x: number, z: number) => {
     let deepest = 0;
     for (const { at, depth, wander } of cracks) {
@@ -179,10 +182,10 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
   };
   // how far a long side is broken back at a point: in scoops along the whole of it, torn wide on top of them, deepest at the corners
   const sideBreak = (x: number, y: number, side: number) => {
-    const torn = SIDE_TORN * (0.5 + 0.5 * breaks.fractal(x / 1400, side * 7.7, 1.3, 4));
+    const torn = SIDE_TORN * (0.5 + 0.5 * breaks.fractal(x / 1400, side * 7.7 + own, 1.3, 4));
     const corner = Math.max(0, Math.abs(x) / half.x - 0.9) / 0.1;
     const edge = Math.max(0, (y - half.y + 100) / 100) * Math.max(0, breaks.sample(x / 500, side * 2.9, 8.1));
-    return torn + SIDE_SCOOP * cliff(x, y, side * 40) + CHIP * Math.max(corner * corner, edge);
+    return torn + SIDE_SCOOP * cliff(x, y, side * 40 + own) + CHIP * Math.max(corner * corner, edge);
   };
   // where a crack runs down a long side (0 to 1), wandering a little on its way down
   const fissure = (x: number, y: number, side: number) => {
@@ -206,13 +209,13 @@ export function iceSlab(box: THREE.Vector3): THREE.Group {
     const z = position.getZ(i);
     const sz = Math.sign(z) || 1;
     const sx = Math.sign(x) || 1;
-    // how far in each face lies over this point, within the band: the ends ragged, the long
+    // how far in each face lies over this point, within the band: the ends and the long
     // sides stepped and torn, the top settled tilted, sagging and cracked, the underside in chunks
-    const end = band(END_BREAK * (0.5 + 0.5 * breaks.fractal(z / 1200, y / 600, sx * 9.1, 3)) + (on(x, half.x) ? lump(x, y, z) * 0.3 : 0));
+    const end = band(END_BREAK * cliff(z, y, sx * 60 + own) + 20 * (0.5 + 0.5 * breaks.fractal(z / 1200, y / 600, sx * 9.1, 3)) + (on(x, half.x) ? lump(x, y, z) * 0.3 : 0));
     const side = band(sideBreak(x, y, sz) + (on(z, half.z) ? lump(x, y, z) * 0.5 : 0));
-    const top = band(TILT * (0.5 - (0.5 * z) / half.z) + SAG * (1 - (x / half.x) * (x / half.x)) + WARP * (0.5 + 0.5 * breaks.fractal(x / 1800, 6.1, z / 6000, 2)) + crackAt(x, z) + TOP_SCOOP * scoops(x * 0.8, z * 0.8, 130) + (on(y, half.y) && y > 0 ? lump(x, y, z) * 0.6 : 0));
-    const under = band(UNDERSIDE * (0.2 + 0.2 * breaks.fractal(x / 1100, z / 900, 3.7, 3) + 0.6 * scoops(x * 0.7, z * 0.7, 170)) + (on(y, half.y) && y < 0 ? lump(x, y, z) * 0.7 : 0));
-    deep[i] = on(z, half.z) ? Math.max(cliff(x, y, sz * 40), 0.9 * fissure(x, y, sz)) : on(y, half.y) ? 0.4 * scoops(x * 0.8, z * 0.8, y > 0 ? 130 : 170) : 0.2;
+    const top = band(TILT * (0.5 - (0.5 * z) / half.z) + SAG * (1 - (x / half.x) * (x / half.x)) + WARP * (0.5 + 0.5 * breaks.fractal(x / 1800, 6.1, z / 6000, 2)) + crackAt(x, z) + TOP_SCOOP * scoops(x * 0.8, z * 0.8, 130 + own) + (on(y, half.y) && y > 0 ? lump(x, y, z) * 0.6 : 0));
+    const under = band(UNDERSIDE * (0.2 + 0.2 * breaks.fractal(x / 1100, z / 900, 3.7, 3) + 0.6 * scoops(x * 0.7, z * 0.7, 170 + own)) + (on(y, half.y) && y < 0 ? lump(x, y, z) * 0.7 : 0));
+    deep[i] = on(z, half.z) ? Math.max(cliff(x, y, sz * 40 + own), 0.9 * fissure(x, y, sz)) : on(y, half.y) ? 0.4 * scoops(x * 0.8, z * 0.8, (y > 0 ? 130 : 170) + own) : cliff(z, y, sx * 60 + own);
     // a point inside moves by its share of the way to each face, so no face folds over the next
     position.setXYZ(i, x - sx * end * (Math.abs(x) / half.x), y - top * ((y + half.y) / (2 * half.y)) + under * ((half.y - y) / (2 * half.y)), z - sz * side * (Math.abs(z) / half.z));
   }

@@ -14,7 +14,7 @@ import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
 import { rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
-import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPE, LINEAE_TYPE, RACK_RELIEFS } from './yard';
+import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPES, LINEAE_TYPE, RACK_RELIEFS } from './yard';
 import { bottle, colliderOnly, hall, platform } from './highball';
 import { battleGround, clonePad, cruiserHalf, cruiserTower, cruiserTurret, iceBridge } from './hulk';
 import { seaPiece, throatGround } from './kraken';
@@ -28,7 +28,7 @@ import { plutoGround } from './heart';
 import { ballroom, moonGround } from './ballroom';
 import { ganymedeGround } from './yards';
 import { ioGround } from './flux';
-import { crackGround, europaGround, iceSlab, lineaeGround } from './lineae';
+import { crackGround, europaGround, iceBlock, lineaeGround } from './lineae';
 import { phobosGround } from './stickney';
 import { callistoGround } from './valhalla';
 import { listeningPost, minersCamp, scienceStation } from './outposts';
@@ -95,7 +95,7 @@ export const noUv = (geometry: THREE.BufferGeometry) => {
 };
 
 /** The pieces of kind 'rack' the worlds of a tournament stand on and among (the race worlds, the worlds fought over): built with the page; the campaign's places are built the first time a place is entered (see TemplateSet.builds). */
-const PUBLIC_TYPES = new Set([CRACK_TYPE, STATION_TYPE, BRIDGE_TYPE, THROAT_TYPE, LINEAE_TYPE, ...Object.values(BATTLE_TYPES), ...Object.values(STRAIT_TYPES)]);
+const PUBLIC_TYPES = new Set([CRACK_TYPE, STATION_TYPE, ...BRIDGE_TYPES, THROAT_TYPE, LINEAE_TYPE, ...Object.values(BATTLE_TYPES), ...Object.values(STRAIT_TYPES)]);
 
 /**
  * The racks: girders (posts at both ends and at every cradle, rails along top and bottom and at
@@ -158,7 +158,7 @@ export function rackSet(): TemplateSet {
     if (type === STRAIT_TYPES.arch) return rockArch(half);
     if (type === STRAIT_TYPES.tower) return beaconTower(half);
     if (type === STRAIT_TYPES.wreck) return tugWreck(half);
-    if (type === BRIDGE_TYPE) return iceSlab(half);
+    if (type === BRIDGE_TYPES[0] || type === BRIDGE_TYPES[1]) return iceBlock(half, BRIDGE_TYPES.indexOf(type));
     if (type === LINEAE_TYPE) return lineaeGround(half);
     if (type > OCCATOR_TYPE + STEPS) return occatorDome(type - OCCATOR_TYPE - STEPS - 1, half);
     const { steel, paint, grey, depot } = shared();

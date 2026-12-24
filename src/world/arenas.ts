@@ -11,7 +11,7 @@ import { HYDROGEN_HEAT, JUPITER_KELVIN, JUPITER_LAPSE } from './air';
 import { atan2, cos, pow, sin } from '../detmath';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { KEEL_HALF, KEEL_TYPE } from './shapes';
-import { BAY_MOUTH, boneyardRacks, GROUND, PSYCHE_CENTER, PSYCHE_FALL, PSYCHE_RADIUS, RACK_Y, YARD_END, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPE, LINEAE_TYPE } from './yard';
+import { BAY_MOUTH, boneyardRacks, GROUND, PSYCHE_CENTER, PSYCHE_FALL, PSYCHE_RADIUS, RACK_Y, YARD_END, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, BRIDGE_TYPES, LINEAE_TYPE } from './yard';
 import { BIODOME_FOUR, cityPlacements, hallAt, VENUS_AIR, VENUS_FALL, VENUS_SUN } from './venus';
 import { VENUS_DECK_LIGHT, VENUS_DEEP_LIGHT } from './highball';
 import { CALORIS_GROUND, CAMP_AT, campPlacement, groundPlacement as mercuryGround, MERCURY_FALL, MERCURY_SUN } from './mercury';
@@ -1336,7 +1336,7 @@ export const RACE_WORLDS: readonly ArenaProfile[] = [
     id: 'crack',
     name: msg('The Crack'),
     tagline: msg("Down a rift in Europa's ice and through its gorge, over its chaos and its ridges, Jupiter low ahead."),
-    // a rift in Europa's ice along 23 km, the slabs fallen across it, the science station on its floor, the outposts on its rims, and the track
+    // a rift in Europa's ice along 23 km, the blocks of ice jammed across it, the science station on its floor, the outposts on its rims, and the track
     layout: {
       key: 'crack',
       seed: 6500,
@@ -1348,7 +1348,7 @@ export const RACE_WORLDS: readonly ArenaProfile[] = [
       inner: 0,
       spin: 0,
       toughness: 800,
-      placements: [crackGroundPlacement(CRACK_TYPE), ...crackStations(STATION_TYPE, POST_HALF), ...bridgePlacements(BRIDGE_TYPE)],
+      placements: [crackGroundPlacement(CRACK_TYPE), ...crackStations(STATION_TYPE, POST_HALF), ...bridgePlacements(BRIDGE_TYPES)],
       fall: EUROPA_FALL,
       course: { form: 'track', points: CRACK_TRACK.points, gates: CRACK_TRACK.gates, branches: CRACK_TRACK.branches },
     },

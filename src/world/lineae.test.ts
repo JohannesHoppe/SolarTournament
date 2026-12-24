@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { iceSlab, SLAB_BAND } from './lineae';
-import { BRIDGE_HALF } from './crack';
+import { iceBlock, SLAB_BAND } from './lineae';
+import { BRIDGE_BLOCKS } from './crack';
 import { stubCanvas } from '../test/canvas';
 
 /**
- * The Crack's slabs of ice (world/lineae, iceSlab) are seen where they collide: the drawn ice
+ * The Crack's jammed blocks of ice (world/lineae, iceBlock) are seen where they collide: the drawn ice
  * never lies more than SLAB_BAND outside its collider box or inside it anywhere,
  * so a ship strikes ice about where it sees it.
  */
@@ -14,9 +14,8 @@ import { stubCanvas } from '../test/canvas';
 stubCanvas();
 afterAll(() => vi.unstubAllGlobals());
 
-describe('the slab of ice across the Crack', () => {
-  const half = BRIDGE_HALF;
-  const slab = iceSlab(half);
+describe.each(BRIDGE_BLOCKS.map((half, kind) => ({ half, kind })))('the block $kind of the ice across the Crack', ({ half, kind }) => {
+  const slab = iceBlock(half, kind);
   slab.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   slab.traverse((o) => {

@@ -261,7 +261,7 @@ export class RacingLine {
       sample.copy(center).addScaledVector(off, reach - radius);
       keeps.push({ x: sample.x, y: sample.y, z: sample.z, radius });
     };
-    // a world's ground is flown over, not round, and a slab spanning the track flown under: no sphere holds them
+    // a world's ground is flown over, not round, and ice jammed across the track flown under: no sphere holds them
     for (const rock of field.asteroids.values()) if (!rock.ground && !rock.spanned) add(rock.object.position, rock.radius + CLEARANCE);
     if (field.well) add(field.well.position, field.well.radius + CLEARANCE * 2);
     const bows = this.bows;
