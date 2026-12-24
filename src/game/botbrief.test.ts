@@ -8,7 +8,7 @@ import { battleship, probeAt, shipFor, testField, type Call } from '../test/roun
 import { arenaById, DEFAULT_ARENA } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
 import { novaNear } from './arsenal';
-import { aimGate, approach, BOOST_CLEAR, BOUNDS_HOME, BotBrief, FLEET_HOME, JUMPER_NOTICE, missedGate, NOVA_FLEE, PROBE_LURE, shipAhead, type BriefParts, type BriefWorld, type Raiders, type Rivals } from './botbrief';
+import { aimGate, approach, BOOST_CLEAR, BOUNDS_HOME, BotBrief, FLEET_HOME, JUMPER_NOTICE, missedGate, NOVA_FLEE, PREY_LEASH, PROBE_LURE, shipAhead, type BriefParts, type BriefWorld, type Raiders, type Rivals } from './botbrief';
 import { FLAG_RAID_SPEED } from './flagplay';
 import { NOVA_RADIUS, Probes } from './items';
 import { GATE_RADIUS, type Course } from './race';
@@ -248,6 +248,23 @@ describe('a mission\'s raiders and rivals', () => {
     expect(bot.homeAt).toBe(jumpers.rig);
     expect(bot.siegeClear).toBe(true);
     expect(bot.siegeHold.distanceTo(jumpers.rig)).toBeCloseTo(jumpers.hold, 3);
+  });
+
+  it('with a harpoon, heed no ship while their prey gets away', () => {
+    const jumpers = raid(null);
+    const { brief, bot, ship, rival } = briefing({ jumpers });
+    jumpers.bots.push(bot);
+    rival.flight.position.copy(ship.flight.position).add(new THREE.Vector3(0, JUMPER_NOTICE * 0.5, 0));
+    jumpers.rig.copy(ship.flight.position).add(new THREE.Vector3(PREY_LEASH * 1.1, 0, 0));
+    const think = vi.spyOn(bot, 'think');
+    brief.think(bot, true, NOW);
+    expect(think.mock.calls[0][1]).toContain(rival);
+    jumpers.hooks = true;
+    brief.think(bot, true, NOW);
+    expect(think.mock.calls[1][1]).toEqual([ship]);
+    jumpers.rig.copy(ship.flight.position).add(new THREE.Vector3(PREY_LEASH * 0.9, 0, 0));
+    brief.think(bot, true, NOW);
+    expect(think.mock.calls[2][1]).toContain(rival);
   });
 
   it('take a rig for in sight only when its rock is the first thing in the way', () => {

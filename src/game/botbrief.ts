@@ -42,6 +42,12 @@ export const BOUNDS_HOME = 0.85;
 export const SAW_REACH = 200;
 export const JUMPER_NOTICE = 16000;
 /**
+ * A raider with a harpoon wants the hull he came for: farther than this from it (units, 1 km) he
+ * heeds no ship and goes after it, so a clone that drifts beside him never holds him while the
+ * barge flies off.
+ */
+export const PREY_LEASH = 20000;
+/**
  * The overdrive (E): the drive's reactor dumps everything into one shove (OVERDRIVE_PUSH,
  * 200 m/s), past the tournament's limit, that puts the ship onto the crosshair's line: a ram
  * course at whatever lies there (see crosshairMark, overdriveShove). It reaches the hull over
@@ -226,7 +232,7 @@ export class BotBrief {
     // a mission's rival races its rings, counting them every step
     if (world.racers?.bots.includes(bot)) this.raceRival(bot, world.racers);
     // a claim-jumper keeps sawing until a ship comes within JUMPER_NOTICE of it; then it fights
-    const thought = bot.think(now, world.jumpers?.bots.includes(bot) && !world.jumpers.guard ? this.noticed(ship) : world.ships, world.field, turn);
+    const thought = bot.think(now, world.jumpers?.bots.includes(bot) && !world.jumpers.guard ? this.noticed(ship, world.jumpers) : world.ships, world.field, turn);
     // the flight school's unarmed sparring bot only flies
     if (bot === world.sparring && !world.sparringArmed) thought.fire = false;
     // a bot with a nova core saves it for a crowd of rivals or the battleship's parts, with
@@ -342,11 +348,12 @@ export class BotBrief {
     return jumpers.rig;
   }
 
-  /** The ships a claim-jumper heeds: itself, and the others within JUMPER_NOTICE of it. */
-  private noticed(jumper: Ship): Ship[] {
+  /** The ships a claim-jumper heeds: itself, and the others within JUMPER_NOTICE of it, none while a harpooner's prey gets away from him (see PREY_LEASH). */
+  private noticed(jumper: Ship, raiders: Raiders): Ship[] {
     const near = this.noticedShips;
     near.length = 0;
-    for (const ship of this.world.ships) if (ship === jumper || ship.flight.position.distanceTo(jumper.flight.position) < JUMPER_NOTICE) near.push(ship);
+    const chasing = raiders.hooks && jumper.flight.position.distanceTo(raiders.rig) > PREY_LEASH;
+    for (const ship of this.world.ships) if (ship === jumper || (!chasing && ship.flight.position.distanceTo(jumper.flight.position) < JUMPER_NOTICE)) near.push(ship);
     return near;
   }
 
