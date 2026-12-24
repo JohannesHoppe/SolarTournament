@@ -10,6 +10,7 @@ import { touchHull } from './boxes';
 import { SHIP_RADIUS } from '../test/pilot';
 import { planOf, type SceneName } from '../campaign/scenes';
 import { stubCanvas } from '../test/canvas';
+import { heldGlint } from '../view/skylight';
 import { cos, sin } from '../detmath';
 
 /**
@@ -244,7 +245,7 @@ describe('the Ministry’s cruiser at the Ninth', () => {
     const shader = { uniforms: {} as Record<string, THREE.IUniform>, fragmentShader: '#include <common>\n#include <emissivemap_fragment>\n#include <lights_fragment_end>', vertexShader: '' };
     material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain('rimColor');
-    expect(shader.fragmentShader).toMatch(/reflectedLight\.directSpecular \*= min\(1\.0, 4\.00 \/ max\(/);
+    expect(shader.fragmentShader).toContain(heldGlint(4));
     expect(shader.uniforms.rimTowards.value.y).toBeLessThan(0);
     expect(shader.uniforms.fogColor).toBeDefined();
     // a material lit otherwise is a program of its own

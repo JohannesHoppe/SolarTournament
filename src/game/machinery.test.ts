@@ -46,14 +46,21 @@ describe("the machinery on the hangars' walls", () => {
     }
   });
 
-  it("keeps the hangar deck light enough for a phone: outside it, its six walls a picture on a plate each; inside, the machinery in full of the tunnel shown under 50,000 triangles", () => {
+  it("keeps the hangar deck light enough for a phone: outside it, its six walls a picture on a plate each; inside, the machinery in full of the tunnel shown under 50,000 triangles; the ship itself, its armor of plates and all, under 60,000", () => {
     for (const arena of ARENAS) {
       const fleet = new Fleet(arena.layout.seed);
       let outside = 0;
+      let ship = 0;
       fleet.root.traverse((object) => {
-        if (object instanceof THREE.Mesh && object.material.vertexColors && !fleet.machinery.includes(object)) outside += object.geometry.index.count / 3;
+        if (!(object instanceof THREE.Mesh) || fleet.machinery.includes(object)) return;
+        const triangles = (object.geometry.index ?? object.geometry.getAttribute('position')).count / 3;
+        ship += triangles;
+        // the deck is drawn in its own colors with its lamps' light in them, the armor and the fighters are lit
+        if (object.material instanceof THREE.MeshBasicMaterial && object.material.vertexColors) outside += triangles;
       });
+      expect(outside, arena.layout.key).toBeGreaterThan(0);
       expect(outside, arena.layout.key).toBeLessThan(2000);
+      expect(ship, arena.layout.key).toBeLessThan(60000);
       expect(fleet.machinery).toHaveLength(HANGARS.length);
       for (const mesh of fleet.machinery) expect(mesh.geometry.index!.count / 3, arena.layout.key).toBeLessThan(50000);
     }
