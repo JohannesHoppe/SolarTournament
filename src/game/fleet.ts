@@ -11,6 +11,9 @@ import { boxContact, rayBox } from '../world/boxes';
 import { shelter, unshelter } from '../world/space';
 import { ARMOR_TILE, armorSurface, boxUv, lacquer, polishedGold, shine } from '../view/surfaces';
 import type { Homing } from './torpedoes';
+import { bare, COURT_CUT, facing as turnedOut, Plating, SKIN, SMALL_CUT } from './fleetarmor';
+import { litWindows, type Pane } from '../view/windows';
+import { sides, storeyCorners, type Face } from '../world/plates';
 import { Elevation, EMPHASES, machinery } from './machinery';
 import { COMET_REACH, COMET_SPEED, cometEnd, cometStart, courseAt, PIECE_RADIUS, routeNearest, SHOWER_LENGTH, SHOWER_WIDE, type Comet } from './comet';
 import { msg, t } from '../i18n/i18n';
@@ -19,7 +22,10 @@ import { JINK_SCATTER, JINK_SCATTER_MAX, SIEGE_DISTANCE } from '../ship/bots';
 import { METERS_PER_UNIT, RCS_THRUST } from '../ship/flight';
 import { AIR_BURN, type Air } from '../world/air';
 import { MAX_HEAT, OVERHEAT_RESUME, RADIATE, SUN_ABSORB } from '../ship/ship';
+import { deadInterceptor } from '../ship/models';
 import { PlumeLook } from '../view/plume';
+import { hazeUniforms } from '../view/haze';
+import { glintHeld } from '../view/skylight';
 /** The glow of its drives' plume, hotter than a fighter's. */
 const PLUME_GLOW = new THREE.Color(1, 0.48, 0.18);
 
@@ -29,7 +35,7 @@ const PLUME_GLOW = new THREE.Color(1, 0.48, 0.18);
  * The Hosts win the round when it goes down; when the time runs out first, it got away, and
  * the President wins.
  *
- * A battleship, a gilded carrier 1,150 m long, circles the field along its outer rocks like a shark. It has
+ * A battleship, a carrier of dark armor plates with fine gold mouldings, 1,150 m long, circles the field along its outer rocks like a shark. It has
  * six laser batteries, two drives and a reactor under an armored dome; its hull itself takes
  * no harm. Every laser hit on a part counts; a part takes ZONE_HITS hits. Its phases follow
  * from what is left of it:
@@ -320,6 +326,14 @@ const BATTERY_MOUNTS: readonly (readonly [number, number, number])[] = [
   [0, KEEL - 350, -3000],
   [0, KEEL - 350, 2500],
 ];
+/** The trench of windows under the deck's edge: how far its upper and lower edge lie under the deck (units), and its two decks of ports. */
+const TRENCH = [120, 380] as const;
+const TRENCH_DECKS = [185, 315] as const;
+/** The strakes of a citadel's tall flanks (shares of their height), two strips between them left to its windows. */
+const CITADEL_ROWS = [[0, 0.34], [0.42, 0.58], [0.66, 1]] as const;
+/** The frames that show through the hull's armor (design units along it): round the whole hull, and on its flanks between the hangars. */
+const FRAMES = [-5600, -2600, 5290] as const;
+const PIERS = [-90, 1900, 3700] as const;
 /** How far the armored casemate of the bow's hangar door stands out of the hull (design units). */
 const DOOR_DEPTH = 220;
 /**
@@ -512,21 +526,6 @@ function beside(center: THREE.Vector3, half: THREE.Vector3): boolean {
 /** How far a box (`half` its extents) or a ball (`half` null, `radius`) around `center` reaches along a unit `axis`. */
 function farthest(center: THREE.Vector3, half: THREE.Vector3 | null, radius: number, axis: THREE.Vector3): number {
   return center.dot(axis) + (half ? Math.abs(axis.x) * half.x + Math.abs(axis.y) * half.y + Math.abs(axis.z) * half.z : radius);
-}
-
-/**
- * A block tapering along z, flat-faced: its cross section `w0` wide and `h0` high around height
- * `y0` at z = `z0` (the end towards the bow), `w1` by `h1` around `y1` at z = `z1`.
- */
-function taper(z0: number, z1: number, w0: number, h0: number, w1: number, h1: number, y0 = 0, y1 = 0): THREE.BufferGeometry {
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const position = box.attributes.position;
-  for (let i = 0; i < position.count; i++) {
-    const t = position.getZ(i) + 0.5;
-    position.setXYZ(i, position.getX(i) * THREE.MathUtils.lerp(w0, w1, t), position.getY(i) * THREE.MathUtils.lerp(h0, h1, t) + THREE.MathUtils.lerp(y0, y1, t), THREE.MathUtils.lerp(z0, z1, t));
-  }
-  box.computeVertexNormals();
-  return box;
 }
 
 /** The hull's cross section at `z` (design units), between the two sections around it. */
@@ -852,42 +851,46 @@ export class Fleet implements Obstacle {
     lane?: number,
   ) {
     // A carrier refitted for the President, fresh from the newest dock: a heavy hull of dark
-    // armor, polished, gilded on its edges, its turrets and its citadels; the runway in the
+    // armor plates with fine gold mouldings along its edges, its citadels in ivory; the runway in the
     // regime's deep red, warm light in its hangars and in rows of windows, the regime's orange
     // neon running along the deck's edges in a procession
-    // The armor is dark gunmetal, not a black mirror: metal enough to glint and mirror the sky
-    // (its metalness 0.6 in the plates' finish, see armorSurface), dielectric enough that the sun
-    // and the sky's light show its form on every face; its panel lines, welds, stepped plates,
-    // hatches and ports are a normal map at their real size, the lacquer over them smooth. The gold is
-    // the elite's polished gold, engraved (see polishedGold), rough enough that the sun spreads
-    // along its edges. The runway, the barrels and gun mounts, the drive bells, the recesses and a
-    // burnt-out drive are the same plates in their own colors and finishes.
+    // The armor is graphite in a satin lacquer: it shows the light along its plates' edges and
+    // no picture of the sky, so the sun never blinds in it. The citadels are the President's
+    // palace on a warship: the same plates in ivory. The gold is the elite's polished gold,
+    // engraved (see polishedGold), in round mouldings that catch a line of light. The runway,
+    // the barrels and gun mounts, the drive bells, the recesses and a burnt-out drive are the
+    // same surface in their own colors and finishes.
     const plating = armorSurface(seed);
-    const armor = this.material(
-      lacquer(
-        new THREE.MeshPhysicalMaterial({
-          color: 0x5a606b,
-          map: plating.map,
-          roughnessMap: plating.orm,
-          metalnessMap: plating.orm,
-          roughness: 1,
-          metalness: 1,
-          normalMap: plating.normal,
-          envMap: shine(),
-          envMapIntensity: 1.2,
-          clearcoat: 0.6,
-          clearcoatRoughness: 0.12,
-        }),
-      ),
-    );
-    const gold = this.material(polishedGold(0xe2aa3e, 0.34, ARMOR_TILE));
+    const satin = (color: number, plates: boolean) =>
+      this.material(
+        glintHeld(lacquer(
+          new THREE.MeshPhysicalMaterial({
+            color,
+            map: plating.map,
+            roughnessMap: plating.orm,
+            metalnessMap: plating.orm,
+            roughness: 1.3,
+            metalness: 0.5,
+            normalMap: plating.normal,
+            envMap: shine(),
+            envMapIntensity: 0.6,
+            clearcoat: 0.3,
+            clearcoatRoughness: 0.45,
+            vertexColors: plates,
+          }),
+        ), 0.5),
+      );
+    const armor = satin(0x59606c, false);
+    const plates = satin(0x59606c, true);
+    const palace = satin(0xb3a68e, true);
+    const gold = this.material(glintHeld(polishedGold(0xd9b25c, 0.42, ARMOR_TILE), 0.8));
     // the plates' maps (roughness and metalness scaled from the armor's own, see armorSurface) in another color and finish
     const plated = (color: number, roughness: number, metalness: number, more: THREE.MeshStandardMaterialParameters = {}) =>
-      this.material(new THREE.MeshStandardMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness, metalness, normalMap: plating.normal, ...more }));
+      this.material(glintHeld(new THREE.MeshStandardMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness, metalness, normalMap: plating.normal, ...more }), 0.4));
     const runway = plated(0x4a0b10, 2, 0.5);
     const recess = plated(0x07080a, 3, 0.4);
     const gunmetal = plated(0x3c414c, 1.5, 1, { flatShading: true });
-    const bell = plated(0x25272c, 1.6, 1.33, { side: THREE.DoubleSide });
+    const bell = plated(0x5d5852, 1.5, 0.8, { side: THREE.DoubleSide });
     this.burnt = plated(0x0a0a0a, 4, 0.3);
     const light = (r: number, g: number, b: number, strength: number) => this.material(new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b).multiplyScalar(strength), toneMapped: false }));
     // warm light in the windows and hangars, white on the deck, the drives' plasma white-hot; the
@@ -898,9 +901,23 @@ export class Fleet implements Obstacle {
     // lamplit), so its bulkheads read lit where neither the sun nor the sky reaches
     const hangar = this.material(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
     const marking = light(1, 0.95, 0.85, 1.3);
-    const thruster = light(0.75, 0.85, 1, 1.6);
+    const thruster = light(0.12, 0.2, 0.42, 1);
+    const pilotLight = light(0.75, 0.88, 1, 1);
     this.reactorGlow = light(1, 0.75, 0.4, 2.5);
-    this.driveGlow = light(0.75, 0.85, 1, 1.4);
+    this.driveGlow = light(0.5, 0.7, 1, 1);
+    // the plasma in a drive's throat: white-hot in its middle, blue and dimmer towards the bell
+    this.driveGlow.onBeforeCompile = (shader) => {
+      hazeUniforms(shader, this.driveGlow);
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec2 vThroat;\nvoid main() {\n  vThroat = position.xy;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'varying vec2 vThroat;\nvoid main() {')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+  float throat = clamp( length( vThroat ) / ${sized(520).toFixed(1)}, 0.0, 1.0 );
+  diffuseColor.rgb = mix( vec3( 1.0, 0.96, 0.9 ) * 1.5, diffuseColor.rgb * 0.16, smoothstep( 0.05, 0.95, throat ) );`,
+        );
+    };
     // the procession: lights along the deck's edges that run forward in a wave towards the bow
     this.procession = this.material(
       new THREE.ShaderMaterial({
@@ -947,7 +964,20 @@ export class Fleet implements Obstacle {
       const middle = from.clone().lerp(to, 0.5);
       layShaped(new THREE.BoxGeometry(wide, high, span.length()).applyQuaternion(turned).translate(middle.x, middle.y, middle.z), material);
     };
-    const put = (geometry: THREE.BufferGeometry, material: THREE.Material) => lay(grow(geometry), material);
+    /** A round moulding of gold from one point to another, `radius` thick, in the world. */
+    const moulding = (from: THREE.Vector3, to: THREE.Vector3, radius: number) => {
+      const span = to.clone().sub(from);
+      const turned = new THREE.Quaternion().setFromUnitVectors(UP, span.clone().normalize());
+      const middle = from.clone().lerp(to, 0.5);
+      layShaped(new THREE.CylinderGeometry(radius, radius, span.length(), 10).applyQuaternion(turned).translate(middle.x, middle.y, middle.z), gold);
+    };
+    /** The same between two points of the design. */
+    const trim = (from: THREE.Vector3, to: THREE.Vector3, radius: number) => moulding(from.clone().multiplyScalar(FLEET_SCALE), to.clone().multiplyScalar(FLEET_SCALE), radius);
+    const hull = new Plating(seed);
+    const court = new Plating(seed + 1);
+    const panes: Pane[] = [];
+    const rooms = new Randomizer(seed + 2);
+    const pane = (at: THREE.Vector3, half: readonly [number, number], facing: THREE.Vector3) => panes.push({ at, half, facing, lit: rooms.nextFloat() < 0.82, cold: rooms.nextFloat() < 0.15 });
     const shaped = (geometry: THREE.BufferGeometry, material: THREE.Material) => layShaped(grow(geometry), material);
     const solid = (center: readonly number[], size: readonly number[], part = -1) => collide(center.map(sized), size.map(sized), part);
     /**
@@ -972,8 +1002,7 @@ export class Fleet implements Obstacle {
     /** A flat panel `width` long and `height` high on a flank's belt at `z`, lying on its slant. */
     const onBelt = (side: number, z: number, y: number, width: number, height: number, lift = 4) =>
       rotateY(new THREE.PlaneGeometry(width, height), side * (Math.PI / 2 + atan(flare(z)))).translate(side * (sectionAt(z).half + lift), y, z);
-    const flank = (side: number, z: number, y: number, lift: number) => new THREE.Vector3(side * (sectionAt(z).half + lift), y, z);
-    /** The same in the world. */
+    /** A point on a flank's belt at `z`, `lift` out from it, in the world. */
     const hullFlank = (side: number, z: number, y: number, lift: number) => new THREE.Vector3(side * (hullAt(z).half + lift), y, z);
     /**
      * A sign `width` long at `z` on a flank's slope below the belt, `height` down the slope from
@@ -1031,7 +1060,10 @@ export class Fleet implements Obstacle {
       // past a section is cut out of both hull pieces, each its own share
       const [wa, wb] = [grown(a), grown(b)];
       const holes = HANGAR_SPANS.filter(([z0, z1]) => z1 > wa.z && z0 < wb.z).map(([z0, z1]) => [Math.max(z0, wa.z), Math.min(z1, wb.z)] as const);
-      layShaped(hullBetween(wa, wb, { front: i === 0, back: i === SECTIONS.length - 2 }, holes), armor);
+      const [bowEnd, sternEnd] = [i === 0, i === SECTIONS.length - 2];
+      const sunk = (s: Section, z: number): Section => ({ z, half: s.half - SKIN, top: s.top - SKIN, belt: s.belt, keelHalf: s.keelHalf - SKIN, keel: s.keel + SKIN });
+      hull.plates.push(bare(hullBetween(sunk(wa, wa.z + (bowEnd ? SKIN : 0)), sunk(wb, wb.z - (sternEnd ? SKIN : 0)), { front: bowEnd, back: sternEnd }, holes)));
+      this.armorOver(hull, wa, wb, holes, pane);
       // the stretches of hull between the hangars' clear widths, and those widths
       const stretches: { z0: number; z1: number; open: boolean }[] = [];
       const closed = (z0: number, z1: number) => {
@@ -1055,43 +1087,15 @@ export class Fleet implements Obstacle {
         } else collide([0, (s.top + s.belt) / 2, s.z], [2 * s.half, s.top - s.belt, length]);
         collide([0, (s.belt + s.keel) / 2, s.z], [s.half + s.keelHalf, s.belt - s.keel, length]);
       }
-      // in the design: gilded along the deck's edges, the belt's lower edge and the keel's; under
-      // the deck's edge a trench with a row of lit windows, gilded above and below
+      // gilded along the deck's edges, the belt's lower edge and the keel's, and along the trench of windows
       for (const side of [-1, 1]) {
         const edge = (s: Section, y: number, lift = 0) => new THREE.Vector3(side * (s.half + lift), y, s.z);
-        bar(edge(a, a.top), edge(b, b.top), 90, 90, gold);
-        bar(edge(a, a.belt), edge(b, b.belt), 70, 70, gold);
-        bar(new THREE.Vector3(side * a.keelHalf, a.keel, a.z), new THREE.Vector3(side * b.keelHalf, b.keel, b.z), 60, 60, gold);
-        if (b.z <= SECTIONS[2].z) {
-          bar(edge(a, a.top - 170, 8), edge(b, b.top - 170, 8), 16, 150, recess);
-          bar(edge(a, a.top - 85, 10), edge(b, b.top - 85, 10), 24, 20, gold);
-          bar(edge(a, a.top - 255, 10), edge(b, b.top - 255, 10), 24, 20, gold);
-          for (let z = a.z + 120; z < b.z - 60; z += 95) if (z < SEAL_Z - 750 || z > SEAL_Z + 750) put(new THREE.BoxGeometry(30, 60, 40).translate(...flank(side, z, a.top - 170, 14).toArray()), lit);
-        }
+        moulding(edge(wa, wa.top), edge(wb, wb.top), 24);
+        moulding(edge(wa, wa.belt), edge(wb, wb.belt), 18);
+        moulding(new THREE.Vector3(side * wa.keelHalf, wa.keel, wa.z), new THREE.Vector3(side * wb.keelHalf, wb.keel, wb.z), 16);
+        if (b.z <= SECTIONS[2].z) for (const y of TRENCH) moulding(edge(wa, wa.top - y), edge(wb, wb.top - y), 9);
       }
     });
-
-    // the forward belts carry strakes of extra armor under the trench, three belts running along
-    // the flank, each strake of its own length (68 to 195 m) so their butts never line up in a bond
-    const STRAKES = [
-      [1500, 900, 2100, 1200, 2600],
-      [2400, 1100, 1700, 2000],
-      [1300, 2600, 1000, 1900],
-    ];
-    const strakesEnd = SECTIONS[1].z - 600;
-    for (const side of [-1, 1]) {
-      STRAKES.forEach((lengths, row) => {
-        const top = DECK_TOP - 320 - row * 340;
-        // the belt falls towards the stern, so a strake starts where the flank is tall enough for it
-        let z = SECTIONS[0].z + 300;
-        while (z < strakesEnd && sectionAt(z).belt > top - 340) z += 100;
-        for (let i = 0; z < strakesEnd - 400; i++) {
-          const length = Math.min(lengths[i % lengths.length], strakesEnd - z);
-          bar(flank(side, z, top - 160, 14), flank(side, z + length - 20, top - 160, 14), 30, 300, armor);
-          z += length;
-        }
-      });
-    }
 
     // the runway forward of the reactor in the regime's deep red, its centerline dashed, two
     // catapult rails at the bow, and lights along the deck's edges that run forward in a procession
@@ -1106,7 +1110,7 @@ export class Fleet implements Obstacle {
     const stern = SECTIONS[2].z;
     for (const side of [-1, 1]) {
       for (let z = bow + 150; z < stern; z += 260) {
-        const lamp = grow(new THREE.BoxGeometry(70, 40, 140).translate(side * (sectionAt(z).half - 90), DECK_TOP + 20, z));
+        const lamp = grow(new THREE.BoxGeometry(26, 14, 80).translate(side * (sectionAt(z).half - 90), DECK_TOP + 20, z));
         lamp.setAttribute('lane', new THREE.BufferAttribute(new Float32Array(lamp.attributes.position.count).fill(1 - (z - bow) / (stern - bow)), 1));
         lights.push(lamp);
       }
@@ -1127,8 +1131,8 @@ export class Fleet implements Obstacle {
       for (const s of [-1, 1]) {
         add(new THREE.BoxGeometry(width + 2 * rim, rim, deep).translate(0, s * (height / 2 + rim / 2), deep / 2), armor);
         add(new THREE.BoxGeometry(rim, height, deep).translate(s * (width / 2 + rim / 2), 0, deep / 2), armor);
-        add(new THREE.BoxGeometry(width + 2 * rim + 30, 30, 30).translate(0, s * (height / 2 + rim), deep), gold);
-        add(new THREE.BoxGeometry(30, height + 2 * rim, 30).translate(s * (width / 2 + rim), 0, deep), gold);
+        add(new THREE.BoxGeometry(width + 2 * rim + 14, 14, 14).translate(0, s * (height / 2 + rim), deep), gold);
+        add(new THREE.BoxGeometry(14, height + 2 * rim, 14).translate(s * (width / 2 + rim), 0, deep), gold);
       }
       solid([0, DECK_TOP - 200, bow - deep / 2], [width + 2 * rim, height + 2 * rim, deep]);
     }
@@ -1256,9 +1260,15 @@ export class Fleet implements Obstacle {
           // the mouth on this flank: gilded around, over the reveals, a lamp at each corner
           const lift = 20;
           const corner = (z: number, y: number) => hullFlank(side, z, y, lift);
-          for (const z of [front - HANGAR_REVEAL / 2, rear + HANGAR_REVEAL / 2]) rail(corner(z, HANGAR_FLOOR - HANGAR_REVEAL), corner(z, HANGAR_CEILING + HANGAR_REVEAL / 2), 60, 60, gold);
-          rail(corner(w0 - 30, HANGAR_CEILING + 15), corner(w1 + 30, HANGAR_CEILING + 15), 30, 30, gold);
-          rail(corner(w0 - 30, HANGAR_FLOOR - 40), corner(w1 + 30, HANGAR_FLOOR - 40), 40, 40, gold);
+          for (const z of [front - HANGAR_REVEAL / 2, rear + HANGAR_REVEAL / 2]) rail(corner(z, HANGAR_FLOOR - HANGAR_REVEAL), corner(z, HANGAR_CEILING + HANGAR_REVEAL / 2), 60, 60, armor);
+          rail(corner(w0 - 30, HANGAR_CEILING + 15), corner(w1 + 30, HANGAR_CEILING + 15), 30, 30, armor);
+          rail(corner(w0 - 30, HANGAR_FLOOR - 40), corner(w1 + 30, HANGAR_FLOOR - 40), 40, 40, armor);
+          // a moulding round the frame's outer edge
+          const [high, low, fore, aft] = [HANGAR_CEILING + 36, HANGAR_FLOOR - 66, w0 - 34, w1 + 34];
+          const edge = (z: number, y: number) => hullFlank(side, z, y, 40);
+          moulding(edge(fore, high), edge(aft, high), 9);
+          moulding(edge(fore, low), edge(aft, low), 9);
+          for (const z of [fore, aft]) moulding(edge(z, low), edge(z, high), 9);
           for (const z of [w0, w1]) for (const y of [HANGAR_FLOOR + 40, HANGAR_CEILING - 40]) lay(new THREE.BoxGeometry(50, 50, 50).translate(...hullFlank(side, z + (z === w0 ? 50 : -50), y, 30).toArray()), lit);
         }
       });
@@ -1281,7 +1291,7 @@ export class Fleet implements Obstacle {
     }
 
     // the citadels: the command decks sunk into the hull's back as a low wedge of armor sloping
-    // in from every side, and another out of its belly, since out here no side is up; gilded
+    // in from every side, and another out of its belly, since out here no side is up, in ivory plates (see game/fleetarmor); gold mouldings
     // along their edges, slits of windows round them. Each collides as boxes, one the width of
     // its foot and one narrower over it
     for (const { side, foot, lines } of CITADELS) {
@@ -1292,13 +1302,15 @@ export class Fleet implements Obstacle {
         for (const x of [-1, 1]) {
           const sunk = (index: number) => at(index, 0, x).setY(foot - side * 250);
           faces.push([sunk(k), sunk(k + 1), at(k + 1, 0, x), at(k, 0, x)], [at(k, 0, x), at(k + 1, 0, x), at(k + 1, 1, x), at(k, 1, x)]);
-          for (const share of [0, 1]) bar(at(k, share, x), at(k + 1, share, x), 50, 50, gold);
+          for (const share of [0, 1]) trim(at(k, share, x), at(k + 1, share, x), 16);
           const long = lines[k + 1].z - lines[k].z;
+          const leaning = new THREE.Vector3().subVectors(at(k + 1, 0, x), at(k, 0, x)).cross(new THREE.Vector3().subVectors(at(k, 1, x), at(k, 0, x))).normalize();
+          if (leaning.x * x < 0) leaning.negate();
           for (const share of [0.38, 0.62]) {
             for (let z = 120; z < long - 80; z += 110) {
               const lamp = at(k, share, x).lerp(at(k + 1, share, x), z / long);
               const high = THREE.MathUtils.lerp(lines[k].high, lines[k + 1].high, z / long);
-              if (high > 250) put(new THREE.BoxGeometry(24, 40, 56).translate(lamp.x, lamp.y, lamp.z), lit);
+              if (high > 250) pane(lamp.multiplyScalar(FLEET_SCALE).addScaledVector(leaning, 3 - SMALL_CUT.lift), [58, 24], leaning);
             }
           }
         }
@@ -1315,20 +1327,20 @@ export class Fleet implements Obstacle {
         }
       }
       const last = lines.length - 1;
-      faces.push([at(0, 0, -1), at(0, 0, 1), at(0, 1, 1), at(0, 1, -1)], [at(last, 0, -1), at(last, 0, 1), at(last, 1, 1), at(last, 1, -1)]);
+      for (const end of [0, last]) {
+        const under = (x: number) => at(end, 0, x).setY(foot - side * 250);
+        faces.push([under(-1), under(1), at(end, 0, 1), at(end, 0, -1)], [at(end, 0, -1), at(end, 0, 1), at(end, 1, 1), at(end, 1, -1)]);
+      }
       // each face turned outwards, away from the citadel's middle
       const middle = new THREE.Vector3(0, foot, (lines[0].z + lines[last].z) / 2);
-      const points = faces.flatMap((corners) => {
-        const normal = new THREE.Vector3().subVectors(corners[1], corners[0]).cross(new THREE.Vector3().subVectors(corners[2], corners[0]));
-        const center = corners.reduce((sum, p) => sum.add(p), new THREE.Vector3()).multiplyScalar(1 / 4);
-        const [a, b, c, d] = normal.dot(center.sub(middle)) < 0 ? [...corners].reverse() : corners;
-        return [a, b, c, a, c, d];
-      });
-      const wedge = new THREE.BufferGeometry().setFromPoints(points);
-      wedge.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(points.length * 2).fill(0), 2));
-      wedge.computeVertexNormals();
-      wedge.setIndex(points.map((_, k) => k));
-      shaped(wedge, armor);
+      for (const corners of faces) {
+        const [a, b, c, d] = corners.map((p) => p.clone().multiplyScalar(FLEET_SCALE));
+        const face = turnedOut([a, b, c, d], middle.clone().multiplyScalar(FLEET_SCALE));
+        // a tall flank keeps two strips open between its strakes for its windows
+        const tall = Math.abs(a.y - d.y) > 250 * FLEET_SCALE && Math.abs(b.y - c.y) > 80 * FLEET_SCALE && a.x * b.x > 0 && a.z !== b.z && a.x !== -d.x && Math.abs(corners[0].y - foot) < 1;
+        court.wall(face, tall ? CITADEL_ROWS : 400, COURT_CUT);
+        court.under(face, SMALL_CUT.lift);
+      }
     }
 
     // the radiators: four great fins off the drive section, two up and two down, sheds of the
@@ -1360,22 +1372,35 @@ export class Fleet implements Obstacle {
         solid([(low.x + high.x) / 2, (low.y + high.y) / 2, (fore(out) + aft(out)) / 2], [Math.abs(high.x - low.x) + 40, Math.abs(high.y - low.y), aft(out) - fore(out)]);
       }
       const spar = (share: number) => (out: number) => edge(out, THREE.MathUtils.lerp(fore(out), aft(out), share));
-      for (const share of [0, 1]) bar(spar(share)(-0.1), spar(share)(1), 50, 50, gold);
+      for (const share of [0, 1]) trim(spar(share)(-0.1), spar(share)(1), 18);
       bar(spar(0.5)(-0.1), spar(0.5)(1), 40, 60, gunmetal);
-      bar(spar(0)(1), spar(1)(1), 50, 50, gold);
+      trim(spar(0)(1), spar(1)(1), 18);
     }
 
     // parked on the deck: two fighters on the catapults, four beside the reactor's dome; each
     // collides as its body's rear half, its nose's taper and its wings
+    const escort = boxUv(deadInterceptor('whole'), ARMOR_TILE / 4);
+    {
+      // the depots' olive and steel under the President's graphite, the fins' stripes his gold
+      const paint = escort.getAttribute('color') as THREE.BufferAttribute;
+      for (let i = 0; i < paint.count; i++) {
+        const [red, green, blue] = [paint.getX(i), paint.getY(i), paint.getZ(i)];
+        if (red > green * 1.6 && green > blue * 1.6) continue;
+        const tone = 0.03 + 0.6 * (red + green + blue) / 3;
+        paint.setXYZ(i, tone, tone * 1.04, tone * 1.14);
+      }
+    }
+    const escorts: THREE.BufferGeometry[] = [];
     const fighter = (x: number, z: number) => {
-      shaped(rotateX(new THREE.ConeGeometry(160, 700, 3), -Math.PI / 2).translate(x, DECK_TOP + 90, z), gunmetal);
-      shaped(new THREE.BoxGeometry(620, 30, 220).translate(x, DECK_TOP + 70, z + 150), gunmetal);
+      escorts.push(escort.clone().scale(FLEET_SCALE, FLEET_SCALE, FLEET_SCALE).translate(sized(x), sized(DECK_TOP) + 110, sized(z + 60)));
       solid([x, DECK_TOP + 90, z + 175], [320, 320, 350]);
       solid([x, DECK_TOP + 90, z - 175], [160, 160, 350]);
       solid([x, DECK_TOP + 70, z + 150], [620, 30, 220]);
     };
     for (const x of [-330, 330]) fighter(x, -6600);
     for (const x of [-1300, 1300]) for (const z of [-2200, -200]) fighter(x, z);
+    this.root.add(new THREE.Mesh(this.geometry(mergeGeometries(escorts)), plated(0xffffff, 1.6, 0.6, { vertexColors: true })));
+    for (const geometry of [escort, ...escorts]) geometry.dispose();
 
     // the batteries' sponsons where the deck is too narrow for them, gilded along their edge,
     // and their pylons under the keel
@@ -1386,21 +1411,38 @@ export class Fleet implements Obstacle {
         const side = Math.sign(at[0]);
         const inner = s.half - 200;
         const outer = Math.abs(at[0]) + 340;
-        block([(side * (inner + outer)) / 2, DECK_TOP - 160, at[2]], [outer - inner, 320, 1000], armor);
-        block([side * outer, DECK_TOP - 160, at[2]], [60, 340, 1020], gold, false);
+        solid([(side * (inner + outer)) / 2, DECK_TOP - 160, at[2]], [outer - inner, 320, 1000]);
+        // a corbel growing out of the flank, faceted, wide at the deck and drawn in below, a moulding round its upper edge
+        const [reach, along] = [sized(outer - inner), sized(500)];
+        const [above, below] = [
+          storeyCorners({ y: 0, wide: along, fore: -reach, aft: 0, nose: 260, heel: 0 }),
+          storeyCorners({ y: -sized(320), wide: along - 220, fore: -reach * 0.35, aft: 0, nose: 120, heel: 0 }),
+        ].map((ring) => ring.map((p) => new THREE.Vector3(side * (sized(inner) - p.z), sized(DECK_TOP) + p.y, sized(at[2]) + side * p.x)));
+        const walls = sides(below, above).slice(0, 5);
+        hull.body([...walls, [above[0], above[1], above[4], above[5]], [above[1], above[2], above[3], above[4]], [below[5], below[4], below[1], below[0]], [below[4], below[3], below[2], below[1]]], 250);
+        for (let k = 0; k < 5; k++) moulding(above[k], above[k + 1], 12);
       }
     }
     // the stern: two great drive bells (they collide as their drives, see below) and four small
     // ones around them, the maneuvering thrusters, part of the hull
     for (const side of [-1, 1]) {
-      shaped(rotateX(new THREE.CylinderGeometry(680, 520, 800, 16, 1, true), Math.PI / 2).translate(side * 700, 0, 7450), bell);
+      shaped(rotateX(new THREE.CylinderGeometry(680, 520, 800, 48, 1, true), Math.PI / 2).translate(side * 700, 0, 7450), bell);
+      // the coolant's hoops round the great bells, and a gilded lip
+      for (const [z, radius] of [[7130, 548], [7290, 580], [7450, 612], [7610, 644]]) shaped(new THREE.TorusGeometry(radius, 14, 8, 48).translate(side * 700, 0, z), bell);
+      shaped(new THREE.TorusGeometry(680, 13, 8, 48).translate(side * 700, 0, 7846), gold);
       for (const y of [800, -350]) {
-        shaped(rotateX(new THREE.CylinderGeometry(260, 200, 350, 12, 1, true), Math.PI / 2).translate(side * 1450, y, 7175), bell);
-        shaped(rotateX(new THREE.CylinderGeometry(170, 190, 60, 12), Math.PI / 2).translate(side * 1450, y, 7060), thruster);
+        shaped(rotateX(new THREE.CylinderGeometry(260, 200, 350, 32, 1, true), Math.PI / 2).translate(side * 1450, y, 7175), bell);
+        shaped(rotateX(new THREE.CylinderGeometry(170, 190, 60, 32), Math.PI / 2).translate(side * 1450, y, 7060), thruster);
+        shaped(rotateX(new THREE.CylinderGeometry(60, 60, 10, 24), Math.PI / 2).translate(side * 1450, y, 7094), pilotLight);
+        shaped(new THREE.TorusGeometry(258, 8, 8, 32).translate(side * 1450, y, 7347), gold);
         round([side * 1450, y, 0], 260, 2, 7000, 7350);
       }
     }
 
+    this.root.add(new THREE.Mesh(this.geometry(hull.merged()), plates), new THREE.Mesh(this.geometry(court.merged()), palace));
+    const windows = litWindows(panes);
+    this.geometry(windows.geometry);
+    this.root.add(windows);
     for (const [material, list] of parts) this.root.add(new THREE.Mesh(this.geometry(mergeGeometries(list)), material));
     this.root.add(new THREE.Mesh(this.geometry(mergeGeometries(lights)), this.procession));
     for (const geometry of [...[...parts.values()].flat(), ...lights]) geometry.dispose();
@@ -1408,7 +1450,8 @@ export class Fleet implements Obstacle {
     // the Ministry of War's seal, large on both flanks and on the citadel's roof; the slogans along
     // the slopes under the hangars' mouths; the President's slogan painted along the runway in letters thirty meters high
     const seal = crestTexture();
-    const sealed = this.material(new THREE.MeshBasicMaterial({ map: seal, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(1.25, 1.1, 0.9) }));
+    // gilding on the hull: it shines where the sun or the sky's light falls on it
+    const sealed = this.material(new THREE.MeshStandardMaterial({ map: seal, transparent: true, depthWrite: false, roughness: 0.45, metalness: 0.45, envMap: shine(), envMapIntensity: 0.8 }));
     const sign = (texture: THREE.Texture | null, geometry: THREE.BufferGeometry, color = new THREE.Color(1.4, 1.4, 1.4)) => {
       if (texture) this.textures.push(texture);
       const material = this.material(new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false, color }));
@@ -1431,8 +1474,16 @@ export class Fleet implements Obstacle {
     // a battery: an armored turret sloping up from its front on the ring it turns on, a gilded
     // collar, three barrels in armored sleeves with muzzle rings, a rangefinder across its roof,
     // cooling vents in its back
-    const housing = this.geometry(boxUv(grow(taper(-280, 280, 420, 200, 560, 300, -50, 0)), ARMOR_TILE, 'lengthwise'));
-    const collar = this.geometry(boxUv(grow(new THREE.BoxGeometry(640, 60, 640).translate(0, -130, 0)), ARMOR_TILE, 'lengthwise'));
+    const turretArmor = new Plating(seed + 3);
+    {
+      const [lowRing, highRing] = [
+        storeyCorners({ y: sized(-150), wide: sized(280), fore: sized(-280), aft: sized(280), nose: sized(110), heel: sized(60) }),
+        storeyCorners({ y: sized(150), wide: sized(230), fore: sized(-90), aft: sized(250), nose: sized(110), heel: sized(70) }),
+      ];
+      turretArmor.body([...sides(lowRing, highRing), [highRing[0], highRing[1], highRing[2], highRing[7]], [highRing[7], highRing[2], highRing[3], highRing[6]], [highRing[6], highRing[3], highRing[4], highRing[5]]], 220);
+    }
+    const housing = this.geometry(turretArmor.merged());
+    const collar = this.geometry(boxUv(grow(new THREE.CylinderGeometry(318, 318, 22, 40).translate(0, -152, 0)), ARMOR_TILE, 'lengthwise'));
     const barrels = this.geometry(
       boxUv(grow(mergeGeometries([
         ...[-130, 0, 130].flatMap((x) => [
@@ -1451,7 +1502,7 @@ export class Fleet implements Obstacle {
       turret.position.set(...at).multiplyScalar(FLEET_SCALE);
       // under the keel it hangs upside down
       if (at[1] < 0) setRotation(turret, 0, 0, Math.PI);
-      turret.add(new THREE.Mesh(housing, armor), new THREE.Mesh(collar, gold), new THREE.Mesh(barrels, gunmetal), new THREE.Mesh(vents, recess));
+      turret.add(new THREE.Mesh(housing, plates), new THREE.Mesh(collar, gold), new THREE.Mesh(barrels, gunmetal), new THREE.Mesh(vents, recess));
       this.root.add(turret);
       // on deck it shows itself above the deck and over its edge, under the keel below it
       const face = at[1] < 0 ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(Math.sign(at[0]) * 0.5, 1, 0).normalize();
@@ -1464,7 +1515,7 @@ export class Fleet implements Obstacle {
       this.zones.push({ kind: 'battery', at: turret.position.clone(), radius: sized(300), face, mesh: turret });
     }
     // its plates' coordinates for the burnt-out drive (see burnt); the glowing one takes none
-    const nozzle = this.geometry(boxUv(grow(rotateX(new THREE.CylinderGeometry(420, 520, 600, 16), Math.PI / 2)), ARMOR_TILE, 'lengthwise'));
+    const nozzle = this.geometry(boxUv(grow(rotateX(new THREE.CylinderGeometry(420, 520, 600, 48), Math.PI / 2)), ARMOR_TILE, 'lengthwise'));
     for (const side of [-1, 1]) {
       const drive = new THREE.Mesh(nozzle, this.driveGlow);
       drive.position.set(sized(side * 700), 0, sized(7400));
@@ -1508,6 +1559,60 @@ export class Fleet implements Obstacle {
     }
     this.lane = lane ?? (field ? this.laneOf(field, sheet) : 0);
     this.enter();
+  }
+
+  /**
+   * The hull's armor between two sections (in the world): its deck, its flanks round the trench
+   * of windows, the hangars' mouths (`holes`) and a smooth plate under the seal, its slopes, its
+   * keel and the ends; the frames showing through; the trench's ports handed to `pane`.
+   */
+  private armorOver(hull: Plating, a: Section, b: Section, holes: readonly (readonly [number, number])[], pane: (at: THREE.Vector3, half: readonly [number, number], facing: THREE.Vector3) => void) {
+    const HIGH = 420;
+    const inside = new THREE.Vector3(0, (a.top + a.keel + b.top + b.keel) / 4, (a.z + b.z) / 2);
+    const wall = (from: (s: Section) => readonly [number, number], to: (s: Section) => readonly [number, number]): Face => {
+      const [p, q, r, s] = [from(a), from(b), to(b), to(a)];
+      return turnedOut([new THREE.Vector3(p[0], p[1], a.z), new THREE.Vector3(q[0], q[1], b.z), new THREE.Vector3(r[0], r[1], b.z), new THREE.Vector3(s[0], s[1], a.z)], inside);
+    };
+    const has = (z: number) => sized(z) > a.z && sized(z) < b.z;
+    const trench = b.z <= sized(SECTIONS[2].z);
+    hull.wall(wall((s) => [-s.half, s.top], (s) => [s.half, s.top]), HIGH);
+    const keel = wall((s) => [-s.keelHalf, s.keel], (s) => [s.keelHalf, s.keel]);
+    hull.wall(keel, HIGH);
+    for (const z of FRAMES) if (has(z)) hull.frame(keel, sized(z), 260, 40);
+    const seal: [number, number] = [sized(SEAL_Z) - 880, sized(SEAL_Z) + 880];
+    const sealed = seal[0] > a.z && seal[1] < b.z;
+    for (const side of [-1, 1]) {
+      const slope = wall((s) => [side * s.keelHalf, s.keel], (s) => [side * s.half, s.belt]);
+      hull.wall(slope, HIGH);
+      const lowest = (s: Section): readonly [number, number] => [side * s.half, s.belt];
+      const at = (y: number) => (s: Section): readonly [number, number] => [side * s.half, y];
+      const under = (deep: number) => (s: Section): readonly [number, number] => [side * s.half, s.top - deep];
+      const upper = trench ? under(TRENCH[1]) : under(0);
+      const flank = wall(lowest, upper);
+      const free = sealed ? [seal] : [];
+      if (holes.length) {
+        const [low, high] = [HANGAR_FLOOR - 70, HANGAR_CEILING + 40];
+        hull.wall(wall(lowest, at(low)), HIGH, undefined, free);
+        hull.wall(wall(at(low), at(high)), HIGH, undefined, [...free, ...holes.map(([p, q]) => [p - 40, q + 40] as const)]);
+        hull.wall(wall(at(high), upper), HIGH, undefined, free);
+      } else hull.wall(flank, HIGH, undefined, free);
+      if (sealed) hull.clear(flank, ...seal);
+      for (const z of FRAMES) if (has(z)) for (const face of [slope, flank]) hull.frame(face, sized(z), 260, 40);
+      for (const z of PIERS) if (has(z)) hull.frame(flank, sized(z), 150, 30);
+      if (!trench) continue;
+      hull.wall(wall(under(TRENCH[0]), under(0)), HIGH);
+      const facing = new THREE.Vector3(side * (b.z - a.z), 0, a.half - b.half).normalize();
+      for (let z = a.z + 160; z < b.z - 80; z += 130) {
+        const s = hullAt(z);
+        for (const deck of TRENCH_DECKS) pane(new THREE.Vector3(side * s.half, s.top - deck, z).addScaledVector(facing, 3 - SKIN), [44, 26], facing);
+      }
+    }
+    // the ends: the bow's blunt face behind the casemate, the stern's wall round the bells
+    for (const [s, at] of [[a, a.z === sized(SECTIONS[0].z)], [b, b.z === sized(SECTIONS[SECTIONS.length - 1].z)]] as const) {
+      if (!at) continue;
+      const row = (y: number, half: number) => [new THREE.Vector3(-half, y, s.z), new THREE.Vector3(half, y, s.z)] as const;
+      for (const [[p, q], [r, t]] of [[row(s.keel, s.keelHalf), row(s.belt, s.half)], [row(s.belt, s.half), row(s.top, s.half)]] as const) hull.wall(turnedOut([p, q, t, r], inside), HIGH);
+    }
   }
 
   /**
