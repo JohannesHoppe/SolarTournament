@@ -6,6 +6,7 @@ import { Noise } from './noise';
 import { Randomizer } from '../random';
 import { pixelTexture } from '../view/textures';
 import { wrappedSign } from './fittings';
+import { paneGlass } from '../view/glass';
 import { ARMOR_TILE, armorSurface, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv, unindexed } from '../view/surfaces';
 import { CentripetalCurve, mergeVertices, rotateX, rotateY, rotateZ } from '../detthree';
 import { brandFinish } from './yacht';
@@ -453,8 +454,8 @@ function gardens(half: THREE.Vector3, ground: number): THREE.Group {
 }
 
 /** The warm glass of the city's halls and balustrades, made once; a pane's own share of mist in its vertex color's alpha. */
-let glassKept: THREE.MeshPhysicalMaterial | null = null;
-const hallGlass = () => (glassKept ??= new THREE.MeshPhysicalMaterial({ color: 0xf4f8ee, vertexColors: true, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.09, envMap: shine(), envMapIntensity: 1.1, side: THREE.DoubleSide, depthWrite: false }));
+let glassKept: THREE.MeshStandardMaterial | null = null;
+const hallGlass = () => (glassKept ??= paneGlass({ color: 0xf4f8ee, vertexColors: true, roughness: 0.04, opacity: 0.09, reflection: 1.1, side: THREE.DoubleSide }));
 /** `geometry` with the same clear glass all over. */
 const clear = (geometry: THREE.BufferGeometry) => geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(geometry.getAttribute('position').count * 4).fill(1), 4));
 
@@ -574,7 +575,7 @@ export function hall(half: THREE.Vector3): THREE.Group {
     for (const x of [-46, 46]) doors.push(new THREE.BoxGeometry(86, 170, 6).translate(x, ground + 85, z));
   }
   group.add(new THREE.Mesh(mergeGeometries(piers), stone()), new THREE.Mesh(mergeGeometries(leaf.map(unindexed)), flatGold()));
-  group.add(new THREE.Mesh(mergeGeometries(doors), new THREE.MeshPhysicalMaterial({ color: 0x14201c, roughness: 0.08, metalness: 0.2, envMap: shine() })));
+  group.add(new THREE.Mesh(mergeGeometries(doors), paneGlass({ color: 0x14201c })));
   group.add(new THREE.Mesh(mergeGeometries(ribs.map(unindexed)), gold));
   return withCollider(group, half);
 }

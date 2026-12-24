@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { hazeUniforms } from '../view/haze';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cos, sin } from '../detmath';
-import { rotateY, rotateZ } from '../detthree';
+import { sin } from '../detmath';
+import { rotateY } from '../detthree';
 import { Randomizer } from '../random';
 import { SUN_DIRECTION } from './space';
 import { letteringTexture, PAINT_ASPECT, type Lettering } from '../view/lettering';
@@ -319,56 +319,3 @@ export function paint(lettering: Lettering, seed: number, x: number, y: number, 
   decal.userData.shadowless = true;
   return decal;
 }
-
-/**
- * A biodome on the hull's back, shattered: a cupola of glass facets (a third of them blown
- * out) of `radius`, rising `rise` of it, on a ring at (x, y, z), and inside its garden, frozen when the dome broke:
- * soil, dead trees with their bare branches, shrubs, all rimed with frost. The glass goes to
- * `glass`, the ring to `parts`, the garden to `garden`.
- */
-export function biodome(r: Randomizer, x: number, y: number, z: number, radius: number, rise: number, glass: THREE.BufferGeometry[], parts: THREE.BufferGeometry[], garden: THREE.BufferGeometry[]) {
-  const shell = new THREE.IcosahedronGeometry(radius, 1); // a polyhedron is built non-indexed
-  const from = shell.getAttribute('position');
-  const kept: number[] = [];
-  for (let f = 0; f < from.count; f += 3) {
-    const top = from.getY(f) + from.getY(f + 1) + from.getY(f + 2);
-    if (top <= 0 || r.nextFloat() < 0.33) continue;
-    for (let k = 0; k < 3; k++) kept.push(from.getX(f + k), Math.max(0, from.getY(f + k)) * rise, from.getZ(f + k));
-  }
-  const pane = new THREE.BufferGeometry();
-  pane.setAttribute('position', new THREE.Float32BufferAttribute(kept, 3));
-  pane.computeVertexNormals();
-  glass.push(pane.translate(x, y, z));
-  parts.push(new THREE.CylinderGeometry(radius * 1.04, radius * 1.1, radius * 0.08, 16, 1, true).translate(x, y + radius * 0.02, z).toNonIndexed());
-  garden.push(new THREE.CylinderGeometry(radius * 0.96, radius * 0.96, radius * 0.06, 12).translate(x, y + radius * 0.03, z).toNonIndexed());
-  // dead trees: a trunk and its bare branches, leaning as they froze
-  for (let t = 0; t < 5; t++) {
-    const angle = r.range(0, Math.PI * 2);
-    const out = r.range(0.1, 0.6) * radius;
-    const height = r.range(0.5, 0.8) * radius * rise;
-    const tree: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(radius * 0.015, radius * 0.03, height, 5).translate(0, height / 2, 0)];
-    for (let b = 0; b < 4; b++) {
-      const length = height * r.range(0.3, 0.5);
-      tree.push(
-        rotateY(rotateZ(new THREE.CylinderGeometry(radius * 0.006, radius * 0.012, length, 4).translate(0, length / 2, 0), r.range(0.5, 1.1)), r.range(0, Math.PI * 2))
-          .translate(0, height * r.range(0.5, 0.95), 0),
-      );
-    }
-    const trunk = rotateZ(mergeGeometries(tree.map((p) => p.toNonIndexed().deleteAttribute('uv'))), r.range(-0.15, 0.15)).translate(x + cos(angle) * out, y + radius * 0.06, z + sin(angle) * out);
-    garden.push(trunk);
-  }
-  // shrubs, rimed lumps
-  for (let s = 0; s < 10; s++) {
-    const angle = r.range(0, Math.PI * 2);
-    const out = r.range(0.2, 0.85) * radius;
-    const size = r.range(0.04, 0.09) * radius;
-    garden.push(new THREE.IcosahedronGeometry(size, 0).scale(1, 0.6, 1).translate(x + cos(angle) * out, y + radius * 0.06 + size * 0.4, z + sin(angle) * out));
-  }
-}
-
-/** The glass of the domes: clear, faintly blue, glossy, seen from both sides. */
-export const domeGlass = () =>
-  new THREE.MeshStandardMaterial({ color: 0xbcd8ec, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false });
-
-/** The frozen gardens: everything rimed white, a little blue. */
-export const rimed = () => new THREE.MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.85, metalness: 0 });

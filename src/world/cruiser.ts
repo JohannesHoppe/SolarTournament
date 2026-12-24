@@ -6,10 +6,11 @@ import type { HullBox } from './boxes';
 import { type Cut, evenRows, type Face, onFace, plate, platedStretch, quads, rect, sides, skin, strake } from './plates';
 import { brandFinish } from './yacht';
 import { joined } from './fittings';
-import { ARMOR_TILE, GOLD_TILE, lacquer, shine, tiledUv } from '../view/surfaces';
+import { paneGlass } from '../view/glass';
+import { ARMOR_TILE, GOLD_TILE, lacquer, tiledUv } from '../view/surfaces';
 import { canvas, radialTexture, toTexture } from '../view/textures';
 import { hazeUniforms } from '../view/haze';
-import { glintHeld, heldGlint } from '../view/skylight';
+import { heldGlint } from '../view/skylight';
 import { litWindows, type Pane } from '../view/windows';
 
 /**
@@ -488,7 +489,7 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
     new THREE.Mesh(joined(bays.steel.map((g) => plated(g, 200, 200))), steel),
     new THREE.Mesh(joined(bays.lamps), glow(new THREE.Color(1, 0.93, 0.8).multiplyScalar(2.4))),
     new THREE.Mesh(joined(bays.lines), glow(AZURE)),
-    new THREE.Mesh(joined(bays.glass), glintHeld(new THREE.MeshPhysicalMaterial({ color: 0x0c1220, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, envMap: shine(), envMapIntensity: 0.8 }), 1.6)),
+    new THREE.Mesh(joined(bays.glass), paneGlass({ color: 0x0c1220, opacity: 0.22, roughness: 0.06, reflection: 0.9, glint: 1.6 })),
   );
 
   // the clamp cradles, one on each flank: a padded back plate on the hull, two arms reaching out,

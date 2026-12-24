@@ -7,7 +7,8 @@ import { groundStones } from './stones';
 import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
 import { ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_SHADE, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
-import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, stationSurface, surfaced, unindexed, tiledUv, wornSurface } from '../view/surfaces';
+import { paneGlass } from '../view/glass';
+import { boxUv, hazardSurface, industrialSurface, signTexture, STATION_TILE, stationSurface, surfaced, unindexed, tiledUv, wornSurface } from '../view/surfaces';
 import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
 import { litWindows, type Pane } from '../view/windows';
 import { wrappedSign } from './fittings';
@@ -520,7 +521,7 @@ function depotLooks() {
   // cables of rubber gone grey and cracked
   const cable = new THREE.MeshStandardMaterial({ ...surfaced(steelSurface, 1), color: 0x2a2826, roughness: 1, metalness: 0 });
   // the cab's glass, grimy and mirroring the sky, the lit office behind it showing through
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.12, metalness: 0.7, envMap: shine(), envMapIntensity: 0.6, transparent: true, opacity: 0.5, depthWrite: false });
+  const glass = paneGlass({ color: 0x1c2630, opacity: 0.5, roughness: 0.12, reflection: 0.9 });
   // the office behind the glass as the yard sees it: its lamp-lit back wall all round (see cabRoom)
   const room = new THREE.MeshBasicMaterial({ map: cabRoom(), side: THREE.BackSide });
   // RASK SALVAGE in orange neon over EVERY BOLT A BARGAIN, a tube of each gone dark: either face, one pass

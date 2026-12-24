@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block, lattice, macroUv, noUv, patchedPlating, type PlatingPaint, PLATING_TILE, withCollider, wrapped } from './boneyard';
+import { paneGlass } from '../view/glass';
 import { boxUv, foilSurface, industrialSurface, shine, solarWing, surfaced, unindexed, WING_FRONT } from '../view/surfaces';
 import { CentripetalCurve, mergeVertices, rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
@@ -138,7 +139,7 @@ export function listeningPost(half: THREE.Vector3): THREE.Group {
   group.add(inSteel([mass(BUNKER, 24)], steel(0x2c2e2b)), inPlating([porch, drum(190, 60, 60, roof, 0), drum(60, 130, -330, roof, 150)], LISTENING_POST, 0.4), bunkerArmor(r));
   // the slit all round under the roof's edge, dark glass between posts
   const slit = [1, 1.01].map((out, k): Storey => ({ y: FLOOR + 395 + k * 44, wide: (568 - k * 14) * out, fore: -(385 - k * 12) * out, aft: (385 - k * 12) * out, nose: 172, heel: 172 }));
-  group.add(new THREE.Mesh(quads(sides(storeyCorners(slit[0]), storeyCorners(slit[1]))), new THREE.MeshStandardMaterial({ color: 0x07090a, roughness: 0.2, metalness: 0.3 })));
+  group.add(new THREE.Mesh(quads(sides(storeyCorners(slit[0]), storeyCorners(slit[1]))), paneGlass({ color: 0x07090a, roughness: 0.12 })));
   // the dish in its yoke, tilted 40° off the zenith
   const { panels, frame } = dish(r, 460, 0.13);
   const hub = v(60, roof + 330, 0);

@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import type { HullBox } from './boxes';
 import { lattice, macroUv, noUv, patchedPlating, PLATING_TILE } from './boneyard';
+import { paneGlass } from '../view/glass';
+import { litWindows, paneIn, type Pane } from '../view/windows';
 import { boxUv, industrialSurface, surfaced, wreckInnards } from '../view/surfaces';
 import { evenRows, type Face, onFace, quads, sides, skin, type Storey, storeyCorners } from './plates';
 import { exp } from '../detmath';
@@ -187,7 +189,7 @@ function bow(r: Randomizer, boxes: HullBox[]): THREE.Object3D[] {
   const steel: THREE.BufferGeometry[] = [];
   const bared: Face[] = [];
   const glass: THREE.BufferGeometry[] = [];
-  const awake: THREE.BufferGeometry[] = [];
+  const panes: Pane[] = [];
   const middle = v(0, 0, 0);
   // where torpedoes or the wreck's own pieces went in
   const gashes = [v(1800, 4100, -900), v(-1700, 5900, 700), v(-1500, 1700, -1700)];
@@ -223,12 +225,12 @@ function bow(r: Randomizer, boxes: HullBox[]): THREE.Object3D[] {
       const slit = i === SLIT && k !== 2 && k !== 6;
       armor(face, slit ? [SLIT_V] : []);
       if (!slit) continue;
-      // the bridge's slit: glass a hand under the armor, mullions across it, a pane here and there on emergency power
-      const panes = Math.max(2, Math.round(face[0].distanceTo(face[1]) / 240));
+      // the bridge's slit: glass a hand under the armor, mullions across it, dark rooms behind it, one here and there on emergency power
+      const count = Math.max(2, Math.round(face[0].distanceTo(face[1]) / 240));
       const on = (u: number, w: number, off: number) => onFace(face, u, SLIT_V[0] + (SLIT_V[1] - SLIT_V[0]) * w).lerp(onFace(inner[k], u, SLIT_V[0] + (SLIT_V[1] - SLIT_V[0]) * w), off);
       glass.push(quads([[on(0, 0, 0.6), on(1, 0, 0.6), on(1, 1, 0.6), on(0, 1, 0.6)]]));
-      for (let p = 0; p <= panes; p++) steel.push(bar(on(p / panes, 0, 0), on(p / panes, 1, 0), 26));
-      for (let p = 0; p < panes; p++) if (r.nextFloat() < 0.22) awake.push(quads([[on((p + 0.12) / panes, 0.15, 0.45), on((p + 0.88) / panes, 0.15, 0.45), on((p + 0.88) / panes, 0.85, 0.45), on((p + 0.12) / panes, 0.85, 0.45)]]));
+      for (let p = 0; p <= count; p++) steel.push(bar(on(p / count, 0, 0), on(p / count, 1, 0), 26));
+      for (let p = 0; p < count; p++) panes.push(paneIn([on((p + 0.05) / count, 0.04, 0.45), on((p + 0.95) / count, 0.04, 0.45), on((p + 0.95) / count, 0.96, 0.45), on((p + 0.05) / count, 0.96, 0.45)], r.nextFloat() < 0.22, false));
     }
   }
   const tip = storeyCorners(LINES[LINES.length - 1]);
@@ -319,8 +321,8 @@ function bow(r: Randomizer, boxes: HullBox[]): THREE.Object3D[] {
     new THREE.Mesh(boxUv(quads(bared), 400), inside),
     new THREE.Mesh(boxUv(mergeGeometries(steel.map(noUv)), 400), new THREE.MeshStandardMaterial({ ...surfaced(bare, 1), color: 0x6d7076 })),
     new THREE.Mesh(mergeGeometries(cables.map(noUv)), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.8 })),
-    new THREE.Mesh(mergeGeometries(glass.map(noUv)), new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.12, metalness: 0.4, side: THREE.DoubleSide })),
-    new THREE.Mesh(mergeGeometries(awake), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.2).multiplyScalar(0.9), toneMapped: false })),
+    new THREE.Mesh(mergeGeometries(glass.map(noUv)), paneGlass({ color: 0x07090c, roughness: 0.12, side: THREE.DoubleSide })),
+    litWindows(panes, 0.8),
     ...name,
   ];
 }

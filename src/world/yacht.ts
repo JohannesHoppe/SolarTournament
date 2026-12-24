@@ -6,6 +6,7 @@ import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
 import { COLA_RED } from '../game/satire-ads';
 import { litWindows, type Pane } from '../view/windows';
+import { paneGlass } from '../view/glass';
 import { glintHeld } from '../view/skylight';
 import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polishedGold, shine, solarWing, tiledUv, unindexed, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
 
@@ -64,7 +65,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   if (built) return built;
   const root = new THREE.Group();
   const { paint, gold } = brandFinish(PLATES);
-  const glass = glintHeld(new THREE.MeshPhysicalMaterial({ color: 0x1a0f0a, roughness: 0.08, metalness: 0.2, envMap: shine(), envMapIntensity: 1.2 }), 2.5);
+  const glass = paneGlass({ color: 0x1a0f0a });
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.35, 0.3).multiplyScalar(2.2), toneMapped: false });
 
   // the body: a lathe along x, its plates laid on at their true size

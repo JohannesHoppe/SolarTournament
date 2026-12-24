@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { hazeUniforms } from './haze';
+import { GLASS_GLINT } from './glass';
+import { SHIP_MIRROR_GLSL } from './shipmirror';
 import { paneSky } from './surfaces';
 
 /**
@@ -8,8 +10,8 @@ import { paneSky } from './surfaces';
  * its back wall, side walls, floor or ceiling, so the room shifts behind its frame as a ship
  * passes by. Each room has a lamp under its ceiling, a tone of its own, furniture dark against the
  * light, now and then a blind half down or somebody standing there; the glass is dirty towards
- * its edges, and mirrors the place outside as glass does, hardly at all seen head on and like a
- * mirror along the wall, so a dark pane shows the planet or the ground. From afar, a few pixels wide, a pane is a plain light in its room's tone. One draw
+ * its edges, and mirrors the place outside as glass does, the ships flying past in it, hardly at all seen head
+ * on and like a mirror along the wall, so a dark pane shows the planet or the ground. From afar, a few pixels wide, a pane is a plain light in its room's tone. One draw
  * call for a building. A pane can also be the mouth of a tunnel running back into the rock: its
  * walls ribbed, a ring of lamps every few meters lighting them, its end in the dark.
  */
@@ -24,9 +26,14 @@ export interface Pane {
   tunnel?: boolean;
 }
 
+/** The window filling a leaning quarter of a wall: its corners against the clock from outside, from its foot; as wide as its narrower edge. */
+export function paneIn([a, b, c, d]: readonly THREE.Vector3[], lit: boolean, cold?: boolean): Pane {
+  const foot = b.clone().sub(a);
+  const up = d.clone().add(c).sub(a).sub(b).multiplyScalar(0.5);
+  return { at: a.clone().add(b).add(c).add(d).multiplyScalar(0.25), half: [Math.min(foot.length(), c.distanceTo(d)) / 2, up.length() / 2], facing: foot.cross(up).normalize(), lit, cold };
+}
+
 const TUNNEL_DEEP = 14;
-/** The brightest a pane mirrors (linear, a white wall in the sun about 1): the glint of glass in the look guide's surface classes. */
-const PANE_GLINT = 2.5;
 
 const VERTEX = /* glsl */ `
   attribute vec3 facing;
@@ -62,6 +69,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vPaneSight;
   varying vec3 vPaneOut;
   uniform samplerCube paneSky;
+  ${SHIP_MIRROR_GLSL}
   float windowHash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
   vec3 tunnelMouth() {
     vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
@@ -129,8 +137,10 @@ const FRAGMENT = /* glsl */ `
     vec3 out_ = normalize( vPaneOut );
     float glancing = 1.0 - clamp( - dot( sight, out_ ), 0.0, 1.0 );
     float share = 0.04 + 0.96 * glancing * glancing * glancing * glancing * glancing;
-    vec3 sky = min( textureCube( paneSky, reflect( sight, out_ ) ).rgb, vec3( ${PANE_GLINT.toFixed(1)} ) );
-    return mix( seen, sky, share * ( 1.0 - min( frame, 1.0 ) ) );
+    vec3 thrown = reflect( sight, out_ );
+    vec3 sky = textureCube( paneSky, thrown ).rgb;
+    if ( mirrorShipCount > 0 && share > 0.06 ) sky = mirroredShips( cameraPosition + vPaneSight, thrown, 0.08, sky );
+    return mix( seen, min( sky, vec3( ${GLASS_GLINT.toFixed(1)} ) ), share * ( 1.0 - min( frame, 1.0 ) ) );
   }
 `;
 

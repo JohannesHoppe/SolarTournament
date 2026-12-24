@@ -4,6 +4,8 @@ import { Randomizer } from '../random';
 import { type ErodedForm, erodedBody } from './eroded';
 import { icy } from './lineae';
 import { block, groundBody, groundUv, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, reliefGround, withCollider } from './boneyard';
+import { paneGlass } from '../view/glass';
+import { litWindows, paneIn, type Pane } from '../view/windows';
 import { boxUv, hazardSurface, industrialSurface, surfaced, wreckInnards } from '../view/surfaces';
 import { paint, paintOn } from './worldship';
 import { cos, exp, sin } from '../detmath';
@@ -362,7 +364,7 @@ export function cruiserTower(half: THREE.Vector3): THREE.Group {
   const built = armored(r, storeys, 190, (i) => (i === slit ? [[0, 1]] : []));
   const steel: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
-  const awake: THREE.BufferGeometry[] = [];
+  const rooms: Pane[] = [];
   const inner = sides(storeyCorners(storeys[slit], 24), storeyCorners(storeys[slit + 1], 24));
   for (const [k, face] of built.faces[slit].entries()) {
     glass.push(quads([inner[k]]));
@@ -371,10 +373,13 @@ export function cruiserTower(half: THREE.Vector3): THREE.Group {
       const [a, b] = [onFace(face, p / panes, 0), onFace(face, p / panes, 1)];
       steel.push(block(10, 134, 10, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
     }
-    if (k !== 1 && k !== 4) continue;
-    const lit: Face = [onFace(inner[k], 0.3, 0.1), onFace(inner[k], 0.3 + 0.8 / panes, 0.1), onFace(inner[k], 0.3 + 0.8 / panes, 0.9), onFace(inner[k], 0.3, 0.9)];
-    const out = lit[1].clone().sub(lit[0]).cross(lit[3].clone().sub(lit[0])).setLength(4);
-    awake.push(quads([lit.map((p) => p.add(out)) as unknown as Face]));
+    // a room behind every pane, one on each side still on emergency power
+    for (let p = 0; p < panes; p++) {
+      const [from, to] = [(p + 0.05) / panes, (p + 0.95) / panes];
+      const pane = paneIn([onFace(inner[k], from, 0.04), onFace(inner[k], to, 0.04), onFace(inner[k], to, 0.96), onFace(inner[k], from, 0.96)], (k === 1 || k === 4) && p === Math.floor(panes * 0.4), false);
+      pane.at.addScaledVector(pane.facing, 4);
+      rooms.push(pane);
+    }
   }
   // the fire control's array, a hexagon leaning towards the bow on its turntable; a mast broken over; lockers and vents
   steel.push(new THREE.CylinderGeometry(150, 170, 90, 12).translate(0, y + 45, 90).toNonIndexed());
@@ -382,8 +387,8 @@ export function cruiserTower(half: THREE.Vector3): THREE.Group {
   steel.push(block(26, 420, 26, -170, y + 210, 320), rotateX(block(20, 380, 20, 0, 190, 0), 1.1).translate(-170, y + 415, 320));
   for (let k = 0; k < 4; k++) steel.push(block(r.range(50, 130), r.range(30, 70), r.range(60, 150), r.range(-240, 240), y + 25, r.range(-180, 330)));
   group.add(...armorMeshes(built, 0.4), gunmetal(steel));
-  group.add(new THREE.Mesh(mergeGeometries(glass.map(noUv)), new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.15, metalness: 0.6 })));
-  group.add(new THREE.Mesh(mergeGeometries(awake.map(noUv)), glowing(1.6, 1.1, 0.55)));
+  group.add(new THREE.Mesh(mergeGeometries(glass.map(noUv)), paneGlass({ color: 0x0b0d10, roughness: 0.12 })));
+  group.add(litWindows(rooms, 1.4));
   // her number on both raked flanks
   group.add(...[0, 4].map((k) => paintOn(built.faces[0][k], { emblem: true, name: 'BC-07' }, 5186 + k, 700, 0.55)));
   group.add(new THREE.Mesh(block(30, 30, 30, 120, y + 505, 60), glowing(3, 0.3, 0.2)));

@@ -26,7 +26,8 @@ import {
 } from '../view/surfaces';
 import { glintHeld } from '../view/skylight';
 import type { Lettering } from '../view/lettering';
-import { beacons, biodome, domeGlass, FAILING_SHARE, frosted, paint, rimed, windowMaterials } from './worldship';
+import { biodome, domeGlass, frozenGarden } from './biodome';
+import { beacons, FAILING_SHARE, frosted, paint, windowMaterials } from './worldship';
 import { atan2, cos, hypot, pow, sin } from '../detmath';
 import { cylinderGeometry, rotateX, rotateY, rotateZ } from '../detthree';
 import { BUS_DENSITY, CUBIC, ENGINE_SHARE, FAIRING_SHEET, SQUARE, STACK_DENSITY, TANK_WALL, WING_SHEET, type JunkBuild } from './junk';
@@ -888,7 +889,7 @@ export function hullSet(): TemplateSet {
   const uvs = new Randomizer(DEBRIS_SEED + 5);
   const windows = windowMaterials(windowTexture(DEBRIS_SEED + 2));
   const glass = domeGlass();
-  const garden = rimed();
+  const garden = frozenGarden();
   const livery = frosted(new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(DEBRIS_SEED + 4, LIVERY), RELIEF), color: 0xc4c0b4 }), 'paint');
   const r = new Randomizer(DEBRIS_SEED + 3);
   const armor = new Randomizer(DEBRIS_SEED + 7);

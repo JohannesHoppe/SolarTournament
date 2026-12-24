@@ -6,6 +6,7 @@ import { behindAll, moonBeyond } from './horizon';
 import { Noise } from './noise';
 import { pixelTexture } from '../view/textures';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { glintHeld } from '../view/skylight';
 import { boxUv, GOLD_TILE, IVORY_TILE, ivoryMarbleSurface, lacquer, marbleSurface, polishedGold, shine, surfaced, tiledUv } from '../view/surfaces';
 import { litWindows, type Pane } from '../view/windows';
 import { rotateY } from '../detthree';
@@ -54,7 +55,7 @@ function ballroomStand(): Stand {
 export function domeGlass(floor: number, inside = false): THREE.Mesh {
   return new THREE.Mesh(
     new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2).scale(DOME_RADIUS, DOME_HEIGHT, DOME_RADIUS).translate(0, floor, 0),
-    lacquer(new THREE.MeshPhysicalMaterial({ color: 0xe8c890, metalness: 0.2, roughness: 0.08, transparent: true, opacity: inside ? 0.3 : 0.55, envMap: shine(), envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.04, side: inside ? THREE.BackSide : THREE.FrontSide, depthWrite: !inside })),
+    glintHeld(lacquer(new THREE.MeshPhysicalMaterial({ color: 0xe8c890, metalness: 0.2, roughness: 0.08, transparent: true, opacity: inside ? 0.3 : 0.55, envMap: shine(), envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.04, side: inside ? THREE.BackSide : THREE.FrontSide, depthWrite: !inside })), 4),
   );
 }
 
