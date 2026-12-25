@@ -12,13 +12,13 @@ import { CAMPAIGN, CAST_NAMES, castOf, HEDDA, KESH, RASK, SPARE } from '../music
 import { type BeatWorld, trialBeat } from './beats';
 import { beforeOf, debtHolder, FIRST_PAY, type Payday, paydayOf } from './debt';
 import { Grumbles } from './grumble';
-import { BOND_MAX, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, spareSkills, styleRatings, trialPassed } from './campaign';
+import { addDebt, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, spareSkills, styleRatings, trialPassed } from './campaign';
 import { CAMPAIGN_KEY } from './finds';
 import { pitWaves } from './missions';
 import { scar, scarOf } from './scars';
 import type { Kit } from './kit';
-import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS, cardOf, collect, LAST_WORDS_GAP, LAST_WORDS_REPLAY, lastWords, logWords, misprint, type Quirk } from './prints';
-import { coinText, goldText, masterText, medalText, scarText, standingText } from './texts';
+import { cardOf, collectCard, LAST_WORDS_GAP, LAST_WORDS_REPLAY, lastWords, logWords, misprint, type Quirk } from './prints';
+import { coinText, goldText, masterText, medalText, scarText, standingText, rowsText } from './texts';
 
 /** The round as the campaign's run reads it: the own clone, the clock and the round's end, how the round stands, and the flight school flown. */
 export interface RunWorld extends BeatWorld {
@@ -62,16 +62,16 @@ const REMEMBER_GLITCH = 1.6;
 /** What Nicole says of a misprinted clone as its link comes up (see campaign/prints, Quirk). */
 const QUIRK_LINES: Record<Quirk, string> = { leftHanded: CAMPAIGN.quirkLeft, hiccups: CAMPAIGN.quirkHiccups, squint: CAMPAIGN.quirkSquint, sixthFinger: CAMPAIGN.quirkFinger };
 
+/** An aid going dark (see CampaignRun.dim): the link's glitch (strength, seconds), and the HUD's two falling tones (Hz). */
+const DIM_GLITCH = [0.45, 0.45] as const;
+const DIM_TONES = [660, 440] as const;
+
 /**
  * Lot 7731 as it is flown: the campaign as the browser keeps it, the mission flown now and how its
  * run stands (clean, untouched, in gold time, its fine and its ratings from style), a trial's
  * round judged, a clone lost scarred and printed again, a night in the Pit paid, and a mission
  * done paid with its medals and the story run on (see campaign/campaign).
  */
-/** An aid going dark (see CampaignRun.dim): the link's glitch (strength, seconds), and the HUD's two falling tones (Hz). */
-const DIM_GLITCH = [0.45, 0.45] as const;
-const DIM_TONES = [660, 440] as const;
-
 export class CampaignRun {
   /** The campaign as the browser keeps it. */
   readonly campaign = campaignFrom(storageGet(CAMPAIGN_KEY));
@@ -295,9 +295,14 @@ export class CampaignRun {
    * learned, and a back-room print booted ragged when it comes.
    */
   cloneLost(cause: DeathCause, what: string | undefined, own = false) {
+    // under the payday card the job is done and the controls are off: its clone costs nothing and leaves no mark
+    if (this.paying) {
+      this.world.me!.outfit(hullOf(this.campaign));
+      return;
+    }
     let scarred: ReturnType<typeof scar> = null;
     let print = { paid: 0, owed: 0, free: false, basket: false };
-    let album = { fresh: false, rows: 0 };
+    let rows = 0;
     // the Pit's clone is the night's one: none printed after it (see endPit)
     const printing = !this.mission?.pit;
     // what the clone wore dies with it, its body left where it died (see campaign/remains)
@@ -307,9 +312,7 @@ export class CampaignRun {
       scarred = scar(campaign.scars, scarOf(cause, what));
       campaign.kit = [];
       logWords(campaign.lastWords, words);
-      album = collect(campaign.album, cardOf(cause, what, own));
-      campaign.coins += album.rows * ALBUM_ROW_PAY;
-      campaign.ratings += album.rows * ALBUM_ROW_RATINGS;
+      rows = collectCard(campaign, cardOf(cause, what, own));
       if (printing) print = printClone(campaign);
       // a back-room print comes out wrong now and then, for its one life (see campaign/prints)
       campaign.quirk = printing && campaign.blackPrint ? misprint(this.random) : null;
@@ -318,8 +321,7 @@ export class CampaignRun {
     this.world.me!.outfit(hullOf(this.campaign));
     if (printing && this.mission && this.mission.id !== PROLOGUE) this.cues.body(worn, cause, `${this.mission.id}:${this.campaign.stamps}`);
     const paid = print.free ? t('Next clone printed on your PrintMe card: free.') : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
-    const rows = album.rows ? t('A full row in the death album: {coins} ☉ and {ratings} ratings.', { coins: coinText(album.rows * ALBUM_ROW_PAY), ratings: album.rows * ALBUM_ROW_RATINGS }) : '';
-    const printed = [t('Last words: “{words}”', { words: t(words) }), printing ? paid : '', rows].filter(Boolean).join(' ');
+    const printed = [t('Last words: “{words}”', { words: t(words) }), printing ? paid : '', rowsText(rows)].filter(Boolean).join(' ');
     // PrintMe's card: the tenth print's jingle, and the hundredth's basket
     if (print.free) {
       for (const [k, tone] of [523, 659, 784, 1047].entries()) this.cabin.beep(tone, 0.12, 0.12, k * 0.12);
@@ -403,7 +405,7 @@ export class CampaignRun {
 
   /** A new print on the campaign's debt (see campaign/campaign), as far as the debt may grow. */
   owe(coins: number) {
-    this.keep((campaign) => (campaign.bond = Math.min(BOND_MAX, campaign.bond + coins)));
+    this.keep((campaign) => addDebt(campaign, coins));
   }
 
   /** The running mission's time trial flown within its gold time; never in a mission eased. */
@@ -497,12 +499,7 @@ export class CampaignRun {
         golden = gold(campaign, mission, this.goldRun);
         mastered = master(campaign, mission, this.cleanRun, this.untouched, this.goldRun);
       });
-      this.missionFine = 0;
-      this.cleanRun = true;
-      this.untouched = true;
-      this.goldRun = false;
-      this.eased = false;
-      this.missionStyle = 0;
+      this.freshJob();
       // the story runs on into its next mission without the menu, from the pad; the menu only
       // once all that is built is flown, and the job board after a side trip
       this.mission = mission.side ? null : nextMission(this.campaign);
@@ -535,9 +532,23 @@ export class CampaignRun {
     this.cues.payday(card);
   }
 
+  /** A job begins from nothing: no fine, no style, clean, untouched, no gold time, not eased. */
+  private freshJob() {
+    this.missionFine = 0;
+    this.cleanRun = true;
+    this.untouched = true;
+    this.goldRun = false;
+    this.eased = false;
+    this.missionStyle = 0;
+  }
+
   /** On from a job paid: into the next job, the board after a side job, or the menu once all that is built is flown. */
   private onward(next: Mission | null, board: boolean) {
-    if (next) this.cues.fly();
+    // what befell the ship under the card counts for no job
+    if (next) {
+      this.freshJob();
+      this.cues.fly();
+    }
     else if (board) this.toBoard();
     else this.cues.showMenu();
   }

@@ -6,10 +6,10 @@ import { Randomizer, textSeed } from '../random';
 import type { Reference } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
 import type { Cabin } from '../game/ports';
-import type { Campaign } from './campaign';
+import { addDebt, type Campaign } from './campaign';
 import { bodyAfter, KIT_NAMES, strip, survivors, type Kit } from './kit';
-import { collect } from './prints';
-import { coinText } from './texts';
+import { collectCard } from './prints';
+import { coinText, rowsText } from './texts';
 
 /**
  * The own clone's body after it died in a job of the campaign (docs/campaign/STORY.md, "The
@@ -131,7 +131,7 @@ export function segmentDistance(point: THREE.Vector3, a: THREE.Vector3, b: THREE
 /** A stiff fine for touching a drone: on the debt while a holder takes a cut, else from the wallet. */
 export function fineDrone(campaign: Campaign): number {
   if (campaign.bond > 0 && !campaign.held) {
-    campaign.bond += DRONE_FINE;
+    addDebt(campaign, DRONE_FINE);
     return DRONE_FINE;
   }
   const paid = Math.min(campaign.coins, DRONE_FINE);
@@ -390,12 +390,14 @@ export class Remains {
     if (this.fined) return;
     this.fined = true;
     let paid = 0;
+    let rows = 0;
     this.world.keepCampaign((campaign) => {
       paid = fineDrone(campaign);
-      collect(campaign.album, 'drone');
+      rows = collectCard(campaign, 'drone');
     });
     this.cabin.say(RASK.droneFury, 'urgent');
     this.chirp(CHIRPS.warning, { coins: coinText(paid) });
+    if (rows) this.cabin.flash(this.world.time, rowsText(rows), 3);
   }
 
   /** The drone's word, on its holo sign and in its chirp: it has no voice to speak with. */

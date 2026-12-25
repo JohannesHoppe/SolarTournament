@@ -108,6 +108,12 @@ describe('a new clone in free space', () => {
     spawner.place(rival);
     expect(rival.flight.position.length()).toBeGreaterThanOrEqual(FIELD_RADIUS * 0.9);
     expect(rival.flight.position.length()).toBeLessThanOrEqual(FIELD_RADIUS * 1.1);
+    // nor there on top of another ship
+    const score = spawner.spawnScore;
+    spawner.spawnScore = () => -Infinity;
+    spawner.place(rival);
+    expect(rival.flight.position.length()).toBeCloseTo(FIELD_RADIUS * SPAWN_BEYOND, 6);
+    spawner.spawnScore = score;
     field.overlap = () => rock;
     spawner.place(rival);
     expect(rival.flight.position.length()).toBeCloseTo(FIELD_RADIUS * SPAWN_BEYOND, 6);

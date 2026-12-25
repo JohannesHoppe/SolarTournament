@@ -60,6 +60,8 @@ export function deathLine(victim: Ship, killer: Ship | null, cause: DeathCause, 
       ? msg('Vaporized by the nova of {name}')
       : cause === 'self'
         ? msg('Taken along by the self-destruct of {name}')
+      : cause === 'reactor'
+        ? msg('Taken along by the reactor of {name}')
       : cause === 'plume'
         ? msg('Grilled in the drive plume of {name}')
         : cause === 'ram'
@@ -74,6 +76,7 @@ export function deathLine(victim: Ship, killer: Ship | null, cause: DeathCause, 
   const cometDeath = cause && COMET_DEATHS[cause];
   if (cause === 'self') return msg('Self-destructed');
   else if (cause === 'burnout') return msg('Boosted the drive to burnout');
+  else if (cause === 'charge') return msg('Caught in a mining charge');
   else if (cause === 'well') return WELL_DEATHS[venue.id] ?? msg('Crashed');
   else if (cause === 'air') return msg('Burned up in the clouds');
   else if (cause === 'sun') return msg('Burned up in the sunlight');
@@ -91,7 +94,7 @@ export function deathLine(victim: Ship, killer: Ship | null, cause: DeathCause, 
 export function killedBy(cause: DeathCause, venue: Pick<ArenaProfile, 'name'>): string {
   const fleetDeath = cause && FLEET_DEATHS[cause];
   const cometDeath = cause && COMET_DEATHS[cause];
-  return cause === 'well' || cause === 'air' || cause === 'sun' ? venue.name : cause === 'flare' ? msg('Solar flare') : cause === 'burnout' ? msg('Burnout') : fleetDeath ? msg('Battleship') : cometDeath ? msg('Comet') : cause === 'ministry' ? msg('Ministry') : msg('Crash');
+  return cause === 'well' || cause === 'air' || cause === 'sun' ? venue.name : cause === 'flare' ? msg('Solar flare') : cause === 'burnout' ? msg('Burnout') : cause === 'charge' ? msg('Mining charge') : fleetDeath ? msg('Battleship') : cometDeath ? msg('Comet') : cause === 'ministry' ? msg('Ministry') : msg('Crash');
 }
 
 /** What a kill is worth (see judgeKill). */
@@ -145,7 +148,7 @@ export function judgeKill(victim: Ship, killer: Ship | null, cause: DeathCause, 
  * Ministry's charge or a nova blows it apart; anything else breaks it up slowly (see Wrecks.spawn).
  */
 export function blownApart(cause: DeathCause, what: string | undefined, drive: number): boolean {
-  return cause === 'self' || cause === 'ministry' || cause === 'nova' || cause === 'blast' || cause === 'battery' || what === 'torpedo' || drive <= 1e-6;
+  return cause === 'self' || cause === 'ministry' || cause === 'nova' || cause === 'blast' || cause === 'reactor' || cause === 'charge' || cause === 'battery' || what === 'torpedo' || drive <= 1e-6;
 }
 
 /** What a dead clone held: the items that fly out again as probes, and the same packed for the room (see packItems). */

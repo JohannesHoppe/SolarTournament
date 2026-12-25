@@ -414,7 +414,7 @@ describe('a reactor gone critical', () => {
     expect(half.flight.velocity.x).toBeCloseTo(REACTOR_SHOVE / 2, 6);
     expect(half.hull).toBeCloseTo(MAX_HULL - REACTOR_HURT / 2, 6);
     expect(far.flight.velocity.length()).toBe(0);
-    expect(deaths.map((death) => [death.victim.id, death.killer?.id, death.cause])).toEqual([['weak', 'victim', 'blast']]);
+    expect(deaths.map((death) => [death.victim.id, death.killer?.id, death.cause])).toEqual([['weak', 'victim', 'reactor']]);
   });
 });
 
@@ -455,7 +455,7 @@ describe('the campaign’s mining charges', () => {
     expect(me.flight.velocity.x).toBeGreaterThan(0);
     expect(cabin.calls.map((call) => call[0])).toEqual(['say', 'damaged', 'linkHit']);
     expect(cabin.calls[0][1]).toBe(COMPUTER.asteroid);
-    expect(deaths.map((death) => [death.victim.id, death.cause])).toEqual([['weak', 'blast']]);
+    expect(deaths.map((death) => [death.victim.id, death.cause])).toEqual([['weak', 'charge']]);
   });
 
   it('warn the own clone inside the blast of the one going off first', () => {

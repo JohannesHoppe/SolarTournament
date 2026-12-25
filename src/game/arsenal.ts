@@ -403,7 +403,7 @@ export function reactorBlast(world: Pick<ArsenalWorld, 'time' | 'me' | 'ships' |
     const near = 1 - Math.max(0, distance) / REACTOR_BLAST;
     ship.flight.velocity.addScaledVector(away.subVectors(ship.flight.position, victim.flight.position).normalize(), REACTOR_SHOVE * near);
     if (ship === world.me) cabin.jolt(near);
-    if (ship.structural(REACTOR_HURT * near, now) === 'destroyed') world.destroyed(ship, victim, 'blast');
+    if (ship.structural(REACTOR_HURT * near, now) === 'destroyed') world.destroyed(ship, victim, 'reactor');
   }
 }
 
@@ -476,7 +476,7 @@ export class Charging {
           this.cabin.damaged();
           this.cabin.linkHit(Math.min(1, hurt / 60), 0.5);
         }
-        if (ship.structural(hurt, now) === 'destroyed') world.destroyed(ship, null, 'blast');
+        if (ship.structural(hurt, now) === 'destroyed') world.destroyed(ship, null, 'charge');
       }
     }
     // a charge ticking with the clone inside its blast: get clear of the one going off first

@@ -1,10 +1,11 @@
+import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS, ALBUM_ROWS } from './prints';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, RASK } from '../music/lines';
 import { Randomizer } from '../random';
 import { recordingCabin } from '../test/round';
 import type { Asteroid, AsteroidField } from '../world/asteroids';
-import { type Campaign, freshCampaign } from './campaign';
+import { BOND_MAX, type Campaign, freshCampaign } from './campaign';
 import type { Kit } from './kit';
 import { BODY_RADIUS, DRONE_DELAY, DRONE_FINE, DRONE_LATE, DRONE_SPEED, droneDelay, fineDrone, LATCH_SECONDS, LOOT_HOLD, LOOT_MATCH, LOOT_REACH, RAM_REACH, Remains, segmentDistance, SNATCH_AFTER, SNATCH_RANGE, snatchDue, TOW_SECONDS } from './remains';
 
@@ -199,6 +200,18 @@ describe('the own clone’s body and PrintMe’s reclamation drone', () => {
     expect(s.campaign.album).toEqual(['drone']);
     expect(s.said()).toContain(RASK.droneFury);
     expect(s.remains.beam(drone.clone().add(new THREE.Vector3(0, 1000, -1000)), drone.clone().add(new THREE.Vector3(0, 1000, 1000)))).toBe(false);
+  });
+
+  it('pays the album’s row its card fills, and never takes the debt past its cap', () => {
+    const s = setup();
+    s.campaign.album = ALBUM_ROWS.find((row) => row.includes('drone'))!.filter((card) => card !== 'drone');
+    s.campaign.bond = BOND_MAX - 1;
+    const { coins, ratings } = s.campaign;
+    s.remains.drop(new THREE.Vector3(), still, ['gloves'], 'air', HOME, 'row');
+    while (s.remains.drone.phase === 'waiting') run(s, 1);
+    const at = s.remains.drone.position;
+    s.remains.beam(at.clone().add(new THREE.Vector3(0, 0, -1000)), at.clone().add(new THREE.Vector3(0, 0, 1000)));
+    expect([s.campaign.coins - coins, s.campaign.ratings - ratings, s.campaign.bond]).toEqual([ALBUM_ROW_PAY, ALBUM_ROW_RATINGS, BOND_MAX]);
   });
 
   it('dodges a hull rammed at it, and books the fine', () => {

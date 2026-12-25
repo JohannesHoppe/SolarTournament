@@ -612,6 +612,21 @@ describe('a mission’s end', () => {
     expect(cues).toHaveLength(5);
   });
 
+  it('charges nothing for a clone lost under the payday card, and the next job begins clean', () => {
+    const { run, campaign } = flown();
+    run.mission = MISSIONS[1];
+    run.cleanRun = true;
+    run.finish();
+    const before = JSON.stringify(campaign);
+    run.cleanRun = false;
+    run.untouched = false;
+    run.missionStyle = 30;
+    run.cloneLost('rock', undefined);
+    expect(JSON.stringify(campaign)).toBe(before);
+    run.afterPayday(false);
+    expect([run.cleanRun, run.untouched, run.missionStyle]).toEqual([true, true, 0]);
+  });
+
   it('takes the payday card to the job board, and the pause menu’s way out shuts it', () => {
     const { run, cues } = flown();
     run.mission = MISSIONS[1];

@@ -80,7 +80,8 @@ export async function subscribe(key: string, locale: Locale, from = 1): Promise<
     // a subscription the server does not hold (made for another key, or forgotten) is ended first: the browser takes a new key only on a new one
     const held = await registration.pushManager.getSubscription();
     if (held) {
-      await post({ unsubscribe: held.endpoint }).catch(() => undefined);
+      // (a server out of reach throws here, and the one held, which may well work, is kept)
+      await post({ unsubscribe: held.endpoint });
       await held.unsubscribe();
     }
     const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64Url(key) });

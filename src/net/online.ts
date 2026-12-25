@@ -4,11 +4,14 @@ import type { FieldSlice } from '../world/fieldsync';
 import { ownerOf, TOURNAMENT_SIZE, type Session, type RoundState, type Vec } from './session';
 import type { Ship, ShipState } from '../ship/ship';
 import type { WreckState } from '../world/wrecks';
-import { unpackItems, type ItemKind, type ProbeState } from '../game/items';
+import { packItems, unpackItems, type ItemKind, type ProbeState } from '../game/items';
 import { Accusations, AIM_SLACK, beamShare, Evidence, ORIGIN_SLACK, Plausibility, plausibleBlast, hookShare, SenderClock, Standings, Strikes, type Cheat, type Margins } from './plausible';
 import { devlog, type SuspicionEvent } from '../devlog';
 import { HOOK_RANGE } from '../game/hook';
 import { TORPEDO_GONE_SLACK, type Homing, type Torpedo } from '../game/torpedoes';
+
+/** How far (s) a blast's field time may lie from the own field's clock: the clocks follow the lead's, and a message lags a second or two at most. */
+const BLAST_DRIFT = 5;
 
 /** What the online layer needs from the game. */
 export interface OnlineGame {
@@ -226,8 +229,11 @@ export class Online {
       // side adds no kill (it costs points, see game/friendly), so its states show none
       const counted = killer !== null && gun !== null && !gun.allyOf(ship) && (credited !== null || ownerOf(killer) !== ownerOf(victim)) ? killer : null;
       this.credit(victim, counted, nova && counted !== null);
+      // a nova core only from a ship that was seen to take one: any other would hand out novas without end
+      const items = unpackItems(held);
+      const dropped = packItems(items.twin, items.plating, items.nova && this.plausible.holdsNova(victim, wall()));
       this.plausible.died(victim, wall());
-      game.remoteDestroyed(ship, credited ? gun : null, deaths, p && from.fromArray(p), u && to.fromArray(u), nova && credited !== null, blast, held);
+      game.remoteDestroyed(ship, credited ? gun : null, deaths, p && from.fromArray(p), u && to.fromArray(u), nova && credited !== null, blast, dropped);
     };
     session.onWreck = (id) => game.remoteWreck(id);
     session.onFleetHit = (zone, round, shooter, count, nova) => {
@@ -334,13 +340,13 @@ export class Online {
       this.novas.set(ship, wall());
       // the evidence for the hits it counts on the battleship's parts
       this.evidence.nova(ship, from.fromArray(p), wall());
-      game.novaBlast(holder, from, at);
+      game.novaBlast(holder, from, this.nearClock(at));
     };
     // a self-destruct only from a living ship, where it is; it is gear bought, which no other browser can see
     session.onSelfDestruct = (ship, p, at) => {
       const holder = this.find(ship);
       if (!holder?.alive || this.caught(holder, this.plausible.selfDestruct(holder.id, p, wall(), this.clock.now(holder.owner ?? '', wall())))) return;
-      game.selfDestruct(holder, from.fromArray(p), at);
+      game.selfDestruct(holder, from.fromArray(p), this.nearClock(at));
     };
     // a decoy only from a living ship whose state says it holds one, near where it is
     session.onDecoy = (ship, p, v) => {
@@ -461,6 +467,12 @@ export class Online {
   /** Tells the owner of a remote ship that a beam went through it. */
   sendHit(target: Ship, o: THREE.Vector3, d: THREE.Vector3, shooter: Ship) {
     if (target.owner) this.session.sendHit(target.owner, target.id, round(o), d.toArray().map((x) => +x.toFixed(5)), shooter.id);
+  }
+
+  /** The field time another browser names for a blast, or the own field's clock where it lies more than BLAST_DRIFT off: rock never breaks far in the future or the past. */
+  private nearClock(at: number): number {
+    const clock = this.game.field.clock;
+    return Math.abs(at - clock) > BLAST_DRIFT ? clock : at;
   }
 
   /** Tells the room that a ship of this browser died; `held` what its clone held as it died (see packItems), taken before the death clears it. */

@@ -98,12 +98,12 @@ describe('a hit on the battleship from another browser', () => {
 });
 
 describe("another browser's clone that died", () => {
-  it('drops what its owner says it held, whatever its last state told', () => {
+  it('drops what its owner says it held, whatever its last state told, a nova core only where it was seen to take one', () => {
     const victim = Object.assign(remoteShip('p:other', 'other'), { deaths: 0, twin: false, plating: 2, nova: false });
     const held: number[] = [];
     const { session } = online([victim], { remoteDestroyed: (_ship, _killer, _deaths, _p, _u, _nova, _blast, items) => void held.push(items) });
-    session.onDestroyed('p:other', null, 1, null, null, false, false, packItems(false, 0, true));
-    expect(held).toEqual([packItems(false, 0, true)]);
+    session.onDestroyed('p:other', null, 1, null, null, false, false, packItems(true, 1, true));
+    expect(held).toEqual([packItems(true, 1, false)]);
   });
 
   it('is told with what its clone held as it died, though the death has cleared it from the ship by then', () => {
@@ -232,7 +232,7 @@ function wired(ships: Ship[], game: Record<string, unknown> = {}, session: Recor
     time: 0,
     roundId: 1,
     finishGates: 10,
-    field: { lineOfSight: () => true, snapshot: () => 'field' },
+    field: { clock: 0, lineOfSight: () => true, snapshot: () => 'field' },
     allShips: () => ships,
     ownedShips: () => ships.filter((ship) => ship.owner === null),
     addRemoteShip: (state: { id: string }, owner: string) => {
@@ -675,6 +675,14 @@ describe('the online layer', () => {
     session.onPeerRestart('r');
     // the field goes to it every time
     expect(calls.sendSync).toHaveLength(3);
+  });
+
+  it("breaks a blast's rock at the time the message names, or by the own field's clock where that lies far off", () => {
+    const ship = fullShip('p:s', 's');
+    const { session, calls } = wired([ship], { field: { clock: 40 } });
+    session.onSelfDestruct('p:s', [0, 0, 0], 43);
+    session.onSelfDestruct('p:s', [0, 0, 0], 9_000_000);
+    expect(calls.selfDestruct?.map(([, , at]) => at)).toEqual([43, 40]);
   });
 
   it('gives the place of a Host that stops flying to a bot', () => {

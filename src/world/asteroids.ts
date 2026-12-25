@@ -100,22 +100,24 @@ const SINK_SPREAD = 0.618034;
 export type TemplateKind = 'rock' | 'ice' | 'debris' | 'hull' | 'rack';
 
 /**
+ * A ray's nearest hit (see AsteroidField.raycast): the rock (null for the well's body or an obstacle),
+ * the distance along the ray, and the center of what it hit (of rock spanning a track, see
+ * Placement.spanned, the part met); `part` when it met what stands on the piece (a rig, a buoy: see
+ * attach), not the piece itself.
+ */
+export type RayHit = { asteroid: Asteroid | null; distance: number; center: THREE.Vector3; part?: boolean };
+
+/**
  * The shapes of one kind: `near` is what is drawn up close, `far` (optional) replaces it afar,
  * `impostor` (optional) a billboard for the farthest LOD level; `box` shapes collide as their
  * collider box itself. `collision` (optional), parallel to `near`, is what a shape's surface is
  * measured from (see world/surface): the full-detail geometry, so collisions stay identical
  * however light `near` is drawn; without it, `near` itself is measured (a shape that is never
- * simplified for drawing, or a test field that does not care).
- */
-/** A ray's nearest hit (see AsteroidField.raycast): the rock (null for the well's body or an obstacle), the distance along the ray, and the center of what it hit (of rock spanning a track, see Placement.spanned, the part met). */
-/** Where a ray met the field: the piece, how far along, its center; `part` when it met what stands on the piece (a rig, a buoy: see attach), not the piece itself. */
-export type RayHit = { asteroid: Asteroid | null; distance: number; center: THREE.Vector3; part?: boolean };
-
-/** The shapes of one kind (see above); `reliefs`: for a box shape, its top as a ground of hills and hollows (see Relief), by the shape's index. */
-/**
- * A kind's shapes. `builds` gives for a shape the function that builds its looks the first time
- * the field places it: its `near` entry then only stands in for it with what the field measures
- * (its collider box), so a session never builds what it never shows (the campaign's places).
+ * simplified for drawing, or a test field that does not care). `reliefs`: for a box shape, its top
+ * as a ground of hills and hollows (see Relief), by the shape's index. `builds` gives for a shape
+ * the function that builds its looks the first time the field places it: its `near` entry then only
+ * stands in for it with what the field measures (its collider box), so a session never builds what
+ * it never shows (the campaign's places).
  */
 export type TemplateSet = { near: THREE.Object3D[]; far: THREE.Object3D[]; impostor?: THREE.Object3D[]; collision?: THREE.Object3D[]; box?: boolean; fracture?: FractureSet; reliefs?: readonly (Relief | null)[]; builds?: readonly ((() => THREE.Object3D) | null)[] };
 
@@ -1770,13 +1772,6 @@ export class AsteroidField {
     return this.grounds.map((ground) => ground.object);
   }
 
-  /**
-   * How high `position` lies over a world's ground (units, along the ground's normal there; see
-   * Placement.ground), the nearest ground under it within its footprint, with the ground's outward
-   * normal there into `normal`; null over no ground. A point below a ground's top lies at a
-   * negative height. Only the ground itself counts: what stands on it (a rack, a module, a rock) is
-   * not ground.
-   */
   /** The grounds as drawn, of the pieces of the world's ground that draw theirs on a grid (see drawnGround), each found once. */
   private readonly drawn = new Map<Asteroid, ScrapeGround | null>();
 
@@ -1805,6 +1800,13 @@ export class AsteroidField {
     return null;
   }
 
+  /**
+   * How high `position` lies over a world's ground (units, along the ground's normal there; see
+   * Placement.ground), the nearest ground under it within its footprint, with the ground's outward
+   * normal there into `normal`; null over no ground. A point below a ground's top lies at a
+   * negative height. Only the ground itself counts: what stands on it (a rack, a module, a rock) is
+   * not ground.
+   */
   groundBelow(position: THREE.Vector3, normal: THREE.Vector3): number | null {
     let best: number | null = null;
     for (const ground of this.grounds) {

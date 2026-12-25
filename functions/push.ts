@@ -287,7 +287,8 @@ async function decide(store: PushStore, body: unknown, now: number, source: stri
     if (now - look.lastPush < PUSH_GAP) {
       // within the gap: a new one waits for the gap's end, announced by the next word of any open tournament
       if (fresh && !look.waiting) await store.setWaiting(true);
-      return OK;
+      // a notification whose calls stopped is carried on here too
+      return { status: 200, body: { ok: true, more: look.pushing !== null } };
     }
     if (look.waiting) await store.setWaiting(false);
     const open = await store.openCount(now);
@@ -295,7 +296,11 @@ async function decide(store: PushStore, body: unknown, now: number, source: stri
     // nobody asked to hear of this many: the gap stays open for the next
     if (!send.length) return OK;
     // the gap taken in one statement: of two calls at once, only one sends
-    if (!(await store.claim(now))) return OK;
+    if (!(await store.claim(now))) {
+      // the one that sends may have counted before this tournament was kept: it waits for the next
+      await store.setWaiting(true);
+      return OK;
+    }
     const more = send.length === PUSH_BATCH;
     await store.started(send.length, more ? { open, at: now, after: send[send.length - 1].id } : null);
     return { status: 200, body: { ok: true, more }, send, open };
@@ -495,7 +500,7 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
         ...sweep(now),
         usedOf(day),
         ['SELECT heard FROM tournaments WHERE room = ?1 AND site = ?2', room, site],
-        ['SELECT 1 AS busy FROM tournaments WHERE source = ?1 AND heard >= ?2 AND room <> ?3 LIMIT 1', source, now - SOURCE_GAP, room],
+        ['SELECT 1 AS busy FROM tournaments WHERE source = ?1 AND heard >= ?2 AND room <> ?3 AND site = ?4 LIMIT 1', source, now - SOURCE_GAP, room, site],
         stateOf(),
       );
       return {

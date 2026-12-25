@@ -11,7 +11,7 @@ import { TRACK_RESPAWN_SECONDS } from './race';
 import { BOT_RESPAWN_SECONDS, RESPAWN_SECONDS } from './sponsors';
 import { STREAK_SECONDS, Streaks } from './streaks';
 
-const CAUSES: DeathCause[] = [null, 'rock', 'wreck', 'ministry', 'well', 'air', 'sun', 'flare', 'battery', 'exhaust', 'blast', 'nova', 'self', 'plume', 'shower', 'comet', 'ram', 'knockout', 'burnout'];
+const CAUSES: DeathCause[] = [null, 'rock', 'wreck', 'ministry', 'well', 'air', 'sun', 'flare', 'battery', 'exhaust', 'blast', 'reactor', 'charge', 'nova', 'self', 'plume', 'shower', 'comet', 'ram', 'knockout', 'burnout'];
 
 /** A ship `shover` shoved at `at` (s). */
 function shoved(at: number, shover: Ship = shipFor('shover')) {
@@ -128,7 +128,7 @@ describe('a dead clone', () => {
   });
 
   it('is blown apart by a blast, a warhead or a drive shot to nothing, and else breaks up', () => {
-    const blown = new Set<DeathCause>(['self', 'ministry', 'nova', 'blast', 'battery']);
+    const blown = new Set<DeathCause>(['self', 'ministry', 'nova', 'blast', 'reactor', 'charge', 'battery']);
     for (const cause of CAUSES) expect(blownApart(cause, undefined, 1)).toBe(blown.has(cause));
     expect(blownApart(null, 'torpedo', 1)).toBe(true);
     expect(blownApart('rock', 'laser', 0)).toBe(true);
@@ -183,7 +183,7 @@ describe('the words for a death', () => {
   it('feeds the kill feed the arena for its well, air and sun, and else what struck', () => {
     for (const cause of ['well', 'air', 'sun'] as const) expect(killedBy(cause, hole)).toBe(hole.name);
     const named = new Set(CAUSES.map((cause) => killedBy(cause, hole)));
-    expect(named).toEqual(new Set([hole.name, 'Solar flare', 'Burnout', 'Battleship', 'Comet', 'Ministry', 'Crash']));
+    expect(named).toEqual(new Set([hole.name, 'Solar flare', 'Burnout', 'Mining charge', 'Battleship', 'Comet', 'Ministry', 'Crash']));
   });
 
   it('is a text the catalogs translate, every one', () => {

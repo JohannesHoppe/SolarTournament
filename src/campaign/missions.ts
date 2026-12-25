@@ -39,7 +39,7 @@ import { BAY_MOUTH, GROUND, HOPPER, PAD, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW
 import { atan2, cos, exp, hypot, sin } from '../detmath';
 import { RacingLine } from '../game/racingline';
 import { CLAMP_AT, cruiser } from '../world/cruiser';
-import { type Campaign, cloneLabel, cloneNumber, type MissionId, type Module, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
+import { addDebt, type Campaign, cloneLabel, cloneNumber, type MissionId, type Module, LASER_PRICE, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, HOOK_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, TUBES_ONE_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, type Mission } from './campaign';
 import { LASER_RANGE, SILENT_RANGE, type Ship } from '../ship/ship';
 import { CHARGE_FUSE } from '../game/charges';
 import { Randomizer, textSeed } from '../random';
@@ -520,7 +520,7 @@ const fitCutter = (campaign: Campaign) => {
   // fitted once, put on the debt once, however often the job begins
   if (campaign.parts.includes('cutter')) return;
   campaign.parts.push('cutter');
-  campaign.bond += CUTTER_PRICE;
+  addDebt(campaign, CUTTER_PRICE);
 };
 
 /**
@@ -2356,7 +2356,11 @@ const DIMS: readonly (readonly [number, readonly Module[]])[] = [
 ];
 const CERTIFIED_AT = 9;
 /** The rings of the parade the own hull has passed (they stand in a line along -x). */
-const ringsPassed = (ctx: SchoolContext) => PARADE_COURSE.filter((ring) => ctx.me.flight.position.x < ring.x).length;
+const ringsPassed = (ctx: SchoolContext) => {
+  let passed = 0;
+  for (const ring of PARADE_COURSE) if (ctx.me.flight.position.x < ring.x) passed++;
+  return passed;
+};
 
 const parade: Drill = {
   line: CAMPAIGN.parade,
@@ -2413,6 +2417,7 @@ const parade: Drill = {
 const DEAL_AT = point(45000, 22000, 0);
 const DEAL_CLAMP = CLAMP_AT.clone().add(DEAL_AT);
 const SPARE_HELD = CLAMP_AT.clone().setZ(-CLAMP_AT.z).add(DEAL_AT);
+const SPARE_CLAMPED = [SPARE_HELD];
 const DEAL_FROM = DEAL_CLAMP.clone().add(point(0, 0, 30000));
 export const DEAL_START = { at: [DEAL_FROM.x, DEAL_FROM.y, DEAL_FROM.z] as const, toward: [DEAL_CLAMP.x, DEAL_CLAMP.y, DEAL_CLAMP.z] as const };
 const CLAMP_CATCH = 6000;
@@ -2438,7 +2443,7 @@ const theDeal: Drill = {
     a.told = false;
   },
   done(ctx, a) {
-    ctx.flock([SPARE_HELD], SPARE_NAME, heldStill);
+    ctx.flock(SPARE_CLAMPED, SPARE_NAME, heldStill);
     if (!a.told && !a.lit && holdFor(ctx, a, ctx.me.flight.position.distanceTo(SPARE_HELD) < ASK_REACH, ASK_HOLD)) {
       a.told = true;
       ctx.choose('askedForSpare');
@@ -2593,13 +2598,17 @@ const BOUNTY_FIELD = point(-30000, callistoHeight(-30000, 20000) + 5000, 20000);
  * and the last escort to come stays away.
  */
 function bountyInTurns(line: string, arena: ArenaId, field: THREE.Vector3, names: readonly string[], skills: readonly number[], wave: number, target: string, mark: (ctx: SchoolContext, a: Attempt, down: number, total: number) => string, ease: string, arm = false): Drill {
+  const all = { names, skills };
+  // asked every step: the eased field is made once
+  let fewer: typeof all | null = null;
   const comes = (ctx: SchoolContext) => {
-    if (!ctx.eased) return { names, skills };
+    if (!ctx.eased) return all;
+    if (fewer) return fewer;
     // the last escort to come stays away
     let away = names.length - 1;
     while (away >= 0 && names[away] === target) away--;
     const keep = (_: unknown, i: number) => i !== away;
-    return { names: names.filter(keep), skills: skills.filter(keep).map((skill) => easedSkill(ctx, skill)) };
+    return (fewer = { names: names.filter(keep), skills: skills.filter(keep).map((skill) => easedSkill(ctx, skill)) });
   };
   return {
     line,
@@ -3226,10 +3235,16 @@ const WARREN_TURN = new THREE.Quaternion();
 /** The valves' locks in the world, and the frost plume's size at the full pressure (units, 6 m). */
 const VALVES_AT = VALVE_LOCKS.map((lock) => lock.clone().add(WARREN_AT));
 const PLUME = 120;
+/** Scratch: the valves shut now. */
+const valvesShut: THREE.Vector3[] = [];
 function pestControl(): Drill {
   // the sector's pressure (kPa), when each valve sticks shut again (attempt seconds), the beams seen, the seconds below P_FAINT
   const sector = { pressure: P0, shutAt: [] as number[], strikes: 0, faint: 0, plumes: [] as THREE.Sprite[], r: new Randomizer(1) };
-  const opened = (a: Attempt) => sector.shutAt.filter((at) => at > a.seconds).length;
+  const opened = (a: Attempt) => {
+    let open = 0;
+    for (const at of sector.shutAt) if (at > a.seconds) open++;
+    return open;
+  };
   return {
     line: CAMPAIGN.vent,
     keys: ['turn', 'drive', 'fire'],
@@ -3268,7 +3283,11 @@ function pestControl(): Drill {
       });
       return sector.faint >= RAT_SECONDS;
     },
-    waypoint: (ctx, a) => nearestOf(ctx, VALVES_AT.filter((_, k) => sector.shutAt[k] <= a.seconds)) ?? WARREN_AT,
+    waypoint: (ctx, a) => {
+      valvesShut.length = 0;
+      for (let k = 0; k < VALVES_AT.length; k++) if (sector.shutAt[k] <= a.seconds) valvesShut.push(VALVES_AT[k]);
+      return nearestOf(ctx, valvesShut) ?? WARREN_AT;
+    },
     mark: (_, a) => {
       const gauge = t('Sector {kpa} kPa · valves open {open}/{total}', { kpa: Math.round(sector.pressure), open: opened(a), total: VALVES });
       return sector.faint > 0 ? `${gauge} · ${t('rats {seconds} s', { seconds: Math.max(0, Math.ceil(RAT_SECONDS - sector.faint)) })}` : gauge;
@@ -3285,6 +3304,9 @@ const pestControlJob: Mission = { id: 'pestControl', name: msg('Pest Control'), 
  * (STUNT_BILL on the debt): a net loss, and the feeds love it.
  */
 const STUNT_SPEED = 2000;
+/** Scratch: the hull off the billboard, and that along its face alone. */
+const stuntOff = new THREE.Vector3();
+const stuntAcross = new THREE.Vector3();
 const STUNT_BILL = 400;
 const STUNT_PAY = 300;
 const STUNT_RATINGS = 200;
@@ -3318,9 +3340,9 @@ function stunt(): Drill {
     // attempt keeps it (see keep) and counts as it lives
     done(ctx, a) {
       if (a.kept[0] === 1) return a.jinks++ > 0;
-      const off = ctx.me.flight.position.clone().sub(board.at);
+      const off = stuntOff.copy(ctx.me.flight.position).sub(board.at);
       const into = -ctx.me.flight.velocity.dot(board.face);
-      const across = off.clone().addScaledVector(board.face, -off.dot(board.face));
+      const across = stuntAcross.copy(off).addScaledVector(board.face, -off.dot(board.face));
       if (!a.lit && off.dot(board.face) < BILLBOARD_HALF.z + 700 && off.dot(board.face) > 0 && across.length() < BILLBOARD_HALF.x && into >= STUNT_SPEED) {
         a.lit = true;
         ctx.owe(STUNT_BILL);
@@ -3869,10 +3891,13 @@ const WATCHER_SPEED = 2400;
 const WATCHER_GONE = 40;
 const WATCHER: readonly string[] = [''];
 const watcherAt = new THREE.Vector3();
+/** Where the watcher is, as a flock of one. */
+const WATCHER_SPOT = [watcherAt];
 const watcherVelocity = new THREE.Vector3();
 const stillWatching = new THREE.Vector3();
 function watch(ctx: SchoolContext, at: THREE.Vector3, velocity: THREE.Vector3 = stillWatching) {
-  ctx.flock([at], WATCHER, velocity);
+  WATCHER_SPOT[0] = at;
+  ctx.flock(WATCHER_SPOT, WATCHER, velocity);
 }
 /** The watcher leaving, `seconds` after it began to, from `from` along `away`; gone (out of the flock) after WATCHER_GONE. */
 function watcherLeaves(ctx: SchoolContext, from: THREE.Vector3, away: THREE.Vector3, seconds: number) {
@@ -4759,7 +4784,7 @@ const fitThreat = (campaign: Campaign) => {
 const buy = (campaign: Campaign, price: number) => {
   const paid = Math.min(campaign.coins, price);
   campaign.coins -= paid;
-  campaign.bond += price - paid;
+  addDebt(campaign, price - paid);
 };
 
 /** The drive's overhaul, on for the Stickney Grand (4.1): the drive's cracked bell replaced by one of Rockborn make, the main drive to stock (see hullOf), at OVERHAUL_PRICE. */

@@ -1,5 +1,6 @@
 import { msg } from '../i18n/i18n';
 import { Randomizer, textSeed } from '../random';
+import type { Campaign } from './campaign';
 
 /**
  * What comes with dying cheap (docs/campaign/STORY.md, "Prints"), played for black humour: PrintMe's
@@ -73,6 +74,8 @@ export function endingOf(cause: string | null, what: string | undefined): Ending
     case 'well':
       return 'well';
     case 'blast':
+    case 'reactor':
+    case 'charge':
     case 'shower':
     case 'comet':
     case 'battery':
@@ -142,16 +145,24 @@ export const ALBUM_ROW_RATINGS = 50;
 export function cardOf(cause: string | null, what: string | undefined, own: boolean): Card | null {
   if (cause === null) return what === 'torpedo' ? (own ? 'ownTorpedo' : 'torpedo') : what === 'laser' ? 'laser' : null;
   if (cause === 'exhaust') return 'plume';
-  if (cause === 'burnout') return 'blast';
+  if (cause === 'burnout' || cause === 'reactor' || cause === 'charge') return 'blast';
   return (CARDS as readonly string[]).includes(cause) ? (cause as Card) : null;
 }
 
-/** A card stuck into the album, if new: whether it is, and the rows it filled (each paid once, see payRows). */
+/** A card stuck into the album, if new: whether it is, and the rows it filled (each paid once, see collectCard). */
 export function collect(album: Card[], card: Card | null): { fresh: boolean; rows: number } {
   if (!card || album.includes(card)) return { fresh: false, rows: 0 };
   album.push(card);
   const rows = ALBUM_ROWS.filter((row) => row.includes(card) && row.every((each) => album.includes(each))).length;
   return { fresh: true, rows };
+}
+
+/** A card into the campaign's album, a row it fills paid at once (ALBUM_ROW_PAY, ALBUM_ROW_RATINGS each); returns the rows filled. */
+export function collectCard(campaign: Pick<Campaign, 'album' | 'coins' | 'ratings'>, card: Card | null): number {
+  const { rows } = collect(campaign.album, card);
+  campaign.coins += rows * ALBUM_ROW_PAY;
+  campaign.ratings += rows * ALBUM_ROW_RATINGS;
+  return rows;
 }
 
 /**

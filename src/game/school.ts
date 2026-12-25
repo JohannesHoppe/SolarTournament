@@ -2629,11 +2629,6 @@ export class FlightSchool {
   /** The rings of `rings` as last handed out, with the points and the first ring they were taken from. */
   private standing: { points: readonly THREE.Vector3[]; from: number; rings: readonly Ring[] } = { points: [], from: 0, rings: [] };
 
-  /**
-   * Whether a ship touches the housings of a ring still standing in a ring course (see
-   * touchRing; a course flown once loses the rings passed, a loop keeps them all); moves it out
-   * and sets `normal` when it does.
-   */
   /** Each ring still standing (see touchesRing) handed to `visit`: its center, facing and opening's radius. */
   eachRing(visit: (center: THREE.Vector3, facing: THREE.Vector3, radius: number) => void) {
     this.markers.eachPipe(visit);
@@ -2642,6 +2637,11 @@ export class FlightSchool {
     for (let i = a.loop ? 0 : a.next; i < a.points.length; i++) visit(a.points[i], a.normals[i], RING_RADIUS);
   }
 
+  /**
+   * Whether a ship touches the housings of a ring still standing in a ring course (see
+   * touchRing; a course flown once loses the rings passed, a loop keeps them all); moves it out
+   * and sets `normal` when it does.
+   */
   touchesRing(position: THREE.Vector3, radius: number, normal: THREE.Vector3): boolean {
     // a course of pipes: their walls are what is solid (see Markers.pipe)
     if (this.markers.touchesPipe(position, radius, normal)) return true;

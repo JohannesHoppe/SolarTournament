@@ -240,6 +240,11 @@ export class Plausibility {
   }
 
   /** This browser saw a ship's clone die (its owner said so to everyone): the next clone is printed anew. */
+  /** Whether a ship holds a nova core as far as this browser knows: one it was seen to take, or held as it was first seen. */
+  holdsNova(id: string, now: number): boolean {
+    return this.track(id, now).nova;
+  }
+
   died(id: string, now: number) {
     const track = this.track(id, now);
     track.diedAt = now;

@@ -344,6 +344,17 @@ describe('the lead browser', () => {
     expect(tour.lead()).not.toHaveProperty('a');
   });
 
+  it('forgets the game master’s choice once another browser leads', () => {
+    const { tour, room, later } = tournament('deathmatch', true);
+    tour.reset(true);
+    tour.lead();
+    tour.choose({ arena: 'belt', mode: 'race' });
+    tour.sync(state(0));
+    later(ROUND_SECONDS + RESULTS_SECONDS);
+    expect(tour.lead().m).toBe('deathmatch');
+    expect(room.mode).toBe('deathmatch');
+  });
+
   it('leaves the choice to the lead: a browser no longer the lead cuts nothing', () => {
     const { tour, world, clock } = tournament('deathmatch', false);
     tour.reset(true);

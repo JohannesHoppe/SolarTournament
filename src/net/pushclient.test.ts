@@ -107,6 +107,15 @@ describe('the notification in the browser', () => {
     expect(b.made.unsubscribe).not.toHaveBeenCalled();
   });
 
+  it('keeps the subscription it holds while the server cannot be reached', async () => {
+    const old = held();
+    const b = browser(old);
+    vi.mocked(fetch).mockRejectedValue(new Error('offline'));
+    expect(await subscribe(TEST_KEY, 'en')).toBe(false);
+    expect(old.unsubscribe).not.toHaveBeenCalled();
+    expect(b.pushManager.subscribe).not.toHaveBeenCalled();
+  });
+
   it('ends a subscription the server refused at once, and says no', async () => {
     const b = browser(null);
     b.answers((body) => ('subscribe' in body ? Response.json({ error: 'full' }, { status: 503 }) : Response.json({ ok: true })));

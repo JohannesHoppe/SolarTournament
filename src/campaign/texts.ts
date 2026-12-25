@@ -1,12 +1,16 @@
 import { currentLocale, msg, t } from '../i18n/i18n';
 import type { Skills } from '../ship/bots';
 import { rankProgress } from './campaign';
+import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS } from './prints';
 import type { Salvage } from './salvage';
 import { SCAR_EFFECTS, type SCAR_KINDS, SCAR_NAMES, scarNumbers } from './scars';
 import { PEOPLE_NAMES, type PEOPLES, STANDING_NAMES } from './standing';
 
 /** A sum of Solar Coins as the Host's language writes it (1,000 / 1.000 / 1 000). */
 export const coinText = (coins: number) => coins.toLocaleString(currentLocale());
+
+/** What the screen says of `rows` filled in the album; empty for none. */
+export const rowsText = (rows: number): string => (rows ? t('A full row in the death album: {coins} ☉ and {ratings} ratings.', { coins: coinText(rows * ALBUM_ROW_PAY), ratings: rows * ALBUM_ROW_RATINGS }) : '');
 
 /** The rank held with these ratings and how far the next is (see rankProgress): "Local Feed (790/1,200)", the last rank alone. */
 export function rankText(ratings: number): string {

@@ -29,6 +29,10 @@ export { MISSIONS };
 export const BOND = 25000;
 /** The most the debt can grow to with what the yard fits on credit (☉). */
 export const BOND_MAX = 100_000;
+/** Coins put on the debt, as far as it may grow (BOND_MAX). */
+export function addDebt(campaign: Pick<Campaign, 'bond'>, coins: number) {
+  campaign.bond = Math.min(BOND_MAX, campaign.bond + coins);
+}
 /** The yard's cut of every payout while the debt is unpaid (a share). */
 export const YARD_CUT = 0.4;
 
@@ -663,13 +667,6 @@ export const sideTrips = (campaign: Campaign): Mission[] => MISSIONS.filter((mis
 /** The bars open to the Host: those whose mission to start from is done, every time (see Mission.bar). */
 export const bars = (campaign: Campaign): Mission[] => MISSIONS.filter((mission) => mission.bar && mission.side && campaign.done.includes(mission.side));
 
-/**
- * A mission done: it counts, what it fits is fitted, its pay less `fine` (what the Host lost on
- * the job: the tourists' hits of Live Target) goes to the Host's wallet less the yard's cut while
- * the debt is unpaid (the cut pays the debt off), its ratings count in full, and the next
- * mission starts at its beginning. Returns what the Host kept, what the yard took, the ratings
- * earned and the rank reached, if the ratings raised it.
- */
 /** The ratings a mission earns the first time, for the choices the campaign holds. */
 export const ratingsOf = (mission: Mission, campaign: Campaign): number => (typeof mission.ratings === 'function' ? mission.ratings(campaign) : (mission.ratings ?? 0));
 
@@ -694,6 +691,13 @@ export function outfitFor(campaign: Campaign, mission: Mission) {
 }
 
 /** A job done (`style` the ratings its moments earned, see styleRatings): paid the first time, less the yard's cut while the debt is unpaid, and what it fits fitted. */
+/**
+ * A mission done: it counts, what it fits is fitted, its pay less `fine` (what the Host lost on
+ * the job: the tourists' hits of Live Target) goes to the Host's wallet less the yard's cut while
+ * the debt is unpaid (the cut pays the debt off), its ratings count in full, and the next
+ * mission starts at its beginning. Returns what the Host kept, what the yard took, the ratings
+ * earned and the rank reached, if the ratings raised it.
+ */
 export function complete(campaign: Campaign, mission: Mission, fine = 0, style = 0): { kept: number; cut: number; ratings: number; rank: string | null; standing: { people: People; tier: number } | null } {
   const first = !campaign.done.includes(mission.id);
   if (first) {

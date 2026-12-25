@@ -59,6 +59,8 @@ export function scarOf(cause: string | null, what: string | undefined): Scar | n
     case 'exhaust':
       return 'burn';
     case 'blast':
+    case 'reactor':
+    case 'charge':
     case 'nova':
     case 'self':
     case 'shower':

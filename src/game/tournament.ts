@@ -266,6 +266,8 @@ export class Tournament {
   /** The lead browser's round state, as another browser follows it. */
   sync(round: RoundState) {
     const world = this.world;
+    // another browser leads: what the game master chose here goes with the lead
+    this.nextRound = null;
     // the room's modes are the lead's: a link or a lobby listing may have named others
     if (round.m && world.room && round.m !== world.room.mode) world.room.mode = round.m;
     // so is the choice of the game master, known before the arena is entered

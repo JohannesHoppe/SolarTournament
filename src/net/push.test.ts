@@ -127,6 +127,23 @@ describe('the notification when a public tournament opens', () => {
     expect([a.send, b.send].filter(Boolean)).toHaveLength(1);
   });
 
+  it('announces a tournament that lost the gap to another at the gap’s end', async () => {
+    const { store } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
+    // the other call takes the gap between this one's look and its claim
+    const beaten = { ...store, claim: async (now: number) => (await store.claim(now), false) };
+    expect((await handle(beaten, { open: 'room-one-aaaaaa' }, 1000, 'one')).send).toBeUndefined();
+    expect((await handle(store, { open: 'room-one-aaaaaa' }, 1000 + PUSH_GAP, 'one')).send).toHaveLength(1);
+  });
+
+  it('carries on a notification that stopped halfway while another tournament waits for the gap’s end', async () => {
+    const { store } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en' }, 0);
+    await handle(store, { open: 'room-one-aaaaaa' }, 1000, 'one');
+    await store.started(1, { open: 1, at: 1000, after: 1 });
+    expect((await handle(store, { open: 'room-two-bbbbbb' }, 1100, 'two')).body).toEqual({ ok: true, more: true });
+  });
+
   it('refuses a room that is not a code and anything it does not know', async () => {
     const { store } = pushStore();
     expect((await handle(store, { open: 'a b; DROP' }, 0)).status).toBe(400);
@@ -360,6 +377,15 @@ describe('the notification when a public tournament opens', () => {
     await handle(test.store, { unsubscribe: subscription(1).endpoint }, 1010);
     expect(production.subs().has(subscription(1).endpoint)).toBe(true);
     expect((await production.store.stats('1970-01-01', 1010)).subscribers).toBe(1);
+  });
+
+  it('announces a tournament on production though its Host has another open on the test stage', async () => {
+    const d1 = sqliteD1();
+    const production = pushStore(undefined, TEST_KEY, d1).store;
+    const stage = pushStore('stage_test', TEST_KEY, d1).store;
+    await handle(production, { subscribe: subscription(1), locale: 'en' }, 0);
+    await handle(stage, { open: 'room-one-aaaaaa' }, 1000, 'host');
+    expect((await handle(production, { open: 'room-two-bbbbbb' }, 1100, 'host')).send).toHaveLength(1);
   });
 
   it('keeps a tournament of one site apart from the same code named on the other: it is never announced again', async () => {

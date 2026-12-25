@@ -7,8 +7,9 @@ import type { ArenaId } from '../world/arenas';
  * space, the arena's massive body; or, with a killer, its nova core, its plume, its ram, or a
  * crash right after its shove (a knockout).
  * `ministry`: the Ministry's charge in every hull of the Games, gone off for a ship that stayed outside the arena (see Environment.keepInArena in game/environment).
+ * `blast`: the battleship going up; `reactor`: another ship's reactor gone critical close by; `charge`: a mining charge of the campaign.
  */
-export type DeathCause = 'rock' | 'wreck' | 'ministry' | 'well' | 'air' | 'sun' | 'flare' | 'battery' | 'exhaust' | 'blast' | 'nova' | 'self' | 'plume' | 'shower' | 'comet' | 'ram' | 'knockout' | 'burnout' | null;
+export type DeathCause = 'rock' | 'wreck' | 'ministry' | 'well' | 'air' | 'sun' | 'flare' | 'battery' | 'exhaust' | 'blast' | 'reactor' | 'charge' | 'nova' | 'self' | 'plume' | 'shower' | 'comet' | 'ram' | 'knockout' | 'burnout' | null;
 
 /** Points for destroying a ship: a kill is worth more than any rock. */
 export const KILL_POINTS = 500;

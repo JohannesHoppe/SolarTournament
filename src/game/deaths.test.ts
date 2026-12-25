@@ -15,6 +15,8 @@ const CAUSES: Record<NonNullable<DeathCause>, 'place' | 'weapon'> = {
   battery: 'weapon',
   exhaust: 'weapon',
   blast: 'weapon',
+  reactor: 'weapon',
+  charge: 'weapon',
   nova: 'weapon',
   self: 'weapon',
   plume: 'weapon',

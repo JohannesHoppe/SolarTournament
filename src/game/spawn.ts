@@ -117,10 +117,10 @@ export class Spawner {
       }
     }
     // none clear (a dense field, a base among rocks): the first of more tries that is clear of
-    // rock, well and grip at all, and as a last resort the open space just beyond the field's rocks
+    // rock, well, grip and every other ship at all, and as a last resort the open space just beyond the field's rocks
     for (let attempt = 0; attempt < SPAWN_CANDIDATES * 4 && best === -Infinity; attempt++) {
       this.edgePoint(candidate, edge);
-      if (world.field.overlap(candidate, ship.radius * 2) || world.field.insideWell(candidate, ship.radius * 40) || inGrip(world.field.well, candidate, WELL_CAUTION) || scorched(candidate)) continue;
+      if (world.field.overlap(candidate, ship.radius * 2) || world.field.insideWell(candidate, ship.radius * 40) || inGrip(world.field.well, candidate, WELL_CAUTION) || scorched(candidate) || this.spawnScore(ship, candidate) === -Infinity) continue;
       best = 0;
       position.copy(candidate);
     }

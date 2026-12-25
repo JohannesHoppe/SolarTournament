@@ -42,7 +42,7 @@ describe('scars', () => {
   it('count every way a clone dies towards the scar it teaches', () => {
     for (const cause of ['rock', 'wreck', 'ram', 'knockout']) expect(scarOf(cause, undefined), cause).toBe('stone');
     for (const cause of ['air', 'flare', 'plume', 'exhaust']) expect(scarOf(cause, undefined), cause).toBe('burn');
-    for (const cause of ['blast', 'nova', 'self', 'shower', 'comet', 'battery']) expect(scarOf(cause, undefined), cause).toBe('blast');
+    for (const cause of ['blast', 'reactor', 'charge', 'nova', 'self', 'shower', 'comet', 'battery']) expect(scarOf(cause, undefined), cause).toBe('blast');
     // killed by nothing in particular: what struck it, if it teaches anything
     expect(scarOf(null, undefined)).toBeNull();
     expect(scarOf(null, 'ram')).toBeNull();
