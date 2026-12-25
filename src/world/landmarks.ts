@@ -22,6 +22,7 @@ import { JUPITER_AT, JUPITER_SIZE } from './callisto';
 import { crackBeyond, europa } from './lineae';
 import { CRACK_JUPITER } from './crack';
 import { mirrorGiant } from './frost';
+import { stonesSun } from './stones';
 import { CHARON_AT, CHARON_SIZE } from './pluto';
 import { io } from './flux';
 import { ganymede } from './yards';
@@ -935,7 +936,9 @@ export class Landmarks {
     }
     this.light.set(arena.sun.color).multiplyScalar(arena.sun.intensity / Math.PI);
     // the planets in the sky lit from where the arena's sun stands (a place's own, as on the Crack)
-    for (const material of this.timed) material.uniforms.sun?.value.copy(arena.sun.direction ?? SUN_DIRECTION);
+    const sun = arena.sun.direction ?? SUN_DIRECTION;
+    for (const material of this.timed) material.uniforms.sun?.value.copy(sun);
+    stonesSun(sun);
     const over = MIRRORED[shown];
     mirrorGiant(over?.at, over?.size, over && new THREE.Color(over.color).multiply(this.light).multiplyScalar(MIRRORED_LIGHT));
     if (arena.id === 'giant') this.jupiter.shine();

@@ -84,7 +84,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
   - `ice`: young, moving ice (Europa, Enceladus, Triton, Pluto's plain): cracks between plates, hardly a crater.
   - `sand`: where volcanoes bury the craters or air stops what falls (Io, Titan): the wind's ripples, no crater.
   - A world none of them fits gets a soil of its own, reckoned from what is known of it.
-- **Something to judge a size by.** Stones from 50 cm to 8 m lie in fields, not evenly (`src/world/stones.ts`), and people leave traces (`src/world/traces.ts`). What people cleared stays clear.
+- **Something to judge a size by.** Stones from 50 cm to 8 m lie in fields, not evenly (`src/world/stones.ts`), each broken along a few large flat faces, never a pyramid of bare triangles, with dust on top and a shadow of its own on the ground (the sun's shadow map is too coarse for so small a thing), and people leave traces (`src/world/traces.ts`). What people cleared stays clear.
 - **Regular is wrong.** Cracks, ripples and stones fade out in places and wander; a pattern the eye can follow to its repeat is too strong.
 
 - **A liquid mirrors its sky**, a little seen from above and nearly all of it at a glance, broken up by swells, and above all **it mirrors its shores and what stands in it** (`seaSheet` in `src/world/kraken.ts`): a sheet that mirrors only an even sky reads as sand, however glossy, so the shores stay in it on every tier; its bed lies well below the surface, never level with it.
