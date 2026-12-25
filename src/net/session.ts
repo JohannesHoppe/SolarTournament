@@ -3,6 +3,8 @@ import { SYNC_EVERY, type FieldSlice } from '../world/fieldsync';
 import { LASER_COOLDOWN, type ShipState } from '../ship/ship';
 import type { WreckState } from '../world/wrecks';
 import { CHEATS, type Cheat } from './plausible';
+import { ownIdentity } from './identity';
+import { receiptFrom, Receipts, type Witness } from './receipt';
 import { LocalTransport, MAX_MESSAGE_BYTES, TrysteroTransport, type Transport } from './transport';
 import { roomMode } from './room';
 import type { RoomMode } from '../game/race';
@@ -46,6 +48,10 @@ const LINK_SLACK = SETTLE_MS / 1000;
  * starts over faster; a stream of them would only cost the lead its bandwidth.
  */
 const PEER_RESTART_GAP = 2;
+/** How often a browser that got no receipt asks the server for one again (s, see net/receipt): it is behind every browser that has one. */
+const RECEIPT_RETRY = 60;
+/** A browser without a receipt ranks this far behind those with one (s), beyond any time in a room: an age nobody witnessed never goes ahead of a witnessed one. */
+const UNWITNESSED = 1e9;
 /** How often a settled browser checks its election against whom the others follow (s, see Session.reconcile). */
 const RECONCILE_SECONDS = 1;
 
@@ -312,6 +318,14 @@ export class Session {
   private readonly peerRestartedAt = new Map<string, number>();
   /** The age each peer named last (s, see hear): it only falls when the peer starts over. */
   private readonly heardAge = new Map<string, number>();
+  /** The times on the peers' receipts (ms, the server's clock), each checked (see net/receipt). */
+  private readonly receipts = new Map<string, number>();
+  /** The peers with a receipt that started over since, and when (s, this browser's clock). */
+  private readonly over = new Map<string, number>();
+  /** This browser's clock (s) at the server's zero while it has no receipt of its own: read off the first peer's that showed one. */
+  private serverZero: number | null = null;
+  private nextReceiptAt = 0;
+  private readonly receiptBudget = new Budget(1, 2);
   private readonly snapshotBudget = new Budget(MAX_SNAPSHOTS_PER_SECOND);
   /** When each peer last spoke; kept when its link drops, so its return is noticed. */
   private readonly lastHeard = new Map<string, number>();
@@ -359,7 +373,18 @@ export class Session {
   private parts: { from: string; count: number; k: string; t: number; at: number; of: Map<number, FieldState>; rest: SnapshotRest | null } | null = null;
   private left = false;
 
-  private constructor(private readonly transport: Transport, readonly room: string) {
+  private constructor(
+    private readonly transport: Transport,
+    readonly room: string,
+    /** Checks who has been here since when; none between the tabs of one browser. */
+    private readonly witness: Witness | null = null,
+  ) {
+    this.nextReceiptAt = this.joinedAt + RECEIPT_RETRY;
+    transport.on('rc', (d, from) => {
+      const receipt = receiptFrom(d);
+      if (!receipt || !this.witness || this.receipts.has(from) || !this.receiptBudget.spend(from)) return;
+      this.witness.check(from, receipt, (time) => this.guard(() => this.receipted(from, time)));
+    });
     transport.on('s', (d, from) => this.receiveStates(d, from));
     transport.on('f', (d, from) => {
       const shooter = id(d?.i);
@@ -534,7 +559,7 @@ export class Session {
       if (age === null || !this.snapshotBudget.spend(from)) return;
       this.hear(from, age);
       if (this.synced || !this.takingSnapshot(seconds())) return;
-      if (from !== this.leadId || (this.peerJoinedAt.get(from) ?? Infinity) >= this.startedAt) return;
+      if (from !== this.leadId || this.joinedTime(from) >= this.joinedTime(this.selfId)) return;
       const part = fieldState(d?.f);
       const count = int(d?.n, 1, MAX_SNAPSHOT_PARTS);
       const index = int(d?.i, 0, MAX_SNAPSHOT_PARTS - 1);
@@ -562,12 +587,13 @@ export class Session {
       if (this.lastFrameAt) this.lastFrameAt += seconds() - began;
     });
     transport.onPeerJoin((peer) => {
+      this.showReceipt(peer);
       if (!this.left) this.guard(() => this.onPeerJoin(peer));
     });
     transport.onPeerLeave((peer) => {
       // join time and last word stay: a link that comes back belongs to the same peer
       this.backAt.delete(peer);
-      for (const budget of [this.hitBudget, this.destroyBudget, this.wreckBudget, this.torpedoBudget, this.cheatBudget, this.ramBudget, this.knockBudget, this.syncBudget, this.stateBudget, this.beamBudget, this.pingBudget, this.pongBudget, this.snapshotBudget]) budget.forget(peer);
+      for (const budget of [this.hitBudget, this.destroyBudget, this.wreckBudget, this.torpedoBudget, this.cheatBudget, this.ramBudget, this.knockBudget, this.syncBudget, this.stateBudget, this.beamBudget, this.receiptBudget, this.pingBudget, this.pongBudget, this.snapshotBudget]) budget.forget(peer);
       const shotBy = (key: string) => ownerOf(key.slice(0, key.indexOf('>'))) === peer;
       for (const key of this.lastBlast.keys()) if (shotBy(key)) this.lastBlast.delete(key);
       this.laserHits.forgetWhere(shotBy);
@@ -583,8 +609,11 @@ export class Session {
 
   /** Joins a tournament room; `local` connects tabs of this browser instead of the internet. */
   static async join(room: string, local: boolean): Promise<Session> {
-    const transport = local ? new LocalTransport(room) : await TrysteroTransport.join(room);
-    return new Session(transport, room);
+    if (local) return new Session(new LocalTransport(room), room);
+    // the receipt is asked for while the transport opens, so it costs no time of its own
+    const receipts = new Receipts(room, (await ownIdentity()).id);
+    const [transport] = await Promise.all([TrysteroTransport.join(room), receipts.ask()]);
+    return new Session(transport, room, receipts);
   }
 
   get selfId() {
@@ -602,7 +631,8 @@ export class Session {
   /**
    * The peer that has been in the room longest (without starting over) and is still sending
    * leads (ties: lower id), so a newcomer never takes over a running tournament. Every peer
-   * comes to the same answer on its own.
+   * comes to the same answer on its own. Over the internet the server's receipts say since when
+   * (see joinedTime), so neither a claimed age nor a number of ids moves the lead.
    */
   get isLead() {
     // a browser that has just started over waits to hear the others first (see isLive)
@@ -612,11 +642,11 @@ export class Session {
 
   get leadId(): string {
     let lead = this.selfId;
-    let leadJoined = this.startedAt;
+    let leadJoined = this.joinedTime(lead);
     for (const peer of this.peers) {
       if (!this.isLive(peer)) continue;
       // peers that have not reported yet count as newer
-      const joined = this.peerJoinedAt.get(peer) ?? Infinity;
+      const joined = this.joinedTime(peer);
       if (joined < leadJoined || (joined === leadJoined && peer < lead)) {
         lead = peer;
         leadJoined = joined;
@@ -664,7 +694,7 @@ export class Session {
   rank() {
     if (this.justJoined) return this.peers.length;
     let earlier = 0;
-    for (const peer of this.peers) if ((this.peerJoinedAt.get(peer) ?? Infinity) < this.startedAt) earlier++;
+    for (const peer of this.peers) if (this.joinedTime(peer) < this.joinedTime(this.selfId)) earlier++;
     return earlier;
   }
 
@@ -676,15 +706,66 @@ export class Session {
   seated(peer: string): boolean {
     const joined = this.joinedTime(peer);
     if (joined === Infinity) return false;
-    let earlier = peer !== this.selfId && this.startedAt < joined ? 1 : 0;
-    for (const other of this.peers) if (other !== peer && (this.peerJoinedAt.get(other) ?? Infinity) < joined) earlier++;
+    let earlier = peer !== this.selfId && this.joinedTime(this.selfId) < joined ? 1 : 0;
+    for (const other of this.peers) if (other !== peer && this.joinedTime(other) < joined) earlier++;
     return earlier < TOURNAMENT_SIZE;
   }
 
-  /** When a peer (or this browser) joined or last started over, on this browser's clock (s); Infinity for one not heard of. */
+  /**
+   * When a peer (or this browser) joined or last started over, on this browser's clock (s);
+   * Infinity for one not heard of. With a receipt (see net/receipt) it is the server's time on it,
+   * the same distance apart on every browser, or the peer's later start over; nothing else a peer
+   * claims counts. In a room where anyone has a receipt, those without one stand behind all others.
+   */
   joinedTime(peer: string | null): number {
-    if (peer === this.selfId) return this.startedAt;
-    return (peer === null ? undefined : this.peerJoinedAt.get(peer)) ?? Infinity;
+    if (peer === null) return Infinity;
+    const own = this.witness?.own;
+    if (peer === this.selfId) return own ? Math.max(own.at, this.restartedAt) : this.startedAt + this.behind();
+    const time = this.receipts.get(peer);
+    if (time !== undefined) return this.over.get(peer) ?? this.localTime(time);
+    return (this.peerJoinedAt.get(peer) ?? Infinity) + this.behind();
+  }
+
+  /** How far one without a receipt stands behind: not at all where nobody here has one (between tabs, or while the server gives none). */
+  private behind(): number {
+    return this.witness?.own || this.peers.some((peer) => this.receipts.has(peer)) ? UNWITNESSED : 0;
+  }
+
+  private witnessed(peer: string): boolean {
+    return peer === this.selfId ? !!this.witness?.own : this.receipts.has(peer);
+  }
+
+  /** A time of the server's (ms) on this browser's clock (s), set by its own receipt. */
+  private localTime(time: number): number {
+    const own = this.witness?.own;
+    return own ? own.at + (time - own.t) / 1000 : (this.serverZero ?? 0) + time / 1000;
+  }
+
+  /** Shows the own receipt to a peer, or to everyone. */
+  private showReceipt(to?: string) {
+    const own = this.witness?.own;
+    if (own) this.transport.send('rc', { t: own.t, s: own.s }, to);
+  }
+
+  /** A peer's receipt holds: from now on its time counts. */
+  private receipted(peer: string, time: number) {
+    this.serverZero ??= (this.claimed.get(peer) ?? seconds()) - time / 1000;
+    this.receipts.set(peer, time);
+    this.noteStartOver(peer);
+  }
+
+  /**
+   * A peer with a receipt that names a clearly younger age than its receipt's has started over since.
+   * The earliest moment its messages name is the one the network delayed least; an age beyond the
+   * receipt's counts for nothing.
+   */
+  private noteStartOver(peer: string, anew = false) {
+    const time = this.receipts.get(peer);
+    const claim = this.claimed.get(peer);
+    if (time === undefined || claim === undefined) return;
+    const known = anew ? Infinity : (this.over.get(peer) ?? Infinity);
+    if (claim <= this.localTime(time) + RESTART_SLACK) this.over.delete(peer);
+    else this.over.set(peer, Math.min(known, claim));
   }
 
   /** This peer only just entered the room and does not know the others yet. */
@@ -704,6 +785,10 @@ export class Session {
       this.vouch();
       this.resync(now);
     }
+    if (now >= this.nextReceiptAt) {
+      this.nextReceiptAt = now + RECEIPT_RETRY;
+      this.witness?.again(() => this.guard(() => this.showReceipt()));
+    }
     if (now >= this.nextPingAt) {
       this.nextPingAt = now + PING_INTERVAL;
       for (const peer of this.peers) this.sendPing(peer);
@@ -714,8 +799,20 @@ export class Session {
     if (lead === this.followed) return;
     const back = this.backAt.get(lead);
     const merge = this.followed !== null && lead !== this.selfId && back !== undefined && now - back < (2 * LIVENESS_MS) / 1000;
-    if (merge && now - this.restartedAt > (2 * LIVENESS_MS) / 1000) this.restart();
+    if ((merge || this.metOlder(lead)) && now - this.restartedAt > (2 * LIVENESS_MS) / 1000) this.restart();
     this.followed = this.leadId;
+  }
+
+  /**
+   * Whether the lead changed because this browser's link to an older room formed late: the lead it
+   * followed is still here and has not started over, and the new one, with a receipt, was first
+   * heard only after this browser settled. The two groups played in worlds of their own until now,
+   * and this browser takes the older one's.
+   */
+  private metOlder(lead: string): boolean {
+    const { followed } = this;
+    if (this.justJoined || followed === null || lead === this.selfId || !this.witnessed(lead) || !this.late.has(lead)) return false;
+    return followed === this.selfId || (this.peers.includes(followed) && this.isLive(followed) && !this.over.has(followed));
   }
 
   /** Whether the own states are due now; the caller builds them only then. */
@@ -727,7 +824,7 @@ export class Session {
   sendStates(now: number, states: ShipState[], round: RoundState | null) {
     this.nextStateAt = now + 1 / STATE_RATE;
     // once a second the peers it knows came before it, as it heard them come (see vouch)
-    const elders = now >= this.nextEldersAt ? this.peers.filter((peer) => this.joinedTime(peer) < this.startedAt && (!this.late.has(peer) || this.believed.has(peer))) : null;
+    const elders = now >= this.nextEldersAt ? this.peers.filter((peer) => this.joinedTime(peer) < this.joinedTime(this.selfId) && (!this.late.has(peer) || this.believed.has(peer))) : null;
     if (elders) this.nextEldersAt = now + RECONCILE_SECONDS;
     this.transport.send('s', { s: states, r: round, g: this.age(), l: this.leadId, c: +seconds().toFixed(3), ...(elders ? { o: elders } : {}) });
   }
@@ -860,7 +957,9 @@ export class Session {
 
   /** Seconds since this peer joined or last started over, reported to the others for the lead election. */
   private age() {
-    return +(seconds() - this.startedAt).toFixed(3);
+    // with a receipt from when it asked for it, never after the time on it (see noteStartOver)
+    const since = this.restartedAt === -Infinity ? Math.min(this.startedAt, this.witness?.own?.asked ?? Infinity) : this.startedAt;
+    return +(seconds() - since).toFixed(3);
   }
 
   /** Pings a peer once (see tick): its pong times the round trip (see pingTo). A stale pong (an older number) is ignored, so only the latest ping in flight to it counts. */
@@ -936,7 +1035,8 @@ export class Session {
    * lone lead is a group of one: two that reached each other only after settling settle it by their
    * claims, then by their ids.
    *
-   * What a claim cannot prove stays open. Two groups that met late look to each of them as a room
+   * All of this is for a room without receipts (see net/receipt), where a claim is all there is:
+   * a lead with one is elected by the server's time alone, and no votes move it. Two groups that met late look to each of them as a room
    * and an attacker's late ids look to it, and a join time and the number of ids are both free to
    * forge. Late ids voting for another never move an election by votes, however many; but ids
    * that follow a late lead are a group: an attacker with more ids than the room has members (its
@@ -963,6 +1063,7 @@ export class Session {
       trustedVotes.set(followed, (trustedVotes.get(followed) ?? 0) + 1);
     }
     const lead = this.leadId;
+    if (this.witnessed(lead)) return;
     if (lead === this.selfId) {
       // two groups that met late: the larger leads, the other's lead starts over behind it
       const larger = this.largerGroup(votes, rivals);
@@ -1071,7 +1172,7 @@ export class Session {
    */
   private resync(now: number) {
     const lead = this.leadId;
-    if (this.synced || lead === this.selfId || this.takingSnapshot(now) || this.joinedTime(lead) >= this.startedAt) return;
+    if (this.synced || lead === this.selfId || this.takingSnapshot(now) || this.joinedTime(lead) >= this.joinedTime(this.selfId)) return;
     this.restart();
   }
 
@@ -1101,15 +1202,17 @@ export class Session {
     // late after a stall looks like a later join, but only an age that fell is a start over
     const before = this.heardAge.get(peer) ?? -Infinity;
     this.heardAge.set(peer, age);
+    if (known === undefined || this.over.has(peer)) this.noteStartOver(peer);
     if (known === undefined) this.peerJoinedAt.set(peer, this.plausibleJoin(peer, joined));
     else if (joined > known + RESTART_SLACK && age < before) {
+      this.noteStartOver(peer, true);
       // the peer started over: it was the one that was gone
       this.peerJoinedAt.set(peer, joined);
       if (now - (this.peerRestartedAt.get(peer) ?? -Infinity) >= PEER_RESTART_GAP) {
         this.peerRestartedAt.set(peer, now);
         this.guard(() => this.onPeerRestart(peer));
       }
-    } else if (last !== undefined && cutOff && !(this.peers.every((other) => other === peer) && this.startedAt < known)) {
+    } else if (last !== undefined && cutOff && !(this.peers.every((other) => other === peer) && this.joinedTime(this.selfId) < this.joinedTime(peer))) {
       // a peer this browser knew speaks again after it heard nobody for a while: its own link was
       // down. With that peer the only one, silence cannot tell whose link failed: the older of
       // the two (the lead, whose world counts) goes on, and the younger starts over by its own
@@ -1135,7 +1238,9 @@ export class Session {
     // two browsers lead at once because their join times lie too close to tell apart over the
     // network: the one with the higher id steps back (a peer that came clearly later, or was
     // lined up behind the lead, cannot make the lead step back by sending a round clock)
-    const tie = !this.linedUp.has(from) && !this.late.has(from) && Math.abs((this.peerJoinedAt.get(from) ?? Infinity) - this.startedAt) <= RESTART_SLACK;
+    // where both have receipts, their times tell them apart
+    const told = this.witnessed(from) && this.witnessed(this.selfId) && !this.over.has(from);
+    const tie = !told && !this.linedUp.has(from) && !this.late.has(from) && Math.abs((this.peerJoinedAt.get(from) ?? Infinity) - this.startedAt) <= RESTART_SLACK;
     if (round && tie && this.isLead && this.isLive(from) && from < this.selfId) this.restart();
     const sent = d.c === undefined ? null : num(d.c, 0, MAX_FIELD_TIME);
     if (sent === null && d.c !== undefined) return;

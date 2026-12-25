@@ -21,3 +21,5 @@ VAPID_PUBLIC_KEY = "BJH00R6tfAPkd_kF9r5uDQeEU0ezUOqlYDA_5T1hvWEHMXoIx7S3mATeP3vl
 binding = "PUSH_DB"
 database_name = "solartournament-push"
 database_id = "3832e961-baa3-449a-ac16-fadf727fd94c"
+
+# The public half of the secret ROOM_RECEIPT_KEY (functions/receipt.ts) is RECEIPT_KEY in src/net/receipt.ts.

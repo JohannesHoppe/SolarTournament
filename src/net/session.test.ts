@@ -8,6 +8,7 @@ import { MAX_FAMILY, MAX_ROOTS, MAX_ROUND_FIELD } from './validate';
 import { testField } from '../test/field';
 import { arenaById } from '../world/arenas';
 import { KNOCKED, MAX_GENERATION, type FieldState } from '../world/asteroids';
+import type { Witness } from './receipt';
 import { HELD_MAX, packItems, unpackItems } from '../game/items';
 
 /** A transport that only delivers what the test hands it. */
@@ -449,19 +450,44 @@ type Host = { id: string; at: number; linkAt?: number; reach?: Record<string, nu
 /** A late peer claiming to have been here `age` seconds, with `sybils` more ids that say they follow it. */
 type Attack = { at: number; age: number; sybils: number };
 
+/** Who gets a receipt of the server (see net/receipt), and the delay of its answer (s); an attacker's ids get theirs as they come. */
+type Given = { to(id: string): boolean; delay?: number };
+/** The server's clock is far off every browser's. */
+const SERVER_ZERO = 9e11;
+const signature = (id: string, t: number) => `${id} at ${t}`;
+
+/** The receipts of a simulated browser that asked at `asked` (s). */
+function witnessOf(id: string, asked: number, { to, delay = 0.1 }: Given): Witness {
+  const t = SERVER_ZERO + Math.round((asked + delay / 2) * 1000);
+  return {
+    own: to(id) ? { t, s: signature(id, t), asked, at: asked + delay } : null,
+    again() {},
+    check: (peer, receipt, then) => {
+      if (receipt.s === signature(peer, receipt.t)) then(receipt.t);
+    },
+  };
+}
+
 /**
  * Runs a room of real Sessions over a transport that delivers every message 30 ms later, each
  * browser ticking every 20 ms and sending its states when due (with a round clock while it elects
  * itself); an attacker's ids send scripted states through the same transport. Returns whom each
  * Host elects at the end, how often it started over and whose round clock it took last.
  */
-function room(hosts: Host[], end: number, attack?: Attack) {
+function room(hosts: Host[], end: number, attack?: Attack, given?: Given) {
   const LATENCY = 0.03;
   const sessions = new Map<string, Session>();
   const handlers = new Map<string, Map<string, (data: unknown, from: string) => void>>();
   const scripted: string[] = [];
   const linked = new Set<string>();
   const pair = (a: string, b: string) => [a, b].sort().join('|');
+  const came = new Map<string, (peer: string) => void>();
+  const link = (a: string, b: string) => {
+    if (linked.has(pair(a, b))) return;
+    linked.add(pair(a, b));
+    came.get(a)?.(b);
+    came.get(b)?.(a);
+  };
   const queue: { at: number; to: string; type: string; data: unknown; from: string }[] = [];
   const restarts = new Map<string, number>();
   const rounds = new Map<string, string>();
@@ -480,12 +506,12 @@ function room(hosts: Host[], end: number, attack?: Attack) {
       on: (type, handler) => void own.set(type, handler),
       block() {},
       isBlocked: () => false,
-      onPeerJoin() {},
+      onPeerJoin: (handler) => void came.set(self, handler),
       onPeerLeave() {},
       peers: () => peersOf(self),
       leave() {},
     };
-    const session = new (Session as unknown as new (transport: Transport, room: string) => Session)(transport, 'room');
+    const session = new (Session as unknown as new (transport: Transport, room: string, witness: Witness | null) => Session)(transport, 'room', given ? witnessOf(self, now, given) : null);
     // the field a lead hands a browser is not part of the election: it has one from the start, and again at once after a start over
     const synced = () => ((session as unknown as { synced: boolean }).synced = true);
     synced();
@@ -507,12 +533,20 @@ function room(hosts: Host[], end: number, attack?: Attack) {
       if (now < (host.linkAt ?? host.at)) continue;
       for (const other of hosts) {
         if (other.id === host.id || !sessions.has(other.id) || now < (other.linkAt ?? other.at) || now < (host.reach?.[other.id] ?? 0) || now < (other.reach?.[host.id] ?? 0)) continue;
-        linked.add(pair(host.id, other.id));
+        link(host.id, other.id);
       }
     }
     if (attack && now >= attack.at) {
       if (scripted.length === 0) scripted.push('za', ...sybils);
-      for (const id of scripted) for (const host of sessions.keys()) linked.add(pair(id, host));
+      for (const id of scripted) for (const host of sessions.keys()) link(id, host);
+      if (given && step % 50 === 0) {
+        for (const id of scripted) {
+          const t = SERVER_ZERO + Math.round(attack.at * 1000);
+          // the truth, and besides it an older time under the same signature
+          post(id, 'rc', { t: 1, s: signature(id, t) });
+          if (given.to(id)) post(id, 'rc', { t, s: signature(id, t) });
+        }
+      }
       if (step % 5 === 0) {
         const since = now - attack.at;
         post('za', 's', { s: [], g: attack.age + since, l: 'za', r: { id: 4, left: -60, field: now, c: 1 } });
@@ -622,6 +656,117 @@ describe('the lead browser of a room of several', () => {
       expect(host.lead).toBe('ha');
       if (host.self !== 'ha') expect(host.round).toBe('ha');
     }
+  });
+});
+
+describe("the lead browser of a room with the server's receipts", () => {
+  beforeEach(() => {
+    clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const all: Given = { to: () => true };
+
+  it('is never one that came later, however many ids it brings and whatever age it claims, with receipts or without', () => {
+    for (const to of [() => true, (id: string) => id.startsWith('h')]) {
+      for (const [hosts, sybils] of [
+        [1, 6],
+        [2, 1],
+        [3, 2],
+        [3, 7],
+      ]) {
+        for (const age of [0, 1e6]) {
+          for (const host of room(hostsOf(hosts), 25, { at: 10, age, sybils }, { to })) {
+            expect(host.lead, `${hosts} Hosts, ${sybils} more ids, age ${age}`).toBe('ha');
+            expect(host.restarts).toBe(0);
+          }
+        }
+      }
+    }
+  });
+
+  it('is the first also for a newcomer that hears the liars while it settles', () => {
+    for (const host of room([...hostsOf(2), { id: 'hz', at: 12 }], 30, { at: 10, age: 1e6, sybils: 5 }, all)) expect(host.lead, host.self).toBe('ha');
+  });
+
+  it('is the oldest of two groups that met late, however large the other, and only the younger group starts over, once', () => {
+    const late = (id: string, at: number): Host => ({ id, at, reach: { ha: 34, hb: 38 } });
+    for (const host of room([...hostsOf(2), late('aa', 10), late('ab', 17), late('ac', 24)], 70, undefined, all)) {
+      expect(host.lead, host.self).toBe('ha');
+      if (host.self !== 'ha') expect(host.round, host.self).toBe('ha');
+      expect(host.restarts, host.self).toBe(host.self[0] === 'a' ? 1 : 0);
+    }
+  });
+
+  it('is told apart by the receipts where two came within a second, and stays through a slow answer of the server', () => {
+    for (const delay of [0.05, 3]) {
+      const hosts = [{ id: 'hz', at: 0 }, { id: 'ha', at: 0.4 }, { id: 'hb', at: 5 }];
+      for (const host of room(hosts, 25, undefined, { to: () => true, delay })) {
+        expect(host.lead, `${host.self}, ${delay} s`).toBe('hz');
+        expect(host.restarts).toBe(0);
+      }
+    }
+  });
+
+  it('has a receipt where some have none', () => {
+    for (const host of room(hostsOf(3), 30, undefined, { to: (id) => id !== 'ha' })) expect(host.lead, host.self).toBe('hb');
+  });
+
+  /** A session with a receipt from second 0, in a room it settled in. */
+  function alone(self: string) {
+    const transport = new FakeTransport(self);
+    const witness = { ...witnessOf(self, 0, all), again: vi.fn() };
+    const session = new (Session as unknown as new (transport: Transport, room: string, witness: Witness) => Session)(transport, 'room', witness);
+    const show = (peer: string, time: number) => transport.handlers.get('rc')!({ t: SERVER_ZERO + time * 1000, s: signature(peer, SERVER_ZERO + time * 1000) }, peer);
+    return { session, transport, witness, show };
+  }
+
+  it('counts a peer that started over from then on, and by its receipt again once an earlier message was only late', () => {
+    const { session, transport, show } = alone('me');
+    at(20);
+    transport.connected.push('p');
+    show('p', 10);
+    transport.states('p', 10);
+    expect(session.joinedTime('p')).toBeCloseTo(10, 0);
+    at(30);
+    transport.states('p', 1);
+    expect(session.joinedTime('p')).toBeCloseTo(29, 5);
+    // an age beyond the receipt's counts for nothing
+    at(31);
+    transport.states('p', 1e6);
+    expect(session.joinedTime('p')).toBeCloseTo(10, 0);
+    // first heard with a message two seconds late
+    transport.connected.push('q');
+    show('q', 25);
+    at(33);
+    transport.states('q', 6);
+    expect(session.joinedTime('q')).toBeCloseTo(27, 5);
+    at(34);
+    transport.states('q', 9);
+    expect(session.joinedTime('q')).toBeCloseTo(25, 0);
+  });
+
+  it('shows its receipt to every newcomer, takes one a peer and no broken one, and asks again only once a minute', () => {
+    const { session, transport, witness, show } = alone('me');
+    transport.came('p');
+    expect(transport.sent.at(-1)).toMatchObject({ type: 'rc', to: 'p' });
+    transport.connected.push('p');
+    at(10);
+    for (const broken of [null, {}, { t: 1.5, s: '' }, { t: -1, s: '' }, { t: 5, s: 7 }]) transport.handlers.get('rc')!(broken, 'p');
+    show('p', 8);
+    at(20);
+    show('p', 1);
+    expect(session.joinedTime('p')).toBeCloseTo(8, 0);
+    session.tick();
+    expect(witness.again).not.toHaveBeenCalled();
+    for (const time of [61, 62, 125]) {
+      at(time);
+      session.tick();
+    }
+    expect(witness.again).toHaveBeenCalledTimes(2);
+    witness.again.mock.calls[0][0]();
+    expect(transport.sent.at(-1)).toMatchObject({ type: 'rc', to: undefined });
+    expect(session.joinedTime(null)).toBe(Infinity);
   });
 });
 

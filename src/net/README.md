@@ -1,6 +1,6 @@
 # src/net
 
-The online tournament, without a game server: browsers find each other through public Nostr relays and then talk directly over WebRTC (Trystero). One browser leads (the one longest in the room) and runs the bots and the shared rules; every browser runs its own ship and decides its own shots.
+The online tournament, without a game server: browsers find each other through public Nostr relays and then talk directly over WebRTC (Trystero). One browser leads (the one longest in the room by the server's receipts, see `receipt.ts`) and runs the bots and the shared rules; every browser runs its own ship and decides its own shots.
 
 | File | What it does |
 |---|---|
@@ -15,6 +15,8 @@ The online tournament, without a game server: browsers find each other through p
 | `turn.test.ts` | The relay's credentials function (`functions/turn.ts`): answered only on the game's domains and pages, nothing without the TURN key, a month it cannot read counted as spent, credentials for an hour below the month's budget and none from it on, the month's traffic read once in five minutes; it names only a fixed reason when it hands out nothing, never what an upstream service answered |
 | `identity.ts` | Who a browser is: a key of the page's own, its id the key's hash, what two browsers sign for each other on a new connection |
 | `identity.test.ts` | The id of a key, a signature that holds only under its text and key, a hello's form, a connection's certificates |
+| `receipt.ts` | Since when a browser is in a room, as the game's server signed it (`functions/receipt.ts`): asking for the own receipt (the room named only by its hash), checking a peer's; what the election goes by (`Session.joinedTime`) |
+| `receipt.test.ts` | A receipt holds only for its room, browser and time; asked for once, again after no answer, never after a refusal; the function signs only for the game's own pages and never tells of its key |
 | `transport.test.ts` | The wire run with BroadcastChannel and a stand-in for Trystero: tabs meeting, a message to everyone or one, a peer cast out kept out, a silent tab dropped; the room of the protocol over the list's relays, the TURN relay and why it is off, fresh credentials for open connections, the relays asleep outside every room, the fall back to Trystero's own relays |
 | `pushclient.test.ts` | `push.ts` against a browser's stand-ins: offered only where pushes can be had, the server's key taken only as one, subscribing only with the Host's permission (a subscription the server may not hold ended first, one it refused ended at once), the lead's word every two minutes and never between the tabs of one browser, a notification's calls carried on |
 | `lobby.test.ts` | The lobby: the fullest first, broken announcements dropped, a listing taken over only after its announcer fell quiet, one listing a browser, forgotten after 16 s, 50 at most, the own tournament announced at once, every 5 s and to a newcomer |

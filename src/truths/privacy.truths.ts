@@ -1,10 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkSubscription, DAILY_READS, DAILY_WRITES, handle, onRequestGet, OPEN_HEARTBEAT, PUSH_GAP, sendAll, sourceOf, TOURNAMENT_KEEP, type Target } from '../../functions/push';
+import { onRequestPost as signReceipt } from '../../functions/receipt';
 import { MAX_LOOKS, stepsOf, unpackLooks, type Looks } from '../game/hangar';
 import { initLocale, setLocale } from '../i18n/i18n';
 import { CALL_GAP_MS, MAX_CALLS, OpenBeat } from '../net/push';
 import { pushText } from '../net/pushtext';
+import { newIdentity } from '../net/identity';
+import { Receipts, roomHash } from '../net/receipt';
 import { newRoom, roomFragment } from '../net/room';
 import { freshKeys, toBase64Url } from '../net/webpush';
 import { GAME_URL, shareLink } from '../share';
@@ -521,5 +524,32 @@ export const TRUTHS: Truth[] = [
     source: 'datenschutz.html §6 ("Hast du die Liste der Turniere 90 Tage lang nicht geöffnet (ein Tipp auf eine Benachrichtigung öffnet sie), lösche ich dein Abonnement auch"); storage limitation, Art. 5 Abs. 1 lit. e DSGVO',
     expected: { 'not opened for 90 days': 'deleted, counted 0', 'the list opened within 90 days': 'kept, counted 1', 'the policy': 'named' },
     check: expiredBy,
+  },
+  {
+    id: 'DS-44',
+    requirement: 'joining a tournament sends only the hash of its code and the browser’s random id for a signed time; nothing is stored',
+    source: 'datenschutz.html §5 ("Er schickt dafür einen Hashwert des Turniercodes und seine Kennung … Ich speichere von alldem nichts")',
+    expected: { [ALL]: 'room, id; time and signature back; named' },
+    check: async () => {
+      const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      const secret = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+      const fetched = globalThis.fetch;
+      let sent: Record<string, unknown> = {};
+      let back: Record<string, unknown> = {};
+      globalThis.fetch = async (path, init) => {
+        sent = JSON.parse(String(init?.body));
+        // nothing but the key in its environment: no database to store anything in
+        const answer = await signReceipt({ env: { ROOM_RECEIPT_KEY: btoa(String.fromCharCode(...secret)) }, request: new Request(new URL(String(path), 'https://solartournament.games'), init) });
+        back = await answer.clone().json();
+        return answer;
+      };
+      try {
+        await new Receipts('abcdefgh', (await newIdentity()).id, toBase64Url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)))).ask();
+      } finally {
+        globalThis.fetch = fetched;
+      }
+      if (sent.room !== (await roomHash('abcdefgh'))) return 'the code itself';
+      return `${Object.keys(sent).join(', ')}; ${Object.keys(back).join() === 't,s' ? 'time and signature' : 'more'} back; ${named('Hashwert des Turniercodes und seine Kennung', 'Ich speichere von alldem nichts')}`;
+    },
   },
 ];
