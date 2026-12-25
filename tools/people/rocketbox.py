@@ -72,8 +72,8 @@ CAST = {
                   dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
                   dress=dict(pin='cola', boots=((0.4, 0.05, 0.05), True))),
     'president': dict(avatar='Business_Male_01', rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',), shave=dict(strip=0.3, low=-1.0, stubble=0.002, hair=0.004, whole=1, nape=-0.03),
-                      dyes={'_head': [('times', (1.3, 0.86, 0.5)), ('tint', (0.74, 0.55, 0.22), 'hair')],
-                            '_body': [('skin', (1.3, 0.86, 0.5)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
+                      dyes={'_head': [('times', (1.08, 0.93, 0.55)), ('tint', (0.74, 0.55, 0.22), 'hair')],
+                            '_body': [('skin', (1.08, 0.93, 0.55)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
                       dress=dict(pin='ministry', coif=(0.74, 0.55, 0.22), boots=((0.22, 0.08, 0.06), True))),
     'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), unclip=[(0.4, 0.0, 0.62, 0.14), (0.47, 0.52, 0.53, 0.575)], shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, stubble=0.002, hair=0.02, whole=1),
                  dyes={'_body': [('stamp', (0.45, 0.525, 0.555, 0.59), (-0.1, 0.0)), ('hue', (40, 75), 0.35, (0.2, 0.22, 0.24), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24)), ('grime', 0.6, 41)],
@@ -1866,7 +1866,7 @@ def dressed(spec):
 
 
 def coif(tree, color, face_x, eye_z, head_only):
-    """The President's hair, dyed gold and lacquered into one sculpted piece combed back: a shell over the hair his head's map paints (see painted_hair), as far as it paints it, lying along the head (pulled in to his skull by `shave`) 2 mm over it at the sides and the nape, 6 mm on top and lifted to 10 mm in a swept wave over the brow, thinning to nothing at its hairline, smoothed so no lump of the head under it shows; its strands running from the brow over the top and down the back of the head to the nape, ending raggedly there, smooth and glossy; skinned to the head."""
+    """The President's hair, dyed gold and lacquered into one sculpted piece combed across the brow and back: a shell over the hair his head's map paints (see painted_hair), as far as it paints it, lying along the head (pulled in to his skull by `shave`) 2 mm over it at the sides and the nape, 6 mm on top and lifted by up to 14 mm more in a swept wave over the brow, thinning to nothing at its hairline, smoothed so no lump of the head under it shows, then parted into locks with shallow furrows between them; its strands running from the brow over the top and down the back of the head to the nape, ending raggedly there, smooth and glossy; skinned to the head."""
     slot = next(i for i, m in enumerate(body.data.materials) if m.name.endswith('_head'))
     mesh = body.data
     uv = mesh.uv_layers.active.data
@@ -1883,7 +1883,7 @@ def coif(tree, color, face_x, eye_z, head_only):
         p = body.matrix_world @ f.center
         phi = math.atan2(p.x - centre.x, centre.y - p.y)
         if abs(phi) < math.radians(55):
-            return p.z > eye_z + 0.042 - 0.06 * (1 - math.cos(phi)) / (1 - math.cos(math.radians(55)))
+            return p.z > eye_z + 0.06 - 0.022 * (1 - math.cos(phi)) / (1 - math.cos(math.radians(55)))
         return any(covered(uv[li].uv) for li in f.loop_indices)
     faces = [f for f in mesh.polygons if f.material_index == slot and all(uv[li].uv.y > 0.3 for li in f.loop_indices) and hair_at(f)]
     # (only the piece joined to the crown: stray specks the mask finds on the face stay bare)
@@ -1934,10 +1934,10 @@ def coif(tree, color, face_x, eye_z, head_only):
         d = p - centre
         up = max(0.0, d.z / max(d.length, 1e-6))
         front = max(0.0, -d.y / max(d.length, 1e-6))
-        # 2 mm at the sides, 6 mm on top, a wave of 12 mm swept up off the brow
-        t = 0.002 + 0.004 * up ** 2 + 0.008 * front ** 2
-        # thinning to nothing at the hairline over 2.5 cm, the wave rising within 8 mm of it
-        thick.append(0.0004 + t * min(1.0, gap[i] / (0.025 - 0.017 * front)) ** 0.7)
+        # 2 mm at the sides, 6 mm on top, a wave of 18 mm swept up off the brow
+        t = 0.002 + 0.004 * up ** 2 + 0.014 * front ** 2
+        # thinning to nothing at the hairline over 2.5 cm, the wave rising within 18 mm of it
+        thick.append(0.0004 + t * min(1.0, gap[i] / (0.025 - 0.007 * front)) ** 0.7)
     # the hairline smoothed along itself (the faces' steps taken out), kept on the head
     for step in range(10):
         weight = 0.5 if step % 2 == 0 else -0.53
@@ -1968,7 +1968,9 @@ def coif(tree, color, face_x, eye_z, head_only):
         # picture repeated every 4 cm
         d = p - centre + Vector((0, 0, 0.08))
         along = math.degrees(math.atan2(d.y, d.z))
-        return (0.08 + 0.9 * min(1.0, max(0.0, (along + 90) / 220)), math.asin(max(-1.0, min(1.0, d.x / max(d.length, 1e-6)))) * 0.1 / 0.04)
+        back = min(1.0, max(0.0, (along + 90) / 220))
+        # combed across as it goes back: off the brow the strands run over to one side, and turn back towards the nape
+        return (0.08 + 0.9 * back, math.asin(max(-1.0, min(1.0, d.x / max(d.length, 1e-6)))) * 0.1 / 0.04 + 5 * (1 - math.exp(-6 * back)))
     # each face cut in four, the shell's new points smoothed between the old, so the strands'
     # picture bends smoothly over it; each point's (u, v) where it lies over the head
     shell = bmesh.new()
@@ -1980,8 +1982,16 @@ def coif(tree, color, face_x, eye_z, head_only):
     grid = [v.co.copy() for v in shell.verts]
     polys = [tuple(v.index for v in f.verts) for f in shell.faces]
     shell.free()
+    # locks: the hair lies in strands 1 to 2 cm wide along the comb's way, up to 2 mm proud of the
+    # furrows between them, flat at the hairline
+    line = [base[i] for i in rim]
+    for i, p in enumerate(grid):
+        back, across = mapped(p)
+        lock = 0.6 * math.sin(across * 2 * math.pi * 2.3 + 2 * math.sin(back * 7)) + 0.4 * math.sin(across * 2 * math.pi * 3.7 + 1.3)
+        free = min(1.0, min((p - q).length for q in line) / 0.02)
+        grid[i] = p + (p - centre).normalized() * (0.001 * (1 + lock) * free)
     uvs = [mapped(grid[i]) for f in polys for i in f]
-    mat = dress.material(f'{WHO}_coif', dress.strands(256, 256, 81, color, spread=0.15, grease=0.6, contrast=0.3, edges=False), roughness=0.35, cut=True, save=save)
+    mat = dress.material(f'{WHO}_coif', dress.strands(256, 256, 81, color, spread=0.15, grease=0.35, contrast=0.6, edges=False), roughness=0.5, cut=True, save=save)
     return dress.mesh_object('coif', grid, polys, uvs, mat, head_only(grid), away=centre)
 
 

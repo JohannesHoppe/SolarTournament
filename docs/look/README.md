@@ -35,7 +35,7 @@ A place looks sterile for the same few reasons every time: light from everywhere
 | A wreck | `wrecks.ts`, `hulk.ts`, `bridgetower.ts` | the Steadfast | torn edges, frames and decks inside, the ground thrown up round it |
 | A sign or a logo | `view/logos.ts`, `richSign`, `wrappedSign` | Highball | the brand's logo, bent to the body it hangs on |
 | A room | `fittings.ts`, `lamps.ts`, `clutter.ts`, `mirror.ts` | Rask's office | lamps to see, shadows, things lying about, somebody there |
-| A person | `view/stage.ts`, `view/crowd.ts` | the Ballroom's guests | a real posed figure, clothes that fit who they are |
+| A person | `view/stage.ts`, `view/crowd.ts` | the Ballroom's guests | a real posed figure, clothes that fit who they are; hair lies in locks combed one way, never a smooth cap; a crowd turns to what it came for, in loose ranks with gaps |
 
 ### The surface classes
 

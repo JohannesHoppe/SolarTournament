@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { atan2, cos, sin } from '../detmath';
+import { atan2, cos, hypot, sin } from '../detmath';
 import { DOOR, EYE, inOffice, office, SPOTS } from '../world/office';
 import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../world/galley';
 import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
@@ -138,8 +138,17 @@ const GROUPS: readonly (readonly [number, number, number])[] = [
 ];
 /** The dancing couples on the cleared floor right of the dais (units: their middle; how fast the couple turns, rad/s). */
 const COUPLES: readonly (readonly [number, number, number])[] = [
-  [200, 40, 0.3], [265, 140, -0.25], [300, -40, 0.35], [180, -150, -0.3],
+  [300, 40, 0.3], [335, 150, -0.25], [350, -65, 0.35], [265, -185, -0.3],
 ];
+/**
+ * The President's audience: guests standing round the dais, turned to him, in ranks (units from the
+ * dais's middle, 10 and 11.5 m, the lowest step 8 m out), loosely and with gaps: AUDIENCE places a
+ * rank, from AUDIENCE_OPEN (rad) on either side of the carpet round the dais's back, none where the
+ * quartet plays.
+ */
+const AUDIENCE_RANKS = [198, 230] as const;
+const AUDIENCE = 22;
+const AUDIENCE_OPEN = 0.62;
 /** Who dances with whom, and in which of moves.glb's dances. */
 const PARTNERS = [['beau', 'belle'], ['swain', 'muse'], ['beau', 'muse'], ['swain', 'belle']] as const;
 const DANCES = [['m_dancing_cool', 'f_dancing_affective'], ['m_dancing_neutral', 'f_dancing_neutral']] as const;
@@ -152,7 +161,8 @@ const WAITERS: readonly (readonly [number, number])[] = [
  * Who else is in the Ballroom (see Extra): the four other new Hosts' clones beside the Host's and
  * on the carpet behind it (Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure suits,
  * their visors light and mirrored), facing the dais; the guests in groups of three to six along the carpet and
- * among the tables, turned to each other, flutes in hand, in the elite's colors; couples dancing
+ * among the tables, turned to each other, flutes in hand, in the elite's colors, and in ranks
+ * round the dais, turned to the President; couples dancing
  * on the cleared floor beside the dais, each couple turning as it dances; the string quartet on
  * its chairs at the dais's left, bowing; waiters in white jackets and gloves with their trays of
  * flutes among the guests. Nobody between the clone and the dais.
@@ -174,6 +184,17 @@ function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
       return { figure: GUESTS[(g * 3 + k) % GUESTS.length], at: p, facing: towards(p, middle) + ((k % 3) - 1) * 0.25, size: 0.97 + ((g + k) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
     });
   });
+  const audience = AUDIENCE_RANKS.flatMap((rank, r) => Array.from({ length: AUDIENCE }, (_, k): Extra | null => {
+    // each a little out of the even spacing and out of line, every fifth place empty
+    const loose = ((k * 7 + r * 3) % 5) - 2;
+    const angle = AUDIENCE_OPEN + ((k + 0.5 * r + loose * 0.1) / AUDIENCE) * 2 * (Math.PI - AUDIENCE_OPEN);
+    const out = rank + loose * 3;
+    const x = sin(angle) * out;
+    const z = cos(angle) * out;
+    if ((k + 2 * r) % 5 === 4 || QUARTET.some(({ at: chair }) => hypot(chair.x - x, chair.z - z) < 40)) return null;
+    const p = at(x, 0, z);
+    return { figure: GUESTS[(k * 3 + r * 2) % GUESTS.length], at: p, facing: facingDais(p) + loose * 0.06, size: 0.97 + ((k + r) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
+  })).filter((guest) => guest !== null);
   const couples = COUPLES.flatMap(([x, z, rate], c) => {
     const centre = at(x, 0, z);
     return PARTNERS[c].map((figure, k): Extra => {
@@ -186,7 +207,7 @@ function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
     const p = at(x, 0, z);
     return { figure: k % 2 ? 'waitress' : 'waiter', at: p, facing: towards(p, eye) };
   });
-  return [...parade, ...guests, ...couples, ...quartet, ...waiters];
+  return [...parade, ...guests, ...audience, ...couples, ...quartet, ...waiters];
 }
 
 /** The Gullet, Kesh's bar in Occator's market: Kesh behind her counter, the clone on the guests' side a step behind the stools, looking at her across it; shut in the rock. */
