@@ -56,10 +56,13 @@ export const GROUND_LOOK_EASE = 2;
 /**
  * The chase camera stays on the ship's side of what is built or lies fast behind it (the wall of
  * Rask's hall, a world's ground): it hangs WALL_ROOM before it (units, 1.5 m, beyond the camera's
- * near plane), never nearer to the ship than WALL_NEAREST ship radii.
+ * near plane), never nearer to the ship than WALL_NEAREST ship radii. The view widens by WALL_FOV
+ * degrees times the share of its distance it lost, so a ship seen from close by does not fill the
+ * picture (half the distance lost: 17° wider).
  */
 export const WALL_ROOM = 30;
 export const WALL_NEAREST = 1.3;
+export const WALL_FOV = 34;
 /** A gate's coil boost (see race.ts) widens the view by BOOST_FOV degrees for a moment, fading at BOOST_FADE (1/s) (the clone feels the coil's throw as a jolt, see Ship.felt). */
 export const BOOST_FOV = 9;
 export const BOOST_FADE = 2.5;
@@ -144,6 +147,8 @@ export class CameraRig {
   cinema = false;
   /** Strength of the widened view after a coil boost, 0..1. */
   boostKick = 0;
+  /** How much of its distance the chase camera lost to a wall behind the ship (0 none; see WALL_FOV). */
+  private squeezed = 0;
   /** The velocity of the ship the camera rides with, for the dust's streaks; null without one. */
   riding: THREE.Vector3 | null = null;
   /** How near the camera's pilot flies to something, 0..1, eased (see feltNear). */
@@ -167,6 +172,7 @@ export class CameraRig {
     const world = this.world;
     const me = this.cues.subject();
     const flight = me.flight;
+    this.squeezed = 0;
     if (world.introFlying && me === world.me && me.alive) {
       this.introCamera(me);
     } else if (world.cockpit) {
@@ -197,7 +203,7 @@ export class CameraRig {
     const burn = me.alive ? flight.throttle : 0;
     const fast = me.alive ? Math.min(1, flight.velocity.length() / MAX_SPEED) : 0;
     const buffet = this.feltNear(me, dt) * fast;
-    const fov = this.camera.fov + (CAMERA_FOV + DRIVE_FOV_KICK * burn + (SPEED_FOV + NEAR_FOV * this.near) * fast + BOOST_FOV * this.boostKick - this.camera.fov) * (1 - exp(-6 * dt));
+    const fov = this.camera.fov + (CAMERA_FOV + DRIVE_FOV_KICK * burn + (SPEED_FOV + NEAR_FOV * this.near) * fast + BOOST_FOV * this.boostKick + WALL_FOV * this.squeezed - this.camera.fov) * (1 - exp(-6 * dt));
     this.boostKick *= exp(-BOOST_FADE * dt);
     if (Math.abs(fov - this.camera.fov) > 0.01) this.setFov(fov);
     if (!world.cockpit && !world.reducedMotion) {
@@ -216,7 +222,9 @@ export class CameraRig {
   private keepInFront(ship: THREE.Vector3, radius: number) {
     const reach = backwards.subVectors(cameraGoal, ship).length();
     const hit = this.world.field.raycast(ship, backwards.divideScalar(reach), reach + WALL_ROOM, false, behind);
-    if (hit?.asteroid?.kind === 'rack') cameraGoal.copy(ship).addScaledVector(backwards, Math.max(radius * WALL_NEAREST, Math.min(reach, hit.distance - WALL_ROOM)));
+    const room = hit?.asteroid?.kind === 'rack' ? Math.max(radius * WALL_NEAREST, Math.min(reach, hit.distance - WALL_ROOM)) : reach;
+    cameraGoal.copy(ship).addScaledVector(backwards, room);
+    this.squeezed = 1 - room / reach;
   }
 
   /**

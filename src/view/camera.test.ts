@@ -8,7 +8,7 @@ import type { Ship } from '../ship/ship';
 import { emptyField, groundPlace, overGround, shipFor } from '../test/round';
 import { ARENAS, DEFAULT_ARENA, PLACES, type ArenaId, type ArenaProfile } from '../world/arenas';
 import { BAY_BACK, BAY_MOUTH, PAD } from '../world/yard';
-import { BOOST_FADE, BOOST_FOV, CameraRig, CINEMA_DISTANCE, KICK_FADE, NEAR_FOV, SPEED_FOV, WALL_NEAREST, type CameraCues, type CameraWorld } from './camera';
+import { BOOST_FADE, BOOST_FOV, CameraRig, CINEMA_DISTANCE, KICK_FADE, NEAR_FOV, SPEED_FOV, WALL_FOV, WALL_NEAREST, type CameraCues, type CameraWorld } from './camera';
 import { CAMERA_FOV, CHASE_DISTANCE, CHASE_HEIGHT } from './chase';
 
 const STEP = 1 / 60;
@@ -84,10 +84,16 @@ describe('the chase camera', () => {
     fly(setup, 2);
     expect(camera.position.x).toBeLessThan(BAY_BACK - 20);
     expect(camera.position.x).toBeGreaterThan(PAD.x + me.radius * WALL_NEAREST * 0.9);
+    // its tail close to the wall, the camera as near as it comes: the view widens
+    me.flight.position.x = BAY_BACK - me.radius * 1.1;
+    fly(setup, 2);
+    expect(camera.fov).toBeGreaterThan(CAMERA_FOV + 12);
+    expect(camera.fov).toBeLessThan(CAMERA_FOV + WALL_FOV);
     me.flight.position.x = BAY_MOUTH - 6000;
     fly(setup, 2);
     me.flight.toWorld(goal.set(0, me.radius * CHASE_HEIGHT, me.radius * CHASE_DISTANCE), goal);
     expect(camera.position.distanceTo(goal)).toBeLessThan(1);
+    expect(camera.fov).toBeCloseTo(CAMERA_FOV, 0);
   });
 
   it('hangs back by more in cinema mode, which the page is told of', () => {
