@@ -78,7 +78,7 @@ export default defineConfig({
         'src/i18n/**': { statements: 67.6, branches: 66.1, functions: 76.7, lines: 64.4 },
         'src/input/**': { statements: 48.1, branches: 58.7, functions: 49.0, lines: 47.2 },
         'src/music/**': { statements: 55.9, branches: 62.8, functions: 53.4, lines: 55.7 },
-        'src/net/**': { statements: 97.5, branches: 94.2, functions: 97.4, lines: 99.0 },
+        'src/net/**': { statements: 98.3, branches: 96.2, functions: 98.2, lines: 99.0 },
         'src/ship/**': { statements: 93.8, branches: 91.6, functions: 94.4, lines: 94.8 },
         'src/sound/**': { statements: 6.1, branches: 12.7, functions: 10.6, lines: 5.1 },
         'src/truths/**': { statements: 97.5, branches: 74.9, functions: 96.3, lines: 99.1 },

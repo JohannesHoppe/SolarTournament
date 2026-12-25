@@ -463,6 +463,71 @@ describe('the online layer', () => {
     expect(ship.decoys).toBe(0);
   });
 
+  /** A state that names a ship of another browser at `x` (units along the first axis), its clone holding `held`. */
+  const stateAt = (id: string, x: number, held = packItems(false, 0, false)) => ({ id, n: id, s: 0, g: 0, fi: -1, p: [x, 0, 0], a: true, ki: 0, it: held, q: [0, 0, 0, 1], w: [0, 0, 0] }) as never;
+
+  it('refuses a nova, a self-destruct and a decoy said to be far from where the ship flies', () => {
+    const ship = fullShip('p:s', 's', [0, 0, 0], { decoys: 1 });
+    const { online, session, calls } = wired([ship]);
+    session.onStates([stateAt('p:s', 0, packItems(false, 0, true))], null, 's', null);
+    now = 20_000;
+    session.onStates([stateAt('p:s', 0, packItems(false, 0, true))], null, 's', null);
+    session.onNova('p:s', [1e6, 0, 0], 1);
+    session.onSelfDestruct('p:s', [1e6, 0, 0], 1);
+    session.onDecoy('p:s', [1e6, 0, 0], [0, 0, 1]);
+    expect([calls.novaBlast, calls.selfDestruct, calls.remoteDecoy]).toEqual([undefined, undefined, undefined]);
+    expect(online.suspicions.map((s) => s.cheat)).toEqual(['nova', 'nova', 'decoys']);
+    // a decoy it did not drop is not counted off its load
+    expect(ship.decoys).toBe(1);
+    // where it flies, the very same nova goes off
+    session.onNova('p:s', [0, 0, 0], 1);
+    expect(calls.novaBlast).toHaveLength(1);
+  });
+
+  it('takes nothing more of a peer cast out by the very state it sent', () => {
+    const ship = fullShip('p:s', 's');
+    const { session, said } = wired([ship]);
+    session.onStates([stateAt('p:s', 0)], null, 's', null);
+    expect(ship.applyState).toHaveBeenCalledTimes(1);
+    said.isCastOut = (peer: string) => peer === 's';
+    session.onStates([stateAt('p:s', 1e6)], null, 's', null);
+    expect(ship.applyState).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves no ship on the word of a browser that does not run it', () => {
+    const mine = fullShip('p:s', null);
+    const { session } = wired([mine]);
+    session.onStates([stateAt('p:s', 500)], null, 's', null);
+    expect(mine.applyState).not.toHaveBeenCalled();
+  });
+
+  it('counts no votes against a peer that is not in the room', () => {
+    const { session, said, calls } = wired([], {}, { peers: ['h1', 'h2'] });
+    session.onCheat('p:late', 'h1');
+    session.onCheat('p:late', 'h2');
+    // come at last, it starts with a clean slate: one word is no majority
+    said.peers = ['h1', 'h2', 'late'];
+    session.onCheat('p:late', 'h1');
+    expect(calls.castOut).toBeUndefined();
+    session.onCheat('p:late', 'h2');
+    expect(calls.castOut).toEqual([['late']]);
+  });
+
+  it("forgets a peer's nova with it: back in the room, its ship earns no kill by the core of before", () => {
+    const ships = [fullShip('p:s', 's'), fullShip('p:v', 'v', [300_000, 0, 0]), fullShip('p:w', 'w', [300_000, 0, 0])];
+    const { session, calls } = wired(ships);
+    session.onStates([stateAt('p:s', 0, packItems(false, 0, true))], null, 's', null);
+    session.onNova('p:s', [0, 0, 0], 1);
+    session.onDestroyed('p:v', 'p:s', 1, null, null, true, false, 0);
+    session.onPeerLeave('s');
+    ships.push(fullShip('p:s', 's'));
+    session.onDestroyed('p:w', 'p:s', 1, null, null, true, false, 0);
+    expect(calls.remoteDestroyed.map(([victim, killer]) => [(victim as Ship).id, (killer as Ship | null)?.id ?? null])).toEqual([
+      ['p:v', 'p:s'],
+      ['p:w', null],
+    ]);
+  });
+
   it("takes another browser's torpedo hit on a ship it runs only from that torpedo, gone off near it", () => {
     const mine = fullShip('p:me', null);
     const gun = fullShip('p:gun', 'gun');

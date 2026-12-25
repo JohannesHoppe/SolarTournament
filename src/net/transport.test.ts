@@ -171,10 +171,6 @@ describe('the tabs of one browser (LocalTransport)', () => {
     b.transport.send('m', 'after leaving');
     await settle();
     expect(a.heard).toEqual([]);
-    // its page hidden, a tab leaves
-    const window = globalThis.window as unknown as { addEventListener: ReturnType<typeof vi.fn> };
-    const hidden = window.addEventListener.mock.calls.find(([event]) => event === 'pagehide')![1] as () => void;
-    expect(hidden).toBeTypeOf('function');
     // a tab that stops without a word (its channel gone) is dropped after four silent seconds
     (c.transport as unknown as { channel: BroadcastChannel }).channel.close();
     vi.advanceTimersByTime(4000);
@@ -183,6 +179,14 @@ describe('the tabs of one browser (LocalTransport)', () => {
     vi.advanceTimersByTime(2000);
     await settle();
     expect(a.leaves).toEqual([b.transport.selfId, c.transport.selfId]);
+    // its page hidden, a tab leaves
+    const d = tab('leave');
+    await settle();
+    const window = globalThis.window as unknown as { addEventListener: ReturnType<typeof vi.fn> };
+    const [, hidden] = window.addEventListener.mock.calls.filter(([event]) => event === 'pagehide').at(-1) as [string, () => void];
+    hidden();
+    await settle();
+    expect(a.leaves).toEqual([b.transport.selfId, c.transport.selfId, d.transport.selfId]);
     a.transport.leave();
     c.transport.leave();
   });
@@ -309,6 +313,9 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     room.onPeerJoin('w8');
     say(room, 'w8', '_hello', { k: host.key, n: newNonce() });
     await closed('w8');
+    // what still comes over a connection hung up is dropped, a late proof too
+    say(room, 'w8', '_proof', 'late');
+    say(room, 'w8', 's', 'late');
     expect(transport.peers()).toEqual([]);
     transport.leave();
   });
@@ -445,6 +452,38 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     const before = fetched.length;
     await vi.advanceTimersByTimeAsync(TURN_REFRESH_MS);
     expect(fetched.length).toBe(before);
+  });
+
+  it('leaves the TURN credentials as they are when the room was left while fresh ones were fetched', async () => {
+    const { transport, room } = await answered();
+    room.peers = { p1: connection() };
+    const { iceServers } = room.config.rtcConfig;
+    let answer!: (response: Response) => void;
+    turnAnswer = () => new Promise((resolve) => (answer = resolve));
+    await vi.advanceTimersByTimeAsync(TURN_REFRESH_MS);
+    transport.leave();
+    answer(Response.json({ iceServers: [{ urls: ['turn:turn.cloudflare.com:3478'], username: 'late', credential: 'c' }] }));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(room.config.rtcConfig.iceServers).toBe(iceServers);
+    expect(room.peers.p1.config.iceServers).toEqual([]);
+    turnAnswer = async () => Response.json({ iceServers: [{ urls: ['turn:turn.cloudflare.com:3478'], username: 'u', credential: 'c' }] });
+  });
+
+  it("joins no room again while another is open, since Trystero keeps the relays it picked: the next room takes its own choice", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // a module of its own: whether the list failed is kept for the page's life
+    vi.resetModules();
+    const { TrysteroTransport: Page } = await import('./transport');
+    trystero.state.sockets = { a: { readyState: 0, close() {} } };
+    const lobby = await Page.join('lobby');
+    const tournament = await Page.join('some-room-abcdef');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(trystero.state.rooms.map(({ id, left }) => [id, left])).toEqual([['lobby', false], ['some-room-abcdef', false]]);
+    lobby.leave();
+    const next = await Page.join('lobby');
+    expect(trystero.state.rooms.at(-1)!.config.relayConfig).toBeUndefined();
+    next.leave();
+    tournament.leave();
   });
 
   it("keeps the relays asleep outside every room: a socket to another host opens only while a room is open", async () => {

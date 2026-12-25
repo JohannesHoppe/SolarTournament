@@ -667,6 +667,29 @@ describe('evidence of what a ship did', () => {
     for (let i = 0; i < ALLOWED + TORPEDOES_PER_PROBE; i++) expect(check.torpedo('p:stays', 11)).toBeNull();
   });
 
+  it('is asked of no hit on the battleship by a browser that has only just come: it saw nothing of what went before', () => {
+    const evidence = new Evidence();
+    const part = v(0, 0, 80000);
+    expect(evidence.fleetHit('s', true, 0, part, 1, 20000, true, 11)).toBe(true);
+    expect(evidence.fleetHit('s', false, 0, part, 10, 20000, true, 11)).toBe(true);
+    // a dead clone fires no laser, whoever asks
+    expect(evidence.fleetHit('s', false, 0, part, 1, 20000, true, 11)).toBe(false);
+  });
+
+  it("keeps a ship's latest 32 beams, and nothing of a made-up ship once its time is over", () => {
+    const evidence = new Evidence();
+    for (let i = 0; i <= 32; i++) evidence.beam('s', v(0), v(i * 1000), 10);
+    // the 33rd pushed out the first
+    expect(evidence.beamEnded('s', v(0), 100, 11)).toBe(false);
+    expect(evidence.beamEnded('s', v(1000), 100, 11)).toBe(true);
+    expect(evidence.beamEnded('s', v(32_000), 100, 11)).toBe(true);
+    const { beams } = evidence as unknown as { beams: Map<string, unknown> };
+    for (let i = 0; i < 100; i++) evidence.beam(`b:x:${i}`, v(0), v(1000), 12);
+    expect(beams.size).toBe(101);
+    evidence.beam('t', v(0), v(1000), 12 + TORPEDO_LIFETIME + 3);
+    expect([...beams.keys()]).toEqual(['t']);
+  });
+
   it("counts a torpedo's hit on the battleship after its shooter died, a laser's only from a living one", () => {
     const evidence = new Evidence();
     const part = v(0, 0, 80000);

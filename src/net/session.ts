@@ -593,7 +593,7 @@ export class Session {
     transport.onPeerLeave((peer) => {
       // join time and last word stay: a link that comes back belongs to the same peer
       this.backAt.delete(peer);
-      for (const budget of [this.hitBudget, this.destroyBudget, this.wreckBudget, this.torpedoBudget, this.cheatBudget, this.ramBudget, this.knockBudget, this.syncBudget, this.stateBudget, this.beamBudget, this.receiptBudget, this.pingBudget, this.pongBudget, this.snapshotBudget]) budget.forget(peer);
+      for (const budget of [this.hitBudget, this.destroyBudget, this.wreckBudget, this.torpedoBudget, this.cheatBudget, this.ramBudget, this.knockBudget, this.strikeBudget, this.syncBudget, this.stateBudget, this.beamBudget, this.receiptBudget, this.pingBudget, this.pongBudget, this.snapshotBudget]) budget.forget(peer);
       const shotBy = (key: string) => ownerOf(key.slice(0, key.indexOf('>'))) === peer;
       for (const key of this.lastBlast.keys()) if (shotBy(key)) this.lastBlast.delete(key);
       this.laserHits.forgetWhere(shotBy);

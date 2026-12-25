@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encryptPush, freshKeys, fromBase64Url, pushRequest, toBase64Url, vapidToken, type Vapid } from './webpush';
+import { encryptPush, freshKeys, fromBase64Url, MAX_MESSAGE, pushRequest, toBase64Url, vapidToken, type Vapid } from './webpush';
 import { RFC } from '../test/push';
 
 describe('Web Push', () => {
@@ -16,6 +16,12 @@ describe('Web Push', () => {
     const a = await encryptPush(new Uint8Array([1, 2, 3]), keys);
     const b = await encryptPush(new Uint8Array([1, 2, 3]), keys);
     expect(toBase64Url(a.slice(0, 86))).not.toBe(toBase64Url(b.slice(0, 86)));
+  });
+
+  it('refuses a message too long for one push', async () => {
+    const keys = { p256dh: RFC.uaPublic, auth: RFC.auth };
+    await expect(encryptPush(new Uint8Array(MAX_MESSAGE + 1), keys)).rejects.toThrow('2745 bytes');
+    expect((await encryptPush(new Uint8Array(MAX_MESSAGE), keys)).length).toBeLessThanOrEqual(4096);
   });
 
   it('signs a VAPID token the push service can verify, for its origin, within a day', async () => {

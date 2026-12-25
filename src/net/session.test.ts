@@ -94,6 +94,8 @@ describe('the game master in the round state', () => {
 
   it('passes on what the game master as DJ put on air, and drops a word no DJ could send', () => {
     expect(heard({ d: { o: 1, t: 'Orbit Terror', f: 42.5 } })).toMatchObject({ d: { o: 1, t: 'Orbit Terror', f: 42.5 } });
+    // a step through the programme names no title
+    expect(heard({ d: { o: -2, f: 3 } })).toMatchObject({ d: { o: -2, f: 3 } });
     for (const bad of [{ d: { o: 1 } }, { d: { o: 0, f: 0, t: '<script>' } }, { d: 'next' }]) expect(heard(bad)).toBe('nothing');
   });
 });
@@ -1015,9 +1017,20 @@ describe("a newcomer's snapshot", () => {
     const part = { f: { k: 'rings', t: 5, a: [], x: [] }, g: 100.1 };
     for (const bad of [{ i: 0, n: 0 }, { i: 1, n: 1 }, { i: -1, n: 2 }, { i: 0.5, n: 2 }, { i: 0, n: 65 }, { n: 1 }]) transport.handlers.get('y')!({ ...part, w: wrecks, p: taken, q: probes, ...bad }, 'old');
     transport.handlers.get('y')!({ ...part, i: 0, n: 1 }, 'old');
+    transport.handlers.get('y')!({ ...part, i: 0, n: 1, w: wrecks, p: taken, q: probes, g: -1 }, 'old');
     expect(synced).toEqual([]);
     // and a good one is
     transport.handlers.get('y')!({ ...part, i: 0, n: 1, w: wrecks, p: taken, q: probes }, 'old');
+    expect(synced).toHaveLength(1);
+  });
+
+  it('is not taken when its parts, each within its bounds, join into more breaks than a field has pieces', () => {
+    const { transport, synced } = newcomer();
+    const breaks = (part: number) => Array.from({ length: (MAX_ROOTS * MAX_FAMILY * 2) / 3 }, (_, k) => ({ id: `${part}${k}`, b: 1 }));
+    for (const i of [0, 1]) transport.handlers.get('y')!({ f: { k: 'rings', t: 5, a: [], x: breaks(i) }, g: 100.1, i, n: 2, ...(i === 0 && { w: wrecks, p: taken, q: probes }) }, 'old');
+    expect(synced).toEqual([]);
+    // one part of them alone is a field
+    transport.handlers.get('y')!({ f: { k: 'rings', t: 6, a: [], x: breaks(0) }, g: 100.1, i: 0, n: 1, w: wrecks, p: taken, q: probes }, 'old');
     expect(synced).toHaveLength(1);
   });
 });
@@ -1210,6 +1223,41 @@ describe('the messages between two browsers', () => {
     expect(got.cheat).toEqual([['p:zzz', 'abc']]);
   });
 
+  it("takes a nova's kill, a blast and a torpedo's holder or shooter as they were sent", () => {
+    const { a, z, toZ } = pair();
+    const died = heard(z.session, 'onDestroyed');
+    const fleet = heard(z.session, 'onFleetHit');
+    const gone = heard(z.session, 'onTorpedoGone');
+    a.session.sendDestroyed('p:abc', 'p:zzz', 1, [1, 2, 3], [4, 5, 6], true, true, 0);
+    a.session.sendDestroyed('b:abc:1', null, 1, [1, 2, 3], [4, 5, 6], false, false, 0);
+    a.session.sendFleetHit(3, 7, 'p:abc', 188, true);
+    a.session.sendTorpedoGone('p:zzz.1', [7, 8, 9], 'p:abc');
+    a.session.sendTorpedoGone('p:zzz.2', [7, 8, 9], null, 'b:abc:1');
+    toZ();
+    expect(died).toEqual([
+      ['p:abc', 'p:zzz', 1, [1, 2, 3], [4, 5, 6], true, true, 0],
+      ['b:abc:1', null, 1, [1, 2, 3], [4, 5, 6], false, false, 0],
+    ]);
+    expect(fleet).toEqual([[3, 7, 'p:abc', 188, true]]);
+    expect(gone).toEqual([
+      ['p:zzz.1', [7, 8, 9], 'p:abc', null],
+      ['p:zzz.2', [7, 8, 9], null, 'b:abc:1'],
+    ]);
+  });
+
+  it("forgets the blasts of a peer that left, and no other's", () => {
+    const { z } = pair();
+    const hits = heard(z.session, 'onFleetHit');
+    const bh = z.transport.handlers.get('bh')!;
+    const blast = (from: string) => bh({ i: `p:${from}`, z: 1, n: 1, c: 10 }, from);
+    z.transport.states('other', 5);
+    for (const from of ['abc', 'other', 'abc', 'other']) blast(from);
+    expect(hits).toHaveLength(2);
+    z.transport.left('abc');
+    for (const from of ['abc', 'other']) blast(from);
+    expect(hits.map(([, , shooter]) => shooter)).toEqual(['p:abc', 'p:other', 'p:abc']);
+  });
+
   it('takes what a ship did only from the browser that runs it', () => {
     const { a, z, toZ } = pair();
     const calls = (['onFire', 'onHit', 'onFleetHit', 'onStrike', 'onTorpedo', 'onTorpedoHit', 'onProbe', 'onNova', 'onSelfDestruct', 'onDecoy', 'onHook', 'onDestroyed'] as const).map((name) => heard(z.session, name));
@@ -1344,6 +1392,24 @@ describe('the messages between two browsers', () => {
     z.transport.left('abc');
     for (let i = 0; i < 50; i++) w({ i: `wreck.${i}` }, 'abc');
     expect(wrecks).toHaveLength(60);
+  });
+
+  it('takes the strikes of a peer that came back at their full rate again', () => {
+    const { a, z, toZ } = pair();
+    const strikes = heard(z.session, 'onStrike');
+    const strike = () => {
+      for (let i = 0; i < 200; i++) a.session.sendStrike(shoved, 7, 'p:abc');
+      toZ();
+    };
+    strike();
+    const burst = strikes.length;
+    expect(burst).toBeGreaterThan(0);
+    expect(burst).toBeLessThan(200);
+    strike();
+    expect(strikes).toHaveLength(burst);
+    z.transport.left('abc');
+    strike();
+    expect(strikes).toHaveLength(2 * burst);
   });
 
   it('passes nothing on once it left the room, and leaves it once', () => {
