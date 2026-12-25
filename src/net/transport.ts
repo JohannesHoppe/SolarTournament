@@ -5,6 +5,7 @@
  * - Local: BroadcastChannel between tabs of the same browser, for development and tests.
  */
 import { msg } from '../i18n/i18n';
+import { certificates, helloFrom, idOf, newNonce, ownIdentity, signedBy, statement, type End, type Hello, type Identity } from './identity';
 import relayList from './relays.json';
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -38,7 +39,7 @@ export interface Transport {
  * a lobby of their own. A change to a message that a build before it would read otherwise (a
  * key added, removed or required, a bound narrowed, a meaning changed) raises it by one.
  */
-export const PROTOCOL = 37;
+export const PROTOCOL = 38;
 /** Identifies the game and its protocol on the signaling relays and between local tabs; peers with other app ids never meet. */
 const APP_ID = `solartournament-2584-p${PROTOCOL}`;
 /**
@@ -192,12 +193,30 @@ abstract class BaseTransport implements Transport {
   }
 }
 
+/** A peer has this long to prove who it is once its connection stands (ms, see Link). */
+const PROOF_PATIENCE_MS = 10_000;
+/** The messages of a peer kept while its signature is checked, a moment's work: a peer sends no more before it. */
+const MAX_WAITING = 32;
+/** The two messages of the proof (see Link), of the transport alone. */
+const HELLO = '_hello';
+const PROOF = '_proof';
+
+/**
+ * A connection Trystero made, by its own id for the peer. The peer counts, under the id of its
+ * key, only once it signed this very connection with it (see net/identity): each side says hello
+ * with its key and a nonce, then signs both hellos and both ends' certificates. `id` is null
+ * until then; what the peer sends meanwhile waits its turn behind the check.
+ */
+type Link = { id: string | null; own: Hello; hello: Hello | null; proven: boolean; waiting: { t: string; d: Json }[]; patience: number };
+
 export class TrysteroTransport extends BaseTransport {
   readonly selfId: string;
   private room!: import('trystero').Room;
   private action!: import('trystero').MessageAction<Json>;
-  private readonly connected = new Set<string>();
-  private targets: string[] | null = null;
+  /** Every connection by Trystero's id for the peer, proven or not. */
+  private readonly links = new Map<string, Link>();
+  /** The peers that proved who they are: Trystero's id by their own. */
+  private readonly connected = new Map<string, string>();
   /** Trystero reads it for every new connection, so fresh credentials reach the next one too. */
   private readonly rtcConfig: RTCConfiguration;
   private readonly refresh: number;
@@ -207,10 +226,11 @@ export class TrysteroTransport extends BaseTransport {
   private constructor(
     private readonly trystero: typeof import('trystero'),
     private readonly roomId: string,
+    private readonly identity: Identity,
     relays: { servers: RTCIceServer[]; off: string | null },
   ) {
     super();
-    this.selfId = trystero.selfId;
+    this.selfId = identity.id;
     // the relays were put to sleep when the last room was left
     if (openRooms++ === 0) trystero.resumeRelayReconnection();
     this.rtcConfig = { iceServers: relays.servers };
@@ -230,20 +250,88 @@ export class TrysteroTransport extends BaseTransport {
     this.action = this.room.makeAction<Json>('st');
     this.action.onMessage = (message, { peerId }) => {
       const { t, d } = (message ?? {}) as { t?: unknown; d?: Json };
-      if (typeof t === 'string') this.dispatch(t, d ?? null, peerId);
+      if (typeof t === 'string') this.receive(peerId, t, d ?? null);
     };
-    this.room.onPeerJoin = (id) => {
-      // a peer cast out stays out, however often it connects
-      if (this.blocked.has(id)) return;
-      this.connected.add(id);
-      this.retarget();
-      for (const handler of this.joinHandlers) handler(id);
-    };
-    this.room.onPeerLeave = (id) => {
-      if (!this.connected.delete(id)) return;
-      this.retarget();
-      for (const handler of this.leaveHandlers) handler(id);
-    };
+    this.room.onPeerJoin = (wire) => this.greet(wire);
+    this.room.onPeerLeave = (wire) => this.part(wire);
+  }
+
+  /** A connection stands: this browser says who it is and waits for the peer to prove itself. */
+  private greet(wire: string) {
+    // Trystero replaces a peer's connection without a word: the one before is over
+    this.part(wire);
+    const own = { k: this.identity.key, n: newNonce() };
+    const patience = window.setTimeout(() => this.hangUp(wire), PROOF_PATIENCE_MS);
+    this.links.set(wire, { id: null, own, hello: null, proven: false, waiting: [], patience });
+    this.post([wire], HELLO, own);
+  }
+
+  /** A connection is gone: the id of the peer that had proven itself on it, or null. */
+  private unlink(wire: string): string | null {
+    const link = this.links.get(wire);
+    if (!link) return null;
+    clearTimeout(link.patience);
+    this.links.delete(wire);
+    return link.id !== null && this.connected.get(link.id) === wire && this.connected.delete(link.id) ? link.id : null;
+  }
+
+  /** A connection is over: whoever had proven itself on it has left. */
+  private part(wire: string) {
+    const id = this.unlink(wire);
+    if (id !== null) for (const handler of this.leaveHandlers) handler(id);
+  }
+
+  /** Closes a connection whose peer did not prove who it is. */
+  private hangUp(wire: string) {
+    this.unlink(wire);
+    this.room.getPeers()[wire]?.close();
+  }
+
+  private receive(wire: string, t: string, d: Json) {
+    const link = this.links.get(wire);
+    if (!link) return;
+    if (link.id !== null) {
+      if (!t.startsWith('_')) this.dispatch(t, d, link.id);
+    } else if (t === HELLO) void this.answer(wire, link, d);
+    else if (t === PROOF) void this.check(wire, link, d);
+    else if (link.proven && link.waiting.length < MAX_WAITING) link.waiting.push({ t, d });
+  }
+
+  /** The two ends of a connection as this browser sees them, or null while a certificate is missing. */
+  private ends(wire: string, link: Link): { own: End; other: End } | null {
+    const connection = this.room.getPeers()[wire];
+    const own = certificates(connection?.localDescription?.sdp);
+    const other = certificates(connection?.remoteDescription?.sdp);
+    return own && other && link.hello ? { own: { hello: link.own, certificates: own }, other: { hello: link.hello, certificates: other } } : null;
+  }
+
+  /** The peer said hello: this browser signs the connection for it. A second hello, or this browser's own key, is a lie. */
+  private async answer(wire: string, link: Link, d: Json) {
+    const hello = helloFrom(d);
+    if (!hello || link.hello || hello.k === this.identity.key) return this.hangUp(wire);
+    link.hello = hello;
+    const ends = this.ends(wire, link);
+    if (!ends) return this.hangUp(wire);
+    const proof = await this.identity.sign(statement(APP_ID, this.roomId, ends.own, ends.other));
+    if (this.links.get(wire) === link) this.post([wire], PROOF, proof);
+  }
+
+  /** The peer signed the connection: it has joined, under the id of its key, if the signature holds and no other connection has that id. */
+  private async check(wire: string, link: Link, proof: Json) {
+    const ends = this.ends(wire, link);
+    if (!ends || link.proven) return this.hangUp(wire);
+    link.proven = true;
+    const [signed, id] = await Promise.all([signedBy(ends.other.hello.k, statement(APP_ID, this.roomId, ends.other, ends.own), proof), idOf(ends.other.hello.k)]);
+    // the connection closed or began anew meanwhile
+    if (this.links.get(wire) !== link) return;
+    if (!signed || this.connected.has(id)) return this.hangUp(wire);
+    clearTimeout(link.patience);
+    // a peer cast out stays out, however often it connects: its connection stands, so it does not try again and again, and nothing goes over it
+    if (this.blocked.has(id)) return;
+    link.id = id;
+    this.connected.set(id, wire);
+    for (const handler of this.joinHandlers) handler(id);
+    for (const { t, d } of link.waiting.splice(0)) this.receive(wire, t, d);
   }
 
   /**
@@ -258,38 +346,37 @@ export class TrysteroTransport extends BaseTransport {
     listFailed = true;
     console.warn("SolarTournament: no relay of the list answered, falling back to Trystero's own relays");
     if (openRooms > 1) return;
+    for (const wire of [...this.links.keys()]) this.unlink(wire);
     await this.room.leave();
     if (!this.left) this.open();
   }
 
   protected forget(peer: string) {
     this.connected.delete(peer);
-    this.retarget();
-  }
-
-  /** Who a message to everyone goes to: all, or, once a peer is cast out, the peers still here. */
-  private retarget() {
-    this.targets = this.blocked.size ? [...this.connected] : null;
   }
 
   /** Loads Trystero only when a player goes online, and asks for the TURN relay meanwhile. */
   static async join(roomId: string): Promise<TrysteroTransport> {
     guardRelays();
-    const [trystero, relays] = await Promise.all([import('trystero'), iceServers()]);
-    return new TrysteroTransport(trystero, roomId, relays);
+    const [trystero, identity, relays] = await Promise.all([import('trystero'), ownIdentity(), iceServers()]);
+    return new TrysteroTransport(trystero, roomId, identity, relays);
   }
 
   send(type: string, data: Json, to?: string, signal?: AbortSignal) {
-    // to everyone but a peer cast out (see block)
-    const target = to ? (this.blocked.has(to) ? [] : [to]) : this.targets;
-    if (target?.length === 0) return;
-    void this.action.send({ t: type, d: data }, { ...(target ? { target } : {}), ...(signal ? { signal } : {}) }).catch(() => {
+    // only to peers that proved who they are, never to one cast out (see block)
+    const wires = to === undefined ? [...this.connected.values()] : this.connected.has(to) ? [this.connected.get(to)!] : [];
+    this.post(wires, type, data, signal);
+  }
+
+  private post(target: string[], type: string, data: Json, signal?: AbortSignal) {
+    if (!target.length) return;
+    void this.action.send({ t: type, d: data }, { target, ...(signal ? { signal } : {}) }).catch(() => {
       // the peer left while the message was on its way, or the sender gave it up (signal)
     });
   }
 
   peers() {
-    return [...this.connected];
+    return [...this.connected.keys()];
   }
 
   /** Hands fresh TURN credentials to the connections that are open and to those still to come. */
@@ -316,6 +403,7 @@ export class TrysteroTransport extends BaseTransport {
     this.left = true;
     clearInterval(this.refresh);
     clearTimeout(this.fallback);
+    for (const wire of [...this.links.keys()]) this.unlink(wire);
     void this.room.leave();
     if (--openRooms > 0) return;
     this.trystero.pauseRelayReconnection();

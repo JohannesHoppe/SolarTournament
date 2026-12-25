@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalTransport, MAX_MESSAGE_BYTES, PROTOCOL, TrysteroTransport, TURN_REFRESH_MS, withRelays } from './transport';
 import relays from './relays.json';
+import { newIdentity, newNonce, ownIdentity, statement, type Hello, type Identity } from './identity';
 
 /** Trystero as the transport uses it, without WebRTC: rooms that keep what they are asked and hand on what the test says a peer did. */
 const trystero = vi.hoisted(() => {
@@ -12,7 +13,7 @@ const trystero = vi.hoisted(() => {
     action: { onMessage: (message: unknown, meta: { peerId: string }) => void; send: (message: unknown, options: object) => Promise<void> } | null;
     onPeerJoin: (id: string) => void;
     onPeerLeave: (id: string) => void;
-    peers: Record<string, { config: RTCConfiguration; getConfiguration(): RTCConfiguration; setConfiguration(config: RTCConfiguration): void }>;
+    peers: Record<string, ReturnType<typeof connection>>;
   };
   const state = { rooms: [] as Room[], resumed: 0, paused: 0, sockets: {} as Record<string, { readyState: number; close(): void; closed?: boolean }> };
   const module = {
@@ -52,9 +53,15 @@ const trystero = vi.hoisted(() => {
 });
 vi.mock('trystero', () => trystero.module);
 
-/** The connection to a peer as Trystero hands it: its configuration, read and set. */
+const certificate = (print: string) => `v=0\r\na=fingerprint:sha-256 ${print}\r\n`;
+
+/** The connection to a peer as Trystero hands it: both ends' certificates, its configuration, read and set. */
 const connection = (iceServers: RTCIceServer[] = []) => {
   const peer = {
+    localDescription: { sdp: certificate('AA:01') },
+    remoteDescription: { sdp: certificate('BB:02') },
+    closed: false,
+    close: () => void (peer.closed = true),
     config: { iceServers } as RTCConfiguration,
     getConfiguration: () => peer.config,
     setConfiguration: (config: RTCConfiguration) => void (peer.config = config),
@@ -197,12 +204,127 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     vi.stubGlobal('CloseEvent', class extends Event {});
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => (fetched.push(String(url)), turnAnswer()));
     trystero.state.rooms.length = 0;
+    fetched.length = 0;
     trystero.state.sockets = {};
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  type Wired = (typeof trystero.state.rooms)[number];
+  const say = (room: Wired, wire: string, t: string, d: unknown) => room.action!.onMessage({ t, d }, { peerId: wire });
+  /** What went to a peer in the messages of a type. */
+  const told = (room: Wired, wire: string, type: string) =>
+    room.sent.filter(({ message, options }) => (message as { t: string }).t === type && options.target?.includes(wire)).map(({ message }) => (message as { d: unknown }).d);
+  /** The messages besides the proof of identity. */
+  const messages = (room: Wired) => room.sent.filter(({ message }) => !(message as { t: string }).t.startsWith('_'));
+
+  /** A connection to `wire` stands, and the peer there says hello with `identity`'s key; its proof, signed for the certificates given, is still to come. */
+  function hello(room: Wired, wire: string, identity: Identity, certificates = { own: 'sha-256 bb:02', other: 'sha-256 aa:01' }) {
+    room.peers[wire] = connection();
+    room.onPeerJoin(wire);
+    const own: Hello = { k: identity.key, n: newNonce() };
+    const other = told(room, wire, '_hello').at(-1) as Hello;
+    say(room, wire, '_hello', own);
+    return () => identity.sign(statement(`solartournament-2584-p${PROTOCOL}`, room.id, { hello: own, certificates: certificates.own }, { hello: other, certificates: certificates.other }));
+  }
+
+  /** A peer joins as a browser of the game does: hello, then its proof. Resolves with its id. */
+  async function joins(room: Wired, transport: TrysteroTransport, wire: string, identity?: Identity) {
+    const who = identity ?? (await newIdentity());
+    say(room, wire, '_proof', await hello(room, wire, who)());
+    await vi.waitFor(() => expect(transport.peers()).toContain(who.id));
+    return who.id;
+  }
+
+  it('takes a peer only once it signed this very connection with its key, under the id of that key', async () => {
+    const transport = await TrysteroTransport.join('some-room-abcdef');
+    const [room] = trystero.state.rooms;
+    const heard: unknown[] = [];
+    const joined: string[] = [];
+    transport.on('s', (data, from) => void heard.push([data, from]));
+    transport.onPeerJoin((id) => void joined.push(id));
+    const peer = await newIdentity();
+    const proof = hello(room, 'w1', peer);
+    // its word before the proof counts nothing, and it is told nothing
+    say(room, 'w1', 's', 'too early');
+    transport.send('s', 'for all');
+    expect(messages(room)).toEqual([]);
+    say(room, 'w1', '_proof', await proof());
+    // what follows the proof while it is checked waits for the check
+    say(room, 'w1', 's', 'right behind');
+    expect(joined).toEqual([]);
+    await vi.waitFor(() => expect(joined).toEqual([peer.id]));
+    expect(heard).toEqual([['right behind', peer.id]]);
+    expect(transport.peers()).toEqual([peer.id]);
+    // this browser signed the connection for the peer too
+    await vi.waitFor(() => expect(told(room, 'w1', '_proof')).toHaveLength(1));
+    // the transport's own messages never reach the session
+    transport.on('_hello', () => void heard.push('hello'));
+    say(room, 'w1', '_hello', {});
+    expect(heard).toHaveLength(1);
+    transport.leave();
+  });
+
+  it('hangs up on whoever cannot prove who it is', async () => {
+    // a relay of the list answers: the room stays as it was joined
+    trystero.state.sockets = { a: { readyState: 1, close() {} } };
+    const transport = await TrysteroTransport.join('some-room-abcdef');
+    const [room] = trystero.state.rooms;
+    const [host, liar] = [await newIdentity(), await newIdentity()];
+    const closed = (wire: string) => vi.waitFor(() => expect(room.peers[wire].closed).toBe(true));
+    // the key of another Host, signed with its own
+    hello(room, 'w1', { ...host, sign: liar.sign });
+    say(room, 'w1', '_proof', await liar.sign('anything'));
+    await closed('w1');
+    // a browser in between passes on what the Host signed for its own connection to it
+    say(room, 'w2', '_proof', await hello(room, 'w2', host, { own: 'sha-256 bb:02', other: 'sha-256 cc:03' })());
+    await closed('w2');
+    // no key, this browser's own key, a second hello, a proof before any hello, no proof at all
+    room.peers.w3 = connection();
+    room.onPeerJoin('w3');
+    say(room, 'w3', '_hello', { k: 'short', n: newNonce() });
+    await closed('w3');
+    hello(room, 'w4', await ownIdentity());
+    await closed('w4');
+    hello(room, 'w5', host);
+    say(room, 'w5', '_hello', { k: liar.key, n: newNonce() });
+    await closed('w5');
+    room.peers.w6 = connection();
+    room.onPeerJoin('w6');
+    say(room, 'w6', '_proof', 'x');
+    await closed('w6');
+    hello(room, 'w7', host);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await closed('w7');
+    // a connection without a certificate to sign
+    room.peers.w8 = connection();
+    room.peers.w8.remoteDescription.sdp = '';
+    room.onPeerJoin('w8');
+    say(room, 'w8', '_hello', { k: host.key, n: newNonce() });
+    await closed('w8');
+    expect(transport.peers()).toEqual([]);
+    transport.leave();
+  });
+
+  it('keeps one connection an identity, and tells one that Trystero replaced as left and joined', async () => {
+    const transport = await TrysteroTransport.join('some-room-abcdef');
+    const [room] = trystero.state.rooms;
+    const leaves: string[] = [];
+    transport.onPeerLeave((id) => void leaves.push(id));
+    const host = await newIdentity();
+    await joins(room, transport, 'w1', host);
+    say(room, 'w2', '_proof', await hello(room, 'w2', host)());
+    await vi.waitFor(() => expect(room.peers.w2.closed).toBe(true));
+    room.onPeerLeave('w2');
+    expect(leaves).toEqual([]);
+    const proof = hello(room, 'w1', host);
+    expect([leaves, transport.peers()]).toEqual([[host.id], []]);
+    say(room, 'w1', '_proof', await proof());
+    await vi.waitFor(() => expect(transport.peers()).toEqual([host.id]));
+    transport.leave();
   });
 
   it('meets in a room of its protocol over the relays of the list, with the TURN relay /turn hands out', async () => {
@@ -214,7 +336,9 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     expect(room.config.relayConfig).toEqual({ urls: relays.relays });
     expect(room.config.rtcConfig.iceServers).toEqual([{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:turn.cloudflare.com:3478'], username: 'u', credential: 'c' }]);
     expect(fetched).toEqual(['/turn']);
-    expect(transport.selfId).toBe('self');
+    // the id is the hash of the page's key, never the one Trystero gives itself
+    expect(transport.selfId).toBe((await ownIdentity()).id);
+    expect(transport.selfId).toMatch(/^[A-Za-z0-9]{20}$/);
     expect(transport.relayOff).toBeNull();
     transport.leave();
   });
@@ -225,18 +349,20 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     const heard: unknown[] = [];
     transport.on('s', (data, from) => void heard.push([data, from]));
     transport.on('s', () => void heard.push('second handler'));
-    room.action!.onMessage({ t: 's', d: { x: 1 } }, { peerId: 'p1' });
-    room.action!.onMessage({ t: 's' }, { peerId: 'p1' });
-    room.action!.onMessage({ t: 7, d: 1 }, { peerId: 'p1' });
-    room.action!.onMessage(null, { peerId: 'p1' });
-    expect(heard).toEqual([[{ x: 1 }, 'p1'], 'second handler', [null, 'p1'], 'second handler']);
+    const p1 = await joins(room, transport, 'w1');
+    room.action!.onMessage({ t: 's', d: { x: 1 } }, { peerId: 'w1' });
+    room.action!.onMessage({ t: 's' }, { peerId: 'w1' });
+    room.action!.onMessage({ t: 7, d: 1 }, { peerId: 'w1' });
+    room.action!.onMessage(null, { peerId: 'w1' });
+    expect(heard).toEqual([[{ x: 1 }, p1], 'second handler', [null, p1], 'second handler']);
     transport.send('s', { y: 2 });
     const signal = new AbortController().signal;
-    transport.send('y', 'part', 'p1', signal);
+    transport.send('y', 'part', p1, signal);
+    transport.send('y', 'part', 'nobody');
     await Promise.resolve();
-    expect(room.sent).toEqual([
-      { message: { t: 's', d: { y: 2 } }, options: {} },
-      { message: { t: 'y', d: 'part' }, options: { target: ['p1'], signal } },
+    expect(messages(room)).toEqual([
+      { message: { t: 's', d: { y: 2 } }, options: { target: ['w1'] } },
+      { message: { t: 'y', d: 'part' }, options: { target: ['w1'], signal } },
     ]);
     transport.leave();
   });
@@ -244,32 +370,33 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
   it('keeps a peer cast out out, however often it connects, and sends to the others only', async () => {
     const transport = await TrysteroTransport.join('some-room-abcdef');
     const [room] = trystero.state.rooms;
-    const joins: string[] = [];
+    const joined: string[] = [];
     const leaves: string[] = [];
-    transport.onPeerJoin((id) => void joins.push(id));
+    transport.onPeerJoin((id) => void joined.push(id));
     transport.onPeerLeave((id) => void leaves.push(id));
-    room.onPeerJoin('p1');
-    room.onPeerJoin('cheat');
-    expect(transport.peers()).toEqual(['p1', 'cheat']);
-    transport.block('cheat');
-    expect(leaves).toEqual(['cheat']);
-    expect(transport.peers()).toEqual(['p1']);
-    // it connects again: still out, and its leaving is not told twice
-    room.onPeerJoin('cheat');
-    room.onPeerLeave('cheat');
-    expect(joins).toEqual(['p1', 'cheat']);
-    expect(leaves).toEqual(['cheat']);
-    room.action!.onMessage({ t: 's', d: 1 }, { peerId: 'cheat' });
+    const other = await joins(room, transport, 'w1');
+    const identity = await newIdentity();
+    const cheat = await joins(room, transport, 'w2', identity);
+    transport.block(cheat);
+    expect(leaves).toEqual([cheat]);
+    expect(transport.peers()).toEqual([other]);
+    // it connects again, under another id of Trystero's too: still out, and its leaving is not told twice
+    room.onPeerLeave('w2');
+    for (const wire of ['w2', 'w3']) say(room, wire, '_proof', await hello(room, wire, identity)());
+    await vi.waitFor(() => expect(told(room, 'w3', '_proof')).toHaveLength(1));
+    await new Promise((resolve) => setImmediate(resolve));
+    room.onPeerLeave('w2');
+    expect(joined).toEqual([other, cheat]);
+    expect(leaves).toEqual([cheat]);
+    say(room, 'w3', 's', 1);
     transport.send('s', 1);
-    transport.send('s', 2, 'cheat');
-    await Promise.resolve();
-    expect(room.sent).toEqual([{ message: { t: 's', d: 1 }, options: { target: ['p1'] } }]);
-    room.onPeerLeave('p1');
-    expect(leaves).toEqual(['cheat', 'p1']);
+    transport.send('s', 2, cheat);
+    expect(messages(room)).toEqual([{ message: { t: 's', d: 1 }, options: { target: ['w1'] } }]);
+    room.onPeerLeave('w1');
+    expect(leaves).toEqual([cheat, other]);
     // nobody left to send to: nothing goes out
     transport.send('s', 3);
-    await Promise.resolve();
-    expect(room.sent).toHaveLength(1);
+    expect(messages(room)).toHaveLength(1);
     transport.leave();
   });
 
@@ -367,9 +494,9 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     expect(first.left).toBe(true);
     expect(second.config.relayConfig).toBeUndefined();
     // messages go over the room joined again
+    await joins(second, transport, 'w1');
     transport.send('s', 1);
-    await Promise.resolve();
-    expect(second.sent).toHaveLength(1);
+    expect(messages(second)).toHaveLength(1);
     transport.leave();
     // every room after takes Trystero's choice at once
     const later = await TrysteroTransport.join('lobby');

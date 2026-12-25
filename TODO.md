@@ -17,8 +17,7 @@ Worked through from top to bottom. Every finished item is also documented in the
 - [x] TURN relay for players behind strict firewalls: Cloudflare TURN through the Pages Function `/turn` (first 1,000 GB a month free); needs the TURN key in the Pages project's environment
 - [x] Sync wreckage over the network: pieces fly from where the owner saw the ship break up, shot or rammed pieces burst everywhere, newcomers get the pieces in flight
 - [ ] What the security audit of 2026-12-08 left open (its report: `~/security-audit-skill/solartournament/run-1/`):
-  - A peer id is whatever a peer writes into its signaling (Trystero), so a modified client can answer a newcomer as another Host or the lead; a key per page and a signed handshake bound to both ids, the room and the connection's DTLS fingerprints, the key's hash as the session's identity.
-  - Two tabs of a modified client can take a small room's lead: a late lead with as many followers as the room and a forged older join goes ahead (`largerGroup` in `src/net/session.ts`; needed so that two honest groups that met late become one). The signed handshake does not settle it alone, since ids cost nothing; the join time needs a witness other than the peer itself.
+  - Two tabs of a modified client can take a small room's lead: a late lead with as many followers as the room and a forged older join goes ahead (`largerGroup` in `src/net/session.ts`; needed so that two honest groups that met late become one). The signed identities (`src/net/identity.ts`) do not settle it alone, since a key costs nothing; the join time needs a witness other than the peer itself.
   - Check in Cloudflare's dashboard that a rate-limiting rule covers `/turn` (the README relies on it), and what D1 counts for the subscribe path's `COUNT(*)`.
 
 ### 3. The tournament as a show
