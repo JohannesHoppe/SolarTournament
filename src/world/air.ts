@@ -20,6 +20,8 @@ export interface Air {
   clear?: number;
   /** Whether its clouds crust over the radiators (see clogging): Jupiter's ammonia and sulfur do; Titan's methane and nitrogen do not. */
   clogs?: boolean;
+  /** Whether its haze lies in still, wide layers (Titan's, Venus's acid clouds) without the storms' dark towers of Jupiter's (see view/haze); looks only. */
+  layered?: boolean;
   /** The air's temperature at the cloud deck (K), and over it. */
   kelvin: number;
   /** How much warmer it grows downwards (K per unit of depth under the deck), squeezed as its density is (see SCALE_HEIGHT). */

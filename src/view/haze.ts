@@ -55,6 +55,12 @@ const CLOUD_FADE = 500;
  */
 const SWIRL_WIDTH = 12000;
 const SWIRL_SHOVE = 12000;
+/**
+ * A layered air (see Air.layered) has no towers, and its banks lie LAYER_WIDTH times as wide
+ * (1.2 km across by 70 m tall) and LAYER_LIGHT as strong: still sheets of haze, never columns.
+ */
+const LAYER_WIDTH = 4;
+const LAYER_LIGHT = 0.6;
 const SAMPLE_NEAR = 0.8;
 const SAMPLE_FAR = 2;
 /** The noise the clouds are made of: NOISE_SIZE² texels of value noise, the second channel the first shifted by NOISE_SHIFT per layer, so one lookup reads two layers of a 3D noise. */
@@ -98,6 +104,8 @@ export const HAZE_UNIFORMS = {
   hazeDeep: { value: new THREE.Color() },
   hazeFlash: { value: new THREE.Vector4() },
   hazeClouds: { value: new THREE.Vector4() },
+  /** 1 in a layered air (see LAYER_WIDTH), else 0. */
+  hazeLayered: { value: 0 },
   hazeNoise: { value: cloudNoise() },
 };
 
@@ -133,8 +141,9 @@ const CLOUD_GLSL = /* glsl */ `
     across += (side * eddy.x + ahead * eddy.y) * (${f(SWIRL_SHOVE)} / grow);
     // the height's coordinate grows as the clouds shrink, so a bank keeps its height in its own depth
     float level = -grow * ${f(CLOUD_SHRINK / BANK_HEIGHT)};
-    vec3 bank = across * (grow / ${f(BANK_WIDTH)}) + up * level;
+    vec3 bank = across * (grow / mix(${f(BANK_WIDTH)}, ${f(BANK_WIDTH * LAYER_WIDTH)}, hazeLayered)) + up * level;
     float banks = 0.65 * hazeNoise3(bank) + 0.35 * hazeNoise3(bank * 2.7 + 11.3);
+    if (hazeLayered > 0.5) return ${f(2.6 * LAYER_LIGHT)} * (banks - 0.5);
     vec3 tower = across * (grow / ${f(TOWER_WIDTH)}) + up * (level * ${f(BANK_HEIGHT / TOWER_HEIGHT)}) + 37.0;
     return 2.6 * (banks - 0.5) - 1.6 * smoothstep(0.58, 0.85, hazeNoise3(tower));
   }
@@ -153,6 +162,7 @@ export const HAZE_GLSL = /* glsl */ `
   uniform vec3 hazeDeep;
   uniform vec4 hazeFlash;
   uniform vec4 hazeClouds;
+  uniform float hazeLayered;
   uniform sampler2D hazeNoise;
   ${CLOUD_GLSL}
   float hazeHeight(float altitude) { return altitude > 0.0 ? ${f(HAZE_SHAPE.top)} : ${f(HAZE_SHAPE.scale)}; }
@@ -276,6 +286,7 @@ export class Haze {
     if (!air) return;
     HAZE_UNIFORMS.hazeCenter.value.copy(air.center);
     HAZE_UNIFORMS.hazeRadius.value = air.radius;
+    HAZE_UNIFORMS.hazeLayered.value = air.layered ? 1 : 0;
     HAZE_UNIFORMS.hazeExtinction.value = HAZE_SHAPE.haze * clearOf(air);
     if (deck) HAZE_UNIFORMS.hazeDeck.value.copy(deck);
     if (deep) HAZE_UNIFORMS.hazeDeep.value.copy(deep);

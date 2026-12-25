@@ -34,6 +34,40 @@ export function seaPiece(half: THREE.Vector3): THREE.Group {
   return withCollider(new THREE.Group().add(seaSheet(half, (x, z) => half.y + seaHeight(x, z) - SEA)), half);
 }
 
+/** The haze's light a ray mirrored by the sea runs into, by its height `y` (GLSL): palest along the horizon. */
+const skyLight = (y: string) => `mix( vec3( 0.62, 0.36, 0.13 ), vec3( 0.42, 0.225, 0.075 ), sqrt( clamp( ${y}, 0.0, 1.0 ) ) )`;
+/** How much of it the methane mirrors, by how squarely it is seen (GLSL). */
+const mirroredShare = (facing: string) => `( 0.03 + 0.97 * pow( 1.0 - ${facing}, 4.0 ) )`;
+
+/**
+ * The sea beyond its own sheet, painted METHANE on the land beyond the ground (see world/strait):
+ * where the paint is that dark, it mirrors the haze's light as the sheet does, calm as the sheet is
+ * far off, so the two meet without an edge and the shoreline is drawn sharp between the paints.
+ */
+export const METHANE = new THREE.Color(0.05, 0.035, 0.02);
+export function farSea(beyond: THREE.Group): THREE.Group {
+  const done = new Set<THREE.Material>();
+  beyond.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || done.has(object.material)) return;
+    const material = object.material as THREE.MeshStandardMaterial;
+    done.add(material);
+    const compile = material.onBeforeCompile.bind(material);
+    const key = material.customProgramCacheKey();
+    material.onBeforeCompile = (shader, renderer) => {
+      compile(shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    float wet = 1.0 - smoothstep( 0.09, 0.13, vColor.r );
+    float level = clamp( dot( normalize( vViewPosition ), ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), 0.0, 1.0 );
+    diffuseColor.rgb *= 1.0 - 0.95 * wet;
+    totalEmissiveRadiance += wet * ${mirroredShare('level')} * ${skyLight('level')};
+  }`);
+    };
+    material.customProgramCacheKey = () => `${key}-farsea`;
+  });
+  return beyond;
+}
+
 /**
  * What the sea mirrors, by the eye's ray thrown back off its surface: the haze's light, brightest
  * overhead, and the shores beside it, found by following that ray over a map of the shores' heights
@@ -54,10 +88,10 @@ const SEA_MIRROR = `
     vec3 sight = normalize( vSea - vSeaEye );
     float facing = clamp( - dot( surface, sight ), 0.0, 1.0 );
     // a liquid mirrors a few hundredths of the light straight from above and nearly all of it at a glance
-    float mirrored = 0.03 + 0.97 * pow( 1.0 - facing, 4.0 );
+    float mirrored = ${mirroredShare('facing')};
     vec3 back = reflect( sight, surface );
     back.y = max( back.y, 0.004 );
-    vec3 sky = mix( vec3( 0.62, 0.36, 0.13 ), vec3( 0.42, 0.225, 0.075 ), sqrt( clamp( back.y, 0.0, 1.0 ) ) );
+    vec3 sky = ${skyLight('back.y')};
     float way = 60.0;
     float before = 0.0;
     // the steps grow so that few of them reach as far as many, some 5 km

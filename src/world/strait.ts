@@ -7,6 +7,7 @@ import { block, groundBody, lattice, macroUv, noUv, patchedPlating, PLATING_TILE
 import { deadTug } from './barge';
 import { tube } from './fittings';
 import { moonBeyond } from './horizon';
+import { farSea, METHANE } from './kraken';
 import { Noise } from './noise';
 import { throatGround, throatSea } from './throat';
 import { boxUv, industrialSurface, LOGO_LIGHT, logoSign, surfaced } from '../view/surfaces';
@@ -304,13 +305,12 @@ export function tugWreck(half: THREE.Vector3): THREE.Group {
 /** Titan's dark land beyond the race world's ground and the methane where its basins open into the sea. */
 const SAND = new THREE.Color(0.32, 0.24, 0.16);
 const DUNE = new THREE.Color(0.42, 0.32, 0.21);
-const METHANE = new THREE.Color(0.05, 0.035, 0.02);
 const tone = new Noise(9204);
 
 /** The land beyond the Throat's ground out to its horizon some 30 km away, drawn behind everything (see moonBeyond). */
 export function throatBeyond(half: THREE.Vector3): THREE.Group {
-  return moonBeyond(Math.min(half.x, half.z), 30 * 20000, throatGround, (x, z, color) => {
+  return farSea(moonBeyond(Math.min(half.x, half.z), 30 * 20000, throatGround, (x, z, color) => {
     if (throatGround(x, z) <= throatSea(x, z) + 1) color.copy(METHANE);
     else color.copy(SAND).lerp(DUNE, Math.max(0, tone.fractal(x / 30000, 0.5, z / 30000, 3)));
-  }, 'sand');
+  }, 'sand'));
 }

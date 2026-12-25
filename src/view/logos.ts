@@ -42,6 +42,9 @@ export const BRANDS = Object.keys(HOUSES) as readonly Brand[];
 /** The color of a brand's neon (CSS). */
 export const brandGlow = (brand: Brand) => HOUSES[brand].glow;
 
+/** A brand's two colors of paint (CSS): its ground and the ink on it. */
+export const brandPaint = (brand: Brand) => ({ ground: HOUSES[brand].ground, ink: HOUSES[brand].ink });
+
 /** The dark plate behind the tubes of every lit sign (view/surfaces, signTexture and logoSign). */
 export const NEON_PLATE = '#06070c';
 

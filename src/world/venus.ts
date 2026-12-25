@@ -32,7 +32,7 @@ export const DECK = -1 * KM;
  * dioxide (850 J/(kg·K)) at 300 K at the cloud tops, warming by 155 K a kilometer downwards (the
  * real ~9 K a kilometer squeezed as the density is): under the acid clouds the air heats a hull.
  */
-export const VENUS_AIR: Air = { center: new THREE.Vector3(0, DECK - VENUS_RADIUS, 0), radius: VENUS_RADIUS, kelvin: 300, lapse: 155 / 20000, heatCapacity: 850 };
+export const VENUS_AIR: Air = { center: new THREE.Vector3(0, DECK - VENUS_RADIUS, 0), radius: VENUS_RADIUS, layered: true, kelvin: 300, lapse: 155 / 20000, heatCapacity: 850 };
 
 /**
  * The city's deck: a round one DECK_RADIUS from its middle (units, 550 m) and PLATFORM_THICK thick

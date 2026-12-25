@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
 import { canvas, toTexture } from './textures';
-import { type Brand, brandGlow, logoAspect, logoCanvas, type LogoColors, neonColors, NEON_PLATE, stencilColors } from './logos';
+import { type Brand, brandGlow, brandPaint, logoAspect, logoCanvas, type LogoColors, neonColors, NEON_PLATE, stencilColors } from './logos';
 import { decal } from './lettering';
 import { noise } from '../world/nebula';
 import { atan2, cos, exp, hypot, pow, sin } from '../detmath';
@@ -2989,8 +2989,22 @@ export function networkLivery(): Surface {
   // the fairing's outside: its seams, the network's band near the base, its name once along the crown
   for (const t of [0.4, 0.7]) seam(0, fairing.top + t * fairing.height, W, 2);
   for (const u of [0.33, 0.67]) seam(u * W, fairing.top + 0.4 * fairing.height, 1.5, fairing.height * 0.6);
-  color.fillStyle = '#b8389e';
-  color.fillRect(0, fairing.top + 0.89 * fairing.height, W, 0.04 * fairing.height);
+  // the band in the network's own colors, bleached by the sun and chipped down to the white, most along its edges
+  const band = { top: fairing.top + 0.885 * fairing.height, height: 0.05 * fairing.height };
+  const paint = brandPaint('network');
+  color.globalAlpha = 0.82;
+  color.fillStyle = paint.ground;
+  color.fillRect(0, band.top, W, band.height);
+  color.fillStyle = paint.ink;
+  color.fillRect(0, band.top - 5, W, 2.5);
+  color.globalAlpha = 1;
+  const chips = new Randomizer(66);
+  for (let i = 0; i < 420; i++) {
+    const inside = chips.nextFloat();
+    const y = band.top - 5 + (band.height + 5) * (i % 3 ? inside : inside < 0.5 ? inside * 0.3 : 1 - (1 - inside) * 0.3);
+    color.fillStyle = `rgba(214, 210, 200, ${chips.range(0.25, 0.85)})`;
+    color.fillRect(chips.range(0, W), y, chips.range(1, 7), chips.range(0.6, 2));
+  }
   // on the barrel, between the nose and the band
   logo(0.5 * W, fairing.top + 0.64 * fairing.height, 160, LIVERY_ACROSS.fairing);
   stencil('INTERNET FOR ALL', 0.26 * W, fairing.top + 0.6 * fairing.height, 18);
