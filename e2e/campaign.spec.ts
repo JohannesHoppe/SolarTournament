@@ -1564,7 +1564,9 @@ test('Certification at the Parade’s end: the President in the flesh on his dai
   // instances, all of them in it once fetched) and the President and Quill
   await page.waitForFunction(() => window.game.stage.root.children.length === 4, null, { timeout: 30_000 });
   await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd')!.children.length === 13, null, { timeout: 90_000 });
-  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd-figures')?.userData.members === 52, null, { timeout: 90_000 });
+  const posed = await page.evaluate(async () => (await import('/src/campaign/scenes.ts' as string)).planOf('ballroom').extras.filter((extra: { cast?: string; motion?: string }) => !extra.cast && !extra.motion).length);
+  expect(posed).toBeGreaterThan(50);
+  await page.waitForFunction((count) => window.game.stage.root.getObjectByName('crowd-figures')?.userData.members === count, posed, { timeout: 90_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('ballroom');
   expect(errors).toEqual([]);
 });
