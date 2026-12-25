@@ -12,6 +12,8 @@ import { stubCanvas } from '../test/canvas';
 beforeAll(stubCanvas);
 afterAll(() => vi.unstubAllGlobals());
 
+/** The eye the near tile lies round (see world/sunshadow.test). */
+const eye = new THREE.PerspectiveCamera();
 const SUN = { size: 30000, intensity: 3.2, color: 0xfff0dd };
 const lightOf = (space: Space) => space.lights.children.find((child): child is THREE.DirectionalLight => child instanceof THREE.DirectionalLight)!;
 
@@ -25,23 +27,23 @@ describe("the sky's sun", () => {
     const across = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, SUN_DIRECTION).normalize();
     // a camera on a texel of the map, so a third of a texel either way stays on it
     const start = across.clone().multiplyScalar(7 * texel).addScaledVector(SUN_DIRECTION, 3000);
-    space.shadowAround(start.clone());
+    space.shadowAround(start.clone(), eye);
     const target = light.target.position.clone();
     // the light hangs up the sun's direction from the target
     const offset = light.position.clone().sub(target);
     expect(offset.clone().normalize().dot(SUN_DIRECTION)).toBeCloseTo(1, 9);
     expect(offset.length()).toBeCloseTo(140000, 3);
     // a move of less than half a texel across the rays leaves the map where it is
-    space.shadowAround(start.clone().addScaledVector(across, texel * 0.3));
+    space.shadowAround(start.clone().addScaledVector(across, texel * 0.3), eye);
     expect(light.target.position.distanceTo(target)).toBeLessThan(1e-6);
     // a move of a whole texel moves it by one
-    space.shadowAround(start.clone().addScaledVector(across, texel));
+    space.shadowAround(start.clone().addScaledVector(across, texel), eye);
     expect(light.target.position.distanceTo(target)).toBeCloseTo(texel, 3);
     // a move along the rays moves it along them, unrounded
-    space.shadowAround(start.clone().addScaledVector(SUN_DIRECTION, 777));
+    space.shadowAround(start.clone().addScaledVector(SUN_DIRECTION, 777), eye);
     expect(light.target.position.clone().sub(target).dot(SUN_DIRECTION)).toBeCloseTo(777, 3);
     // no camera: on the field's middle
-    space.shadowAround(null);
+    space.shadowAround(null, eye);
     expect(light.target.position.length()).toBe(0);
   });
 
@@ -50,7 +52,7 @@ describe("the sky's sun", () => {
     const overhead = new THREE.Vector3(0, 1, 0);
     space.setSun({ ...SUN, direction: overhead });
     expect(space.sunDirection.toArray()).toEqual([0, 1, 0]);
-    space.shadowAround(new THREE.Vector3(500, 0, 500));
+    space.shadowAround(new THREE.Vector3(500, 0, 500), eye);
     const light = lightOf(space);
     expect(light.position.clone().sub(light.target.position).normalize().y).toBeCloseTo(1, 9);
     space.setSun(SUN);

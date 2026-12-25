@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './sunshadow';
 import { hazeUniforms } from '../view/haze';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';

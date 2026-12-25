@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pow } from '../detmath';
+import { NEAR_AHEAD, NEAR_SHARE, SunShadow } from './sunshadow';
 import { srgbByte } from '../srgb';
 import { randomDirection } from '../detthree';
 import { radialTexture } from '../view/textures';
@@ -127,9 +128,8 @@ const STREAK_START = 400;
 const STREAK_FULL = 4000;
 /** Size of the area the sun's shadow map covers, centered on the field. */
 const SHADOW_REACH = 140000;
-/** The sun's shadow camera's nearest (units) and its offset against acne along a surface's normal (units), at SHADOW_REACH; a narrower map scales both. */
+/** The sun's shadow camera's nearest (units) at SHADOW_REACH; a narrower map scales it. */
 const SHADOW_NEAR = 1000;
-const SHADOW_NORMAL_BIAS = 40;
 /** The shadow camera's axes (see Space.shadowAround). */
 const shadowBack = new THREE.Vector3();
 const shadowRight = new THREE.Vector3();
@@ -193,6 +193,8 @@ export class Space {
   readonly streaks: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly sun: THREE.Sprite;
   private readonly sunLight: THREE.DirectionalLight;
+  /** The sun's shadow map in its two tiles, the whole field and round the eye. */
+  readonly sunShadow = new SunShadow();
   /** The sky's faint light from all around (see shade), and the arena's own (see setMood). */
   private readonly skyLight = new THREE.HemisphereLight();
   private readonly skyColor = new THREE.Color();
@@ -293,9 +295,9 @@ export class Space {
     const sunLight = new THREE.DirectionalLight(0xfff0dd, 3.2);
     sunLight.position.copy(SUN_DIRECTION).multiplyScalar(SHADOW_REACH);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(4096, 4096);
+    sunLight.shadow = this.sunShadow as unknown as THREE.DirectionalLightShadow;
+    sunLight.shadow.mapSize.set(3072, 3072);
     sunLight.shadow.bias = -0.0004;
-    sunLight.shadow.normalBias = SHADOW_NORMAL_BIAS;
     Object.assign(sunLight.shadow.camera, {
       left: -SHADOW_REACH * 0.5,
       right: SHADOW_REACH * 0.5,
@@ -318,16 +320,18 @@ export class Space {
    * map covers the whole arena; `reach` (units) across, SHADOW_REACH but round a scene in person,
    * whose room takes the whole map so the sun through its window throws sharp shadows. The center
    * moves in whole texels of the map, across the sun's rays, so a shadow's edge stays where it is
-   * on the ground as the map follows.
+   * on the ground as the map follows. The map's near tile (see world/sunshadow) lies round the
+   * `eye`, more of it ahead.
    */
-  shadowAround(center: THREE.Vector3 | null, reach = SHADOW_REACH) {
+  shadowAround(center: THREE.Vector3 | null, eye: THREE.Camera, reach = SHADOW_REACH) {
+    eye.updateMatrixWorld();
+    this.sunShadow.focus.setFromMatrixColumn(eye.matrixWorld, 2).multiplyScalar(-reach * NEAR_SHARE * NEAR_AHEAD).add(eye.position);
     const light = this.sunLight;
     const camera = light.shadow.camera;
     if (camera.right !== reach * 0.5) {
-      // a narrower map (a room's, see Render.stage) keeps its texels and its offsets against acne in proportion
+      // a narrower map (a room's, see Render.stage) keeps its depths in proportion
       Object.assign(camera, { left: -reach * 0.5, right: reach * 0.5, top: reach * 0.5, bottom: -reach * 0.5, near: (reach * SHADOW_NEAR) / SHADOW_REACH, far: reach * 2 });
       camera.updateProjectionMatrix();
-      light.shadow.normalBias = (SHADOW_NORMAL_BIAS * reach) / SHADOW_REACH;
     }
     const texel = reach / light.shadow.mapSize.x;
     // the shadow camera's axes as it looks from the light at its target, the world's y up
@@ -371,7 +375,7 @@ export class Space {
   }
 
   /**
-   * The picture's quality (see view/quality): the sun's shadow map `shadows` px on an edge, 0
+   * The picture's quality (see view/quality): each tile of the sun's shadow map `shadows` px on an edge, 0
    * for no shadows (the rocks then leave the ships lit), and the share of the dust drawn.
    */
   setLook(shadows: number, dust: number) {

@@ -13,7 +13,7 @@ export interface Look {
   pixelRatio: number;
   /** The bloom's resolution as a share of the picture's: 1 full, 0.5 half (a quarter of the pixels), 0 off. */
   bloom: number;
-  /** Edge of the sun's shadow map (px); 0 casts no shadows at all. */
+  /** Edge of each of the two tiles of the sun's shadow map (px, see world/sunshadow); 0 casts no shadows at all. */
   shadows: number;
   /** The clear lacquer over the hulls (a second specular layer in every hull pixel). */
   lacquer: boolean;
@@ -52,7 +52,7 @@ export interface Look {
 /** Knobs whose change compiles shaders anew: the governor turns them only where a hitch goes unseen (see Look, safe). */
 export const COMPILING: readonly (keyof Look)[] = ['shadows', 'lacquer', 'lampShadows', 'mirrors'];
 
-const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 4096, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, stones: true, mirrors: true, beams: true, occlusion: 1, edges: 4, lampShadows: 3, lampMap: 1024 };
+const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 3072, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, stones: true, mirrors: true, beams: true, occlusion: 1, edges: 4, lampShadows: 3, lampMap: 1024 };
 
 /**
  * The ladder, each rung a change to the one above it: the largest saving for the least loss

@@ -101,8 +101,6 @@ export class Render {
   readonly composer: EffectComposer;
   /** Whether the shaders of everything the arena may show are compiled (see warmShaders). */
   private shadersWarm = false;
-  /** Counts frames on the medium tier, where shadows are still on but a device may be weak (see paint): the sun's shadow map is refreshed only every other one, since what casts it barely moves between two frames. */
-  private shadowFrame = 0;
   private readonly halves = JET_WELDS.map(() => new THREE.Matrix4());
   private readonly meetScratch = new THREE.Vector3();
   /** The scene in person in the world, if any, and how many of its people had come in when its contact shadows were baked (-1: not yet), when the last came in (ms) and how many that was. */
@@ -429,8 +427,8 @@ export class Render {
     // over a world's ground, kilometers past the shadow map's reach, the map follows the eye; in a
     // room in person it takes in the room alone, so the sun through a window throws sharp shadows
     const staged = this.staged;
-    if (staged) space.shadowAround(camera.position, ROOM_SHADOW_REACH);
-    else space.shadowAround(field.grounded ? camera.position : null);
+    if (staged) space.shadowAround(camera.position, camera, ROOM_SHADOW_REACH);
+    else space.shadowAround(field.grounded ? camera.position : null, camera);
     this.occlusion.enabled = !!staged && this.parts.graphics.look.occlusion > 0;
     if (staged) {
       this.occlusion.setShare(this.parts.graphics.look.occlusion);
@@ -478,20 +476,15 @@ export class Render {
   }
 
   /**
-   * On the medium tier (shadows still on, a device that may still be weak), the sun's shadow
-   * map is refreshed only every other frame: a rock's spin and a ship's flight barely change
-   * its shadows between two frames, so the saved pass goes unseen. A frame without the map (the
-   * first, or after it changed size) always refreshes it: without one, whatever takes the sun's
-   * shadows fails to draw. Elsewhere the renderer refreshes it itself (the default), including
-   * during the benchmark, which measures features one frame at a time.
+   * On the medium tier (shadows still on, a device that may still be weak), the far tile of the
+   * sun's shadow map (see world/sunshadow) is drawn only every other frame: a rock's spin and a
+   * ship's flight barely change its shadows between two frames, so the saved pass goes unseen;
+   * the near one is drawn in every frame, since a ship at 500 m/s flies 8 m out of its own
+   * shadow in one. The benchmark, which measures features one frame at a time, draws both.
    */
   private updateShadowMap() {
     const graphics = this.parts.graphics;
-    const medium = !this.world.bench.size && graphics.look.shadows > 0 && graphics.rung >= TIER_RUNGS.medium;
-    this.renderer.shadowMap.autoUpdate = !medium;
-    if (!medium) return;
-    this.shadowFrame = (this.shadowFrame + 1) % 2;
-    this.renderer.shadowMap.needsUpdate = this.shadowFrame === 0 || !this.parts.space.hasShadowMap;
+    this.parts.space.sunShadow.farEvery = !this.world.bench.size && graphics.rung >= TIER_RUNGS.medium ? 2 : 1;
   }
 
   /**
