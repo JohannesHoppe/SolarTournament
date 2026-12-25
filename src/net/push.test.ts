@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   bodyText,
   checkSubscription,
+  d1Store,
   DAILY_READS,
   DAILY_WRITES,
   handle,
@@ -759,5 +760,31 @@ describe('the edges of /push', () => {
     expect(await (await get({ PUSH_DB: broken, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: toBase64Url(keys.privateKey) })).json()).toEqual({ key: publicKey });
     expect(logged).toHaveBeenCalledWith('push: D1 is down');
     logged.mockRestore();
+  });
+
+  it('says what a subscription chose with the day\'s budget spent, and writes nothing for it', async () => {
+    const { store, subs, days, spent } = pushStore();
+    await handle(store, { subscribe: subscription(1), locale: 'en', from: 3 }, 0);
+    const later = 3 * 86_400;
+    await spent('1970-01-04', DAILY_WRITES);
+    const seen = [...subs().values()][0].seen;
+    expect((await handle(store, { status: subscription(1).endpoint }, later)).body).toEqual({ from: 3, snoozed: 0 });
+    expect([...subs().values()][0].seen).toBe(seen);
+    expect(days().get('1970-01-04')!.writes).toBe(DAILY_WRITES);
+  });
+
+  it('takes a database that answers its calls without rows or counts for an empty one', async () => {
+    const mute = { bind: () => mute, run: async () => ({}) };
+    const db: D1Like = { prepare: () => mute, batch: async (statements) => statements.map(() => ({})) };
+    const store = d1Store(db, 'solartournament.games', TEST_KEY);
+    expect(await store.stats('1970-01-01', 0)).toEqual({ subscribers: 0, writes: 0, open: 0, heardToday: 0, lastPush: -Infinity, pushes: 0 });
+    expect(await store.openCount(0)).toBe(0);
+    expect(await store.known('1970-01-01', 0, 'https://fcm.googleapis.com/x')).toEqual({ used: { writes: 0, reads: 0 }, from: null, snoozed: 0, current: false, total: 0 });
+    expect(await store.claim(0)).toBe(false);
+    expect(store.tally).toEqual({ writes: 0, reads: 0 });
+  });
+
+  it('refuses an endpoint that is no address at all', async () => {
+    expect(await checkSubscription({ ...subscription(1), endpoint: 'https://[fcm.googleapis.com/1' })).toBeNull();
   });
 });

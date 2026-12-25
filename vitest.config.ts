@@ -70,7 +70,7 @@ export default defineConfig({
       // by Math.random, so two runs of the same tests take a branch more or less (seen: 0.08 in
       // src/ship). Raised as tests are added, never lowered; the goal is 100 (CLAUDE.md).
       thresholds: {
-        'functions/**': { statements: 99.3, branches: 95.2, functions: 100, lines: 99.2 },
+        'functions/**': { statements: 99.5, branches: 96.7, functions: 100, lines: 99.5 },
         'src/*.ts': { statements: 60.8, branches: 62.2, functions: 44.5, lines: 62.3 },
         'src/campaign/**': { statements: 93.6, branches: 83.6, functions: 94.1, lines: 94.6 },
         'src/game/**': { statements: 96.1, branches: 90.9, functions: 97.3, lines: 97.2 },
