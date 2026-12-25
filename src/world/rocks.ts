@@ -911,7 +911,7 @@ const ROCK_DETAIL = 1;
  * craters, in its composition's color, shaded by its relief map (see applyRockRelief)
  * regardless of `detail`; `closeUp` for the meshes drawn near, which take the detail map too.
  */
-function createRock(index: number, detail: number, closeUp: boolean): THREE.Mesh {
+export function createRock(index: number, detail: number, closeUp: boolean): THREE.Mesh {
   const mesh = new THREE.Mesh(rockGeometry(index, detail, true), rockMaterial(index, closeUp, false));
   mesh.name = `rock-${index}`;
   // which shape it is, for what is built onto it in its colors (see rockTone)

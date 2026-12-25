@@ -343,6 +343,7 @@ const ICE_BREAK_STRENGTH = 0.6;
 
 const ICE_PARS = /* glsl */ `
 uniform float iceMeanAxis;
+uniform float iceClear;
 const vec3 ICE_TINT[ 5 ] = vec3[ 5 ]( ${ICE_RAMP.map((k) => glslVec(k.tint)).join(', ')} );
 const vec3 ICE_RESPONSE[ 5 ] = vec3[ 5 ]( ${ICE_RAMP.map((k) => glslVec([k.roughness, k.through, k.frost])).join(', ')} );
 float iceRoughness;
@@ -418,7 +419,7 @@ const ICE_THROUGH = /* glsl */ `
 		iceDepth = mix( iceDepth, ${glsl(ICE_BREAK_DEPTH)} * step( dot( normalize( vRockFacing ), iceSun ), 0.0 ), reliefFracture );
 		vec3 iceCame = exp( -iceDepth * ${glslVec(ICE_EXTINCTION)} ) * smoothstep( 0.0, 0.06, iceDepth );
 		float iceForward = pow( saturate( dot( geometryViewDir, -iceToSun ) ), 6.0 );
-		reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * iceCame * iceThrough * ( ${glsl(ICE_SCATTER)} + ${glsl(ICE_FORWARD)} * iceForward );
+		reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * iceCame * iceThrough * iceClear * ( ${glsl(ICE_SCATTER)} + ${glsl(ICE_FORWARD)} * iceForward );
 	}
 #endif
 `;
@@ -426,9 +427,10 @@ const ICE_THROUGH = /* glsl */ `
 /**
  * An ice shape's material: its own relief map and, up close (`closeUp`), its own detail tile
  * (see patchRelief), its response by the kind of ice (ICE_RAMP), the glitter of its frost and the
- * sunlight through it. One material per shape, for its own map; `piece` for the pieces of a broken chunk (see world/fracture), whose fracture faces show clear, glassy ice.
+ * sunlight through it. One material per shape, for its own map; `piece` for the pieces of a broken chunk (see world/fracture), whose fracture faces show clear, glassy ice;
+ * `through` the share of the sunlight dirtier ice lets through (see ICE_THROUGH).
  */
-export function iceMaterial(index: number, closeUp: boolean, piece = false): THREE.MeshStandardMaterial {
+export function iceMaterial(index: number, closeUp: boolean, piece = false, through = 1): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ ...iceSurface() });
   const { axes } = rockRecipe(index);
   patchRelief(material, {
@@ -439,7 +441,7 @@ export function iceMaterial(index: number, closeUp: boolean, piece = false): THR
     axes: axes.clone(),
     detail: closeUp ? iceDetailMap() : null,
     strength: ICE_DETAIL,
-    uniforms: { iceMeanAxis: { value: (axes.x + axes.y + axes.z) / 3 } },
+    uniforms: { iceClear: { value: through }, iceMeanAxis: { value: (axes.x + axes.y + axes.z) / 3 } },
     pars: ICE_PARS,
     color: ICE_COLOR_CHUNK,
     fragment: (source) =>

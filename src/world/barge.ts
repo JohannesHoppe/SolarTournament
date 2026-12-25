@@ -5,6 +5,7 @@ import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
 import { type HullBox, type Pose, rayHull, touchHull } from './boxes';
 import { lattice, macroUv, noUv, patchedPlating, PLATING_TILE } from './boneyard';
+import { load, type LoadSpot } from './load';
 import { boxUv, industrialSurface, surfaced, tiledUv } from '../view/surfaces';
 import { litWindows, type Pane } from '../view/windows';
 
@@ -85,11 +86,6 @@ const TUG: HullKind = {
   ],
 };
 
-/** What the loads lie open with: dark ore, or blocks of dirty ice glinting where they were cut (sulfur and propellant ride in tanks). */
-export const CARGO = {
-  ore: { color: 0x4a443e, roughness: 1, metalness: 0.15 },
-  ice: { color: 0x7d929e, roughness: 0.3, metalness: 0 },
-} as const;
 /** A sulfur freighter of Io's miners (Blackout): three bays of tanks full of molten sulfur, in the miners' paints. */
 const SULFUR_FREIGHTER: HullKind = {
   spine: 1700,
@@ -144,20 +140,6 @@ export const deadTug = () => working(DEAD_TUG);
 /** A sulfur freighter, built as barge is. */
 export const sulfurFreighter = () => working(SULFUR_FREIGHTER);
 
-/** A geometry's points pushed about by up to `by` of their distance from the middle, corners faces share moved alike, so it stays closed: a lump, a block broken off. */
-export function lumpy(geometry: THREE.BufferGeometry, r: Randomizer, by: number): THREE.BufferGeometry {
-  const position = geometry.getAttribute('position');
-  const moved = new Map<string, number>();
-  for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v * 100)).join();
-    let share = moved.get(key);
-    if (share === undefined) moved.set(key, (share = 1 - by * r.nextFloat()));
-    position.setXYZ(i, position.getX(i) * share, position.getY(i) * share, position.getZ(i) * share);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 /** A drive's bell along x, its throat at the origin, its mouth `radius` wide at +`long`. */
 export function bell(radius: number, long: number): THREE.BufferGeometry {
   const profile = [[0.34, -0.3], [0.36, 0], [0.62, 0.22], [0.84, 0.55], [0.96, 0.85], [1, 1]].map(([wide, along]) => new THREE.Vector2(wide * radius, along * long));
@@ -179,14 +161,14 @@ function working(kind: HullKind): { root: THREE.Group; boxes: readonly HullBox[]
   const root = new THREE.Group();
   const boxes: HullBox[] = [];
   const box = (center: THREE.Vector3, half: THREE.Vector3) => boxes.push({ center, half, turn: new THREE.Quaternion() });
-  // the hull's parts by their paint, each paint one mesh in the end; the bare cargo and the frames beside them
+  // the hull's parts by their paint, each paint one mesh in the end; the frames beside them, and where the open loads' chunks lie
   const painted: THREE.BufferGeometry[][] = kind.paints.map(() => []);
   const paint = (index: number, ...parts: THREE.BufferGeometry[]) => {
     for (const part of parts) painted[index % painted.length].push(macroUv(boxUv(part.index ? part.toNonIndexed() : part, PLATING_TILE), r.range(0, 1)));
   };
   const steel: THREE.BufferGeometry[] = [];
   const frame = (...parts: THREE.BufferGeometry[]) => steel.push(...parts.map((part) => noUv(part.index ? part.toNonIndexed() : part)));
-  const bare: THREE.BufferGeometry[] = [];
+  const chunks: LoadSpot[] = [];
   /** A cylinder of `radius` and `long` along the spine, its middle at (x, y, z). */
   const drum = (radius: number, long: number, x: number, y = 0, z = 0, fore = radius) => rotateZ(new THREE.CylinderGeometry(radius, fore, long, 28), -Math.PI / 2).translate(x, y, z);
 
@@ -211,17 +193,17 @@ function working(kind: HullKind): { root: THREE.Group; boxes: readonly HullBox[]
         }
       };
       if (kind.cargo === 'ore') {
-        // a cage of rails and hoops, ore heaped in it as it fell, bulging between them
-        bare.push(noUv(lumpy(new THREE.IcosahedronGeometry(1, 4), r, 0.16).scale(half.x * 1.02, half.y * 1.08, half.z * 1.08).translate(at.x, at.y, at.z)));
+        // a cage of rails and hoops, heaped with rocks of ore: large ones along its middle, small ones in between
+        for (let i = 0; i < 4; i++) chunks.push({ at: new THREE.Vector3(at.x + (i - 1.5) * half.x * 0.48, at.y, at.z), half: new THREE.Vector3(half.x * 0.36, half.y * 1.04, half.z * 1.04) });
+        for (let i = 0; i < 6; i++) {
+          const across = i % 2 ? 1 : -1, over = i % 3 ? 1 : -1;
+          chunks.push({ at: new THREE.Vector3(at.x + (i - 2.5) * half.x * 0.34, at.y + over * half.y * 0.55, at.z + across * half.z * 0.55), half: new THREE.Vector3(half.x * 0.2, half.y * 0.45, half.z * 0.45) });
+        }
         hoops([-0.97, -0.5, 0, 0.5, 0.97], 18);
         for (const a of [-1, 1]) for (const b of [-1, 1]) frame(new THREE.BoxGeometry(half.x * 2, 18, 18).translate(at.x, at.y + a * half.y, at.z + b * half.z));
       } else if (kind.cargo === 'ice') {
-        // two blocks as they were sawn and chipped, strapped down
-        for (const e of [-1, 1]) {
-          const long = r.range(0.42, 0.48) * half.x;
-          const block = lumpy(new THREE.DodecahedronGeometry(1.25, 1), r, 0.2).scale(long, half.y * r.range(0.9, 1.04), half.z * r.range(0.9, 1.04));
-          bare.push(noUv(block.translate(at.x + e * half.x * 0.5, at.y, at.z)));
-        }
+        // two chunks as they were broken off, strapped down
+        for (const e of [-1, 1]) chunks.push({ at: new THREE.Vector3(at.x + e * half.x * 0.5, at.y, at.z), half: new THREE.Vector3(half.x * 0.52, half.y * 1.06, half.z * 1.06) });
         hoops([-0.68, -0.32, 0.32, 0.68], 12);
       } else {
         // a long tank with domed ends, banded, a valve box on its outside
@@ -317,7 +299,7 @@ function working(kind: HullKind): { root: THREE.Group; boxes: readonly HullBox[]
 
   for (const [k, parts] of painted.entries()) root.add(new THREE.Mesh(mergeGeometries(parts), patchedPlating(kind.paints[k].key, { ...kind.paints[k], even: 0.7 })));
   root.add(new THREE.Mesh(boxUv(mergeGeometries(steel), 200), new THREE.MeshStandardMaterial({ ...worn, color: 0x8a8680 })));
-  if (kind.cargo === 'ore' || kind.cargo === 'ice') root.add(new THREE.Mesh(boxUv(mergeGeometries(bare), 300), new THREE.MeshStandardMaterial({ ...CARGO[kind.cargo], flatShading: true })));
+  if (kind.cargo === 'ore' || kind.cargo === 'ice') root.add(...load(kind.cargo, chunks, r));
   const light = (parts: THREE.BufferGeometry[], red: number, green: number, blue: number) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color: new THREE.Color(red, green, blue).multiplyScalar(kind.dead ? 0.03 : 3), toneMapped: false })));
   light(lamps, 1, 0.62, 0.15);
   light(beacons, 1, 0.12, 0.08);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ARENA_LIMIT } from '../world/arena';
-import { FIELD_RADIUS } from '../world/asteroids';
+import { FIELD_RADIUS } from '../world/size';
 import { SUN_DIRECTION } from '../world/space';
 
 /**

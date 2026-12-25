@@ -4,9 +4,10 @@ import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setFromAxisAngle } from '../detthree';
 import { Randomizer } from '../random';
 import { type HullBox, type Pose, rayHull, touchHull } from './boxes';
-import { beam, bell, CARGO, lumpy } from './barge';
+import { beam, bell } from './barge';
 import { lattice, macroUv, noUv, patchedPlating, PLATING_TILE, wrapped } from './boneyard';
 import { tube } from './fittings';
+import { load, type LoadSpot } from './load';
 import { paint } from './worldship';
 import { boxUv, industrialSurface, surfaced, unindexed } from '../view/surfaces';
 import { litWindows, type Pane } from '../view/windows';
@@ -130,7 +131,7 @@ export function patience(): { root: THREE.Group; colliders: readonly Collider[] 
   solid(SPINE_RADIUS, SPINE_HALF, 0, 0, 0);
 
   // the bins on both flanks, each a drum open along its mouth, the ore heaped in it under bars; the gone one's saddle left empty
-  const ore: THREE.BufferGeometry[] = [];
+  const ore: LoadSpot[] = [];
   for (let i = 0; i < BINS; i++) {
     const x = BIN_FIRST + i * BIN_STEP;
     plated(3, new THREE.BoxGeometry(120, SPINE_RADIUS * 2 + 70, SPINE_RADIUS * 2 + 70).translate(x - 380, 0, 0), new THREE.BoxGeometry(120, SPINE_RADIUS * 2 + 70, SPINE_RADIUS * 2 + 70).translate(x + 380, 0, 0));
@@ -158,7 +159,9 @@ export function patience(): { root: THREE.Group; colliders: readonly Collider[] 
       // the mouth's coaming, its bars, the ore under them
       for (const edge of [-1, 1]) frame(beam(out(BIN_RADIUS - 8, MOUTH + edge * MOUTH_HALF, x - BIN_HALF + 60), out(BIN_RADIUS - 8, MOUTH + edge * MOUTH_HALF, x + BIN_HALF - 60), 40));
       for (const share of [-0.33, 0.33]) frame(beam(out(BIN_RADIUS - 12, MOUTH + share * MOUTH_HALF, x - BIN_HALF + 60), out(BIN_RADIUS - 12, MOUTH + share * MOUTH_HALF, x + BIN_HALF - 60), 14));
-      for (let k = 0; k < 3; k++) ore.push(noUv(unindexed(lumpy(new THREE.IcosahedronGeometry(1, 9), r, 0.1).scale(230, BIN_RADIUS - 36, BIN_RADIUS - 36).translate(x + (k - 1) * 350, 0, z))));
+      for (let k = 0; k < 3; k++) ore.push({ at: at(x + (k - 1) * 360, 0, z), half: at(270, BIN_RADIUS - 40, BIN_RADIUS - 40) });
+      // smaller ones over them, up to the bars
+      for (let k = 0; k < 8; k++) ore.push({ at: out(BIN_RADIUS * 0.62, MOUTH + (k % 2 ? 0.28 : -0.28), x + (k - 3.5) * 135), half: at(150, 130, 130) });
       solid(BIN_RADIUS, BIN_HALF, x, 0, z);
       lamp(out(BIN_RADIUS + 6, 0.35, x - BIN_HALF + 60), 22);
     }
@@ -283,7 +286,7 @@ export function patience(): { root: THREE.Group; colliders: readonly Collider[] 
   painted.forEach((parts, look) => root.add(new THREE.Mesh(mergeGeometries(parts), patchedPlating(PAINTS[look].key, PAINTS[look]))));
   const worn = surfaced(industrialSurface(PATIENCE_SEED), 0.8);
   root.add(new THREE.Mesh(boxUv(mergeGeometries(steel), 200), new THREE.MeshStandardMaterial({ ...worn, color: 0x8a8680 })));
-  root.add(new THREE.Mesh(boxUv(mergeGeometries(ore), 300), new THREE.MeshStandardMaterial({ ...CARGO.ore, flatShading: true })));
+  root.add(...load('ore', ore, r));
   root.add(new THREE.Mesh(boxUv(mergeGeometries(panels.map(unindexed)), 200), new THREE.MeshStandardMaterial({ ...worn, color: 0x3a302c, emissive: 0x1c0502 })));
   root.add(new THREE.Mesh(mergeGeometries(throats), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.5, 0.2).multiplyScalar(0.8) })));
   // its name and registry on the foremost bins' flanks (see view/lettering), bent round them

@@ -17,9 +17,9 @@ import { hill, hillTide, inboundIn, kepler, type HillFrame } from './orbits';
 import { pyramidOf, type Ceiling } from './ceiling';
 import { drawnGround } from './groundlod';
 import type { ScrapeGround } from './traces';
+import { FIELD_RADIUS } from './size';
 
-/** Radius of the asteroid field (units, 2.25 km): ships spawn on its edge, the arena ends at 1.5 times it. */
-export const FIELD_RADIUS = 45000;
+export { FIELD_RADIUS };
 /** How fast a rock of the belt turns about its own axis (rad/s, a turn in about 2.6 minutes): slow, but the tip of a long rock sweeps. */
 export const SPIN_RATE = 0.04;
 /** The fragments of a piece that breaks into smaller copies of whole shapes (the junk of the Satellite Junkyard) are this much smaller than their parent; rock and ice split into pieces of themselves instead (see world/fracture). */

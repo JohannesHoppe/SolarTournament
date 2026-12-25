@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pow } from '../detmath';
+import { srgbByte } from '../srgb';
 import { randomDirection } from '../detthree';
 import { radialTexture } from '../view/textures';
 import { IMPOSTOR_SUN } from '../view/impostor';
@@ -169,6 +170,19 @@ const WHITE_HOT = new THREE.Color(1, 0.97, 0.92);
 /** A sharp Milky Way that was not baked is asked for again after this pause (ms), doubling with each failure. */
 const SHARP_RETRY_MS = 10_000;
 
+/** The share of the sun's sprite its disk takes. */
+const SUN_DISK = 0.14;
+/**
+ * The sun's disk and its glare over the sprite: the light scattered round it falls off with the
+ * distance and runs out before the rim, never a disk of its own with an edge. Written as opaque
+ * light on black, since a faint alpha has too few steps in the dark.
+ */
+const SUN_GLARE: [number, string][] = [[0, '#ffffff'], [SUN_DISK, '#ffffff'], ...Array.from({ length: 24 }, (_, i): [number, string] => {
+  const r = SUN_DISK + 0.02 + ((1 - SUN_DISK - 0.02) * i) / 23;
+  const light = 0.6 * pow(SUN_DISK / r, 1.6) * (1 - r) * (1 - r);
+  return [r, `rgb(${srgbByte(light)}, ${srgbByte(light * 0.93)}, ${srgbByte(light * 0.8)})`];
+})];
+
 /** Star field, sun, nebula glow and lighting. Follows the camera so it is always at infinity. */
 export class Space {
   readonly sky = new THREE.Group();
@@ -249,7 +263,7 @@ export class Space {
 
     const sun = new THREE.Sprite(atInfinity(new THREE.SpriteMaterial({
       // seen from space the sun is white: a blinding disk in a pale glare, no orange of a sunset
-      map: radialTexture([[0, '#ffffff'], [0.14, '#ffffff'], [0.22, 'rgba(255, 250, 238, 0.55)'], [0.5, 'rgba(255, 244, 225, 0.14)'], [1, 'rgba(255, 238, 215, 0)']]),
+      map: radialTexture(SUN_GLARE),
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })));

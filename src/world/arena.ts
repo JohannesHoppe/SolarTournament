@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FIELD_RADIUS } from './asteroids';
+import { FIELD_RADIUS } from './size';
 import { WIDE } from '../view/wide';
 import { rotateX } from '../detthree';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

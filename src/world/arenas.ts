@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { FIELD_RADIUS, SPIN_RATE, type FieldLayout, type Placement } from './asteroids';
+import { SPIN_RATE, type FieldLayout, type Placement } from './asteroids';
+import { FIELD_RADIUS } from './size';
 import type { HillFrame } from './orbits';
 import { hash } from '../music/songs';
 import { textSeed } from '../random';
