@@ -37,11 +37,13 @@ export function enceladus(): THREE.Group {
 }
 
 /**
- * Jets of grains rising from vents (Enceladus's plumes, Triton's geysers), one draw call: GRAINS of
- * them shared among the vents; every HAZE_EVERY-th a faint, wide puff instead of a grain. A grain
- * rises at `rise` (units/s) to `reach` over its vent, the jet widening from `start` to `end` in
- * radius, and leaning along `wind` (units of sideways drift at the top, the jet bent by thin air);
- * bright jets add their light (ice scattering the sun), dark ones cover what is behind (dust).
+ * Jets of grains rising from vents (Enceladus's plumes, Triton's geysers), one draw call: PUFFS
+ * wide billows of vapor or dust and GRAINS bright specks among them, both shared evenly among the
+ * vents. They rise at `rise` (units/s) to `reach` over their vent, the jet widening from `start`
+ * to `end` in radius and its billows with it, and leaning along `wind` (units of sideways drift at
+ * the top, the jet bent by thin air); bright jets add their light (ice scattering the sun, most
+ * of it onwards, so a jet between the eye and the sun shines), dark ones cover what is behind
+ * (dust, lit from the sun's side, its far side in its own shade).
  */
 export interface Jets {
   vents: readonly THREE.Vector3[];
@@ -55,16 +57,18 @@ export interface Jets {
   tone: THREE.Color;
   seed: number;
 }
-export const GRAINS = 9000;
-const HAZE_EVERY = 6;
-/** A grain's size (units, 2 m) and how large it may grow on screen (device px); a puff's size (units, 120 m) and its cap. */
+export const GRAINS = 7500;
+export const PUFFS = 1500;
+/** A grain's size (units, 2 m) and how large it may grow on screen (device px). */
 const GRAIN_SIZE = 40;
 const GRAIN_PIXELS = 5;
-const PUFF_SIZE = 2400;
-const PUFF_PIXELS = 220;
-/** How much a puff shows at a jet's foot: vapor's faint glow, dust's thicker cover. */
-const PUFF_VAPOR = 0.07;
-const PUFF_DUST = 0.22;
+/** A billow's size: a share of its jet's radius where it is, and what it has at the vent (units, 35 m); on screen at most a share of the picture's height. */
+const PUFF_SPREAD = 1.7;
+const PUFF_LEAST = 700;
+const PUFF_SCREEN = 0.4;
+/** How much a billow shows at a jet's foot: vapor's faint glow, dust's thicker cover. */
+const PUFF_VAPOR = 0.06;
+const PUFF_DUST = 0.6;
 
 const jetVertex = /* glsl */ `
   attribute vec4 seed;
@@ -73,25 +77,42 @@ const jetVertex = /* glsl */ `
   uniform float viewport;
   uniform vec4 shape;
   uniform vec3 wind;
+  uniform vec3 sun;
   uniform float puff;
+  uniform float dark;
   varying float vShade;
   varying float vPuff;
+  varying float vLit;
+  varying vec3 vSun;
+  varying vec2 vTurn;
+  varying vec2 vSeed;
   void main() {
     // shape: reach, start radius, end radius, rise
     float s = fract(seed.x + time * shape.w / shape.x);
     // spread over the jet's round section, winding slowly as it rises, bent along the wind
     float turn = seed.y * 6.2832 + s * 2.0;
-    float spread = sqrt(seed.z) * mix(shape.y, shape.z, s) * 0.8;
-    vec3 at = vent + vec3(cos(turn) * spread, s * shape.x, sin(turn) * spread) + wind * s * s;
+    float radius = mix(shape.y, shape.z, s);
+    vec3 aside = vec3(cos(turn), 0.0, sin(turn)) * sqrt(seed.z) * 0.8;
+    vec3 at = vent + aside * radius + vec3(0.0, s * shape.x, 0.0) + wind * s * s;
     vec4 view = modelViewMatrix * vec4(at, 1.0);
     gl_Position = projectionMatrix * view;
     vPuff = seed.w;
-    float size = vPuff > 0.5 ? ${PUFF_SIZE.toFixed(1)} : ${GRAIN_SIZE.toFixed(1)};
+    float size = vPuff > 0.5 ? radius * ${PUFF_SPREAD.toFixed(2)} + ${PUFF_LEAST.toFixed(1)} : ${GRAIN_SIZE.toFixed(1)};
     float pixels = size * projectionMatrix[1][1] * viewport * 0.5 / -view.z;
-    gl_PointSize = clamp(pixels, 1.5, vPuff > 0.5 ? ${PUFF_PIXELS.toFixed(1)} : ${GRAIN_PIXELS.toFixed(1)});
+    gl_PointSize = clamp(pixels, 1.5, vPuff > 0.5 ? viewport * ${PUFF_SCREEN.toFixed(2)} : ${GRAIN_PIXELS.toFixed(1)});
     // a grain smaller than its point keeps its light, spread thinner, so it never twinkles
     float thin = min(1.0, pixels / gl_PointSize);
     vShade = (1.0 - s) * (1.0 - s) * smoothstep(0.0, 0.02, s) * (vPuff > 0.5 ? puff : 0.9 * max(thin, 0.25));
+    // a billow right before the eye thins out: flown through, a jet is a haze, never a wall of discs
+    if (vPuff > 0.5) vShade *= smoothstep(0.3, 1.5, -view.z / size);
+    vSun = (viewMatrix * vec4(sun, 0.0)).xyz;
+    // dust is lit on the jet's side towards the sun; ice throws the light on past itself
+    float towards = max(0.0, dot(normalize(view.xyz), vSun));
+    vLit = dark > 0.5 ? dot(aside, sun) : 0.6 + 1.8 * pow(towards, 8.0);
+    // every billow turned its own way, rolling over as it climbs
+    float roll = seed.y * 40.0 + s * (seed.z - 0.5) * 9.0;
+    vTurn = vec2(cos(roll), sin(roll));
+    vSeed = seed.yz * 57.0;
   }
 `;
 
@@ -101,29 +122,61 @@ const jetFragment = /* glsl */ `
   uniform float dark;
   varying float vShade;
   varying float vPuff;
+  varying float vLit;
+  varying vec3 vSun;
+  varying vec2 vTurn;
+  varying vec2 vSeed;
+  float lattice(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  float billow(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(lattice(i), lattice(i + vec2(1.0, 0.0)), f.x), mix(lattice(i + vec2(0.0, 1.0)), lattice(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
   void main() {
-    vec2 at = gl_PointCoord - 0.5;
-    float d = dot(at, at) * 4.0;
-    float shape = vPuff > 0.5 ? exp(-d * 2.5) * (1.0 - d) : 1.0 - smoothstep(0.25, 1.0, d);
-    if (shape <= 0.0) discard;
-    // a bright jet adds the sun it scatters; a dark one covers, in its own tone, lit a little
+    vec2 at = gl_PointCoord * 2.0 - 1.0;
+    float d = dot(at, at);
+    if (d >= 1.0 || vShade <= 0.0005) discard;
+    float lit = vLit;
+    float shape;
+    if (vPuff > 0.5) {
+      // torn into wisps: two sizes of clumps eat into the soft ball
+      vec2 own = vec2(at.x * vTurn.x - at.y * vTurn.y, at.x * vTurn.y + at.y * vTurn.x) + vSeed;
+      float clumps = billow(own * 2.2) * 0.65 + billow(own * 5.1) * 0.35;
+      shape = smoothstep(0.1, 0.95, (1.0 - d) * (0.45 + 1.1 * clumps)) * (1.0 - d);
+      // each billow a ball of its own under the sun, over the jet's own light and dark side
+      if (dark > 0.5) lit = 0.08 + 0.92 * smoothstep(-0.9, 1.1, vLit * 1.1 + 0.55 * dot(vec3(at.x, -at.y, sqrt(1.0 - d)), vSun) + (clumps - 0.5) * 0.7);
+    } else {
+      shape = 1.0 - smoothstep(0.25, 1.0, d);
+      if (dark > 0.5) lit = 0.5 + 0.5 * vLit;
+    }
+    // a bright jet adds the sun it scatters; a dark one covers, in its own tone
     float cover = shape * vShade;
-    gl_FragColor = dark > 0.5 ? vec4(light * tone, min(1.0, cover * 4.0)) : vec4(light * tone * cover, 1.0);
+    gl_FragColor = dark > 0.5 ? vec4(light * tone * lit, min(1.0, cover)) : vec4(light * tone * cover * lit, 1.0);
   }
 `;
 
-/** The jets of `spec` over its vents, one draw call: each grain's vent, where it starts on its way up and where across. `light` is the sun's color. */
+/** The jets of `spec` over its vents, one draw call: each grain's vent, where it starts on its way up and where across. `light` is the sun's color; the place shown sets the direction to it (see Landmarks.show). */
 export function jets(light: THREE.Color, spec: Jets): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const r = new Randomizer(spec.seed);
-  const seeds = new Float32Array(GRAINS * 4);
-  const vents = new Float32Array(GRAINS * 3);
-  for (let i = 0; i < GRAINS; i++) {
-    seeds.set([r.nextFloat(), r.nextFloat(), r.nextFloat(), i % HAZE_EVERY === 0 ? 1 : 0], i * 4);
+  const count = PUFFS + GRAINS;
+  const seeds = new Float32Array(count * 4);
+  const vents = new Float32Array(count * 3);
+  // the billows first, so a lower quality thins the grains and never tears a jet into beads (see thinJets)
+  for (let i = 0; i < count; i++) {
+    // a jet's billows follow each other at even heights, a little out of step, so none leaves a gap
+    const billow = i < PUFFS;
+    const height = billow ? ((Math.floor(i / spec.vents.length) + r.nextFloat() * 0.8) * spec.vents.length) / PUFFS : r.nextFloat();
+    seeds.set([height, r.nextFloat(), r.nextFloat(), billow ? 1 : 0], i * 4);
     spec.vents[i % spec.vents.length].toArray(vents, i * 3);
   }
   const geometry = new THREE.BufferGeometry();
   // the points lie where the shader puts them; the attribute only sizes the draw
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 4));
   geometry.setAttribute('vent', new THREE.BufferAttribute(vents, 3));
   const material = new THREE.ShaderMaterial({
@@ -131,6 +184,7 @@ export function jets(light: THREE.Color, spec: Jets): THREE.Points<THREE.BufferG
       time: { value: 0 },
       viewport: { value: 1000 },
       light: { value: light },
+      sun: { value: new THREE.Vector3(0, 1, 0) },
       shape: { value: new THREE.Vector4(spec.reach, spec.start, spec.end, spec.rise) },
       wind: { value: spec.wind },
       tone: { value: spec.tone },
@@ -149,6 +203,11 @@ export function jets(light: THREE.Color, spec: Jets): THREE.Points<THREE.BufferG
   points.frustumCulled = false;
   points.userData.shadowless = true;
   return points;
+}
+
+/** Draws `share` of a jet's grains (see view/quality, Look.particles), and all of its billows. */
+export function thinJets(points: THREE.Points, share: number) {
+  points.geometry.setDrawRange(0, PUFFS + Math.round(GRAINS * share));
 }
 
 /** Enceladus's plumes: grains of ice rising at 40 m/s (a jet's vapor is far faster but the grains it carries fall back), crossing a plume in some 75 s, scattering the sun a little bluer than it shines. */

@@ -30,7 +30,7 @@ import { throatBeyond } from './strait';
 import { THROAT_GROUND_HALF } from './throat';
 import { SATURN_AT, SATURN_SIZE } from './titan';
 import { plumeDensity, SATURN_AT as ENCELADUS_SATURN_AT, SATURN_SIZE as ENCELADUS_SATURN_SIZE } from './enceladus';
-import { enceladus, ENCELADUS_JETS, GRAINS as JET_GRAINS, jets, type Jets } from './plumes';
+import { enceladus, ENCELADUS_JETS, jets, thinJets, type Jets } from './plumes';
 import { RING_TILT as IAPETUS_RING_TILT, SATURN_AT as IAPETUS_SATURN_AT, SATURN_SIZE as IAPETUS_SATURN_SIZE } from './iapetus';
 import { iapetus } from './twofaces';
 import { miranda } from './verona';
@@ -1005,7 +1005,7 @@ export class Landmarks {
     this.grains.geometry.setDrawRange(0, count);
     this.streaks.geometry.setDrawRange(0, count * 2);
     this.wreck.setParticles(share);
-    for (const set of this.jetSets) set.geometry.setDrawRange(0, Math.round(JET_GRAINS * share));
+    for (const set of this.jetSets) thinJets(set, share);
   }
 
   /** The Solar Wall beyond its stretch by the field, and its searchlights' cones (see world/solarwall). */

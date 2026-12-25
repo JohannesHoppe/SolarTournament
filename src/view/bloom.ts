@@ -13,8 +13,8 @@ const LEVELS = 7;
  * How much of the light above the threshold each level spills, from the tightest glow to the
  * widest (linear, before the tone mapping; a level's glow sums to its weight). Fitted (least
  * squares, none below 0) to the glow of a bright dot in a blur of five gaussians (σ about 4, 14,
- * 40, 104 and 256 pixels of a full-resolution picture, weighted 1.22 down to 0.94, 5.4 together)
- * at the full and the half resolution: within 12 % of it at every distance out to 800 pixels.
+ * 40, 104 and 256 pixels of a full-resolution picture, weighted 1.22 down to 0.94, 5.4 together):
+ * within 10 % of it from 16 to 250 pixels away at full resolution, softer in the very middle.
  */
 const WEIGHTS = [1.02, 0.78, 0.73, 0.74, 0.74, 0.54, 0.72];
 
@@ -75,7 +75,12 @@ const down = new THREE.ShaderMaterial({
   depthWrite: false,
 });
 
-/** One level up: the level below spread by a tent of nine taps, plus this level's own light by its weight. */
+/**
+ * One level up: the level below spread by a tent of nine taps, plus this level's own light by its
+ * weight, spread over the 5 × 5 texels around by the binomial 1 4 6 4 1 each way, two texels a
+ * tap: near enough a gaussian to be round, since a tent ends in a square and the glow of something
+ * as bright as the sun or Sirius would show its corners.
+ */
 const up = new THREE.ShaderMaterial({
   uniforms: { tDiffuse: { value: null }, tLevel: { value: null }, texel: { value: new THREE.Vector2() }, own: { value: new THREE.Vector2() }, weight: { value: 1 }, below: { value: 1 } },
   vertexShader,
@@ -87,15 +92,19 @@ const up = new THREE.ShaderMaterial({
     uniform float weight;
     uniform float below;
     varying vec2 vUv;
+    vec3 lightAt(float x, float y) {
+      return texture2D(tLevel, vUv + vec2(x, y) * own).rgb;
+    }
     void main() {
       vec3 sum = texture2D(tDiffuse, vUv).rgb * 4.0
         + (texture2D(tDiffuse, vUv + vec2(-texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb
           + texture2D(tDiffuse, vUv + vec2(0.0, -texel.y)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb) * 2.0
         + texture2D(tDiffuse, vUv - texel).rgb + texture2D(tDiffuse, vUv + texel).rgb
         + texture2D(tDiffuse, vUv + vec2(-texel.x, texel.y)).rgb + texture2D(tDiffuse, vUv + vec2(texel.x, -texel.y)).rgb;
-      vec3 level = texture2D(tLevel, vUv - own).rgb + texture2D(tLevel, vUv + own).rgb
-        + texture2D(tLevel, vUv + vec2(-own.x, own.y)).rgb + texture2D(tLevel, vUv + vec2(own.x, -own.y)).rgb;
-      gl_FragColor = vec4(sum / 16.0 * below + level * 0.25 * weight, 1.0);
+      vec3 level = lightAt(0.0, 0.0) * 36.0
+        + (lightAt(-1.2, 0.0) + lightAt(1.2, 0.0) + lightAt(0.0, -1.2) + lightAt(0.0, 1.2)) * 30.0
+        + (lightAt(-1.2, -1.2) + lightAt(1.2, -1.2) + lightAt(-1.2, 1.2) + lightAt(1.2, 1.2)) * 25.0;
+      gl_FragColor = vec4(sum / 16.0 * below + level / 256.0 * weight, 1.0);
     }
   `,
   depthTest: false,
@@ -195,7 +204,7 @@ export class Bloom extends Pass {
       up.uniforms.tDiffuse.value = below.texture;
       up.uniforms.texel.value.set(1 / below.width, 1 / below.height);
       up.uniforms.tLevel.value = this.downs[i].texture;
-      up.uniforms.own.value.set(0.5 / this.downs[i].width, 0.5 / this.downs[i].height);
+      up.uniforms.own.value.set(1 / this.downs[i].width, 1 / this.downs[i].height);
       up.uniforms.weight.value = this.weights[i];
       up.uniforms.below.value = i === LEVELS - 2 ? this.weights[LEVELS - 1] : 1;
       draw(up, this.ups[i]);
