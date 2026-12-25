@@ -31,6 +31,7 @@ import { showRecorded, showTransmission } from '../music/transmission';
 import { IDLE, Input, type Action, type Command, type Controls, type Device } from '../input/input';
 import { labelKeys, watchKeyboardLayout } from '../input/keys';
 import { Decoys } from './decoys';
+import { Joining } from './joining';
 import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
 import { BLACK_GLITCH, BLACK_SHAKE, BLACK_TREMOR, cloneLabel, cloneNumber, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
@@ -241,9 +242,6 @@ export class Game implements OnlineGame {
   }
   /** Online tournament this browser takes part in, or null offline. */
   online: Online | null = null;
-  /** A tournament connection is being set up; every new start or leave counts up the attempt. */
-  private connecting = false;
-  private joinAttempt = 0;
   /** The tournament this browser is in: its code, name and rules (see net/room). */
   room: Room | null = null;
   /** The plate of a solo round's choices (see view/plates). */
@@ -258,6 +256,31 @@ export class Game implements OnlineGame {
   /** The list of tournaments, the form that starts one, and the lobby (see view/tournaments). */
   private readonly tournaments = new TournamentsPlate(this.roundWorld(), {
     goOnline: (room, created) => void this.goOnline(room, created),
+  });
+  /** From the click on a tournament to its first round (see game/joining). */
+  private readonly joining = new Joining<Session>({
+    connecting: (on) => this.menu.connecting(on),
+    address: (room) => history.replaceState(null, '', `${location.pathname}${location.search}${room ? roomFragment(room) : ''}`),
+    // the worlds a round may lead to
+    prepare: () => this.field.prepare(TOURNAMENT_ARENAS.map((arena) => arena.layout)),
+    // ?local=1 connects tabs of this browser instead of going over the internet
+    connect: (code) => Session.join(code, new URLSearchParams(location.search).has('local')),
+    enter: (session, room) => {
+      this.room = room;
+      this.online = new Online(session, this, room.bots);
+      this.tournaments.show(false);
+      this.startRound('online');
+    },
+    invite: async () => {
+      if (await this.share.copy()) this.hud.flashMessage(this.time, t('Invite link copied. Send it to your friends.'), 3);
+    },
+    failed: (session) => {
+      // a session that never got going is left at once, so no relay stays connected
+      if (this.online) this.showMenu();
+      else session?.leave();
+      this.menu.notice(t('Could not connect to the tournament. Try again in a moment.'));
+      this.speaker.say(COMPUTER.noLink, 'urgent');
+    },
   });
   /** What the game master as the round's DJ put on air (see music/dj): online the lead browser's, followed by the others from its round state. */
   get dj(): DjState {
@@ -793,42 +816,10 @@ export class Game implements OnlineGame {
   }
 
   /** Joins a tournament room, then starts playing in it; `created` invites friends at once. */
-  private async goOnline(room: Room, created: boolean) {
-    if (this.connecting) return;
-    this.connecting = true;
+  private goOnline(room: Room, created: boolean) {
     // still inside the click: later, after connecting, the browser would refuse
     if (this.input.touchActive) this.menu.enterFullscreen();
-    const attempt = ++this.joinAttempt;
-    this.menu.connecting(true);
-    let session: Session | null = null;
-    try {
-      history.replaceState(null, '', `${location.pathname}${location.search}${roomFragment(room)}`);
-      // the worlds a round may lead to, built while nobody waits for this browser yet
-      await this.field.prepare(TOURNAMENT_ARENAS.map((arena) => arena.layout));
-      // ?local=1 connects tabs of this browser instead of going over the internet
-      session = await Session.join(room.code, new URLSearchParams(location.search).has('local'));
-      // the Host started something else while the connection was being set up
-      if (attempt !== this.joinAttempt) {
-        session.leave();
-        return;
-      }
-      this.room = room;
-      this.online = new Online(session, this, room.bots);
-      this.tournaments.show(false);
-      this.startRound('online');
-      // the creator's link is copied at once, to be sent to friends
-      if (created && (await this.share.copy())) this.hud.flashMessage(this.time, t('Invite link copied. Send it to your friends.'), 3);
-    } catch (error) {
-      console.error(error);
-      // a session that never got going is left at once, so no relay stays connected
-      if (this.online) this.showMenu();
-      else session?.leave();
-      this.menu.notice(t('Could not connect to the tournament. Try again in a moment.'));
-      this.speaker.say(COMPUTER.noLink, 'urgent');
-    } finally {
-      this.connecting = false;
-      this.menu.connecting(false);
-    }
+    return this.joining.join(room, created);
   }
 
   /**
@@ -919,8 +910,7 @@ export class Game implements OnlineGame {
 
   /** Leaves the tournament, and forgets its code, so the menu leads with the own choice again. */
   private leaveOnline() {
-    // a connection still being set up is dropped when it arrives
-    this.joinAttempt++;
+    this.joining.abandon();
     // the own clone watches only in a tournament (or the benchmark's round): it flies the next
     this.director.spectating = false;
     if (!this.online) return;
