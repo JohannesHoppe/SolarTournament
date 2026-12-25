@@ -28,7 +28,7 @@ import { glintHeld } from '../view/skylight';
 import type { Lettering } from '../view/lettering';
 import { biodome, domeGlass, frozenGarden } from './biodome';
 import { beacons, FAILING_SHARE, frosted, paint, windowMaterials } from './worldship';
-import { atan2, cos, hypot, pow, sin } from '../detmath';
+import { asin, atan2, cos, hypot, pow, sin } from '../detmath';
 import { cylinderGeometry, rotateX, rotateY, rotateZ } from '../detthree';
 import { BUS_DENSITY, CUBIC, ENGINE_SHARE, FAIRING_SHEET, SQUARE, STACK_DENSITY, TANK_WALL, WING_SHEET, type JunkBuild } from './junk';
 
@@ -724,11 +724,13 @@ function chamfered(x: number, y: number, z: number, cut: number, cx = 0, cy = 0,
  * A frame round a section's core (see BREACH_CORE) at `x`: a girder of two flanges and a web set
  * back between them, its corners cut off, open inside.
  */
-function frameRing(half: THREE.Vector3, x: number): THREE.BufferGeometry[] {
+function frameRing(half: THREE.Vector3, x: number, gap: { side: number; low: number; high: number } | null = null): THREE.BufferGeometry[] {
   const [hy, hz] = [half.y * BREACH_CORE, half.z * BREACH_CORE];
   const hoop = (thick: number, back: number, at: number) => {
     const [h, w, cut] = [half.y - back, half.z * 0.98 - back, 54];
-    const outline = new THREE.Shape([[w, -h + cut], [w, h - cut], [w - cut, h], [-w + cut, h], [-w, h - cut], [-w, -h + cut], [-w + cut, -h], [w - cut, -h]].map(([a, b]) => new THREE.Vector2(a, b)));
+    // torn off down to the core between `low` and `high` of the flank `side`
+    const flank = (side: number) => (gap?.side === side ? [[w, gap.low], [hz + 3, gap.low + 9], [hz + 3, gap.high - 14], [w, gap.high]] : []);
+    const outline = new THREE.Shape([[w, -h + cut], ...flank(-1), [w, h - cut], [w - cut, h], [-w + cut, h], [-w, h - cut], ...flank(1).map(([a, b]) => [-a, b]).reverse(), [-w, -h + cut], [-w + cut, -h], [w - cut, -h]].map(([a, b]) => new THREE.Vector2(a, b)));
     outline.holes.push(new THREE.Path([[hz, -hy], [-hz, -hy], [-hz, hy], [hz, hy]].map(([a, b]) => new THREE.Vector2(a, b))));
     return rotateY(new THREE.ExtrudeGeometry(outline, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2), Math.PI / 2).translate(at, 0, 0);
   };
@@ -779,6 +781,193 @@ function outfit(half: THREE.Vector3, frames: readonly number[], end: number, dom
     // the belly's spine between the tanks, and valves on it
     inside.push(chamfered(to - from + 20, 30, 40, 10, middle, -hy - 15), turned([[middle - 16, 16], [middle - 12, 24], [middle + 12, 24], [middle + 16, 16]], -hy - 30, 0, 12));
   });
+}
+
+/**
+ * A furrow torn into a section's flank by what struck it at a slant (template units, 7-fold on
+ * the derelict): on the flank `side`, from `from`, high up in the livery's band, down to `to`,
+ * where it ran out, all of it between FURROW_LOW and FURROW_HIGH and FURROW_DEEP deep into the
+ * ship (some 50 m).
+ */
+interface Furrow {
+  side: 1 | -1;
+  from: number;
+  to: number;
+  seed: number;
+}
+const FURROW_LOW = -215;
+const FURROW_HIGH = 246;
+const FURROW_DEEP = 150;
+/** Decks behind the skin, from the lowest up (template units). */
+const FURROW_STOREY = 46;
+const FURROW_DECKS = Array.from({ length: 10 }, (_, k) => FURROW_LOW + 8 + k * FURROW_STOREY);
+/** The furrow by hull template: along the bow's second section, on its sunlit flank, through the end of its name. */
+const FURROWS: Record<number, Furrow> = { 5: { side: -1, from: -250, to: -985, seed: DEBRIS_SEED + 11 } };
+
+/** The furrow's edges at even steps along the hull (x rising), ragged, drawn together at both ends: x, the lower and the upper edge. */
+function furrowEdges({ from, to, seed }: Furrow): [number, number, number][] {
+  const r = new Randomizer(seed);
+  const steps = Math.round(Math.abs(to - from) / 19);
+  return Array.from({ length: steps + 1 }, (_, k): [number, number, number] => {
+    const share = k / steps;
+    // it struck where the furrow gapes widest, a third of the way, and ran out
+    const wide = Math.min(1, share / 0.2) * Math.min(1, (1 - share) / 0.62 + 0.08);
+    const middle = 128 - 200 * share;
+    const reach = () => Math.max(3, 150 * wide * r.range(0.6, 1));
+    return [from + (to - from) * share + (k % steps ? r.range(-6, 6) : 0), Math.max(FURROW_LOW + 8, middle - reach()), Math.min(FURROW_HIGH - 12, middle + reach())];
+  }).sort((a, b) => a[0] - b[0]);
+}
+
+/** The lower and the upper of a furrow's `edges` at x, or null beside it. */
+function furrowAt(edges: readonly [number, number, number][], x: number): [number, number] | null {
+  const k = edges.findIndex(([next]) => next >= x);
+  if (k < 1) return null;
+  const [a, b] = [edges[k - 1], edges[k]];
+  const share = (x - a[0]) / (b[0] - a[0]);
+  return [a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share];
+}
+
+/** The rectangle [x0, x1] by [y0, y1] of the flank's plane without the furrow: strips between the edges' steps, each by its four corners, above and below it. */
+function tornStrips(edges: readonly [number, number, number][], [x0, x1]: readonly [number, number], [y0, y1]: readonly [number, number]): [number, number][][] {
+  const xs = [x0, ...edges.map(([x]) => x).filter((x) => x > x0 && x < x1), x1];
+  const strips: [number, number][][] = [];
+  const clamp = (y: number) => Math.min(y1, Math.max(y0, y));
+  for (let k = 0; k + 1 < xs.length; k++) {
+    const [a, b] = [xs[k], xs[k + 1]];
+    const [here, next] = [furrowAt(edges, a + 0.01), furrowAt(edges, b - 0.01)];
+    if (!here || !next) {
+      strips.push([[a, y0], [b, y0], [b, y1], [a, y1]]);
+      continue;
+    }
+    const [low, high] = [[clamp(here[0]), clamp(next[0])], [clamp(here[1]), clamp(next[1])]];
+    if (low[0] > y0 && low[1] > y0) strips.push([[a, y0], [b, y0], [b, low[1]], [a, low[0]]]);
+    if (high[0] < y1 && high[1] < y1) strips.push([[a, high[0]], [b, high[1]], [b, y1], [a, y1]]);
+  }
+  return strips;
+}
+
+/** A wall in the flank's plane over `x` by `y`, from z0 `thick` on, torn open along the furrow. */
+function tornWall(edges: readonly [number, number, number][], x: readonly [number, number], y: readonly [number, number], z0: number, thick: number): THREE.BufferGeometry {
+  return mergeGeometries(tornStrips(edges, x, y).map((corners) => new THREE.ExtrudeGeometry(new THREE.Shape(corners.map(([a, b]) => new THREE.Vector2(a, b))), { depth: thick, bevelEnabled: false }).translate(0, 0, z0)));
+}
+
+/** Takes the paint of both flanks (see paint) off the furrow: the print on its flank goes with the plating it was on. */
+function tornPaint(print: THREE.Mesh, side: number, edges: readonly [number, number, number][]) {
+  const whole = print.geometry;
+  whole.computeBoundingBox();
+  const { min, max } = whole.boundingBox!;
+  const [long, high] = [max.x - min.x, max.y - min.y];
+  const flank = (of: number, strips: [number, number][][]) => strips.map((corners) => {
+    const shape = new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, y]) => new THREE.Vector2(x, y))));
+    const at = shape.getAttribute('position');
+    const uv = shape.getAttribute('uv');
+    // it reads the right way from outside: on the far flank it runs against x, and faces the other way
+    for (let i = 0; i < at.count; i++) uv.setXY(i, of > 0 ? (at.getX(i) - min.x) / long : (max.x - at.getX(i)) / long, (at.getY(i) - min.y) / high);
+    if (of < 0) {
+      const index = shape.index!;
+      for (let i = 0; i < index.count; i += 3) index.setXYZ(i, index.getX(i), index.getX(i + 2), index.getX(i + 1));
+      for (let i = 0; i < at.count; i++) shape.getAttribute('normal').setXYZ(i, 0, 0, -1);
+    }
+    return shape.translate(0, 0, of > 0 ? max.z : min.z);
+  });
+  const [x, y] = [[min.x, max.x], [min.y, max.y]] as const;
+  print.geometry = mergeGeometries([...flank(side, tornStrips(edges, x, y)), ...flank(-side, tornStrips([], x, y))]);
+  whole.dispose();
+}
+
+/** Tears a furrow into a section already clad: what was fixed to the skin there is gone, the skin and the livery's band end in bent flaps, and behind them lie the ship's decks, partitions, frames and pipes, broken off (the section's core leaves the room for them, see furrowedCore). */
+function furrow(half: THREE.Vector3, at: Furrow, into: HullParts) {
+  const r = new Randomizer(at.seed + 1);
+  const hz = half.z * BREACH_CORE;
+  const { side } = at;
+  const [from, to] = [Math.min(at.from, at.to), Math.max(at.from, at.to)];
+  const edges = furrowEdges(at);
+  // whatever sat on the flank there: plates, pods, clamps, runs of windows (these cut short, not lost whole)
+  const box = new THREE.Box3();
+  /** Where along x a part on this flank lies in the furrow, or null. */
+  const torn = (part: THREE.BufferGeometry): [number, number] | null => {
+    part.computeBoundingBox();
+    box.copy(part.boundingBox!);
+    if ((side > 0 ? box.min.z : -box.max.z) < hz * 0.94) return null;
+    let hit: [number, number] | null = null;
+    for (let x = box.min.x; x <= box.max.x; x += 6) {
+      const edge = furrowAt(edges, x);
+      if (edge && box.max.y > edge[0] && box.min.y < edge[1]) hit = [hit?.[0] ?? x, x];
+    }
+    return hit;
+  };
+  for (const list of [into.parts, into.inside]) list.splice(0, list.length, ...list.filter((part) => !torn(part)));
+  for (const list of [into.lights, ...into.failing]) {
+    const kept = list.flatMap((run) => {
+      const hit = torn(run);
+      if (!hit) return [run];
+      const { min, max } = run.boundingBox!;
+      return [[min.x, hit[0] - 20], [hit[1] + 20, max.x]].filter(([a, b]) => b - a > 30).map(([a, b]) => block(b - a, max.y - min.y, max.z - min.z, (a + b) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2));
+    });
+    list.splice(0, list.length, ...kept);
+  }
+  into.parts.push(tornWall(edges, [from, to], [FURROW_LOW, FURROW_HIGH], side > 0 ? hz - SKIN : -hz, SKIN));
+  // the edges in flaps: the skin's burst outwards, the band's struck inwards
+  const band = half.y * 0.09;
+  for (const [k, [x, low, high]] of edges.entries()) {
+    if (!k || k + 1 === edges.length) continue;
+    const gape = (high - low) / 300;
+    for (const [y, up] of [[low, 1], [high, -1]] as const) {
+      if (r.nextFloat() < 0.25) continue;
+      const painted = y > band + 6;
+      const tall = r.range(25, 85) * (0.3 + gape);
+      const lean = painted ? -r.range(0.5, 1.4) : Math.min(r.range(0.5, 1.5), asin(Math.min(1, 50 / tall)));
+      const flap = new THREE.BoxGeometry(r.range(14, 34), tall, 4).translate(0, (up * tall) / 2, 0);
+      rotateZ(flap, r.range(-0.35, 0.35));
+      rotateX(flap, up * side * lean);
+      (painted ? into.livery : into.parts).push(flap.translate(x, y - up * 2, side * (painted ? half.z - 6 : hz - 2)).toNonIndexed());
+    }
+  }
+  // the decks behind it, broken off in pieces, some hanging
+  const back = side * (hz - FURROW_DEEP);
+  for (const y of FURROW_DECKS) for (let x = from + 4; x < to - 4; ) {
+    const long = Math.min(r.range(30, 110), to - 4 - x);
+    const reach = FURROW_DEEP * r.range(0.3, 0.95);
+    const list = r.nextFloat() < 0.5 ? into.parts : into.inside;
+    list.push(block(long - 3, 5, reach, x + long / 2, y, back + (side * reach) / 2));
+    if (r.nextFloat() < 0.45) {
+      const tip = r.range(18, 40);
+      const hang = rotateX(new THREE.BoxGeometry(long * r.range(0.5, 0.9), 4, tip).translate(0, 0, (side * tip) / 2), side * r.range(0.4, 1.2));
+      list.push(hang.translate(x + long / 2, y, back + side * (reach - 2)).toNonIndexed());
+    }
+    x += long;
+  }
+  // partitions between the decks, frames from floor to ceiling, pipes and cables torn through
+  for (const y of FURROW_DECKS.slice(0, -1)) for (let x = from + r.range(10, 70); x < to - 20; x += r.range(45, 130)) {
+    const reach = FURROW_DEEP * r.range(0.25, 0.85);
+    into.inside.push(block(4, FURROW_STOREY - 5, reach, x, y + FURROW_STOREY / 2, back + (side * reach) / 2));
+  }
+  for (let x = from + 45; x < to - 20; x += 80) into.parts.push(block(11, FURROW_HIGH - FURROW_LOW, 13, x, (FURROW_HIGH + FURROW_LOW) / 2, back + side * FURROW_DEEP * r.range(0.2, 0.5)));
+  for (let k = 0; k < 16; k++) {
+    const x = r.range(from + 20, to - 150);
+    const long = r.range(60, 140);
+    const y = FURROW_DECKS[1 + Math.floor(r.range(0, FURROW_DECKS.length - 1))] - r.range(8, 14);
+    const z = back + side * FURROW_DEEP * r.range(0.3, 0.85);
+    into.inside.push(turned([[x, 4], [x + long, 4]], y, z, 7));
+    // its end sagging where it tore
+    const sag = r.range(20, 46);
+    into.inside.push(rotateZ(new THREE.CylinderGeometry(4, 4, sag, 7).translate(0, -sag / 2, 0), r.range(0.2, 0.9)).translate(x + long, y, z).toNonIndexed());
+  }
+}
+
+/** The core of a section from `start` to `end`, with room behind a furrow's skin. */
+function furrowedCore(half: THREE.Vector3, start: number, end: number, at: Furrow): THREE.BufferGeometry[] {
+  const [hy, hz] = [half.y * BREACH_CORE, half.z * BREACH_CORE];
+  const [from, to] = [Math.min(at.from, at.to), Math.max(at.from, at.to)];
+  const long = to - from;
+  const middle = (from + to) / 2;
+  return [
+    chamfered(from - start, hy * 2, hz * 2, 28, (start + from) / 2),
+    chamfered(end - to, hy * 2, hz * 2, 28, (to + end) / 2),
+    block(long, hy - FURROW_HIGH, hz * 2, middle, (hy + FURROW_HIGH) / 2),
+    block(long, hy + FURROW_LOW, hz * 2, middle, (FURROW_LOW - hy) / 2),
+    block(long, FURROW_HIGH - FURROW_LOW, hz * 2 - FURROW_DEEP, middle, (FURROW_HIGH + FURROW_LOW) / 2, (-at.side * FURROW_DEEP) / 2),
+  ];
 }
 
 /** A spar (see hullSet): a girder across the hull that carried its antennas and its lines, tanks strapped into some of its bays, a cable run along it, some of its members gone. */
@@ -996,15 +1185,21 @@ export function hullSet(): TemplateSet {
   const L = HULL_LENGTH;
 
   /** A section's body: a core on frames, a spine on top, its outfit, the livery's band and window decks on both flanks, biodomes on its back with `domes`. */
-  const section = (half: THREE.Vector3, end: number, into: HullParts, domes: boolean, start = -half.x) => {
+  const section = (half: THREE.Vector3, end: number, into: HullParts, domes: boolean, start = -half.x, wound: Furrow | null = null) => {
     const { parts } = into;
     const length = end - start;
     const middle = (start + end) / 2;
     const frame = length / 7;
-    into.inside.push(chamfered(length, half.y * 1.6, half.z * 1.6, 28, middle));
+    into.inside.push(...(wound ? furrowedCore(half, start, end, wound) : [chamfered(length, half.y * 1.6, half.z * 1.6, 28, middle)]));
+    const edges = wound && furrowEdges(wound);
+    // where a frame crosses the furrow it is torn off with the skin
+    const gapAt = (x: number) => {
+      const edge = edges && furrowAt(edges, x);
+      return edge && edge[1] - edge[0] > 60 ? { side: wound!.side, low: edge[0], high: edge[1] } : null;
+    };
     // the frames stop a hair short of the band's face, so the two never fight
     const frames = Array.from({ length: 7 }, (_, k) => start + 40 + k * frame);
-    for (const x of frames) parts.push(...frameRing(half, x));
+    for (const x of frames) parts.push(...frameRing(half, x, gapAt(x)));
     // the spine on top, broken by the domes where they sit: a housing with its lids, a pipe on each side
     frames.forEach((x, k) => {
       const [from, to] = [x + 30, Math.min(x + frame - 30, end)];
@@ -1016,7 +1211,8 @@ export function hullSet(): TemplateSet {
     outfit(half, frames, end, domes, into, outside);
     for (const side of [1, -1]) {
       // the band the livery is painted on, flush with the collider's flank
-      into.livery.push(block(length * 0.94, half.y * 0.72, half.z * 0.1, middle, half.y * 0.45, side * half.z * 0.95));
+      if (edges && side === wound!.side) into.livery.push(tornWall(edges, [middle - length * 0.47, middle + length * 0.47], [half.y * 0.09, half.y * 0.81], side > 0 ? half.z * 0.9 : -half.z, half.z * 0.1));
+      else into.livery.push(block(length * 0.94, half.y * 0.72, half.z * 0.1, middle, half.y * 0.45, side * half.z * 0.95));
       for (const deck of DECKS) {
         // shifted along the deck, but never past the section's ends
         const share = r.range(0.5, 0.9);
@@ -1035,9 +1231,13 @@ export function hullSet(): TemplateSet {
   const painted = (type: number) => (half: THREE.Vector3, into: HullParts) => {
     // the foremost section carries the bow's shield before it
     const start = type === BOW_TYPE ? -half.x + BOW : -half.x;
-    section(half, half.x, into, true, start);
+    const wound = FURROWS[type] ?? null;
+    section(half, half.x, into, true, start, wound);
+    if (wound) furrow(half, wound, into);
     if (type === BOW_TYPE) bowShield(half, into, armor);
-    into.decals.push(paint(HULL_PAINT[type], DEBRIS_SEED + 10 + type, (start + half.x) / 2, half.y * 0.45, half.z, (half.x - start) * 0.9));
+    const print = paint(HULL_PAINT[type], DEBRIS_SEED + 10 + type, (start + half.x) / 2, half.y * 0.45, half.z, (half.x - start) * 0.9);
+    if (wound) tornPaint(print, wound.side, furrowEdges(wound));
+    into.decals.push(print);
   };
 
   // each built within its collider box (see HULL_BOXES)

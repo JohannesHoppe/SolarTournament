@@ -31,7 +31,7 @@ A place looks sterile for the same few reasons every time: light from everywhere
 | A working hull | `patchedPlating`, `barge.ts` | Patience, `patience.ts` | loads strung along the drive's line, patches, no deck and no mast |
 | A structure of the Games | `gates.ts` | a race's gate | housings with depth, copper windings, struts, lamps under guards |
 | Small gear one flies up to (buoy, probe, core, canister) | `mining.ts`, `items.ts`, `powercore.ts` | the Belt's claim buoys | a body with parts, a lamp with a lens, a surface that catches the sun |
-| A hull hundreds of meters long, plain and old | `hullSet` in `shapes.ts` (`frameRing`, `outfit`, `lattice`) | the world ship PAAA 01 | frames as girders with flanges, armor in courses between them, windows in slots, tanks, pods and pipes hung on, a lattice for every spar |
+| A hull hundreds of meters long, plain and old | `hullSet` in `shapes.ts` (`frameRing`, `outfit`, `lattice`) | the world ship PAAA 01 | frames as girders with flanges, armor in courses between them, windows in slots, tanks, pods and pipes hung on, a lattice for every spar; a wound is torn through everything it crosses (paint, band, skin, frames) and shows the decks behind (`furrow`), on the flank the sun lights |
 | A wreck | `wrecks.ts`, `hulk.ts`, `bridgetower.ts` | the Steadfast | torn edges, frames and decks inside, the ground thrown up round it |
 | A sign or a logo | `view/logos.ts`, `richSign`, `wrappedSign` | Highball | the brand's logo, bent to the body it hangs on |
 | A room | `fittings.ts`, `lamps.ts`, `clutter.ts`, `mirror.ts` | Rask's office | lamps to see, shadows, things lying about, somebody there |
