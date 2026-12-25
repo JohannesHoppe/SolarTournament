@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PLACES } from './arenas';
 import { Space, SUN_DIRECTION } from './space';
 import { stubCanvas } from '../test/canvas';
 
@@ -57,6 +58,30 @@ describe("the sky's sun", () => {
     expect(light.position.clone().sub(light.target.position).normalize().y).toBeCloseTo(1, 9);
     space.setSun(SUN);
     expect(space.sunDirection.equals(SUN_DIRECTION)).toBe(true);
+  });
+
+  it('a bare ground throws the sun\'s light back up in its own color, the higher the sun the more, and none with the sun on the horizon, in open space or in an air', () => {
+    const space = new Space();
+    const sky = space.daylight.sky;
+    const mood = PLACES.find((place) => place.id === 'enceladus')!.mood;
+    const below = (height: number, bare = true) => {
+      space.setSun({ ...SUN, color: 0xffffff, direction: new THREE.Vector3(1, height, 0).normalize() }, bare);
+      space.setMood(mood, bare);
+      return sky.groundColor.clone().multiplyScalar(sky.intensity);
+    };
+    const [horizon, low, high] = [below(0), below(0.15), below(0.5)];
+    const plain = new THREE.Color(mood.ground).multiplyScalar(sky.intensity);
+    expect(horizon.r).toBeCloseTo(plain.r, 10);
+    expect(low.g).toBeGreaterThan(5 * horizon.g);
+    expect(high.g).toBeGreaterThan(2.5 * low.g);
+    // never more than the ground gets, in the ice's tone
+    const flat = space.daylight.sun.intensity * space.sunDirection.y;
+    const thrown = new THREE.Color(mood.throwsBack);
+    for (const channel of ['r', 'g', 'b'] as const) {
+      expect(high[channel] - plain[channel]).toBeLessThan(flat * thrown[channel]);
+      expect((high[channel] - plain[channel]) / (high.g - plain.g)).toBeCloseTo(thrown[channel] / thrown.g, 6);
+    }
+    expect(below(0.5, false).g).toBeCloseTo(new THREE.Color(mood.ground).g * mood.ambient, 10);
   });
 
   it('a solar flare swells the sun and burns brighter, white-hot, and the haze dims what reaches the camera', () => {

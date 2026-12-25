@@ -351,6 +351,7 @@ const EUROPA_MOOD: Mood = {
   space: 0x020203,
   sky: 0xaebccc,
   ground: 0x9c8470,
+  throwsBack: 0xc8d2dc,
   ambient: 1.5,
   nebulae: [
     { at: [-0.6, 0.5, -0.5], color: [0.055, 0.04, 0.03], size: 540000, shape: 2, turn: 1.3 },
@@ -367,6 +368,7 @@ const CALLISTO_MOOD: Mood = {
   space: 0x020202,
   sky: 0x9a8a70,
   ground: 0x24201a,
+  throwsBack: 0x7a7468,
   // Jupiter stands bright over the plain and reaches into every shadow: pilots fight in these gorges
   ambient: 5,
   nebulae: [
@@ -519,6 +521,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x020305,
     sky: 0x8894a4,
     ground: 0x2a2622,
+    throwsBack: 0x58544e,
     ambient: 1.4,
     nebulae: [
       { at: [-0.9, 0.3, 0.3], color: [0.05, 0.055, 0.07], size: 576000, shape: 0, turn: 1.1 },
@@ -535,6 +538,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x030304,
     sky: 0x9a9286,
     ground: 0x3a342d,
+    throwsBack: 0x9c9488,
     ambient: 1.3,
     nebulae: [
       { at: [-0.7, 0.4, 0.6], color: [0.06, 0.05, 0.045], size: 540000, shape: 1, turn: 0.7 },
@@ -551,6 +555,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x020304,
     sky: 0x7c8088,
     ground: 0x2c2826,
+    throwsBack: 0x54504c,
     ambient: 1.25,
     nebulae: [
       { at: [-0.6, 0.5, 0.6], color: [0.045, 0.05, 0.06], size: 540000, shape: 0, turn: 1.9 },
@@ -582,6 +587,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x020203,
     sky: 0x8a6a58,
     ground: 0x2a1e18,
+    throwsBack: 0x4e4844,
     ambient: 1.2,
     nebulae: [
       { at: [-0.6, 0.4, -0.6], color: [0.04, 0.035, 0.045], size: 520000, shape: 0, turn: 1.4 },
@@ -606,6 +612,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x030202,
     sky: 0xa89a70,
     ground: 0x4a3a18,
+    throwsBack: 0xd2bc78,
     ambient: 1.3,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.06, 0.045, 0.02], size: 540000, shape: 1, turn: 0.9 },
@@ -621,6 +628,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x020203,
     sky: 0x9a968a,
     ground: 0x2a2826,
+    throwsBack: 0xa4a29e,
     ambient: 1.3,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.05, 0.04, 0.03], size: 540000, shape: 0, turn: 1.7 },
@@ -637,6 +645,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x010203,
     sky: 0xb4ac98,
     ground: 0x3a3e44,
+    throwsBack: 0xe8eef2,
     ambient: 1.3,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.035, 0.04, 0.055], size: 540000, shape: 2, turn: 0.6 },
@@ -652,6 +661,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x020202,
     sky: 0xa8a090,
     ground: 0x2a2620,
+    throwsBack: 0x9a948c,
     ambient: 1.3,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.05, 0.04, 0.03], size: 540000, shape: 0, turn: 2.4 },
@@ -667,6 +677,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x010203,
     sky: 0x8fb4b8,
     ground: 0x24282a,
+    throwsBack: 0x929698,
     ambient: 1.3,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.03, 0.045, 0.05], size: 540000, shape: 1, turn: 0.4 },
@@ -682,6 +693,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x010103,
     sky: 0x8a9cc0,
     ground: 0x2c2628,
+    throwsBack: 0xdccfca,
     ambient: 1.3,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.03, 0.04, 0.06], size: 540000, shape: 2, turn: 1.3 },
@@ -697,6 +709,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x010102,
     sky: 0x8c8a90,
     ground: 0x2a2624,
+    throwsBack: 0xdcd0c4,
     ambient: 1.4,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.035, 0.035, 0.045], size: 540000, shape: 0, turn: 0.7 },
@@ -716,6 +729,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x010102,
     sky: 0x8090a8,
     ground: 0x2a2a2c,
+    throwsBack: 0x62605e,
     ambient: 1.3,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.03, 0.035, 0.05], size: 540000, shape: 2, turn: 2.3 },
@@ -731,6 +745,7 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x010101,
     sky: 0xa09888,
     ground: 0x34302a,
+    throwsBack: 0x605a54,
     ambient: 1.2,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.03, 0.03, 0.035], size: 540000, shape: 1, turn: 0.4 },

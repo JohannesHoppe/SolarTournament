@@ -29,6 +29,11 @@ export interface Mood {
   space: number;
   sky: number;
   ground: number;
+  /**
+   * Over the bare ground of a world without air: what share of the sun's light that ground throws
+   * back, in its color (0xffffff all of it), lighting from below whatever stands or flies over it.
+   */
+  throwsBack?: number;
   ambient: number;
   sunward?: boolean;
   nebulae: readonly Nebula[];

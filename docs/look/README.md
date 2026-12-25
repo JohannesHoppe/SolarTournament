@@ -133,14 +133,14 @@ Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `
 - **Every light in a room has a lamp to see**, with a soft edge, and the room falls off into the dark away from it.
 - **Everything that stands casts a shadow** or has contact shade under it.
 - **A room is used**: things lie about at their true size, worn, some broken, and somebody is there.
-- **Metal, marble and glass mirror the room they stand in** (`src/view/mirror.ts`), never deep space: gold in a hall shows its lamps, and a ceiling gets the light the floor throws back.
+- **Metal, marble and glass mirror the room they stand in** (`src/view/mirror.ts`), never deep space: gold in a hall shows its lamps, and a ceiling gets the light the floor throws back, in the floor's color.
 - **Corners and creases are darker** (`src/view/occlusion.ts`): under a counter's edge, along a step, behind a locker. If the shade shows a pattern or a dirty rim round people, it is too strong.
 - **Used air is seen** (`src/world/shafts.ts`): in a smoky or dusty room a lamp throws a cone with motes in it (`air` on the lamp). A clean room of the elite has none. The cone never veils the face of whoever speaks.
-- Planned: bounced light in its surface's color.
 
 ## Hulls and buildings in the shade
 
 - **Shade has a side too**: the sky's light from above and what the ground throws back from below differ (`sky` and `ground` of a place's mood), so the walls of a hull in the shade stand apart, steel as well as plating.
+- **A sunlit ground lights from below** (`throwsBack` of a place's mood): a new world without air gets the color its ground throws back, as bright as that ground really reflects, so a hull's belly is pale over ice and nearly black over dust.
 - **A big hull shows few patches** (`worn`): the welded patches have the size of a plate on a hut, and strewn over hundreds of meters they read as confetti.
 - **A paint is what its owner would choose** (`tone`, `tint`): an outfit's white stays white under its wear.
 - **A tiled plating must not show its tile**: each tile starts elsewhere in the texture, scars gather on a few tiles, and the same plating read at five times its size gives a big hull its large tones (`frosted` in `src/world/worldship.ts`).

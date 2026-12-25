@@ -153,6 +153,8 @@ const STREAK_GAIN = 1.2;
  */
 const BARE_SUN = 1.35;
 const BARE_SKY = 0.4;
+/** The share of such a ground the sun reaches past its hills, craters and stones: what throws its light back (see Mood.throwsBack). */
+const LIT_GROUND = 0.6;
 /**
  * In open space hardly anything throws light back: a side turned away from the sun gets this
  * share of the arena's sky, just enough to tell a hull from the black. Only the Corona's sky,
@@ -199,6 +201,7 @@ export class Space {
   private readonly skyLight = new THREE.HemisphereLight();
   private readonly skyColor = new THREE.Color();
   private readonly groundColor = new THREE.Color();
+  private readonly thrown = new THREE.Color();
   private skyIntensity = 1;
   /** The sun's light and the sky's as they reach the camera, for what a shader lights itself (see view/shipmirror). */
   get daylight() {
@@ -461,7 +464,7 @@ export class Space {
 
   /**
    * An arena's light and color mood (see Mood): its space's color, the sky's light, its
-   * nebulae, how bright its stars show, the dust's tint. The color grade is the output pass's
+   * nebulae, how bright its stars show, the dust's tint; over a `bare` ground the sun's light that ground throws back (the sun set first, see setSun). The color grade is the output pass's
    * (see view/grade). `bare` over the ground of a world without air, `open` in space without one.
    */
   setMood(mood: Mood, bare = false, open = false) {
@@ -469,6 +472,11 @@ export class Space {
     this.skyColor.set(mood.sky);
     this.groundColor.set(mood.ground);
     this.skyIntensity = mood.ambient * (bare ? BARE_SKY : open && !mood.sunward ? OPEN_SKY : 1);
+    if (bare && mood.throwsBack !== undefined) {
+      // flat ground takes the sun's light by the sine of its height, and a hull over it sees that ground in every direction below
+      const thrown = (this.sunBase.intensity * Math.max(0, this.sunDirection.y) * LIT_GROUND) / this.skyIntensity;
+      this.groundColor.add(this.thrown.set(mood.throwsBack).multiply(this.sunBase.color).multiplyScalar(thrown));
+    }
     this.skyLight.position.copy(mood.sunward ? this.sunDirection : THREE.Object3D.DEFAULT_UP);
     this.realSky = mood.starmap;
     this.starShare = mood.stars;
