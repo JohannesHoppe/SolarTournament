@@ -1,9 +1,11 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { COMPUTER } from '../music/lines';
 import type { Bot } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import { recordingCabin, shipFor, type Call } from '../test/round';
-import { INTRO_COUNT, INTRO_SECONDS, openingCount, RoundOpening, START_AT, START_LATE, START_LIGHTS, START_SECONDS, START_WINDOW, startLights, type OpeningCues, type OpeningWorld } from './opening';
+import { FALSE_START_STALL, INTRO_COUNT, INTRO_SECONDS, openingCount, RoundOpening, START_AT, START_LATE, START_LIGHTS, START_SECONDS, START_WINDOW, startLights, type OpeningCues, type OpeningWorld } from './opening';
+import { BOOST_PUSH } from './race';
 import { RoundClock } from './roundclock';
 
 /** A bot of the given reflexes flying a ship of its own. */
@@ -137,6 +139,23 @@ describe('a round\'s opening', () => {
     expect(of(early.calls, 'stall')).toEqual([['stall', 'me']]);
     expect(of(early.calls, 'perfect')).toEqual([]);
     expect(early.cabin.calls).toEqual([['say', COMPUTER.falseStart, 'urgent']]);
+  });
+
+  it('shoves a perfect start along the nose, and stalls the drive of a false one for FALSE_START_STALL', () => {
+    const good = opening();
+    good.at(START_AT - 0.5);
+    good.at(START_AT - START_WINDOW / 2, 1);
+    expect(good.me.flight.velocity.length()).toBe(0);
+    good.at(START_AT, 1);
+    const nose = good.me.flight.forward(new THREE.Vector3());
+    expect(good.me.flight.velocity.distanceTo(nose.multiplyScalar(BOOST_PUSH))).toBeLessThan(1e-6);
+    expect(good.me.driveOffline(START_AT)).toBe(false);
+    const early = opening();
+    early.at(START_AT - 1, 1);
+    early.at(START_AT, 1);
+    expect(early.me.flight.velocity.length()).toBe(0);
+    expect(early.me.driveOffline(START_AT + FALSE_START_STALL - 0.01)).toBe(true);
+    expect(early.me.driveOffline(START_AT + FALSE_START_STALL)).toBe(false);
   });
 
   it('makes a perfect start of a drive lit within START_LATE after BURN!, and none after', () => {

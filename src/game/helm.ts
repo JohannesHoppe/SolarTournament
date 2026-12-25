@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { BLACK_SHAKE } from '../campaign/campaign';
 import { angleTo } from '../detthree';
 import { devlog } from '../devlog';
 import { t } from '../i18n/i18n';
@@ -142,8 +141,6 @@ export class Helm {
   private readonly computed: Controls = { ...IDLE };
   /** What the flight computer flew the own ship by in the last step, for the recorder. */
   flightMode: FlightMode = 'dead';
-  /** The controls of a trembling hand (see tremble), filled anew each step. */
-  private readonly trembled: Controls = { ...IDLE };
   /** The ground under the own ship while it rides it (see game/environment, outside). */
   private readonly hoverUnder: Ground = { normal: new THREE.Vector3(), gap: 0 };
 
@@ -153,8 +150,6 @@ export class Helm {
     private readonly sparks: Sparks,
     private readonly cabin: Cabin,
     private readonly cues: HelmCues,
-    /** The dice of a back-room clone's trembling hands. */
-    private readonly chance: () => number = Math.random,
   ) {}
 
   /** A new round: no flip, no brake, free drift, the dodge ready. */
@@ -163,15 +158,6 @@ export class Helm {
     this.brakePhase = 'off';
     this.autopilot = false;
     this.dodgeReadyAt = 0;
-  }
-
-  /** The Host's stick through a back-room clone's trembling hands, off by up to `amount` of a full deflection (see campaign/campaign, BLACK_SHAKE). */
-  tremble(read: Readonly<Controls>, amount = BLACK_SHAKE): Controls {
-    const shake = () => (this.chance() * 2 - 1) * amount;
-    const hand = Object.assign(this.trembled, read);
-    hand.yaw = Math.max(-1, Math.min(1, read.yaw + shake()));
-    hand.pitch = Math.max(-1, Math.min(1, read.pitch + shake()));
-    return hand;
   }
 
   /**

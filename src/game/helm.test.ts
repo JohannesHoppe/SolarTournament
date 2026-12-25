@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BLACK_SHAKE } from '../campaign/campaign';
 import { IDLE, type Controls } from '../input/input';
 import type { Ring } from '../ship/bots';
 import { AIM_ASSIST_RANGE, BRAKE_EASE, BRAKE_REST, type Opening } from '../ship/computer';
@@ -58,8 +57,7 @@ function helm(speed = 0) {
   } satisfies HelmCues;
   const cabin = recordingCabin();
   const sparks = recordingSparks();
-  let dice = 0.5;
-  const computer = new Helm(world as HelmWorld, hooks as never, sparks, cabin, cues, () => dice);
+  const computer = new Helm(world as HelmWorld, hooks as never, sparks, cabin, cues);
   /** One step of the round: the flight computer flies the Host's controls, the ship moves. */
   const step = (controls: Partial<Controls> = {}) => {
     const out = computer.fly({ ...IDLE, ...controls });
@@ -67,7 +65,7 @@ function helm(speed = 0) {
     world.time += STEP;
     return out;
   };
-  return { computer, world, me, rival, torpedoes, hooks, cues, cabin, sparks, shown, aims, deaths, step, setDice: (value: number) => (dice = value) };
+  return { computer, world, me, rival, torpedoes, hooks, cues, cabin, sparks, shown, aims, deaths, step };
 }
 
 const beeps = (calls: readonly (readonly unknown[])[]) => calls.filter((call) => call[0] === 'beep').map((call) => call[1]);
@@ -409,17 +407,5 @@ describe('the overdrive, the boost and the dodge', () => {
     c.computer.ignite(IDLE);
     c.computer.ignite({ ...IDLE, thrust: 1 });
     expect(c.cabin.calls.length).toBe(4);
-  });
-});
-
-describe('a back-room clone\'s hands', () => {
-  it('shake the stick by up to BLACK_SHAKE, never past full deflection', () => {
-    const c = helm();
-    c.setDice(1);
-    const hand = c.computer.tremble({ ...IDLE, yaw: 0.1, pitch: 1 });
-    expect(hand.yaw).toBeCloseTo(Math.min(1, 0.1 + BLACK_SHAKE));
-    expect(hand.pitch).toBe(1);
-    c.setDice(0);
-    expect(c.computer.tremble({ ...IDLE, yaw: 0.1, pitch: -1 }).pitch).toBe(-1);
   });
 });

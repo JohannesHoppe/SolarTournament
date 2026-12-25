@@ -338,7 +338,7 @@ export class JobWorld implements SchoolContext {
     // the autopilot's key, pressed where the Host wants it otherwise
     if (hands.autopilot !== undefined && hands.autopilot !== this.autopilot) this.setAutopilot(hands.autopilot);
     this.brakeKey = hands.brake;
-    // a clone's hands under extreme g: the stick late and unsteady (see ship/strainhand, Game.updateRound)
+    // a clone's hands under extreme g: the stick late and unsteady (see ship/strainhand and game/hands)
     return this.helm.fly(this.strainHand.step(hands.controls, this.me.alive ? this.me.extreme : 0, JOB_STEP, Math.random, this.strained));
   }
 

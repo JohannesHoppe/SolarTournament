@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { devlog } from '../devlog';
 import { t } from '../i18n/i18n';
 import type { Controls } from '../input/input';
@@ -5,6 +6,7 @@ import { COMPUTER } from '../music/lines';
 import { startTiming, type Bot } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import type { Cabin } from './ports';
+import { BOOST_PUSH } from './race';
 import type { RoundClock } from './roundclock';
 
 /**
@@ -42,6 +44,8 @@ export const START_WINDOW = 0.3;
 export const START_LATE = 0.2;
 export const FALSE_START_STALL = 1.5;
 
+const forward = new THREE.Vector3();
+
 /** The countdown's number at `t` seconds into the round: INTRO_COUNT during the intro, then 3, 2, 1, and 0 from START_AT on. */
 export const openingCount = (t: number) => (t < INTRO_SECONDS ? INTRO_COUNT : Math.max(0, Math.ceil(START_AT - t)));
 
@@ -63,7 +67,7 @@ export interface OpeningWorld {
   readonly sparring: Bot | null;
 }
 
-/** What only the game shows of the opening: the intro's card, the countdown's numbers, the lights, a start's shove and stall. */
+/** What only the game shows of the opening: the intro's card, the countdown's numbers, the lights, a start's word and sound. */
 export interface OpeningCues {
   /** The intro began: the card, the stadium's murmur, the announcer's opening (see Game.startIntro). */
   intro(): void;
@@ -73,9 +77,9 @@ export interface OpeningCues {
   count(text: string, first: boolean, start?: boolean): void;
   /** The start lights on, of how many. */
   lights(on: number, of: number): void;
-  /** A perfect start: the shove along the nose (see Game.perfectStart). */
+  /** A ship made a perfect start and was shoved on (see Game.perfectStart). */
   perfectStart(ship: Ship): void;
-  /** A false start: the drive stalls (see Game.stall). */
+  /** A ship's drive stalled in a false start (see Game.stall). */
   stall(ship: Ship): void;
   /** A ship of the row ahead lies on this ship's nose's line (see game/botbrief, shipAhead). */
   shipAhead(ship: Ship): boolean;
@@ -145,7 +149,7 @@ export class RoundOpening {
       if (t > START_AT + START_LATE) this.startOpen = false;
       else if (lit && this.driveLitAt >= START_AT) {
         this.startOpen = false;
-        this.cues.perfectStart(this.world.me!);
+        this.perfect(this.world.me!);
       }
     }
     return count > 0;
@@ -183,6 +187,18 @@ export class RoundOpening {
     if (left > 0) this.clock.setEnd(this.clock.endsAt - this.world.time - left);
   }
 
+  /** A perfect start: the drive lights the moment the clamps let go, a shove along the nose. */
+  private perfect(ship: Ship) {
+    ship.flight.velocity.addScaledVector(ship.flight.forward(forward), BOOST_PUSH);
+    this.cues.perfectStart(ship);
+  }
+
+  /** A false start: the drive was lit before BURN! and stalls (see FALSE_START_STALL). */
+  private stall(ship: Ship) {
+    ship.overheatDrive(this.world.time + FALSE_START_STALL);
+    this.cues.stall(ship);
+  }
+
   /** BURN! or FIGHT!: the clamps let go; whose drive is lit is judged at once, the rest within START_LATE. */
   private go() {
     const me = this.world.me!;
@@ -190,9 +206,9 @@ export class RoundOpening {
     this.startOpen = !!this.world.course && !this.world.spectating && me.alive;
     if (this.startOpen && this.driveLit) {
       this.startOpen = false;
-      if (this.driveLitAt >= START_AT - START_WINDOW) this.cues.perfectStart(me);
+      if (this.driveLitAt >= START_AT - START_WINDOW) this.perfect(me);
       else {
-        this.cues.stall(me);
+        this.stall(me);
         this.cabin.say(COMPUTER.falseStart, 'urgent');
       }
     }
@@ -203,8 +219,8 @@ export class RoundOpening {
     for (const bot of this.world.bots) {
       if (bot.ship.owner !== null || !bot.ship.alive || bot === this.world.sparring) continue;
       const lit = this.cues.shipAhead(bot.ship) ? START_LATE + 1 : startTiming(bot.skills.reflexes, this.dice());
-      if (lit < -START_WINDOW) this.cues.stall(bot.ship);
-      else if (lit <= START_LATE) this.cues.perfectStart(bot.ship);
+      if (lit < -START_WINDOW) this.stall(bot.ship);
+      else if (lit <= START_LATE) this.perfect(bot.ship);
       devlog?.add({ kind: 'act', t: this.world.time, ship: bot.ship.name, act: 'start', detail: lit < -START_WINDOW ? 'false start' : lit <= START_LATE ? 'perfect' : 'late' });
     }
   }

@@ -34,12 +34,12 @@ import { Decoys } from './decoys';
 import { Joining } from './joining';
 import { ShipContacts } from './contacts';
 import type { Cabin, Sparks } from './ports';
-import { BLACK_GLITCH, BLACK_SHAKE, BLACK_TREMOR, cloneLabel, cloneNumber, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
+import { BLACK_GLITCH, cloneLabel, cloneNumber, hullOf, PROLOGUE, startsAtOnce } from '../campaign/campaign';
 import { Hunt } from '../campaign/hunt';
 import { Ship, type ShipState } from '../ship/ship';
 import { Director } from './director';
 import { Broadcast } from './broadcast';
-import { StrainHand } from '../ship/strainhand';
+import { CloneHands } from './hands';
 import type { Ground } from '../ship/flight';
 import { Session, TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import { shownTint, TINTS } from '../ship/tints';
@@ -73,7 +73,7 @@ import type { Asteroid, FieldState, ShovedState } from '../world/asteroids';
 import { RacingLine } from './racingline';
 import { feltBlow } from '../ship/impact';
 import { Charges } from './charges';
-import { BOOST_PUSH, Course, FINISH_GATES, GATE_RADIUS, GATES, LAPS, type RoundMode } from './race';
+import { Course, FINISH_GATES, GATE_RADIUS, GATES, LAPS, type RoundMode } from './race';
 import { Fleet } from './fleet';
 import { FieldContacts, ringFixture } from '../world/contacts';
 import type { FieldSlice } from '../world/fieldsync';
@@ -91,7 +91,7 @@ import { Combat } from './combat';
 import { BotBrief, shipAhead, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging } from './arsenal';
 import { FieldLink, takeMotion } from './fieldlink';
-import { CROWD_COUNT, CROWD_INTRO, FALSE_START_STALL, RoundOpening, START_AT, START_KICK } from './opening';
+import { CROWD_COUNT, CROWD_INTRO, RoundOpening, START_AT, START_KICK } from './opening';
 import { LAPS_KEY, RacePlay } from './raceplay';
 import { clonesLeftText, SurvivalPlay } from './survivalplay';
 import { fanfare, FlagPlay } from './flagplay';
@@ -102,8 +102,6 @@ import { skillScales } from '../campaign/texts';
 import { CampaignRun, lacking } from '../campaign/run';
 import { Remains } from '../campaign/remains';
 import { ReclaimView } from '../view/reclaim';
-import { GLOVE_STEADY } from '../campaign/kit';
-import { HICCUP_EVERY, SQUINT_SHAKE } from '../campaign/prints';
 import { RoundClock, steps, wallClock } from './roundclock';
 import { Helm, type HelmCues } from './helm';
 import { markedName } from '../view/marks';
@@ -168,7 +166,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 /** One of several lines, at random; only the local voice says it. */
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const scratch = new THREE.Vector3();
-const forward = new THREE.Vector3();
 const gravity = new THREE.Vector3();
 const normal = new THREE.Vector3();
 const relative = new THREE.Vector3();
@@ -471,10 +468,6 @@ export class Game implements OnlineGame {
   }
   /** The own ship flies the campaign's hull this round (a mission's drills or a trial's round): its clones lost count as scars and cost their print (see CampaignRun.cloneLost). */
   campaignHull = false;
-  /** A back-room print's hands tremble until `tremorUntil` (game time; see CampaignRun.blackPrinted). */
-  private tremorUntil = -Infinity;
-  /** A misprinted clone hiccups next at this game time (see campaign/prints, HICCUP_EVERY). */
-  private hiccupAt = Infinity;
   /** The scene in person the clone stands in (see campaign/scenes), or null in the cockpit. */
   stage: Stage | null = null;
   /** The scene in person the clone stands in, if any (its music, see SCENE_MUSIC). */
@@ -804,9 +797,11 @@ export class Game implements OnlineGame {
     this.board.show(open);
   }
 
-  /** The own clone's hands under g (see ship/strainhand), and the stick they give, filled anew each step. */
-  private readonly strainHand = new StrainHand();
-  private readonly strained: Controls = { ...IDLE };
+  /** The own clone's hands between the Host's stick and the flight computer (see game/hands); a hiccup jolts the link. */
+  private readonly hands = new CloneHands(this.roundWorld(), () => {
+    this.glitch.trigger(0.25, 0.2);
+    this.cabin.jolt(0.4);
+  });
 
   /** The menu's online button: straight into the invited tournament, else the list of tournaments. */
   private openOnline() {
@@ -1202,8 +1197,7 @@ export class Game implements OnlineGame {
     if (this.rig.cinema) this.setCinema(false);
     this.roundHud.showLinkLost(false);
     this.shipStep.reset();
-    // a back-room print's trembling ends with its round
-    this.tremorUntil = -Infinity;
+    this.hands.reset();
     const callsign = this.menu.callsign();
     if (mode !== 'online') this.leaveOnline();
     if (this.soloPlate.open) this.soloPlate.show(false);
@@ -1423,7 +1417,7 @@ export class Game implements OnlineGame {
     if (ship === this.me && this.run.blackPrinted && this.campaignHull) {
       this.run.blackPrinted = false;
       this.glitch.trigger(1, BLACK_GLITCH);
-      this.tremorUntil = this.time + BLACK_TREMOR;
+      this.hands.printedInBackRoom();
     }
     this.spawner.place(ship);
     if (ship === this.me) {
@@ -1437,7 +1431,7 @@ export class Game implements OnlineGame {
       // a clone printed after a death in a job: its misprint named, its last words now and then, its body's kit out there (see CampaignRun.linked)
       if (this.campaignHull && this.school?.mission) {
         this.run.linked(!!this.remains.body?.kit.length);
-        this.hiccupAt = this.time + HICCUP_EVERY[1];
+        this.hands.printed();
       }
     }
   }
@@ -1693,21 +1687,11 @@ export class Game implements OnlineGame {
       // the people in the room move, whoever speaks talking with hands and jaw
       this.stage.animate(dt, this.speaker.talking());
     }
-    // a back-room clone's trembling hands (gloves steady them), or a misprint's squint for its whole life (see campaign/prints)
-    const quirk = this.campaignHull ? this.campaign.quirk : null;
-    const shake = (this.time < this.tremorUntil ? BLACK_SHAKE * (this.campaign.kit.includes('gloves') ? GLOVE_STEADY : 1) : 0) + (quirk === 'squint' ? SQUINT_SHAKE : 0);
-    const shaken = this.stage ? IDLE : shake > 0 ? this.helm.tremble(read, shake) : read;
-    // and a misprint's hiccups, a jolt through the link now and then (looks only: Math.random)
-    if (quirk === 'hiccups' && me.alive && !this.stage && this.time >= this.hiccupAt) {
-      this.hiccupAt = this.time + HICCUP_EVERY[0] + Math.random() * (HICCUP_EVERY[1] - HICCUP_EVERY[0]);
-      this.glitch.trigger(0.25, 0.2);
-      this.kick = Math.min(2, this.kick + 0.4);
-    }
     // the own clone's last body drifts and the drone comes for it (see campaign/remains)
     if (this.state === 'playing' && this.school?.mission) this.remains.step(dt, me.alive ? me.flight : null);
     this.reclaim.update(this.remains, dt);
-    // a clone's hands under extreme g: the stick late and unsteady, as a bot's aim and reflexes are (see ship/strainhand)
-    const hand = this.stage ? shaken : this.strainHand.step(shaken, me.alive ? me.extreme : 0, dt, Math.random, this.strained);
+    // the clone's hands: trembling, hiccuping, late under extreme g (see game/hands)
+    const hand = this.hands.step(read, me, dt);
     if (recorder) this.record(hand, dt);
     const myControls = this.helm.fly(hand);
     if (recorder) this.recorded(myControls);
@@ -1884,17 +1868,15 @@ export class Game implements OnlineGame {
     if (first) this.radio.announce(pick(ANNOUNCER_START[this.roundMode]), null);
   }
 
-  /** A false start: the drive was lit before BURN! and stalls (see FALSE_START_STALL). */
+  /** The own drive stalled in a false start (see RoundOpening): said and beeped. */
   private stall(ship: Ship) {
-    ship.overheatDrive(this.time + FALSE_START_STALL);
     if (ship !== this.me) return;
     this.hud.flashMessage(this.time, t('Too early · drive stalled'), 2);
     this.sound.beep(220, 0.3, 0.15);
   }
 
-  /** A perfect start: the drive lights the moment the clamps let go, a shove along the nose. */
+  /** The own perfect start (see RoundOpening), shown, heard and cheered. */
   private perfectStart(ship: Ship) {
-    ship.flight.velocity.addScaledVector(ship.flight.forward(forward), BOOST_PUSH);
     if (ship !== this.me) return;
     this.rig.boostKick = 1;
     this.sound.play('boost', { volume: 1.1, rate: 0.8 });
