@@ -119,7 +119,8 @@ test('chapter 2 opens at the launch ring: the self-destruct held, the clone dies
   await page.keyboard.down('KeyB');
   await page.waitForFunction(() => window.game.school?.attempt?.warned, null, { timeout: 30_000 });
   await page.keyboard.up('KeyB');
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).bond)).toBe(27000);
+  // booked once the next clone is printed: three seconds on the game's clock, more on a busy machine's
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).bond), { timeout: 30_000 }).toBe(27000);
   // the galley's set and both figures, fetched as they come
   await page.waitForFunction(() => window.game.stage?.root.children.length === 3, null, { timeout: 30_000 });
   await expect(page.locator('#hud')).toHaveClass(/in-person/);
