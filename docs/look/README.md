@@ -91,6 +91,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - **Regular is wrong.** Cracks, ripples and stones fade out in places and wander; a pattern the eye can follow to its repeat is too strong.
 
 - **A sea has no edge**: where its sheet ends, the land beyond carries it on in the same light out to the horizon (`farSea` in `src/world/kraken.ts`).
+- **A light in a mirror is no brighter than the light itself.** What glows on a ship (neon, a drive) is checked in bare polished metal as well as in lacquer: a strength that suits lacquer, which mirrors a twenty-fifth, blazes in chrome (`NEON_LIGHT` in `src/ship/ship.ts`).
 - **A liquid mirrors its sky**, a little seen from above and nearly all of it at a glance, broken up by swells, and above all **it mirrors its shores and what stands in it** (`seaSheet` in `src/world/kraken.ts`): a sheet that mirrors only an even sky reads as sand, however glossy, so the shores stay in it on every tier; its bed lies well below the surface, never level with it.
 
 ## Buildings

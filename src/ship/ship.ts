@@ -304,8 +304,8 @@ const GLOW_MAX_SCALE = 3;
 const GLOW_IDLE = 0.25;
 /** The drive light sits this far behind the ship's center (units, 20 m), where the exhaust glows. */
 const ENGINE_LIGHT_OFFSET = 400;
-/** How bright a tube of the neon trim really burns against a sunlit surface at 1: on the screen it is cut off at white, but a lacquer that mirrors a twenty-fifth of it still shows it. */
-const NEON_LIGHT = 12;
+/** How bright the neon trim's stripes are to a mirror, times their tint: seen in the battleship's lacquered armor, and in bare polished metal still stripes, never brighter there than on the hull itself. */
+const NEON_LIGHT = 2;
 /**
  * Beyond these distances from the camera (units) the looks' finest parts are not drawn: the neon
  * trim's racing stripes (2 km, where a 40 cm stripe is far below a pixel and the hull a few pixels long) and
