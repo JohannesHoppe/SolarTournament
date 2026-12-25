@@ -231,6 +231,13 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     return () => identity.sign(statement(`solartournament-2584-p${PROTOCOL}`, room.id, { hello: own, certificates: certificates.own }, { hello: other, certificates: certificates.other }));
   }
 
+  /** A room joined while a relay of the list answers: it stays as it was joined. */
+  async function answered() {
+    trystero.state.sockets = { a: { readyState: 1, close() {} } };
+    const transport = await TrysteroTransport.join('some-room-abcdef');
+    return { transport, room: trystero.state.rooms[0] };
+  }
+
   /** A peer joins as a browser of the game does: hello, then its proof. Resolves with its id. */
   async function joins(room: Wired, transport: TrysteroTransport, wire: string, identity?: Identity) {
     const who = identity ?? (await newIdentity());
@@ -269,10 +276,7 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
   });
 
   it('hangs up on whoever cannot prove who it is', async () => {
-    // a relay of the list answers: the room stays as it was joined
-    trystero.state.sockets = { a: { readyState: 1, close() {} } };
-    const transport = await TrysteroTransport.join('some-room-abcdef');
-    const [room] = trystero.state.rooms;
+    const { transport, room } = await answered();
     const [host, liar] = [await newIdentity(), await newIdentity()];
     const closed = (wire: string) => vi.waitFor(() => expect(room.peers[wire].closed).toBe(true));
     // the key of another Host, signed with its own
@@ -424,10 +428,7 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
   });
 
   it('hands fresh TURN credentials to every open connection and to those to come, well before the old ones expire', async () => {
-    // a relay of the list answers: the room stays as it was joined
-    trystero.state.sockets = { a: { readyState: 1, close() {} } };
-    const transport = await TrysteroTransport.join('some-room-abcdef');
-    const [room] = trystero.state.rooms;
+    const { transport, room } = await answered();
     // a connection that closed meanwhile takes no configuration, and keeps none from the others
     const closed = connection();
     closed.setConfiguration = () => {
