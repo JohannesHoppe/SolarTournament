@@ -2848,7 +2848,7 @@ let livery: Surface | null = null;
 
 /**
  * The Orbital Freedom Network's livery for its upper stages and fairings, laid once around each
- * part, never repeated (see LIVERY_STAGE): white paint in real panels (barrel sections welded
+ * part, never repeated (see LIVERY_STAGE): once white paint, yellowed and dulled by the sun, in real panels (barrel sections welded
  * end to end, the cable raceway along the tank), the network's name stenciled once or twice and
  * worn, a few large scuffs down to bare metal, soot thickening in streaks towards the engine, the
  * fairing's band and its nose scorched by the ascent, and inside it the quilted blankets that
@@ -2866,9 +2866,10 @@ export function networkLivery(): Surface {
   // roughness, metalness and bump at half the color's resolution, drawn in its coordinates
   orm.scale(0.5, 0.5);
   bump.scale(0.5, 0.5);
-  color.fillStyle = '#e4e1da';
+  // white once: centuries of raw sunlight turned the paint a dull, yellowed grey
+  color.fillStyle = '#a39b8a';
   color.fillRect(0, 0, W, H);
-  orm.fillStyle = ormColor(0.6, 0.1);
+  orm.fillStyle = ormColor(0.78, 0.05);
   orm.fillRect(0, 0, W, H);
   bump.fillStyle = '#808080';
   bump.fillRect(0, 0, W, H);
@@ -2883,8 +2884,8 @@ export function networkLivery(): Surface {
     const y = r.range(0, 832);
     const radius = r.range(30, 90);
     const gradient = color.createRadialGradient(x, y, 0, x, y, radius);
-    const tone = r.nextFloat() < 0.5 ? '70, 64, 56' : '255, 255, 250';
-    gradient.addColorStop(0, `rgba(${tone}, 0.07)`);
+    const tone = r.nextFloat() < 0.65 ? '62, 50, 34' : '205, 198, 182';
+    gradient.addColorStop(0, `rgba(${tone}, 0.26)`);
     gradient.addColorStop(1, `rgba(${tone}, 0)`);
     color.fillStyle = gradient;
     color.fillRect(x - radius, y - radius, radius * 2, radius * 2);
@@ -2903,7 +2904,7 @@ export function networkLivery(): Surface {
     color.rotate(Math.PI / 2);
     const { width, size, flecks } = draw();
     // worn: flecks of the white paint back over it
-    color.fillStyle = 'rgba(228, 225, 218, 0.8)';
+    color.fillStyle = 'rgba(163, 155, 138, 0.85)';
     for (let i = 0; i < flecks; i++) color.fillRect(r.range(-width / 2, width / 2), r.range(-size / 2, size / 2), r.range(1, 3), r.range(1, 2.5));
     color.restore();
   };

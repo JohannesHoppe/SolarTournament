@@ -29,7 +29,7 @@ OLD_FACE = 'Male_Adult_03'
 # each person: the avatar; how much bigger it is printed (`grow`: Pim, a girl of fifteen, printed a
 # little smaller than the young woman's avatar, in its hoodie and shorts); its shape (see shape(): `belly` and `chin` push out
 # a stomach and a double chin by up to so many meters, `fat` lays that much on the neck, jowls,
-# arms and hips, `gaunt` hollows the cheeks by that much, `broad` widens the torso and thickens the
+# arms and hips, `gaunt` hollows the cheeks by that much, `older` lays the face's shape towards OLD_FACE's by that share, `loose` a coat that much too wide, `smug` the President's square jaw, small nose and sleepy lids, `broad` widens the torso and thickens the
 # forearms by that share); its head shaved at the sides to a strip on top (`shave`, see shave(); the President's with a strip
 # as wide as the head, his hair pulled in to his skull under the coiffure built over it);
 # the avatar's parts it does not carry, by their material's name ending (`drop`) or as small loose
@@ -71,10 +71,10 @@ CAST = {
     'crisp': dict(avatar='Business_Male_05', rough={'_body': 0.62},
                   dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
                   dress=dict(pin='cola', boots=((0.4, 0.05, 0.05), True))),
-    'president': dict(avatar='Business_Male_01', rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',), shave=dict(strip=0.3, low=-1.0, stubble=0.002, hair=0.004, whole=1, nape=-0.03),
-                      dyes={'_head': [('times', (1.08, 0.93, 0.55)), ('tint', (0.74, 0.55, 0.22), 'hair')],
+    'president': dict(avatar='Business_Male_01', shape=dict(older=0.85, belly=0.075, chin=0.018, fat=0.009, loose=0.016, smug=1.0), rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',), shave=dict(strip=0.3, low=-1.0, stubble=0.002, hair=0.004, whole=1, nape=-0.03),
+                      dyes={'_head': [('tint', (0.8, 0.66, 0.38), 'hair'), ('oldface', 0.95), ('age', 0.9), ('times', (1.08, 0.93, 0.55)), ('goggled', 0.75)],
                             '_body': [('skin', (1.08, 0.93, 0.55)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
-                      dress=dict(pin='ministry', coif=(0.74, 0.55, 0.22), boots=((0.22, 0.08, 0.06), True))),
+                      dress=dict(pin='ministry', opencoat=dict(coat=(0.05, 0.07, 0.17), tie=(0.95, 0.76, 0.33)), coif=(0.86, 0.68, 0.34), boots=((0.22, 0.08, 0.06), True))),
     'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), unclip=[(0.4, 0.0, 0.62, 0.14), (0.47, 0.52, 0.53, 0.575)], shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, stubble=0.002, hair=0.02, whole=1),
                  dyes={'_body': [('stamp', (0.45, 0.525, 0.555, 0.59), (-0.1, 0.0)), ('hue', (40, 75), 0.35, (0.2, 0.22, 0.24), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24)), ('grime', 0.6, 41)],
                        '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.7)]},
@@ -94,7 +94,7 @@ BUST_BOTTOM, BUST_NECK, BUST_HALF_WIDTH, BUST_TRIANGLES = 0.62, 0.3, 0.23, 3600
 # than the skin, so a face reads as a face and not as two rings of light), and what is built in
 # code (see dressed()): the things that make a silhouette (a cigar, goggles, a pin) a little brighter
 BUST_TONES = {'_head': (1.0, 0.0), '_body': (0.85, 0.0), '_opacity': (1.1, 0.1), 'eyes': (0.6, 0.0),
-              '_strand': (1.1, 0.1), '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1), '_seal': (1.2, 0.15), '_helmet': (1.1, 0.1), '_visor': (1.3, 0.3)}
+              '_strand': (1.1, 0.1), '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1), '_tie': (1.1, 0.1), '_shirt': (1.0, 0.1), '_coat': (0.85, 0.0), '_belt': (0.9, 0.0), '_buckle': (1.3, 0.3), '_seal': (1.2, 0.15), '_helmet': (1.1, 0.1), '_visor': (1.3, 0.3)}
 
 # the plain stretch of a sleeve on the body's map (u0, v0, u1, v1) that a suit's neck cloth is
 # mapped onto (see neck_seal), round the neck from the throat to the nape, mirrored on both sides
@@ -217,6 +217,35 @@ def face_marks():
     return mean(left), mean(right), mean(mouth), mouth
 
 
+def older_face(share):
+    """How far each vertex of the face moves (world space, m) towards the old face (OLD_FACE) laid onto this head, by `share`: the heads' maps share one layout, so a point of the map is the same place on both. The brow, cheeks, mouth and chin take it, the lids nothing (the eyes' balls stay where they are), eased out towards the hair and the ears."""
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
+    uv = body.data.uv_layers.active.data
+    maps = {}
+    for f in body.data.polygons:
+        if f.material_index == slot:
+            for li in f.loop_indices:
+                q = tuple(uv[li].uv)
+                if abs(q[0] - 0.5) < 0.24 and 0.42 < q[1] < 0.86:
+                    maps.setdefault(body.data.loops[li].vertex_index, q)
+    left_eye, right_eye, _, _ = face_marks()
+    at = [vi for vi in maps]
+    world = np.array([tuple(body.matrix_world @ body.data.vertices[vi].co) for vi in at])
+    uvs, points = other_head(OLD_FACE)
+    theirs = at_uv(uvs, points, np.array([maps[vi] for vi in at]))
+    found = ~np.isnan(theirs[:, 0])
+    onto = similarity(theirs[found], world[found])
+    moved = np.zeros_like(world)
+    moved[found] = onto(theirs[found]) - world[found]
+    out = {}
+    for vi, p, m in zip(at, world, moved):
+        q = maps[vi]
+        edge = min(1.0, (0.24 - abs(q[0] - 0.5)) / 0.08) * min(1.0, (q[1] - 0.42) / 0.08) * min(1.0, (0.86 - q[1]) / 0.06)
+        eye = min((Vector(p) - e).length for e in (left_eye, right_eye))
+        out[vi] = Vector(m) * share * max(0.0, edge) * min(1.0, max(0.0, (eye - 0.02) / 0.012))
+    return out
+
+
 def shape(form):
     """Pushes the rest mesh into the person's shape (see CAST), vertex by vertex by how much each follows the trunk's, neck's, head's and limbs' bones and along its own normal: `belly` mostly forward and sagging a little, so the arms hanging at the sides stay clear of it; `fat` over the neck, the jowls, the upper arms, the hips and the thighs; `gaunt` hollows the cheeks under the cheekbones."""
     to_world = body.matrix_world
@@ -229,9 +258,13 @@ def shape(form):
     forearms = [(bone_at(f'{s} Forearm'), bone_at(f'{s} Hand')) for s in ('L', 'R')]
     left_eye, right_eye, mouth, _ = face_marks()
     eye_z, face_x = (left_eye.z + right_eye.z) / 2, (left_eye.x + right_eye.x) / 2
+    atlas = {vi for f, _, _ in atlas_faces() for vi in f.vertices}
+    older = older_face(form['older']) if form.get('older') else {}
     for v in body.data.vertices:
         w = {names[g.group]: g.weight for g in v.groups}
         p = to_world @ v.co
+        if v.index in older:
+            p = p + older[v.index]
         normal = (turn @ v.normal).normalized()
         out = Vector((p.x, p.y - spine1.y, 0))
         if out.length < 1e-6:
@@ -258,6 +291,26 @@ def shape(form):
             across = abs(p.x - face_x)
             cheek = w.get('Head', 0) * math.exp(-((p.z - (0.45 * eye_z + 0.55 * mouth.z)) / 0.018) ** 2) * math.exp(-((across - 0.045) / 0.015) ** 2) * (normal.y < 0.3)
             push -= normal * form['gaunt'] * cheek
+        if form.get('loose'):
+            # a coat cut too wide: standing off the body all round, more towards its hem, its sleeves and the trousers half as much
+            coat = min(1.0, trunk + 0.5 * w.get('Spine2', 0)) * (0.6 + 0.8 * min(1.0, max(0.0, (spine2.z - p.z) / (spine2.z - pelvis.z))))
+            limbs = sum(w.get(f'{s} {part}', 0) for s in ('L', 'R') for part in ('UpperArm', 'Forearm', 'Thigh', 'Calf'))
+            push += Vector((out.x, out.y, 0)) * form['loose'] * coat + Vector((normal.x, normal.y, 0)) * form['loose'] * 0.5 * limbs
+        if form.get('smug') and w.get('Head', 0) > 0.3 and v.index not in atlas:
+            # a square, heavy jaw; a small nose; a small pursed mouth; the lids half down over sleepy eyes
+            across = p.x - face_x
+            side = math.copysign(1, across)
+            jaw = math.exp(-((p.z - (mouth.z - 0.012)) / 0.028) ** 2) * min(1.0, max(0.0, (abs(across) - 0.03) / 0.025)) * (p.y < mouth.y + 0.06)
+            push += Vector((side * 0.009 * jaw, 0, 0))
+            tip_z = 0.38 * eye_z + 0.62 * mouth.z
+            nose = math.exp(-(across / 0.016) ** 2) * math.exp(-((p.z - tip_z) / 0.016) ** 2) * min(1.0, max(0.0, (mouth.y - 0.012 - p.y) / 0.012))
+            push += Vector((-across * 0.3, 0.007, 0.002)) * nose
+            lips = math.exp(-((p.z - mouth.z) / 0.011) ** 2) * math.exp(-(across / 0.03) ** 2) * (p.y < mouth.y)
+            push += Vector((-across * 0.2, -0.003, 0)) * lips
+            for eye in (left_eye, right_eye):
+                lid = math.exp(-((p.x - eye.x) / 0.015) ** 2) * math.exp(-(((p.z - eye.z) - 0.006) / 0.006) ** 2) * (p.y < eye.y)
+                low = math.exp(-((p.x - eye.x) / 0.015) ** 2) * math.exp(-(((p.z - eye.z) + 0.007) / 0.005) ** 2) * (p.y < eye.y)
+                push += Vector((0, 0, -0.0032 * lid + 0.0014 * low)) * form['smug']
         if form.get('chin'):
             under = w.get('Neck', 0) + w.get('Head', 0)
             push += (out + Vector((0, 0, -0.4))) * form['chin'] * under * max(0.0, -out.y) * math.exp(-((p.z - chin) / 0.03) ** 2)
@@ -271,10 +324,6 @@ def shape(form):
                     along = a + axis * (p - a).dot(axis)
                     push += (p - along) * form['broad'] * 1.5 * arm
         v.co = to_local @ (p + push)
-
-
-if person.get('shape'):
-    shape(person['shape'])
 
 
 def scalp_region(u, v):
@@ -366,6 +415,10 @@ def similarity(source, target):
     turn = (u @ flip @ vt).T
     scale = (s * np.diag(flip)).sum() / (a ** 2).sum()
     return lambda p: (scale * (turn @ (p - sc).T)).T + tc
+
+
+if person.get('shape'):
+    shape(person['shape'])
 
 
 def shave(form):
@@ -1140,6 +1193,26 @@ def dye(img, how, head, before):
         # the hair's edge eased into the skin over a few pixels
         share = np.clip(blur(mask.astype(np.float32), 2) * 1.6 - 0.3, 0, 1)[..., None] * how[1]
         rgb[...] = rgb * (1 - share) + white * share
+    elif kind == 'goggled':
+        # the pale rings the tanner's goggles left round the eyes
+        u, v, _ = head_regions(rgb.shape[:2])
+        ring = sum(np.exp(-(((u - at) / 0.05) ** 2 + ((v - 0.712) / 0.032) ** 2) ** 2) for at in (0.432, 0.568))[..., None] * how[1]
+        rgb[...] = np.clip(rgb * (1 + ring * np.array([0.05, 0.16, 0.5], dtype=np.float32)), 0, 1)
+    elif kind == 'oldface':
+        # the face the old man's own (OLD_FACE), brows, folds, bags and spots, brought to this
+        # skin's tone; from the brow's hairline to under the chin, eased out before the ears
+        old = image(texture_of(OLD_FACE, '_head', 'color'), max(img.size), True)
+        if tuple(old.size) != tuple(img.size):
+            old.scale(*img.size)
+        theirs = pixels(old)[..., :3]
+        u, v, _ = head_regions(rgb.shape[:2])
+        within = np.clip((0.2 - np.abs(u - 0.5)) / 0.035, 0, 1) * np.clip((v - 0.5) / 0.05, 0, 1) * np.clip((0.885 - v) / 0.02, 0, 1)
+        # and his ears, which this one's hair covers
+        within = np.maximum(within, np.clip((0.335 - np.abs(u - 0.5)) / 0.02, 0, 1) * np.clip((v - 0.5) / 0.05, 0, 1) * np.clip((0.715 - v) / 0.02, 0, 1))
+        cheek = (within > 0.95) & ~hair_mask(rgb) & (v < 0.68)
+        tone = rgb[cheek].mean(axis=0) / np.maximum(theirs[cheek].mean(axis=0), 1e-3)
+        share = (within * how[1])[..., None]
+        rgb[...] = rgb * (1 - share) + np.clip(theirs * tone, 0, 1) * share
     elif kind == 'age':
         old = image(texture_of(OLD_FACE, '_head', 'color'), max(img.size), True)
         if tuple(old.size) != tuple(img.size):
@@ -1848,6 +1921,8 @@ def dressed(spec):
             mat = dress.material(f'{WHO}_pin', color, height, strength=3, roughness=0.35, metallic=0.0, save=save)
             v, f, uv = dress.disc(found[0] + found[1] * 0.001, found[1], 0.014, 0.003)
             made.append(dress.mesh_object('pin', v, f, uv, mat, dress.weights_near(near, body, v, ['Bip01 Spine2', 'Bip01 Spine1'])))
+    if spec.get('opencoat'):
+        made.extend(opencoat(tree, near, spec['opencoat']))
     if spec.get('apron'):
         made.extend(apron(tree, near))
     if spec.get('gloves'):
@@ -1883,7 +1958,10 @@ def coif(tree, color, face_x, eye_z, head_only):
         p = body.matrix_world @ f.center
         phi = math.atan2(p.x - centre.x, centre.y - p.y)
         if abs(phi) < math.radians(55):
-            return p.z > eye_z + 0.06 - 0.022 * (1 - math.cos(phi)) / (1 - math.cos(math.radians(55)))
+            return p.z > eye_z + 0.054 - 0.018 * (1 - math.cos(phi)) / (1 - math.cos(math.radians(55)))
+        if abs(phi) < math.radians(112):
+            # round the temples and over the ears, no sideburns: falling to the ears' tops
+            return p.z > eye_z + 0.024 - 0.026 * min(1.0, (abs(phi) - math.radians(55)) / math.radians(30))
         return any(covered(uv[li].uv) for li in f.loop_indices)
     faces = [f for f in mesh.polygons if f.material_index == slot and all(uv[li].uv.y > 0.3 for li in f.loop_indices) and hair_at(f)]
     # (only the piece joined to the crown: stray specks the mask finds on the face stay bare)
@@ -1934,12 +2012,17 @@ def coif(tree, color, face_x, eye_z, head_only):
         d = p - centre
         up = max(0.0, d.z / max(d.length, 1e-6))
         front = max(0.0, -d.y / max(d.length, 1e-6))
-        # 2 mm at the sides, 6 mm on top, a wave of 18 mm swept up off the brow
-        t = 0.002 + 0.004 * up ** 2 + 0.014 * front ** 2
-        # thinning to nothing at the hairline over 2.5 cm, the wave rising within 18 mm of it
-        thick.append(0.0004 + t * min(1.0, gap[i] / (0.025 - 0.007 * front)) ** 0.7)
+        side = abs(d.x) / max(d.length, 1e-6)
+        # 5 mm at the back, 12 mm on top, 10 mm more in the wings combed back over the ears, and
+        # the quiff blown up off the brow, 32 mm, fuller on the side it is swept to
+        quiff = min(1.0, max(0.0, (front - 0.05) / 0.6)) * min(1.0, max(0.0, up / 0.35))
+        t = 0.005 + 0.007 * up ** 2 + 0.017 * side ** 2 * (1 - up) + 0.036 * quiff * (1 + 0.3 * d.x / max(d.length, 1e-6))
+        # rising from the hairline within 2.5 cm, the quiff steeply within 1 cm
+        thick.append(0.0004 + t * min(1.0, gap[i] / (0.025 - 0.015 * front)) ** 0.6)
+        # the quiff stands forward over the brow
+        normal[i] = (normal[i] + Vector((0, -1.0, 0.25)) * quiff).normalized()
     # the hairline smoothed along itself (the faces' steps taken out), kept on the head
-    for step in range(10):
+    for step in range(40):
         weight = 0.5 if step % 2 == 0 else -0.53
         moved = {}
         for i in rim:
@@ -1991,7 +2074,7 @@ def coif(tree, color, face_x, eye_z, head_only):
         free = min(1.0, min((p - q).length for q in line) / 0.02)
         grid[i] = p + (p - centre).normalized() * (0.001 * (1 + lock) * free)
     uvs = [mapped(grid[i]) for f in polys for i in f]
-    mat = dress.material(f'{WHO}_coif', dress.strands(256, 256, 81, color, spread=0.15, grease=0.35, contrast=0.6, edges=False), roughness=0.5, cut=True, save=save)
+    mat = dress.material(f'{WHO}_coif', dress.strands(256, 256, 81, color, spread=0.15, grease=0.1, contrast=0.35, edges=False), roughness=0.5, cut=True, save=save)
     return dress.mesh_object('coif', grid, polys, uvs, mat, head_only(grid), away=centre)
 
 
@@ -2238,6 +2321,95 @@ def gloves(color):
     for f in body.data.polygons:
         if all(i in on_hand for i in f.vertices):
             f.material_index = slot
+
+
+def opencoat(tree, near, colors):
+    """The President's coat worn open and his tie far too long: over the buttoned jacket the avatar carries, from the bottom of its lapels to its hem, the shirt over the belly, the belt with its gold buckle and the trousers under it, between the coat's two turned edges; and the tie from under its knot down over the belly, from which it hangs plumb, 9 cm wide, its point below the coat's hem."""
+    pelvis, spine1, spine2, neck = (bone_at(n) for n in ('Pelvis', 'Spine1', 'Spine2', 'Neck'))
+    trunk = ['Bip01 Spine1', 'Bip01 Pelvis', 'Bip01 Spine', 'Bip01 Spine2']
+    knot, lapels, belt, hem = neck.z - 0.085, spine1.z + 0.1, pelvis.z + 0.045, pelvis.z - 0.082
+    tip = hem - 0.085
+    behind = Vector((pelvis.x, pelvis.y + 0.5, pelvis.z))
+    cloth = lambda name, color, rough, twill=0.0: dress.material(f'{WHO}_{name}', *dress.fine_cloth(256, 256, color, twill), strength=1, roughness=rough, save=save)
+
+    def front(x, z):
+        found = hit(tree, Vector((x, pelvis.y - 0.6, z)), Vector((0, 1, 0)))
+        return found[0].y if found else None
+
+    def sheet(name, top, bottom, half, lift, mat, rows, cols=9, hang=None, repeat=1):
+        """A sheet down the front from `top` to `bottom`, `half(t)` wide to either side, `lift` before the body, smoothed; with `hang` it falls back no faster than that slope."""
+        grid = []
+        for r in range(rows):
+            t = r / (rows - 1)
+            z = top + (bottom - top) * t
+            ys = [front(pelvis.x + half(t) * (c / (cols - 1) * 2 - 1), z) for c in range(cols)]
+            grid.append([y if y is not None else None for y in ys])
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] is None:
+                    grid[r][c] = grid[r - 1][c] if r else pelvis.y - 0.12
+        for _ in range(4):
+            grid = [[(grid[max(0, r - 1)][c] + 2 * grid[r][c] + grid[min(rows - 1, r + 1)][c]) / 4 for c in range(cols)] for r in range(rows)]
+        if hang is not None:
+            step = abs(top - bottom) / (rows - 1)
+            for r in range(rows):
+                # a tie lies flat across, on what stands out farthest under it
+                lead = min(grid[r])
+                if r:
+                    lead = min(lead, before + hang * step)
+                before = lead
+                grid[r] = [lead + 0.0025 * abs(c / (cols - 1) * 2 - 1) ** 2 for c in range(cols)]
+        points = []
+        for r in range(rows):
+            t = r / (rows - 1)
+            for c in range(cols):
+                points.append(Vector((pelvis.x + half(t) * (c / (cols - 1) * 2 - 1), grid[r][c] - lift, top + (bottom - top) * t)))
+        faces, uvs = dress.grid_faces(rows, cols)
+        uvs = [(u * repeat, v * repeat * 3) for u, v in uvs]
+        return points, dress.mesh_object(name, points, faces, uvs, mat, dress.weights_near(near, body, points, trunk), away=behind)
+
+    made = []
+    open_at = lambda z: 0.035 + 0.05 * min(1.0, max(0.0, (lapels - z) / (lapels - belt))) ** 0.8
+    shirt, coat = cloth('shirt', (0.8, 0.78, 0.74), 0.75), cloth('coat', colors['coat'], 0.62)
+    made.append(sheet('shirt', lapels, belt, lambda t: open_at(lapels + (belt - lapels) * t), 0.004, shirt, 24)[1])
+    made.append(sheet('trousers', belt + 0.005, hem, lambda t: open_at(belt), 0.0035, coat, 14)[1])
+    made.append(sheet('belt', belt + 0.02, belt - 0.018, lambda t: open_at(belt), 0.009, cloth('belt', (0.05, 0.035, 0.03), 0.35), 3)[1])
+    # the coat's two edges, turned and standing off the shirt, from the lapels to the hem
+    for side in (1, -1):
+        line = []
+        for r in range(26):
+            z = lapels + 0.015 + (hem - 0.004 - lapels - 0.015) * r / 25
+            x = pelvis.x + side * (open_at(z) + 0.008)
+            line.append(Vector((x, front(x, z) if front(x, z) is not None else line[-1].y, z)))
+        for _ in range(4):
+            line = [line[0]] + [(line[i - 1] + 2 * line[i] + line[i + 1]) / 4 for i in range(1, len(line) - 1)] + [line[-1]]
+        # from the shirt out round the turned edge and flat back into the coat, growing out of the lapel
+        fold = [(-0.004, 0.002), (-0.006, 0.01), (0.0, 0.015), (0.012, 0.014), (0.032, 0.008), (0.058, -0.002)]
+        v = []
+        for i, p in enumerate(line):
+            grown = min(1.0, 0.15 + i / 5)
+            for dx, dy in fold:
+                x = p.x + side * dx * grown
+                y = front(x, p.z)
+                v.append(Vector((x, min(p.y + 0.02, y if y is not None else p.y) - dy * grown, p.z)))
+        f, uv = dress.grid_faces(len(line), len(fold))
+        made.append(dress.mesh_object(f'coat-edge{side}', v, f, uv, coat, dress.weights_near(near, body, v, trunk), away=behind))
+    # the tie: as wide as its knot at the top, 9 cm at its widest, then its point
+    point = 0.055 / (knot - tip)
+    wide = lambda t: 0.018 + 0.027 * min(1.0, t / (1 - point)) if t < 1 - point else 0.045 * max(0.02, (1 - t) / point)
+    silk = cloth('tie', colors['tie'], 0.45, 0.12)
+    points, tie = sheet('tie', knot, tip, wide, 0.014, silk, 60, 7, hang=0.12, repeat=2)
+    made.append(tie)
+    # its back, a few millimeters behind, so it is cloth and not a picture from the side
+    back = [p + Vector((0, 0.004, 0)) for p in points]
+    faces, uvs = dress.grid_faces(60, 7)
+    made.append(dress.mesh_object('tie-back', back, faces, uvs, silk, dress.weights_near(near, body, back, trunk), away=Vector((pelvis.x, pelvis.y - 2, pelvis.z))))
+    # the belt's buckle, half behind the tie
+    y = front(pelvis.x, belt)
+    gold = dress.material(f'{WHO}_buckle', *dress.composite(64, 64, 95, (0.85, 0.62, 0.22)), strength=1, roughness=0.3, metallic=0.6, save=save)
+    v, f, uv = dress.solid_ribbon([Vector((pelvis.x - 0.055, y - 0.012, belt)), Vector((pelvis.x, y - 0.013, belt)), Vector((pelvis.x + 0.055, y - 0.012, belt))], [Vector((0, -1, 0))] * 3, 0.045, 0.003)
+    made.append(dress.mesh_object('buckle', v, f, uv, gold, dress.weights_near(near, body, v, ['Bip01 Pelvis'])))
+    return made
 
 
 def apron(tree, near):

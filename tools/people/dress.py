@@ -217,6 +217,13 @@ def fabric(h, w, seed, color, ribs=0):
     return np.clip(rgb, 0, 1), weave * 0.3 + rib * 0.6
 
 
+def fine_cloth(h, w, color, twill=0.0):
+    """A rich man's new cloth, even and clean: one color, its fine diagonal weave as deep as `twill` (silk's; 0 a plain shirt's); color and height."""
+    v, u = np.mgrid[0:h, 0:w]
+    weave = np.sin((u + v) * 2 * math.pi / 16) * 0.5 + 0.5
+    return np.clip(np.array(color)[None, None] * (1 - twill * weave[..., None]), 0, 1), weave * twill
+
+
 def composite(h, w, seed, color):
     """A suit's hard composite: its paint worn to the grey core at the edges and scratched, dulled by dirt; color and height."""
     v, u = (np.mgrid[0:h, 0:w] + 0.5) / np.array([h, w])[:, None, None]

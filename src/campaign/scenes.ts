@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { atan2, cos, hypot, sin } from '../detmath';
 import { DOOR, EYE, inOffice, office, SPOTS } from '../world/office';
 import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../world/galley';
-import { CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
+import { FLAG_BACK, FLAG_SIDE, CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
 import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, GULLET_STOOL, GULLET_TABLE_SEAT, inGullet } from '../world/gullet';
 import { COUCH_EYE, COUCH_HEAD, COUCH_NEAR, COUCH_SPOTS, couches, inCouches, SLEEPERS } from '../world/couches';
 import { type Extra, type Placement, Stage } from '../view/stage';
@@ -192,6 +192,8 @@ function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
     const x = sin(angle) * out;
     const z = cos(angle) * out;
     if ((k + 2 * r) % 5 === 4 || QUARTET.some(({ at: chair }) => hypot(chair.x - x, chair.z - z) < 40)) return null;
+    // nor in a flag's pole behind the dais
+    if (hypot(Math.abs(x) - FLAG_SIDE, z - FLAG_BACK) < 30) return null;
     const p = at(x, 0, z);
     return { figure: GUESTS[(k * 3 + r * 2) % GUESTS.length], at: p, facing: facingDais(p) + loose * 0.06, size: 0.97 + ((k + r) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
   })).filter((guest) => guest !== null);

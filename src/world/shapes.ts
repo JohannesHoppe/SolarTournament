@@ -105,10 +105,10 @@ const TILE = 160;
 /** How large a repeat of the foil's crinkles is on a satellite's bus (units, 10 m). */
 const FOIL_TILE = 200;
 
-/** The colors of the junk's hardware (see tint): its dark electronics and mounts, bare metal, white paint and insulation, black baffles and nozzles. */
+/** The colors of the junk's hardware (see tint): its dark electronics and mounts, bare metal, white paint and insulation yellowed by the sun, black baffles and nozzles. */
 const DARK = 0x34373e;
 const METAL = 0x8c9098;
-const WHITE = 0xdcdde0;
+const WHITE = 0x9c9486;
 const BLACK = 0x141416;
 
 /**
@@ -233,12 +233,13 @@ export function debrisSet(): TemplateSet {
   // the details have a sequence of their own, so the outlines draw the same numbers whatever details there are
   const d = new Randomizer(DEBRIS_SEED + 2);
   const foils = { gold: foilSurface('gold'), silver: foilSurface('silver') };
-  const foil = (tone: 'gold' | 'silver') => glintHeld(new THREE.MeshStandardMaterial({ map: foils[tone].map, normalMap: foils[tone].normalMap, roughness: 0.32, metalness: 0.7, envMap: shine(), envMapIntensity: 1.1 }), 2.5);
+  // the sun flashes on foil, cells and paint, and never turns a piece of junk into a lamp (see glintHeld)
+  const foil = (tone: 'gold' | 'silver') => glintHeld(new THREE.MeshStandardMaterial({ map: foils[tone].map, normalMap: foils[tone].normalMap, roughness: 0.32, metalness: 0.7, envMap: shine(), envMapIntensity: 1.1 }), 0.45);
   const foilMaterials = { gold: foil('gold'), silver: foil('silver') };
   const panels = solarWing();
-  const cells = new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1.2 });
-  const livery = new THREE.MeshStandardMaterial({ ...surfaced(networkLivery(), RELIEF), envMap: shine(), envMapIntensity: 0.5 });
-  const hardware = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, envMap: shine(), envMapIntensity: 0.5, side: THREE.DoubleSide });
+  const cells = glintHeld(new THREE.MeshStandardMaterial({ map: panels.map, roughnessMap: panels.orm, metalnessMap: panels.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 1.2 }), 0.45);
+  const livery = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(networkLivery(), RELIEF), envMap: shine(), envMapIntensity: 0.5 }), 0.25);
+  const hardware = glintHeld(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, envMap: shine(), envMapIntensity: 0.5, side: THREE.DoubleSide }), 0.4);
   const neon = new THREE.MeshBasicMaterial({ map: logoSign('network'), color: new THREE.Color().setScalar(LOGO_LIGHT), toneMapped: false });
   const near: THREE.Object3D[] = [];
   for (let i = 0; i < DEBRIS_COUNT; i++) {
@@ -320,9 +321,9 @@ export function debrisSet(): TemplateSet {
       outline.push(rotateZ(cylinderGeometry(R * 1.04, R * 1.04, L * 0.08, 16, 1, true), Math.PI / 2).translate(-L * 0.44, 0, 0));
       outline.push(rotateZ(cylinderGeometry(R * 0.35, R * 0.95, L * 0.22, 16, 1, true), Math.PI / 2).translate(L * 0.37, 0, 0));
       painted.push(revolve([[-L * 0.46, R], [L * 0.26, R]], 32, { v: [LIVERY_STAGE[1], LIVERY_STAGE[0]] }));
-      parts.push(tint(revolve([[-L * 0.474, 0], [-L * 0.47, R * 0.55], [-L * 0.465, R * 0.85], [-L * 0.46, R]], 32), 0xc9c5ba));
+      parts.push(tint(revolve([[-L * 0.474, 0], [-L * 0.47, R * 0.55], [-L * 0.465, R * 0.85], [-L * 0.46, R]], 32), 0x8f8878));
       parts.push(tint(revolve([[-L * 0.48, R * 0.3], [-L * 0.48, R * 0.47], [-L * 0.472, R * 0.62]], 24), METAL));
-      parts.push(tint(revolve([[-L * 0.48, R * 1.04], [-L * 0.4, R * 1.04]], 32), (x) => new THREE.Color(x < -L * 0.474 ? DARK : 0xb4b6ba)));
+      parts.push(tint(revolve([[-L * 0.48, R * 1.04], [-L * 0.4, R * 1.04]], 32), (x) => new THREE.Color(x < -L * 0.474 ? DARK : 0x74757a)));
       parts.push(tint(revolve([[L * 0.26, R], [L * 0.285, R * 0.85], [L * 0.3, R * 0.55], [L * 0.31, R * 0.2], [L * 0.312, 0]], 32), 0x4c4844));
       parts.push(tint(revolve([[L * 0.27, R * 0.75], [L * 0.33, R * 0.25]], 16), DARK));
       // pressure bottles on the thrust frame, the attitude thrusters' pods on the tank

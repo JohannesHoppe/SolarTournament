@@ -121,8 +121,8 @@ const SEATS = 8;
 /** The carpet's way kept clear of tables (units, 7 m to either side of it). */
 const AISLE = 140;
 /** The flags behind the dais (units, 7.5 m to either side of it, 6 m behind its middle), on poles 13 m high. */
-const FLAG_SIDE = 150;
-const FLAG_BACK = -120;
+export const FLAG_SIDE = 150;
+export const FLAG_BACK = -120;
 const POLE = 260;
 
 /**

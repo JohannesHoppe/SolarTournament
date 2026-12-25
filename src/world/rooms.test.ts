@@ -132,10 +132,10 @@ describe('the Ballroom’s gala', () => {
     }
   });
 
-  it('fills the hall: forty guests and more in groups, couples dancing, a quartet, waiters, no two of one figure side by side', () => {
+  it('fills the hall: some eighty guests in groups and round the dais, couples dancing, a quartet, waiters, no two of one figure side by side', () => {
     const guests = extras.filter(({ tint, motion, figure }) => tint !== undefined && !motion && !PLAYERS.includes(figure));
-    expect(guests.length).toBeGreaterThanOrEqual(30);
-    expect(guests.length).toBeLessThanOrEqual(50);
+    expect(guests.length).toBeGreaterThanOrEqual(65);
+    expect(guests.length).toBeLessThanOrEqual(90);
     expect(extras.filter(({ motion }) => motion).length).toBe(8);
     expect(extras.filter(({ figure }) => figure.startsWith('wait')).length).toBeGreaterThanOrEqual(4);
     for (const guest of guests) {
