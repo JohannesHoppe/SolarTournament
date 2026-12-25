@@ -16,7 +16,7 @@ import { toBase64Url } from './webpush';
 export type Receipt = { t: number; s: string };
 
 /** The server's public key (the point on P-256 in base64url); the private one is the secret ROOM_RECEIPT_KEY of the Pages project. */
-export const RECEIPT_KEY = 'BNetS7OO8EwddzTCd6fGmohAnyylhMikkTjf2SDAGPnNLi_Ezbgrr1ULoliGnOjuVowxi1NjhYfowSWWNL0iNJs';
+export const RECEIPT_KEY = 'BIcBTBwWMIpwGt5Y0kI45rA9QxyHTYFgAXR0rvHmFRDF1g_nOxxrn9Cb_K1tC9CN4AnKKPX6e2t1uW2Ma1GmbAc';
 export const RECEIPT_PATH = '/receipt';
 /** A slow answer is not waited for (ms). */
 const PATIENCE_MS = 3000;
