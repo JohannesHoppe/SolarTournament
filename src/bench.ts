@@ -60,7 +60,7 @@ export type BenchSection = (typeof BENCH_SECTIONS)[number];
  * it), the sky, and the passes after the scene. The field's pieces besides the ground cost what
  * `field` costs less `ground`.
  */
-const WORLD_PARTS: readonly BenchFeature[] = ['resolution', 'shadows', 'lacquer', 'field', 'ground', 'traces', 'landmark', 'sky', 'bloom', 'post'];
+const WORLD_PARTS: readonly BenchFeature[] = ['resolution', 'shadows', 'lacquer', 'mirrors', 'field', 'ground', 'traces', 'landmark', 'sky', 'bloom', 'post'];
 /** The features that only a world has; the belt's deathmatch, where the features are measured, has none of them. */
 const WORLD_ONLY: readonly BenchFeature[] = ['ground', 'traces'];
 

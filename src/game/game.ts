@@ -869,6 +869,7 @@ export class Game implements OnlineGame {
       bloom: { bloom: 0 },
       shadows: { shadows: 0 },
       lacquer: { lacquer: false },
+      mirrors: { mirrors: false },
       detail: { rocks: 0 },
       resolution: { pixelRatio: this.graphics.pixelRatio / 2 },
       traces: { traces: false },
