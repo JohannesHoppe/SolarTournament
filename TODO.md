@@ -18,7 +18,7 @@ Worked through from top to bottom. Every finished item is also documented in the
 - [x] Sync wreckage over the network: pieces fly from where the owner saw the ship break up, shot or rammed pieces burst everywhere, newcomers get the pieces in flight
 - [ ] What the security audit of 2026-12-08 left open (its report: `~/security-audit-skill/solartournament/run-1/`):
   - Without the server's receipts (`src/net/receipt.ts`: its function down, or its secret not set) two tabs of a modified client can take a small room's lead: a late lead with as many followers as the room and a forged older join goes ahead (`largerGroup` in `src/net/session.ts`; needed so that two honest groups that met late become one). With receipts, one who was in the same room before and comes back with a changed client still holds the old time.
-  - What D1 counts for the subscribe path's `COUNT(*)`, and a rate limit for `/receipt` and `/push` (`/turn` has one, checked by hand with `npm run limits`; the free plan's rule would have to name all three).
+  - What D1 counts for the subscribe path's `COUNT(*)`, and a rate limit for `/receipt` and `/push` (`/turn` has one, checked by hand with `npm run verify:limits`; the free plan's rule would have to name all three).
 
 ### 3. The tournament as a show
 

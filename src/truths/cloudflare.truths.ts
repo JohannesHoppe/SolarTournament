@@ -218,7 +218,7 @@ export const TRUTHS: Truth[] = [
       'Realtime TURN, generate-credentials, Worker example: "Check that the request comes from a signed-in user before issuing credentials. Otherwise anyone can use your TURN key." (advice, not a MUST)',
     expected: { [ALL]: 'external' },
     external:
-      "the game has no sign-in; /turn answers only on the game's domains and to its own pages (Sec-Fetch-Site), and the zone's rate limit (five answers per ten seconds an IP, functions/turn.ts) is a rule in Cloudflare's dashboard that no code can read (UNBELEGT), seen from outside only when Johannes runs `npm run limits` by hand; the monthly budget caps the cost",
+      "the game has no sign-in; /turn answers only on the game's domains and to its own pages (Sec-Fetch-Site), and the zone's rate limit (five answers per ten seconds an IP, functions/turn.ts) is a rule in Cloudflare's dashboard that no code can read (UNBELEGT), seen from outside only when Johannes runs `npm run verify:limits` by hand; the monthly budget caps the cost",
   },
   {
     id: 'CF-09',

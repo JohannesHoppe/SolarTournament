@@ -27,7 +27,7 @@
     "logos": "node tools/logos/render.ts",
     "sky": "node tools/sky/stars.ts",
     "relays": "node tools/relays/check.ts",
-    "limits": "node tools/limits/check.ts",
+    "verify:limits": "node tools/limits/check.ts",
     "orbits": "vitest run --config tools/derelict/vitest.config.ts"
   },
   "license": "AGPL-3.0-or-later",
