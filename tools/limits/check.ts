@@ -5,7 +5,7 @@
  * that go out at once, each marked as coming from a foreign site, so the function refuses it and
  * no credentials are ever made; once the limit holds, Cloudflare answers 429 instead.
  *
- * Run with `npm run limits` (some seconds); the exit code is not zero when a domain lets every
+ * Only Johannes starts it, by hand, with `npm run limits` (some seconds); the exit code is not zero when a domain lets every
  * request through.
  */
 

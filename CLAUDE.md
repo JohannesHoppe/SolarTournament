@@ -83,7 +83,7 @@ npm run check:full  # the same, then the campaign's jobs, the browser tests and 
 npm run sky         # packs the real sky's stars into public/assets/sky/stars.bin from the Yale Bright Star Catalogue (tools/sky/); only when the packing changes
 npm run logos       # sets the sponsors' lettering as paths into src/view/brandletters.ts (tools/logos/); only when a name or its layout changes
 npm run relays      # checks public Nostr relays and rewrites src/net/relays.json when the healthy ones changed (tools/relays/, weekly by a workflow)
-npm run limits      # checks from outside that Cloudflare's rate limit guards /turn on both domains (tools/limits/, weekly by the workflow Relays)
+npm run limits      # checks from outside that Cloudflare's rate limit guards /turn on both domains (tools/limits/); only Johannes starts it, by hand: never Claude, an agent, a workflow or a schedule, unless he asks for that run
 npm run orbits      # searches the Derelict's free dead's loops that last a year into src/world/wreckorbits.ts (tools/derelict/, about two minutes); only when the wreck or its stepping changes
 ```
 

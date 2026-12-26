@@ -41,23 +41,6 @@ jobs:
       - id: list
         run: echo "list=$(base64 -w0 src/net/relays.json)" >> "$GITHUB_OUTPUT"
 
-  # the rate limit that guards /turn, a rule in Cloudflare's dashboard, seen from outside (tools/limits)
-  limits:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: main
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-      # it needs nothing but Node
-      - run: node tools/limits/check.ts
-
   # runs nothing but the shell, git and gh, in a fresh checkout: commits a changed list, and starts
   # the workflow CI for it (a push with this token starts no workflow by itself)
   commit:
