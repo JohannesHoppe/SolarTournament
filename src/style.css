@@ -3828,6 +3828,22 @@ body.touch #game canvas {
   -webkit-user-select: none;
 }
 
+/* a fingertip needs 44 px: the glass round a small button counts as the button */
+#touch-pause::after,
+#touch-autopilot::after,
+#touch-overdrive::after,
+#touch-torpedo::after,
+#touch-decoy::after {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
+
+/* the narrowest of them needs it sideways too, short of its neighbour */
+#touch-pause::after {
+  inset: -10px -8px;
+}
+
 .touch-button.held {
   background: rgba(255, 157, 0, 0.35);
   border-color: var(--accent);
