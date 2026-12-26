@@ -75,7 +75,7 @@ npm run e2e         # browser tests (Playwright: solo start, two tabs online); f
 npm run balance     # balance runs (Playwright, about fifty minutes): every mode played out by bots in time-lapse in every arena
 npm run soak        # the cheat checks in honest play (Playwright, about a quarter of an hour): three tabs, a round of every mode, nobody reported
 npm run bench       # benchmark (Playwright, about a quarter of an hour): the cost per frame of every feature, quality rung, arena, mode and world's part
-                    # PROFILE=pixel8 as the reference phone (its screen, touch, its CPU speed), PROFILE=fullhd a desktop's screen; BENCH_GPU=metal on the machine's GPU; BENCH_SECONDS=<s> per measurement; BENCH_ONLY=quality for one section; BENCH_CPU=1 adds what each function of the script takes (shares, which hold on a busy machine)
+                    # PROFILE=pixel8 as the reference phone (its screen, touch, its CPU speed), PROFILE=fullhd a desktop's screen; BENCH_GPU=metal on the machine's GPU; BENCH_SECONDS=<s> per measurement; BENCH_ONLY=quality for one section; BENCH_RUNG=<n> draws all but the ladder at that rung; BENCH_CPU=1 adds what each function of the script takes (shares, which hold on a busy machine)
 npm run build       # static site in dist/ (renders the voice and checks the types first); the workflow CI runs duplicates and unit tests before a commit goes live
 npm run coverage    # the unit tests with their coverage, each folder held to its floor (vitest.config.ts; a few minutes, the report in test-results/coverage)
 npm run check       # every quick quality gate in one run, summed up: types, duplicates, unit tests with their coverage (tools/check/)

@@ -28,7 +28,7 @@ async function start() {
     const bench = await import('./bench');
     bench.showMeter(game);
     const only = (params.get('only') ?? '').split(',').filter((section): section is BenchSection => (bench.BENCH_SECTIONS as readonly string[]).includes(section));
-    if (params.has('bench')) void bench.runBench(game, Number(params.get('bench')) || BENCH_SECONDS, only);
+    if (params.has('bench')) void bench.runBench(game, Number(params.get('bench')) || BENCH_SECONDS, only, Number(params.get('rung')));
   }
 }
 

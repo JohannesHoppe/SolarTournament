@@ -18,7 +18,8 @@ import { cos, sin } from './detmath';
  * over each world what its parts cost (WORLD_PARTS). Between two features it measures everything on again, and a feature's cost is the difference
  * to the mean of the two around it, so a fight that grows or calms down does not count as a
  * cost. The table shows on screen at the end (a phone runs it too), in the console, and as JSON
- * on `window.benchResult` and to copy or download.
+ * on `window.benchResult` and to copy or download. Everything but the ladder is drawn at the top rung,
+ * or at the one `&rung=<n>` names: a phone's worlds are measured at the rungs a phone plays them on.
  *
  * The frame time is the time between two frames the browser shows: it includes waiting for the
  * GPU, but never drops below the screen's refresh (16.7 ms at 60 Hz), so on a fast device the
@@ -46,6 +47,8 @@ export interface Measurement {
 export interface BenchResult {
   device: { renderer: string; pixelRatio: number; viewport: [number, number]; cores: number; memory: number; touch: boolean; guessed: string; gpuTimer: boolean; userAgent: string };
   seconds: number;
+  /** The quality ladder's rung everything but the ladder's own section was drawn at. */
+  rung: number;
   measurements: Measurement[];
 }
 
@@ -134,7 +137,8 @@ class GpuTimer {
 }
 
 /** Runs the benchmark on the game, with an overlay that shows its progress and, at the end, its table. */
-export async function runBench(game: Game, seconds: number, only: BenchSection[] = []): Promise<BenchResult> {
+export async function runBench(game: Game, seconds: number, only: BenchSection[] = [], atRung = 0): Promise<BenchResult> {
+  const home = Math.max(0, Math.min(LADDER.length - 1, Math.floor(atRung) || 0));
   const runs = (section: BenchSection) => !only.length || only.includes(section);
   const panel = Object.assign(document.createElement('div'), { className: 'bench' });
   const status = Object.assign(document.createElement('p'), { className: 'bench-status' });
@@ -156,6 +160,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
       userAgent: navigator.userAgent,
     },
     seconds,
+    rung: home,
     measurements: [],
   };
 
@@ -269,7 +274,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     return after;
   };
 
-  graphics.rung = 0;
+  graphics.rung = home;
   graphics.apply(true, true);
   // the title screen, with and without the pad
   if (runs('menu')) {
@@ -296,7 +301,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
         const m = await measure(t('quality'), `${rung} (${t(TIER_NAMES[tierOf(rung)])})`);
         cost(m, [base], false);
       }
-      graphics.rung = 0;
+      graphics.rung = home;
       graphics.apply(true, true);
     }
   }

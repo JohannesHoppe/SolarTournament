@@ -10,6 +10,7 @@ import { chosenProfile, contextOptions, throttle } from './profiles';
  * seconds per measurement (default 3). The table goes to the console, the JSON and the table to
  * the test's folder under test-results/ (bench.json, bench.txt). Without a GPU the frame times
  * only show what each feature costs next to the others, not what a real device makes of it.
+ * BENCH_RUNG=<n> draws everything but the ladder at that rung of it (default 0, the top).
  * BENCH_CPU=1 samples the script meanwhile and adds each function's share of it (cpu.txt).
  */
 const profile = chosenProfile();
@@ -22,7 +23,7 @@ test('the benchmark measures every feature, rung, arena and mode', async ({ page
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   if (profile) await throttle(page, profile);
-  await page.goto(`/?bench=${seconds}${process.env.BENCH_ONLY ? `&only=${process.env.BENCH_ONLY}` : ''}`);
+  await page.goto(`/?bench=${seconds}${process.env.BENCH_ONLY ? `&only=${process.env.BENCH_ONLY}` : ''}&rung=${process.env.BENCH_RUNG ?? 0}`);
   // sampled from the first measurement on, the loading left out
   if (process.env.BENCH_CPU) await page.waitForFunction(() => /\(1 /.test(document.querySelector('.bench-status')?.textContent ?? ''), null, { timeout: 10 * 60_000 });
   const sampling = process.env.BENCH_CPU ? await startProfile(page) : null;
@@ -45,7 +46,7 @@ test('the benchmark measures every feature, rung, arena and mode', async ({ page
 /** The measurements as a plain-text table. */
 function format(result: BenchResult): string {
   const d = result.device;
-  const head = `${d.renderer} · ${d.viewport.join('x')} @ ${d.pixelRatio} · ${process.env.PROFILE ?? 'desktop'} · ${result.seconds} s per measurement`;
+  const head = `${d.renderer} · ${d.viewport.join('x')} @ ${d.pixelRatio} · ${process.env.PROFILE ?? 'desktop'} · rung ${result.rung} · ${result.seconds} s per measurement`;
   const rows = [['section', 'what', 'ms/frame', 'fps', 'cost ms', 'cost %', 'script ms', 'gpu ms', 'calls', 'triangles']];
   const fixed = (value: number | null | undefined, digits = 1) => (value === null || value === undefined ? '' : value.toFixed(digits));
   for (const m of result.measurements) rows.push([m.section, m.label, fixed(m.frameMs), fixed(m.fps, 0), fixed(m.costMs), fixed(m.costShare, 0), fixed(m.scriptMs), fixed(m.gpuMs), String(m.calls), String(m.triangles)]);
