@@ -3998,6 +3998,11 @@ body.glitching #now-playing {
   text-shadow: var(--glitch-split, 2px) 0 rgba(255, 0, 80, 0.75), calc(-1 * var(--glitch-split, 2px)) 0 rgba(0, 220, 255, 0.75);
 }
 
+/* The controls lie under the Host's thumbs, not in the clone's feed: they take the HUD's jolt back. A stick that measures its middle in the middle of one would steer askew for the whole round. */
+body.glitching #touch {
+  translate: calc(-1 * var(--glitch-x, 0px)) 0;
+}
+
 /*
  * Now playing: the track that is on, always in view. Its title is its seed; a click on it
  * opens Radio 2584's own page, where the track can be heard again and downloaded.

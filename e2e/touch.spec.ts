@@ -80,6 +80,9 @@ test('two thumbs on a phone hold a rival under the crosshair and shoot it down',
     rival.syncTransform();
     rival.protectedUntil = 0;
     rival.hull = 50;
+    // unarmed goes for the laser alone: its tubes are emptied, and what it has under way is taken out
+    rival.torpedoes = 0;
+    game.torpedoes.clear();
     game.bots.find((bot: any) => bot.ship === rival).armed = false;
     game.autopilot = true;
     (window as any).rival = rival;
@@ -143,8 +146,23 @@ test('every button under the right thumb does what it says, beside a thumb on th
     await thumbs.press(null);
     expect((await touch())[held], `${held} let go`).toBe(false);
   }
-  // a glitch of the link shoves the page's elements about: measured once it is over
-  await page.waitForFunction(() => !document.body.classList.contains('glitching'));
+  // a glitch of the link shoves the HUD about, never the controls under the thumbs
+  const shoved = await page.evaluate(async () => {
+    const left = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().left;
+    const controls = ['#touch-turn', '#touch-fire'];
+    const at = controls.map(left);
+    let hud = 0;
+    let most = 0;
+    window.game.glitch.trigger(1, 60);
+    for (let i = 0; i < 600 && hud < 2; i++) {
+      await new Promise(requestAnimationFrame);
+      hud = Math.max(hud, Math.abs(left('#hud')));
+      most = Math.max(most, ...controls.map((control, n) => Math.abs(left(control) - at[n])));
+    }
+    return { hud, most };
+  });
+  expect(shoved.hud, 'the HUD jolts').toBeGreaterThanOrEqual(2);
+  expect(shoved.most, 'the controls stay').toBeLessThan(0.1);
   // every button whole on the screen, and a finger that lands up to 21 px off its middle, over or beside it, still meets it (44 px across, the platforms' own rule)
   const small = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.touch-button')]
