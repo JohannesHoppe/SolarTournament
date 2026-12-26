@@ -15,7 +15,7 @@ import { SEA as SEA_LEVEL } from '../world/titan';
 import { FLUX_AT, fluxStatic, LAND as IO_LAND, surfaceHeight as ioHeight } from '../world/io';
 import { BARGE_BOW, BARGE_STERN, sulfurFreighter, tug } from '../world/barge';
 import { DEPOT_AT } from '../world/ladder';
-import { COMET_AT, COURIER_BUOYS, inSensor } from '../world/granary';
+import { COMET_AT, COURIER_BUOYS, inSensor, STEALTH_FROM } from '../world/granary';
 import { DOME_HEIGHT, surfaceHeight as moonHeight } from '../world/moon';
 import { crestZ, surfaceHeight as iapetusHeight } from '../world/iapetus';
 import { faceAt, MOUTH as VERONA_MOUTH, TOP as VERONA_TOP } from '../world/miranda';
@@ -1221,6 +1221,8 @@ const peakRun = race({
  * GRAND_DEPTH, about GRAND_MIDDLE) that dives from over Stickney's rim down into the crater and
  * out again, each GRAND_OVER over Phobos's ground beneath it; GRAND_LAPS laps against Perihelion
  * (who has never died) and four others; home among the first GRAND_PODIUM goes to Lanes Watch.
+ * Perihelion hunts the Host's clone: at 0.65 a middling Host lost 4.4 clones a job and finished 9
+ * of 14, at 0.5 3.6 and 12, at 0.4 1.4 and all 14 (a casual one 3.7, 2.1 and 1.5).
  */
 export const GRAND_RINGS = 8;
 const GRAND_REACH = 44000;
@@ -1260,7 +1262,7 @@ const stickneyGrand = race({
   marks: GRAND_COURSE,
   laps: GRAND_LAPS,
   pipes: null,
-  rivals: { names: ['Perihelion', 'Vasquez', 'Kade', 'Moth', 'Dray'], skills: [0.65, 0.35, 0.35, 0.3, 0.3] },
+  rivals: { names: ['Perihelion', 'Vasquez', 'Kade', 'Moth', 'Dray'], skills: [0.4, 0.35, 0.35, 0.3, 0.3] },
   podium: GRAND_PODIUM,
   mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
 });
@@ -1271,7 +1273,8 @@ const stickneyGrand = race({
  * one side of it running past the flux tube: the nearer, the more the link crackles (see
  * fluxStatic). FLUX_LAPS laps against Perihelion and four of the miners; home among the first
  * FLUX_PODIUM. Perihelion hunts the Host's clone all race, his laser and torpedoes its only
- * killer: at 0.65 a Host of middling skill won 13 of 28 seeds, at 0.6 16 of 23, at 0.55 16 of 19.
+ * killer: at 0.55 a middling Host lost 6.5 clones a race and finished 5 of 14, at 0.45 4.5 and 10,
+ * at 0.35 1.3 and all 14 (a casual one 4.0, 2.8 and 1.0).
  */
 export const FLUX_RINGS = 8;
 const FLUX_REACH = 22000;
@@ -1293,7 +1296,7 @@ const fluxRace = race({
   pipes: null,
   // the sulfur miners' own race: their beacon buoys, not the Ministry's rings
   buoys: true,
-  rivals: { names: ['Perihelion', 'Brimstone', 'Cinder', 'Kade', 'Moth'], skills: [0.55, 0.4, 0.35, 0.35, 0.3] },
+  rivals: { names: ['Perihelion', 'Brimstone', 'Cinder', 'Kade', 'Moth'], skills: [0.35, 0.35, 0.35, 0.3, 0.3] },
   podium: FLUX_PODIUM,
   mark: msg('Lap {lap}/{laps} · beacons {n}/{total}'),
 });
@@ -1868,7 +1871,8 @@ function cometPiece(ctx: SchoolContext): Asteroid | null {
 /**
  * Granary itself (17.1): into the Feeders' store, to the comet bound for the Ninth (cometOf), within
  * COMET_REACH of it; a tug's sensor cone holding the hull SENSOR_HOLD seconds sees it once (see
- * inSensor); seen twice fails it.
+ * inSensor); seen twice fails it, and every attempt begins over the store's near side, above the
+ * cones (STEALTH_FROM), so flying straight on through them never gets a Host there bit by bit.
  */
 const COMET_REACH = 8000;
 const SENSOR_HOLD = 0.4;
@@ -1878,6 +1882,8 @@ const granaryStealth: Drill = {
   arena: 'granary',
   autopilot: true,
   enter(ctx, a, markers) {
+    ctx.me.flight.position.copy(STEALTH_FROM);
+    stop(ctx);
     a.points = [cometOf(ctx)];
     markers.clear();
     markers.zone(a.points[0], COMET_REACH);

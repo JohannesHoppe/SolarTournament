@@ -60,6 +60,8 @@ const DIP = -0.08;
 export const COMET_AT = new THREE.Vector3(-50000, 0, -40000);
 /** Where the hull slips in from: the store's near side. */
 export const GRANARY_FROM = new THREE.Vector3(55000, 0, 35000);
+/** Where every attempt to slip through the store begins: 500 m over its near side, above every cone (they look down by DIP), so the hull is never seen before its Host can act, and the way over them lies open before it. */
+export const STEALTH_FROM = new THREE.Vector3(55000, 10000, 35000);
 
 /** Where tug `i`'s sensor looks at field time `time`: a unit vector into `out`. */
 export function sensorAim(i: number, time: number, out: THREE.Vector3): THREE.Vector3 {

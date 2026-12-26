@@ -1,12 +1,19 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { COMET_AT, COURIER_BUOYS, GRANARY_FROM, GranaryScene, inCone, lantern, SENSOR_ANGLE, SENSOR_REACH, sensorAim, TUGS } from './granary';
+import { COMET_AT, COURIER_BUOYS, GRANARY_FROM, GranaryScene, inCone, inSensor, lantern, SENSOR_ANGLE, SENSOR_REACH, sensorAim, STEALTH_FROM, TUGS } from './granary';
 import { ARENA_LIMIT } from './arena';
 import { tan } from '../detmath';
 
 describe('Lantern and Granary', () => {
   it('lays the settlers’ beacons at Kiln, the Feeders’ tugs, the comet and the way in, all inside the arena', () => {
-    for (const point of [...COURIER_BUOYS, ...TUGS, COMET_AT, GRANARY_FROM]) expect(point.length()).toBeLessThan(ARENA_LIMIT);
+    for (const point of [...COURIER_BUOYS, ...TUGS, COMET_AT, GRANARY_FROM, STEALTH_FROM]) expect(point.length()).toBeLessThan(ARENA_LIMIT);
+  });
+
+  it('starts the way through the store, and leaves its comet, out of every cone at any time of their sweep', () => {
+    for (let time = 0; time < 22; time += 0.1) {
+      expect(inSensor(STEALTH_FROM, time)).toBe(false);
+      expect(inSensor(COMET_AT, time)).toBe(false);
+    }
   });
 
   it('holds a point on a tug’s sensor axis, and lets one behind the tug, past the cone’s reach or beside its edge go', () => {

@@ -296,6 +296,10 @@ const CLIMB_NEAR = 3000;
  * pad, at which the flight to the point under it comes to rest.
  */
 const CLIMB_ALIGN = 400;
+/** Faster than this (units/s, 20 m/s) the clone comes to rest where it is before it rises into the tower or through a hatch: the next deck is 80 m on. */
+const CLIMB_SPEED = 400;
+/** The tower's openings stand still: a goal that jumps from under a hatch to over it is no motion to match (see readGoal in test/jobhost). */
+const TOWER_STILL = new THREE.Vector3();
 const climb: Behavior = (world, pilot) => {
   const attempt = world.attempt;
   const target = world.waypoint;
@@ -316,14 +320,16 @@ const climb: Behavior = (world, pilot) => {
     // to the point under the open bottom first (at speed from wherever a fight left the clone),
     // then straight up into it slowly, once the hull is under the opening's middle
     const off = hypot(flight.position.x - below.x, flight.position.z - below.z);
-    if (off > CLIMB_ALIGN) return { goto: below, cruise: flight.position.distanceTo(below) > CLIMB_NEAR ? 1500 : 600 };
-    return { goto: below.setY(base.y + 800), cruise: 300 };
+    if (off > CLIMB_ALIGN) return { goto: below, cruise: flight.position.distanceTo(below) > CLIMB_NEAR ? 1500 : 600, moving: TOWER_STILL };
+    if (flight.velocity.length() > CLIMB_SPEED) return { goto: below, cruise: 300, moving: TOWER_STILL };
+    return { goto: below.setY(base.y + 800), cruise: 300, moving: TOWER_STILL };
   }
-  if (next >= HATCHES.length) return { goto: target, cruise: 300 };
+  if (next >= HATCHES.length) return { goto: target, cruise: 300, moving: TOWER_STILL };
   const hatch = target;
   const under = hatch.clone().setY(hatch.y - 800);
-  if (flight.position.y < hatch.y - 500 && hypot(flight.position.x - hatch.x, flight.position.z - hatch.z) > CLIMB_ALIGN) return { goto: under, cruise: 300 };
-  return { goto: hatch.clone().setY(hatch.y + 900), cruise: 300 };
+  if (flight.velocity.length() > CLIMB_SPEED && flight.position.y < hatch.y - 500) return { goto: under, cruise: 300, moving: TOWER_STILL };
+  if (flight.position.y < hatch.y - 500 && hypot(flight.position.x - hatch.x, flight.position.z - hatch.z) > CLIMB_ALIGN) return { goto: under, cruise: 300, moving: TOWER_STILL };
+  return { goto: hatch.clone().setY(hatch.y + 900), cruise: 300, moving: TOWER_STILL };
 };
 
 /**
@@ -477,6 +483,17 @@ const CASUAL_WAYS: Record<string, Record<number, Behavior>> = {
   lastLight: { 0: (world, pilot) => (world.formation.length ? { goto: world.waypoint, fire: true } : standard(world, pilot)) },
 };
 
+/** Granary's sensor cones look down from their tugs, as the HUD draws them: the way to the comet leads over them, OVER_CONES up (units, 600 m), and down onto it once it lies below. */
+const OVER_CONES = 12000;
+const overCones: Behavior = (world, pilot) => {
+  const comet = world.waypoint;
+  if (!comet) return standard(world, pilot);
+  const at = world.me.flight.position;
+  const beside = hypot(comet.x - at.x, comet.z - at.z);
+  world.note = beside > CUT_STANDOFF * 2 ? 'over the cones' : 'down onto the comet';
+  return { goto: beside > CUT_STANDOFF * 2 ? new THREE.Vector3(comet.x, OVER_CONES, comet.z) : comet };
+};
+
 /** The behaviors of a job as a Host of `casual` hands has them (see CASUAL_DROPS, CASUAL_WAYS). */
 export const behaviorsOf = (job: string, casual = false): Record<number, Behavior> | undefined => (casual && CASUAL_DROPS.includes(job) ? undefined : ((casual && CASUAL_WAYS[job]) || BEHAVIORS[job]));
 
@@ -498,6 +515,7 @@ export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   theMemorial: { 0: climb },
   wallRun: { 0: leadBarge },
   lastLight: { 0: coastIn },
+  granary: { 2: overCones },
   pestControl: { 0: vent },
   stuntDouble: { 0: ram },
   ...Object.fromEntries(COURIER_PLACES.map(([place]) => [`smuggle:${place}`, { 0: smuggle }])),
