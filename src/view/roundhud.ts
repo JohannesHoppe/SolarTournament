@@ -24,6 +24,7 @@ import { METERS_PER_UNIT, type Hud } from './hud';
 import type { ReferencePlane } from './plane';
 import type { BenchFeature } from './quality';
 import type { Radar } from './radar';
+import { viewport } from './screen';
 import { STREAKS } from './streaks';
 
 /** The keys of what the own hull fights with besides its laser, filled anew each frame (see carriedKeys). */
@@ -206,7 +207,7 @@ export class RoundHud {
     if (shown) for (const point of marks.drops(subject, waypoint)) plane.drop(point, camera);
     const aim = world.me?.alive ? marks.aim : camera.getWorldDirection(scratch).multiplyScalar(AIM_DEPTH).add(camera.position);
     // cinema mode shows nothing but the picture, the grid neither
-    plane.update(shown && !world.cinema, subject.flight.position, camera, aim, window.innerWidth, window.innerHeight, this.parts.renderer.getPixelRatio());
+    plane.update(shown && !world.cinema, subject.flight.position, camera, aim, viewport.width, viewport.height, this.parts.renderer.getPixelRatio());
     if (world.bench.has('hud')) return;
     // in the campaign's prologue Nicole's HUD boots with the bare few: speed, the hull, the
     // waypoint and the drill's mark; no height, no readouts of the world, no fixed references

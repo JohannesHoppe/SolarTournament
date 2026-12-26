@@ -6,7 +6,7 @@ import { keyboardLayout } from '../input/keys';
 import { markedName, swatch, type Kind } from './marks';
 import { shownTint } from '../ship/tints';
 import { ink } from './ink';
-import { between, DriftAids, driftAidsDrawn, driftAidsShown, findTag, hits, inPicture, Side, sideOf, toFrame, type FramePoint, type Segment, type TagRoom } from './screen';
+import { between, DriftAids, driftAidsDrawn, driftAidsShown, findTag, hits, inPicture, Side, sideOf, toFrame, viewport, type FramePoint, type Segment, type TagRoom } from './screen';
 import { msg, t } from '../i18n/i18n';
 import { Attitude } from './attitude';
 import { Streaks } from './streaks';
@@ -69,8 +69,6 @@ const OBSTACLE_MS = 500;
 /** How long a fresh clone's projection takes to draw itself (s); style.css staggers its pieces within it. */
 const BOOT_SECONDS = 1.2;
 export { METERS_PER_UNIT };
-/** The size of the window, as Render.resize (view/render) last set it: reading it from the window after the HUD wrote to the page would force a layout. */
-const viewport = { width: window.innerWidth, height: window.innerHeight };
 /** The Host asked the system for reduced motion: the motion streaks stand still. */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -239,13 +237,11 @@ export class Hud {
   }
 
   /**
-   * The window's new size (see viewport) and the picture's pixels per CSS pixel (see
+   * The window's new size and the picture's pixels per CSS pixel (see
    * view/graphics): the attitude's canvas covers the whole screen, so it is drawn as sharp as the
    * picture under it, at least one pixel per CSS pixel and at most two.
    */
   setViewport(width: number, height: number, pixelRatio: number) {
-    viewport.width = width;
-    viewport.height = height;
     this.blockedStale = true;
     const ratio = Math.min(Math.max(pixelRatio, Math.min(1, window.devicePixelRatio)), 2);
     this.attitude.setViewport(width, height, ratio);

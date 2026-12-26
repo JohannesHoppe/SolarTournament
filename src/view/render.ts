@@ -30,6 +30,7 @@ import type { Haze } from './haze';
 import type { Hud } from './hud';
 import type { Lensing } from './lensing';
 import { edgeSamples, TIER_RUNGS, type BenchFeature } from './quality';
+import { viewport } from './screen';
 import type { Stage } from './stage';
 import { refreshLampShadows } from '../world/lamps';
 import { ArenaMirror, RoomMirror } from './mirror';
@@ -178,8 +179,8 @@ export class Render {
   resize() {
     const { graphics, hud, guide, glitch, camera, effects, cometView, landmarks, mining } = this.parts;
     const renderer = this.renderer;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = (viewport.width = window.innerWidth);
+    const height = (viewport.height = window.innerHeight);
     // a zoom or another screen changes the pixel ratio as well, and so does the picture's quality
     renderer.setPixelRatio(graphics.pixelRatio);
     this.composer.setPixelRatio(renderer.getPixelRatio());

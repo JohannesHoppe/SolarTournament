@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { between, DRIFT_AID_SPEED, DriftAids, driftAidsDrawn, driftAidsShown, findTag, hits, inPicture, Side, sideOf, toFrame, type FramePoint, type Segment } from './screen';
 import { METERS_PER_UNIT } from '../ship/flight';
 import { atan2 } from '../detmath';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, tsFiles } from '../test/sources';
 
 const W = 1280;
 const H = 720;
@@ -104,5 +107,14 @@ describe('the aids of free drift', () => {
     expect(driftAidsShown(true, true, true, DRIFT_AID_SPEED * 0.9)).toBe(false);
     expect(driftAidsShown(false, true, true, fast)).toBe(false);
     expect(driftAidsShown(true, false, true, fast)).toBe(false);
+  });
+});
+
+describe('viewport', () => {
+  it('is read from the window only where the window is resized, or once on a click', () => {
+    // render sets it, landmarks reads it as the picture is resized, share as its menu opens, bench for its report
+    const allowed = ['src/bench.ts', 'src/share.ts', 'src/view/render.ts', 'src/world/landmarks.ts'];
+    const reading = tsFiles('src', 'src/view/screen.test.ts').filter((path) => !path.endsWith('.test.ts') && /^(?!\s*(\*|\/\/|\/\*)).*\binner(Width|Height)\b/m.test(readFileSync(join(ROOT, path), 'utf8')));
+    expect(reading.sort()).toEqual(allowed);
   });
 });

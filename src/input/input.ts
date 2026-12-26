@@ -1,4 +1,5 @@
 import { TouchControls } from './touch';
+import { viewport } from '../view/screen';
 import { msg, t } from '../i18n/i18n';
 import { DJ_KEYS, PLACE_KEYS, keyboardLayout, keySpan, nameKeys, type DjKey, type KeyLayout } from './keys';
 
@@ -244,9 +245,9 @@ export class Input {
     document.addEventListener('mousemove', (e) => {
       // phones emulate mouse events for taps; they steer with the on-screen sticks
       if (!this.steering || this.touch.active) return;
-      const full = Math.min(window.innerWidth, window.innerHeight) * MOUSE_FULL_DEFLECTION;
-      this.mouseOffset.x = (e.clientX - window.innerWidth / 2) / full;
-      this.mouseOffset.y = (window.innerHeight / 2 - e.clientY) / full;
+      const full = Math.min(viewport.width, viewport.height) * MOUSE_FULL_DEFLECTION;
+      this.mouseOffset.x = (e.clientX - viewport.width / 2) / full;
+      this.mouseOffset.y = (viewport.height / 2 - e.clientY) / full;
       this.mouseStick.x = pointerAxis(this.mouseOffset.x);
       this.mouseStick.y = pointerAxis(this.mouseOffset.y);
       this.mouseMoved = true;

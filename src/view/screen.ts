@@ -6,6 +6,13 @@
  */
 import { atan2, hypot } from '../detmath';
 
+/**
+ * The window's size (CSS px), as Render.resize (view/render) last set it. Whatever runs in a frame
+ * reads it here, never from the window: `innerWidth` and `innerHeight` lay the page out anew
+ * whenever the HUD wrote to it since, up to several times a frame.
+ */
+export const viewport = { width: 1, height: 1 };
+
 /** The edge of the screen an arrow sits at. */
 export const enum Side {
   Right,

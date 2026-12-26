@@ -114,6 +114,7 @@ import { Ease } from './kills';
 import { devlog } from '../devlog';
 import { recorder, shipState, type InputFrame } from '../recorder';
 import { CAMERA_FOV } from '../view/chase';
+import { viewport } from '../view/screen';
 import { CameraRig } from '../view/camera';
 import { RoundMarks } from './marks';
 import { RoundHud } from '../view/roundhud';
@@ -2205,8 +2206,8 @@ export class Game implements OnlineGame {
   readonly rig = new CameraRig(this.camera, this.roundWorld(), {
     subject: () => this.subject(),
     ground: (rush, speed, grind) => this.sound.setGround(rush, speed, grind),
-    viewport: (fov) => this.effects.setViewport(window.innerHeight * this.renderer.getPixelRatio(), fov),
-    aspect: () => window.innerWidth / window.innerHeight,
+    viewport: (fov) => this.effects.setViewport(viewport.height * this.renderer.getPixelRatio(), fov),
+    aspect: () => viewport.width / viewport.height,
     canvas: () => this.renderer.domElement,
     enterArena: (arena) => this.enterArena(arena),
     cinema: (on) => void document.body.classList.toggle('cinema', on),
