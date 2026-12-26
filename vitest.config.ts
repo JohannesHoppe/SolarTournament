@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     // the campaign's jobs, flown by a simulated Host, take a few minutes: `npm run jobs` (JOBS set) flies them
-    exclude: process.env.JOBS ? configDefaults.exclude : [...configDefaults.exclude, 'src/campaign/jobs.*.test.ts'],
+    exclude: process.env.JOBS ? configDefaults.exclude : [...configDefaults.exclude, 'src/campaign/jobs.*.test.ts', 'src/campaign/story.*.test.ts'],
     environment: 'node',
     // two test files at a time on a developer's machine, which other work shares (TEST_WORKERS=<n> for more); every core in CI
     ...(process.env.CI ? {} : { maxWorkers: Number(process.env.TEST_WORKERS) || 2 }),

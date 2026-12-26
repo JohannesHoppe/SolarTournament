@@ -12,6 +12,7 @@
     "coverage": "COVERAGE=1 vitest run --coverage.enabled",
     "jobs": "JOBS=1 vitest run src/campaign/jobs.",
     "jobs:casual": "CASUAL=1 JOBS=1 vitest run src/campaign/jobs.",
+    "story": "JOBS=1 vitest run src/campaign/story.",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium",
     "balance": "BALANCE=1 playwright test balance --reporter=line",
@@ -26,6 +27,7 @@
     "logos": "node tools/logos/render.ts",
     "sky": "node tools/sky/stars.ts",
     "relays": "node tools/relays/check.ts",
+    "limits": "node tools/limits/check.ts",
     "orbits": "vitest run --config tools/derelict/vitest.config.ts"
   },
   "license": "AGPL-3.0-or-later",

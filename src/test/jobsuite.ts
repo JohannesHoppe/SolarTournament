@@ -148,27 +148,41 @@ function namingObject(): boolean {
   return stack.includes('generateUUID');
 }
 
+/**
+ * The dice of the bots' and the Host's hands, which use Math.random: seeded, so a flight comes
+ * out alike every time; set up for the tests of the describe block it is called in, `roll`
+ * seeds them before a flight.
+ */
+export function seededDice(): { roll: (seed: number) => void } {
+  let random = new Randomizer(1);
+  // three.js names every object it builds by Math.random (generateUUID): those names come from a
+  // stream of their own, so building an object (a ship's plume, a wreck, a world) never moves the
+  // dice of the pilots and bots, whatever a change adds to what is built
+  let naming = new Randomizer(2);
+  // a world built once before any job fills what the game builds on first use (the rock shapes of
+  // a detail, ...): three.js names every object it makes with Math.random, so a job flown first,
+  // or alone (JOB), would otherwise draw other dice than the same job flown after others
+  // (building it bakes the shapes' meshes: on a busy machine far longer than a hook's default 10 s, WARM_UP)
+  beforeAll(() => {
+    const first = MISSIONS[0];
+    new JobWorld(first, campaignFor(first), host(BEHAVIORS[first.id]));
+  }, WARM_UP);
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockImplementation(() => (namingObject() ? naming : random).nextFloat());
+  });
+  afterEach(() => vi.restoreAllMocks());
+  return {
+    roll(seed) {
+      random = new Randomizer(seed);
+      naming = new Randomizer(2);
+    },
+  };
+}
+
 /** The jobs of MISSIONS from `from` up to `to` (indices), each flown in a test of its own. */
 export function flyJobs(from: number, to: number) {
   describe(CASUAL_RUN ? 'the story’s jobs, flown by a casual Host' : 'the campaign’s jobs, flown by a middling Host', () => {
-    // the bots' and the Host's hands use Math.random: seeded per job, so a run comes out alike every time
-    let random = new Randomizer(1);
-    // a world built once before any job fills what the game builds on first use (the rock shapes of
-    // a detail, ...): three.js names every object it makes with Math.random, so a job flown first,
-    // or alone (JOB), would otherwise draw other dice than the same job flown after others
-    // (building it bakes the shapes' meshes: on a busy machine far longer than a hook's default 10 s, WARM_UP)
-    beforeAll(() => {
-      const first = MISSIONS[0];
-      new JobWorld(first, campaignFor(first), host(BEHAVIORS[first.id]));
-    }, WARM_UP);
-    // three.js names every object it builds by Math.random (generateUUID): those names come from a
-    // stream of their own, so building an object (a ship's plume, a wreck, a world) never moves the
-    // dice of the pilots and bots, whatever a change adds to what is built
-    let naming = new Randomizer(2);
-    beforeEach(() => {
-      vi.spyOn(Math, 'random').mockImplementation(() => (namingObject() ? naming : random).nextFloat());
-    });
-    afterEach(() => vi.restoreAllMocks());
+    const dice = seededDice();
 
     const only = process.env.JOB?.split(',');
     const trace = Number(process.env.TRACE ?? 0);
@@ -192,8 +206,7 @@ export function flyJobs(from: number, to: number) {
         let lost: string | null = null;
         for (let seed = 0; seed < seeds && wins < need && flown - wins <= seeds - need; seed++) {
           // SEED=<n> starts at other dice (the n-th of the job's seeds), to see how far its outcome is chance
-          random = new Randomizer(textSeed(mission.id) + Number(process.env.SEED ?? 0) + seed);
-          naming = new Randomizer(2);
+          dice.roll(textSeed(mission.id) + Number(process.env.SEED ?? 0) + seed);
           const pilot = CASUAL_RUN ? host(behaviorsOf(mission.id, true), CASUAL) : host(BEHAVIORS[mission.id], MIDDLING);
           const run = flyJob(mission, campaignFor(mission), pilot, DRILL_LIMIT, CASUAL_RUN && firstHour(mission) ? CASUAL_ATTEMPTS : ATTEMPTS, trace > 0 ? tracer(trace) : undefined);
           const text = report(run);

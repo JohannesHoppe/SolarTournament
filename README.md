@@ -15,6 +15,7 @@ npm test           # unit tests (Vitest)
 npm run coverage   # the unit tests with their coverage, each folder held to its floor
 npm run e2e        # browser tests (Playwright; first once: npm run e2e:install)
 npm run jobs       # the story's jobs flown by a simulated Host of middling skill (npm run jobs:casual: a casual Host)
+npm run story      # the whole story flown in one sitting by a middling and a casual simulated Host, with a play test's report
 npm run bench      # benchmark in the test browser (see Performance); PROFILE=pixel8 as the reference phone
 npm run build      # static site in dist/ (the voices and the types first; the workflow CI runs the tests before it goes live)
 ```
