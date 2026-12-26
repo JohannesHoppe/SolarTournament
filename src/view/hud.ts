@@ -1034,6 +1034,8 @@ export class Hud {
       const range = meters(distance);
       const cue = ship === target;
       setClass(element, 'target', cue);
+      // at the screen's edge it does not show (see .marker.offscreen in style.css)
+      if (offscreen) continue;
       setText(
         marker.distance,
         cue ? ` · ${t('{range} · Vc {vc}', { range, vc: signed(Math.round(closure(me.flight.position, me.flight.velocity, ship.flight.position, ship.flight.velocity) * METERS_PER_UNIT)) })}` : ` · ${range}`,
@@ -1139,7 +1141,7 @@ export class Hud {
     const text = this.courseTag.textContent!;
     if (this.courseTagFor !== size || this.courseTagText !== text) {
       const context = (this.measure ??= document.createElement('canvas').getContext('2d')!);
-      context.font = `${size.size}px ${getComputedStyle(this.markerLayer).fontFamily}`;
+      context.font = `${size.size}px ${this.markerFont()}`;
       // in capitals, with the letter spacing of .course-tag in style.css
       this.courseTagWidth = Math.ceil(context.measureText(text.toUpperCase()).width + text.length * COURSE_TAG_SPACING * size.size) + 2 * TAG_PADDING + 2;
       this.courseTagFor = size;
@@ -1164,11 +1166,25 @@ export class Hud {
     }
   }
 
+  /** The names' widths by their size and text (px): a ship's mark is made anew each time it comes back in sight, its name stays as wide. */
+  private readonly nameWidths = new Map<string, number>();
+  private markerFamily = '';
+
+  /** The face the markers are set in, asked of the page once: asking has the browser compute the styles in the middle of a frame. */
+  private markerFont(): string {
+    return (this.markerFamily ||= getComputedStyle(this.markerLayer).fontFamily);
+  }
+
   /** How wide a ship's name runs at the screen's edge in a size, up to its widest; the label takes exactly that box. */
   private measureTag(marker: Marker, size: TagSize) {
-    const context = (this.measure ??= document.createElement('canvas').getContext('2d')!);
-    context.font = `${size.size}px ${getComputedStyle(this.markerLayer).fontFamily}`;
-    const text = context.measureText(marker.name).width + (marker.mark ? MARK_EM * size.size : 0);
+    const key = `${size.size} ${marker.name}`;
+    let name = this.nameWidths.get(key);
+    if (name === undefined) {
+      const context = (this.measure ??= document.createElement('canvas').getContext('2d')!);
+      context.font = `${size.size}px ${this.markerFont()}`;
+      this.nameWidths.set(key, (name = context.measureText(marker.name).width));
+    }
+    const text = name + (marker.mark ? MARK_EM * size.size : 0);
     marker.width = Math.min(size.max, Math.ceil(text) + 2 * TAG_PADDING + 2);
     marker.measuredFor = size;
     const style = marker.element.style;
