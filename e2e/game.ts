@@ -52,3 +52,41 @@ export async function play(page: Page, seconds: number) {
     while (window.game.time - start < seconds) await new Promise((resolve) => requestAnimationFrame(resolve));
   }, seconds);
 }
+
+/** Takes every rival out of the round but the first `left`. */
+export const clearRivals = (page: Page, left = 0) =>
+  page.evaluate((left) => {
+    const game = window.game;
+    for (const ship of game.ships.filter((ship: any) => ship !== game.me).slice(left)) {
+      ship.alive = false;
+      ship.respawnAt = Infinity;
+    }
+  }, left);
+
+/**
+ * What a Host flying a race sees of the racing line a good second ahead: how far the crosshair (the
+ * nose) has to go on screen to lie in the difference between the flight it has and the flight it
+ * wants (`wanted` units/s towards the line, free drift), or on the line itself (null, the autopilot
+ * holding the flight on the nose), and whether the nose is near enough for the drive.
+ */
+export const seeLine = (page: Page, wanted: number | null) =>
+  page.evaluate((wanted) => {
+    const game = window.game;
+    const me = game.me;
+    const line = game.course.line;
+    const next = me.gates % game.course.points.length;
+    const speed = me.flight.velocity.length();
+    // the line ahead; past a gate missed, the line's loop back to it, as the game's racers come back
+    const point = me.flight.position.clone();
+    if (line.beyond(me.flight.position, next)) line.target(me.flight.position, next, speed, game.field, point);
+    else line.clear(line.progress(me.flight.position, next, 0) + Math.max(4000, speed * 1.6), game.field, point);
+    const distance = point.distanceTo(me.flight.position);
+    const miss = point.clone().sub(me.flight.position);
+    if (wanted !== null) miss.setLength(wanted).sub(me.flight.velocity);
+    const aim = miss.length() > 100 ? miss.clone().setLength(distance).add(me.flight.position) : point;
+    const forward = me.flight.forward(point.clone());
+    const drive = miss.length() > 100 && forward.angleTo(miss) < 0.5;
+    const nose = forward.multiplyScalar(distance).add(me.flight.position).project(game.camera);
+    aim.project(game.camera);
+    return { x: aim.x - nose.x, y: aim.y - nose.y, aspect: game.camera.aspect as number, behind: aim.z > 1, drive, gates: me.gates, time: game.time, alive: me.alive };
+  }, wanted);

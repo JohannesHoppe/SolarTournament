@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openGame, startSolo } from './game';
+import { clearRivals, openGame, seeLine, startSolo } from './game';
 
 /** The speed the mouse's Host wants along the line (units/s, 200 m/s). */
 const WANTED = 4000;
@@ -19,14 +19,7 @@ test('the mouse flies the first gates of a race', async ({ page }) => {
   await startSolo(page);
   await page.waitForFunction(() => window.game.clamped, null, { timeout: 60_000 });
   await page.waitForFunction(() => !window.game.clamped && window.game.me?.alive && window.game.state === 'playing', null, { timeout: 60_000 });
-  await page.evaluate(() => {
-    const game = window.game;
-    for (const ship of game.ships) {
-      if (ship === game.me) continue;
-      ship.alive = false;
-      ship.respawnAt = Infinity;
-    }
-  });
+  await clearRivals(page);
   const viewport = page.viewportSize()!;
   await page.mouse.move(viewport.width / 2, viewport.height / 2);
   const start = await page.evaluate(() => window.game.time);
@@ -34,26 +27,7 @@ test('the mouse flies the first gates of a race', async ({ page }) => {
   let driving = false;
   // two gates, at most 40 seconds of game time
   while (gates < 2) {
-    const look = await page.evaluate((wanted) => {
-      const game = window.game;
-      const me = game.me;
-      const line = game.course.line;
-      const next = me.gates % game.course.points.length;
-      const speed = me.flight.velocity.length();
-      // the line ahead; past a gate missed, the line's loop back to it, as the game's racers come back
-      const point = me.flight.position.clone();
-      if (line.beyond(me.flight.position, next)) line.target(me.flight.position, next, speed, game.field, point);
-      else line.clear(line.progress(me.flight.position, next, 0) + Math.max(4000, speed * 1.6), game.field, point);
-      // the flight it wants less the flight it has: the nose goes into that difference
-      const distance = point.distanceTo(me.flight.position);
-      const miss = point.clone().sub(me.flight.position).setLength(wanted).sub(me.flight.velocity);
-      const aim = miss.length() > 100 ? miss.clone().setLength(distance).add(me.flight.position) : point;
-      const forward = me.flight.forward(point.clone());
-      const drive = miss.length() > 100 && forward.angleTo(miss) < 0.5;
-      const nose = forward.multiplyScalar(distance).add(me.flight.position).project(game.camera);
-      aim.project(game.camera);
-      return { x: aim.x - nose.x, y: aim.y - nose.y, behind: aim.z > 1, drive, gates: me.gates, time: game.time, alive: me.alive };
-    }, WANTED);
+    const look = await seeLine(page, WANTED);
     expect(look.alive).toBe(true);
     expect(look.time - start).toBeLessThan(40);
     gates = look.gates;
