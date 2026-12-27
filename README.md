@@ -158,6 +158,8 @@ On a phone: open the address with `?bench` (the test stage, or the dev server ov
 | Event Horizon | 59 000 | 100 | 118 |
 | Derelict | 63 000 | 167 | 95 |
 
+**A ground's parts are placed once.** A world's ground, its traces and its stones are some 2,500 to 2,800 of the 3,000 to 3,400 objects in the scene of a race world or a world fought over (the Belt's scene has 500 in all), and none of them ever moves. The ground (`Still` in `src/world/still.ts`) works out where they stand in the world only when it was itself moved, not every frame, and the stones, most of them, are hidden whole on the rungs that leave them out, so no frame looks through their chunks. On the phone's profile at rung 13 (`BENCH_CPU=1`, the four worlds), placing the scene's objects falls from 8.0 % of the script's time to 2.3 %, sorting out what is in view from 7.9 % to 5.4 %.
+
 **The rocks and plates of ice on a race world thin out alike.** The Crack's five groups of fallen ice plates (371 000 triangles) and the Throat's eight washed-out rocks (278 000) are drawn from their field of distances in cells of 3, 6 or 12 m (`erodedLevels` in `src/world/eroded.ts`), each step a quarter of the triangles before it, a coarser one only once a cell of it shows no larger than a pixel of the picture: a coarser cell rounds off the sharp edges and cracks, which shows long before a face has moved. Triangles submitted per frame with every body and tile held to the finest level a 1440-line picture asks for, and as drawn, from four fixed points on each track, under the Pixel 8's screen; screenshots of both, side by side at rungs 0, 6 and 13, show no difference:
 
 | Track, rung | Held to the finest | As drawn |

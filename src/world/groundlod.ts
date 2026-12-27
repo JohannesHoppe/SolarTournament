@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Still } from './still';
 
 /**
  * A world's ground as it is drawn: its full grid cut into square tiles of TILE cells, each tile in
@@ -261,7 +262,7 @@ export function gridFrom(half: { x: number; z: number }, surface: (x: number, z:
  * with all their attributes, so its finest level is the full grid's very faces, lit alike.
  */
 export function tiledGround(full: THREE.BufferGeometry, nx: number, nz: number, material: THREE.Material): THREE.Group {
-  const group = new THREE.Group();
+  const group = new Still();
   const position = full.getAttribute('position');
   const height = (ix: number, iz: number) => position.getY(ix + iz * (nx + 1));
   const cellX = position.getX(1) - position.getX(0);

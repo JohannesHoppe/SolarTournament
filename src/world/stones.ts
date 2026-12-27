@@ -156,6 +156,14 @@ export function setStones(drawn: boolean) {
   stone.visible = shade.visible = drawn;
 }
 
+/** The stones of a ground: hidden whole while the picture's quality leaves them out, so no frame looks through their chunks. */
+class StoneField extends THREE.Group {
+  constructor() {
+    super();
+    Object.defineProperty(this, 'visible', { get: () => stone.visible, set: () => {} });
+  }
+}
+
 /** The stones of a ground drawn on `grid`, from `seed`: in `tone` at their place, none within a cleared round (`x`, `z`, `size`) of `sites`. */
 export function groundStones(grid: GroundGrid, seed: number, tone: (x: number, z: number, color: THREE.Color) => void, sites: readonly { x: number; z: number; size: number }[]): THREE.Group {
   const r = new Randomizer(seed);
@@ -165,7 +173,7 @@ export function groundStones(grid: GroundGrid, seed: number, tone: (x: number, z
   const color = new THREE.Color();
   const turn = new THREE.Quaternion();
   const matrix = new THREE.Matrix4();
-  const group = new THREE.Group();
+  const group = new StoneField();
   const sheet = new THREE.PlaneGeometry(2, 2);
   sheet.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(12).map((_, k) => +(k % 3 === 1)), 3));
   const [slope, level] = [new THREE.Vector3(), new THREE.Quaternion()];

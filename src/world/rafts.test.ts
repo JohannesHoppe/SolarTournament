@@ -77,6 +77,8 @@ describe.each([
     expect(frame(lods[0])).toBe(2);
     for (const lod of lods) for (let before = -1, now = 0; before !== now; ) [before, now] = [now, frame(lod)];
     expect(lods.every((lod) => lod.levels.length === 2 && lod.levels[0].distance === 0)).toBe(true);
+    // each stands at its chunk's place at once: no later frame places it (see world/still)
+    expect(lods.every((lod) => lod.levels[0].object.matrixWorld.equals(lod.matrixWorld))).toBe(true);
     frame(lods[0]);
     expect(lods[0].levels[0].object.visible).toBe(true);
     expect(lods[0].levels[1].object.visible).toBe(false);

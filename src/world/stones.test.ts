@@ -57,8 +57,8 @@ describe('the stones on a ground', () => {
     expect(each(group)).toEqual(stones);
     const material = (group.children[0].children[0].children[0] as THREE.InstancedMesh).material as THREE.Material;
     setStones(false);
-    expect(material.visible).toBe(false);
+    expect([material.visible, group.visible, group.clone().visible]).toEqual([false, false, false]);
     setStones(true);
-    expect(material.visible).toBe(true);
+    expect([material.visible, group.visible, group.clone().visible]).toEqual([true, true, true]);
   });
 });

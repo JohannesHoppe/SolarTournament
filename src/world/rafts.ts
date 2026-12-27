@@ -188,6 +188,8 @@ class ChunkLOD extends THREE.LOD {
       this.pace.free = turn + this.pace.chunks;
       Object.assign(this.levels[0], { distance: FAR, hysteresis: 0.05 });
       this.addLevel(this.build(), 0);
+      // the frame's matrices are done already, and its ground places its parts but once (see world/still)
+      this.updateMatrixWorld(true);
       this.build = null;
     }
     super.update(camera);
