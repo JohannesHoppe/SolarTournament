@@ -54,6 +54,8 @@ async function playRound(browser: Browser, mode: string, arena: string): Promise
   try {
     const page = await context.newPage();
     await openGame(page);
+    // nobody watches: the HUD, put together without a GPU, would take a third of the page's work and most of the browser's graphics process
+    await page.addStyleTag({ content: 'body { display: none !important; }' });
     await startSolo(page, mode, arena);
     // the round runs in the mode and arena asked for, or the run says so instead of judging another
     expect(await page.evaluate(() => [window.game.roundMode, window.game.venue.id])).toEqual([mode, arena]);
