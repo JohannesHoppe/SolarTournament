@@ -10,6 +10,7 @@ import { evenRows, type Face, onFace, quads, sides, skin, type Storey, storeyCor
 import { exp } from '../detmath';
 import { paintOn } from './worldship';
 import { Clutter, deadRat } from './clutter';
+import { strewnChunks } from './strewn';
 import { CentripetalCurve, setFromAxisAngle } from '../detthree';
 
 /**
@@ -112,16 +113,18 @@ export function bridgeTower(): { root: THREE.Group; boxes: readonly HullBox[] } 
     axis.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
     return new THREE.Matrix4().compose(at, setFromAxisAngle(turn, axis, r.range(0, 2 * Math.PI)), one);
   });
-  // the rooms' dead rat (see world/clutter), each of its materials one draw call for all of them
+  // the rooms' dead rat (see world/clutter), each of its materials one draw call for a hatch's swarm
   const rat = new Clutter();
   deadRat(rat, new THREE.Vector3(), 0);
   const ratParts = new THREE.Group();
   rat.build(ratParts);
+  const size = new THREE.Box3().setFromObject(ratParts).getSize(at).length();
   for (const part of ratParts.children as THREE.Mesh[]) {
-    const mesh = new THREE.InstancedMesh(part.geometry, part.material, TOWER_RATS);
-    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    mesh.computeBoundingSphere();
-    root.add(mesh);
+    // hatch by hatch, each swarm drawn only in view and from where a rat is a pixel large (see world/strewn)
+    for (let hatch = 0; hatch < HATCHES.length; hatch++) {
+      const swarm = matrices.filter((_, i) => i % HATCHES.length === hatch).map((matrix) => ({ matrix, size }));
+      root.add(strewnChunks(part.geometry, part.material as THREE.Material, swarm, 2 * TOWER_HALF, 1));
+    }
   }
   built = { root, boxes };
   return built;

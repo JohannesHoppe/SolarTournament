@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { strayPixels } from './groundlod';
 
 /**
- * Thousands of small things strewn over a wide ground (the Boneyard's boulders), drawn as
+ * Thousands of small things strewn over a wide ground (the Boneyard's boulders) or adrift in a hull (the bridge tower's rats), drawn as
  * instances in chunks: a chunk out of view is not drawn, and of the others only what is at least
  * a pixel of the picture as it is drawn, at the nearest it can lie. A phone's picture shows few
  * of them beyond some hundred meters. Looks only.
