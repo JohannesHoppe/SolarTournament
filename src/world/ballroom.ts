@@ -27,8 +27,8 @@ const moonTone = (x: number, z: number, color: THREE.Color) => color.setScalar(0
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/moon gives, in the plain's tone (see reliefGround). */
 export const moonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, moonTone, { traces: MOON_TRACES, stands: [ballroomStand()] });
 
-/** The Ballroom the one site, the busiest: the guests' landers set down round it, its crews' and builders' tracks out over the plain (see world/traces). */
-const MOON_TRACES: TracePlan = { seed: 4295, sites: [{ x: 0, z: 0, size: DOME_RADIUS, busy: 1, pads: 4 }] };
+/** The Ballroom the one site, the busiest: the guests' landers set down round it, its crews' and builders' tracks out over the plain, every scrap of it carried off (see world/traces). */
+const MOON_TRACES: TracePlan = { seed: 4295, sites: [{ x: 0, z: 0, size: DOME_RADIUS, busy: 1, pads: 4, litter: 0 }] };
 
 /** The dome's ribs: RIBS of them over it, and its lamps round its foot. */
 const RIBS = 16;

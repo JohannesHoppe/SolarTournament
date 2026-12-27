@@ -120,6 +120,6 @@ describe('the shared world on every machine', () => {
       for (let i = -80; i <= 80; i++) for (let j = -80; j <= 80; j++) heights.push(height((i * reachX) / 80 + 7, (j * reachZ) / 80 - 11));
       return digest(heights);
     };
-    expect({ lineae: values(lineaeHeight, 60000, 60000), crack: values(riftHeight, 60000, 230000) }).toEqual({ lineae: '886bd1b17245ee2e', crack: 'd065519b3b3cb301' });
+    expect({ lineae: values(lineaeHeight, 60000, 60000), crack: values(riftHeight, 60000, 230000) }).toEqual({ lineae: '886bd1b17245ee2e', crack: 'a7810bb872f660b0' });
   });
 });

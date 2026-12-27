@@ -36,7 +36,7 @@ import { BOUNDS as VALHALLA_BOUNDS, battlefieldPlacements, battleProbe, PAD_AT a
 import type { Bounds } from './arena';
 import { WALL_TOP, wallPlacement } from './wall';
 import { groundPlacement, MARS_AT, PHOBOS_FALL, STICKNEY_FLOOR } from './phobos';
-import { CERES_FALL, CEREALIA, MARKET, occatorPlacements, onPlace, TERRACE } from './ceres';
+import { CERES_FALL, OCCATOR_SUN, CEREALIA, MARKET, occatorPlacements, onPlace, TERRACE } from './ceres';
 import { RISE, slopeGround, SUMMIT, VESTA_FALL, VESTA_GROUND } from './vesta';
 
 /** Where the HUD marks Io's flux tube: its foot on the plain. */
@@ -819,7 +819,7 @@ export const PLACES: readonly ArenaProfile[] = [
     sunlight: 174,
     storms: false,
     // 2.8 AU from the sun, a little nearer than Psyche
-    sun: { size: 31000, intensity: 3.1, color: 0xfff0dc },
+    sun: { size: 31000, intensity: 3.1, color: 0xfff0dc, direction: OCCATOR_SUN },
     mood: MOODS.occator,
     preview: { from: onPlace(-30000, 6000, 20000).toArray() },
     references: [

@@ -6,7 +6,7 @@ import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
 import { type Strewn, strewnChunks } from './strewn';
-import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
+import { banks, FOOT_DETAILS, footingOn, footings, footStray, type Footprint, type Stand } from './footing';
 import { ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_SHADE, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { paneGlass } from '../view/glass';
@@ -17,7 +17,7 @@ import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
 import { rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
-import { BAY_BACK, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, EROSION_TYPES, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_PARTS, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, ICE_TYPES, SPIRE_TYPES, LINEAE_TYPE, RACK_RELIEFS } from './yard';
+import { BAY_BACK, boneyardRacks, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, EROSION_TYPES, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_PARTS, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, ICE_TYPES, SPIRE_TYPES, LINEAE_TYPE, RACK_RELIEFS } from './yard';
 import { bottle, colliderOnly, hall, platform } from './highball';
 import { battleGround, clonePad, cruiserHalf, cruiserTower, cruiserTurret, iceSpire } from './hulk';
 import { seaPiece, SHORE_TINT, throatGround } from './kraken';
@@ -40,12 +40,13 @@ import { phobosGround } from './stickney';
 import { callistoGround } from './valhalla';
 import { listeningPost, minersCamp, scienceStation } from './outposts';
 import { wallPiece } from './solarwall';
-import { occatorGround, occatorStep } from './occator';
-import { STEPS } from './ceres';
+import { occatorGround } from './occator';
 import { vestaGround } from './rheasilvia';
-import { drawnOn, gridFrom, gridOf, tiledGround, RELIEF_CELL } from './groundlod';
+import { groundLitter } from './litter';
+import { JOB_SITES, LANE_LAMPS, RACK_FLOODS } from './yardwork';
+import { drawnOn, gridFrom, gridOf, StrayLOD, tiledGround, RELIEF_CELL } from './groundlod';
 import { LAND_FROM } from './horizon';
-import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan } from './traces';
+import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan, type TraceSite } from './traces';
 
 /**
  * How the Boneyard on Psyche looks (the campaign's first place; where things stand in
@@ -127,7 +128,6 @@ export function rackSet(): TemplateSet {
     const half = RACK_BOXES[type];
     if (type === VESTA_GROUND_TYPE) return vestaGround(half);
     if (type === OCCATOR_TYPE) return occatorGround(half);
-    if (type > OCCATOR_TYPE && type <= OCCATOR_TYPE + STEPS) return occatorStep(type - OCCATOR_TYPE, half);
     if (type === WALL_TYPE) return wallPiece(half);
     if (type === PHOBOS_TYPE) return phobosGround(half);
     if (type === CALLISTO_TYPE) return callistoGround(half);
@@ -170,8 +170,8 @@ export function rackSet(): TemplateSet {
     const fallen = ICE_TYPES.indexOf(type);
     if (fallen >= 0) return icePlates(ICE_FORMS[fallen], ICE_BOXES[fallen]);
     if (type === LINEAE_TYPE) return lineaeGround(half);
-    // the domes are drawn by the ground they stand on (see world/occator, town)
-    if (type > OCCATOR_TYPE + STEPS) return colliderOnly(half);
+    // the domes, the gatehouse and the reactor are drawn by the ground they stand on (see world/occator)
+    if (type > OCCATOR_TYPE) return colliderOnly(half);
     const { steel, paint, grey, depot } = shared();
     if (type >= DEPOT_TYPE) return depotPart(DEPOT_PARTS[type - DEPOT_TYPE], half, steel, depot);
     const r = new Randomizer(YARD_SEED + 10 + type);
@@ -756,7 +756,8 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       const strips: Pane[] = [];
       for (let z = -BAY_HALF_WIDTH + 100; z < BAY_HALF_WIDTH - 100; z += 220) strips.push({ at: new THREE.Vector3(-half.x - 8, base + BAY_HEIGHT * 0.75, z + 80), half: [80, 35], facing: new THREE.Vector3(-1, 0, 0), lit: r.nextFloat() > 0.25 });
       group.add(litWindows(strips, 2.2));
-      pad(group, local(PAD), looks);
+      pad(group, local(PAD).add(new THREE.Vector3(0, 10, 0)), looks);
+      group.add(hallFloor(local(PAD), looks), hallLight(local(PAD), looks));
       hang(3);
       break;
     }
@@ -909,6 +910,66 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
     }
   }
   return withCollider(group, half);
+}
+
+/** The hangar hall's floor (units): from before its door to its end wall, as wide as its walls stand, its deck 80 cm over the crater's floor. */
+const HALL_DECK = { front: 420, high: 16 } as const;
+/** What the hall's tubes give (see GroundLamp's light, by the square of the way), and the lamps round its door. */
+const TUBE_LIGHT = new THREE.Color(0.8, 0.88, 1).multiplyScalar(16_000);
+const DOOR_LIGHT = new THREE.Color(1, 0.62, 0.25).multiplyScalar(6_000);
+
+/** A vault's end, half a disc in the yz plane facing out of the door, in rings and spokes fine enough to take light at its corners. */
+const halfDisc = (radius: number) => new THREE.RingGeometry(1, radius, 32, 10, 0, Math.PI).applyMatrix4(FACING_OUT);
+
+/** The hall's deck of worn plate laid on the crater floor, a ramp of hazard paint before the door; `at` the pad's middle on the floor. */
+function hallFloor(at: THREE.Vector3, looks: ReturnType<typeof depotLooks>): THREE.Group {
+  const length = BAY_BACK - BAY_MOUTH + HALL_DECK.front;
+  const deck = new THREE.Mesh(boxUv(block(length, 90, BAY_HALF_WIDTH * 2 - 8, at.x - HALL_DECK.front / 2, at.y + HALL_DECK.high - 45, at.z).toNonIndexed(), 400), looks.pad);
+  const sill = new THREE.Mesh(boxUv(block(40, 4, BAY_HALF_WIDTH * 2 - 8, at.x - length / 2 - HALL_DECK.front / 2 + 24, at.y + HALL_DECK.high + 1, at.z).toNonIndexed(), 200), looks.hazard);
+  return new THREE.Group().add(deck, sill);
+}
+
+/**
+ * The light in the hangar hall: what its tubes and the lamps round its door throw on its deck, its
+ * end wall and the inside of its vault, reckoned at each corner of a grid over them and laid on
+ * as light on the steel's own texture, so the scene needs no lamp more.
+ */
+function hallLight(at: THREE.Vector3, looks: ReturnType<typeof depotLooks>): THREE.Mesh {
+  const [x0, x1] = [at.x - (BAY_BACK - BAY_MOUTH) / 2, at.x + (BAY_BACK - BAY_MOUTH) / 2];
+  const lamps = [
+    ...[0.15, 0.4, 0.65, 0.9].flatMap((k) => [-0.4, 0.4].map((z) => ({ at: new THREE.Vector3(x0 + (x1 - x0) * k, at.y + BAY_HEIGHT + 40, at.z + z * BAY_HALF_WIDTH), light: TUBE_LIGHT }))),
+    ...[2, 4, 6, 8, 10].map((k) => ({ at: new THREE.Vector3(x0 - 20, at.y + (VAULT_RADIUS - 60) * sin((k / 12) * Math.PI), at.z + (VAULT_RADIUS - 60) * cos((k / 12) * Math.PI)), light: DOOR_LIGHT })),
+  ];
+  const onPad = new THREE.CircleGeometry(PAD_RADIUS - 2, 40).applyMatrix4(FLAT).translate(at.x, at.y + 24, at.z);
+  const deck = new THREE.PlaneGeometry(x1 - x0 + HALL_DECK.front, BAY_HALF_WIDTH * 2 - 10, 24, 20).applyMatrix4(FLAT).translate(at.x - HALL_DECK.front / 2, at.y + HALL_DECK.high + 1.5, at.z);
+  const end = halfDisc(VAULT_RADIUS - 16).translate(x1 - 6, at.y, at.z);
+  const vault = roundShell(VAULT_RADIUS - 14, x1 - x0, 'x', Math.PI, Math.PI, 0).translate(at.x, at.y, at.z);
+  // the vault's coordinates for its grime: the deck and the end wall have none
+  vault.deleteAttribute('uv1');
+  const parts = [deck, onPad, end, vault].map((part) => noUv(part.index ? part.toNonIndexed() : part));
+  const lit = boxUv(mergeGeometries(parts), 1600);
+  const [position, normal] = [lit.getAttribute('position'), lit.getAttribute('normal')];
+  const colors = new Float32Array(position.count * 3);
+  const [p, n, way, sum] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i);
+    n.fromBufferAttribute(normal, i);
+    sum.setRGB(0, 0, 0);
+    for (const lamp of lamps) {
+      way.subVectors(lamp.at, p);
+      const square = way.lengthSq();
+      // the vault's shell faces out: lit on whichever side looks at the lamp
+      const facing = Math.abs(n.dot(way)) / Math.sqrt(square);
+      sum.r += (lamp.light.r * facing) / (square + 20_000);
+      sum.g += (lamp.light.g * facing) / (square + 20_000);
+      sum.b += (lamp.light.b * facing) / (square + 20_000);
+    }
+    sum.toArray(colors, i * 3);
+  }
+  lit.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const sheet = new THREE.Mesh(lit, new THREE.MeshBasicMaterial({ map: looks.pad.map, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  sheet.userData.shadowless = true;
+  return sheet;
 }
 
 /** The pad in the hangar hall, centered at `at` on the floor (local to the part it is drawn with): a disk ringed in hazard paint, its stencils half a turn about so they read for a ship facing the door, lamps round it, a row of lamps leading in from the door. */
@@ -1299,14 +1360,24 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   ground.traverse((object) => (object.receiveShadow = object.castShadow = object instanceof THREE.Mesh));
   // the traces among the tiles, each chunk following its tile's level; the grid the ground is drawn on marked for the hulls' scrape marks
   const grid = gridOf(geometry, widthSegments, heightSegments);
-  if (traces) ground.add(groundTraces(traces, grid, true));
-  for (const stand of stands) ground.add(footingOn(stand, grid, soil));
-  const banked = banks(stands, grid);
-  if (banked) {
-    if (land || shade) vertexTones(banked, (land ?? shade)!);
-    const mesh = new THREE.Mesh(groundUv(banked), material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    ground.add(mesh);
+  if (traces) ground.add(groundTraces(traces, grid, true), groundLitter(traces.seed + 900, traces.sites, stands, grid));
+  // each building's footing and bank in levels of detail by how far they stray (see world/footing)
+  for (const stand of stands) {
+    const lod = new StrayLOD();
+    FOOT_DETAILS.forEach((_, detail) => {
+      const level = new THREE.Group().add(footingOn(stand, grid, soil, detail));
+      const banked = banks([stand], grid, detail);
+      if (banked) {
+        if (land || shade) vertexTones(banked, (land ?? shade)!);
+        const mesh = new THREE.Mesh(groundUv(banked), material);
+        mesh.castShadow = mesh.receiveShadow = true;
+        level.add(mesh);
+      }
+      lod.addLevel(level, detail);
+      lod.errors.push(detail ? Math.max(lod.errors[detail - 1], footStray(stand, grid, detail)) : 0);
+    });
+    lod.box.setFromObject(lod.levels[0].object);
+    ground.add(lod);
   }
   drawnOn(ground, grid);
   const [tint, plain] = [new THREE.Color(), new THREE.Color(typeof color === 'number' ? color : 0xffffff)];
@@ -1365,9 +1436,59 @@ function crater(): THREE.Group {
   // the floor in tiles, each in less detail the farther it lies (see world/groundlod), the traces among them
   const ground = tiledGround(groundUv(floor), FLOOR_CELLS, FLOOR_CELLS, material);
   ground.traverse((object) => (object.receiveShadow = object instanceof THREE.Mesh));
-  ground.add(groundTraces(YARD_TRACES, gridOf(floor, FLOOR_CELLS, FLOOR_CELLS), true), boulders(list, half.y, material));
-  return group.add(ground);
+  const drawn = gridOf(floor, FLOOR_CELLS, FLOOR_CELLS);
+  ground.add(groundTraces(YARD_TRACES, drawn, true), boulders(list, half.y, material), groundLitter(YARD_SEED + 95, YARD_LITTER, yardStands(), drawn));
+  return group.add(ground, laneLights(half.y));
 }
+
+/** The neon over the racks along the lane, seen by whoever comes up it: which rack (its column), which side, what it says, the tubes gone dark. */
+const LANE_SIGNS = [
+  { column: -2, side: 1, text: 'WE BUY THE DEAD', color: '#ff3cac', dead: [7] },
+  { column: -1, side: -1, text: 'NO REFUNDS', color: '#39ff7a', dead: [] },
+  { column: 1, side: 1, text: 'SPARE PARTS', color: '#4d91ff', dead: [2, 8] },
+  { column: 2, side: -1, text: 'CLONES PAY CASH', color: '#ff9d00', dead: [11] },
+] as const;
+
+/** What lights the lane (what it throws on the ground is world/yardwork's): amber lamps on short posts down both its sides, one in six dead, floodlights on the racks beside it, Rask's neon over them. `floor` is the crater floor's height in the ground's frame. */
+function laneLights(floor: number): THREE.Group {
+  const looks = depotLooks();
+  const group = new THREE.Group();
+  const steel: THREE.BufferGeometry[] = LANE_LAMPS.flatMap(({ x, z }) => [block(8, 40, 8, x, floor + 18, z), block(24, 5, 24, x, floor + 41, z)]);
+  const lamps = LANE_LAMPS.filter(({ lit }) => lit).map(({ x, z }) => block(16, 7, 16, x, floor + 35, z));
+  const floods: THREE.BufferGeometry[] = [];
+  const top = floor + RACK_HEIGHT;
+  for (const { x, z } of RACK_FLOODS) {
+    steel.push(block(160, 26, 44, x, top + 34, z), block(14, 40, 14, x - 50, top + 8, z), block(14, 40, 14, x + 50, top + 8, z));
+    floods.push(block(146, 6, 34, x, top + 19, z));
+  }
+  for (const { column, side, text, color, dead } of LANE_SIGNS) {
+    const x = column * (RACK_LENGTH + RACK_GAP) - RACK_LENGTH / 2;
+    const z = side * ROW_SPACING;
+    const [wide, high] = [1100, 275];
+    group.add(new THREE.Mesh(new THREE.PlaneGeometry(wide, high).applyMatrix4(FACING_OUT).translate(x - 14, top + 60 + high / 2, z), new THREE.MeshBasicMaterial({ map: signTexture(text, color, [...dead]), toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true })));
+    for (const k of [-0.42, 0, 0.42]) steel.push(block(20, high + 120, 20, x + 4, top + high / 2, z + k * wide));
+    steel.push(block(16, 16, wide, x + 4, top + 60, z), block(16, 16, wide, x + 4, top + 60 + high, z));
+  }
+  const girders = new THREE.MeshStandardMaterial({ map: looks.pad.map, roughnessMap: looks.pad.roughnessMap, metalnessMap: looks.pad.metalnessMap, color: 0x5d6068 });
+  group.add(new THREE.Mesh(boxUv(mergeGeometries(steel.map((part) => (part.index ? part.toNonIndexed() : part))), 400), girders), new THREE.Mesh(mergeGeometries(lamps), looks.lamp), new THREE.Mesh(mergeGeometries(floods), looks.flood));
+  return group;
+}
+
+/** The rubbish of the yard (see world/litter): round the depot, before the rack hands' jobs, and tipped out behind the last rows. */
+const YARD_LITTER: TraceSite[] = [
+  { x: BAY_BACK + 1800, z: 0, size: 4200, busy: 1, town: true },
+  // tipped beside the lane where a clone starts
+  { x: -18200, z: 2500, size: 900, busy: 0.3, town: true },
+  { x: -14800, z: -2700, size: 900, busy: 0.3, town: true },
+  { x: -4200, z: 2700, size: 900, busy: 0.25, town: true },
+  ...JOB_SITES,
+  ...[-1, 1].map((side) => ({ x: side * 9000, z: side * 4.6 * ROW_SPACING, size: 1800, busy: 0.7, town: true })),
+];
+/** What the litter keeps clear of: the depot's buildings, the hall's floor and the way in, the racks. */
+const yardStands = () => [
+  ...depotFeet().map(({ prints }) => ({ prints, lamps: [], x: 0, z: 0, rise: 0, turn: new THREE.Quaternion() })),
+  { prints: [[BAY_MOUTH - 900, -600, BAY_BACK, 600] as const, ...boneyardRacks().filter(({ type }) => type < DEPOT_TYPE).map(({ position: { x, z } }) => [x - RACK_LENGTH / 2, z - RACK_DEPTH / 2, x + RACK_LENGTH / 2, z + RACK_DEPTH / 2] as const)], lamps: [], x: 0, z: 0, rise: 0, turn: new THREE.Quaternion() },
+];
 
 /**
  * What centuries of the yard's work left on the crater floor (see world/traces): the crawlers

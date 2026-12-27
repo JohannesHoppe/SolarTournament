@@ -3,6 +3,7 @@ import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import type { Randomizer } from '../random';
 import { srgbByte } from '../srgb';
+import { indexed } from '../world/plates';
 
 /**
  * The machinery along the walls of the battleship's hangar tunnels (see game/fleet): bulkhead
@@ -91,12 +92,7 @@ function sweep(points: readonly THREE.Vector3[], radius: number, sides: number):
       }
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * sides * 2), 2));
-  geometry.setIndex(index);
-  return geometry;
+  return indexed(positions, normals, index).setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * sides * 2), 2));
 }
 
 /** A path through `corners` with each corner bent round over up to `bend` (a pipe's elbows). */

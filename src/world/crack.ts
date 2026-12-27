@@ -25,8 +25,8 @@ import { absHigh, absLow, blendHigh, curveLow, planeHigh, planeLow, sineHigh, si
  * the second segment heads straight at Jupiter. Plates of ice have broken off its
  * walls and lean where they fell (ICE_FALLS), to be flown under. It splits twice into two ways that join again
  * (see Branch): in the second segment the rift swings out to the east in a wide bow, the track's
- * own way, while a gorge, the shorter and riskier way, cuts straight through a block of ice raised
- * between them, 220 m wide and 700 m deep; at the bend the track's own way swings wide over the
+ * own way, while a gorge, the shorter and riskier way, cuts straight through a hill of ice pushed up
+ * between them, 220 m wide and 600 m deep; at the bend the track's own way swings wide over the
  * plain, while the other turns tight and low, shorter and riskier.
  */
 
@@ -66,8 +66,10 @@ const NARROW_EASE = 6000;
  * The branch in the second segment: from BRANCH_FROM to BRANCH_TO along z (1.6 km to -4.6 km)
  * the rift swings BOW to the east (1.2 km), over BOW_RUN either way (2.6 km: a racing line along it
  * bends no tighter than some 900 m); the gorge runs straight on, GORGE_HALF wide (110 m) with sheer
- * walls, through a block of ice raised MASSIF over the plain (400 m) and MASSIF_HALF wide either
- * side of the gorge (350 m, easing out over MASSIF_EASE, 150 m) where the bow is far enough off.
+ * walls, through ice raised up to MASSIF over the plain (400 m) and MASSIF_HALF wide either
+ * side of the gorge (350 m, easing out over MASSIF_EASE, 150 m) at the most, where the bow is far
+ * enough off: a hill the ice was pushed up into, highest at the gorge's rims and falling to the
+ * plain over MASSIF_RUN (390 m), its crest and flanks broken up by CRAG (a share of its height).
  */
 const BRANCH_FROM = 1.6 * KM;
 const BRANCH_TO = -4.6 * KM;
@@ -77,6 +79,9 @@ const GORGE_HALF = 2200;
 export const MASSIF = 8000;
 const MASSIF_HALF = 7000;
 const MASSIF_EASE = 3000;
+const MASSIF_RUN = 7800;
+const CRAG = 0.3;
+const CRAG_SCALE = 7000;
 
 /** The chaos field between the two segments: from CHAOS_SOUTH to CHAOS_NORTH along z (3.4 km to 6.8 km), out to CHAOS_REACH either side of the rift's line (1.6 km), a lane LANE_HALF either side of it kept open (150 m). */
 const CHAOS_SOUTH = 3.4 * KM;
@@ -106,6 +111,7 @@ const EDGE_RUBBLE = 250;
 const bumps = new Noise(6501);
 const rubble = new Noise(6502);
 const jag = new Noise(6503);
+const crags = new Noise(6504);
 
 /** How far the rift has swung out to the east at z (0 to 1): the branch's bow. */
 const bowAt = (z: number) => smooth((BRANCH_FROM - z) / BOW_RUN) * smooth((z - BRANCH_TO) / BOW_RUN);
@@ -144,6 +150,12 @@ function terraceRise(beyond: number): number {
 /** The gorge's reach along z: between the branch's ends. */
 const inGorge = (z: number) => z < BRANCH_FROM && z > BRANCH_TO;
 
+/** How much of its full height the gorge's hill has at (x, z) (0 to 1), never more than the ceiling takes it for: a block MASSIF_HALF wide with its ease. */
+function massifShare(x: number, z: number): number {
+  const slope = smooth((MASSIF_HALF + MASSIF_EASE - Math.abs(x - gorgeMiddle(z))) / MASSIF_RUN);
+  return slope * (1 - CRAG * (0.5 + 0.5 * crags.fractal(x / CRAG_SCALE, 5.3, z / CRAG_SCALE, 4, true)));
+}
+
 /** The plain at (x, z) before the rift: Europa's curve, hummocks, the double ridges, the chaos field and the block the gorge cuts. */
 function plainHeight(x: number, z: number): number {
   let height = LAND + BUMPS * bumps.fractal(x / BUMP_SCALE, 0.7, z / BUMP_SCALE, 3) - (x * x + z * z) / (2 * EUROPA_RADIUS);
@@ -154,7 +166,7 @@ function plainHeight(x: number, z: number): number {
   const line = Math.abs(x - riftMiddle(z));
   const field = smooth((z - CHAOS_SOUTH) / 8000) * smooth((CHAOS_NORTH - z) / 8000) * smooth((CHAOS_REACH - line) / 6000);
   if (field > 0) height += chaosAt(x, z, CHAOS_SEED) * field * smooth((line - LANE_HALF) / 2400);
-  if (inGorge(z)) height += MASSIF * bowAt(z) * bowAt(z) * smooth((MASSIF_HALF + MASSIF_EASE - Math.abs(x - gorgeMiddle(z))) / MASSIF_EASE);
+  if (inGorge(z)) height += MASSIF * bowAt(z) * bowAt(z) * massifShare(x, z);
   return height;
 }
 

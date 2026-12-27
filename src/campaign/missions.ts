@@ -5,7 +5,7 @@ import { ahead, aimError, clear, CORE_SHARE, DRILL, burstOnRock, faceOpenSpace, 
 import type { Skill, Skills } from '../ship/bots';
 import { MASS } from '../world/bodies';
 import { RISE, VESTA_GROUND } from '../world/vesta';
-import { MARKET_DOCK, onPlace, stepFace, stepTop } from '../world/ceres';
+import { MARKET_DOCK, onFace, onPlace } from '../world/ceres';
 import { hullInLight } from '../world/wall';
 import { inGrooves, surfaceHeight as phobosHeight } from '../world/phobos';
 import { POST_AT, POST_HALF, surfaceHeight as callistoHeight } from '../world/callisto';
@@ -4112,7 +4112,7 @@ const launchRing: Drill = {
 
 /**
  * Occator (3.0): down to the market terrace and before the mouth of the market's gallery in the
- * wall's first step, held within MARKET_REACH (units, 60 m) of its dock (see world/ceres) and
+ * wall's first cliff, held within MARKET_REACH (units, 60 m) of its dock (see world/ceres) and
  * slower than MARKET_STILL (units/s, 2 m/s) for MARKET_HOLD seconds, so the dock takes the hull.
  */
 const MARKET_REACH = 1200;
@@ -4420,10 +4420,10 @@ const wallRun: Drill = {
 
 /**
  * Scout Two (3.5): Pim grinds the depot's grey off and the scout's old livery shows under it (see
- * Perks.stripped); then the second echo, from the wall's second step under the neon NO WALL IN
+ * Perks.stripped); then the second echo, from before the wall's second cliff under the neon NO WALL IN
  * SPACE: the hull held before it, within ECHO_REACH and slower than ECHO_STILL for ECHO_HOLD seconds.
  */
-export const ECHO_TWO = onPlace(stepFace(2) - 1200, stepTop(1) + (stepTop(2) - stepTop(1)) * 0.7, -7000);
+export const ECHO_TWO = (({ x, y, z }) => onPlace(x - 1700, y, z))(onFace(2, -7000, 0.7));
 
 /** An echo at a fixed place (`at`, at the place `arena`): Nicole's `call` to it, the hull held there within ECHO_REACH and slower than ECHO_STILL for ECHO_HOLD seconds. */
 const echoAt = (call: string, arena: ArenaId, at: THREE.Vector3): Drill => ({

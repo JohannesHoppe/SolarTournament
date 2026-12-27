@@ -71,12 +71,15 @@ const FRAGMENT = /* glsl */ `
   uniform samplerCube paneSky;
   ${SHIP_MIRROR_GLSL}
   float windowHash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
+  // how far along the line of sight the walls lie, wide halves of the pane from its middle; a pixel at the pane's rim is reckoned past it (smoothed edges), and is taken at the rim: beyond it the walls would lie before the pane, and their light without a bound
+  vec2 wallsAt( vec2 pane, vec2 way, vec2 wide ) { return ( wide - pane * sign( way ) ) / ( abs( way ) + vec2( 1e-5 ) ); }
   vec3 tunnelMouth() {
+    vec2 pane = clamp( vPane, -1.0, 1.0 );
     vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
-    vec2 side = ( sign( way.xy ) - vPane ) / ( way.xy + vec2( 1e-5 ) );
+    vec2 side = wallsAt( pane, way.xy, vec2( 1.0 ) );
     float back = ${TUNNEL_DEEP.toFixed(1)} / way.z;
     float reach = min( back, min( side.x, side.y ) );
-    vec3 hit = vec3( vPane, 0.0 ) + way * reach;
+    vec3 hit = vec3( pane, 0.0 ) + way * reach;
     // a ring of lamps every 1.6 halves of the width, lighting the walls round it, the farther in the dimmer
     float ring = abs( fract( hit.z / 1.6 ) - 0.5 ) * 2.0;
     float fade = exp( -hit.z * 0.16 );
@@ -96,13 +99,14 @@ const FRAGMENT = /* glsl */ `
   }
   vec3 windowRoom() {
     if ( vCold > 1.5 ) return tunnelMouth();
+    vec2 pane = clamp( vPane, -1.0, 1.0 );
     float seed = vRoom.z;
     float deep = 2.4 + 1.6 * windowHash( seed );
     vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
-    vec2 side = ( sign( way.xy ) * vec2( 1.7, 1.25 ) - vPane ) / ( way.xy + vec2( 1e-5 ) );
+    vec2 side = wallsAt( pane, way.xy, vec2( 1.7, 1.25 ) );
     float back = deep / way.z;
     float reach = min( back, min( side.x, side.y ) );
-    vec3 hit = vec3( vPane, 0.0 ) + way * reach;
+    vec3 hit = vec3( pane, 0.0 ) + way * reach;
     // the lamp under the ceiling, in the room's middle
     float lamp = 1.0 / ( 0.5 + 0.55 * dot( hit - vec3( 0.0, 1.1, deep * 0.55 ), hit - vec3( 0.0, 1.1, deep * 0.55 ) ) );
     vec3 tone = mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.72, 0.86, 1.0 ), vCold < 0.0 ? step( 0.55, windowHash( seed + 3.0 ) ) : vCold );
@@ -126,7 +130,7 @@ const FRAGMENT = /* glsl */ `
     vec3 light = mix( wall * lamp * tone * 1.7, tone * ( 0.16 + 0.1 * step( 0.5, fract( vPane.y * 6.0 ) ) ), blind );
     light *= vRoom.w;
     // dirt towards the frame, and the frame with a bar down its middle
-    light *= 1.0 - 0.45 * pow( max( abs( vPane.x ), abs( vPane.y ) ), 6.0 );
+    light *= 1.0 - 0.45 * pow( max( abs( pane.x ), abs( pane.y ) ), 6.0 );
     float frame = step( 0.93, max( abs( vPane.x ), abs( vPane.y ) * 0.985 ) ) + step( abs( vPane.x ), 0.035 );
     vec3 near = mix( light, vec3( 0.012 ), min( frame, 1.0 ) );
     // a pane a few pixels wide has no room to show: it is its lamp's light, seen from afar

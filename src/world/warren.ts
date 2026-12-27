@@ -5,7 +5,7 @@ import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
 import type { HullBox } from './boxes';
 import { macroUv, patchedPlating, PLATING_TILE } from './boneyard';
-import { onPlace, TERRACE } from './ceres';
+import { onPlace, planHeight } from './ceres';
 import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced } from '../view/surfaces';
 
 /**
@@ -22,8 +22,8 @@ import { boxUv, hazardSurface, industrialSurface, signTexture, surfaced } from '
 
 /** The module's half extents (units: 20 m, 4 m, 6 m). */
 export const WARREN_HALF = new THREE.Vector3(400, 80, 120);
-/** Where it lies on the terrace (on the place's axes: 0.65 km in front of the wall's foot, 1.6 km along it), resting on its feet 1 m over the ground, turned square to the wall. */
-export const WARREN_AT = onPlace(3000, TERRACE + WARREN_HALF.y + 20, -32000);
+/** Where it lies on the terrace (on the place's axes: 1.6 km along it), resting on its feet 1 m over the ground, turned square to the wall. */
+export const WARREN_AT = onPlace(3000, planHeight(3000, -32000) + WARREN_HALF.y + 20, -32000);
 /** The vent valves' locks on its roof, in its frame: three along its spine. */
 export const VALVE_LOCKS: readonly THREE.Vector3[] = [-280, 0, 280].map((x) => new THREE.Vector3(x, WARREN_HALF.y + 18, 0));
 

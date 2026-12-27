@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Randomizer } from '../random';
 import type { Placement } from './asteroids';
 import { SLOPE_HALF } from './vesta';
-import { OCCATOR_BOXES } from './ceres';
+import { groundRelief as occatorRelief, OCCATOR_BOXES } from './ceres';
 import { WALL_HALF } from './wall';
 import { GROUND_HALF as PHOBOS_HALF, groundRelief } from './phobos';
 import { GROUND_HALF as CALLISTO_HALF, groundRelief as callistoRelief, POST_HALF } from './callisto';
@@ -150,7 +150,7 @@ export const HOPPER = v(DEPOT_LAYOUT.crusher.center.x, GROUND + 1000 + 300, DEPO
 /**
  * The half extents of each template's collider box (units): 0 a full rack, 1 a rack with gaps, 2
  * an empty frame, then the depot's parts, then the slope under Vesta's claims (VESTA_GROUND_TYPE,
- * see world/vesta), then Occator's terrace, steps and domes (from OCCATOR_TYPE, see world/ceres), then the places after them in PLACE_BOXES.
+ * see world/vesta), then Occator's ground, domes, gatehouse and reactor (from OCCATOR_TYPE, see world/ceres), then the places after them in PLACE_BOXES.
  */
 /** The templates of the campaign's later places, in order: the Solar Wall (see world/wall), Phobos's ground at Stickney (see world/phobos), Callisto's at Valhalla and the Navy's listening post there (see world/callisto), Europa's at the Lineae and the science station in its Crack (see world/europa), Io's at Flux (see world/io), Ganymede's under the Tug Yards (see world/ganymede), the sea of Kraken Mare on Titan (see world/titan), Enceladus's polar plain at the Plumes (see world/enceladus), Iapetus's ridge at Two Faces (see world/iapetus), Miranda's cliff at Verona (see world/miranda), Triton's plain at Memorial and the Navy's Memorial Station on it (see world/triton), Pluto's heart at Last Light (see world/pluto), the Moon's plain at the Ballroom and the Ballroom's dome on it (see world/moon), Mercury's plain at Caloris and the sun miners' camp on it (see world/mercury), Highball's platform, a hall, the bottle's body and neck over Venus (see world/venus), the ground of Europa's Crack as a race world (see world/crack), the Throat of Kraken Mare's as another (see world/throat), Valhalla's as a world fought over with the cruiser Steadfast's parts, the spires of ice and the clones' pads (see world/battlefield). Then the Throat's landmarks (see world/throat): a drilling rig, a sign's pylon, an arch of rock, a beacon tower and an ice tug's wreck; a long block of the ice fallen across the Crack's rift (see world/crack), and the Lineae's ground as a world fought over, its chaos terrain on it (see world/europa); a slab of Highball's round deck and one of the hull under it (see world/venus); a short block of the Crack's ice. */
 const PLACE_BOXES = [WALL_HALF, PHOBOS_HALF, CALLISTO_HALF, POST_HALF, EUROPA_HALF, POST_HALF, IO_HALF, GANYMEDE_HALF, SEA_HALF, ENCELADUS_HALF, IAPETUS_HALF, MIRANDA_HALF, TRITON_HALF, MEMORIAL_HALF, PLUTO_HALF, MOON_HALF, DOME_HALF, MERCURY_HALF, POST_HALF, PLATFORM_HALF, HALL_HALF, BODY_HALF, NECK_HALF, CRACK_GROUND_HALF, THROAT_GROUND_HALF, BATTLE_GROUND_HALF, FLOOR_HALF, FLOOR_HALF, ROOF_HALF, HULL_WALL_HALF, TOWER_HALF, TURRET_HALF, SPIRE_BOXES[0].half, PAD_HALF, RIG_HALF, SIGN_HALF, EROSION_BOXES[0].half, BEACON_HALF, WRECK_HALF, ICE_BOXES[0].half, EUROPA_HALF, PLATFORM_HALF, CITY_HULL_HALF, ICE_BOXES[1].half, SPIRE_BOXES[1].half, ...EROSION_BOXES.slice(1).map(({ half }) => half), ...ICE_BOXES.slice(2).map(({ half }) => half), ...SPIRE_BOXES.slice(2).map(({ half }) => half)];
@@ -217,8 +217,9 @@ export const ICE_TYPES: readonly number[] = ICE_BOXES.map((_, k) => WALL_TYPE + 
 export const RACK_PARTS = new Map([...EROSION_TYPES.map((type, k) => [type, EROSION_BOXES[k].parts] as const), ...ICE_TYPES.map((type, k) => [type, ICE_BOXES[k].parts] as const), ...SPIRE_TYPES.map((type, k) => [type, SPIRE_BOXES[k].parts] as const)]);
 /** The Lineae's ground as a world fought over (see world/europa, fightHeight): a box whose top is the shell's relief, the Crack cut into it and the chaos's rafts beside it. */
 export const LINEAE_TYPE = WALL_TYPE + 40;
-/** The templates whose top is a ground of hills and hollows (see Relief), by their index in RACK_BOXES: Phobos's, Callisto's, Europa's, Io's, Ganymede's, Enceladus's, Iapetus's, Miranda's, Triton's, Pluto's, the Moon's and Mercury's, the Crack's and the Throat's as race worlds, Valhalla's and the Lineae's as worlds fought over, and Titan's sea. */
+/** The templates whose top is a ground of hills and hollows (see Relief), by their index in RACK_BOXES: Occator's, Phobos's, Callisto's, Europa's, Io's, Ganymede's, Enceladus's, Iapetus's, Miranda's, Triton's, Pluto's, the Moon's and Mercury's, the Crack's and the Throat's as race worlds, Valhalla's and the Lineae's as worlds fought over, and Titan's sea. */
 const RELIEFS = new Map<number, Relief>([
+  [OCCATOR_TYPE, occatorRelief],
   [PHOBOS_TYPE, groundRelief],
   [CALLISTO_TYPE, callistoRelief],
   [EUROPA_TYPE, europaRelief],

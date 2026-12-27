@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setFromAxisAngle } from '../detthree';
-import { banks, bankStray, FOOT_DETAILS, footing, footingOn, footings, footShade, type Stand } from './footing';
+import { banks, FOOT_DETAILS, footing, footingOn, footings, footShade, footStray, type Stand } from './footing';
 import { gridFrom, gridHeight } from './groundlod';
 
 describe('a building’s footing', () => {
@@ -97,8 +97,8 @@ describe('a building’s footing', () => {
     const faces = levels.map((level) => level.getIndex()!.count / 3);
     expect(faces[1]).toBeLessThan(faces[0] / 5);
     expect(faces[2]).toBeLessThan(faces[0] / 25);
-    expect(bankStray(round, stand.bank!, 0)).toBeCloseTo(0, 6);
-    const strays = [1, 2].map((detail) => bankStray(round, stand.bank!, detail));
+    expect(footStray(stand, grid, 0)).toBeCloseTo(0, 6);
+    const strays = [1, 2].map((detail) => footStray(stand, grid, detail));
     expect(strays[0]).toBeGreaterThan(0);
     expect(strays[1]).toBeLessThan(100);
     // the very corners of the finest, so nothing lies higher than its highest heap, and the ring closes

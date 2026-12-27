@@ -348,7 +348,9 @@ function prepare(renderer: THREE.WebGLRenderer) {
 /**
  * A site people have worked at for centuries, in the ground's frame (units): its middle, `size`
  * the radius of what is built there (its tracks start at its edge), `busy` how much traffic it
- * sees (0..1: a lone outpost to a depot), `pads` how many landers set down beside it.
+ * sees (0..1: a lone outpost to a depot), `pads` how many landers set down beside it, `litter` how
+ * much of its rubbish lies about (1 unless given, 0 where the rich have it carried off, see
+ * world/litter), `town` whether it is a settlement one walks through, its litter between its houses.
  */
 export interface TraceSite {
   x: number;
@@ -356,6 +358,8 @@ export interface TraceSite {
   size: number;
   busy: number;
   pads?: number;
+  litter?: number;
+  town?: boolean;
 }
 
 /** A way a place lays itself, where its traffic runs along a lane: its kind, its middle line (x, z pairs, units) and how many times it was driven beside itself. */

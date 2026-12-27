@@ -31,12 +31,16 @@ const GROOVE_DEPTH = 1600;
 const GROOVE_SPACING = 10000;
 const GROOVE_TURN = 0.6;
 const BRIGHT = 0;
+/** How far the grooves bow and pinch together (units, up to some 400 m either way), over BOW_SCALE (1.7 km): stretched ice, never ruled lines. */
+const BOW = 11000;
+const BOW_SCALE = 34000;
 const bands = new Noise(8006);
 /** Hummocks over all of it: a few meters, some 150 m across; swells of the dark terrain, 30 m over 2 km. */
 const BUMPS = 80;
 const BUMP_SCALE = 3000;
 const SWELL = 600;
 const bumps = new Noise(8007);
+const bows = new Noise(8008);
 
 const smooth = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
@@ -48,9 +52,12 @@ export function brightness(x: number, z: number): number {
   return smooth((bands.fractal(x / 120000, 0.3, z / 120000, 2) - BRIGHT) / 0.15 + 0.5);
 }
 
+/** How far (x, z) lies across the grooves (units), their bows taken in. */
+const acrossAt = (x: number, z: number) => x * cos(GROOVE_TURN) + z * sin(GROOVE_TURN) + BOW * bows.fractal(x / BOW_SCALE, 0.7, z / BOW_SCALE, 2);
+
 /** Where (x, z) lies across the grooves and along them, in grooves (a trough at every whole number across) and in units; into `out` (across, along). */
 export function grooveAt(x: number, z: number, out: { across: number; along: number }) {
-  out.across = (x * cos(GROOVE_TURN) + z * sin(GROOVE_TURN)) / GROOVE_SPACING;
+  out.across = acrossAt(x, z) / GROOVE_SPACING;
   out.along = z * cos(GROOVE_TURN) - x * sin(GROOVE_TURN);
   return out;
 }
@@ -58,8 +65,7 @@ export function grooveAt(x: number, z: number, out: { across: number; along: num
 /** Ganymede's ground (units, its height) over (x, z): the grooves in the bright bands, the dark terrain's swells, hummocks over all of it, and the moon's curve. */
 export function surfaceHeight(x: number, z: number): number {
   const bright = brightness(x, z);
-  const across = x * cos(GROOVE_TURN) + z * sin(GROOVE_TURN);
-  const trough = 0.5 + 0.5 * cos((2 * Math.PI * across) / GROOVE_SPACING);
+  const trough = 0.5 + 0.5 * cos((2 * Math.PI * acrossAt(x, z)) / GROOVE_SPACING);
   const grooves = -GROOVE_DEPTH * trough * trough * bright;
   const swell = SWELL * bumps.fractal(x / 40000, 0.9, z / 40000, 2) * (1 - bright);
   return LAND + grooves + swell + BUMPS * bumps.fractal(x / BUMP_SCALE, 0.4, z / BUMP_SCALE, 3) - (x * x + z * z) / (2 * GANYMEDE_RADIUS);
@@ -82,7 +88,9 @@ function surfaceCeiling(x0: number, z0: number, x1: number, z1: number): number 
   const brightHi = smooth((band.hi - BRIGHT) / 0.15 + 0.5);
   const c = cos(GROOVE_TURN);
   const s = sin(GROOVE_TURN);
-  const trough = 0.5 + 0.5 * cosineLow(planeLow(x0, z0, x1, z1, c, s), planeHigh(x0, z0, x1, z1, c, s), (2 * Math.PI) / GROOVE_SPACING);
+  const bow = bows.fractalRange(x0 / BOW_SCALE, x1 / BOW_SCALE, 0.7, 0.7, z0 / BOW_SCALE, z1 / BOW_SCALE, 2, span);
+  const [bowLo, bowHi] = [BOW * bow.lo, BOW * bow.hi];
+  const trough = 0.5 + 0.5 * cosineLow(planeLow(x0, z0, x1, z1, c, s) + bowLo, planeHigh(x0, z0, x1, z1, c, s) + bowHi, (2 * Math.PI) / GROOVE_SPACING);
   const swell = bumps.fractalRange(x0 / 40000, x1 / 40000, 0.9, 0.9, z0 / 40000, z1 / 40000, 2, span).hi;
   const height = LAND - GROOVE_DEPTH * trough * trough * brightLo + SWELL * swell * (swell > 0 ? 1 - brightLo : 1 - brightHi);
   return height + BUMPS * bumps.fractalRange(x0 / BUMP_SCALE, x1 / BUMP_SCALE, 0.4, 0.4, z0 / BUMP_SCALE, z1 / BUMP_SCALE, 3, span).hi - curveLow(x0, z0, x1, z1, GANYMEDE_RADIUS);

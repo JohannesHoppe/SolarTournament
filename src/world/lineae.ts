@@ -84,10 +84,10 @@ function iceGround(half: THREE.Vector3, relief: (x: number, z: number) => number
     };
   }
   const group = reliefGround(half, drawn, ICE_TINT, { soil: 'ice', cell: GROUND_CELL, shade: paint, traces, stands });
-  // the ground's tiles share one material: made icy once (the stones on it carry no map)
+  // the ground's tiles share one material: made icy once (the stones on it carry no map, its litter is no ice)
   const materials = new Set<THREE.MeshStandardMaterial>();
   group.traverse((object) => {
-    if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial && object.material.map) materials.add(object.material);
+    if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial && object.material.map && !object.material.userData.litter) materials.add(object.material);
   });
   materials.forEach(icy);
   if (chaos) {

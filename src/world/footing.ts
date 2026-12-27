@@ -54,7 +54,7 @@ const FOOT = [{ spread: 40, dark: 0.55 }, { spread: 300, dark: 0.4 }] as const;
 const LIFT = 6;
 
 /** The way from (x, z) to a footprint, 0 inside it. */
-function away(print: Footprint, x: number, z: number): number {
+export function away(print: Footprint, x: number, z: number): number {
   if (print.length === 3) return Math.max(0, hypot(x - print[0], z - print[1]) - print[2]);
   const [x0, z0, x1, z1] = print;
   const dx = Math.max(x0 - x, 0, x - x1);
@@ -103,30 +103,6 @@ function thinned(sheet: Sheet, detail: number): Sheet {
     rim: (ix, iz) => sheet.rim(xs[ix], zs[iz]),
     over: sheet.over && ((ix, iz) => sheet.over!(xs[ix], zs[iz])),
   };
-}
-
-/** How far (units) the bank `bank` round `print` strays at most in `detail` from its finest, on level ground. */
-export function bankStray(print: Footprint, bank: Bank, detail: number): number {
-  const sheet = bankSheet(print, bank);
-  const [along, out] = FOOT_DETAILS[detail];
-  const [xs, zs] = [lines(0, sheet.nx, along), lines(0, sheet.nz, out)];
-  const corner = (ix: number, iz: number) => {
-    const [x, z] = sheet.at(ix, iz);
-    return new THREE.Vector3(x, sheet.over!(ix, iz), z);
-  };
-  let most = 0;
-  for (let i = 0; i + 1 < xs.length; i++) {
-    for (let j = 0; j + 1 < zs.length; j++) {
-      const [a, b, c, d] = [corner(xs[i], zs[j]), corner(xs[i + 1], zs[j]), corner(xs[i], zs[j + 1]), corner(xs[i + 1], zs[j + 1])];
-      for (let ix = xs[i]; ix <= xs[i + 1]; ix++) {
-        for (let iz = zs[j]; iz <= zs[j + 1]; iz++) {
-          const [u, v] = [(ix - xs[i]) / (xs[i + 1] - xs[i]), (iz - zs[j]) / (zs[j + 1] - zs[j])];
-          most = Math.max(most, a.clone().lerp(b, u).lerp(c.clone().lerp(d, u), v).distanceTo(corner(ix, iz)));
-        }
-      }
-    }
-  }
-  return most;
 }
 
 /** The rings a round building's sheet has, closer together towards its wall, and how long the stretch between two spokes is at the wall (units, 10 m). */
@@ -280,12 +256,15 @@ function sheetIndex({ nx, nz }: Sheet): number[] {
   return index;
 }
 
+/** The sheets round a building of `prints`, each with the detail it comes in where `detail` is asked for. */
+function sheetsOf(prints: readonly Footprint[], bank: Bank | undefined, detail: number): [Sheet, number][] {
+  const [first] = prints;
+  return [prints.length === 1 && first.length === 3 ? [roundSheet(first), detail] : [squareSheet(prints), Math.min(1, detail)], ...(bank ? prints.map((print): [Sheet, number] => [bankSheet(print, bank), detail]) : [])];
+}
+
 /** The footing of a building of `prints` and `lamps`, in its frame, on `grid`; `pose` takes the building's frame into the ground's, whose small relief is of `soil`; with a `bank`, on it too; in `detail` (see FOOT_DETAILS; a square sheet never in the coarsest, which would lose the pools of light). */
 export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp[], grid: GroundGrid, pose: THREE.Matrix4, soil: SoilKind = 'dust', bank?: Bank, detail = 0): THREE.Mesh {
-  const [first] = prints;
-  const sheets = [prints.length === 1 && first.length === 3 ? thinned(roundSheet(first), detail) : thinned(squareSheet(prints), Math.min(1, detail))];
-  if (bank) sheets.push(...prints.map((print) => thinned(bankSheet(print, bank), detail)));
-  const parts = sheets.map((sheet) => sheetGeometry(sheet, prints, lamps, grid, pose));
+  const parts = sheetsOf(prints, bank, detail).map(([sheet, taken]) => thinned(sheet, taken)).map((sheet) => sheetGeometry(sheet, prints, lamps, grid, pose));
   const mesh = new THREE.Mesh(parts.length > 1 ? mergeGeometries(parts) : parts[0], footingMaterial(soil));
   mesh.userData.shadowless = true;
   return mesh;
@@ -371,12 +350,38 @@ function poseOf({ x, z, rise, turn }: Pick<Stand, 'x' | 'z' | 'rise' | 'turn'>, 
 }
 
 /** The footing of `stand` in the frame of the ground it stands on, whose drawn grid is `grid`. */
-export function footingOn(stand: Stand, grid: GroundGrid, soil?: SoilKind): THREE.Mesh {
+export function footingOn(stand: Stand, grid: GroundGrid, soil?: SoilKind, detail = 0): THREE.Mesh {
   const pose = poseOf(stand, grid);
-  const mesh = footing(stand.prints, stand.lamps, grid, pose, soil, stand.bank);
+  const mesh = footing(stand.prints, stand.lamps, grid, pose, soil, stand.bank, detail);
   mesh.position.setFromMatrixPosition(pose);
   mesh.quaternion.copy(stand.turn);
   return mesh;
+}
+
+/** How far (units) what lies round `stand` on `grid` strays up or down at most in `detail` from its finest: its sheets take only some of the ground's corners. */
+export function footStray(stand: Stand, grid: GroundGrid, detail: number): number {
+  const pose = poseOf(stand, grid);
+  const p = new THREE.Vector3();
+  let most = 0;
+  for (const [sheet, taken] of sheetsOf(stand.prints, stand.bank, detail)) {
+    const wide = sheet.nx + 1;
+    const heights = Float32Array.from({ length: wide * (sheet.nz + 1) }, (_, k) => onGround(sheet, k % wide, Math.floor(k / wide), pose, grid, p).y);
+    const [along, out] = FOOT_DETAILS[taken];
+    const [xs, zs] = [lines(0, sheet.nx, along), lines(0, sheet.nz, out)];
+    for (let i = 0; i + 1 < xs.length; i++) {
+      for (let j = 0; j + 1 < zs.length; j++) {
+        const at = (ix: number, iz: number) => heights[iz * wide + ix];
+        const [a, b, c, d] = [at(xs[i], zs[j]), at(xs[i + 1], zs[j]), at(xs[i], zs[j + 1]), at(xs[i + 1], zs[j + 1])];
+        for (let ix = xs[i]; ix <= xs[i + 1]; ix++) {
+          for (let iz = zs[j]; iz <= zs[j + 1]; iz++) {
+            const [u, v] = [(ix - xs[i]) / (xs[i + 1] - xs[i]), (iz - zs[j]) / (zs[j + 1] - zs[j])];
+            most = Math.max(most, Math.abs((a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v - at(ix, iz)));
+          }
+        }
+      }
+    }
+  }
+  return most;
 }
 
 /** The footings of several buildings in their ground's frame, each on the `grid` it stands on, as one draw call, in `detail` (see FOOT_DETAILS). */

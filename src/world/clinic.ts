@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
 import { normalPixels } from '../view/surfaces';
-import { cos, exp, hypot } from '../detmath';
+import { cos, exp, hypot, sin } from '../detmath';
+import { Noise } from './noise';
 
 /**
  * What the Ministry's Host deck (see world/couches) is lined and fitted with: the state's own,
- * new and kept clean, as nothing outside the elite's reach is. The walls in panels of white enamel
+ * built new, and run at full load ever since by a crew too small for it: wiped every shift, never
+ * mended. The walls in panels of white enamel
  * a meter wide, butted at fine grooves, the floor a polished resin in tiles of half a meter with
  * a fleck in it, the couches' lids of real glass (clear, misted at their rims where the sleepers'
  * breath condenses on the cold pane, a bead of water here and there), the blankets of a twill wool.
@@ -27,6 +29,9 @@ const TILE = CLINIC_SIZE / 2;
 /** How a seam's groove and its bevel lie (px): the groove's half width, the bevel's outer edge. */
 const GROOVE = 1.5;
 const BEVEL = 4;
+
+/** Where the surfaces are worn. */
+const wear = new Noise(9141);
 
 /** A map's pixels: its color (sRGB), its roughness in green and metalness in blue (three.js's), its heights (0..255, for its normal map). */
 export interface Pixels {
@@ -57,7 +62,9 @@ const profile = (distance: number) => smooth(GROOVE, BEVEL, distance);
 
 /**
  * The wall panels: white enamel (a cool white, never pure), a faint orange peel in its gloss; the
- * grooves between them dark where the light does not reach in, the bevels either side catching it.
+ * grooves between them dark where the light does not reach in, the bevels either side catching it;
+ * each panel held by a row of screws along its edges, their heads bitten; its gloss uneven where it
+ * was wiped in arcs, a run of rust under a screw here and there, chips knocked down to the primer.
  */
 export function panelPixels(seed: number): Pixels {
   const p = blank();
@@ -68,8 +75,45 @@ export function panelPixels(seed: number): Pixels {
       const face = profile(Math.min(toSeam(x, PANEL), toSeam(y, CLINIC_SIZE)));
       const peel = r.range(-1, 1);
       const shade = 0.55 + 0.45 * face;
-      put(p, i, [222 * shade + peel * 2, 226 * shade + peel * 2, 231 * shade + peel * 2], 0.62 - 0.3 * face + peel * 0.02, 0, face);
+      const wiped = 0.05 * wear.fractal(x / 60, y / 14, seed, 3);
+      put(p, i, [222 * shade + peel * 2, 226 * shade + peel * 2, 231 * shade + peel * 2], 0.62 - 0.3 * face + peel * 0.02 + wiped * face, 0, face);
     }
+  }
+  const at = (x: number, y: number) => ((y + CLINIC_SIZE) % CLINIC_SIZE) * CLINIC_SIZE + ((x + CLINIC_SIZE) % CLINIC_SIZE);
+  /** Dulls and tints one pixel: `share` of the way to `rgb`, that much rougher. */
+  const stain = (i: number, rgb: readonly [number, number, number], share: number) => {
+    for (let c = 0; c < 3; c++) p.color[i * 4 + c] += (rgb[c] - p.color[i * 4 + c]) * share;
+    p.orm[i * 4 + 1] += (215 - p.orm[i * 4 + 1]) * share;
+  };
+  for (let column = 0; column < 2; column++) {
+    for (const side of [10, PANEL - 10]) {
+      for (let y = 14; y < CLINIC_SIZE; y += 38) {
+        const x = column * PANEL + side;
+        // a screw's head in its countersink, its slot at an angle of its own
+        const [c, s] = [cos(y + x), sin(y + x)];
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const d = hypot(dx, dy);
+            if (d > 2.3) continue;
+            const slot = Math.abs(dx * s - dy * c) < 0.5 && d < 1.6;
+            p.heights[at(x + dx, y + dy)] = (d > 1.9 ? 0.6 : slot ? 0.3 : 0.85) * 255;
+            stain(at(x + dx, y + dy), slot || d > 1.9 ? [70, 70, 72] : [168, 170, 172], 0.8);
+          }
+        // rust run down from one in five
+        if (r.nextFloat() > 0.2) continue;
+        const long = r.range(18, 60);
+        for (let k = 2; k < long; k++) for (let dx = -1; dx <= 1; dx++) stain(at(x + dx + Math.round(wear.sample(k / 9, x, y)), y - k), [132, 92, 60], (0.42 * (1 - k / long)) / (1 + Math.abs(dx)));
+      }
+    }
+  }
+  for (let k = 0; k < 9; k++) {
+    // chips to the grey primer, their edge dark
+    const [x, y, size] = [r.nextInt() % CLINIC_SIZE, r.nextInt() % CLINIC_SIZE, r.range(1, 3.4)];
+    for (let dy = -4; dy <= 4; dy++)
+      for (let dx = -4; dx <= 4; dx++) {
+        const d = hypot(dx, dy) + wear.sample(dx + x, dy + y, 3);
+        if (d < size) (stain(at(x + dx, y + dy), d < size - 1 ? [118, 122, 126] : [84, 84, 86], 0.85), (p.heights[at(x + dx, y + dy)] *= 0.8));
+      }
   }
   return p;
 }
@@ -82,13 +126,35 @@ export function coatPixels(seed: number): Pixels {
     const peel = r.range(-1, 1);
     put(p, i, [222 + peel * 2, 226 + peel * 2, 231 + peel * 2], 0.32 + peel * 0.02, 0, 1);
   }
+  // what years of beds pushed past and hands wiped over it leave: dull smears, dark scuffs, chips to the primer
+  const darken = (x: number, y: number, by: number, dull: number) => {
+    if (y < 6 || y >= CLINIC_SIZE - 2) return;
+    const i = y * CLINIC_SIZE + ((x + CLINIC_SIZE) % CLINIC_SIZE);
+    for (let c = 0; c < 3; c++) p.color[i * 4 + c] = Math.round(p.color[i * 4 + c] * (1 - by * (1 + 0.12 * c)));
+    p.orm[i * 4 + 1] = Math.min(230, p.orm[i * 4 + 1] + dull);
+  };
+  for (let y = 6; y < CLINIC_SIZE; y++)
+    for (let x = 0; x < CLINIC_SIZE; x++) {
+      const smear = smooth(0.05, 0.5, wear.fractal(x / 70, y / 26, seed + 3, 4));
+      if (smear > 0) darken(x, y, 0.16 * smear, 45 * smear);
+    }
+  for (let k = 0; k < 26; k++) {
+    const [x, y, long, lean] = [r.nextInt() % CLINIC_SIZE, r.nextInt() % CLINIC_SIZE, r.range(10, 70), r.range(-0.12, 0.12)];
+    const deep = r.range(0.15, 0.45);
+    for (let step = 0; step < long; step++) darken(Math.floor(x + step), Math.floor(y + lean * step), deep * (1 - step / long), 60);
+  }
+  for (let k = 0; k < 14; k++) {
+    const [x, y, size] = [r.nextInt() % CLINIC_SIZE, r.nextInt() % CLINIC_SIZE, r.range(0.8, 2.8)];
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (hypot(dx, dy) + wear.sample(dx + x, dy + y, 5) < size) darken(x + dx, y + dy, 0.5, 90);
+  }
   return p;
 }
 
 /**
  * The floor: a resin in sheets of a meter, each a shade of its own in a cool grey, flecked light
  * and dark through its depth, polished (its gloss a little uneven from sheet to sheet), the welds
- * between them a fine, darker, matt line.
+ * between them a fine, darker, matt line; scratched by the trolleys' wheels, in long bows and
+ * short skids, its polish worn to dull lanes where they run, so a lamp's reflection breaks up in it.
  */
 export function floorPixels(seed: number): Pixels {
   const p = blank();
@@ -102,7 +168,22 @@ export function floorPixels(seed: number): Pixels {
       const roll = r.nextFloat();
       const fleck = roll < 0.03 ? 22 : roll < 0.07 ? -18 : 0;
       const grey = (120 + tone + fleck) * face + 70 * (1 - face);
-      put(p, i, [grey, grey + 4 * face, grey + 10 * face], gloss * face + 0.85 * (1 - face), 0, face);
+      const worn = Math.max(0, wear.fractal(x / 90, y / 30, seed + 5, 4) - 0.12) * 0.55;
+      put(p, i, [grey, grey + 4 * face, grey + 10 * face], Math.min(0.85, gloss + (face ? worn : 0)) * face + 0.85 * (1 - face), 0, face);
+    }
+  }
+  for (let k = 0; k < 70; k++) {
+    let [x, y, a] = [r.range(0, CLINIC_SIZE), r.range(0, CLINIC_SIZE), r.range(0, Math.PI * 2)];
+    const [long, bend, dark] = [r.range(8, 90), r.range(-0.02, 0.02), r.nextFloat() < 0.4];
+    for (let step = 0; step < long; step++) {
+      const i = (Math.floor(y + CLINIC_SIZE) % CLINIC_SIZE) * CLINIC_SIZE + (Math.floor(x + CLINIC_SIZE) % CLINIC_SIZE);
+      // a scratch is pale and dull, a skid of rubber dark
+      for (let c = 0; c < 3; c++) p.color[i * 4 + c] = Math.min(255, p.color[i * 4 + c] * (dark ? 0.72 : 1.16));
+      p.orm[i * 4 + 1] = Math.min(255, p.orm[i * 4 + 1] + (dark ? 90 : 60));
+      x += cos(a);
+      y += sin(a);
+      a += bend;
+      if (x < 0 || y < 0 || x >= CLINIC_SIZE || y >= CLINIC_SIZE) break;
     }
   }
   return p;
@@ -348,9 +429,10 @@ export function lidGlass(seed: number): THREE.MeshPhysicalMaterial {
  * `width` across and `length` along, centered on its origin, its top over the body where `rise`
  * (units over the pad) says, never lower than its own thickness, and its edges hanging down over
  * the pad's sides and its foot end `hang` units; a grid `step` units fine, its normals smooth, its
- * texture laid at WOOL_TILE.
+ * texture laid at WOOL_TILE; its hem at the head drawn `back` (a share of how far it lies under
+ * its middle's height) where it falls to the sides, as cloth pulled over a body lies.
  */
-export function drape(width: number, length: number, rise: (x: number, z: number) => number, hang: number, step = 1): THREE.BufferGeometry {
+export function drape(width: number, length: number, rise: (x: number, z: number) => number, hang: number, step = 1, back = 0): THREE.BufferGeometry {
   const thick = 0.5;
   const geometry = new THREE.PlaneGeometry(width + 2 * hang, length + hang, Math.ceil((width + 2 * hang) / step), Math.ceil((length + hang) / step));
   const position = geometry.attributes.position;
@@ -364,7 +446,12 @@ export function drape(width: number, length: number, rise: (x: number, z: number
     // past the pad's edges the cloth falls, as far down as it reaches out, a little off the pad
     const out = Math.max(0, Math.abs(px) - width / 2) + Math.max(0, -length / 2 - z);
     const side = Math.min(Math.abs(px), width / 2 + 0.4) * Math.sign(px);
-    position.setXYZ(i, side, Math.max(top - out, thick - hang), Math.max(z, -length / 2 - 0.4));
+    // the hem's corner at the head is round, never a point sticking out beside the bed
+    const round = hang + width / 4;
+    const across = Math.min(round, Math.max(0, Math.abs(px) - width / 4));
+    const y = Math.max(top - out, thick - hang);
+    const hem = length / 2 - (round - Math.sqrt(round * round - across * across)) - back * Math.max(0, rise(0, length / 2) - y);
+    position.setXYZ(i, side, y, Math.max(Math.min(z, hem), -length / 2 - 0.4));
     uv.setXY(i, px / WOOL_TILE, z / WOOL_TILE);
   }
   geometry.computeVertexNormals();

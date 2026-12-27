@@ -5,13 +5,14 @@ import { joined, laid, tube } from './fittings';
 import { coat, cushion, drape, enamel, lidGlass, PANEL_TILE, FLOOR_TILE, resin, stainless, wool } from './clinic';
 import { polishedGold, screenTexture, signTexture } from '../view/surfaces';
 import type { Surface } from '../view/contact';
+import { ward } from './ward';
 import { hangLamps, type Lamp, type Spill } from './lamps';
 
 /**
  * The Host deck of the Ministry's tournament ship (docs/campaign/STORY.md, "The ending"): where
  * the Games keep their Hosts' bodies close, so a round's deaths are lived as they happen; the last
  * scene in person (see campaign/scenes, 'couch'), and the only one seen through the Host's own
- * eyes. The state's own, new and kept clean (see world/clinic): a long, low ward in white enamel
+ * eyes. The state's own, built to be shown and run at full load since, on too few hands (see world/clinic, world/ward): a long, low ward in white enamel
  * with the Ministry's navy along its foot and at the height of a hand, a gold line in it, a floor
  * of polished resin; two rows of link couches along its walls, each under a lid of glass on its
  * hinge at the head, an aisle between them. In every couch but the Host's a Host lies asleep on
@@ -47,7 +48,7 @@ export const COUCH_EYE = 28;
  */
 export const COUCH_NEAR = 2;
 /** Where Pim stands (units, in the room's frame): in the aisle beside couch 14, off to the Host's right, out of its first look. */
-export const COUCH_SPOTS = { pim: new THREE.Vector3(56, 0, -22) } as const;
+export const COUCH_SPOTS = { pim: new THREE.Vector3(54, 0, -22) } as const;
 const SEED = 9140;
 
 /** The Hosts asleep (see tools/people/extras.py, 'host' and 'hostess'): the figures and where on them the couch reaches (units, the figure's frame, y over the pad it lies on, z towards its head from its hips). */
@@ -152,9 +153,9 @@ const ease = (from: number, to: number, x: number) => {
  * the hips, towards the head), its top over the body where `under` says, hanging over the pad's
  * sides and its foot.
  */
-function blanketOver(hips: THREE.Vector3, side: number, from: number, to: number, under: (x: number, z: number) => number) {
+function blanketOver(hips: THREE.Vector3, side: number, from: number, to: number, under: (x: number, z: number) => number, back = 0) {
   const middle = (from + to) / 2;
-  const cloth = drape(COUCH.width - 0.4, from - to, (x, z) => under(x, z + middle), 3.5, 0.8).translate(0, 0, middle);
+  const cloth = drape(COUCH.width - 0.4, from - to, (x, z) => under(x, z + middle), 3.5, 0.8, back).translate(0, 0, middle);
   return rotateY(cloth, side > 0 ? 0 : Math.PI).translate(hips.x, PAD_TOP, hips.z);
 }
 
@@ -292,18 +293,18 @@ export function couches(): THREE.Group {
 
   // the Host's own body under the Ministry's blanket on couch 14, from its chest to the pad's foot: the shape of a body lying there, its back raised, its face never in view
   const ownHips = new THREE.Vector3(ALONG[OWN], PAD_TOP, -hz + 28);
-  blankets.push(blanketOver(ownHips, -1, 15, -(middleOf(-1) + lidLength / 2 - ownHips.z), ownUnder));
+  blankets.push(blanketOver(ownHips, -1, 15, -(middleOf(-1) + lidLength / 2 - ownHips.z), ownUnder, 0.8));
   root.add(new THREE.Mesh(joined(blankets), wool(SEED + 4, BLANKET)));
   // the lids' glass, the last drawn
   const glass = new THREE.Mesh(joined(lids), lidGlass(SEED + 5));
   glass.renderOrder = 1;
   root.add(glass);
 
-  // the couches' numbers on the wall over each head, 11 to 20; 14 the Host's
+  // the couches' numbers hung from the cable tray over each head, 11 to 20; 14 the Host's
   for (const side of [-1, 1])
     for (const [k, x] of ALONG.entries()) {
       const number = numberOf(side, k);
-      const plate = new THREE.Mesh(rotateY(new THREE.PlaneGeometry(10, 3.5), side < 0 ? 0 : Math.PI).translate(x - 9, 33, side * (hz - 0.5)), new THREE.MeshBasicMaterial({ map: signTexture(`COUCH ${number}`, '#4d91ff'), transparent: true, toneMapped: false }));
+      const plate = new THREE.Mesh(rotateY(new THREE.PlaneGeometry(10, 3.5), side < 0 ? 0 : Math.PI).translate(x - 2, 48.5, side * (hz - 9.4)), new THREE.MeshBasicMaterial({ map: signTexture(`COUCH ${number}`, '#4d91ff'), transparent: true, toneMapped: false }));
       root.add(plate);
     }
 
@@ -350,8 +351,8 @@ export function couches(): THREE.Group {
   root.add(new THREE.Mesh(rotateY(new THREE.PlaneGeometry(60, 15), Math.PI / 2).translate(-hx + 0.6, 42, 0), new THREE.MeshBasicMaterial({ map: signTexture('MINISTRY OF WAR', '#ffd34d'), transparent: true, toneMapped: false })));
 
   // the trolley of medical supplies by couch 14: a steel tray with its syringes and a dressing
-  // pack, a white case of the Ministry's beside it, more cases on the shelf under it
-  root.add(laid([box(24, 1.5, 14, -30, 18, -16), box(24, 1.2, 14, -30, 6, -16), box(6, 3, 4.5, -23, 20.25, -19), box(7, 3.6, 5, -36, 8.4, -16), box(6, 3, 5, -26, 8.1, -14)], coat(SEED + 2, FRAME), PANEL_TILE / 2));
+  // pack, the cases beside it and on the shelf under it are the ward's (see world/ward)
+  root.add(laid([box(24, 1.5, 14, -30, 18, -16), box(24, 1.2, 14, -30, 6, -16)], coat(SEED + 2, FRAME), PANEL_TILE / 2));
   root.add(laid([box(1.2, 18, 1.2, -41, 9, -22), box(1.2, 18, 1.2, -19, 9, -22), box(1.2, 18, 1.2, -41, 9, -10), box(1.2, 18, 1.2, -19, 9, -10), box(10, 0.5, 6, -33, 19, -15)], steel, 10));
   root.add(
     new THREE.Mesh(
@@ -359,6 +360,9 @@ export function couches(): THREE.Group {
       new THREE.MeshPhysicalMaterial({ color: 0xf4f6f8, roughness: 0.2, metalness: 0, clearcoat: 1 }),
     ),
   );
+
+  // the deck's plumbing and what running it leaves behind (see world/ward)
+  ward(root, { half: HALF, along: ALONG, reach: COUCH.length + 6, own: OWN }, SEED + 10);
 
   root.position.copy(COUCHES);
   root.updateMatrixWorld(true);

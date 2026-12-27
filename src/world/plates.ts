@@ -169,3 +169,12 @@ export function quads(faces: readonly Face[]): THREE.BufferGeometry {
   geometry.computeVertexNormals();
   return geometry;
 }
+
+/** A mesh's geometry from its corners' places, their normals and its faces' corners. */
+export function indexed(positions: Float32Array, normals: Float32Array, index: number[]): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setIndex(index);
+  return geometry;
+}

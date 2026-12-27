@@ -25,7 +25,7 @@ import { hangLamps, type Lamp, type Spill } from './lamps';
  * the origin, y up, the counter towards -x) and set at GULLET in the world.
  */
 
-/** Where the Gullet lies at Occator: in the rock of the wall's first step, 200 m behind the market's mouth, level with it. */
+/** Where the Gullet lies at Occator: in the rock of the wall's first cliff, 200 m behind the market's mouth, level with it. */
 export const GULLET = onPlace(CLIFF_X + 4000, TERRACE + 2400, 0);
 /** The room's inner half extents (units: 14 m long, 9 m wide, 2.8 m high, a low cave). */
 const HALF = new THREE.Vector3(140, 28, 90);
@@ -242,7 +242,7 @@ export function gullet(): THREE.Group {
   const stools: THREE.BufferGeometry[] = [];
   const seats: THREE.BufferGeometry[] = [];
   const stool = (x: number, z: number) => {
-    stools.push(cylinder(0.7, 0.9, 13.6, 8, x, 7.6, z), cylinder(3.2, 3.6, 0.8, 14, x, 0.4, z), cylinder(3.6, 3.4, 0.6, 14, x, 14.3, z), rotateX(new THREE.TorusGeometry(3.4, 0.3, 5, 16), Math.PI / 2).translate(x, 6, z).toNonIndexed());
+    stools.push(cylinder(0.7, 0.9, 13.6, 8, x, 7.6, z), cylinder(3.2, 3.6, 0.8, 28, x, 0.4, z), cylinder(3.6, 3.4, 0.6, 28, x, 14.3, z), rotateX(new THREE.TorusGeometry(3.4, 0.3, 5, 16), Math.PI / 2).translate(x, 6, z).toNonIndexed());
     for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4]]) stools.push(tube(new THREE.Vector3(x, 6, z), new THREE.Vector3(x + dx, 6, z + dz), 0.2));
     seats.push(cylinder(4, 3.8, 1.6, 16, x, 15.4, z));
   };

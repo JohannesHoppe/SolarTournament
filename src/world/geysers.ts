@@ -26,8 +26,8 @@ import type { TracePlan } from './traces';
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/triton gives, in the plain's tones (see reliefGround). */
 export const tritonGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, { soil: 'ice', traces: TRITON_TRACES, stands: [memorialStand()] });
 
-/** The Navy's Memorial Station the one site, its pilgrims' landers set down beside it and their prints (see world/traces); Triton's seasonal nitrogen frost and its geysers' dark fallout soften a trace far from the station by half over centuries. */
-const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: MEMORIAL_SITE, busy: 0.4, pads: 2 }], weathering: 0.5 };
+/** The Navy's Memorial Station the one site, its pilgrims' landers set down beside it and their prints, hardly any rubbish at a place of mourning (see world/traces); Triton's seasonal nitrogen frost and its geysers' dark fallout soften a trace far from the station by half over centuries. */
+const TRITON_TRACES: TracePlan = { seed: 4291, sites: [{ x: STATION_AT.x, z: STATION_AT.z, size: MEMORIAL_SITE, busy: 0.4, pads: 2, litter: 0.2 }], weathering: 0.5 };
 
 /** The Memorial Station's plating: the Navy's oldest grey, its stencils. */
 const MEMORIAL_PAINT = { key: 'navy-memorial', seed: 14101, tint: 0x7f8590, texts: ['UEN MEMORIAL STATION', 'NAVY', 'MEMORIAL STATION', 'NEVER FORGET', 'TRITON'] };

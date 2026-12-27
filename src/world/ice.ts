@@ -319,6 +319,11 @@ const ICE_DETAIL = 0.7;
  * shows none, so far chunks never crawl.
  */
 const ICE_GLINT_CELL = 40;
+/** The most a face's gloss adds to its light (1 is white): only the frost's grains flash brighter. */
+const ICE_GLOSS = 0.2;
+/** Where the sun's light on the ice's white starts to be held back, and how hard: a side turned square to the sun stays white ice under the bloom, its relief still showing. */
+const ICE_KNEE = 0.35;
+const ICE_HOLD = 3;
 /** How bright a frost grain's glint is, a share of the sun's light: well over white, so the bloom catches it. */
 const ICE_GLINT = 20;
 /** How sharply a grain's face mirrors the sun (the exponent of its lobe): a few grains of a chunk light up at a time. */
@@ -391,7 +396,14 @@ const ICE_COLOR_CHUNK = /* glsl */ `
 /** Every light as for any material, and a frost grain's glint where its face mirrors the light to the eye, in its shadow none. */
 const ICE_DIRECT = /* glsl */ `
 void RE_Direct_Ice( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	vec3 iceBefore = reflectedLight.directSpecular;
+	vec3 iceShone = reflectedLight.directDiffuse;
 	RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	// a whole side's gloss held: a chunk seen against the sun shines, and is no lamp
+	reflectedLight.directSpecular = iceBefore + min( reflectedLight.directSpecular - iceBefore, vec3( ${glsl(ICE_GLOSS)} ) );
+	iceShone = reflectedLight.directDiffuse - iceShone;
+	float iceOver = max( 0.0, max( iceShone.r, max( iceShone.g, iceShone.b ) ) - ${glsl(ICE_KNEE)} );
+	reflectedLight.directDiffuse -= iceShone * ( 1.0 - ( ${glsl(ICE_KNEE)} + iceOver / ( 1.0 + ${glsl(ICE_HOLD)} * iceOver ) ) / ( ${glsl(ICE_KNEE)} + iceOver ) );
 	float lit = saturate( dot( geometryNormal, directLight.direction ) );
 	float mirror = pow( saturate( dot( iceFacet, normalize( directLight.direction + geometryViewDir ) ) ), ${glsl(ICE_GLINT_SHARPNESS)} );
 	reflectedLight.directSpecular += directLight.color * vec3( 0.92, 0.97, 1.0 ) * ( ${glsl(ICE_GLINT)} * lit * iceSpot * mirror );

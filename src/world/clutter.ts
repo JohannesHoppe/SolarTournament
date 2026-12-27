@@ -258,10 +258,10 @@ export function plates(clutter: Clutter, spots: readonly (readonly [number, numb
   const dishes: THREE.BufferGeometry[] = [];
   const forks: THREE.BufferGeometry[] = [];
   for (const [x, y, z, stack] of spots) {
-    for (let k = 0; k < stack; k++) dishes.push(new THREE.LatheGeometry([[0, 0], [1.8, 0], [2.5, 0.35], [2.6, 0.45], [0, 0.18]].map(([radius, h]) => new THREE.Vector2(radius, h)), 16).translate(x + k * 0.15, y + k * 0.4, z));
+    for (let k = 0; k < stack; k++) dishes.push(new THREE.LatheGeometry([[0, 0], [1.8, 0], [2.5, 0.35], [2.6, 0.45], [0, 0.18]].map(([radius, h]) => new THREE.Vector2(radius, h)), 28).translate(x + k * 0.15, y + k * 0.4, z));
     if (stack === 1) forks.push(rotateY(block(0.25, 0.08, 3.6, 0.6, 0.25, 0), 0.4).translate(x, y, z));
   }
-  clutter.add(look('enamel', () => new THREE.MeshStandardMaterial({ color: 0xd6d8d0, roughness: 0.35, metalness: 0.05 })), dishes, 4);
+  clutter.add(look('enamel', () => new THREE.MeshStandardMaterial({ color: 0x8e9089, roughness: 0.55, metalness: 0 })), dishes, 4);
   clutter.add(toolSteel(), forks, 2);
 }
 

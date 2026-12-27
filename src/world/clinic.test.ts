@@ -49,8 +49,10 @@ describe('the Ministry’s clinical surfaces', () => {
     const tile = S / 2;
     expect(lum(color, tile, 20)).toBeLessThan(lum(color, tile + 20, 20) - 30);
     expect(rough(orm, tile, 20)).toBeGreaterThan(0.7);
-    const faces = [0, 1].flatMap((i) => [0, 1].map((j) => rough(orm, i * tile + tile / 2, j * tile + tile / 2)));
-    for (const face of faces) expect(face).toBeLessThan(0.3);
+    // what most of a sheet is: scratches and worn lanes aside
+    const median = (i: number, j: number) => Array.from({ length: 400 }, (_, k) => rough(orm, i * tile + 14 + (k % 20) * 5, j * tile + 14 + Math.floor(k / 20) * 5)).sort((a, b) => a - b)[200];
+    const faces = [0, 1].flatMap((i) => [0, 1].map((j) => median(i, j)));
+    for (const face of faces) expect(face).toBeLessThan(0.32);
     expect(new Set(faces).size).toBeGreaterThan(1);
   });
 

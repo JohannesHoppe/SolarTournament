@@ -113,7 +113,7 @@ describe("Europa's Crack as a race world", () => {
     let deepest = 0;
     for (let z = -1 * KM; z > -4 * KM; z -= 1000) {
       const floor = riftHeight(gorgeMiddle(z), z);
-      deepest = Math.max(deepest, Math.min(riftHeight(gorgeMiddle(z) - 6000, z), riftHeight(gorgeMiddle(z) + 6000, z)) - floor);
+      deepest = Math.max(deepest, Math.min(riftHeight(gorgeMiddle(z) - 3400, z), riftHeight(gorgeMiddle(z) + 3400, z)) - floor);
     }
     expect(deepest).toBeGreaterThan(12000);
   });
