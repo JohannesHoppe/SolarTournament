@@ -95,12 +95,12 @@ describe('the shared world on every machine', () => {
     const hashes: Record<string, string> = {};
     for (let i = 0; i < TOURNAMENT_ARENAS.length; i++) hashes[TOURNAMENT_ARENAS[i].id] = arenaWorld(i);
     expect(hashes).toEqual({
-      belt: '48ffab7e82791983',
-      rings: '63de11592065bb33',
-      junkyard: '793d9420e0b63ee5',
-      giant: '2847130a14fa3460',
-      corona: 'abd0ef83e0594884',
-      hole: '6e291c3a694efc42',
+      belt: '64042cf19b46192a',
+      rings: 'b7b807ff3083fdb5',
+      junkyard: '8f4c8c3a52f022ec',
+      giant: '9bf3128db78c564d',
+      corona: '92a51ab2c19b5631',
+      hole: 'ad82b3319d5e2922',
       // the Derelict's wreck held as one body by its keel's girder, its segments in the field
       derelict: '3bdaefc78d893a2a',
       crack: '0379650b43ff33b7',

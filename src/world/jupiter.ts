@@ -544,7 +544,7 @@ const auroraFragment = /* glsl */ `
       light += color * profile * (0.55 + 0.8 * fold) * pulse / (1.0 + 1.5 * layer);
     }
     float ends = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x);
-    gl_FragColor = vec4(light * striae * rim * ends * 0.45, 1.0);
+    gl_FragColor = vec4(light * striae * rim * ends * 0.18, 1.0);
     #include <fog_fragment>
   }
 `;

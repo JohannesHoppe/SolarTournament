@@ -81,6 +81,9 @@ interface Entry {
   moving: boolean;
 }
 
+/** The least share of its depth towards the center a point is taken to lie under a slanted face (see pointsInto), so a contact always has a depth. */
+const LEAST_FACING = 0.1;
+
 const samples = new WeakMap<object, Float32Array>();
 
 /**
@@ -210,7 +213,12 @@ function pointsInto(field: AsteroidField, points: Float32Array, matrix: THREE.Ma
   deepest.copy(point);
   // a point as a sphere the least bit thick: one of no size touches nothing it lies in
   if (!field.resolve(b, point, 1e-3, normal)) return 0;
-  return Math.max(deepest.distanceTo(point), best * scale);
+  const depth = Math.max(deepest.distanceTo(point), best * scale);
+  if (b.box || !b.surface) return depth;
+  // a measured surface tells how deep a point lies towards the piece's center: across a face that
+  // slants to that way it lies less deep, by as much as the way leans from the face's normal
+  corner.copy(b.center).applyMatrix4(b.object.matrixWorld);
+  return depth * Math.max(LEAST_FACING, corner.subVectors(point, corner).normalize().dot(normal));
 }
 
 /** How deep two pieces, posed at the same field time, reach into each other (world units, 0 when apart). */

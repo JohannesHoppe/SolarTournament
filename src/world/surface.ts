@@ -6,11 +6,11 @@ import * as THREE from 'three';
  * it sees the rock. The directions are the cells of a cube's six faces (CELLS × CELLS each);
  * a cell keeps the farthest vertex in it, and a lookup blends the four nearest cells of its
  * face. Only additions, multiplications and divisions find a cell, and the rock meshes are the
- * same on every browser, so every browser measures the same surface. With 32 cells a face, a
+ * same on every browser, so every browser measures the same surface. With 48 cells a face, a
  * ship gets at most 2 % of a rock's radius into its visible surface, and touches it a little
  * early only above a crater (a cell keeps the crater's rim): 1 % of the radius in the median.
  */
-const CELLS = 32;
+const CELLS = 48;
 
 const corner = new THREE.Vector3();
 const toLocal = new THREE.Matrix4();
@@ -48,6 +48,33 @@ const where = { face: 0, s: 0, t: 0 };
 export function tangentDirections(direction: THREE.Vector3, side: THREE.Vector3, across: THREE.Vector3) {
   side.set(Math.abs(direction.x) < 0.9 ? 1 : 0, Math.abs(direction.x) < 0.9 ? 0 : 1, 0).cross(direction).normalize();
   across.crossVectors(direction, side);
+}
+
+/** The four cells a lookup blends, and how much each weighs. */
+const nearest = { cell: [0, 0, 0, 0], weight: [0, 0, 0, 0] };
+
+/** What the cells hold in the direction (x, y, z): the four nearest of its face, blended (they stay in `nearest`). */
+function blend(radii: Float32Array, x: number, y: number, z: number): number {
+  cubeFace(x, y, z, where);
+  const gx = ((where.s + 1) / 2) * CELLS - 0.5;
+  const gy = ((where.t + 1) / 2) * CELLS - 0.5;
+  const i0 = Math.min(CELLS - 1, Math.max(0, Math.floor(gx)));
+  const j0 = Math.min(CELLS - 1, Math.max(0, Math.floor(gy)));
+  const i1 = Math.min(CELLS - 1, i0 + 1);
+  const j1 = Math.min(CELLS - 1, j0 + 1);
+  const fx = Math.min(1, Math.max(0, gx - i0));
+  const fy = Math.min(1, Math.max(0, gy - j0));
+  const base = where.face * CELLS * CELLS;
+  const { cell, weight } = nearest;
+  cell[0] = base + j0 * CELLS + i0;
+  cell[1] = base + j0 * CELLS + i1;
+  cell[2] = base + j1 * CELLS + i0;
+  cell[3] = base + j1 * CELLS + i1;
+  weight[0] = (1 - fx) * (1 - fy);
+  weight[1] = fx * (1 - fy);
+  weight[2] = (1 - fx) * fy;
+  weight[3] = fx * fy;
+  return radii[cell[0]] * weight[0] + radii[cell[1]] * weight[1] + radii[cell[2]] * weight[2] + radii[cell[3]] * weight[3];
 }
 
 /** Keeps a point (relative to the center) in the cell of `radii` it lies in, if it reaches farther than what the cell holds. */
@@ -99,11 +126,30 @@ function fillGaps(radii: Float32Array) {
   }
 }
 
+/** How much of its distance a point may lie beyond what a lookup finds in its direction (see raise). */
+const SHORT = 0.006;
+
+/**
+ * Between the crest of a sharp edge and its slopes a lookup blends the crest's cell with lower
+ * ones and falls short of it: a point (relative to the center) that lies beyond the blend lifts
+ * the cell that weighs most there until the blend reaches it, so nobody flies into an edge they see.
+ */
+function raise(radii: Float32Array, x: number, y: number, z: number) {
+  const length = Math.sqrt(x * x + y * y + z * z);
+  if (length < 1e-6) return;
+  const missing = length * (1 - SHORT) - blend(radii, x, y, z);
+  if (missing <= 0) return;
+  let most = 0;
+  for (let k = 1; k < 4; k++) if (nearest.weight[k] > nearest.weight[most]) most = k;
+  radii[nearest.cell[most]] = Math.ceil(radii[nearest.cell[most]] + missing / nearest.weight[most]);
+}
+
 /** A surface's cells (see Surface) measured from points (xyz, a flat list) around `center`: what a worker hands over for Surface.from (a piece of a broken rock, see world/fracture). */
 export function measureRadii(points: ArrayLike<number>, center: THREE.Vector3): Float32Array {
   const radii = new Float32Array(6 * CELLS * CELLS);
   for (let k = 0; k < points.length; k += 3) keepFarthest(radii, points[k] - center.x, points[k + 1] - center.y, points[k + 2] - center.z);
   fillGaps(radii);
+  for (let k = 0; k < points.length; k += 3) raise(radii, points[k] - center.x, points[k + 1] - center.y, points[k + 2] - center.z);
   return radii;
 }
 
@@ -123,29 +169,72 @@ export function clampRadii(radii: Float32Array, center: THREE.Vector3, within: S
     inside.copy(center).addScaledVector(along, r).sub(withinCenter);
     return inside.length() > within.radius(inside) - margin;
   };
+  /** Turns `along` to a face's point (cells across it, a cell's middle at a half). */
+  const look = (f: number, x: number, y: number) => {
+    const s = Math.max(-1, Math.min(1, (x / CELLS) * 2 - 1));
+    const t = Math.max(-1, Math.min(1, (y / CELLS) * 2 - 1));
+    const sign = f % 2 === 0 ? 1 : -1;
+    if (f < 2) along.set(sign, s, t);
+    else if (f < 4) along.set(s, sign, t);
+    else along.set(s, t, sign);
+    along.normalize();
+  };
+  /** The farthest inside along `along`, to a unit, from `high`, which lies outside. */
+  const held = (high: number) => {
+    let low = 0;
+    while (high - low > 1) {
+      const middle = (low + high) / 2;
+      if (out(middle)) high = middle;
+      else low = middle;
+    }
+    return low;
+  };
   // over the cell's middle and a quarter of a cell around it, where it weighs most in a lookup's blend
   eachCellAround(
     () => true,
     (f, j, i, index, dj, di) => {
-      const s = Math.max(-1, Math.min(1, ((i + 0.5 + di / 4) / CELLS) * 2 - 1));
-      const t = Math.max(-1, Math.min(1, ((j + 0.5 + dj / 4) / CELLS) * 2 - 1));
-      const sign = f % 2 === 0 ? 1 : -1;
-      if (f < 2) along.set(sign, s, t);
-      else if (f < 4) along.set(s, sign, t);
-      else along.set(s, t, sign);
-      along.normalize();
-      if (!out(radii[index])) return;
-      let low = 0;
-      let high = radii[index];
-      while (high - low > 1) {
-        const middle = (low + high) / 2;
-        if (out(middle)) high = middle;
-        else low = middle;
-      }
-      radii[index] = Math.floor(low);
+      look(f, i + 0.5 + di / 4, j + 0.5 + dj / 4);
+      if (out(radii[index])) radii[index] = Math.floor(held(radii[index]));
     },
   );
+  // between four cells a lookup blends their reaches as if the surface ran straight there, which a
+  // flat face seen at a slant falls short of: the farthest of the four comes in until the blend lies inside too
+  const four = [0, 0, 0, 0];
+  const weight = [0, 0, 0, 0];
+  for (let pass = 0; pass < BLEND_PASSES; pass++) {
+    for (let f = 0; f < 6; f++) {
+      for (let j = 0; j < CELLS - 1; j++) {
+        for (let i = 0; i < CELLS - 1; i++) {
+          const index = f * CELLS * CELLS + j * CELLS + i;
+          four[0] = index;
+          four[1] = index + 1;
+          four[2] = index + CELLS;
+          four[3] = index + CELLS + 1;
+          for (let k = 1; k < BLENDS * BLENDS; k++) {
+            const u = (k % BLENDS) / BLENDS;
+            const v = Math.floor(k / BLENDS) / BLENDS;
+            weight[0] = (1 - u) * (1 - v);
+            weight[1] = u * (1 - v);
+            weight[2] = (1 - u) * v;
+            weight[3] = u * v;
+            let blend = 0;
+            let far = 0;
+            for (let c = 0; c < 4; c++) {
+              blend += radii[four[c]] * weight[c];
+              if (radii[four[c]] * weight[c] > radii[four[far]] * weight[far]) far = c;
+            }
+            look(f, i + 0.5 + u, j + 0.5 + v);
+            if (out(blend)) radii[four[far]] = Math.max(1, Math.floor(radii[four[far]] - (blend - held(blend)) / weight[far]));
+          }
+        }
+      }
+    }
+  }
 }
+
+/** How often the blends between a piece's cells are held in (see clampRadii): a cell brought in shifts the blends round it), and at how many points from one cell to the next. */
+const BLEND_PASSES = 2;
+const BLENDS = 4;
 
 export class Surface {
   /** How far the surface reaches in each cell (units, whole, in the rock's own unscaled coordinates). */
@@ -157,38 +246,24 @@ export class Surface {
   constructor(root: THREE.Object3D | Float32Array, center = new THREE.Vector3()) {
     if (root instanceof Float32Array) this.radii = root;
     else {
-      const radii = (this.radii = new Float32Array(6 * CELLS * CELLS));
       root.updateMatrixWorld(true);
       const inverseRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      const points: number[] = [];
       root.traverse((o) => {
         if (!(o instanceof THREE.Mesh) || !o.visible) return;
         toLocal.multiplyMatrices(inverseRoot, o.matrixWorld);
         const position = o.geometry.getAttribute('position');
         for (let k = 0; k < position.count; k++) {
-          corner.fromBufferAttribute(position, k).applyMatrix4(toLocal).sub(center);
-          keepFarthest(radii, corner.x, corner.y, corner.z);
+          corner.fromBufferAttribute(position, k).applyMatrix4(toLocal);
+          points.push(corner.x, corner.y, corner.z);
         }
       });
-      fillGaps(radii);
+      this.radii = measureRadii(points, center);
     }
     this.reach = this.radii.reduce((max, r) => Math.max(max, r), 0);
   }
   /** How far the surface reaches in the direction of a point (relative to the center, the rock's own coordinates). */
   radius(local: THREE.Vector3): number {
-    cubeFace(local.x, local.y, local.z, where);
-    // the four nearest cell centers of the face, blended
-    const gx = ((where.s + 1) / 2) * CELLS - 0.5;
-    const gy = ((where.t + 1) / 2) * CELLS - 0.5;
-    const i0 = Math.min(CELLS - 1, Math.max(0, Math.floor(gx)));
-    const j0 = Math.min(CELLS - 1, Math.max(0, Math.floor(gy)));
-    const i1 = Math.min(CELLS - 1, i0 + 1);
-    const j1 = Math.min(CELLS - 1, j0 + 1);
-    const fx = Math.min(1, Math.max(0, gx - i0));
-    const fy = Math.min(1, Math.max(0, gy - j0));
-    const base = where.face * CELLS * CELLS;
-    const r = this.radii;
-    const top = r[base + j0 * CELLS + i0] * (1 - fx) + r[base + j0 * CELLS + i1] * fx;
-    const bottom = r[base + j1 * CELLS + i0] * (1 - fx) + r[base + j1 * CELLS + i1] * fx;
-    return top * (1 - fy) + bottom * fy;
+    return blend(this.radii, local.x, local.y, local.z);
   }
 }

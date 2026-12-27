@@ -5,8 +5,8 @@ import { brushedPixels, CLEAR, CLINIC_SIZE, coat, coatPixels, cushion, deckMirro
 /**
  * The Ministry's clinical surfaces (world/clinic): computed pixel by pixel, the same from a seed
  * every time; the panels' grooves, the floor's joints and the wool's twill where they belong, the
- * lids' glass clear over the middle and misted at the rims, and a blanket that lies over what it
- * covers and hangs over the pad's edges.
+ * lids' glass clear over the middle and misted at the rims, and a blanket that lies on what it
+ * covers with all four edges.
  */
 
 const S = CLINIC_SIZE;
@@ -95,29 +95,24 @@ describe('the Ministry’s clinical surfaces', () => {
     expect(clearer).toBeGreaterThan(0);
   });
 
-  it('lays a blanket over what it covers, never lower than its thickness, its edges hanging over the pad’s sides and its foot', () => {
+  it('lays a blanket on what it covers, a cloth’s thickness over it and nowhere more, all four edges down on it', () => {
     const rise = (x: number, z: number) => (Math.abs(x) < 3 && z < 0 ? 5 : 0);
-    const cloth = drape(18, 24, rise, 5, 1);
-    const box = new THREE.Box3().setFromBufferAttribute(cloth.attributes.position as THREE.BufferAttribute);
-    expect(box.max.y).toBeCloseTo(5.5, 5);
-    expect(box.min.y).toBeCloseTo(0.5 - 5, 5);
-    expect(box.max.x).toBeCloseTo(9.4, 5);
-    expect(box.min.z).toBeCloseTo(-12.4, 5);
-    expect(box.max.z).toBeCloseTo(12, 5);
-    // over the body it lies on it, beside it flat on the pad, at the head's edge flat
-    const position = cloth.attributes.position;
-    const normal = cloth.attributes.normal;
+    const cloth = drape(14, 24, rise, 0.5);
+    const { position, normal } = cloth.attributes;
     let up = 0;
-    let over = 0;
+    let edges = 0;
     for (let i = 0; i < position.count; i++) {
       const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-      if (Math.abs(x) < 2 && z < -2 && z > -11) expect(y, `${x}, ${z}`).toBeCloseTo(5.5, 5);
-      if (Math.abs(x) > 5 && Math.abs(x) < 8.5 && z > 1 && z < 9) expect(y).toBeCloseTo(0.5, 5);
-      if (Math.abs(x) < 8.5 && z > -11 && z < 11) {
-        over++;
-        if (normal.getY(i) > 0) up++;
-      }
+      // nowhere more than a doubled cloth off what it lies on, nowhere in it
+      const off = y - rise(x, z);
+      expect(off, `${x}, ${z}`).toBeGreaterThan(0);
+      expect(off, `${x}, ${z}`).toBeLessThan(0.3);
+      if (off < 0.1) edges++;
+      if (normal.getY(i) > 0) up++;
     }
+    // all four of its edges down on it
+    expect(edges).toBe(2 * 28 + 2 * 48);
+    const over = position.count;
     // its top faces up
     expect(up / over).toBeGreaterThan(0.95);
   });

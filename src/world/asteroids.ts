@@ -87,12 +87,11 @@ export const CHARGE_CRACKS = 1600;
 /** Hit points of a solid piece (the hulk of a wreck): beyond any number of shots in a round, and never counted down. */
 const SOLID = 1000;
 /**
- * How deep a piece set down on its ground sinks into it (see FieldLayout.rest): between SINK_LEAST
- * and SINK_MOST of its height, a different share for each, as boulders lie bedded in dust. Two
+ * How deep a piece set down on its ground sinks into it (see FieldLayout.rest): between the two shares
+ * of SINK of its height, a different share for each, as boulders lie bedded in dust. Two
  * resting pieces never meet (see world/contacts), so a boulder in its ground's solid box stays put.
  */
-const SINK_LEAST = 0.12;
-const SINK_MOST = 0.3;
+const SINK = [0.12, 0.3] as const;
 /** Spreads the shares of the pieces' sinking evenly (the golden ratio's fraction). */
 const SINK_SPREAD = 0.618034;
 
@@ -166,6 +165,13 @@ export interface Obstacle {
   push(center: THREE.Vector3, radius: number, normal: THREE.Vector3): THREE.Vector3 | null;
   /** How fast it moves (units/s), for what bounces off it. */
   readonly velocity: THREE.Vector3;
+}
+
+/** Where a generated piece lies (units, over the horizon plane as its layout says) and its scale over the template. */
+export interface Spot {
+  x: number;
+  z: number;
+  scale: number;
 }
 
 /** A piece placed by hand: a template of a kind at a position and turn, with the template's own size times `scale`. */
@@ -247,8 +253,13 @@ export interface FieldLayout {
   course?: CourseForm;
   /** A place on a world's surface: the world's pull there, straight down along -y (units/s²), the same everywhere in the place. */
   fall?: number;
-  /** A ground the generated pieces lie on: a plane at `height` (units) over the field's center, rising `rise` (height per distance) towards +x; each piece set down on it, bedded in it a share of its height (see AsteroidField.rest). */
-  rest?: { height: number; rise: number };
+  /**
+   * A ground the generated pieces lie on, its height (units) at (x, z): each piece set down on it,
+   * bedded in it a share of its height from `sink[0]` to `sink[1]` (SINK where absent, see AsteroidField.rest).
+   */
+  rest?: { ground: (x: number, z: number) => number; sink?: readonly [number, number] };
+  /** Where the generated pieces lie, and how large each is, in their order, for a place whose ground shows them (Ganymede's craters round what fell there): instead of by chance. */
+  spots?: readonly Spot[];
   /** The air of a planet the arena dips into (see world/air): its haze hides, brakes and heats. */
   air?: Air;
   /** Columns of gas rising from the ground that shove whatever flies in them upwards (Triton's geysers, see Column). */
@@ -510,13 +521,35 @@ export function blowSpin(piece: Asteroid, arm: THREE.Vector3, change: THREE.Vect
 
 /** Directions a rock's or an ellipsoid's outline is laid out in (see outline): evenly over the sphere, about 13° apart. */
 const OUTLINE_POINTS = 256;
+/** How far around each of those directions the farthest point is looked for (rad, 5°, in OUTLINE_PROBES directions): the corners of a broken piece stand out between them. */
+const OUTLINE_REACH = 0.087;
+const OUTLINE_PROBES = 6;
+const outlineSide = new THREE.Vector3();
+const outlineAcross = new THREE.Vector3();
+const probed = new THREE.Vector3();
+
+/** Turns `direction` (a unit vector) to where the surface reaches farthest close around it. */
+function toCorner(surface: Surface, direction: THREE.Vector3) {
+  tangentDirections(direction, outlineSide, outlineAcross);
+  const from = direction.clone();
+  let farthest = surface.radius(direction);
+  for (let k = 0; k < OUTLINE_PROBES; k++) {
+    const around = (k / OUTLINE_PROBES) * Math.PI * 2;
+    probed.copy(from).addScaledVector(outlineSide, cos(around) * OUTLINE_REACH).addScaledVector(outlineAcross, sin(around) * OUTLINE_REACH).normalize();
+    const reach = surface.radius(probed);
+    if (reach <= farthest) continue;
+    farthest = reach;
+    direction.copy(probed);
+  }
+}
+
 /** Each shape's outline, by its measured surface or its semi-axes. */
 const outlines = new WeakMap<object, Float32Array>();
 
 /**
  * A piece's outline: points on its surface in its object's own coordinates (xyz, a flat list),
- * OUTLINE_POINTS of them in directions spread evenly around its center for a measured surface or
- * an ellipsoid, the eight corners of a box. What a body far larger than the piece is held
+ * OUTLINE_POINTS of them in directions spread evenly around its center (each turned to the corner
+ * close by, see toCorner) for a measured surface or an ellipsoid, the eight corners of a box. What a body far larger than the piece is held
  * against (the President's battleship, see game/fleet); kept for each shape.
  */
 export function outline(piece: Pick<Asteroid, 'surface' | 'semiAxes' | 'center' | 'box'>): Float32Array {
@@ -531,6 +564,7 @@ export function outline(piece: Pick<Asteroid, 'surface' | 'semiAxes' | 'center' 
       const y = 1 - (2 * k + 1) / OUTLINE_POINTS;
       const around = k * Math.PI * (3 - Math.sqrt(5));
       const direction = new THREE.Vector3(cos(around) * Math.sqrt(1 - y * y), y, sin(around) * Math.sqrt(1 - y * y));
+      if (piece.surface) toCorner(piece.surface, direction);
       directions.push(piece.surface ? direction.multiplyScalar(piece.surface.radius(direction)) : direction.multiply(piece.semiAxes));
     }
   }
@@ -856,10 +890,12 @@ export class AsteroidField {
     const position = new THREE.Vector3();
     for (let i = first; i < first + count; i++) {
       const type = r.nextInt() % templates.length;
-      const scale = r.range(min, max);
+      const spot = layout.spots?.[i];
+      const scale = spot ? spot.scale : r.range(min, max);
       const spinAxis = new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
-      for (let attempt = 0; attempt < 8; attempt++) {
-        place(position);
+      for (let attempt = 0; attempt < (spot ? 1 : 8); attempt++) {
+        if (spot) position.set(spot.x, layout.lift ?? 0, spot.z);
+        else place(position);
         const clear = this.boundingRadius(templates[type], scale) * 1.3;
         if (!this.overlap(position, clear) && !this.insideWell(position, clear)) break;
       }
@@ -883,24 +919,26 @@ export class AsteroidField {
 
   /**
    * Sets the `nth` piece down on its layout's ground (see FieldLayout.rest): moved straight up or
-   * down until it is bedded in the ground a share of its height (SINK_LEAST to SINK_MOST, measured
-   * from the lowest to the highest point of its outline as it lies turned). Its scatter's spacing
+   * down until it is bedded in the ground a share of its height (the layout's, or SINK, measured
+   * from the lowest to the highest point of its outline over the ground as it lies turned). Its scatter's spacing
    * was across the ground, so moving it up or down brings it into no other piece.
    */
-  private rest(piece: Asteroid, ground: { height: number; rise: number }, nth: number) {
+  private rest(piece: Asteroid, { ground, sink: [least, most] = SINK }: NonNullable<FieldLayout['rest']>, nth: number) {
     const points = outline(piece);
-    // its lowest and highest point against the plane, wherever they lie across the piece
+    const { x, z } = piece.basePosition;
+    const under = ground(x, z);
+    // its lowest and highest point over the ground beneath them, wherever they lie across the piece
     let low = Infinity;
     let high = -Infinity;
     for (let k = 0; k < points.length; k += 3) {
       u.set(points[k], points[k + 1], points[k + 2]).multiply(piece.object.scale).applyQuaternion(piece.object.quaternion);
-      const over = u.y - ground.rise * u.x;
+      const over = u.y - (ground(x + u.x, z + u.z) - under);
       low = Math.min(low, over);
       high = Math.max(high, over);
     }
     const share = (nth * SINK_SPREAD) % 1;
-    const sink = (SINK_LEAST + (SINK_MOST - SINK_LEAST) * share) * (high - low);
-    piece.basePosition.y = ground.height + ground.rise * piece.basePosition.x - low - sink;
+    const sink = (least + (most - least) * share) * (high - low);
+    piece.basePosition.y = under - low - sink;
     this.place(piece);
   }
 

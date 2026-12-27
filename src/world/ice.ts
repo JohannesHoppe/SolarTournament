@@ -17,6 +17,7 @@ import {
   tileNoise,
   tileTexture,
   type Crater,
+  type Facet,
   type ReliefSampler,
   type ReliefTexel,
   type RockRecipe,
@@ -26,8 +27,8 @@ import {
 /**
  * Ice: the chunks of the Rings of Saturn, water ice as Saturn's ring particles are. Each is a
  * rock shape (the same mesh and the same measured surface, so it collides exactly as that rock
- * would, see world/surface), but shaded with a relief map of its own (see iceSample): rounded
- * masses under a porous frost crust, a few soft impacts and sublimation pits, flat glassy
+ * would, see world/surface), but shaded with a relief map of its own (see iceSample): broken
+ * faces and edges under a porous frost crust, a few soft impacts and sublimation pits, flat glassy
  * fracture planes where the chunk split, fine crack networks, dirty bands and specks of
  * silicate dust. Its material answers like ice (see ICE_RAMP, ICE_FRAGMENT): cool white, glossy
  * where it broke, blue in its cracks, sunlight coming through its thin parts and its side away
@@ -74,12 +75,6 @@ const ICE_COLOR = 0xf2f7ff;
 /** How much of the shape's small crags the ice's relief keeps: little, frost and sublimation round them off. */
 const ICE_CRAGS = 0.15;
 
-/** A plane where the chunk split (template units): the surface beyond `cut` from the center along `normal` lies flat on it. */
-interface Facet {
-  normal: THREE.Vector3;
-  cut: number;
-}
-
 /** A pit in the ice: an impact (a bowl with a soft rim, clean ice in it) or a sublimation pit (a soft hollow, its floor dark with the dust the vanished ice left). */
 interface IcePit extends Crater {
   impact: boolean;
@@ -94,7 +89,8 @@ interface Band {
 
 /** The ice's own relief of a shape (see iceSample), drawn from the ice's seed. */
 interface IceRelief {
-  facets: Facet[];
+  /** Which of the shape's faces (see world/rocks, Facet) split lately and are clear, glossy ice; the others lie under frost again. */
+  clear: boolean[];
   pits: IcePit[];
   grid: Map<number, IcePit[]>;
   band: Band | null;
@@ -103,8 +99,10 @@ interface IceRelief {
   specks: number;
 }
 
-/** How deep a fracture plane cuts below the shape's highest point along it (shares of the mean semi-axis): shallow, so the flat face never strays far from the drawn mesh's outline. */
-const FACET_DEPTH: [number, number] = [0.035, 0.085];
+/** The share of a chunk's faces, beyond the two largest, that are clear ice, not under frost again. */
+const CLEAR_FACES = 0.18;
+/** The most of its faces a chunk shows clear. */
+const MOST_CLEAR = 3;
 
 const reliefs = new Map<number, IceRelief>();
 
@@ -115,24 +113,14 @@ function iceRelief(index: number): IceRelief {
   let relief = reliefs.get(index);
   if (relief) return relief;
   const recipe = rockRecipe(index);
-  const noise = new Noise(recipe.noiseSeed);
-  const { axes } = recipe;
-  const meanAxis = (axes.x + axes.y + axes.z) / 3;
+  const { meanAxis } = recipe;
   const r = new Randomizer(ICE_SEED * 7919 + index * 6151);
-  // the shape's surface at a spread of directions, to find how far it reaches along a plane's normal
-  const probes = Array.from({ length: 600 }, () => {
-    const d = randomDirection(r);
-    const bump = surfaceSample(noise, recipe, d, ICE_CRAGS).bump;
-    return d.multiply(axes).multiplyScalar(1 + bump);
+  // every chunk shows two of them, and most of it stays frost
+  let shown = 0;
+  const clear = recipe.facets.map((_, k) => {
+    const split = r.nextFloat() < CLEAR_FACES;
+    return (k < 2 || split) && ++shown <= MOST_CLEAR;
   });
-  const facets: Facet[] = [];
-  const facetCount = 2 + (r.nextInt() % 3);
-  for (let i = 0; i < facetCount; i++) {
-    const normal = randomDirection(r);
-    let reach = 0;
-    for (const p of probes) reach = Math.max(reach, p.dot(normal));
-    facets.push({ normal, cut: reach - r.range(...FACET_DEPTH) * meanAxis });
-  }
   const pits: IcePit[] = [];
   const hollows = 16 + (r.nextInt() % 14);
   for (let i = 0; i < hollows; i++) {
@@ -145,29 +133,32 @@ function iceRelief(index: number): IceRelief {
     pits.push({ center: randomDirection(r), width, depth: width * r.range(0.2, 0.3), impact: true });
   }
   const band = r.nextFloat() < 0.7 ? { normal: randomDirection(r), offset: r.range(-0.5, 0.5), width: r.range(0.03, 0.07) } : null;
-  relief = { facets, pits, grid: pitGrid(pits, 1.3), band, meanAxis, specks: r.range(0.6, 0.68) };
+  relief = { clear, pits, grid: pitGrid(pits, 1.3), band, meanAxis, specks: r.range(0.6, 0.68) };
   reliefs.set(index, relief);
   return relief;
 }
 
-/** The fracture planes of an ice shape (see Facet): what a test checks the baked map's flat faces against. */
+/** The faces of an ice shape that are clear ice (see world/rocks, Facet): what a test checks the baked map's flat faces against. */
 export function iceFacets(index: number): readonly Facet[] {
-  return iceRelief(index).facets;
+  const { clear } = iceRelief(index);
+  return rockRecipe(index).facets.filter((_, k) => clear[k]);
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
  * The ice's surface at a direction (unit vector): `bump` how far it reaches (as the rock's, see
- * surfaceSample) and `value` its kind (see ICE_KIND). Rounded masses (the shape's lumps with
+ * surfaceSample) and `value` its kind (see ICE_KIND). The shape as it broke (its faces with
  * few of its crags) under a lumpy frost crust; sublimation pits, their floors dark with the dust
  * the vanished ice left behind, and a few impacts with clean ice in them; specks of dust on the
- * surface; fracture planes, flat and glassy, younger than all of that; a dirty band frozen into
+ * surface; faces split lately (see world/rocks, Facet), clear and glossy; a dirty band frozen into
  * the ice, showing on the frost and the fracture planes alike; and over all, crack networks,
  * denser in the fracture planes, their depths blue.
  */
 function iceSample(noise: Noise, recipe: RockRecipe, relief: IceRelief, d: THREE.Vector3, out: { bump: number; value: number }) {
-  let bump = surfaceSample(noise, recipe, d, ICE_CRAGS).bump;
+  const { bump: shape, facet, flat } = surfaceSample(noise, recipe, d, ICE_CRAGS);
+  let bump = shape;
+  const glass = facet >= 0 && flat && relief.clear[facet];
   // the frost crust: porous and lumpy
   const grain = noise.sample(d.x * 30 + 13.7, d.y * 30 - 41.3, d.z * 30 + 77.1);
   bump += 0.0025 * grain;
@@ -198,18 +189,9 @@ function iceSample(noise: Noise, recipe: RockRecipe, relief: IceRelief, d: THREE
   if (speck > 0) dust = Math.max(dust, Math.min(0.8, speck * 10));
   kind += (ICE_KIND.dust - kind) * dust * 0.9;
 
-  // fracture planes: the surface beyond a plane lies on it
   const ex = d.x * recipe.axes.x, ey = d.y * recipe.axes.y, ez = d.z * recipe.axes.z;
-  let glass = false;
-  for (const facet of relief.facets) {
-    const along = ex * facet.normal.x + ey * facet.normal.y + ez * facet.normal.z;
-    if (along <= 0) continue;
-    const flat = facet.cut / along - 1;
-    if (bump > flat) {
-      bump = flat;
-      glass = true;
-    }
-  }
+  // a face split lately: clear ice, without the frost's crust and hollows
+  if (glass) bump = shape;
   if (glass) kind = ICE_KIND.glass + 0.03 * grain;
 
   const px = ex / relief.meanAxis, py = ey / relief.meanAxis, pz = ez / relief.meanAxis;

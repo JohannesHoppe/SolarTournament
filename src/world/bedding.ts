@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { rotateY } from '../detthree';
+import { BODY_GRID, BODY_SHAPES, BODY_STEP } from './bodyshape';
 import { smooth } from './cladding';
 import { Noise } from './noise';
 
@@ -47,60 +48,29 @@ export function reclinedGeometry(geometry: THREE.BufferGeometry): THREE.BufferGe
   return geometry;
 }
 
-/** Where a leg's top is measured along a sleeper (units from the hips: thigh, thigh, knee, shin, ankle, heel, toes). */
-const STATIONS = [0, -4, -8, -11, -14.5, -16, -17, -18.7] as const;
-/** The figures' legs (see tools/people/extras.py), left and right: how high their tops lie over the pad (units) at the stations, measured on the figures. */
-const LEGS = {
-  host: [[5.8, 6, 6.1, 5.5, 4.8, 5.7, 8.1, 8.1], [5.7, 5.6, 5, 4.3, 3.7, 4.6, 7.1, 7.1]],
-  hostess: [[6.1, 6.8, 7.2, 6.4, 5.5, 5.6, 6.6, 7.4], [6.1, 6.1, 5.6, 5.2, 5.1, 5.5, 6.6, 7.4]],
-} as const;
-export type Lying = keyof typeof LEGS;
-/** Where their feet stand, turned a little outward (units across, left and right). */
-const FEET = { host: [3.6, -2.4], hostess: [2.2, -1.2] } as const;
-/** An arm along the trunk: how far out it lies (units) and how thick it is to either side. */
-const ARM = 4.25;
-const ARM_HALF = 1.1;
+export type Lying = keyof typeof BODY_SHAPES;
 /** How far the body sinks into the pad (units, 3 cm). */
 export const SINK = 0.6;
 
-/** The height read between the stations. */
-function along(tops: readonly number[], z: number): number {
-  if (z >= STATIONS[0]) return tops[0];
-  for (let k = 1; k < STATIONS.length; k++) {
-    if (z < STATIONS[k]) continue;
-    const t = (STATIONS[k - 1] - z) / (STATIONS[k - 1] - STATIONS[k]);
-    return tops[k - 1] + (tops[k] - tops[k - 1]) * t;
-  }
-  return 0;
-}
-/** A limb's round top: `top` high at its middle, `half` wide to either side, nothing beyond. */
-const round = (dx: number, top: number, half: number) => (Math.abs(dx) >= half ? 0 : top - half * (1 - Math.sqrt(1 - (dx / half) * (dx / half))));
-
-/** How high a body lying flat on its back reaches over the pad at (x, z): two legs with their feet standing up, hips, belly and chest, the arms along the trunk. */
+/** How high the figure lying flat on its back reaches over the pad at (x, z), as measured on it (see world/bodyshape): its toes, its shins, its belly, its arms along the trunk; 0 beside it. */
 export function bodyTop(figure: Lying, x: number, z: number): number {
-  let top = 0;
-  if (z < 1) {
-    const half = 1.7 + smooth(-13, -5, z);
-    const foot = smooth(-14, -17, z);
-    for (const [k, side] of [1, -1].entries()) top = Math.max(top, round(x - side * 2.75 - (FEET[figure][k] - side * 2.75) * foot, along(LEGS[figure][k], z), half));
-  }
-  if (z > -3) top = Math.max(top, round(x / 1.7, 6.1 * smooth(-3, -0.5, z), 2.5));
-  // the arms along the trunk, the hands beside the hips, rising to the shoulders
-  if (z > -4 && z < 12) top = Math.max(top, round(Math.abs(x) - ARM, 2.2 + 2.1 * smooth(4, 10, z), ARM_HALF));
-  return Math.max(0, top - SINK);
+  const column = Math.round((x - BODY_GRID.x) / BODY_GRID.cell);
+  const row = Math.round((z - BODY_GRID.z) / BODY_GRID.cell);
+  const digit = BODY_SHAPES[figure][row]?.[column];
+  return digit ? Math.max(0, parseInt(digit, 36) * BODY_STEP - SINK) : 0;
 }
 
 /** The cloth's grid (units), and how it falls where nothing carries it: the curve its weight draws it down in (1/units): heavy wool, down on the pad within a hand's breadth or two of what holds it up. */
 const CELL = 0.5;
-const WEIGHT = 1.3;
+const WEIGHT = 2;
 /** How often the cloth settles: enough for it to come to rest over a body's length. */
 const SETTLE = 500;
 
 /**
  * A blanket's height over the pad where it lies over what `body` says, from `foot` to `head` along
  * it and `half` to either side: never under the body, never under the pad, hanging between what
- * carries it as cloth does, its sides lying on the pad's edges, where what hangs over them pulls it
- * down. Read at (x, z).
+ * carries it as cloth does, both its sides and its foot down on the pad, where they are tucked flat.
+ * Read at (x, z).
  */
 export function clothOver(body: (x: number, z: number) => number, half: number, foot: number, head: number, seed: number): (x: number, z: number) => number {
   const [w, h] = [Math.round((2 * half) / CELL) + 1, Math.round((head - foot) / CELL) + 1];
@@ -119,8 +89,9 @@ export function clothOver(body: (x: number, z: number) => number, half: number, 
   }
   const sag = (WEIGHT * CELL * CELL) / 4;
   for (let n = 0; n < SETTLE; n++) {
-    for (let j = 0; j < h; j++) {
-      const [up, down] = [Math.min(h - 1, j + 1) * w, Math.max(0, j - 1) * w];
+    // from the row after the foot's: that one lies on the pad
+    for (let j = 1; j < h; j++) {
+      const [up, down] = [Math.min(h - 1, j + 1) * w, (j - 1) * w];
       for (let i = 1; i < w - 1; i++) {
         const k = j * w + i;
         const mean = (lie[k + 1] + lie[k - 1] + lie[up + i] + lie[down + i]) / 4;
@@ -135,7 +106,7 @@ export function clothOver(body: (x: number, z: number) => number, half: number, 
       const [x, z] = [i * CELL - half, foot + j * CELL];
       const free = smooth(0, 1.2, lie[k] - under[k]) * smooth(0, 0.8, lie[k]);
       const wander = 1.6 * folds.fractal(x * 0.1, 3, z * 0.16, 2);
-      lie[k] += (0.1 + 0.5 * free) * Math.max(0, folds.fractal((x + wander) * 0.75, 7, z * 0.12, 3, true));
+      lie[k] += (0.06 + 0.4 * free) * Math.max(0, folds.fractal((x + wander) * 0.75, 7, z * 0.12, 3, true));
     }
   }
   return (x, z) => {

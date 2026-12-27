@@ -133,13 +133,16 @@ const PAD_HALF = (COUCH.length - 4) / 2;
 const OWN_HEM = 8.4;
 /** The sleepers' hems: over their hips. */
 const HEM_AT = 3.6;
-const CLOTH = COUCH.width - 0.4;
+/** The blankets' width (units, 72 cm): on the pad with all of it, a hand's breadth of the pad's navy to be seen on either side; and how far from the pad's foot they end. */
+const CLOTH = COUCH.width - 3.6;
+const FOOT_FREE = 0.4;
 
-/** A blanket over a body of the figure `figure`, from the pad's foot (`foot` units from the hips) to `head`: in the body's frame, over the flat pad. */
+/** A blanket over a body of the figure `figure`, from the pad's foot (`foot` units from the hips) to `head`, all of it on the pad: in the body's frame, over the flat pad. */
 function blanket(figure: Lying, foot: number, head: number, seed: number, step: number): THREE.BufferGeometry {
-  const lie = clothOver((x, z) => bodyTop(figure, x, z), CLOTH / 2, foot, head, seed);
-  const middle = (foot + head) / 2;
-  return drape(CLOTH, head - foot, (x, z) => lie(x, z + middle), 3.5, step).translate(0, 0, middle);
+  const from = foot + FOOT_FREE;
+  const lie = clothOver((x, z) => bodyTop(figure, x, z), CLOTH / 2, from, head, seed);
+  const middle = (from + head) / 2;
+  return drape(CLOTH, head - from, (x, z) => lie(x, z + middle), step).translate(0, 0, middle);
 }
 
 let built: THREE.Group | null = null;
@@ -275,7 +278,7 @@ export function couches(): THREE.Group {
       const cannula = at(-4.3, 2.2, 4.6);
       cables.push(...line(sagging(new THREE.Vector3(rackX, 38.5, rackZ), cannula, 6, 10), 0.14, 4));
       leads.push(box(1, 0.4, 1.6, cannula.x, cannula.y, cannula.z));
-      // the blanket from its hips down over the pad's foot
+      // the blanket from its hips down to the pad's foot
       const cloth = (covers[sleeper.figure] ??= blanket(sleeper.figure, -PAD_HALF, HEM_AT, SEED + 7, 0.6)).clone();
       blankets.push(rotateY(cloth, side > 0 ? 0 : Math.PI).translate(hips.x, PAD_TOP, hips.z));
     }

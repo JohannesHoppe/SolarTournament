@@ -389,15 +389,15 @@ const SUN_ANGLE = /* glsl */ `
  * The sky next to a star: never black. The outer corona and the dust around the sun (seen from
  * Earth far out as the zodiacal light) scatter its light into every direction, brightest along
  * the limb (SCATTER_STRENGTH, linear) and falling off with the angle from the sun's middle about
- * as its square does (SCATTER_FALL, in sun radii), white near the sun and orange farther out;
+ * as its cube does (SCATTER_FALL, in sun radii), white near the sun and orange farther out;
  * facing away, a dim warm floor (SCATTER_FLOOR, linear) remains. Smooth in every direction,
  * nothing in it to shimmer.
  */
 const SCATTER_NEAR = [1.0, 0.86, 0.66] as const;
-const SCATTER_FAR = [0.9, 0.42, 0.13] as const;
-const SCATTER_FLOOR = [0.05, 0.022, 0.008] as const;
-const SCATTER_STRENGTH = 1.6;
-const SCATTER_FALL = 2.1;
+const SCATTER_FAR = [0.8, 0.43, 0.18] as const;
+const SCATTER_FLOOR = [0.018, 0.009, 0.004] as const;
+const SCATTER_STRENGTH = 1.3;
+const SCATTER_FALL = 2.8;
 const vec3 = (rgb: readonly number[]) => `vec3(${rgb.map((c) => c.toFixed(3)).join(', ')})`;
 const scatterFragment = /* glsl */ `
   varying vec3 vRay;

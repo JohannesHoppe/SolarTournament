@@ -1,28 +1,50 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { GROUND_HALF, groundPlacement, groundRelief, LAND, surfaceHeight } from './ganymede';
+import { cos, sin } from '../detmath';
+import { directions } from '../test/cube';
+import { BLOCKS, GROUND_HALF, groundPlacement, groundRelief, surfaceHeight, untouched } from './ganymede';
 import { GANYMEDE_TYPE } from './yard';
 import { groundField, reliefOutside, testField } from '../test/field';
 import { arenaById } from './arenas';
 import { DETAIL } from './rocks';
 
 describe('the Tug Yards over Ganymede', () => {
-  it('collides as its ground far below, in the grooves of the bright terrain and on the dark, its relief inside its box over the whole square', () => {
+  it('collides as its ground below the lane, in the grooves of the bright terrain and on the dark, its relief inside its box over the whole square', () => {
     expect(reliefOutside(groundRelief, GROUND_HALF, 1000)).toEqual([]);
     const { misses } = groundField('ganymede-test', groundPlacement(GANYMEDE_TYPE), surfaceHeight, [[0, 0], [30000, -20000], [-40000, 30000], [50000, 50000], [-60000, -10000]]);
     expect(misses).toEqual([]);
   });
 
-  it('floats every block of ice of the yard free over the ground, 500 m deep below the field’s middle', () => {
+  it('has every block of ice driven deep into the ground where it struck, a third of it and more, none of them hanging over it', () => {
     const field = testField(DETAIL);
     field.generate(arenaById('ganymede')!.layout);
+    const at = new THREE.Vector3();
     let blocks = 0;
     for (const piece of field.asteroids.values()) {
       if (piece.solid) continue;
       blocks++;
-      const p = piece.object.position;
-      expect(p.y - piece.radius, piece.id).toBeGreaterThan(surfaceHeight(p.x, p.z) + 2000);
+      let [low, high] = [Infinity, -Infinity];
+      const { x, y, z } = piece.object.position;
+      for (const d of directions(400)) {
+        at.copy(d).multiplyScalar(piece.surface!.radius(d)).add(piece.center).multiply(piece.object.scale).applyQuaternion(piece.object.quaternion);
+        const over = y + at.y - untouched(x + at.x, z + at.z);
+        low = Math.min(low, over);
+        high = Math.max(high, over);
+      }
+      expect(-low / (high - low), piece.id).toBeGreaterThan(0.28);
+      expect(-low / (high - low), piece.id).toBeLessThan(0.62);
     }
-    expect(blocks).toBeGreaterThan(20);
-    expect(LAND).toBeLessThan(-10000);
+    expect(blocks).toBe(BLOCKS.length);
+  });
+
+  it('is thrown up round every large block', () => {
+    for (const { x, z, scale } of BLOCKS.filter((b) => b.scale > 1.2)) {
+      let highest = 0;
+      for (let k = 0; k < 24; k++) {
+        const [px, pz] = [x + 1250 * scale * cos((k * Math.PI) / 12), z + 1250 * scale * sin((k * Math.PI) / 12)];
+        highest = Math.max(highest, surfaceHeight(px, pz) - untouched(px, pz));
+      }
+      expect(highest).toBeGreaterThan(100 * scale);
+    }
   });
 });

@@ -138,9 +138,9 @@ const RING_SHADOW = 0.5;
  */
 const ICE_SPECKS = 16000;
 const ICE_SLAB = 32000;
-/** A speck's size (units, 3 m), drawn at no less than a pixel and no more than ICE_SPECK_PIXELS (device px), so one passing close by stays a speck. */
-const ICE_SPECK_SIZE = 60;
-const ICE_SPECK_PIXELS = 6;
+/** A speck's size (units, 2 m), drawn at no less than a pixel and no more than ICE_SPECK_PIXELS (device px), so one passing close by stays a speck. */
+const ICE_SPECK_SIZE = 40;
+const ICE_SPECK_PIXELS = 3;
 /**
  * The grains of the ring's layer close by: GRAINS of them in a cube of GRAIN_BOX to each side
  * of the camera (units, 60 m), fixed in space, so they rush past a ship flying through and
@@ -219,7 +219,7 @@ const DISK_PUFF = 4000;
 const DISK_PUFF_FROM = 16000;
 const DISK_PUFF_REACH = 22000;
 /** The gas's light per column (see diskGas): bright enough that the inner edge burns white-hot, dim enough that the outer disk keeps its peach and orange. */
-const DISK_GAIN = 0.25;
+const DISK_GAIN = 0.13;
 /**
  * The gas's brightest light, its luminance held softly below this (linear, before the tone
  * mapping): a little over the bloom's threshold, so only the hottest spots of the edge-on band

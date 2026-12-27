@@ -196,11 +196,14 @@ const STAR_GAIN = 0.7;
  * and its middle is well past the screen's white, about the magnitude 1.4: a screen shows no more
  * of it as brightness. What a star has beyond this is drawn as glare, as the eye sees a bright
  * star: a halo around the point that grows by GLARE_GROWTH of the disk's size for every doubling
- * of the light, up to GLARE_SIZE pixels (Sirius, some thirteen times past it, about 21).
+ * of the light, up to GLARE_SIZE pixels (Sirius, some thirteen times past it, about 13), and holds
+ * GLARE_LIGHT of the disk's light for each of them: the eye takes light by its doublings, and
+ * drawn in full Sirius would stand in the sky as a second sun.
  */
 const SATURATION = 50;
-const GLARE_GROWTH = 0.45;
-const GLARE_SIZE = 24;
+const GLARE_GROWTH = 0.17;
+const GLARE_SIZE = 14;
+const GLARE_LIGHT = 0.18;
 /** The Milky Way's glow, as bright as its cube map holds it times this: its brightest star clouds (the map's 1) a dim 0.22, under the brightest stars. */
 const GLOW_GAIN = 0.22;
 
@@ -240,12 +243,13 @@ const starVertex = /* glsl */ `
     float core = min(light, ${SATURATION.toFixed(1)});
     float coreSize = clamp(1.6 + 0.9 * sqrt(core), 1.6, 8.0);
     // the light past the screen's white as glare around the disk, the wider the brighter the star
-    float glare = light - core;
-    float size = min(coreSize * (1.0 + ${GLARE_GROWTH} * log2(max(light, 1e-6) / max(core, 1e-6))), ${GLARE_SIZE.toFixed(1)});
+    float doublings = log2(max(light, 1e-6) / max(core, 1e-6));
+    float glare = core * ${GLARE_LIGHT} * doublings;
+    float size = min(coreSize * (1.0 + ${GLARE_GROWTH} * doublings), ${GLARE_SIZE.toFixed(1)});
     gl_PointSize = size * pixelRatio;
     vCore = size / coreSize;
     // the disk holds the star's light up to SATURATION (its bell over the square of its own size
-    // holds 0.3 of it), the glare the rest (its falloff over the point's square holds 0.052 of it)
+    // holds 0.3 of it), the glare its own (its falloff over the point's square holds 0.052 of it)
     vColor = tint * core / (0.3 * coreSize * coreSize);
     vGlare = tint * glare / (0.052 * size * size);
     #include <fog_vertex>

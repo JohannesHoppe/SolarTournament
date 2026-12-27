@@ -37,7 +37,10 @@ describe("the Rockborn's mining charges", () => {
     const charges = new Charges();
     charges.arm(2);
     const out = new THREE.Vector3(1, 0, 0);
-    const near = rock.object.position.clone().addScaledVector(out, rock.radius + RADIUS + CHARGE_REACH * 0.5);
+    // its surface on that side, wherever its broken faces left it
+    const start = rock.object.position.clone().addScaledVector(out, rock.radius * 2);
+    const reach = rock.radius * 2 - f.rayInto(rock, start, out.clone().negate())!;
+    const near = rock.object.position.clone().addScaledVector(out, reach + RADIUS + CHARGE_REACH * 0.5);
     const far = rock.object.position.clone().addScaledVector(out, rock.radius + RADIUS + CHARGE_REACH * 4);
     // too far off, or not held long enough: nothing
     expect(charges.update(0, CHARGE_HOLD * 2, true, far, RADIUS, f).placed).toBeNull();

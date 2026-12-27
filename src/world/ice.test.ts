@@ -53,7 +53,7 @@ describe("an ice chunk's relief map", () => {
     }
   });
 
-  it('lies flat on a fracture plane: a glassy texel there holds the plane\'s normal', () => {
+  it('lies along a face it split at, waved as a break is: a glassy texel there holds nearly the plane\'s normal', () => {
     for (const index of [1, 6, 11]) {
       const map = iceReliefMap(index);
       const { axes } = rockRecipe(index);
@@ -65,13 +65,13 @@ describe("an ice chunk's relief map", () => {
         const { bump, value } = iceTexel(index, center);
         if (Math.abs(value - ICE_KIND.glass) > 0.05) continue;
         const point = center.clone().multiply(axes).multiplyScalar(1 + bump);
-        const facet = facets.find((f) => Math.abs(point.dot(f.normal) - f.cut) < 0.5);
+        const facet = facets.find((f) => Math.abs(point.dot(f.normal) - f.cut) < 0.06 * f.cut);
         if (!facet) continue;
         angles.push(acos(Math.min(1, decode(texel(map, face, i, j)).dot(facet.normal))));
       }
       expect(angles.length).toBeGreaterThan(20);
-      // flat to a couple of degrees, its edges and fine cracks aside
-      expect(median(angles)).toBeLessThan(0.04);
+      // within a few degrees of it, its edges and fine cracks aside
+      expect(median(angles)).toBeLessThan(0.14);
     }
   });
 });

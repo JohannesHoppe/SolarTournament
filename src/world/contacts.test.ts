@@ -369,7 +369,7 @@ describe('a contact', () => {
       const { field, a, b } = pair(0, 1, 1);
       a.spinAxis.set(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1)).normalize();
       a.spinRate = 0.15;
-      b.basePosition.set((a.radius + b.radius) * random.range(0.9, 0.98), 0, 0);
+      b.basePosition.set((a.radius + b.radius) * random.range(0.7, 0.98), 0, 0);
       field.setClock(0);
       if (depthBetween(field, a, b) > 0) continue;
       const before = energy(field, [a, b]);

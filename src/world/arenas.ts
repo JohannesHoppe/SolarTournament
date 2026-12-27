@@ -27,7 +27,7 @@ import { GEYSER_COLUMNS, groundPlacement as tritonGround, MEMORIAL_HALF, memoria
 import { groundPlacement as mirandaGround, MIRANDA_FALL, MOUTH as VERONA_MOUTH, URANUS_AT } from './miranda';
 import { groundPlacement as iapetusGround, IAPETUS_FALL, SATURN_AT as IAPETUS_SATURN } from './iapetus';
 import { ENCELADUS_FALL, groundPlacement as enceladusGround, SATURN_AT as ENCELADUS_SATURN } from './enceladus';
-import { GANYMEDE_FALL, groundPlacement as ganymedeGround, JUPITER_AT as GANYMEDE_JUPITER } from './ganymede';
+import { BLOCKS, GANYMEDE_FALL, groundPlacement as ganymedeGround, JUPITER_AT as GANYMEDE_JUPITER, LAND, untouched } from './ganymede';
 import { FLUX_AT, groundPlacement as ioGround, IO_FALL, JUPITER_AT as IO_JUPITER, LAND as IO_LAND } from './io';
 import { CRACK_MARK, EUROPA_FALL, fightGroundPlacement as lineaeGround, groundPlacement as europaGround, JUPITER_AT as EUROPA_JUPITER, stationPlacement } from './europa';
 import { CRACK_GROUND, CRACK_JUPITER, CRACK_SUN, CRACK_TRACK, crackGroundPlacement, FINISH_MARK, icePlacements, stationPlacements as crackStations } from './crack';
@@ -405,63 +405,63 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x040201,
     sky: 0xa08a70,
     ground: 0x30200f,
-    ambient: 1.6,
+    ambient: 1.3,
     nebulae: [
-      { at: [-1, 0.25, 0.3], color: [0.13, 0.06, 0.017], size: 576000, shape: 0, turn: 0.4 },
-      { at: [0.75, -0.45, 0.55], color: [0.09, 0.033, 0.012], size: 504000, shape: 1, turn: 2.1 },
-      { at: [0.15, 0.85, 0.6], color: [0.06, 0.039, 0.02], size: 432000, shape: 2, turn: 4 },
+      { at: [-1, 0.25, 0.3], color: [0.072, 0.033, 0.009], size: 576000, shape: 0, turn: 0.4 },
+      { at: [0.75, -0.45, 0.55], color: [0.05, 0.018, 0.007], size: 504000, shape: 1, turn: 2.1 },
+      { at: [0.15, 0.85, 0.6], color: [0.033, 0.021, 0.011], size: 432000, shape: 2, turn: 4 },
     ],
     stars: 0.75,
     starmap: true,
     dust: [0.75, 0.6, 0.42],
-    grade: { gain: [1.05, 1, 0.9], lift: [0.0028, 0.0016, 0.0005], saturation: 1 },
+    grade: { gain: [1.03, 1, 0.95], lift: [0.0018, 0.0012, 0.0006], saturation: 0.86 },
   },
   // cool silver and gold: a silver-blue veil along the ring's plane, a faint gold one off it;
   // the sky's light silver, from below the gold of the lit ring
   rings: {
     space: 0x02030a,
-    sky: 0x9aa8c8,
+    sky: 0xa4aab8,
     ground: 0x3c3020,
-    ambient: 1.6,
+    ambient: 1.1,
     nebulae: [
-      { at: [0.7, 0.12, -0.7], color: [0.072, 0.084, 0.13], size: 648000, shape: 2, turn: 1.5 },
-      { at: [-0.4, 0.55, 0.75], color: [0.095, 0.07, 0.033], size: 468000, shape: 0, turn: 3.3 },
-      { at: [0.3, -0.7, 0.6], color: [0.043, 0.05, 0.085], size: 432000, shape: 1, turn: 0.7 },
+      { at: [0.7, 0.12, -0.7], color: [0.043, 0.05, 0.078], size: 648000, shape: 2, turn: 1.5 },
+      { at: [-0.4, 0.55, 0.75], color: [0.057, 0.042, 0.02], size: 468000, shape: 0, turn: 3.3 },
+      { at: [0.3, -0.7, 0.6], color: [0.026, 0.03, 0.051], size: 432000, shape: 1, turn: 0.7 },
     ],
     stars: 1,
     starmap: true,
     dust: [0.62, 0.68, 0.8],
-    grade: { gain: [0.98, 1, 1.03], lift: [0.001, 0.0013, 0.0022], saturation: 0.95 },
+    grade: { gain: [0.98, 1, 1.03], lift: [0.001, 0.0012, 0.0018], saturation: 0.88 },
   },
   // Earth's night: blue-black above, the cities' warm glow from below, a faint airglow green in the dark
   junkyard: {
     space: 0x01020a,
     sky: 0x5a6c9c,
     ground: 0x5a3a1e,
-    ambient: 1.5,
+    ambient: 1.3,
     nebulae: [
-      { at: [-0.6, 0.6, 0.5], color: [0.017, 0.026, 0.08], size: 612000, shape: 1, turn: 2.6 },
-      { at: [0.5, 0.75, -0.4], color: [0.013, 0.033, 0.06], size: 504000, shape: 2, turn: 0.2 },
+      { at: [-0.6, 0.6, 0.5], color: [0.01, 0.016, 0.048], size: 612000, shape: 1, turn: 2.6 },
+      { at: [0.5, 0.75, -0.4], color: [0.008, 0.02, 0.036], size: 504000, shape: 2, turn: 0.2 },
     ],
-    stars: 1,
+    stars: 0.85,
     starmap: true,
     dust: [0.5, 0.6, 0.78],
-    grade: { gain: [0.96, 0.99, 1.05], lift: [0.0006, 0.001, 0.003], saturation: 0.95 },
+    grade: { gain: [0.97, 1, 1.03], lift: [0.0006, 0.001, 0.0018], saturation: 0.88 },
   },
   // warm ochre-brown: a dusty amber glow over the clouds, the sky's light ochre (the haze takes it over below the deck)
   giant: {
     space: 0x040201,
     sky: 0xa48c6c,
     ground: 0x3c2414,
-    ambient: 1.6,
+    ambient: 1.3,
     nebulae: [
-      { at: [-0.7, 0.45, -0.5], color: [0.16, 0.091, 0.039], size: 576000, shape: 0, turn: 5 },
-      { at: [0.6, 0.6, 0.5], color: [0.1, 0.052, 0.033], size: 468000, shape: 2, turn: 1.2 },
+      { at: [-0.7, 0.45, -0.5], color: [0.096, 0.055, 0.023], size: 576000, shape: 0, turn: 5 },
+      { at: [0.6, 0.6, 0.5], color: [0.06, 0.031, 0.02], size: 468000, shape: 2, turn: 1.2 },
     ],
     stars: 0.85,
     starmap: true,
     dust: [0.72, 0.6, 0.45],
-    grade: { gain: [1.04, 1, 0.92], lift: [0.0024, 0.0014, 0.0005], saturation: 1 },
+    grade: { gain: [1.03, 1, 0.95], lift: [0.0018, 0.0012, 0.0006], saturation: 0.9 },
   },
   // orange-white and blinding: the sky is the sun's scattered light, never black (see
   // world/corona), and lights everything warm from the sun's side, dim and orange from the far
@@ -471,17 +471,17 @@ const MOODS: Record<ArenaId, Mood> = {
     space: 0x0a0402,
     sky: 0xffe2bc,
     ground: 0x5a2a0c,
-    ambient: 1.3,
+    ambient: 0.8,
     sunward: true,
     nebulae: [
-      { at: [0.5, 0.3, -1], color: [0.36, 0.26, 0.14], size: 756000, shape: 2, turn: 0.9 },
-      { at: [-0.3, 0.05, -1], color: [0.24, 0.15, 0.07], size: 684000, shape: 0, turn: 2.5 },
-      { at: [-0.6, -0.4, 0.7], color: [0.091, 0.039, 0.013], size: 540000, shape: 1, turn: 4.2 },
+      { at: [0.5, 0.3, -1], color: [0.18, 0.13, 0.07], size: 756000, shape: 2, turn: 0.9 },
+      { at: [-0.3, 0.05, -1], color: [0.12, 0.075, 0.035], size: 684000, shape: 0, turn: 2.5 },
+      { at: [-0.6, -0.4, 0.7], color: [0.045, 0.019, 0.006], size: 540000, shape: 1, turn: 4.2 },
     ],
     stars: 0.15,
     starmap: true,
     dust: [0.9, 0.7, 0.5],
-    grade: { gain: [1.06, 1, 0.9], lift: [0.006, 0.0032, 0.0011], saturation: 1 },
+    grade: { gain: [1.03, 1, 0.95], lift: [0.002, 0.0013, 0.0007], saturation: 0.88 },
   },
   // warm and dark: a dark starfield (its stars a little brighter) with two faint dusky veils, so nothing
   // but the hole's own gas glows around it; a dim warm sky, warm dust, a warm grade
@@ -494,10 +494,10 @@ const MOODS: Record<ArenaId, Mood> = {
       { at: [-1, 0.3, 0.2], color: [0.026, 0.02, 0.017], size: 612000, shape: 0, turn: 1 },
       { at: [0.6, -0.5, 0.8], color: [0.03, 0.017, 0.011], size: 504000, shape: 1, turn: 3.6 },
     ],
-    stars: 1.15,
+    stars: 1,
     starmap: true,
     dust: [0.85, 0.74, 0.62],
-    grade: { gain: [1.03, 0.99, 0.94], lift: [0.0012, 0.0007, 0.0004], saturation: 1.03 },
+    grade: { gain: [1.03, 0.99, 0.95], lift: [0.0012, 0.0008, 0.0005], saturation: 0.92 },
   },
   // cold, washed out and solemn: a graveyard; a dim pale sun, a cold grey sky, one pale veil
   // over the wreck like a shroud, the colors drained
@@ -513,7 +513,7 @@ const MOODS: Record<ArenaId, Mood> = {
     stars: 0.9,
     starmap: true,
     dust: [0.55, 0.6, 0.66],
-    grade: { gain: [0.97, 0.99, 1.02], lift: [0.001, 0.0015, 0.0022], saturation: 0.78 },
+    grade: { gain: [0.97, 0.99, 1.02], lift: [0.001, 0.0014, 0.0018], saturation: 0.78 },
   },
   // the Belt gone cold: a grey-blue veil of the yard's dust, the sky's light pale, from below the
   // dull metal of Psyche, a cool grade with little color
@@ -799,7 +799,7 @@ export const PLACES: readonly ArenaProfile[] = [
     name: msg('Rheasilvia'),
     tagline: msg('Claims on the flank of a mountain twice as high as Everest, in a crater nearly as wide as Vesta.'),
     // the claims: boulders of the peak's basalt lying on its flank (see world/vesta), set down on the slope
-    layout: { key: 'rheasilvia', seed: 2002, kind: 'rock', count: 22, minScale: 1.6, maxScale: 3.2, radius: FIELD_RADIUS, inner: 0, flat: 30, lift: VESTA_GROUND, rest: { height: VESTA_GROUND, rise: RISE }, spin: 0, toughness: 800, placements: [slopeGround(VESTA_GROUND_TYPE)], fall: VESTA_FALL },
+    layout: { key: 'rheasilvia', seed: 2002, kind: 'rock', count: 22, minScale: 1.6, maxScale: 3.2, radius: FIELD_RADIUS, inner: 0, flat: 30, lift: VESTA_GROUND, rest: { ground: (x) => VESTA_GROUND + RISE * x }, spin: 0, toughness: 800, placements: [slopeGround(VESTA_GROUND_TYPE)], fall: VESTA_FALL },
     sunlight: 236,
     storms: false,
     // 2.4 AU from the sun, nearer than Psyche's 2.9: a little larger and brighter
@@ -816,7 +816,7 @@ export const PLACES: readonly ArenaProfile[] = [
     name: msg('Occator'),
     tagline: msg('The Rockborn capital, cut into the wall of a crater whose salt shines like two lamps left on.'),
     // a few boulders fallen from the wall, lying on the market terrace
-    layout: { key: 'occator', seed: 3003, kind: 'rock', count: 8, minScale: 0.25, maxScale: 0.5, radius: FIELD_RADIUS, inner: 0, flat: 30, lift: TERRACE, rest: { height: TERRACE, rise: 0 }, spin: 0, toughness: 800, placements: occatorPlacements(OCCATOR_TYPE), fall: CERES_FALL },
+    layout: { key: 'occator', seed: 3003, kind: 'rock', count: 8, minScale: 0.25, maxScale: 0.5, radius: FIELD_RADIUS, inner: 0, flat: 30, lift: TERRACE, rest: { ground: () => TERRACE }, spin: 0, toughness: 800, placements: occatorPlacements(OCCATOR_TYPE), fall: CERES_FALL },
     sunlight: 174,
     storms: false,
     // 2.8 AU from the sun, a little nearer than Psyche
@@ -930,9 +930,9 @@ export const PLACES: readonly ArenaProfile[] = [
   {
     id: 'ganymede',
     name: msg('The Tug Yards'),
-    tagline: msg('Blocks of ice the tugs hauled in, parked over the grooves of Ganymede, where the Loose hide.'),
-    // the yard's blocks of ice, floating in a layer 400 m thick over the ground far below
-    layout: { key: 'ganymede', seed: 8000, kind: 'ice', count: 28, minScale: 0.3, maxScale: 0.9, radius: FIELD_RADIUS, inner: 6000, flat: 4000, spin: SPIN_RATE, toughness: 600, placements: [ganymedeGround(GANYMEDE_TYPE)], fall: GANYMEDE_FALL },
+    tagline: msg('Blocks of ice the tugs let fall into the grooves of Ganymede, driven deep into its ground. The Loose hide among them.'),
+    // the blocks of ice the tugs let fall, 100 to 350 m across and their shards, a third to more than half of each driven into the ground 200 m below the lane
+    layout: { key: 'ganymede', seed: 8000, kind: 'ice', count: BLOCKS.length, spots: BLOCKS, minScale: 0.1, maxScale: 3.6, radius: FIELD_RADIUS, inner: 0, flat: 30, lift: LAND, rest: { ground: untouched, sink: [0.32, 0.56] }, spin: 0, toughness: 600, placements: [ganymedeGround(GANYMEDE_TYPE)], fall: GANYMEDE_FALL },
     sunlight: 50,
     storms: false,
     // 5.2 AU from the sun, as Jupiter's arena
@@ -1233,7 +1233,7 @@ export const ARENAS: readonly ArenaProfile[] = [
     tagline: msg('The Orbital Freedom Network rots in orbit. Its junk crosses at 25 m/s; Earth glows below.'),
     layout: {
       key: 'junkyard',
-      seed: 31,
+      seed: 195,
       // its junk orbits across the loop: two straights between two bends, lined up for between them
       course: { form: 'circuit', layout: 'sweep' },
       kind: 'debris',
@@ -1296,7 +1296,7 @@ export const ARENAS: readonly ArenaProfile[] = [
     sunlight: 4.2e6,
     lane: SHADE_LANE,
     storms: true,
-    sun: { size: 150000, intensity: 9, color: 0xffe0b4 },
+    sun: { size: 150000, intensity: 5.8, color: 0xffe0b4 },
     mood: MOODS.corona,
     references: [],
   },
@@ -1322,7 +1322,7 @@ export const ARENAS: readonly ArenaProfile[] = [
     },
     sunlight: 0.005,
     storms: false,
-    sun: { size: 20000, intensity: 2.6, color: 0xffe6cc },
+    sun: { size: 20000, intensity: 1.9, color: 0xffe6cc },
     mood: MOODS.hole,
     preview: { from: [40000, 16000, 40000] },
     // the hole is the field's center: it takes the center's mark, measured to its horizon

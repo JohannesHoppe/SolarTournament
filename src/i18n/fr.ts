@@ -2038,7 +2038,7 @@ export const FR: Catalog = {
   "Hollow Jack": "Hollow Jack",
   "The Harpoon": "Le harpon",
   "The Tug Yards": "Les chantiers des remorqueurs",
-  "Blocks of ice the tugs hauled in, parked over the grooves of Ganymede, where the Loose hide.": "Des blocs de glace que les remorqueurs ont tractés, garés au-dessus des sillons de Ganymede, où se cachent les Loose.",
+  "Blocks of ice the tugs let fall into the grooves of Ganymede, driven deep into its ground. The Loose hide among them.": "Des blocs de glace que les remorqueurs ont laissés tomber dans les sillons de Ganymede, enfoncés loin dans le sol. Les Loose se cachent entre eux.",
   "One of his raiders first, then Jack himself. He shoves and hooks. Keep us off the ice.": "D’abord un de ses pillards, puis Jack lui-même. Il éperonne et il harponne. Garde-nous loin de la glace.",
   "Hedda can keep his raider busy with Patience's turret, Host. Say the word.": "Hedda peut occuper son pillard avec la tourelle de la Patience, Hôte. Dis un mot.",
   "Host. He has no link. There is no one at the other end.": "Hôte. Il n’a pas de liaison. Il n’y a personne à l’autre bout.",

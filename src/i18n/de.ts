@@ -2079,7 +2079,7 @@ export const DE: Catalog = {
   "Hollow Jack": "Hollow Jack",
   "The Harpoon": "Die Harpune",
   "The Tug Yards": "Die Schlepperwerften",
-  "Blocks of ice the tugs hauled in, parked over the grooves of Ganymede, where the Loose hide.": "Eisblöcke, die die Schlepper hergezogen haben, geparkt über den Furchen von Ganymede, wo sich die Loose verstecken.",
+  "Blocks of ice the tugs let fall into the grooves of Ganymede, driven deep into its ground. The Loose hide among them.": "Eisblöcke, die den Schleppern in die Furchen von Ganymede gefallen sind, tief in den Boden getrieben. Dazwischen verstecken sich die Loose.",
   "One of his raiders first, then Jack himself. He shoves and hooks. Keep us off the ice.": "Erst einer seiner Räuber, dann Jack selbst. Er rammt und hakt. Halt uns vom Eis fern.",
   "Hedda can keep his raider busy with Patience's turret, Host. Say the word.": "Hedda kann seinen Räuber mit dem Geschützturm der Patience beschäftigen, Host. Sag ein Wort.",
   "Host. He has no link. There is no one at the other end.": "Host. Er hat keine Verbindung. Am anderen Ende ist niemand.",

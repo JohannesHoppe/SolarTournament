@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BOOST_RADIUS, canSkip, Course, GATE_RADIUS, GATES, LAPS, lapOf, modeOfRound, pathCrossing, ROUND_MODES, takesStart } from './race';
 import { raceWorld } from '../test/track';
 import { ARENAS, RACE_ARENAS } from '../world/arenas';
-import { testField } from '../test/field';
+import { junkField, testField } from '../test/field';
 import { MAX_SPEED, turnRadius } from '../ship/flight';
 import { bendRadius } from './racingline';
 import { densityIn } from '../world/air';
@@ -44,9 +44,9 @@ describe('the race course', () => {
       return values;
     });
     expect(hashes).toEqual({
-      belt: 'a10aeee72b0d9370',
-      rings: '12b7d627ea098b9b',
-      junkyard: 'c589a39cdd876596',
+      belt: '62939f5acd7e3a74',
+      rings: '7ecc92701b3a6aaf',
+      junkyard: '37a6246587b522e3',
       giant: '7e467fcf70662eda',
       derelict: 'b85ad9dcd96b2eef',
       crack: '10f331ef438e512c',
@@ -64,9 +64,9 @@ describe('the race course', () => {
       return values;
     });
     expect(hashes).toEqual({
-      belt: '6ff8d86f136e6ed6',
-      rings: '3624f8ed4b4a7158',
-      junkyard: '2fd70ac3acbd1f69',
+      belt: 'a9bb263323df6189',
+      rings: '6341a6975bbe27b8',
+      junkyard: '5cd21510ee4d6ade',
       giant: '9a6892a3a356f2a6',
       derelict: '777d0a716818840b',
       crack: '9596d7592bb9a672',
@@ -151,7 +151,7 @@ describe('the race course', () => {
     // it bows round the piece, so the bend bound holds every 5 s of a round and its slack (the
     // intro, the last racers' finish), not only as the field starts out
     const junkyard = RACE_ARENAS.find((arena) => arena.id === 'junkyard')!;
-    const field = testField();
+    const field = junkField();
     field.generate(junkyard.layout);
     const { line } = new Course(field, junkyard.layout.seed);
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];

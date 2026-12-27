@@ -58,6 +58,32 @@ function craterHeight(direction: THREE.Vector3, crater: Crater): number {
   return crater.depth * 0.25 * rim * rim;
 }
 
+/**
+ * A face a rock or a chunk of ice broke along: whatever broke off something larger is bounded by
+ * them, never round. The surface ends at the plane `cut` from the center along `normal`
+ * (template units); a face that broke in two steps lies `ledge` deeper beyond a line across it
+ * (`side`, `at`, shares of the mean semi-axis).
+ */
+export interface Facet {
+  normal: THREE.Vector3;
+  cut: number;
+  side: THREE.Vector3;
+  at: number;
+  ledge: number;
+  /** How dark or bright the face weathered (a factor on the shade). */
+  tone: number;
+}
+
+/** How many faces a shape has, and how far from the center they lie (shares of the ellipsoid's reach along their normals): deep enough to meet in edges nearly everywhere, with a worn round between them here and there. */
+const FACETS = [10, 14] as const;
+const FACET_CUT = [0.62, 0.86] as const;
+/** How much deeper a stepped face's second level lies (shares of the mean semi-axis), and how steeply it steps there. */
+const LEDGE = [0.05, 0.13] as const;
+const LEDGE_RUN = 0.05;
+/** How rough a face is: broad waves (shares of its distance), and the sharper ridges on them. */
+const FACE_WAVES = 0.05;
+const FACE_RIDGES = 0.022;
+
 /** Everything a rock shape is built from, drawn once from its seed (see rockRecipe) and shared by every detail level, the relief map and the impostor atlas alike. */
 export interface RockRecipe {
   noiseSeed: number;
@@ -67,6 +93,35 @@ export interface RockRecipe {
   frequency: number;
   ridged: boolean;
   craters: Crater[];
+  facets: Facet[];
+  /** The ellipsoid's mean semi-axis (template units). */
+  meanAxis: number;
+}
+
+/** The faces of a shape (see Facet), spread over all its sides: each the one of a few drawn that lies farthest from those before it. */
+function rockFacets(index: number, axes: THREE.Vector3, meanAxis: number): Facet[] {
+  const r = new Randomizer(ROCK_SEED * 4733 + index * 3571 + 9);
+  const drawn = () => new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
+  const facets: Facet[] = [];
+  const count = FACETS[0] + (r.nextInt() % (FACETS[1] - FACETS[0] + 1));
+  while (facets.length < count) {
+    let normal = drawn();
+    let apart = -1;
+    for (let k = 0; k < 5; k++) {
+      const candidate = drawn();
+      let nearest = 2;
+      for (const facet of facets) nearest = Math.min(nearest, 1 - candidate.dot(facet.normal));
+      if (nearest <= apart) continue;
+      apart = nearest;
+      normal = candidate;
+    }
+    const reach = hypot(axes.x * normal.x, axes.y * normal.y, axes.z * normal.z);
+    const side = drawn();
+    side.addScaledVector(normal, -side.dot(normal)).normalize();
+    const stepped = r.nextFloat() < 0.6;
+    facets.push({ normal, cut: reach * r.range(...FACET_CUT), side, at: r.range(-0.3, 0.3), ledge: (stepped ? r.range(...LEDGE) : 0) * meanAxis, tone: r.range(0.82, 1.2) });
+  }
+  return facets;
 }
 
 const recipes = new Map<number, RockRecipe>();
@@ -95,7 +150,8 @@ export function rockRecipe(index: number): RockRecipe {
     const width = 0.06 + 0.42 * size * size * size;
     craters.push({ center: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), width, depth: width * r.range(0.18, 0.35) });
   }
-  recipe = { noiseSeed, composition, axes, roughness, frequency, ridged, craters };
+  const meanAxis = (axes.x + axes.y + axes.z) / 3;
+  recipe = { noiseSeed, composition, axes, roughness, frequency, ridged, craters, facets: rockFacets(index, axes, meanAxis), meanAxis };
   recipes.set(index, recipe);
   return recipe;
 }
@@ -106,13 +162,39 @@ export function rockRecipe(index: number): RockRecipe {
  * and `shade`, the patchy, grainy, crater-fresh tint (multiplied onto the composition's color).
  * The same formula a mesh's vertices, its relief map and its impostor are built from, so all
  * agree on the shape wherever they sample it; `crags` scales the small crags (the relief map
- * takes them softer, see MAP_CRAGS), 1 for the shape itself.
+ * takes them softer, see MAP_CRAGS), 1 for the shape itself. `facet` is the broken face (see
+ * Facet) the point lies on, -1 on what is left of the worn round between them, and `flat` whether
+ * it lies on the face itself, not on the step between its two levels.
  */
-export function surfaceSample(noise: Noise, recipe: RockRecipe, direction: THREE.Vector3, crags = 1): { bump: number; shade: number } {
+export function surfaceSample(noise: Noise, recipe: RockRecipe, direction: THREE.Vector3, crags = 1): { bump: number; shade: number; facet: number; flat: boolean } {
   const x = direction.x * recipe.frequency, y = direction.y * recipe.frequency, z = direction.z * recipe.frequency;
   // large lumps, plus sharp crags and boulders on a smaller scale
   let height = recipe.roughness * noise.fractal(x, y, z, 5, recipe.ridged);
   height += crags * 0.04 * noise.fractal(x * 7 + 31, y * 7, z * 7, 3, true);
+  // the faces it broke along: whatever reaches beyond one ends at it
+  const ex = direction.x * recipe.axes.x, ey = direction.y * recipe.axes.y, ez = direction.z * recipe.axes.z;
+  let facet = -1;
+  let flat = true;
+  let uneven = NaN;
+  for (let k = 0; k < recipe.facets.length; k++) {
+    const { normal, cut, side, at, ledge } = recipe.facets[k];
+    const along = ex * normal.x + ey * normal.y + ez * normal.z;
+    // facing away, or past the farthest the worn round reaches
+    if (along <= 0 || cut / along - 1 > height + 0.2) continue;
+    if (Number.isNaN(uneven)) uneven = FACE_WAVES * noise.fractal(x * 1.3 - 41, y * 1.3 + 7, z * 1.3, 2) + crags * FACE_RIDGES * noise.fractal(x * 5 + 3, y * 5 - 29, z * 5, 3, true);
+    let level = 0;
+    if (ledge) {
+      // where the face steps down, along a line that wanders
+      const across = (ex * side.x + ey * side.y + ez * side.z) / recipe.meanAxis + 0.35 * noise.sample(x * 1.7 + k * 11, y * 1.7, z * 1.7 - k * 5);
+      const t = Math.min(1, Math.max(0, (across - at) / LEDGE_RUN + 0.5));
+      level = t * t * (3 - 2 * t);
+    }
+    const end = ((cut - ledge * level) / along) * (1 + uneven) - 1;
+    if (end >= height) continue;
+    height = end;
+    facet = k;
+    flat = level === 0 || level === 1;
+  }
   let crater = 0;
   for (const c of recipe.craters) crater += craterHeight(direction, c);
   height += crater;
@@ -121,7 +203,32 @@ export function surfaceSample(noise: Noise, recipe: RockRecipe, direction: THREE
   const patch = 0.8 + 0.4 * noise.fractal(x * 2 + 17, y * 2, z * 2, 3);
   const grain = 0.95 + 0.1 * noise.sample(x * 40, y * 40 + 5, z * 40);
   const fresh = crater < 0 ? 1 - crater * 1.5 : 1;
-  return { bump: height, shade: patch * grain * fresh };
+  return { bump: height, shade: patch * grain * fresh * (facet < 0 ? 1 : recipe.facets[facet].tone), facet, flat };
+}
+
+const between = new THREE.Vector3();
+
+/**
+ * Moves a direction (unit vector) that lies within `reach` (rad) of an edge between two of a
+ * shape's faces onto that edge, so a mesh of few vertices has its corners where the shape has
+ * them, never a row of teeth across them.
+ */
+function ontoEdge(recipe: RockRecipe, direction: THREE.Vector3, reach: number) {
+  const { axes, facets } = recipe;
+  let first = -1, second = -1, most = 0, next = 0;
+  for (let k = 0; k < facets.length; k++) {
+    const { normal, cut } = facets[k];
+    const inward = (direction.x * axes.x * normal.x + direction.y * axes.y * normal.y + direction.z * axes.z * normal.z) / cut;
+    if (inward > most) {
+      [second, next] = [first, most];
+      [first, most] = [k, inward];
+    } else if (inward > next) [second, next] = [k, inward];
+  }
+  if (second < 0) return;
+  const [a, b] = [facets[first], facets[second]];
+  between.copy(a.normal).divideScalar(a.cut).addScaledVector(b.normal, -1 / b.cut).multiply(axes).normalize();
+  const off = direction.dot(between);
+  if (Math.abs(off) < reach) direction.addScaledVector(between, -off).normalize();
 }
 
 /** The rock's actual surface point in the direction (unit vector) `direction`, written into `target`, and its shade there. */
@@ -793,9 +900,23 @@ export function patchRelief(material: THREE.MeshStandardMaterial, patch: ReliefP
       )
       .replace('#include <color_fragment>', `#include <color_fragment>\n${RELIEF_READ}\n${patch.color}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( normalMatrix * ( mat3( vRockTurnX, vRockTurnY, vRockTurnZ ) * reliefNormal ) );');
+    fragment = fragment.replace('#include <lights_fragment_begin>', bodyShaded());
     if (patch.fragment) fragment = patch.fragment(fragment);
     shader.fragmentShader = fragment;
   };
+}
+
+/**
+ * three.js's lights with the sun kept off a side of the body that is turned away from it: a
+ * relief's slope there may lean into the sun, but the body stands between them, and lit it would
+ * stand as a bright fleck in the shade. Fades over the mesh's own terminator, where a crater's
+ * rim still catches the light.
+ */
+function bodyShaded(): string {
+  const call = 'getDirectionalLightInfo( directionalLight, directLight );';
+  const lights = THREE.ShaderChunk.lights_fragment_begin;
+  if (!lights.includes(call)) throw new Error("three.js's lights ask for the sun otherwise");
+  return lights.replace(call, `${call}\n\t\tdirectLight.color *= smoothstep( -0.05, 0.12, dot( nonPerturbedNormal, directLight.direction ) );`);
 }
 
 const RELIEF_PARS = /* glsl */ `
@@ -907,8 +1028,8 @@ const ROCK_RELIEF_COLOR = /* glsl */ `
 const ROCK_DETAIL = 1;
 
 /**
- * One rock: a squashed or stretched ellipsoid, roughened by fractal noise and pocked with
- * craters, in its composition's color, shaded by its relief map (see applyRockRelief)
+ * One rock: a squashed or stretched ellipsoid broken along a dozen faces (see Facet), roughened
+ * by fractal noise and pocked with craters, in its composition's color, shaded by its relief map (see applyRockRelief)
  * regardless of `detail`; `closeUp` for the meshes drawn near, which take the detail map too.
  */
 export function createRock(index: number, detail: number, closeUp: boolean): THREE.Mesh {
@@ -935,7 +1056,7 @@ export function rockPieceMaterial(index: number, closeUp: boolean): THREE.MeshSt
 }
 
 /**
- * A rock's shape at a detail: the sphere's vertices moved onto its surface; with `drawn` also
+ * A rock's shape at a detail: the sphere's vertices moved onto its surface, those near an edge onto it (see ontoEdge); with `drawn` also
  * its normals, which only a mesh that is drawn needs (its color and fine relief come from its
  * relief map, see applyRockRelief).
  */
@@ -946,8 +1067,11 @@ export function rockGeometry(index: number, detail: number, drawn: boolean): THR
   const position = geometry.attributes.position;
   const direction = new THREE.Vector3();
   const point = new THREE.Vector3();
+  // a third of the way to the next vertex (an icosahedron's edge spans 1.107 rad): never two onto the same point
+  const snap = (0.33 * 1.107) / (detail + 1);
   for (let i = 0; i < position.count; i++) {
     direction.fromBufferAttribute(position, i).normalize();
+    ontoEdge(recipe, direction, snap);
     surfacePoint(noise, recipe, direction, point);
     position.setXYZ(i, point.x, point.y, point.z);
   }

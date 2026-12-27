@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { ARENAS } from './arenas';
+import { ARENAS, FIGHT_WORLDS, PLACES, RACE_WORLDS } from './arenas';
+import { LIGHT_BAND, MOST_FILL, MOST_LIFT, MOST_SATURATION, MOST_TINT, sunIn } from './light';
 import { MAX_NEBULAE, CLOUD_SHAPES } from './nebula';
 import { GradedOutputPass, gradeColor } from '../view/grade';
 
@@ -21,6 +22,42 @@ const hueGap = (a: number, b: number) => {
   const gap = Math.abs(a - b) % 1;
   return Math.min(gap, 1 - gap) * 360;
 };
+
+/** The places that leave the game's one light, each in what and why. */
+const LIT_OTHERWISE: Readonly<Record<string, string>> = {
+  'valhalla sun': 'fought over deep in its gorges: a brighter sun on the ice sets off their shade',
+  'valhalla fill': 'pilots fight in the gorges’ shade, under Jupiter',
+  'callisto fill': 'Jupiter stands bright over it and lights its shadows',
+  'miranda fill': 'Uranus stands over the cliff and lights its shade',
+  'venus lift': 'thick air all round scatters the light into every shadow',
+};
+
+describe('the one light of the game', () => {
+  const places = [...ARENAS, ...RACE_WORLDS, ...FIGHT_WORLDS, ...PLACES];
+  const luma = (hex: number) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  };
+  it('holds in every place, tournament and story alike, but where a place says why not', () => {
+    const left = new Set<string>();
+    for (const { id, sun, sunlight, mood } of places) {
+      const hold = (what: string, kept: boolean, seen: number) => {
+        if (kept) return;
+        expect(LIT_OTHERWISE[`${id} ${what}`], `${id} ${what}: ${seen}`).toBeDefined();
+        left.add(`${id} ${what}`);
+      };
+      const share = sun.intensity / sunIn(sunlight);
+      hold('sun', share >= LIGHT_BAND[0] && share <= LIGHT_BAND[1], share);
+      hold('saturation', mood.grade.saturation <= MOST_SATURATION, mood.grade.saturation);
+      hold('tint', mood.grade.gain.every((g) => Math.abs(g - 1) <= MOST_TINT + 1e-9), Math.max(...mood.grade.gain));
+      hold('lift', Math.max(...mood.grade.lift) <= MOST_LIFT, Math.max(...mood.grade.lift));
+      const fill = (mood.ambient * luma(mood.sky)) / sun.intensity;
+      hold('fill', fill <= MOST_FILL, fill);
+    }
+    // a reason nobody needs is struck out
+    expect([...left].sort()).toEqual(Object.keys(LIT_OTHERWISE).sort());
+  });
+});
 
 describe('arena moods', () => {
   it('the grade never leaves a channel below zero, whatever the saturation (the screen encoding raises to a power)', () => {

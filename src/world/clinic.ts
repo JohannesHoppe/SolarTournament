@@ -424,48 +424,37 @@ export function lidGlass(seed: number): THREE.MeshPhysicalMaterial {
   });
 }
 
-/** How wide a blanket's hem is turned back on itself (units, 12 cm). */
-const HEM = 2.4;
+/** How wide a blanket's hem is turned back on itself (units, 8 cm), how thick the wool is (6 mm), and how far its edges wander (3 cm): laid by hand, never cut along a rule. */
+const HEM = 1.6;
+const WOOL_THICK = 0.12;
+/** How far a blanket's edge lies over what it lies on (units, 4 mm): the wool pressed flat there, and clear of the pad's bend under it. */
+const WOOL_EDGE = 0.08;
+const WANDER = 0.6;
+const edges = new Noise(9142);
 
 /**
  * A blanket laid over what lies on a pad (its frame: x across, z along, y up from the pad's top):
- * `width` across and `length` along, centered on its origin, its top over the body where `rise`
- * (units over the pad) says, never lower than its own thickness, its edges hanging down over the
- * pad's sides and its foot end to `hang` units under the pad's top, however high the feet hold it;
- * a grid `step` units fine, its normals smooth, its texture laid at WOOL_TILE; its hem at the head
- * turned back on itself, a doubled band `HEM` units wide, its very edge down on what it lies on.
+ * `width` across and `length` along, centered on its origin, on the body where `rise` (units over
+ * the pad) says, a cloth's thickness over it and nowhere more; all four of its edges end on what
+ * they lie on, wandering a little; a grid `step` units fine, its normals smooth, its texture laid
+ * at WOOL_TILE; its hem at the head turned back on itself, twice as thick over `HEM` units.
  */
-export function drape(width: number, length: number, rise: (x: number, z: number) => number, hang: number, step = 1): THREE.BufferGeometry {
-  const thick = 0.5;
-  // over the feet the cloth falls from where they hold it
-  let tail = hang;
-  for (let x = -width / 2; x <= width / 2; x += step) tail = Math.max(tail, hang + rise(x, -length / 2));
-  const geometry = new THREE.PlaneGeometry(width + 2 * hang, length + tail, Math.ceil((width + 2 * hang) / step), Math.ceil((length + tail) / step));
+export function drape(width: number, length: number, rise: (x: number, z: number) => number, step = 1): THREE.BufferGeometry {
+  const geometry = new THREE.PlaneGeometry(width, length, Math.ceil(width / step), Math.ceil(length / step));
   const position = geometry.attributes.position;
   const uv = geometry.attributes.uv;
   for (let i = 0; i < position.count; i++) {
-    // the plane laid down facing up (its y running against z): from the foot's hang to the head's edge
-    const px = position.getX(i);
-    const z = -position.getY(i) - tail / 2;
-    const x = Math.max(-width / 2, Math.min(width / 2, px));
-    // past the pad's edges the cloth falls, as far down as it reaches out, a little off the pad
-    const out = Math.max(0, Math.abs(px) - width / 2) + Math.max(0, -length / 2 - z);
-    const side = Math.min(Math.abs(px), width / 2 + 0.4) * Math.sign(px);
-    // the hem's corner at the head is round, never a point sticking out beside the bed
-    const round = hang + width / 4;
-    const across = Math.min(round, Math.max(0, Math.abs(px) - width / 4));
-    const hem = length / 2 - 0.35 * (round - Math.sqrt(round * round - across * across));
-    const lies = Math.max(0, rise(x, Math.max(-length / 2, Math.min(z, hem))));
-    // no edge stands off what it lies on: the last of the hem comes down to it
-    const top = z >= hem - 0.01 ? lies + 0.06 : lies + thick + (z > hem - HEM ? 0.2 : 0);
-    position.setXYZ(i, side, Math.max(top - out, thick - hang), Math.max(Math.min(z, hem), -length / 2 - 0.4));
-    uv.setXY(i, px / WOOL_TILE, z / WOOL_TILE);
+    // the plane laid down facing up (its y running against z)
+    const [px, pz] = [position.getX(i), -position.getY(i)];
+    const [across, along] = [px / (width / 2), pz / (length / 2)];
+    // the edges drawn in here and there, the more the nearer to them
+    const x = px - Math.sign(px) * WANDER * across * across * smooth(-0.4, 0.4, edges.fractal(pz * 0.14, Math.sign(px) * 5, 1.3, 2));
+    const z = pz - (along > 0 ? WANDER * along * along * smooth(-0.4, 0.4, edges.fractal(px * 0.16, 9.1, 4.7, 2)) : 0);
+    const edge = Math.abs(across) > 0.999 || Math.abs(along) > 0.999;
+    const doubled = smooth(length / 2 - HEM, length / 2 - HEM + step, pz);
+    position.setXYZ(i, x, Math.max(0, rise(x, z)) + (edge ? WOOL_EDGE : WOOL_THICK * (1 + doubled)), z);
+    uv.setXY(i, px / WOOL_TILE, pz / WOOL_TILE);
   }
   geometry.computeVertexNormals();
-  // where the hem gathers its rows into one line no face is left to turn a point's normal: it faces up (a normal of no length shades to no number at all, and the bloom spreads that over the whole picture)
-  const normal = geometry.attributes.normal;
-  for (let i = 0; i < normal.count; i++) {
-    if (normal.getX(i) * normal.getX(i) + normal.getY(i) * normal.getY(i) + normal.getZ(i) * normal.getZ(i) < 0.5) normal.setXYZ(i, 0, 1, 0);
-  }
   return geometry;
 }
