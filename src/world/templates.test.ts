@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rackSet } from './boneyard';
 import { HULL_BOXES, hullSet } from './shapes';
-import { RACK_BOXES } from './yard';
+import { DOMES, STEPS } from './ceres';
+import { OCCATOR_TYPE, RACK_BOXES } from './yard';
 import type { TemplateSet } from './asteroids';
 import { stubCanvas } from '../test/canvas';
 import { longTest } from '../test/timeout';
@@ -80,6 +81,12 @@ describe('the yards\' pieces (kind rack)', () => {
     let empty = 0;
     rackTemplates.forEach((template, type) => {
       const { drawn, meshes } = measure(template);
+      // Occator's domes are drawn by the ground they stand on (see occator.test.ts)
+      const dome = type - OCCATOR_TYPE - STEPS - 1;
+      if (dome >= 0 && dome < DOMES.length) {
+        expect(meshes, `type ${type}`).toBe(0);
+        return;
+      }
       if (meshes === 0) {
         empty++;
         return;

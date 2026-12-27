@@ -5,9 +5,9 @@ import { Randomizer } from '../random';
 import { Noise } from './noise';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
 import { litWindows, type Pane } from '../view/windows';
-import { groundMaterial, landTone, macroUv, patchedPlating, withCollider } from './boneyard';
-import { banks, footings } from './footing';
-import { gridFrom } from './groundlod';
+import { groundMaterial, landTone, macroUv, patchedPlating, vertexTones, withCollider } from './boneyard';
+import { banks, bankStray, FOOT_DETAILS, footings } from './footing';
+import { gridFrom, StrayLOD } from './groundlod';
 import { behindAll, horizonMesh } from './horizon';
 import { CEREALIA, CLIFF_X, DOMES, type HabitatDome, MARKET_HALF, MARKET_PLAN, planHeight, saltAt, STEPS, STEP_DEPTH, stepFace, stepTop, SURFACE_REACH, surfaceHeight, TERRACE, TERRACE_EDGE, TERRACE_HALF } from './ceres';
 
@@ -121,37 +121,47 @@ function sheet(xs: number[], zs: number[], place: (i: number, j: number) => [num
   return geometry.toNonIndexed();
 }
 
+/** What the terrace and each step carry of the town, for one draw a material: the domes standing on it. */
+const DISTRICTS = [TERRACE, ...Array.from({ length: STEPS }, (_, k) => stepTop(k + 1))].map((level) => DOMES.filter((dome) => dome.at.y === level)).filter((domes) => domes.length);
+
+/** The dust banked up against every dome's wall (3 m high on average). */
+const DOME_BANK = { high: 60 };
+
+/** The feet's one material, seen from below: their sheets are mirrored (see districtFeet). */
+let feetMaterial: THREE.Material | undefined;
+
 /**
- * Where the town meets its ground (see world/footing), in the place's axes from `center`: every
- * dome's shade with the pools of the lamps round its foot, and the market's light falling out of
- * its mouth on the terrace; and the bank of the terrace's dust round every dome, for the ground's
- * own sheet.
+ * Where a district meets its ground (see world/footing), in the place's axes from `center`: every
+ * dome's shade with the pools of the lamps round its foot, on the terrace the market's light too,
+ * falling out of its mouth; and the bank of the terrace's dust round every dome, in the ground's
+ * own `material`; both in `detail` (see FOOT_DETAILS).
  */
-function townFeet(center: THREE.Vector3): { feet: THREE.Mesh; bank: THREE.BufferGeometry } {
+function districtFeet(district: readonly HabitatDome[], center: THREE.Vector3, material: THREE.Material, detail: number): THREE.Group {
   const level = (y: number) => gridFrom({ x: NEAR_REACH, z: NEAR_REACH }, () => y, NEAR_REACH);
   // laid out along w and u, as the ground's dust is, so the relief in the light is the ground's own
   const light = new THREE.Color(60, 38, 11);
-  const domes = DOMES.map(({ at, radius }) => ({
+  const domes = district.map(({ at, radius }) => ({
     prints: [[at.z, at.x, radius] as const],
     lamps: Array.from({ length: 16 }, (_, k) => {
       const a = (k / 16) * Math.PI * 2;
       return { at: new THREE.Vector3(at.z + radius * 1.02 * sin(a), at.y + 160, at.x + radius * 1.02 * cos(a)), light };
     }),
     grid: level(at.y),
-    bank: { high: 60 },
+    bank: DOME_BANK,
   }));
   const market = {
     prints: [[-MARKET_HALF.x * 2, CLIFF_X, MARKET_HALF.x * 2, CLIFF_X + 60] as const],
     lamps: [-1, 0, 1].map((side) => ({ at: new THREE.Vector3(MARKET_PLAN.z + side * MARKET_HALF.x * 0.8, MARKET_PLAN.y - MARKET_HALF.y, CLIFF_X - 200), light: new THREE.Color(900, 640, 330) })),
     grid: level(TERRACE),
   };
-  const feet = footings([...domes, market]);
+  const feet = footings(district[0].at.y === TERRACE ? [...domes, market] : domes, detail);
   // w and u swapped into u and w: a mirror, so the faces that look up are the back ones
   const swap = new THREE.Matrix4().set(0, 0, 1, -center.x, 0, 1, 0, -center.y, 1, 0, 0, -center.z, 0, 0, 0, 1);
   feet.geometry.applyMatrix4(swap);
-  (feet.material as THREE.Material).side = THREE.BackSide;
+  feetMaterial ??= Object.assign(feet.material as THREE.Material, { side: THREE.BackSide });
+  feet.material = feetMaterial;
   // the terrace's dust banked up against the domes, its faces turned back round after the mirror
-  const bank = mergeGeometries(domes.map(({ prints, bank, grid }) => banks([{ prints, bank, lamps: [], x: 0, z: 0, rise: 0, turn: new THREE.Quaternion() }], grid)!)).applyMatrix4(swap);
+  const bank = mergeGeometries(domes.map(({ prints, bank, grid }) => banks([{ prints, bank, lamps: [], x: 0, z: 0, rise: 0, turn: new THREE.Quaternion() }], grid, detail)!)).applyMatrix4(swap);
   const [index, at] = [bank.getIndex()!, bank.getAttribute('position')];
   for (let i = 0; i < index.count; i += 3) {
     const first = index.getX(i);
@@ -160,7 +170,23 @@ function townFeet(center: THREE.Vector3): { feet: THREE.Mesh; bank: THREE.Buffer
   const uv = new Float32Array(at.count * 2);
   for (let i = 0; i < at.count; i++) uv.set([(at.getZ(i) + center.z) / TILE, (at.getX(i) + center.x) / TILE], i * 2);
   bank.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return { feet, bank: bank.toNonIndexed() };
+  const banked = new THREE.Mesh(macroUv(bank, 0.5, TILE), material);
+  banked.receiveShadow = banked.castShadow = true;
+  return new THREE.Group().add(banked, feet);
+}
+
+/**
+ * The feet of a district's domes in levels of detail by how far their banks stray (see
+ * world/groundlod): near by every heap of dust, from afar a few corners a dome, since the domes
+ * stand up to kilometers off the field.
+ */
+function districtLevels(district: readonly HabitatDome[], center: THREE.Vector3, material: THREE.Material): StrayLOD {
+  const lod = new StrayLOD();
+  FOOT_DETAILS.forEach((_, detail) => {
+    lod.addLevel(districtFeet(district, center, material, detail), detail);
+    lod.errors.push(detail === 0 ? 0 : Math.max(lod.errors[detail - 1], ...district.map(({ at, radius }) => bankStray([at.z, at.x, radius], DOME_BANK, detail))));
+  });
+  return lod;
 }
 
 /**
@@ -209,17 +235,22 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
       }));
     }
   });
-  const { feet, bank } = townFeet(center);
-  const geometry = macroUv(mergeGeometries([...parts, bank]), 0.5, TILE);
+  const geometry = macroUv(mergeGeometries(parts), 0.5, TILE);
   const material = groundMaterial(0xffffff, 0.02);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.castShadow = true;
-  const group = placed(new THREE.Group().add(mesh, feet), half);
+  const feet = DISTRICTS.map((district) => districtLevels(district, center, material));
+  const group = placed(new THREE.Group().add(mesh, ...feet), half);
   // turned into the world's axes: x = -(w - center.z), z = u - center.x; in the land's tone, its
   // shadows fading out over the band where the land beyond lies under its rim
   const rim = new THREE.Box2(new THREE.Vector2(center.z - NEAR_REACH, -NEAR_REACH - center.x), new THREE.Vector2(center.z + NEAR_REACH, NEAR_REACH - center.x));
-  landTone(geometry, material, ceresTone, rim, NEAR_REACH - LAND_FIRST, (x, z) => [x - center.z, z + center.x]);
+  const inWorld = (x: number, z: number): [number, number] => [x - center.z, z + center.x];
+  landTone(geometry, material, ceresTone, rim, NEAR_REACH - LAND_FIRST, inWorld);
+  for (const lod of feet) {
+    for (const { object } of lod.levels) vertexTones((object.children[0] as THREE.Mesh).geometry, ceresTone, inWorld);
+    lod.box.setFromObject(lod.levels[0].object);
+  }
   // less of the sky's light in the faces' hollows
   const [at, tone] = [geometry.getAttribute('position'), geometry.getAttribute('color')];
   for (let i = 0; i < at.count; i++) {
@@ -229,6 +260,8 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
     const share = 1 - HOLLOW * Math.min(1, Math.max(0, x - stepFace(k)) / FACE_DEEP);
     tone.setXYZ(i, tone.getX(i) * share, tone.getY(i) * share, tone.getZ(i) * share);
   }
+  // the domes on it, in the world's axes as the ground is
+  for (const district of DISTRICTS) group.add(town(district, center));
   return group;
 }
 
@@ -366,42 +399,49 @@ export function occatorStep(step: number, world: THREE.Vector3): THREE.Group {
 }
 
 /**
- * A habitat dome in its box's frame (`half` its half extents, the box inside the half sphere on
- * the ground): a half sphere of patched plating in a Rockborn paint, a gallery of lit windows
- * round it, lamps round its foot, an antenna with its beacon on top.
+ * The habitat domes of a district (see DISTRICTS), in the ground's frame (`center` its middle in
+ * the place's axes), one draw call a material for all of them: each a half sphere of patched
+ * plating in a Rockborn paint, a gallery of lit windows round it, lamps round its foot, an antenna
+ * with its beacon on top. What a ship meets is each dome's own box, a piece of the field.
  */
-export function occatorDome(index: number, half: THREE.Vector3): THREE.Group {
+function town(district: readonly HabitatDome[], center: THREE.Vector3): THREE.Group {
   looks ??= townLooks();
-  const dome: HabitatDome = DOMES[index];
   const group = new THREE.Group();
-  const base = -half.y;
-  const paint = DOME_PAINTS[index % DOME_PAINTS.length];
-  const shell = new THREE.SphereGeometry(dome.radius, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, base, 0);
-  const uv = shell.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * dome.radius) / 400, (uv.getY(i) * Math.PI * dome.radius * 0.5) / 400);
-  group.add(new THREE.Mesh(macroUv(shell, index * 0.37), patchedPlating(`occator-dome-${index % DOME_PAINTS.length}`, paint)));
-  // the gallery round the dome: a band of dark steel, a little proud of the shell, and the windows in it, a room behind each
-  const band = new THREE.SphereGeometry(dome.radius * 1.004, 40, 2, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.08).translate(0, base, 0);
-  group.add(new THREE.Mesh(band, looks.gallery));
-  const r = new Randomizer(3300 + index);
+  const shells: THREE.BufferGeometry[][] = DOME_PAINTS.map(() => []);
+  const bands: THREE.BufferGeometry[] = [];
   const panes: Pane[] = [];
-  const [out, up] = [sin(Math.PI * 0.34), cos(Math.PI * 0.34)];
-  const count = Math.floor((2 * Math.PI * dome.radius * out) / 260);
-  for (let k = 0; k < count; k++) {
-    const a = (k / count) * Math.PI * 2;
-    const facing = new THREE.Vector3(out * cos(a), up, out * sin(a));
-    panes.push({ at: facing.clone().multiplyScalar(dome.radius * 1.004 + 14).add(new THREE.Vector3(0, base, 0)), half: [95, dome.radius * 0.085], facing, lit: r.nextFloat() < 0.6, cold: r.nextFloat() < 0.15 });
-  }
-  group.add(litWindows(panes, 1));
   const lamps: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2;
-    lamps.push(new THREE.BoxGeometry(30, 30, 30).translate(dome.radius * 1.02 * cos(a), base + 20, dome.radius * 1.02 * sin(a)));
+  const beacons: THREE.BufferGeometry[] = [];
+  const [out, up] = [sin(Math.PI * 0.34), cos(Math.PI * 0.34)];
+  for (const dome of district) {
+    const index = DOMES.indexOf(dome);
+    const { radius } = dome;
+    const foot = dome.at.clone().sub(center).applyMatrix4(PLACE_TURN);
+    const stand = <T extends THREE.BufferGeometry>(geometry: T): T => geometry.translate(foot.x, foot.y, foot.z);
+    const shell = new THREE.SphereGeometry(radius, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    const uv = shell.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * radius) / 400, (uv.getY(i) * Math.PI * radius * 0.5) / 400);
+    const mast = new THREE.CylinderGeometry(10, 14, 400, 6).translate(0, radius + 200, 0);
+    shells[index % DOME_PAINTS.length].push(...[shell, mast].map((geometry) => stand(macroUv(geometry, index * 0.37))));
+    // the gallery round the dome: a band of dark steel, a little proud of the shell, and the windows in it, a room behind each
+    bands.push(stand(new THREE.SphereGeometry(radius * 1.004, 40, 2, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.08)));
+    const r = new Randomizer(3300 + index);
+    const count = Math.floor((2 * Math.PI * radius * out) / 260);
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2;
+      const facing = new THREE.Vector3(out * cos(a), up, out * sin(a));
+      panes.push({ at: facing.clone().multiplyScalar(radius * 1.004 + 14).add(foot), half: [95, radius * 0.085], facing, lit: r.nextFloat() < 0.6, cold: r.nextFloat() < 0.15 });
+    }
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      lamps.push(stand(new THREE.BoxGeometry(30, 30, 30).translate(radius * 1.02 * cos(a), 20, radius * 1.02 * sin(a))));
+    }
+    beacons.push(stand(new THREE.BoxGeometry(40, 40, 40).translate(0, radius + 420, 0)));
   }
-  group.add(new THREE.Mesh(mergeGeometries(lamps.map((g) => g.toNonIndexed())), looks.lamp));
-  group.add(new THREE.Mesh(new THREE.CylinderGeometry(10, 14, 400, 6).translate(0, base + dome.radius + 200, 0), patchedPlating(`occator-dome-${index % DOME_PAINTS.length}`, paint)));
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(40, 40, 40).translate(0, base + dome.radius + 420, 0), looks.beacon));
-  return withCollider(group, half);
+  shells.forEach((parts, k) => {
+    if (parts.length) group.add(new THREE.Mesh(mergeGeometries(parts), patchedPlating(`occator-dome-${k}`, DOME_PAINTS[k])));
+  });
+  return group.add(new THREE.Mesh(mergeGeometries(bands), looks.gallery), litWindows(panes, 1), new THREE.Mesh(mergeGeometries(lamps), looks.lamp), new THREE.Mesh(mergeGeometries(beacons), looks.beacon));
 }
 
 /** Ceres's colors: dark grey dust, a little blue, in broad patches; the salt of the faculae bright, nearly white. */

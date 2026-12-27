@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
 import { linearOf } from '../srgb';
 import { groundStones } from './stones';
+import { type Strewn, strewnChunks } from './strewn';
 import { banks, footingOn, footings, type Footprint, type Stand } from './footing';
 import { ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_SHADE, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
@@ -39,7 +40,7 @@ import { phobosGround } from './stickney';
 import { callistoGround } from './valhalla';
 import { listeningPost, minersCamp, scienceStation } from './outposts';
 import { wallPiece } from './solarwall';
-import { occatorDome, occatorGround, occatorStep } from './occator';
+import { occatorGround, occatorStep } from './occator';
 import { STEPS } from './ceres';
 import { vestaGround } from './rheasilvia';
 import { drawnOn, gridFrom, gridOf, tiledGround, RELIEF_CELL } from './groundlod';
@@ -169,7 +170,8 @@ export function rackSet(): TemplateSet {
     const fallen = ICE_TYPES.indexOf(type);
     if (fallen >= 0) return icePlates(ICE_FORMS[fallen], ICE_BOXES[fallen]);
     if (type === LINEAE_TYPE) return lineaeGround(half);
-    if (type > OCCATOR_TYPE + STEPS) return occatorDome(type - OCCATOR_TYPE - STEPS - 1, half);
+    // the domes are drawn by the ground they stand on (see world/occator, town)
+    if (type > OCCATOR_TYPE + STEPS) return colliderOnly(half);
     const { steel, paint, grey, depot } = shared();
     if (type >= DEPOT_TYPE) return depotPart(DEPOT_PARTS[type - DEPOT_TYPE], half, steel, depot);
     const r = new Randomizer(YARD_SEED + 10 + type);
@@ -1218,7 +1220,7 @@ export interface ReliefGroundOptions {
 }
 
 /** Each vertex of `geometry` in its own tone (a color attribute): `tone` read at the world's (x, z) that `at` gives for the vertex's own x and z (the same unless the ground is built in other axes). */
-function vertexTones(geometry: THREE.BufferGeometry, tone: Tone, at: (x: number, z: number) => [number, number] = (x, z) => [x, z]) {
+export function vertexTones(geometry: THREE.BufferGeometry, tone: Tone, at: (x: number, z: number) => [number, number] = (x, z) => [x, z]) {
   const position = geometry.getAttribute('position');
   const color = new THREE.Color();
   const colors = new Float32Array(position.count * 3);
@@ -1354,15 +1356,17 @@ function crater(): THREE.Group {
     wallPosition.setY(i, half.y + y * k);
   }
   wall.computeVertexNormals();
-  for (const geometry of [floor, wall, banked]) {
+  for (const geometry of [wall, banked]) {
     const mesh = new THREE.Mesh(groundUv(geometry), material);
     mesh.receiveShadow = true;
     mesh.castShadow = geometry === banked;
     group.add(mesh);
   }
-  group.add(boulders(list, half.y, material));
-  group.add(groundTraces(YARD_TRACES, gridOf(floor, FLOOR_CELLS, FLOOR_CELLS)));
-  return group;
+  // the floor in tiles, each in less detail the farther it lies (see world/groundlod), the traces among them
+  const ground = tiledGround(groundUv(floor), FLOOR_CELLS, FLOOR_CELLS, material);
+  ground.traverse((object) => (object.receiveShadow = object instanceof THREE.Mesh));
+  ground.add(groundTraces(YARD_TRACES, gridOf(floor, FLOOR_CELLS, FLOOR_CELLS), true), boulders(list, half.y, material));
+  return group.add(ground);
 }
 
 /**
@@ -1391,14 +1395,16 @@ const YARD_TRACES: TracePlan = {
 const BOULDERS = 24000;
 const BOULDER_MIN = 10;
 const BOULDER_MAX = 120;
+/** The chunks they are drawn in, along each side of the crater. */
+const BOULDER_CHUNKS = 6;
 
 /**
  * Boulders strewn over the crater floor, thrown out by its pits, and pushed to the yard's edges
  * where the yard was cleared: facetted lumps of Psyche's metal in a few shapes, many small and
  * few large, half sunk into the dust, more of them round each pit's rim. Scenery only (they are
- * smaller than anything that collides), one draw call.
+ * smaller than anything that collides), in chunks that draw what shows (see world/strewn).
  */
-function boulders(list: readonly Pit[], top: number, ground: THREE.Material): THREE.InstancedMesh {
+function boulders(list: readonly Pit[], top: number, ground: THREE.Material): THREE.Group {
   const r = new Randomizer(YARD_SEED + 74);
   const shape = new THREE.IcosahedronGeometry(1, 0);
   const p = shape.getAttribute('position');
@@ -1416,8 +1422,7 @@ function boulders(list: readonly Pit[], top: number, ground: THREE.Material): TH
   material.onBeforeCompile = (shader) => hazeUniforms(shader, material);
   material.color.set(0x8a837a);
   material.flatShading = true;
-  const mesh = new THREE.InstancedMesh(shape, material, BOULDERS);
-  const matrix = new THREE.Matrix4();
+  const strewn: Strewn[] = [];
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
   const position = new THREE.Vector3();
@@ -1441,18 +1446,13 @@ function boulders(list: readonly Pit[], top: number, ground: THREE.Material): TH
     // the yard itself was cleared: only a few small ones in it, pushed against the racks' feet
     const inYard = yardX(x) && Math.abs(z) < YARD_CLEAR_Z;
     const size = BOULDER_MIN + (BOULDER_MAX - BOULDER_MIN) * r.nextFloat() * r.nextFloat() * r.nextFloat() * (inYard ? 0.3 : 1);
-    if (inYard && r.nextFloat() < 0.7) {
-      scale.setScalar(0);
-    } else {
-      scale.set(size * r.range(0.8, 1.3), size * r.range(0.7, 1.1), size * r.range(0.8, 1.3));
-    }
+    const left = inYard && r.nextFloat() < 0.7;
+    if (!left) scale.set(size * r.range(0.8, 1.3), size * r.range(0.7, 1.1), size * r.range(0.8, 1.3));
     setFromEuler(rotation, r.range(-0.3, 0.3), r.range(0, Math.PI * 2), r.range(-0.3, 0.3));
     position.set(x, top + relief(list, x, z) + size * 0.25, z);
-    mesh.setMatrixAt(k, matrix.compose(position, rotation, scale));
+    if (!left) strewn.push({ matrix: new THREE.Matrix4().compose(position, rotation, scale), size: 2 * Math.max(scale.x, scale.y, scale.z) });
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.receiveShadow = true;
-  return mesh;
+  return strewnChunks(shape, material, strewn, CRATER_RADIUS, BOULDER_CHUNKS);
 }
 
 /**

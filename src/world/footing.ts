@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, exp, hypot, sin } from '../detmath';
 import { hazeUniforms } from '../view/haze';
 import { Noise } from './noise';
-import { type GroundGrid, gridHeight } from './groundlod';
+import { type GroundGrid, gridHeight, lines } from './groundlod';
 import { SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
 
 /**
@@ -86,6 +86,47 @@ interface Sheet {
   rim(ix: number, iz: number): number;
   /** How far over the ground as drawn the corner lies, on a bank (units). */
   over?(ix: number, iz: number): number;
+}
+
+/** The details a sheet comes in, for buildings seen from afar: every how many-th corner it takes along the wall and out from it. */
+export const FOOT_DETAILS = [[1, 1], [3, 2], [8, 4]] as const;
+
+/** `sheet` with only the corners of `detail` (see FOOT_DETAILS), its first and last always among them. */
+function thinned(sheet: Sheet, detail: number): Sheet {
+  if (detail === 0) return sheet;
+  const [along, out] = FOOT_DETAILS[detail];
+  const [xs, zs] = [lines(0, sheet.nx, along), lines(0, sheet.nz, out)];
+  return {
+    nx: xs.length - 1,
+    nz: zs.length - 1,
+    at: (ix, iz) => sheet.at(xs[ix], zs[iz]),
+    rim: (ix, iz) => sheet.rim(xs[ix], zs[iz]),
+    over: sheet.over && ((ix, iz) => sheet.over!(xs[ix], zs[iz])),
+  };
+}
+
+/** How far (units) the bank `bank` round `print` strays at most in `detail` from its finest, on level ground. */
+export function bankStray(print: Footprint, bank: Bank, detail: number): number {
+  const sheet = bankSheet(print, bank);
+  const [along, out] = FOOT_DETAILS[detail];
+  const [xs, zs] = [lines(0, sheet.nx, along), lines(0, sheet.nz, out)];
+  const corner = (ix: number, iz: number) => {
+    const [x, z] = sheet.at(ix, iz);
+    return new THREE.Vector3(x, sheet.over!(ix, iz), z);
+  };
+  let most = 0;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    for (let j = 0; j + 1 < zs.length; j++) {
+      const [a, b, c, d] = [corner(xs[i], zs[j]), corner(xs[i + 1], zs[j]), corner(xs[i], zs[j + 1]), corner(xs[i + 1], zs[j + 1])];
+      for (let ix = xs[i]; ix <= xs[i + 1]; ix++) {
+        for (let iz = zs[j]; iz <= zs[j + 1]; iz++) {
+          const [u, v] = [(ix - xs[i]) / (xs[i + 1] - xs[i]), (iz - zs[j]) / (zs[j + 1] - zs[j])];
+          most = Math.max(most, a.clone().lerp(b, u).lerp(c.clone().lerp(d, u), v).distanceTo(corner(ix, iz)));
+        }
+      }
+    }
+  }
+  return most;
 }
 
 /** The rings a round building's sheet has, closer together towards its wall, and how long the stretch between two spokes is at the wall (units, 10 m). */
@@ -197,13 +238,13 @@ function bankSheet(print: Footprint, { high, doors = [] }: Bank): Sheet {
 /** A bank's slope: near the angle its rubble rests at by the wall, flatter and flatter on the way out. */
 const restEase = (left: number) => 0.35 + 0.65 * left;
 
-/** The banks of the ground against every building of `stands` that has one, in the frame of the ground whose drawn grid is `grid`, for the ground's own material; null if none has. */
-export function banks(stands: readonly Stand[], grid: GroundGrid): THREE.BufferGeometry | null {
+/** The banks of the ground against every building of `stands` that has one, in the frame of the ground whose drawn grid is `grid`, for the ground's own material, in `detail` (see FOOT_DETAILS); null if none has. */
+export function banks(stands: readonly Stand[], grid: GroundGrid, detail = 0): THREE.BufferGeometry | null {
   const parts = stands.flatMap(({ prints, bank, ...stand }) => {
     if (!bank) return [];
     const pose = poseOf(stand, grid);
     return prints.map((print) => {
-      const sheet = bankSheet(print, bank);
+      const sheet = thinned(bankSheet(print, bank), detail);
       const positions = new Float32Array((sheet.nx + 1) * (sheet.nz + 1) * 3);
       const p = new THREE.Vector3();
       for (let iz = 0; iz <= sheet.nz; iz++) for (let ix = 0; ix <= sheet.nx; ix++) onGround(sheet, ix, iz, pose, grid, p).toArray(positions, (iz * (sheet.nx + 1) + ix) * 3);
@@ -239,11 +280,11 @@ function sheetIndex({ nx, nz }: Sheet): number[] {
   return index;
 }
 
-/** The footing of a building of `prints` and `lamps`, in its frame, on `grid`; `pose` takes the building's frame into the ground's, whose small relief is of `soil`; with a `bank`, on it too. */
-export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp[], grid: GroundGrid, pose: THREE.Matrix4, soil: SoilKind = 'dust', bank?: Bank): THREE.Mesh {
+/** The footing of a building of `prints` and `lamps`, in its frame, on `grid`; `pose` takes the building's frame into the ground's, whose small relief is of `soil`; with a `bank`, on it too; in `detail` (see FOOT_DETAILS; a square sheet never in the coarsest, which would lose the pools of light). */
+export function footing(prints: readonly Footprint[], lamps: readonly GroundLamp[], grid: GroundGrid, pose: THREE.Matrix4, soil: SoilKind = 'dust', bank?: Bank, detail = 0): THREE.Mesh {
   const [first] = prints;
-  const sheets = [prints.length === 1 && first.length === 3 ? roundSheet(first) : squareSheet(prints)];
-  if (bank) sheets.push(...prints.map((print) => bankSheet(print, bank)));
+  const sheets = [prints.length === 1 && first.length === 3 ? thinned(roundSheet(first), detail) : thinned(squareSheet(prints), Math.min(1, detail))];
+  if (bank) sheets.push(...prints.map((print) => thinned(bankSheet(print, bank), detail)));
   const parts = sheets.map((sheet) => sheetGeometry(sheet, prints, lamps, grid, pose));
   const mesh = new THREE.Mesh(parts.length > 1 ? mergeGeometries(parts) : parts[0], footingMaterial(soil));
   mesh.userData.shadowless = true;
@@ -338,9 +379,9 @@ export function footingOn(stand: Stand, grid: GroundGrid, soil?: SoilKind): THRE
   return mesh;
 }
 
-/** The footings of several buildings in their ground's frame, each on the `grid` it stands on, as one draw call. */
-export function footings(buildings: readonly { prints: readonly Footprint[]; lamps: readonly GroundLamp[]; grid: GroundGrid; bank?: Bank }[]): THREE.Mesh {
-  const sheets = buildings.map(({ prints, lamps, grid, bank }) => footing(prints, lamps, grid, new THREE.Matrix4(), undefined, bank));
+/** The footings of several buildings in their ground's frame, each on the `grid` it stands on, as one draw call, in `detail` (see FOOT_DETAILS). */
+export function footings(buildings: readonly { prints: readonly Footprint[]; lamps: readonly GroundLamp[]; grid: GroundGrid; bank?: Bank }[], detail = 0): THREE.Mesh {
+  const sheets = buildings.map(({ prints, lamps, grid, bank }) => footing(prints, lamps, grid, new THREE.Matrix4(), undefined, bank, detail));
   const [first] = sheets;
   first.geometry = mergeGeometries(sheets.map((sheet) => sheet.geometry));
   return first;

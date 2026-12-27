@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setFromAxisAngle } from '../detthree';
-import { banks, footing, footingOn, footings, footShade, type Stand } from './footing';
+import { banks, bankStray, FOOT_DETAILS, footing, footingOn, footings, footShade, type Stand } from './footing';
 import { gridFrom, gridHeight } from './groundlod';
 
 describe('a building’s footing', () => {
@@ -87,5 +87,29 @@ describe('a building’s footing', () => {
     const sheet = footingOn(stand, grid).geometry.getAttribute('position');
     const from = sheet.count - bank.count;
     for (let k = 0; k < bank.count; k++) expect([sheet.getX(from + k), sheet.getY(from + k), sheet.getZ(from + k)]).toEqual([expect.closeTo(bank.getX(k), 2), expect.closeTo(bank.getY(k) + 6, 2), expect.closeTo(bank.getZ(k), 2)]);
+  });
+
+  it('comes in less detail for a building seen from afar: fewer corners, the same rim, no farther off than it says', () => {
+    const grid = gridFrom({ x: 15000, z: 15000 }, () => 0);
+    const round = [0, 0, 2400] as const;
+    const stand: Stand = { prints: [round], lamps: [], x: 0, z: 0, rise: 0, turn: new THREE.Quaternion(), bank: { high: 60 } };
+    const levels = FOOT_DETAILS.map((_, detail) => banks([stand], grid, detail)!);
+    const faces = levels.map((level) => level.getIndex()!.count / 3);
+    expect(faces[1]).toBeLessThan(faces[0] / 5);
+    expect(faces[2]).toBeLessThan(faces[0] / 25);
+    expect(bankStray(round, stand.bank!, 0)).toBeCloseTo(0, 6);
+    const strays = [1, 2].map((detail) => bankStray(round, stand.bank!, detail));
+    expect(strays[0]).toBeGreaterThan(0);
+    expect(strays[1]).toBeLessThan(100);
+    // the very corners of the finest, so nothing lies higher than its highest heap, and the ring closes
+    const top = (geometry: THREE.BufferGeometry) => Math.max(...Array.from({ length: geometry.getAttribute('position').count }, (_, k) => geometry.getAttribute('position').getY(k)));
+    expect(top(levels[2])).toBeLessThanOrEqual(top(levels[0]));
+    const at = levels[2].getAttribute('position');
+    const along = Math.round(at.count / 3) - 1;
+    expect(Math.abs(at.getX(0) - at.getX(along))).toBeLessThan(0.01);
+    // the sheet of shade and light over it in the same detail lies on it
+    const feet = footings([{ prints: [round], lamps: [], grid, bank: stand.bank }], 2).geometry.getAttribute('position');
+    expect(feet.count).toBeLessThan(footings([{ prints: [round], lamps: [], grid, bank: stand.bank }]).geometry.getAttribute('position').count / 20);
+    for (let k = 0; k < at.count; k++) expect(feet.getY(feet.count - at.count + k) - at.getY(k)).toBeCloseTo(6, 3);
   });
 });
