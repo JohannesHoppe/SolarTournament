@@ -12,6 +12,7 @@ import type { ArenaProfile } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
 import type { Belt } from '../world/belt';
 import { JET_WELDS } from '../world/derelict';
+import { setPictureHeight } from '../world/groundlod';
 import type { Landmarks } from '../world/landmarks';
 import type { Mining } from '../world/mining';
 import { showShelf, type ShelfKeeps } from '../world/shelf';
@@ -185,6 +186,7 @@ export class Render {
     renderer.setPixelRatio(graphics.pixelRatio);
     this.composer.setPixelRatio(renderer.getPixelRatio());
     renderer.setSize(width, height);
+    setPictureHeight(height * renderer.getPixelRatio());
     this.composer.setSize(width, height);
     hud.setViewport(width, height, renderer.getPixelRatio());
     guide.setViewport(width, height);

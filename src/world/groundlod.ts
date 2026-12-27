@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * A world's ground as it is drawn: its full grid cut into square tiles of TILE cells, each tile in
  * levels of detail that take every STEPS-th row and column of the grid, the level chosen each frame
  * by how far the tile's nearest point lies from the camera: the coarsest whose faces stray from the
- * full grid's points by no more than TOLERANCE pixels on a picture PICTURE pixels high (measured
+ * full grid's points by no more than TOLERANCE pixels of the picture as it is drawn (measured
  * square to the faces, so a steep face counts by how far it moves sideways). Up close a tile
  * draws every cell, exactly the triangles of the full grid; a tile out of view (of the camera, or
  * of the sun's shadow map) is not drawn at all. Where two tiles of different levels meet, a skirt
@@ -15,22 +15,29 @@ import * as THREE from 'three';
 export const TILE = 64;
 /** The levels' steps: every cell of the grid, every second, every fourth, … A tile narrower than a step leaves out that level and the coarser ones, so a tile's levels are always the first of these. */
 export const STEPS = [1, 2, 4, 8, 16];
-/** How far (px) a coarser level may put the ground from where the full grid has it, on a picture PICTURE px high. */
+/** How far (px) a coarser level may put a surface from where its finest has it, on the picture as it is drawn (see setPictureHeight). */
 export const TOLERANCE = 2;
+/** The picture's height (px) the levels are held to at most: on a finer screen a pixel is too small for a stray to show. */
 const PICTURE = 1440;
+let picture = PICTURE;
 
-/** The pixels a stray of `error` units shows at `distance` units from a camera with `projectionY` (its projection matrix's element 5) on a picture PICTURE px high. */
+/** The height (px) the picture is drawn at, set as it is resized: a phone's picture of a few hundred lines needs no more detail than those lines can show. */
+export function setPictureHeight(height: number) {
+  picture = Math.min(PICTURE, height);
+}
+
+/** The pixels a stray of `error` units shows at `distance` units from a camera with `projectionY` (its projection matrix's element 5) on the picture as it is drawn. */
 export function strayPixels(error: number, distance: number, projectionY: number): number {
-  return (error * (PICTURE / 2) * projectionY) / Math.max(distance, 1e-6);
+  return (error * (picture / 2) * projectionY) / Math.max(distance, 1e-6);
 }
 /** A skirt reaches this far (units, 1 m) below the widest gap it may have to close. */
 const SKIRT_MARGIN = 20;
 
-/** A tile's levels: it picks its own by the camera's distance to its box (see the comment above). */
-class GroundTile extends THREE.LOD {
-  /** The tile's box in its own frame. */
+/** Levels of detail picked by how far each strays from the finest, seen from the camera's distance to their box (see the comment above): a tile of a ground, a body of eroded rock or ice (see world/eroded). */
+export class StrayLOD extends THREE.LOD {
+  /** The box round it in its own frame. */
   readonly box = new THREE.Box3();
-  /** How far each level's faces stray from the full grid at most (units), never less than a finer level's. */
+  /** How far each level's faces stray from the finest at most (units), never less than a finer level's. */
   errors: number[] = [];
   private level = 0;
 
@@ -47,7 +54,7 @@ class GroundTile extends THREE.LOD {
   override update(camera: THREE.Camera) {
     const levels = this.levels;
     if (levels.length < 2) return;
-    const { eye, inverse } = GroundTile;
+    const { eye, inverse } = StrayLOD;
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse.copy(this.matrixWorld).invert());
     const scale = this.matrixWorld.getMaxScaleOnAxis();
     const distance = this.box.distanceToPoint(eye) * scale;
@@ -62,6 +69,9 @@ class GroundTile extends THREE.LOD {
     return this.level;
   }
 }
+
+/** A tile of a ground. */
+class GroundTile extends StrayLOD {}
 
 /** The index in STEPS of the level `object` draws now if it is a tile of a ground (see tiledGround), 0 for anything else: what lies on the ground follows it (see world/traces). */
 export function tileLevel(object: THREE.Object3D | undefined): number {

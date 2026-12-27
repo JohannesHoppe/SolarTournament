@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { rotateY, setFromEuler } from '../detthree';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { erodedBody, type ErodedForm } from './eroded';
+import { erodedLevels, type ErodedForm } from './eroded';
 import { block, groundBody, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, withCollider, wrapped } from './boneyard';
 import { deadTug } from './barge';
 import { tube } from './fittings';
@@ -240,12 +240,14 @@ export function sponsorSign(half: THREE.Vector3): THREE.Group {
 const WET = 7;
 /** Rock washed out of the strait's banks (see world/eroded), in the bluffs' rock (`tint`): drawn about the middle of the box its piece is placed by, `half` its half extents. */
 export function erodedRock(form: ErodedForm, { middle, half }: { middle: THREE.Vector3; half: THREE.Vector3 }, tint: number): THREE.Group {
-  const geometry = erodedBody(form);
-  const at = geometry.getAttribute('position');
-  const lit = Array.from({ length: at.count }, (_, i) => 0.5 + 0.5 * THREE.MathUtils.smoothstep(at.getY(i), WET - 4, WET));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(lit.flatMap((l) => [l, l, l]), 3));
-  geometry.scale(M, M, M).translate(-middle.x, -middle.y, -middle.z);
-  return withCollider(new THREE.Group().add(groundBody(geometry, tint, 'sand')), half);
+  const drawn = erodedLevels(form, (geometry) => {
+    const at = geometry.getAttribute('position');
+    const lit = Array.from({ length: at.count }, (_, i) => 0.5 + 0.5 * THREE.MathUtils.smoothstep(at.getY(i), WET - 4, WET));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(lit.flatMap((l) => [l, l, l]), 3));
+    geometry.scale(M, M, M).translate(-middle.x, -middle.y, -middle.z);
+    return groundBody(geometry, tint, 'sand');
+  });
+  return withCollider(new THREE.Group().add(drawn), half);
 }
 
 /** The beacon tower's levels (m over its box's middle): the top of its footing, its lamp's gallery. */

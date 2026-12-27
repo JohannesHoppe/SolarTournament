@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { erodedBody, erodedBoxes, erodedSolid } from './eroded';
+import { erodedBody, erodedBoxes, erodedLevels, erodedSolid, type ErodedForm } from './eroded';
+import { setPictureHeight, TOLERANCE } from './groundlod';
 import { ICE_CELL, ICE_FORMS } from './crack';
 import { EROSIONS } from './throat';
 
@@ -61,5 +62,42 @@ describe.each([...EROSIONS.map(({ form }) => [form.seed, form, 9] as const), ...
       if (solid(a.x + n.x * 2, a.y + n.y * 2, a.z + n.z * 2) > solid(a.x - n.x * 2, a.y - n.y * 2, a.z - n.z * 2)) out++;
     }
     expect(out / all).toBeGreaterThan(0.95);
+  });
+});
+
+describe('a body in levels of detail', () => {
+  const form: ErodedForm = { seed: 5, plates: [{ x: 0, y: 0, z: 0, wide: 40, thick: 14, high: 70, lean: [0.3, 0.1] }] };
+  const lod = erodedLevels(form, (body) => new THREE.Mesh(body.scale(20, 20, 20), new THREE.MeshBasicMaterial()));
+  const faces = lod.levels.map(({ object }) => (object as THREE.Mesh).geometry.getAttribute('position').count / 3);
+  const camera = new THREE.PerspectiveCamera(60, 2, 1, 1e6);
+  const drawnAt = (distance: number) => {
+    camera.position.set(0, 0, lod.box.max.z + distance);
+    camera.updateMatrixWorld();
+    lod.update(camera);
+    expect(lod.levels.filter(({ object }) => object.visible)).toHaveLength(1);
+    return lod.getCurrentLevel();
+  };
+
+  it('draws a quarter of the faces from level to level, all in one material', () => {
+    expect(faces).toHaveLength(3);
+    for (let i = 1; i < 3; i++) expect(faces[i]).toBeLessThan(0.4 * faces[i - 1]);
+    expect(new Set(lod.levels.map(({ object }) => (object as THREE.Mesh).material)).size).toBe(1);
+  });
+
+  it('draws a coarser level only once a cell of it shows within a pixel', () => {
+    expect(lod.errors.map((error) => error / TOLERANCE)).toEqual([0, 6 * 20, 12 * 20]);
+  });
+
+  it('whole up close, coarser the farther away, and nearer by on a picture of fewer lines', () => {
+    expect(drawnAt(0)).toBe(0);
+    expect(drawnAt(400_000)).toBe(2);
+    const reach = lod.errors[1] * 720 * camera.projectionMatrix.elements[5] / 2;
+    expect(drawnAt(reach * 0.5)).toBe(0);
+    setPictureHeight(309);
+    try {
+      expect(drawnAt(reach * 0.5)).toBeGreaterThan(0);
+    } finally {
+      setPictureHeight(1440);
+    }
   });
 });

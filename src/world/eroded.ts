@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { StrayLOD, TOLERANCE } from './groundlod';
 import { Noise } from './noise';
 
 /**
@@ -334,4 +335,24 @@ export function erodedBody(form: ErodedForm, cell = 3): THREE.BufferGeometry {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setIndex(index);
   return toCreasedNormals(geometry, CREASE);
+}
+
+/** A body's levels: the cells of each as so many of the finest's. */
+const COARSER = [1, 2, 4];
+/**
+ * The form's body in levels of detail, each drawn once a cell of it shows no larger than a pixel of
+ * the picture: an edge or a crack narrower than a cell is rounded off, which the eye sees long before
+ * it sees a face moved. So a level counts as straying by TOLERANCE cells of its own (see
+ * world/groundlod). `dressed` makes the mesh of a level from its body (m), colored and in the frame of its piece,
+ * METER to the meter; all levels share the finest's material.
+ */
+export function erodedLevels(form: ErodedForm, dressed: (body: THREE.BufferGeometry) => THREE.Mesh, cell = 3): StrayLOD {
+  const lod = new StrayLOD();
+  const [finest, ...coarser] = COARSER.map((times) => dressed(erodedBody(form, cell * times)));
+  finest.geometry.computeBoundingBox();
+  lod.box.copy(finest.geometry.boundingBox!);
+  lod.errors = COARSER.map((times, level) => (level ? TOLERANCE * METER * cell * times : 0));
+  for (const mesh of coarser) mesh.material = finest.material;
+  [finest, ...coarser].forEach((mesh, level) => lod.addLevel(mesh, level));
+  return lod;
 }
