@@ -433,7 +433,7 @@ const HEM = 2.4;
  * (units over the pad) says, never lower than its own thickness, its edges hanging down over the
  * pad's sides and its foot end to `hang` units under the pad's top, however high the feet hold it;
  * a grid `step` units fine, its normals smooth, its texture laid at WOOL_TILE; its hem at the head
- * turned back on itself, a doubled band `HEM` units wide.
+ * turned back on itself, a doubled band `HEM` units wide, its very edge down on what it lies on.
  */
 export function drape(width: number, length: number, rise: (x: number, z: number) => number, hang: number, step = 1): THREE.BufferGeometry {
   const thick = 0.5;
@@ -448,7 +448,6 @@ export function drape(width: number, length: number, rise: (x: number, z: number
     const px = position.getX(i);
     const z = -position.getY(i) - tail / 2;
     const x = Math.max(-width / 2, Math.min(width / 2, px));
-    const top = Math.max(thick, rise(x, Math.max(-length / 2, z)) + thick) + (z > length / 2 - HEM ? 0.35 : 0);
     // past the pad's edges the cloth falls, as far down as it reaches out, a little off the pad
     const out = Math.max(0, Math.abs(px) - width / 2) + Math.max(0, -length / 2 - z);
     const side = Math.min(Math.abs(px), width / 2 + 0.4) * Math.sign(px);
@@ -456,6 +455,9 @@ export function drape(width: number, length: number, rise: (x: number, z: number
     const round = hang + width / 4;
     const across = Math.min(round, Math.max(0, Math.abs(px) - width / 4));
     const hem = length / 2 - 0.35 * (round - Math.sqrt(round * round - across * across));
+    const lies = Math.max(0, rise(x, Math.max(-length / 2, Math.min(z, hem))));
+    // no edge stands off what it lies on: the last of the hem comes down to it
+    const top = z >= hem - 0.01 ? lies + 0.06 : lies + thick + (z > hem - HEM ? 0.2 : 0);
     position.setXYZ(i, side, Math.max(top - out, thick - hang), Math.max(Math.min(z, hem), -length / 2 - 0.4));
     uv.setXY(i, px / WOOL_TILE, z / WOOL_TILE);
   }

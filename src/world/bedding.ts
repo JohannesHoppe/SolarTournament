@@ -90,16 +90,17 @@ export function bodyTop(figure: Lying, x: number, z: number): number {
   return Math.max(0, top - SINK);
 }
 
-/** The cloth's grid (units), and how it falls where nothing carries it: the curve its weight draws it down in (1/units). */
+/** The cloth's grid (units), and how it falls where nothing carries it: the curve its weight draws it down in (1/units): heavy wool, down on the pad within a hand's breadth or two of what holds it up. */
 const CELL = 0.5;
-const WEIGHT = 0.36;
+const WEIGHT = 1.3;
 /** How often the cloth settles: enough for it to come to rest over a body's length. */
 const SETTLE = 500;
 
 /**
  * A blanket's height over the pad where it lies over what `body` says, from `foot` to `head` along
  * it and `half` to either side: never under the body, never under the pad, hanging between what
- * carries it as cloth does. Read at (x, z).
+ * carries it as cloth does, its sides lying on the pad's edges, where what hangs over them pulls it
+ * down. Read at (x, z).
  */
 export function clothOver(body: (x: number, z: number) => number, half: number, foot: number, head: number, seed: number): (x: number, z: number) => number {
   const [w, h] = [Math.round((2 * half) / CELL) + 1, Math.round((head - foot) / CELL) + 1];
@@ -110,7 +111,9 @@ export function clothOver(body: (x: number, z: number) => number, half: number, 
     for (let i = 0; i < w; i++) {
       const [x, z] = [i * CELL - half, foot + j * CELL];
       const k = j * w + i;
-      under[k] = body(x, z);
+      // the highest within half a cell round the point, so a steep toe never pokes through between two
+      const near = CELL / 2;
+      under[k] = Math.max(body(x, z), body(x - near, z - near), body(x + near, z - near), body(x - near, z + near), body(x + near, z + near));
       lie[k] = under[k];
     }
   }
@@ -118,9 +121,9 @@ export function clothOver(body: (x: number, z: number) => number, half: number, 
   for (let n = 0; n < SETTLE; n++) {
     for (let j = 0; j < h; j++) {
       const [up, down] = [Math.min(h - 1, j + 1) * w, Math.max(0, j - 1) * w];
-      for (let i = 0; i < w; i++) {
+      for (let i = 1; i < w - 1; i++) {
         const k = j * w + i;
-        const mean = (lie[j * w + Math.min(w - 1, i + 1)] + lie[j * w + Math.max(0, i - 1)] + lie[up + i] + lie[down + i]) / 4;
+        const mean = (lie[k + 1] + lie[k - 1] + lie[up + i] + lie[down + i]) / 4;
         lie[k] = Math.max(under[k], mean - sag);
       }
     }

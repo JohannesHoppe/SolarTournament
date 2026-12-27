@@ -249,10 +249,9 @@ export function couches(): THREE.Group {
         pads.push(bent(COUCH.width, 2.4, -1.2, foot, 17.5), bent(COUCH.width - 6, 2.2, 1.1, 11.5, 17));
         frames.push(bent(COUCH.width + 1, 0.8, -2.8, -1, 17.8));
         for (const s of [-1, 1]) metal.push(tube(ownAt(s * 7, -3, 13), new THREE.Vector3(x - s * 7, COUCH.top - 1, OWN_HIPS.z - 5), 0.5, 10));
-        // its own line, from the bags into its upper arm, bare over the blanket's hem
-        const cannula = ownAt(-4.2, 4, 9.8);
-        cables.push(...line(sagging(new THREE.Vector3(rackX, 38.5, rackZ), cannula, 5, 14), 0.14, 6));
-        leads.push(box(0.5, 0.15, 0.9, cannula.x, cannula.y, cannula.z));
+        // its own line, from the bags down onto the pad and in under the blanket's hem to its arm
+        const down = sagging(new THREE.Vector3(rackX, 38.5, rackZ), ownAt(-7, 0.3, 10.8), 3, 14);
+        cables.push(...line([...down, ownAt(-6.6, 0.25, 9.8), ownAt(-6, 0.3, 8.8), ownAt(-5.6, 0.4, 7.4)], 0.08, 6));
         blankets.push(rotateY(reclinedGeometry(blanket('host', foot, OWN_HEM, SEED + 8, 0.4)), Math.PI).translate(OWN_HIPS.x, OWN_HIPS.y, OWN_HIPS.z));
         continue;
       }

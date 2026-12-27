@@ -14,6 +14,12 @@ describe('a blanket over a body', () => {
     }
     expect(lie(2.75, -17.5)).toBeGreaterThan(lie(2.75, -13) + 1);
   });
+  it('never floats: down on the pad along both its edges and a hand’s breadth from the legs', () => {
+    for (let z = -19.5; z <= 3; z += 0.5) {
+      for (const x of [-8.8, 8.8]) expect(lie(x, z), `${x}, ${z}`).toBeLessThan(0.2);
+      for (const x of [-8, 8]) expect(lie(x, z), `${x}, ${z}`).toBeLessThan(0.8);
+    }
+  });
   it('is never deeper in the body than its own thickness', () => {
     for (let x = -8.5; x <= 8.5; x += 0.5) for (let z = -19.5; z <= 3; z += 0.5) expect(lie(x, z), `${x}, ${z}`).toBeGreaterThan(bodyTop('host', x, z) - 0.4);
   });
