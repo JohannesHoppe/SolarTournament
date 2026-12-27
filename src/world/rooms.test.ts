@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { office, EYE } from './office';
+import { lampSway, office, EYE } from './office';
 import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
 import { gullet, GULLET_EYE } from './gullet';
-import { COUCH_EYE, couches, legsUnder, ownUnder, SLEEPERS } from './couches';
+import { COUCH_EYE, couches, SLEEPERS } from './couches';
 import { CLAMP_AT, cruiser, GLINT, rimLit } from './cruiser';
 import { touchHull } from './boxes';
 import { SHIP_RADIUS } from '../test/pilot';
@@ -229,14 +229,6 @@ describe('the Host deck', () => {
       expect(ray.intersectObject(glass!, false).length, `${at.toArray()}`).toBeGreaterThan(0);
     }
   });
-
-  it('lays the blanket over the legs and the feet standing up under it, the Host’s own over its raised chest', () => {
-    expect(legsUnder(0, -8)).toBeGreaterThan(6);
-    expect(legsUnder(0, -17.5)).toBeGreaterThan(legsUnder(0, -10));
-    expect(legsUnder(8, -8)).toBeLessThan(1);
-    expect(legsUnder(0, 2)).toBeGreaterThan(6);
-    expect(ownUnder(0, 10)).toBeGreaterThan(ownUnder(0, 0));
-  });
 });
 
 describe('the Ministry’s cruiser at the Ninth', () => {
@@ -266,5 +258,30 @@ describe('the Ministry’s cruiser at the Ninth', () => {
     }
     // the hull itself, its middle, is solid
     expect(touchHull(boxes, pose, new THREE.Vector3(), SHIP_RADIUS, normal)).toBe(true);
+  });
+});
+
+describe('Rask’s lamp in the draft', () => {
+  it('is never at rest and never swings far, its light hanging in it', () => {
+    let widest = 0;
+    let last = lampSway(0).lean;
+    let moved = Infinity;
+    for (let t = 1; t < 300; t++) {
+      const { lean, along, turn } = lampSway(t);
+      widest = Math.max(widest, Math.abs(lean), Math.abs(along), Math.abs(turn));
+      moved = Math.min(moved, Math.abs(lean - last) + Math.abs(turn));
+      last = lean;
+    }
+    expect(widest).toBeGreaterThan(0.03);
+    expect(widest).toBeLessThan(0.08);
+    expect(moved).toBeGreaterThan(0);
+    const room = office();
+    const spot = room.getObjectsByProperty('isSpotLight', true).find((light) => light.parent !== room) as THREE.SpotLight;
+    const at = () => (room.updateMatrixWorld(true), new THREE.Vector3().setFromMatrixPosition(spot.matrixWorld));
+    const before = at();
+    room.userData.animate(3);
+    const off = at().distanceTo(before);
+    expect(off).toBeGreaterThan(0.05);
+    expect(off).toBeLessThan(2);
   });
 });

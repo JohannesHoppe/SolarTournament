@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ownBody } from '../world/bedding';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/addons/utils/SkeletonUtils.js';
 import type { Cast } from '../music/lines';
@@ -90,11 +91,15 @@ export function dress(person: THREE.Object3D, tint: number | undefined, sunVisor
 /** The silent people's posed figures as fetched, once each. */
 const extras = new Map<string, Promise<THREE.Group>>();
 
+/** The figures made from another's: the Host's own body in its couch, as its own eyes see it. */
+const MADE: Readonly<Record<string, { from: string; make: (figure: THREE.Group) => THREE.Group }>> = { own: { from: 'host', make: ownBody } };
+
 /** Fetches a silent person's posed figure, once. */
 export function loadExtra(figure: string): Promise<THREE.Group> {
   let made = extras.get(figure);
   if (!made) {
-    made = loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/extra-${figure}.glb`).then((gltf) => gltf.scene);
+    const other = MADE[figure];
+    made = other ? loadExtra(other.from).then(other.make) : loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/extra-${figure}.glb`).then((gltf) => gltf.scene);
     extras.set(figure, made);
   }
   return made;
@@ -282,6 +287,8 @@ export class Stage {
   /** The people move on by `dt` (s): who speaks (`talking`, one of them or nobody) talks, the others listen, and nobody stands still. */
   animate(dt: number, talking: Cast | null) {
     this.crowd?.animate(dt);
+    // what moves in the room by itself (Rask's lamp in the draft)
+    (this.set.userData.animate as ((dt: number) => void) | undefined)?.(dt);
     for (const dancer of this.dancers) {
       dancer.mixer.update(dt);
       if (!dancer.orbit) continue;

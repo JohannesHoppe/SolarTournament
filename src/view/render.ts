@@ -237,6 +237,7 @@ export class Render {
       this.parts.scene.add(set.root);
     }
     this.staged = set;
+    this.parts.output.setOutside(!set);
     // the eyes of a set that asks for it see nearer than the chase camera's (a head lying against a wall), the camera's own again once the set is gone
     const { camera } = this.parts;
     this.cameraNear ??= camera.near;

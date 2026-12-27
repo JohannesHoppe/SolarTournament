@@ -813,7 +813,8 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       add([new THREE.CylinderGeometry(CAB_RADIUS - 6, CAB_RADIUS - 6, half.y * 0.9, 32, 1, true)], looks.glass);
       const mullions: THREE.BufferGeometry[] = [];
       for (let k = 0; k < 32; k++) {
-        const a = (k / 32) * Math.PI * 2;
+        // none stands before the middle of the office's window (world/office)
+        const a = ((k + 0.5) / 32) * Math.PI * 2;
         mullions.push(block(16, half.y * 0.9, 16, (CAB_RADIUS - 4) * cos(a), 0, (CAB_RADIUS - 4) * sin(a)));
       }
       add(mullions, steel);

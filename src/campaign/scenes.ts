@@ -4,7 +4,7 @@ import { DOOR, EYE, inOffice, office, SPOTS } from '../world/office';
 import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../world/galley';
 import { FLAG_BACK, FLAG_SIDE, CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
 import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, GULLET_STOOL, GULLET_TABLE_SEAT, inGullet } from '../world/gullet';
-import { COUCH_EYE, COUCH_HEAD, COUCH_NEAR, COUCH_SPOTS, couches, inCouches, SLEEPERS } from '../world/couches';
+import { COUCH_EYE, COUCH_HEAD, COUCH_NEAR, COUCH_SPOTS, couches, inCouches, OWN_BODY, SLEEPERS } from '../world/couches';
 import { type Extra, type Placement, Stage } from '../view/stage';
 import type { Mood } from '../music/radio';
 
@@ -261,7 +261,8 @@ function couchPlan(): ScenePlan {
     indoors: true,
     near: COUCH_NEAR,
     // lying on their backs, their feet at the aisle's end of the pads, their heads towards the wall behind them
-    extras: SLEEPERS.map(({ at, facing, figure }): Extra => ({ figure, at: inCouches(at), facing })),
+    // and the Host's own body, down which it looks
+    extras: [OWN_BODY, ...SLEEPERS].map(({ at, facing, figure }): Extra => ({ figure, at: inCouches(at), facing })),
   };
 }
 

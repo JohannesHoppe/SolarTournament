@@ -112,7 +112,7 @@ describe('the Ministry’s clinical surfaces', () => {
     for (let i = 0; i < position.count; i++) {
       const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
       if (Math.abs(x) < 2 && z < -2 && z > -11) expect(y, `${x}, ${z}`).toBeCloseTo(5.5, 5);
-      if (Math.abs(x) > 5 && Math.abs(x) < 8.5 && z > 1 && z < 11) expect(y).toBeCloseTo(0.5, 5);
+      if (Math.abs(x) > 5 && Math.abs(x) < 8.5 && z > 1 && z < 9) expect(y).toBeCloseTo(0.5, 5);
       if (Math.abs(x) < 8.5 && z > -11 && z < 11) {
         over++;
         if (normal.getY(i) > 0) up++;

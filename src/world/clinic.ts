@@ -424,36 +424,46 @@ export function lidGlass(seed: number): THREE.MeshPhysicalMaterial {
   });
 }
 
+/** How wide a blanket's hem is turned back on itself (units, 12 cm). */
+const HEM = 2.4;
+
 /**
  * A blanket laid over what lies on a pad (its frame: x across, z along, y up from the pad's top):
  * `width` across and `length` along, centered on its origin, its top over the body where `rise`
- * (units over the pad) says, never lower than its own thickness, and its edges hanging down over
- * the pad's sides and its foot end `hang` units; a grid `step` units fine, its normals smooth, its
- * texture laid at WOOL_TILE; its hem at the head drawn `back` (a share of how far it lies under
- * its middle's height) where it falls to the sides, as cloth pulled over a body lies.
+ * (units over the pad) says, never lower than its own thickness, its edges hanging down over the
+ * pad's sides and its foot end to `hang` units under the pad's top, however high the feet hold it;
+ * a grid `step` units fine, its normals smooth, its texture laid at WOOL_TILE; its hem at the head
+ * turned back on itself, a doubled band `HEM` units wide.
  */
-export function drape(width: number, length: number, rise: (x: number, z: number) => number, hang: number, step = 1, back = 0): THREE.BufferGeometry {
+export function drape(width: number, length: number, rise: (x: number, z: number) => number, hang: number, step = 1): THREE.BufferGeometry {
   const thick = 0.5;
-  const geometry = new THREE.PlaneGeometry(width + 2 * hang, length + hang, Math.ceil((width + 2 * hang) / step), Math.ceil((length + hang) / step));
+  // over the feet the cloth falls from where they hold it
+  let tail = hang;
+  for (let x = -width / 2; x <= width / 2; x += step) tail = Math.max(tail, hang + rise(x, -length / 2));
+  const geometry = new THREE.PlaneGeometry(width + 2 * hang, length + tail, Math.ceil((width + 2 * hang) / step), Math.ceil((length + tail) / step));
   const position = geometry.attributes.position;
   const uv = geometry.attributes.uv;
   for (let i = 0; i < position.count; i++) {
     // the plane laid down facing up (its y running against z): from the foot's hang to the head's edge
     const px = position.getX(i);
-    const z = -position.getY(i) - hang / 2;
+    const z = -position.getY(i) - tail / 2;
     const x = Math.max(-width / 2, Math.min(width / 2, px));
-    const top = Math.max(thick, rise(x, Math.max(-length / 2, z)) + thick);
+    const top = Math.max(thick, rise(x, Math.max(-length / 2, z)) + thick) + (z > length / 2 - HEM ? 0.35 : 0);
     // past the pad's edges the cloth falls, as far down as it reaches out, a little off the pad
     const out = Math.max(0, Math.abs(px) - width / 2) + Math.max(0, -length / 2 - z);
     const side = Math.min(Math.abs(px), width / 2 + 0.4) * Math.sign(px);
     // the hem's corner at the head is round, never a point sticking out beside the bed
     const round = hang + width / 4;
     const across = Math.min(round, Math.max(0, Math.abs(px) - width / 4));
-    const y = Math.max(top - out, thick - hang);
-    const hem = length / 2 - (round - Math.sqrt(round * round - across * across)) - back * Math.max(0, rise(0, length / 2) - y);
-    position.setXYZ(i, side, y, Math.max(Math.min(z, hem), -length / 2 - 0.4));
+    const hem = length / 2 - 0.35 * (round - Math.sqrt(round * round - across * across));
+    position.setXYZ(i, side, Math.max(top - out, thick - hang), Math.max(Math.min(z, hem), -length / 2 - 0.4));
     uv.setXY(i, px / WOOL_TILE, z / WOOL_TILE);
   }
   geometry.computeVertexNormals();
+  // where the hem gathers its rows into one line no face is left to turn a point's normal: it faces up (a normal of no length shades to no number at all, and the bloom spreads that over the whole picture)
+  const normal = geometry.attributes.normal;
+  for (let i = 0; i < normal.count; i++) {
+    if (normal.getX(i) * normal.getX(i) + normal.getY(i) * normal.getY(i) + normal.getZ(i) * normal.getZ(i) < 0.5) normal.setXYZ(i, 0, 1, 0);
+  }
   return geometry;
 }

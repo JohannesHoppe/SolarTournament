@@ -40,10 +40,12 @@ const GRAIN_SHARPNESS = 90;
 const BARE_SHARPNESS = 260;
 /** The patches of bare ice are some this wide (units, 45 m). */
 const BARE_PATCH = 900;
+/** On a wall they run down it, longer than wide by one over this. */
+const RUN = 0.22;
 
-/** Bare ice in the light: what little of it comes back out of its depth, and the white of a crack in it. */
-const DEEP = 'vec3( 0.07, 0.17, 0.27 )';
-const CRACKED = 'vec3( 0.5, 0.66, 0.78 )';
+/** Bare ice in the light: what little of it comes back out of its depth, nearly black with a trace of blue (a middling blue lies on the ground like patches of paint), and the grey-white of a crack in it. */
+const DEEP = 'vec3( 0.017, 0.032, 0.046 )';
+const CRACKED = 'vec3( 0.3, 0.37, 0.42 )';
 /** How deep the cracks lie that one sees in it (units: 2 m, 7 m), and how far their tile spans (units, 260 m). */
 const DEPTHS = [40, 140] as const;
 const CRACK_TILE = 5200;
@@ -94,12 +96,12 @@ const FROST_GRAINS = /* glsl */ `
 			frostSpot[ k ] = smoothstep( 1.1 * pixel, 0.3 * pixel, length( off ) ) * share * strong * strong * strong;
 			frostFacet[ k ] = normalize( normalMatrix * ( frostUp + ( frostHash( cell + 17.0 + level ) - 0.5 ) * 1.3 ) );
 		}
-		// the patches lie in space, not on a plane chosen by the slope: they run on over every edge, their rims drawn out
-		vec3 patchAt = FROST_TURN * vSidePos / ${BARE_PATCH.toFixed(1)};
+		// the patches lie in space, not on a plane chosen by the slope: they run on over every edge, their rims drawn out, and drawn long downwards, so a wall is bared in runs from its lip to its foot and never in blots
+		vec3 patchAt = FROST_TURN * ( vSidePos * vec3( 1.0, ${RUN.toFixed(2)}, 1.0 ) ) / ${BARE_PATCH.toFixed(1)};
 		float patchFine = frostNoise( FROST_TURN * patchAt * 5.3 );
 		patchAt += 0.7 * vec3( frostNoise( patchAt * 1.7 + 19.0 ), patchFine, frostNoise( patchAt * 1.7 + 47.0 ) );
 		// what is too steep to hold frost is mostly bare
-		frostBare = smoothstep( 0.42, 0.62, 0.1 * smoothstep( 0.8, 0.3, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt ) + 0.35 * patchFine );
+		frostBare = smoothstep( 0.36, 0.7, 0.1 * smoothstep( 0.8, 0.3, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt ) + 0.35 * patchFine );
 		#ifdef FROST_DIRTY
 			// dust lies on it: neither bare nor glittering there
 			float clean = smoothstep( 0.25, 0.7, vColor.g );

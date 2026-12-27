@@ -60,6 +60,28 @@ describe('arena moods', () => {
     }
   });
 
+  it('sinks what lies in half light towards the dark, grey rock more than neon, and leaves what is bright', () => {
+    const plain = { gain: [1, 1, 1], lift: [0, 0, 0], saturation: 1 } as const;
+    const light = (r: number, g: number, b: number) => gradeColor(plain, new THREE.Color(r, g, b)).r / r;
+    expect(light(0.05, 0.05, 0.05)).toBeLessThan(0.7);
+    expect(light(0.05, 0.05, 0.05)).toBeLessThan(light(0.2, 0.2, 0.2));
+    expect(light(0.6, 0.6, 0.6)).toBe(1);
+    // a shadow keeps what it shows, and nothing brighter ever comes out darker than something dimmer
+    expect(light(0.004, 0.004, 0.004)).toBeGreaterThan(0.95);
+    let last = 0;
+    for (let l = 0.0005; l < 1; l *= 1.05) {
+      const now = l * light(l, l, l);
+      expect(now).toBeGreaterThan(last);
+      last = now;
+    }
+    expect(light(0.05, 0.02, 0)).toBeCloseTo(1);
+    const pass = new GradedOutputPass();
+    pass.setOutside(false);
+    expect(pass.uniforms.gradeContrast.value).toBe(0);
+    pass.setOutside(true);
+    expect(pass.uniforms.gradeContrast.value).toBeGreaterThan(0);
+  });
+
   it('grades in the output pass itself', () => {
     const pass = new GradedOutputPass();
     expect(pass.material.fragmentShader).toContain('gradeSaturation');

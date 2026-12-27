@@ -152,9 +152,10 @@ export function icePlates(form: ErodedForm, { middle, half }: { middle: THREE.Ve
   return withCollider(new THREE.Group().add(drawn), half);
 }
 
-/** Europa's colors beyond the field: white ice, streaked with reddish brown where the shell cracked, in long bands. */
-const SHELL = new THREE.Color(0.8, 0.83, 0.88);
-const STREAK = new THREE.Color(0.45, 0.29, 0.19);
+/** Europa's colors beyond the field: its ice as light as the near ground is seen on average (frost, bare ice and its hollows together: SHELL_LIGHT), so the two meet without an edge, streaked with reddish brown where the shell cracked, in long bands. */
+const SHELL_LIGHT = 0.2;
+const SHELL = ICE.clone().multiplyScalar(SHELL_LIGHT);
+const STREAK = STAIN.clone().multiplyScalar(SHELL_LIGHT);
 const streaks = new Noise(6008);
 
 /** Long ridged bands stained brown, the ice between white; the Lineae's Crack and ridges in their own stain. */
