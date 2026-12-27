@@ -946,6 +946,7 @@ export const FR: Catalog = {
   'arenas': 'arènes',
   worlds: 'mondes',
   places: 'lieux',
+  rooms: 'pièces',
   'modes': 'modes',
   'Done: {n} measurements of {seconds} s each.': 'Terminé : {n} mesures de {seconds} s chacune.',
   'cores': 'cœurs',

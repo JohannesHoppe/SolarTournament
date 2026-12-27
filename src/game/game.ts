@@ -834,14 +834,16 @@ export class Game implements OnlineGame {
   /**
    * The benchmark's round (see bench.ts): a solo round of `mode` in `arena` against the default
    * rivals, the Host's clone watching, so the bots fight and nothing ends the round early; in one
-   * of the campaign's places too, where no Host plays a solo round.
+   * of the campaign's places too, where no Host plays a solo round; with a `room`, that scene in
+   * person over it, seen through the clone's eyes.
    */
-  benchRound(arena: ArenaId, mode: RoundMode) {
+  benchRound(arena: ArenaId, mode: RoundMode, room: SceneName | null = null) {
     this.solo = { mode, arena, rivals: defaultRivals() };
     this.benchArena = arenaById(arena);
     this.startRound('solo');
     this.benchArena = undefined;
     this.spectate(true);
+    this.setStage(room);
   }
 
   /** What the benchmark's camera rides along over a world (see bench.ts): the race's racing line, else the arena's edge. */

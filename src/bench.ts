@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
+import type { SceneName } from './campaign/scenes';
 import type { Game } from './game/game';
 import type { RoundMode } from './game/race';
 import { t } from './i18n/i18n';
@@ -15,7 +16,7 @@ import { cos, sin } from './detmath';
  * on its own (the occasional effects, glitch and datamosh, switched on), every rung of the
  * quality ladder, every arena with and without its landmark, the modes with their scenery, and the
  * worlds flown over (the race worlds' tracks, the worlds fought over) low over their ground, the campaign's places
- * the same way (their scenery with a round's ships in it, without the hulls and people a job sets out), and
+ * the same way (their scenery with a round's ships in it, without the hulls and people a job sets out), the rooms the clone stands in in person, and
  * over each world what its parts cost (WORLD_PARTS). Between two features it measures everything on again, and a feature's cost is the difference
  * to the mean of the two around it, so a fight that grows or calms down does not count as a
  * cost. The table shows on screen at the end (a phone runs it too), in the console, and as JSON
@@ -54,7 +55,7 @@ export interface BenchResult {
 }
 
 /** The benchmark's sections; `&only=quality,arenas` runs only those. */
-export const BENCH_SECTIONS = ['menu', 'features', 'quality', 'arenas', 'modes', 'worlds', 'places', 'parts'] as const;
+export const BENCH_SECTIONS = ['menu', 'features', 'quality', 'arenas', 'modes', 'worlds', 'places', 'rooms', 'parts'] as const;
 export type BenchSection = (typeof BENCH_SECTIONS)[number];
 
 /**
@@ -67,6 +68,9 @@ export type BenchSection = (typeof BENCH_SECTIONS)[number];
 const WORLD_PARTS: readonly BenchFeature[] = ['resolution', 'shadows', 'lacquer', 'mirrors', 'field', 'ground', 'traces', 'landmark', 'sky', 'bloom', 'post'];
 /** The features that only a world has; the belt's deathmatch, where the features are measured, has none of them. */
 const WORLD_ONLY: readonly BenchFeature[] = ['ground', 'traces'];
+
+/** The rooms the clone stands in in person (section `rooms`), each over the place it lies in; the galley's visitors change little of what it costs. */
+const ROOMS: readonly (readonly [SceneName, ArenaId])[] = [['office', 'boneyard'], ['galley', 'rheasilvia'], ['gullet', 'occator'], ['ballroom', 'ballroom'], ['couch', 'ballroom']];
 
 /** Seconds of warm-up before each measurement: a switched feature compiles its shaders, buffers are made anew. */
 const WARMUP = 1;
@@ -202,7 +206,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     camera.updateMatrixWorld();
   };
 
-  const counts: Record<BenchSection, number> = { menu: 3, features: (BENCH_FEATURES.length - 3 - WORLD_ONLY.length) * 2, quality: LADDER.length, arenas: ARENAS.length * 3 + 2, modes: 3 + 2, worlds: RACE_WORLDS.length + FIGHT_WORLDS.length, places: PLACES.length, parts: (RACE_WORLDS.length + FIGHT_WORLDS.length) * (1 + WORLD_PARTS.length * 2) };
+  const counts: Record<BenchSection, number> = { menu: 3, features: (BENCH_FEATURES.length - 3 - WORLD_ONLY.length) * 2, quality: LADDER.length, arenas: ARENAS.length * 3 + 2, modes: 3 + 2, worlds: RACE_WORLDS.length + FIGHT_WORLDS.length, places: PLACES.length, rooms: ROOMS.length, parts: (RACE_WORLDS.length + FIGHT_WORLDS.length) * (1 + WORLD_PARTS.length * 2) };
   // the round of the features and the ladder starts with one measurement of everything on
   const total = BENCH_SECTIONS.filter(runs).reduce((sum, section) => sum + counts[section], runs('features') || runs('quality') ? 1 : 0);
   let done = 0;
@@ -345,6 +349,14 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     }
   }
 
+  // the rooms in person, looked at as the clone first does
+  if (runs('rooms')) {
+    for (const [room, place] of ROOMS) {
+      await scene(place, 'deathmatch', null, room);
+      await measure(t('rooms'), room);
+    }
+  }
+
   // what each world's parts cost, on the same ride
   if (runs('parts')) {
     for (const [arena, mode] of worlds) {
@@ -354,8 +366,8 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     }
   }
 
-  async function scene(arena: ArenaId, mode: RoundMode, camera = fly) {
-    game.benchRound(arena, mode);
+  async function scene(arena: ArenaId, mode: RoundMode, camera: typeof fly | null = fly, room: SceneName | null = null) {
+    game.benchRound(arena, mode, room);
     if (game.venue.id !== arena) throw new Error(`the benchmark's round started in ${game.venue.id}, not in ${arena}`);
     pathStart = performance.now();
     game.benchCamera = camera;
