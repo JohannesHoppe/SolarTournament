@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { setFromEuler } from '../detthree';
+import { strayPixels } from '../world/groundlod';
+import { farFigure, isCloth, type FigurePart, type Reader } from './farfigure';
 import { hazeUniforms } from './haze';
 
 /**
@@ -11,6 +13,9 @@ import { hazeUniforms } from './haze';
  * their weight from foot to foot, lift their glass to their lips now and then or draw their bow
  * (the figure's `idle`, its `_arm` and `_chest` shares of each point, its elbow and axes, as
  * tools/people/rocketbox.py writes them); the slumped drunk breathing slow and heavy and nothing more, the fallen still.
+ * Whoever stands so far off that a few centimeters show as no more than a pixel is drawn as one
+ * coarse shape of all its parts (view/farfigure), a single call for all of a figure that do, and
+ * whoever is out of view not at all.
  */
 
 /** One silent person: the figure, on the floor (or the seat) at `at` (world units), facing `facing` (rad about y, 0 towards +z), `size` times as tall as built, its clothes in `tint` (sRGB hex; white keeps the cloth's grey). */
@@ -126,17 +131,18 @@ const idleUniforms = (spec: IdleSpec, clock: { value: number }) => ({
   idleBow: { value: spec.bow },
 });
 
-/** A part's material taught the idle (a copy: the cached figure keeps its own), its uniforms sharing the crowd's clock. */
-export function idleMaterial(source: THREE.Material, spec: IdleSpec, clock: { value: number }): THREE.Material {
+/** A part's material taught the idle (a copy: the cached figure keeps its own), its uniforms sharing the crowd's clock; `far` the coarse shape's, whose clothes alone take the member's tint. */
+export function idleMaterial(source: THREE.Material, spec: IdleSpec, clock: { value: number }, far = false): THREE.Material {
   const material = source.clone();
   const uniforms = idleUniforms(spec, clock);
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = IDLE_HEAD + shader.vertexShader.replace('#include <beginnormal_vertex>', IDLE_NORMAL).replace('#include <begin_vertex>', IDLE_POINT);
+    if (far) shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float cloth;\nattribute vec3 memberTint;\nvoid main() {').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), memberTint, cloth);');
   };
   // one program per idle: the uniforms differ, the code does not
-  material.customProgramCacheKey = () => 'idle';
+  material.customProgramCacheKey = () => (far ? 'idle-far' : 'idle');
   return material;
 }
 
@@ -176,10 +182,165 @@ function idleGeometry(source: THREE.BufferGeometry, matrix: THREE.Matrix4): THRE
   return geometry;
 }
 
+/** The cells a far figure's points are gathered in (m), and how far that moves a point at most (m, half a cell's diagonal). */
+const FAR_CELL = 0.03;
+const FAR_STRAY = (FAR_CELL * Math.sqrt(3)) / 2;
+/** A figure is drawn coarse where a point's move shows as no more than this many pixels of the picture as it is drawn. */
+const FAR_PIXELS = 0.75;
+/** How far round a member's middle (m over its feet) something of it shows (m): itself, its lean and the shadow it throws under a lamp high over it. */
+const MIDDLE = 0.9;
+const ROUND = 3;
+
+/** How a member is drawn: out of view, in full, or as the coarse shape. */
+const HIDDEN = 0;
+const NEAR = 1;
+const FAR = 2;
+
 const placed = new THREE.Matrix4();
 const turn = new THREE.Quaternion();
 const scale = new THREE.Vector3();
+const eye = new THREE.Vector3();
+const view = new THREE.Matrix4();
+const frustum = new THREE.Frustum();
+const ball = new THREE.Sphere();
 const white = new THREE.Color(1, 1, 1);
+let projectionY = 1;
+
+/** Takes `camera` as the one `drawnAs` judges by. */
+function lookThrough(camera: THREE.Camera) {
+  eye.setFromMatrixPosition(camera.matrixWorld);
+  frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  projectionY = camera.projectionMatrix.elements[5];
+}
+
+/** How a figure standing at `at` (world), a meter of it `unit` units, is drawn for the camera looked through. */
+function drawnAs(at: THREE.Vector3, unit: number): number {
+  ball.center.copy(at).y += MIDDLE * unit;
+  ball.radius = ROUND * unit;
+  if (!frustum.intersectsSphere(ball)) return HIDDEN;
+  return strayPixels(FAR_STRAY * unit, eye.distanceTo(ball.center), projectionY) <= FAR_PIXELS ? FAR : NEAR;
+}
+
+/** The coarse shape's material: its points carry its colors. */
+const farMaterial = () => new THREE.MeshStandardMaterial({ name: 'far-figure', vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
+
+/**
+ * A rigged person who moves by its bones (a dancer, see view/stage) drawn as the crowd is: in full,
+ * as its coarse shape hung on the same bones, or, out of view, not at all. It stands in the person
+ * beside its parts.
+ */
+export class RiggedFar extends THREE.LOD {
+  private readonly parts: THREE.SkinnedMesh[] = [];
+  private readonly far: THREE.SkinnedMesh;
+
+  constructor(private readonly person: THREE.Object3D, read?: (texture: THREE.Texture) => Reader) {
+    super();
+    person.traverse((part) => void ((part as THREE.SkinnedMesh).isSkinnedMesh && this.parts.push(part as THREE.SkinnedMesh)));
+    const painted = this.parts.map(({ geometry, material }) => ({ geometry, material: material as THREE.Material }));
+    const [first] = this.parts;
+    this.far = new THREE.SkinnedMesh(farFigure(painted, FAR_CELL, read), farMaterial());
+    this.far.bind(first.skeleton, first.bindMatrix);
+    this.far.frustumCulled = false;
+    this.far.visible = false;
+    first.parent!.add(this.add(this.far));
+  }
+
+  override update(camera: THREE.Camera) {
+    if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+    lookThrough(camera);
+    const as = drawnAs(this.person.position, this.person.scale.x);
+    for (const part of this.parts) part.visible = as === NEAR;
+    this.far.visible = as === FAR;
+  }
+}
+
+/** All members of one figure: its parts in full and its coarse shape, each drawn for the members that take it as the camera stands. */
+class Standing extends THREE.LOD {
+  /** The parts in full, an instanced mesh each. */
+  readonly near = new THREE.Group();
+  /** The coarse shape. */
+  readonly far = new THREE.Group();
+  private readonly matrices: THREE.Matrix4[];
+  private readonly tints: THREE.Color[];
+  private readonly phases: number[];
+  private readonly drawn: Uint8Array;
+
+  constructor(private readonly members: readonly Member[]) {
+    super();
+    this.matrices = members.map(({ at, facing, size }) => {
+      setFromEuler(turn, 0, facing, 0);
+      return new THREE.Matrix4().compose(at, turn, scale.setScalar(UNITS_PER_METER * (size ?? 1)));
+    });
+    this.tints = members.map(({ tint }) => (tint === undefined ? white : new THREE.Color(tint)));
+    this.phases = members.map(() => Math.random() * IDLE_SPREAD);
+    this.drawn = new Uint8Array(members.length);
+    this.add(this.near, this.far);
+  }
+
+  /** `geometry` in `material` for as many members as take it, throwing the lamps' shadows as it moves with `depth`, and taking them (see world/lamps). */
+  part(into: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], depth: THREE.Material, tinted: boolean): THREE.InstancedMesh {
+    const count = this.members.length;
+    geometry.setAttribute('idlePhase', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    if (into === this.far) geometry.setAttribute('memberTint', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
+    else if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.customDepthMaterial = depth;
+    // who is in view is chosen member by member
+    mesh.frustumCulled = false;
+    into.add(mesh);
+    return mesh;
+  }
+
+  /** Every member in full, wherever the camera stands. */
+  whole() {
+    this.choose(() => NEAR);
+  }
+
+  override update(camera: THREE.Camera) {
+    // the contact shadows look up from under the floor (see Render): everybody stands on it, whoever is in view
+    if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      this.whole();
+      return;
+    }
+    lookThrough(camera);
+    this.choose((k) => drawnAs(this.members[k].at, UNITS_PER_METER * (this.members[k].size ?? 1)));
+  }
+
+  /** Each member drawn as `how` says; the instances are written anew only when one's changes. */
+  private choose(how: (member: number) => number) {
+    let changed = false;
+    for (let k = 0; k < this.drawn.length; k++) {
+      const next = how(k);
+      changed ||= next !== this.drawn[k];
+      this.drawn[k] = next;
+    }
+    if (!changed) return;
+    this.fill(this.near, NEAR);
+    this.fill(this.far, FAR);
+  }
+
+  private fill(group: THREE.Group, as: number) {
+    let count = 0;
+    for (const mesh of group.children as THREE.InstancedMesh[]) {
+      const phases = mesh.geometry.getAttribute('idlePhase') as THREE.InstancedBufferAttribute;
+      const tints = (mesh.geometry.getAttribute('memberTint') as THREE.InstancedBufferAttribute | undefined) ?? mesh.instanceColor;
+      count = 0;
+      for (let k = 0; k < this.drawn.length; k++) {
+        if (this.drawn[k] !== as) continue;
+        mesh.setMatrixAt(count, this.matrices[k]);
+        phases.setX(count, this.phases[k]);
+        const { r, g, b } = this.tints[k];
+        tints?.setXYZ(count, r, g, b);
+        count++;
+      }
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = phases.needsUpdate = true;
+      if (tints) tints.needsUpdate = true;
+    }
+    group.visible = count > 0;
+  }
+}
 
 export class Crowd {
   readonly root = new THREE.Group();
@@ -192,6 +353,8 @@ export class Crowd {
     load: (figure: string) => Promise<THREE.Object3D>,
     /** Called as each figure's members have come in (what stands on the floor changed, see Render's contact shadows). */
     private readonly arrived: () => void = () => {},
+    /** How a part's picture is read for the coarse shape (view/farfigure's own where there is a canvas). */
+    private readonly read?: (texture: THREE.Texture) => Reader,
   ) {
     this.root.name = 'crowd-figures';
     // how many members stand in the room so far, each figure's once it has come
@@ -206,34 +369,26 @@ export class Crowd {
     }
   }
 
-  /** A figure's parts drawn once for all its members: an instance each, its clothes in its tint. */
+  /** A figure's parts drawn once for all its members in full, an instance each, its clothes in its tint, and once more all in one for those far off. */
   add(figure: THREE.Object3D, members: readonly Member[]) {
     const spec = idleOf(figure);
     figure.updateMatrixWorld(true);
     const inverse = figure.matrixWorld.clone().invert();
-    const phases = new THREE.InstancedBufferAttribute(new Float32Array(members.map(() => Math.random() * IDLE_SPREAD)), 1);
     const depth = idleDepth(spec, this.clock);
+    const standing = new Standing(members);
+    const parts: FigurePart[] = [];
     figure.traverse((part) => {
       if (!(part instanceof THREE.Mesh)) return;
-      const local = inverse.clone().multiply(part.matrixWorld);
-      const geometry = idleGeometry(part.geometry, local);
-      geometry.setAttribute('idlePhase', phases);
-      const materials = (Array.isArray(part.material) ? part.material : [part.material]).map((m: THREE.Material) => idleMaterial(m, spec, this.clock));
-      const mesh = new THREE.InstancedMesh(geometry, materials.length === 1 ? materials[0] : materials, members.length);
+      const geometry = idleGeometry(part.geometry, placed.multiplyMatrices(inverse, part.matrixWorld));
+      const materials: THREE.Material[] = Array.isArray(part.material) ? part.material : [part.material];
+      parts.push({ geometry, material: materials[0] });
+      const taught = materials.map((m) => idleMaterial(m, spec, this.clock));
+      const mesh = standing.part(standing.near, geometry, taught.length === 1 ? taught[0] : taught, depth, materials.some(isCloth));
       mesh.name = part.name;
-      const tinted = materials.some((m) => m.name.endsWith('_cloth'));
-      members.forEach((member, k) => {
-        setFromEuler(turn, 0, member.facing, 0);
-        scale.setScalar(UNITS_PER_METER * (member.size ?? 1));
-        mesh.setMatrixAt(k, placed.compose(member.at, turn, scale));
-        if (tinted) mesh.setColorAt(k, member.tint === undefined ? white : new THREE.Color(member.tint));
-      });
-      mesh.computeBoundingSphere();
-      // it throws the lamps' shadows as it moves, and takes them (see world/lamps)
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.customDepthMaterial = depth;
-      this.root.add(mesh);
     });
+    standing.part(standing.far, farFigure(parts, FAR_CELL, this.read), idleMaterial(farMaterial(), spec, this.clock, true), depth, true);
+    standing.whole();
+    this.root.add(standing);
     this.root.userData.members += members.length;
     this.arrived();
   }

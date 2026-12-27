@@ -602,6 +602,27 @@ function flag(side: number): THREE.BufferGeometry {
 /** The hall, built once. */
 let built: THREE.Group | null = null;
 
+/** What of the hall is drawn in sectors round its middle, so that behind the clone's back none of it is: its gold, its marble and its crystals, nine in ten of its faces. */
+const IN_SECTORS: ReadonlySet<keyof Parts> = new Set<keyof Parts>(['gold', 'ivory', 'crystal']);
+const SECTORS = 8;
+/** A part wider than this (units, 25 m: a cornice, the ceiling) goes round the hall and belongs to no sector. */
+const ROUND_THE_HALL = 500;
+
+/** `parts` by the sector round the hall's middle each stands in, and last those that go all round it. */
+function sectors(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry[][] {
+  const by = Array.from({ length: SECTORS + 1 }, (): THREE.BufferGeometry[] => []);
+  const middle = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  for (const part of parts) {
+    part.computeBoundingBox();
+    part.boundingBox!.getCenter(middle);
+    part.boundingBox!.getSize(size);
+    const sector = Math.floor((atan2(middle.x, middle.z) / (2 * Math.PI) + 0.5) * SECTORS) % SECTORS;
+    by[Math.max(size.x, size.z) > ROUND_THE_HALL ? SECTORS : sector].push(part);
+  }
+  return by.filter((some) => some.length);
+}
+
 export function hall(): THREE.Group {
   if (built) return built;
   const root = new THREE.Group();
@@ -642,7 +663,9 @@ export function hall(): THREE.Group {
     porcelain: new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.15, metalness: 0, envMap: shine(), envMapIntensity: 0.8 }),
     flowers: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }),
   };
-  for (const key of Object.keys(parts) as (keyof Parts)[]) inner.add(new THREE.Mesh(mergeGeometries(parts[key].map((part) => (key === 'glow' ? part.deleteAttribute('uv') : part))), materials[key]));
+  for (const key of Object.keys(parts) as (keyof Parts)[]) {
+    for (const some of IN_SECTORS.has(key) ? sectors(parts[key]) : [parts[key]]) inner.add(new THREE.Mesh(mergeGeometries(some.map((part) => (key === 'glow' ? part.deleteAttribute('uv') : part))), materials[key]));
+  }
   inner.add(new THREE.Mesh(mergeGeometries(floor), marble));
 
   // the red carpet from the clone's spot up to the dais's foot

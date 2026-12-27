@@ -32,7 +32,7 @@ import type { Hud } from './hud';
 import type { Lensing } from './lensing';
 import { edgeSamples, TIER_RUNGS, type BenchFeature } from './quality';
 import { viewport } from './screen';
-import type { Stage } from './stage';
+import { besides, type Stage } from './stage';
 import { refreshLampShadows } from '../world/lamps';
 import { ArenaMirror, RoomMirror } from './mirror';
 import { ShipMirror } from './shipmirror';
@@ -466,12 +466,13 @@ export class Render {
     this.parts.output.standInMist(camera, space.sunDirection, staged || !this.parts.graphics.look.mirrors ? 0 : Math.min(1, 1.6 * landmarks.plumeAt(camera.position)));
     this.updateShadowMap();
     if (!this.shadersWarm) this.warmShaders();
-    if (!bench.size) {
+    // a room shut in rock shows nothing of the world outside; the benchmark hides what it measures for this one picture
+    const outside = staged?.indoors ? besides(scene, [staged.root, this.sheets]) : [];
+    if (!bench.size && !outside.length) {
       this.composer.render();
       return;
     }
-    // the benchmark hides what it measures for this one picture
-    const hidden = this.benchHidden().filter((object) => object.visible);
+    const hidden = [...outside, ...(bench.size ? this.benchHidden() : [])].filter((object) => object.visible);
     for (const object of hidden) object.visible = false;
     if (bench.has('post')) this.renderer.render(scene, camera);
     else this.composer.render();

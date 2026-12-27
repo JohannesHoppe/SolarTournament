@@ -5,7 +5,7 @@ import type { Cast } from '../music/lines';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { shadowed } from '../world/lamps';
 import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Mouth, type Role, roleOf } from './gestures';
-import { Crowd } from './crowd';
+import { Crowd, RiggedFar } from './crowd';
 import { shine } from './surfaces';
 
 /**
@@ -145,6 +145,22 @@ function bend(h: Hinge, angle: number) {
   h.bone.quaternion.copy(h.rest).multiply(setFromAxisAngle(turn, h.axis, angle));
 }
 
+/**
+ * What of `scene` is drawn besides `kept`: its children, but none that is a light or holds one, of
+ * which the parts without a light are named instead (the lit shaders count the lights, so a light
+ * gone compiles them all anew).
+ */
+export function besides(scene: THREE.Object3D, kept: readonly (THREE.Object3D | null)[], found: THREE.Object3D[] = []): THREE.Object3D[] {
+  for (const part of scene.children) {
+    if (kept.includes(part) || !part.visible || (part as THREE.Light).isLight) continue;
+    if (holdsLight(part)) besides(part, kept, found);
+    else found.push(part);
+  }
+  return found;
+}
+
+const holdsLight = (object: THREE.Object3D): boolean => object.children.some((child) => (child as THREE.Light).isLight || holdsLight(child));
+
 export class Stage {
   readonly root = new THREE.Group();
   private yaw = 0;
@@ -231,6 +247,7 @@ export class Stage {
     dress(person, extra.tint, false);
     person.traverse((part) => (part.frustumCulled = false));
     person.userData.moving = true;
+    new RiggedFar(person);
     this.stand(person, extra.at, extra.facing, extra.size ?? 1, into);
     const mixer = new THREE.AnimationMixer(person);
     if (clip) {

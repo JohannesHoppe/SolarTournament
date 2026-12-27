@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './lightreach';
 import { SHIP_MIRROR } from './shipmirror';
 import { altitudeIn, clearOf, HAZE_SHAPE, type Air } from '../world/air';
 import { Randomizer } from '../random';
