@@ -2159,13 +2159,17 @@ export function wreckInnards(): Surface {
 }
 
 let marble: Surface | null = null;
-/** The marble floor's tile (px of SIZE): MARBLE_TILES squares a side, each a slab of its own, cut along MARBLE_SEAM px of gold. */
+/** The marble floor's tile (px of SIZE): MARBLE_TILES squares a side, each a slab of its own, cut along MARBLE_SEAM px of gold (2 cm), MARBLE_DETAIL times as fine as other surfaces, so the inlay's edge stays sharp under one's feet. */
 const MARBLE_TILES = 4;
-const MARBLE_SEAM = 3;
+const MARBLE_SEAM = 0.9;
+const MARBLE_DETAIL = 4;
+/** How far the small dark stone set where four slabs meet reaches from its middle (px of SIZE, 19 cm), a square on its corner in a frame of the same gold. */
+const MARBLE_INSET = 8;
 
 /**
  * The President's floor, new as only what he owns is: slabs of ivory marble and honey-beige in a
- * checker, each with veins of its own, cut along strips of polished gold inlay, polished to a sheen.
+ * checker, each of its own shade with clouds and veins of its own, cut along thin strips of polished gold
+ * inlay, a small square of dark brown marble framed in gold where four slabs meet, all polished to a sheen.
  * No wear, no grime, no scratch: nobody walks on it who would leave one.
  */
 export function marbleSurface(): Surface {
@@ -2173,7 +2177,7 @@ export function marbleSurface(): Surface {
   if (!drawable) return blankSurface();
   const r = new Randomizer(2584);
   // polished to a sheen that spreads a lamp's or the sun's reflection into a soft glow, never a glaring point
-  const { color, orm, bump } = blank({ roughness: 0.22, metalness: 0 });
+  const { color, orm, bump } = blank({ roughness: 0.22, metalness: 0 }, MARBLE_DETAIL);
   const g = color[1];
   const slab = SIZE / MARBLE_TILES;
   for (let row = 0; row < MARBLE_TILES; row++) {
@@ -2181,39 +2185,78 @@ export function marbleSurface(): Surface {
       const x = col * slab;
       const y = row * slab;
       const dark = (row + col) % 2 === 1;
-      g.fillStyle = dark ? '#d6c6a4' : '#f2ede4';
+      g.fillStyle = dark ? '#d2c09a' : '#efe9de';
       g.fillRect(x, y, slab, slab);
-      // the veins: thin wandering strokes across the slab, soft grey in the ivory, warm brown in the honey
-      veins(g, r, x, y, slab, 5, () => (dark ? `rgba(150, 110, 60, ${r.range(0.2, 0.45)})` : `rgba(120, 112, 104, ${r.range(0.15, 0.35)})`));
+      // no two slabs are cut from the same place in the block
+      g.fillStyle = `rgba(110, 84, 50, ${r.range(0, 0.1)})`;
+      g.fillRect(x, y, slab, slab);
+      clouds(g, r, x, y, slab, dark ? '120, 84, 40' : '134, 122, 106');
+      // the veins: soft grey in the ivory, warm brown in the honey, a few broad and faint, more of them hair-thin
+      veins(g, r, x, y, slab, 3, () => (dark ? `rgba(150, 108, 58, ${r.range(0.1, 0.22)})` : `rgba(122, 112, 102, ${r.range(0.08, 0.2)})`));
+      veins(g, r, x, y, slab, 7, () => (dark ? `rgba(120, 80, 38, ${r.range(0.25, 0.5)})` : `rgba(104, 96, 90, ${r.range(0.2, 0.42)})`), 0.25);
     }
   }
   // the gold inlay between the slabs: bright, metallic, a hair proud of the stone
   // (half metal: a mirror on the floor reflects the dark dome, and the strips would read as black joints)
-  g.fillStyle = '#e0ae48';
-  orm[1].fillStyle = ormColor(0.35, 0.45);
-  bump[1].fillStyle = '#a0a0a0';
-  for (let k = 0; k < MARBLE_TILES; k++) {
-    for (const target of [g, orm[1], bump[1]]) {
+  const gold = '#dca640';
+  const layers = [[g, gold], [orm[1], ormColor(0.3, 0.5)], [bump[1], '#a0a0a0']] as const;
+  const stone = [[g, '#3a2416'], [orm[1], ormColor(0.18, 0)], [bump[1], '#808080']] as const;
+  // the lines at the tile's edge are drawn on both of its sides, half on each
+  for (let k = 0; k <= MARBLE_TILES; k++) {
+    for (const [target, fill] of layers) {
+      target.fillStyle = fill;
       target.fillRect(k * slab - MARBLE_SEAM / 2, 0, MARBLE_SEAM, SIZE);
       target.fillRect(0, k * slab - MARBLE_SEAM / 2, SIZE, MARBLE_SEAM);
-      // the strip at the tile's edge wraps round to the other side
-      target.fillRect(SIZE - MARBLE_SEAM / 2, 0, MARBLE_SEAM, SIZE);
-      target.fillRect(0, SIZE - MARBLE_SEAM / 2, SIZE, MARBLE_SEAM);
+    }
+  }
+  for (let row = 0; row <= MARBLE_TILES; row++) {
+    for (let col = 0; col <= MARBLE_TILES; col++) {
+      for (const [look, reach] of [[layers, MARBLE_INSET], [stone, MARBLE_INSET - MARBLE_SEAM * 1.4]] as const) {
+        for (const [target, fill] of look) {
+          target.fillStyle = fill;
+          target.beginPath();
+          target.moveTo(col * slab - reach, row * slab);
+          target.lineTo(col * slab, row * slab - reach);
+          target.lineTo(col * slab + reach, row * slab);
+          target.lineTo(col * slab, row * slab + reach);
+          target.fill();
+        }
+      }
     }
   }
   marble = textures(color[0], orm[0], bump[0]);
+  for (const texture of [marble.map, marble.orm]) texture.anisotropy = 8;
   return marble;
 }
 
-/** Marble's veins: `count` thin strokes wandering down a slab at (x, y) of `slab` px, each in a color `tone` gives. */
-function veins(g: CanvasRenderingContext2D, r: Randomizer, x: number, y: number, slab: number, count: number, tone: () => string) {
+/** The soft clouds in a slab of marble at (x, y) of `slab` px, in the color `rgb`: patches fading out at their rims. */
+function clouds(g: CanvasRenderingContext2D, r: Randomizer, x: number, y: number, slab: number, rgb: string) {
+  g.save();
+  g.beginPath();
+  g.rect(x, y, slab, slab);
+  g.clip();
+  for (let k = 0; k < 9; k++) {
+    const cx = x + r.range(0, slab);
+    const cy = y + r.range(0, slab);
+    const reach = slab * r.range(0.15, 0.5);
+    const cloud = g.createRadialGradient(cx, cy, 0, cx, cy, reach);
+    cloud.addColorStop(0, `rgba(${rgb}, ${r.range(0.05, 0.14)})`);
+    cloud.addColorStop(1, `rgba(${rgb}, 0)`);
+    g.fillStyle = cloud;
+    g.fillRect(x, y, slab, slab);
+  }
+  g.restore();
+}
+
+/** Marble's veins: `count` thin strokes wandering down a slab at (x, y) of `slab` px, each in a color `tone` gives, `fine` times as wide as a broad one. */
+function veins(g: CanvasRenderingContext2D, r: Randomizer, x: number, y: number, slab: number, count: number, tone: () => string, fine = 1) {
   g.save();
   g.beginPath();
   g.rect(x, y, slab, slab);
   g.clip();
   for (let v = 0; v < count; v++) {
     g.strokeStyle = tone();
-    g.lineWidth = r.range(0.4, 1.6);
+    g.lineWidth = r.range(0.4, 1.6) * fine;
     g.beginPath();
     let vx = x + r.range(0, slab);
     let vy = y;

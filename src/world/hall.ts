@@ -574,7 +574,9 @@ function quartet(parts: Parts) {
 /** The President's dais: three round steps of marble, each with a rim of gold; the carpet up to it; his flags behind it on gold poles. */
 function dais(parts: Parts, marble: THREE.BufferGeometry[]) {
   STEPS.forEach((radius, k) => {
-    marble.push(loose(boxUv(new THREE.CylinderGeometry(radius, radius, STEP_HEIGHT, DAIS_ROUND).translate(0, STEP_HEIGHT * (k + 0.5), 0), MARBLE_TILE)));
+    marble.push(loose(boxUv(new THREE.CircleGeometry(radius, DAIS_ROUND).applyMatrix4(FLAT).translate(0, STEP_HEIGHT * (k + 1), 0), MARBLE_TILE)));
+    // the riser is one course of ivory: the floor's inlay would run down it as bars
+    parts.ivory.push(loose(boxUv(new THREE.CylinderGeometry(radius, radius, STEP_HEIGHT, DAIS_ROUND, 1, true).translate(0, STEP_HEIGHT * (k + 0.5), 0), IVORY_TILE)));
     parts.gold.push(loose(flatRing(radius, 0.8, STEP_HEIGHT * (k + 1), DAIS_ROUND)));
   });
   for (const side of [-1, 1]) {
