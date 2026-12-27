@@ -4,7 +4,8 @@ import { macroUv, patchedPlating, PLATING_TILE, reliefGround } from './boneyard'
 import { boxUv, hazardSurface, surfaced } from '../view/surfaces';
 import { litWindows } from '../view/windows';
 import type { TracePlan } from './traces';
-import { behindAll, moonBeyond } from './horizon';
+import { beyondAll, moonBeyond } from './horizon';
+import { uranusFace, skyBody } from './face';
 import { Noise } from './noise';
 import { GROUND_HALF, groundRelief, MOUTH, offFace, surfaceHeight, URANUS_AT, URANUS_SIZE } from './miranda';
 
@@ -88,22 +89,23 @@ function iceTone(x: number, z: number, color: THREE.Color) {
   color.multiplyScalar(0.7 + 0.3 * THREE.MathUtils.smoothstep(Math.abs(offFace(x, z)), 2500, 6000));
 }
 
-/** Uranus: its pale cyan, darker towards its limb, and its rings, faint and dark, nearly edge on (Miranda orbits close to their plane). */
-const URANUS_COLOR = 0x9fd7df;
+/** Uranus's rings, faint and dark, nearly edge on (Miranda orbits close to their plane). */
 const RING_TILT = 0.075;
 const RING_INNER = 1.6;
 const RING_OUTER = 2.0;
 
 /** Uranus in Miranda's sky: the ball and its faint rings, drawn behind everything that flies. */
 function uranus(): THREE.Group {
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(URANUS_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color: URANUS_COLOR, roughness: 1, metalness: 0 })));
-  planet.position.copy(URANUS_AT);
-  planet.userData.shadowless = true;
-  // flat: either face, never both, so one pass
-  const ring = new THREE.Mesh(new THREE.RingGeometry(URANUS_SIZE * RING_INNER, URANUS_SIZE * RING_OUTER, 128, 1), behindAll(new THREE.MeshBasicMaterial({ color: 0x2a2c30, transparent: true, opacity: 0.35, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false })));
   // the rings' plane holds the line of sight but for a tilt (Miranda orbits close to it), and stands upright: Uranus lies on its side
   const sight = URANUS_AT.clone().normalize();
   const normal = new THREE.Vector3(0, 1, 0).cross(sight).normalize().addScaledVector(sight, RING_TILT).normalize();
+  const [near, far] = [URANUS_AT.length() - URANUS_SIZE * RING_OUTER, URANUS_AT.length() + URANUS_SIZE * RING_OUTER];
+  const planet = skyBody(URANUS_AT, URANUS_SIZE, uranusFace(), (material) => beyondAll(material, near, far));
+  // its axis is the rings': its bands stand upright as they do
+  planet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+  // flat: either face, never both, so one pass; before the land, which writes no depth (see horizonMesh)
+  const ring = new THREE.Mesh(new THREE.RingGeometry(URANUS_SIZE * RING_INNER, URANUS_SIZE * RING_OUTER, 128, 1), beyondAll(new THREE.MeshBasicMaterial({ color: 0x2a2c30, transparent: true, opacity: 0.35, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), near, far));
+  ring.renderOrder = -3;
   ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
   ring.position.copy(URANUS_AT);
   ring.userData.shadowless = true;

@@ -1,6 +1,27 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ARENAS, arenaByKey, arenaOfRound, FIGHT_WORLDS, RACE_ARENAS, RACE_WORLDS, TOURNAMENT_ARENAS } from './arenas';
+import { atan2 } from '../detmath';
+import { ARENAS, arenaByKey, arenaOfRound, FIGHT_WORLDS, PLACES, RACE_ARENAS, RACE_WORLDS, TOURNAMENT_ARENAS } from './arenas';
+
+describe('a place of the campaign', () => {
+  it('shows whoever arrives the world that stands in its sky, ahead and within the view', () => {
+    const shown: string[] = [];
+    for (const { id, start, references } of PLACES) {
+      const world = references?.find((one) => one.glyph === 'planet' && !one.distance);
+      if (!start || !world) continue;
+      const at = new THREE.Vector3(...start.at);
+      const look = new THREE.Vector3(...start.toward).sub(at).normalize();
+      const to = world.position.clone().sub(at).normalize();
+      // how far round and how far up it stands from where the clone looks (rad)
+      const round = atan2(look.x * to.z - look.z * to.x, look.x * to.x + look.z * to.z);
+      const up = atan2(to.y, Math.sqrt(1 - to.y * to.y)) - atan2(look.y, Math.sqrt(1 - look.y * look.y));
+      expect(Math.abs(round), `${id}: round`).toBeLessThan(0.7);
+      expect(Math.abs(up), `${id}: up`).toBeLessThan(0.65);
+      shown.push(id);
+    }
+    expect(shown).toEqual(expect.arrayContaining(['phobos', 'callisto', 'europa', 'io', 'ganymede', 'titan', 'enceladus', 'iapetus', 'miranda', 'triton', 'pluto', 'haumea', 'eris', 'lantern', 'granary']));
+  });
+});
 
 describe('the arena of a tournament round', () => {
   it('is the same on every browser for the same room and round', () => {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { cos, sin } from '../detmath';
+import { inSky } from './insky';
+import { sin } from '../detmath';
 import { Noise } from './noise';
 import { reliefPiece } from './horizon';
 import { curveLow, sineHigh } from './ceiling';
@@ -91,11 +92,11 @@ export const MOUTH = new THREE.Vector3(MOUTH_X, FOOT + MOUTH_UP, faceAt(MOUTH_X,
 
 /**
  * Uranus over Miranda: some 25° across (from 130,000 km off, its radius 25,600 km), lying on its
- * side, 35° up and still in the sky (Miranda keeps one face to it); drawn at URANUS_DISTANCE
- * (units, inside the sky's sphere of stars), on the sky's side away from the sun.
+ * side, 17° up and still in the sky (Miranda keeps one face to it); drawn at URANUS_DISTANCE
+ * (units, inside the sky's sphere of stars), ahead of whoever arrives (see inSky).
  */
 const URANUS_DISTANCE = 250000;
 const URANUS_ANGLE = 0.196;
-const URANUS_UP = 0.61;
-export const URANUS_AT = new THREE.Vector3(cos(URANUS_UP) * 0.6, sin(URANUS_UP), cos(URANUS_UP) * 0.8).normalize().multiplyScalar(URANUS_DISTANCE);
+const URANUS_UP = 0.3;
+export const URANUS_AT = inSky(1.45, URANUS_UP, URANUS_DISTANCE);
 export const URANUS_SIZE = URANUS_DISTANCE * sin(URANUS_ANGLE);

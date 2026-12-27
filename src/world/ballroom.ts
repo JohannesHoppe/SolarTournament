@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { reliefGround, withCollider } from './boneyard';
 import type { Stand } from './footing';
 import type { TracePlan } from './traces';
-import { behindAll, moonBeyond } from './horizon';
+import { earthFace, skyBody } from './face';
+import { moonBeyond } from './horizon';
 import { Noise } from './noise';
-import { pixelTexture } from '../view/textures';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glintHeld } from '../view/skylight';
 import { boxUv, GOLD_TILE, IVORY_TILE, ivoryMarbleSurface, lacquer, marbleSurface, polishedGold, shine, surfaced, tiledUv } from '../view/surfaces';
@@ -148,22 +148,8 @@ export function ballroom(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** Earth's face as a texture: oceans, land in green and brown, clouds over both (from noise, a sky's few pixels across). */
-function earthTexture(): THREE.CanvasTexture {
-  const land = new Noise(19008);
-  const clouds = new Noise(19009);
-  return pixelTexture(256, (x, y, rgb) => {
-    const ground = land.fractal(x / 40, 0.3, y / 40, 4);
-    const cloud = Math.max(0, clouds.fractal(x / 24, 0.7, y / 24, 4) - 0.1) * 2.2;
-    const base = ground > 0.12 ? [0.32, 0.36, 0.2] : [0.06, 0.16, 0.38];
-    for (let k = 0; k < 3; k++) rgb[k] = base[k] + (1 - base[k]) * Math.min(1, cloud);
-  });
-}
-
 /** The plain beyond the field's ground, out to its horizon some 20 km away, and Earth over it, drawn behind everything. */
 export function moon(): THREE.Group {
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(EARTH_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.9, metalness: 0 })));
-  earth.position.copy(EARTH_AT);
-  earth.userData.shadowless = true;
+  const earth = skyBody(EARTH_AT, EARTH_SIZE, earthFace());
   return moonBeyond(GROUND_HALF.x, 20 * 20000, surfaceHeight, moonTone).add(earth);
 }

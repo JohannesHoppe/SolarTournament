@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { reliefGround } from './boneyard';
 import type { TracePlan } from './traces';
-import { behindAll, moonBeyond } from './horizon';
+import { charonFace, skyBody } from './face';
+import { moonBeyond } from './horizon';
 import { Noise } from './noise';
 import { CHARON_AT, CHARON_SIZE, GROUND_HALF, groundRelief, LAND, surfaceHeight } from './pluto';
 
@@ -36,13 +37,11 @@ function heartTone(x: number, z: number, color: THREE.Color) {
   color.lerp(THOLIN, THREE.MathUtils.smoothstep(height, 2000, 16000) * 0.5);
 }
 
-/** Charon: grey water ice. */
+/** Charon's mean color, for the ice that mirrors it (see world/frost). */
 export const CHARON_COLOR = 0x8c8884;
 
 /** The plain beyond the field's ground, from 3.4 km out to its horizon some 25 km away, and Charon, drawn behind everything. */
 export function pluto(): THREE.Group {
-  const charon = new THREE.Mesh(new THREE.SphereGeometry(CHARON_SIZE, 48, 24), behindAll(new THREE.MeshStandardMaterial({ color: CHARON_COLOR, roughness: 1, metalness: 0 })));
-  charon.position.copy(CHARON_AT);
-  charon.userData.shadowless = true;
+  const charon = skyBody(CHARON_AT, CHARON_SIZE, charonFace());
   return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, heartTone, 'ice').add(charon);
 }

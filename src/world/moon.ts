@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { cos, sin } from '../detmath';
+import { inSky } from './insky';
+import { sin } from '../detmath';
 import { Noise } from './noise';
 import { craterField, reliefPiece, reliefTop } from './horizon';
 import { setFromAxisAngle } from '../detthree';
@@ -64,9 +65,9 @@ export function domePlacement(type: number): Placement {
   return { kind: 'rack', type, scale: 1, position: new THREE.Vector3(0, surfaceHeight(0, 0) + DOME_HALF.y, 0), orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), 0), solid: true };
 }
 
-/** Earth over the Moon: some 1.9° across (from 384,000 km off, its radius 6,371 km), 55° up, still in the sky; drawn at EARTH_DISTANCE (units). */
+/** Earth over the Moon: some 1.9° across (from 384,000 km off, its radius 6,371 km), 17° up, still in the sky; drawn at EARTH_DISTANCE (units). */
 const EARTH_DISTANCE = 250000;
 const EARTH_ANGLE = 0.0166;
-const EARTH_UP = 0.96;
-export const EARTH_AT = new THREE.Vector3(cos(EARTH_UP) * 0.6, sin(EARTH_UP), cos(EARTH_UP) * 0.8).normalize().multiplyScalar(EARTH_DISTANCE);
+const EARTH_UP = 0.3;
+export const EARTH_AT = inSky(-2.86, EARTH_UP, EARTH_DISTANCE);
 export const EARTH_SIZE = EARTH_DISTANCE * sin(EARTH_ANGLE);

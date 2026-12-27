@@ -277,16 +277,21 @@ const HOLLOW = 0.9;
 
 /** Declared before main() of a ground's fragment shader. */
 export const SOIL_UNIFORMS = 'uniform sampler2D soilMap;\n';
+/** From which share of a tile a pixel spans a layer fades, and at which it is gone (a tile some 80 px wide, and 28): smaller, its repeats would stand in rows over the far ground as a grid. */
+const LAYER_FADES = [0.012, 0.036] as const;
 /** Reads the soil at `at` (a vec2, the ground's x and z in units), into soilSlope (rise over run along x and z) and soilOpen (what light the hollows keep, about 1). */
 export const soilRead = (at: string) => `
   vec2 soilSlope = vec2(0.0);
   float soilOpen = 0.0;
+  // what a pixel spans of the ground across the line of sight, never along it, where a flat ground is seen foreshortened
+  float soilPixel = min( length( dFdx( ${at} ) ), length( dFdy( ${at} ) ) );
 ${LAYERS.map(({ tile: span, turn, strength }) => {
   const [c, s] = [cos(turn).toFixed(5), sin(turn).toFixed(5)];
   // the tile turned by `turn`: its slopes turned back into the ground's x and z
   return `  {
     vec2 g = ${at};
     vec3 soil = texture2D( soilMap, vec2( ${c} * g.x - ${s} * g.y, ${s} * g.x + ${c} * g.y ) / ${span.toFixed(1)} ).rgb * 2.0 - 1.004;
+    soil *= 1.0 - smoothstep( ${LAYER_FADES[0]}, ${LAYER_FADES[1]}, soilPixel / ${span.toFixed(1)} );
     soilSlope += ${strength.toFixed(2)} * vec2( ${c} * soil.x + ${s} * soil.y, ${c} * soil.y - ${s} * soil.x );
     soilOpen += soil.z;
   }`;
@@ -302,6 +307,32 @@ export const SOIL_NORMAL = `
     float soilUp = smoothstep( 0.45, 0.75, inverseTransformDirection( normal, viewMatrix ).y );
     normal = normalize( normal - soilUp * ( viewMatrix * vec4( soilSlope.x, 0.0, soilSlope.y, 0.0 ) ).xyz );
   }`;
+
+/** How far a shadow's edge strays on the ground's small relief (units for a slope of 1, 3 m). */
+const RAGGED = 60;
+/**
+ * A ground's shadows on its small relief: the grid that throws them has straight edges as long as
+ * its cells, and a low sun lays each out as a ruler's line. The place a pixel asks the shadow map
+ * for is moved along the ground's own face by the soil's slopes there, so an edge runs over
+ * hummocks and stones; along the face, never off it, so nothing shades itself. Takes a fragment
+ * shader and gives it back; three.js's lights are laid out here, since it reads the shadow inside
+ * them.
+ */
+export function raggedShadows(fragment: string): string {
+  const call = 'directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ]';
+  const lights = THREE.ShaderChunk.lights_fragment_begin;
+  if (!lights.includes(call)) throw new Error("three.js's lights read a directional shadow otherwise");
+  return fragment
+    .replace('void main() {', `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+#endif
+void main() {`)
+    .replace('#include <lights_fragment_begin>', `
+  vec3 raggedUp = inverseTransformDirection( normalize( vNormal ), viewMatrix );
+  vec2 raggedBy = soilSlope * ${RAGGED.toFixed(1)} * smoothstep( 0.45, 0.75, raggedUp.y );
+  vec4 ragged = vec4( raggedBy.x, - dot( raggedUp.xz, raggedBy ) / max( raggedUp.y, 0.45 ), raggedBy.y, 0.0 );
+${lights.replace(call, `${call} + directionalShadowMatrix[ i ] * ragged`)}`);
+}
 
 /** The scales the rock's tile is laid on a steep face at (units a tile: 60 m, 340 m, 1.7 km), and how strong its slopes show. */
 const ROCK_LAYERS = [

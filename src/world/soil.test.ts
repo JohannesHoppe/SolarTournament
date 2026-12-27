@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedAt, rockRead, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
+import { bedAt, raggedShadows, rockRead, SOIL_SIZE, soilHeights, type SoilKind, soilRead, soilTexture, soilTile } from './soil';
 
 const SIZE = 256;
 
@@ -84,5 +84,12 @@ describe('the soil in a shader', () => {
     const read = rockRead('vHere', 'up', 'plain');
     expect(read.match(/textureGrad\( rockMap, vHere\.zy /g)).toHaveLength(3);
     expect(read.match(/textureGrad\( rockMap, vHere\.xy /g)).toHaveLength(3);
+  });
+
+  it('moves the place a shadow is read at by the soil’s slopes, in the one read of the sun’s shadow', () => {
+    const shader = raggedShadows('void main() {\n#include <lights_fragment_begin>\n}');
+    expect(shader.match(/vDirectionalShadowCoord\[ i \] \+ directionalShadowMatrix\[ i \] \* ragged/g)).toHaveLength(1);
+    expect(shader.indexOf('uniform mat4 directionalShadowMatrix')).toBeLessThan(shader.indexOf('void main() {'));
+    expect(shader).not.toContain('#include <lights_fragment_begin>');
   });
 });

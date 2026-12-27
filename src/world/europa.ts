@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inSky } from './insky';
 import { cos, sin } from '../detmath';
 import { setFromAxisAngle } from '../detthree';
 import { Noise } from './noise';
@@ -148,14 +149,14 @@ export function stationPlacement(type: number, half: THREE.Vector3): Placement {
 export const CRACK_MARK = new THREE.Vector3(crackMiddle(0), LAND - CRACK_DEPTH, 0);
 
 /**
- * Jupiter over the Lineae: some 12° across (from 671,000 km off, its radius 71,500 km), 30° up,
+ * Jupiter over the Lineae: some 12° across (from 671,000 km off, its radius 71,500 km), 22° up,
  * still in the sky; drawn as a sphere at JUPITER_DISTANCE (units, inside the sky's sphere of
- * stars), on the sky's side away from the sun, so its lit face shows.
+ * stars), ahead of whoever arrives (see inSky).
  */
 const JUPITER_DISTANCE = 250000;
 const JUPITER_ANGLE = 0.107;
-const JUPITER_UP = 0.52;
-export const JUPITER_AT = new THREE.Vector3(cos(JUPITER_UP) * 0.8, sin(JUPITER_UP), cos(JUPITER_UP) * 0.6).normalize().multiplyScalar(JUPITER_DISTANCE);
+const JUPITER_UP = 0.38;
+export const JUPITER_AT = inSky(-2.55, JUPITER_UP, JUPITER_DISTANCE);
 export const JUPITER_SIZE = JUPITER_DISTANCE * sin(JUPITER_ANGLE);
 
 /**

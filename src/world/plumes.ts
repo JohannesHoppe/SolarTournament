@@ -16,7 +16,10 @@ import { GROUND_HALF, groundRelief, PLUME_END, PLUME_REACH, PLUME_START, stripeR
 
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/enceladus gives, in the plain's tones (see reliefGround). */
-export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, { soil: 'ice', traces: ENCELADUS_TRACES });
+export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, { cell: GROUND_CELL, soil: 'ice', traces: ENCELADUS_TRACES });
+
+/** The ground's grid (units, 20 m): fine enough for the stripes' narrow floors, which cross it at a slant. */
+const GROUND_CELL = 400;
 
 /** Nobody stays at the Plumes, only a few lone lines of prints out on the plain (see world/traces): the plumes' snow falls on the south pole by a millimeter or so a year, burying an old landing site's ring within centuries: only fresh lines of prints, faint already. */
 const ENCELADUS_TRACES: TracePlan = { seed: 4297, sites: [], wilds: 2, landings: 0, weathering: 0.6 };

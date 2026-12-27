@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inSky } from './insky';
 import { cos, sin } from '../detmath';
 import { setFromAxisAngle } from '../detthree';
 import { Noise } from './noise';
@@ -110,12 +111,12 @@ export function memorialPlacement(type: number, half: THREE.Vector3): Placement 
 }
 
 /**
- * Neptune over Triton: some 8° across (from 355,000 km off, its radius 24,600 km), 30° up and
- * still in the sky; drawn at NEPTUNE_DISTANCE (units, inside the sky's sphere of stars), on the
- * sky's side away from the sun.
+ * Neptune over Triton: some 8° across (from 355,000 km off, its radius 24,600 km), 23° up and
+ * still in the sky; drawn at NEPTUNE_DISTANCE (units, inside the sky's sphere of stars), ahead of
+ * whoever arrives (see inSky).
  */
 const NEPTUNE_DISTANCE = 250000;
 const NEPTUNE_ANGLE = 0.0693;
-const NEPTUNE_UP = 0.52;
-export const NEPTUNE_AT = new THREE.Vector3(cos(NEPTUNE_UP) * 0.6, sin(NEPTUNE_UP), cos(NEPTUNE_UP) * 0.8).normalize().multiplyScalar(NEPTUNE_DISTANCE);
+const NEPTUNE_UP = 0.4;
+export const NEPTUNE_AT = inSky(-2.83, NEPTUNE_UP, NEPTUNE_DISTANCE);
 export const NEPTUNE_SIZE = NEPTUNE_DISTANCE * sin(NEPTUNE_ANGLE);

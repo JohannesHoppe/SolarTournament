@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inSky } from './insky';
 import { cos, sin } from '../detmath';
 import { Noise } from './noise';
 import { reliefPiece } from './horizon';
@@ -103,12 +104,12 @@ export const groundRelief = piece.relief;
 export const groundPlacement = piece.placement;
 
 /**
- * Jupiter over Ganymede: some 7.6° across (from 1.07 million km off, its radius 71,500 km), 40°
+ * Jupiter over Ganymede: some 7.6° across (from 1.07 million km off, its radius 71,500 km), 23°
  * up, still in the sky; drawn as a sphere at JUPITER_DISTANCE (units, inside the sky's sphere of
- * stars), on the sky's side away from the sun, so its lit face shows.
+ * stars), ahead of whoever arrives (see inSky).
  */
 const JUPITER_DISTANCE = 250000;
 const JUPITER_ANGLE = 0.0665;
-const JUPITER_UP = 0.7;
-export const JUPITER_AT = new THREE.Vector3(cos(JUPITER_UP) * 0.5, sin(JUPITER_UP), cos(JUPITER_UP) * 0.866).normalize().multiplyScalar(JUPITER_DISTANCE);
+const JUPITER_UP = 0.4;
+export const JUPITER_AT = inSky(-2.83, JUPITER_UP, JUPITER_DISTANCE);
 export const JUPITER_SIZE = JUPITER_DISTANCE * sin(JUPITER_ANGLE);

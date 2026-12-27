@@ -37,6 +37,7 @@ import { RING_TILT as IAPETUS_RING_TILT, SATURN_AT as IAPETUS_SATURN_AT, SATURN_
 import { iapetus } from './twofaces';
 import { miranda } from './verona';
 import { NEPTUNE_COLOR, triton, TRITON_JETS } from './geysers';
+import { paintFaces } from './face';
 import { NEPTUNE_AT, NEPTUNE_SIZE } from './triton';
 import { CHARON_COLOR, pluto } from './heart';
 import { eris, haumea } from './ladder';
@@ -934,6 +935,7 @@ export class Landmarks {
     for (const [id, scene] of this.scenes) {
       if (id !== shown) this.group.remove(scene);
       else if (scene.parent !== this.group) {
+        paintFaces(scene);
         this.group.add(scene);
         scene.updateMatrixWorld(true);
       }

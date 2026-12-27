@@ -7,7 +7,7 @@ import { linearOf } from '../srgb';
 import { groundStones } from './stones';
 import { type Strewn, strewnChunks } from './strewn';
 import { banks, FOOT_DETAILS, footingOn, footings, footStray, type Footprint, type Stand } from './footing';
-import { ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_SHADE, SOIL_NORMAL, SOIL_UNIFORMS, type SoilKind, soilRead, soilTexture } from './soil';
+import { ICE_BOLD, ROCK_NORMAL, ROCK_UNIFORMS, rockRead, SOIL_SHADE, SOIL_NORMAL, SOIL_UNIFORMS, raggedShadows, type SoilKind, soilRead, soilTexture } from './soil';
 import type { Relief, TemplateSet } from './asteroids';
 import { paneGlass } from '../view/glass';
 import { boxUv, hazardSurface, industrialSurface, signTexture, STATION_TILE, stationSurface, surfaced, unindexed, tiledUv, wornSurface } from '../view/surfaces';
@@ -1169,7 +1169,7 @@ export function groundMaterial(color: number, metalness: number, tile = DUST_TIL
     shader.uniforms.middleMap = { value: middle };
     shader.uniforms.dustPatchMap = { value: dustPatches };
     shader.uniforms.soilMap = { value: soilTexture(soil) };
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = raggedShadows(shader.fragmentShader)
       .replace('void main() {', `uniform sampler2D middleMap;\nuniform sampler2D dustPatchMap;\n${SOIL_UNIFORMS}void main() {`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${SOIL_NORMAL}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${SOIL_SHADE}`)
@@ -1327,7 +1327,7 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
 
 /**
  * A ground whose top is a relief (see Relief), in its box's frame (`half` its half extents): the
- * relief on a grid of `cell` (units, 75 m unless a place needs it finer), in groundMaterial's
+ * relief on a grid of `cell` (units, 30 m unless a place needs it finer), in groundMaterial's
  * layers in `color`; the yards' set gives the field the same relief
  * (RACK_RELIEFS in world/yard), so it collides as this very ground; `shade` gives each vertex a tone of its own over the tint.
  * A `color` that is a Tone is the land's beyond the ground (the paint of moonBeyond in

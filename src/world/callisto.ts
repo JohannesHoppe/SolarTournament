@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inSky } from './insky';
 import { cos, hypot, pow, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
@@ -179,14 +180,14 @@ export function postPlacement(type: number): Placement {
 export const VALHALLA_MARK = new THREE.Vector3(-GROUND_HALF.x, surfaceHeight(-GROUND_HALF.x, 0), 0);
 
 /**
- * Jupiter over Valhalla: Callisto keeps one face to it, so it stands still in the sky, some 34°
+ * Jupiter over Valhalla: Callisto keeps one face to it, so it stands still in the sky, some 24°
  * up, 4.4° across (from 1.88 million km off, its radius 71,500 km), eight times as wide as the
  * full moon from Earth; drawn as a sphere at JUPITER_DISTANCE (units, inside the sky's sphere of
  * stars, which it hides) sized to look as large.
  */
 const JUPITER_DISTANCE = 250000;
 const JUPITER_ANGLE = 0.038;
-const JUPITER_UP = 0.59;
-// on the sky's side away from the sun (see SUN_DIRECTION), so its lit face shows
-export const JUPITER_AT = new THREE.Vector3(cos(JUPITER_UP) * 0.6, sin(JUPITER_UP), cos(JUPITER_UP) * 0.8).normalize().multiplyScalar(JUPITER_DISTANCE);
+const JUPITER_UP = 0.42;
+// ahead of whoever arrives (see inSky)
+export const JUPITER_AT = inSky(-2.86, JUPITER_UP, JUPITER_DISTANCE);
 export const JUPITER_SIZE = JUPITER_DISTANCE * sin(JUPITER_ANGLE);

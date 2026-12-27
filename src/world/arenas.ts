@@ -35,7 +35,7 @@ import { landmarkPlacements, THROAT_AIR, THROAT_FINISH, throatGroundPlacement, T
 import { BOUNDS as VALHALLA_BOUNDS, battlefieldPlacements, battleProbe, PAD_AT as VALHALLA_PADS, STEADFAST_MARK } from './battlefield';
 import type { Bounds } from './arena';
 import { WALL_TOP, wallPlacement } from './wall';
-import { groundPlacement, MARS_AT, PHOBOS_FALL, STICKNEY_FLOOR } from './phobos';
+import { groundPlacement, MARS_AT, PHOBOS_FALL, PHOBOS_SUN, STICKNEY_FLOOR } from './phobos';
 import { CERES_FALL, OCCATOR_SUN, CEREALIA, MARKET, occatorPlacements, onPlace, TERRACE } from './ceres';
 import { RISE, slopeGround, SUMMIT, VESTA_FALL, VESTA_GROUND } from './vesta';
 
@@ -588,7 +588,8 @@ const MOODS: Record<ArenaId, Mood> = {
     sky: 0x8a6a58,
     ground: 0x2a1e18,
     throwsBack: 0x4e4844,
-    ambient: 1.2,
+    // Mars, 42° across, throws a few hundredths of the sun's light on the ground: its shadows are dim, never black
+    ambient: 3.4,
     nebulae: [
       { at: [-0.6, 0.4, -0.6], color: [0.04, 0.035, 0.045], size: 520000, shape: 0, turn: 1.4 },
       { at: [0.7, 0.3, 0.5], color: [0.06, 0.035, 0.025], size: 460000, shape: 1, turn: 2.8 },
@@ -855,7 +856,7 @@ export const PLACES: readonly ArenaProfile[] = [
     sunlight: 605,
     storms: false,
     // 1.5 AU from the sun
-    sun: { size: 46000, intensity: 3.8, color: 0xfff4e6 },
+    sun: { size: 46000, intensity: 3.8, color: 0xfff4e6, direction: PHOBOS_SUN },
     mood: MOODS.phobos,
     preview: { from: [40000, 10000, 20000], at: [-20000, -10000, 0] },
     references: [
@@ -1055,7 +1056,7 @@ export const PLACES: readonly ArenaProfile[] = [
   {
     id: 'haumea',
     name: msg('Haumea’s Ring'),
-    tagline: msg('Blocks of water ice in a thin ring round Haumea, the stretched dwarf planet spinning below it once in four hours.'),
+    tagline: msg('Blocks of water ice in a thin ring round Haumea, the stretched dwarf planet that spins in its middle once in four hours.'),
     // the ring's ice: a thin layer of blocks, 200 m thick, across the field
     layout: { key: 'haumea', seed: 16000, kind: 'ice', count: 34, minScale: 0.3, maxScale: 1, radius: FIELD_RADIUS, inner: 8000, flat: 2000, spin: SPIN_RATE, toughness: 600 },
     sunlight: 0.54,

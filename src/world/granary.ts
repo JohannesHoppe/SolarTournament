@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { atan2, cos, sin } from '../detmath';
 import { Randomizer } from '../random';
+import { granaryFace, lanternFace, skyBody } from './face';
 import { behindAll } from './horizon';
+import { inSky } from './insky';
 import { iceTug } from './barge';
 import { sensorCone } from './solarwall';
 import { boxUv, industrialSurface, surfaced } from '../view/surfaces';
@@ -21,13 +23,15 @@ import { boxUv, industrialSurface, surfaced } from '../view/surfaces';
  * Ninth lies at the ring's far side (COMET_AT). The tugs are scenery: the cones are what matters.
  */
 
-/** Lantern below the field: some 30° across, black, drawn behind everything. */
+/** Lantern ahead of whoever arrives, a little below the field: some 30° across, black, drawn behind everything. */
 const LANTERN_DISTANCE = 250000;
-export const LANTERN_AT = new THREE.Vector3(0.2, -1, -0.3).normalize().multiplyScalar(LANTERN_DISTANCE);
+export const LANTERN_AT = inSky(-2.4, -0.2, LANTERN_DISTANCE);
 const LANTERN_SIZE = LANTERN_DISTANCE * sin(0.26);
 /** Its night's lights: FLARES heat wells and LIGHTNING bolts' places on the face towards the field. */
 const FLARES = 140;
 const LIGHTNING = 60;
+/** The settlers live where the wells are, in this many places, the first of them the largest. */
+const TOWNS = 11;
 
 /** The settlers' beacons at Kiln, in the order they blink (units); the campaign's courier calls at the first of them (see campaign/missions, KILN_CALLS). */
 export const COURIER_BUOYS: readonly THREE.Vector3[] = [
@@ -41,10 +45,10 @@ export const COURIER_BUOYS: readonly THREE.Vector3[] = [
 /** Where the HUD marks Kiln: the beacons' middle. */
 export const KILN_MARK = new THREE.Vector3(0, 0, 0);
 
-/** Granary below the field: some 10° across, its ice grey-white. */
+/** Granary ahead of whoever arrives, a little below its ring of comets: some 20° across, its ice grey and old. */
 const GRANARY_DISTANCE = 230000;
-export const GRANARY_AT = new THREE.Vector3(-0.3, -1, 0.2).normalize().multiplyScalar(GRANARY_DISTANCE);
-const GRANARY_SIZE = GRANARY_DISTANCE * sin(0.087);
+export const GRANARY_AT = inSky(-2.9, -0.2, GRANARY_DISTANCE);
+const GRANARY_SIZE = GRANARY_DISTANCE * sin(0.175);
 
 /** The Feeders' tugs watching the store: where each lies, its sensor cone sweeping round it once every SWEEP seconds, tilted DIP below the level, its phase its own. */
 export const TUGS: readonly THREE.Vector3[] = [
@@ -83,14 +87,6 @@ export function inCone(i: number, point: THREE.Vector3, time: number): boolean {
 
 /** Whether a point is held in any tug's sensor cone at field time `time`. */
 export const inSensor = (point: THREE.Vector3, time: number) => TUGS.some((_, i) => inCone(i, point, time));
-
-/** A body below a field: a ball in `color`, drawn behind everything. */
-function ball(at: THREE.Vector3, size: number, color: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0 })));
-  mesh.position.copy(at);
-  mesh.userData.shadowless = true;
-  return mesh;
-}
 
 /** Where motion is to be reduced, Lantern's flares glow steady and its lightning stays dark. */
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -203,10 +199,16 @@ export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial;
   const positions: number[] = [];
   const seeds: number[] = [];
   const at = new THREE.Vector3();
+  const towns = Array.from({ length: TOWNS }, () => new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize());
   for (let i = 0; i < FLARES + LIGHTNING; i++) {
     // a point on the face towards the field, a little off the surface
-    at.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
-    if (at.dot(toField) < 0.15) at.addScaledVector(toField, 0.9 - at.dot(toField)).normalize();
+    at.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1));
+    // the wells in the settlements round them, the lightning anywhere
+    if (i < FLARES) at.multiplyScalar(0.16).add(towns[Math.floor(r.range(0, 1) * r.range(0, 1) * TOWNS)]);
+    at.normalize();
+    // on the far face: its mirror point on the near one
+    const facing = at.dot(toField);
+    if (facing < 0) at.addScaledVector(toField, -2 * facing);
     at.multiplyScalar(LANTERN_SIZE * 1.002).add(LANTERN_AT);
     positions.push(at.x, at.y, at.z);
     seeds.push(i < FLARES ? r.range(0, 0.49) : r.range(0.5, 1));
@@ -227,7 +229,7 @@ export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial;
   night.frustumCulled = false;
   night.renderOrder = -1;
   const beacons = kiln();
-  return { group: new THREE.Group().add(ball(LANTERN_AT, LANTERN_SIZE, 0x050506), night, beacons.group), material, lights: beacons.material };
+  return { group: new THREE.Group().add(skyBody(LANTERN_AT, LANTERN_SIZE, lanternFace()), night, beacons.group), material, lights: beacons.material };
 }
 
 /** A tug's running lights in its own frame (units; its spine along x, 60 m each way): red to port, green to starboard, a white strobe on top blinking every TUG_STROBE seconds, a white lamp at bow and stern. */
@@ -240,7 +242,7 @@ const TUG_LIGHTS: readonly [THREE.Vector3, THREE.Color, number, number][] = [
   [new THREE.Vector3(-1700, 200, 0), new THREE.Color(1, 0.95, 0.85).multiplyScalar(1.6), 5, 0],
 ];
 
-/** Granary's store: the ice world below, the Feeders' tugs with their running lights (`lights`, blinking on the field time) and their sensor cones (turned each frame, see update). */
+/** Granary's store: the ice world, the Feeders' tugs with their running lights (`lights`, blinking on the field time) and their sensor cones (turned each frame, see update). */
 export class GranaryScene {
   readonly group = new THREE.Group();
   readonly lights: THREE.ShaderMaterial;
@@ -249,7 +251,7 @@ export class GranaryScene {
   private static readonly UP = new THREE.Vector3(0, 1, 0);
 
   constructor() {
-    this.group.add(ball(GRANARY_AT, GRANARY_SIZE, 0xd8dce0));
+    this.group.add(skyBody(GRANARY_AT, GRANARY_SIZE, granaryFace()));
     for (const at of TUGS) {
       const tug = iceTug().root.clone();
       tug.position.copy(at);

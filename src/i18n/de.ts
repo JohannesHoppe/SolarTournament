@@ -2291,7 +2291,7 @@ export const DE: Catalog = {
   "Haumea’s Ring": "Haumeas Ring",
   "Rung Two": "Sprosse zwei",
   "The Hunter": "Der Jäger",
-  "Blocks of water ice in a thin ring round Haumea, the stretched dwarf planet spinning below it once in four hours.": "Brocken aus Wassereis in einem dünnen Ring um Haumea, den gestreckten Zwergplaneten, der sich darunter einmal in vier Stunden dreht.",
+  "Blocks of water ice in a thin ring round Haumea, the stretched dwarf planet that spins in its middle once in four hours.": "Brocken aus Wassereis in einem dünnen Ring um Haumea, den gestreckten Zwergplaneten, der sich in seiner Mitte einmal in vier Stunden dreht.",
   "Haumea": "Haumea",
   "The Ministry’s fuel depot over Eris, one of the brightest bodies known, its moon Dysnomia beside it, loose ice drifting round both.": "Das Treibstoffdepot des Ministeriums über Eris, einem der hellsten bekannten Körper, ihr Mond Dysnomia daneben, loses Eis, das um beide treibt.",
   "Depot": "Depot",

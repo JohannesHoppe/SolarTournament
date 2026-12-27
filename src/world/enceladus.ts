@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inSky } from './insky';
 import { cos, sin } from '../detmath';
 import { Noise } from './noise';
 import { reliefPiece } from './horizon';
@@ -172,10 +173,10 @@ export function stripeMark(k: number): THREE.Vector3 {
 /**
  * Saturn over Enceladus: some 28° across (from 238,000 km off, its radius 60,300 km), its ring
  * seen almost from its edge (Enceladus orbits in its plane), 22° up and still in the sky; drawn at
- * SATURN_DISTANCE (units, inside the sky's sphere of stars), on the sky's side away from the sun.
+ * SATURN_DISTANCE (units, inside the sky's sphere of stars), ahead of whoever arrives (see inSky).
  */
 const SATURN_DISTANCE = 250000;
 const SATURN_ANGLE = 0.248;
 const SATURN_UP = 0.384;
-export const SATURN_AT = new THREE.Vector3(cos(SATURN_UP) * 0.6, sin(SATURN_UP), cos(SATURN_UP) * 0.8).normalize().multiplyScalar(SATURN_DISTANCE);
+export const SATURN_AT = inSky(-2.8, SATURN_UP, SATURN_DISTANCE);
 export const SATURN_SIZE = SATURN_DISTANCE * sin(SATURN_ANGLE);

@@ -16,8 +16,10 @@ import type { TracePlan } from './traces';
 /** Callisto's ground: dark grey-brown dust over ice (it reflects some 20 % of the light). */
 export const CALLISTO_TINT = 0xd8d2c8;
 
+/** The ground's cells (units, 50 m): the field is twice as wide as most, and its craters are wide. */
+const GROUND_CELL = 1000;
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/callisto gives (see reliefGround). */
-export const callistoGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, CALLISTO_TINT, { traces: CALLISTO_TRACES, stands: [outpostStand(postPlacement(0), surfaceHeight, LISTENING_POST)] });
+export const callistoGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, CALLISTO_TINT, { cell: GROUND_CELL, traces: CALLISTO_TRACES, stands: [outpostStand(postPlacement(0), surfaceHeight, LISTENING_POST)] });
 
 /** The Navy's old listening post the one site, worked for decades before it was left (see world/traces). */
 const CALLISTO_TRACES: TracePlan = { seed: 4298, sites: [{ x: POST_AT.x, z: POST_AT.z, size: POST_SITE, busy: 0.5, pads: 2 }] };

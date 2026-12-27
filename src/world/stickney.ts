@@ -18,8 +18,10 @@ const DARKER = new THREE.Color(0.045, 0.038, 0.034);
 const tone = new Noise(4005);
 const dustTone = (x: number, z: number, color: THREE.Color) => color.copy(DUST).lerp(DARKER, 0.5 + 0.5 * tone.fractal(x / 60000, 0.5, z / 60000, 3));
 
+/** The ground's cells (units, 40 m): the field is half as wide again as most. */
+const GROUND_CELL = 800;
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/phobos gives, in the moon's tones (see reliefGround). */
-export const phobosGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, dustTone, { traces: PHOBOS_TRACES });
+export const phobosGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, dustTone, { cell: GROUND_CELL, traces: PHOBOS_TRACES });
 
 /** Nobody stays in Stickney: only the old landing sites of those who came to look and their prints out over the bowl (see world/traces). */
 const PHOBOS_TRACES: TracePlan = { seed: 4290, sites: [], wilds: 3, landings: 2 };

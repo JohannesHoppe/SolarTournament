@@ -99,13 +99,15 @@ export const groundPlacement = piece.placement;
 export const STICKNEY_FLOOR = new THREE.Vector3(STICKNEY.x, surfaceHeight(STICKNEY.x, STICKNEY.z), STICKNEY.z);
 
 /**
- * Mars over Stickney: Phobos keeps one face to it, so it stands still in the sky, some 35° up,
+ * Mars over Stickney: Phobos keeps one face to it, so it stands still in the sky, some 27° up,
  * 42° across (from 9,400 km off, its radius 3,390 km); drawn as a sphere at MARS_DISTANCE (units,
  * inside the sky's sphere of stars, which it hides) sized to look as large.
  */
 const MARS_DISTANCE = 250000;
 const MARS_ANGLE = 0.367;
-export const MARS_AT = new THREE.Vector3(0.3, 0.57, 0.76).normalize().multiplyScalar(MARS_DISTANCE);
+export const MARS_AT = new THREE.Vector3(-0.8, 0.45, 0.4).normalize().multiplyScalar(MARS_DISTANCE);
+/** Towards the sun over Stickney: some 21° up and across the crater, so it reaches the floor, one wall of the bowl throws its shadow into it and every pit stands out, and Mars shows half its day. */
+export const PHOBOS_SUN = new THREE.Vector3(0.12, 0.35, -0.92).normalize();
 export const MARS_SIZE = MARS_DISTANCE * sin(MARS_ANGLE);
 
 /** Whether (x, z) lies in the grooved land beyond Stickney's rim (its grooves deep from a fifth of a crater's radius beyond it on). */

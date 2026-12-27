@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { cos, sin } from '../detmath';
+import { inSky } from './insky';
+import { sin } from '../detmath';
 import { Noise } from './noise';
 import { reliefPiece } from './horizon';
 import { absLow, curveLow, sineHigh, sineLow } from './ceiling';
@@ -94,13 +95,13 @@ export const groundPlacement = piece.placement;
 
 /**
  * Saturn over Iapetus: some 2° across (from 3.56 million km off, its radius 60,300 km), its ring
- * opened by the moon's tilted orbit (RING_TILT), 25° up and still in the sky (Iapetus keeps one
+ * opened by the moon's tilted orbit (RING_TILT), 21° up and still in the sky (Iapetus keeps one
  * face to it); drawn at SATURN_DISTANCE (units, inside the sky's sphere of stars).
  */
 const SATURN_DISTANCE = 250000;
 const SATURN_ANGLE = 0.0169;
-const SATURN_UP = 0.44;
-export const SATURN_AT = new THREE.Vector3(cos(SATURN_UP) * 0.6, sin(SATURN_UP), cos(SATURN_UP) * 0.8).normalize().multiplyScalar(SATURN_DISTANCE);
+const SATURN_UP = 0.36;
+export const SATURN_AT = inSky(-2.62, SATURN_UP, SATURN_DISTANCE);
 export const SATURN_SIZE = SATURN_DISTANCE * sin(SATURN_ANGLE);
 /** How far the ring is opened from its edge as seen from Iapetus (rad, some 15°). */
 export const RING_TILT = 0.26;

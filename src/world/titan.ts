@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { cos, sin } from '../detmath';
+import { inSky } from './insky';
+import { sin } from '../detmath';
 import { reliefPiece } from './horizon';
 import { curveLow } from './ceiling';
 import type { Air } from './air';
@@ -49,12 +50,12 @@ export const seaPlacement = piece.placement;
 
 /**
  * Saturn over the haze: some 5.7° across (from 1.22 million km off, its radius 60,300 km), its
- * ring more than twice as wide, 30° up and still in the sky (Titan keeps one face to it); drawn
- * at SATURN_DISTANCE (units, inside the sky's sphere of stars), on the sky's side away from the
- * sun, so its lit face shows, its ring tilted as Titan's orbit sees it.
+ * ring more than twice as wide, 17° up and still in the sky (Titan keeps one face to it); drawn
+ * at SATURN_DISTANCE (units, inside the sky's sphere of stars), ahead of whoever
+ * arrives (see inSky), its ring tilted as Titan's orbit sees it.
  */
 const SATURN_DISTANCE = 250000;
 const SATURN_ANGLE = 0.0494;
-const SATURN_UP = 0.52;
-export const SATURN_AT = new THREE.Vector3(cos(SATURN_UP) * 0.6, sin(SATURN_UP), cos(SATURN_UP) * 0.8).normalize().multiplyScalar(SATURN_DISTANCE);
+const SATURN_UP = 0.3;
+export const SATURN_AT = inSky(-2.76, SATURN_UP, SATURN_DISTANCE);
 export const SATURN_SIZE = SATURN_DISTANCE * sin(SATURN_ANGLE);

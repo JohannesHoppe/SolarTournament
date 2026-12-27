@@ -4,7 +4,8 @@ import { soften, block, lattice, macroUv, noUv, patchedPlating, PLATING_TILE, re
 import { boxUv, industrialSurface, signTexture, surfaced } from '../view/surfaces';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
-import { behindAll, moonBeyond } from './horizon';
+import { neptuneFace, skyBody } from './face';
+import { moonBeyond } from './horizon';
 import { Noise } from './noise';
 import { hazeUniforms } from '../view/haze';
 import { litWindows, type Pane } from '../view/windows';
@@ -195,13 +196,11 @@ function iceTone(x: number, z: number, color: THREE.Color) {
   color.copy(ICE).lerp(STREAK, THREE.MathUtils.smoothstep(streaks.fractal(x / 90000, 0.2, z / 12000, 3), 0.15, 0.4));
 }
 
-/** Neptune: a little bluer than Uranus's cyan, faint bands. */
+/** Neptune's mean color, for the ice that mirrors it (see world/frost). */
 export const NEPTUNE_COLOR = 0x6fa3dd;
 
 /** The plain beyond the field's ground, from 3.4 km out to its horizon some 25 km away, and Neptune, drawn behind everything. */
 export function triton(): THREE.Group {
-  const neptune = new THREE.Mesh(new THREE.SphereGeometry(NEPTUNE_SIZE, 64, 32), behindAll(new THREE.MeshStandardMaterial({ color: NEPTUNE_COLOR, roughness: 1, metalness: 0 })));
-  neptune.position.copy(NEPTUNE_AT);
-  neptune.userData.shadowless = true;
+  const neptune = skyBody(NEPTUNE_AT, NEPTUNE_SIZE, neptuneFace());
   return moonBeyond(GROUND_HALF.x, 25 * 20000, surfaceHeight, iceTone, 'ice').add(neptune);
 }
