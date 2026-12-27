@@ -22,13 +22,15 @@ export interface Puddle {
   radius: number;
 }
 
+/** The most a light glints in what stands in a room (linear): a gleam along its shore, never a blinding line. */
+const ROOM_GLINT = 0.35;
 /** What a puddle is: `oil` black, in a stain that has soaked in round it; `glaze` ice, frozen as it ran out; `water` clear and dirty; `coolant` a thin blue-green. */
 export type Liquid = 'oil' | 'glaze' | 'water' | 'coolant';
-const LOOKS: Readonly<Record<Liquid, { color: number; opacity: number; roughness: number; reflection: number }>> = {
+const LOOKS: Readonly<Record<Liquid, { color: number; opacity: number; roughness: number; reflection: number; glint?: number }>> = {
   oil: { color: 0x060504, opacity: 0.94, roughness: 0.05, reflection: 1.5 },
   glaze: { color: 0x5f7c8c, opacity: 0.5, roughness: 0.07, reflection: 1.6 },
-  water: { color: 0x11130f, opacity: 0.4, roughness: 0.03, reflection: 1.5 },
-  coolant: { color: 0x0e3a36, opacity: 0.5, roughness: 0.03, reflection: 1.5 },
+  water: { color: 0x11130f, opacity: 0.4, roughness: 0.03, reflection: 1.5, glint: ROOM_GLINT },
+  coolant: { color: 0x0e3a36, opacity: 0.5, roughness: 0.03, reflection: 1.5, glint: ROOM_GLINT },
 };
 
 /** Spokes round a puddle, and its rings as shares of its reach: level out to its last few hands, there curling down to its shore. */
@@ -108,7 +110,8 @@ export function puddles(list: readonly Puddle[], liquid: Liquid, height: (x: num
     group.add(mesh);
   };
   if (liquid === 'oil') add('stain', lift, 1.7, stained, 0, 1);
-  add(liquid, lift * 1.5, 1, filmed, 0.5, 2);
+  // indoors a lamp or a low sun would draw a steep shore as a white outline
+  add(liquid, lift * 1.5, 1, filmed, LOOKS[liquid].glint ? 0.08 : 0.5, 2);
   return group;
 }
 

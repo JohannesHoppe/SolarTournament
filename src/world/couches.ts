@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { exp } from '../detmath';
+import { smooth as ease } from './cladding';
 import { joined, laid, tube } from './fittings';
 import { coat, cushion, drape, enamel, lidGlass, PANEL_TILE, FLOOR_TILE, resin, stainless, wool } from './clinic';
 import { polishedGold, screenTexture, signTexture } from '../view/surfaces';
@@ -140,11 +141,6 @@ export const ownUnder = (x: number, z: number) => Math.max(legsUnder(x, Math.min
 const flat = (x: number, half: number) => {
   const q = (x / half) * (x / half);
   return exp(-q * q);
-};
-/** 0 at `from`, 1 at `to` (either way round), smooth between. */
-const ease = (from: number, to: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
 };
 
 /**

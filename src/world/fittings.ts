@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxUv, deckSurface, STATION_TILE, stationSurface, surfaced, wornSurface, type Wear } from '../view/surfaces';
 import { cos, sin } from '../detmath';
+import { sheetSteel } from './cladding';
 
 /**
  * What the rooms of the scenes in person (Rask's office, Patience's galley, the Gullet) are lined
@@ -58,9 +59,9 @@ export function deckPlate(seed: number, tint = 0xb4b0a8): THREE.MeshStandardMate
 /** The furniture's sheet steel, painted and worn through: chipped, scratched, grimy, rust at its seams, a stencil or two. */
 const FURNITURE: Wear = { rust: 0.35, chips: 0.55, grime: 0.6, scratches: 0.7, seams: 0.55, stencils: [], roughness: 0.62, metalness: 0.25, flakes: true };
 
-/** Painted sheet steel for furniture in `color`, with `stencils` on it (see FURNITURE). */
+/** Painted sheet steel for furniture in `color` (see world/cladding, sheetPixels), dull enough that no lamp over it blinds; or, with `stencils` on it, the riveted sheet of the depots' crates (see FURNITURE). */
 export function paintedSteel(seed: number, color: number, stencils: readonly string[] = []): THREE.MeshStandardMaterial {
-  return kept(`steel:${seed}:${color}:${stencils.join('|')}`, () => new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(seed, { ...FURNITURE, stencils }), 0.5), color }));
+  return kept(`steel:${seed}:${color}:${stencils.join('|')}`, () => !stencils.length ? sheetSteel(seed, color) : new THREE.MeshStandardMaterial({ ...surfaced(wornSurface(seed, { ...FURNITURE, stencils }), 0.5), color }));
 }
 
 /** Seat padding in cracked vinyl: worn shiny where people sat, split along its seams, grimy. */
@@ -100,6 +101,12 @@ export function sleeveSign(length: number, height: number, radius: (x: number) =
   }
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/** A lamp's shade, `radius` across its mouth and `height` tall, seen from under it too: a painted cone, its middle at the origin. */
+export function lampshade(radius: number, height: number): THREE.Mesh {
+  const paint = kept('shade', () => Object.assign(sheetSteel(1, 0x4c4f48).clone(), { side: THREE.DoubleSide }));
+  return new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.16, radius, height, 40, 1, true), paint);
 }
 
 /** A tube of `radius` (units) from `a` to `b`: a chair's frame, a stool's footring post, a rail. */
@@ -158,7 +165,7 @@ export interface Wall {
 }
 
 /** A box on a wall: `s` along it, `y` up, `d` out from its face into the room, of size (length along, height, depth). */
-function onWall(wall: Wall, length: number, height: number, depth: number, s: number, y: number, d: number): THREE.BufferGeometry {
+export function onWall(wall: Wall, length: number, height: number, depth: number, s: number, y: number, d: number): THREE.BufferGeometry {
   const out = wall.at + wall.inward * d;
   const geometry = wall.along === 'x' ? new THREE.BoxGeometry(length, height, depth).translate(s, y, out) : new THREE.BoxGeometry(depth, height, length).translate(out, y, s);
   return geometry.toNonIndexed();

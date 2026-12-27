@@ -2,9 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
-import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, pipeRun, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { cladUv, type Paint, painted } from './cladding';
+import { deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, pipeRun, tube, upholstery, type Wall, wallTrim } from './fittings';
+import { fit, Fixtures } from './fixtures';
+import { puddles } from './puddles';
 import { DEPOT_LAYOUT } from './yard';
-import { ashtrayParts, binder, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, deadPlant, deadRat, extinguisher, fileStack, looseSheets, monitor, paperStack } from './clutter';
+import { ashtrayParts, binder, cableCoils, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, deadPlant, deadRat, extinguisher, fileStack, looseSheets, monitor, paperStack, shelfFill } from './clutter';
+import { glintHeld } from '../view/skylight';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 import type { Surface } from '../view/contact';
@@ -76,7 +80,9 @@ const MULLION_STEP = 40;
 /** The seed of the office's wear. */
 const OFFICE_SEED = 7340;
 
-const paint: Lining = { key: 'office', seed: OFFICE_SEED, tint: 0xb9ab92, texts: ['RASK SALVAGE', 'PRIVATE', 'EVERYTHING ON THE TAB', 'NO REFUNDS'] };
+/** The walls' paint, oxblood below and a cream gone brown with his cigars above, and the ceiling's. */
+const WALLS: Paint = { seed: OFFICE_SEED, upper: [168, 152, 120], lower: [92, 44, 34], under: [112, 108, 92], line: 0.36, smoke: 1, damp: 0.35 };
+const CEILING: Paint = { ...WALLS, seed: OFFICE_SEED + 9, lower: WALLS.upper, line: 0, damp: 0.05, ceiling: true };
 /** The furniture's paint: the desk's old Navy green, the cabinets' and the console's grey. */
 const DESK_PAINT = 0x5d6450;
 const CABINET_PAINT = 0x6c6c66;
@@ -89,10 +95,10 @@ let built: THREE.Group | null = null;
 export function office(): THREE.Group {
   if (built) return built;
   const root = new THREE.Group();
-  const plated = (parts: THREE.BufferGeometry[]) => root.add(laid(parts, wallPlating(paint), WALL_TILE));
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(OFFICE_SEED, ['RASK SALVAGE', 'YARD 3', 'NO REFUNDS']), 0.6), color: 0x6f6a62 });
+  const lined = (parts: THREE.BufferGeometry[], look: Paint) => root.add(new THREE.Mesh(joined(parts.map((part) => cladUv(part, ROOM.height, ROOM.side + 4))), painted(look)));
+  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(OFFICE_SEED, ['RASK SALVAGE', 'YARD 3', 'NO REFUNDS']), 0.6), color: 0x6f6a62 }), 0.5);
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
-  const furniture = (parts: THREE.BufferGeometry[], color: number, stencils: readonly string[] = []) => root.add(laid(parts, paintedSteel(OFFICE_SEED + color, color, stencils), FURNITURE_TILE));
+  const furniture = (parts: THREE.BufferGeometry[], color: number) => root.add(laid(parts, paintedSteel(OFFICE_SEED + color, color), FURNITURE_TILE));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
   const { front, back, side, height } = ROOM;
   const [length, middle] = [back - front, (front + back) / 2];
@@ -101,15 +107,15 @@ export function office(): THREE.Group {
   // the floor over the cab's: a deck of tread plate, a fresh plate welded in where he and his chair have worn it through
   root.add(laid([box(length, 0.4, side * 2, middle, 0.2, 0)], deckPlate(OFFICE_SEED), DECK_TILE));
   root.add(laid([box(40, 0.8, 50, (SPOTS.desk.x + RASK_CHAIR.x) / 2, 0.4, 0)], deckPlate(OFFICE_SEED + 1, 0xc8c2b4), DECK_TILE));
-  // the ceiling, the side walls, the lift's wall; the window's sill and header
-  plated([
-    box(length + wall * 2, wall, side * 2 + wall * 2, middle, height + wall / 2, 0),
+  // the ceiling; the side walls, the lift's wall, the window's sill and header
+  lined([box(length + wall * 2, wall, side * 2 + wall * 2, middle, height + wall / 2, 0)], CEILING);
+  lined([
     box(length, height, wall, middle, height / 2, -side - wall / 2),
     box(length, height, wall, middle, height / 2, side + wall / 2),
     box(wall, height, side * 2 + wall * 2, back + wall / 2, height / 2, 0),
     box(wall, SILL, side * 2, front - wall / 2, SILL / 2, 0),
     box(wall, height - HEADER, side * 2, front - wall / 2, (height + HEADER) / 2, 0),
-  ]);
+  ], WALLS);
   // the walls' ribs and rails, the lift's wall open round its door and the sign over it; a run of
   // pipes along the wall where the console stands
   const walls: Wall[] = [
@@ -134,7 +140,7 @@ export function office(): THREE.Group {
   // the desk: a heavy top on two pedestals of drawers, a dent and a burn in it
   const { x, z } = DESK;
   const [dw, dh, dd] = [DESK_SIZE.x, DESK_SIZE.y, DESK_SIZE.z];
-  furniture([box(dw, 1.6, dd, x, dh, z), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z - dd / 2 + 7), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z + dd / 2 - 7), box(1, dh - 3, dd - 26, x + dw / 2 - 1, (dh - 3) / 2 + 1, z)], DESK_PAINT, ['DESK 1', 'PROPERTY OF THE YARD']);
+  furniture([box(dw, 1.6, dd, x, dh, z), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z - dd / 2 + 7), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z + dd / 2 - 7), box(1, dh - 3, dd - 26, x + dw / 2 - 1, (dh - 3) / 2 + 1, z)], DESK_PAINT);
   // his chair behind him, a swivel armchair gone shiny, and two of steel tube for whoever stands
   // before him, each turned to the desk
   const place = (parts: readonly THREE.BufferGeometry[], cx: number, cz: number, turn: number) => parts.map((part) => rotateY(part.clone(), turn).translate(cx, 0, cz));
@@ -146,13 +152,51 @@ export function office(): THREE.Group {
   const cabinets: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 6; k++) {
     cabinets.push(box(12, 26, 10, front + 40 + k * 13, 13, side - 5));
-    if (k === 3) cabinets.push(box(11, 5, 8, front + 40 + k * 13, 20, side - 14));
+    if (k === 3) cabinets.push(box(11, 5.6, 8, front + 40 + k * 13, 16.3, side - 14));
   }
   cabinets.push(box(20, 26, 22, back - 12, 13, -side + 13));
-  furniture(cabinets, CABINET_PAINT, ['FILES', 'A-K', 'DEBTS', 'L-Z']);
+  furniture(cabinets, CABINET_PAINT);
+  const [files, desk, services] = [new Fixtures(), new Fixtures(), new Fixtures()];
+  const face = (along: 'x' | 'z', at: number, inward: 1 | -1): Wall => ({ along, at, inward, from: 0, to: 0, height });
+  // four drawers to a cabinet, the open one's front on the drawer pulled out
+  for (let k = 0; k < 6; k++) for (let j = 0; j < 4; j++) files.drawer(face('x', side - (k === 3 && j === 2 ? 18 : 10), -1), front + 40 + k * 13, 0.8 + j * 6.2, 11.4, 6);
+  files.dark.push(box(10, 0.1, 7, front + 40 + 3 * 13, 19.15, side - 14));
+  files.door(face('z', back - 22, -1), -side + 13, 2, 19, 22.5);
+  files.valve(face('z', back - 22, -1), -side + 13, 16, 3.2);
+  // the desk: drawers on his side, pressed panels and a steel edge on the clone's
+  for (const s of [z - dd / 2 + 7, z + dd / 2 - 7]) {
+    for (let j = 0; j < 3; j++) desk.drawer(face('z', x - dw / 2 + 1, -1), s, 0.8 + j * 4.5, 11, 4.3);
+    desk.sheet.push(box(0.5, 10, 9, x + dw / 2 - 0.8, 7.2, s));
+  }
+  desk.sheet.push(box(0.4, 9, dd - 30, x + dw / 2 - 0.4, 7.5, z));
+  desk.kick(face('z', x + dw / 2 - 0.6, 1), z - dd / 2 + 1, z + dd / 2 - 1, 1.2);
+  for (const [at, inward] of [[x + dw / 2, 1], [x - dw / 2, -1]] as const) desk.edge(face('z', at, inward), z - dd / 2, z + dd / 2, dh, 1.7);
+  for (const [at, inward] of [[z + dd / 2, 1], [z - dd / 2, -1]] as const) desk.edge(face('x', at, inward), x - dw / 2, x + dw / 2, dh, 1.7);
+  // the walls' services: a duct over the cabinets, the lift's switch cabinet, junction boxes on
+  // their conduits, a riser with its valve down from the pipes
+  services.duct(walls[1], height - 11, 8, 8);
+  services.cabinet(walls[2], 94, 30, 20, 30);
+  services.box(walls[2], 48, 44);
+  services.run(walls[2], [[94, 38], [60, 38], [60, 44], [48, 44], [48, height - 4]]);
+  services.box(walls[0], back - 60, 40);
+  services.run(walls[0], [[back - 60, height - 8], [back - 60, 40], [back - 90, 40], [back - 90, 6]]);
+  services.run(walls[0], [[back - 38, height - 8], [back - 38, 4]], 1.2);
+  services.valve(walls[0], back - 38, 30, 5.4);
+  // a rack of spares for the crane along the wall behind the clone's right hand
+  const rack = { from: -372, to: -286, deep: 14 } as const;
+  metal([
+    ...[4, 20, 36].map((y) => box(rack.to - rack.from, 0.8, rack.deep, (rack.from + rack.to) / 2, y, side - 2 - rack.deep / 2)),
+    ...[rack.from, (rack.from + rack.to) / 2, rack.to].flatMap((px) => [side - 2.6, side - 1.4 - rack.deep].map((pz) => box(1, 48, 1, px, 24, pz))),
+  ]);
   // the crane's console under the window over the yard, its screens and lamps the room's light
   const console_ = new THREE.Vector3(front + 20, 0, -70);
-  furniture([box(14, 18, 60, console_.x, 9, console_.z), rotateZ(box(10, 2, 60, 0, 0, 0), 0.25).translate(console_.x + 4, 18.5, console_.z)], CABINET_PAINT, ['CRANE 2', 'HOOK 40 T']);
+  furniture([box(14, 18, 60, console_.x, 9, console_.z), rotateZ(box(10, 2, 60, 0, 0, 0), 0.25).translate(console_.x + 4, 18.5, console_.z)], CABINET_PAINT);
+  for (const dz of [-20, 0, 20]) files.door(face('z', console_.x + 7, 1), console_.z + dz, 1.8, 19, 14.5, dz ? 1 : -1, 4);
+  files.kick(face('z', console_.x + 7, 1), console_.z - 30, console_.z + 30, 1.6);
+  const greyPaint = paintedSteel(OFFICE_SEED + 6, CABINET_PAINT);
+  fit(root, steel, [[files, greyPaint], [desk, paintedSteel(OFFICE_SEED + 7, DESK_PAINT)], [services, paintedSteel(OFFICE_SEED + 8, 0x7a7466)]]);
+  // what drips from the riser's valve, and the oil the spares stand in
+  root.add(puddles([{ x: back - 42, z: -side + 16, radius: 9 }, { x: back - 64, z: -side + 24, radius: 4 }], 'water', () => 0.4, 0.05), puddles([{ x: -338, z: side - 26, radius: 7 }], 'oil', () => 0.4, 0.05));
   // its three old screens in their frames on the console, the crane's camera and its readouts
   metal(CONSOLE_SCREENS.map((_, k) => box(1.2, 8.4, 13.4, console_.x + 6.6, 23, console_.z + (k - 1) * 16)));
   CONSOLE_SCREENS.forEach((lines, k) => {
@@ -161,7 +205,8 @@ export function office(): THREE.Group {
   });
   light([box(1.2, 1.2, 1.2, console_.x + 5, 19.5, console_.z - 24), box(1.2, 1.2, 1.2, console_.x + 5, 19.5, console_.z + 24)], new THREE.Color(1, 0.3, 0.1).multiplyScalar(2));
   // a lamp hanging from the ceiling over the desk, on its short cable, its bulb inside the shade
-  metal([box(0.6, 6, 0.6, x, height - 3, z), new THREE.ConeGeometry(9, 6, 12, 1, true).translate(x, height - 9, z).toNonIndexed()]);
+  metal([box(0.6, 6, 0.6, x, height - 3, z)]);
+  root.add(lampshade(9, 6).translateX(x).translateY(height - 9).translateZ(z));
   light([new THREE.SphereGeometry(1.8, 10, 6).translate(x, height - 10, z)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(2));
   // and its light (see OFFICE_LAMPS), the console's screens' and the sign's spill
   hangLamps(root, OFFICE_LAMPS, OFFICE_SPILLS);
@@ -225,6 +270,9 @@ export function office(): THREE.Group {
   fileStack(clutter, v(front + 96, 0, side - 20), -0.1, 4, 9);
   fileStack(clutter, v(console_.x + 4, 18.4, console_.z + 26), 0.2, 3, 10);
   fileStack(clutter, v(x - 4, top, 20), 0.5, 4, 11);
+  for (const [k, [px, y, w, h]] of ([[-364, 4.4, 11, 8], [-350, 4.4, 9, 6], [-322, 4.4, 12, 9], [-298, 4.4, 10, 8], [-358, 20.4, 12, 7], [-338, 20.4, 9, 9], [-306, 20.4, 11, 8], [-346, 36.4, 12, 8], [-318, 36.4, 10, 6], [-296, 36.4, 11, 9]] as const).entries())
+    crate(clutter, v(px, y, side - 2 - rack.deep / 2), (k % 3 - 1) * 0.06, w, h, 10, (['grey', 'olive', 'red', 'blue'] as const)[k % 4]);
+  cableCoils(clutter, v(-332, 36.4, side - 9), 3);
   looseSheets(clutter, v(x + 24, 0, -20), 14, 6, 1);
   looseSheets(clutter, v(front + 70, 0, side - 30), 10, 4, 2);
   looseSheets(clutter, v(x + 2, top + 0.1, -2), 4, 3, 3);
@@ -233,6 +281,7 @@ export function office(): THREE.Group {
   deadPlant(clutter, v(x + 30, 8.4, 34));
   coatOnHook(clutter, v(back - 1, 46, -62), -Math.PI / 2);
   calendar(clutter, v(front + 48, 50, side - 2), Math.PI);
+  for (const [k, y] of [4.4, 20.4, 36.4].entries()) shelfFill(clutter, rack.from + 1, rack.to - 1, y, side - 2, rack.deep, -1, OFFICE_SEED + 20 + k);
   crate(clutter, v(front + 12, 0, -side + 16), 0.2, 12, 8, 9);
   extinguisher(clutter, v(back - 2.6, 8, 64), -Math.PI / 2);
   cans(clutter, [[front + 60, 26, side - 6, false], [front + 18, 8, -side + 16, true]]);

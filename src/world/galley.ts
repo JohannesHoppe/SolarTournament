@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rotateX } from '../detthree';
-import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { cladUv, type Paint, painted } from './cladding';
+import { deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, tube, type Wall, wallTrim } from './fittings';
+import { fit, Fixtures } from './fixtures';
+import { puddles } from './puddles';
+import { glintHeld } from '../view/skylight';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
 import { GALLEY_STENCILS, shelf } from './shelf';
 import type { Surface } from '../view/contact';
@@ -72,10 +76,12 @@ const GALLEY_SURFACES: readonly Surface[] = [
 const HATCH = { z: 32, height: 38 } as const;
 const GALLEY_SEED = 7350;
 
-const plating: Lining = { key: 'galley', seed: GALLEY_SEED, tint: 0x9aa39a, texts: ['PATIENCE', 'GALLEY', 'NO SMOKING', 'RING 2', 'CREW ONLY'] };
+/** The walls' paint, a hauler's green below and a grey-white above, damp behind it, and the ceiling's. */
+const WALLS: Paint = { seed: GALLEY_SEED, upper: [150, 156, 140], lower: [62, 84, 74], under: [118, 116, 98], line: 0.42, smoke: 0.4, damp: 0.55 };
+const CEILING: Paint = { ...WALLS, seed: GALLEY_SEED + 9, lower: WALLS.upper, line: 0, damp: 0.1, ceiling: true };
 /** The furniture's paint: the table and benches a hauler's dull blue, the counter cream gone yellow, the lockers olive. */
 const TABLE_PAINT = 0x4c5a68;
-const COUNTER_PAINT = 0xb3aa8c;
+const COUNTER_PAINT = 0x8f886f;
 const LOCKER_PAINT = 0x5f6648;
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
@@ -107,19 +113,19 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
     return built;
   }
   const root = new THREE.Group();
-  const plated = (parts: THREE.BufferGeometry[]) => root.add(laid(parts, wallPlating(plating), WALL_TILE));
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED, GALLEY_STENCILS), 0.6), color: 0x5f625f });
+  const lined = (parts: THREE.BufferGeometry[], look: Paint) => root.add(new THREE.Mesh(joined(parts.map((part) => cladUv(part, HALF.y * 2, HALF.z))), painted(look)));
+  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED, GALLEY_STENCILS), 0.6), color: 0x5f625f }), 0.5);
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
-  const furniture = (parts: THREE.BufferGeometry[], color: number, stencils: readonly string[] = []) => root.add(laid(parts, paintedSteel(GALLEY_SEED + color, color, stencils), FURNITURE_TILE));
+  const furniture = (parts: THREE.BufferGeometry[], color: number) => root.add(laid(parts, paintedSteel(GALLEY_SEED + color, color), FURNITURE_TILE));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
   const { x: hx, y: hy, z: hz } = HALF;
   const wall = 4;
 
   // the deck of tread plate
   root.add(laid([box(hx * 2, wall, hz * 2, 0, -wall / 2, 0)], deckPlate(GALLEY_SEED), DECK_TILE));
-  // the ceiling, the long walls, the door's wall; the porthole's wall in four pieces round its hole
-  plated([
-    box(hx * 2, wall, hz * 2, 0, hy * 2 + wall / 2, 0),
+  // the ceiling; the long walls, the door's wall; the porthole's wall in four pieces round its hole
+  lined([box(hx * 2, wall, hz * 2, 0, hy * 2 + wall / 2, 0)], CEILING);
+  lined([
     box(hx * 2, hy * 2, wall, 0, hy, -hz - wall / 2),
     box(hx * 2, hy * 2, wall, 0, hy, hz + wall / 2),
     box(wall, hy * 2, hz * 2, hx + wall / 2, hy, 0),
@@ -127,7 +133,7 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
     box(wall, hy * 2, hz - PORTHOLE, -hx - wall / 2, hy, (hz + PORTHOLE) / 2),
     box(wall, hy - PORTHOLE, PORTHOLE * 2, -hx - wall / 2, (hy - PORTHOLE) / 2, 0),
     box(wall, hy - PORTHOLE, PORTHOLE * 2, -hx - wall / 2, hy * 2 - (hy - PORTHOLE) / 2, 0),
-  ]);
+  ], WALLS);
   // the ribs and rails of the long walls and the door's wall (open round the rota's screen, the
   // crew's sign and the door); the hatch the crew comes in by, shut in its frame, its wheel in
   // the middle
@@ -151,10 +157,31 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   // the long table bolted to the floor, a bench either side
   const [tx, tl, tw] = [TABLE.x, TABLE.length, TABLE.width];
   const [legs, bench] = [tl / 2 - 5, tl - 4];
-  furniture([box(tl, 1.5, tw, tx, 15, 0), box(4, 14, 4, tx - legs, 7, 0), box(4, 14, 4, tx + legs, 7, 0)], TABLE_PAINT, ['MESS 2', 'BOLTED']);
+  furniture([box(tl, 1.5, tw, tx, 15, 0), box(4, 14, 4, tx - legs, 7, 0), box(4, 14, 4, tx + legs, 7, 0)], TABLE_PAINT);
   furniture([box(bench, 1.5, 9, tx, 9, -20), box(bench, 1.5, 9, tx, 9, 20), box(2, 9, 2, tx - legs, 4.5, -20), box(2, 9, 2, tx + legs, 4.5, -20), box(2, 9, 2, tx - legs, 4.5, 20), box(2, 9, 2, tx + legs, 4.5, 20)], TABLE_PAINT);
   // the counter along the wall: cupboards, its top, the hot plate, the shelf above
-  furniture([box(90, 18, 14, -20, 9, hz - 7), box(92, 1.5, 15, -20, 18.7, hz - 7.5), box(90, 1.2, 8, -20, 34, hz - 4)], COUNTER_PAINT, ['GALLEY', 'HOT', 'RING 2']);
+  furniture([box(90, 18, 14, -20, 9, hz - 7), box(90, 1.2, 8, -20, 34, hz - 4)], COUNTER_PAINT);
+  metal([box(92, 1.5, 15, -20, 18.7, hz - 7.5)]);
+  const [cupboards, stowage, mess, services] = [new Fixtures(), new Fixtures(), new Fixtures(), new Fixtures()];
+  const face = (along: 'x' | 'z', at: number, inward: 1 | -1): Wall => ({ along, at, inward, from: 0, to: 0, height: hy * 2 });
+  for (let k = 0; k < 6; k++) {
+    const s = -57.5 + k * 15;
+    cupboards.drawer(face('x', hz - 14, -1), s, 13.2, 14.4, 4.4);
+    cupboards.door(face('x', hz - 14, -1), s, 2, 14.4, 11, k % 2 ? 1 : -1, k === 3 ? 3 : 0);
+  }
+  cupboards.kick(face('x', hz - 14, -1), -65, 25, 1.7);
+  cupboards.edge(face('x', hz - 8, -1), -65, 25, 34, 1.3);
+  // the table's and the benches' steel edges, and the plates their legs are bolted down by
+  for (const [half, y, long] of [[tw / 2, 15, tl], [24.5, 9, bench], [-15.5, 9, bench]] as const) for (const side of [1, -1] as const) mess.edge(face('x', side * half, side), tx - long / 2, tx + long / 2, y, 1.6);
+  for (const end of [1, -1] as const) mess.edge(face('z', tx + (end * tl) / 2, end), -tw / 2, tw / 2, 15, 1.6);
+  for (const lx of [tx - legs, tx + legs]) for (const [lz, wide] of [[0, 9], [-20, 5], [20, 5]]) mess.metal.push(box(wide, 0.5, wide, lx, 0.25, lz), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => box(0.7, 0.5, 0.7, lx + a * (wide / 2 - 0.8), 0.7, lz + b * (wide / 2 - 0.8)))));
+  // the sink let into the counter: a pressed rim round a dark basin, its tap bent over it
+  const sink = new THREE.Vector3(-21, 19.45, hz - 8);
+  mess.dark.push(box(9, 0.1, 8, sink.x, sink.y + 0.03, sink.z));
+  mess.metal.push(
+    ...[-1, 1].flatMap((side) => [box(11, 0.5, 1, sink.x, sink.y + 0.25, sink.z + side * 4.5), box(1, 0.5, 8, sink.x + side * 5, sink.y + 0.25, sink.z)]),
+    ...[[0, 0, 5.4, 0, 6, 5.4], [0, 6, 5.4, 0, 7.4, 3.6], [0, 7.4, 3.6, 0, 7.2, 1.4], [0, 7.2, 1.4, 0, 6, 0.8], [-2, 1.4, 5.4, 2, 1.4, 5.4]].map(([ax, ay, az, bx, by, bz]) => tube(new THREE.Vector3(ax, ay, az).add(sink), new THREE.Vector3(bx, by, bz).add(sink), 0.4, 12)),
+  );
   // a ship's galley floats whatever is not held: the crew's mugs lidded, each with its spout (two
   // on the table, a row on the shelf), the dented pot on the table with its lid strapped down, a
   // rail across the shelf that keeps what stands on it there
@@ -162,8 +189,8 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   metal([
     ...[[-36, 4], [-12, -5]].flatMap(([mx, mz]) => mug(new THREE.Vector3(mx, table, mz))),
     ...[-52, -46, -40, -28, -22, -16].flatMap((mx) => mug(new THREE.Vector3(mx, 34.6, hz - 4))),
-    new THREE.CylinderGeometry(4, 3.6, 5, 14).translate(-25, table + 2.5, 2).toNonIndexed(),
-    new THREE.CylinderGeometry(4.2, 4.2, 0.6, 14).translate(-25, table + 5.3, 2).toNonIndexed(),
+    new THREE.CylinderGeometry(4, 3.6, 5, 32).translate(-25, table + 2.5, 2).toNonIndexed(),
+    new THREE.CylinderGeometry(4.2, 4.2, 0.6, 32).translate(-25, table + 5.3, 2).toNonIndexed(),
     box(0.8, 6.2, 8.8, -25, table + 2.9, 2),
     box(90, 0.8, 0.8, -20, 37.4, hz - 8.2),
   ]);
@@ -183,7 +210,21 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   const lockers: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 6; k++) lockers.push(box(12, 42, 10, -55 + k * 13, 21, -hz + 5));
   lockers.push(box(1, 38, 11, -55 + 4 * 13 + 6.5, 21, -hz + 15));
-  furniture(lockers, LOCKER_PAINT, ['CREW', 'PIM', 'HEDDA', 'SUITS', 'SPARES']);
+  furniture(lockers, LOCKER_PAINT);
+  for (let k = 0; k < 6; k++) {
+    if (k === 4) stowage.dark.push(box(11, 38, 0.1, -55 + k * 13, 21, -hz + 10.05));
+    else stowage.door(face('x', -hz + 10, 1), -55 + k * 13, 2, 12, 38.5, 1, 5);
+  }
+  stowage.kick(face('x', -hz + 10, 1), -61, 16, 1.7);
+  // the ring's switch cabinet by the hatch, a junction box on its conduits, a riser with its valve
+  services.cabinet(walls[1], 58, 16, 18, 24);
+  services.box(walls[1], 34, 38);
+  services.run(walls[1], [[49, 30], [34, 30], [34, 38], [34, hy * 2 - 4]]);
+  services.run(walls[0], [[-76, hy * 2 - 4], [-76, 4]], 1.2);
+  services.valve(walls[0], -76, 28, 5.4);
+  fit(root, steel, [[cupboards, paintedSteel(GALLEY_SEED + 6, COUNTER_PAINT)], [stowage, paintedSteel(GALLEY_SEED + 7, LOCKER_PAINT)], [mess, paintedSteel(GALLEY_SEED + 7, LOCKER_PAINT)], [services, paintedSteel(GALLEY_SEED + 8, 0x77786c)]]);
+  // what the sink spills and the riser drips
+  root.add(puddles([{ x: -34, z: 37, radius: 6 }, { x: 22, z: 28, radius: 3.5 }], 'water', () => 0, 0.05), puddles([{ x: -70, z: -36, radius: 8 }], 'coolant', () => 0, 0.05));
   // pipes and a cable tray under the ceiling, the length of the room
   metal([new THREE.CylinderGeometry(1.6, 1.6, hx * 2, 10).applyMatrix4(ALONG_X).translate(0, hy * 2 - 3, -hz + 10).toNonIndexed(), new THREE.CylinderGeometry(1, 1, hx * 2, 8).applyMatrix4(ALONG_X).translate(0, hy * 2 - 3, -hz + 16).toNonIndexed(), box(hx * 2, 1, 10, 0, hy * 2 - 6, hz - 14)]);
   // a screen by the door with the ring's watch rota, in its frame
@@ -191,7 +232,8 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   rota = new THREE.Mesh(new THREE.PlaneGeometry(16, 10).applyMatrix4(FACING_MINUS_X).translate(hx - 1.1, 30, -30), new THREE.MeshBasicMaterial({ map: rotaOf(place), toneMapped: false }));
   root.add(rota);
   // a lamp over the table on its short cable, over the heads at the table's end as the door sees them, and its warm light
-  metal([box(0.6, 5, 0.6, tx, hy * 2 - 2.5, 0), new THREE.ConeGeometry(7, 5, 12, 1, true).translate(tx, hy * 2 - 6, 0).toNonIndexed()]);
+  metal([box(0.6, 5, 0.6, tx, hy * 2 - 2.5, 0)]);
+  root.add(lampshade(7, 5).translateX(tx).translateY(hy * 2 - 6));
   light([new THREE.SphereGeometry(2.4, 10, 6).translate(tx, hy * 2 - 8, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
   hangLamps(root, GALLEY_LAMPS, GALLEY_SPILLS);
   root.userData.surfaces = GALLEY_SURFACES;
@@ -231,7 +273,7 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   jerrycan(clutter, v(-80, 0, 42), 0.3);
   jerrycan(clutter, v(-84, 0, 30), -0.2);
   crateStack(clutter, v(-74, 0, -50), 0.1, 1, 2, GALLEY_SEED + 14);
-  tools(clutter, v(-30, 19.45, 53), 4, 5, 4);
+  tools(clutter, v(-36, 19.45, 53), 4, 5, 4);
   tools(clutter, v(-40, 0, 30), 6, 4, 5);
   plates(clutter, [[-10, 19.45, 54, 4], [-60, 19.45, 52, 2]]);
   mugs(clutter, [[-14, 19.45, 50], [6, 19.45, 55], [-46, 19.45, 56]], 'blue');

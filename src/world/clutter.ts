@@ -55,25 +55,21 @@ export function bottles(clutter: Clutter, spots: readonly (readonly [number, num
 /** A room's clutter, its things gathered by material and joined at the end into one mesh each. */
 export class Clutter {
   private readonly parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  private readonly tiles = new Map<THREE.Material, number>();
 
-  /** Puts `geometries` (in the room's frame) in `material`, its surface laid at `tile` units (0: their own texture coordinates). */
+  /** Puts `geometries` (in the room's frame) in `material`, its surface laid on these at `tile` units (0: their own texture coordinates), whatever else in the room is made of it. */
   add(material: THREE.Material, geometries: THREE.BufferGeometry[], tile = 20) {
     const list = this.parts.get(material) ?? [];
-    list.push(...geometries.map((g) => (g.index ? g.toNonIndexed() : g)));
+    for (const geometry of geometries) {
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+      list.push(tile ? boxUv(flat, tile) : flat);
+    }
     this.parts.set(material, list);
-    this.tiles.set(material, tile);
   }
 
   /** The things joined, a mesh for each material, added to `root`. */
   build(root: THREE.Object3D) {
     for (const [material, list] of this.parts) {
-      const tile = this.tiles.get(material) ?? 20;
-      const geometries = list.map((g) => {
-        if (tile) return boxUv(g, tile);
-        return g;
-      });
-      const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
+      const mesh = new THREE.Mesh(mergeGeometries(list), material);
       mesh.name = 'clutter';
       root.add(mesh);
     }
@@ -160,7 +156,7 @@ export function coffeeRing(clutter: Clutter, at: THREE.Vector3) {
 
 /** A crate of steel (`w` by `h` by `d`), its lid lying askew on it, spare parts showing under it; `stencils` stenciled on its sides. */
 export function crate(clutter: Clutter, at: THREE.Vector3, turn: number, w: number, h: number, d: number, paint: Paint = 'olive', stencils: readonly string[] = []) {
-  clutter.add(steel(paint, stencils), [placed(block(w, h, d), at.x, at.y, at.z, turn)], 20);
+  clutter.add(steel(paint, stencils), [placed(block(w, h, d), at.x, at.y, at.z, turn)], stencils.length ? 20 : 40);
   // the lid askew, and the crate's rim where it shows past the lid's corners, both scuffed matt
   clutter.add(lidSteel(paint), [placed(rotateY(block(w * 1.02, 0.4, d * 1.02, 0, h, 0), 0.18).translate(0.8, 0, -0.5), at.x, at.y, at.z, turn), placed(block(w * 1.002, 0.02, d * 1.002, 0, h + 0.005, 0), at.x, at.y, at.z, turn)], 20);
 }
@@ -261,7 +257,7 @@ export function plates(clutter: Clutter, spots: readonly (readonly [number, numb
     for (let k = 0; k < stack; k++) dishes.push(new THREE.LatheGeometry([[0, 0], [1.8, 0], [2.5, 0.35], [2.6, 0.45], [0, 0.18]].map(([radius, h]) => new THREE.Vector2(radius, h)), 28).translate(x + k * 0.15, y + k * 0.4, z));
     if (stack === 1) forks.push(rotateY(block(0.25, 0.08, 3.6, 0.6, 0.25, 0), 0.4).translate(x, y, z));
   }
-  clutter.add(look('enamel', () => new THREE.MeshStandardMaterial({ color: 0x8e9089, roughness: 0.55, metalness: 0 })), dishes, 4);
+  clutter.add(look('enamel', () => new THREE.MeshStandardMaterial({ color: 0x6e706a, roughness: 0.72, metalness: 0 })), dishes, 4);
   clutter.add(toolSteel(), forks, 2);
 }
 
@@ -385,11 +381,11 @@ export function suitForRepair(clutter: Clutter, at: THREE.Vector3, turn: number)
 /** Drinking glasses, lidded as every drink at low gravity is (8 cm high), at `spots`: standing, or knocked over and rolled where `down`. */
 export function glasses(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean])[]) {
   const list = spots.flatMap(([x, y, z, down]) => {
-    const parts = [new THREE.CylinderGeometry(0.95, 0.75, 2.6, 10, 1, true).translate(0, 1.3, 0), new THREE.CylinderGeometry(0.75, 0.75, 0.25, 10).translate(0, 0.12, 0)];
+    const parts = [new THREE.CylinderGeometry(0.95, 0.75, 2.6, 24, 1, true).translate(0, 1.3, 0), new THREE.CylinderGeometry(0.75, 0.75, 0.25, 24).translate(0, 0.12, 0)];
     return parts.map((g) => (down ? rotateY(rotateZ(g, Math.PI / 2), x + z).translate(x, y + 0.9, z) : g.translate(x, y, z)));
   });
   clutter.add(look('tumbler', () => new THREE.MeshStandardMaterial({ color: 0xc8d4d8, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.6, side: THREE.DoubleSide })), list, 0);
-  const lids = spots.filter(([, , , down]) => !down).flatMap(([x, y, z]) => [new THREE.CylinderGeometry(1, 1, 0.3, 10).translate(x, y + 2.7, z), new THREE.CylinderGeometry(0.2, 0.25, 0.7, 6).translate(x + 0.5, y + 3.1, z)]);
+  const lids = spots.filter(([, , , down]) => !down).flatMap(([x, y, z]) => [new THREE.CylinderGeometry(1, 1, 0.3, 24).translate(x, y + 2.7, z), new THREE.CylinderGeometry(0.2, 0.25, 0.7, 6).translate(x + 0.5, y + 3.1, z)]);
   clutter.add(steel('grey'), lids, 2);
 }
 

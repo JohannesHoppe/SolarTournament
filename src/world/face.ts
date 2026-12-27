@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { srgbByte } from '../srgb';
+import { hazeUniforms } from '../view/haze';
 import { behindAll } from './horizon';
 import { Noise } from './noise';
 import { Randomizer } from '../random';
@@ -136,33 +137,28 @@ export function skyBody(at: THREE.Vector3, axes: THREE.Vector3 | number, face: F
   const [map, normalMap] = [texture(THREE.SRGBColorSpace), texture(THREE.NoColorSpace)];
   const material = order(new THREE.MeshStandardMaterial({ map, normalMap, normalMapType: THREE.ObjectSpaceNormalMap, roughness: 1, metalness: 0 }));
   const behind = material.onBeforeCompile;
-  // nothing near throws light back at a world: its night side is all but black
-  const dimmed: typeof behind = (shader, renderer) => {
+  const air = face.air === undefined ? null : { value: new THREE.Color(face.air) };
+  material.onBeforeCompile = (shader, renderer) => {
     behind.call(material, shader, renderer);
+    hazeUniforms(shader, material);
+    // nothing near throws light back at a world: its night side is all but black
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= ${NIGHT};`);
-  };
-  material.onBeforeCompile = dimmed;
-  material.customProgramCacheKey = () => 'face';
-  if (face.air !== undefined) {
-    const air = { value: new THREE.Color(face.air) };
-    material.onBeforeCompile = (shader, renderer) => {
-      dimmed.call(material, shader, renderer);
-      shader.uniforms.airLight = air;
-      // the air along the limb: thicker the flatter it is seen, lit where the sun reaches it, a little past the terminator
-      shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', 'uniform vec3 airLight;\nvoid main() {')
-        .replace(
-          '#include <opaque_fragment>',
-          `#if NUM_DIR_LIGHTS > 0
+    if (!air) return;
+    shader.uniforms.airLight = air;
+    // the air along the limb: thicker the flatter it is seen, lit where the sun reaches it, a little past the terminator
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform vec3 airLight;\nvoid main() {')
+      .replace(
+        '#include <opaque_fragment>',
+        `#if NUM_DIR_LIGHTS > 0
     float airLimb = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
     float airDay = clamp((dot(normal, directionalLights[0].direction) + 0.12) / 1.12, 0.0, 1.0);
     outgoingLight = mix(outgoingLight, airLight * directionalLights[0].color * airDay * 0.35, airLimb * airLimb * airLimb * 0.8);
   #endif
   #include <opaque_fragment>`,
-        );
-    };
-    material.customProgramCacheKey = () => 'airy-face';
-  }
+      );
+  };
+  material.customProgramCacheKey = () => (air ? 'airy-face' : 'face');
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48).scale(half.x, half.y, half.z), material);
   mesh.position.copy(at);
   mesh.userData.shadowless = true;

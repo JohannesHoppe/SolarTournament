@@ -1299,14 +1299,15 @@ function rustStreaks(r: Randomizer, m: PlatingMaps) {
   }
 }
 
-/** Oil and coolant leaked from the joints: dark, glossy stains with a darker rim. */
-function stains(r: Randomizer, m: PlatingMaps) {
-  for (let k = 0; k < 9; k++) {
+/** Oil and coolant leaked from the joints: dark, glossy stains with a darker rim, run out raggedly, never round; `count` of them to a tile. */
+function stains(r: Randomizer, m: PlatingMaps, count = 9) {
+  const [bays, tongues] = [plateNoise(new Randomizer(4117), 16), plateNoise(new Randomizer(4118), 40)];
+  for (let k = 0; k < count; k++) {
     const cx = r.range(0, PLATING);
     const cy = r.range(0, PLATING);
     const radius = r.range(6, 26);
     m.around(cx, cy, radius * 1.3, radius * 1.1, (i, dx, dy) => {
-      const d = hypot(dx / 1.3, dy) / radius;
+      const d = hypot(dx / 1.3, dy) / radius + 0.9 * (bays(cx + dx, cy + dy) - 0.25) + 0.35 * (tongues(cx + dx, cy + dy) - 0.5);
       if (d > 1) return;
       const s = 0.55 * (1 - d * d) + 0.2 * smoothstep(0.75, 0.95, d) * (1 - smoothstep(0.95, 1, d));
       m.shade(i, s, [20, 18, 16]);
@@ -1440,7 +1441,7 @@ export function deckSurface(seed: number): PlatingSurface {
     }
   }
   weathering(r, m);
-  stains(r, m);
+  stains(r, m, 5);
   // rust where water stood and the tread was never dried, roughening the steel
   for (let k = 0; k < 12; k++) {
     const cx = r.range(0, S);
@@ -1450,7 +1451,7 @@ export function deckSurface(seed: number): PlatingSurface {
       const d = hypot(dx, dy) / radius;
       if (d > 1) return;
       const s = 0.55 * (1 - d * d) * (0.6 + 0.4 * tone(cx + dx, cy + dy));
-      m.shade(i, s, [118, 62, 30]);
+      m.shade(i, s, [92, 64, 40]);
       m.finish(i, 0.95, 0.1, s);
     });
   }

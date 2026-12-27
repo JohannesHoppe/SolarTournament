@@ -40,7 +40,8 @@ A place looks sterile for the same few reasons every time: light from everywhere
 | A hull hundreds of meters long, plain and old | `hullSet` in `shapes.ts` (`frameRing`, `outfit`, `lattice`) | the world ship PAAA 01 | frames as girders with flanges, armor in courses between them, windows in slots, tanks, pods and pipes hung on, a lattice for every spar; a wound is torn through everything it crosses (paint, band, skin, frames) and shows the decks behind (`furrow`), on the flank the sun lights |
 | A wreck | `wrecks.ts`, `hulk.ts`, `bridgetower.ts` | the Steadfast | torn edges, frames and decks inside, the ground thrown up round it |
 | A sign or a logo | `view/logos.ts`, `richSign`, `wrappedSign` | Highball | the brand's logo, bent to the body it hangs on |
-| A room | `fittings.ts`, `lamps.ts`, `clutter.ts`, `mirror.ts` | Rask's office | lamps to see, shadows, things lying about, somebody there |
+| A room | `cladding.ts`, `fittings.ts`, `fixtures.ts`, `lamps.ts`, `clutter.ts`, `mirror.ts` | Rask's office | lamps to see, shadows, things lying about, somebody there; walls that know their floor and ceiling |
+| A cupboard, a counter, a desk | `fixtures.ts` on `paintedSteel` | the galley's counter | doors, drawers, hinges, latches, a kick strip, a steel edge |
 | A person | `view/stage.ts`, `view/crowd.ts` | the Ballroom's guests | a real posed figure, clothes that fit who they are; hair lies in locks combed one way, never a smooth cap; a crowd turns to what it came for, in loose ranks with gaps |
 
 ### The surface classes
@@ -149,6 +150,10 @@ Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `
 - **Everything that stands casts a shadow** or has contact shade under it.
 - **A room is used**: things lie about at their true size, worn, some broken, and somebody is there.
 - **A clean room is worn too.** Enamel has screws, rust runs under them, chips; a polished floor is scratched where the trolleys run, so a lamp's mirror image breaks up in it. A bare smooth wall longer than two meters is a placeholder: ribs, pipes, outlets, ducts and hatches are what a ship's wall is made of (`src/world/ward.ts`).
+- **A room's wall is no hull** (`src/world/cladding.ts`). Its picture runs once from the floor to the ceiling: dirt below, smoke above, water run down from the pipes, scuffs at boot height, grease at hand height. A tile that repeats up a wall, a stencil that comes again and again, or the same surface on the walls and the ceiling gives it away at once. A room cut into rock shows the rock.
+- **Furniture is built, never a painted box** (`src/world/fixtures.ts`): whatever holds something has doors or drawers to get at it, with hinges, latches and the dark gap round them; a top has an edge, a foot a kick strip or a plate with bolts.
+- **What is round is round**: a stool's seat, a glass or a lampshade seen from a meter away has 24 sides or more, and its rim is rounded.
+- **No lamp blinds from a table**: worn steel tops, plates and enamel are dull, their glint held (`glintHeld`).
 - **Metal, marble and glass mirror the room they stand in** (`src/view/mirror.ts`), never deep space: gold in a hall shows its lamps, and a ceiling gets the light the floor throws back, in the floor's color.
 - **Corners and creases are darker** (`src/view/occlusion.ts`): under a counter's edge, along a step, behind a locker. If the shade shows a pattern or a dirty rim round people, it is too strong.
 - **Used air is seen** (`src/world/shafts.ts`): in a smoky or dusty room a lamp throws a cone with motes in it (`air` on the lamp). A clean room of the elite has none. The cone never veils the face of whoever speaks.

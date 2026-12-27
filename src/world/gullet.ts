@@ -4,7 +4,11 @@ import { rotateX } from '../detthree';
 import { Randomizer } from '../random';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
 import { ashtrays, bottles as strewnBottles, cans, Clutter, crate, deadRat, empties, glasses, mop } from './clutter';
-import { deckPlate, FURNITURE_TILE, laid, type Lining, mug, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { hewn, hewnFace } from './cladding';
+import { deckPlate, FURNITURE_TILE, joined, laid, type Lining, mug, onWall, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { fit, Fixtures } from './fixtures';
+import { puddles } from './puddles';
+import { glintHeld } from '../view/skylight';
 import { boxUv, DECK_TILE, hazardSurface, industrialSurface, logoSign, propagandaTexture, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
 import type { Surface } from '../view/contact';
@@ -14,7 +18,7 @@ import { hangLamps, type Lamp, type Spill } from './lamps';
 /**
  * The Gullet (docs/campaign/STORY.md, "The Gullet"): Kesh's dive in the market gallery of
  * Occator, a scene in person (see campaign/scenes). A low cave cut into the rock behind the
- * market's mouth, its walls and ceiling lined with the Rockborn's patched plating: the long
+ * market's mouth, its walls and ceiling the bare hewn rock between steel ribs: the long
  * counter of welded hull plate with its scratched top, stools before it, shelves of bottles
  * behind it lit from below, the bar's name in sickly green neon over them, a Rockborn slogan and
  * a Victory Cola sign, every tube lit as the brand keeps all its signs, on the side walls, two old screens running the Ministry's
@@ -122,7 +126,8 @@ const GULLET_SURFACES: readonly Surface[] = [
 ];
 const GULLET_SEED = 7360;
 
-const walls: Lining = { key: 'gullet', seed: GULLET_SEED, tint: 0x8c867c, texts: ['GALLERY 1', 'AIR 3', 'NO CREDIT', 'ROCKBORN', 'PUMP 4', 'KESH'] };
+/** How deep the rock's hollows go behind the ribs (units, 18 cm). */
+const HOLLOW = 3.5;
 const hull: Lining = { key: 'gullet-counter', seed: GULLET_SEED + 1, tint: 0x8a4f3c, texts: ['HULL 2209', 'NAVY SURPLUS', 'DO NOT WELD', 'BAY 6'] };
 /** The tables' paint, a Rockborn rust red gone brown. */
 const TABLE_PAINT = 0x6a4a3c;
@@ -150,6 +155,9 @@ function flicker(mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   };
 }
 
+/** A stool's padded seat, its rim rounded, 1.6 high at its middle (units), standing on y 0. */
+const cushion = () => new THREE.LatheGeometry([[0, 0], [3.7, 0], [4, 0.35], [4, 1], [3.7, 1.35], [2.4, 1.55], [0, 1.6]].map(([out, up]) => new THREE.Vector2(out, up)), 32).toNonIndexed();
+
 /** The Gullet, built once. */
 let built: THREE.Group | null = null;
 
@@ -158,8 +166,8 @@ export function gullet(): THREE.Group {
   const r = new Randomizer(GULLET_SEED);
   const root = new THREE.Group();
   const plated = (parts: THREE.BufferGeometry[], look: Lining) => root.add(laid(parts, wallPlating(look), WALL_TILE));
-  const furniture = (parts: THREE.BufferGeometry[], color: number, stencils: readonly string[] = []) => root.add(laid(parts, paintedSteel(GULLET_SEED + color, color, stencils), FURNITURE_TILE));
-  const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GULLET_SEED, ['KESH', 'GALLERY 1', 'ROCKBORN']), 0.6), color: 0x55524c });
+  const furniture = (parts: THREE.BufferGeometry[], color: number) => root.add(laid(parts, paintedSteel(GULLET_SEED + color, color), FURNITURE_TILE));
+  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GULLET_SEED, ['KESH', 'GALLERY 1', 'ROCKBORN']), 0.6), color: 0x55524c }), 0.5);
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
   const sign = (texture: THREE.Texture, width: number, height: number, facing: keyof typeof FACING, x: number, y: number, z: number) => {
@@ -185,19 +193,24 @@ export function gullet(): THREE.Group {
       DECK_TILE,
     ),
   );
-  plated(
-    [
-      box(hx * 2, wall, hz * 2, 0, hy * 2 + wall / 2, 0),
-      box(hx * 2, hy * 2, wall, 0, hy, -hz - wall / 2),
-      box(hx * 2, hy * 2, wall, 0, hy, hz + wall / 2),
-      box(wall, hy * 2, hz * 2, -hx - wall / 2, hy, 0),
-      box(wall, hy * 2, hz * 2, hx + wall / 2, hy, 0),
-      box(ex - wx, WELL_DEPTH, wall, (wx + ex) / 2, -WELL_DEPTH / 2, wz - wall / 2),
-      box(wall, WELL_DEPTH, hz - wz, wx - wall / 2, -WELL_DEPTH / 2, (wz + hz) / 2),
-      box(wall, WELL_DEPTH, hz - wz, ex + wall / 2, -WELL_DEPTH / 2, (wz + hz) / 2),
-      box(ex - wx, WELL_DEPTH, wall, (wx + ex) / 2, -WELL_DEPTH / 2, hz + wall / 2),
-    ],
-    walls,
+  // (the stairwell's faces reach up to the floor's edge and no higher)
+  const rock = (length: number, height: number, facing: keyof typeof FACING, x: number, y: number, z: number) => hewnFace(length, height, HOLLOW, GULLET_SEED + x + 3 * z + y, 4).applyMatrix4(FACING[facing]).translate(x, y, z);
+  const down = -WELL_DEPTH / 2 - HOLLOW;
+  root.add(
+    new THREE.Mesh(
+      joined([
+        rotateX(hewnFace(hx * 2, hz * 2, HOLLOW, GULLET_SEED, 4), Math.PI / 2).translate(0, hy * 2, 0),
+        rock(hx * 2, hy * 2, 'z', 0, hy, -hz),
+        rock(hx * 2, hy * 2, '-z', 0, hy, hz),
+        rock(hz * 2, hy * 2, 'x', -hx, hy, 0),
+        rock(hz * 2, hy * 2, '-x', hx, hy, 0),
+        rock(ex - wx, WELL_DEPTH, 'z', (wx + ex) / 2, down, wz),
+        rock(hz - wz, WELL_DEPTH, 'x', wx, down, (wz + hz) / 2),
+        rock(hz - wz, WELL_DEPTH, '-x', ex, down, (wz + hz) / 2),
+        rock(ex - wx, WELL_DEPTH, '-z', (wx + ex) / 2, down, hz),
+      ]),
+      hewn(GULLET_SEED, 0xb8aea0),
+    ),
   );
   // the walls' ribs and rails, open round the screens and the neon (the shelves' wall bare behind them)
   const trim: Wall[] = [
@@ -234,21 +247,38 @@ export function gullet(): THREE.Group {
   const length = COUNTER_TO - COUNTER_FROM;
   const middle = (COUNTER_TO + COUNTER_FROM) / 2;
   plated([box(COUNTER_DEPTH - 2, COUNTER_HEIGHT - 1.6, length, COUNTER_X, (COUNTER_HEIGHT - 1.6) / 2, middle), box(0.8, 8, 14, COUNTER_X + COUNTER_DEPTH / 2, 9, middle + 18)], hull);
-  metal([box(COUNTER_DEPTH + 4, 1.6, length + 2, COUNTER_X + 2, COUNTER_HEIGHT - 0.8, middle), new THREE.CylinderGeometry(0.8, 0.8, length, 8).applyMatrix4(ALONG_Z).translate(COUNTER_X + COUNTER_DEPTH / 2 + 4, 4, middle).toNonIndexed()]);
+  furniture([box(COUNTER_DEPTH + 4, 1.6, length + 2, COUNTER_X + 2, COUNTER_HEIGHT - 0.8, middle)], 0x565049);
+  metal([new THREE.CylinderGeometry(0.8, 0.8, length, 8).applyMatrix4(ALONG_Z).translate(COUNTER_X + COUNTER_DEPTH / 2 + 4, 4, middle).toNonIndexed()]);
+  // straps welded up its front, a steel edge, the dark of its foot; on the walls junction boxes
+  // on their conduits, the pump's riser with its valve; what seeps from the rock and was spilt
+  const [front, services] = [new Fixtures(), new Fixtures()];
+  const guests: Wall = { along: 'z', at: COUNTER_X + COUNTER_DEPTH / 2 - 1, inward: 1, from: COUNTER_FROM, to: COUNTER_TO, height: COUNTER_HEIGHT };
+  for (let z = COUNTER_FROM + 1.5; z <= COUNTER_TO; z += 18.8) {
+    front.metal.push(onWall(guests, 2.4, COUNTER_HEIGHT - 1.6, 0.6, z, (COUNTER_HEIGHT - 1.6) / 2, 0.3));
+    for (const y of [4, 9, 14]) front.metal.push(onWall(guests, 0.8, 0.8, 0.4, z, y, 0.8));
+  }
+  front.kick(guests, COUNTER_FROM, COUNTER_TO, 2);
+  services.box(trim[0], -96, 36);
+  services.run(trim[0], [[-96, hy * 2 - 4], [-96, 36], [-70, 36], [-70, 8]]);
+  services.cabinet(trim[2], 30, 14, 20, 26);
+  services.run(trim[1], [[92, hy * 2 - 4], [92, 4]], 1.3);
+  services.valve(trim[1], 92, 26, 5.6);
+  fit(root, steel, [[front, steel], [services, paintedSteel(GULLET_SEED + 8, 0x5e6a5a)]]);
+  root.add(puddles([{ x: 92, z: 74, radius: 10 }, { x: -24, z: -76, radius: 8 }, { x: 31, z: -31, radius: 4.5 }, { x: -44, z: 22, radius: 5 }, { x: 74, z: 24, radius: 4 }], 'water', () => 0, 0.05));
   // glasses, a bottle and an ashtray on it
-  metal([cylinder(1.3, 1.1, 3, 8, COUNTER_X + 3, COUNTER_HEIGHT + 1.5, -18), cylinder(1.3, 1.1, 3, 8, COUNTER_X + 4, COUNTER_HEIGHT + 1.5, 14), cylinder(3, 2.6, 0.8, 12, COUNTER_X + 2, COUNTER_HEIGHT + 0.4, 30)]);
+  metal([cylinder(1.3, 1.1, 3, 24, COUNTER_X + 3, COUNTER_HEIGHT + 1.5, -18), cylinder(1.3, 1.1, 3, 24, COUNTER_X + 4, COUNTER_HEIGHT + 1.5, 14), cylinder(3, 2.6, 0.8, 32, COUNTER_X + 2, COUNTER_HEIGHT + 0.4, 30)]);
   // stools before it, 75 cm high: a padded seat on a column, a ring for the feet, a heavy foot;
   // one knocked over on its side
   const stools: THREE.BufferGeometry[] = [];
   const seats: THREE.BufferGeometry[] = [];
   const stool = (x: number, z: number) => {
-    stools.push(cylinder(0.7, 0.9, 13.6, 8, x, 7.6, z), cylinder(3.2, 3.6, 0.8, 28, x, 0.4, z), cylinder(3.6, 3.4, 0.6, 28, x, 14.3, z), rotateX(new THREE.TorusGeometry(3.4, 0.3, 5, 16), Math.PI / 2).translate(x, 6, z).toNonIndexed());
+    stools.push(cylinder(0.7, 0.9, 13.6, 16, x, 7.6, z), cylinder(3.2, 3.6, 0.8, 28, x, 0.4, z), cylinder(3.6, 3.4, 0.6, 28, x, 14.3, z), rotateX(new THREE.TorusGeometry(3.4, 0.3, 8, 32), Math.PI / 2).translate(x, 6, z).toNonIndexed());
     for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4]]) stools.push(tube(new THREE.Vector3(x, 6, z), new THREE.Vector3(x + dx, 6, z + dz), 0.2));
-    seats.push(cylinder(4, 3.8, 1.6, 16, x, 15.4, z));
+    seats.push(cushion().translate(x, 14.6, z));
   };
   for (const z of [-48, -28, -8, 12, 32]) stool(GULLET_STOOL.x, z);
   stools.push(new THREE.CylinderGeometry(0.7, 0.9, 13.6, 8).applyMatrix4(ALONG_X).translate(COUNTER_X + 40, 3.6, 42).toNonIndexed(), new THREE.CylinderGeometry(3.6, 3.2, 0.8, 14).applyMatrix4(ALONG_X).translate(COUNTER_X + 33, 3.6, 42).toNonIndexed());
-  seats.push(new THREE.CylinderGeometry(4, 3.8, 1.6, 16).applyMatrix4(ALONG_X).translate(COUNTER_X + 47.6, 4, 42).toNonIndexed());
+  seats.push(cushion().applyMatrix4(ALONG_X).translate(COUNTER_X + 48.4, 4, 42));
   metal(stools);
   root.add(laid(seats, upholstery(GULLET_SEED + 2, 0x7a2a26), FURNITURE_TILE / 4));
 
@@ -266,7 +296,7 @@ export function gullet(): THREE.Group {
       const tall = r.range(5, 8);
       const shape = BOTTLES[Math.floor(r.range(0, BOTTLES.length))];
       const radius = r.range(1, 1.5);
-      const bottle = new THREE.LatheGeometry(shape.map(([out, up]) => new THREE.Vector2(out * radius, up * tall)), 10).toNonIndexed().translate(-hx + r.range(3, 6), y + 0.5, z);
+      const bottle = new THREE.LatheGeometry(shape.map(([out, up]) => new THREE.Vector2(out * radius, up * tall)), 18).toNonIndexed().translate(-hx + r.range(3, 6), y + 0.5, z);
       // brighter at the foot, where the strip lights it; a label round the belly of most
       const tint = glass[Math.floor(r.range(0, glass.length))];
       const label = r.nextFloat() < 0.7 ? LABELS[Math.floor(r.range(0, LABELS.length))] : null;
@@ -304,15 +334,15 @@ export function gullet(): THREE.Group {
   // a few tables, each with its stools
   const tables: THREE.BufferGeometry[] = [];
   for (const [x, z] of [[18, -52], [62, -14], [50, 52]] as const) {
-    tables.push(cylinder(10, 10, 1.4, 14, x, 20, z), cylinder(1.4, 3.5, 20, 8, x, 10, z), cylinder(6, 6, 0.6, 12, x, 0.3, z));
-    for (const [dx, dz] of [[14, 4], [-12, -8]] as const) tables.push(cylinder(4.5, 4.5, 1.4, 12, x + dx, 14, z + dz), cylinder(0.8, 1.4, 13, 8, x + dx, 6.5, z + dz));
+    tables.push(cylinder(10, 10, 1.4, 48, x, 20, z), cylinder(1.4, 3.5, 20, 24, x, 10, z), cylinder(6, 6, 0.6, 40, x, 0.3, z));
+    for (const [dx, dz] of [[14, 4], [-12, -8]] as const) tables.push(cylinder(4.5, 4.5, 1.4, 32, x + dx, 14, z + dz), cylinder(0.8, 1.4, 13, 16, x + dx, 6.5, z + dz));
   }
-  furniture(tables, TABLE_PAINT, ['KESH', 'NO CREDIT']);
+  furniture(tables, TABLE_PAINT);
   // every drink in the Gullet has a lid with a spout, the mugs on the tables and the glasses on
   // the counter too: at 0.03 g a drink sloshes up and out of an open cup at the first knock of
   // the table; and a deck of cards' worth of litter
   const lids: THREE.BufferGeometry[] = [];
-  for (const [x, y, z] of [[COUNTER_X + 3, COUNTER_HEIGHT + 3, -18], [COUNTER_X + 4, COUNTER_HEIGHT + 3, 14]] as const) lids.push(cylinder(1.45, 1.45, 0.5, 8, x, y + 0.25, z), cylinder(0.25, 0.3, 1, 5, x + 0.6, y + 0.9, z));
+  for (const [x, y, z] of [[COUNTER_X + 3, COUNTER_HEIGHT + 3, -18], [COUNTER_X + 4, COUNTER_HEIGHT + 3, 14]] as const) lids.push(cylinder(1.45, 1.45, 0.5, 24, x, y + 0.25, z), cylinder(0.25, 0.3, 1, 5, x + 0.6, y + 0.9, z));
   metal([...lids, ...[[16, -50], [62, -18], [66, -10]].flatMap(([x, z]) => mug(new THREE.Vector3(x, 20.7, z))), box(4, 0.3, 3, 48, 20.85, 54)]);
 
   // a long night's leavings: bottles on the counter and the tables, half of them empty, some
