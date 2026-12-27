@@ -56,13 +56,13 @@ interface IceLook {
 }
 
 /**
- * The kinds of ICE_KIND in order: a fracture's depths deep blue and lit from within; a fresh
+ * The kinds of ICE_KIND in order: a fracture's depths a cold grey-blue and lit from within (never a pure blue, which looks like plastic); a fresh
  * fracture plane clear and glossy, a little blue; the frost crust white, rough and glittering;
  * frost with dust; the dark silicate dust a ring particle carries.
  */
 export const ICE_RAMP: IceLook[] = [
-  { tint: [0.22, 0.5, 1], roughness: 0.3, through: 1, frost: 0 },
-  { tint: [0.72, 0.86, 1], roughness: 0.14, through: 0.75, frost: 0.15 },
+  { tint: [0.45, 0.64, 0.82], roughness: 0.3, through: 0.8, frost: 0 },
+  { tint: [0.8, 0.89, 0.98], roughness: 0.14, through: 0.75, frost: 0.15 },
   { tint: [1, 1, 1], roughness: 0.62, through: 0.35, frost: 1 },
   { tint: [0.74, 0.71, 0.67], roughness: 0.75, through: 0.15, frost: 0.45 },
   { tint: [0.3, 0.27, 0.24], roughness: 0.88, through: 0, frost: 0 },
@@ -328,8 +328,8 @@ const ICE_HOLD = 3;
 const ICE_GLINT = 20;
 /** How sharply a grain's face mirrors the sun (the exponent of its lobe): a few grains of a chunk light up at a time. */
 const ICE_GLINT_SHARPNESS = 70;
-/** How fast sunlight dies in the ice, by color, per mean radius it travels through it: red first, so what comes through is blue. */
-const ICE_EXTINCTION = [9, 5, 3.2];
+/** How fast sunlight dies in the ice, by color, per mean radius it travels through it: red a little first, so what comes through is a cold, pale grey-blue. */
+const ICE_EXTINCTION = [6, 4.9, 4.2];
 /** How much of the sunlight coming through a chunk scatters out every way, and how much more comes out towards an eye looking into the sun through it. */
 const ICE_SCATTER = 0.05;
 const ICE_FORWARD = 0.35;
@@ -416,7 +416,7 @@ void RE_Direct_Ice( const in IncidentLight directLight, const in vec3 geometryPo
  * Sunlight through the ice: the way it travels through the chunk to this point, taken on the
  * chunk's ellipsoid towards the sun (none on its sunlit side), dims it, red first; so the thin
  * rim behind the terminator glows and thick ice stays dark, and a chunk with the sun behind it
- * shines blue along its edges and its cracks. Not shadowed: the chunk itself would shadow it.
+ * shines cold and pale along its edges and its cracks. Not shadowed: the chunk itself would shadow it.
  */
 const ICE_THROUGH = /* glsl */ `
 #if NUM_DIR_LIGHTS > 0
@@ -468,8 +468,8 @@ export function iceMaterial(index: number, closeUp: boolean, piece = false, thro
 /** What the ice's standard material is made of, its meshes' and its billboards' alike (its roughness the meshes then take by the kind of ice, see ICE_COLOR_CHUNK). */
 const iceSurface = () => ({ color: new THREE.Color(ICE_COLOR), roughness: 1, metalness: 0 });
 
-/** The sunlight an ice billboard lets through (see view/impostor), blue. */
-const ICE_TRANSLUCENT = new THREE.Color(0.012, 0.028, 0.055);
+/** The sunlight an ice billboard lets through (see view/impostor), a pale grey-blue. */
+const ICE_TRANSLUCENT = new THREE.Color(0.018, 0.026, 0.034);
 
 /** A billboard of an ice shape (see world/rocks, shapeImpostor): the rock's silhouette, painted from the ice's own relief map as its meshes paint it (ICE_TINT_CHUNK). */
 export function iceImpostor(index: number): THREE.Mesh {

@@ -40,6 +40,11 @@ const GRAIN_SHARPNESS = 90;
 const BARE_SHARPNESS = 260;
 /** The patches of bare ice are some this wide (units, 45 m). */
 const BARE_PATCH = 900;
+/** From which height of the noise that lays them the ice is bare (0..1, the higher the fewer), and over how much of it a patch's rim runs out. */
+const BARE_FROM = 0.36;
+const BARE_RIM = 0.34;
+/** The same where fresh snow keeps falling (the define FROST_SNOW): hardly any ice is bare. */
+const SNOWED_FROM = 0.62;
 /** On a wall they run down it, longer than wide by one over this. */
 const RUN = 0.22;
 
@@ -101,7 +106,12 @@ const FROST_GRAINS = /* glsl */ `
 		float patchFine = frostNoise( FROST_TURN * patchAt * 5.3 );
 		patchAt += 0.7 * vec3( frostNoise( patchAt * 1.7 + 19.0 ), patchFine, frostNoise( patchAt * 1.7 + 47.0 ) );
 		// what is too steep to hold frost is mostly bare
-		frostBare = smoothstep( 0.36, 0.7, 0.1 * smoothstep( 0.8, 0.3, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt ) + 0.35 * patchFine );
+		#ifdef FROST_SNOW
+			const float bareFrom = ${SNOWED_FROM.toFixed(2)};
+		#else
+			const float bareFrom = ${BARE_FROM.toFixed(2)};
+		#endif
+		frostBare = smoothstep( bareFrom, bareFrom + ${BARE_RIM.toFixed(2)}, 0.1 * smoothstep( 0.8, 0.3, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt ) + 0.35 * patchFine );
 		#ifdef FROST_DIRTY
 			// dust lies on it: neither bare nor glittering there
 			float clean = smoothstep( 0.25, 0.7, vColor.g );

@@ -676,10 +676,10 @@ const MOODS: Record<ArenaId, Mood> = {
   // Verona: grey ice under a black sky, Uranus's pale cyan filling a fifth of it
   miranda: {
     space: 0x010203,
-    sky: 0x8fb4b8,
+    sky: 0xa6b0ba,
     ground: 0x24282a,
     throwsBack: 0x929698,
-    ambient: 1.3,
+    ambient: 2.2,
     nebulae: [
       { at: [-0.6, 0.5, -0.5], color: [0.03, 0.045, 0.05], size: 540000, shape: 1, turn: 0.4 },
       { at: [0.6, 0.3, 0.6], color: [0.04, 0.035, 0.05], size: 460000, shape: 0, turn: 2.1 },

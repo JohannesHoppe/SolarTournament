@@ -16,7 +16,7 @@ import { GROUND_HALF, groundRelief, PLUME_END, PLUME_REACH, PLUME_START, stripeR
 
 
 /** The ground of the field in its box's frame (`half` its half extents), on the relief world/enceladus gives, in the plain's tones (see reliefGround). */
-export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, { cell: GROUND_CELL, soil: 'ice', traces: ENCELADUS_TRACES });
+export const enceladusGround = (half: THREE.Vector3): THREE.Group => reliefGround(half, groundRelief, iceTone, { cell: GROUND_CELL, soil: 'ice', snowed: true, traces: ENCELADUS_TRACES });
 
 /** The ground's grid (units, 20 m): fine enough for the stripes' narrow floors, which cross it at a slant. */
 const GROUND_CELL = 400;
@@ -25,7 +25,7 @@ const GROUND_CELL = 400;
 const ENCELADUS_TRACES: TracePlan = { seed: 4297, sites: [], wilds: 2, landings: 0, weathering: 0.6 };
 
 /** Enceladus's colors: the plain's snow of fallen plume grains, almost pure white, the brightest ground in the solar system; the stripes' troughs a little blue and grey, where fresh ice and old dust show. */
-const SNOW = new THREE.Color(0.62, 0.64, 0.66);
+const SNOW = new THREE.Color(0.82, 0.84, 0.86);
 const TROUGH = new THREE.Color(0.3, 0.35, 0.42);
 const drifts = new Noise(10008);
 function iceTone(x: number, z: number, color: THREE.Color) {
