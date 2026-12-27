@@ -701,6 +701,8 @@ function nearestAsteroid(ctx: SchoolContext): Asteroid | null {
  * not open space for `room` units or another rock lies between it and the rock.
  */
 export function facingRock(field: AsteroidField, rock: Asteroid, standoff: number, room: number, start: THREE.Vector3, outward: THREE.Vector3): boolean {
+  // a world's ground is a piece of the field too, and no rock to face
+  if (rock.ground) return false;
   outward.copy(rock.object.position).normalize();
   start.copy(rock.object.position).addScaledVector(outward, -(rock.radius + standoff));
   return !field.overlap(start, room) && field.raycast(start, outward, Infinity)?.asteroid === rock;

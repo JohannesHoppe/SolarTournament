@@ -799,7 +799,7 @@ export const PLACES: readonly ArenaProfile[] = [
     name: msg('Rheasilvia'),
     tagline: msg('Claims on the flank of a mountain twice as high as Everest, in a crater nearly as wide as Vesta.'),
     // the claims: boulders of the peak's basalt lying on its flank (see world/vesta), set down on the slope
-    layout: { key: 'rheasilvia', seed: 2002, kind: 'rock', count: 22, minScale: 1.6, maxScale: 3.2, radius: FIELD_RADIUS, inner: 0, flat: 30, lift: VESTA_GROUND, rest: { ground: (x) => VESTA_GROUND + RISE * x }, spin: 0, toughness: 800, placements: [slopeGround(VESTA_GROUND_TYPE)], fall: VESTA_FALL },
+    layout: { key: 'rheasilvia', seed: 2164, kind: 'rock', count: 22, minScale: 1.6, maxScale: 3.2, radius: FIELD_RADIUS, inner: 0, flat: 30, lift: VESTA_GROUND, rest: { ground: (x) => VESTA_GROUND + RISE * x }, spin: 0, toughness: 800, placements: [slopeGround(VESTA_GROUND_TYPE)], fall: VESTA_FALL },
     sunlight: 236,
     storms: false,
     // 2.4 AU from the sun, nearer than Psyche's 2.9: a little larger and brighter

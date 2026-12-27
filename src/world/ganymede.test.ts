@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { cos, sin } from '../detmath';
+import { facingRock, HOOK_STANDOFF } from '../game/school';
 import { directions } from '../test/cube';
 import { BLOCKS, GROUND_HALF, groundPlacement, groundRelief, surfaceHeight, untouched } from './ganymede';
 import { GANYMEDE_TYPE } from './yard';
@@ -35,6 +36,15 @@ describe('the Tug Yards over Ganymede', () => {
       expect(-low / (high - low), piece.id).toBeLessThan(0.62);
     }
     expect(blocks).toBe(BLOCKS.length);
+  });
+
+  it('faces a pilot to a block of ice, never to the ground beneath it', () => {
+    const field = testField(DETAIL);
+    field.generate(arenaById('ganymede')!.layout);
+    const [start, outward] = [new THREE.Vector3(), new THREE.Vector3()];
+    const faced = [...field.asteroids.values()].filter((piece) => facingRock(field, piece, HOOK_STANDOFF, 1360, start, outward));
+    expect(faced.length).toBeGreaterThan(0);
+    expect(faced.filter((piece) => piece.ground)).toEqual([]);
   });
 
   it('is thrown up round every large block', () => {

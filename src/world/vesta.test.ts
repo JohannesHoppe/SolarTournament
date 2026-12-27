@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { PEAK_COURSE } from '../campaign/missions';
+import { cos, sin } from '../detmath';
 import { testField } from '../test/field';
 import { arenaById, ARENAS, PLACES } from './arenas';
 import { outline } from './asteroids';
@@ -52,6 +54,23 @@ describe('Rheasilvia on Vesta', () => {
     }
   });
 
+  it('keeps its boulders off the kids’ race round the claims', () => {
+    const field = testField();
+    field.generate(place.layout);
+    const rocks = [...field.asteroids.values()].filter((piece) => piece.kind === 'rock');
+    // the ellipse through the pipes: its first pipe on the one axis, its depth from the second
+    const reach = PEAK_COURSE[0].x;
+    const over = PEAK_COURSE[0].y - flank(reach);
+    const depth = PEAK_COURSE[1].z / sin(Math.PI / 3);
+    const at = new THREE.Vector3();
+    for (let k = 0; k < 120; k++) {
+      const angle = (k / 60) * Math.PI;
+      const x = cos(angle) * reach;
+      at.set(x, flank(x) + over, sin(angle) * depth);
+      for (const rock of rocks) expect(at.distanceTo(rock.object.position) - rock.radius, `${rock.id} at ${k}`).toBeGreaterThan(1200);
+    }
+  });
+
   it('tells a ray that meets a claim’s buoy from one that meets its rock', () => {
     const field = testField();
     field.generate(place.layout);
@@ -65,8 +84,8 @@ describe('Rheasilvia on Vesta', () => {
     const hit = field.raycast(can.clone().add(new THREE.Vector3(0, 4000, 0)), new THREE.Vector3(0, -1, 0), 8000);
     expect(hit?.asteroid).toBe(rock);
     expect(hit?.part).toBe(true);
-    // from the far side of the rock, at its middle, onto the rock itself
-    const away = rock.object.position.clone().sub(can).setY(0).normalize();
+    // from over the far side of the rock, clear of the slope, onto the rock itself
+    const away = rock.object.position.clone().sub(can).setY(0).normalize().setY(1).normalize();
     const bare = field.raycast(rock.object.position.clone().addScaledVector(away, rock.radius * 3), away.clone().negate(), rock.radius * 3);
     expect(bare?.asteroid).toBe(rock);
     expect(bare?.part).toBe(false);
