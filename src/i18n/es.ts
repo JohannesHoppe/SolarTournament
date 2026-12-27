@@ -939,6 +939,7 @@ export const ES: Catalog = {
   quality: 'calidad',
   arenas: 'arenas',
   worlds: 'mundos',
+  places: 'lugares',
   modes: 'modos',
   'Done: {n} measurements of {seconds} s each.': 'Listo: {n} mediciones de {seconds} s cada una.',
   cores: 'núcleos',

@@ -5,7 +5,7 @@ import type { RoundMode } from './game/race';
 import { t } from './i18n/i18n';
 import { BENCH_FEATURES, BENCH_ON, LADDER, tierOf, TIER_NAMES, type BenchFeature, type Tier } from './view/quality';
 import { FIELD_RADIUS } from './world/asteroids';
-import { ARENAS, FIGHT_WORLDS, RACE_WORLDS, type ArenaId } from './world/arenas';
+import { ARENAS, FIGHT_WORLDS, PLACES, RACE_WORLDS, type ArenaId } from './world/arenas';
 import { cos, sin } from './detmath';
 
 /**
@@ -14,7 +14,8 @@ import { cos, sin } from './detmath';
  * the field) and measures the frame time with everything on, then with each feature switched off
  * on its own (the occasional effects, glitch and datamosh, switched on), every rung of the
  * quality ladder, every arena with and without its landmark, the modes with their scenery, and the
- * worlds flown over (the race worlds' tracks, the worlds fought over) low over their ground, and
+ * worlds flown over (the race worlds' tracks, the worlds fought over) low over their ground, the campaign's places
+ * the same way (their scenery with a round's ships in it, without the hulls and people a job sets out), and
  * over each world what its parts cost (WORLD_PARTS). Between two features it measures everything on again, and a feature's cost is the difference
  * to the mean of the two around it, so a fight that grows or calms down does not count as a
  * cost. The table shows on screen at the end (a phone runs it too), in the console, and as JSON
@@ -53,7 +54,7 @@ export interface BenchResult {
 }
 
 /** The benchmark's sections; `&only=quality,arenas` runs only those. */
-export const BENCH_SECTIONS = ['menu', 'features', 'quality', 'arenas', 'modes', 'worlds', 'parts'] as const;
+export const BENCH_SECTIONS = ['menu', 'features', 'quality', 'arenas', 'modes', 'worlds', 'places', 'parts'] as const;
 export type BenchSection = (typeof BENCH_SECTIONS)[number];
 
 /**
@@ -201,7 +202,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     camera.updateMatrixWorld();
   };
 
-  const counts: Record<BenchSection, number> = { menu: 3, features: (BENCH_FEATURES.length - 3 - WORLD_ONLY.length) * 2, quality: LADDER.length, arenas: ARENAS.length * 3 + 2, modes: 3 + 2, worlds: RACE_WORLDS.length + FIGHT_WORLDS.length, parts: (RACE_WORLDS.length + FIGHT_WORLDS.length) * (1 + WORLD_PARTS.length * 2) };
+  const counts: Record<BenchSection, number> = { menu: 3, features: (BENCH_FEATURES.length - 3 - WORLD_ONLY.length) * 2, quality: LADDER.length, arenas: ARENAS.length * 3 + 2, modes: 3 + 2, worlds: RACE_WORLDS.length + FIGHT_WORLDS.length, places: PLACES.length, parts: (RACE_WORLDS.length + FIGHT_WORLDS.length) * (1 + WORLD_PARTS.length * 2) };
   // the round of the features and the ladder starts with one measurement of everything on
   const total = BENCH_SECTIONS.filter(runs).reduce((sum, section) => sum + counts[section], runs('features') || runs('quality') ? 1 : 0);
   let done = 0;
@@ -336,6 +337,14 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     }
   }
 
+  // the campaign's places, never a tournament's, flown the same way with the same ships
+  if (runs('places')) {
+    for (const place of PLACES) {
+      await scene(place.id, 'deathmatch', ride);
+      await measure(t('places'), place.id);
+    }
+  }
+
   // what each world's parts cost, on the same ride
   if (runs('parts')) {
     for (const [arena, mode] of worlds) {
@@ -347,6 +356,7 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
 
   async function scene(arena: ArenaId, mode: RoundMode, camera = fly) {
     game.benchRound(arena, mode);
+    if (game.venue.id !== arena) throw new Error(`the benchmark's round started in ${game.venue.id}, not in ${arena}`);
     pathStart = performance.now();
     game.benchCamera = camera;
     await wait(SCENE_SETTLE);

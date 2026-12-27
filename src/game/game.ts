@@ -828,13 +828,19 @@ export class Game implements OnlineGame {
     this.startRound('solo');
   }
 
+  /** The arena the benchmark's round is starting in, whatever a solo round may be played in. */
+  private benchArena: ArenaProfile | undefined;
+
   /**
    * The benchmark's round (see bench.ts): a solo round of `mode` in `arena` against the default
-   * rivals, the Host's clone watching, so the bots fight and nothing ends the round early.
+   * rivals, the Host's clone watching, so the bots fight and nothing ends the round early; in one
+   * of the campaign's places too, where no Host plays a solo round.
    */
   benchRound(arena: ArenaId, mode: RoundMode) {
     this.solo = { mode, arena, rivals: defaultRivals() };
+    this.benchArena = arenaById(arena);
     this.startRound('solo');
+    this.benchArena = undefined;
     this.spectate(true);
   }
 
@@ -1214,7 +1220,7 @@ export class Game implements OnlineGame {
     if (mode === 'online') this.enterArena(this.tournament.rotation(0));
     // a mission of the campaign starts at the place of the drill it goes on from
     else if (mode === 'school' && this.mission) this.enterArena(arenaById(this.mission.drills[Math.min(this.run.missionStep(), this.mission.drills.length - 1)].arena ?? '') ?? DEFAULT_ARENA);
-    else this.enterArena(mode === 'school' ? DEFAULT_ARENA : (arenasFor(this.solo.mode).find((a) => a.id === this.solo.arena) ?? chanceArena(this.solo.mode)));
+    else this.enterArena(mode === 'school' ? DEFAULT_ARENA : (this.benchArena ?? arenasFor(this.solo.mode).find((a) => a.id === this.solo.arena) ?? chanceArena(this.solo.mode)));
     this.hud.reset();
     this.opening.reset();
     this.roundHud.room('');
