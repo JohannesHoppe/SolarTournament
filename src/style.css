@@ -1423,8 +1423,23 @@ body:has(#payday:not([hidden])) #hud-split {
   text-shadow: 0 0 3px #02030a, 0 0 8px #02030a, 0 0 14px #02030a;
 }
 
+/* who says it, in their color */
+#parlor-said b {
+  display: block;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hud);
+}
+
 #parlor-answers button {
   text-align: left;
+  background: rgba(2, 3, 10, 0.72);
+}
+
+/* the talk says it all: no line of the drill's over the bar while it is open */
+body:has(#parlor:not([hidden])) #school-panel {
+  display: none;
 }
 
 #parlor-answers kbd {
@@ -1437,7 +1452,9 @@ body:has(#payday:not([hidden])) #hud-split {
   left: 0;
   padding: 3px 9px;
   font-size: 0.8rem;
-  opacity: 0.72;
+  white-space: nowrap;
+  background: rgba(2, 3, 10, 0.66);
+  opacity: 0.85;
 }
 
 .parlor-mark:is(:hover, :focus-visible) {
@@ -1484,10 +1501,10 @@ body:has(#payday:not([hidden])) #hud-split {
   pointer-events: auto;
 }
 
-/* a narrow screen: the talk above, the bar's plate below */
+/* a narrow screen: the talk above, under the radio, the bar's plate below, whoever speaks between them */
 @media (max-width: 760px) {
   #parlor-talk {
-    top: 16px;
+    top: 64px;
     bottom: auto;
     width: calc(100vw - 32px);
   }
@@ -1508,6 +1525,54 @@ body:has(#payday:not([hidden])) #hud-split {
 @media (max-width: 760px) {
   #gullet {
     max-height: 42vh;
+  }
+
+  #gullet .plate-note {
+    display: none;
+  }
+}
+
+/* a phone held across: the talk and the plate narrow, at the lower corners, only what can be pressed on them, the arrows over them, so the room stays open between */
+@media (max-height: 500px) {
+  #parlor-talk {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: 10px;
+    width: min(290px, 34vw);
+  }
+
+  #parlor-said {
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+  }
+
+  #parlor-answers button {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+
+  .parlor-turn {
+    top: 64px;
+  }
+
+  #gullet {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: 10px;
+    width: min(220px, 26vw);
+    padding: 10px 12px;
+  }
+
+  #gullet .plate-note {
+    display: none;
+  }
+
+  #gullet button {
+    padding: 6px 9px;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+
+  #gullet .mode-note {
+    font-size: 0.68rem;
   }
 }
 

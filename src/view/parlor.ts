@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bottleStands, type Happening, Parlor, type ThingId, THINGS } from '../campaign/parlor';
 import type { CampaignRun } from '../campaign/run';
 import { t } from '../i18n/i18n';
+import { CAST_COLORS, CAST_NAMES, castOf } from '../music/lines';
 import type { Sound } from '../sound/audio';
 import type { Speaker } from '../sound/speaker';
 import { GULLET_THINGS, gulletLoose, inGullet } from '../world/gullet';
@@ -24,9 +25,13 @@ export interface ParlorWorld {
   readonly sound: Sound;
 }
 
-/** A thing's name on screen, and where the thing is in the world. */
+/** How near a name comes to the screen's side (px). */
+const MARGIN = 6;
+
+/** A thing's name on screen, half its width there (px, measured once it is shown), and where its foot stands in the world: over the thing, never on it. */
 interface Mark {
   button: HTMLButtonElement;
+  half: number;
   at: THREE.Vector3;
 }
 
@@ -61,7 +66,8 @@ export class ParlorView {
       button.className = 'parlor-mark';
       button.addEventListener('click', () => this.touch(thing));
       $('parlor-marks').append(button);
-      this.marks.push({ button, at: inGullet(GULLET_THINGS[thing].at) });
+      const { at, rise } = GULLET_THINGS[thing];
+      this.marks.push({ button, half: 0, at: inGullet(at.clone().setY(at.y + rise)) });
     }
     for (const [id, way] of [['parlor-left', -1], ['parlor-right', 1]] as const) {
       const button = $(id);
@@ -104,6 +110,10 @@ export class ParlorView {
     this.marks.forEach(({ button }, i) => (button.textContent = t(names[i])));
     $('parlor-said').textContent = '';
     $('parlor').hidden = false;
+    for (const mark of this.marks) {
+      mark.button.hidden = false;
+      mark.half = mark.button.offsetWidth / 2;
+    }
     this.showAnswers();
   }
 
@@ -134,12 +144,14 @@ export class ParlorView {
     for (const mark of this.marks) this.place(mark);
   }
 
-  private place({ button, at }: Mark) {
+  private place({ button, half, at }: Mark) {
     const behind = this.seen.copy(at).applyMatrix4(this.world.camera.matrixWorldInverse).z > 0;
     this.seen.copy(at).project(this.world.camera);
     const { x, y, offscreen } = toFrame(this.seen.x, this.seen.y, behind, IN_VIEW, IN_VIEW, viewport.width, viewport.height, this.frame);
     button.hidden = offscreen || this.busy || this.night !== null;
-    if (!button.hidden) button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+    if (button.hidden) return;
+    const middle = Math.min(Math.max(x, half + MARGIN), viewport.width - half - MARGIN);
+    button.style.transform = `translate(${middle.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
 
   private touch(thing: ThingId) {
@@ -148,18 +160,22 @@ export class ParlorView {
     this.showAnswers();
   }
 
-  /** What is said back: spoken, and written over the answers; whatever was still being said is cut off by the Host's word. */
+  /** What is said back: spoken, and written over the answers under the name of who says it; whatever was still being said is cut off by the Host's word. */
   private say(lines: string[]) {
     this.world.speaker.stop();
     this.world.speaker.say(lines, 'lesson');
-    $('parlor-said').textContent = lines.map((line) => t(line)).join(' ');
+    const who = castOf(lines[0]);
+    const name = Object.assign(document.createElement('b'), { textContent: who ? CAST_NAMES[who] : 'Nicole' });
+    name.style.color = who ? CAST_COLORS[who] : '';
+    $('parlor-said').replaceChildren(name, lines.map((line) => t(line)).join(' '));
   }
 
+  /** The answers to Kesh; none in the night, and none while the clone is away from her at a thing. */
   private showAnswers() {
     const { parlor } = this;
     if (!parlor) return;
     $('parlor-answers').replaceChildren(
-      ...(this.night === null ? parlor.answers() : []).map((answer, i) => {
+      ...(this.night === null && !this.busy ? parlor.answers() : []).map((answer, i) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.append(Object.assign(document.createElement('kbd'), { textContent: `${i + 1}` }), t(answer.text));
@@ -200,6 +216,7 @@ export class ParlorView {
     this.busy = false;
     this.stage!.watch(null);
     this.stage!.walk(null);
+    this.showAnswers();
   }
 
   private stepNight(dt: number) {

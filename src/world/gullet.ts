@@ -164,14 +164,15 @@ const cushion = () => new THREE.LatheGeometry([[0, 0], [3.7, 0], [4, 0.35], [4, 
 const COUNTER_BOTTLES = [-1, 2.2, 5.4].map((z) => new THREE.Vector3(COUNTER_X + 8, COUNTER_HEIGHT, z));
 const FULL_BOTTLE = new THREE.Vector3(60.5, 20.7, -5.8);
 /**
- * What the clone can look at or touch (see campaign/parlor): where it is, and where the clone goes
+ * What the clone can look at or touch (see campaign/parlor): where it is, how far over that its
+ * name stands on screen (`rise`, clear of the thing and close to it), and where the clone goes
  * to touch it, if it is out of reach from where it stands (units, the Gullet's frame).
  */
-export const GULLET_THINGS: Record<ThingId, { at: THREE.Vector3; from?: THREE.Vector3 }> = {
-  bottle: { at: new THREE.Vector3(COUNTER_X + 8, COUNTER_HEIGHT + 4, 2.2), from: new THREE.Vector3(-41, 0, 2) },
-  can: { at: new THREE.Vector3(COUNTER_X + 6, COUNTER_HEIGHT + 2, -4.5) },
-  drunk: { at: new THREE.Vector3(62, 25, -10), from: new THREE.Vector3(40, 0, -3) },
-  screen: { at: new THREE.Vector3(-28, 36, -86) },
+export const GULLET_THINGS: Record<ThingId, { at: THREE.Vector3; rise: number; from?: THREE.Vector3 }> = {
+  bottle: { at: new THREE.Vector3(COUNTER_X + 8, COUNTER_HEIGHT + 4, 2.2), rise: 2.9, from: new THREE.Vector3(-41, 0, 2) },
+  can: { at: new THREE.Vector3(COUNTER_X + 6, COUNTER_HEIGHT + 2, -4.5), rise: 0.8 },
+  drunk: { at: new THREE.Vector3(62, 25, -10), rise: 3.6, from: new THREE.Vector3(40, 0, -3) },
+  screen: { at: new THREE.Vector3(-28, 36, -86), rise: 12 },
 };
 /** The things the clone can knock over or take, in the room (see world/loose); told of every knock by `onKnock`. */
 let loose: Loose | null = null;
@@ -371,7 +372,7 @@ export function gullet(): THREE.Group {
   const clutter = new Clutter();
   const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
   strewnBottles(clutter, [
-    [14, 20.7, -48, false, 0], [22, 20.7, -56, true, 1], [58, 20.7, -10, false, 2], [54, 20.7, 46, true, 0],
+    [14, 20.7, -48, false, 0], [22, 20.7, -56, true, 1], [58.5, 20.7, -11, false, 2], [54, 20.7, 46, true, 0],
     [COUNTER_X - 2, COUNTER_HEIGHT, -40, false, 1], [COUNTER_X + 2, COUNTER_HEIGHT, 24, false, 0], [COUNTER_X - 3, COUNTER_HEIGHT, 36, true, 2],
     [30, 0, -30, true, 0], [70, 0, 20, true, 1], [-20, 0, -60, true, 2], [96, 0, -40, true, 0],
   ]);
@@ -386,12 +387,12 @@ export function gullet(): THREE.Group {
     counter(19, 3), counter(26, 6), counter(33, 2, true), counter(40, 4), counter(46, 3),
     ...[[18, -52], [50, 52]].flatMap(([x, z], k) => [[x + 4, 20.7, z + 3, false], [x - 5, 20.7, z + 2, false], [x + 1, 20.7, z - 6, false], [x - 3, 20.7, z - 3, false], [x + 6, 20.7, z - 2, k === 1]] as const),
     // the drunk's table: his glass knocked over by his right hand, the others pushed to the far side, clear of his arms and head
-    [59.5, 20.7, -19.5, true], [55, 20.7, -12, false], [57, 20.7, -8, false], [54, 20.7, -16, false],
+    [59.5, 20.7, -19.5, true], [55, 20.7, -12, false], [54, 20.7, -16, false],
     [34, 0, -40, true], [74, 0, 6, true], [-50, 0, 20, true], [60, 0, 66, true], [-30, 0, -40, true],
   ]);
   strewnBottles(clutter, [
     [COUNTER_X + 1, COUNTER_HEIGHT, -48, false, 2], [COUNTER_X, COUNTER_HEIGHT, 44, false, 0],
-    [12, 20.7, -50, false, 2], [56, 20.7, -21, false, 1], [52, 20.7, -10, false, 0], [46, 20.7, 50, false, 2],
+    [12, 20.7, -50, false, 2], [55.5, 20.7, -19.5, false, 1], [56.5, 20.7, -8.2, false, 0], [46, 20.7, 50, false, 2],
     [-52, 0, -30, true, 1], [-48, 0, 40, true, 0], [84, 0, 40, true, 2], [100, 0, 10, true, 1],
   ]);
   ashtrays(clutter, [[COUNTER_X + 3, COUNTER_HEIGHT, -8], [COUNTER_X + 4, COUNTER_HEIGHT, 36], [20, 20.7, -46], [58, 20.7, -16], [52, 20.7, 48]]);

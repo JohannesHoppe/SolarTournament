@@ -42,7 +42,7 @@ OLD_FACE = 'Male_Adult_03'
 CAST = {
     'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.1, chin=0.022, fat=0.012), rough={'_head': 0.38},
                  dyes={'_body': [('pale', (0.8, 0.75, 0.58)), ('stains', [(0.36, 0.33, 0.07, 0.5), (0.47, 0.26, 0.06, 0.55), (0.07, 0.48, 0.06, 0.6), (0.93, 0.48, 0.06, 0.6), (0.5, 0.52, 0.05, 0.5), (0.4, 0.66, 0.07, 0.4)]), ('grime', 0.55, 11)],
-                       '_head': [('age', 0.75), ('tooth', (0.9, 0.6, 0.12))]},
+                       '_head': [('age', 0.75), ('bald',), ('tooth', (0.9, 0.6, 0.12))]},
                  dress=dict(cigar=True, boots=((0.3, 0.2, 0.12), False))),
     'pim': dict(avatar='Female_Adult_12', grow=0.96,
                 dyes={'_body': [('cover', (0.42, 0.45, 0.57, 0.6), (0.2, 0.21, 0.19)), ('hue', (90, 160), 0.3, (0.3, 0.32, 0.26)), ('hue', (250, 330), 0.25, (0.22, 0.2, 0.2)), ('grime', 0.85, 21),
@@ -1057,7 +1057,7 @@ def gold_tooth():
 
 
 def dye(img, how, head, before):
-    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `smooth` smooths the cloth within boxes of the map (see smoothed: Spare's suit without its jacket's pockets, placket and seams); `level` lifts the shade baked in round the neck (see levelled: where Spare's collar lay); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Victory Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `smooth` smooths the cloth within boxes of the map (see smoothed: Spare's suit without its jacket's pockets, placket and seams); `level` lifts the shade baked in round the neck (see levelled: where Spare's collar lay); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `bald` takes the stubble off a scalp (Rask's), its skin the forehead's; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -1235,6 +1235,26 @@ def dye(img, how, head, before):
         grey = rgb.mean(axis=-1, keepdims=True)
         aged = (rgb * (1 - 0.2 * how[1]) + grey * 0.2 * how[1]) * detail[..., None] ** (2.4 * how[1])
         rgb[skin] = aged[skin]
+    elif kind == 'bald':
+        # the stubble a head's map paints over its scalp taken out: the forehead's tone, a third
+        # of the scalp's own broad blotches, and the grain of the skin at the side of the neck,
+        # laid mirrored so no seam shows; eased in behind the hairline and round the ears
+        h, w = rgb.shape[:2]
+        u, v, atlas = head_regions((h, w))
+        r = max(2, w // 90)
+        head = ~atlas & (rgb.max(axis=-1) > 0.05)
+        bare = blur((scalp_region(u, v) & (v > 0.6)).astype(np.float32), r) * head
+        brow = head & (np.abs(u - 0.5) < 0.08) & (v > 0.85) & (v < 0.87)
+        tone = np.median(rgb[brow], axis=0)
+        broad = blur_rgb(rgb, r * 3)
+        broad = 1 + (broad / np.maximum(np.median(broad[bare > 0.9], axis=0), 1e-3) - 1) * 0.33
+        rows, cols = np.nonzero((u > 0.2) & (u < 0.34) & (v > 0.41) & (v < 0.49))
+        patch = rgb[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
+        grain = patch / np.maximum(blur_rgb(patch, max(2, w // 200)), 1e-3)
+        grain = np.concatenate([grain, grain[::-1]], axis=0)
+        grain = np.concatenate([grain, grain[:, ::-1]], axis=1)
+        grain = grain[np.arange(h) % grain.shape[0]][:, np.arange(w) % grain.shape[1]]
+        rgb[...] = rgb * (1 - bare[..., None]) + np.clip(tone * broad * grain, 0, 1) * bare[..., None]
     elif kind == 'shave':
         # the shaved head (see shave): the strip's hair, eased in behind the hairline over the
         # brow; everywhere else the head's own skin where its map shows it, else the skin nearest
