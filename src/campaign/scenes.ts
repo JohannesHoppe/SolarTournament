@@ -15,10 +15,10 @@ import type { Mood } from '../music/radio';
  * into one (see campaign/missions, `climbOut`) and its lines are then said in the room, not over
  * the comm.
  */
-export type SceneName = 'office' | 'galley' | 'visit' | 'sponsor' | 'file' | 'ballroom' | 'gullet' | 'couch';
+export type SceneName = 'office' | 'galley' | 'evening' | 'visit' | 'sponsor' | 'file' | 'ballroom' | 'gullet' | 'couch';
 
 /** The music of a scene in person: Rask's office is quiet but for his voice; Pim's galley is the crew's good hour, and Crisp brings his own; Quill's visit to it and Spare's are quiet; the Ballroom has its ball; the Gullet's box plays the place's night (Occator's calm, the chords of a city at night); the Host deck is silent. */
-export const SCENE_MUSIC: Record<SceneName, Mood | null> = { office: null, galley: 'bright', visit: null, sponsor: 'bright', file: null, ballroom: 'bright', gullet: 'calm', couch: null };
+export const SCENE_MUSIC: Record<SceneName, Mood | null> = { office: null, galley: 'bright', evening: 'calm', visit: null, sponsor: 'bright', file: null, ballroom: 'bright', gullet: 'calm', couch: null };
 
 /** Who stands where in a scene, where the clone's eyes are and which way they first look (rad about y, 0 towards -z, as a camera looks). */
 export interface ScenePlan {
@@ -72,6 +72,16 @@ function galleyPlan(): ScenePlan {
     look: atan2(-(head.x - eye.x), -(head.z - eye.z)),
     sky: GALLEY_SKY,
   };
+}
+
+/** Where the clone stands for Hedda's evening (units, in the galley's frame): a step and a half from her by the head of the table, clear of the bench. */
+const EVENING_AT = new THREE.Vector3(-50, 0, -28);
+
+/** Hedda's evening (see campaign/talks): she alone at the head of her table, the clone close by, the rest of the galley empty. */
+function eveningPlan(): ScenePlan {
+  const eye = inGalley(EVENING_AT).setY(inGalley(EVENING_AT).y + GALLEY_EYE);
+  const head = inGalley(GALLEY_SPOTS.head);
+  return { people: [{ who: 'hedda', at: head, facing: towards(head, eye) }], eye, look: atan2(-(head.x - eye.x), -(head.z - eye.z)), sky: GALLEY_SKY };
 }
 
 /** Commissioner Quill's visit to Patience's galley: Hedda at the head of the table, Quill at the counter where Pim stands. */
@@ -270,9 +280,9 @@ function couchPlan(): ScenePlan {
   };
 }
 
-const PLANS: Record<SceneName, () => ScenePlan> = { office: officePlan, galley: galleyPlan, visit: visitPlan, sponsor: sponsorPlan, file: filePlan, ballroom: ballroomPlan, gullet: gulletPlan, couch: couchPlan };
+const PLANS: Record<SceneName, () => ScenePlan> = { office: officePlan, galley: galleyPlan, evening: eveningPlan, visit: visitPlan, sponsor: sponsorPlan, file: filePlan, ballroom: ballroomPlan, gullet: gulletPlan, couch: couchPlan };
 /** The sets: the galley's four scenes where Patience lies at the time (its rota says so, its porthole shows the place). */
-const SETS: Record<SceneName, () => THREE.Object3D> = { office, galley: () => galley('rheasilvia'), sponsor: () => galley('ganymede'), visit: () => galley('iapetus'), file: () => galley('pluto'), ballroom: hall, gullet, couch: couches };
+const SETS: Record<SceneName, () => THREE.Object3D> = { office, galley: () => galley('rheasilvia'), evening: () => galley('rheasilvia'), sponsor: () => galley('ganymede'), visit: () => galley('iapetus'), file: () => galley('pluto'), ballroom: hall, gullet, couch: couches };
 
 /** A scene's plan. */
 export const planOf = (name: SceneName) => PLANS[name]();

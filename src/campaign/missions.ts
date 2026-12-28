@@ -45,6 +45,7 @@ import { CHARGE_FUSE } from '../game/charges';
 import { Randomizer, textSeed } from '../random';
 import { pitWave } from './gullet';
 import type { SceneName } from './scenes';
+import type { TalkId } from './talks';
 import type { HuntPlace } from './finds';
 
 /**
@@ -851,17 +852,21 @@ const felt = (line: string): Drill => ({ ...said(line), enter: (ctx) => ctx.feel
 /** A line said in the room of a scene in person at a place of the campaign. */
 const inRoom = (line: string, arena: ArenaId): Drill => said(line, arena);
 
-/** Quill's own word with the Host (see campaign/flirt): the scene stays until they are done talking. */
-const quillsWord: Drill = {
-  line: QUILL.offRecord,
+/** A talk in person (see campaign/talks), in the scene the clone stands in or in `scene`, which it steps into first: it stays until they are done talking. */
+const talking = (who: TalkId, line: string, arena: ArenaId, scene?: SceneName): Drill => ({
+  line,
   // the answers are pressed on the screen: no keys to show
   keys: [],
-  arena: 'iapetus',
+  arena,
   silent: true,
-  enter: (ctx) => ctx.talk(true),
+  ...(scene && { sceneAfter: scene }),
+  enter: (ctx) => {
+    if (scene) ctx.stage(scene);
+    ctx.talk(who);
+  },
   done: (ctx) => ctx.talkOver,
-  leave: (ctx) => ctx.talk(false),
-};
+  leave: (ctx) => ctx.talk(null),
+});
 
 /** The clone climbs back into the cockpit, the hull still held: the scene is over, and `line` said. */
 const climbIn = (line: string, arena: ArenaId): Drill => ({ ...said(line, arena), sceneAfter: null, enter: (ctx) => {
@@ -5065,7 +5070,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
       inRoom(QUILL.track, 'iapetus'),
       inRoom(HEDDA.quill, 'iapetus'),
       inRoom(QUILL.nothing, 'iapetus'),
-      quillsWord,
+      talking('quill', QUILL.offRecord, 'iapetus'),
       climbIn(CAMPAIGN.quillGone, 'iapetus'),
     ],
     pay: 2000,
@@ -5184,14 +5189,17 @@ export function freeFlight(place: HuntPlace): Mission {
   return { id: `free:${place}`, name: msg('Free Flight'), drills: [drill], pay: 0, open: true };
 }
 
-/** A visit to Patience's galley, whenever the Host likes once it has been there (the job `rheasilvia`): the clone climbs up and looks round at the shelf, until the pause menu takes it back to the job board. */
+/** A visit to Patience's galley, whenever the Host likes once it has been there (the job `rheasilvia`): the clone climbs up, looks round at the shelf and talks with Hedda (see campaign/talks), until the pause menu takes it back to the job board; her evening, once it comes to it, and the galley again the morning after. */
 export const GALLEY_VISIT: Mission = {
   id: 'galleyVisit',
   name: msg('Patience’s Galley'),
   drills: [
     climbOut('galley', msg('Patience holds over Vesta. Your clone climbs up to the galley, where the crew keeps what the road has left.'), 'rheasilvia'),
     inRoom(PIM.shelf, 'rheasilvia'),
-    { ...inRoom(PIM.logbook, 'rheasilvia'), done: () => false },
+    inRoom(PIM.logbook, 'rheasilvia'),
+    talking('galley', PIM.logbook, 'rheasilvia'),
+    talking('evening', HEDDA.toTheWatch, 'rheasilvia', 'evening'),
+    talking('galley', PIM.logbook, 'rheasilvia', 'galley'),
   ],
   pay: 0,
   open: true,

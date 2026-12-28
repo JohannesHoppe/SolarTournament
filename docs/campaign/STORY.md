@@ -241,6 +241,22 @@ A data chip holds a track of Radio 2584, its title made of the station's own wor
 
 Once a place's first job is done, the job board offers a **free flight** there: no job, no clock, nothing to fail ("No job and no clock, Host. Fly where you like. Black boxes and data chips drift out here, and I will ping when we are close. The pause menu takes us back to the board."), left through the pause menu for the board, which shows per place what it still hides ("Tags 1/3 · chip found") and the count of all ("Dog tags 7/75 · data chips 3/25").
 
+**What people need** (`src/campaign/talks.ts`, kept as `Campaign.needs`). Everyone the Host meets needs something, and it is never coins. The Host finds it out by asking and meets it if it wants to: never needed for the story, never marked, never a list to work off. Built: Quill's (to be asked which of her nine bodies was she, see "Office Hours") and Hedda's.
+
+**Hedda's evening (built).** On a visit to the galley the Host can talk with Hedda, Pim at the counter.
+
+- "When were you last off duty, Captain?" *Off duty? Captains aren't off duty. They're asleep, or they're dead.* "And if somebody else took the watch?" Before Swing Shift: *Ask me again when you've lasted a while.* After it: *Nobody's asked me that in thirty years. One evening. Bring a good bottle, and don't call me Captain.* / "Then who listens to you?" *The ship. She creaks at the right moments.*
+- "What is that creaking?" *Frame forty. If it stops, run.*
+- "About that evening off …" with no bottle: *I said a good bottle. I see two empty hands.* With one: "I brought the bottle. Who has the watch?" *Pim. Bunk. Now. And somebody take my watch.* Nicole: "I have the watch, Hedda. All of it."
+
+*The galley, empty but for her. One glass each: both know what they are saying.* **HEDDA**: *To the watch. Somebody else's.*
+
+- "To the captain, off duty." *No such thing. But I could get used to it.* / "Who were you before Patience?" *Someone louder. She danced. She had better knees.* / "You’re listening to the bolts again." *Third one from the left. Damn. You're right.* Then she makes the move herself: *One glass is enough. I want to know what I'm saying. Stay tonight. Not as my gunner.*
+- "I’d like that." *Then shut the hatch. And not a word about the knees.* The picture goes black: the next morning. *Captain on deck. That's me. Coffee's in the red can.* Nicole: "A quiet watch, Host. I listened to frame forty. Nowhere else."
+- "Let me just sit here with you." *That'll do. That'll do very well.* / "I’d better go, Hedda." *Fair enough. It was a good bottle. It was a good evening.*
+
+She has had her evening whichever it was. On later visits: "Slept well, Captain?" *Ask me that on the bridge, and you walk to Saturn.*
+
 **Patience's galley** keeps what the road has left: from Rheasilvia on the job board offers a visit ("Patience’s Galley"), and the galley's every scene shows it too. On two boards left of the porthole a memento of each of ten jobs once it is done: a Saw Brothers' saw blade (Saw Brothers), the cracked lens of a Wall searchlight (Wall Run), Lanes Watch's ON AIR light (Pilot Episode), a cluster of Io's sulfur crystals (Flux Tube Race), the tip of Hollow Jack's harpoon (Hollow Jack), a Victory Cola bottle (Sponsor Night), Ma Tally's ledger (Last of the Tallymen), a shard of the President's battleship, polished and gilded (Trial IV), a settler's brochure of "The President's Planet" (Granary) and Perihelion's cracked visor (First Death). Right of the porthole, under the crew's hand-painted NOT FORGOTTEN, a rail of stamped tags, one for every black box found. Pim, on a visit: "That's the shelf. Everything you dragged home is on it. And the tags on the rail, one for every black box. Somebody's got to remember them."
 
 ### The clone's kit and its last body (built)
@@ -1126,7 +1142,7 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **QUILL**: Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.
 
-*Quill's own word with the Host (built, `src/campaign/flirt.ts`): she makes the first move, on the story's road, so nobody misses her. The Host answers with one of two or three short answers. A no is taken with a laugh and never comes up again, a yes has to be given twice. Pim is not in the room.*
+*Quill's own word with the Host (built, `src/campaign/talks.ts`): she makes the first move, on the story's road, so nobody misses her. The Host answers with one of two or three short answers. A no is taken with a laugh and never comes up again, a yes has to be given twice. Pim is not in the room.*
 
 **QUILL**: And off the record, Host? This body has hardly been used. A pity, really.
 

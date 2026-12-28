@@ -34,6 +34,7 @@ import { Environment, outside, shaded, type EnvironmentWorld } from '../game/env
 import { sunToward } from '../world/space';
 import { hullOf, spareSkills, type Campaign, type Choice, type Mission } from '../campaign/campaign';
 import type { SceneName } from '../campaign/scenes';
+import type { TalkId } from '../campaign/talks';
 import type { ItemKind } from '../game/items';
 import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
@@ -879,8 +880,8 @@ export class JobWorld implements SchoolContext {
   }
 
   /** A guest's talk: the simulated Host takes as long over it as over the Gullet's plate. */
-  talk(open: boolean) {
-    this.gulletPlate(open);
+  talk(who: TalkId | null) {
+    this.gulletPlate(!!who);
   }
 
   get talkOver() {

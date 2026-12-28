@@ -306,7 +306,7 @@ export class Teacher {
         get gulletLeft() {
           return parts.board.gulletLeft;
         },
-        talk: (open) => parts.board.showTalk(open),
+        talk: (who) => parts.board.showTalk(who),
         get talkOver() {
           return parts.board.talkOver;
         },

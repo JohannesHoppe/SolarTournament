@@ -6,6 +6,7 @@ import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from '../campaig
 import { ambushAt, firstJobAt, freeFlight, GALLEY_VISIT, wantedFriends, wantedName } from '../campaign/missions';
 import type { CampaignRun } from '../campaign/run';
 import { salvageById, type Salvage } from '../campaign/salvage';
+import type { TalkId } from '../campaign/talks';
 import { SCAR_KINDS, scarTier } from '../campaign/scars';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
 import { coinText, rankText, salvageText, scarText } from '../campaign/texts';
@@ -73,7 +74,7 @@ export interface BoardParts {
   readonly hangar: HangarPlate;
   readonly sounds: MoneySounds;
   /** The bar's talk and its things, open while the Gullet's plate is (see view/parlor). */
-  readonly parlor: { open(): void; flirt(): void; close(): void; readonly over: boolean };
+  readonly parlor: { open(): void; talk(who: TalkId): void; close(): void; readonly over: boolean };
 }
 
 /**
@@ -748,11 +749,11 @@ export class Board {
     $('gullet-offers').replaceChildren(...offers);
   }
 
-  /** A guest's talk with the Host in a scene in person (see campaign/flirt), its answers pressed on the screen: opened, or put away. */
-  showTalk(open: boolean) {
-    this.talkOpen = open;
-    this.parts.input.steerWithMouse(this.world.state === 'playing' && !open);
-    if (open) this.parts.parlor.flirt();
+  /** A guest's talk with the Host in a scene in person (see campaign/talks), its answers pressed on the screen: opened, or put away with null. */
+  showTalk(who: TalkId | null) {
+    this.talkOpen = !!who;
+    this.parts.input.steerWithMouse(this.world.state === 'playing' && !who);
+    if (who) this.parts.parlor.talk(who);
     else this.parts.parlor.close();
   }
 

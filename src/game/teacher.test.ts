@@ -332,7 +332,7 @@ describe('the drill’s context', () => {
     ctx.alarm({ id: 'x' } as never);
     ctx.stage('office');
     ctx.gulletPlate(true);
-    ctx.talk(true);
+    ctx.talk('quill');
     expect(ctx.talkOver).toBe(true);
     ctx.visitGullet();
     const through = new THREE.Vector3(0, 0, 1);
@@ -351,7 +351,7 @@ describe('the drill’s context', () => {
     expect(named('alarm')).toHaveLength(1);
     expect(named('stage')).toEqual([['stage', 'office']]);
     expect(named('showGullet')).toEqual([['showGullet', true]]);
-    expect(named('showTalk')).toEqual([['showTalk', true]]);
+    expect(named('showTalk')).toEqual([['showTalk', 'quill']]);
     expect(named('visitGullet')).toHaveLength(1);
     expect(named('coilPush')).toEqual([['coilPush', me, through]]);
     expect(named('drillTorpedo')).toEqual([['drillTorpedo', me]]);

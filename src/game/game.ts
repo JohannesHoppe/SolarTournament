@@ -1194,7 +1194,7 @@ export class Game implements OnlineGame {
     // the clone climbs back in: no scene outlives its round, nor the Gullet's plate
     this.setStage(null);
     if (this.board.gulletOpen) this.board.showGullet(false);
-    if (this.board.talkOpen) this.board.showTalk(false);
+    if (this.board.talkOpen) this.board.showTalk(null);
     if (this.school) {
       this.speaker.stop();
       this.scene.remove(this.school.root);

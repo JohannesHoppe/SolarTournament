@@ -15,13 +15,13 @@ import { DOME_RADIUS } from '../world/moon';
  * A scene's plan: the clone and everyone inside its room, the people close enough to talk (2 to
  * 6 m, 40 to 120 units) and facing the clone, the clone's first look on `first`.
  */
-function expectPlan(scene: SceneName, inside: (point: THREE.Vector3) => boolean, first: string) {
+function expectPlan(scene: SceneName, inside: (point: THREE.Vector3) => boolean, first: string, nearest = 40) {
   const { people, eye, look } = planOf(scene);
   expect(inside(eye)).toBe(true);
   for (const { who, at, facing } of people) {
     expect(inside(at), who).toBe(true);
     const apart = hypot(at.x - eye.x, at.z - eye.z);
-    expect(apart, who).toBeGreaterThan(40);
+    expect(apart, who).toBeGreaterThan(nearest);
     expect(apart, who).toBeLessThan(120);
     // a figure faces +z; turned by `facing` it looks at the clone
     const face = new THREE.Vector3(sin(facing), 0, cos(facing));
@@ -44,6 +44,16 @@ describe('the scenes in person', () => {
   it('Patience’s galley: everyone inside the room, the people a few meters off and facing the clone, the clone looking at Hedda', () => {
     // the room: 9 m long, 6 m wide round its middle
     expectPlan('galley', (point) => Math.abs(point.x - GALLEY.x) < 90 && Math.abs(point.z - GALLEY.z) < 60, 'hedda');
+  });
+
+  it('Hedda’s evening: she alone in her galley, the clone closer than on any other visit, facing each other', () => {
+    // a meter and a quarter at least: close, her whole face still in the picture
+    expectPlan('evening', (point) => Math.abs(point.x - GALLEY.x) < 90 && Math.abs(point.z - GALLEY.z) < 60, 'hedda', 25);
+    const { people, eye } = planOf('evening');
+    expect(people.map((person) => person.who)).toEqual(['hedda']);
+    const apart = (scene: SceneName) => hypot(planOf(scene).people[0].at.x - planOf(scene).eye.x, planOf(scene).people[0].at.z - planOf(scene).eye.z);
+    expect(eye.y).toBe(planOf('galley').eye.y);
+    expect(apart('evening')).toBeLessThan(apart('galley') / 2);
   });
 
   it('Bellamy Crisp’s visit: in Patience’s galley, Crisp at the counter, the clone looking at Hedda', () => {

@@ -11,6 +11,7 @@ import { MISSIONS } from './missions';
 import { FAMILIES_PAY, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from './finds';
 import { freshScars, scarHull, scarsFrom, type Scars } from './scars';
 import { barFrom, type BarMemory, freshBar } from './parlor';
+import { freshNeeds, type Needs, needsFrom } from './talks';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from './gullet';
 import { fitSalvage, kinOffer, salvageById, salvageFrom, salvageHull, salvageOffer, type Salvage, type SalvageId } from './salvage';
 import { GEL_EASE, KITS, type Kit } from './kit';
@@ -382,6 +383,8 @@ export interface Campaign {
   gullet: boolean;
   /** What the Gullet remembers of the Host: what was said, the bottles knocked down, the drunk's bottle (see campaign/parlor). */
   bar: BarMemory;
+  /** What the campaign's people need, as far as the Host found it out and met it (see campaign/talks). */
+  needs: Needs;
   /** The bet in Kesh's book (see campaign/gullet): the job and the stake, or null. */
   bet: { mission: MissionId; stake: number } | null;
   /** The rumors Kesh has told, in the order of RUMORS. */
@@ -559,6 +562,7 @@ export const freshCampaign = (): Campaign => ({
   blackPrint: false,
   gullet: false,
   bar: freshBar(),
+  needs: freshNeeds(),
   bet: null,
   rumors: 0,
   pit: 0,
@@ -630,6 +634,7 @@ export function campaignFrom(text: string | null): Campaign {
       blackPrint: kept.blackPrint === true,
       gullet: kept.gullet === true,
       bar: barFrom(kept.bar),
+      needs: needsFrom(kept.needs),
       // a bet only on a job done with a gold time, at a stake of the book's
       bet: kept.bet && typeof kept.bet === 'object' && done.includes(kept.bet.mission) && goldOf(MISSIONS.find((mission) => mission.id === kept.bet!.mission)!) !== null && BET_STAKES.includes(kept.bet.stake) ? { mission: kept.bet.mission, stake: kept.bet.stake } : null,
       rumors: number(kept.rumors, 0, RUMORS.length),

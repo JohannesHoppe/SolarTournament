@@ -29,6 +29,7 @@ import type { ArenaId } from '../world/arenas';
 import type { OrbitState } from './orbit';
 import type { AlarmRaise } from './alarms';
 import type { SceneName } from '../campaign/scenes';
+import type { TalkId } from '../campaign/talks';
 import type { Choice, Module } from '../campaign/campaign';
 import type { Ring, Skill, Skills } from '../ship/bots';
 import type { Opening } from '../ship/computer';
@@ -100,8 +101,8 @@ export interface SchoolContext {
   gulletPlate(open: boolean): void;
   /** The Host has left the Gullet by its plate (Leave, Esc) since the plate was last shown. */
   readonly gulletLeft: boolean;
-  /** The talk of a scene in person whose guest wants an answer (see campaign/flirt): begun, or put away; and whether it is over, its last word said. */
-  talk(open: boolean): void;
+  /** The talk of a scene in person whose guest wants an answer (see campaign/talks): begun, or put away with null; and whether it is over, its last word said. */
+  talk(who: TalkId | null): void;
   readonly talkOver: boolean;
   /** The Host has been to the Gullet before (see Campaign.gullet); `visitGullet` keeps that it has. */
   readonly gulletRegular: boolean;

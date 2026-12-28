@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { Flirt } from '../campaign/flirt';
+import type { Campaign } from '../campaign/campaign';
 import { bottleStands, type Happening, Parlor, type Talk, type ThingId, THINGS } from '../campaign/parlor';
 import type { CampaignRun } from '../campaign/run';
+import { Conversation, type TalkId } from '../campaign/talks';
 import { t } from '../i18n/i18n';
 import type { Action, Device } from '../input/input';
 import { CAST_COLORS, CAST_NAMES, castOf } from '../music/lines';
@@ -42,7 +43,7 @@ interface Mark {
 
 /**
  * A talk in person as the Host plays it, the bar's or a guest's in the galley (see campaign/parlor
- * and campaign/flirt, which decide everything): the answers as
+ * and campaign/talks, which decide everything): the answers as
  * buttons at the lower left (the keys 1 to 3 too), what was said back above them, every thing the
  * clone can touch named where it stands, two arrows at the screen's edges turning its head, and
  * the night at Kesh's as a black picture. A thing out of reach is walked to, a bottle on its way
@@ -104,20 +105,8 @@ export class ParlorView {
 
   /** The talk and the things, once Kesh has greeted the clone. */
   open() {
-    const { world } = this;
     if (!this.stage) return;
-    this.bar = new Parlor({
-      get campaign() {
-        return world.run.campaign;
-      },
-      keep: (change) => {
-        world.run.keep(change);
-        // the hull with what its clone carries
-        world.run.refit();
-      },
-      say: (lines) => this.say(lines),
-      happen: (what) => this.happen(what),
-    });
+    this.bar = new Parlor(this.ports());
     const names = Object.values(THINGS);
     this.marks.forEach(({ button }, i) => (button.textContent = t(names[i])));
     this.begin(this.bar);
@@ -127,12 +116,30 @@ export class ParlorView {
     }
   }
 
-  /** Quill's word with the Host in the galley: nothing there to touch. */
-  flirt() {
+  /** A guest's talk or Hedda's, in the galley: nothing there to touch. */
+  talk(who: TalkId) {
     if (!this.stage) return;
-    this.begin(new Flirt({ say: (lines) => this.say(lines), happen: () => (this.night = 0) }));
+    const talk = new Conversation(who, this.ports());
+    this.begin(talk);
     for (const { button } of this.marks) button.hidden = true;
-    this.say([Flirt.OPENING]);
+    if (talk.opening.length) this.say(talk.opening);
+  }
+
+  /** What a talk needs of the game. */
+  private ports() {
+    const { run } = this.world;
+    return {
+      get campaign() {
+        return run.campaign;
+      },
+      keep: (change: (campaign: Campaign) => void) => {
+        run.keep(change);
+        // the hull with what its clone carries
+        run.refit();
+      },
+      say: (lines: string[]) => this.say(lines),
+      happen: (what: Happening) => this.happen(what),
+    };
   }
 
   private begin(talk: Talk) {
@@ -257,12 +264,12 @@ export class ParlorView {
   }
 
   private happen(what: Happening) {
-    const { stage, loose } = this;
-    if (!stage || !loose) return;
     if (what === 'night') {
       this.night = 0;
       return;
     }
+    const { loose } = this;
+    if (!loose) return;
     const last = this.world.run.campaign.bar.knocked - 1;
     this.goTo(what === 'take' ? 'drunk' : 'bottle', () => {
       if (what === 'take') loose.take();
