@@ -298,7 +298,7 @@ export class Effects {
   inAir = false;
 
   explosion(center: THREE.Vector3, radius: number, drift: THREE.Vector3) {
-    this.lights.flash(center, radius, drift, this.inAir ? FIRE : FLASH);
+    this.lights.blast(center, radius, drift, this.inAir ? FIRE : FLASH);
     const count = Math.min(90, 24 + radius / 30);
     if (!this.inAir) {
       // the flash, the gas shell going clear, and hot sparks flying straight

@@ -70,6 +70,33 @@ describe('the light of an explosion', () => {
     expect(share(12000)).toBeGreaterThan(3 * share(4000));
   });
 
+  it('lights pale pieces less than rock, and goes dark when a round is left', () => {
+    const lights = new BlastLights(() => false, new THREE.Vector3());
+    const lit = (among: BlastLights['among']) => {
+      lights.clear();
+      lights.among = among;
+      lights.flash(new THREE.Vector3(), 400, new THREE.Vector3(), new THREE.Color(1, 1, 1));
+      lights.update(0.05);
+      return Math.max(...lightsOf(lights).map((l) => l.intensity));
+    };
+    expect(lit('ice')).toBeCloseTo(0.3 * lit('rock'), 3);
+    expect(lit('hull')).toBeLessThan(lit('ice'));
+    lights.clear();
+    expect(lightsOf(lights).every((l) => l.intensity === 0)).toBe(true);
+  });
+
+  it('stands an explosion\'s light off the wall it went off on, never past the eye', () => {
+    const stand = (radius: number, eye: number) => {
+      const lights = new BlastLights(() => false, new THREE.Vector3(0, 0, eye));
+      lights.blast(new THREE.Vector3(), radius, new THREE.Vector3(), new THREE.Color(1, 1, 1));
+      lights.update(0.05);
+      return Math.max(...lightsOf(lights).map((l) => l.position.z));
+    };
+    expect(stand(680, 9000)).toBeCloseTo(680, 6);
+    expect(stand(12000, 90000)).toBeCloseTo(1000, 6);
+    expect(stand(680, 500)).toBeCloseTo(150, 6);
+  });
+
   it('stays dark where motion is to be reduced', () => {
     const lights = new BlastLights(() => true, new THREE.Vector3());
     lights.flash(new THREE.Vector3(), 1000, still, FIRE);

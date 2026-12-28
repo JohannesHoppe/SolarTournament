@@ -1192,6 +1192,7 @@ export class Game implements OnlineGame {
   private clearShips() {
     this.killcam.stop();
     this.fx.clearShockwaves();
+    this.blastLights.clear();
     this.broadcast.clearCues();
     this.torpedoes.clear();
     this.decoys.clear();
@@ -1651,6 +1652,7 @@ export class Game implements OnlineGame {
       // in an arena's air an explosion billows, in vacuum it flashes (see Effects.inAir)
       this.effects.inAir = !!this.field.air;
       this.effects.update(dt);
+      this.blastLights.among = this.venue.layout.kind;
       this.blastLights.update(dt);
     }
     if (this.state === 'menu' || this.state === 'results') this.rig.updateMenuCamera();

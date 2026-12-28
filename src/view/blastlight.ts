@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { exp } from '../detmath';
+import type { TemplateKind } from '../world/asteroids';
 
 /**
  * The light an explosion or a hit throws on whatever is near it: on in an instant, glowing out for
@@ -23,6 +24,8 @@ const SUNLIKE = 3.5;
 const REACH = 16;
 /** The brightness of that sun (three.js's units, see world/light). */
 const SUN = 3.2;
+/** The share of a blast's light among ice, and at the world ship, whose shadow side is white with frost; all of it among anything else. */
+const SHARE: Partial<Record<TemplateKind, number>> = { ice: 0.3, hull: 0.12 };
 /** A flash closer to a burning one than this share of its reach feeds it, so a laser held on a hull is one glow and no strobe. */
 const FEEDS = 0.12;
 /** A hit's light: as an explosion of this many times its sparks' size, standing off the surface by this many, this much of it in the shooter's color. */
@@ -30,6 +33,10 @@ const HIT_SIZE = 3.5;
 const HIT_OFF = 7;
 const HIT_TINT = 0.6;
 const STILL = new THREE.Vector3();
+/** An explosion's light stands towards the eye by its radius, OFF_MOST (units, 50 m) at most and never past OFF_SHARE of the way: a light on a wall would burn it out to white. */
+const OFF_MOST = 1000;
+const OFF_SHARE = 0.3;
+const blastAt = new THREE.Vector3();
 const hitAt = new THREE.Vector3();
 const hitColor = new THREE.Color();
 /** What a flash cools towards, times its own color. */
@@ -63,6 +70,8 @@ class Flash {
 
 export class BlastLights {
   readonly group = new THREE.Group();
+  /** What the field around is made of: pale things throw back several times what rock does, so a blast lights them less (see SHARE), or they burn out to flat white. */
+  among: TemplateKind = 'rock';
   private readonly flashes = Array.from({ length: LIGHTS }, () => new Flash());
 
   /** `eye` is where the picture is seen from, the side a hit's light stands off the surface on. */
@@ -73,10 +82,16 @@ export class BlastLights {
     for (const { light } of this.flashes) this.group.add(light);
   }
 
-  /** An explosion of `radius` (units) at `at`, drifting on, or a hit's sparks of that size, in `color`. None where motion is to be reduced. */
+  /** An explosion of `radius` (units) at `at`, as Effects.explosion shows it: its light stands off whatever it went off on. */
+  blast(at: THREE.Vector3, radius: number, drift: THREE.Vector3, color: THREE.Color) {
+    const off = Math.min(radius, OFF_MOST, OFF_SHARE * this.eye.distanceTo(at));
+    this.flash(blastAt.subVectors(this.eye, at).setLength(off).add(at), radius, drift, color);
+  }
+
+  /** A light of `radius` (units) at `at`, drifting on, in `color`. None where motion is to be reduced. */
   flash(at: THREE.Vector3, radius: number, drift: THREE.Vector3, color: THREE.Color) {
     if (this.still()) return;
-    const power = SUN * (SUNLIKE * radius) * (SUNLIKE * radius);
+    const power = SUN * (SUNLIKE * radius) * (SUNLIKE * radius) * (SHARE[this.among] ?? 1);
     let taken = this.flashes[0];
     for (const flash of this.flashes) {
       if (flash.age < LIFE && flash.light.position.distanceTo(at) < flash.light.distance * FEEDS) {
