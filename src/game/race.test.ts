@@ -319,24 +319,37 @@ describe("a track's branches and its run", () => {
 
   it('lights the next gate, the one after it, a gate that fired, and the start and finish each their own way', () => {
     const loop = course();
-    const materialOf = (c: Course) => {
-      const found = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
-      c.root.traverse((object) => object instanceof THREE.Mesh && found.set(object, object.material));
+    /** The glow of each gate's windings: of the meshes drawing one, the material of the one whose instance stands at the gate and glows. */
+    const glows = () => {
+      const at = new THREE.Matrix4();
+      const found = new Array<THREE.Material | null>(GATES).fill(null);
+      loop.root.traverse((object) => {
+        if (!(object instanceof THREE.InstancedMesh) || !object.visible || !(object.material as THREE.MeshStandardMaterial).emissiveMap) return;
+        for (let k = 0; k < object.count; k++) {
+          object.getMatrixAt(k, at);
+          const place = new THREE.Vector3().setFromMatrixPosition(at);
+          const gate = found.findIndex((_, i) => loop.gatePoint(i, 0).distanceTo(place) < 1);
+          expect(found[gate]).toBeNull();
+          found[gate] = object.material as THREE.Material;
+        }
+      });
+      expect(found).not.toContain(null);
       return found;
     };
+    const faint = glows()[3];
     loop.highlight(3, 0);
-    const before = materialOf(loop);
+    const before = glows();
+    expect(new Set([before[0], before[3], before[4], faint]).size).toBe(4);
+    expect(before.filter((glow) => glow === faint)).toHaveLength(GATES - 3);
     loop.highlight(4, 0);
-    const after = materialOf(loop);
-    // moving on a gate changes the coils' glow, and flashing one changes it again until its flash is over
-    expect([...before].some(([mesh, material]) => after.get(mesh) !== material)).toBe(true);
+    const after = glows();
+    expect([after[3], after[4], after[5]]).toEqual([faint, before[3], before[4]]);
+    // a gate that fired glows its own way until its flash is over
     loop.flash(4, 0);
     loop.highlight(4, 0.01);
-    const flashed = materialOf(loop);
-    expect([...after].some(([mesh, material]) => flashed.get(mesh) !== material)).toBe(true);
+    expect(new Set([...after, glows()[4]]).size).toBe(5);
     loop.highlight(4, 10);
-    const over = materialOf(loop);
-    expect([...after].every(([mesh, material]) => over.get(mesh) === material)).toBe(true);
+    expect(glows()).toEqual(after);
     loop.dispose();
     expect(loop.root.children).toHaveLength(0);
   });

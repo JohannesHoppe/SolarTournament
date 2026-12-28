@@ -388,6 +388,64 @@ function lamp(frame: THREE.BufferGeometry[], lens: THREE.BufferGeometry[], angle
   lens.push(placed(new THREE.SphereGeometry(glass, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, base, 0), angle, out));
 }
 
+/** `geometry` in `material` at each of `stands`, as instances. */
+function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, stands: readonly THREE.Matrix4[]): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material, stands.length);
+  stands.forEach((stand, k) => mesh.setMatrixAt(k, stand));
+  // round all its rings, before a coil's list (see RingRow) holds but a few of them
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+/**
+ * The rings of a course drawn as instances: a draw call for all their housings, one for their
+ * paint, one for their lights, one a sponsor and one a glow of the windings in use, however many
+ * rings stand there (a race world's track has some thirty). Looks only.
+ */
+export class RingRow {
+  readonly root = new THREE.Group();
+  /** The glow each ring's windings show; none until glow set it. */
+  private readonly glows: (THREE.Material | null)[];
+  private changed = false;
+
+  constructor(
+    parts: readonly THREE.InstancedMesh[],
+    private readonly coils: ReadonlyMap<THREE.Material, THREE.InstancedMesh>,
+    private readonly stands: readonly THREE.Matrix4[],
+  ) {
+    this.glows = stands.map(() => null);
+    for (const mesh of coils.values()) mesh.visible = false;
+    this.root.add(...parts, ...coils.values());
+    // as a ring by itself (see GateKit.build)
+    for (const part of this.root.children) part.castShadow = part.receiveShadow = true;
+  }
+
+  /** The windings of ring `ring` glow in `coil`, one of the kit's; shown by the next settle. */
+  glow(ring: number, coil: THREE.Material) {
+    if (this.glows[ring] === coil) return;
+    this.glows[ring] = coil;
+    this.changed = true;
+  }
+
+  /** Lays the windings out anew by their glow, if one changed. */
+  settle() {
+    if (!this.changed) return;
+    this.changed = false;
+    for (const [coil, mesh] of this.coils) {
+      let count = 0;
+      for (let ring = 0; ring < this.stands.length; ring++) if (this.glows[ring] === coil) mesh.setMatrixAt(count++, this.stands[ring]);
+      mesh.count = count;
+      mesh.visible = count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Frees the instances' places; what they are drawn from is the kit's. */
+  dispose() {
+    for (const mesh of this.root.children) (mesh as THREE.InstancedMesh).dispose();
+  }
+}
+
 /** The geometries and materials every ring of one kind shares; each ring is a few meshes over them. */
 export class GateKit {
   private readonly frame: THREE.BufferGeometry;
@@ -496,6 +554,23 @@ export class GateKit {
     root.position.copy(position);
     root.quaternion.setFromUnitVectors(axis, normal);
     return { root, coil: windings };
+  }
+
+  /**
+   * The rings of a course, standing at `places` and never moving, drawn together (see RingRow),
+   * each with the next sponsor's sign. Every glow its windings may take has to be made before
+   * (see coilMaterial).
+   */
+  row(places: readonly { readonly center: THREE.Vector3; readonly facing: THREE.Vector3 }[]): RingRow {
+    const stands = places.map(({ center, facing }) => new THREE.Matrix4().compose(center, new THREE.Quaternion().setFromUnitVectors(axis, facing), new THREE.Vector3(1, 1, 1)));
+    const signed = this.signs.map((sign, k) => ({ sign, at: stands.filter((_, ring) => (this.built + ring) % this.signs.length === k) })).filter(({ at }) => at.length);
+    this.built += places.length;
+    const all = (geometry: THREE.BufferGeometry, material: THREE.Material) => instanced(geometry, material, stands);
+    const stripes = all(this.stripes, this.hazard);
+    const parts = [all(this.frame, this.metal), stripes, all(this.lamps, this.lights), ...signed.map(({ sign, at }) => instanced(this.plate, sign, at))];
+    const row = new RingRow(parts, new Map(this.coils.map((coil) => [coil, all(this.coil, coil)])), stands);
+    stripes.castShadow = false;
+    return row;
   }
 
   /** The position lights blink, all rings of the kit alike, on the clock (s). */

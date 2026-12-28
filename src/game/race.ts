@@ -3,7 +3,7 @@ import { cos, sin } from '../detmath';
 import { Randomizer } from '../random';
 import { ARENA_LIMIT } from '../world/arena';
 import type { AsteroidField, CircuitName, CourseForm } from '../world/asteroids';
-import { GateKit } from '../world/gates';
+import { GateKit, type RingRow } from '../world/gates';
 import { addSeaRing, clearSeaRings, glowSeaRing } from '../world/searings';
 import { bendRadius, BOW_RADIUS, CLEARANCE, RacingLine } from './racingline';
 import { inGrip, WELL_CAUTION } from './alarms';
@@ -432,8 +432,8 @@ export class Course {
   get home(): number {
     return this.track ? Infinity : RACE_HOME;
   }
-  /** The windings of each gate (see GateKit): their glow tells the pilot which gate is which. */
-  private readonly rings: THREE.Mesh[] = [];
+  /** The gates' rings, drawn together: the glow of their windings tells the pilot which gate is which. */
+  private readonly row: RingRow;
   private readonly kit = new GateKit(GATE_RADIUS);
   /** The next gate's coil glows in the tournament's orange, the one after it in blue, the rest faintly; the start and finish is pink. */
   private readonly next = this.kit.coilMaterial(0xff8c00, 2.6);
@@ -446,7 +446,7 @@ export class Course {
   /**
    * Where a track splits into two ways that join again (see world/crack Branch): `branches` of
    * them; the branch each gate stands in (-1 for none), and where it stands on the other way, with
-   * the way it faces and its windings there. A racer's way through the branches is a mask of bits
+   * the way it faces. A racer's way through the branches is a mask of bits
    * (`ways`, bit b set: the other way in branch b), the line it is drawn by one line of `lines`
    * each (lines[0] is `line`, the track's own way throughout).
    */
@@ -454,7 +454,8 @@ export class Course {
   private readonly branchOfGate: number[];
   private readonly otherPoints: (THREE.Vector3 | null)[];
   private readonly otherNormals: (THREE.Vector3 | null)[];
-  private readonly otherRings: (THREE.Mesh | null)[];
+  /** Each gate's rings in the row, the one on the other way of its branch second. */
+  private readonly ringsOf: number[][] = [];
   /** Each gate's rings among those a sea under them mirrors (see world/searings). */
   private readonly mirrored: number[][] = [];
   private readonly lines: RacingLine[] = [];
@@ -477,23 +478,25 @@ export class Course {
     this.branchOfGate = new Array<number>(this.count).fill(-1);
     this.otherPoints = new Array<THREE.Vector3 | null>(this.count).fill(null);
     this.otherNormals = new Array<THREE.Vector3 | null>(this.count).fill(null);
-    this.otherRings = new Array<THREE.Mesh | null>(this.count).fill(null);
     this.lines.push(this.line);
     if (form?.form === 'track') this.layBranches(form);
     this.flashUntil = new Array<number>(this.count).fill(-Infinity);
     clearSeaRings();
+    const standing: { center: THREE.Vector3; facing: THREE.Vector3 }[] = [];
     for (let i = 0; i < this.count; i++) {
-      const gate = this.kit.build(this.points[i], this.normals[i], this.faint);
-      this.rings.push(gate.coil);
-      this.root.add(gate.root);
+      this.ringsOf.push([standing.length]);
+      standing.push({ center: this.points[i], facing: this.normals[i] });
       this.mirrored.push([addSeaRing(this.points[i], this.normals[i], GATE_RADIUS)]);
       const other = this.otherPoints[i];
       if (!other) continue;
       this.mirrored[i].push(addSeaRing(other, this.otherNormals[i]!, GATE_RADIUS));
-      const beside = this.kit.build(other, this.otherNormals[i]!, this.faint);
-      this.otherRings[i] = beside.coil;
-      this.root.add(beside.root);
+      this.ringsOf[i].push(standing.length);
+      standing.push({ center: other, facing: this.otherNormals[i]! });
     }
+    this.row = this.kit.row(standing);
+    this.root.add(this.row.root);
+    for (let ring = 0; ring < standing.length; ring++) this.row.glow(ring, this.faint);
+    this.row.settle();
   }
 
   /**
@@ -874,12 +877,12 @@ export class Course {
   /** Shows the own pilot's next gates, on either way of a branch: the next one bright, the one after in blue, a ring that just fired white; the gates' position lights blink. The start and the finish are pink. */
   highlight(next: number, now: number) {
     const after = this.track && next + 1 >= this.count ? -1 : (next + 1) % this.count;
-    for (let i = 0; i < this.rings.length; i++) {
+    for (let i = 0; i < this.count; i++) {
       const material = now < this.flashUntil[i] ? this.fired : i === next ? this.next : i === after ? this.after : i === 0 || (this.track && i === this.count - 1) ? this.finish : this.faint;
-      this.rings[i].material = material;
-      if (this.otherRings[i]) this.otherRings[i]!.material = material;
+      for (const ring of this.ringsOf[i]) this.row.glow(ring, material);
       for (const ring of this.mirrored[i]) glowSeaRing(ring, material);
     }
+    this.row.settle();
     this.kit.blink(now);
   }
 
@@ -960,6 +963,7 @@ export class Course {
   dispose() {
     clearSeaRings();
     this.root.clear();
+    this.row.dispose();
     this.kit.dispose();
   }
 }
