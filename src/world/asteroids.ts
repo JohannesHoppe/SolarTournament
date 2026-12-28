@@ -15,6 +15,7 @@ import { cbrt, cos, hypot, pow, sin } from '../detmath';
 import { applyAxisAngle, setFromAxisAngle, slerp } from '../detthree';
 import { hill, hillTide, inboundIn, kepler, type HillFrame } from './orbits';
 import { pyramidOf, type Ceiling } from './ceiling';
+import { Alike } from './alike';
 import { drawnGround } from './groundlod';
 import type { ScrapeGround } from './traces';
 import { FIELD_RADIUS } from './size';
@@ -821,12 +822,30 @@ export class AsteroidField {
       this.place(asteroid);
       if (asteroid.weld !== null && !this.weldHomes.has(asteroid.weld)) this.weldHomes.set(asteroid.weld, { id, position: asteroid.object.position.clone(), quaternion: asteroid.object.quaternion.clone() });
     }
+    this.standAlike();
     this.roots.length = 0;
     this.origins.clear();
     for (const a of this.asteroids.values()) {
       this.roots.push(a.id);
       this.origins.set(a.id, { ...a, position: a.basePosition.clone(), spinAxis: a.spinAxis.clone(), velocity: a.velocity.clone(), orbitAxis: a.orbitAxis.clone(), baseOrientation: a.baseOrientation.clone(), type: a.object.userData.type, scale: a.object.userData.scale, template: a.object.userData.template });
     }
+  }
+
+  /** The instances of the pieces of a shape drawn together (see world/alike), of this layout. */
+  private readonly alikes = new THREE.Group();
+
+  /** Draws the placed pieces of every shape marked `userData.alike` (never moving, never breaking) as instances. */
+  private standAlike() {
+    const places = new Map<THREE.Object3D, THREE.Matrix4[]>();
+    for (const { object } of this.asteroids.values()) {
+      const shape = (object.userData.template as Template).object;
+      if (!shape.userData.alike) continue;
+      const list = places.get(shape);
+      if (list) list.push(object.matrixWorld.clone());
+      else places.set(shape, [object.matrixWorld.clone()]);
+    }
+    for (const [shape, list] of places) this.alikes.add(new Alike(shape, list));
+    if (places.size) this.group.add(this.alikes);
   }
 
   /** The pieces the layout placed, in order: each the root of the family of the pieces it breaks into (see world/fieldsync). */
@@ -953,6 +972,8 @@ export class AsteroidField {
   clear() {
     for (const asteroid of this.asteroids.values()) this.group.remove(asteroid.object);
     this.asteroids.clear();
+    for (const alike of this.alikes.children) (alike as Alike).dispose();
+    this.group.remove(this.alikes.clear());
     this.grounds.length = 0;
     this.drawn.clear();
     this.weldHomes.clear();
@@ -988,7 +1009,8 @@ export class AsteroidField {
     buildLooks(template);
     const s = template.scale * scale;
     const meanRadius = template.mean * s;
-    let object: THREE.Object3D = template.object.clone(true);
+    // a shape drawn as instances (see Alike) leaves the piece itself bare
+    let object: THREE.Object3D = template.object.clone(!template.object.userData.alike);
     if (template.far) {
       // fewer triangles from afar (in the shadow pass as well), a billboard farther yet
       const lod = new THREE.LOD();

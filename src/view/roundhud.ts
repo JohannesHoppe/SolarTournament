@@ -64,6 +64,8 @@ export interface RoundHudWorld {
   readonly storming: boolean;
   /** The kill cam replays the own clone's death. */
   readonly replaying: boolean;
+  /** The clone stands in a scene in person: the page hides the HUD (see Hud.inPerson). */
+  readonly inPerson: boolean;
   /** Cinema mode: the grid steps aside with the HUD (see view/camera). */
   readonly cinema: boolean;
   /** How near the camera's pilot flies to something, 0..1 (see view/camera). */
@@ -137,6 +139,11 @@ export class RoundHud {
     const { hud, camera, marks, helm, input } = this.parts;
     const now = world.time;
     const bench = world.bench;
+    // Nicole's own voice only once the campaign gives it back (see Speaker.thin), and only if the Host keeps it clean
+    this.parts.speaker.thin = !cues.aid('voice') || (!!world.school?.mission && world.crackle);
+    this.parts.speaker.sober = world.sober;
+    // in person nothing of the HUD is seen, so none of it is worked out or drawn
+    if (world.inPerson) return;
     if (me.alive && world.state === 'playing') hud.setCrosshair(camera, marks.crosshair(waypoint));
     hud.showCrosshair(me.alive);
     // without the targeting module the crosshair never knows a hull under it
@@ -159,9 +166,6 @@ export class RoundHud {
     // the fixed references' labels after the ships' names, keeping clear of them
     this.orient(subject, waypoint);
     const radar = cues.aid('radar');
-    // Nicole's own voice only once the campaign gives it back (see Speaker.thin), and only if the Host keeps it clean
-    this.parts.speaker.thin = !cues.aid('voice') || (!!world.school?.mission && world.crackle);
-    this.parts.speaker.sober = world.sober;
     if ($('radar').hidden === radar) $('radar').hidden = !radar;
     if (radar && !bench.has('radar')) this.parts.radar.update(wallClock(), subject, world.ships, world.field, marks.sensed, marks.radarMarks(subject), world.storming);
     // in a planet's air the horizon is the planet's, from the ship's place (see world/air)

@@ -201,6 +201,8 @@ export function rackSet(): TemplateSet {
     group.add(new THREE.Mesh(boxUv(mergeGeometries(girders.map(noUv)), 400), steel));
     if (hulls.length) group.add(new THREE.Mesh(boxUv(mergeGeometries(hulls), HULL_TILE), paint));
     if (greys.length) group.add(new THREE.Mesh(boxUv(mergeGeometries(greys), HULL_TILE), grey));
+    // the racks of a kind stand by the dozen: drawn as instances (see world/alike)
+    group.userData.alike = true;
     return withCollider(group, half);
   };
   const near = RACK_BOXES.map((half, type) => (PUBLIC_TYPES.has(type) ? build(type) : withCollider(new THREE.Group(), half)));

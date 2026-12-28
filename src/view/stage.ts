@@ -156,15 +156,31 @@ function bend(h: Hinge, angle: number) {
  * gone compiles them all anew).
  */
 export function besides(scene: THREE.Object3D, kept: readonly (THREE.Object3D | null)[], found: THREE.Object3D[] = []): THREE.Object3D[] {
-  for (const part of scene.children) {
-    if (kept.includes(part) || !part.visible || (part as THREE.Light).isLight) continue;
-    if (holdsLight(part)) besides(part, kept, found);
-    else found.push(part);
-  }
+  gather(scene, kept, found);
   return found;
 }
 
+/** Whether `object` holds a light anywhere below it. */
 const holdsLight = (object: THREE.Object3D): boolean => object.children.some((child) => (child as THREE.Light).isLight || holdsLight(child));
+
+/** Adds to `found` what besides names of `parent`'s children, each part looked at once, and says whether a light hangs among them. */
+function gather(parent: THREE.Object3D, kept: readonly (THREE.Object3D | null)[], found: THREE.Object3D[]): boolean {
+  let lit = false;
+  for (const part of parent.children) {
+    if ((part as THREE.Light).isLight) lit = true;
+    else if (kept.includes(part) || !part.visible) lit ||= holdsLight(part);
+    else {
+      const before = found.length;
+      if (gather(part, kept, found)) lit = true;
+      else {
+        // no light in it: the part as a whole, not its pieces
+        found.length = before;
+        found.push(part);
+      }
+    }
+  }
+  return lit;
+}
 
 export class Stage {
   readonly root = new THREE.Group();

@@ -77,25 +77,25 @@ The game draws the same world on every device, but not with the same effort: the
 | 12 | No bloom | |
 | 13 | 0.75 device pixels per CSS pixel, a third of the particles and grains of the ring and of the Belt's sparks, drill dust and dust clouds, no lacquer on the hulls (the second specular layer and the battleship's film of colors) | |
 
-**A town and a yard far off cost little.** Occator's 62 habitat domes are drawn by the ground they stand on, a draw call a material for all that belongs to a village (`src/world/occator.ts`), each still a solid piece of its own; the dust banked up against them and their lamps' light on it come in three levels of detail, a coarser one wherever it strays no more than two pixels on the picture as it is drawn. The Boneyard's crater floor lies in the tiles every world's ground is drawn in (`src/world/groundlod.ts`), and of its 24,000 boulders only those are drawn that lie in view and are at least a pixel large (`src/world/strewn.ts`). The rubbish round both comes in a coarser shape and the puddles of its oil with a plainer shore wherever that strays no more than two pixels, and a puddle too small to show is not drawn. On the Low tier, flown low as the benchmark flies them, either is about 0.7 million triangles in some 180 (Occator) and 220 (the Boneyard) draw calls.
+**A town and a yard far off cost little.** Occator's 62 habitat domes are drawn by the ground they stand on, a draw call a material for all that belongs to a village (`src/world/occator.ts`), each still a solid piece of its own; the dust banked up against them and their lamps' light on it come in three levels of detail, a coarser one wherever it strays no more than two pixels on the picture as it is drawn. The Boneyard's crater floor lies in the tiles every world's ground is drawn in (`src/world/groundlod.ts`), its 56 racks of dead fighters are instances, a draw call a material for all in view (`src/world/alike.ts`), and of its 24,000 boulders only those are drawn that lie in view and are at least a pixel large (`src/world/strewn.ts`). The rubbish round both comes in a coarser shape and the puddles of its oil with a plainer shore wherever that strays no more than two pixels, and a puddle too small to show is not drawn. On the Low tier, flown low as the benchmark flies them, either is about 0.7 million triangles in some 180 (Occator) and 220 (the Boneyard) draw calls.
 
 **A light costs only the pixels it reaches.** three.js reckons every light of the scene in every pixel of every lit surface, then multiplies by nothing where the light does not arrive: past its reach, outside its cone, or because it is off, as the ships' nine drive lights are most of the time. The shaders skip those (`src/view/lightreach.ts`), and the picture stays the same to the bit. On the Host deck, whose lamps, bounces and spills all hang in one room, this takes the GPU's time from about 30 ms to 4 at rung 11 under the phone's profile, in the Ballroom from about 12 to 5, over the worlds flown it saves a fifth to a third (Apple M4, a busy machine, so only roughly).
 
-**A crowd is drawn as finely as it shows.** The hundred guests of the Ballroom are figures of some 10,000 triangles. Whoever stands so far off that 3 cm of them show as no more than three quarters of a pixel or so is drawn as one coarse shape of all its parts, some 2,800 triangles that carry their colors on their points (`src/view/farfigure.ts`, made from the figure as it is fetched), a single draw call for all such members of a figure; the dancers' hangs on their own bones. Whoever is out of view is not drawn at all, and the hall's gold, marble and crystal lie in eight sectors, those behind the clone's back left out. A room shut in rock (the Gullet, the Host deck) draws nothing of the world outside. On the Low tier the Ballroom is about 0.9 million triangles in 250 draw calls, the Gullet 75,000 in 70, the Host deck 120,000 in 70.
+**A crowd is drawn as finely as it shows.** The hundred guests of the Ballroom are figures of some 10,000 triangles. Whoever stands so far off that 3 cm of them show as no more than three quarters of a pixel or so is drawn as one coarse shape of all its parts, some 2,800 triangles that carry their colors on their points (`src/view/farfigure.ts`, made from the figure as it is fetched), a single draw call for all such members of a figure; the dancers' hangs on their own bones. Whoever is out of view is not drawn at all, and the hall's gold, marble and crystal lie in eight sectors, those behind the clone's back left out. A room shut in rock (the Gullet, the Host deck) draws nothing of the world outside. On the Low tier the Ballroom is about a million triangles in 260 draw calls, the Gullet 112,000 in 77, the Host deck 165,000 in 104.
 
-**A room in person keeps its light set and draws one lamp's shadows a frame** (`src/world/lamps.ts`, `src/view/render.ts`). Each room hangs a fixed set of lights (the office 7, the galley 8, the Gullet 11, the Ballroom 4; every light a room hangs costs each pixel it reaches, so the bounce and the spill are few), so entering it compiles the lit shaders once, before its first picture, and the quality's rung only switches which of its lamps cast shadows (a compiling knob, waiting for a moment a hitch goes unseen). Of the lamps casting, one map is drawn anew a frame in turn: the room stands still and its people move slowly, so a map two or three frames old shows nothing, and the frame pays for one shadow pass, not three. The sun's map takes in the room alone (80 m) where its light comes in by a window, and is held as it is where none does (the Gullet, the Ballroom), sparing its pass over everything in the sun's view. The contact shadows cost one draw call per surface on every rung; their bake (three small pictures of each surface, read back) runs once the set is in the world and once more when its people have come in. Measured with `npm run bench` (section `rooms`) on the Low tier's rung 11 under the phone's profile (915 × 412 at 2.625, the GPU an Apple M4's own, a machine busy with other work, so only roughly):
+**A room in person keeps its light set and draws one lamp's shadows a frame** (`src/world/lamps.ts`, `src/view/render.ts`). Each room hangs a fixed set of lights (the office 7, the galley 8, the Gullet 11, the Ballroom 4; every light a room hangs costs each pixel it reaches, so the bounce and the spill are few), so entering it compiles the lit shaders once, before its first picture, and the quality's rung only switches which of its lamps cast shadows (a compiling knob, waiting for a moment a hitch goes unseen). Of the lamps casting, one map is drawn anew a frame in turn: the room stands still and its people move slowly, so a map two or three frames old shows nothing, and the frame pays for one shadow pass, not three. The sun's map takes in the room alone (80 m) where its light comes in by a window, and is held as it is where none does (the Gullet, the Ballroom), sparing its pass over everything in the sun's view. The contact shadows cost one draw call per surface on every rung; their bake (three small pictures of each surface, read back) runs once the set is in the world and once more when its people have come in. Measured with `npm run bench` (section `rooms`) on the Low tier's rung 11 under the phone's profile (915 × 412 at 2.625, the GPU an Apple M4's own, the mean of two runs):
 
 | Room | GPU | Draw calls | Triangles |
 |---|---|---|---|
-| Rask's office | 4.1 ms | 358 | 957,000 |
-| Patience's galley | 2.5 ms | 119 | 305,000 |
-| The Gullet | 1.9 ms | 72 | 75,000 |
-| The Ballroom | 5.1 ms | 240 | 919,000 |
-| The Host deck | 3.9 ms | 72 | 128,000 |
+| Rask's office | 4.6 ms | 426 | 1,069,000 |
+| Patience's galley | 2.6 ms | 127 | 309,000 |
+| The Gullet | 2.4 ms | 77 | 112,000 |
+| The Ballroom | 5.8 ms | 261 | 1,001,000 |
+| The Host deck | 4.8 ms | 104 | 165,000 |
 
 Most of the office's calls are the yard outside its window; on the higher tiers a lamp's shadow pass draws the room's solid things once more.
 
-The HUD's attitude display (horizon, pitch ladder, bank scale, heading tape) is a canvas over the whole screen: it follows the picture's resolution down the ladder (never below 1 pixel per CSS pixel, never above 2) and is drawn anew only when the camera turns or its lens changes. The HUD, the radar and the attitude are written once a frame, after the frame's steps of the simulation, however many a slow frame runs. Nothing in a frame asks the page for a size: after the HUD wrote to it, the browser would lay the whole page out anew to answer (`viewport` in `src/view/screen.ts` keeps the window's).
+The HUD's attitude display (horizon, pitch ladder, bank scale, heading tape) is a canvas over the whole screen: it follows the picture's resolution down the ladder (never below 1 pixel per CSS pixel, never above 2) and is drawn anew only when the camera turns or its lens changes. Its lines go out in one stroke for each look (the hairlines, the horizon, the rungs above it, the dashed ones below), since a stroke costs far more than its lines. In a scene in person the page hides the HUD, and none of it is worked out or drawn. The HUD, the radar and the attitude are written once a frame, after the frame's steps of the simulation, however many a slow frame runs. Nothing in a frame asks the page for a size: after the HUD wrote to it, the browser would lay the whole page out anew to answer (`viewport` in `src/view/screen.ts` keeps the window's).
 
 **Tiers and the governor.** The menu's row of settings offers Auto, Low, Medium and High beside the languages. A tier pins its rung; on Auto the tier the governor draws at is marked with a dashed outline. Auto starts where the device was last found smooth, or with a guess: a software renderer starts on the Low tier's own rung (11); a phone or tablet starts lower yet, on the ladder's very last rung (13), since a fight must never stutter and a touch screen's GPU is the one most likely to struggle; a small machine (four cores or fewer, 4 GB or less) or an integrated Intel GPU starts on Medium, everything else on High. Then the governor watches the frame rate in the menu and in a running round, each on a rung of its own: the title screen's pad costs what a fight does not, so the menu never decides the round's rung, nor the rungs barred in it. Below 50 frames a second over 2 seconds (1 second on a touch device) it takes a rung down; at 58 or more for 8 seconds (14 seconds touched), with the frame's own work under 60 % of the frame, it takes one up — a touch device steps down faster and climbs back up more cautiously than that. After every change it waits 3 seconds. A rung left for being slow is barred for 30 seconds, then twice as long after each further time, so the picture never seesaws. A screen that refreshes slower than that (a phone's battery saver holds it at 30 Hz) is slow on every rung: after two steps down to a lower resolution (rungs that only thin rocks gain nothing on a GPU held back by its fill rate, so they are no evidence) that raised the frame rate by less than 5 % while the frame's own work stayed under 60 % of the frame, the governor takes the cap for the screen's, goes back to the rung before them and holds it, until the frame rate reaches 50 again (the cap is lifted) or falls below 90 % of the cap (the device itself is slow again). A rung of a running round held for 20 seconds, never under a cap, is kept in the browser as the start next time (`solartournament.quality`, the same entry as the pinned tier). Shadows on or off and the lacquer compile shaders anew; the governor changes them only where the hitch goes unseen (in the menu, on the results, while the own clone is dead), the other knobs at once.
 
@@ -120,24 +120,22 @@ On a phone: open the address with `?bench` (the test stage, or the dev server ov
 | 11 low | 6.7 ms | 5.3 ms |
 | 13 | 5.9 ms | 4.9 ms |
 
-**Measured triangles.** `BENCH_ONLY=quality` under the Pixel 8 profile, in the belt arena (`npm run bench`), triangles submitted per frame at each rung; the test browser's GPU time per rung was measured with the machine busy and is left out:
+**What a phone makes of it.** Estimated frames a second on the reference phone, a Pixel 8, where it starts (rung 13) and two rungs up (11), from `PROFILE=pixel8 BENCH_GPU=metal BENCH_RUNG=<n> npm run bench` on an Apple M4, the mean of two runs. The profile slows the processor to the phone's, never the GPU, so the GPU's time is multiplied by how much slower the phone's is by published graphics benchmarks of both: about 3.8 times while the phone is cool, 5.8 times once it is warm. A frame takes the longer of its two parts. It is an estimate, never a phone's own measurement: the two runs lie 12 % apart in the middle, single places up to a third.
 
-| Rung | Triangles |
-|---|---|
-| 0 high | 242 435 |
-| 1 | 242 864 |
-| 2 | 250 935 |
-| 3 | 181 111 |
-| 4 | 175 526 |
-| 5 | 171 874 |
-| 6 medium | 164 071 |
-| 7 | 165 341 |
-| 8 | 161 724 |
-| 9 | 113 586 |
-| 10 | 104 524 |
-| 11 low | 75 833 |
-| 12 | 75 987 |
-| 13 | 78 411 |
+| Where | Rung 13, cool or warm | Rung 11, cool | Rung 11, warm |
+|---|---|---|---|
+| Rask's office | 46 | 49 | 38 |
+| The Ballroom's hall | 46 | 45 | 30 |
+| The Crack | 52 | 42 | 42 |
+| The Throat | 56 | 49 | 49 |
+| The Host deck | 58 | 54 | 36 |
+| Occator | 67 | 62 | 52 |
+| Valhalla | 69 | 69 | 65 |
+| The Boneyard | 74 | 75 | 61 |
+| The Belt | 77 | 62 | 62 |
+| The Lineae | 86 | 78 | 59 |
+
+Every other arena, place and room measured lies at 68 or more at rung 13, Titan highest at 127, and at 62 or more at rung 11. At rung 13 the processor decides everywhere and the GPU nowhere, so fewer pixels gain nothing there; at rung 11 a warm phone's GPU decides in the rooms.
 
 **The sun's shadows are drawn in two tiles.** One map holds both (`src/world/sunshadow.ts`): the far tile spans 7 km, the near one 800 m round the eye, more of it ahead, so its texels are nine times as fine (39 cm on the medium tier, against 3.4 m) and a ship's shadow on the ground has the outline of a ship. The near tile fades into the far one towards its edge, holds whatever stands between it and the sun however far off, and moves in whole texels, so no edge crawls. A point is moved off its surface along the surface's own normal before it is looked up, 2 m in the far tile and 23 cm in the near one, which keeps a ground the sun only grazes free of stripes. No shadow is softened by its distance: the sun is so small out there that a shadow 100 m behind its hull blurs over less than half a meter from the Belt outwards. What they cost, on an Apple M4's GPU (`BENCH_GPU=metal BENCH_ONLY=features,parts npm run bench`, 1280 × 720, rung 0, 3 seconds per measurement, one run), as GPU time of a frame with everything on and the share of it the shadows take:
 

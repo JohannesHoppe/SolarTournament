@@ -81,6 +81,8 @@ const beside = new THREE.Vector3();
  * (AIR_HORIZON_WIDTH + 3), its antialiasing and the hairline's offset.
  */
 const INK = 6;
+/** How many numbers a noted rung takes (see Attitude.rungs). */
+const RUNG = 6;
 /** A rung's number in the ladder's font is at most this wide per character, and its letters reach this far above and below their line (px). */
 const CHAR = 7;
 const ASCENT = 12;
@@ -95,6 +97,8 @@ export class Attitude extends Overlay {
   /** The up it was drawn for: a planet's (see update), or the reference plane's while `drawnAir` is false. */
   private readonly drawnUp = new THREE.Vector3();
   private drawnAir = false;
+  /** The rungs of this picture, RUNG numbers each: the middle's x and y (px), the direction along it on screen, half its length (px), its pitch (degrees). */
+  private readonly rungs: number[] = [];
   /** The up this picture refers to. */
   private readonly up = new THREE.Vector3();
   private air = false;
@@ -168,14 +172,44 @@ export class Attitude extends Overlay {
     side.crossVectors(level, this.up);
     context.lineWidth = 1.5;
     context.font = '11px ui-monospace, Menlo, Consolas, monospace';
+    this.rungs.length = 0;
     for (let pitch = -90; pitch <= 90; pitch += PITCH_STEP) this.rung(camera, pitch);
+    // a dark hairline under every line, then the lines; below the horizon dashed, as on every
+    // flight instrument. All rungs of a look in one stroke: a stroke costs far more than its lines
+    this.ladder(SHADE, 1, 1, SOLID, false);
+    this.ladder(SHADE, -1, 1, DASHED, false);
+    this.ladder(LINE_STRONG, 0, 0, SOLID, true);
+    this.ladder(LINE, 1, 0, SOLID, true);
+    this.ladder(LINE, -1, 0, DASHED, true);
+    context.setLineDash(SOLID);
     if (tape) {
       this.tape(atan2(forward.x, -forward.z));
       this.bank(skyPointer(camera.quaternion, this.up));
     }
   }
 
-  /** The horizon (pitch 0) or a rung of the ladder, where that elevation lies ahead in the picture. */
+  /**
+   * Draws the ladder's rungs (see rungs) in one stroke of `color`, `shift` (px) off their place:
+   * those above the horizon (`side` 1), below it (-1) or the horizon itself (0); the hairline of
+   * the solid ones takes in the horizon. `boxed` as in halves.
+   */
+  private ladder(color: string, side: number, shift: number, dash: number[], boxed: boolean) {
+    const { context, rungs } = this;
+    let any = false;
+    for (let i = 0; i < rungs.length; i += RUNG) {
+      const pitch = rungs[i + 5];
+      if (Math.sign(pitch) !== side && !(shift && side === 1 && pitch === 0)) continue;
+      if (!any) context.beginPath();
+      any = true;
+      this.halves(rungs[i] + shift, rungs[i + 1] + shift, rungs[i + 2], rungs[i + 3], rungs[i + 4], pitch, boxed);
+    }
+    if (!any) return;
+    context.setLineDash(dash);
+    context.strokeStyle = color;
+    context.stroke();
+  }
+
+  /** The horizon (pitch 0) or a rung of the ladder, where that elevation lies ahead in the picture: noted for ladder, its number written; a planet's bold horizon drawn at once. */
   private rung(camera: THREE.Camera, pitch: number) {
     const angle = THREE.MathUtils.degToRad(pitch);
     direction.copy(level).multiplyScalar(cos(angle)).addScaledVector(this.up, sin(angle));
@@ -196,9 +230,7 @@ export class Attitude extends Overlay {
     const bold = pitch === 0 && this.air;
     const half = (bold ? AIR_HORIZON_HALF : pitch === 0 ? HORIZON_HALF : RUNG_HALF) * this.width;
     const context = this.context;
-    // below the horizon the rungs are dashed, as on every flight instrument
-    context.setLineDash(pitch < 0 ? DASHED : SOLID);
-    // a dark hairline under the line, then the line itself; in the air the horizon bold over a broad shade
+    // in the air the horizon bold over a broad shade
     if (bold) {
       // dashed, and named: it is the level, not the clouds' curved edge the Host sees
       context.setLineDash(AIR_DASH);
@@ -212,11 +244,8 @@ export class Attitude extends Overlay {
       // at its left end, clear of the radar at the right, just above it (square to the line on the screen)
       const level = t('Level');
       this.write(level, x - dx * half + dy * 10, y - dy * half - dx * 10, context.measureText(level).width, 'left');
-    } else {
-      this.stroke(x + 1, y + 1, dx, dy, half, pitch, SHADE, false);
-      this.stroke(x, y, dx, dy, half, pitch, pitch === 0 ? LINE_STRONG : LINE, true);
-    }
-    context.setLineDash(SOLID);
+      context.setLineDash(SOLID);
+    } else this.rungs.push(x, y, dx, dy, half, pitch);
     if (pitch !== 0) {
       context.fillStyle = LINE;
       context.textAlign = 'left';
@@ -225,18 +254,24 @@ export class Attitude extends Overlay {
     }
   }
 
-  /**
-   * Both halves of a rung around (x, y), along (dx, dy), broken by the gap in the middle; a
-   * rung's ends bend towards the horizon, so they say which way level is. `boxed`: each half in
-   * a box of its own (the line over the shade, whose box INK covers).
-   */
+  /** A line of its own (a planet's bold horizon): see halves. */
   private stroke(x: number, y: number, dx: number, dy: number, half: number, pitch: number, color: string, boxed: boolean) {
+    this.context.strokeStyle = color;
+    this.context.beginPath();
+    this.halves(x, y, dx, dy, half, pitch, boxed);
+    this.context.stroke();
+  }
+
+  /**
+   * Adds both halves of a rung around (x, y), along (dx, dy), to the path, broken by the gap in
+   * the middle; a rung's ends bend towards the horizon, so they say which way level is. `boxed`:
+   * each half in a box of its own (the line over the shade, whose box INK covers).
+   */
+  private halves(x: number, y: number, dx: number, dy: number, half: number, pitch: number, boxed: boolean) {
     const context = this.context;
     // square to the rung on the screen, towards the horizon
     const bendX = -dy * BEND * Math.sign(pitch);
     const bendY = dx * BEND * Math.sign(pitch);
-    context.strokeStyle = color;
-    context.beginPath();
     for (let sign = -1; sign <= 1; sign += 2) {
       const endX = x + sign * dx * half;
       const endY = y + sign * dy * half;
@@ -249,7 +284,6 @@ export class Attitude extends Overlay {
       this.ink(endX, endY);
       this.ink(endX + bendX, endY + bendY);
     }
-    context.stroke();
   }
 
   /** The bank scale and its sky pointer at `sky` (rad from the top, see skyPointer); without a bank (NaN) only the scale. */
