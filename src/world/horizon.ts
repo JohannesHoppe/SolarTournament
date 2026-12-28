@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cos, exp, log, sin } from '../detmath';
+import { cos, exp, hypot, log, sin } from '../detmath';
 import type { Placement, Relief } from './asteroids';
 import { distanceHigh, distanceLow, type Ceiling } from './ceiling';
 import { Randomizer } from '../random';
@@ -149,14 +149,62 @@ export function moonBeyond(half: number, reach: number, height: Horizon['height'
 }
 
 /**
- * The land is cut into SECTORS of spokes and BANDS of rings, each piece a mesh of its own, so the
- * pieces out of the camera's view are not drawn; the inner band is drawn before the outer one, as
- * the rings are in one piece.
+ * The land is drawn in BANDS of rings, a draw call each, the inner one before the outer; of each
+ * band only the SECTORS of spokes in the camera's view are drawn (see Band).
  */
-const SECTORS = 12;
+const SECTORS = 24;
 const BANDS = 2;
 
-/** The land of `horizon` in pieces (see SECTORS), drawn behind everything with what is see-through, after the sky. */
+const toClip = new THREE.Matrix4();
+const view = new THREE.Frustum();
+/** The planes of the view's four sides: the land is drawn whatever its distance (see behindAll). */
+const SIDES = [0, 1, 2, 3];
+
+/**
+ * A band of the land: its faces sector by sector, twice over in the index, so the sectors in view,
+ * which follow one another round the field, are one stretch of it whatever sector they begin at.
+ */
+class Band extends THREE.Mesh {
+  private readonly seen: boolean[] = new Array<boolean>(SECTORS).fill(true);
+
+  /** `corners`: SECTORS times the corners of a body that holds the sector (see sectorCorners); `starts`: where each sector's faces begin in the index, and the index's half. */
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, private readonly corners: THREE.Vector3[][], private readonly starts: number[]) {
+    super(geometry, material);
+    this.frustumCulled = false;
+  }
+
+  /** Whether a sector may be in view: not all of it beyond one side of it. */
+  private inView(sector: number): boolean {
+    return SIDES.every((side) => this.corners[sector].some((corner) => view.planes[side].distanceToPoint(corner) >= 0));
+  }
+
+  override onBeforeRender = (_: THREE.WebGLRenderer, __: THREE.Scene, camera: THREE.Camera) => this.look(camera);
+
+  /** Draws the sectors in view alone: all but the longest run of those out of it. */
+  look(camera: THREE.Camera) {
+    view.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.matrixWorld));
+    const { seen, starts } = this;
+    for (let sector = 0; sector < SECTORS; sector++) seen[sector] = this.inView(sector);
+    let [longest, end, run] = [0, 0, 0];
+    for (let k = 0; k < 2 * SECTORS && run < SECTORS; k++) {
+      run = seen[k % SECTORS] ? 0 : run + 1;
+      if (run > longest) [longest, end] = [run, k + 1];
+    }
+    const first = end % SECTORS;
+    const last = first + SECTORS - longest;
+    const at = (sector: number) => starts[sector % SECTORS] + (sector >= SECTORS ? starts[SECTORS] : 0);
+    this.geometry.setDrawRange(at(first), at(last) - at(first));
+  }
+}
+
+/** The corners of a wedge that holds the land between two spokes' angles and from `inner` to `outer` off the middle, from `low` to `high`. */
+function sectorCorners(from: number, to: number, inner: number, outer: number, low: number, high: number): THREE.Vector3[] {
+  // the outer side stands off by what the arc bulges over its chord
+  const reach = outer / cos((to - from) / 2);
+  return [from, to].flatMap((angle) => [inner, reach].flatMap((out) => [low, high].map((y) => new THREE.Vector3(cos(angle) * out, y, sin(angle) * out))));
+}
+
+/** The land of `horizon` in its bands (see BANDS), drawn behind everything with what is see-through, after the sky. */
 export function horizonMesh(horizon: Horizon): THREE.Group {
   const { rings, spokes } = horizon;
   const positions = new Float32Array((rings + 1) * spokes * 3);
@@ -190,26 +238,32 @@ export function horizonMesh(horizon: Horizon): THREE.Group {
   geometry.computeVertexNormals();
   const material = behindAll(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, transparent: true, depthWrite: false }), horizon.soil ?? 'dust');
   const group = new THREE.Group();
-  const corner = new THREE.Vector3();
+  const spokeAt = (sector: number) => Math.round((sector * spokes) / SECTORS);
+  const outAt = (ring: number) => hypot(positions[ring * spokes * 3], positions[ring * spokes * 3 + 2]);
   for (let band = 0; band < BANDS; band++) {
     const [ringFrom, ringTo] = [Math.round((band * rings) / BANDS), Math.round(((band + 1) * rings) / BANDS)];
+    const index: number[] = [];
+    const starts = [0];
+    const corners: THREE.Vector3[][] = [];
     for (let sector = 0; sector < SECTORS; sector++) {
-      const [spokeFrom, spokeTo] = [Math.round((sector * spokes) / SECTORS), Math.round(((sector + 1) * spokes) / SECTORS)];
-      const index: number[] = [];
-      const box = new THREE.Box3();
-      for (let ring = ringFrom; ring < ringTo; ring++) for (let spoke = spokeFrom; spoke < spokeTo; spoke++) quads(index, ring, spoke);
-      for (const i of index) box.expandByPoint(corner.fromArray(positions, i * 3));
-      const piece = new THREE.BufferGeometry();
-      for (const name of ['position', 'color', 'normal']) piece.setAttribute(name, geometry.getAttribute(name));
-      piece.setIndex(index);
-      piece.boundingBox = box;
-      piece.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-      const surface = new THREE.Mesh(piece, material);
-      // the outer band after the inner one, as one mesh draws its rings
-      surface.renderOrder = -2 + band * 0.1;
-      surface.userData.shadowless = true;
-      group.add(surface);
+      let [low, high] = [Infinity, -Infinity];
+      for (let ring = ringFrom; ring < ringTo; ring++) for (let spoke = spokeAt(sector); spoke < spokeAt(sector + 1); spoke++) quads(index, ring, spoke);
+      for (let i = starts[sector]; i < index.length; i++) {
+        low = Math.min(low, positions[index[i] * 3 + 1]);
+        high = Math.max(high, positions[index[i] * 3 + 1]);
+      }
+      starts.push(index.length);
+      const turn = (Math.PI * 2) / spokes;
+      corners.push(sectorCorners(spokeAt(sector) * turn, spokeAt(sector + 1) * turn, outAt(ringFrom), outAt(ringTo), low, high));
     }
+    const piece = new THREE.BufferGeometry();
+    for (const name of ['position', 'color', 'normal']) piece.setAttribute(name, geometry.getAttribute(name));
+    piece.setIndex(index.concat(index));
+    const surface = new Band(piece, material, corners, starts);
+    // the outer band after the inner one, as one mesh draws its rings
+    surface.renderOrder = -2 + band * 0.1;
+    surface.userData.shadowless = true;
+    group.add(surface);
   }
   return group;
 }

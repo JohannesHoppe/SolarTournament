@@ -400,7 +400,7 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, sta
 /**
  * The rings of a course drawn as instances: a draw call for all their housings, one for their
  * paint, one for their lights, one a sponsor and one a glow of the windings in use, however many
- * rings stand there (a race world's track has some thirty). Looks only.
+ * rings stand there (26 on the Crack). Looks only.
  */
 export class RingRow {
   readonly root = new THREE.Group();

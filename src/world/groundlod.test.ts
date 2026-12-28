@@ -16,7 +16,7 @@ function ground(relief = hills) {
   geometry.computeVertexNormals();
   const tiles = tiledGround(geometry, geometry.parameters.widthSegments, geometry.parameters.heightSegments, new THREE.MeshBasicMaterial());
   tiles.updateMatrixWorld(true);
-  return { geometry, tiles: tiles.children as THREE.LOD[] };
+  return { geometry, root: tiles, tiles: tiles.tiles as readonly THREE.LOD[] };
 }
 
 /** Each of a geometry's faces as its three corners' positions, rounded, in a set. */
@@ -61,6 +61,36 @@ describe('the ground in tiles', () => {
     tile.update(camera);
     expect(tile.getCurrentLevel()).toBe(0);
     expect(last).toBeGreaterThan(0);
+  });
+});
+
+describe('the blocks of tiles far off', () => {
+  it('are drawn in one mesh of the very faces of their tiles at the coarsest level, else tile by tile, in a copy of the ground too', () => {
+    const { root } = ground();
+    let far = 0;
+    let near = 0;
+    for (const land of [root, root.clone()]) {
+      land.updateMatrixWorld(true);
+      for (const distance of [0, 30000, 1500000, 3000000]) {
+        const camera = cameraAt(new THREE.Vector3(-37500 - distance, 3000, 0), new THREE.Vector3(0, 0, 0));
+        // as the renderer does it: a level of detail chooses before its children are looked at
+        const shown: THREE.Mesh[] = [];
+        const visit = (object: THREE.Object3D) => {
+          if (!object.visible) return;
+          const lod = object as THREE.LOD;
+          if (lod.isLOD && lod.autoUpdate) lod.update(camera);
+          if (object instanceof THREE.Mesh) shown.push(object);
+          object.children.forEach(visit);
+        };
+        visit(land);
+        // two neighbours' skirts of one height hang in the same faces: each counts once
+        const sorted = (geometries: THREE.BufferGeometry[]) => [...new Set(geometries.flatMap((geometry) => [...faces(geometry)]))].sort();
+        expect(sorted(shown.map((mesh) => mesh.geometry))).toEqual(sorted(land.tiles.map((tile) => (tile.levels[tile.getCurrentLevel()].object as THREE.Mesh).geometry)));
+        if (shown.length < land.tiles.length) far++;
+        else near++;
+      }
+    }
+    expect([far, near].every((times) => times >= 2)).toBe(true);
   });
 });
 

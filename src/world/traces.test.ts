@@ -139,7 +139,7 @@ describe('the traces on the ground', () => {
     const ray = new THREE.Raycaster();
     for (let level = 0; level < STEPS.length; level++) {
       // each tile drawn at this level alone, its skirts aside
-      const drawn = (tiles.children as THREE.LOD[]).map((tile) => tile.levels[Math.min(level, tile.levels.length - 1)].object);
+      const drawn = tiles.tiles.map((tile) => tile.levels[Math.min(level, tile.levels.length - 1)].object);
       for (let k = 0; k < 400; k++) {
         const x = -39000 + ((k * 7919) % 78000);
         const z = -29000 + ((k * 104729) % 58000);

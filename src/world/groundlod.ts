@@ -10,7 +10,8 @@ import { Still } from './still';
  * draws every cell, exactly the triangles of the full grid; a tile out of view (of the camera, or
  * of the sun's shadow map) is not drawn at all. Where two tiles of different levels meet, a skirt
  * hanging down from each tile's edges closes the gap; the camera is always above the ground, so a
- * skirt is only ever seen through such a gap. Only the looks: the field collides with the relief
+ * skirt is only ever seen through such a gap. Far off, where every tile of a block is at its
+ * coarsest, the block is drawn in one call. Only the looks: the field collides with the relief
  * itself (see world/asteroids, Relief), never with this mesh.
  */
 export const TILE = 64;
@@ -71,12 +72,79 @@ export class StrayLOD extends THREE.LOD {
   }
 }
 
-/** A tile of a ground. */
-class GroundTile extends StrayLOD {}
+/** A tile of a ground; its level is told by its block. */
+class GroundTile extends StrayLOD {
+  override readonly autoUpdate = false;
+}
 
-/** The index in STEPS of the level `object` draws now if it is a tile of a ground (see tiledGround), 0 for anything else: what lies on the ground follows it (see world/traces). */
-export function tileLevel(object: THREE.Object3D | undefined): number {
-  return object instanceof GroundTile ? object.getCurrentLevel() : 0;
+/** A block is this many tiles a side. */
+const BLOCK = 3;
+
+/**
+ * A block of a ground's tiles, drawn as one mesh, its first child, while every one of them is at
+ * its coarsest level (a draw call for all of them); else each tile by itself. The renderer has it
+ * choose before it comes to the tiles, as it has a THREE.LOD.
+ */
+class GroundBlock extends THREE.Object3D {
+  readonly isLOD = true;
+  readonly autoUpdate = true;
+
+  update(camera: THREE.Camera) {
+    const { children } = this;
+    let coarse = true;
+    for (let i = 1; i < children.length; i++) {
+      const tile = children[i] as GroundTile;
+      tile.update(camera);
+      if (tile.getCurrentLevel() < tile.levels.length - 1) coarse = false;
+    }
+    for (let i = 0; i < children.length; i++) children[i].visible = (i === 0) === coarse;
+  }
+}
+
+/** The coarsest level of `tiles` in one mesh. */
+function farBlock(tiles: readonly GroundTile[]): THREE.Mesh {
+  const parts = tiles.map((tile) => tile.levels[tile.levels.length - 1].object as THREE.Mesh);
+  const values = new Map<string, number[]>();
+  const index: number[] = [];
+  let count = 0;
+  for (const { geometry } of parts) {
+    // the level's own vertices alone, out of all the tile's
+    const at = new Map<number, number>();
+    for (const i of geometry.getIndex()!.array) {
+      if (!at.has(i)) {
+        at.set(i, count++);
+        for (const [name, attribute] of Object.entries(geometry.attributes)) {
+          if (!values.has(name)) values.set(name, []);
+          for (let k = 0; k < attribute.itemSize; k++) values.get(name)!.push(attribute.array[i * attribute.itemSize + k]);
+        }
+      }
+      index.push(at.get(i)!);
+    }
+  }
+  const merged = new THREE.BufferGeometry();
+  for (const [name, list] of values) merged.setAttribute(name, new THREE.Float32BufferAttribute(list, parts[0].geometry.getAttribute(name).itemSize));
+  merged.setIndex(index);
+  return new THREE.Mesh(merged, parts[0].material);
+}
+
+/** A ground in tiles (see tiledGround). */
+export class TiledGround extends Still {
+  private listed: GroundTile[] | null = null;
+
+  /** Its tiles, row by row. */
+  get tiles(): readonly StrayLOD[] {
+    if (!this.listed) {
+      const listed: GroundTile[] = [];
+      this.traverse((object) => object instanceof GroundTile && (listed[object.userData.tile] = object));
+      this.listed = listed;
+    }
+    return this.listed;
+  }
+}
+
+/** The index in STEPS of the level tile `tile` of `ground` draws now, 0 where that is no tile of a ground (see tiledGround): what lies on the ground follows it (see world/traces). */
+export function tileLevel(ground: THREE.Object3D | null | undefined, tile: number): number {
+  return ground instanceof TiledGround ? (ground.tiles[tile]?.getCurrentLevel() ?? 0) : 0;
 }
 
 /** The rows or columns a level of step `step` takes from `from` to `to`: every step-th, and always the last. */
@@ -261,8 +329,9 @@ export function gridFrom(half: { x: number; z: number }, surface: (x: number, z:
  * levels drawn with `material` (see the comment above). Each tile's vertices are the full grid's
  * with all their attributes, so its finest level is the full grid's very faces, lit alike.
  */
-export function tiledGround(full: THREE.BufferGeometry, nx: number, nz: number, material: THREE.Material): THREE.Group {
-  const group = new Still();
+export function tiledGround(full: THREE.BufferGeometry, nx: number, nz: number, material: THREE.Material): TiledGround {
+  const group = new TiledGround();
+  const blocks = new Map<number, GroundTile[]>();
   const position = full.getAttribute('position');
   const height = (ix: number, iz: number) => position.getY(ix + iz * (nx + 1));
   const cellX = position.getX(1) - position.getX(0);
@@ -354,7 +423,10 @@ export function tiledGround(full: THREE.BufferGeometry, nx: number, nz: number, 
     });
     // the levels a narrow tile leaves out are its coarsest: their errors go with them
     lod.errors = measured[tz * tilesX + tx].errors.slice(0, lod.levels.length);
-    group.add(lod);
+    lod.userData.tile = tz * tilesX + tx;
+    const block = Math.floor(tz / BLOCK) * tilesX + Math.floor(tx / BLOCK);
+    blocks.set(block, [...(blocks.get(block) ?? []), lod]);
   }
+  for (const block of blocks.values()) group.add(new GroundBlock().add(farBlock(block), ...block));
   return group;
 }

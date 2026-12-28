@@ -454,7 +454,7 @@ export class Course {
   private readonly branchOfGate: number[];
   private readonly otherPoints: (THREE.Vector3 | null)[];
   private readonly otherNormals: (THREE.Vector3 | null)[];
-  /** Each gate's rings in the row, the one on the other way of its branch second. */
+  /** Each gate's rings in the row, the one on the other way of its branch second (see allRings). */
   private readonly ringsOf: number[][] = [];
   /** Each gate's rings among those a sea under them mirrors (see world/searings). */
   private readonly mirrored: number[][] = [];
@@ -482,20 +482,19 @@ export class Course {
     if (form?.form === 'track') this.layBranches(form);
     this.flashUntil = new Array<number>(this.count).fill(-Infinity);
     clearSeaRings();
-    const standing: { center: THREE.Vector3; facing: THREE.Vector3 }[] = [];
+    const rings = this.allRings();
+    let beside = this.count;
     for (let i = 0; i < this.count; i++) {
-      this.ringsOf.push([standing.length]);
-      standing.push({ center: this.points[i], facing: this.normals[i] });
+      this.ringsOf.push([i]);
       this.mirrored.push([addSeaRing(this.points[i], this.normals[i], GATE_RADIUS)]);
       const other = this.otherPoints[i];
       if (!other) continue;
       this.mirrored[i].push(addSeaRing(other, this.otherNormals[i]!, GATE_RADIUS));
-      this.ringsOf[i].push(standing.length);
-      standing.push({ center: other, facing: this.otherNormals[i]! });
+      this.ringsOf[i].push(beside++);
     }
-    this.row = this.kit.row(standing);
+    this.row = this.kit.row(rings);
     this.root.add(this.row.root);
-    for (let ring = 0; ring < standing.length; ring++) this.row.glow(ring, this.faint);
+    for (let ring = 0; ring < rings.length; ring++) this.row.glow(ring, this.faint);
     this.row.settle();
   }
 
@@ -618,7 +617,7 @@ export class Course {
     return risky === this.riskyOther[b] ? ways | (1 << b) : ways & ~(1 << b);
   }
 
-  /** Every gate's ring, on every way: where it stands and the way it faces (the bots keep clear of them all, see Game.rings). */
+  /** Every gate's ring, the track's own way first and the branches' other ways after it: where it stands and the way it faces (the bots keep clear of them all, see Game.rings). */
   allRings(): { center: THREE.Vector3; facing: THREE.Vector3 }[] {
     const rings = this.points.map((center, i) => ({ center, facing: this.normals[i] }));
     this.otherPoints.forEach((center, i) => center && rings.push({ center, facing: this.otherNormals[i]! }));

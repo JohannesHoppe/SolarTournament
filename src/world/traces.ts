@@ -1027,15 +1027,15 @@ const LEVELS = STEPS.map((_, level) => new THREE.Vector4(level === 1 ? 1 : 0, le
 /**
  * A chunk's strips of one kind (wide or fine) as drawn: before each draw the atlas and the
  * picture's height (see prepare), and the level its tile of the ground draws now (`userData.tile`,
- * its index among the ground's children, which the chunk's traces follow; −1 for a ground drawn
+ * its number among the ground's tiles; −1 for a ground drawn
  * whole). A class of its own so a clone of the ground keeps all of it.
  */
 class TraceMesh extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   override onBeforeRender(renderer: THREE.WebGLRenderer) {
     prepare(renderer);
     const tile = this.userData.tile as number;
-    // the mesh, its chunk, the traces' group, the ground whose children the tiles are
-    const level = tile >= 0 ? tileLevel(this.parent?.parent?.parent?.children[tile]) : 0;
+    // the mesh, its chunk, the traces' group, the ground
+    const level = tile >= 0 ? tileLevel(this.parent?.parent?.parent, tile) : 0;
     this.material.uniforms.level.value = LEVELS[level];
     this.material.uniformsNeedUpdate = true;
   }
