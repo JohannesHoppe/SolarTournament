@@ -62,8 +62,7 @@ import { Landmarks } from '../world/landmarks';
 import { Mining } from '../world/mining';
 import { Lensing } from '../view/lensing';
 import { Radar } from '../view/radar';
-import { KillCam, REPLAY_SECONDS } from '../view/killcam';
-import { clipType, recordClip } from '../view/clip';
+import { KillCam } from '../view/killcam';
 import { TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
 import { Earned, HANGAR_KEY, perksOf, SCHOOL_DONE_KEY } from './hangar';
@@ -122,7 +121,7 @@ import { RoundMarks } from './marks';
 import { RoundHud } from '../view/roundhud';
 import { t } from '../i18n/i18n';
 import type { DeathCause } from './deaths';
-import { GAME_URL, ShareButton, type ShareWhere } from '../share';
+import { ShareButton, type ShareWhere } from '../share';
 import { MODE_NAMES, roomLine, Tournament } from './tournament';
 import { HangarPlate } from '../view/hangarplate';
 import { Scoreboard } from '../view/scoreboard';
@@ -1482,18 +1481,6 @@ export class Game implements OnlineGame {
       this.input.steerWithMouse(true);
       this.input.holdFire();
     });
-    // the kill again as a clip to share: one run of the replay from its start, picture and sound
-    const type = clipType();
-    if (type && this.killcam.canReplay)
-      this.sponsors.offerClip(async () => {
-        this.killcam.again();
-        try {
-          return await recordClip(this.renderer.domElement, this.sound.headset, REPLAY_SECONDS, type);
-        } catch (error) {
-          console.warn('Clip failed', error);
-          return null;
-        }
-      }, `${t('My last clone, in slow motion. Die for the President too. SolarTournament')} ${GAME_URL}`);
   }
 
   private pause() {

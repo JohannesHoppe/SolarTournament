@@ -434,13 +434,6 @@ export const TRUTHS: Truth[] = [
     },
   },
   {
-    id: 'DS-33',
-    requirement: 'the kill clip is recorded in the browser and never uploaded',
-    source: 'datenschutz.html §7 ("es wird nirgends hochgeladen")',
-    expected: { [ALL]: 'never uploaded' },
-    external: 'recording (MediaRecorder) exists only in a browser (src/view/clip.ts makes no request); checked by hand',
-  },
-  {
     id: 'DS-34',
     requirement: 'the ads are invented satire, no ad network, no data',
     source: 'datenschutz.html §8',

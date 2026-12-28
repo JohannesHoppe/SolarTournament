@@ -71,7 +71,6 @@ Each arena gets a look of its own, recognized at first glance, cheap on phones (
 
 ### 7. Spreading the game
 
-- [x] Kill clip as a short video to share: the death in the sponsor break, recorded in the browser and shared through the device
 
 ### 8. The story
 
