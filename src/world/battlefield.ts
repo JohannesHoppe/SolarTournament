@@ -347,7 +347,7 @@ const gorgeX = (k: number, z: number) => (k + GORGE_AT) * RING_SPACING - PHASE -
  * The groups, each by its gorge's scarp and how far out from the furrow (units): on the gorge's
  * far lip, where the next slope begins; and how the spires of one lie: GROUP_LONG along the gorge
  * to each side, from GROUP_FROM to GROUP_TO (55 m to 230 m) off its middle, SPIRE_GAP (96 m) from
- * middle to middle at least, so a ship of 31 m flies between any two.
+ * middle to middle at least, so a ship of 30 m flies between any two.
  */
 const GROUPS: readonly [number, number][] = [
   [-2, 640 * M],

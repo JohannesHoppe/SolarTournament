@@ -228,6 +228,17 @@ export function shownLooks(type: ShipType, perks: Perks): Looks {
 }
 
 /**
+ * How far the plating has mended the hull (0 as the depot hands it out .. LEVELS whole, see
+ * ship/armor, HURT): an interceptor by its step; Lot 7731 by a step once its bare left flank is
+ * closed, and one for each step of its plating.
+ */
+export function mendedStep(type: ShipType, perks: Perks): number {
+  const { plating } = stepsOf(perks);
+  if (type !== 'magpie') return plating;
+  return perks.bareFlank ? 0 : Math.min(LEVELS, 1 + plating);
+}
+
+/**
  * What other browsers are told of a ship's upgrades (a ship state's `lo`), two bits a step from
  * the lowest in the order of LOOK_STEPS: the looks in full, and the radiators (so they heat it in a
  * planet's air as its own browser does, see view/reentry), the main drive (its jet and its plume,

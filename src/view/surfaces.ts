@@ -58,6 +58,8 @@ export interface Wear {
   relief?: 'scales' | 'ribs' | 'engraved' | 'flush';
   /** Dents beaten into the plating (0..1; none when left out). */
   dents?: number;
+  /** Rust that ate through the paint in large, ragged spots, primer round their edges (0..1; none when left out). */
+  blotches?: number;
   /** Paint brushed on by hand, every stroke showing (0..1; none when left out, see brushed). */
   brushed?: number;
   /** The chips as small flakes, a rim of primer around bare metal (see flakes), instead of plain scars. */
@@ -310,16 +312,20 @@ function ribs(color: CanvasRenderingContext2D, bump: CanvasRenderingContext2D, s
   }
 }
 
-/** The engraving's bands: their pitch down the tile (px of SIZE), their half height, the waves in each and a wave's length along it. */
+/** The gold's bands: their pitch down the tile (px of SIZE), the half height of their carved ground, and the length of a scroll along them. */
 const BAND_PITCH = 64;
-const BAND_HALF = 12;
-const BAND_WAVES = 5;
-const WAVE_LENGTH = 32;
+const BAND_HALF = 21;
+const SCROLL = 32;
+/** How high things stand in the gold's relief (0..1): the carved ground, the polished face between the bands, the crests over it. */
+const GROUND = 0.12;
+const FACE = 0.42;
 
 /**
- * Polished metal, brushed along u and engraved in bands: between two border lines, waves
- * interlaced as on a banknote's guilloche, and between the bands a row of small stars, the
- * regime's. The cuts are fine grooves, duller and a little darker than the polish.
+ * Chased gold: bands of running scrolls carved out of a sunken ground, each a stem rolling up
+ * into a volute round a flower, leaves with a rib springing from it to both sides, between two
+ * strings of pearls; on the polished face between the bands a row of the regime's stars, each
+ * point a ridge. All of it is one map of heights, rounded as a chisel and a punch leave it: the
+ * hollows keep a dark patina and are dull, the crests are burnished by every hand that passed.
  */
 function engraving(r: Randomizer, color: CanvasRenderingContext2D, orm: CanvasRenderingContext2D, bump: CanvasRenderingContext2D, wear: Wear) {
   orm.lineWidth = 0.6;
@@ -335,44 +341,116 @@ function engraving(r: Randomizer, color: CanvasRenderingContext2D, orm: CanvasRe
       orm.stroke();
     }
   }
-  const cut = (path: (g: CanvasRenderingContext2D) => void, width: number) => {
-    bump.strokeStyle = '#505050';
-    color.strokeStyle = 'rgba(60, 36, 0, 0.35)';
-    orm.strokeStyle = ormColor(0.6, wear.metalness, 1, 0.4);
-    for (const g of [bump, color, orm]) {
-      g.lineWidth = width;
-      g.beginPath();
-      path(g);
-      g.stroke();
+  const size = color.canvas.width;
+  const heights = goldRelief(size);
+  const read = (g: CanvasRenderingContext2D) => g.getImageData(0, 0, size, size);
+  const [paint, finish, relief] = [read(color), read(orm), read(bump)];
+  for (let i = 0; i < heights.length; i++) {
+    const h = heights[i];
+    const k = i * 4;
+    relief.data[k] = relief.data[k + 1] = relief.data[k + 2] = Math.round(h * 255);
+    // the patina: deep brown on the ground, gone from the face up
+    const clean = Math.min(1, Math.max(0, (h - GROUND) / (FACE - GROUND)));
+    const shine = clean * clean * (3 - 2 * clean);
+    paint.data[k] *= 0.6 + 0.4 * shine;
+    paint.data[k + 1] *= 0.52 + 0.48 * shine;
+    paint.data[k + 2] *= 0.4 + 0.6 * shine;
+    finish.data[k + 1] += (0.7 * 255 - finish.data[k + 1]) * (1 - shine) * 0.8;
+    finish.data[k] *= 0.3 + 0.7 * shine;
+  }
+  color.putImageData(paint, 0, 0);
+  orm.putImageData(finish, 0, 0);
+  bump.putImageData(relief, 0, 0);
+}
+
+const goldReliefs = new Map<number, Float32Array>();
+
+/** The chased gold's heights (0..1; see engraving) on a tile of `size` pixels, its rows down the canvas, wrapping at its edges. */
+export function goldRelief(size: number): Float32Array {
+  const kept = goldReliefs.get(size);
+  if (kept) return kept;
+  const scale = size / SIZE;
+  const heights = new Float32Array(size * size).fill(FACE);
+  /** Raises a rounded knob at (x, y) of `radius` (px of SIZE), `high` over `foot`, or sinks one where `high` is negative. */
+  const knob = (x: number, y: number, radius: number, foot: number, high: number) => {
+    const reach = radius * scale;
+    const [cx, cy] = [x * scale, y * scale];
+    for (let py = Math.floor(cy - reach); py <= Math.ceil(cy + reach); py++) {
+      for (let px = Math.floor(cx - reach); px <= Math.ceil(cx + reach); px++) {
+        const d = ((px + 0.5 - cx) * (px + 0.5 - cx) + (py + 0.5 - cy) * (py + 0.5 - cy)) / (reach * reach);
+        if (d >= 1) continue;
+        const i = (((py % size) + size) % size) * size + (((px % size) + size) % size);
+        const h = foot + high * Math.sqrt(1 - d);
+        heights[i] = high > 0 ? Math.max(heights[i], h) : Math.min(heights[i], h);
+      }
     }
   };
+  /** A leaf from (x, y) towards `angle`, `long` px, its rib cut along its middle after it. */
+  const leaf = (x: number, y: number, angle: number, long: number, bend: number) => {
+    const line = (t: number) => {
+      const turn = angle + bend * t;
+      return [x + cos(turn) * long * t, y + sin(turn) * long * t] as const;
+    };
+    for (let t = 0; t <= 1; t += 0.04) knob(...line(t), Math.max(0.5, long * 0.27 * sin(Math.PI * Math.min(1, 0.12 + 0.88 * t))), GROUND, 0.52 * (1 - 0.35 * t));
+    for (let t = 0.1; t <= 0.8; t += 0.03) knob(...line(t), 0.55, GROUND + 0.42, -0.14);
+  };
   for (let y0 = BAND_PITCH / 2; y0 < SIZE; y0 += BAND_PITCH) {
-    for (const edge of [-BAND_HALF, BAND_HALF]) {
-      cut((g) => {
-        g.moveTo(0, y0 + edge);
-        g.lineTo(SIZE, y0 + edge);
-      }, 1.2);
+    // the sunken ground, its edge rounded over a pixel or two
+    for (let py = Math.floor((y0 - BAND_HALF) * scale); py < (y0 + BAND_HALF) * scale; py++) {
+      const deep = Math.min(1, (BAND_HALF - Math.abs((py + 0.5) / scale - y0)) / 1.6);
+      heights.fill(FACE + (GROUND - FACE) * deep, py * size, (py + 1) * size);
     }
-    for (let k = 0; k < BAND_WAVES; k++) {
-      cut((g) => {
-        for (let x = 0; x <= SIZE; x += 1) {
-          const y = y0 + (BAND_HALF - 3) * sin(((x / WAVE_LENGTH) + k / BAND_WAVES) * Math.PI * 2);
-          if (x === 0) g.moveTo(x, y);
-          else g.lineTo(x, y);
-        }
-      }, 0.7);
+    for (let k = 0; k * SCROLL < SIZE; k++) {
+      // each scroll rolls up over or under the last, the stem crossing the band between them
+      const side = k % 2 ? 1 : -1;
+      const cx = k * SCROLL + SCROLL / 2;
+      const cy = y0 + side * 2.5;
+      const turns = 1.55;
+      for (let t = 0; t <= 1; t += 0.004) {
+        const angle = Math.PI + side * turns * 2 * Math.PI * t;
+        const reach = 14.2 * (1 - t) + 4.6 * t;
+        knob(cx + cos(angle) * reach, cy + sin(angle) * reach, 1.9 - 0.7 * t, GROUND, 0.62);
+      }
+      // the stem on to the next scroll
+      for (let t = 0; t <= 1; t += 0.03) knob(cx - 14.2 + 7 * t - 7 * t * t * 2.2, cy + (-side * 5 * t), 1.7, GROUND, 0.55);
+      // the flower in its heart
+      for (let p = 0; p < 6; p++) knob(cx + cos((p * Math.PI) / 3) * 2.5, cy + sin((p * Math.PI) / 3) * 2.5, 1.6, GROUND, 0.6);
+      knob(cx, cy, 1.2, GROUND, 0.88);
+      // leaves off its outside, curling the way it rolls
+      for (const [turn, long] of [[0.15, 7.5], [0.85, 9], [1.45, 7.5]] as const) {
+        const angle = Math.PI + side * turn * Math.PI;
+        const reach = 14.2 - 3 * turn;
+        leaf(cx + cos(angle) * reach, cy + sin(angle) * reach, angle + side * 0.7, long, side * 0.9);
+      }
+      leaf(cx + SCROLL / 2, y0 + side * 13, side > 0 ? 0.4 : -0.4, 9, side * -0.8);
     }
-    // the last row of stars lies on the tile's edge: drawn on both sides of it
-    for (let x = WAVE_LENGTH / 2; x < SIZE; x += WAVE_LENGTH) for (const cy of [y0 + BAND_PITCH / 2, y0 + BAND_PITCH / 2 - SIZE]) {
-      cut((g) => {
-        for (let p = 0; p <= 5; p++) {
-          const angle = -Math.PI / 2 + (p * 4 * Math.PI) / 5;
-          const px = x + cos(angle) * 5;
-          const py = cy + sin(angle) * 5;
-          if (p === 0) g.moveTo(px, py);
-          else g.lineTo(px, py);
-        }
-      }, 0.8);
+    // the pearls along both edges
+    for (const edge of [-1, 1]) for (let x = 2; x < SIZE; x += 4) knob(x, y0 + edge * (BAND_HALF + 2.6), 1.75, FACE - 0.1, 0.5);
+    // the stars on the face between two bands, five ridges falling to their edges
+    for (let x = SCROLL / 2; x < SIZE; x += SCROLL) star(heights, size, x * scale, (y0 + BAND_PITCH / 2) * scale, 5.4 * scale);
+  }
+  goldReliefs.set(size, heights);
+  return heights;
+}
+
+/** A five-pointed star raised on the gold round (cx, cy), `reach` px to its points: a ridge along each, falling to its edges. */
+function star(heights: Float32Array, size: number, cx: number, cy: number, reach: number) {
+  const inner = 0.4;
+  for (let py = Math.floor(cy - reach); py <= cy + reach; py++) {
+    for (let px = Math.floor(cx - reach); px <= cx + reach; px++) {
+      const [x, y] = [(px + 0.5 - cx) / reach, (py + 0.5 - cy) / reach];
+      // folded into half a point: its ridge along +a, its edge from the tip to the notch between two points
+      const tenth = Math.PI / 5;
+      let angle = atan2(x, -y);
+      angle = Math.abs(angle - Math.round(angle / (2 * tenth)) * 2 * tenth);
+      const d = hypot(x, y);
+      const [a, b] = [d * cos(angle), d * sin(angle)];
+      const [nx, ny] = [inner * cos(tenth), inner * sin(tenth)];
+      // how far inside the edge from (1, 0) to (nx, ny)
+      const inside = ((1 - a) * ny - b * (1 - nx)) / hypot(ny, 1 - nx);
+      if (inside <= 0) continue;
+      const i = (((py % size) + size) % size) * size + (((px % size) + size) % size);
+      heights[i] = Math.max(heights[i], FACE + Math.min(0.55, inside * 2));
     }
   }
 }
@@ -388,6 +466,39 @@ function wrapped(x: number, y: number, reach: number, draw: (x: number, y: numbe
       draw(x + dx, y + dy);
     }
   }
+}
+
+/**
+ * Rust eaten through the paint in large, ragged spots, a rim of dull primer round each and
+ * darker scabs in it. The hull shows it in its own brown whatever the paint's color (see
+ * hullShader in ship/models). Color and finish only: a fresh plate over it takes the coat's relief.
+ */
+function blotches(r: Randomizer, color: CanvasRenderingContext2D, orm: CanvasRenderingContext2D, amount: number) {
+  const [large, ragged, fine] = [plateNoise(r, 6), plateNoise(r, 22), plateNoise(r, 70)];
+  const size = color.canvas.width;
+  const step = PLATING / size;
+  const [paint, finish] = [color.getImageData(0, 0, size, size), orm.getImageData(0, 0, size, size)];
+  const edge = 0.71 - 0.07 * amount;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const [u, v] = [x * step, y * step];
+      const spot = large(u, v);
+      if (spot < edge - 0.14) continue;
+      const grain = fine(u, v);
+      const deep = spot + 0.3 * (ragged(u, v) - 0.5) + 0.12 * (grain - 0.5) - edge;
+      if (deep < -0.014) continue;
+      const k = (y * size + x) * 4;
+      // from the rim's orange to the scabs' dark brown
+      const old = Math.min(1, Math.max(0, 0.25 + deep * 5 + (grain - 0.5) * 0.5));
+      const tone = deep < 0 ? [150, 138, 122] : [150 - 78 * old, 80 - 44 * old, 40 - 18 * old];
+      for (let c = 0; c < 3; c++) paint.data[k + c] = tone[c];
+      finish.data[k] = 0;
+      finish.data[k + 1] = 235;
+      finish.data[k + 2] = 12;
+    }
+  }
+  color.putImageData(paint, 0, 0);
+  orm.putImageData(finish, 0, 0);
 }
 
 /** Soft patches of grime and soot. */
@@ -610,6 +721,7 @@ function drawWorn(seed: number, wear: Wear, detail = 1, glowing = false) {
   else if (wear.relief === 'engraved') engraving(r, color[1], orm[1], bump[1], wear);
   else panels(r, color[1], bump[1], wear.seams, wear.relief);
   if (wear.dents) dents(r, color[1], bump[1], wear.dents);
+  if (wear.blotches) blotches(r, color[1], orm[1], wear.blotches);
   if (wear.brushed) brushed(r, color[1], bump[1], wear.brushed);
   grime(r, color[1], wear.grime);
   rust(r, color[1], orm[1], wear.rust);

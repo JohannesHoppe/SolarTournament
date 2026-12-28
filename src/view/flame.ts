@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { radialTexture } from './textures';
-import { OCTAGON } from '../ship/models';
+import { OCTAGON } from '../ship/lofts';
 
 /**
  * A drive's flame as the hangar's look makes it (see game/hangar, `flame`). The look is a trace

@@ -4,14 +4,17 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { boxUv, hullFinish, hullSurface, lacquer, logoPaint, shine, type Wear } from '../view/surfaces';
 import { hazeUniforms } from '../view/haze';
 import { stencilColors } from '../view/logos';
-import { platedCoat, plateFore, plateFragment, PLATE_STEPS, PLATE_VERTEX, PLATE_VERTEX_MAIN } from './plating';
+import { mendedCoat, platedCoat, plateFore, plateFragment, PLATE_STEPS, PLATE_VERTEX, PLATE_VERTEX_MAIN } from './plating';
 import { letteringTexture, numberAspect, numberTexture } from '../view/lettering';
 import { NOZZLE_LENGTH, QUAD_SIZE, quadsOf, thrustersOf, type QuadLayout } from './thrusters';
 import type { BellRing, Nozzle } from '../view/flame';
-import { cos, hypot, sin } from '../detmath';
+import { atan2, cos, hypot, sin } from '../detmath';
 import { rotateY } from '../detthree';
 import { Randomizer } from '../random';
 import { COLA_RED } from '../game/satire-ads';
+import { at, bell, BLADE, body, type End, faired, hoop, loft, mirror, OCTAGON, paint, paintAlong, pair, pipe, rounded, type Section, shaded, sooty, RECTANGLE } from './lofts';
+import { HURT, antenna, clad, type Cladding, coolantTubes, dented, patched, plumbing, rudders, sooted, straps, stretch } from './armor';
+import { crown, medallion, moulding, ring } from './regalia';
 
 /**
  * The two interceptors, built in code as low-poly hulls (a few hundred triangles each), shaded
@@ -22,122 +25,6 @@ import { COLA_RED } from '../game/satire-ads';
  * struts, a gun under the nose, two drives. The alien interceptor is a slim dart with a tall
  * dorsal blade, swept side blades and the glowing veins of its life support.
  */
-
-type Section = [number, number][];
-/** One end of a loft: its depth along the ship (z, the nose towards -z), its scale and its center. */
-type End = { z: number; w: number; h: number; x?: number; y?: number };
-
-/** An octagon with flat sides, top and bottom, the cross section of most hull parts (width and height 2). */
-export const OCTAGON: Section = [[-1, -0.6], [-0.6, -1], [0.6, -1], [1, -0.6], [1, 0.6], [0.6, 1], [-0.6, 1], [-1, 0.6]];
-const RECTANGLE: Section = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-/** A blade: thin and pointed at both edges. */
-const BLADE: Section = [[-1, 0], [0, -1], [1, 0], [0, 1]];
-
-/**
- * A hull part lofted from one cross section to another: the section scaled to each end and
- * moved to its center, the sides joined facet by facet, both ends capped unless `open` leaves
- * one or both of them out (a bell's mouth). Its normals are the facets' own (see hull for how the
- * hull is shaded).
- */
-function loft(section: Section, back: End, front: End, open: 'back' | 'front' | 'both' | null = null): THREE.BufferGeometry {
-  const ring = (end: End) => section.map(([x, y]) => new THREE.Vector3((end.x ?? 0) + x * end.w, (end.y ?? 0) + y * end.h, end.z));
-  const a = ring(back);
-  const b = ring(front);
-  const points: THREE.Vector3[] = [];
-  // every face wound to look away from the part's middle (a loft of a convex section is convex),
-  // whichever way the loft runs: the paint laid on it by its normal (see boxUv) then reads the
-  // right way round from outside, never mirrored
-  const middle = new THREE.Vector3();
-  for (const p of [...a, ...b]) middle.addScaledVector(p, 1 / (a.length + b.length));
-  const face = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3) => {
-    const facing = q.clone().sub(p).cross(r.clone().sub(p)).dot(p.clone().add(q).add(r).multiplyScalar(1 / 3).sub(middle));
-    if (facing >= 0) points.push(p, q, r);
-    else points.push(p, r, q);
-  };
-  const n = section.length;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    face(a[i], b[i], b[j]);
-    face(a[i], b[j], a[j]);
-  }
-  for (let i = 1; i < n - 1; i++) {
-    if (open !== 'back' && open !== 'both') face(a[0], a[i + 1], a[i]);
-    if (open !== 'front' && open !== 'both') face(b[0], b[i], b[i + 1]);
-  }
-  const geometry = new THREE.BufferGeometry().setFromPoints(points);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/**
- * Paints a part in one color, so parts of several colors merge into one mesh; `finish` says
- * how much of the coat's lacquer, polish and metal it has (1 all of it, 0 none: dull soot),
- * carried in the color's alpha (see hullShader).
- */
-function paint(geometry: THREE.BufferGeometry, color: number, finish = 1): THREE.BufferGeometry {
-  return paintAlong(geometry, 0, color, 1, color, finish);
-}
-
-/** Paints a part from `fromColor` at depth `from` to `toColor` at depth `to`, blended between them (see paint). */
-function paintAlong(geometry: THREE.BufferGeometry, from: number, fromColor: number, to: number, toColor: number, finish = 1): THREE.BufferGeometry {
-  const a = new THREE.Color(fromColor);
-  const b = new THREE.Color(toColor);
-  const c = new THREE.Color();
-  const position = geometry.attributes.position;
-  const colors = new Float32Array(position.count * 4);
-  for (let i = 0; i < position.count; i++) {
-    c.lerpColors(a, b, THREE.MathUtils.clamp((position.getZ(i) - from) / (to - from), 0, 1));
-    colors.set([c.r, c.g, c.b, finish], i * 4);
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4));
-  return geometry;
-}
-
-/** The inside of a bell, its liner, black with the soot of its burns, dull (see paint). */
-const SOOT = 0x0c0c0d;
-const sooty = (geometry: THREE.BufferGeometry) => paint(geometry, SOOT, 0);
-
-/**
- * A bell, open at its mouth: lofted through `ends` from its throat to its mouth, the outside
- * painted in `colors` at each end (a burn's heat tints it towards the rim), and inside it a
- * sooty liner `wall` thinner all round, closed a wall's depth before the throat. The liner lies
- * well clear of the outside (see SKIN), so looking into the mouth shows its dark hollow, never a
- * flickering lid. The throat goes into what carries the bell, which hides the open outside there.
- */
-function bell(section: Section, ends: End[], colors: number[], wall: number): THREE.BufferGeometry[] {
-  const parts: THREE.BufferGeometry[] = [];
-  const thin = (end: End): End => ({ ...end, w: end.w - wall, h: end.h - wall });
-  const first = ends[1].z - ends[0].z;
-  const lined = [at([ends[0], ends[1]], ends[0].z + Math.sign(first) * wall), ...ends.slice(1)];
-  for (let i = 1; i < ends.length; i++) {
-    parts.push(paintAlong(loft(section, ends[i - 1], ends[i], 'both'), ends[i - 1].z, colors[i - 1], ends[i].z, colors[i]));
-    parts.push(sooty(loft(section, thin(lined[i - 1]), thin(lined[i]), i === 1 ? 'front' : 'both')));
-  }
-  return parts;
-}
-
-/** Mirrors a part to the other side (x), keeping its faces turned outwards. */
-export function mirror(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
-  const copy = geometry.clone().scale(-1, 1, 1);
-  // the mirror turns the winding inside out: swap two corners of every triangle, with everything
-  // painted on them (the vertex colors carry the heat tint and the radiators' warmth)
-  for (const [name, attribute] of Object.entries(copy.attributes)) {
-    if (name === 'normal') continue;
-    const size = attribute.itemSize;
-    for (let i = 0; i < attribute.count; i += 3) {
-      for (let k = 0; k < size; k++) {
-        const second = attribute.getComponent(i + 1, k);
-        attribute.setComponent(i + 1, k, attribute.getComponent(i + 2, k));
-        attribute.setComponent(i + 2, k, second);
-      }
-    }
-  }
-  copy.computeVertexNormals();
-  return copy;
-}
-
-/** Both sides of a part. */
-const pair = (geometry: THREE.BufferGeometry) => [geometry, mirror(geometry)];
 
 /** A nozzle's throat and mouth, half their size (units): 35 cm across at the housing, flaring to 60 cm. */
 const THROAT = 3.5;
@@ -254,7 +141,7 @@ const BARE_STEEL = new THREE.Color(0xb4b8be);
  * The hull's shader: caps the lights' mirror image in the lacquer and in the metal beneath it at
  * the glint's peak, keeping its hue (see heldGlint); shows bare steel wherever the surface's metalness rises well above its paint's
  * (`userData.paint`, the wear's metalness), so that paint chipped down to the metal reads as
- * metal (scaled by the part's finish, so soot stays black); takes from each part's finish (see
+ * metal (scaled by the part's finish, so soot stays black), and rust in its own brown on every paint; takes from each part's finish (see
  * paint) how much lacquer, polish and metal it has; takes the haze as every material does (see
  * view/haze); and on a coat the plating renews (`userData.fresh`, see ship/plating) shows the
  * fresh plates of its step (`userData.platingStep`) in their own surface.
@@ -274,6 +161,9 @@ function hullShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWi
     [
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>${fresh.metalness}
+	// rust is brown whatever the paint was
+	float rusted = smoothstep( 0.6, 0.85, 1.0 - sampledDiffuseColor.b / max( sampledDiffuseColor.r, 0.001 ) ) * ( 1.0 - smoothstep( 0.3, 0.5, metalnessFactor ) ) * vColor.a;
+	diffuseColor.rgb = mix( diffuseColor.rgb, sampledDiffuseColor.rgb, rusted );
 	diffuseColor.rgb = mix( diffuseColor.rgb, ${steel} * sampledDiffuseColor.rgb, smoothstep( paintMetal + 0.15, paintMetal + 0.4, metalnessFactor ) * vColor.a );
 	// the part's finish (see paint): soot is dull, neither polished nor metal
 	roughnessFactor = mix( 1.0, roughnessFactor, vColor.a );
@@ -389,9 +279,9 @@ function radiator(section: Section, back: End, front: End, warmth: (p: THREE.Vec
 /**
  * A coat of a hull: its painted `parts`, their `wear` drawn from `seed` (see hullSurface), what
  * of the material differs from the hull's lacquered paint (`look`), the color its surface's
- * glowing map glows in, if any (`glow`).
+ * glowing map glows in, if any (`glow`), and how large a tile of its surface is, if not TILE (`tile`, units).
  */
-type Coat = { parts: THREE.BufferGeometry[]; wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; fresh?: Fresh; glint?: number };
+type Coat = { parts: THREE.BufferGeometry[] | ((hurt: number) => THREE.BufferGeometry[]); wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; fresh?: Fresh; glint?: number; tile?: number };
 
 /**
  * The plates the hangar's plating puts on a coat (see ship/plating): their `wear`, drawn from the
@@ -405,11 +295,11 @@ type Fresh = { wear: Omit<Wear, 'relief'>; shade: [number, number]; saturation: 
 type FreshLook = Fresh & { plates: THREE.Texture; map: THREE.Texture; orm: THREE.Texture };
 
 /**
- * A coat as one mesh: the paint's color times its surface's, worn down to bare steel where it
+ * A coat as one mesh (its `parts` by how hurt the hull is, where the plating mends it, see ship/armor, HURT): the paint's color times its surface's, worn down to bare steel where it
  * chipped (see hullShader), its relief a normal map, mirroring the sky where it is smooth, under
  * a clear lacquer, the sun in it no brighter than `glint` of the common peak. The texture coordinates follow the facets (see boxUv), the normals the creases.
  */
-function coat({ parts, wear, seed, look, glow, fresh, glint = 1 }: Coat): THREE.Mesh {
+function coat({ parts, wear, seed, look, glow, fresh, glint = 1, tile = TILE }: Coat): THREE.Mesh {
   const surface = hullSurface(seed, wear, !!glow);
   const make = () => lacquer(
     new THREE.MeshPhysicalMaterial({
@@ -444,13 +334,19 @@ function coat({ parts, wear, seed, look, glow, fresh, glint = 1 }: Coat): THREE.
     const key = fresh ? `hull:${fresh.shade}:${fresh.saturation}:${fresh.film}` : 'hull';
     material.customProgramCacheKey = () => key;
   }
-  const geometry = boxUv(mergeGeometries(parts), TILE, 'readable');
+  // a part that brings its texture coordinates keeps them (an ornament's bands round a nacelle)
+  const build = (built: THREE.BufferGeometry[]) => {
+    const geometry = mergeGeometries(built.map((part) => (part.attributes.uv ? part : boxUv(part, tile, 'readable'))));
+    if (fresh) plateFore(geometry);
+    return toCreasedNormals(geometry, CREASE);
+  };
   if (fresh && renewed) {
     const { plates } = platedCoat(materials, seed, wear);
     for (const material of materials) material.userData.fresh = { ...fresh, plates, map: renewed.map, orm: renewed.orm } satisfies FreshLook;
-    plateFore(geometry);
   }
-  return new THREE.Mesh(toCreasedNormals(geometry, CREASE), materials[0]);
+  if (typeof parts !== 'function') return new THREE.Mesh(build(parts), materials[0]);
+  // a coat the plating mends: its shape at a step built the first time a ship wears it
+  return new THREE.Mesh(mendedCoat(materials, (step) => build(parts(HURT[step]))), materials[0]);
 }
 
 /**
@@ -478,17 +374,6 @@ function hull(original: THREE.Object3D, name: string, coats: Coat[], nozzles: No
   skin.visible = false;
   root.add(skin);
   return root;
-}
-
-/** A loft's cross section at depth `z`, between the ends it lies between (`ends` from the nose back). */
-function at(ends: End[], z: number): End {
-  let i = 1;
-  while (i < ends.length - 1 && ends[i].z < z) i++;
-  const a = ends[i - 1];
-  const b = ends[i];
-  const k = (z - a.z) / (b.z - a.z);
-  const mix = (p: number, q: number) => p + (q - p) * k;
-  return { z, w: mix(a.w, b.w), h: mix(a.h, b.h), x: mix(a.x ?? 0, b.x ?? 0), y: mix(a.y ?? 0, b.y ?? 0) };
 }
 
 /** A racing stripe: its middle's offset from the centerline and its width (units). */
@@ -735,7 +620,7 @@ const TAIL_LIGHT = new THREE.Color(1, 0.12, 0.06).multiplyScalar(2.4);
  * The human interceptor's wear: an old fighter of the depots, olive paint chipped down to the
  * metal, rust running from its rivets, grime, and the stencils of every depot it passed through.
  */
-export const DEPOT: Wear = { rust: 0.8, chips: 0.7, grime: 0.6, scratches: 0.6, seams: 0.7, stencils: ['07', 'NO STEP', 'FUEL', 'DEPOT 41-C', 'RESCUE', '2511'], roughness: 0.62, metalness: 0.25, flakes: true };
+export const DEPOT: Wear = { rust: 1, chips: 1, grime: 0.95, scratches: 0.9, seams: 0.9, dents: 0.7, blotches: 0.8, stencils: ['07', 'NO STEP', 'FUEL', 'DEPOT 41-C', 'RESCUE', '2511'], roughness: 0.62, metalness: 0.25, flakes: true };
 /** Its fins: the same paint and wear on ribbed plates in riveted frames. */
 const DEPOT_FINS: Wear = { ...DEPOT, stencils: ['07', 'NO STEP'], relief: 'ribs' };
 /**
@@ -747,26 +632,6 @@ const DEPOT_FINS: Wear = { ...DEPOT, stencils: ['07', 'NO STEP'], relief: 'ribs'
 const SPARES: Wear = { rust: 0.02, chips: 0.05, grime: 0.12, scratches: 0.12, seams: 0.6, stencils: [], parts: ['P/N 41-0772', 'SPARE 3B', 'LOT 2583-K', 'P/N 07-118', 'DEPOT 9'], roughness: 0.32, metalness: 0.25, flakes: true };
 const FRESH_PAINT: Fresh = { wear: SPARES, shade: [1, 0.5], saturation: [1, 1.4], film: [1, 1] };
 const FRESH_FINS: Fresh = { ...FRESH_PAINT, wear: { ...SPARES, parts: ['P/N 41-0790', 'SPARE 3B'] } };
-
-/**
- * A hoop around a part lofted through `ends`: `half` deep on either side of depth `z`, standing
- * `stand` off it, its two faces rings from the part out to the hoop (no lid across the part).
- */
-function hoop(section: Section, ends: End[], z: number, half: number, stand: number): THREE.BufferGeometry {
-  const ring = (end: End, grow: number) => section.map(([x, y]) => new THREE.Vector3((end.x ?? 0) + x * (end.w + grow), (end.y ?? 0) + y * (end.h + grow), end.z));
-  const points: THREE.Vector3[] = [];
-  const n = section.length;
-  const rings = [z - half, z + half].map((d) => [ring(at(ends, d), 0), ring(at(ends, d), stand)]);
-  const [[, outerA], [, outerB]] = rings;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    points.push(outerA[i], outerB[i], outerB[j], outerA[i], outerB[j], outerA[j]);
-    for (const [inner, outer] of rings) points.push(inner[i], outer[i], outer[j], inner[i], outer[j], inner[j]);
-  }
-  const geometry = new THREE.BufferGeometry().setFromPoints(points);
-  geometry.computeVertexNormals();
-  return geometry;
-}
 
 /** The cap at the end of a drive's nacelle, from its rim at the stern forward; open at the rim, where the bell comes out of it. */
 const NACELLE_CAP: End = { z: 275, w: 26, h: 22, x: 87, y: 2 };
@@ -781,12 +646,16 @@ const BELL_RING_STAND = 1.8;
 /**
  * The two drives' bells at the stern, both drives of the human interceptor's make (the
  * Sovereign's too): open bells flaring from inside the nacelle's cap, painted `colors` from the
- * throat to the rim, banded by cooling rings in `rings` paint.
+ * throat to the rim, banded by cooling rings in `rings` paint; a worn hull's (`hurt`, see ship/armor) with the
+ * coolant's tubes down their outside, the left one knocked in while it is hurt.
  */
-function driveBells(colors: number[], rings: number): THREE.BufferGeometry[] {
+function driveBells(colors: number[], rings: number, hurt?: number): THREE.BufferGeometry[] {
   const parts = bell(OCTAGON, DRIVE_BELL, colors, 2.5);
   for (const z of BELL_RINGS) parts.push(paint(hoop(OCTAGON, DRIVE_BELL, z, BELL_RING_HALF, BELL_RING_STAND), rings));
-  return parts.flatMap(pair);
+  if (hurt === undefined) return parts.flatMap(pair);
+  parts.push(...coolantTubes(DRIVE_BELL, HEAT_TINT));
+  // something struck the left one's rim; hammered out as the hull is mended
+  return [...parts, ...parts.map((part) => dented(mirror(part), new THREE.Vector3(-105, 31, 294), 30, new THREE.Vector3(4, -8, -3).multiplyScalar(hurt)))];
 }
 
 /** The heights of the cooling ribs across the human interceptor's drive block, and where the vents sit on the bulkhead over it (units). */
@@ -796,44 +665,117 @@ const VENTS = [-36, -12, 12, 36];
 /** The human interceptor's fuselage, from the nose back. */
 const HUMAN_BODY: End[] = [{ z: -290, w: 12, h: 10, y: -8 }, { z: -170, w: 45, h: 40, y: 0 }, { z: 240, w: 70, h: 55, y: 5 }];
 /** The human interceptor's right fin, from its leading edge back. */
-const HUMAN_FIN: End[] = [{ z: -110, w: 8, h: 30, x: 300, y: 30 }, { z: 260, w: 16, h: 78, x: 285, y: 8 }];
+const HUMAN_FIN: End[] = [{ z: -70, w: 8, h: 26, x: 262, y: 26 }, { z: 235, w: 15, h: 62, x: 250, y: 12 }];
 
-/** The human interceptor, after the original: about 31 m across its fins and 30 m long. */
-export function humanInterceptor(original: THREE.Object3D): THREE.Object3D {
-  const parts: THREE.BufferGeometry[] = [
-    // fuselage: wide at the drives, narrowing to the nose
-    paint(loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]), OLIVE),
-    paint(loft(OCTAGON, HUMAN_BODY[1], HUMAN_BODY[0]), OLIVE),
-    // canopy, dark glass
+/** The arms out to the fins (the right one): a spar, and the plate over it, from its leading edge back, reaching from inside the nacelle into the fin all along its edge. */
+const STRUT: [End, End] = [{ z: 168, w: 74, h: 21, x: 150, y: 9 }, { z: 6, w: 66, h: 16, x: 170, y: 12 }];
+const STRUT_PLATE: End[] = [{ z: 14, w: 99, h: 9, x: 159, y: 12 }, { z: 172, w: 96, h: 12, x: 156, y: 12 }];
+
+/**
+ * What holds the right fin on its arm and the drive's nacelle under it: a shoe along the fin's
+ * inner face, bolted on, four braces from the arm to it, over and under the arm; and a pylon from the
+ * arm down the nacelle's flank with two clamps round it.
+ */
+function mounts(dark: number): THREE.BufferGeometry[] {
+  // the fin's inner face at depth `z`, where the shoe lies on it
+  const face = (z: number) => {
+    const fin = at(HUMAN_FIN, z);
+    return fin.x! - fin.w;
+  };
+  const shoe = (z: number, h: number): End => ({ z, w: 9, h, x: face(z) - 4, y: 10 });
+  const parts = [paint(loft(RECTANGLE, shoe(196, 27), shoe(-14, 17)), dark)];
+  for (const z of [4, 52, 100, 148, 184]) for (const up of [-1, 1]) parts.push(paint(loft(OCTAGON, { z: z + 3.5, w: 3.5, h: 3.5, x: face(z) - 13, y: 10 + up * 13 }, { z: z - 3.5, w: 3.5, h: 3.5, x: face(z) - 13, y: 10 + up * 13 }), STEEL));
+  for (const z of [44, 146]) {
+    const foot = at(HUMAN_FIN, z);
+    for (const [from, low, reach] of [[172, 2, -0.62], [202, 20, 0.66]] as const) {
+      const end = new THREE.Vector3(face(z) + 2, foot.y! + reach * foot.h, z);
+      parts.push(paint(pipe([new THREE.Vector3(from, low, z), end], 4.2), STEEL), paint(loft(RECTANGLE, { z: z + 10, w: 4, h: 7, x: end.x - 3, y: end.y }, { z: z - 10, w: 4, h: 7, x: end.x - 3, y: end.y }), GUNMETAL));
+    }
+  }
+  const pylon = (z: number, h: number): End => ({ z, w: 15, h, x: at(HUMAN_NACELLE, z).x! + at(HUMAN_NACELLE, z).w, y: 4 - h / 2 });
+  parts.push(paint(loft(RECTANGLE, pylon(170, 20), pylon(76, 15)), dark));
+  for (const z of [92, 158]) parts.push(paint(hoop(OCTAGON, HUMAN_NACELLE, z, 6, 4), GUNMETAL));
+  return parts;
+}
+
+/** The keel under the fuselage, from the nose back. */
+const HUMAN_KEEL: End[] = [{ z: -150, w: 22, h: 8, y: -40 }, { z: 160, w: 34, h: 12, y: -50 }];
+
+/** What an old fighter of the depots is painted in, part by part (see fighter): its hull, struts and spine, nacelles, keel, and the racks' surplus its odd plates come from. */
+type Livery = { hull: number; dark: number; nacelles: [number, number]; keel: number; surplus: number[]; seed: number };
+
+/**
+ * What every old fighter of the depots' make has (the human interceptor, Lot 7731, the Magpie; see
+ * ship/armor), in its `livery`: its fuselage forward to its nose (`nose`, its stations), nacelles
+ * and struts clad plate by plate, the left nacelle off another ship; patches; and the stern, what
+ * the pilot sees most of: two open bells, heat-tinted, banded by cooling rings and coolant tubes,
+ * the left one knocked in, a drive block between the nacelles with its cooling ribs, and the
+ * plumbing across it. `hurt` is how broken it still is (see ship/armor, HURT): the plating mends it. `left` false leaves the left flank bare (Lot 7731's).
+ */
+function fighter({ hull, dark, nacelles, keel, surplus, seed }: Livery, nose: End[], hurt: number, wear: Partial<Cladding> = {}, left = true): THREE.BufferGeometry[] {
+  const skin = (section: Section, ends: End[], color: number, k: number, more: Partial<Cladding> = {}) => clad(section, ends, { seed: seed + k, color, surplus, hurt, ...wear, ...more });
+  const strut = (k: number) => [paint(loft(BLADE, ...STRUT), dark), ...skin(RECTANGLE, STRUT_PLATE, k ? surplus[0] : hull, 5 + k, { short: 34, long: 62 }), ...mounts(dark)];
+  const nacelle = (color: number, k: number) => sooted([...skin(OCTAGON, HUMAN_NACELLE, color, 3 + k, { short: 30, long: 70, gone: k ? 12 : 6 }), ...straps(HUMAN_NACELLE, k ? [96, 188, 214] : [150, 226], GUNMETAL)], 150, 262, 0.45);
+  const bells = driveBells([GUNMETAL, HEAT_TINT, HEAT_BLUE], STEEL, hurt);
+  return [
+    ...sooted(skin(OCTAGON, [...nose, HUMAN_BODY[2]], hull, 1), 170, 262, 0.4),
     paint(loft(OCTAGON, ...HUMAN_CANOPY), GLASS),
-    // spine and belly
-    paint(loft(RECTANGLE, ...HUMAN_SPINE), OLIVE_DARK),
-    paint(loft(RECTANGLE, { z: 160, w: 34, h: 12, y: -50 }, { z: -150, w: 22, h: 8, y: -40 }), STEEL),
+    ...skin(RECTANGLE, HUMAN_KEEL, keel, 2),
     // gun under the nose
     paint(loft(OCTAGON, { z: -120, w: 9, h: 9, y: -52 }, { z: -300, w: 6, h: 6, y: -52 }), GUNMETAL),
-    // drive nacelles, with their nozzles where the flames burn
-    ...pair(paint(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0]), STEEL)),
+    ...nacelle(nacelles[0], 0),
+    ...nacelle(nacelles[1], 1).map(mirror),
     ...pair(paint(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back'), GUNMETAL)),
-    // struts out to the fins, swept back
-    ...pair(paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), OLIVE_DARK)),
-    ...pair(paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), OLIVE)),
-    // tournament stripes around the fins' tops, 80 cm tall
-    ...pair(paint(band(HUMAN_FIN, 60, 150, 16), STRIPE)),
-    // the stern, what the pilot sees most of: the drives' open bells, heat-tinted and banded by
-    // cooling rings, a drive block between the nacelles with its cooling ribs, and a bulkhead with
-    // vents over it
-    ...driveBells([GUNMETAL, HEAT_TINT, HEAT_BLUE], STEEL),
+    ...strut(0),
+    ...(left ? strut(1).map(mirror) : []),
+    // patches: on the flanks behind the canopy, on the shoulders over the drives, on the left nacelle
+    ...patched(OCTAGON, HUMAN_BODY, { station: 1, side: 4, u: 0.2, v: 0.45, long: 46, high: 22, turn: 0.12, color: surplus[1] }),
+    ...patched(OCTAGON, HUMAN_BODY, { station: 1, side: 6, u: 0.34, v: 0.5, long: 60, high: 20, turn: -0.09, color: surplus[2] }),
+    ...patched(OCTAGON, HUMAN_BODY, { station: 1, side: 7, u: 0.62, v: 0.4, long: 34, high: 30, turn: 0.2, color: surplus[0] }),
+    ...patched(OCTAGON, HUMAN_NACELLE, { station: 0, side: 4, u: 0.24, v: 0.5, long: 30, high: 14, turn: 0.16, color: surplus[2] }).map(mirror),
+    ...bells,
     paint(loft(RECTANGLE, { z: 262, w: 40, h: 28, y: -2 }, { z: 200, w: 44, h: 32, y: 0 }), GUNMETAL),
     ...RIBS.map((y) => paint(loft(RECTANGLE, { z: 266, w: 46, h: 2.5, y }, { z: 214, w: 46, h: 2.5, y }), STEEL)),
-    paint(loft(RECTANGLE, { z: 244, w: 56, h: 6, y: 48 }, { z: 214, w: 50, h: 6, y: 46 }), OLIVE_DARK),
-    ...VENTS.map((x) => paint(loft(RECTANGLE, { z: 246, w: 6, h: 2, x, y: 54 }, { z: 218, w: 6, h: 2, x, y: 52 }), GUNMETAL)),
-    ...Object.values(thrusterQuads(THRUSTER_LAYOUTS.human, GUNMETAL, OLIVE_DARK, STEEL)).flat(),
+    // the frame the fuselage ends in, its plates' edge
+    paint(hoop(OCTAGON, HUMAN_BODY, 238, 3, 1.5), GUNMETAL),
+    ...plumbing(hurt),
+    antenna(new THREE.Vector3(-22, 56, 176), hurt === 1),
+    ...Object.values(thrusterQuads(THRUSTER_LAYOUTS.human, GUNMETAL, dark, STEEL)).flat(),
   ];
-  // the tall fins: slabs leaning out, the leading edge swept back, ribbed
-  const fins = pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), OLIVE));
+}
+
+/** The bulkhead over the drive block and the vents on it. */
+const bulkhead = (color: number, vent: (part: THREE.BufferGeometry) => THREE.BufferGeometry): THREE.BufferGeometry[] => [
+  paint(loft(RECTANGLE, { z: 244, w: 56, h: 6, y: 48 }, { z: 214, w: 50, h: 6, y: 46 }), color),
+  ...VENTS.map((x) => vent(loft(RECTANGLE, { z: 246, w: 6, h: 2, x, y: 54 }, { z: 218, w: 6, h: 2, x, y: 52 }))),
+];
+
+/** The human interceptor's paint, and the paints of the depots its plates were taken from: its left nacelle comes off a rusty wreck. */
+const FIGHTER: Livery = { hull: OLIVE, dark: OLIVE_DARK, nacelles: [STEEL, RUST_BROWN], keel: STEEL, surplus: [0x6f5a3e, 0x7b8087, 0x7a3f2c, 0x39424c, 0x8a8a6a], seed: 4100 };
+/** The nose's stations of the interceptor's make. */
+const HUMAN_NOSE = HUMAN_BODY.slice(0, 2);
+
+/** The position lights at the fins' tops. */
+const finLights = () => pair(loft(RECTANGLE, { z: 229, w: 2, h: 2.5, x: 250, y: 75 }, { z: 223, w: 2, h: 2.5, x: 250, y: 75 }));
+
+/** The human interceptor, after the original: about 27 m across its fins and 30 m long; an old fighter, patched where it had to be. */
+export function humanInterceptor(original: THREE.Object3D): THREE.Object3D {
+  const parts = (hurt: number) => [
+    ...fighter(FIGHTER, HUMAN_NOSE, hurt),
+    paint(loft(RECTANGLE, ...HUMAN_SPINE), OLIVE_DARK),
+    // tournament stripes around the fins' tops, 80 cm tall
+    ...pair(paint(band(HUMAN_FIN, 66, 140, 14), STRIPE)),
+    ...bulkhead(OLIVE_DARK, (vent) => paint(vent, GUNMETAL)),
+  ];
+  // the tall fins: slabs leaning out, the leading edge swept back, ribbed; their rudders behind them, the left one's middle torn off until the plating's first step
+  const fins = (hurt: number) => [
+    ...pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), OLIVE)),
+    ...rudders(HUMAN_FIN[1], [OLIVE, FIGHTER.surplus[0], OLIVE_DARK], [], hurt),
+    ...rudders(HUMAN_FIN[1], [FIGHTER.surplus[2], hurt === 1 ? OLIVE : FIGHTER.surplus[1], OLIVE], hurt === 1 ? [1] : [], hurt).map(mirror),
+  ];
   const lights: THREE.BufferGeometry[] = [
     // position lights at the fins' tops and on the stern
-    ...pair(loft(RECTANGLE, { z: 262, w: 5, h: 5, x: 285, y: 88 }, { z: 250, w: 5, h: 5, x: 285, y: 88 })),
+    ...finLights(),
     ...pair(loft(RECTANGLE, { z: 264, w: 4, h: 4, x: 30, y: 30 }, { z: 256, w: 4, h: 4, x: 30, y: 30 })),
   ];
   const trim = humanStripes();
@@ -885,26 +827,19 @@ const humanStripes = () => racingStripes(fuselage(HUMAN_BODY, [loft(RECTANGLE, .
  * yard took: no gun under the nose, no tournament stripes, and on its left flank neither strut
  * nor fin, the bare frame where its panels were.
  */
-const SCRAP: Wear = { rust: 1, chips: 1, grime: 0.9, scratches: 0.9, seams: 1, stencils: ['LOT 7731', 'AS IS', 'SCRAP', '7731', 'NO WARRANTY'], roughness: 0.8, metalness: 0.15, flakes: true };
+const SCRAP: Wear = { rust: 1, chips: 1, grime: 1, scratches: 1, seams: 1, dents: 1, blotches: 1, stencils: ['LOT 7731', 'AS IS', 'SCRAP', '7731', 'NO WARRANTY'], roughness: 0.8, metalness: 0.15, flakes: true };
+
+/** Lot 7731's paint: the same olive gone dark, plates of whatever the yard had. */
+const LOT: Livery = { ...FIGHTER, hull: OLIVE_DARK, nacelles: [STEEL, RUST_BROWN], seed: 7700 };
 
 export function scrapInterceptor(original: THREE.Object3D): THREE.Object3D {
-  const parts: THREE.BufferGeometry[] = [
-    paint(loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]), OLIVE_DARK),
-    paint(loft(OCTAGON, HUMAN_BODY[1], HUMAN_BODY[0]), OLIVE_DARK),
-    paint(loft(OCTAGON, ...HUMAN_CANOPY), GLASS),
-    paint(loft(RECTANGLE, ...HUMAN_SPINE), STEEL),
-    ...pair(paint(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0]), STEEL)),
-    ...pair(paint(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back'), GUNMETAL)),
+  const parts = (hurt: number) => [
     // only the right flank keeps its strut and plate; the left one shows the bare frame
-    pair(paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), OLIVE_DARK))[0],
-    pair(paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), OLIVE))[0],
-    pair(paint(loft(RECTANGLE, { z: 140, w: 4, h: 4, x: 120, y: 10 }, { z: 0, w: 4, h: 4, x: 190, y: 14 }), GUNMETAL))[1],
-    ...driveBells([GUNMETAL, HEAT_TINT, GUNMETAL], STEEL),
-    paint(loft(RECTANGLE, { z: 262, w: 40, h: 28, y: -2 }, { z: 200, w: 44, h: 32, y: 0 }), GUNMETAL),
-    ...RIBS.map((y) => paint(loft(RECTANGLE, { z: 266, w: 46, h: 2.5, y }, { z: 214, w: 46, h: 2.5, y }), STEEL)),
-    ...Object.values(thrusterQuads(THRUSTER_LAYOUTS.human, GUNMETAL, OLIVE_DARK, STEEL)).flat(),
+    ...fighter(LOT, HUMAN_NOSE, hurt, { gone: 10, sprung: 9, odd: 16 }, false),
+    paint(loft(RECTANGLE, ...HUMAN_SPINE), STEEL),
+    pair(paint(loft(RECTANGLE, { z: 140, w: 4, h: 4, x: 120, y: 10 }, { z: 14, w: 4, h: 4, x: 190, y: 14 }), GUNMETAL))[1],
   ];
-  const fins = [pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), OLIVE))[0]];
+  const fins = (hurt: number) => [paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), OLIVE), ...rudders(HUMAN_FIN[1], [OLIVE_DARK, STEEL, OLIVE], hurt > HURT[2] ? [2] : [], hurt)];
   const lights = [...pair(loft(RECTANGLE, { z: 264, w: 4, h: 4, x: 30, y: 30 }, { z: 256, w: 4, h: 4, x: 30, y: 30 }))];
   const trim = magpieStripes();
   const radiators = RIBS.map((y) => radiator(RECTANGLE, { z: 266, w: 46, h: 2.5, y }, { z: 214, w: 46, h: 2.5, y }, (p) => 0.55 + 0.45 * THREE.MathUtils.smoothstep(p.z, 214, 266)));
@@ -1024,10 +959,10 @@ function finFrame(): THREE.BufferGeometry[] {
  * or bared. One geometry of positions, normals and colors.
  */
 export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
-  const strut = paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), DEAD_OLIVE_DARK);
-  const plate = paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), DEAD_OLIVE);
+  const strut = paint(loft(BLADE, ...STRUT), DEAD_OLIVE_DARK);
+  const plate = paint(loft(RECTANGLE, STRUT_PLATE[1], STRUT_PLATE[0]), DEAD_OLIVE);
   const fin = paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), DEAD_OLIVE);
-  const stripe = paint(band(HUMAN_FIN, 60, 150, 16), DEAD_STRIPE);
+  const stripe = paint(band(HUMAN_FIN, 66, 140, 14), DEAD_STRIPE);
   const panels = DEAD_PANELS[stripped].flatMap((kind, k): THREE.BufferGeometry[] => {
     const [z0, z1] = [PANELS[k], PANELS[k + 1]];
     if (kind === 'open') return openPanel(z0, z1);
@@ -1049,8 +984,9 @@ export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
     // the right flank always, its fin unless the gutted hull lost it; the left one's mirror, or its bared frame
     strut,
     plate,
+    ...mounts(DEAD_OLIVE_DARK),
     ...(stripped === 'gutted' ? finFrame() : [fin, stripe]),
-    ...(stripped === 'flank' ? finFrame().map(mirror) : [mirror(strut), mirror(plate), mirror(fin), mirror(stripe)]),
+    ...(stripped === 'flank' ? finFrame().map(mirror) : [mirror(strut), mirror(plate), ...mounts(DEAD_OLIVE_DARK).map(mirror), mirror(fin), mirror(stripe)]),
   ];
   return toCreasedNormals(mergeGeometries(parts), CREASE);
 }
@@ -1116,12 +1052,13 @@ const MAST_TOP = 130;
  * Loose's knot small on each flank of the pod. The old livery and the welds stay where they are
  * (see oldLivery, welds). One group named `magpie`, hidden until the hull is the Magpie.
  */
+/** The Magpie's paint: black, its struts and belly chalk white, a few plates of the scout's off-white and bare steel among them. */
+const BIRD: Livery = { hull: MAGPIE_BLACK, dark: CHALK, nacelles: [MAGPIE_BLACK, MAGPIE_BLACK], keel: CHALK, surplus: [MAGPIE_BLACK, 0x55585e, CHALK, 0x2a3a40], seed: 7750 };
+
 function magpieHull(): THREE.Group {
   const parts: THREE.BufferGeometry[] = [
-    paint(loft(OCTAGON, HUMAN_BODY[2], HUMAN_BODY[1]), MAGPIE_BLACK),
-    paint(loft(OCTAGON, MAGPIE_NOSE[0], MAGPIE_NOSE[1]), MAGPIE_BLACK),
-    paint(loft(OCTAGON, MAGPIE_NOSE[1], MAGPIE_NOSE[2]), MAGPIE_BLACK),
-    paint(loft(OCTAGON, ...HUMAN_CANOPY), GLASS),
+    // the belly and both struts in chalk white, as the bird's belly and shoulders, the rest black
+    ...fighter(BIRD, [MAGPIE_NOSE[2], MAGPIE_NOSE[1], MAGPIE_NOSE[0]], 0, { gone: 1, sprung: 0, odd: 5 }),
     // the pod's hump, and the spine behind it
     paint(loft(OCTAGON, POD[0], POD[1]), MAGPIE_BLACK),
     paint(loft(RECTANGLE, ...MAGPIE_SPINE), MAGPIE_BLACK),
@@ -1129,30 +1066,17 @@ function magpieHull(): THREE.Group {
     paint(loft(RECTANGLE, { z: MAST_Z + 6, w: 2.5, h: (MAST_TOP - 60) / 2, y: (MAST_TOP + 60) / 2 }, { z: MAST_Z - 6, w: 2, h: (MAST_TOP - 60) / 2, y: (MAST_TOP + 60) / 2 }), GUNMETAL),
     paint(loft(RECTANGLE, { z: MAST_Z + 2, w: 18, h: 1.5, y: MAST_TOP - 18 }, { z: MAST_Z - 2, w: 18, h: 1.5, y: MAST_TOP - 18 }), GUNMETAL),
     paint(loft(OCTAGON, { z: MAST_Z + 18, w: 5, h: 5, y: MAST_TOP }, { z: MAST_Z - 30, w: 3, h: 3, y: MAST_TOP }), CHALK),
-    // the belly in chalk white, the gun under the nose
-    paint(loft(RECTANGLE, { z: 160, w: 34, h: 12, y: -50 }, { z: -150, w: 22, h: 8, y: -40 }), CHALK),
-    paint(loft(OCTAGON, { z: -120, w: 9, h: 9, y: -52 }, { z: -300, w: 6, h: 6, y: -52 }), GUNMETAL),
-    ...pair(paint(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0]), MAGPIE_BLACK)),
-    ...pair(paint(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back'), GUNMETAL)),
-    // both struts in chalk white, as the bird's shoulders, their plates black
-    ...pair(paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), CHALK)),
-    ...pair(paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), MAGPIE_BLACK)),
-    ...driveBells([GUNMETAL, HEAT_TINT, HEAT_BLUE], STEEL),
-    paint(loft(RECTANGLE, { z: 262, w: 40, h: 28, y: -2 }, { z: 200, w: 44, h: 32, y: 0 }), GUNMETAL),
-    ...RIBS.map((y) => paint(loft(RECTANGLE, { z: 266, w: 46, h: 2.5, y }, { z: 214, w: 46, h: 2.5, y }), STEEL)),
     // the bulkhead over the drive block, its vents tinted straw to blue by the overdrive's dumps
-    paint(loft(RECTANGLE, { z: 244, w: 56, h: 6, y: 48 }, { z: 214, w: 50, h: 6, y: 46 }), MAGPIE_BLACK),
-    ...VENTS.map((x) => paintAlong(loft(RECTANGLE, { z: 246, w: 6, h: 2, x, y: 54 }, { z: 218, w: 6, h: 2, x, y: 52 }), 218, STRAW, 246, HEAT_BLUE)),
-    ...Object.values(thrusterQuads(THRUSTER_LAYOUTS.human, GUNMETAL, MAGPIE_BLACK, STEEL)).flat(),
+    ...bulkhead(MAGPIE_BLACK, (vent) => paintAlong(vent, 218, STRAW, 246, HEAT_BLUE)),
   ];
-  const fins = pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), MAGPIE_BLACK));
+  const fins = [...pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), MAGPIE_BLACK)), ...rudders(HUMAN_FIN[1], [MAGPIE_BLACK, CHALK, MAGPIE_BLACK], [], 0), ...rudders(HUMAN_FIN[1], [CHALK, MAGPIE_BLACK, MAGPIE_BLACK], [], 0).map(mirror)];
   // the flip paint: along the fins' tops, and over the plates' leading edges
   const flip = [
-    ...pair(paint(band(HUMAN_FIN, -100, 250, 12), FLIP)),
-    ...pair(paint(loft(RECTANGLE, { z: 27, w: 91, h: 6 + SKIN, x: 170, y: 12 }, { z: 20 - SKIN, w: 90 + SKIN, h: 6 + SKIN, x: 170, y: 12 }), FLIP)),
+    ...pair(paint(band(HUMAN_FIN, -62, 226, 12), FLIP)),
+    ...pair(paint(loft(RECTANGLE, { ...STRUT_PLATE[0], z: STRUT_PLATE[0].z + 7, h: 9.5 + SKIN }, { ...STRUT_PLATE[0], z: STRUT_PLATE[0].z - SKIN, h: 9 + SKIN }), FLIP)),
   ];
   const lights = [
-    ...pair(loft(RECTANGLE, { z: 262, w: 5, h: 5, x: 285, y: 88 }, { z: 250, w: 5, h: 5, x: 285, y: 88 })),
+    ...finLights(),
     ...pair(loft(RECTANGLE, { z: 264, w: 4, h: 4, x: 30, y: 30 }, { z: 256, w: 4, h: 4, x: 30, y: 30 })),
   ];
   const bird = new THREE.Group().add(
@@ -1169,7 +1093,7 @@ function magpieHull(): THREE.Group {
 }
 
 /** The neon magpie on each fin's outer face: where it hangs (units: its middle along the ship and over the ship's middle, its length and height) and how bright its tube burns. */
-const NEON_BIRD = { z: 160, y: 18, x: 306, length: 100, height: 64 };
+const NEON_BIRD = { z: 148, y: 18, x: 269.5, length: 82, height: 52 };
 const NEON_ORANGE = new THREE.Color(1, 0.62, 0.18).multiplyScalar(2.2);
 
 /**
@@ -1279,9 +1203,10 @@ const PANELLED: Wear = { rust: 0.3, chips: 0.5, grime: 0.6, scratches: 0.6, seam
 
 function flankPanels(): THREE.Mesh {
   const parts = [
-    pair(paint(loft(BLADE, { z: 150, w: 60, h: 12, x: 120, y: 10 }, { z: 0, w: 40, h: 10, x: 190, y: 14 }), OLIVE))[1],
-    pair(paint(loft(RECTANGLE, { z: 120, w: 110, h: 8, x: 170, y: 12 }, { z: 20, w: 90, h: 6, x: 170, y: 12 }), OLIVE_DARK))[1],
-    pair(paint(loft(RECTANGLE, { z: 124, w: 114, h: 9, x: 170, y: 12 }, { z: 116, w: 114, h: 9, x: 170, y: 12 }), HEAT_TINT))[1],
+    pair(paint(loft(BLADE, ...STRUT), OLIVE))[1],
+    pair(paint(loft(RECTANGLE, STRUT_PLATE[1], STRUT_PLATE[0]), OLIVE_DARK))[1],
+    pair(paint(loft(RECTANGLE, { ...STRUT_PLATE[1], z: 175, h: 13 }, { ...STRUT_PLATE[1], z: 167, h: 13 }), HEAT_TINT))[1],
+    ...mounts(OLIVE_DARK).map(mirror),
   ];
   const mesh = coat({ parts, wear: PANELLED, seed: 7736, look: { clearcoat: WORN_LACQUER } });
   mesh.name = 'panels';
@@ -1297,7 +1222,7 @@ function flankPanels(): THREE.Mesh {
 const COLA_FIN: Wear = { rust: 0, chips: 0.15, grime: 0.2, scratches: 0.25, seams: 0.5, stencils: ['TASTE THE WIN'], roughness: 0.45, metalness: 0.2, relief: 'ribs' };
 
 /** Where the logo lies on the fin: its aft end along z, its middle's height and how high it is (units). */
-const COLA_LOGO = { aft: 240, y: 17, height: 50 } as const;
+const COLA_LOGO = { aft: 216, y: 18, height: 42 } as const;
 
 function colaFin(): THREE.Mesh {
   const mesh = coat({ parts: [pair(paint(loft(RECTANGLE, HUMAN_FIN[1], HUMAN_FIN[0]), COLA_RED))[1]], wear: COLA_FIN, seed: 7737 });
@@ -1396,20 +1321,59 @@ function welds(layout: QuadLayout): THREE.Mesh {
 const IVORY = 0xd9d3c3;
 const GOLD = 0xc9a227;
 const GOLD_DARK = 0x7a5f14;
-/** A gold bell's rim, darkened by the soot of its burns. */
-const GOLD_SOOT = 0x4a3a1a;
+/** Its bells' throats, sooted gold. */
+const SOOT_GOLD = 0x2a2010;
+/** The palest of its gold, where it is burnished: the star and every other ray round it. */
+const GOLD_PALE = 0xe0c05c;
 const AMBER_GLASS = 0x3a2608;
 
 /** The Sovereign's delta wing, from its trailing edge to its leading edge (the right one; the left one mirrors it). */
 const SOVEREIGN_WING: [End, End] = [{ z: 230, w: 120, h: 9, x: 150, y: 0 }, { z: -40, w: 30, h: 6, x: 70, y: 2 }];
 
-/** The Sovereign's arrowhead, from the nose back. */
-const SOVEREIGN_BODY: End[] = [{ z: -380, w: 4, h: 4, y: -4 }, { z: -120, w: 40, h: 26 }, { z: 250, w: 62, h: 40, y: 4 }];
-/** Its canopy, amber glass, and the gold frame over it running back to the stern. */
+/** The Sovereign's cross section: the fighters' octagon with its corners rounded off, a body cast whole. */
+const CAST = rounded(OCTAGON, 0.38, 4);
+/** The Sovereign's arrowhead, from the nose back: one faired line from its needle to its stern, drawn in at the end. */
+const SOVEREIGN_BODY: End[] = faired([{ z: -380, w: 2, h: 2, y: -4 }, { z: -120, w: 40, h: 26 }, { z: 130, w: 61, h: 39, y: 3 }, { z: 250, w: 60, h: 39, y: 4 }, { z: 266, w: 52, h: 33, y: 4 }], 26);
+/** The gold tip of its nose reaches back to here (units). */
+const NOSE_GOLD = -318;
+/** Its canopy, amber glass, from its aft end forward. */
 const SOVEREIGN_CANOPY: [End, End] = [{ z: 20, w: 24, h: 12, y: 30 }, { z: -150, w: 12, h: 5, y: 22 }];
-const SOVEREIGN_FRAME: [End, End] = [{ z: 240, w: 8, h: 8, y: 46 }, { z: 20, w: 6, h: 3, y: 38 }];
 /** Its gold drive nacelle (the right one), from the nose back. */
-const SOVEREIGN_NACELLE: End[] = [{ z: 40, w: 18, h: 16, x: 70, y: 4 }, { z: 250, w: 28, h: 24, x: 87, y: 2 }];
+const SOVEREIGN_NACELLE: End[] = faired([{ z: 16, w: 3, h: 3, x: 68, y: 4 }, { z: 90, w: 22, h: 19, x: 74, y: 4 }, { z: 210, w: 30, h: 26, x: 85, y: 2 }, { z: 262, w: 27, h: 23, x: 87, y: 2 }], 22);
+/** Its wing tips, blades of gold (the right one), from the leading edge back. */
+const SOVEREIGN_TIP: End[] = faired([{ z: 96, w: 1.5, h: 2, x: 262, y: 6 }, { z: 170, w: 9, h: 18, x: 268, y: 10 }, { z: 240, w: 10, h: 32, x: 272, y: 14 }, { z: 288, w: 2, h: 22, x: 275, y: 26 }], 20);
+/** Where the star stands at its stern (see ship/regalia). */
+const SOVEREIGN_STAR = { y: 4, z: 267, w: 46, h: 29 };
+/** One tile of its gold's ornament (units, 4 m: four bands of scrolls 1 m high), and how many bands run along a nacelle. */
+const GOLD_TILE_LONG = 80;
+const NACELLE_BANDS = 7;
+
+/** Keeps the ornament off sculpted gold: it all takes one plain, polished point of the tile, halfway between two of its stars (see view/surfaces, goldRelief). */
+function burnished(parts: THREE.BufferGeometry[]): THREE.BufferGeometry[] {
+  for (const part of parts) part.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(part.attributes.position.count * 2).map((_, i) => (i % 2 ? 0.75 : 0)), 2));
+  return parts;
+}
+
+/** Gives a part round a body's line through `ends` texture coordinates that run along it and round it, `bands` of the gold's ornament side by side. */
+function banded(parts: THREE.BufferGeometry[], ends: End[], bands: number): THREE.BufferGeometry[] {
+  for (const part of parts) {
+    const { position } = part.attributes;
+    const uv = new Float32Array(position.count * 2);
+    for (let i = 0; i < position.count; i += 3) {
+      let first = 0;
+      for (let k = 0; k < 3; k++) {
+        const middle = at(ends, position.getZ(i + k));
+        let round = atan2((position.getY(i + k) - middle.y!) / middle.h, (position.getX(i + k) - middle.x!) / middle.w) / (2 * Math.PI);
+        // a face over the seam takes its corners from the same side of it
+        if (k === 0) first = round;
+        else round -= Math.round(round - first);
+        uv.set([position.getZ(i + k) / GOLD_TILE_LONG, (round * bands) / 4], (i + k) * 2);
+      }
+    }
+    part.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+  return parts;
+}
 
 /**
  * The Sovereign, the President's gift to a Host who has made both interceptors complete: a long
@@ -1419,24 +1383,44 @@ const SOVEREIGN_NACELLE: End[] = [{ z: 40, w: 18, h: 16, x: 70, y: 4 }, { z: 250
  */
 export function sovereign(original: THREE.Object3D): THREE.Object3D {
   const parts: THREE.BufferGeometry[] = [
-    // the arrowhead: wide at the drives, a long, flat needle to the nose
-    paint(loft(OCTAGON, SOVEREIGN_BODY[2], SOVEREIGN_BODY[1]), IVORY),
-    paint(loft(OCTAGON, SOVEREIGN_BODY[1], SOVEREIGN_BODY[0]), IVORY),
+    // the arrowhead: a long needle swelling to the drives in one line, its tip gold (see gold)
+    ...body(CAST, stretch(SOVEREIGN_BODY, NOSE_GOLD, SOVEREIGN_BODY[SOVEREIGN_BODY.length - 1].z)).map((part) => paint(part, IVORY)),
     // the canopy, amber glass in a gold frame (see gold)
-    paint(loft(OCTAGON, ...SOVEREIGN_CANOPY), AMBER_GLASS),
+    ...body(CAST, faired([SOVEREIGN_CANOPY[1], { z: -60, w: 22, h: 12, y: 27 }, { ...SOVEREIGN_CANOPY[0], w: 16, h: 9 }], 18)).map((part) => paint(part, AMBER_GLASS)),
     // delta wings swept back to gold tips
     ...pair(paint(loft(BLADE, ...SOVEREIGN_WING), IVORY)),
   ];
-  // everything gold, engraved and brushed: the canopy's frame, the wing tips, the forward canards
-  // near the nose, the drive nacelles with their bells where the flames burn, the thrusters
   const thrusters = thrusterQuads(THRUSTER_LAYOUTS.sovereign, GOLD, GOLD_DARK, GOLD_DARK);
+  const frame = faired([{ z: -4, w: 3, h: 2, y: 36 }, { z: 60, w: 7, h: 6, y: 42 }, { z: 200, w: 9, h: 11, y: 46 }, { z: 262, w: 5, h: 5, y: 42 }], 24);
+  const [trailing, leading] = SOVEREIGN_WING;
+  // the wing's ribs fan out from its root like the rays of a sun, over it and under it
+  const rays = [0.12, 0.34, 0.56, 0.78].flatMap((k) =>
+    [1, -1].map((side) => {
+      const on = (end: End, share: number) => new THREE.Vector3(end.x! - end.w + 2 * end.w * share, end.y! + side * (end.h * (1 - Math.abs(2 * share - 1)) + 0.4), end.z);
+      return paint(pipe([on(leading, 0.3 + k * 0.5), on(trailing, k * 1.05)], 1, 6), GOLD);
+    }),
+  );
+  // everything gold, chased in relief and brushed (see regalia for what is sculpted): the nose's tip,
+  // the crest behind the canopy, mouldings along the shoulders and the wings' edges, the wing
+  // tips, the canards near the nose, the drive nacelles, the crowns round the bells, the star at the stern
   const gold: THREE.BufferGeometry[] = [
-    paint(loft(RECTANGLE, ...SOVEREIGN_FRAME), GOLD),
-    ...pair(paint(loft(RECTANGLE, { z: 250, w: 14, h: 30, x: 272, y: 8 }, { z: 140, w: 8, h: 14, x: 268, y: 10 }), GOLD)),
-    ...pair(paint(loft(BLADE, { z: -170, w: 46, h: 5, x: 64, y: 4 }, { z: -250, w: 14, h: 3, x: 40, y: 4 }), GOLD_DARK)),
-    ...pair(paint(loft(OCTAGON, SOVEREIGN_NACELLE[1], SOVEREIGN_NACELLE[0]), GOLD)),
-    ...pair(paint(loft(OCTAGON, NACELLE_CAP, SOVEREIGN_NACELLE[1], 'back'), GOLD_DARK)),
-    ...driveBells([GOLD_DARK, GOLD, GOLD_SOOT], GOLD_DARK),
+    ...body(CAST, stretch(SOVEREIGN_BODY, SOVEREIGN_BODY[0].z, NOSE_GOLD)).map((part) => paint(part, GOLD)),
+    ...burnished([ring(CAST, at(SOVEREIGN_BODY, NOSE_GOLD), 1.3, GOLD)]),
+    ...banded(body(CAST, frame).map((part) => paint(part, GOLD)), frame, 2),
+    ...burnished([0.8, -0.8].flatMap((up) => moulding(stretch(SOVEREIGN_BODY, NOSE_GOLD, 262), 0.83, up * 1.02, 1.5, GOLD))).flatMap(pair),
+    ...burnished([ring(CAST, { ...SOVEREIGN_BODY[SOVEREIGN_BODY.length - 1], w: 53, h: 34 }, 2.6, GOLD)]),
+    ring(CAST, at(SOVEREIGN_BODY, 246), 1.6, GOLD),
+    ...burnished([ring(CAST, { z: -60, w: 22.6, h: 12.6, y: 27 }, 1, GOLD)]),
+    ring(CAST, { z: -112, w: 17.6, h: 9.6, y: 24.6 }, 0.9, GOLD),
+    ...burnished([paint(pipe([new THREE.Vector3(leading.x! + leading.w, leading.y!, leading.z), new THREE.Vector3(trailing.x! + trailing.w, trailing.y!, trailing.z)], 2.2, 8), GOLD)]).flatMap(pair),
+    ...burnished([paint(pipe([new THREE.Vector3(trailing.x! - trailing.w * 0.4, trailing.y! + 1, trailing.z), new THREE.Vector3(trailing.x! + trailing.w, trailing.y!, trailing.z)], 2.6, 8), GOLD)]).flatMap(pair),
+    ...burnished(rays).flatMap(pair),
+    ...body(CAST, SOVEREIGN_TIP).map((part) => paint(part, GOLD)).flatMap(pair),
+    ...pair(paint(loft(BLADE, { z: -170, w: 46, h: 5, x: 64, y: 4 }, { z: -250, w: 14, h: 3, x: 40, y: 4 }), GOLD)),
+    ...banded(body(CAST, SOVEREIGN_NACELLE).map((part) => paint(part, GOLD)), SOVEREIGN_NACELLE, NACELLE_BANDS).flatMap(pair),
+    ...burnished([120, 236].map((z) => ring(CAST, at(SOVEREIGN_NACELLE, z), 1.8, GOLD))).flatMap(pair),
+    ...burnished([...bell(OCTAGON, DRIVE_BELL, [GOLD_DARK, GOLD, GOLD], 2.5, [SOOT_GOLD, GOLD_DARK]), ring(OCTAGON, DRIVE_BELL[2], 2.2, GOLD), ...crown({ ...NACELLE_CAP, z: 246 }, 16, 40, GOLD)]).flatMap(pair),
+    ...burnished(medallion(SOVEREIGN_STAR, GOLD, GOLD_PALE)),
     ...thrusters.housings,
     ...thrusters.nozzles,
   ];
@@ -1446,7 +1430,7 @@ export function sovereign(original: THREE.Object3D): THREE.Object3D {
   const radiators = pair(radiator(BLADE, SOVEREIGN_WING[0], SOVEREIGN_WING[1], (p) => THREE.MathUtils.smoothstep(p.z, -40, 230) * (1 - 0.6 * THREE.MathUtils.smoothstep(Math.abs(p.x), 90, 270))));
   const coats: Coat[] = [
     { parts, wear: GIFT, seed: 7, glint: SOVEREIGN_GLINT, look: { clearcoat: 0.9, envMapIntensity: 1.3 } },
-    { parts: gold, wear: GILDED, seed: 8, glint: SOVEREIGN_GLINT, look: { clearcoat: GOLD_LACQUER, envMapIntensity: 2.2 } },
+    { parts: gold, wear: GILDED, seed: 8, tile: GOLD_TILE_LONG, glint: SOVEREIGN_GLINT, look: { clearcoat: GOLD_LACQUER, envMapIntensity: 2.2 } },
   ];
   const root = hull(original, 'sovereignHull', coats, HUMAN_NOZZLES, trim, radiators);
   root.add(hullNumber(), ...marks(THRUSTER_LAYOUTS.sovereign, driveBells([0, 0, 0], 0)));
@@ -1574,31 +1558,88 @@ const ALIEN_FIN: [End, End] = [{ z: 200, w: 70, h: 10, x: 60, y: -30 }, { z: 0, 
 /** The alien interceptor's dart, from the needle back. */
 const ALIEN_BODY: End[] = [{ z: -330, w: 6, h: 8, y: -10 }, { z: 60, w: 62, h: 52 }, { z: 400, w: 34, h: 40, y: -10 }];
 
+/** The alien interceptor's side blade that carries a drive (the right one), from its trailing edge to its leading edge. */
+const ALIEN_SIDE: [End, End] = [{ z: 380, w: 14, h: 26, x: 104, y: -44 }, { z: 40, w: 8, h: 10, x: 150, y: -60 }];
+/** The bare horn under the alien's scales, where it healed. */
+const HORN = 0x57504a;
+/** The welts over its old wounds: from where to where along the dart (units), and how far round it (radians from its right side up). */
+const WELTS: readonly (readonly [number, number, number])[] = [[120, 260, 0.55], [150, 230, 0.8], [240, 380, 2.2], [-140, 20, 2.45], [40, 130, 1.1]];
+
+/**
+ * A blade lofted from \`aft\` to \`fore\` with its top torn: from each notch's share of its length
+ * on (\`from\`, towards the stern) it reaches only to \`top\` of its half height over its middle, the
+ * break scorched black.
+ */
+function shorn(aft: End, fore: End, color: number, notches: readonly { from: number; top: number }[]): THREE.BufferGeometry[] {
+  const ends: [End, End] = [fore, aft];
+  const cuts = [{ from: 0, top: 1 }, ...notches];
+  return cuts.flatMap(({ from, top }, k) => {
+    const z = (share: number) => fore.z + (aft.z - fore.z) * share;
+    const [front, back] = [at(ends, z(from)), at(ends, z(cuts[k + 1]?.from ?? 1))];
+    // the tear slants: each stretch falls a little towards the stern
+    const cut = (share: number): Section => {
+      if (share >= 1) return BLADE;
+      const wide = 1 - Math.abs(share);
+      return share > 0 ? [[-1, 0], [0, -1], [1, 0], [wide, share], [-wide, share]] : [[-wide, share], [0, -1], [wide, share]];
+    };
+    const part = paint(loft(cut(top), back, front), color);
+    return top >= 1 ? [part] : [shaded(part, (p) => (p.y > (front.y ?? 0) + (top - 0.12) * Math.min(front.h, back.h) ? 0.25 : 1))];
+  });
+}
+
+/** The claws of horn round a drive pod's mouth on one side, curving in over the flame; the left pod has lost one and broken another until they grow back (`hurt`, see ship/armor, HURT). */
+function claws(side: number, hurt: number): THREE.BufferGeometry[] {
+  const mouth = ALIEN_POD[1];
+  return [0.8, 2.3, 3.9, 5.5].filter((_, k) => side > 0 || k !== 1 || hurt < 0.5).map((angle, k) => {
+    const on = (z: number, reach: number) => new THREE.Vector3(side * mouth.x! + cos(angle) * reach, mouth.y! + sin(angle) * reach, z);
+    const long = k === 2 && side < 0 ? 40 - 26 * hurt : 40;
+    // out over the rim, then curling in to a point
+    const spine = Array.from({ length: 9 }, (_, i) => on(mouth.z - 34 + ((34 + long) * i) / 8, 17 + 9 * sin((i / 8) * 2.6) - 5 * (i / 8) * (i / 8)));
+    const broken = long < 30;
+    return paint(pipe(spine, (t) => (broken ? 4.4 - t : 4.6 * Math.sqrt(1 - t * t) + 0.15), 7), k % 2 ? HORN : VOID_SHEEN);
+  });
+}
+
 /**
  * The alien interceptor: a slim dart, a tall dorsal blade and a keel, two swept blades at the
  * sides with the drives at their roots; the glowing veins are its life support, which keeps
  * the air rich in oxygen that its crew needs.
  */
 export function alienInterceptor(original: THREE.Object3D): THREE.Object3D {
-  const parts: THREE.BufferGeometry[] = [
-    // the dart: a long, narrow body ending in a needle
-    paint(loft(OCTAGON, ALIEN_BODY[2], ALIEN_BODY[1]), VOID),
-    paint(loft(OCTAGON, ALIEN_BODY[1], ALIEN_BODY[0]), VOID_SHEEN),
-    // the dorsal blade, tall and swept back, and the keel below
-    paint(loft(BLADE, { z: 330, w: 10, h: 80, y: 120 }, { z: -60, w: 12, h: 12, y: 40 }), VOID_SHEEN),
-    paint(loft(BLADE, { z: 300, w: 8, h: 50, y: -90 }, { z: 40, w: 10, h: 10, y: -40 }), VOID),
-    // side blades, swept, carrying the drives
-    ...pair(paint(loft(BLADE, { z: 380, w: 14, h: 26, x: 104, y: -44 }, { z: 40, w: 8, h: 10, x: 150, y: -60 }), VOID_SHEEN)),
-    ...pair(paint(loft(BLADE, ...ALIEN_FIN), VOID)),
-    // the drive pods, open at the stern, black with soot inside
-    ...pair(paint(loft(OCTAGON, ALIEN_POD[1], ALIEN_POD[0], 'back'), VOID)),
-    ...pair(sooty(loft(OCTAGON, ALIEN_LINER[1], ALIEN_LINER[0], 'back'))),
-    ...Object.values(thrusterQuads(THRUSTER_LAYOUTS.alien, VOID_SHEEN, VOID, VOID)).flat(),
-  ];
+  const [low, high] = ALIEN_SIDE;
+  // a notch grows back from its foot: `top` the share of its half height the torn blade reached
+  const parts = (hurt: number) => {
+    const torn = (notches: { from: number; top: number }[]) => (hurt ? notches.map(({ from, top }) => ({ from, top: 1 - (1 - top) * hurt })) : []);
+    return [
+      // the dart: a long, narrow body ending in a needle
+      paint(loft(OCTAGON, ALIEN_BODY[2], ALIEN_BODY[1]), VOID),
+      paint(loft(OCTAGON, ALIEN_BODY[1], ALIEN_BODY[0]), VOID_SHEEN),
+      // the dorsal blade, tall and swept back, its top torn off behind, and the keel below
+      ...shorn({ z: 330, w: 10, h: 80, y: 120 }, { z: -60, w: 12, h: 12, y: 40 }, VOID_SHEEN, torn([{ from: 0.62, top: 0.5 }, { from: 0.8, top: 0.2 }, { from: 0.9, top: 0.42 }])),
+      paint(loft(BLADE, { z: 300, w: 8, h: 50, y: -90 }, { z: 40, w: 10, h: 10, y: -40 }), VOID),
+      // side blades, swept, carrying the drives; the left one's end bitten off
+      paint(loft(BLADE, low, high), VOID_SHEEN),
+      ...shorn(low, high, VOID_SHEEN, torn([{ from: 0.55, top: 0.3 }, { from: 0.72, top: -0.1 }])).map(mirror),
+      ...pair(paint(loft(BLADE, ...ALIEN_FIN), VOID)),
+      // horn grown over old wounds in welts
+      ...WELTS.map(([from, to, turn]) => {
+        const on = (z: number, angle: number) => {
+          const end = at(ALIEN_BODY, z);
+          return new THREE.Vector3(cos(angle) * end.w * 0.98, (end.y ?? 0) + sin(angle) * end.h * 0.98, z);
+        };
+        return paint(pipe(Array.from({ length: 9 }, (_, k) => on(from + ((to - from) * k) / 8, turn + 0.12 * sin(k * 1.9) + k * 0.05)), 3.4, 5), HORN, 0.5);
+      }),
+      // the drive pods, open at the stern, black with soot inside, four claws of horn round each mouth, one broken off
+      ...pair(paint(loft(OCTAGON, ALIEN_POD[1], ALIEN_POD[0], 'back'), VOID)),
+      ...pair(sooty(loft(OCTAGON, ALIEN_LINER[1], ALIEN_LINER[0], 'back'))),
+      ...[1, -1].flatMap((side) => claws(side, hurt)),
+      ...Object.values(thrusterQuads(THRUSTER_LAYOUTS.alien, VOID_SHEEN, VOID, VOID)).flat(),
+    ];
+  };
   const veins: THREE.BufferGeometry[] = [
     // along the body and up the blade: the life support's glow
     loft(RECTANGLE, { z: 300, w: 2, h: 2, y: 43 }, { z: -200, w: 2, h: 2, y: 22 }),
-    loft(RECTANGLE, { z: 320, w: 2, h: 2, y: 195 }, { z: -40, w: 2, h: 2, y: 66 }),
+    loft(RECTANGLE, { z: 172, w: 2, h: 2, y: 142 }, { z: -40, w: 2, h: 2, y: 66 }),
     ...pair(loft(RECTANGLE, { z: 360, w: 2, h: 2, x: 104, y: -18 }, { z: 60, w: 2, h: 2, x: 148, y: -50 })),
     ...pair(loft(RECTANGLE, { z: 150, w: 2, h: 2, x: 64, y: 20 }, { z: -220, w: 2, h: 2, x: 20, y: 4 })),
   ];
@@ -1634,7 +1675,7 @@ const ALIEN_NOZZLES: Nozzle[] = [1, -1].map((side) => ({
  * faded towards grey, the film over them dull and barely a trace of its colors left (see GROWN). Every
  * alien interceptor wears it until the hangar's plating grows new scales on it.
  */
-const SCARRED: Wear = { rust: 0, chips: 0.5, grime: 0.75, scratches: 1, seams: 0.7, stencils: [], roughness: 0.75, metalness: 0.35, relief: 'scales' };
+const SCARRED: Wear = { rust: 0, chips: 1, grime: 1, scratches: 1, dents: 0.5, seams: 0.7, stencils: [], roughness: 0.75, metalness: 0.35, relief: 'scales' };
 /**
  * The scales the hangar's plating grows on it (see ship/plating): smooth, unscored, the film over
  * them whole and playing in its colors more strongly than the coat's own (FILM), where the old

@@ -179,6 +179,13 @@ Lamps and their shadows are in `src/world/lamps.ts`, the shade under things in `
 - **The land beyond is as light as the ground before it.** The far shell takes its color from the near ground's (`SHELL_LIGHT` in `src/world/lineae.ts`); a pale strip along the horizon with an edge gives the seam away.
 - **A pattern on a ground lies in space, never on a plane.** Patches of frost, dust or stain are read from noise in all three dimensions, turned out of the world's axes and warped. A plane chosen by the slope (from above on the flat, from the side on a wall) breaks the pattern at every ledge, and a lattice along the axes shows through as squares: a terraced wall turns into a checkerboard.
 
+## Fighters
+
+- **Worn is built, not painted.** An old hull is single plates with gaps, each of its own shade, some of a stranger's paint, over a sooty frame (`clad` in `src/ship/armor.ts`), with patches, straps, pipes and cables standing out of it. The stern comes first: its pilot looks at it all the time.
+- **The plating heals the ship.** The more a ship is upgraded, the less of it is broken (`HURT` in `src/ship/armor.ts`): nothing gone, sprung or hanging at the last step. It stays shabby all the same, a whole patchwork of plates, welds and old paint. New damage put on a hull goes by the same share.
+- **Nothing hangs by a corner.** Whatever stands off a hull (a fin, a nacelle, a radiator, a pod) is visibly carried: the arm that holds it runs into it along its whole root, a shoe or a flange with its bolts lies where they meet, braces and clamps lead the load back to the frame (`mounts` in `src/ship/models.ts`). A gap, or a touch at one corner, reads as a part that floats or is about to fall off; look at every joint from above and below, never from behind alone. Worn is a joint's paint, never its hold.
+- **What the rich wear is sculpted.** An ornament is a map of heights with dark hollows and burnished crests (`goldRelief` in `src/view/surfaces.ts`), and whatever stands out is a solid of its own (mouldings, leaves, rays: `src/ship/regalia.ts`). Lines scratched into a flat face are no ornament.
+
 ## What it may cost
 
 - A looks-only effect never touches the shared world: no collider, no `Math.random()` in where things lie, everything from a seed.

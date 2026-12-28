@@ -83,7 +83,7 @@ const HULL_RIDE = 66;
 
 /**
  * A dead human interceptor on a cradle, as the hangar would build it (see ship/models,
- * deadInterceptor), 30 m long and 31 m across its fins: across the rack, its nose out over the
+ * deadInterceptor), 30 m long and 27 m across its fins: across the rack, its nose out over the
  * aisle on one side or the other as it was rolled in, so from either aisle a row of noses,
  * open canopies and twin fins stands over the bells of the next; lying slightly askew, some with
  * a flank's skin stripped, some gutted.

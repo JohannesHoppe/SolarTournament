@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { deadInterceptor, mirror } from './models';
+import { mirror } from './lofts';
+import { deadInterceptor } from './models';
 
 /** Two triangles whose vertices carry a color each, as the models' parts do. */
 function painted(): THREE.BufferGeometry {
@@ -35,8 +36,25 @@ describe('mirror', () => {
   });
 });
 
+describe("the fighters' fins", () => {
+  it('stand on arms without a gap from the fuselage out into the fin, along the whole of the arm', () => {
+    const hull = new THREE.Mesh(deadInterceptor('whole'), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const ray = new THREE.Raycaster();
+    for (const side of [-1, 1]) {
+      for (let z = 20; z <= 165; z += 5) {
+        for (let x = 60; x <= 262; x += 4) {
+          ray.set(new THREE.Vector3(side * x, 200, z), new THREE.Vector3(0, -1, 0));
+          const hit = ray.intersectObject(hull)[0];
+          expect(hit, `a gap at ${side * x}, ${z}`).toBeDefined();
+          expect(hit.point.y).toBeGreaterThan(15);
+        }
+      }
+    }
+  });
+});
+
 describe('deadInterceptor', () => {
-  it('builds each dead hull the racks hold within a cradle of a rack (30 m long, 31 m across its fins), every vertex painted, a stripped hull unlike a whole one', () => {
+  it('builds each dead hull the racks hold within a cradle of a rack (30 m long, 27 m across its fins), every vertex painted, a stripped hull unlike a whole one', () => {
     const counts: Record<string, number> = {};
     for (const stripped of ['whole', 'flank', 'gutted'] as const) {
       const hull = deadInterceptor(stripped);
@@ -45,7 +63,7 @@ describe('deadInterceptor', () => {
       // nose to bells within the rack's 35 m depth, the fins within its 40 m slot
       expect(box.min.z).toBeGreaterThan(-300);
       expect(box.max.z).toBeLessThan(300);
-      expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(320);
+      expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(280);
       expect(hull.attributes.color.count).toBe(hull.attributes.position.count);
       counts[stripped] = hull.attributes.position.count;
     }

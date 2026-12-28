@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { alienInterceptor, humanInterceptor, scrapInterceptor, showMagpie, sovereign } from './models';
-import { platedOf } from './plating';
+import { mendedOf, platedOf } from './plating';
 import { Ship } from './ship';
 import { TROPHY_MARKS } from './tints';
-import { emptyHangar, LEVELS, perksOf, STOCK, UPGRADES, type Perks } from '../game/hangar';
+import { emptyHangar, LEVELS, mendedStep, perksOf, STOCK, UPGRADES, type Perks } from '../game/hangar';
 import type { Assets } from '../assets';
 import { nodeAssets } from '../test/jobs';
 
@@ -116,6 +116,37 @@ describe("the interceptors' hulls", () => {
     expect(gift.partsOf('neon')).toEqual([]);
     expect(gift.partsOf('plating').length).toBeGreaterThan(0);
     expect(gift.platingShown).toBe(0);
+  });
+
+  it('the plating mends the hull step by step: each step a shape of its own, shared by every ship of the type, whole at the last', () => {
+    const assets = { ...nodeAssets(), ships: HULLS } as unknown as Assets;
+    for (const type of ['human', 'alien'] as const) {
+      const [ship, other] = [0, 1].map(() => new Ship('host', 'Kessler', type, assets, true));
+      const shapes = (of: Ship) => of.partsOf('plating').map((mesh) => mesh.geometry);
+      const fit = (of: Ship, level: number) => {
+        const hangar = emptyHangar();
+        hangar.levels[type].plating = level;
+        of.outfit(perksOf(hangar, type, false));
+        return shapes(of);
+      };
+      const steps = Array.from({ length: LEVELS + 1 }, (_, level) => fit(ship, level));
+      for (let level = 1; level <= LEVELS; level++) {
+        expect(steps[level][0], `${type} ${level}`).not.toBe(steps[level - 1][0]);
+        expect(steps[level][0].attributes.position.count).toBeGreaterThan(0);
+      }
+      // the other ship is still as the depot handed it out, and takes the very same shapes
+      expect(shapes(other)[0]).toBe(steps[0][0]);
+      expect(fit(other, 2)[0]).toBe(steps[2][0]);
+      expect(mendedOf(ship.partsOf('plating')[0].material)).toBeDefined();
+    }
+  });
+
+  it('Lot 7731 heals as the campaign fits it: its flank closed, then a step for each step of its plating', () => {
+    expect(mendedStep('magpie', { ...STOCK, bareFlank: true })).toBe(0);
+    expect(mendedStep('magpie', { ...STOCK, bareFlank: false })).toBe(1);
+    expect(mendedStep('magpie', { ...STOCK, bareFlank: false, damage: 0.93 })).toBe(2);
+    expect(mendedStep('magpie', { ...STOCK, bareFlank: false, damage: 0.79 })).toBe(LEVELS);
+    expect(mendedStep('human', { ...STOCK, damage: 0.86 })).toBe(2);
   });
 
   it('the scrap hull fitted as the campaign goes: Pim\'s welds, the old livery, the flank\'s panels, at last the Magpie', () => {

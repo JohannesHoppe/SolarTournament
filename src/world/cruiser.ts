@@ -37,7 +37,7 @@ const BEAM = 700;
 const HEIGHT = 440;
 /** The clamp cradle on the +z flank: where a fighter sits between its arms (units, in the cruiser's frame), 35 m off the flank; the other flank's mirrors it. */
 export const CLAMP_AT = new THREE.Vector3(200, 0, BEAM + 700);
-/** The arms' spread along the hull (units, 80 m apart: a fighter of 31 m across fits between them with room) and how far they reach out (units, 70 m). */
+/** The arms' spread along the hull (units, 80 m apart: a fighter of 27 m across fits between them with room) and how far they reach out (units, 70 m). */
 const ARM_SPREAD = 800;
 const ARM_REACH = 1400;
 /** A hangar's mouth (units, 40 m wide and 14.5 m high). */

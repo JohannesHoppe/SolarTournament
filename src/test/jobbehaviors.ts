@@ -292,7 +292,7 @@ const CLIMB_NEAR = 3000;
 /**
  * Within this of an opening's middle across (units, 20 m), the clone rises into the tower or
  * through a hatch, aiming for the middle 900 over it, so it is within 11 m of it in the hatch's
- * plane, the hatch leaving 14.5 m beside a hull 31 m across; never closer than the flight's stop
+ * plane, the hatch leaving 16.5 m beside a hull 27 m across; never closer than the flight's stop
  * pad, at which the flight to the point under it comes to rest.
  */
 const CLIMB_ALIGN = 400;

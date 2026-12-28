@@ -11,9 +11,9 @@ import { HULL_LENGTH } from './blow';
 import type { Controls } from '../input/input';
 import { DRILL_TORPEDOES, ONLINE_LOAD, TORPEDOES } from '../game/torpedoes';
 import { packItems, unpackItems } from '../game/items';
-import { platedOf } from './plating';
+import { mendedOf, platedOf } from './plating';
 import { TORPEDO_SLACK } from '../net/plausible';
-import { packLooks, shownLooks, STOCK, unpackLooks, type Looks, type Perks, type UpgradeId } from '../game/hangar';
+import { packLooks, mendedStep, shownLooks, STOCK, unpackLooks, type Looks, type Perks, type UpgradeId } from '../game/hangar';
 import { brightGlow, driveLength, FLAMES, FlameLook, MAGPIE_FLAME, STOCK_JET, type FlameLevel } from '../view/flame';
 import { NeonLook } from '../view/neon';
 import { botTint, TINTS, TROPHY_MARKS } from './tints';
@@ -833,9 +833,14 @@ export class Ship {
     // the neon trim: the racing stripes of the step, in the pilot's tint
     this.trim.group.visible = looks.neon > 0 && this.trimSeen;
     this.trim.neon.wear(looks.neon, this.neonTint, perks.magpie);
-    // the plates the plating renews: each coat's material of the step (a hologram's light stays)
+    // the plating mends the hull (see ship/armor, HURT) and renews its plates: each coat's shape
+    // and material of the step (a hologram's light stays)
+    const mend = mendedStep(this.type, perks);
     this.model.traverse((o) => {
-      const plated = o instanceof THREE.Mesh && platedOf(o.material);
+      if (!(o instanceof THREE.Mesh)) return;
+      const mended = mendedOf(o.material);
+      if (mended) o.geometry = mended(mend);
+      const plated = platedOf(o.material);
       if (plated) o.material = plated.steps[looks.plating];
     });
     // the bolt-ons: the radiator fins and the tube rack of their steps (see models, boltOns)

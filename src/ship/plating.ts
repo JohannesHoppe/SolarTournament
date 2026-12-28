@@ -149,3 +149,22 @@ export function platedCoat(steps: THREE.MeshPhysicalMaterial[], seed: number, we
 
 /** The plated coat a hull's material belongs to, if any. */
 export const platedOf = (material: THREE.Material | THREE.Material[]) => (Array.isArray(material) ? undefined : families.get(material));
+
+/** A coat the plating mends: its shape at a step (0 stock .. 3). */
+export type Mended = (step: number) => THREE.BufferGeometry;
+const mendings = new WeakMap<THREE.Material, Mended>();
+
+/**
+ * Registers a coat whose shape the plating mends (see ship/armor, HURT) by its materials: `build`
+ * makes its shape at a step, once, the first time a ship wears it; every ship of a type shares it.
+ * Returns the stock shape.
+ */
+export function mendedCoat(materials: readonly THREE.Material[], build: Mended): THREE.BufferGeometry {
+  const built: THREE.BufferGeometry[] = [];
+  const mended: Mended = (step) => (built[step] ??= build(step));
+  for (const material of materials) mendings.set(material, mended);
+  return mended(0);
+}
+
+/** How the plating mends the coat a hull's material belongs to, if it does. */
+export const mendedOf = (material: THREE.Material | THREE.Material[]) => (Array.isArray(material) ? undefined : mendings.get(material));
