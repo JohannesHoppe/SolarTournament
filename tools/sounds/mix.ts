@@ -83,3 +83,31 @@ export function mixCue(cue: Cue, sound: (name: string) => Float32Array): Float32
   }
   return mix;
 }
+
+/** A loop's end melts into its beginning over so long (s), and so does each repeat of a recording shorter than the loop. */
+const MELT = 1.5;
+
+/** `count` frames of a recording that go round without a seam: repeated as often as it takes, each time melting into itself. */
+export function loop(samples: Float32Array, count: number): Float32Array {
+  const have = samples.length / 2;
+  // a recording as long as the loop to within the melt goes round as it is: a piece of music from its first note to its last
+  if (Math.abs(have - count) <= frames(MELT) / 4) {
+    const whole = new Float32Array(2 * count);
+    whole.set(samples.subarray(0, 2 * count));
+    return whole;
+  }
+  const melt = Math.min(frames(MELT), have >> 1);
+  const out = new Float32Array(2 * count);
+  // equal steps that fill the loop exactly, none longer than the recording has without its melt
+  const repeats = Math.ceil(count / (have - melt));
+  for (let n = 0; n < repeats; n++) {
+    const start = Math.round((n * count) / repeats);
+    const length = Math.round(((n + 1) * count) / repeats) - start + melt;
+    for (let i = 0; i < length; i++) {
+      const edge = Math.sqrt(Math.min(1, (i + 0.5) / melt, (length - i - 0.5) / melt));
+      const at = (start + i) % count;
+      for (let c = 0; c < 2; c++) out[2 * at + c] += samples[2 * i + c] * edge;
+    }
+  }
+  return out;
+}

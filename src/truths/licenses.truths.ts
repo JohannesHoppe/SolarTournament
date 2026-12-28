@@ -215,8 +215,8 @@ export const TRUTHS: Truth[] = [
     id: 'LIC-11',
     requirement: 'CC0 works: no duty, credited all the same',
     source: 'Freesound 130568, Openclipart 282180, Quaternius pack page and MakeHuman LICENSE.md: CC0 1.0',
-    expected: { crowd: 'benfree, CC0', eagle: 'GDJ, CC0', people: 'MakeHuman, Quaternius, CC0' },
-    check: (variant) => ({ crowd: () => holds(credit('crowd'), 'benfree', 'CC0'), eagle: () => holds(credit('eagle'), 'GDJ', 'CC0'), people: () => holds(credit('people'), 'MakeHuman', 'Quaternius', 'CC0') })[variant]!(),
+    expected: { rooms: 'Freesound, CC0', crowd: 'benfree, CC0', eagle: 'GDJ, CC0', people: 'MakeHuman, Quaternius, CC0' },
+    check: (variant) => ({ rooms: () => holds(credit('rooms'), 'Freesound', 'CC0'), crowd: () => holds(credit('crowd'), 'benfree', 'CC0'), eagle: () => holds(credit('eagle'), 'GDJ', 'CC0'), people: () => holds(credit('people'), 'MakeHuman', 'Quaternius', 'CC0') })[variant]!(),
   },
   {
     id: 'LIC-12',

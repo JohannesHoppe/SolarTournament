@@ -1,4 +1,5 @@
 import { followStart, RADIO_BACK, type Epic } from './epic';
+import { RoomSound } from './places';
 
 /**
  * Sound in vacuum: nothing outside the own ship is audible. What the pilot hears travels
@@ -51,6 +52,8 @@ export class Sound {
   onBlow: (share: number, seconds: number) => void = () => {};
   /** The mix of the round's start while it plays: since when on the context's clock its own beginning lies (s). */
   private opening: { source: AudioBufferSourceNode; gain: GainNode; began: number } | null = null;
+  /** The room the clone stands in in person (see sound/places). */
+  readonly room = new RoomSound(this.context, this.master);
   private loopsStarted = false;
   private whiteNoise: AudioBuffer | null = null;
   /** Brown noise for thunder, made at its first strike. */

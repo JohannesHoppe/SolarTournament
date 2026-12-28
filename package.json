@@ -24,6 +24,7 @@
     "check:full": "node tools/check/check.ts --full",
     "voice": "node tools/voice/render.ts",
     "sounds": "node tools/sounds/render.ts",
+    "places": "node tools/sounds/places.ts",
     "crest": "node tools/crest/render.ts",
     "logos": "node tools/logos/render.ts",
     "sky": "node tools/sky/stars.ts",

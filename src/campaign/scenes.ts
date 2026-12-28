@@ -17,8 +17,8 @@ import type { Mood } from '../music/radio';
  */
 export type SceneName = 'office' | 'galley' | 'evening' | 'visit' | 'sponsor' | 'file' | 'ballroom' | 'gullet' | 'couch';
 
-/** The music of a scene in person: Rask's office is quiet but for his voice; Pim's galley is the crew's good hour, and Crisp brings his own; Quill's visit to it and Spare's are quiet; the Ballroom has its ball; the Gullet's box plays the place's night (Occator's calm, the chords of a city at night); the Host deck is silent. */
-export const SCENE_MUSIC: Record<SceneName, Mood | null> = { office: null, galley: 'bright', evening: 'calm', visit: null, sponsor: 'bright', file: null, ballroom: 'bright', gullet: 'calm', couch: null };
+/** The music of a scene in person: none, the room is heard itself (its loop, see sound/places); only Crisp brings music along. */
+export const SCENE_MUSIC: Record<SceneName, Mood | null> = { office: null, galley: null, evening: null, visit: null, sponsor: 'bright', file: null, ballroom: null, gullet: null, couch: null };
 
 /** Who stands where in a scene, where the clone's eyes are and which way they first look (rad about y, 0 towards -z, as a camera looks). */
 export interface ScenePlan {

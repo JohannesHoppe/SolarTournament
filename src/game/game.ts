@@ -1143,6 +1143,7 @@ export class Game implements OnlineGame {
     this.stage = this.render.stage(this.stage, name, this.campaign);
     this.speaker.inPerson = !!name;
     this.stageName = name;
+    void this.sound.room.enter(name);
     this.parlor.enter(this.stage, name === 'gullet');
     this.hud.inPerson(!!this.stage);
   }

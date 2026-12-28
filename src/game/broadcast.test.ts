@@ -271,12 +271,12 @@ describe('what the radio plays', () => {
     world.school = {};
     world.mission = { name: 'Job', music: 'bright' } as Mission;
     expect(cast.campaignMood()).toBe('bright');
-    world.stageName = 'galley';
-    expect(cast.campaignMood()).toBe(SCENE_MUSIC.galley);
-    expect(cast.musicCue()!.title).toBe('Job · galley');
+    world.stageName = 'sponsor';
+    expect(cast.campaignMood()).toBe(SCENE_MUSIC.sponsor);
+    expect(cast.musicCue()!.title).toBe('Job · sponsor');
     // a chip's track plays from its start to its end, unless a scene has music of its own
     cast.chipTrack = { title: 'Found', since: clock.wall };
-    expect(cast.musicCue()!.title).toBe('Job · galley');
+    expect(cast.musicCue()!.title).toBe('Job · sponsor');
     world.stageName = null;
     clock.wall += 5;
     expect(cast.musicCue()).toEqual({ title: 'Found', energy: 'round', elapsed: 5, roundLength: ROUND_SECONDS, voiceless: true });
