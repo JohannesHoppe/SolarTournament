@@ -20,10 +20,36 @@ export const METAL_IN_SKYLIGHT = /* glsl */ `
 #endif
 `;
 
-/** Puts it into every lit material's shader, once for the page. */
+/**
+ * The brightest a surface throws the sun back as a glint, by how rough it is (linear, a white wall
+ * in the sun about 1): polish flashes, plain steel shines, and dust, rock and worn paint never
+ * outshine their own color, however flat the sun grazes them. three.js knows no such bound: a flat
+ * face hundreds of meters long caught at a low angle blazes as a lamp. It holds for every lit
+ * material by itself, so no new one has to ask for it; one that is to flash less says so
+ * (glintHeld), and only what is meant to dazzle (ice, frost, a sea) opts out with `#define DAZZLES`.
+ */
+const POLISH_GLINT = 3;
+const ROUGH_GLINT = 0.2;
+const POLISHED = 0.15;
+const ROUGH = 0.65;
+export const GLINT_BY_ROUGHNESS = /* glsl */ `
+#if defined( STANDARD ) && ! defined( DAZZLES )
+	{
+		float glintBound = mix( ${POLISH_GLINT.toFixed(2)}, ${ROUGH_GLINT.toFixed(2)}, sqrt( smoothstep( ${POLISHED.toFixed(2)}, ${ROUGH.toFixed(2)}, material.roughness ) ) );
+		vec3 glintSeen = reflectedLight.directSpecular;
+		reflectedLight.directSpecular *= min( 1.0, glintBound / max( 1e-4, max( glintSeen.r, max( glintSeen.g, glintSeen.b ) ) ) );
+		#ifdef USE_CLEARCOAT
+			float coatBound = mix( ${POLISH_GLINT.toFixed(2)}, ${ROUGH_GLINT.toFixed(2)}, sqrt( smoothstep( ${POLISHED.toFixed(2)}, ${ROUGH.toFixed(2)}, material.clearcoatRoughness ) ) );
+			clearcoatSpecularDirect *= min( 1.0, coatBound / max( 1e-4, max( clearcoatSpecularDirect.r, max( clearcoatSpecularDirect.g, clearcoatSpecularDirect.b ) ) ) );
+		#endif
+	}
+#endif
+`;
+
+/** Puts the sky's light on metal and the bound of a glint into every lit material's shader, once for the page. */
 export function installSkylight() {
   const chunks = THREE.ShaderChunk as Record<string, string>;
-  if (!chunks.lights_fragment_end.includes(METAL_IN_SKYLIGHT)) chunks.lights_fragment_end += METAL_IN_SKYLIGHT;
+  if (!chunks.lights_fragment_end.includes(METAL_IN_SKYLIGHT)) chunks.lights_fragment_end += METAL_IN_SKYLIGHT + GLINT_BY_ROUGHNESS;
 }
 
 /**

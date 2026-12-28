@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { installSkylight, METAL_IN_SKYLIGHT } from './skylight';
+import { GLINT_BY_ROUGHNESS, installSkylight, METAL_IN_SKYLIGHT } from './skylight';
 
 /**
  * Nothing glows but a lamp, neon, what is hot, and a room lit by its own lamps: the only files
@@ -36,6 +36,14 @@ describe('light on things', () => {
         .filter(([, count]) => count > 0),
     );
     expect(found).toEqual(Object.fromEntries(Object.entries(SHINING).map(([file, [count]]) => [file, count])));
+  });
+  it('only ice, frost and a sea may dazzle: every other glint is bounded by its roughness', () => {
+    installSkylight();
+    expect(THREE.ShaderChunk.lights_fragment_end.split(GLINT_BY_ROUGHNESS)).toHaveLength(2);
+    expect(sources('.').filter((file) => /#define DAZZLES\n|DAZZLES: ''/.test(readFileSync(join('src', file), 'utf8'))).sort()).toEqual(['world/frost.ts', 'world/ice.ts', 'world/kraken.ts']);
+    // the names it reads are three.js's own
+    expect(THREE.ShaderChunk.lights_physical_pars_fragment).toContain('float clearcoatRoughness');
+    expect(THREE.ShaderChunk.lights_physical_pars_fragment).toContain('vec3 clearcoatSpecularDirect');
   });
   it('metal takes the sky’s light, put in once', () => {
     installSkylight();

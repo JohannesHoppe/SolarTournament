@@ -39,7 +39,8 @@ describe("the show of a round's start", () => {
     expect(startLight(INTRO_SECONDS)).toBe(1);
     expect(startLight(START_SILENCE[0] - 0.01)).toBeLessThan(0.4);
     expect(startLight(START_AT - 0.1)).toBeLessThan(0.05);
-    expect(startLight(START_AT)).toBeGreaterThan(1.4);
+    // all of it back at the hit, and never more than that: nothing in the world glows
+    expect(startLight(START_AT)).toBe(1);
     expect(startLight(START_AT + 5)).toBe(1);
     let rises = 0;
     for (let t = 0.05; t < START_AT + 3; t += 0.05) if (startLight(t) > startLight(t - 0.05) + 0.2) rises++;

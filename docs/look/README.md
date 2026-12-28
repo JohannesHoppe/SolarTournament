@@ -50,7 +50,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 
 | Class | Roughness | Metalness | Reflection | Clearcoat | Glint | For |
 |---|---|---|---|---|---|---|
-| Rusted, dusty, sooty | 0.75–0.95 | 0.1–0.35 | none | none | free | wrecks, rigs, racks, depots |
+| Rusted, dusty, sooty, rock | 0.75–0.95 | 0–0.35 | none | none | 0.2 | wrecks, rigs, racks, depots |
 | Painted and worn | 0.6–0.75 | 0.2–0.45 | none to 1 | none | 2 | haulers, gates, stations |
 | Painted and kept | 0.3–0.4 | 0.1–0.3 | 1 | 0.5 | 4 | fighters' new plates, buoys, torpedoes |
 | Bare scraped metal | 0.25–0.45 | 0.85–1 | 0.8–1.1 | none | 2 | edges, tools, canisters |
@@ -82,7 +82,9 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - **The sun stands low** wherever the place allows it. A low sun draws every bump; one overhead flattens everything.
 - **No fog and no rays of light in vacuum.** Haze belongs to worlds with air (`src/world/air.ts`, `src/view/haze.ts`); smoke and dust in the air belong to rooms. An air's clouds follow its weather: storm towers only where it storms (Jupiter), still flat layers over Titan and Venus (`layered`), never dark columns standing in a calm sky.
 - **A thing glows only if it is a lamp**, neon, a screen or hot. A wall that has to be seen in the dark gets a lamp near it, not an emissive color. `src/view/skylight.test.ts` names every file whose materials shine and why; a new one needs its reason there.
-- **The sun never blinds in a polish.** A flat plate of lacquer or gold mirrors the sun a thousand times as bright as a white wall, and the bloom washes the whole ship away: its glint is held (`glintHeld` in `src/view/skylight.ts`). Bare ice is the one exception: flown at against a low sun it dazzles for a moment.
+- **The sun never blinds in a polish.** A flat plate of lacquer or gold mirrors the sun a thousand times as bright as a white wall, and the bloom washes the whole ship away: its glint is held (`glintHeld` in `src/view/skylight.ts`). Bare ice and a sea are the exceptions (`DAZZLES` in their shader): flown at against a low sun they dazzle for a moment.
+- **What is rough never flares.** Every lit material's glint is bound by its roughness (`GLINT_BY_ROUGHNESS` in `src/view/skylight.ts`): 3 for a polish (roughness 0.15 and under) down to 0.2 for rust, dust and rock (0.65 and over). A material's own `glintHeld` only holds it lower.
+- **Rock is dark, and as battered as a moon.** It throws back 5 to 20 % of the light, and it carries what the worlds' ground carries (`rockLayers` in `src/world/rocks.ts`): craters of every size, stones, the tones of a real surface, laid on from three sides by the drawn face's own facing, so no side is smeared. A rock with one soft relief and one tone looks like plastic.
 - **A glow is round.** Whatever is as bright as the sun shows the shape of the blur behind its glow; look at it on the low tier too, where each texel of the blur is widest (`src/view/bloom.ts`).
 - The picture stays clean and sharp everywhere, the kill cam and the rooms in person too: no film grain, no corners darkened as by a lens, no depth of field (Johannes' decision). What the lens may show is the sun's reflections and the halo in a mist of ice (`src/view/lens.ts`).
 

@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
 import { cubeDirection, cubeTexel } from './celestial';
+import { groundPhoto } from './groundphoto';
+import { SOIL_STEEPEST, soilTexture } from './soil';
 import { tangentDirections } from './surface';
 import { impostorGeometry, impostorMaterial, impostorViews, IMPOSTOR_VIEWS, type ImpostorLook } from '../view/impostor';
 import { hazeUniforms } from '../view/haze';
+import { heldGlint } from '../view/skylight';
 import { hypot, pow } from '../detmath';
 import { mergeVertices } from '../detthree';
 
@@ -32,12 +35,16 @@ interface Composition {
   metalness: number;
 }
 
-/** Carbon-rich, stony, iron-bearing and metallic rocks, as in the real asteroid belt. */
+/**
+ * Carbon-rich, stony, iron-bearing and metallic rocks, as in the real asteroid belt, each throwing
+ * back about the share of the light it does out there (5 to 20 %). A metallic one lies under the
+ * dust of its own impacts: grey and dull, never bare metal, whose flat faces would mirror a low sun.
+ */
 const COMPOSITIONS: Composition[] = [
   { color: [0.09, 0.085, 0.08], fresh: [0.96, 1, 1.08], roughness: 0.95, metalness: 0 },
-  { color: [0.24, 0.2, 0.16], fresh: [0.88, 0.98, 1.16], roughness: 0.92, metalness: 0 },
-  { color: [0.26, 0.16, 0.11], fresh: [0.82, 0.98, 1.2], roughness: 0.9, metalness: 0.05 },
-  { color: [0.28, 0.28, 0.3], fresh: [1.04, 1.02, 1], roughness: 0.6, metalness: 0.6 },
+  { color: [0.2, 0.17, 0.14], fresh: [0.88, 0.98, 1.16], roughness: 0.92, metalness: 0 },
+  { color: [0.21, 0.135, 0.095], fresh: [0.82, 0.98, 1.2], roughness: 0.9, metalness: 0.05 },
+  { color: [0.165, 0.16, 0.16], fresh: [1.04, 1.02, 1], roughness: 0.86, metalness: 0.12 },
 ];
 
 export { Noise };
@@ -318,11 +325,11 @@ function rockRelief(index: number): Relief {
   const recipe = rockRecipe(index);
   const r = new Randomizer(ROCK_SEED * 6007 + index * 7883 + 1);
   const pits: Pit[] = [];
-  const pitCount = 150 + (r.nextInt() % 100);
+  const pitCount = 340 + (r.nextInt() % 160);
   for (let i = 0; i < pitCount; i++) {
     // a power law: most pits a few cells of the map across, few much larger
     const size = r.nextFloat();
-    const width = 0.02 + 0.09 * size * size * size;
+    const width = 0.02 + 0.15 * size * size * size;
     const fresh = r.nextFloat();
     pits.push({ center: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), width, depth: width * r.range(0.24, 0.36), fresh: fresh * fresh });
   }
@@ -330,13 +337,13 @@ function rockRelief(index: number): Relief {
   const { axes } = recipe;
   const long = axes.x >= axes.y && axes.x >= axes.z ? new THREE.Vector3(1, 0, 0) : axes.y >= axes.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
   const grooves: Groove[] = [];
-  const families = r.nextFloat() < 0.75 ? (r.nextFloat() < 0.4 ? 2 : 1) : 0;
+  const families = r.nextFloat() < 0.35 ? 1 : 0;
   for (let i = 0; i < families; i++) {
     const normal = new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1));
     normal.addScaledVector(long, -normal.dot(long));
     if (normal.lengthSq() < 1e-4) normal.set(long.y, long.z, long.x);
     normal.normalize();
-    grooves.push({ normal, spacing: r.range(0.07, 0.13), offset: r.nextFloat(), width: r.range(0.011, 0.018), depth: r.range(0.006, 0.012) });
+    grooves.push({ normal, spacing: r.range(0.13, 0.24), offset: r.nextFloat(), width: r.range(0.012, 0.02), depth: r.range(0.004, 0.008) });
   }
   const fissures = r.nextFloat() < 0.8 ? r.range(0.004, 0.009) : 0;
   const boulders = r.range(0.42, 0.6);
@@ -841,6 +848,8 @@ export interface ReliefPatch {
   strength: number;
   /** The material's own uniforms. */
   uniforms: Record<string, THREE.IUniform>;
+  /** Textures of its own, asked for only when its program is made. */
+  textures?: Record<string, THREE.IUniform>;
   /** The material's own declarations, after the shared ones (see RELIEF_PARS). */
   pars: string;
   /** What it works into the color right after three.js sets it, from `reliefTexel` (the map's texel), `reliefTile` (the tile's b, 0.5 without it) and `reliefNear` (how much of the tile shows); `reliefNormal` is the normal it shades with. */
@@ -871,7 +880,7 @@ export function patchRelief(material: THREE.MeshStandardMaterial, patch: ReliefP
   material.onBeforeCompile = (shader) => {
     // the haze, as every material takes it (see view/haze)
     hazeUniforms(shader, material);
-    Object.assign(shader.uniforms, patch.uniforms);
+    Object.assign(shader.uniforms, patch.uniforms, patch.textures);
     shader.uniforms.reliefMap = { value: patch.map };
     shader.uniforms.reliefAxes = { value: patch.axes };
     shader.uniforms.reliefDetail = { value: patch.detail };
@@ -943,11 +952,12 @@ const RELIEF_READ = /* glsl */ `
 	vec3 reliefNormal = normalize( reliefTexel.xyz * 2.0 - 1.0 );
 	float reliefNear = 0.0;
 	float reliefTile = 0.5;
+	// the drawn face's own facing, from the point's change over the screen: the mesh's normals are rounded over its edges, and a narrow side weighed by them would be laid on along its length and smeared
+	vec3 reliefFace = normalize( cross( dFdx( vRockPosition ), dFdy( vRockPosition ) ) + vec3( 1e-9 ) );
 #ifdef RELIEF_DETAIL
 	// sampled everywhere, never inside a branch, so the mipmaps' choice stays well defined; fading by distance
 	reliefNear = 1.0 - smoothstep( reliefDetailFade.x, reliefDetailFade.y, length( vViewPosition ) );
-	// weighed by the mesh's own facing, not the relief's: the tile lies along the mesh's surface, and a crater wall tilted off it would smear it
-	vec3 reliefWeights = pow( abs( normalize( vRockFacing ) ), vec3( 4.0 ) );
+	vec3 reliefWeights = pow( abs( reliefFace ), vec3( 4.0 ) );
 	reliefWeights /= reliefWeights.x + reliefWeights.y + reliefWeights.z;
 	vec3 reliefAt = vRockPosition / reliefDetailTile;
 	vec4 reliefAlongX = texture2D( reliefDetail, reliefAt.yz );
@@ -978,7 +988,7 @@ const RELIEF_READ = /* glsl */ `
 
 /**
  * Patches a rock's material to shade with its relief map (see reliefMap, patchRelief): the
- * normal and the shade come from the map, fresh material takes the composition's fresh tint;
+ * normal and the shade come from the map, the worlds' ground lies over it (see rockLayers), fresh material takes the composition's fresh tint;
  * `closeUp` for the meshes drawn near, which lay the shared detail map (see detailMap) over it:
  * the smallest craters and boulders.
  */
@@ -992,8 +1002,10 @@ export function applyRockRelief(material: THREE.MeshStandardMaterial, index: num
     detail: closeUp ? detailMap() : null,
     strength: ROCK_DETAIL,
     uniforms: rockUniforms(index),
-    pars: ROCK_PARS,
-    color: ROCK_RELIEF_COLOR,
+    pars: `${ROCK_PARS}\n${LAYER_PARS}`,
+    color: `${rockLayers(closeUp)}\n${ROCK_RELIEF_COLOR}\n\tdiffuseColor.rgb *= rockLayer;`,
+    fragment: (source) => source.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${heldGlint(ROCK_GLINT)}`),
+    textures: LAYER_UNIFORMS,
   });
 }
 
@@ -1003,6 +1015,69 @@ const ROCK_PARS = 'uniform vec3 rockFresh;';
 /** The uniforms ROCK_PARS declares, for a rock shape. */
 function rockUniforms(index: number): Record<string, THREE.IUniform> {
   return { rockFresh: { value: new THREE.Vector3(...rockRecipe(index).composition.fresh) } };
+}
+
+/** The textures rockLayers lays on a mesh (a billboard, seen from afar, goes without), made only once a rock's program is, never where nothing is drawn. */
+const LAYER_PARS = 'uniform sampler2D rockSoil;\nuniform sampler2D rockPhoto;';
+const LAYER_UNIFORMS = {
+  get rockSoil() {
+    return { value: soilTexture('dust') };
+  },
+  get rockPhoto() {
+    return { value: groundPhoto('1k') };
+  },
+};
+
+/**
+ * The scales the worlds' small relief (see world/soil: craters with raised rims, stones, soft
+ * swells) is laid on a rock at, in units of its own unscaled frame (a rock of the field some 2,000
+ * across and drawn 2.5 to 7 times as large), and how strong its slopes show: a rock is as old and
+ * as battered as a moon's ground. The finer one only on the meshes drawn near.
+ */
+const SOIL_LAYERS = [
+  { tile: 1500, strength: 0.95 },
+  { tile: 430, strength: 0.55 },
+] as const;
+/** From which share of a tile a pixel spans a layer fades, and at which it is gone, so nothing glitters or stands in rows on a far rock. */
+const SOIL_FADE = [0.012, 0.05] as const;
+/** How wide the photograph of the Moon's surface lies on a rock (its own frame), its mean (linear), and how strongly its tones show. */
+const PHOTO_TILE = 1900;
+const PHOTO_MEAN = 0.15;
+const PHOTO_CONTRAST = 0.7;
+/** How dark a hollow of the soil is and how light a rim. */
+const SOIL_HOLLOW = 0.35;
+
+/** Lays the worlds' ground on a rock from three sides, weighed by the mesh's facing: leans `reliefNormal` by the soil's slopes and gives `rockLayer`, the tone of the hollows and of the photograph (about 1); none of it on a piece's fresh fracture face. */
+function rockLayers(closeUp: boolean): string {
+  const sides = [['x', 'yz', 'vec3( 0.0, at.x, at.y )'], ['y', 'xz', 'vec3( at.x, 0.0, at.y )'], ['z', 'xy', 'vec3( at.x, at.y, 0.0 )']] as const;
+  const layers = SOIL_LAYERS.slice(0, closeUp ? 2 : 1);
+  return /* glsl */ `
+	float rockLayer = 1.0;
+	{
+		vec3 rockSides = pow( abs( reliefFace ), vec3( 6.0 ) );
+		rockSides /= rockSides.x + rockSides.y + rockSides.z;
+		vec3 rockX = dFdx( vRockPosition ), rockY = dFdy( vRockPosition );
+		float rockPixel = max( length( rockX ), length( rockY ) );
+		vec3 rockLean = vec3( 0.0 );
+		float rockOpen = 0.0;
+		float rockTone = 0.0;
+${layers.map(({ tile }, k) => `		float rockShown${k} = 1.0 - smoothstep( ${SOIL_FADE[0]}, ${SOIL_FADE[1]}, rockPixel / ${tile.toFixed(1)} );`).join('\n')}
+${sides.map(([side, axes, lean], s) => `		if ( rockSides.${side} > 0.03 ) {
+			vec3 at;
+${layers.map(({ tile, strength }, k) => `			at = textureGrad( rockSoil, vRockPosition.${axes} / ${tile.toFixed(1)} + ${(0.31 * k + 0.23 * s).toFixed(2)}, rockX.${axes} / ${tile.toFixed(1)}, rockY.${axes} / ${tile.toFixed(1)} ).rgb * 2.0 - 1.004;
+			rockLean += rockSides.${side} * rockShown${k} * ${(strength * SOIL_STEEPEST).toFixed(3)} * ${lean};
+			rockOpen += rockSides.${side} * rockShown${k} * at.z;`).join('\n')}
+			rockTone += rockSides.${side} * textureGrad( rockPhoto, vRockPosition.${axes} / ${PHOTO_TILE.toFixed(1)} + ${(0.17 + 0.29 * s).toFixed(2)}, rockX.${axes} / ${PHOTO_TILE.toFixed(1)}, rockY.${axes} / ${PHOTO_TILE.toFixed(1)} ).g;
+		}`).join('\n')}
+		rockTone = pow( max( rockTone, 0.0 ) / ${PHOTO_MEAN.toFixed(3)}, ${PHOTO_CONTRAST.toFixed(2)} );
+		float rockOld = 1.0 - reliefFracture;
+		// a face seen edge-on from the rock's middle holds the relief map only drawn out along it: the mesh's own facing there, and the layers alone
+		float rockSquare = max( smoothstep( 0.2, 0.55, abs( dot( reliefFace, normalize( vRockPosition ) ) ) ), reliefFracture );
+		reliefNormal = normalize( mix( normalize( vRockFacing ), reliefNormal, rockSquare ) );
+		reliefTexel.a = mix( 0.47, reliefTexel.a, rockSquare );
+		reliefNormal = normalize( reliefNormal - rockOld * rockLean );
+		rockLayer = mix( 1.0, clamp( rockTone, 0.35, 2.2 ) * clamp( 1.0 + ${SOIL_HOLLOW.toFixed(2)} * rockOpen, 0.4, 1.4 ), rockOld );
+	}`;
 }
 
 /** How bright a fresh fracture face is against the weathered surface (the multiplier of the composition's color, before the break tile's grain): pale, unweathered rock, wholly in the fresh tint. */
@@ -1023,6 +1098,9 @@ const ROCK_RELIEF_COLOR = /* glsl */ `
 	float rockFreshness = max( clamp( ( rockMultiplier - 1.0 ) * 1.5, 0.0, 1.0 ), reliefFracture );
 	diffuseColor.rgb *= rockMultiplier * mix( vec3( 1.0 ), rockFresh, rockFreshness );
 `;
+
+/** The brightest the sun glints on rock (linear, a white wall in the sun about 1): dust scatters its light, so a face it only grazes stays rock and never flares up white. */
+const ROCK_GLINT = 0.12;
 
 /** How strongly the detail map tilts a rock's normal up close. */
 const ROCK_DETAIL = 1;

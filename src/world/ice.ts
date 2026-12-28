@@ -377,6 +377,7 @@ const ICE_COLOR_CHUNK = /* glsl */ `
 
 /** Every light as for any material, and a frost grain's glint where its face mirrors the light to the eye, in its shadow none. */
 const ICE_DIRECT = /* glsl */ `
+#define DAZZLES
 void RE_Direct_Ice( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
 	vec3 iceBefore = reflectedLight.directSpecular;
 	vec3 iceShone = reflectedLight.directDiffuse;

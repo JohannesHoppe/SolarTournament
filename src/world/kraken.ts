@@ -222,7 +222,9 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
     uv.setXY(i, position.getX(i) / RIPPLE_TILE, position.getZ(i) / RIPPLE_TILE);
   }
   geometry.computeVertexNormals();
+  // the sun's path on it dazzles (see GLINT_BY_ROUGHNESS in view/skylight)
   const material = new THREE.MeshStandardMaterial({ color: 0x0a0705, roughness: 0.16, metalness: 0.2, normalMap: rippleTexture(), normalScale: new THREE.Vector2(0.12, 0.12) });
+  Object.assign(material.defines!, { DAZZLES: '' });
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     Object.assign(shader.uniforms, shores, mirrored, seaRings, { seaTime, seaSteps });

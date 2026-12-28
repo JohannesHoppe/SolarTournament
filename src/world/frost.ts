@@ -138,6 +138,7 @@ const FROST_GRAINS = /* glsl */ `
 
 /** Every light as for any material, and the grains' glints and the light's path on bare ice, brighter the flatter it falls. */
 const FROST_DIRECT = /* glsl */ `
+#define DAZZLES
 void RE_Direct_Frost( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
 	RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 	float lit = smoothstep( 0.0, 0.12, dot( geometryNormal, directLight.direction ) );

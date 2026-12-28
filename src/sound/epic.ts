@@ -65,18 +65,13 @@ export function followStart(t: number, playing: number | null): 'play' | 'keep' 
 /** The light over the countdown goes down to this share, and in the silence to this. */
 const PULL_DARK = 0.35;
 const SILENT_DARK = 0.03;
-/** At the hit all the light comes on at once, this much of it, and settles within so many seconds. */
-const HIT_LIGHT = 2.2;
-const HIT_SETTLE = 0.7;
 /** The light goes down over the last so many seconds before the silence. */
 const PULL_SECONDS = 2.4;
 
-/** How brightly the world is lit at `t` seconds into a round (1: as ever): down with the pull, black in the silence, everything on at the hit. One flash, left out where motion is to be reduced. */
+/** How brightly the world is lit at `t` seconds into a round (1: as ever): down with the pull, black in the silence, and at the hit all of it back at once, never more than the sun gives: rock lit brighter than that would glow. Left out where motion is to be reduced. */
 export function startLight(t: number): number {
   const [silent] = START_SILENCE;
-  if (t < silent - PULL_SECONDS || t > START_AT + HIT_SETTLE) return 1;
+  if (t < silent - PULL_SECONDS || t >= START_AT) return 1;
   if (t < silent) return 1 - (1 - PULL_DARK) * ((t - silent + PULL_SECONDS) / PULL_SECONDS);
-  if (t < START_AT) return SILENT_DARK;
-  const left = 1 - (t - START_AT) / HIT_SETTLE;
-  return 1 + (HIT_LIGHT - 1) * left * left;
+  return SILENT_DARK;
 }

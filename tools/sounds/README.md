@@ -9,7 +9,7 @@ The recordings are bought (Ocular Sounds, "Quantum" and "Next-Gen UI"). Their li
 | `cues.ts` | The mixes: which sounds, when each strikes, how loud, how fast |
 | `mix.ts` | Lays a mix's sounds over each other; makes a recording go round without a seam |
 | `source.ts` | Finds the recordings: the folder `SOUNDS_DIR`, a checkout at `../SolarTournament-Sounds/repo`, or the private repository through the read-only key in `SOUNDS_DEPLOY_KEY` (its line breaks may be written as `\n`), at the commit pinned there |
-| `render.ts` | Renders all of it, evens out the loudness and writes the file and its index |
+| `render.ts` | Renders all of it, evens out the loudness and writes the file and its index. A key that does not work stops every build but Cloudflare's: CI has mixed the same sounds before it, and a site without them is better than no new site |
 | `places.ts` | By hand (`npm run places -- <folder>`): mixes the loops of the rooms the clone stands in in person, `public/assets/sounds/places/`, from CC0 recordings of Freesound. Those are free, so the loops are kept in this repository |
 
 A new recording goes into the private repository first; then its commit is pinned in `source.ts`. The game plays the mixes in `src/sound/epic.ts` and `src/sound/audio.ts`.

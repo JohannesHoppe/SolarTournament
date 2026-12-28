@@ -27,7 +27,22 @@ const out = join(root, 'public', 'assets', 'sounds', 'epic');
 const audioFile = join(out, 'epic.mp3');
 const indexFile = join(out, 'epic.json');
 
-const source = openSounds(root);
+/**
+ * The recordings, or null. A key that does not work stops a build everywhere but on Cloudflare,
+ * whose build comes after the workflow CI mixed them with the same key: what fails there is
+ * Cloudflare's own way to them, and a site without these sounds is better than no new site.
+ */
+function recordings() {
+  try {
+    return openSounds(root);
+  } catch (error) {
+    if (!process.env.CF_PAGES) throw error;
+    console.warn(String(error));
+    return null;
+  }
+}
+
+const source = recordings();
 if (!source) {
   // what an earlier render left would be a file nobody can account for
   rmSync(out, { recursive: true, force: true });

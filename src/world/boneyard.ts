@@ -44,6 +44,7 @@ import { occatorGround } from './occator';
 import { vestaGround } from './rheasilvia';
 import { groundLitter } from './litter';
 import { JOB_SITES, LANE_LAMPS, RACK_FLOODS } from './yardwork';
+import { groundPhoto } from './groundphoto';
 import { drawnOn, gridFrom, gridOf, StrayLOD, tiledGround, RELIEF_CELL } from './groundlod';
 import { LAND_FROM } from './horizon';
 import { dustPatchTexture, groundTraces, PATCH_GLSL, type TracePlan, type TraceSite } from './traces';
@@ -1005,21 +1006,8 @@ export function withCollider(group: THREE.Group, half: THREE.Vector3): THREE.Gro
   return group;
 }
 
-/**
- * Psyche's ground at a middle scale: a real photograph of a planetary surface, the Moon's valley
- * of Taurus-Littrow as the Lunar Reconnaissance Orbiter's narrow angle camera mapped it (see
- * public/assets/psyche/README.md): small craters, boulders, the scars of their tracks, bright
- * fresh ejecta, its broad shading taken out and its edges made to tile. Laid on at half its scale
- * (GROUND_TILE, 1.2 km a tile, its pixels 60 cm), tinted to Psyche's metal by the material.
- */
+/** How wide the photograph of a real surface (see world/groundphoto) is laid on Psyche's ground: at half its scale, 1.2 km a tile, its pixels 60 cm, tinted to Psyche's metal by the material. */
 const GROUND_TILE = 24576;
-function groundPhoto(): THREE.Texture {
-  const texture = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/psyche/ground-2k.jpg');
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
 
 /**
  * What groundMaterial's layers (the dust, the photograph twice over, the grime, measured in the
@@ -1150,7 +1138,7 @@ function depotFeet() {
  * wall rising from there to the crest CRATER_HEIGHT high at CRATER_CREST and falling away outside,
  * lumpy; scenery beyond the yard, collided with as the flat floor. Its ground in three layers
  * that never line up: dust and pebbles every DUST_TILE, the photograph of a real surface
- * every GROUND_TILE (see groundPhoto), the yard's grime every MACRO_TILE.
+ * every GROUND_TILE (see world/groundphoto), the yard's grime every MACRO_TILE.
  */
 /**
  * A world's ground in the three layers of the crater floor (dust and pebbles, the photograph of a
@@ -1164,7 +1152,7 @@ function depotFeet() {
  */
 export function groundMaterial(color: number, metalness: number, tile = DUST_TILE, soil: SoilKind = 'dust'): THREE.MeshStandardMaterial {
   grime ??= grimeTexture();
-  const middle = groundPhoto();
+  const middle = groundPhoto('2k');
   const material = new THREE.MeshStandardMaterial({ map: dustTexture(), roughness: 0.9, metalness, color, aoMap: grime, aoMapIntensity: 0 });
   const dustPatches = dustPatchTexture();
   material.onBeforeCompile = (shader) => {
