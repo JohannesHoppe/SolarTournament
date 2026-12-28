@@ -5226,10 +5226,6 @@ body.page {
   color: inherit;
 }
 
-.legal-lead {
-  font-size: 1.05rem;
-}
-
 .legal-date {
   margin-top: 2.5em;
   color: var(--muted);

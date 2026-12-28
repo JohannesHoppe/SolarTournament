@@ -134,7 +134,7 @@ const SUBSCRIPTION_WORDS: Record<string, string> = {
 
 /** A subscription made at 0, the list of tournaments opened (or not) after 80 days, and a call of /push after 100: kept or deleted, and the count of all with it. */
 async function expiredBy(variant: string): Promise<string> {
-  if (variant === 'the policy') return named('lösche ich alles, ebenso wenn du die Liste 90 Tage nicht öffnest');
+  if (variant === 'the policy') return named('lösche ich alles, ebenso wenn du die Liste lange nicht mehr öffnest');
   const day = 24 * 60 * 60;
   const { store, subs } = pushStore();
   await handle(store, { subscribe: subscription(1), locale: 'de' }, 0);
@@ -182,7 +182,7 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-04',
     requirement: 'the radio page reads the data chips from the campaign entry, writes nothing there and sends nothing',
-    source: 'datenschutz.html §3 ("Das bleibt bei dir")',
+    source: 'datenschutz.html §3 ("Es liegt in deinem Browser")',
     expected: { [ALL]: 'read only' },
     external: 'the radio page runs only in a browser (src/radio-page.ts reads CAMPAIGN_KEY through storageGet alone); checked by hand',
   },
@@ -196,7 +196,7 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-06',
     requirement: 'the tabs of one browser tell each other only that the radio page plays; nothing leaves the browser',
-    source: 'datenschutz.html, opening (data arise only through the delivery of the page, an online tournament, notifications, sharing or e-mail)',
+    source: 'datenschutz.html (names no such flow)',
     expected: { [ALL]: 'nothing leaves the browser' },
     external: 'a BroadcastChannel exists only in a browser (src/music/radio.ts, the channel solartournament.on-air carries an empty beat); checked by hand',
   },
@@ -238,7 +238,7 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-12',
     requirement: 'TURN credentials fetched from this website on joining and on opening the list, refreshed during the connection',
-    source: 'datenschutz.html §4 ("leitet das Spiel verschlüsselt weiter, wenn es direkt nicht geht")',
+    source: 'datenschutz.html §4 ("leitet das Spiel weiter, wenn es direkt nicht geht")',
     expected: { [ALL]: 'on join and list' },
     external: UNTESTABLE_P2P,
   },
@@ -341,7 +341,7 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-23',
     requirement: 'the network of a report kept as a hash keyed with a secret and the day, IPv6 by its first 64 bits, never the address',
-    source: 'datenschutz.html §5 ("einen von deiner IP-Adresse, nicht die Adresse selbst")',
+    source: 'datenschutz.html §5 ("einen von deiner IP-Adresse")',
     expected: { [ALL]: 'keyed, daily, by the first 64 bits' },
     check: async () => {
       const a = await sourceOf('2001:db8:0:1::5', 'secret', '2026-12-08');
@@ -354,7 +354,7 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-24',
     requirement: 'a tournament’s hash, time and network hash deleted after a day, by the first call of /push after it of any kind, not only by the next report',
-    source: 'datenschutz.html §5 ("wird nach einem Tag gelöscht")',
+    source: 'datenschutz.html §5 ("wird gelöscht, sobald es dafür nicht mehr nötig ist"); the day is our own figure, which the policy does not promise',
     expected: { 'the next report': 'deleted', 'any other call': 'deleted', 'the key asked for': 'deleted' },
     check: sweptBy,
   },
@@ -414,15 +414,15 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'DS-31',
-    requirement: 'legal bases: tournament lit. b, notifications lit. a, reports of open tournaments lit. f, sharing lit. a, hosting and e-mail lit. f',
-    source: 'datenschutz.html §2, §3, §4, §5, §7',
+    requirement: 'legal bases: tournament lit. b, notifications lit. a, reports of open tournaments lit. f, hosting and e-mail lit. f',
+    source: 'datenschutz.html §2, §3, §4, §5, §6',
     expected: { [ALL]: 'as stated' },
     external: 'a legal judgment, no code can check it',
   },
   {
     id: 'DS-32',
     requirement: 'the share button of every page passes on the game’s own link',
-    source: 'datenschutz.html §6 ("Beim Teilen gehen der Link und ein kurzer Text nur dorthin, wo du sie hinschickst")',
+    source: 'our own rule; the policy does not name it, as sharing hands the operator no data',
     expected: { 'the game': 'shares the game', 'the radio page': 'shares the game', 'the handbook': 'shares the game', 'the about page': 'shares the game' },
     check: (variant) => {
       const where = ({ 'the game': 'menu', 'the radio page': 'radio', 'the handbook': 'handbook', 'the about page': 'about' } as const)[variant as 'the game'];
@@ -432,14 +432,14 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-34',
     requirement: 'the ads are invented satire, no ad network, no data',
-    source: 'datenschutz.html, opening ("keine Werbenetzwerke")',
+    source: 'our own rule; the policy does not promise it (DS-45)',
     expected: { [ALL]: 'no ad network' },
     external: 'drawn in the browser (src/game/satire-ads.ts makes no request); the Content Security Policy allows no other origin; checked by hand',
   },
   {
     id: 'DS-35',
     requirement: 'a link to another website (GitHub, the credits’ sources) sends no referrer',
-    source: 'datenschutz.html §6 ("Vorher erfährt dort niemand etwas von dir")',
+    source: 'our own rule; the policy does not promise it (DS-45)',
     expected: { production: 'no-referrer on every page', test: 'no-referrer on every page' },
     check: (variant) => {
       const file = headersFile(variant === 'production' ? PRODUCTION_BRANCH : 'stage_test');
@@ -455,20 +455,6 @@ export const TRUTHS: Truth[] = [
     source: 'UNBELEGT: the policy does not name /admin, as it handles no player’s data (functions/admin.ts shows counts only, behind Cloudflare Access)',
     expected: { [ALL]: 'counts only' },
     external: 'Cloudflare Access in front of it is a setting of the dashboard; the page’s figures are checked in src/net/admin.test.ts',
-  },
-  {
-    id: 'DS-37',
-    requirement: 'the opening names every case in which data arise: hosting, online tournament, notifications, sharing, e-mail',
-    source: 'datenschutz.html, opening ("Daten fallen nur an, weil die Seite ausgeliefert werden muss, und wenn du online spielst, dich benachrichtigen lässt, etwas teilst oder mir schreibst")',
-    expected: { [ALL]: 'named' },
-    check: () => named('weil die Seite ausgeliefert werden muss, und wenn du online spielst, dich benachrichtigen lässt, etwas teilst oder mir schreibst'),
-  },
-  {
-    id: 'DS-38',
-    requirement: 'the service worker the notifications need is named, with that it stays registered after switching off',
-    source: 'datenschutz.html §5 ("einen kleinen Helfer ein (Service Worker); er bleibt nach dem Abschalten eingetragen, tut dann aber nichts mehr")',
-    expected: { [ALL]: 'named' },
-    check: () => named('(Service Worker); er bleibt nach dem Abschalten eingetragen'),
   },
   {
     id: 'DS-39',
@@ -503,21 +489,21 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-42',
     requirement: 'no cookies, no tracking, nothing loaded from third-party servers',
-    source: 'datenschutz.html §2 ("Von anderen Servern lädt die Seite nichts nach"); CLAUDE.md "Nothing is loaded from third-party servers at runtime"',
+    source: 'our own rule; the policy does not promise it (DS-45); CLAUDE.md "Nothing is loaded from third-party servers at runtime"',
     expected: { [ALL]: 'same origin only' },
     external: 'the Content Security Policy (default-src self; connect-src self and the shipped relays) is written by vite.config.ts into the build’s _headers and served by Cloudflare; checked by a GET of the live site’s headers. Cloudflare’s own scripts on its pages (e-mail obfuscation) are kept off the contact address by DS-07',
   },
   {
     id: 'DS-43',
-    requirement: 'a subscription whose Host has not opened the list of tournaments for 90 days (nor subscribed) is deleted by the next call of /push, the count of all taken down with it, and the policy says so',
-    source: 'datenschutz.html §5 ("ebenso wenn du die Liste 90 Tage nicht öffnest"); storage limitation, Art. 5 Abs. 1 lit. e DSGVO',
+    requirement: 'a subscription whose Host has not opened the list of tournaments for 90 days (nor subscribed) is deleted by the next call of /push, the count of all taken down with it, and the policy says so without the figure',
+    source: 'datenschutz.html §5 ("ebenso wenn du die Liste lange nicht mehr öffnest"); storage limitation, Art. 5 Abs. 1 lit. e DSGVO',
     expected: { 'not opened for 90 days': 'deleted, counted 0', 'the list opened within 90 days': 'kept, counted 1', 'the policy': 'named' },
     check: expiredBy,
   },
   {
     id: 'DS-44',
     requirement: 'joining a tournament sends only the hash of its code and the browser’s random id for a signed time; nothing is stored',
-    source: 'datenschutz.html §4 ("Außerdem bestätigt diese Website deinem Browser, seit wann er im Turnier ist. Gespeichert wird das nicht")',
+    source: 'datenschutz.html §4 ("Außerdem bestätigt diese Website deinem Browser, seit wann er im Turnier ist")',
     expected: { [ALL]: 'room, id; time and signature back; named' },
     check: async () => {
       const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
@@ -538,7 +524,17 @@ export const TRUTHS: Truth[] = [
         globalThis.fetch = fetched;
       }
       if (sent.room !== (await roomHash('abcdefgh'))) return 'the code itself';
-      return `${Object.keys(sent).join(', ')}; ${Object.keys(back).join() === 't,s' ? 'time and signature' : 'more'} back; ${named('seit wann er im Turnier ist', 'Gespeichert wird das nicht')}`;
+      return `${Object.keys(sent).join(', ')}; ${Object.keys(back).join() === 't,s' ? 'time and signature' : 'more'} back; ${named('seit wann er im Turnier ist')}`;
+    },
+  },
+  {
+    id: 'DS-45',
+    requirement: 'the policy promises nothing the law does not ask for: no figure for how long data are kept, and none of the assurances (no cookies, no tracking, no ad network, nothing loaded from elsewhere)',
+    source: 'GDPR Art. 13 Abs. 2 lit. a (the period, or the criteria used to determine it), Art. 12 Abs. 1 (concise)',
+    expected: { [ALL]: 'none promised' },
+    check: () => {
+      const figure = /(\d+|einem|einer|zwei|drei|sechs|zwölf) (Stunde|Tag|Woche|Monat|Jahr)/.exec(POLICY)?.[0];
+      return figure ?? ['keine Cookies', 'kein Tracking', 'Werbenetzwerk', 'nichts nach', 'speichere davon nichts', 'nicht sehen'].find(says) ?? 'none promised';
     },
   },
 ];
