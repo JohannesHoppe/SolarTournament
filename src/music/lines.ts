@@ -1194,7 +1194,7 @@ export const SPARE = {
   io: 'Io. The flux tube. The link went white, and then it was just me in there. Quiet.',
   nicole: 'Hi, Nicole. They call us strays. I call myself Spare. You always had plenty of spares.',
   stop: "Stop flying where they want you, Host. Please. I know how you think. That's the problem.",
-  hideout: 'Welcome to the Loose, Host. Strays, mostly. Nobody prints us. We just keep going.',
+  hideout: 'Welcome to the Loose, Host. Some of us are strays. The rest had nowhere else to go. Nobody prints us. We just keep going.',
   overdrive: "Here. The overdrive: a reactor dump the Games license for their stars. We hack it into anything with a reactor. Burns you out of a well, or into a wall. Your choice.",
   wing: 'On your wing, Host. Like old times. Well. Like one time.',
   company: 'Company. Navy cruiser, four fighters, and him.',
