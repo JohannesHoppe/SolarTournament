@@ -146,16 +146,16 @@ const fragment = /* glsl */ `
     if (q.y < 0.0 || q.y > 1.08) return 0.0;
     // it leans with the wind, broad at its foot, narrower in its tower, spread out in its anvil
     q.x -= 0.28 * q.y * q.y;
-    float reach = mix(1.0, 0.68, smoothstep(0.02, 0.55, q.y)) + 0.42 * smoothstep(0.66, 0.95, q.y);
+    float reach = mix(0.9, 0.68, smoothstep(0.02, 0.55, q.y)) + 0.42 * smoothstep(0.66, 0.95, q.y);
     vec3 where = place + seed * 79190.0;
     // no two stand alike: whole towers bulge out of it and gaps run into it
-    float body = (1.0 - length(q.xz * vec2(1.0, 1.2)) / reach + 1.1 * (texture(volume, where / 130000.0).r - 0.55)) * 1.7;
+    float body = (1.0 - length(q.xz * vec2(1.0, 1.2)) / reach + 1.1 * (texture(volume, where / 130000.0).r - 0.55) + 0.75 * (texture(volume, where / 37000.0 + 0.61).r - 0.5)) * 1.7;
     body = min(body, (1.08 - q.y) * 5.0);
     if (body <= 0.0) return 0.0;
     float shape = texture(volume, where / 58000.0).r;
     shape = 0.65 * shape + 0.35 * texture(volume, where / 21000.0 + 0.37).r;
     // the belly is flat and dark, its edge ragged
-    float dense = remap(min(body, 1.0), 1.0 - shape) * smoothstep(0.0, 0.05, q.y + 0.04 * (shape - 0.5));
+    float dense = remap(min(body, 1.0), 1.0 - shape) * smoothstep(0.0, 0.08, q.y + 0.16 * (shape - 0.6));
     if (fine && dense > 0.0) {
       float frayed = texture(volume, where / 9000.0).g;
       dense = remap(dense, 0.42 * (q.y < 0.25 ? frayed : 1.0 - frayed) * (1.0 - dense));
@@ -183,6 +183,9 @@ const fragment = /* glsl */ `
       // light that was scattered often goes farther through a cloud than light that comes straight
       float through = 0.72 * exp(-1.6 * over) + 0.22 * exp(-0.5 * over) + 0.06 * exp(-0.12 * over);
       vec3 pale = mix(glow, vec3(dot(glow, vec3(0.3, 0.5, 0.2))), 0.45);
+      // a cloud is of its air's own stuff: whatever lights it comes back in the air's color
+      vec3 own = hazeDeck / max(max(hazeDeck.r, hazeDeck.g), max(hazeDeck.b, 0.0001));
+      pale *= mix(vec3(1.0), own, 0.8);
       vec3 light = (hazeDeck * (0.6 + 1.3 * toSun) + pale * 3.4) * through * (0.12 + 0.88 * smoothstep(0.1, 0.85, high));
       light += hazeDeep * (0.12 + 0.3 * high) + hazeDeck * 0.04 * high;
       // thin edges hold less light than the heaps behind them
@@ -190,7 +193,7 @@ const fragment = /* glsl */ `
       vec3 off = p - hazeFlash.xyz;
       off.y *= 0.8;
       float away = length(off);
-      light += vec3(${FLASH_COLOR.r.toFixed(3)}, ${FLASH_COLOR.g.toFixed(3)}, ${FLASH_COLOR.b.toFixed(3)}) * hazeFlash.w * (26.0 * exp(-away / 3600.0) + 1.8 * exp(-away / 13000.0)) * (1.15 - 0.6 * dense);
+      light += vec3(${FLASH_COLOR.r.toFixed(3)}, ${FLASH_COLOR.g.toFixed(3)}, ${FLASH_COLOR.b.toFixed(3)}) * mix(vec3(1.0), own, 0.7 * smoothstep(1500.0, 9000.0, away)) * hazeFlash.w * (26.0 * exp(-away / 3600.0) + 1.8 * exp(-away / 13000.0)) * (1.15 - 0.6 * dense);
       return light;
     #else
       return vec3(0.02);
