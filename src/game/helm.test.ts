@@ -351,7 +351,7 @@ describe('the overdrive, the boost and the dodge', () => {
     expect(c.shown).toEqual(['trail me']);
     expect(c.cabin.calls).toEqual([
       ['jolt', 2],
-      ['play', 'explosion', { volume: 1.4, rate: 0.7 }],
+      ['play', 'shove', { volume: 1.1 }],
       ['flash', c.world.time, 'Overdrive', 1.2],
     ]);
     // not again before its recharge

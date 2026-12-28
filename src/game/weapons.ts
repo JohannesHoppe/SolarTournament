@@ -99,7 +99,8 @@ export class Weapons {
     this.world.torpedoes.launch(id, ship, target, position, velocity, this.world.time, true);
     this.world.online?.sendTorpedo(id, ship, target, position, velocity);
     if (ship.isLocal) {
-      this.cabin.play('laser', { volume: 0.9, rate: 0.45 });
+      this.cabin.play('launch', { volume: 1 });
+      if (target) this.cabin.play('lock', { volume: 0.7 });
       this.cabin.flash(this.world.time, target ? t('Torpedo away · {name}', { name: target.name }) : t('Torpedo away · no lock'), 1.5);
     }
   }
@@ -259,7 +260,7 @@ export class Weapons {
       if (shooter && shooter !== ship) this.cues.attacked(shooter);
       this.cabin.damaged();
       this.cabin.flash(now, t('Torpedo hit'), 1.5);
-      this.cabin.play('explosion', { volume: 1.5, rate: 0.9 });
+      this.cabin.play('hitHard', { volume: 1.4 });
       this.cabin.linkHit(0.9, 0.6);
     }
     if (status === 'destroyed') {

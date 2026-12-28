@@ -448,7 +448,7 @@ export class Helm {
     this.cues.trail(ship);
     if (ship === world.me) {
       this.cabin.jolt(2);
-      this.cabin.play('explosion', { volume: 1.4, rate: 0.7 });
+      this.cabin.play('shove', { volume: 1.1 });
       this.cabin.flash(now, burnt ? t('Drive burned out') : t('Overdrive'), burnt ? 2 : 1.2);
     }
     if (!burnt) return;

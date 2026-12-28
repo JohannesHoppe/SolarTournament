@@ -177,7 +177,10 @@ export class Arsenal {
     }
     if (ship.isLocal) {
       this.cabin.flash(this.world.time, `${this.itemName(kind)} · ${t(ITEM_HINTS[kind])}`, kind === 'nova' ? 4 : 2.5);
-      if (kind === 'nova') this.cabin.say(COMPUTER.nova, 'urgent');
+      if (kind === 'nova') {
+        this.cabin.say(COMPUTER.nova, 'urgent');
+        this.cabin.play('novaCharge', { volume: 0.9 });
+      }
       this.cabin.beep(988, 0.07, 0.15);
       this.cabin.beep(1319, 0.07, 0.15, 0.07);
       this.cabin.beep(1976, 0.12, 0.15, 0.14);
@@ -265,7 +268,7 @@ export class Arsenal {
     for (const torpedo of [...world.torpedoes.list]) if (torpedo.position.distanceTo(position) < NOVA_RADIUS) this.cues.blowUp(torpedo);
     for (const wreck of [...world.wrecks.list]) if (wreck.mesh.position.distanceTo(position) < NOVA_RADIUS) this.cues.shatterWreck(wreck);
     // whoever sees it is blinded for a moment, and hears its debris from far
-    if (this.witnessBlast(position, NOVA_RADIUS * 3, 0.4)) this.cues.novaFlash();
+    if (this.witnessBlast(position, NOVA_RADIUS * 3, 1, 'nova')) this.cues.novaFlash();
     if (holder !== world.me) this.cabin.flash(now, t('NOVA · {name}', { name: holder.name }), 2.5);
   }
 
@@ -361,14 +364,14 @@ export class Arsenal {
     this.cues.hearDebris(rock.object.position, rock.meanRadius);
   }
 
-  /** A blast the camera sees within `reach` blinds the link for a moment and is heard from far, deeper the bigger it is (`rate`); returns whether it was seen. */
-  witnessBlast(position: THREE.Vector3, reach: number, rate: number): boolean {
+  /** A blast the camera sees within `reach` blinds the link for a moment and is heard from far (`sound`), deeper the bigger it is (`rate`); returns whether it was seen. */
+  witnessBlast(position: THREE.Vector3, reach: number, rate: number, sound = 'explosion'): boolean {
     const seen = this.world.eye.distanceTo(position);
     if (seen >= reach) return false;
     this.cabin.linkHit(Math.max(0.4, 1 - seen / reach), 1);
     // the camera's kick never exceeds 2, so this sets it to its cap
     this.cabin.jolt(2);
-    this.cabin.play('explosion', { volume: 2, rate });
+    this.cabin.play(sound, { volume: 2, rate });
     return true;
   }
 }

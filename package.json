@@ -4,8 +4,8 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npm run voice && vite",
-    "build": "npm run voice && tsc --noEmit && vite build",
+    "dev": "npm run voice && npm run sounds && vite",
+    "build": "npm run voice && npm run sounds && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -23,6 +23,7 @@
     "check": "node tools/check/check.ts",
     "check:full": "node tools/check/check.ts --full",
     "voice": "node tools/voice/render.ts",
+    "sounds": "node tools/sounds/render.ts",
     "crest": "node tools/crest/render.ts",
     "logos": "node tools/logos/render.ts",
     "sky": "node tools/sky/stars.ts",

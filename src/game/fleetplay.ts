@@ -101,7 +101,7 @@ export interface FleetCues {
   /** The rock a big blast breaks (see Arsenal.blastRock). */
   blastRock(position: THREE.Vector3, energy: number, at: number, cause: BlastEvent['cause']): void;
   /** The own pilot sees a big blast (see Arsenal.witnessBlast). */
-  witnessBlast(position: THREE.Vector3, reach: number, rate: number): void;
+  witnessBlast(position: THREE.Vector3, reach: number, rate: number, sound?: string): void;
   /** The own pilot's big moment (see Broadcast.moment). */
   moment(moment: Moment): void;
   /** A distance as the HUD writes it. */
@@ -358,7 +358,7 @@ export class FleetPlay {
       if (ship.structural(Infinity, now) === 'destroyed') world.destroyed(ship, null, 'blast');
     }
     this.cabin.flash(now, t('Battleship down · the round is yours · +{points}', { points: SINK_POINTS }), DECIDED_SECONDS);
-    this.cues.witnessBlast(position, SINK_BLAST * 3, 0.35);
+    this.cues.witnessBlast(position, SINK_BLAST * 3, 0.85, 'nova');
     this.cues.moment('sunk');
   }
 

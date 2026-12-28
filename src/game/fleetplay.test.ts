@@ -87,7 +87,7 @@ function fleetPlay() {
     },
     shockwave: (position) => void calls.push(['shockwave', at(position)]),
     blastRock: (position, energy, when, cause) => void calls.push(['blastRock', at(position), energy, when, cause]),
-    witnessBlast: (position, reach, rate) => void calls.push(['witnessBlast', at(position), reach, rate]),
+    witnessBlast: (position, reach, rate, sound) => void calls.push(['witnessBlast', at(position), reach, rate, sound]),
     moment: (moment) => void calls.push(['moment', moment]),
     distance: (units) => `${units * 0.05} m`,
     plate: (step, text, goal, label) => void calls.push(['plate', step, text, goal ? at(goal) : null, label]),
@@ -361,7 +361,7 @@ describe('the sinking', () => {
     expect(round.rival.score).toBe(0);
     expect(round.world.drone.score).toBe(0);
     expect(of(round.cabin.calls, 'flash').at(-1)).toEqual(['flash', 10, `Battleship down · the round is yours · +${SINK_POINTS}`, DECIDED_SECONDS]);
-    expect(of(round.calls, 'witnessBlast')).toEqual([['witnessBlast', blast.position.toArray(), SINK_BLAST * 3, 0.35]]);
+    expect(of(round.calls, 'witnessBlast')).toEqual([['witnessBlast', blast.position.toArray(), SINK_BLAST * 3, 0.85, 'nova']]);
     expect(of(round.calls, 'moment')).toEqual([['moment', 'sunk']]);
   });
 

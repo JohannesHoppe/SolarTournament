@@ -1,5 +1,6 @@
 import { loadAssets } from './assets';
 import { Sound } from './sound/audio';
+import { loadEpic } from './sound/epic';
 import { Game } from './game/game';
 import { initLocale, t, translatePage } from './i18n/i18n';
 import type { BenchSection } from './bench';
@@ -17,6 +18,8 @@ async function start() {
   const sound = new Sound();
   const assets = await loadAssets(sound.context);
   sound.setBuffers(assets.sounds);
+  // the page never waits for the big moments' sounds
+  void loadEpic(sound.context).then((epic) => (sound.epic = epic));
 
   const game = new Game(document.getElementById('game')!, assets, sound);
   // the loading screen stays until the game stands, so a failure still has a place to show

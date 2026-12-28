@@ -141,7 +141,7 @@ describe('an item taken', () => {
     arsenal.useItem(me, 'nova');
     expect(cabin.calls[0]).toEqual(['flash', NOW, `${arsenal.itemName('nova')} · ${t(ITEM_HINTS.nova)}`, 4]);
     expect(cabin.calls[1]).toEqual(['say', COMPUTER.nova, 'urgent']);
-    expect(cabin.calls.slice(2).map((call) => call[0])).toEqual(['beep', 'beep', 'beep']);
+    expect(cabin.calls.slice(2).map((call) => call[0])).toEqual(['play', 'beep', 'beep', 'beep']);
     cabin.calls.length = 0;
     arsenal.useItem(me, 'twin');
     expect(cabin.calls[0][3]).toBe(2.5);
@@ -301,7 +301,7 @@ describe('a nova core going off', () => {
     expect(cabin.calls).toEqual([
       ['linkHit', 1 - 1 / 3, 1],
       ['jolt', 2],
-      ['play', 'explosion', { volume: 2, rate: 0.4 }],
+      ['play', 'nova', { volume: 2, rate: 1 }],
       ['flash', NOW, 'NOVA · holder', 2.5],
     ]);
   });

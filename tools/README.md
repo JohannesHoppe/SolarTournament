@@ -5,6 +5,7 @@ Programs that run on a developer's machine or in a build, never in the player's 
 | Folder | What it makes or checks | Run it with |
 |---|---|---|
 | [`voice/`](voice/) | The rendered voices (radio, announcer, Nicole) into `public/assets/voice/`; Nicole's clone | `npm run voice` (also part of `npm run dev` and `npm run build`) |
+| [`sounds/`](sounds/) | The mixes of the big moments (a round's start, a fight, a nova) from bought recordings kept outside this repository, into `public/assets/sounds/epic/` | `npm run sounds` (also part of `npm run dev` and `npm run build`) |
 | [`crest/`](crest/) | The seal of the Ministry of War, `public/crest.svg` | `npm run crest` |
 | [`logos/`](logos/) | The lettering of the sponsors' logos as paths, `src/view/brandletters.ts`, from the fonts kept there | `npm run logos` |
 | [`sky/`](sky/) | The real sky's stars, `public/assets/sky/stars.bin`, from the Yale Bright Star Catalogue | `npm run sky` |

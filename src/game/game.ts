@@ -91,6 +91,7 @@ import { Combat } from './combat';
 import { BotBrief, shipAhead, type Raiders, type Rivals } from './botbrief';
 import { Arsenal, Charging } from './arsenal';
 import { FieldLink, takeMotion } from './fieldlink';
+import { START_BACK, START_RING, START_SILENCE, startLight } from '../sound/epic';
 import { CROWD_COUNT, CROWD_INTRO, RoundOpening, START_AT, START_KICK } from './opening';
 import { LAPS_KEY, RacePlay } from './raceplay';
 import { clonesLeftText, SurvivalPlay } from './survivalplay';
@@ -604,6 +605,7 @@ export class Game implements OnlineGame {
     this.composer = this.render.composer;
     this.glitch.onStatic = (strength) => this.sound.crackle(strength);
     this.radio = new Radio(sound.context, sound.headset, (song) => this.menu.announceSong(song), (spoken, delay) => this.subtitle(spoken, delay));
+    sound.onBlow = (share, seconds) => this.radio.standBack(share, seconds);
     this.crowd = new Crowd(sound.context, this.radio.input);
     this.speaker = new Speaker(sound.context, sound.headset);
     this.broadcast = new Broadcast(
@@ -1578,6 +1580,27 @@ export class Game implements OnlineGame {
     return this.state === 'playing' && !this.school && !this.sponsors.visible && this.time < this.roundEndsAt;
   }
 
+  /** The round holds its breath before the start's hit (see openingShow). */
+  private breath = false;
+  /** The radio stands back for the start's pull and hit. */
+  private pulled = false;
+
+  /** The sound and the light of a round's start follow its clock (see sound/epic): the pull, a breath of black silence, the hit. */
+  private openingShow() {
+    const t = this.state === 'playing' && !this.school && Number.isFinite(this.clock.endsAt) ? this.clock.seconds() : Infinity;
+    const over = t > START_AT + START_RING;
+    if (over && this.state !== 'playing') this.sound.stopStart();
+    // in a time-lapse the round's clock and the sound's do not run alike
+    const heard = !over && this.timeScale === 1 && this.sound.followStart(t);
+    const silent = heard && t >= START_SILENCE[0] && t < START_SILENCE[1];
+    if (silent && !this.breath) this.radio.dropout(START_SILENCE[1] - t);
+    this.breath = silent;
+    const pulled = heard && t >= START_BACK.from && t < START_BACK.until;
+    if (pulled && !this.pulled) this.radio.standBack(START_BACK.share, START_BACK.until - t);
+    this.pulled = pulled;
+    this.renderer.toneMappingExposure = over || motionQuery.matches ? 1 : startLight(t);
+  }
+
   /** One frame of the game: input, simulation, sound and the picture; false when a still pause draws nothing. */
   private draw(): boolean {
     this.input.poll();
@@ -1623,6 +1646,7 @@ export class Game implements OnlineGame {
     // the ship on show, while the menu or the hangar shows it
     if (this.state === 'menu' && !this.soloPlate.open && !this.schoolPlate.open && !this.tournaments.browsing && !this.bench.has('showcase')) this.showcase?.render(wallClock());
 
+    this.openingShow();
     const cue = this.musicCue();
     if (cue) this.radio.setCue(cue);
     else if (this.radio.playing) this.radio.stop();
@@ -1868,7 +1892,7 @@ export class Game implements OnlineGame {
   private count(text: string, first = false, start = false) {
     this.hud.countdown(text, start);
     if (start) {
-      this.sound.beep(1320, 0.35, 0.22);
+      if (this.school || !this.sound.epic) this.sound.beep(1320, 0.35, 0.22);
       if (this.school) return;
       this.crowd.erupt();
       this.kick = Math.max(this.kick, START_KICK);
@@ -2340,7 +2364,7 @@ export class Game implements OnlineGame {
     cue: (seconds, run) => this.broadcast.cue(seconds, run),
     shockwave: (position) => this.fx.shockwave(position),
     blastRock: (position, energy, at, cause) => this.arsenal.blastRock(position, energy, at, cause),
-    witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
+    witnessBlast: (...blast) => void this.arsenal.witnessBlast(...blast),
     moment: (moment) => this.moment(moment),
     distance: (units) => meters(units),
     plate: (step, text, goal, label) => this.plate(step, text, goal, label),
@@ -2362,7 +2386,7 @@ export class Game implements OnlineGame {
     burstRock: (rock) => this.arsenal.burstRock(rock),
     fleetEvents: (events) => this.fleetPlay.events(events, null),
     hearDebris: (position, size) => this.combat.hearDebris(position, size),
-    witnessBlast: (position, reach, rate) => void this.arsenal.witnessBlast(position, reach, rate),
+    witnessBlast: (...blast) => void this.arsenal.witnessBlast(...blast),
     laserHit: (ship, from, direction, weight) => this.applyLaserHit(ship, from, direction, null, undefined, 'shower', weight),
   });
 

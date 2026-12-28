@@ -32,6 +32,18 @@ function fakeBand(played: number[], calls: Calls = { steps: [], prepared: [], jo
   };
 }
 
+describe("the radio's place behind a big moment", () => {
+  it('stands back at once and comes up again once the moment is over', () => {
+    const context = fakeContext();
+    const steps: [target: number, at: number][] = [];
+    const radio = new Radio(context, {} as AudioNode, () => {}, () => {});
+    (radio as unknown as { back: GainNode }).back.gain.setTargetAtTime = ((target: number, at: number) => steps.push([target, at])) as never;
+    context.currentTime = 10;
+    radio.standBack(0.25, 2);
+    expect(steps).toEqual([[0.25, 10], [1, 12]]);
+  });
+});
+
 describe("the radio's scheduler", () => {
   let now = 0;
   beforeEach(() => {

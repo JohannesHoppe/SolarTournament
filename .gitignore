@@ -6,3 +6,4 @@ test-results
 playwright-report
 .claude/worktrees
 __pycache__/
+public/assets/sounds/epic/

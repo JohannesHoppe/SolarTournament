@@ -1,3 +1,5 @@
+import { followStart, RADIO_BACK, type Epic } from './epic';
+
 /**
  * Sound in vacuum: nothing outside the own ship is audible. What the pilot hears travels
  * through the hull (muffled by a low-pass filter): the own laser, the drive, the thrusters,
@@ -24,6 +26,11 @@ export function playbackContext(): AudioContext {
   return new AudioContext({ latencyHint: 'balanced' });
 }
 
+/** How loud the show of a round's start is over the radio and the stadium. */
+const START_VOLUME = 1.55;
+/** No mix is played louder than this: the mixes are already full, and more would only clip. */
+const CUE_LOUDEST = 1.55;
+
 export class Sound {
   readonly context = playbackContext();
   private readonly master = this.context.createGain();
@@ -38,6 +45,12 @@ export class Sound {
   private readonly rushFilter = this.context.createBiquadFilter();
   private readonly grindGain = this.context.createGain();
   private buffers: Record<string, AudioBuffer | null> = {};
+  /** The recorded sounds of the big moments, once they are loaded and where the build has them (see sound/epic). */
+  epic: Epic | null = null;
+  /** The radio stands back behind a blow (its share, for so many seconds; see Radio.standBack). */
+  onBlow: (share: number, seconds: number) => void = () => {};
+  /** The mix of the round's start while it plays: since when on the context's clock its own beginning lies (s). */
+  private opening: { source: AudioBufferSourceNode; gain: GainNode; began: number } | null = null;
   private loopsStarted = false;
   private whiteNoise: AudioBuffer | null = null;
   /** Brown noise for thunder, made at its first strike. */
@@ -71,9 +84,18 @@ export class Sound {
 
   /** A sound transmitted through the hull, or heard in the room the clone stands in (`room`). */
   play(name: string, options: { volume?: number; rate?: number; room?: boolean } = {}) {
-    const buffer = this.buffers[name];
     const volume = options.volume ?? 1;
-    if (!buffer || this.context.state !== 'running' || volume < 0.02) return;
+    if (this.context.state !== 'running' || volume < 0.02) return;
+    const cue = this.epic?.cues[name];
+    if (cue) {
+      const back = RADIO_BACK[name];
+      // a faint one, far off, leaves the radio alone
+      if (back && volume > 0.3) this.onBlow(...back);
+      this.cut(name, Math.min(CUE_LOUDEST, volume), 0, (options.rate ?? 1) * (0.97 + Math.random() * 0.06));
+      return;
+    }
+    const buffer = this.buffers[name];
+    if (!buffer) return;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = (options.rate ?? 1) * (0.92 + Math.random() * 0.16);
@@ -81,6 +103,47 @@ export class Sound {
     gain.gain.value = volume;
     source.connect(gain).connect(options.room ? this.master : this.hull);
     source.start();
+  }
+
+  /**
+   * A big moment's mix from `from` seconds into it on, whole and not through the hull's muffling:
+   * it is the clone's own body struck, or the broadcast's show in the headset.
+   */
+  private cut(name: string, volume: number, from: number, rate = 1) {
+    const [start, length] = this.epic!.cues[name];
+    const source = this.context.createBufferSource();
+    source.buffer = this.epic!.buffer;
+    source.playbackRate.value = rate;
+    const gain = this.context.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(this.master);
+    source.start(0, start + from, length - from);
+    return { source, gain };
+  }
+
+  /**
+   * The show of a round's start at `t` seconds into the round, called every frame of it: begun
+   * where the round stands (a Host who comes late, an intro skipped) and set right when it drifts
+   * off the round's clock, so its hit falls on the moment the clamps let go. Returns whether it plays.
+   */
+  followStart(t: number): boolean {
+    if (!this.epic?.cues.start || this.context.state !== 'running') return false;
+    const now = this.context.currentTime;
+    if (followStart(t, this.opening ? now - this.opening.began : null) === 'play') {
+      this.stopStart();
+      this.opening = { ...this.cut('start', START_VOLUME, t), began: now - t };
+    }
+    return this.opening !== null;
+  }
+
+  /** The start's show breaks off: the round was left or paused, or it plays anew. */
+  stopStart() {
+    if (!this.opening) return;
+    const { source, gain } = this.opening;
+    const now = this.context.currentTime;
+    gain.gain.setTargetAtTime(0, now, 0.03);
+    source.stop(now + 0.2);
+    this.opening = null;
   }
 
   /** A short tone from the ship's computer. */

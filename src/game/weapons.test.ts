@@ -134,7 +134,8 @@ describe('firing a torpedo', () => {
     expect(torpedoes.list[0].id).toBe('me.0');
     expect(sent).toEqual([['torpedo', 'me.0', 'me', target.id]]);
     expect(cabin.calls).toEqual([
-      ['play', 'laser', { volume: 0.9, rate: 0.45 }],
+      ['play', 'launch', { volume: 1 }],
+      ['play', 'lock', { volume: 0.7 }],
       ['flash', NOW, 'Torpedo away · target', 1.5],
     ]);
     target.alive = false;
@@ -291,7 +292,7 @@ describe('a torpedo’s hit on a ship this browser runs', () => {
     expect(cabin.calls).toEqual([
       ['damaged'],
       ['flash', NOW, 'Torpedo hit', 1.5],
-      ['play', 'explosion', { volume: 1.5, rate: 0.9 }],
+      ['play', 'hitHard', { volume: 1.4 }],
       ['linkHit', 0.9, 0.6],
     ]);
   });

@@ -122,6 +122,8 @@ export class Radio {
   /** Shelves that open the sound up when the race comes to its end (see push). */
   private readonly lows: BiquadFilterNode;
   private readonly highs: BiquadFilterNode;
+  /** How far the radio stands back behind a big moment's sound (see standBack). */
+  private readonly back: GainNode;
   private band: Band | null = null;
   private loading = false;
   song: Song | null = null;
@@ -168,7 +170,8 @@ export class Radio {
     this.highs = context.createBiquadFilter();
     this.highs.type = 'highshelf';
     this.highs.frequency.value = 6000;
-    this.muffler.connect(this.lows).connect(this.highs).connect(this.output).connect(destination);
+    this.back = context.createGain();
+    this.muffler.connect(this.lows).connect(this.highs).connect(this.back).connect(this.output).connect(destination);
     // without a kept choice the radio starts switched on
     if (remember) this.enabledFlag = storageGet(ENABLED_KEY) !== 'off';
     const channel = onAir();
@@ -235,6 +238,19 @@ export class Radio {
     const now = this.context.currentTime;
     this.lows.gain.setTargetAtTime(on ? PUSH_LOWS : 0, now, PUSH_SECONDS / 3);
     this.highs.gain.setTargetAtTime(on ? PUSH_HIGHS : 0, now, PUSH_SECONDS / 3);
+  }
+
+  /**
+   * The radio and its crowd stand back at `share` of their level for `seconds` and come up again
+   * over as long, at least half a second: a big moment is heard, not drowned in the music. A
+   * moment within another begins anew.
+   */
+  standBack(share: number, seconds: number) {
+    const now = this.context.currentTime;
+    const gain = this.back.gain;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(share, now, 0.02);
+    gain.setTargetAtTime(1, now + seconds, Math.max(0.5, seconds) / 3);
   }
 
   /** A short drop-out of the link: the radio cuts out for a moment; a stopped radio stays silent. */

@@ -275,7 +275,7 @@ export class Combat {
       this.cabin.damaged();
       this.cabin.flash(world.time, t(ZONE_MESSAGES[zone]), 1.5);
       if (!(shooter && shooter !== ship && this.parts.attackers.attacked(shooter))) this.cabin.say(COMPUTER[zone], serious ? 'urgent' : 'chatter');
-      this.cabin.play('explosion', { volume: serious ? 1.2 : 0.6, rate: 1.5 });
+      this.cabin.play(serious ? 'hitDirt' : 'hit', { volume: serious ? 1.2 : 0.7 });
       this.cabin.beep(220, 0.25, 0.12);
       this.cabin.linkHit(zone === 'reactor' ? 1 : serious ? 0.7 : 0.3, serious ? 0.5 : 0.2);
     }
@@ -338,6 +338,7 @@ export class Combat {
     if (ownKill) {
       this.cues.popup(victim.flight.position, credit > 1 ? t('Nova kill +{points}', { points: points * credit }) : `+${points + bonus}`, 'kill');
       world.kick = 2;
+      this.cabin.play('kill', { volume: 1.1 });
     }
     const apart = blast ?? blownApart(cause, what, victim.drive);
     world.wrecks.spawn(victim.id, victim.deaths, victim.flight.position, victim.flight.velocity, victim.radius, world.time, apart);

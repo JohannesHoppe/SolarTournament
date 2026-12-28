@@ -62,6 +62,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/voice-cache
           key: ${{ steps.voice-cache.outputs.cache-primary-key }}
+      # the big moments' mixes, from the private repository of the bought recordings; the key goes to
+      # this step alone, and nothing made of them is handed on (see tools/sounds/README.md)
+      - name: Sounds
+        run: npm run sounds
+        env:
+          SOUNDS_DEPLOY_KEY: ${{ secrets.SOUNDS_DEPLOY_KEY }}
       - name: Types
         run: npm run typecheck
       - name: Duplicates
