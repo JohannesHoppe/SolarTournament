@@ -1,7 +1,7 @@
 import { msg } from '../i18n/i18n';
 import { CAMPAIGN, HEDDA, QUILL } from '../music/lines';
 import type { Campaign } from './campaign';
-import type { Happening, Spoken, Talk } from './parlor';
+import type { ParlorPorts, Spoken, Talk } from './parlor';
 
 /**
  * The talks in person besides the bar's (docs/campaign/STORY.md, "Talking back"): Commissioner
@@ -175,15 +175,6 @@ const evening: Script<'glass' | 'stay'> = {
 const SCRIPTS = { quill, galley, evening } as const;
 export type TalkId = keyof typeof SCRIPTS;
 
-/** What a talk needs of the game: the campaign, keeping a change to it, a line said, and what happens. */
-export interface TalkPorts {
-  readonly campaign: Campaign;
-  keep(change: (campaign: Campaign) => void): void;
-  say(lines: string[]): void;
-  think(thought: string): void;
-  happen(what: Happening): void;
-}
-
 /** One of the talks as it runs. */
 export class Conversation implements Talk {
   private readonly script: Script;
@@ -192,7 +183,7 @@ export class Conversation implements Talk {
 
   constructor(
     id: TalkId,
-    private readonly ports: TalkPorts,
+    private readonly ports: ParlorPorts,
   ) {
     this.script = SCRIPTS[id] as Script;
     this.at = this.script.start;
