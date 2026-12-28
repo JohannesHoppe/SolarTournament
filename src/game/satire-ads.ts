@@ -62,7 +62,7 @@ export const ADS: readonly SatireAd[] = [
     art: '<circle cx="50" cy="28" r="12" fill="currentColor"/><path d="M30 86 Q30 46 50 44 Q70 46 70 86 Z" fill="currentColor"/><path d="M14 90 H86" stroke="currentColor" stroke-width="3" stroke-dasharray="4 4"/>',
   },
   {
-    brand: 'BreathPlan',
+    brand: 'Oxygen',
     logo: 'oxygen',
     slogan: msg('Breathe more. Gold plan: 21 % oxygen. Basic plan: 17 %.'),
     fine: msg('Rockborn not eligible. Holding your breath without a plan is a violation of the terms of service.'),

@@ -103,7 +103,7 @@ export const ICONS: Record<Brand, readonly Shape[]> = {
     { d: LAYERS.map(([y, height]) => rect(0, y, 120, height)).join(''), fill: 'ink', clip: BODY },
     { d: 'M8 115H112', stroke: 'ink', width: 5, round: true },
   ],
-  // BreathPlan: a bubble open at its shoulder, where a small one slips out, two more in it
+  // Oxygen: a bubble open at its shoulder, where a small one slips out, two more in it
   oxygen: [
     { d: ellipse(52, 68, 39), stroke: 'ink', width: 14, clip: EVERYWHERE + ellipse(92, 28, 28) },
     { d: ellipse(92, 29, 14), stroke: 'accent', width: 9 },

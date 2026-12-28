@@ -8,7 +8,7 @@ The faces the sponsors' logos are set in, from [Google Fonts](https://github.com
 | `Oswald[wght].ttf` | the word ZERO | OFL 1.1 (`OFL-oswald.txt`) |
 | `Shrikhand-Regular.ttf` | Andromeda Burger | OFL 1.1 (`OFL-shrikhand.txt`) |
 | `Nunito[wght].ttf` | BodyPress | OFL 1.1 (`OFL-nunito.txt`) |
-| `Oxanium[wght].ttf` | BreathPlan | OFL 1.1 (`OFL-oxanium.txt`) |
+| `Oxanium[wght].ttf` | Oxygen | OFL 1.1 (`OFL-oxanium.txt`) |
 | `Cinzel[wght].ttf` | Solar Wall Bonds | OFL 1.1 (`OFL-cinzel.txt`) |
 | `Comfortaa[wght].ttf` | NapCaster | OFL 1.1 (`OFL-comfortaa.txt`) |
 | `RozhaOne-Regular.ttf` | Orange Steaks | OFL 1.1 (`OFL-rozhaone.txt`) |

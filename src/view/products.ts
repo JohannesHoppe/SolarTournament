@@ -218,7 +218,7 @@ function clone(): THREE.BufferGeometry[] {
   ];
 }
 
-/** BreathPlan: a gas canister with its valve, hand wheel and gauge, a hose to the breathing mask. */
+/** Oxygen: a gas canister with its valve, hand wheel and gauge, a hose to the breathing mask. */
 function oxygen(): THREE.BufferGeometry[] {
   const tank = lathe([[0, 0], [0.16, 0], [0.2, 0.04], [0.2, 0.74], ...dome(0.2, 0.74, 0.16).slice(1, -1), [0.05, 0.92], [0.05, 0.98], [0, 0.98]]);
   const valve = box(0.11, 0.09, 0.09, 0, 1.02, 0);

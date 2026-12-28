@@ -191,7 +191,7 @@ const LETTERINGS: Record<string, Lettering> = {
   zero: { turn: -4, lines: [line('yellowtail', 100, 'Victory Cola'), line('oswald', 46, 'ZERO', { spacing: 0.3, left: 262, top: -2, tone: 'accent' })] },
   burger: { turn: -5, left: 18, lines: [line('shrikhand', 76, 'Andromeda'), line('shrikhand', 104, 'Burger', { left: 62, top: -12 })] },
   bodypress: { lines: [line('nunitoBold', 104, 'BodyPress', { spacing: -0.03 }), line('nunito', 42, 'CLONES', { spacing: 0.56, left: 7, top: 2 })] },
-  oxygen: { lines: [{ runs: [{ text: 'breath', font: 'oxanium' }, { text: 'plan', font: 'oxanium', tone: 'accent' }], size: 108, spacing: -0.02 }] },
+  oxygen: { lines: [{ runs: [{ text: 'oxygen', font: 'oxanium' }], size: 108, spacing: -0.02 }] },
   bonds: bonds('SOLAR WALL', 'BONDS', 0.4),
   bondsEs: bonds('MURO SOLAR', 'BONOS', 0.4, true),
   bondsFr: bonds('SOLAR WALL', 'OBLIGATIONS', 0.12, true),
