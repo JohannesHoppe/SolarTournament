@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { bottleStands, type Happening, Parlor, type ThingId, THINGS } from '../campaign/parlor';
+import { Flirt } from '../campaign/flirt';
+import { bottleStands, type Happening, Parlor, type Talk, type ThingId, THINGS } from '../campaign/parlor';
 import type { CampaignRun } from '../campaign/run';
 import { t } from '../i18n/i18n';
+import type { Action, Device } from '../input/input';
 import { CAST_COLORS, CAST_NAMES, castOf } from '../music/lines';
 import type { Sound } from '../sound/audio';
 import type { Speaker } from '../sound/speaker';
@@ -17,6 +19,9 @@ const NIGHT_SECONDS = 4;
 const NIGHT_AFTER = 3;
 /** How much of half the screen a thing's name keeps to: off it, it is not shown. */
 const IN_VIEW = 0.92;
+/** How long a talk's last word stands before the scene goes on, where no voice says it: a moment, and more by its length (s, s a letter). */
+const READ_SECONDS = 2;
+const READ_LETTER = 0.05;
 
 export interface ParlorWorld {
   readonly camera: THREE.Camera;
@@ -36,7 +41,8 @@ interface Mark {
 }
 
 /**
- * The bar as the Host plays it (see campaign/parlor, which decides everything): the answers as
+ * A talk in person as the Host plays it, the bar's or a guest's in the galley (see campaign/parlor
+ * and campaign/flirt, which decide everything): the answers as
  * buttons at the lower left (the keys 1 to 3 too), what was said back above them, every thing the
  * clone can touch named where it stands, two arrows at the screen's edges turning its head, and
  * the night at Kesh's as a black picture. A thing out of reach is walked to, a bottle on its way
@@ -45,7 +51,13 @@ interface Mark {
 export class ParlorView {
   private stage: Stage | null = null;
   private loose: Loose | null = null;
-  private parlor: Parlor | null = null;
+  private parlor: Talk | null = null;
+  /** The bar's own talk, whose things can be touched; null in a guest's. */
+  private bar: Parlor | null = null;
+  /** The answer a gamepad's A or Enter gives (an index into them). */
+  private chosen = 0;
+  /** Seconds the last word still stands for reading. */
+  private reading = 0;
   private readonly marks: Mark[] = [];
   /** What is done once the clone stands where it went. */
   private then: (() => void) | null = null;
@@ -76,16 +88,16 @@ export class ParlorView {
     }
     window.addEventListener('keydown', (event) => {
       const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(event.code);
-      if (this.parlor && n >= 0 && !event.repeat) ($('parlor-answers').children[n] as HTMLElement | undefined)?.click();
+      if (this.parlor && !$('parlor').hidden && n >= 0 && !event.repeat) ($('parlor-answers').children[n] as HTMLElement | undefined)?.click();
     });
   }
 
-  /** The clone comes into a room, or leaves it (null): the Gullet as this visit finds it. */
-  enter(stage: Stage | null) {
+  /** The clone comes into a room, or leaves it (null); the Gullet (`bar`) as this visit finds it. */
+  enter(stage: Stage | null, bar: boolean) {
     this.close();
     this.stage = stage;
     this.loose = null;
-    if (!stage) return;
+    if (!stage || !bar) return;
     this.loose = gulletLoose((what, hard) => this.world.sound.play(what === 'break' ? 'shatter' : 'clink', { volume: 0.3 + 0.7 * hard, room: true }));
     this.loose.set(this.world.run.campaign.bar.knocked, bottleStands(this.world.run.campaign));
   }
@@ -94,7 +106,7 @@ export class ParlorView {
   open() {
     const { world } = this;
     if (!this.stage) return;
-    this.parlor = new Parlor({
+    this.bar = new Parlor({
       get campaign() {
         return world.run.campaign;
       },
@@ -108,17 +120,63 @@ export class ParlorView {
     });
     const names = Object.values(THINGS);
     this.marks.forEach(({ button }, i) => (button.textContent = t(names[i])));
-    $('parlor-said').textContent = '';
-    $('parlor').hidden = false;
+    this.begin(this.bar);
     for (const mark of this.marks) {
       mark.button.hidden = false;
       mark.half = mark.button.offsetWidth / 2;
     }
+  }
+
+  /** Quill's word with the Host in the galley: nothing there to touch. */
+  flirt() {
+    if (!this.stage) return;
+    this.begin(new Flirt({ say: (lines) => this.say(lines), happen: () => (this.night = 0) }));
+    for (const { button } of this.marks) button.hidden = true;
+    this.say([Flirt.OPENING]);
+  }
+
+  private begin(talk: Talk) {
+    this.parlor = talk;
+    $('parlor-said').textContent = '';
+    $('parlor').hidden = false;
     this.showAnswers();
+  }
+
+  /** The talk is over and its last word said, or read where no voice says it. */
+  get over() {
+    return !!this.parlor?.over && this.night === null && this.reading <= 0 && !this.world.speaker.speaking;
+  }
+
+  /** The talk stands on the screen while the round runs, never over the pause menu. */
+  show(playing: boolean) {
+    $('parlor').hidden = !playing || !this.parlor;
+  }
+
+  /**
+   * An action for the answers: Enter in a guest's talk (the Gullet's Enter presses its plate) and
+   * a gamepad's A give the one marked, its d-pad up and down (torpedo and radio elsewhere) mark
+   * another. True when it was one.
+   */
+  act(action: Action, device: Device): boolean {
+    const pad = device === 'gamepad';
+    if (!this.parlor || (this.bar && !pad)) return false;
+    const buttons = $('parlor-answers').children;
+    const press = action === 'confirm' || action === 'skip';
+    if (press && this.chosen >= 0) (buttons[this.chosen] as HTMLElement | undefined)?.click();
+    else if (press || (pad && (action === 'torpedo' || action === 'radio'))) this.mark(Math.min(Math.max(0, this.chosen + (action === 'torpedo' ? -1 : 1)), buttons.length - 1));
+    else return false;
+    return true;
+  }
+
+  private mark(chosen: number) {
+    this.chosen = chosen;
+    [...$('parlor-answers').children].forEach((button, i) => button.classList.toggle('chosen', i === chosen));
   }
 
   close() {
     this.parlor = null;
+    this.bar = null;
+    this.reading = 0;
     this.then = null;
     this.busy = false;
     this.turning = 0;
@@ -132,15 +190,17 @@ export class ParlorView {
   /** One frame (`dt`, s): the head turned by the arrows, the clone on its way, the names over their things. */
   step(dt: number) {
     const { stage, loose } = this;
-    if (!stage || !loose || !this.parlor) return;
+    if (!stage || !this.parlor) return;
     if (this.turning) stage.turnHead(this.turning, 0, dt);
+    this.reading = Math.max(0, this.reading - dt);
+    this.stepNight(dt);
+    if (!loose) return;
     if (this.then && stage.arrived) {
       const then = this.then;
       this.then = null;
       then();
     } else if (this.busy && !this.then && !loose.moving) this.back();
     if (loose.moving) inGullet(loose.moving.position, this.gaze);
-    this.stepNight(dt);
     for (const mark of this.marks) this.place(mark);
   }
 
@@ -156,7 +216,7 @@ export class ParlorView {
 
   private touch(thing: ThingId) {
     if (this.busy || this.night !== null) return;
-    this.parlor?.touch(thing);
+    this.bar?.touch(thing);
     this.showAnswers();
   }
 
@@ -164,10 +224,16 @@ export class ParlorView {
   private say(lines: string[]) {
     this.world.speaker.stop();
     this.world.speaker.say(lines, 'lesson');
-    const who = castOf(lines[0]);
-    const name = Object.assign(document.createElement('b'), { textContent: who ? CAST_NAMES[who] : 'Nicole' });
-    name.style.color = who ? CAST_COLORS[who] : '';
-    $('parlor-said').replaceChildren(name, lines.map((line) => t(line)).join(' '));
+    this.reading = READ_SECONDS + READ_LETTER * lines.reduce((sum, line) => sum + t(line).length, 0);
+    $('parlor-said').replaceChildren(
+      ...lines.flatMap((line, i) => {
+        const who = castOf(line);
+        if (i && castOf(lines[i - 1]) === who) return [` ${t(line)}`];
+        const name = Object.assign(document.createElement('b'), { textContent: who ? CAST_NAMES[who] : 'Nicole' });
+        name.style.color = who ? CAST_COLORS[who] : '';
+        return [name, t(line)];
+      }),
+    );
   }
 
   /** The answers to Kesh; none in the night, and none while the clone is away from her at a thing. */
@@ -186,6 +252,8 @@ export class ParlorView {
         return button;
       }),
     );
+    // at the bar nothing is marked until a gamepad marks it: Enter presses the plate there
+    this.mark(this.bar ? -1 : 0);
   }
 
   private happen(what: Happening) {

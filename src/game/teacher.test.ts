@@ -87,7 +87,7 @@ function round() {
   const combat = { rigBeams: 3, applyLaserHit: log('laserHit') };
   const charges = { carried: 2, arm: log('arm') };
   const voice = { speaking: true, stop: log('stop') };
-  const board = { gulletLeft: true, showGullet: log('showGullet'), showCaller: log('showCaller') };
+  const board = { gulletLeft: true, showGullet: log('showGullet'), talkOver: true, showTalk: log('showTalk'), showCaller: log('showCaller') };
   const run = { finished: false, fine: log('fine'), owe: log('owe'), shakedown: log('shakedown'),visitGullet: log('visitGullet'), goldTime: log('goldTime'), ease: log('ease'), choose: log('choose'), reached: log('reached'), endPit: log('endPit'), finish: () => run.finished, watch: log('watch'), dim: log('dim') };
   const helm = { dodges: 4, toggleAutopilot: log('toggleAutopilot') };
   const warnings = { impactAhead: true, orbitState: null };
@@ -332,6 +332,8 @@ describe('the drill’s context', () => {
     ctx.alarm({ id: 'x' } as never);
     ctx.stage('office');
     ctx.gulletPlate(true);
+    ctx.talk(true);
+    expect(ctx.talkOver).toBe(true);
     ctx.visitGullet();
     const through = new THREE.Vector3(0, 0, 1);
     ctx.boost(through);
@@ -349,6 +351,7 @@ describe('the drill’s context', () => {
     expect(named('alarm')).toHaveLength(1);
     expect(named('stage')).toEqual([['stage', 'office']]);
     expect(named('showGullet')).toEqual([['showGullet', true]]);
+    expect(named('showTalk')).toEqual([['showTalk', true]]);
     expect(named('visitGullet')).toHaveLength(1);
     expect(named('coilPush')).toEqual([['coilPush', me, through]]);
     expect(named('drillTorpedo')).toEqual([['drillTorpedo', me]]);

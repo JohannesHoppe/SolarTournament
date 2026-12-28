@@ -1126,6 +1126,14 @@ Crisp's fin line and Nicole's are said in the Qualifying Heat's flight (above). 
 
 **QUILL**: Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.
 
+*Quill's own word with the Host (built, `src/campaign/flirt.ts`): she makes the first move, on the story's road, so nobody misses her. The Host answers with one of two or three short answers. A no is taken with a laugh and never comes up again, a yes has to be given twice. Pim is not in the room.*
+
+**QUILL**: And off the record, Host? This body has hardly been used. A pity, really.
+
+- "Which form do I need for that?" *For what I'm thinking, there is no form. I checked.* Then "Then we do it without one." **HEDDA**: *Not in my galley, Commissioner.* **QUILL**: *My shuttle, then. It has a hatch, and the hatch has a lock.* The picture goes black: the next morning, back in the galley. *Good morning, Host! Officially, I was inspecting your papers. They are in excellent order.* Nicole: "I recorded nothing, Host. The Commissioner asked me to stamp it."
+- "No, thank you, Commissioner.", or "On second thought: no." after the form: *Refused! How refreshing. I'm usually the one who refuses.*
+- "Which of the nine was you?" (her need: nobody asks) *Nobody ever asks that. The first, I think. She used to sing. The rest of us only hum.* Then "Then say hello to her from me." *I will. Oh dear. I believe she's blushing.*, or "And the ninth is nearly unused?", which leads back to the form.
+
 **NICOLE** *(back in the cockpit)*: She asked about me, Host. I did not like how she asked.
 
 ### Last of the Tallymen (chapter 11, built)

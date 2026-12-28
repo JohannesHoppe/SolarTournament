@@ -1442,6 +1442,11 @@ body:has(#parlor:not([hidden])) #school-panel {
   display: none;
 }
 
+/* the answer Enter and a gamepad's A give */
+#parlor-answers button.chosen {
+  border-color: var(--accent-strong);
+}
+
 #parlor-answers kbd {
   margin-right: 10px;
 }

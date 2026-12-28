@@ -943,6 +943,8 @@ export const CAMPAIGN = {
   droneLeftBottle: 'It took the body and left the bottle. Biomass only. Go and get it, Host.',
   bottleBurst: 'The bottle hit the rock. A moment of silence, Host.',
   // Nicole in the Gullet (see campaign/parlor)
+  // Nicole the morning after Quill's shuttle (see campaign/flirt)
+  quillNight: 'I recorded nothing, Host. The Commissioner asked me to stamp it.',
   barTaken: "A full bottle, unattended. I've logged it as found.",
   barTwo: 'You already carry one. Two would clink.',
   barNight: 'The link held at full bandwidth all night. I switched myself off. Twice.',
@@ -1074,6 +1076,7 @@ export const HEDDA = {
   sweep: "Navy sweep inbound. Three of them, for the hideout. Spare's flying with you. Keep them off the mouth.",
   iapetus: "Iapetus. Your computer's frequency, up on the ridge. Two of Spare's lot are heading there too.",
   quill: "And what does the Ministry want for it?",
+  notHere: 'Not in my galley, Commissioner.',
   lastTallymen: "Ma Tally's tug, out at the dark face. Lanes Watch wants the last Tallyman.",
   spare: "Something out of the stripes. One ship, grey, no transponder. It's hailing you. It knows your hull.",
   enceladus: 'Enceladus. Crisp wants an escort through the plumes, for the cameras. The bandits are actors.',
@@ -1183,6 +1186,13 @@ export const QUILL = {
   track: "Prime time, Host! Four trials, and you're a Contender. And then, oh, the Games themselves!",
   nothing: 'Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.',
   body: "Oh, don't mind the face. It's my ninth. I liked the seventh better, but you know how it is.",
+  offRecord: "And off the record, Host? This body has hardly been used. A pity, really.",
+  noForm: "For what I'm thinking, there is no form. I checked.",
+  refused: "Refused! How refreshing. I'm usually the one who refuses.",
+  which: 'Nobody ever asks that. The first, I think. She used to sing. The rest of us only hum.',
+  toFirst: "I will. Oh dear. I believe she's blushing.",
+  shuttle: 'My shuttle, then. It has a hatch, and the hatch has a lock.',
+  morning: 'Good morning, Host! Officially, I was inspecting your papers. They are in excellent order.',
   stray: "The stray? Oh, Host, he's ours. But you'll see him every round, on the roster! Form nine: visiting rights. Ha!",
   turret: 'Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!',
 } as const;

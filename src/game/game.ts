@@ -396,7 +396,7 @@ export class Game implements OnlineGame {
   private readonly share = new ShareButton(
     $('now-playing'),
     () => this.shareWhere(),
-    (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.board.gulletOpen),
+    (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.board.pointing),
   );
   /** The drive lights, always in the scene; ships borrow them (see Roster.lend). */
   private readonly engineLights: THREE.PointLight[] = [];
@@ -954,6 +954,8 @@ export class Game implements OnlineGame {
 
   /** What a key or button does: the menu's screens through view/menu, a round flown here. */
   private onAction(action: Action) {
+    // a talk in person takes Enter, and a gamepad's A and d-pad, for its answers
+    if (this.state === 'playing' && this.parlor.act(action, this.input.device)) return;
     if (this.menu.act(action)) return;
     // in the Gullet Escape leaves by its plate, as its button does; nothing else is asked of a key there
     if (this.board.gulletOpen) {
@@ -997,7 +999,8 @@ export class Game implements OnlineGame {
     this.input.holdFire();
     if (state !== 'playing') this.sponsors.hide();
     this.hud.show(state === 'playing');
-    this.input.steerWithMouse(state === 'playing' && !this.board.gulletOpen);
+    this.parlor.show(state === 'playing');
+    this.input.steerWithMouse(state === 'playing' && !this.board.pointing);
     if (state !== 'playing') {
       this.sound.setEngine(0, 0);
       this.sound.setGround(0, 0, 0);
@@ -1137,7 +1140,7 @@ export class Game implements OnlineGame {
     this.stage = this.render.stage(this.stage, name, this.campaign);
     this.speaker.inPerson = !!name;
     this.stageName = name;
-    this.parlor.enter(name === 'gullet' ? this.stage : null);
+    this.parlor.enter(this.stage, name === 'gullet');
     this.hud.inPerson(!!this.stage);
   }
 
@@ -1191,6 +1194,7 @@ export class Game implements OnlineGame {
     // the clone climbs back in: no scene outlives its round, nor the Gullet's plate
     this.setStage(null);
     if (this.board.gulletOpen) this.board.showGullet(false);
+    if (this.board.talkOpen) this.board.showTalk(false);
     if (this.school) {
       this.speaker.stop();
       this.scene.remove(this.school.root);

@@ -45,16 +45,28 @@ export function bottleStands({ flown, bar }: Pick<Campaign, 'flown' | 'bar'>): b
 export type Happening = 'fall' | 'throw' | 'take' | 'night';
 
 type Where = 'drink' | 'price' | 'hub' | 'cave' | 'since' | 'staring';
-/** One answer the Host may give: its text, what is said back, where the talk goes from there. */
-export interface Answer {
+/** One answer the Host may give in a talk: its text, what is said back, where the talk goes from there. */
+export interface Spoken {
   text: string;
   says: string[];
+  to: string;
+  happens?: Happening;
+}
+/** A talk in a scene in person (see view/parlor): the answers open now, one given, the morning after a night, and whether it is over. */
+export interface Talk {
+  answers(): readonly Spoken[];
+  pick(answer: Spoken): void;
+  wake(): void;
+  readonly over: boolean;
+}
+
+/** An answer at the bar. */
+export interface Answer extends Spoken {
   to: Where;
   /** Said once and for all. */
   once?: Topic;
   /** Said once a visit. */
   visit?: boolean;
-  happens?: Happening;
   when?(campaign: Campaign): boolean;
 }
 
@@ -108,7 +120,9 @@ export interface ParlorPorts {
 }
 
 /** A visit to the bar: what the Host can answer now, and what a touch does. */
-export class Parlor {
+export class Parlor implements Talk {
+  /** The bar's talk has no end of its own: the Host leaves by the Gullet's plate. */
+  readonly over = false;
   private at: Where;
   private readonly visited = new Set<Answer>();
 

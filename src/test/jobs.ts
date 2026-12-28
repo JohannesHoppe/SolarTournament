@@ -878,6 +878,15 @@ export class JobWorld implements SchoolContext {
     return this.plateAt !== null && this.now - this.plateAt > GULLET_STAY;
   }
 
+  /** A guest's talk: the simulated Host takes as long over it as over the Gullet's plate. */
+  talk(open: boolean) {
+    this.gulletPlate(open);
+  }
+
+  get talkOver() {
+    return this.gulletLeft;
+  }
+
   get gulletRegular() {
     return this.campaign.gullet;
   }

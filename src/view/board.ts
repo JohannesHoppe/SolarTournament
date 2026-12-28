@@ -73,7 +73,7 @@ export interface BoardParts {
   readonly hangar: HangarPlate;
   readonly sounds: MoneySounds;
   /** The bar's talk and its things, open while the Gullet's plate is (see view/parlor). */
-  readonly parlor: { open(): void; close(): void };
+  readonly parlor: { open(): void; flirt(): void; close(): void; readonly over: boolean };
 }
 
 /**
@@ -96,6 +96,8 @@ export class Board {
   /** The Gullet's plate is shown over the scene in person, and the Host left by it since it was shown. */
   gulletOpen = false;
   gulletLeft = false;
+  /** A guest's talk is open in a scene in person (see showTalk). */
+  talkOpen = false;
   /** Who calls the ship as a hologram right now (see showCaller). */
   caller: Cast | null = null;
 
@@ -744,6 +746,24 @@ export class Board {
       ),
     );
     $('gullet-offers').replaceChildren(...offers);
+  }
+
+  /** A guest's talk with the Host in a scene in person (see campaign/flirt), its answers pressed on the screen: opened, or put away. */
+  showTalk(open: boolean) {
+    this.talkOpen = open;
+    this.parts.input.steerWithMouse(this.world.state === 'playing' && !open);
+    if (open) this.parts.parlor.flirt();
+    else this.parts.parlor.close();
+  }
+
+  /** The talk is over, its last word said. */
+  get talkOver() {
+    return this.parts.parlor.over;
+  }
+
+  /** The mouse is a pointer in the round: over the Gullet's plate, or for a guest's answers. */
+  get pointing() {
+    return this.gulletOpen || this.talkOpen;
   }
 
   /** The Host leaves the Gullet by its plate: the mission's drill waiting in the bar is done (see SchoolContext.gulletLeft). */

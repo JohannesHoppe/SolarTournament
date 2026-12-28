@@ -851,6 +851,18 @@ const felt = (line: string): Drill => ({ ...said(line), enter: (ctx) => ctx.feel
 /** A line said in the room of a scene in person at a place of the campaign. */
 const inRoom = (line: string, arena: ArenaId): Drill => said(line, arena);
 
+/** Quill's own word with the Host (see campaign/flirt): the scene stays until they are done talking. */
+const quillsWord: Drill = {
+  line: QUILL.offRecord,
+  // the answers are pressed on the screen: no keys to show
+  keys: [],
+  arena: 'iapetus',
+  silent: true,
+  enter: (ctx) => ctx.talk(true),
+  done: (ctx) => ctx.talkOver,
+  leave: (ctx) => ctx.talk(false),
+};
+
 /** The clone climbs back into the cockpit, the hull still held: the scene is over, and `line` said. */
 const climbIn = (line: string, arena: ArenaId): Drill => ({ ...said(line, arena), sceneAfter: null, enter: (ctx) => {
     ctx.stage(null);
@@ -5053,6 +5065,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
       inRoom(QUILL.track, 'iapetus'),
       inRoom(HEDDA.quill, 'iapetus'),
       inRoom(QUILL.nothing, 'iapetus'),
+      quillsWord,
       climbIn(CAMPAIGN.quillGone, 'iapetus'),
     ],
     pay: 2000,

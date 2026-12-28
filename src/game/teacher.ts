@@ -84,7 +84,7 @@ export interface TeachParts {
   readonly combat: Pick<Combat, 'rigBeams' | 'applyLaserHit'>;
   readonly voice: Pick<Speaker, 'stop' | 'speaking'>;
   readonly input: Pick<Input, 'device' | 'selfDestructing'>;
-  readonly board: Pick<Board, 'showGullet' | 'gulletLeft' | 'showCaller'>;
+  readonly board: Pick<Board, 'showGullet' | 'gulletLeft' | 'showTalk' | 'talkOver' | 'showCaller'>;
 }
 
 /** What only the game does for a drill: the link's picture and sound, the white of a lost link, the arena, the clone printed, the menu, a scene in person, the radio, the opening's words. */
@@ -305,6 +305,10 @@ export class Teacher {
         gulletPlate: (open) => parts.board.showGullet(open),
         get gulletLeft() {
           return parts.board.gulletLeft;
+        },
+        talk: (open) => parts.board.showTalk(open),
+        get talkOver() {
+          return parts.board.talkOver;
         },
         get gulletRegular() {
           return world.campaign.gullet;
