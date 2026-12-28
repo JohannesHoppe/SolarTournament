@@ -224,9 +224,9 @@ export function shelf(): THREE.Group {
   const ledger = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SHELF_SEED, GALLEY_STENCILS), 0.4), color: 0x5a2a1c, metalness: 0 });
   memento('lastTallymen', new THREE.Mesh(boxUv(box(6, 2.2, 8, WALL + 5, LOW + 1.1, -33), 6), ledger), metal([box(6.2, 2.4, 0.5, WALL + 5, LOW + 1.1, -31)]));
 
-  // Swing Shift's sponsor night: a Colateral Cola bottle Crisp left on the counter, in the brand's lacquer, its logo round the belly
+  // Swing Shift's sponsor night: a Colateral Cola bottle Crisp left on the counter, a shell casing in the brand's lacquer, its logo round the belly
   const { paint } = brandFinish(10101);
-  const profile = [[0, 0], [1.1, 0], [1.4, 0.4], [1.5, 2], [1.15, 3.2], [1.2, 4.2], [1.5, 5.4], [1.4, 6.6], [0.7, 8], [0.55, 9], [0.65, 9.2], [0, 9.2]].map(([r, y]) => new THREE.Vector2(r, y));
+  const profile = [[0, 0], [1.48, 0], [1.5, 0.4], [1.28, 0.5], [1.28, 0.7], [1.5, 0.85], [1.45, 6], [0.7, 7.3], [0.6, 7.7], [0.6, 8.7], [0.75, 8.8], [0.7, 9.3], [0.35, 9.8], [0, 9.9]].map(([r, y]) => new THREE.Vector2(r, y));
   const { material: print, aspect } = logoPaint('cola', stencilColors('#ffffff'));
   const label = wrappedSign(2.6, 2.6 / aspect, 1.52, 1).translate(0, 5.5, 0);
   memento('swingShift', ...[new THREE.Mesh(new THREE.LatheGeometry(profile, 16), paint(0xb3121c)), new THREE.Mesh(label, print)].map((part) => part.translateX(WALL + 5).translateY(LOW).translateZ(-25)));

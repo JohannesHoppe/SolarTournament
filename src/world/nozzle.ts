@@ -27,6 +27,7 @@ const CHAMBER_WIDE = 1.18;
 /** The baffles on the injector: how many, how far they stand off it by the throat's radius. */
 const BAFFLES = 6;
 const BAFFLE_HIGH = 0.3;
+/** Faces round a bell, unless it is told otherwise. */
 const SEGMENTS = 48;
 /** How often the surface runs round the bell. */
 const AROUND = 2;
@@ -38,21 +39,23 @@ function strip(into: Bore, from: WallPoint, to: WallPoint, v0: number, v1: numbe
   const nx = (to[1] - from[1]) / slope;
   const nr = -(to[0] - from[0]) / slope;
   const start = into.at.length / 3;
-  for (let i = 0; i <= SEGMENTS; i++) {
-    const angle = (i / SEGMENTS) * Math.PI * 2;
+  for (let i = 0; i <= into.round; i++) {
+    const angle = (i / into.round) * Math.PI * 2;
     const [y, z] = [cos(angle), sin(angle)];
     for (const [[x, out], v] of [[from, v0], [to, v1]] as const) {
       into.at.push(x, out * y, out * z);
       into.normal.push(nx, nr * y, nr * z);
-      into.uv.push((i / SEGMENTS) * AROUND, v);
+      into.uv.push((i / into.round) * AROUND, v);
     }
-    if (i === SEGMENTS) continue;
+    if (i === into.round) continue;
     const a = start + i * 2;
     into.index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
 }
 
 interface Bore {
+  /** Faces round the axis. */
+  round: number;
   at: number[];
   normal: number[];
   uv: number[];
@@ -61,13 +64,13 @@ interface Bore {
 
 /**
  * The inside of a bell along +x whose wall runs through `wall` from its throat to its mouth;
- * `burst` of its tubes sprung off the wall and bent into the bell, from `seed`, on a dead drive.
+ * `burst` of its tubes sprung off the wall and bent into the bell, from `seed`, on a dead drive; `round` faces round it.
  */
-export function bore(wall: readonly WallPoint[], burst = 0, seed = 1): THREE.BufferGeometry {
+export function bore(wall: readonly WallPoint[], burst = 0, seed = 1, round = SEGMENTS): THREE.BufferGeometry {
   const [start, rootRadius] = wall[0];
   const mouth = wall[wall.length - 1][1];
   const throat = rootRadius - mouth * LINING;
-  const into: Bore = { at: [], normal: [], uv: [], index: [] };
+  const into: Bore = { round, at: [], normal: [], uv: [], index: [] };
   const bottom = start - throat * CHAMBER_DEEP;
   const wide = throat * CHAMBER_WIDE;
   const { injector, chamber } = BORE_BANDS;
@@ -103,7 +106,7 @@ export function bore(wall: readonly WallPoint[], burst = 0, seed = 1): THREE.Buf
   const parts = [shape(into)];
   // the baffles: plates standing off the injector between its orifices, and the ring round its middle
   for (let k = 0; k < BAFFLES; k++) parts.push(plate(wide * 0.62, throat * BAFFLE_HIGH, throat * 0.045, wide * 0.66, bottom, (k / BAFFLES) * Math.PI * 2));
-  const ring: Bore = { at: [], normal: [], uv: [], index: [] };
+  const ring: Bore = { round, at: [], normal: [], uv: [], index: [] };
   const top = bottom + throat * BAFFLE_HIGH;
   strip(ring, [bottom, wide * 0.35], [top, wide * 0.35], injector, chamber * 0.8);
   strip(ring, [top, wide * 0.39], [bottom, wide * 0.39], chamber * 0.8, injector);

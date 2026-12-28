@@ -68,7 +68,7 @@ export function hallAt(k: number, out = new THREE.Vector3()): THREE.Vector3 {
 export const BIODOME_FOUR = 3;
 
 /**
- * The tower at the platform's middle: a Colateral Cola bottle 400 m high, its body BOTTLE_RADIUS at
+ * The tower at the platform's middle: a Colateral Cola bottle 400 m high, shaped as a shell casing, its body BOTTLE_RADIUS at
  * its widest (units, 90 m) up to BODY_HEIGHT (units, 220 m), its shoulders narrowing to the neck
  * NECK_RADIUS (units, 35 m) up to BOTTLE_HEIGHT (units, 400 m); solid as a box inside the body and
  * one inside the neck, each a fifth narrower than its round.

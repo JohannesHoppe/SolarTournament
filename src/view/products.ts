@@ -166,10 +166,10 @@ function burger(): THREE.BufferGeometry[] {
   return all;
 }
 
-/** Colateral Cola Zero in its contour bottle: waisted body, the label with its zero, the cap. */
+/** Colateral Cola Zero in the brand's bottle, a shell casing: the rim with its groove, a straight body, a steep shoulder, a short neck, the label with its zero, the round-nosed cap. */
 function bottle(): THREE.BufferGeometry[] {
-  const body = lathe([[0, 0.01], [0.2, 0], [0.25, 0.03], [0.27, 0.12], [0.26, 0.3], [0.21, 0.44], [0.215, 0.55], [0.27, 0.7], [0.28, 0.86], [0.25, 1.02], [0.18, 1.2], [0.115, 1.37], [0.1, 1.45], [0.12, 1.47], [0, 1.47]]);
-  const cap = new THREE.CylinderGeometry(0.12, 0.125, 0.1, 18).translate(0, 1.52, 0);
+  const body = lathe([[0, 0.01], [0.26, 0], [0.28, 0.02], [0.28, 0.06], [0.235, 0.075], [0.235, 0.105], [0.28, 0.13], [0.275, 0.9], [0.265, 0.96], [0.15, 1.14], [0.13, 1.2], [0.125, 1.38], [0, 1.38]]);
+  const cap = lathe([[0.145, 1.36], [0.15, 1.38], [0.145, 1.46], [0.11, 1.55], [0.05, 1.61], [0, 1.625]]);
   const zero = new THREE.TorusGeometry(0.06, 0.016, 8, 24).scale(0.75, 1, 1).translate(0, 0.78, 0.29);
   return [part(body, 0.9), part(band(0.284, 0.7, 0.86), 1.3, 0.3), part(cap, 1.4, 0.4), part(zero, 1.6, 0.6)];
 }

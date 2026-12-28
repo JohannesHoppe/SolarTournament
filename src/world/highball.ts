@@ -622,8 +622,8 @@ export function hall(half: THREE.Vector3): THREE.Group {
   return withCollider(group, half);
 }
 
-/** The bottle's outline: height over its foot and radius there (units): the foot, the waist, the belly the label lies on, the shoulders, the neck and its lip. */
-const OUTLINE = [[0, 1540], [160, 1720], [1150, 1500], [2150, 1790], [3250, 1790], [4400, 1480], [5600, 880], [6700, 710], [7500, 700], [7560, 800], [7800, 800], [7860, 700], [BOTTLE_HEIGHT, 700]] as const;
+/** The bottle's outline, a shell casing's: height over its foot and radius there (units): the rim, the groove over it, the straight body the label lies on, the steep shoulder, the neck and its lip. */
+const OUTLINE = [[0, 1780], [330, 1790], [390, 1560], [560, 1560], [640, 1770], [4450, 1740], [5750, 780], [6100, 710], [7500, 700], [7560, 800], [7800, 800], [7860, 700], [BOTTLE_HEIGHT, 700]] as const;
 /** Its radius at height `h`, smooth from one point of OUTLINE to the next. */
 function bottleRadius(h: number): number {
   let k = 0;
@@ -634,9 +634,9 @@ function bottleRadius(h: number): number {
 }
 /** The label's band (units over the foot). */
 const LABEL = [2200, 3200] as const;
-/** The flutes pressed into the glass: how many, how deep (a share of the radius), and where: under the label and on the shoulders, let out towards the label and the neck. */
+/** The flutes pressed into the glass: how many, how deep (a share of the radius), and where: on the body under and over the label and on the shoulder, let out towards the label and the neck. */
 const FLUTES = 24;
-const fluted = (h: number) => 0.035 * Math.max(0, Math.min(1, (h - 200) / 500, Math.max((LABEL[0] - 100 - h) / 400, Math.min((h - LABEL[1] - 100) / 400, (6600 - h) / 900))));
+const fluted = (h: number) => 0.035 * Math.max(0, Math.min(1, (h - 700) / 400, Math.max((LABEL[0] - 100 - h) / 400, Math.min((h - LABEL[1] - 100) / 400, (6600 - h) / 900))));
 /** A hotel's storey and the width of a room's window (units, 4.4 m each), and how many of each the glass's picture holds. */
 const STOREY = 88;
 const ROOMS = 32;
@@ -724,7 +724,7 @@ function fizz(foot: number): THREE.Points {
 
 /**
  * The bottle in its body's box's frame (`half` its half extents): Colateral Cola's largest
- * advertisement and the hotel its guests sleep in. A bottle of fluted red glass 400 m high, its
+ * advertisement and the hotel its guests sleep in. A bottle of fluted red glass 400 m high in the shape of a shell casing, its
  * storeys of lit rooms behind the glass, the label's neon bent round it, lamps climbing it like
  * fizz, a gold crown cork with the bar under it.
  */
@@ -757,7 +757,7 @@ export function bottle(half: THREE.Vector3): THREE.Group {
   const ring = (radius: number, thick: number, y: number) => trim.push(tiledUv(rotateX(new THREE.TorusGeometry(radius, thick, 10, 96), Math.PI / 2), 2 * Math.PI * radius, 2 * Math.PI * thick, GOLD_TILE).translate(0, foot + y, 0));
   ring(round, 36, LABEL[0]);
   ring(round, 36, LABEL[1]);
-  ring(1740, 80, 190);
+  ring(1590, 90, 475);
   // the crown cork: a domed gold cap, its skirt pressed into teeth
   const TEETH = 21;
   const cork = new THREE.LatheGeometry([[1040, 0], [1010, 60], [900, 210], [850, 330], [760, 390], [420, 420], [1, 425]].map(([x, y]) => new THREE.Vector2(x, y)), TEETH * 8);

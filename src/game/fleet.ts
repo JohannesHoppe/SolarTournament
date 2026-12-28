@@ -774,6 +774,9 @@ class Beacon implements Homing {
     return this.fleet.inSight(this.zone, from, field);
   }
 }
+/** Faces round the inside of each of the battleship's drive bells: ten of them, within its share of triangles. */
+const BELL_ROUND = 24;
+
 
 export class Fleet implements Obstacle {
   readonly root = new THREE.Group();
@@ -1441,7 +1444,7 @@ export class Fleet implements Obstacle {
     }
     // the stern: two great drive bells (they collide as their drives, see below) and four small
     // ones around them, the maneuvering thrusters, part of the hull
-    const wall = (points: readonly WallPoint[]) => grow(rotateY(bore(points), -Math.PI / 2));
+    const wall = (points: readonly WallPoint[]) => grow(rotateY(bore(points, 0, 1, BELL_ROUND), -Math.PI / 2));
     const great: THREE.BufferGeometry[] = [];
     const small: THREE.BufferGeometry[] = [];
     for (const side of [-1, 1]) {

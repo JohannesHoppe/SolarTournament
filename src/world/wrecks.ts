@@ -3,6 +3,7 @@ import { raySphere, type Asteroid, type AsteroidField } from './asteroids';
 import { Randomizer, textSeed } from '../random';
 import { BELT_INNER } from './belt';
 import { surfaced, wornSurface, wreckInnards, type Wear } from '../view/surfaces';
+import { bore, lining } from './nozzle';
 import { hazeUniforms } from '../view/haze';
 import { contact } from './bodies';
 import { hillTurn } from './orbits';
@@ -253,6 +254,22 @@ function beam(part: Part, along: 'x' | 'z', at: number, half: number, top: numbe
   }
 }
 
+/** The hulk's drive bell: its throat and its mouth by the hulk's radius. */
+const BELL = [0.45, 0.8] as const;
+let borer: THREE.BufferGeometry | undefined;
+
+/** What one sees looking into the hulk's dead drive (see world/nozzle), one shape for all of them: tubes sprung, for a hulk of a hull's `radius`. */
+function hulkBore(radius: number): THREE.Mesh {
+  borer ??= bore([[0, BELL[0]], [0.1, 0.64], [0.25, BELL[1]]], 3, 11, 20);
+  const mesh = new THREE.Mesh(borer, lining('cold'));
+  // opening aft, half a turn about the hulk's upright axis
+  mesh.quaternion.set(0, 1, 0, 0);
+  mesh.position.x = -0.7;
+  mesh.scale.set(1, radius, radius);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** Faces around the hulk's crumpled hull, and its rings along it from the drive's end to the torn one (x, its soot and its glow). */
 const HULK_SIDES = 12;
 const HULK_RINGS = [
@@ -267,7 +284,7 @@ const HULK_RINGS = [
  * A fighter's hulk, of unit size (scaled to its radius): the drive and the frame it hangs in,
  * the aft section of the hull torn off behind the cockpit. A crumpled tube of the fighter's
  * worn paint, dented in where it was struck, its innards on the inside, the forward end torn
- * jagged and glowing where it broke, the drive's bell flaring from the other end; it reaches
+ * jagged and glowing where it broke, the drive's bell flaring from the other end (its inside a mesh of its own, `hulkBore`); it reaches
  * about as far as the radius its collisions take.
  */
 function hulkGeometry(r: Randomizer): THREE.BufferGeometry {
@@ -313,36 +330,35 @@ function hulkGeometry(r: Randomizer): THREE.BufferGeometry {
     skin.quad(quad[0], quad[1], quad[2], quad[3]);
   }
   // the drive's bell: from a throat inside the aft end, flaring out behind it, sooted from its fire
-  const throat = radius * 0.45;
-  const mouth = radius * 0.8;
-  const bell = (x: number, reach: number, i: number, inside: boolean): Corner => {
+  const throat = radius * BELL[0];
+  const mouth = radius * BELL[1];
+  const bell = (x: number, reach: number, i: number): Corner => {
     const angle = (i / HULK_SIDES) * Math.PI * 2;
     const flare = atan2(mouth - throat, 0.22);
-    const side = inside ? -1 : 1;
     return {
       p: new THREE.Vector3(x, cos(angle) * reach, sin(angle) * reach),
-      n: new THREE.Vector3(-sin(flare) * side, cos(angle) * cos(flare) * side, sin(angle) * cos(flare) * side),
+      n: new THREE.Vector3(-sin(flare), cos(angle) * cos(flare), sin(angle) * cos(flare)),
       u: x / WRECK_TILE,
       v: (angle * reach) / WRECK_TILE,
-      soot: inside ? 0.25 : 0.6,
+      soot: 0.6,
       heat: 0,
     };
   };
-  for (let i = 0; i < HULK_SIDES; i++) {
-    for (const inside of [false, true]) skin.quad(bell(-0.7, throat, i, inside), bell(-0.95, mouth, i, inside), bell(-0.95, mouth, i + 1, inside), bell(-0.7, throat, i + 1, inside));
-  }
+  for (let i = 0; i < HULK_SIDES; i++) skin.quad(bell(-0.7, throat, i), bell(-0.95, mouth, i), bell(-0.95, mouth, i + 1), bell(-0.7, throat, i + 1));
   // the aft bulkhead closing the hull round the bell's throat
   for (let i = 0; i < HULK_SIDES; i++) {
     const a = corner(0, i, 1);
     const b = corner(0, i + 1, 1);
-    const ta = bell(-0.72, throat, i, false);
-    const tb = bell(-0.72, throat, i + 1, false);
+    const ta = bell(-0.72, throat, i);
+    const tb = bell(-0.72, throat, i + 1);
     for (const c of [a, b, ta, tb]) c.n.set(-1, 0, 0);
     skin.quad(a, ta, tb, b);
   }
   // two frames across the inside, their torn ends glowing at the break
   for (const at of [r.range(-0.4, -0.1), r.range(0.1, 0.4)]) beam(innards, 'z', at, radius * 0.85, radius * 0.2, r.range(0.08, 0.12));
-  return shape.geometry();
+  const geometry = shape.geometry();
+  geometry.userData.radius = radius;
+  return geometry;
 }
 
 /**
@@ -438,7 +454,7 @@ export class Wrecks {
    */
   samples(): THREE.Group {
     const box = new THREE.BoxGeometry(1, 1, 1);
-    const group = new THREE.Group().add(...wreckMaterials().map((material) => new THREE.Mesh(box, material)));
+    const group = new THREE.Group().add(...[...wreckMaterials(), lining('cold')].map((material) => new THREE.Mesh(box, material)));
     // shadowed as a piece is (see spawn): a shader of its own for that
     group.traverse((object) => (object.castShadow = object.receiveShadow = true));
     return group;
@@ -469,6 +485,7 @@ export class Wrecks {
       const mesh = new THREE.Mesh(geometry, materials);
       setFromEuler(mesh.quaternion, look.range(0, Math.PI * 2), look.range(0, Math.PI * 2), look.range(0, Math.PI * 2));
       mesh.scale.setScalar(radius);
+      if (hulk) mesh.add(hulkBore(geometry.userData.radius));
       const direction = new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
       mesh.position.copy(position).addScaledVector(direction, hulk ? 0 : shipRadius * 0.4);
       mesh.castShadow = mesh.receiveShadow = true;
