@@ -92,12 +92,15 @@ export function bodyGeometry(kit: readonly Kit[], suited: boolean): THREE.Buffer
     else parts.push(part(new THREE.BoxGeometry(2.4, 1, 4.4).translate(foot.x, foot.y - 0.8, foot.z + 1.2), 'cloth', 0xd8d4cc));
   }
   // the bottle clipped on its right hip
-  if (kit.includes('bottle')) {
-    parts.push(part(new THREE.CylinderGeometry(1, 1, 3.6, 10).translate(-5.2, 0.5, 1.2), 'visor', GLASS));
-    parts.push(part(new THREE.CylinderGeometry(0.4, 0.8, 1.6, 8).translate(-5.2, 3.1, 1.2), 'visor', GLASS));
-  }
+  if (kit.includes('bottle')) parts.push(...bottle(-5.2, 0.5, 1.2));
   return mergeGeometries(parts);
 }
+
+/** The bottle, its belly's middle at a point: on the body's hip, or adrift by itself. */
+const bottle = (x: number, y: number, z: number): THREE.BufferGeometry[] => [
+  part(new THREE.CylinderGeometry(1, 1, 3.6, 10).translate(x, y, z), 'visor', GLASS),
+  part(new THREE.CylinderGeometry(0.4, 0.8, 1.6, 8).translate(x, y + 2.6, z), 'visor', GLASS),
+];
 
 let bodyMaterial: THREE.MeshStandardMaterial | null = null;
 /** The body's material: the frozen dead's atlas multiplied by each part's tint, in the place's haze. */
@@ -186,15 +189,23 @@ export class ReclaimView {
   private wears = '';
   private readonly drone = droneModel();
   private readonly cable = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 6).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(7703), 0.3), color: 0x555a60 }));
+  private readonly bottle = new THREE.Mesh(mergeGeometries(bottle(0, 0, 0)), bodyLooks());
   private blink = 0;
 
   constructor() {
-    this.group.add(this.drone, this.cable);
+    this.group.add(this.drone, this.cable, this.bottle);
+    this.bottle.visible = false;
     this.drone.visible = this.cable.visible = false;
   }
 
-  /** One frame (`dt`, s): the body in what it wears where it drifts, the drone where it flies, the cable between them once it has latched on. */
-  update(remains: Pick<Remains, 'body' | 'drone'>, dt: number) {
+  /** One frame (`dt`, s): the body in what it wears where it drifts, the drone where it flies, the cable between them once it has latched on, the bottle the drone left adrift. */
+  update(remains: Pick<Remains, 'body' | 'drone' | 'bottle'>, dt: number) {
+    const adrift = remains.bottle;
+    this.bottle.visible = !!adrift;
+    if (adrift) {
+      this.bottle.position.copy(adrift.position);
+      this.bottle.quaternion.copy(adrift.turn);
+    }
     const body = remains.body;
     this.showBody(body);
     this.showDrone(remains.drone, body, dt);

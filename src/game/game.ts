@@ -102,6 +102,7 @@ import { ALLY_TEAM, DrillActors, Finds, JUMPER_TEAM } from '../campaign/drillhos
 import { skillScales } from '../campaign/texts';
 import { CampaignRun, lacking } from '../campaign/run';
 import { Remains } from '../campaign/remains';
+import { ParlorView } from '../view/parlor';
 import { ReclaimView } from '../view/reclaim';
 import { RoundClock, steps, wallClock } from './roundclock';
 import { Helm, type HelmCues } from './helm';
@@ -351,6 +352,8 @@ export class Game implements OnlineGame {
   private readonly schoolPlate = new SchoolPlate(this.roundWorld(), this.owned, (course) => this.startSchool(course));
   /** The campaign's job board, the Gullet's plate and a caller's hologram (see view/board); built in the constructor, with the speaker and the input. */
   private readonly board: Board;
+  /** The bar's talk and the things to touch in it (see view/parlor); built in the constructor, with the page. */
+  private readonly parlor: ParlorView;
   /** The sounds of the campaign's money on screen: the debt growing, a sum counting (see view/money). */
   private readonly moneySounds: MoneySounds = {
     rise: () => {
@@ -666,7 +669,8 @@ export class Game implements OnlineGame {
 
     this.input = new Input(this.renderer.domElement);
     this.input.onAction((action) => this.onAction(action));
-    this.board = new Board(this.roundWorld(), { run: this.run, finds: this.finds, speaker: this.speaker, input: this.input, hangar: this.hangarPlate, sounds: this.moneySounds });
+    this.parlor = new ParlorView({ camera: this.camera, run: this.run, speaker: this.speaker, sound: this.sound });
+    this.board = new Board(this.roundWorld(), { run: this.run, finds: this.finds, speaker: this.speaker, input: this.input, hangar: this.hangarPlate, sounds: this.moneySounds, parlor: this.parlor });
     this.roundPlate = new RoundPlate(this.roundWorld(), this.broadcast, {
       solo: (arena, mode) => {
         this.scoreboard.render();
@@ -1133,6 +1137,7 @@ export class Game implements OnlineGame {
     this.stage = this.render.stage(this.stage, name, this.campaign);
     this.speaker.inPerson = !!name;
     this.stageName = name;
+    this.parlor.enter(name === 'gullet' ? this.stage : null);
     this.hud.inPerson(!!this.stage);
   }
 
@@ -1698,6 +1703,7 @@ export class Game implements OnlineGame {
       this.stage.turnHead(read.yaw, read.pitch, dt);
       // the people in the room move, whoever speaks talking with hands and jaw
       this.stage.animate(dt, this.speaker.talking());
+      this.parlor.step(dt);
     }
     // the own clone's last body drifts and the drone comes for it (see campaign/remains)
     if (this.state === 'playing' && this.school?.mission) this.remains.step(dt, me.alive ? me.flight : null);

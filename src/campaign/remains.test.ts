@@ -7,7 +7,7 @@ import { recordingCabin } from '../test/round';
 import type { Asteroid, AsteroidField } from '../world/asteroids';
 import { BOND_MAX, type Campaign, freshCampaign } from './campaign';
 import type { Kit } from './kit';
-import { BODY_RADIUS, DRONE_DELAY, DRONE_FINE, DRONE_LATE, DRONE_SPEED, droneDelay, fineDrone, LATCH_SECONDS, LOOT_HOLD, LOOT_MATCH, LOOT_REACH, RAM_REACH, Remains, segmentDistance, SNATCH_AFTER, SNATCH_RANGE, snatchDue, TOW_SECONDS } from './remains';
+import { BODY_RADIUS, BOTTLE_BREAKS, DRONE_DELAY, DRONE_FINE, DRONE_LATE, DRONE_SPEED, droneDelay, fineDrone, LATCH_SECONDS, LOOT_HOLD, LOOT_MATCH, LOOT_REACH, RAM_REACH, Remains, segmentDistance, SNATCH_AFTER, SNATCH_RANGE, snatchDue, TOW_SECONDS } from './remains';
 
 /** A field of nothing but what a test asks for: a piece the body meets, a well that swallows it, a piece across the drone's way. */
 function stubField(options: { rock?: (at: THREE.Vector3) => boolean; well?: (at: THREE.Vector3) => boolean; across?: Asteroid; pull?: THREE.Vector3 } = {}): AsteroidField {
@@ -87,6 +87,61 @@ describe('the own clone’s body and PrintMe’s reclamation drone', () => {
     expect(s.said()).toContain(CAMPAIGN.droneTookKit);
     expect(s.cabin.calls.some(([call, , text]) => call === 'flash' && String(text).startsWith('PrintMe:'))).toBe(true);
     expect(s.remains.drone.phase).toBe('gone');
+  });
+
+  /** A body with a bottle towed off by the drone, the bottle left adrift. */
+  function towed(field?: AsteroidField) {
+    const s = setup(field);
+    s.campaign.snatches = 2;
+    s.campaign.kit = [];
+    s.remains.drop(new THREE.Vector3(), still, ['gloves', 'bottle'], 'air', HOME, 'tow');
+    for (let i = 0; i < 20000 && !s.remains.bottle; i++) run(s, 0.05);
+    expect(s.remains.bottle).not.toBeNull();
+    expect(s.said()).toContain(CAMPAIGN.droneLeftBottle);
+    return s;
+  }
+
+  it('has the drone leave the bottle adrift, marked, for a Host who holds beside it, even once the body is gone', () => {
+    const s = towed();
+    run(s, TOW_SECONDS + 60);
+    expect(s.remains.body).toBeNull();
+    const bottle = s.remains.bottle!;
+    const me = { position: bottle.position.clone().add(new THREE.Vector3(LOOT_REACH * 3, 0, 0)), velocity: bottle.velocity.clone() };
+    s.remains.step(0.1, me);
+    expect(s.remains.references.map((mark) => mark.label)).toContain('Your bottle');
+    me.position.copy(bottle.position);
+    me.velocity.copy(bottle.velocity).add(new THREE.Vector3(LOOT_MATCH * 2, 0, 0));
+    s.remains.step(0.1, me);
+    expect(s.remains.bottle).not.toBeNull();
+    for (let i = 0; i < 200 && s.remains.bottle; i++) {
+      me.position.copy(s.remains.bottle.position);
+      me.velocity.copy(s.remains.bottle.velocity);
+      s.remains.step(0.1, me);
+    }
+    expect(s.remains.bottle).toBeNull();
+    expect(s.campaign.kit).toEqual(['bottle']);
+  });
+
+  it('bursts the bottle on rock it meets hard, bounces it off softly, and loses it in a well or with the place', () => {
+    let rock = false;
+    const field = stubField({ rock: () => rock });
+    const hard = towed(field);
+    hard.remains.bottle!.velocity.set(0, -BOTTLE_BREAKS * 0.5, 0);
+    rock = true;
+    run(hard, 0.1);
+    expect(hard.remains.bottle).not.toBeNull();
+    hard.remains.bottle!.velocity.set(0, -BOTTLE_BREAKS * 1.5, 0);
+    run(hard, 0.1);
+    expect(hard.remains.bottle).toBeNull();
+    expect(hard.said()).toContain(CAMPAIGN.bottleBurst);
+    let well = false;
+    const lost = towed(stubField({ well: () => well }));
+    well = true;
+    run(lost, 0.1);
+    expect(lost.remains.bottle).toBeNull();
+    const left = towed();
+    left.remains.clear();
+    expect(left.remains.bottle).toBeNull();
   });
 
   it('shows the drone on its way and the seconds until it reaches the body', () => {

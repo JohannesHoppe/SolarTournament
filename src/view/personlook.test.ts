@@ -29,13 +29,6 @@ describe('a person’s colors in the game’s light', () => {
     expect(last).toBeLessThan(KNEE + ROOM);
   });
 
-  it('lays hair combed over a bald head softly over the scalp, never cut out', () => {
-    const strand = new THREE.MeshStandardMaterial({ alphaTest: 0.5 });
-    strand.name = 'rask_strand';
-    wornLook(strand);
-    expect([strand.transparent, strand.alphaTest, strand.depthWrite]).toEqual([true, 0, false]);
-  });
-
   it('is in every part’s shader but metal’s, and finds both its places in three.js’s', () => {
     const cloth = new THREE.MeshStandardMaterial();
     const iron = new THREE.MeshStandardMaterial({ metalness: 0.85 });

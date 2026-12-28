@@ -43,7 +43,7 @@ CAST = {
     'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.1, chin=0.022, fat=0.012), rough={'_head': 0.38},
                  dyes={'_body': [('pale', (0.8, 0.75, 0.58)), ('stains', [(0.36, 0.33, 0.07, 0.5), (0.47, 0.26, 0.06, 0.55), (0.07, 0.48, 0.06, 0.6), (0.93, 0.48, 0.06, 0.6), (0.5, 0.52, 0.05, 0.5), (0.4, 0.66, 0.07, 0.4)]), ('grime', 0.55, 11)],
                        '_head': [('age', 0.75), ('tooth', (0.9, 0.6, 0.12))]},
-                 dress=dict(strand=(0.27, 0.22, 0.18), cigar=True, boots=((0.3, 0.2, 0.12), False))),
+                 dress=dict(cigar=True, boots=((0.3, 0.2, 0.12), False))),
     'pim': dict(avatar='Female_Adult_12', grow=0.96,
                 dyes={'_body': [('cover', (0.42, 0.45, 0.57, 0.6), (0.2, 0.21, 0.19)), ('hue', (90, 160), 0.3, (0.3, 0.32, 0.26)), ('hue', (250, 330), 0.25, (0.22, 0.2, 0.2)), ('grime', 0.85, 21),
                                  ('spray', [(0.555, 0.43, 0.045, (0.95, 0.25, 0.65)), (0.5, 0.85, 0.06, (0.2, 0.85, 0.9)), (0.12, 0.43, 0.045, (0.98, 0.8, 0.1)), (0.87, 0.41, 0.04, (0.95, 0.25, 0.65))]), ('soot', 0.7, 22)],
@@ -94,7 +94,7 @@ BUST_BOTTOM, BUST_NECK, BUST_HALF_WIDTH, BUST_TRIANGLES = 0.62, 0.3, 0.23, 3600
 # than the skin, so a face reads as a face and not as two rings of light), and what is built in
 # code (see dressed()): the things that make a silhouette (a cigar, goggles, a pin) a little brighter
 BUST_TONES = {'_head': (1.0, 0.0), '_body': (0.85, 0.0), '_opacity': (1.1, 0.1), 'eyes': (0.6, 0.0),
-              '_strand': (1.1, 0.1), '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1), '_tie': (1.1, 0.1), '_shirt': (1.0, 0.1), '_coat': (0.85, 0.0), '_belt': (0.9, 0.0), '_buckle': (1.3, 0.3), '_seal': (1.2, 0.15), '_helmet': (1.1, 0.1), '_visor': (1.3, 0.3)}
+              '_cigar': (1.2, 0.15), '_goggles': (1.2, 0.2), '_lens': (1.25, 0.25), '_strap': (1.0, 0.0), '_pin': (1.3, 0.35), '_apron': (0.9, 0.0), '_apronstrap': (0.9, 0.0), '_coif': (1.1, 0.1), '_tie': (1.1, 0.1), '_shirt': (1.0, 0.1), '_coat': (0.85, 0.0), '_belt': (0.9, 0.0), '_buckle': (1.3, 0.3), '_seal': (1.2, 0.15), '_helmet': (1.1, 0.1), '_visor': (1.3, 0.3)}
 
 # the plain stretch of a sleeve on the body's map (u0, v0, u1, v1) that a suit's neck cloth is
 # mapped onto (see neck_seal), round the neck from the throat to the nape, mirrored on both sides
@@ -1760,7 +1760,7 @@ FRONT_EVEN = 0.04
 
 
 def dressed(spec):
-    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `boots`, the magnetic boots in place of the shoes (see unshod, boots); `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `strand`, thin greasy hair of its color combed over a bald head from a parting low on its left side, in clumps of fine hairs and single strays; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `boots`, the magnetic boots in place of the shoes (see unshod, boots); `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Victory Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
     # the shoes out first: what follows counts the body's vertices as they then are
     feet = unshod() if spec.get('boots') else None
     opening = open_neck(spec['seals'][1]) if spec.get('seals') else None
@@ -1772,57 +1772,6 @@ def dressed(spec):
     crown = max((p for p, g in zip(verts, body.data.vertices) if any(body.vertex_groups[x.group].name == 'Bip01 Head' and x.weight > 0.5 for x in g.groups)), key=lambda p: p.z)
     made, bust_only = [], []
     head_only = lambda points: [{'Bip01 Head': 1.0}] * len(points)
-    if spec.get('strand'):
-        # thin greasy hair combed from a parting low over the left ear across the top of the head
-        # and down its right side: clumps of fine hairs stuck together (cards 6 to 10 mm wide, a
-        # picture of single hairs fraying out at their sides, two layers each a little apart) and
-        # single strays between them, lying in a shallow arch 1 to 3 mm over the scalp, wandering
-        # a little, each ending at its own length, the bare scalp showing between them; each a cut
-        # through the skull from the left side over the top, sampled by rays towards the head's
-        # middle. The picture holds BANDS clumps side by side across it and a band of strays.
-        bands = 11
-        density = [30, 16, 26, 12, 28, 18, 22, 14, 20, 12, 5]
-        picture = np.concatenate([dress.hairs(40, 512, 61 + k, spec['strand'], density[k], grey=0.2, grease=0.3, roots=0.25) for k in range(bands)], axis=0)
-        mat = dress.material(f'{WHO}_strand', picture, roughness=0.6, cut=True, save=save)
-        middle = Vector((face_x, 0.0, eye_z + 0.01))
-        rng = np.random.default_rng(61)
-        cols = 30
-
-        def card(name, y0, start, end, width, lift, band, wander):
-            phase = rng.uniform(0, 6.3)
-            line = []
-            for c in range(cols):
-                t = c / (cols - 1)
-                a = math.radians(start + (end - start) * t)
-                ray = Vector((math.cos(a), 0, math.sin(a)))
-                y = y0 + wander * math.sin(phase + 5 * t) + 0.012 * t
-                found = hit(tree, Vector((middle.x, y, middle.z)) + ray * 0.3, -ray)
-                if found and found[0].z > eye_z - 0.005:
-                    # off the scalp in a shallow arch: rooted at the parting, lying on it at its end
-                    line.append((found[0] + found[1] * (0.001 + lift * math.sin(math.pi * min(1.0, t * 1.4))), found[1], t))
-            if len(line) < 8:
-                return
-            rows_ = []
-            for side in (-1, 1):
-                for i, (p, n, t) in enumerate(line):
-                    along = (line[min(len(line) - 1, i + 1)][0] - line[max(0, i - 1)][0]).normalized()
-                    rows_.append(p + along.cross(n).normalized() * side * width / 2)
-            faces, uvs = dress.grid_faces(2, len(line))
-            # the card's place in the picture: its band across, its length along
-            uvs = [(t0, (band + v) / bands) for t0, v in ((line[min(len(line) - 1, round(u * (len(line) - 1)))][2], v) for u, v in uvs)]
-            made.append(dress.mesh_object(name, rows_, faces, uvs, mat, head_only(rows_), away=Vector((middle.x, crown.y, middle.z))))
-
-        # ten clumps at uneven gaps across the top, of uneven widths, each its own length
-        y_clump = crown.y - 0.085
-        for k in range(bands - 1):
-            start, end = rng.uniform(8, 24), rng.uniform(115, 165)
-            width = rng.uniform(0.010, 0.018)
-            for layer in range(2):
-                card(f'strand{k}-{layer}', y_clump + (rng.uniform(0.002, 0.004) * (1 if layer else 0)), start + rng.uniform(-3, 3), end - rng.uniform(0, 15),
-                     width * (1 - 0.3 * layer), 0.0015 + 0.0012 * layer, k, rng.uniform(0.002, 0.005))
-            y_clump += rng.uniform(0.006, 0.011)
-        for k in range(12):
-            card(f'stray{k}', crown.y - 0.09 + rng.uniform(0, 0.08), rng.uniform(5, 30), rng.uniform(90, 150), 0.002, rng.uniform(0.002, 0.004), bands - 1, rng.uniform(0.003, 0.008))
     if spec.get('cigar'):
         # in the left corner of the mouth, pointing forward, out and down, 14 cm long
         corner = Vector((face_x + 0.022, mouth.y - 0.06, mouth.z + 0.004))

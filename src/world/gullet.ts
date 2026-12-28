@@ -13,6 +13,8 @@ import { boxUv, DECK_TILE, hazardSurface, industrialSurface, logoSign, propagand
 import { smokeTexture } from '../view/textures';
 import type { Surface } from '../view/contact';
 import { hazeUniforms } from '../view/haze';
+import type { ThingId } from '../campaign/parlor';
+import { type Knock, Loose } from './loose';
 import { hangLamps, type Lamp, type Spill } from './lamps';
 
 /**
@@ -157,6 +159,24 @@ function flicker(mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** A stool's padded seat, its rim rounded, 1.6 high at its middle (units), standing on y 0. */
 const cushion = () => new THREE.LatheGeometry([[0, 0], [3.7, 0], [4, 0.35], [4, 1], [3.7, 1.35], [2.4, 1.55], [0, 1.6]].map(([out, up]) => new THREE.Vector2(out, up)), 32).toNonIndexed();
+
+/** The bottles on the counter the clone can reach, and where the drunk's full one stands (units, their feet; see world/loose). */
+const COUNTER_BOTTLES = [-1, 2.2, 5.4].map((z) => new THREE.Vector3(COUNTER_X + 8, COUNTER_HEIGHT, z));
+const FULL_BOTTLE = new THREE.Vector3(60.5, 20.7, -5.8);
+/**
+ * What the clone can look at or touch (see campaign/parlor): where it is, and where the clone goes
+ * to touch it, if it is out of reach from where it stands (units, the Gullet's frame).
+ */
+export const GULLET_THINGS: Record<ThingId, { at: THREE.Vector3; from?: THREE.Vector3 }> = {
+  bottle: { at: new THREE.Vector3(COUNTER_X + 8, COUNTER_HEIGHT + 4, 2.2), from: new THREE.Vector3(-41, 0, 2) },
+  can: { at: new THREE.Vector3(COUNTER_X + 6, COUNTER_HEIGHT + 2, -4.5) },
+  drunk: { at: new THREE.Vector3(62, 25, -10), from: new THREE.Vector3(40, 0, -3) },
+  screen: { at: new THREE.Vector3(-28, 36, -86) },
+};
+/** The things the clone can knock over or take, in the room (see world/loose); told of every knock by `onKnock`. */
+let loose: Loose | null = null;
+export const gulletLoose = (onKnock: (what: Knock, hard: number) => void) => ((knocked = onKnock), gullet(), loose!);
+let knocked: (what: Knock, hard: number) => void = () => undefined;
 
 /** The Gullet, built once. */
 let built: THREE.Group | null = null;
@@ -362,7 +382,7 @@ export function gullet(): THREE.Group {
   // the tables, and the empties back in their crates, stacked by the counter's end and in the corner
   const counter = (z: number, dx: number, down = false) => [COUNTER_X + dx, COUNTER_HEIGHT, z, down] as const;
   glasses(clutter, [
-    counter(-58, 3), counter(-52, 5), counter(-45, 2), counter(-36, 4), counter(-30, 6, true), counter(-24, 3), counter(-13, 5), counter(-1, 2), counter(4, 5),
+    counter(-58, 3), counter(-52, 5), counter(-45, 2), counter(-36, 4), counter(-30, 6, true), counter(-24, 3), counter(-13, 5), counter(-19, 2),
     counter(19, 3), counter(26, 6), counter(33, 2, true), counter(40, 4), counter(46, 3),
     ...[[18, -52], [50, 52]].flatMap(([x, z], k) => [[x + 4, 20.7, z + 3, false], [x - 5, 20.7, z + 2, false], [x + 1, 20.7, z - 6, false], [x - 3, 20.7, z - 3, false], [x + 6, 20.7, z - 2, k === 1]] as const),
     // the drunk's table: his glass knocked over by his right hand, the others pushed to the far side, clear of his arms and head
@@ -370,7 +390,7 @@ export function gullet(): THREE.Group {
     [34, 0, -40, true], [74, 0, 6, true], [-50, 0, 20, true], [60, 0, 66, true], [-30, 0, -40, true],
   ]);
   strewnBottles(clutter, [
-    [COUNTER_X + 1, COUNTER_HEIGHT, -48, false, 2], [COUNTER_X + 3, COUNTER_HEIGHT, 8, false, 1], [COUNTER_X, COUNTER_HEIGHT, 44, false, 0],
+    [COUNTER_X + 1, COUNTER_HEIGHT, -48, false, 2], [COUNTER_X, COUNTER_HEIGHT, 44, false, 0],
     [12, 20.7, -50, false, 2], [56, 20.7, -21, false, 1], [52, 20.7, -10, false, 0], [46, 20.7, 50, false, 2],
     [-52, 0, -30, true, 1], [-48, 0, 40, true, 0], [84, 0, 40, true, 2], [100, 0, 10, true, 1],
   ]);
@@ -428,6 +448,10 @@ export function gullet(): THREE.Group {
     puff.scale.setScalar(size);
     root.add(puff);
   }
+
+  loose = new Loose(COUNTER_BOTTLES, FULL_BOTTLE, (what, hard) => knocked(what, hard));
+  root.add(loose.root);
+  root.userData.animate = (dt: number) => loose!.step(dt);
 
   root.position.copy(GULLET);
   root.updateMatrixWorld(true);

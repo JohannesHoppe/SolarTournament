@@ -146,13 +146,6 @@ export const isWorn = (material: THREE.Material): material is THREE.MeshStandard
 export function wornLook<M extends THREE.Material>(material: M): M {
   if (!isWorn(material)) return material;
   const skin = isHead(material);
-  if (/_strand$/.test(material.name)) {
-    // single hairs combed over a bald head, each finer than a pixel: laid over the scalp softly,
-    // never cut out whole or not at all, which leaves black crumbs of them
-    material.transparent = true;
-    material.alphaTest = 0;
-    material.depthWrite = false;
-  }
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     personShader(shader, skin);

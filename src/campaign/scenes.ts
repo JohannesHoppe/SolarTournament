@@ -33,6 +33,8 @@ export interface ScenePlan {
   sky?: number;
   /** Who else is in the room, silent (see Extra): the Gullet's drinkers, the Ballroom's waiters, guests and parade. */
   extras?: Extra[];
+  /** How far the clone turns from where it first looks (rad), where it turns on its feet and not its head alone. */
+  turns?: number;
   /** How near the eyes see (units; the game's camera's own unless it says otherwise): a head lying a hand's breadth from a wall. */
   near?: number;
 }
@@ -221,6 +223,8 @@ function gulletPlan(): ScenePlan {
     eye,
     look: atan2(-(keeper.x - eye.x), -(keeper.z - eye.z)),
     indoors: true,
+    // it stays as long as it likes: free to turn about
+    turns: Math.PI,
     extras: gulletExtras(),
   };
 }
@@ -275,6 +279,8 @@ export const planOf = (name: SceneName) => PLANS[name]();
 
 /** A scene's stage, built anew around its set (the set and the figures are kept between scenes). */
 export function stageOf(name: SceneName): Stage {
-  const { people, eye, look, indoors, sun, sky, extras, near } = planOf(name);
-  return new Stage(SETS[name](), people, eye, look, indoors, sun, extras, sky, near);
+  const { people, eye, look, indoors, sun, sky, extras, near, turns } = planOf(name);
+  const stage = new Stage(SETS[name](), people, eye, look, indoors, sun, extras, sky, near);
+  if (turns) stage.yawLimit = turns;
+  return stage;
 }

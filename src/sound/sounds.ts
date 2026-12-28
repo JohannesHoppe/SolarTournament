@@ -5,8 +5,37 @@
  */
 import { exp, pow, sin } from '../detmath';
 
-export function synthesizeSounds(context: BaseAudioContext): Record<'laser' | 'explosion' | 'boost' | 'clonk', AudioBuffer> {
-  return { laser: laser(context), explosion: explosion(context), boost: boost(context), clonk: clonk(context) };
+export function synthesizeSounds(context: BaseAudioContext): Record<'laser' | 'explosion' | 'boost' | 'clonk' | 'clink' | 'shatter', AudioBuffer> {
+  return { laser: laser(context), explosion: explosion(context), boost: boost(context), clonk: clonk(context), clink: glass(context, 0.35, 1), shatter: glass(context, 1.1, 34) };
+}
+
+/**
+ * Thick bottle glass on rock, heard in the room and not through a hull: one knock ringing in a
+ * few high, inharmonic partials, or a bottle bursting, the knock and then its shards coming down
+ * one after another over `seconds` (`pieces` of them).
+ */
+function glass(context: BaseAudioContext, seconds: number, pieces: number): AudioBuffer {
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.round(rate * seconds), rate);
+  const data = buffer.getChannelData(0);
+  for (let n = 0; n < pieces; n++) {
+    const first = n === 0;
+    // the shards mostly right behind the knock, the last ones late
+    const start = first ? 0 : seconds * 0.8 * Math.random() * Math.random();
+    const pitch = first ? 1 : 1.3 + 1.7 * Math.random();
+    const volume = first ? 0.5 : 0.05 + 0.15 * Math.random();
+    const from = Math.round(start * rate);
+    for (let i = from; i < data.length; i++) {
+      const t = (i - from) / rate;
+      if (t > 0.3) break;
+      const angle = 2 * Math.PI * pitch * t;
+      const ring = sin(angle * 1870) * exp(-t * 26) + 0.6 * sin(angle * 3140) * exp(-t * 34) + 0.35 * sin(angle * 5230) * exp(-t * 52);
+      const knock = (Math.random() * 2 - 1) * exp(-t * (first && pieces > 1 ? 45 : 400));
+      data[i] += volume * Math.min(1, t / 0.0008) * (0.6 * ring + 0.7 * knock);
+    }
+  }
+  for (let i = 0; i < data.length; i++) data[i] = Math.max(-1, Math.min(1, data[i])) * Math.min(1, (data.length - i) / (rate * 0.03));
+  return buffer;
 }
 
 /**

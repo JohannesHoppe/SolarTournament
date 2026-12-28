@@ -70,6 +70,9 @@ export const DRONE_FINE = 1500;
 /** The drone's ETA shows on the body's mark once it is launched; a body is never marked beyond MARK_RANGE (units, 8 km). */
 export const MARK_RANGE = 160000;
 
+/** The bottle left adrift bursts on rock it meets faster than this (units/s, 5 m/s): thick glass, but glass. */
+export const BOTTLE_BREAKS = 100;
+
 export type DronePhase = 'waiting' | 'coming' | 'latching' | 'towing' | 'gone';
 
 /** The body and the drone that comes for it, as the screen draws them (see view/reclaim). */
@@ -86,6 +89,8 @@ export interface Body {
   readonly spin: THREE.Vector3;
   readonly turn: THREE.Quaternion;
 }
+/** The bottle adrift once the drone has towed its body off: PrintMe wants biomass, not spirits. */
+export type Bottle = Pick<Body, 'position' | 'velocity' | 'spin' | 'turn'>;
 export interface Drone {
   readonly position: THREE.Vector3;
   readonly velocity: THREE.Vector3;
@@ -140,16 +145,24 @@ export function fineDrone(campaign: Campaign): number {
 }
 
 /** The HUD's labels, marked for translation. */
-const LABELS = { body: msg('Your last clone'), drone: msg('PrintMe drone') } as const;
+const LABELS = { body: msg('Your last clone'), bottle: msg('Your bottle'), drone: msg('PrintMe drone') } as const;
 /** What the drone says on its holo sign, chirping: PrintMe's cheer, its biomass and its fine. */
 export const CHIRPS = {
   latched: msg('PrintMe: Biomass secured. Thank you for dying with PrintMe Bodies!'),
   warning: msg('PrintMe: Obstructing a reclamation unit voids your printing contract. Fine booked: {coins} ☉.'),
 } as const;
 
+/** Whether the Host's hull holds beside a thing adrift: within reach, the velocities matched. */
+const beside = (me: { position: THREE.Vector3; velocity: THREE.Vector3 }, thing: Bottle) => me.position.distanceTo(thing.position) < LOOT_REACH && toward.subVectors(me.velocity, thing.velocity).length() < LOOT_MATCH;
+
+/** A thing adrift tumbles on by `dt` (s). */
+const tumble = (thing: Bottle, dt: number) => thing.turn.premultiply(setFromAxisAngle(spinStep, scratch.copy(thing.spin).normalize(), thing.spin.length() * dt));
+
 export class Remains {
   /** The body lying about, or null. */
   body: Body | null = null;
+  /** The bottle it carried, left adrift by the drone, or null. */
+  bottle: Bottle | null = null;
   /** The drone that comes for it. */
   readonly drone: Drone = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), phase: 'gone' };
   /** The HUD's marks of the body and the drone, as this frame left them. */
@@ -166,6 +179,7 @@ export class Remains {
   private readonly via = new THREE.Vector3();
   private detour = false;
   private readonly bodyMark: Reference = { glyph: 'find', label: '', position: new THREE.Vector3(), distance: true };
+  private readonly bottleMark: Reference = { glyph: 'find', label: '', position: new THREE.Vector3(), distance: true };
   private readonly droneMark: Reference = { glyph: 'hull', label: t(LABELS.drone), position: new THREE.Vector3(), distance: true };
 
   constructor(
@@ -181,7 +195,8 @@ export class Remains {
    * `seed` the death's (see campaign/run). A body already lying about is the drone's now: gone.
    */
   drop(at: THREE.Vector3, velocity: THREE.Vector3, kit: readonly Kit[], cause: string | null, printer: THREE.Vector3, seed: string) {
-    this.clear();
+    // a bottle adrift from the body before is nobody's biomass: it stays
+    this.bodyGone();
     const kind = bodyAfter(cause);
     // a self-destruct or a nova leaves no body at all, and a well swallows it
     if (kind === 'none' || this.world.field.insideWell(at, BODY_RADIUS)) return;
@@ -206,8 +221,13 @@ export class Remains {
     this.looting = 0;
   }
 
-  /** The body and the drone gone (a job left, a new round). */
+  /** The body, the drone and the bottle gone (a job left, a new round). */
   clear() {
+    this.bodyGone();
+    this.bottle = null;
+  }
+
+  private bodyGone() {
     this.body = null;
     this.drone.phase = 'gone';
     this.references.length = 0;
@@ -228,32 +248,69 @@ export class Remains {
    */
   step(dt: number, me: { position: THREE.Vector3; velocity: THREE.Vector3 } | null) {
     this.references.length = 0;
+    this.stepBottle(dt, me);
     const body = this.body;
     if (!body) return;
     const now = this.world.time;
-    const field = this.world.field;
     // the body drifts in the place's gravity, tumbling; it bounces softly off what it meets
     if (this.drone.phase !== 'towing') {
-      body.velocity.addScaledVector(field.gravity(body.position, pull), dt);
-      body.position.addScaledVector(body.velocity, dt);
-      const rock = field.overlap(body.position, BODY_RADIUS);
-      if (rock && field.resolve(rock, body.position, BODY_RADIUS, normal)) {
-        field.surfaceVelocity(rock, scratch.copy(body.position).addScaledVector(normal, -BODY_RADIUS), surface);
-        const into = toward.subVectors(body.velocity, surface).dot(normal);
-        if (into < 0) body.velocity.addScaledVector(normal, -(1 + BODY_BOUNCE) * into);
-      }
+      this.drift(body, dt);
       // a well swallows it, drone or no drone
-      if (field.insideWell(body.position, BODY_RADIUS)) {
-        this.clear();
+      if (this.world.field.insideWell(body.position, BODY_RADIUS)) {
+        this.bodyGone();
         return;
       }
     }
-    body.turn.premultiply(setFromAxisAngle(spinStep, scratch.copy(body.spin).normalize(), body.spin.length() * dt));
+    tumble(body, dt);
     this.fly(dt, now, me);
     if (!this.body) return;
     if (me) this.strip(dt, me);
     if (me) this.rammed(me);
     this.mark(me);
+  }
+
+  /** A thing adrift falls in the place's gravity and bounces softly off what it meets; how fast it met it (units/s). */
+  private drift(thing: Bottle, dt: number): number {
+    const field = this.world.field;
+    thing.velocity.addScaledVector(field.gravity(thing.position, pull), dt);
+    thing.position.addScaledVector(thing.velocity, dt);
+    const rock = field.overlap(thing.position, BODY_RADIUS);
+    if (!rock || !field.resolve(rock, thing.position, BODY_RADIUS, normal)) return 0;
+    field.surfaceVelocity(rock, scratch.copy(thing.position).addScaledVector(normal, -BODY_RADIUS), surface);
+    const into = toward.subVectors(thing.velocity, surface).dot(normal);
+    if (into >= 0) return 0;
+    thing.velocity.addScaledVector(normal, -(1 + BODY_BOUNCE) * into);
+    return -into;
+  }
+
+  /** The bottle adrift: it drifts, bursts on a hard knock, is gone in a well, and goes to the Host who holds beside it as beside a body. */
+  private stepBottle(dt: number, me: { position: THREE.Vector3; velocity: THREE.Vector3 } | null) {
+    const bottle = this.bottle;
+    if (!bottle) return;
+    if (this.drift(bottle, dt) > BOTTLE_BREAKS) {
+      this.bottle = null;
+      this.cabin.say(CAMPAIGN.bottleBurst, 'chatter');
+      return;
+    }
+    if (this.world.field.insideWell(bottle.position, BODY_RADIUS)) {
+      this.bottle = null;
+      return;
+    }
+    tumble(bottle, dt);
+    if (!me || me.position.distanceTo(bottle.position) > MARK_RANGE) return;
+    // a body still in its kit goes first: one thing held at a time
+    if (!this.body?.kit.length) {
+      this.looting = beside(me, bottle) ? this.looting + dt : 0;
+      if (this.looting >= LOOT_HOLD) {
+        this.looting = 0;
+        this.bottle = null;
+        this.take(['bottle']);
+        return;
+      }
+    }
+    this.bottleMark.position.copy(bottle.position);
+    this.bottleMark.label = t(LABELS.bottle);
+    this.references.push(this.bottleMark);
   }
 
   /** The drone's flight: waiting, launched from home (or from its hiding place for a snatch), braking onto the body, latching, towing it home. */
@@ -294,6 +351,7 @@ export class Remains {
       if (now - this.latchedAt >= LATCH_SECONDS) {
         drone.phase = 'towing';
         this.towedAt = now;
+        this.leaveBottle(body);
       }
       return;
     }
@@ -308,6 +366,14 @@ export class Remains {
       body.position.copy(drone.position).addScaledVector(toward, -TOW_LINE);
       if (away < 2000 || now - this.towedAt > TOW_SECONDS) this.towedOff();
     }
+  }
+
+  /** The drone wants biomass alone: a bottle on the body is cut loose and drifts on where it was. */
+  private leaveBottle(body: Body) {
+    if (!body.kit.includes('bottle')) return;
+    body.kit = body.kit.filter((piece) => piece !== 'bottle');
+    this.bottle = { position: body.position.clone(), velocity: body.velocity.clone(), spin: body.spin.clone(), turn: body.turn.clone() };
+    this.cabin.say(CAMPAIGN.droneLeftBottle, 'chatter');
   }
 
   /** The drone launched now from where it is: straight at the body, or over a piece that lies across its way. */
@@ -334,24 +400,29 @@ export class Remains {
       this.world.keepCampaign((campaign) => campaign.snatches++);
       this.cabin.say(RASK.snatched, 'lesson');
     } else if (body.kit.length) this.cabin.say(CAMPAIGN.droneTookKit, 'chatter');
-    this.clear();
+    this.bodyGone();
   }
 
   /** The Host at the body: held within reach and matched for LOOT_HOLD seconds, it strips it (never during a snatch, nor once the drone has it). */
   private strip(dt: number, me: { position: THREE.Vector3; velocity: THREE.Vector3 }) {
     const body = this.body!;
-    const close = me.position.distanceTo(body.position) < LOOT_REACH && toward.subVectors(me.velocity, body.velocity).length() < LOOT_MATCH;
+    // nothing left on it: what is held beside may be the bottle (see stepBottle)
+    if (!body.kit.length && this.bottle) return;
+    const close = beside(me, body);
     const open = body.kit.length > 0 && !this.snatch && (this.drone.phase === 'waiting' || this.drone.phase === 'coming');
     this.looting = close && open ? this.looting + dt : 0;
     if (this.looting < LOOT_HOLD) return;
     this.looting = 0;
     const loot = body.kit;
     body.kit = [];
+    this.world.keepCampaign((campaign) => campaign.stripped++);
+    this.take(loot);
+  }
+
+  /** What the Host took off its last body, or its bottle: worn again, the spares sold. */
+  private take(loot: readonly Kit[]) {
     let taken: ReturnType<typeof strip> = { worn: [], sold: 0 };
-    this.world.keepCampaign((campaign) => {
-      taken = strip(campaign, loot);
-      campaign.stripped++;
-    });
+    this.world.keepCampaign((campaign) => (taken = strip(campaign, loot)));
     this.cabin.beep(990, 0.12, 0.15);
     this.refit();
     const worn = taken.worn.map((kit) => t(KIT_NAMES[kit])).join(', ');

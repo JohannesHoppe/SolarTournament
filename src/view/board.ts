@@ -72,6 +72,8 @@ export interface BoardParts {
   readonly input: Input;
   readonly hangar: HangarPlate;
   readonly sounds: MoneySounds;
+  /** The bar's talk and its things, open while the Gullet's plate is (see view/parlor). */
+  readonly parlor: { open(): void; close(): void };
 }
 
 /**
@@ -665,6 +667,8 @@ export class Board {
     this.gulletOpen = open;
     $('gullet').hidden = !open;
     this.parts.input.steerWithMouse(this.world.state === 'playing' && !open);
+    if (open) this.parts.parlor.open();
+    else this.parts.parlor.close();
     if (open) {
       this.showGulletOffers();
       $('gullet-leave').focus();

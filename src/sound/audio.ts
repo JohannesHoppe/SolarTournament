@@ -69,8 +69,8 @@ export class Sound {
     this.buffers = buffers;
   }
 
-  /** A sound transmitted through the hull. */
-  play(name: string, options: { volume?: number; rate?: number } = {}) {
+  /** A sound transmitted through the hull, or heard in the room the clone stands in (`room`). */
+  play(name: string, options: { volume?: number; rate?: number; room?: boolean } = {}) {
     const buffer = this.buffers[name];
     const volume = options.volume ?? 1;
     if (!buffer || this.context.state !== 'running' || volume < 0.02) return;
@@ -79,7 +79,7 @@ export class Sound {
     source.playbackRate.value = (options.rate ?? 1) * (0.92 + Math.random() * 0.16);
     const gain = this.context.createGain();
     gain.gain.value = volume;
-    source.connect(gain).connect(this.hull);
+    source.connect(gain).connect(options.room ? this.master : this.hull);
     source.start();
   }
 

@@ -21,32 +21,43 @@ describe('the last body and the drone on screen', () => {
     const view = new ReclaimView();
     const drone: Drone = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), phase: 'waiting' };
     const body = bodyOf(['boots', 'gloves']);
-    view.update({ body, drone }, 0.1);
+    view.update({ body, drone, bottle: null }, 0.1);
     const shown = view.group.children.find((child) => child.type === 'Mesh' && child.visible && child.position.x === 10)!;
     expect(shown).toBeDefined();
-    view.update({ body, drone }, 0.1);
+    view.update({ body, drone, bottle: null }, 0.1);
     expect(view.group.children.filter((child) => child.position.x === 10).length).toBe(1);
     body.kit = [];
-    view.update({ body, drone }, 0.1);
+    view.update({ body, drone, bottle: null }, 0.1);
     expect(view.group.children.includes(shown)).toBe(false);
-    view.update({ body: null, drone }, 0.1);
+    view.update({ body: null, drone, bottle: null }, 0.1);
     expect(view.group.children.filter((child) => child.position.x === 10 && child.visible).length).toBe(0);
+  });
+
+  it('shows the bottle where it drifts by itself, body or none', () => {
+    const view = new ReclaimView();
+    const drone: Drone = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), phase: 'gone' };
+    const bottle = { position: new THREE.Vector3(7, 0, 0), velocity: new THREE.Vector3(), spin: new THREE.Vector3(0, 1, 0), turn: new THREE.Quaternion() };
+    const shown = () => view.group.children.filter((child) => child.visible && child.position.x === 7).length;
+    view.update({ body: null, drone, bottle }, 0.1);
+    expect(shown()).toBe(1);
+    view.update({ body: null, drone, bottle: null }, 0.1);
+    expect(shown()).toBe(0);
   });
 
   it('flies the drone in, its thrusters puffing, and runs its cable to the body once it has latched on', () => {
     const view = new ReclaimView();
     const body = bodyOf(['boots']);
     const drone: Drone = { position: new THREE.Vector3(-500, 0, 0), velocity: new THREE.Vector3(3000, 0, 0), phase: 'coming' };
-    view.update({ body, drone }, 0.1);
+    view.update({ body, drone, bottle: null }, 0.1);
     const [model, cable] = view.group.children;
     expect([model.visible, cable.visible]).toEqual([true, false]);
     drone.phase = 'towing';
     drone.position.set(-290, 0, 0);
-    view.update({ body, drone }, 0.5);
+    view.update({ body, drone, bottle: null }, 0.5);
     expect(cable.visible).toBe(true);
     expect(cable.scale.y).toBeCloseTo(300, 0);
     drone.phase = 'gone';
-    view.update({ body, drone }, 0.1);
+    view.update({ body, drone, bottle: null }, 0.1);
     expect([model.visible, cable.visible]).toEqual([false, false]);
   });
 });

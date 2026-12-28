@@ -623,6 +623,18 @@ test('the Gullet: on the job board once Occator is reached, Kesh behind her coun
   await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd-figures')?.userData.members === 5, null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('occator');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).gullet)).toBe(true);
+  // the Host answers Kesh, by a click and by a key: her reply is written, what was said is kept
+  await expect(page.locator('#parlor-answers button')).toHaveCount(3);
+  await page.locator('#parlor-answers button', { hasText: 'A drink, then' }).click();
+  await expect(page.locator('#parlor-said')).toContainText('Manners');
+  await page.keyboard.press('Digit1');
+  await expect(page.locator('#parlor-said')).toContainText('My husband dug this cave');
+  // a bottle pushed off the counter falls and comes to lie on the floor, and the clone is back at its place
+  await page.locator('#parlor-bottle').click();
+  await expect(page.locator('#parlor-said')).toContainText('watch it land');
+  await expect(page.locator('#parlor-bottle')).toBeHidden();
+  await expect(page.locator('#parlor-bottle')).toBeVisible({ timeout: 90_000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).bar)).toEqual({ said: ['drink', 'cave'], knocked: 1, took: -1 });
   await page.click('#gullet-leave');
   // Kesh sees the clone off, and the job board is back, the Gullet on it still, never done
   await page.waitForFunction(() => !window.game.stage && !document.getElementById('board')!.hidden, null, { timeout: 60_000 });

@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import { CAMPAIGN, KESH } from '../music/lines';
+import { campaignFrom, freshCampaign } from './campaign';
+import { type Answer, BOTTLE_CHANCE, BOTTLE_TAB, barFrom, bottleStands, freshBar, type Happening, Parlor, type ThingId, THINGS } from './parlor';
+
+function visit(campaign = freshCampaign()) {
+  const said: string[] = [];
+  const happened: Happening[] = [];
+  const parlor = new Parlor({ campaign, keep: (change) => change(campaign), say: (lines) => said.push(...lines), happen: (what) => happened.push(what) });
+  const answer = (start: string) => {
+    const found = parlor.answers().find(({ text }) => text.startsWith(start));
+    if (!found) throw new Error(`no answer "${start}" among ${parlor.answers().map(({ text }) => text)}`);
+    parlor.pick(found);
+  };
+  return { campaign, parlor, said, happened, answer };
+}
+
+/** A campaign as many jobs in as it takes until the drunk's bottle stands there, or does not. */
+function evening(full: boolean) {
+  const campaign = freshCampaign();
+  while (bottleStands(campaign) !== full) campaign.flown++;
+  return campaign;
+}
+
+describe('the talk at the bar', () => {
+  it('opens with the first drink, two or three answers at a time, and leads back to the counter from every one', () => {
+    const start = visit().parlor.answers();
+    expect(start.length).toBe(3);
+    const walk = (path: number[]) => {
+      const v = visit();
+      for (const i of path) v.parlor.pick(v.parlor.answers()[i]);
+      return v;
+    };
+    for (let a = 0; a < 3; a++)
+      for (let b = 0; b < walk([a]).parlor.answers().length; b++) {
+        const open = walk([a, b]).parlor.answers();
+        expect(open.length).toBeGreaterThan(0);
+        expect(open.length).toBeLessThanOrEqual(3);
+      }
+  });
+
+  it('never repeats what was said, on this visit or the next', () => {
+    const first = visit();
+    first.answer('A drink');
+    first.answer('That man');
+    first.answer('Leave him');
+    expect(first.said).toEqual([KESH.manners, KESH.staring, KESH.soft]);
+    const next = visit(first.campaign);
+    const texts = next.parlor.answers().map(({ text }) => text);
+    expect(texts.some((text) => text.startsWith('A drink') || text.startsWith('That man'))).toBe(false);
+  });
+
+  it('is turned down until asked twice: the night costs a good bottle, comes once, and a no stays a no', () => {
+    const v = visit();
+    v.answer('And what does');
+    v.answer('I could pay');
+    v.answer('How did you');
+    v.answer('And since');
+    v.answer('I’ve got a night');
+    // no bottle, no night
+    expect(v.parlor.answers().some(({ text }) => text.startsWith('I brought'))).toBe(false);
+    v.campaign.kit.push('bottle');
+    v.answer('I brought');
+    expect(v.happened).toEqual(['night']);
+    expect(v.campaign.kit).toEqual([]);
+    v.parlor.wake();
+    expect(v.said.slice(-2)).toEqual([KESH.morning, CAMPAIGN.barNight]);
+    v.campaign.kit.push('bottle');
+    expect(v.parlor.answers().some(({ text }) => text.startsWith('I brought'))).toBe(false);
+    v.answer('Same again');
+    expect(v.said.at(-1)).toBe(KESH.habit);
+    expect(v.campaign.kit).toEqual(['bottle']);
+    expect(v.parlor.answers().some(({ text }) => text.startsWith('Same again'))).toBe(false);
+  });
+
+  it('lets the Host come back to the long nights on another visit, and takes no answer that is not open', () => {
+    const v = visit();
+    v.answer('A drink');
+    v.answer('How did you');
+    v.answer('I’m sorry');
+    v.answer('About those');
+    v.answer('That sounds');
+    expect(v.said.at(-1)).toBe(KESH.lonely);
+    const before = v.said.length;
+    v.parlor.pick({ text: 'x', says: ['x'], to: 'hub' } as Answer);
+    expect(v.said.length).toBe(before);
+    expect(visit(v.campaign).parlor.answers().some(({ text }) => text.startsWith('About those'))).toBe(true);
+  });
+});
+
+describe('the things to touch', () => {
+  it('has two bottles fall and the third thrown, on the Host’s tab and never below nothing; then hands on the counter', () => {
+    for (const [coins, left] of [[100, 100 - BOTTLE_TAB], [5, 0]]) {
+      const v = visit();
+      v.campaign.coins = coins;
+      for (let i = 0; i < 4; i++) v.parlor.touch('bottle');
+      expect(v.happened).toEqual(['fall', 'fall', 'throw']);
+      expect(v.said).toEqual([KESH.watchIt, KESH.meanIt, KESH.tab, KESH.hands]);
+      expect(v.campaign.coins).toBe(left);
+    }
+  });
+
+  it('gives the drunk’s full bottle away for nothing, once an evening, one to a clone', () => {
+    const v = visit(evening(true));
+    const { coins } = v.campaign;
+    v.parlor.touch('drunk');
+    expect(v.happened).toEqual(['take']);
+    expect(v.campaign.kit).toEqual(['bottle']);
+    expect(v.campaign.coins).toBe(coins);
+    expect(v.said).toEqual([CAMPAIGN.barTaken]);
+    v.parlor.touch('drunk');
+    expect(v.said.at(-1)).toBe(KESH.paidUp);
+    const carrying = visit(evening(true));
+    carrying.campaign.kit.push('bottle');
+    carrying.parlor.touch('drunk');
+    expect(carrying.said).toEqual([CAMPAIGN.barTwo]);
+    expect(carrying.campaign.kit).toEqual(['bottle']);
+    const none = visit(evening(false));
+    none.parlor.touch('drunk');
+    expect(none.said).toEqual([KESH.paidUp]);
+    expect(none.campaign.kit).toEqual([]);
+  });
+
+  it('stands a full bottle there some evenings and not others, the same however often the Host comes back', () => {
+    const campaign = freshCampaign();
+    let full = 0;
+    for (campaign.flown = 0; campaign.flown < 400; campaign.flown++) {
+      if (bottleStands(campaign)) full++;
+      expect(bottleStands(campaign)).toBe(bottleStands(campaign));
+    }
+    expect(full / 400).toBeCloseTo(BOTTLE_CHANCE, 1);
+  });
+
+  it('says something to everything it names', () => {
+    for (const thing of Object.keys(THINGS) as ThingId[]) {
+      const v = visit();
+      v.parlor.touch(thing);
+      expect(v.said.length).toBe(1);
+    }
+  });
+});
+
+describe('what the bar remembers', () => {
+  it('is kept with the campaign, whatever an edit made of it', () => {
+    expect(barFrom(undefined)).toEqual(freshBar());
+    expect(barFrom(null)).toEqual(freshBar());
+    expect(barFrom({ said: 'night', knocked: -4, took: 'x' })).toEqual(freshBar());
+    expect(barFrom({ said: ['night', 'hat', 'night'], knocked: 2, took: 7 })).toEqual({ said: ['night'], knocked: 2, took: 7 });
+    const v = visit();
+    v.answer('A drink');
+    v.parlor.touch('bottle');
+    expect(campaignFrom(JSON.stringify(v.campaign)).bar).toEqual({ said: ['drink'], knocked: 1, took: -1 });
+  });
+});

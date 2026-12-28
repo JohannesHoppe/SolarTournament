@@ -47,6 +47,9 @@ export default defineConfig({
         'src/view/menu.ts',
         'src/view/plates.ts',
         'src/view/board.ts',
+        // the bar's answers, names and black night in the page's DOM, over the stage it moves; what is said and what a touch
+        // does is in campaign/parlor, the bottles are world/loose's, the clone's steps view/stage's, all tested
+        'src/view/parlor.ts',
         // the campaign's money on screen and its payday card in the page's DOM, which Node has not; their figures (who holds
         // the debt, the pay and the cut, before and after, the stars) are in campaign/debt, tested
         'src/view/money.ts',

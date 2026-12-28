@@ -939,6 +939,15 @@ export const CAMPAIGN = {
   ventDone: 'Pressure is gone. Nothing in there breathes now. Floating rats, Host.',
   stunt: 'Crisp wants a crash, Host. Into his sign, fast. It will hurt. I am sorry.',
   stuntDone: 'That will sell cans. It will also go on the debt.',
+  // the bottle PrintMe's drone leaves behind (see campaign/remains)
+  droneLeftBottle: 'It took the body and left the bottle. Biomass only. Go and get it, Host.',
+  bottleBurst: 'The bottle hit the rock. A moment of silence, Host.',
+  // Nicole in the Gullet (see campaign/parlor)
+  barTaken: "A full bottle, unattended. I've logged it as found.",
+  barTwo: 'You already carry one. Two would clink.',
+  barNight: 'The link held at full bandwidth all night. I switched myself off. Twice.',
+  barCan: 'Victory Cola, still full. Nobody in here is that thirsty.',
+  barScreen: 'A tremendous war, it says. It only shows the parts they won. It is a short film.',
 } as const;
 
 /** The anonymous holder's office on a clone lost once it holds the debt (see campaign/grumble): its notes, cold and short, read out by Nicole. */
@@ -1215,6 +1224,30 @@ export const KESH = {
   bottle: "Good stuff. Gift-wrapped, even. Cardboard, so it won't last the night down here. Rats.",
   pests: "Rats in the old gallery under the terrace. Vent it. Gently, the valves are older than me, and they stick.",
   pestsDone: 'Floating rats. Good. Next round is on you, though.',
+  // what she says back to the Host's answers, and to a clone that cannot keep its hands still (see campaign/parlor)
+  manners: "Manners. We'll cure you of that.",
+  coolant: 'It was coolant once. It has improved.',
+  price: "More than you owe, sweetheart. And I've seen what you owe.",
+  instalments: "That's what you told Rask. Look how happy he is.",
+  worth: 'Says who? The clone before you? He tipped better.',
+  cloneTalking: 'It always is. Drink.',
+  cave: 'My husband dug this cave. He wanted a bigger one. The rock said no.',
+  sorry: "Don't be. He owed me money too.",
+  since: 'Eight months between ore haulers, Host. Nobody out here sleeps alone to build character.',
+  lonely: "It's a bar. Lonely is the business. Drink up.",
+  free: "You've got a clone free. Come back with a good bottle, and we'll see if it's any use.",
+  night: "Now that's the good stuff. The shutters come down at four. Your computer waits outside.",
+  morning: "You snore. Or your clone does. Breakfast is in the green jug. Don't ask.",
+  habit: 'Once was an experiment. Twice is a habit. The bar is open, Host. I am not.',
+  staring: "That one sold his own brother's air filter. Twice. Say what you like to him.",
+  quiet: "He's gone quiet. First time in a year. That drink's on me.",
+  radiator: 'So did his wife. She kept the radiator.',
+  soft: 'Soft. I like that in a customer. They overpay.',
+  watchIt: "Go on. We'll both watch it land.",
+  meanIt: 'Again. Nothing breaks on Ceres unless you mean it.',
+  tab: 'There. Now you meant it. Twenty on your tab.',
+  hands: 'Hands on the counter. Where I can see them.',
+  paidUp: "Let him sleep. He's paid up till Thursday.",
 } as const;
 
 /**

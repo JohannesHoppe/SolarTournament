@@ -3,6 +3,7 @@ import { ownBody } from '../world/bedding';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/addons/utils/SkeletonUtils.js';
 import type { Cast } from '../music/lines';
+import { atan2, exp, hypot } from '../detmath';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { shadowed } from '../world/lamps';
 import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Mouth, type Role, roleOf } from './gestures';
@@ -23,6 +24,9 @@ const YAW_LIMIT = 1.75;
 const PITCH_LIMIT = 0.85;
 /** How fast the head turns at full stick (rad/s). */
 const TURN_RATE = 1.4;
+/** How fast the clone walks a room (units/s, 1.6 m/s), and how fast its eyes follow what they watch (1/s). */
+const WALK = 32;
+const GAZE = 4;
 /** A person's figure is built in meters (see tools/people); the world counts in units of 5 cm. */
 const UNITS_PER_METER = 20;
 
@@ -135,6 +139,7 @@ interface Actor {
 
 const across = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
+const step = new THREE.Vector3();
 const turn = new THREE.Quaternion();
 const world = new THREE.Quaternion();
 
@@ -187,17 +192,23 @@ export class Stage {
   readonly root = new THREE.Group();
   private yaw = 0;
   private pitch = 0;
+  /** How far the clone turns to either side (rad; see ScenePlan.turns). */
+  yawLimit = YAW_LIMIT;
+  /** Where its eyes are now, and where it goes (null: back to where it stood). */
+  private readonly eyeNow: THREE.Vector3;
+  private goal: THREE.Vector3 | null = null;
+  private gaze: THREE.Vector3 | null = null;
   private readonly actors: Actor[] = [];
   private readonly crowd: Crowd | null = null;
   private readonly dancers: { person: THREE.Object3D; mixer: THREE.AnimationMixer; orbit?: Extra['orbit']; angle: number; at: THREE.Vector3; facing: number }[] = [];
+
+  /** How many people have come in so far, the silent ones too: what stands on the floor changed (see Render's contact shadows). */
+  arrivals = 0;
 
   /**
    * The set (built in place in the world), the people placed in it, and the clone's eyes at `eye`
    * looking along `look` (rad about y, 0 towards -z, as a camera looks).
    */
-  /** How many people have come in so far, the silent ones too: what stands on the floor changed (see Render's contact shadows). */
-  arrivals = 0;
-
   constructor(
     readonly set: THREE.Object3D,
     people: readonly Placement[],
@@ -214,6 +225,7 @@ export class Stage {
     /** How near the eyes see (units; see ScenePlan.near), the camera's own if not given. */
     readonly near?: number,
   ) {
+    this.eyeNow = eye.clone();
     this.root.add(set);
     // the room's lamps throw the shadows of everything solid in it (see world/lamps)
     shadowed(set);
@@ -303,6 +315,7 @@ export class Stage {
 
   /** The people move on by `dt` (s): who speaks (`talking`, one of them or nobody) talks, the others listen, and nobody stands still. */
   animate(dt: number, talking: Cast | null) {
+    this.move(dt);
     this.crowd?.animate(dt);
     // what moves in the room by itself (Rask's lamp in the draft)
     (this.set.userData.animate as ((dt: number) => void) | undefined)?.(dt);
@@ -330,15 +343,50 @@ export class Stage {
     }
   }
 
+  /** The clone steps over so its eyes stand at `to` (world), or back to where it stood; whether it is there yet is `arrived`. */
+  walk(to: THREE.Vector3 | null) {
+    this.goal = to?.clone() ?? null;
+  }
+
+  /** How high its eyes stand in the world. */
+  get eyeHeight() {
+    return this.eye.y;
+  }
+
+  get arrived() {
+    return this.eyeNow.distanceToSquared(this.goal ?? this.eye) < 1;
+  }
+
+  /** Its eyes follow a point of the world (kept by reference), or the stick again. */
+  watch(point: THREE.Vector3 | null) {
+    this.gaze = point;
+  }
+
+  /** The clone's steps and its eyes' turn by `dt` (s), in heavy boots: no hop, no hurry. */
+  private move(dt: number) {
+    const way = step.subVectors(this.goal ?? this.eye, this.eyeNow);
+    const far = way.length();
+    // easing off over the last step
+    if (far > 0) this.eyeNow.addScaledVector(way, Math.min(1, (Math.min(WALK, 4 + far * 2) * dt) / far));
+    if (!this.gaze) return;
+    const to = step.subVectors(this.gaze, this.eyeNow);
+    const pitch = atan2(to.y, hypot(to.x, to.z));
+    let yaw = atan2(-to.x, -to.z) - this.look - this.yaw;
+    yaw -= Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI;
+    const share = 1 - exp(-GAZE * dt);
+    this.yaw += yaw * share;
+    this.pitch += (THREE.MathUtils.clamp(pitch, -1.3, 1) - this.pitch) * share;
+  }
+
   /** The Host's stick turns the clone's head (rate per second, as it turns a ship's nose). */
   turnHead(yaw: number, pitch: number, dt: number) {
-    this.yaw = THREE.MathUtils.clamp(this.yaw - yaw * TURN_RATE * dt, -YAW_LIMIT, YAW_LIMIT);
+    this.yaw = THREE.MathUtils.clamp(this.yaw - yaw * TURN_RATE * dt, -this.yawLimit, this.yawLimit);
     this.pitch = THREE.MathUtils.clamp(this.pitch + pitch * TURN_RATE * dt, -PITCH_LIMIT, PITCH_LIMIT);
   }
 
   /** The camera at the clone's eyes, looking where its head is turned. */
   pose(camera: THREE.Camera) {
-    camera.position.copy(this.eye);
+    camera.position.copy(this.eyeNow);
     setFromEuler(camera.quaternion, this.pitch, this.look + this.yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
   }
