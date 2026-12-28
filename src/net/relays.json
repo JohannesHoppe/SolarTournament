@@ -1,16 +1,16 @@
 {
-  "updated": "2026-12-21",
+  "updated": "2026-12-28",
   "relays": [
     "wss://bendernostur.duckdns.org:8443",
-    "wss://nostr.christiansass.de",
-    "wss://nostrcity-club.fly.dev",
+    "wss://bitcoiner.social",
+    "wss://offchain.pub",
     "wss://relay-dev.gulugulu.moe",
     "wss://relay.agentry.com",
     "wss://relay.ditto.pub",
     "wss://relay.flashapp.me",
     "wss://relay.nearhood.co.uk",
+    "wss://relay.nostr.blockhenge.com",
     "wss://relay.qstr.app",
-    "wss://relay.substation.ninja",
     "wss://testr.nymble.world",
     "wss://top.testrelay.top"
   ]
