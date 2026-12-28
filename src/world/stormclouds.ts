@@ -183,14 +183,14 @@ const fragment = /* glsl */ `
       // light that was scattered often goes farther through a cloud than light that comes straight
       float through = 0.72 * exp(-1.6 * over) + 0.22 * exp(-0.5 * over) + 0.06 * exp(-0.12 * over);
       vec3 pale = mix(glow, vec3(dot(glow, vec3(0.3, 0.5, 0.2))), 0.45);
-      vec3 light = (hazeDeck * (1.5 + 2.2 * toSun) + pale * 8.0) * through * (0.25 + 0.75 * smoothstep(0.0, 0.55, high));
-      light += hazeDeep * (0.35 + 0.6 * high) + hazeDeck * 0.1 * high;
+      vec3 light = (hazeDeck * (0.6 + 1.3 * toSun) + pale * 3.4) * through * (0.12 + 0.88 * smoothstep(0.1, 0.85, high));
+      light += hazeDeep * (0.12 + 0.3 * high) + hazeDeck * 0.04 * high;
       // thin edges hold less light than the heaps behind them
       light *= 0.55 + 0.45 * smoothstep(0.0, 0.35, dense);
       vec3 off = p - hazeFlash.xyz;
       off.y *= 0.8;
       float away = length(off);
-      light += vec3(${FLASH_COLOR.r.toFixed(3)}, ${FLASH_COLOR.g.toFixed(3)}, ${FLASH_COLOR.b.toFixed(3)}) * hazeFlash.w * (30.0 * exp(-away / 4200.0) + 5.0 * exp(-away / 14000.0)) * (1.15 - 0.6 * dense);
+      light += vec3(${FLASH_COLOR.r.toFixed(3)}, ${FLASH_COLOR.g.toFixed(3)}, ${FLASH_COLOR.b.toFixed(3)}) * hazeFlash.w * (26.0 * exp(-away / 3600.0) + 1.8 * exp(-away / 13000.0)) * (1.15 - 0.6 * dense);
       return light;
     #else
       return vec3(0.02);
