@@ -1627,18 +1627,13 @@ body:has(#parlor:not([hidden])) #school-panel {
   border-color: var(--text);
 }
 
-/* a trophy (the Sovereign, the Magpie) wears its own colors: the palette steps back */
-#tints.trophy button {
-  opacity: 0.3;
+/* a trophy (the Sovereign, the Magpie) wears its own colors: nothing to choose, its place kept so the menu holds still as the ships are stepped through */
+#tint-field.trophy {
+  visibility: hidden;
 }
 
 #tint-name {
   font-size: 0.8rem;
-}
-
-#tints.trophy + #tint-name {
-  color: var(--trophy);
-  text-shadow: 0 0 6px var(--trophy-glow);
 }
 
 .controls {
@@ -5672,8 +5667,7 @@ button.quiet:focus-visible {
 }
 
 /* the way from a plate to the Pilot's Handbook: information, so azure */
-.plate-link,
-.source .handbook-link {
+.plate-link {
   color: var(--accent-strong);
   font-size: 0.85rem;
 }

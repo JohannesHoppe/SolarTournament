@@ -657,8 +657,6 @@ export const ES: Catalog = {
   'Five minutes. Die for the President. Again and again.': 'Cinco minutos. Muere por el Presidente. Una y otra vez.',
   Callsign: 'Indicativo',
   'Your color': 'Tu color',
-  'The Sovereign flies in ivory and gold': 'La Sovereign vuela en marfil y oro',
-  'The Magpie flies in chalk white and flip paint': 'La Magpie vuela en blanco tiza y pintura camaleón',
   'Neon Yellow': 'Amarillo neón',
   'Acid Green': 'Verde ácido',
   'Laser Green': 'Verde láser',

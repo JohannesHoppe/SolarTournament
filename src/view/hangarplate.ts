@@ -82,20 +82,14 @@ export class HangarPlate {
     this.render();
   }
 
-  /** Marks the Host's tint in the menu and names it; a trophy flies in its own colors instead (the Sovereign's ivory and gold, the Magpie's chalk white and flip paint). */
+  /** Marks the Host's tint in the menu and names it; a trophy (the Sovereign, the Magpie) wears its own colors, so with one on the pad there is nothing to choose and the row is not shown. */
   private renderTints() {
-    const selected = this.owned.selectedShip;
-    const trophy = TROPHY_MARKS[selected] ?? null;
     [...$('tints').children].forEach((button, i) => {
       button.classList.toggle('selected', i === this.tint);
       button.setAttribute('aria-checked', String(i === this.tint));
     });
-    $('tints').classList.toggle('trophy', !!trophy);
-    if (trophy) {
-      $('tint-name').style.setProperty('--trophy', trophy.tint);
-      $('tint-name').style.setProperty('--trophy-glow', trophy.glow);
-    }
-    $('tint-name').textContent = selected === 'sovereign' ? t('The Sovereign flies in ivory and gold') : selected === 'magpie' ? t('The Magpie flies in chalk white and flip paint') : t(TINTS[this.tint].name);
+    $('tint-field').classList.toggle('trophy', this.owned.selectedShip in TROPHY_MARKS);
+    $('tint-name').textContent = t(TINTS[this.tint].name);
   }
 
   /** The next or the previous ship on show; one that is earned is the one the Host flies (see Earned.turn). */
