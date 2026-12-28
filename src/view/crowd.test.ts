@@ -105,7 +105,7 @@ describe('the crowd', () => {
     expect(shader.uniforms.idleKind.value).toBe(2);
     expect(shader.vertexShader).toContain('attribute float idlePhase');
     expect(shader.vertexShader.indexOf('idleBend = idleAngle')).toBeLessThan(shader.vertexShader.indexOf('transformed = idleElbow'));
-    expect(material.customProgramCacheKey()).toBe('idle');
+    expect(material.customProgramCacheKey()).toBe('idle-person');
     const crowd = new Crowd([], () => Promise.reject(new Error('none')));
     crowd.animate(0.5);
     crowd.animate(0.25);

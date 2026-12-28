@@ -43,18 +43,18 @@ CAST = {
     'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.1, chin=0.022, fat=0.012), rough={'_head': 0.38},
                  dyes={'_body': [('pale', (0.8, 0.75, 0.58)), ('stains', [(0.36, 0.33, 0.07, 0.5), (0.47, 0.26, 0.06, 0.55), (0.07, 0.48, 0.06, 0.6), (0.93, 0.48, 0.06, 0.6), (0.5, 0.52, 0.05, 0.5), (0.4, 0.66, 0.07, 0.4)]), ('grime', 0.55, 11)],
                        '_head': [('age', 0.75), ('tooth', (0.9, 0.6, 0.12))]},
-                 dress=dict(strand=(0.32, 0.27, 0.22), cigar=True, boots=((0.3, 0.2, 0.12), False))),
+                 dress=dict(strand=(0.27, 0.22, 0.18), cigar=True, boots=((0.3, 0.2, 0.12), False))),
     'pim': dict(avatar='Female_Adult_12', grow=0.96,
                 dyes={'_body': [('cover', (0.42, 0.45, 0.57, 0.6), (0.2, 0.21, 0.19)), ('hue', (90, 160), 0.3, (0.3, 0.32, 0.26)), ('hue', (250, 330), 0.25, (0.22, 0.2, 0.2)), ('grime', 0.85, 21),
                                  ('spray', [(0.555, 0.43, 0.045, (0.95, 0.25, 0.65)), (0.5, 0.85, 0.06, (0.2, 0.85, 0.9)), (0.12, 0.43, 0.045, (0.98, 0.8, 0.1)), (0.87, 0.41, 0.04, (0.95, 0.25, 0.65))]), ('soot', 0.7, 22)],
-                      '_head': [('tint', (0.95, 0.22, 0.6), 'hair'), ('soot', 0.35, 23)], '_opacity': [('tint', (0.95, 0.22, 0.6), 'cards')]},
+                      '_head': [('tint', (0.74, 0.24, 0.45), 'hair'), ('soot', 0.35, 23)], '_opacity': [('tint', (0.74, 0.24, 0.45), 'cards')]},
                 dress=dict(goggles=True, boots=((0.16, 0.11, 0.09), False))),
     'hedda': dict(avatar='Security_Female_01', drop=('_hat', '_pistol'),
                   dyes={'_body': [('stamp', (0.418, 0.718, 0.592, 0.786), (0.0, -0.085)), ('stamp', (0.372, 0.494, 0.443, 0.539), (0.0, -0.05)),
                                   ('hue', (0, 360), -1.0, (0.3, 0.25, 0.17), 0, (0.29, 0.27, 0.71, 1.0)), ('hue', (0, 360), -1.0, (0.3, 0.25, 0.17), 0, (0.0, 0.17, 0.3, 0.57)), ('hue', (0, 360), -1.0, (0.3, 0.25, 0.17), 0, (0.7, 0.17, 1.0, 0.57)),
                                   ('patches', [(0.07, 0.3, 0.17, 0.4, (0.26, 0.28, 0.2)), (0.83, 0.32, 0.93, 0.41, (0.2, 0.22, 0.25)), (0.33, 0.42, 0.41, 0.5, (0.22, 0.18, 0.13)), (0.55, 0.8, 0.66, 0.9, (0.26, 0.28, 0.2))]),
                                   ('grime', 0.8, 31), ('soot', 0.35, 32)],
-                        '_head': [('age', 1.35), ('grey', 0.9)], '_opacity': [('grey', 0.9)]},
+                        '_head': [('age', 0.9), ('grey', 0.9)], '_opacity': [('grey', 0.9)]},
                   shape=dict(fat=0.004), dress=dict(boots=((0.09, 0.085, 0.08), False))),
     'quill': dict(avatar='Business_Female_04', rough={'_body': 0.62},
                   dyes={'_body': [('plain', (0.17, 0.17, 0.18), 4), ('smooth', [(0.0, 0.0, 1.0, 1.0)], 0.003), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
@@ -1161,7 +1161,7 @@ def dye(img, how, head, before):
         strand = light - blur(light, max(2, rgb.shape[1] // 100))
         strand /= max(float(strand[mask].std()), 1e-3)
         share = np.clip(blur(mask.astype(np.float32), max(2, rgb.shape[1] // 250)) * 1.6 - 0.3, 0, 1)[..., None]
-        dyed = np.array(how[1], dtype=np.float32) * np.clip(1 + 0.15 * strand, 0.7, 1.3)[..., None]
+        dyed = np.array(how[1], dtype=np.float32) * np.clip(1 + 0.3 * strand, 0.4, 1.6)[..., None]
         rgb[...] = rgb * (1 - share) + dyed * share
     elif kind == 'tooth':
         # one of the upper front teeth gold (see TOOTH), its own shading kept
@@ -1169,7 +1169,13 @@ def dye(img, how, head, before):
         light = rgb.mean(axis=-1)
         rgb[mask] = np.array(how[1], dtype=np.float32) * np.clip(light[mask] / max(float(light[mask].mean()), 1e-3), 0.5, 1.5)[:, None]
     elif kind == 'grey':
-        mask = hair_mask(rgb) if head else rgb.max(axis=-1) > 0.02
+        # told on the map as it came: the age's spots are no hair; and the hair at the temples
+        # beside the face's middle, where most around a pixel is hair (never a brow's end)
+        mask = hair_mask(before) if head else rgb.max(axis=-1) > 0.02
+        if head:
+            u, v, _ = head_regions(rgb.shape[:2])
+            beside = hair_mask(before, temples=True) & (np.abs(u - 0.5) > 0.14) & (v > 0.58)
+            mask |= beside & (blur(beside.astype(np.float32), max(2, rgb.shape[1] // 100)) > 0.5)
         if head and len(how) > 3:
             # fair hair a head's map paints over its whole scalp, too near the skin's color to
             # be told from it: the scalp as the heads' shared map lays it out, ears left out
@@ -1774,10 +1780,10 @@ def dressed(spec):
         # a little, each ending at its own length, the bare scalp showing between them; each a cut
         # through the skull from the left side over the top, sampled by rays towards the head's
         # middle. The picture holds BANDS clumps side by side across it and a band of strays.
-        bands = 7
-        density = [36, 18, 30, 14, 26, 20, 6]
-        picture = np.concatenate([dress.hairs(40, 512, 61 + k, spec['strand'], density[k], grey=0.15, grease=0.6, roots=0.3) for k in range(bands)], axis=0)
-        mat = dress.material(f'{WHO}_strand', picture, roughness=0.35, cut=True, save=save)
+        bands = 11
+        density = [30, 16, 26, 12, 28, 18, 22, 14, 20, 12, 5]
+        picture = np.concatenate([dress.hairs(40, 512, 61 + k, spec['strand'], density[k], grey=0.2, grease=0.3, roots=0.25) for k in range(bands)], axis=0)
+        mat = dress.material(f'{WHO}_strand', picture, roughness=0.6, cut=True, save=save)
         middle = Vector((face_x, 0.0, eye_z + 0.01))
         rng = np.random.default_rng(61)
         cols = 30
@@ -1806,17 +1812,17 @@ def dressed(spec):
             uvs = [(t0, (band + v) / bands) for t0, v in ((line[min(len(line) - 1, round(u * (len(line) - 1)))][2], v) for u, v in uvs)]
             made.append(dress.mesh_object(name, rows_, faces, uvs, mat, head_only(rows_), away=Vector((middle.x, crown.y, middle.z))))
 
-        # six clumps at uneven gaps across the top, of uneven widths, each its own length
+        # ten clumps at uneven gaps across the top, of uneven widths, each its own length
         y_clump = crown.y - 0.085
         for k in range(bands - 1):
-            start, end = rng.uniform(-30, -18), rng.uniform(95, 160)
-            width = rng.uniform(0.005, 0.014)
+            start, end = rng.uniform(8, 24), rng.uniform(115, 165)
+            width = rng.uniform(0.010, 0.018)
             for layer in range(2):
                 card(f'strand{k}-{layer}', y_clump + (rng.uniform(0.002, 0.004) * (1 if layer else 0)), start + rng.uniform(-3, 3), end - rng.uniform(0, 15),
                      width * (1 - 0.3 * layer), 0.0015 + 0.0012 * layer, k, rng.uniform(0.002, 0.005))
-            y_clump += rng.uniform(0.006, 0.016)
+            y_clump += rng.uniform(0.006, 0.011)
         for k in range(12):
-            card(f'stray{k}', crown.y - 0.09 + rng.uniform(0, 0.08), rng.uniform(-10, 10), rng.uniform(80, 145), 0.002, rng.uniform(0.002, 0.004), bands - 1, rng.uniform(0.003, 0.008))
+            card(f'stray{k}', crown.y - 0.09 + rng.uniform(0, 0.08), rng.uniform(5, 30), rng.uniform(90, 150), 0.002, rng.uniform(0.002, 0.004), bands - 1, rng.uniform(0.003, 0.008))
     if spec.get('cigar'):
         # in the left corner of the mouth, pointing forward, out and down, 14 cm long
         corner = Vector((face_x + 0.022, mouth.y - 0.06, mouth.z + 0.004))

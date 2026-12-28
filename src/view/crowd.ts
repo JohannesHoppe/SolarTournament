@@ -3,6 +3,7 @@ import { setFromEuler } from '../detthree';
 import { strayPixels } from '../world/groundlod';
 import { farFigure, isCloth, type FigurePart, type Reader } from './farfigure';
 import { hazeUniforms } from './haze';
+import { isHead, isWorn, personShader, wornLook } from './personlook';
 
 /**
  * The silent people of a scene in person standing, sitting or lying about (see Extra in
@@ -135,14 +136,17 @@ const idleUniforms = (spec: IdleSpec, clock: { value: number }) => ({
 export function idleMaterial(source: THREE.Material, spec: IdleSpec, clock: { value: number }, far = false): THREE.Material {
   const material = source.clone();
   const uniforms = idleUniforms(spec, clock);
+  const person = isWorn(material);
+  const skin = isHead(material);
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     Object.assign(shader.uniforms, uniforms);
+    if (person) personShader(shader, skin);
     shader.vertexShader = IDLE_HEAD + shader.vertexShader.replace('#include <beginnormal_vertex>', IDLE_NORMAL).replace('#include <begin_vertex>', IDLE_POINT);
     if (far) shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float cloth;\nattribute vec3 memberTint;\nvoid main() {').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), memberTint, cloth);');
   };
   // one program per idle: the uniforms differ, the code does not
-  material.customProgramCacheKey = () => (far ? 'idle-far' : 'idle');
+  material.customProgramCacheKey = () => `${far ? 'idle-far' : 'idle'}${person ? (skin ? '-head' : '-person') : ''}`;
   return material;
 }
 
@@ -222,7 +226,7 @@ function drawnAs(at: THREE.Vector3, unit: number): number {
 }
 
 /** The coarse shape's material: its points carry its colors. */
-const farMaterial = () => new THREE.MeshStandardMaterial({ name: 'far-figure', vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
+const farMaterial = () => wornLook(new THREE.MeshStandardMaterial({ name: 'far-figure', vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }));
 
 /**
  * A rigged person who moves by its bones (a dancer, see view/stage) drawn as the crowd is: in full,

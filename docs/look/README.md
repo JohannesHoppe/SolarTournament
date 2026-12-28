@@ -42,7 +42,7 @@ A place looks sterile for the same few reasons every time: light from everywhere
 | A sign or a logo | `view/logos.ts`, `richSign`, `wrappedSign` | Highball | the brand's logo, bent to the body it hangs on |
 | A room | `cladding.ts`, `fittings.ts`, `fixtures.ts`, `lamps.ts`, `clutter.ts`, `mirror.ts` | Rask's office | lamps to see, shadows, things lying about, somebody there; walls that know their floor and ceiling |
 | A cupboard, a counter, a desk | `fixtures.ts` on `paintedSteel` | the galley's counter | doors, drawers, hinges, latches, a kick strip, a steel edge |
-| A person | `view/stage.ts`, `view/crowd.ts` | the Ballroom's guests | a real posed figure, clothes that fit who they are; hair lies in locks combed one way, never a smooth cap; a crowd turns to what it came for, in loose ranks with gaps |
+| A person | `view/stage.ts`, `view/crowd.ts`, `view/personlook.ts`, `tools/people/shade.ts` | Rask in his office | a real posed figure, clothes that fit who they are; its colors in the room's light, a dye or a print never glowing (`personLook`); a face with depth, never a doll's: its own shade in the eye sockets, under nose and chin (`shade.ts`, run after every rebuild), its photograph's creases and pores in relief, blotched skin, wet eyes; single hairs laid over the scalp softly, never cut out; hair lies in locks combed one way, never a smooth cap; a crowd turns to what it came for, in loose ranks with gaps |
 
 ### The surface classes
 

@@ -85,10 +85,10 @@ export const SLEEPERS: readonly { at: THREE.Vector3; facing: number; figure: Bod
 /** The Host's own body in couch 14, headless for its own eyes (see world/bedding, ownBody; view/stage builds it as the figure 'own'). */
 export const OWN_BODY: { at: THREE.Vector3; facing: number; figure: string } = { at: OWN_HIPS.clone().setY(PAD_TOP - SINK), facing: 0, figure: 'own' };
 
-/** The couches' frames in the Ministry's white, their pads its navy, the blankets a pale blue-grey; the band at the dado and the skirting in navy, the gold line in it. */
+/** The couches' frames in the Ministry's white, their pads its navy, the blankets a washed-out blue-grey; the band at the dado and the skirting in navy, the gold line in it. */
 const FRAME = 0xeef0f2;
 const PAD = 0x26344f;
-const BLANKET = 0xc4ccd8;
+const BLANKET = 0x858c96;
 const NAVY = 0x1f2c4c;
 
 /**
@@ -100,10 +100,10 @@ const NAVY = 0x1f2c4c;
  * white walls; the vitals' green
  * spilling at each couch's head.
  */
-const COUCH_LAMP = (side: number, k: number, rank?: number): Lamp => ({ at: [ALONG[k], HALF.y * 2 - 3, middleOf(side) - side * 6], aim: [ALONG[k], COUCH.top, middleOf(side)], color: 0xffe8cc, level: 3.2, angle: 0.56, penumbra: 0.8, reach: 110, rank, bounce: 0.02 });
+const COUCH_LAMP = (side: number, k: number, rank?: number): Lamp => ({ at: [ALONG[k], HALF.y * 2 - 3, middleOf(side) - side * 6], aim: [ALONG[k], COUCH.top, middleOf(side)], color: 0xffe8cc, level: 2.2, angle: 0.56, penumbra: 0.8, reach: 110, rank, bounce: 0.02 });
 const LAMPS: readonly Lamp[] = [
   COUCH_LAMP(1, OWN, 0),
-  { at: [34, HALF.y * 2 - 3, -46], aim: [56, 30, -22], color: 0xfff4e8, level: 1.6, angle: 0.32, penumbra: 0.9, reach: 90, rank: 1 },
+  { at: [34, HALF.y * 2 - 3, -46], aim: [56, 30, -22], color: 0xffe8cc, level: 1.4, angle: 0.32, penumbra: 0.9, reach: 90, rank: 1 },
   COUCH_LAMP(-1, OWN, 2),
   ...ALONG.flatMap((_, k) => (k === OWN ? [] : [COUCH_LAMP(1, k), COUCH_LAMP(-1, k)])),
   { at: [-80, HALF.y * 2 - 2, 0], aim: [-80, 0, 0], color: 0xb4c8ff, level: 0.17, angle: 1.2, penumbra: 0.7, reach: 200, bounce: 0.3, bounceAt: [-80, HALF.y, 0] },

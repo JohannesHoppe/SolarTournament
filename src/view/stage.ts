@@ -7,6 +7,7 @@ import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { shadowed } from '../world/lamps';
 import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Mouth, type Role, roleOf } from './gestures';
 import { Crowd, RiggedFar } from './crowd';
+import { personLook, wornLook } from './personlook';
 import { shine } from './surfaces';
 
 /**
@@ -42,7 +43,7 @@ let moves: Promise<Map<string, THREE.AnimationClip>> | null = null;
 export function loadFigure(who: Cast): Promise<THREE.Group> {
   let figure = figures.get(who);
   if (!figure) {
-    figure = loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/${who}.glb`).then((gltf) => gltf.scene);
+    figure = loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/${who}.glb`).then((gltf) => personLook(gltf.scene));
     figures.set(who, figure);
   }
   return figure;
@@ -82,7 +83,7 @@ export function dress(person: THREE.Object3D, tint: number | undefined, sunVisor
     const material = part.material as THREE.MeshStandardMaterial;
     if (sunVisor && material.name.endsWith('_visor')) part.material = SUN_VISOR;
     else if (tint !== undefined && material.name.endsWith('_cloth')) {
-      part.material = material.clone();
+      part.material = wornLook(material.clone());
       (part.material as THREE.MeshStandardMaterial).color.set(tint);
     }
   });
@@ -99,7 +100,7 @@ export function loadExtra(figure: string): Promise<THREE.Group> {
   let made = extras.get(figure);
   if (!made) {
     const other = MADE[figure];
-    made = other ? loadExtra(other.from).then(other.make) : loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/extra-${figure}.glb`).then((gltf) => gltf.scene);
+    made = other ? loadExtra(other.from).then(other.make) : loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/extra-${figure}.glb`).then((gltf) => personLook(gltf.scene));
     extras.set(figure, made);
   }
   return made;
