@@ -14,6 +14,8 @@ const LIGHTS = 3;
 /** A flash is at its full in this time (s), and falls to a third every GLOW seconds after. */
 const RISE = 0.05;
 const GLOW = 0.22;
+/** A blast larger than this (units, 250 m: the battleship's end, a nova is smaller) glows out as many times slower as it is larger: so much gas cools slowly. */
+const SLOW_FROM = 5000;
 /** How long one is reckoned at all (s): by then it gives under a hundredth. */
 const LIFE = 1.1;
 /** An explosion lights what lies this many of its radii off as brightly as the sun does at the Belt, and nothing beyond REACH of them. */
@@ -51,6 +53,8 @@ class Flash {
   readonly drift = new THREE.Vector3();
   age = LIFE;
   power = 0;
+  /** How many times slower than a fighter's it glows out (see SLOW_FROM). */
+  slow = 1;
 
   now() {
     return this.power * flashAt(this.age);
@@ -87,6 +91,7 @@ export class BlastLights {
     // one still burning beside it goes on from as bright as it is
     taken.age = burning > 0 && taken.light.position.distanceTo(at) < taken.light.distance * FEEDS ? RISE * Math.min(1, burning / power) : 0;
     taken.power = power;
+    taken.slow = Math.max(1, radius / SLOW_FROM);
     taken.color.copy(color);
     taken.drift.copy(drift);
     taken.light.position.copy(at);
@@ -102,7 +107,7 @@ export class BlastLights {
   update(dt: number) {
     for (const flash of this.flashes) {
       if (flash.age >= LIFE) continue;
-      flash.age += dt;
+      flash.age += flash.age < RISE ? dt : dt / flash.slow;
       const share = flashAt(flash.age);
       flash.light.position.addScaledVector(flash.drift, dt);
       flash.light.intensity = flash.power * share;

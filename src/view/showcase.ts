@@ -11,6 +11,7 @@ import { HologramLight } from './hologram';
 import { hazardSurface, lacquer, shine } from './surfaces';
 import { canvas, radialTexture, toTexture } from './textures';
 import { cos, sin } from '../detmath';
+import { revealAt, type Reveal } from './reveal';
 
 /** The ship on show hovers level above the pad's middle and turns on the spot, once in TURN_SECONDS: an exhibit on a turntable. */
 const TURN_SECONDS = 30;
@@ -84,6 +85,15 @@ const ROUND = 192;
 const SEAL_SIZE = 2048;
 /** The floodlight's strength behind the pad (see Showcase). */
 const FLOOD = 1.8;
+/** The strength of the pad's other lights: the sky, the sun, the rim of light from behind, the ship's lift. */
+const SKY = 1.2;
+const SUN = 3;
+const RIM = 2.5;
+const LIFT = 3;
+/** Where the sun stands, and where it starts from while a ship comes out of the dark: behind it, on the other side. */
+const SUN_PLACE = new THREE.Vector3(-1, 2, 1.5);
+const SUN_BEHIND = new THREE.Vector3(2.4, 0.9, -1.6);
+const reveal: Reveal = { edge: 1, main: 1, rest: 1, way: 1 };
 /** The lamps' running light goes around the pad once in this many seconds. */
 const LAMP_SECONDS = 4;
 
@@ -112,10 +122,16 @@ export class Showcase {
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
   /** The light of the ship's lift on the pad below it: a pool on the seal, and a lamp. */
   private readonly pool: THREE.Mesh;
-  private readonly lift = new THREE.PointLight(0x4d91ff, 3, 900, 1.3);
+  private readonly lift = new THREE.PointLight(0x4d91ff, LIFT, 900, 1.3);
   /** The floodlight behind the pad (see the constructor); turned low under a hologram, so its light stands out. */
   private readonly flood = new THREE.DirectionalLight(0xfff3e0, FLOOD);
+  private readonly sky = new THREE.HemisphereLight(0x8fb4ff, 0x2a1a08, SKY);
+  private readonly sun = new THREE.DirectionalLight(0xfff0dd, SUN);
+  private readonly rim = new THREE.DirectionalLight(0xff9d00, RIM);
   private readonly lamps: THREE.Points;
+  /** What was put on show last, and when (s, the pad's clock): another ship comes out of the dark by its edges (see view/reveal). */
+  private on = '';
+  private revealedFrom = -Infinity;
   private shown: Ship | null = null;
   private locked = false;
   private last = 0;
@@ -131,10 +147,8 @@ export class Showcase {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.add(new THREE.HemisphereLight(0x8fb4ff, 0x2a1a08, 1.2));
-    const sun = new THREE.DirectionalLight(0xfff0dd, 3);
-    sun.position.set(-1, 2, 1.5);
-    this.scene.add(sun);
+    this.sun.position.copy(SUN_PLACE);
+    this.scene.add(this.sky, this.sun);
     // a floodlight high behind the pad: its sheen runs over the metal towards the viewer, so the
     // pad reads as an object, and it throws the ship's shadow onto the seal
     const flood = this.flood;
@@ -150,9 +164,8 @@ export class Showcase {
     flood.shadow.intensity = 0.7;
     this.scene.add(flood);
     // a rim of light from behind and below the pad's plane, so it leaves the pad's top dark
-    const rim = new THREE.DirectionalLight(0xff9d00, 2.5);
-    rim.position.set(0, -0.4, -2);
-    this.scene.add(rim);
+    this.rim.position.set(0, -0.4, -2);
+    this.scene.add(this.rim);
     const { pad, pool, lamps } = this.pad(this.renderer.capabilities.getMaxAnisotropy());
     this.pool = pool;
     this.lamps = lamps;
@@ -183,7 +196,9 @@ export class Showcase {
   /** Puts a ship on show in its looks, or its hologram while it is `locked`. */
   show(type: ShipType, perks: Perks, locked: boolean) {
     this.locked = locked;
-    this.flood.intensity = locked ? FLOOD * 0.2 : FLOOD;
+    const on = type + locked;
+    if (on !== this.on) this.revealedFrom = this.still.matches ? -Infinity : NaN;
+    this.on = on;
     this.highlight(null);
     for (const ship of this.ships.values()) ship.root.visible = false;
     for (const { picture } of this.holograms.values()) picture.visible = false;
@@ -259,6 +274,18 @@ export class Showcase {
   /** How far out from its upright axis (x) and up over its middle (y) the ship on show has reached as it turns since it was put on show (units, see reachOf): it only grows, so the drawn rectangle keeps its size while the drive's flame flickers. */
   private readonly reach = new THREE.Vector2();
 
+  /** The lights at `time` (s): as they stay, or on their way there while the ship on show comes out of the dark. */
+  private light(time: number) {
+    if (Number.isNaN(this.revealedFrom)) this.revealedFrom = time;
+    const { edge, main, rest, way } = revealAt(time - this.revealedFrom, reveal);
+    this.rim.intensity = RIM * edge;
+    this.sun.intensity = SUN * main;
+    this.sun.position.lerpVectors(SUN_BEHIND, SUN_PLACE, way);
+    this.sky.intensity = SKY * rest;
+    this.flood.intensity = FLOOD * (this.locked ? 0.2 : 1) * rest;
+    this.lift.intensity = this.locked ? 0 : LIFT * rest;
+  }
+
   /** Draws a frame at `time` (s): the ship turned a little further on its pad. */
   render(time: number) {
     if (++this.frames % this.every) return;
@@ -286,9 +313,9 @@ export class Showcase {
       (this.pool.material as THREE.MeshBasicMaterial).opacity = 0.5;
       this.pool.visible = !this.locked;
       this.lift.position.set(0, HOVER - 120, 0);
-      this.lift.intensity = this.locked ? 0 : 3;
     }
     this.hologram?.light.tick(time, this.still.matches, this.renderer.getPixelRatio(), HOVER, this.hologram.size);
+    this.light(time);
     this.runLamps(time);
     this.shown?.idle(dt, SHOW_THROTTLE, SHOW_WARMTH);
     this.glowMarks(time);

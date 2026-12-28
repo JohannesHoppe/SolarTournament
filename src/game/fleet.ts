@@ -120,6 +120,23 @@ export const FLEET_SPEED = 600;
 const FLEET_TURN = 0.12;
 /** A battery fires every BATTERY_PERIOD seconds at the nearest ship within BATTERY_RANGE (units, 1.5 km) it sees. */
 export const BATTERY_PERIOD = 1.6;
+/** Each battery fires this much (s) before the one mounted after it, so they never fire as one. */
+const BATTERY_STAGGER = 0.27;
+/** Before its turn a battery's eyes and muzzles light up over BATTERY_CHARGE (s), and go out over BATTERY_COOL after it; between, its eyes only smolder. */
+const BATTERY_CHARGE = 0.7;
+const BATTERY_COOL = 0.25;
+const BATTERY_SMOLDER = 0.12;
+/** The light in the middle of an eye at its brightest, and the points of its disk (its middle, its rim's sixteen and the first again). */
+const EYE_LIGHT = 7;
+const EYE_POINTS = 18;
+/** How brightly a battery's eyes burn at a field time (0 to 1): dark while it is too hot to fire. */
+export function batteryEyes(zone: number, clock: number, overheated: boolean): number {
+  if (overheated) return 0;
+  const turn = (clock + zone * BATTERY_STAGGER) / BATTERY_PERIOD;
+  const since = (turn - Math.floor(turn)) * BATTERY_PERIOD;
+  const charge = Math.max(0, 1 - (BATTERY_PERIOD - since) / BATTERY_CHARGE);
+  return Math.max(BATTERY_SMOLDER, charge * charge, 1 - since / BATTERY_COOL);
+}
 export const BATTERY_RANGE = 30000;
 /**
  * The parts' heat, by the fighters' rules (see ship/ship): each part's radiators shed RADIATE and
@@ -809,6 +826,8 @@ export class Fleet implements Obstacle {
   private readonly burnt: THREE.MeshStandardMaterial;
   private readonly reactorGlow: THREE.MeshBasicMaterial;
   private readonly driveGlow: THREE.MeshBasicMaterial;
+  /** Each battery's eyes (its rangefinder's lenses) and muzzles, lighting up before it fires (see batteryEyes). */
+  private readonly eyes: { zone: number; material: THREE.MeshBasicMaterial }[] = [];
   /** The lights running along the deck's edges, and the signs' textures. */
   private readonly procession: THREE.ShaderMaterial;
   private readonly textures: THREE.Texture[] = [];
@@ -1497,12 +1516,25 @@ export class Fleet implements Obstacle {
       ])), ARMOR_TILE, 'lengthwise'),
     );
     const vents = this.geometry(boxUv(grow(mergeGeometries([-195, -65, 65, 195].map((x) => new THREE.BoxGeometry(90, 170, 12).translate(x, 0, 282)))), ARMOR_TILE, 'lengthwise'));
+    // the lenses at the rangefinder's ends and the bores of the barrels, facing forward
+    // each hot in its middle and fading to nothing at its rim, a glow deep in the glass and the bore
+    const lenses = this.geometry(grow(mergeGeometries([
+      ...[-1, 1].map((s) => rotateY(new THREE.CircleGeometry(30, 16), Math.PI).translate(s * 210, 145, 73)),
+      ...[-130, 0, 130].map((x) => rotateY(new THREE.CircleGeometry(34, 16), Math.PI).translate(x, 0, -1222)),
+    ])));
+    // a circle's first point is its middle
+    const heat = new Float32Array(lenses.attributes.position.count * 3);
+    for (let i = 0; i < heat.length; i += 3 * EYE_POINTS) heat.fill(1, i, i + 3);
+    lenses.setAttribute('color', new THREE.BufferAttribute(heat, 3));
     for (const at of BATTERY_MOUNTS) {
       const turret = new THREE.Group();
       turret.position.set(...at).multiplyScalar(FLEET_SCALE);
       // under the keel it hangs upside down
       if (at[1] < 0) setRotation(turret, 0, 0, Math.PI);
       turret.add(new THREE.Mesh(housing, plates), new THREE.Mesh(collar, gold), new THREE.Mesh(barrels, gunmetal), new THREE.Mesh(vents, recess));
+      const eyes = this.material(new THREE.MeshBasicMaterial({ toneMapped: false, vertexColors: true }));
+      turret.add(new THREE.Mesh(lenses, eyes));
+      this.eyes.push({ zone: this.zones.length, material: eyes });
       this.root.add(turret);
       // on deck it shows itself above the deck and over its edge, under the keel below it
       const face = at[1] < 0 ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(Math.sign(at[0]) * 0.5, 1, 0).normalize();
@@ -2274,7 +2306,7 @@ export class Fleet implements Obstacle {
     if (this.present(clock) && clock > this.lastClock) {
       for (let i = 0; i < this.zones.length; i++) {
         if (this.zones[i].kind !== 'battery' || this.broken(i)) continue;
-        const offset = i * 0.27;
+        const offset = i * BATTERY_STAGGER;
         const shot = Math.floor((clock + offset) / BATTERY_PERIOD);
         if (shot <= Math.floor((this.lastClock + offset) / BATTERY_PERIOD)) continue;
         // an overheated battery lets its turn go by, silent
@@ -2500,6 +2532,7 @@ export class Fleet implements Obstacle {
       if (zone.kind === 'drive') (zone.mesh as THREE.Mesh).material = this.broken(i) ? this.burnt : this.driveGlow;
       else zone.mesh.visible = !this.broken(i);
     }
+    for (const { zone, material } of this.eyes) material.color.setRGB(1, 0.035, 0.04).multiplyScalar(dying ? 0 : EYE_LIGHT * batteryEyes(zone, clock, this.overheated[zone]));
     this.dome.visible = this.phase < 3 && !dying;
     this.reactorGlow.color.setRGB(1, 0.75, 0.4).multiplyScalar(dying ? 3 + 2 * sin(now * 30) : this.phase === 3 ? 2 + sin(now * 8) : 1.5);
     this.flame.set(this.burning ? 1 : 0, now);

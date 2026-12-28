@@ -57,6 +57,19 @@ describe('the light of an explosion', () => {
     expect(light.color.b).toBeGreaterThan(light.color.r);
   });
 
+  it('glows out slower for a blast as large as the battleship\'s end', () => {
+    const share = (radius: number) => {
+      const lights = new BlastLights(() => false, new THREE.Vector3(0, 0, 5000));
+      lights.flash(new THREE.Vector3(), radius, new THREE.Vector3(), new THREE.Color(1, 1, 1));
+      lights.update(0.05);
+      const full = lightsOf(lights)[0].intensity;
+      lights.update(0.5);
+      return lightsOf(lights)[0].intensity / full;
+    };
+    expect(share(4000)).toBeCloseTo(share(400), 6);
+    expect(share(12000)).toBeGreaterThan(3 * share(4000));
+  });
+
   it('stays dark where motion is to be reduced', () => {
     const lights = new BlastLights(() => true, new THREE.Vector3());
     lights.flash(new THREE.Vector3(), 1000, still, FIRE);

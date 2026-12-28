@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cos, hypot, log, pow, sin } from '../detmath';
 import { quaternionAngleTo } from '../detthree';
 import { describe, expect, it } from 'vitest';
-import { ARRIVAL, BATTERY_PERIOD, batteryChance, BATTERY_SLEW, DODGE_MASS, ELEVATION_GUTTER, Fleet, FLEET_SPEED, HANGAR_CEILING, HANGAR_FLOOR, HANGAR_WIDTH, HANGARS, NOVA_EDGE, NOVA_SHATTER, novaShare, PLUME_REACH, ramHits, SINK_SECONDS, TORPEDO_HITS, type Target } from './fleet';
+import { ARRIVAL, BATTERY_PERIOD, batteryChance, batteryEyes, BATTERY_SLEW, DODGE_MASS, ELEVATION_GUTTER, Fleet, FLEET_SPEED, HANGAR_CEILING, HANGAR_FLOOR, HANGAR_WIDTH, HANGARS, NOVA_EDGE, NOVA_SHATTER, novaShare, PLUME_REACH, ramHits, SINK_SECONDS, TORPEDO_HITS, type Target } from './fleet';
 import { Randomizer } from '../random';
 import { MASS, massOf } from '../world/bodies';
 import { Wrecks } from '../world/wrecks';
@@ -987,5 +987,27 @@ describe("the battleship's hangars", () => {
         expect(flight.position.x).toBeLessThan(-5000);
       }
     }
+  });
+});
+
+describe('the eyes of a battery', () => {
+  /** The first field time from `from` on at which the battery's turn to fire comes, as Fleet.firing takes it. */
+  const turnOf = (zone: number) => {
+    for (let k = 1; k < 4000; k++) if (Math.floor((k / 1000 + zone * 0.27) / BATTERY_PERIOD) > Math.floor(((k - 1) / 1000 + zone * 0.27) / BATTERY_PERIOD)) return k / 1000;
+    throw new Error('never fires');
+  };
+
+  it('burn brightest as it fires, and only smolder half a turn before', () => {
+    for (const zone of [0, 3, 7]) {
+      const fires = turnOf(zone);
+      expect(batteryEyes(zone, fires, false)).toBeGreaterThan(0.95);
+      expect(batteryEyes(zone, fires - 0.05, false)).toBeGreaterThan(0.8);
+      expect(batteryEyes(zone, fires - BATTERY_PERIOD / 2, false)).toBeLessThan(0.2);
+      expect(batteryEyes(zone, fires - 0.4, false)).toBeLessThan(batteryEyes(zone, fires - 0.2, false));
+    }
+  });
+
+  it('are dark while it is too hot to fire', () => {
+    for (let clock = 0; clock < 4; clock += 0.1) expect(batteryEyes(2, clock, true)).toBe(0);
   });
 });
