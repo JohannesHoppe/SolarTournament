@@ -14,6 +14,12 @@ const COMMIT = 'af6c0bf95a04f6b58ac1cc10ceb702043b7fbda9';
 const HOST_KEY = 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n';
 
 /**
+ * Git without the machine's own settings: Cloudflare's build sends every ssh address of GitHub to
+ * https (`url.<base>.insteadOf`), where the key counts for nothing and the repository is "not found".
+ */
+const OWN_CONFIG = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_CONFIG_COUNT: '0' };
+
+/**
  * The folder of the sounds, and what to call once they are read: `SOUNDS_DIR` or the checkout
  * beside this one, else fetched with the read-only key in `SOUNDS_DEPLOY_KEY`; null where neither
  * is had. A key that does not work is an error, never a silent site.
@@ -33,7 +39,7 @@ export function openSounds(root: string, env: NodeJS.ProcessEnv = process.env): 
     const checkout = join(temporary, 'checkout');
     const ssh = `ssh -i "${key}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${hosts}"`;
     const git = (...args: string[]) => {
-      const run = spawnSync('git', args, { env: { ...env, GIT_SSH_COMMAND: ssh }, encoding: 'utf8', timeout: 120000 });
+      const run = spawnSync('git', args, { env: { ...env, ...OWN_CONFIG, GIT_SSH_COMMAND: ssh }, encoding: 'utf8', timeout: 120000 });
       if (run.status !== 0) throw new Error(`The sounds not fetched: git ${args[0]}: ${run.stderr || run.error}`);
     };
     git('init', '-q', checkout);
