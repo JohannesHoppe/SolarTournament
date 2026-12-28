@@ -1028,22 +1028,120 @@ function armored(r: Randomizer, [u0, u1]: readonly [number, number], [v0, v1]: r
   return plates;
 }
 
-/** The bow's shield (template units, from the box's end): two plates of armor across the hull, a gap between them where what the first stops bursts, on struts before the hull that starts BOW behind them. */
+/**
+ * What the bow's shield took on the voyage: a crater of `radius` at (`z`, `y`) of its face
+ * (template units), `through` where it went through the plate.
+ */
+interface Strike {
+  z: number;
+  y: number;
+  radius: number;
+  through: boolean;
+}
+
+/** Strikes over a face `wide` by `high` to each side: a few great ones first, each smaller kind more often, as whatever drifts between the stars comes; the first `holes` went through. */
+function strikes(r: Randomizer, wide: number, high: number, count: number, holes: number): Strike[] {
+  return Array.from({ length: count }, (_, k) => {
+    const through = k < holes;
+    const radius = through ? r.range(48, 74) : 9 + 46 * pow(r.nextFloat(), 5);
+    const edge = through ? 90 : 40;
+    return { z: r.range(edge - wide, wide - edge), y: r.range(edge - high, high - edge), radius, through };
+  });
+}
+
+/** The side of a cell of a struck face, and of the slabs it is made of (template units). */
+const STRUCK_CELL = 9;
+const SLAB = [130, 84] as const;
+/**
+ * The face of a plate of the bow's shield at `x`, `wide` by `high` to each side with its corners cut off by
+ * `cut`: slabs of armor, each seated a little deeper or higher, bulging forward by `bulge` in the
+ * middle, with the craters of its `hits`, their rims thrown up, and ragged holes, the metal round
+ * them bent inwards, where one went through. Seen from ahead only.
+ */
+function struckFace(r: Randomizer, x: number, wide: number, high: number, cut: number, bulge: number, hits: readonly Strike[]): THREE.BufferGeometry {
+  const [across, up] = [Math.round((wide * 2) / STRUCK_CELL), Math.round((high * 2) / STRUCK_CELL)];
+  const [zAt, yAt] = [(k: number) => -wide + (k * wide * 2) / across, (k: number) => -high + (k * high * 2) / up];
+  const slabs = Array.from({ length: 200 }, () => (r.nextFloat() < 0.07 ? 13 : r.range(-3, 4)));
+  const positions: number[] = [];
+  const open: boolean[] = [];
+  for (let j = 0; j <= up; j++) for (let i = 0; i <= across; i++) {
+    // shifted off the grid, so no tear runs along its lines
+    const [z, y] = [zAt(i) + r.range(-0.36, 0.36) * STRUCK_CELL, yAt(j) + r.range(-0.36, 0.36) * STRUCK_CELL];
+    const row = Math.floor((y + high) / SLAB[1]);
+    const slab = slabs[(row * 13 + 14 + Math.floor((z + wide + (row & 1) * SLAB[0] * 0.5) / SLAB[0])) % slabs.length];
+    let deep = slab + (bulge * (z * z + y * y)) / (high * high);
+    let gone = false;
+    const ragged = r.range(0.8, 1.2);
+    for (const hit of hits) {
+      const share = hypot(z - hit.z, y - hit.y) / hit.radius;
+      if (share > 1.5) continue;
+      // a bowl a third as deep as it is wide, its rim thrown up and running out
+      deep += share < 1 ? hit.radius * (0.33 * (1 - share * share) - 0.09 * share * share) : -hit.radius * 0.09 * (1.5 - share) * 2;
+      if (!hit.through) continue;
+      if (share < 0.74 * ragged) gone = true;
+      else if (share < 0.95) deep += 34 * ragged * (0.95 - share) * 3;
+    }
+    positions.push(x + Math.max(0, deep + 6), y, z);
+    open.push(gone);
+  }
+  const index: number[] = [];
+  const side = across + 1;
+  for (let j = 0; j < up; j++) for (let i = 0; i < across; i++) {
+    const corners = [j * side + i, j * side + i + 1, (j + 1) * side + i + 1, (j + 1) * side + i];
+    if (corners.some((k) => open[k]) || Math.abs(zAt(i + 0.5)) + Math.abs(yAt(j + 0.5)) > wide + high - cut) continue;
+    const [a, b, c, d] = corners;
+    index.push(a, b, c, a, c, d);
+  }
+  const face = new THREE.BufferGeometry();
+  face.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  face.setIndex(index);
+  // beaten metal: every facet for itself
+  const beaten = face.toNonIndexed();
+  beaten.computeVertexNormals();
+  return beaten;
+}
+
+/** An octagonal hoop across x from `x` on, `deep` along it, `y` by `z` to each side with its corners cut off by `cut`, `broad` from its outside to its opening. */
+function hoop(x: number, deep: number, y: number, z: number, cut: number, broad: number): THREE.BufferGeometry {
+  const ring = (back: number) => {
+    const [h, w, c] = [y - back, z - back, cut - back * 0.586];
+    return [[w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c], [-w + c, -h], [w - c, -h]].map(([a, b]) => new THREE.Vector2(a, b));
+  };
+  const outline = new THREE.Shape(ring(0));
+  outline.holes.push(new THREE.Path(ring(broad).reverse()));
+  return rotateY(new THREE.ExtrudeGeometry(outline, { depth: deep, bevelEnabled: false }), Math.PI / 2).translate(x, 0, 0);
+}
+
+/**
+ * The bow's shield (template units, from the box's end): two plates of armor across the hull, a
+ * gap between them where what the first stops bursts, on struts before the hull that starts BOW
+ * behind them. Both are pitted by what a voyage of centuries ran into; what went through the
+ * first left its spray on the second. A stepped frame holds each, clamped at its corners.
+ */
 const BOW = 190;
+/** How far the shield's corners are cut off (template units): an octagon, no square. */
+const BOW_CUT = 170;
 function bowShield(half: THREE.Vector3, { parts, inside }: HullParts, r: Randomizer) {
   const front = -half.x;
-  parts.push(chamfered(34, half.y * 2 - 60, half.z * 2 - 60, 90, front + 33));
-  // its face armored in slabs, scarred by a voyage of centuries
-  parts.push(...armored(r, [-half.z + 95, half.z - 95], [-half.y + 40, half.y - 40], 105, 0.06, (long, high, thick, u, v) => block(thick, high, long, front + 17 - thick / 2, v, u)));
-  parts.push(...armored(r, [-half.y + 130, half.y - 130], [-half.z + 36, -half.z + 92], 56, 0, (long, high, thick, u, v) => block(thick, long, high, front + 17 - thick / 2, u, v)));
-  parts.push(...armored(r, [-half.y + 130, half.y - 130], [half.z - 92, half.z - 36], 56, 0, (long, high, thick, u, v) => block(thick, long, high, front + 17 - thick / 2, u, v)));
-  // the second plate, wider, and the rim that ties both together
-  parts.push(chamfered(26, half.y * 2, half.z * 2, 80, front + 100));
-  for (const y of [-0.62, 0, 0.62]) for (const z of [-0.62, 0, 0.62]) {
-    inside.push(rotateZ(new THREE.CylinderGeometry(15, 15, 60, 10), Math.PI / 2).translate(front + 68, y * half.y, z * half.z));
-    inside.push(rotateZ(new THREE.CylinderGeometry(22, 26, BOW - 110, 10), Math.PI / 2).translate(front + 110 + (BOW - 110) / 2, y * half.y * 0.95, z * half.z * 0.95));
+  const [wide, high] = [half.z - 44, half.y - 44];
+  const hits = strikes(r, wide, high, 52, 2);
+  parts.push(struckFace(r, front, wide, high, BOW_CUT - 26, 34, hits));
+  // what burst through the holes, spread over the second plate
+  const spray = hits.filter((hit) => hit.through).flatMap((hit) => Array.from({ length: 22 }, () => ({ z: hit.z + r.range(-80, 80), y: hit.y + r.range(-80, 80), radius: r.range(10, 30), through: false })));
+  parts.push(struckFace(r, front + 88, half.z - 20, half.y - 20, BOW_CUT - 12, 0, spray), chamfered(8, half.y * 2 - 30, half.z * 2 - 30, BOW_CUT - 12, front + 132));
+  // the frames: the first stepped down towards its face, the second round the whole hull
+  parts.push(hoop(front + 26, 26, half.y - 26, half.z - 26, BOW_CUT - 15, 34), hoop(front + 44, 28, half.y - 10, half.z - 10, BOW_CUT - 6, 40), hoop(front + 84, 46, half.y, half.z, BOW_CUT, 34));
+  // clamps over the first frame, one bent away long ago
+  for (const [y, z] of [[1, 0.4], [1, -0.4], [-1, 0.4], [-1, -0.4], [0.4, 1], [-0.4, 1], [0.4, -1], [-0.4, -1]] as const) {
+    if (r.nextFloat() < 0.12) continue;
+    const across = Math.abs(y) === 1;
+    parts.push(block(64, across ? 52 : 38, across ? 38 : 52, front + 50, y * (half.y - (across ? 27 : 0)), z * (half.z - (across ? 0 : 27))));
   }
-  inside.push(block(BOW - 110, half.y * 0.9, half.z * 0.9, front + 110 + (BOW - 110) / 2));
+  for (const y of [-0.5, 0, 0.5]) for (const z of [-0.5, 0, 0.5]) {
+    inside.push(rotateZ(new THREE.CylinderGeometry(22, 26, BOW - 134, 10), Math.PI / 2).translate(front + 134 + (BOW - 134) / 2, y * half.y, z * half.z));
+  }
+  for (const y of [-0.78, 0, 0.78]) for (const z of [-0.78, 0, 0.78]) if ((y || z) && !(y && z)) inside.push(rotateZ(new THREE.CylinderGeometry(15, 15, 30, 10), Math.PI / 2).translate(front + 78, y * half.y, z * half.z));
+  inside.push(block(BOW - 134, half.y * 0.9, half.z * 0.9, front + 134 + (BOW - 134) / 2));
 }
 
 /** An engine block (see hullSet): a thrust frame clad in armor, tanks lying in its corners, the pumps and pipes on its stern, three bells, cold. */
