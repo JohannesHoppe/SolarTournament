@@ -1787,11 +1787,14 @@ export class Game implements OnlineGame {
     const subject = this.subject();
     // its gauges too: the own clone is not printed while the Host watches
     if (wallClock() >= this.roster.tintedAt) this.roster.tint(wallClock());
+    this.roundHud.canvases(subject);
     // the mode's plate and where to fly, of the pilot on screen (a watching Host's too); only a
     // course of rings has its rings bracketed and its racing line (see view/roundhud)
-    this.hud.setGates(this.camera, null, null, 0);
     const waypoint = this.school ? this.roundHud.school(me) : this.course ? this.roundHud.race(this.course, subject) : this.flags ? this.flagPlay.show(this.flags, subject) : this.fleet ? this.fleetPlay.show(this.fleet, subject) : this.survival ? this.lastStanding.show(me, subject) : null;
-    if (!this.course && !this.school) this.guide.hide();
+    if (!this.course && !this.school) {
+      this.guide.hide();
+      this.hud.setGates(this.camera, null, null, 0);
+    }
     this.roundHud.present(me, subject, waypoint);
   }
 

@@ -837,7 +837,7 @@ export class Hud {
   private bannerRank = 0;
 
   flashMessage(now: number, text: string, seconds = 2) {
-    this.message.textContent = text;
+    setText(this.message, text);
     this.messageUntil = now + seconds;
   }
 

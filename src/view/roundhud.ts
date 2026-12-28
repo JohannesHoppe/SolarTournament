@@ -130,8 +130,26 @@ export class RoundHud {
   ) {}
 
   /**
+   * The radar and the attitude for the pilot shown `subject`, before anything of the frame is
+   * written to the page: a word drawn on a canvas has the browser compute the page's styles
+   * first if anything on it changed since the last picture, once more than the picture does.
+   */
+  canvases(subject: Ship) {
+    const { world, cues } = this;
+    if (world.inPerson) return;
+    const { hud, camera, marks, input } = this.parts;
+    const bench = world.bench;
+    const radar = cues.aid('radar');
+    if (radar && !bench.has('radar')) this.parts.radar.update(wallClock(), subject, world.ships, world.field, marks.sensed, marks.radarMarks(subject), world.storming);
+    // in a planet's air the horizon is the planet's, from the ship's place (see world/air)
+    const air = airAround(world.field.air, subject.flight.position);
+    if (!bench.has('attitude')) hud.updateAttitude(camera, subject.alive, input.touchActive, air ? upIn(air, subject.flight.position, skyUp) : null);
+    shown('radar', radar);
+  }
+
+  /**
    * The crosshair, the HUD's gauges and markers, the reference plane and the fixed references,
-   * the radar, the attitude, the streaks, the gauges of the own clone `me` and its strain, and the
+   * the streaks, the gauges of the own clone `me` and its strain, and the
    * jets, for the pilot shown `subject`, after the mode showed where to fly (`waypoint`).
    */
   present(me: Ship, subject: Ship, waypoint: THREE.Vector3 | null) {
@@ -165,12 +183,6 @@ export class RoundHud {
     }
     // the fixed references' labels after the ships' names, keeping clear of them
     this.orient(subject, waypoint);
-    const radar = cues.aid('radar');
-    if ($('radar').hidden === radar) $('radar').hidden = !radar;
-    if (radar && !bench.has('radar')) this.parts.radar.update(wallClock(), subject, world.ships, world.field, marks.sensed, marks.radarMarks(subject), world.storming);
-    // in a planet's air the horizon is the planet's, from the ship's place (see world/air)
-    const air = airAround(world.field.air, subject.flight.position);
-    if (!bench.has('attitude')) hud.updateAttitude(camera, subject.alive, input.touchActive, air ? upIn(air, subject.flight.position, skyUp) : null);
     // the motion streaks, fewer on a cheaper picture (see view/streaks)
     if (!bench.has('streaks')) hud.updateStreaks(now, camera, subject.flight.velocity, subject.alive, Math.round(STREAKS * Math.max(STREAKS_LEAST, this.parts.graphics.look.particles)), world.near);
     hud.setAutopilot(world.autopilot);
@@ -264,6 +276,7 @@ export class RoundHud {
     if (point === null) {
       guide.hide();
       hud.setWaypoint(camera, null);
+      hud.setGates(camera, null, null, 0);
       hud.setSchool({ step: board.step, text: board.text, keys: [] });
       return null;
     }
@@ -279,7 +292,7 @@ export class RoundHud {
 
   /** The black screen when the last clone dies with no printer for the next (see game/shipstep), or gone. */
   noClone(on: boolean) {
-    $('no-clone').hidden = !on;
+    shown('no-clone', on);
   }
 
   /** The tournament's line on the HUD (see game/tournament, roomLine), written only when it changed. */
@@ -303,7 +316,7 @@ export class RoundHud {
 
   /** The mining charges' touch button (see game/charges). */
   charges(on: boolean) {
-    $('touch-charge').hidden = !on;
+    shown('touch-charge', on);
   }
 
   /** The world looks different while the own clone holds a nova core. */
@@ -313,7 +326,7 @@ export class RoundHud {
 
   /** The white of a cut link over the picture, with its words (see SchoolContext.linkLost), or gone. */
   showLinkLost(on: boolean) {
-    $('link-lost').hidden = !on;
+    shown('link-lost', on);
   }
 
   /** The link lost for `seconds`: the white over the picture, gone after them; a new loss restarts the clock. */

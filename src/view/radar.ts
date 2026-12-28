@@ -78,6 +78,7 @@ export class Radar {
     this.backdropCtx = this.backdrop.getContext('2d')!;
     // a GPU reset loses an accelerated canvas's pixels: the sphere is drawn again on the next draw
     this.backdrop.addEventListener('contextrestored', () => (this.backdropCss = 0));
+    canvas.addEventListener('contextrestored', () => (this.size = 0));
     // its size is told when it changes, not asked every draw (which would lay out the page mid-frame)
     new ResizeObserver(([entry]) => (this.css = entry.contentRect.width)).observe(canvas);
   }
@@ -99,6 +100,9 @@ export class Radar {
     const pixels = Math.round(css * Math.min(window.devicePixelRatio, 2));
     if (pixels !== this.size) {
       this.size = this.canvas.width = this.canvas.height = pixels;
+      // one font for every word, set only with the size (which resets it): setting a canvas's font
+      // has the browser compute the whole page's styles, even to the same font
+      ctx.font = FONT;
     }
     const scale = pixels / css;
     const center = (this.center = css / 2);
@@ -116,8 +120,6 @@ export class Radar {
     ctx.drawImage(this.backdrop, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    // one font for every word of the draw: setting it costs a parse, even to the same
-    ctx.font = FONT;
     this.written.length = 0;
     if (blind) {
       // a storm: the sensors show static
@@ -273,7 +275,7 @@ export class Radar {
     this.text(text, x, y, color);
   }
 
-  /** A word in the draw's font (FONT, set once in update). */
+  /** A word in the draw's font (FONT, set in update with the canvas's size). */
   private text(text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'left') {
     const ctx = this.ctx;
     ctx.textAlign = align;

@@ -40,7 +40,8 @@ export class MoneyReadout {
 
   /** Hides the readout, and the next one shown starts at its figures without counting. */
   hide() {
-    this.root.hidden = true;
+    // written only when it changes: this runs every frame outside the campaign
+    if (!this.root.hidden) this.root.hidden = true;
     this.shown = null;
   }
 

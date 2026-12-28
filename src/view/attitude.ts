@@ -110,6 +110,8 @@ export class Attitude extends Overlay {
 
   protected resized() {
     this.drawn = false;
+    // set only here: setting a canvas's font has the browser compute the whole page's styles, even to the same font
+    this.context.font = '11px ui-monospace, Menlo, Consolas, monospace';
   }
 
   /** Clears what was drawn, and draws on in CSS pixels. */
@@ -171,7 +173,6 @@ export class Attitude extends Overlay {
     level.normalize();
     side.crossVectors(level, this.up);
     context.lineWidth = 1.5;
-    context.font = '11px ui-monospace, Menlo, Consolas, monospace';
     this.rungs.length = 0;
     for (let pitch = -90; pitch <= 90; pitch += PITCH_STEP) this.rung(camera, pitch);
     // a dark hairline under every line, then the lines; below the horizon dashed, as on every

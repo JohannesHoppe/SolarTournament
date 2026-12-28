@@ -18,6 +18,8 @@ export class Overlay {
     private readonly margin: number,
   ) {
     this.context = canvas.getContext('2d')!;
+    // a GPU reset loses an accelerated canvas's picture and its context's settings
+    canvas.addEventListener('contextrestored', () => this.resized());
   }
 
   /** The picture's size in CSS pixels and the canvas's pixels per CSS pixel; resizing clears the canvas. */
@@ -31,7 +33,7 @@ export class Overlay {
     this.resized();
   }
 
-  /** The canvas was resized and cleared: what was drawn on it is gone. */
+  /** The canvas was resized and cleared: what was drawn on it is gone, and the context's settings are its first ones again. */
   protected resized() {}
 
   /** A new box around what is drawn next (see ink). */
