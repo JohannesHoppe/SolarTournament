@@ -16,7 +16,11 @@ async function start() {
   }
 
   const sound = new Sound();
-  const assets = await loadAssets(sound.context);
+  const assets = await loadAssets(sound.context, async (share) => {
+    loading.style.setProperty('--reach', String(share));
+    // the page gets a turn to show it and to answer
+    await new Promise((next) => setTimeout(next));
+  });
   sound.setBuffers(assets.sounds);
   // the page never waits for the big moments' sounds
   void loadEpic(sound.context).then((epic) => (sound.epic = epic));

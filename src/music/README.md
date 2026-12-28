@@ -12,7 +12,9 @@ Radio 2584, the station of the games: techno generated from a track's title, the
 | `preview.ts` | Renders a track offline as WAV in one pass, the band playing a stretch ahead of the render (radio page downloads, development) |
 | `kept.ts` | The radio page's last pressing, kept in the browser's IndexedDB to be saved again (only the last one; nothing kept where IndexedDB is blocked) |
 | `crowd.ts` | The stadium's crowd on the broadcast: a recorded roar, looped, through overdriven loudspeakers; swells, erupts, hushes; on air only while a round is flown and seen (`air`, from `Game.stadiumOnAir`), cheering a round's end and fading out under the results (`finale`) |
-| `voice.ts` | Loads the pre-rendered voice sprites for the Host's language |
+| `voice.ts` | Loads the pre-rendered voice sprites for the Host's language: what the radio plays decoded at once, the flight computer's and the people's lines fetched and decoded as they are said, the flight's warnings fetched ahead |
+| `mp3.ts`, `mp3.test.ts` | Cuts a stretch out of an MP3 file of one bit rate as a file of its own that decodes exactly as the whole would, reading only that part |
+| `pieces.ts` | A file on the server read in pieces of 64 KB, each fetched when first wanted and kept |
 | `lines.ts` | Every line spoken: the regime, the announcer, Nicole's lessons and tips |
 | `transmission.ts` | Shows what the radio says, in neon, while it is spoken |
 

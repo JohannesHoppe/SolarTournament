@@ -849,6 +849,8 @@ const MIRRORED_LIGHT = 0.7;
 export class Landmarks {
   readonly group = new THREE.Group();
   private readonly scenes = new Map<ArenaId, THREE.Group>();
+  /** How to build the scenery of those not entered yet (see sceneryOf). */
+  private readonly later = new Map<ArenaId, () => THREE.Group>();
   private readonly timed: THREE.ShaderMaterial[] = [];
   private readonly flicker: THREE.Mesh[] = [];
   private shown: ArenaId | null = null;
@@ -885,6 +887,9 @@ export class Landmarks {
   private readonly screenLights: THREE.ShaderMaterial[] = [];
   /** The materials of the ring's specks, which size them by the picture's height (see setViewport). */
   private readonly sized: THREE.ShaderMaterial[] = [];
+  /** The picture's height (device pixels) and the share of a jet's grains drawn, as last set. */
+  private viewport = 1;
+  private jetShare = 1;
   /** The grains of the ring's layer close by, and their streaks (see GRAINS). */
   private grains!: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private streaks!: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -903,37 +908,72 @@ export class Landmarks {
     this.scenes.set('corona', this.corona());
     this.scenes.set('hole', this.hole());
     this.scenes.set('derelict', this.derelict());
-    const work = yardwork();
-    this.timed.push(...work.timed);
-    this.sized.push(...work.timed);
-    this.scenes.set('boneyard', psyche().add(work.group));
-    this.scenes.set('rheasilvia', vesta());
-    this.scenes.set('occator', ceres());
-    this.scenes.set('wall', this.wall.group);
-    this.scenes.set('phobos', this.mars());
-    this.scenes.set('callisto', this.underJupiter(callisto(), JUPITER_AT, JUPITER_SIZE));
-    this.scenes.set('valhalla', this.underJupiter(callistoBeyond(BATTLE_GROUND_HALF.x, battleHeight), JUPITER_AT, JUPITER_SIZE));
-    this.scenes.set('europa', this.underJupiter(europa(), EUROPA_JUPITER_AT, EUROPA_JUPITER_SIZE));
-    this.scenes.set('crack', this.underJupiter(crackBeyond(), CRACK_JUPITER, EUROPA_JUPITER_SIZE));
-    this.scenes.set('io', this.underJupiter(io(), IO_JUPITER_AT, IO_JUPITER_SIZE));
-    this.scenes.set('ganymede', this.underJupiter(ganymede(), GANYMEDE_JUPITER_AT, GANYMEDE_JUPITER_SIZE));
-    this.scenes.set('titan', this.titan());
-    this.scenes.set('throat', this.titan().add(throatBeyond(THROAT_GROUND_HALF)));
-    this.scenes.set('enceladus', this.enceladus());
-    this.scenes.set('miranda', miranda());
-    this.scenes.set('pluto', pluto());
-    this.scenes.set('haumea', haumea());
-    this.scenes.set('eris', eris());
-    const night = lantern();
-    this.timed.push(night.material, night.lights, this.granary.lights);
-    this.screenLights.push(night.lights, this.granary.lights);
-    this.scenes.set('lantern', night.group);
-    this.scenes.set('granary', this.granary.group);
-    this.scenes.set('ballroom', moon());
-    this.scenes.set('mercury', caloris());
-    this.scenes.set('venus', highball());
-    this.scenes.set('triton', triton().add(this.jets(TRITON_JETS)));
-    this.scenes.set('iapetus', iapetus().add(...this.saturnEdgeOn(IAPETUS_SATURN_AT, IAPETUS_SATURN_SIZE, IAPETUS_RING_TILT)));
+    // the campaign's places and the worlds of a tournament: built the first time one is entered, or
+    // ahead of an online tournament (see prepare), so the page opens without them
+    const later = (id: ArenaId, make: () => THREE.Group) => this.later.set(id, make);
+    later('boneyard', () => {
+      const work = yardwork();
+      this.timed.push(...work.timed);
+      this.sized.push(...work.timed);
+      return psyche().add(work.group);
+    });
+    later('rheasilvia', () => vesta());
+    later('occator', () => ceres());
+    later('wall', () => this.wall.group);
+    later('phobos', () => this.mars());
+    later('callisto', () => this.underJupiter(callisto(), JUPITER_AT, JUPITER_SIZE));
+    later('valhalla', () => this.underJupiter(callistoBeyond(BATTLE_GROUND_HALF.x, battleHeight), JUPITER_AT, JUPITER_SIZE));
+    later('europa', () => this.underJupiter(europa(), EUROPA_JUPITER_AT, EUROPA_JUPITER_SIZE));
+    later('crack', () => this.underJupiter(crackBeyond(), CRACK_JUPITER, EUROPA_JUPITER_SIZE));
+    later('io', () => this.underJupiter(io(), IO_JUPITER_AT, IO_JUPITER_SIZE));
+    later('ganymede', () => this.underJupiter(ganymede(), GANYMEDE_JUPITER_AT, GANYMEDE_JUPITER_SIZE));
+    later('titan', () => this.titan());
+    later('throat', () => this.titan().add(throatBeyond(THROAT_GROUND_HALF)));
+    later('enceladus', () => this.enceladus());
+    later('miranda', () => miranda());
+    later('pluto', () => pluto());
+    later('haumea', () => haumea());
+    later('eris', () => eris());
+    later('lantern', () => {
+      const night = lantern();
+      this.timed.push(night.material, night.lights);
+      this.screenLights.push(night.lights);
+      return night.group;
+    });
+    later('granary', () => this.granary.group);
+    later('ballroom', () => moon());
+    later('mercury', () => caloris());
+    later('venus', () => highball());
+    later('triton', () => triton().add(this.jets(TRITON_JETS)));
+    later('iapetus', () => iapetus().add(...this.saturnEdgeOn(IAPETUS_SATURN_AT, IAPETUS_SATURN_SIZE, IAPETUS_RING_TILT)));
+  }
+
+  /** An arena's scenery, built when first asked for. */
+  private sceneryOf(id: ArenaId): THREE.Group | undefined {
+    const make = this.later.get(id);
+    if (make) {
+      this.later.delete(id);
+      this.scenes.set(id, make());
+      // what it draws takes the picture's height and the planets' maps as they stand by now; a planet of its own its sharp map
+      this.setViewport(this.viewport);
+      if (this.sharpWanted) {
+        this.sharpAsked = false;
+        this.setDetail(this.detailShare);
+      } else this.useMaps();
+      for (const set of this.jetSets) thinJets(set, this.jetShare);
+    }
+    return this.scenes.get(id);
+  }
+
+  /** Builds the scenery of `arenas` that nobody has entered yet, one a task, so the page answers in between (see AsteroidField.prepare). */
+  async prepare(arenas: readonly ArenaProfile[]) {
+    for (const arena of arenas) {
+      if (arena.id === 'derelict') this.wreck.dress();
+      const id = arena.scenery ?? arena.id;
+      if (!this.later.has(id)) continue;
+      await new Promise((next) => setTimeout(next));
+      this.sceneryOf(id);
+    }
   }
 
   show(arena: ArenaProfile) {
@@ -943,6 +983,8 @@ export class Landmarks {
     // shown hangs in the scene: the others' hundreds of objects would cost a matrix update every
     // frame, drawn or not
     const shown = arena.scenery ?? arena.id;
+    this.sceneryOf(shown);
+    if (arena.id === 'derelict') this.wreck.dress();
     for (const [id, scene] of this.scenes) {
       if (id !== shown) this.group.remove(scene);
       else if (scene.parent !== this.group) {
@@ -967,6 +1009,7 @@ export class Landmarks {
 
   /** The picture's height in device pixels: the ring's specks, the derelict's mist and beacons keep their size in the world with it. */
   setViewport(height: number) {
+    this.viewport = height;
     for (const material of this.sized) material.uniforms.viewport.value = height;
     // the lamps at Kiln and on the Feeders' tugs keep their size on screen: device pixels per CSS pixel of the picture as it is drawn now
     const ratio = typeof innerHeight === 'number' && innerHeight > 0 ? height / innerHeight : 1;
@@ -1028,13 +1071,22 @@ export class Landmarks {
     this.grains.geometry.setDrawRange(0, count);
     this.streaks.geometry.setDrawRange(0, count * 2);
     this.wreck.setParticles(share);
+    this.jetShare = share;
     for (const set of this.jetSets) thinJets(set, share);
   }
 
   /** The Solar Wall beyond its stretch by the field, and its searchlights' cones (see world/solarwall). */
   private readonly wall = new WallScene();
   /** Granary's store, its tugs and their sensor cones (see world/granary). */
-  private readonly granary = new GranaryScene();
+  private store: GranaryScene | null = null;
+  get granary(): GranaryScene {
+    if (!this.store) {
+      this.store = new GranaryScene();
+      this.timed.push(this.store.lights);
+      this.screenLights.push(this.store.lights);
+    }
+    return this.store;
+  }
 
   /** The landmarks at field time `time`; `pilot` is the own ship (null for none), which a searchlight's or a sensor's cone turns orange on holding. */
   update(time: number, pilot: THREE.Vector3 | null = null) {

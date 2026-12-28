@@ -103,15 +103,12 @@ export const noUv = (geometry: THREE.BufferGeometry) => {
   return geometry;
 };
 
-/** The pieces of kind 'rack' the worlds of a tournament stand on and among (the Throat, Valhalla): built with the page; Europa's two worlds, their chaos some half a million triangles of ice, and the campaign's places are built the first time one is entered (see TemplateSet.builds). */
-const PUBLIC_TYPES = new Set([THROAT_TYPE, ...Object.values(BATTLE_TYPES), ...Object.values(STRAIT_TYPES)]);
-
 /**
  * The racks: girders (posts at both ends and at every cradle, rails along top and bottom and at
  * every tier, cross braces), three tiers of cradles and the fighters on them; a full rack, one with gaps, an
  * empty frame. Each within its collider box (RACK_BOXES), which is its collision shape. With them
- * every other piece of kind 'rack' (see world/yard): those of the Throat and Valhalla built at once,
- * Europa's and the campaign's only when the field first places them, each standing in by its collider box till then.
+ * every other piece of kind 'rack' (see world/yard). Each is built when the field first places it, or
+ * ahead of an online tournament (AsteroidField.prepare), standing in by its collider box till then.
  */
 export function rackSet(): TemplateSet {
   let looks: { steel: THREE.MeshStandardMaterial; paint: THREE.MeshStandardMaterial; grey: THREE.MeshStandardMaterial; depot: ReturnType<typeof depotLooks> } | null = null;
@@ -206,9 +203,9 @@ export function rackSet(): TemplateSet {
     group.userData.alike = true;
     return withCollider(group, half);
   };
-  const near = RACK_BOXES.map((half, type) => (PUBLIC_TYPES.has(type) ? build(type) : withCollider(new THREE.Group(), half)));
+  const near = RACK_BOXES.map((half) => withCollider(new THREE.Group(), half));
   RACK_PARTS.forEach((parts, type) => (near[type].userData.parts = parts));
-  const builds = RACK_BOXES.map((_, type) => (PUBLIC_TYPES.has(type) ? null : () => build(type)));
+  const builds = RACK_BOXES.map((_, type) => () => build(type));
   return { near, far: [], box: true, reliefs: RACK_RELIEFS, builds };
 }
 

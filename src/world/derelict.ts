@@ -422,12 +422,15 @@ export class Derelict {
       }
     });
     this.update(0);
-    // the figures built in code stand in for MakeHuman's until they have loaded (none in Node's tests)
-    if (typeof document !== 'undefined') this.dress();
   }
 
-  /** Each kind's whole figure in place of the one built in code for its near level, once it has loaded (see view/frozen, loadFrozen): the frost in its shader, no instance's color. */
-  private dress() {
+  private asked = false;
+
+  /** Called as the wreck is first entered; the figures built in code stand in until the files have loaded. Each kind's whole figure in place of the one built in code for its near level, once it has loaded (see view/frozen, loadFrozen): the frost in its shader, no instance's color. */
+  dress() {
+    // nothing to load in Node's tests
+    if (this.asked || typeof document === 'undefined') return;
+    this.asked = true;
     this.levels.forEach((level, k) => {
       loadFrozen(k).then(
         (figure) => {

@@ -52,14 +52,12 @@ describe('the yards\' pieces (kind rack)', () => {
     rackTemplates = racks.builds!.map((build, type) => (build ? build() : racks.near[type]));
   }, longTest(180_000));
 
-  it('a template for every box of RACK_BOXES, the Throat\'s and Valhalla\'s built at once, Europa\'s and the campaign\'s when first placed', () => {
+  it('a template for every box of RACK_BOXES, each built when first placed', () => {
     expect(racks.near).toHaveLength(RACK_BOXES.length);
     expect(racks.builds).toHaveLength(RACK_BOXES.length);
     expect(racks.box).toBe(true);
-    const eager = racks.builds!.filter((build) => build === null).length;
-    expect(eager).toBeGreaterThan(0);
-    expect(eager).toBeLessThan(RACK_BOXES.length);
-    // a lazy one stands in by its collider alone until it is built
+    expect(racks.builds!.every((build) => build !== null)).toBe(true);
+    // each stands in by its collider alone until it is built
     racks.builds!.forEach((build, type) => {
       if (build) expect(measure(racks.near[type]).meshes).toBe(0);
     });

@@ -139,9 +139,10 @@ function prepareModel(root: THREE.Object3D) {
 
 /**
  * The ships and their drive sprites are model files; rocks, particles and sounds are
- * generated in code.
+ * generated in code. `reached` is told how much of it is done (0 to 1) after each part, and awaited:
+ * the page gets its turn there.
  */
-export async function loadAssets(audio: AudioContext): Promise<Assets> {
+export async function loadAssets(audio: AudioContext, reached: (share: number) => Promise<void> = () => Promise.resolve()): Promise<Assets> {
   const gltf = new GLTFLoader();
   const textures = new THREE.TextureLoader();
   const model = async (file: string) => prepareModel((await gltf.loadAsync(base + 'models/' + file)).scene.children[0]);
@@ -159,16 +160,30 @@ export async function loadAssets(audio: AudioContext): Promise<Assets> {
   const sky = Promise.all([loadStars(), bakeSky(MILKY_WAY_SIZES[0], true)]);
   // the rocks' relief maps bake in background workers while the rest is built here
   const reliefs = bakeReliefMaps();
+  await reached(0.08);
   // full detail only to measure collisions from (see world/surface); drawn meshes stay light, their
   // relief coming from a baked relief map (see world/rocks, applyRockRelief) instead of triangles
   const asteroidsCollision = createRockShapes(DETAIL);
+  await reached(0.18);
   // the billboards' views need no relief map, their materials read it (see world/rocks)
   bakeImpostors();
+  await reached(0.28);
+  // the hulls are built in code, while the workers still bake; the model files give collider, drive flame and glows
+  const [human, alien] = await ships;
+  const builtHuman = humanInterceptor(human);
+  const builtAlien = alienInterceptor(alien);
+  await reached(0.4);
+  const ivory = sovereign(human);
+  const magpie = scrapInterceptor(human);
+  await reached(0.52);
+  const debris = debrisSet();
+  const hull = hullSet();
+  await reached(0.65);
   await reliefs;
+  await reached(0.72);
   const asteroidImpostors = createImpostors();
   const asteroidsNear = createRocks(NEAR_DETAIL, true);
   const asteroidsFar = createRocks(FAR_DETAIL);
-  const [human, alien] = await ships;
   const flameFrames = (await flames).map(softEdges);
   flameFrames.forEach((t) => (t.flipY = false));
   // the drive glow: a round, soft, cool-blue light on black for additive blending, without
@@ -195,17 +210,19 @@ export async function loadAssets(audio: AudioContext): Promise<Assets> {
   const rock = { near: asteroidsNear, far: asteroidsFar, impostor: asteroidImpostors, collision: asteroidsCollision, fracture };
   const [catalogue, milkyWay] = await sky;
   const stars = joinStars(catalogue, milkyWay.faint ?? faintStars());
-  return {
+  await reached(0.88);
+  const assets: Assets = {
     sky: { stars, glow: milkyWay.texture, sharp: () => bakeMilkyWayTexture(MILKY_WAY_SIZES.at(-1)!) },
-    // the hulls are built in code; the model files give collider, drive flame and glows
-    ships: { human: humanInterceptor(human), alien: alienInterceptor(alien), sovereign: sovereign(human), magpie: scrapInterceptor(human) },
+    ships: { human: builtHuman, alien: builtAlien, sovereign: ivory, magpie },
     // the belt lies 6 km and more from a camera in the arena, far beyond where the field draws a rock in its full detail (see world/belt)
     belt: { near: asteroidsFar, impostor: asteroidImpostors },
-    fieldSets: { rock, ice: iceSet(rock), debris: debrisSet(), hull: hullSet(), rack: rackSet() },
+    fieldSets: { rock, ice: iceSet(rock), debris, hull, rack: rackSet() },
     textures: { flameFrames, smoke: smokeTexture(), spark: sparkTexture(), gas: gasTexture(), glow },
     sounds: synthesizeSounds(audio),
     planets: { maps: { saturn, giant, earth, 'earth-day': earthDay, mars }, ring },
   };
+  await reached(0.95);
+  return assets;
 }
 
 /**

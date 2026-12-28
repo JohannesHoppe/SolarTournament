@@ -5374,6 +5374,81 @@ body.page {
   gap: 16px;
 }
 
+/* the link from the Host to the clone while the page builds the game: how far it reaches
+   (--reach, 0 to 1, set by main.ts) and what travels along it. The script keeps the page busy for
+   long stretches, so only transform and opacity move, which the browser animates without it */
+.link-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, 80vw);
+  font-size: 0.8rem;
+  color: #4d91ff;
+}
+
+.link-line b {
+  font-weight: normal;
+}
+
+.link-line i {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(77 145 255 / 20%);
+}
+
+.link-line u {
+  position: absolute;
+  inset: 0;
+  background: #4d91ff;
+  transform: scaleX(var(--reach, 0.03));
+  transform-origin: left;
+  transition: transform 0.4s ease-out;
+}
+
+.link-line s {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #fff 9%, transparent 10%);
+  transform: translateX(-10%);
+  animation: link-packet 1.8s linear infinite;
+}
+
+.link-line s:nth-of-type(2) {
+  animation-delay: -0.5s;
+}
+
+.link-line s:nth-of-type(3) {
+  animation-delay: -1.3s;
+}
+
+@keyframes link-packet {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+#loading .logo {
+  animation: link-wait 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes link-wait {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-line s {
+    display: none;
+  }
+
+  #loading .logo {
+    animation: none;
+  }
+}
+
 /* F1 in a round: the controls over the running game, without catching the mouse */
 #quicksheet {
   top: 16px;

@@ -254,8 +254,14 @@ function monoReverb(T: Tone, decay: number): ConvolverNode {
 
 /** The rendered words of the voices (see tools/voice/render.ts). */
 export interface Voice {
+  /** The regime's words and the announcer's, decoded: the radio places them on its beat. */
   buffer: AudioBuffer;
+  /** Where in the buffer each of them lies (start and length, s). */
   clips: Record<string, [number, number]>;
+  /** How long each line of the flight computer and the campaign's people is (s). */
+  lines: Record<string, number>;
+  /** One of those lines, fetched and decoded as it is wanted; it starts `offset` seconds into the buffer. */
+  line(key: string): Promise<{ buffer: AudioBuffer; offset: number }>;
   /** Only the radio's sprite: the language's failed to load and is tried again (see loadVoice). */
   partial?: boolean;
 }

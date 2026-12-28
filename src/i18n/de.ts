@@ -944,6 +944,7 @@ export const DE: Catalog = {
   'Round over': 'Runde vorbei',
   'Back to hangar <kbd>Enter</kbd>': 'Zurück in den Hangar <kbd>Enter</kbd>',
   'Establishing link…': 'Verbindung wird aufgebaut…',
+  Clone: 'Klon',
   'Your browser does not support WebGL 2.': 'Dein Browser unterstützt kein WebGL 2.',
   'In shadow: radiators cool faster': 'Im Schatten: Die Kühler arbeiten schneller',
   'Pause': 'Pause',

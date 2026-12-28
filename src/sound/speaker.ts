@@ -9,6 +9,11 @@ import { CAST_VOICES, TREMBLE_RATE } from './castvoices';
 /** A voice that failed to load is tried again after this long (ms), as the radio's. */
 const VOICE_RETRY_MS = 5000;
 
+/** A warning or a remark whose sound arrives later than this (s) stays unsaid: it would speak of what is over. A lesson is said however late. */
+const LATE = 1.5;
+/** The pause between two lines (s). */
+const PAUSE = 0.3;
+
 /** Nicole's thin voice (see Speaker.thin): what a second-hand voice board passes, from THIN_LOW to THIN_HIGH (Hz). */
 const THIN_LOW = 420;
 const THIN_HIGH = 3600;
@@ -46,6 +51,12 @@ export class Speaker {
   sober = false;
   /** The lines playing or waiting to play, by their source. */
   private readonly sources = new Map<AudioBufferSourceNode, string>();
+  /** Those of them that play or are set to; the others' sound is on its way. */
+  private readonly started = new Set<AudioBufferSourceNode>();
+  /** Done once every line given so far has been set to play: lines are heard in the order given, whichever arrives first. */
+  private turn: Promise<void> = Promise.resolve();
+  /** When the last line set to play is over, with its pause (the context's time, s). */
+  private free = 0;
   /** When each of the campaign's people's lines plays (the context's time, s), for whose mouth moves (see talking). */
   private readonly spoken = new Spoken<AudioBufferSourceNode>();
   private busyUntil = 0;
@@ -121,7 +132,7 @@ export class Speaker {
   }
 
   get speaking(): boolean {
-    return this.context.currentTime < this.busyUntil;
+    return this.context.currentTime < this.busyUntil || this.sources.size > this.started.size;
   }
 
   /** Which of the campaign's people is saying a line right now, if one is (Nicole and the announcer are none of them). */
@@ -150,7 +161,7 @@ export class Speaker {
     if (!voice || this.context.state !== 'running') return false;
     let position = this.context.currentTime + 0.05;
     const queued = this.speaking && urgency === 'lesson';
-    if (queued) position = this.busyUntil;
+    if (queued) position = Math.max(position, this.busyUntil);
     else if (this.speaking && (urgency === 'chatter' || this.saying === 'lesson')) return false;
     else this.stop();
     const waiting = new Set(this.sources.values());
@@ -159,35 +170,54 @@ export class Speaker {
       const line = this.sober ? soberly(given) : given;
       // the line in the Host's language: the sprite holds it rendered in each
       const who = castOf(line);
-      const clip = voice.clips[clipKey(who ?? 'sys', t(line))];
-      if (!clip) continue;
+      const key = clipKey(who ?? 'sys', t(line));
+      const length = voice.lines[key];
+      if (!length) continue;
       said = true;
       if (queued && waiting.has(given)) continue;
       const source = this.context.createBufferSource();
-      source.buffer = voice.buffer;
       source.connect(who ? (this.inPerson ? this.room : this.comm) : this.thin && !CLEAN_LINES.has(line) ? this.thinInput : this.input);
       // a voice of the cast lower and heavier than it was rendered, with a tremble in it
       const cast = who ? CAST_VOICES[who] : null;
       const rate = cast?.rate ?? 1;
       source.playbackRate.value = rate;
-      if (cast) {
+      const tremble = (start: number) => {
+        if (!cast) return;
         const tremble = this.context.createOscillator();
         tremble.frequency.value = TREMBLE_RATE;
         const depth = this.context.createGain();
         depth.gain.value = cast.tremble;
         tremble.connect(depth).connect(source.detune);
-        tremble.start(position);
-        tremble.stop(position + clip[1] / rate);
-      }
-      source.start(position, clip[0], clip[1]);
+        tremble.start(start);
+        tremble.stop(start + length / rate);
+      };
       // a finished line leaves the list, so a long flight school does not pile them up
-      source.onended = () => {
+      const done = () => {
         this.sources.delete(source);
+        this.started.delete(source);
         this.spoken.remove(source);
       };
+      source.onended = done;
       this.sources.set(source, given);
-      if (who) this.spoken.add(source, who, position, position + clip[1] / rate);
-      position += clip[1] / rate + 0.3;
+      const due = position;
+      const sound = voice.line(key);
+      this.turn = Promise.allSettled([sound, this.turn]).then(([sound]) => {
+        // cut off while its sound was on its way
+        if (!this.sources.has(source)) return;
+        const start = Math.max(due, this.free, this.context.currentTime);
+        if (sound.status === 'rejected' || (urgency !== 'lesson' && start > due + LATE)) {
+          if (sound.status === 'rejected') console.warn('Line unavailable', sound.reason);
+          return done();
+        }
+        source.buffer = sound.value.buffer;
+        source.start(start, sound.value.offset, length);
+        this.started.add(source);
+        tremble(start);
+        if (who) this.spoken.add(source, who, start, start + length / rate);
+        this.free = start + length / rate + PAUSE;
+        this.busyUntil = Math.max(this.busyUntil, this.free);
+      });
+      position += length / rate + PAUSE;
     }
     if (said) {
       this.busyUntil = position;
@@ -200,9 +230,13 @@ export class Speaker {
 
   /** Cuts the current line off. */
   stop() {
-    for (const source of this.sources.keys()) source.stop();
+    for (const source of this.started) source.stop();
+    this.started.clear();
     this.sources.clear();
     this.spoken.clear();
     this.busyUntil = 0;
+    this.free = 0;
+    // a new line never waits for the sound of one cut off
+    this.turn = Promise.resolve();
   }
 }

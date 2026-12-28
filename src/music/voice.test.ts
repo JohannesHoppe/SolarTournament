@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// the cutting has tests of its own (mp3.test.ts): here a sprite's file is four bytes
+vi.mock('./mp3', () => ({
+  HEAD_BYTES: 4,
+  Mp3: class {
+    span = () => [0, 4];
+    cut = () => Promise.resolve({ file: new ArrayBuffer(4), offset: 0.25 });
+  },
+}));
+
 /** A decoded sprite: just its length, in samples of a rate of 1. */
 class FakeBuffer {
   readonly sampleRate = 1;
@@ -18,7 +27,7 @@ function serve(down: Set<string>) {
   return vi.fn((url: string) => {
     const sprite = /voice-(\w+)\./.exec(url)![1];
     if (down.has(sprite)) return Promise.reject(new Error('offline'));
-    const manifest = { sampleRate: 1, version: '1', clips: { [`${sprite}:clip`]: [0, 1] } };
+    const manifest = { sampleRate: 1, version: '1', clips: { [`${sprite === 'radio' ? 'en' : 'mod'}:clip`]: [0, 1], ...(sprite === 'radio' ? {} : { 'sys:line': [3, 2] }) } };
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(manifest), arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) });
   });
 }
@@ -51,7 +60,7 @@ describe('loading the voices', () => {
     const { loadVoice } = await import('./voice');
     const first = await loadVoice();
     expect(first.partial).toBe(true);
-    expect(Object.keys(first.clips)).toEqual(['radio:clip']);
+    expect(Object.keys(first.clips)).toEqual(['en:clip']);
     // wanted again at once: the same voice, nothing fetched
     const calls = fetch.mock.calls.length;
     expect(await loadVoice()).toBe(first);
@@ -61,7 +70,11 @@ describe('loading the voices', () => {
     now = 11000;
     const second = await loadVoice();
     expect(second.partial).toBeFalsy();
-    expect(Object.keys(second.clips).sort()).toEqual(['en:clip', 'radio:clip']);
+    expect(Object.keys(second.clips).sort()).toEqual(['en:clip', 'mod:clip']);
+    // the flight computer's lines stay on the server until they are said
+    expect(first.lines).toEqual({});
+    expect(second.lines).toEqual({ 'sys:line': 2 });
+    expect((await second.line('sys:line')).offset).toBe(0.25);
     // the radio's sprite was not loaded twice
     expect(fetch.mock.calls.filter(([url]) => String(url).includes('voice-radio')).length).toBe(2);
     expect(await loadVoice()).toBe(second);
@@ -86,7 +99,7 @@ describe('loading the voices', () => {
 
   it("ignores the failure of a language's load that a newer load has overtaken", async () => {
     let failEnglish: (error: Error) => void = () => {};
-    const manifest = (sprite: string) => ({ sampleRate: 1, version: '1', clips: { [`${sprite}:clip`]: [0, 1] } });
+    const manifest = (sprite: string) => ({ sampleRate: 1, version: '1', clips: { [`${sprite === 'radio' ? 'en' : 'mod'}:clip`]: [0, 1], ...(sprite === 'radio' ? {} : { 'sys:line': [3, 2] }) } });
     let radioCalls = 0;
     let englishCalls = 0;
     const fetch = vi.fn((url: string) => {
