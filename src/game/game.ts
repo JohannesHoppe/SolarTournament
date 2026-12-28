@@ -7,6 +7,7 @@ import type { Assets, ShipType } from '../assets';
 import { AsteroidField } from '../world/asteroids';
 import { Sound } from '../sound/audio';
 import { Bot, BOT_NAMES, skillsOf, Turns, type Ring, type Skills } from '../ship/bots';
+import { BlastLights, novaLight } from '../view/blastlight';
 import { Effects } from '../view/effects';
 import { Glitch } from '../view/glitch';
 import { GradedOutputPass } from '../view/grade';
@@ -398,6 +399,8 @@ export class Game implements OnlineGame {
     () => this.shareWhere(),
     (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.board.pointing),
   );
+  /** What explosions and hits throw on rock and hulls near them. */
+  private readonly blastLights = new BlastLights(() => motionQuery.matches, this.camera.position);
   /** The drive lights, always in the scene; ships borrow them (see Roster.lend). */
   private readonly engineLights: THREE.PointLight[] = [];
   /** The autopilot flies the own ship where its nose points; free drift without it (see game/helm). */
@@ -649,10 +652,10 @@ export class Game implements OnlineGame {
     this.landmarks = new Landmarks(assets.planets);
     this.space.setStarmap(assets.sky);
     this.graphics = new Graphics(this.renderer, this.bloom, this.space, this.field, this.belt, this.plane, this.landmarks, this.mining, this.lensing, () => this.resize());
-    this.effects = new Effects(assets.textures);
+    this.effects = new Effects(assets.textures, this.blastLights);
     this.reentry = new Reentry(this.effects);
     // the kill cam fires the beams of its replay in effects of their own
-    this.replayEffects = new Effects(assets.textures);
+    this.replayEffects = new Effects(assets.textures, this.blastLights);
     this.replayEffects.group.visible = false;
     this.scene.add(this.replayEffects.group);
     this.killcam = new KillCam(this.replayEffects);
@@ -661,7 +664,7 @@ export class Game implements OnlineGame {
     // the comet hangs in the scene only while one flies, the belt and the Belt's mining only in their arenas (see Render.hang)
     this.scene.add(this.torpedoes.group, this.decoys.group, this.probes.group, this.guide.ribbon, this.hooks.cables.group, this.hunt.group, this.reclaim.group);
     this.hudScene.add(this.plane.group, this.orbitPath.line);
-    this.scene.add(this.space.sky, this.space.dust, this.space.streaks, this.arena.mesh, this.landmarks.group, this.flare.mesh, this.space.lights, this.field.group, this.wrecks.group, this.scrapes.mesh, this.effects.group, this.reentry.group);
+    this.scene.add(this.space.sky, this.space.dust, this.space.streaks, this.arena.mesh, this.landmarks.group, this.flare.mesh, this.space.lights, this.field.group, this.wrecks.group, this.scrapes.mesh, this.effects.group, this.blastLights.group, this.reentry.group);
     for (let i = 0; i < ENGINE_LIGHTS; i++) {
       const light = new THREE.PointLight(0x88bbff, 0, 2500, 2);
       this.engineLights.push(light);
@@ -1606,7 +1609,7 @@ export class Game implements OnlineGame {
     const pulled = heard && t >= START_BACK.from && t < START_BACK.until;
     if (pulled && !this.pulled) this.radio.standBack(START_BACK.share, START_BACK.until - t);
     this.pulled = pulled;
-    this.renderer.toneMappingExposure = over || motionQuery.matches ? 1 : startLight(t);
+    this.renderer.toneMappingExposure = motionQuery.matches ? 1 : (over ? 1 : startLight(t)) * novaLight(this.time - this.fx.novaAt);
   }
 
   /** One frame of the game: input, simulation, sound and the picture; false when a still pause draws nothing. */
@@ -1648,6 +1651,7 @@ export class Game implements OnlineGame {
       // in an arena's air an explosion billows, in vacuum it flashes (see Effects.inAir)
       this.effects.inAir = !!this.field.air;
       this.effects.update(dt);
+      this.blastLights.update(dt);
     }
     if (this.state === 'menu' || this.state === 'results') this.rig.updateMenuCamera();
     this.fx.airWeather(dt);

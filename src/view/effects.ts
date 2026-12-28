@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { tan } from '../detmath';
+import type { BlastLights } from './blastlight';
 
 /** Particles per texture; the oldest is recycled when all are in use. */
 const PARTICLE_CAPACITY = 6000;
@@ -253,6 +254,8 @@ const TRAIL_MAX_PUFFS = 12;
 const MUZZLE_SIZE = 160;
 const MUZZLE_LIFE = 0.12;
 const MUZZLE_GLOW = 2.5;
+/** Sparks of this size on (units) light what they strike; smaller ones only glow. */
+const LIT_SPARKS = 30;
 const muzzleColor = new THREE.Color();
 const zero = new THREE.Vector3();
 const scratch = new THREE.Vector3();
@@ -266,7 +269,11 @@ export class Effects {
   private readonly jets: Jets;
   private readonly beams: Beam[] = [];
 
-  constructor(textures: { smoke: THREE.Texture; spark: THREE.Texture; gas: THREE.Texture }) {
+  /** `lights` is what its explosions and hits light their surroundings with. */
+  constructor(
+    textures: { smoke: THREE.Texture; spark: THREE.Texture; gas: THREE.Texture },
+    private readonly lights: BlastLights,
+  ) {
     this.fire = new ParticleSystem(textures.spark);
     this.smoke = new ParticleSystem(textures.smoke);
     this.jets = new Jets(textures.gas);
@@ -291,6 +298,7 @@ export class Effects {
   inAir = false;
 
   explosion(center: THREE.Vector3, radius: number, drift: THREE.Vector3) {
+    this.lights.flash(center, radius, drift, this.inAir ? FIRE : FLASH);
     const count = Math.min(90, 24 + radius / 30);
     if (!this.inAir) {
       // the flash, the gas shell going clear, and hot sparks flying straight
@@ -318,6 +326,7 @@ export class Effects {
   }
 
   sparks(point: THREE.Vector3, color: THREE.Color, size: number) {
+    if (size >= LIT_SPARKS) this.lights.hit(point, size, color);
     for (let i = 0; i < 24; i++) {
       scratchVelocity.randomDirection().multiplyScalar(size * (2 + Math.random() * 6));
       this.fire.emit(point, scratchVelocity, 0.25 + Math.random() * 0.3, size, size * 0.2, color);

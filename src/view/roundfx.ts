@@ -26,6 +26,44 @@ import type { Stage } from './stage';
  */
 const NOVA_EXPANSION = 0.8;
 const NOVA_FLASH_MS = 1600;
+/** How near the camera one has to go off for the picture to go dark before it (units, 3 km). */
+const DARK_WITHIN = 60000;
+/**
+ * The shell of a nova as a thin skin of glowing gas: bright only where the eye looks along it, at
+ * its rim, and clear before it, so what its light falls on is seen through it; torn into threads,
+ * cooling from white-hot to ember with its `age` (0 to 1). Its near and far side are added in one pass.
+ */
+const novaShell = () =>
+  new THREE.ShaderMaterial({
+    uniforms: { age: { value: 0 } },
+    vertexShader: `varying vec3 vOut; varying vec3 vEye; varying vec3 vAt;
+void main() {
+  vec4 eye = modelViewMatrix * vec4( position, 1.0 );
+  vAt = position;
+  vOut = normalMatrix * normal;
+  vEye = - eye.xyz;
+  gl_Position = projectionMatrix * eye;
+}`,
+    fragmentShader: `uniform float age; varying vec3 vOut; varying vec3 vEye; varying vec3 vAt;
+void main() {
+  float along = 1.0 - abs( dot( normalize( vOut ), normalize( vEye ) ) );
+  vec3 p = vAt * 5.0;
+  p += 0.9 * sin( p.yzx * 1.7 + 1.3 );
+  p += 0.5 * sin( p.zxy * 3.1 + age * 2.0 );
+  float threads = 0.55 + 0.45 * sin( p.x + sin( p.y * 2.3 ) ) * sin( p.z * 1.9 );
+  float skin = pow( along, 5.0 ) * 1.6 + pow( along, 1.6 ) * 0.10 * threads;
+  vec3 heat = mix( vec3( 1.0, 0.86, 0.66 ), vec3( 1.0, 0.36, 0.10 ), smoothstep( 0.05, 0.7, age ) );
+  float fade = ( 1.0 - age ) * ( 1.0 - age );
+  gl_FragColor = vec4( heat * skin * mix( 1.0, threads, 0.6 ) * fade * 2.2, 1.0 );
+  #include <colorspace_fragment>
+}`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    toneMapped: false,
+  });
 /** A charge set: a lamp of the Rockborn's orange (units, 1.5 m across), plain light. */
 const CHARGE_LAMP_SHAPE = new THREE.SphereGeometry(30, 8, 6);
 const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
@@ -131,9 +169,11 @@ export interface RoundFxParts {
 export class RoundFx {
   /** What the screen shows where nothing is drawn: the arena's space (see Space.setMood), or under a planet's cloud deck its haze (see airScene). */
   readonly background = new THREE.Color();
+  /** When the last nova near the camera went off (s, game time): the picture goes dark for a breath before its light (see view/blastlight). */
+  novaAt = -Infinity;
   /** The shells of novas going off (see shockwave). */
-  private readonly shockwaves: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; born: number }[] = [];
-  private readonly shockwaveGeometry = new THREE.SphereGeometry(1, 48, 24);
+  private readonly shockwaves: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>; born: number }[] = [];
+  private readonly shockwaveGeometry = new THREE.SphereGeometry(1, 96, 48);
   private novaFlashTimer = 0;
   /** The lamps of the charges set. */
   private readonly chargeLamps: THREE.Mesh[] = [];
@@ -157,9 +197,10 @@ export class RoundFx {
     this.novaFlashTimer = window.setTimeout(() => document.body.classList.remove('nova-flash'), NOVA_FLASH_MS);
   }
 
-  /** The shell of a nova: a glowing sphere that runs out to NOVA_RADIUS and fades, its near and far side added in one pass. */
+  /** The shell of a nova (see novaShell), running out to NOVA_RADIUS. */
   shockwave(position: THREE.Vector3) {
-    const mesh = new THREE.Mesh(this.shockwaveGeometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.6).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false }));
+    if (position.distanceTo(this.parts.camera.position) < DARK_WITHIN) this.novaAt = this.world.time;
+    const mesh = new THREE.Mesh(this.shockwaveGeometry, novaShell());
     mesh.position.copy(position);
     this.parts.scene.add(mesh);
     this.shockwaves.push({ mesh, born: this.world.time });
@@ -174,7 +215,7 @@ export class RoundFx {
         continue;
       }
       mesh.scale.setScalar(NOVA_RADIUS * Math.sqrt(t));
-      mesh.material.opacity = 0.6 * (1 - t);
+      mesh.material.uniforms.age.value = t;
     }
   }
 
@@ -186,6 +227,7 @@ export class RoundFx {
   }
 
   clearShockwaves() {
+    this.novaAt = -Infinity;
     while (this.shockwaves.length) this.removeShockwave(0);
   }
 
