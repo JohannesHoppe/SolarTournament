@@ -295,6 +295,17 @@ describe('a clone of the campaign lost', () => {
     expect(held.cabin.calls.filter(([call]) => call === 'say')).toEqual([['say', [CAMPAIGN.firstClone], 'lesson']]);
   });
 
+  it('has the Host curse himself once for the offer he turned down', () => {
+    const { run, campaign, cabin } = flown();
+    run.mission = byId('lamplighter');
+    campaign.missed = { offers: ['quill'], stewing: 'quill' };
+    const flashed = () => cabin.calls.flatMap(([call, , text]) => (call === 'flash' ? [String(text)] : [])).filter((text) => text.includes('You think'));
+    run.cloneLost('rock', undefined);
+    expect(flashed()).toHaveLength(1);
+    run.cloneLost('rock', undefined);
+    expect(flashed()).toHaveLength(1);
+  });
+
   it('is printed again at BodyPress’s counter, from the wallet', () => {
     const { run, campaign, cabin } = flown();
     campaign.coins = 100;

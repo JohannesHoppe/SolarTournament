@@ -3333,11 +3333,11 @@ const BORE_FUSE = 15;
 const BORE_GAP = 0.5;
 /** How long after the last blast the job ends (s): the rubble seen flying. */
 const BORE_WATCH = 4;
-/** How far out of the rock a hole's lamp stands on its stake (units, 2 m), and the rubble a hole throws: how many pieces, how fast (units/s, 8 to 25 m/s); the holes stand 65 m apart, so none is in reach at another. */
+/** How far before the rock the clone's mark for a hole stands (units, 2 m), and the rubble a hole throws: how many pieces, how fast (units/s, 8 to 25 m/s); the holes stand 65 m apart, so none is in reach at another. */
 const BORE_LAMP = 40;
 const BORE_RUBBLE = 5;
 const RUBBLE_SPEED = [160, 500] as const;
-/** The holes, in two rows up the cliff from the market outwards: where along the wall (units) and at which share of the cliff's rise; and the lamp by each. */
+/** The holes, in two rows up the cliff from the market outwards: where along the wall (units) and at which share of the cliff's rise; the mark before each. */
 export const BORES: readonly THREE.Vector3[] = [[2400, 0.65], [3700, 0.65], [5000, 0.65], [5000, 0.85], [3700, 0.85], [2400, 0.85]].map(([w, share]) => {
   const hole = onFace(1, w, share);
   return onPlace(hole.x - BORE_LAMP, hole.y, w);
@@ -3354,7 +3354,7 @@ const boreCave: Drill = {
   enter(_, a, markers) {
     markers.clear();
     a.points = BORES.map((lamp) => lamp.clone());
-    for (const lamp of a.points) markers.beacon(lamp, BORE_LAMP * 3);
+    for (const lamp of a.points) markers.borehole(lamp, onPlace(-1, 0, 0), BORE_LAMP);
     // the holes a lost clone filled stay filled (see keep); the last is wired up again
     a.next = Math.min(a.kept[0] ?? 0, BORES.length - 1);
     for (let i = 0; i < a.next; i++) markers.lightBeacon(i);

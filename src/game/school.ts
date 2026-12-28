@@ -5,6 +5,7 @@ import { boxUv, hazardSurface, industrialSurface, shine, STATION_TILE, surfaced 
 import { radialTexture } from '../view/textures';
 import { patience, rayPatience, touchPatience } from '../world/patience';
 import { barge, iceTug, rayTug, touchTug, tug, WINCH, WINCH_REACH } from '../world/barge';
+import { tube as rod } from '../world/fittings';
 import { type HullBox, rayHull, touchHull } from '../world/boxes';
 import type { Asteroid, AsteroidField, Well } from '../world/asteroids';
 import type { Claim } from '../world/mining';
@@ -1919,7 +1920,16 @@ const BEACON_HALO = 500;
 const BEACON_BLINK = 1.2;
 const BEACON_LIT = 0xff9d00;
 const BEACON_DEAD = 0x2a2622;
-type Beacon = { body: THREE.BufferGeometry; lens: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite | null; charge: number; lit: boolean; litAt: number };
+type Beacon = { body: THREE.BufferGeometry; lens: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite | null; glare: number; charge: number; lit: boolean; litAt: number };
+
+/**
+ * A borehole in a cliff (see Markers.borehole): the steel collar its driller left in it (3 m
+ * across, worn hazard paint, the hole black in it), three stays bolted to the rock, and on an arm
+ * over it a work lamp of 60 cm with its halo, wired as a beacon's.
+ */
+const BORE_COLLAR = 30;
+const BORE_LENS = 6;
+const BORE_HALO = 50;
 
 /** A zone's wire sphere (see Markers.zone) is drawn at this opacity, faint so it never hides the field. */
 const ZONE_FAINT = 0.45;
@@ -1996,26 +2006,43 @@ export class Markers {
    * props were cleared.
    */
   beacon(lamp: THREE.Vector3, height: number): number {
+    const mast = boxUv(new THREE.BoxGeometry(40, height, 40).translate(0, -height / 2, 0).toNonIndexed(), STATION_TILE / 4);
+    const housing = boxUv(new THREE.BoxGeometry(BEACON_HOUSING, BEACON_HOUSING, BEACON_HOUSING).toNonIndexed(), STATION_TILE / 4);
+    return this.wired(lamp, mergeGeometries([mast, housing]), new THREE.Vector3(0, BEACON_HOUSING / 2 + BEACON_LENS * 0.6, 0), BEACON_LENS, BEACON_HALO).n;
+  }
+
+  /** A borehole in the rock `deep` units behind `at`, its mouth looking along `out` (level, unit), its lamp wired as a beacon's; its number among them. */
+  borehole(at: THREE.Vector3, out: THREE.Vector3, deep: number): number {
+    // built along z, its mouth towards +z, the rock behind it
+    const rim = rotateX(new THREE.LatheGeometry([[22, -60], [22, 24], [30, 24], [30, -60]].map(([r, y]) => new THREE.Vector2(r, y)), 20), Math.PI / 2);
+    const stays = [[0, 1], [-0.87, -0.5], [0.87, -0.5]].map(([x, y]) => rod(new THREE.Vector3(x * BORE_COLLAR, y * BORE_COLLAR, 16), new THREE.Vector3(x * 70, y * 70, -40), 3));
+    const arm = [new THREE.BoxGeometry(5, 46, 5).translate(0, BORE_COLLAR + 20, 14), new THREE.BoxGeometry(5, 5, 26).translate(0, BORE_COLLAR + 42, 26), new THREE.CylinderGeometry(9, 6, 10, 12).translate(0, BORE_COLLAR + 38, 38)];
+    const body = mergeGeometries([rim, ...stays, ...arm].map((part) => boxUv(part.index ? part.toNonIndexed() : part, STATION_TILE / 4)));
+    const { group, n } = this.wired(at.clone().addScaledVector(out, -deep), body, new THREE.Vector3(0, BORE_COLLAR + 32, 38), BORE_LENS, BORE_HALO);
+    group.add(new THREE.Mesh(new THREE.CircleGeometry(22, 20).translate(0, 0, 4), new THREE.MeshBasicMaterial({ color: 0x020202 })));
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
+    return n;
+  }
+
+  /** A beacon's `body` in hazard paint at `at`, with its lens and its halo at `lamp` on it, dead until charge or light says otherwise. */
+  private wired(at: THREE.Vector3, body: THREE.BufferGeometry, lamp: THREE.Vector3, size: number, glare: number): { group: THREE.Group; n: number } {
     this.beaconSteel ??= new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), envMap: shine(), envMapIntensity: 0.8, flatShading: true });
     if (!this.beaconHalo && typeof document !== 'undefined') this.beaconHalo = radialTexture([[0, 'rgba(255, 220, 160, 1)'], [0.2, 'rgba(255, 157, 0, 0.6)'], [1, 'rgba(255, 120, 0, 0)']]);
     const group = new THREE.Group();
-    group.position.copy(lamp);
-    const mast = boxUv(new THREE.BoxGeometry(40, height, 40).translate(0, -height / 2, 0).toNonIndexed(), STATION_TILE / 4);
-    const housing = boxUv(new THREE.BoxGeometry(BEACON_HOUSING, BEACON_HOUSING, BEACON_HOUSING).toNonIndexed(), STATION_TILE / 4);
-    const body = mergeGeometries([mast, housing]);
+    group.position.copy(at);
     group.add(new THREE.Mesh(body, this.beaconSteel));
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(BEACON_LENS, 12, 8).translate(0, BEACON_HOUSING / 2 + BEACON_LENS * 0.6, 0), new THREE.MeshBasicMaterial({ color: BEACON_DEAD }));
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8).translate(lamp.x, lamp.y, lamp.z), new THREE.MeshBasicMaterial({ color: BEACON_DEAD }));
     group.add(lens);
     let halo: THREE.Sprite | null = null;
     if (this.beaconHalo) {
       halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.beaconHalo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-      halo.position.set(0, BEACON_HOUSING / 2 + BEACON_LENS * 0.6, 0);
-      halo.scale.setScalar(BEACON_HALO);
+      halo.position.copy(lamp);
+      halo.scale.setScalar(glare);
       group.add(halo);
     }
     this.root.add(group);
-    this.beacons.push({ body, lens, halo, charge: 0, lit: false, litAt: 0 });
-    return this.beacons.length - 1;
+    this.beacons.push({ body, lens, halo, glare, charge: 0, lit: false, litAt: 0 });
+    return { group, n: this.beacons.length - 1 };
   }
 
   /** How far a pilot holding beside beacon `n` has brought it to light (0..1): it flickers the more, the nearer to 1. */
@@ -2047,7 +2074,7 @@ export class Markers {
       if (beacon.halo) {
         beacon.halo.material.opacity = on ? 1 : 0;
         // the flare as it lights, then the blink's halo
-        beacon.halo.scale.setScalar(BEACON_HALO * (beacon.lit && since < 0.6 ? 3 - (2 * since) / 0.6 : 1));
+        beacon.halo.scale.setScalar(beacon.glare * (beacon.lit && since < 0.6 ? 3 - (2 * since) / 0.6 : 1));
       }
     }
   }

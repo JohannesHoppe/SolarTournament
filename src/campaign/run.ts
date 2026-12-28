@@ -1,3 +1,4 @@
+import { brood } from './talks';
 import { t } from '../i18n/i18n';
 import type { Command } from '../input/input';
 import { MAX_HULL, type Ship } from '../ship/ship';
@@ -303,6 +304,7 @@ export class CampaignRun {
     let scarred: ReturnType<typeof scar> = null;
     let print = { paid: 0, owed: 0, free: false, basket: false };
     let rows = 0;
+    let thought: string | null = null;
     // the Pit's clone is the night's one: none printed after it (see endPit)
     const printing = !this.mission?.pit;
     // what the clone wore dies with it, its body left where it died (see campaign/remains)
@@ -313,7 +315,10 @@ export class CampaignRun {
       campaign.kit = [];
       logWords(campaign.lastWords, words);
       rows = collectCard(campaign, cardOf(cause, what, own));
-      if (printing) print = printClone(campaign);
+      if (printing) {
+        print = printClone(campaign);
+        thought = brood(campaign);
+      }
       // a back-room print comes out wrong now and then, for its one life (see campaign/prints)
       campaign.quirk = printing && campaign.blackPrint ? misprint(this.random) : null;
     });
@@ -321,7 +326,7 @@ export class CampaignRun {
     this.world.me!.outfit(hullOf(this.campaign));
     if (printing && this.mission && this.mission.id !== PROLOGUE) this.cues.body(worn, cause, `${this.mission.id}:${this.campaign.stamps}`);
     const paid = print.free ? t('Next clone printed on your BodyPress card: free.') : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
-    const printed = [t('Last words: “{words}”', { words: t(words) }), printing ? paid : '', rowsText(rows)].filter(Boolean).join(' ');
+    const printed = [t('Last words: “{words}”', { words: t(words) }), printing ? paid : '', rowsText(rows), thought && t('You think: “{thought}”', { thought: t(thought) })].filter(Boolean).join(' ');
     // BodyPress's card: the tenth print's jingle, and the hundredth's basket
     if (print.free) {
       for (const [k, tone] of [523, 659, 784, 1047].entries()) this.cabin.beep(tone, 0.12, 0.12, k * 0.12);
@@ -334,7 +339,7 @@ export class CampaignRun {
       // whoever holds the debt grumbles about the print now and then (see campaign/grumble), on the comm and under the price
       const line = !first && printing && this.mission && this.mission.id !== PROLOGUE ? this.grumbles.line(debtHolder(this.campaign), this.clock()) : null;
       const said = !!line && this.cabin.say(line);
-      if (printed) this.cabin.flash(this.world.time, said ? `${printed} ${castOf(line) ? t('{who}: {line}', { who: CAST_NAMES[castOf(line)!], line: t(line) }) : t(line)}` : printed, said ? 5 : 3);
+      if (printed) this.cabin.flash(this.world.time, said ? `${printed} ${castOf(line) ? t('{who}: {line}', { who: CAST_NAMES[castOf(line)!], line: t(line) }) : t(line)}` : printed, said || thought ? 5 : 3);
       return;
     }
     const { kind, tier } = scarred as NonNullable<ReturnType<typeof scar>>;

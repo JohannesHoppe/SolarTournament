@@ -1432,6 +1432,13 @@ body:has(#payday:not([hidden])) #hud-split {
   color: var(--hud);
 }
 
+/* what the Host thinks of himself */
+#parlor-said i {
+  display: block;
+  margin-top: 8px;
+  opacity: 0.8;
+}
+
 #parlor-answers button {
   text-align: left;
   background: rgba(2, 3, 10, 0.72);

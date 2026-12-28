@@ -52,6 +52,8 @@ export interface Spoken {
   says: string[];
   to: string;
   happens?: Happening;
+  /** What the Host thinks once it is said: a word with himself, written and never spoken. */
+  thinks?: string;
 }
 /** A talk in a scene in person (see view/parlor): the answers open now, one given, the morning after a night, and whether it is over. */
 export interface Talk {
@@ -102,7 +104,7 @@ const TALK: Record<Where, readonly Answer[]> = {
   ],
   since: [
     { text: msg('I’ve got a night free.'), says: [KESH.free], to: 'hub', once: 'free' },
-    { text: msg('That sounds lonely.'), says: [KESH.lonely], to: 'hub' },
+    { text: msg('That sounds lonely.'), says: [KESH.lonely], to: 'hub', thinks: msg('That was a hint. A hint the size of Ceres. And I say it sounds lonely.') },
   ],
   holes: [
     { text: msg('Then let’s finish it.'), says: [KESH.finish], to: 'hub', keeps: find('kesh') },
@@ -112,7 +114,7 @@ const TALK: Record<Where, readonly Answer[]> = {
   staring: [
     { text: msg('Does your brother know you’re drinking his air?'), says: [KESH.quiet], to: 'hub' },
     { text: msg('I’ve scraped better company off a radiator.'), says: [KESH.radiator], to: 'hub' },
-    { text: msg('Leave him. He has to live with himself.'), says: [KESH.soft], to: 'hub' },
+    { text: msg('Forget him. He’s not worth the trouble.'), says: [KESH.soft], to: 'hub' },
   ],
 };
 
@@ -125,6 +127,7 @@ export interface ParlorPorts {
   readonly campaign: Campaign;
   keep(change: (campaign: Campaign) => void): void;
   say(lines: string[]): void;
+  think(thought: string): void;
   happen(what: Happening): void;
 }
 
@@ -163,6 +166,7 @@ export class Parlor implements Talk {
     this.danced = answer.happens === 'dance';
     if (answer.happens) ports.happen(answer.happens);
     ports.say(answer.says);
+    if (answer.thinks) ports.think(answer.thinks);
   }
 
   /** The morning after, or the end of the dance, once the picture is back (see view/parlor). */

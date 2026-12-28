@@ -138,6 +138,7 @@ export class ParlorView {
         run.refit();
       },
       say: (lines: string[]) => this.say(lines),
+      think: (thought: string) => this.think(thought),
       happen: (what: Happening) => this.happen(what),
     };
   }
@@ -241,6 +242,12 @@ export class ParlorView {
         return [name, t(line)];
       }),
     );
+  }
+
+  /** The Host's word with himself, under what was said to him: written, never spoken, and left standing long enough to read. */
+  private think(thought: string) {
+    this.reading += READ_SECONDS + READ_LETTER * t(thought).length;
+    $('parlor-said').append(Object.assign(document.createElement('i'), { textContent: t(thought) }));
   }
 
   /** The answers to Kesh; none in the night, and none while the clone is away from her at a thing. */

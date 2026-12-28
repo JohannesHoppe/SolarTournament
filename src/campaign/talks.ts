@@ -12,7 +12,8 @@ import type { Happening, Spoken, Talk } from './parlor';
  * she. Hedda's: one evening on which she is not the captain. Kesh's: the bigger cave her husband
  * wanted, room enough to dance in (a job of its own, `keshsCave` in campaign/missions; found out and
  * danced in at her bar, campaign/parlor). A no ends a flirt with a laugh and is
- * never held against anyone; Pim is never in the room for one.
+ * never held against anyone; the Host regrets it, in a word with himself, and the offer stands open
+ * again on a later visit to the galley (`Campaign.missed`). Pim is never in the room for one.
  */
 
 /** The people whose need the Host can find out and meet. */
@@ -30,6 +31,45 @@ export function needsFrom(kept: unknown): Needs {
   const among = (list: unknown, all: readonly Need[]) => (Array.isArray(list) ? all.filter((who) => list.includes(who)) : []);
   const known = among(found, NEEDS);
   return { found: known, met: among(met, known) };
+}
+
+/** The people who make the Host an offer he can turn down. */
+const SUITORS = ['quill', 'hedda'] as const;
+export type Suitor = (typeof SUITORS)[number];
+/** The offers the Host turned down, each open to him again, and the one he still kicks himself over (see brood). */
+export interface Missed {
+  offers: Suitor[];
+  stewing: Suitor | null;
+}
+export const freshMissed = (): Missed => ({ offers: [], stewing: null });
+
+/** The missed offers as kept, whatever an edit made of them. */
+export function missedFrom(kept: unknown): Missed {
+  const { offers, stewing } = (typeof kept === 'object' && kept !== null ? kept : {}) as Partial<Record<keyof Missed, unknown>>;
+  const open = Array.isArray(offers) ? SUITORS.filter((who) => offers.includes(who)) : [];
+  return { offers: open, stewing: open.find((who) => who === stewing) ?? null };
+}
+
+const missed = (campaign: Campaign, who: Suitor) => campaign.missed.offers.includes(who);
+const turnDown = (who: Suitor) => (campaign: Campaign) => {
+  if (!missed(campaign, who)) campaign.missed.offers.push(who);
+  campaign.missed.stewing = who;
+};
+const takeUp = (who: Suitor) => (campaign: Campaign) => {
+  campaign.missed.offers = campaign.missed.offers.filter((open) => open !== who);
+  if (campaign.missed.stewing === who) campaign.missed.stewing = null;
+};
+
+const BROODING: Record<Suitor, string> = {
+  quill: msg('Freshly printed, and still the same idiot. I should have gone with her.'),
+  hedda: msg('A brand-new body, and I turned down a warm bunk with the last one. Well done.'),
+};
+
+/** What the Host thinks as the next clone is printed after an offer he turned down, once; null where there was none. */
+export function brood(campaign: Campaign): string | null {
+  const who = campaign.missed.stewing;
+  campaign.missed.stewing = null;
+  return who && BROODING[who];
 }
 
 /** Changes to the campaign: somebody's need found out, and met. */
@@ -58,7 +98,7 @@ interface Script<Where extends string = string> {
   lines: Record<Where, readonly Line<Where>[]>;
 }
 
-const refused = (text: string) => ({ text, says: [QUILL.refused], to: 'over' as const });
+const refused = (text: string, thinks: string) => ({ text, says: [QUILL.refused], to: 'over' as const, thinks, keeps: turnDown('quill') });
 
 const quill: Script<'open' | 'form' | 'first'> = {
   start: 'open',
@@ -67,10 +107,10 @@ const quill: Script<'open' | 'form' | 'first'> = {
   lines: {
     open: [
       { text: msg('Which form do I need for that?'), says: [QUILL.noForm], to: 'form' },
-      refused(msg('No, thank you, Commissioner.')),
+      refused(msg('No, thank you, Commissioner.'), msg('“No, thank you, Commissioner.” Did I really just say that? Idiot.')),
       { text: msg('Which of the nine was you?'), says: [QUILL.which], to: 'first', keeps: meet('quill') },
     ],
-    form: [{ text: msg('Then we do it without one.'), says: [HEDDA.notHere, QUILL.shuttle], to: 'over', happens: 'night' }, refused(msg('On second thought: no.'))],
+    form: [{ text: msg('Then we do it without one.'), says: [HEDDA.notHere, QUILL.shuttle], to: 'over', happens: 'night' }, refused(msg('On second thought: no.'), msg('She meant it. And I back out. What is wrong with me?'))],
     first: [
       { text: msg('Then say hello to her from me.'), says: [QUILL.toFirst], to: 'over' },
       { text: msg('And the ninth is nearly unused?'), says: [QUILL.noForm], to: 'form' },
@@ -81,31 +121,39 @@ const quill: Script<'open' | 'form' | 'first'> = {
 const hasBottle = (campaign: Campaign) => campaign.kit.includes('bottle');
 const knows = (campaign: Campaign) => campaign.needs.found.includes('hedda');
 const had = (campaign: Campaign) => campaign.needs.met.includes('hedda');
+/** Whether Hedda's evening is still to come: never had, or ended with the Host going to bed alone. */
+const owed = (campaign: Campaign) => knows(campaign) && (!had(campaign) || missed(campaign, 'hedda'));
 /** The job after which Hedda knows the Host well enough to answer: Swing Shift, over Ganymede. */
 const trusted = (campaign: Campaign) => campaign.done.includes('swingShift');
 
 /** Hedda in her galley, Pim at the counter: nothing here flirts. It is over only when the evening begins. */
-const galley: Script<'hub' | 'duty'> = {
+const galley: Script<'hub' | 'duty' | 'call'> = {
   start: 'hub',
   opening: [],
-  morning: [],
+  // only a night in Quill's shuttle has a morning here
+  morning: [QUILL.morning, CAMPAIGN.quillNight],
   lines: {
     hub: [
       { text: msg('When were you last off duty, Captain?'), says: [HEDDA.offDuty], to: 'duty', visit: true, when: (campaign) => !knows(campaign) },
-      { text: msg('I brought the bottle. Who has the watch?'), says: [HEDDA.bed, CAMPAIGN.watch], to: 'over', when: (campaign) => knows(campaign) && !had(campaign) && hasBottle(campaign) },
-      { text: msg('About that evening off …'), says: [HEDDA.bottleFirst], to: 'hub', visit: true, when: (campaign) => knows(campaign) && !had(campaign) && !hasBottle(campaign) },
-      { text: msg('Slept well, Captain?'), says: [HEDDA.onTheBridge], to: 'hub', visit: true, when: had },
+      { text: msg('I brought the bottle. Who has the watch?'), says: [HEDDA.bed, CAMPAIGN.watch], to: 'over', when: (campaign) => owed(campaign) && hasBottle(campaign) },
+      { text: msg('About that evening off …'), says: [HEDDA.bottleFirst], to: 'hub', visit: true, when: (campaign) => owed(campaign) && !hasBottle(campaign) },
+      { text: msg('Slept well, Captain?'), says: [HEDDA.onTheBridge], to: 'hub', visit: true, when: (campaign) => had(campaign) && !owed(campaign) },
+      { text: msg('Has the Commissioner called again?'), says: [HEDDA.quillCalls], to: 'call', visit: true, when: (campaign) => missed(campaign, 'quill') },
       { text: msg('What is that creaking?'), says: [HEDDA.creak], to: 'hub', visit: true },
+    ],
+    call: [
+      { text: msg('Put her through.'), says: [QUILL.calls], to: 'hub', happens: 'night', keeps: takeUp('quill') },
+      { text: msg('Tell her I’m out.'), says: [HEDDA.out], to: 'hub', thinks: msg('Out. I’m on a freighter. Where would I be, out for a walk?') },
     ],
     duty: [
       { text: msg('And if somebody else took the watch?'), says: [HEDDA.nobodyAsked], to: 'hub', when: trusted, keeps: find('hedda') },
       { text: msg('And if somebody else took the watch?'), says: [HEDDA.tooEarly], to: 'hub', when: (campaign) => !trusted(campaign) },
-      { text: msg('Then who listens to you?'), says: [HEDDA.theShip], to: 'hub' },
+      { text: msg('Who do you talk to up there all night?'), says: [HEDDA.theShip], to: 'hub' },
     ],
   },
 };
 
-/** The evening: Pim long asleep, Nicole on watch, one glass each, so both know what they are doing; Hedda makes the move, and it ends well whatever is answered. */
+/** The evening: Pim long asleep, Nicole on watch; Hedda makes the move, and it ends well whatever is answered. */
 const evening: Script<'glass' | 'stay'> = {
   start: 'glass',
   opening: [HEDDA.toTheWatch],
@@ -118,8 +166,8 @@ const evening: Script<'glass' | 'stay'> = {
     ],
     stay: [
       { text: msg('I’d like that.'), says: [HEDDA.hatch], to: 'over', happens: 'night' },
-      { text: msg('Let me just sit here with you.'), says: [HEDDA.sit], to: 'over' },
-      { text: msg('I’d better go, Hedda.'), says: [HEDDA.goodEvening], to: 'over' },
+      { text: msg('Let’s just sit here a while.'), says: [HEDDA.sit], to: 'over' },
+      { text: msg('I’d better go, Hedda.'), says: [HEDDA.goodEvening], to: 'over', keeps: turnDown('hedda'), thinks: msg('She asks me to stay. And I go to bed. Alone. Unbelievable.') },
     ],
   },
 };
@@ -132,6 +180,7 @@ export interface TalkPorts {
   readonly campaign: Campaign;
   keep(change: (campaign: Campaign) => void): void;
   say(lines: string[]): void;
+  think(thought: string): void;
   happen(what: Happening): void;
 }
 
@@ -152,6 +201,7 @@ export class Conversation implements Talk {
       ports.keep((campaign) => {
         if (hasBottle(campaign)) campaign.kit.splice(campaign.kit.indexOf('bottle'), 1);
         meet('hedda')(campaign);
+        takeUp('hedda')(campaign);
       });
   }
 
@@ -174,6 +224,7 @@ export class Conversation implements Talk {
     this.at = line.to;
     if (line.happens) this.ports.happen(line.happens);
     this.ports.say(line.says);
+    if (line.thinks) this.ports.think(line.thinks);
   }
 
   /** The morning after. */

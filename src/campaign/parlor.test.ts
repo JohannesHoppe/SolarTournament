@@ -6,13 +6,14 @@ import { type Answer, BOTTLE_CHANCE, BOTTLE_TAB, barFrom, bottleStands, freshBar
 function visit(campaign = freshCampaign()) {
   const said: string[] = [];
   const happened: Happening[] = [];
-  const parlor = new Parlor({ campaign, keep: (change) => change(campaign), say: (lines) => said.push(...lines), happen: (what) => happened.push(what) });
+  const thoughts: string[] = [];
+  const parlor = new Parlor({ campaign, keep: (change) => change(campaign), say: (lines) => said.push(...lines), think: (thought) => thoughts.push(thought), happen: (what) => happened.push(what) });
   const answer = (start: string) => {
     const found = parlor.answers().find(({ text }) => text.startsWith(start));
     if (!found) throw new Error(`no answer "${start}" among ${parlor.answers().map(({ text }) => text)}`);
     parlor.pick(found);
   };
-  return { campaign, parlor, said, happened, answer };
+  return { campaign, parlor, said, thoughts, happened, answer };
 }
 
 /** A campaign as many jobs in as it takes until the drunk's bottle stands there, or does not. */
@@ -43,7 +44,7 @@ describe('the talk at the bar', () => {
     const first = visit();
     first.answer('A drink');
     first.answer('That man');
-    first.answer('Leave him');
+    first.answer('Forget him');
     expect(first.said).toEqual([KESH.manners, KESH.staring, KESH.soft]);
     const next = visit(first.campaign);
     const texts = next.parlor.answers().map(({ text }) => text);
@@ -81,6 +82,8 @@ describe('the talk at the bar', () => {
     v.answer('About those');
     v.answer('That sounds');
     expect(v.said.at(-1)).toBe(KESH.lonely);
+    // he sees too late what she meant
+    expect(v.thoughts).toHaveLength(1);
     const before = v.said.length;
     v.parlor.pick({ text: 'x', says: ['x'], to: 'hub' } as Answer);
     expect(v.said.length).toBe(before);

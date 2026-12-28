@@ -102,6 +102,7 @@ The same loop for every change, small or large. Follow it step by step; it holds
 4. **Texts.**
    - Every text the player sees or hears is written in English where it is used and wrapped in `t()`, `msg()` or `data-i18n`.
    - It gets its German, Spanish and French in the same commit; `npm run i18n -- de` (`es`, `fr`) lists what is missing, and the unit tests fail on a gap.
+   - A line of dialogue is one a person would really say (see "How people talk" in `docs/campaign/STORY.md`): never a rule of the setting or an instruction for the story put into somebody's mouth.
    - Spoken lines are cloned in Nicole's voice by the workflow Voice after the push; until then they fall back to Kokoro.
 5. **Docs in the same commit.**
    - README: every rule with its numbers.
@@ -265,7 +266,7 @@ The repository root is the Vite project: `index.html` (the game), `radio.html` (
 | `campaign/boardrows.ts` | The job board's figures as data: a story job's chapter by its place, where a job is flown, the story's next job as the board's card, a job's stars, what a job done pays flown again, the side jobs grouped by place (where the story stands first), the rank's bar |
 | `campaign/gullet.ts` | The Gullet's trade: bets on the Host's time trials, rumors that open jobs under Rask's counter, the Pit's waves and purse |
 | `campaign/parlor.ts` | The bar as a place to talk and to touch things in (the Gullet): the Host's two or three answers at a time and Kesh's replies, what a touched thing does, the drunk's full bottle by the jobs flown, what the bar remembers |
-| `campaign/talks.ts` | The talks in person besides the bar's (Quill's own word with the Host, Hedda in her galley, Hedda's evening), two or three answers at a time, a no that ends a flirt; what the campaign's people need, found out by asking and met if the Host wants to |
+| `campaign/talks.ts` | The talks in person besides the bar's (Quill's own word with the Host, Hedda in her galley, Hedda's evening), two or three answers at a time, a no that ends a flirt, the Host's regret at it and the offer open to him again; what the campaign's people need, found out by asking and met if the Host wants to |
 | `campaign/standing.ts` | Standing with the system's peoples, earned by the side jobs at their places, and what it opens |
 | `campaign/finds.ts` | What the campaign's places hide: three black boxes of the dead at each (a name, what they were, their last words), one data chip with a track of Radio 2584, the families' reward for a place's set; the chips found as the radio page reads them |
 | `campaign/hunt.ts` | Where a place hides its finds (laid on its field from its seed, in a piece's lee or low over the ground, clear of rock and ground), their models, their marks on the HUD within 1.5 km, taken within 60 m |

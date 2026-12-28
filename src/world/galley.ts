@@ -10,7 +10,7 @@ import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfac
 import { GALLEY_STENCILS, shelf } from './shelf';
 import type { Surface } from '../view/contact';
 import { hangLamps, type Lamp, type Spill } from './lamps';
-import { cableCoils, cans, Clutter, crate, crateStack, deadRat, extinguisher, firstAid, jerrycan, mop, mugs, plates, shelfFill, sparkClock, sparkingCable, suitForRepair, toolbox, tools, weldingSet } from './clutter';
+import { bottleDrink, cableCoils, cans, Clutter, corked, crate, crateStack, deadRat, extinguisher, firstAid, glasses, jerrycan, mop, mugs, plates, shelfFill, sparkClock, sparkingCable, suitForRepair, toolbox, tools, weldingSet } from './clutter';
 
 /**
  * The galley of Patience (docs/campaign/STORY.md, section 7): a cramped room in her ring habitat
@@ -107,12 +107,31 @@ const rotaOf = (place: GalleyPlace) => {
 };
 
 /** The galley as it is at `place`: built the first time, its rota's screen saying where Patience lies. */
-export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
-  if (built && rota) {
+/** What Hedda's evening leaves on the corner of the table by her: the good bottle, open, and two lidded glasses with a finger in each. */
+let forTwo: THREE.Group | null = null;
+function tableForTwo(): THREE.Group {
+  const group = new THREE.Group();
+  const [bottle, clutter] = [corked(2, 0.72, Math.PI, true), new Clutter()];
+  bottle.position.set(-44.5, 15.75, 8);
+  const spots = [[-46.6, 15.75, 4.6, false], [-46.2, 15.75, 10.6, false]] as const;
+  glasses(clutter, spots);
+  for (const [x, y, z] of spots) clutter.add(bottleDrink(2), [new THREE.CylinderGeometry(0.76, 0.7, 0.8, 20).translate(x, y + 0.65, z)], 0);
+  clutter.build(group);
+  group.add(bottle);
+  return group;
+}
+
+/** `evening`: laid for Hedda's evening (see campaign/talks). */
+export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THREE.Group {
+  if (built && rota && forTwo) {
+    forTwo.visible = evening;
     rota.material.map = rotaOf(place);
     return built;
   }
   const root = new THREE.Group();
+  forTwo = tableForTwo();
+  forTwo.visible = evening;
+  root.add(forTwo);
   const lined = (parts: THREE.BufferGeometry[], look: Paint) => root.add(new THREE.Mesh(joined(parts.map((part) => cladUv(part, HALF.y * 2, HALF.z))), painted(look)));
   const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED, GALLEY_STENCILS), 0.6), color: 0x5f625f }), 0.5);
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
@@ -266,7 +285,7 @@ export function galley(place: GalleyPlace = 'rheasilvia'): THREE.Group {
   tools(clutter, v(16, 0, 36), 8, 6, 2);
   tools(clutter, v(-62, 0, -22), 6, 4, 3);
   plates(clutter, [[-40, 15.75, -6, 1], [-28, 15.75, 6, 1], [-6, 15.75, -5, 3], [8, 15.75, 6, 1], [-18, 15.75, -6, 1]]);
-  mugs(clutter, [[-33, 15.75, -3], [2, 15.75, 4], [14, 15.75, -6], [-46, 15.75, 5]]);
+  mugs(clutter, [[-33, 15.75, -3], [2, 15.75, 4], [14, 15.75, -6], [-39, 15.75, 0]]);
   shelfFill(clutter, -64, -55, 34.6, hz, 8, -1, GALLEY_SEED + 11);
   shelfFill(clutter, -13, 24, 34.6, hz, 8, -1, GALLEY_SEED + 12);
   shelfFill(clutter, -61, 16, 42, -hz, 10, 1, GALLEY_SEED + 13);

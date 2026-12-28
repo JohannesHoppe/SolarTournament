@@ -255,13 +255,13 @@ function keshsCave(steel: THREE.Material): THREE.Group {
   // a string of bulbs from wall to wall, hung on its cable
   const cable: THREE.BufferGeometry[] = [];
   const bulbs: THREE.BufferGeometry[] = [];
-  const on = (t: number) => new THREE.Vector3(inner + 12 + (CAVE.long - 24) * t, 62 - 40 * t * (1 - t), -48 + 96 * t);
+  const on = (t: number) => new THREE.Vector3(inner + 12 + (CAVE.long - 24) * t, 54 - 44 * t * (1 - t), -48 + 96 * t);
   for (let k = 0; k < 12; k++) {
     cable.push(tube(on(k / 12), on((k + 1) / 12), 0.3, 5));
     if (k) bulbs.push(new THREE.SphereGeometry(1.1, 10, 8).translate(...on(k / 12).add(new THREE.Vector3(0, -1.6, 0)).toArray()).toNonIndexed());
   }
   cave.add(new THREE.Mesh(joined(cable), steel), new THREE.Mesh(joined(bulbs), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.52).multiplyScalar(1.6), toneMapped: false })));
-  hangLamps(cave, [{ at: [middle, 52, 0], aim: [middle, 0, 0], color: 0xffc080, level: 1.2, angle: 1.2, penumbra: 0.9, reach: 190, bounce: 0.35, bounceAt: [middle, CAVE.high / 2, 0] }]);
+  hangLamps(cave, [{ at: [middle, 52, 0], aim: [middle, 0, 0], color: 0xffc080, level: 2.6, angle: 1.2, penumbra: 0.9, reach: 190, bounce: 0.6, bounceAt: [middle, CAVE.high / 2, 0] }]);
   return cave;
 }
 

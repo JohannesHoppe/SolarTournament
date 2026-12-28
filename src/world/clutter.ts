@@ -84,11 +84,12 @@ export function bottles(clutter: Clutter, spots: readonly (readonly [number, num
   });
 }
 
-/** A bottle with its cork in, in glass `shade`, filled to `level`, standing on its foot: its glass the mesh, what it holds, its label and the cork under wax on it. */
-export function corked(shade: number, level: number, turn = 0): THREE.Mesh {
+/** A bottle with its cork in (or `open`), in glass `shade`, filled to `level`, standing on its foot: its glass the mesh, what it holds, its label and the cork under wax on it. */
+export function corked(shade: number, level: number, turn = 0, open = false): THREE.Mesh {
   const wax = look('wax', () => new THREE.MeshStandardMaterial({ color: 0x6a1512, roughness: 0.45, metalness: 0 }));
   const bottle = new THREE.Mesh(new THREE.LatheGeometry(bottleShape(), 18), bottleGlass(shade));
-  bottle.add(new THREE.Mesh(drinkIn(level, 18), bottleDrink(shade)), new THREE.Mesh(labelBand(turn), bottleLabel(shade)), new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.6, 1.3, 14).translate(0, 6.3, 0), wax));
+  bottle.add(new THREE.Mesh(drinkIn(level, 18), bottleDrink(shade)), new THREE.Mesh(labelBand(turn), bottleLabel(shade)));
+  if (!open) bottle.add(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.6, 1.3, 14).translate(0, 6.3, 0), wax));
   return bottle;
 }
 

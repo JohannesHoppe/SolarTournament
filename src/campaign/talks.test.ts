@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, HEDDA, QUILL } from '../music/lines';
 import { campaignFrom, freshCampaign } from './campaign';
-import { Conversation, needsFrom, type TalkId } from './talks';
+import { brood, Conversation, missedFrom, needsFrom, type TalkId } from './talks';
 
 /** A talk with the answers given in turn, by how they start. */
 function talk(id: TalkId, campaign = freshCampaign(), ...starts: string[]) {
   const said: string[] = [];
   const happened: string[] = [];
-  const chat = new Conversation(id, { campaign, keep: (change) => change(campaign), say: (lines) => said.push(...lines), happen: (what) => happened.push(what) });
+  const thought: string[] = [];
+  const chat = new Conversation(id, { campaign, keep: (change) => change(campaign), say: (lines) => said.push(...lines), think: (what) => thought.push(what), happen: (what) => happened.push(what) });
   const answer = (start: string) => {
     const found = chat.answers().find(({ text }) => text.startsWith(start));
     if (!found) throw new Error(`no answer "${start}" among ${chat.answers().map(({ text }) => text)}`);
     chat.pick(found);
   };
   starts.forEach(answer);
-  return { chat, campaign, said, happened, answer, texts: () => chat.answers().map(({ text }) => text) };
+  return { chat, campaign, said, thought, happened, answer, texts: () => chat.answers().map(({ text }) => text) };
 }
 const later = () => Object.assign(freshCampaign(), { done: ['swingShift'] });
 
@@ -72,7 +73,7 @@ describe('Hedda in her galley', () => {
     expect(early.chat.over).toBe(false);
     // on the next visit she can be asked again
     expect(talk('galley', early.campaign).texts()).toHaveLength(2);
-    expect(talk('galley', undefined, 'When were', 'Then who').said.at(-1)).toBe(HEDDA.theShip);
+    expect(talk('galley', undefined, 'When were', 'Who do you talk').said.at(-1)).toBe(HEDDA.theShip);
   });
 
   it('names a bottle once she knows the Host, sends Pim to bed for it, and is the captain again after', () => {
@@ -97,7 +98,7 @@ describe('Hedda in her galley', () => {
   });
 
   it('has had her evening whether or not anybody stays', () => {
-    for (const [answer, line] of [['Let me just', HEDDA.sit], ['I’d better', HEDDA.goodEvening]] as const) {
+    for (const [answer, line] of [['Let’s just', HEDDA.sit], ['I’d better', HEDDA.goodEvening]] as const) {
       const { said, happened, campaign } = talk('evening', later(), 'To the captain', answer);
       expect(said.at(-1)).toBe(line);
       expect(happened).toEqual([]);
@@ -110,4 +111,39 @@ it('reads the needs back as kept, whatever an edit made of them', () => {
   expect(needsFrom({ found: ['hedda', 'nobody', 'hedda'], met: ['hedda', 'quill'] })).toEqual({ found: ['hedda'], met: ['hedda'] });
   for (const broken of [undefined, null, 7, { found: 'hedda' }]) expect(needsFrom(broken)).toEqual({ found: [], met: [] });
   expect(campaignFrom(JSON.stringify({ ...freshCampaign(), needs: { found: ['quill'], met: [] } })).needs).toEqual({ found: ['quill'], met: [] });
+});
+
+describe('an offer turned down', () => {
+  it('is regretted at once and as the next clone is printed, once, and Quill can be called back from the galley', () => {
+    const no = talk('quill', undefined, 'No, thank');
+    expect(no.thought).toHaveLength(1);
+    const { campaign } = no;
+    expect(campaign.missed).toEqual({ offers: ['quill'], stewing: 'quill' });
+    expect(brood(campaign)).toContain('idiot');
+    expect(brood(campaign)).toBeNull();
+    const out = talk('galley', campaign, 'Has the', 'Tell her');
+    expect([out.said, out.thought.length]).toEqual([[HEDDA.quillCalls, HEDDA.out], 1]);
+    const back = talk('galley', campaign, 'Has the', 'Put her');
+    expect([back.said, back.happened]).toEqual([[HEDDA.quillCalls, QUILL.calls], ['night']]);
+    back.chat.wake();
+    expect(back.said.slice(-2)).toEqual([QUILL.morning, CAMPAIGN.quillNight]);
+    expect(talk('galley', campaign).texts().some((text) => text.startsWith('Has the'))).toBe(false);
+  });
+
+  it('of Hedda’s stands open for another bottle, until he stays or sits with her', () => {
+    const { campaign, thought } = talk('evening', later(), 'To the captain', 'I’d better');
+    expect(thought).toHaveLength(1);
+    expect(campaign.missed.offers).toEqual(['hedda']);
+    expect(talk('galley', campaign, 'About that').said).toEqual([HEDDA.bottleFirst]);
+    campaign.kit.push('bottle');
+    expect(talk('galley', campaign, 'I brought').chat.over).toBe(true);
+    talk('evening', campaign, 'To the captain', 'Let’s just');
+    expect(campaign.missed).toEqual({ offers: [], stewing: null });
+    expect(talk('galley', campaign).texts()).toContain('Slept well, Captain?');
+  });
+
+  it('is read back as kept, whatever an edit made of it', () => {
+    expect(missedFrom({ offers: ['hedda', 'pim'], stewing: 'hedda' })).toEqual({ offers: ['hedda'], stewing: 'hedda' });
+    for (const broken of [undefined, null, 7, { offers: 'quill', stewing: 'quill' }]) expect(missedFrom(broken)).toEqual({ offers: [], stewing: null });
+  });
 });

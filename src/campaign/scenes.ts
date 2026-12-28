@@ -282,7 +282,7 @@ function couchPlan(): ScenePlan {
 
 const PLANS: Record<SceneName, () => ScenePlan> = { office: officePlan, galley: galleyPlan, evening: eveningPlan, visit: visitPlan, sponsor: sponsorPlan, file: filePlan, ballroom: ballroomPlan, gullet: gulletPlan, couch: couchPlan };
 /** The sets: the galley's four scenes where Patience lies at the time (its rota says so, its porthole shows the place). */
-const SETS: Record<SceneName, () => THREE.Object3D> = { office, galley: () => galley('rheasilvia'), evening: () => galley('rheasilvia'), sponsor: () => galley('ganymede'), visit: () => galley('iapetus'), file: () => galley('pluto'), ballroom: hall, gullet, couch: couches };
+const SETS: Record<SceneName, () => THREE.Object3D> = { office, galley: () => galley('rheasilvia'), evening: () => galley('rheasilvia', true), sponsor: () => galley('ganymede'), visit: () => galley('iapetus'), file: () => galley('pluto'), ballroom: hall, gullet, couch: couches };
 
 /** A scene's plan. */
 export const planOf = (name: SceneName) => PLANS[name]();

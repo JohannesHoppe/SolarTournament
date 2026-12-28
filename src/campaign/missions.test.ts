@@ -649,7 +649,7 @@ describe('Kesh’s Cave at Occator', () => {
     const [drill] = mission.drills;
     const lit = new Set<number>();
     const thrown: THREE.Vector3[] = [];
-    const markers = { clear() {}, beacon: () => 0, chargeBeacon() {}, lightBeacon: (n: number) => lit.add(n), debris: (_at: THREE.Vector3, velocity: THREE.Vector3) => thrown.push(velocity) } as unknown as Markers;
+    const markers = { clear() {}, borehole: () => 0, chargeBeacon() {}, lightBeacon: (n: number) => lit.add(n), debris: (_at: THREE.Vector3, velocity: THREE.Vector3) => thrown.push(velocity) } as unknown as Markers;
     const blasts: { at: THREE.Vector3; seconds: number }[] = [];
     const urged: string[] = [];
     const a = { seconds: 0, held: 0, kept: [] as number[] } as unknown as Attempt;
