@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { exp } from '../detmath';
+import { WIDE_LIGHT } from './lightreach';
 import type { TemplateKind } from '../world/asteroids';
 
 /**
@@ -25,7 +26,7 @@ const REACH = 16;
 /** The brightness of that sun (three.js's units, see world/light). */
 const SUN = 3.2;
 /** The share of a blast's light among ice, and at the world ship, whose shadow side is white with frost; all of it among anything else. */
-const SHARE: Partial<Record<TemplateKind, number>> = { ice: 0.3, hull: 0.12 };
+const SHARE: Partial<Record<TemplateKind, number>> = { ice: 0.4, hull: 0.4 };
 /** A flash closer to a burning one than this share of its reach feeds it, so a laser held on a hull is one glow and no strobe. */
 const FEEDS = 0.12;
 /** A hit's light: as an explosion of this many times its sparks' size, standing off the surface by this many, this much of it in the shooter's color. */
@@ -55,7 +56,7 @@ const DARK_SHARE = 0.06;
 export const novaLight = (since: number) => (since >= 0 && since < DARK_BEFORE ? DARK_SHARE : 1);
 
 class Flash {
-  readonly light = new THREE.PointLight(0xffffff, 0, 1, 2);
+  readonly light = new THREE.PointLight(0xffffff, 0, 1, WIDE_LIGHT);
   readonly color = new THREE.Color();
   readonly drift = new THREE.Vector3();
   age = LIFE;

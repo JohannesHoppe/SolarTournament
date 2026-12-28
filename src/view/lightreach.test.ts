@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { reachedOnly } from './lightreach';
+import { reachedOnly, wideLights } from './lightreach';
 
 const chunk = THREE.ShaderChunk.lights_fragment_begin;
 
@@ -19,5 +19,14 @@ describe('a light costs only the pixels it reaches', () => {
       const body = says.slice(says.indexOf(`void ${info}`));
       expect(body.slice(0, body.indexOf('#endif'))).toContain('light.visible = ( light.color != vec3( 0.0 ) );');
     }
+  });
+});
+
+describe('a wide light', () => {
+  it('has a falloff of its own in the shader, and leaves every other light as three.js has it', () => {
+    const chunk = THREE.ShaderChunk.lights_pars_begin;
+    expect(chunk).toContain('decayExponent < 0.0 ?');
+    expect(chunk).toContain('max( pow( lightDistance, decayExponent ), 0.01 )');
+    expect(wideLights('nothing to find')).toBe('nothing to find');
   });
 });

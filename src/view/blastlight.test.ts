@@ -79,8 +79,8 @@ describe('the light of an explosion', () => {
       lights.update(0.05);
       return Math.max(...lightsOf(lights).map((l) => l.intensity));
     };
-    expect(lit('ice')).toBeCloseTo(0.3 * lit('rock'), 3);
-    expect(lit('hull')).toBeLessThan(lit('ice'));
+    expect(lit('ice')).toBeCloseTo(0.4 * lit('rock'), 3);
+    expect(lit('hull')).toBe(lit('ice'));
     lights.clear();
     expect(lightsOf(lights).every((l) => l.intensity === 0)).toBe(true);
   });
