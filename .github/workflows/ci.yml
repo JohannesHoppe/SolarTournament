@@ -1,14 +1,14 @@
 # Every push to main is checked here before anything of it goes live: the voice sprites are
-# rendered, then types, duplicates, the unit tests and the site's build; the unit tests run again
-# on ARM, since the shared world must come out bit for bit alike on every machine
-# (src/detmath.ts). Only a commit that passes them all is moved on to the branches Cloudflare
+# rendered, then types, duplicates and the site's build; beside it the unit tests with their
+# coverage run in parts on several machines, merged in the end; the unit tests run again on ARM,
+# since the shared world must come out bit for bit alike on every machine (src/detmath.ts). Only a commit that passes them all is moved on to the branches Cloudflare
 # Pages builds the site from: stage_test (the test stage) and, as long as the game has no players
 # yet, stage_prod (production). Cloudflare builds only those two and takes this run's sprites from
 # the release "voice-sprites" instead of rendering them (see tools/voice/prebuilt.ts), so its
 # build stays far inside its time limit.
 #
-# Two kinds of jobs, as in the workflow Voice: the check job and the platforms jobs run our code
-# and its packages and may only read; the check job hands the sprites on as an artifact. The
+# Two kinds of jobs, as in the workflow Voice: the check, tests, coverage and platforms jobs run
+# our code and its packages and may only read; the check job hands the sprites on as an artifact. The
 # publish job may write (the release and the two branches) and runs nothing but the shell, jq, git
 # and gh.
 name: CI
@@ -29,9 +29,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # a render from an empty voice cache takes some 40 minutes, the unit tests with their coverage
-    # some 20 more
-    timeout-minutes: 90
+    # a render from an empty voice cache takes some 40 minutes
+    timeout-minutes: 70
     permissions:
       contents: read
     steps:
@@ -67,10 +66,6 @@ jobs:
         run: npm run typecheck
       - name: Duplicates
         run: npm run dupes
-      # the unit tests with their coverage: a folder whose coverage falls under its floor in
-      # vitest.config.ts fails the run (on this job alone; the platforms only need the same bits)
-      - name: Unit tests
-        run: npm run coverage
       # the site's build, which alone finds a worker graph Vite cannot bundle
       - name: Build
         run: node_modules/.bin/vite build
@@ -83,9 +78,68 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # The unit tests once more on ARM (Linux), beside the check job's x64 Linux: every
+  # The unit tests with their coverage, in parts on machines of their own: under coverage they take
+  # one machine half an hour. Every test file runs in exactly one part; each part hands on what it
+  # ran and covered.
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Unit tests
+        env:
+          COVERAGE_PART: ${{ matrix.part }}
+        run: npm run coverage -- --shard=${{ matrix.part }}/6 --reporter=default --reporter=blob --outputFile.blob=test-results/parts/${{ matrix.part }}.json
+      - name: Hand the part on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-${{ matrix.part }}
+          path: test-results/parts/${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # the parts merged: a folder whose coverage falls under its floor in vitest.config.ts fails the run
+  coverage:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tests-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/parts
+      # all six, or the floors would be judged on less than all tests
+      - run: test "$(ls "$RUNNER_TEMP/parts" | wc -l)" -eq 6
+      - name: Coverage
+        run: npm run coverage -- --merge-reports="$RUNNER_TEMP/parts"
+
+  # The unit tests once more on ARM (Linux), beside the tests job's x64 Linux: every
   # browser computes the shared world itself, so it has to come out bit for bit the same on every
-  # processor and system (src/detmath.ts), and the tests pin its bits. Like the check job, these
+  # processor and system (src/detmath.ts), and the tests pin its bits. Like the tests job, these
   # run our code and may only read. No macOS here: GitHub often has no such machine free for hours,
   # which would hold every commit back from the stages; the developers' `npm run check` runs there.
   platforms:
@@ -110,7 +164,7 @@ jobs:
         run: npm test
 
   publish:
-    needs: [check, platforms]
+    needs: [check, tests, coverage, platforms]
     # only a commit of main goes live: a run started by hand on another branch checks it and stops here
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
