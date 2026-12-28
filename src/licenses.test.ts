@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { deployedCommit, licensedPage, REPOSITORY, sourceAt } from '../tools/licenses/footer';
+import { deployedCommit, FOOT_MARK, licensedPage, REPOSITORY, sourceAt } from '../tools/licenses/footer';
 import { importedPackages, licenseText, ownNotices, shippedPackages, thirdPartyNotices } from '../tools/licenses/notices';
 
 /** A project of its own on disk: package.json, node_modules (one package nested under another) and src. */
@@ -83,19 +83,39 @@ describe('the third-party notices', () => {
 
 describe("the pages' foot", () => {
   const commit = 'a'.repeat(40);
-  const foot = `<a href="${REPOSITORY}">Source code</a> · AGPL-3.0 · <a href="impressum.html">Impressum</a>`;
+  const PAGES = ['index', 'about', 'handbook', 'radio', 'impressum', 'datenschutz', '404'];
+  const built = (page: string) => licensedPage(FOOT_MARK, page, commit);
+  /** The words of a foot, in order. */
+  const words = (page: string) => [...built(page).matchAll(/<(?:a|span)[^>]*>([^<]+)</g)].map((match) => match[1]);
 
   it("points the source at the commit, links the license's text there and the credits after it", () => {
-    const license = `<a href="${REPOSITORY}/blob/${commit}/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>`;
-    expect(licensedPage(foot, 'radio', commit)).toBe(`<a href="${sourceAt(commit)}">Source code</a> · ${license} · <a href="about.html#credits" data-i18n>Credits</a> · <a href="impressum.html">Impressum</a>`);
-    expect(licensedPage(foot, 'index', commit)).toContain('<a href="about.html#credits" target="_blank" data-i18n>Credits</a>');
-    expect(licensedPage(foot, '404', commit)).toContain('<a href="/about#credits" data-i18n>Credits</a>');
+    for (const page of PAGES) {
+      expect(built(page)).toContain(`<a href="${sourceAt(commit)}" target="_blank" rel="noopener noreferrer"`);
+      expect(built(page)).toContain(`<a href="${REPOSITORY}/blob/${commit}/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>`);
+    }
+    expect(built('radio')).toContain('<a href="about.html#credits" data-i18n>Credits</a>');
+    expect(built('index')).toContain('<a href="about.html#credits" target="_blank" data-i18n>Credits</a>');
+    expect(built('404')).toContain('<a href="/about#credits">Credits</a>');
   });
 
-  it('stops a page without the license in its foot, with it twice, or without a commit', () => {
-    expect(() => licensedPage('<p>no foot</p>', 'radio', commit)).toThrow(/AGPL-3.0/);
-    expect(() => licensedPage(`${foot}${foot}`, 'radio', commit)).toThrow(/2 times/);
-    expect(() => licensedPage(foot, 'radio', 'main')).toThrow(/no commit/);
+  it('reads the same on every page, the page itself in it as plain text, the game without the way to itself', () => {
+    const all = words('404');
+    expect(all).toEqual(['Play SolarTournament', 'About the game', "Pilot's Handbook", 'Radio 2584', 'Source code', 'AGPL-3.0', 'Credits', 'Impressum', 'Datenschutz']);
+    for (const page of ['about', 'handbook', 'radio']) {
+      expect(words(page)).toEqual(all);
+      expect(built(page)).not.toContain(`href="${page}.html"`);
+      expect(built(page).match(/aria-current="page"/g)).toHaveLength(1);
+    }
+    expect(words('index')).toEqual(all.slice(1));
+    expect(words('impressum')).toEqual(['SolarTournament spielen', 'Über das Spiel', 'Pilotenhandbuch', 'Radio 2584', 'Quellcode', 'AGPL-3.0', 'Credits', 'Impressum', 'Datenschutz']);
+    expect(words('datenschutz')).toEqual(words('impressum'));
+    expect(built('404')).toContain('<a href="/">Play SolarTournament</a>');
+  });
+
+  it('stops a page without a place for its foot, with two, or without a commit', () => {
+    expect(() => licensedPage('<p>no foot</p>', 'radio', commit)).toThrow(/0 times/);
+    expect(() => licensedPage(`${FOOT_MARK}${FOOT_MARK}`, 'radio', commit)).toThrow(/2 times/);
+    expect(() => licensedPage(FOOT_MARK, 'radio', 'main')).toThrow(/no commit/);
   });
 
   it("takes Cloudflare's commit, refusing one that is none", () => {

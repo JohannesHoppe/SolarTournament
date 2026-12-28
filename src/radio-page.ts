@@ -209,7 +209,7 @@ window.addEventListener('pointerup', () => (dragging = false));
 bindVolume($<HTMLInputElement>('radio-volume'));
 
 /**
- * The recipes (the footer's link, #recipes): every flavor's card, built once when first shown;
+ * The recipes (#recipes, linked above them): every flavor's card, built once when first shown;
  * a card's button tunes in a track of its flavor and scrolls up to it.
  */
 function showRecipes() {

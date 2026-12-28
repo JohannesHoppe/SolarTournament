@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { allLines, CAST_NAMES } from '../../src/music/lines.ts';
+import { licensedPage } from '../licenses/footer.ts';
 import { I18N_ATTRIBUTES, I18N_TEXT, PREVIEW_ALT } from '../seo/pages.ts';
 
 /**
@@ -25,7 +26,8 @@ export function sources(root: string): Map<string, string[]> {
     }
   }
   for (const page of ['index.html', 'radio.html', 'handbook.html', 'about.html']) {
-    const html = readFileSync(join(root, page), 'utf8');
+    // with the foot the build writes into it; its texts do not depend on the commit
+    const html = licensedPage(readFileSync(join(root, page), 'utf8'), basename(page, '.html'), '0'.repeat(40));
     for (const match of html.matchAll(I18N_TEXT)) add(match[3].replace(/\s+/g, ' '), page);
     for (const match of html.matchAll(I18N_ATTRIBUTES)) {
       const attributes = match[1] + match[3];

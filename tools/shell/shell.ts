@@ -4,7 +4,7 @@
  * - first in the head, the redirect to our own domains (also into the static 404 page, which
  *   Vite only copies);
  * - at the end of the head, icon and stylesheet;
- * - in the foot, the source code at the commit built and the link to the credits
+ * - the foot, the same on every page, with the source code at the commit built and the credits
  *   (tools/licenses/footer.ts; into the 404 page too);
  * - on the pages of the station look (`<body class="page">`), the seal glowing behind the page;
  * - on the legal pages (`<main class="station legal">`), the seal leading home and the eyebrow,

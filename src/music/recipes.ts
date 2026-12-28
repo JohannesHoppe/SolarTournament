@@ -2,7 +2,7 @@ import { msg, t } from '../i18n/i18n';
 import { createSong, FLAVOR_SETTINGS, FLAVOR_WEIGHTS, GATES, KICK_SHAPES, MOTORIK_CHANCE, PUMP, ROUND_SECONDS, SCALES, STRATEGIES, titleFor, TURNAROUND, type BassStyle, type Flavor, type KickDesign, type Layer, type LeadVoice, type Strategy } from './songs';
 
 /**
- * The recipes of Radio 2584 as the radio page shows them (its footer's link, #recipes): for
+ * The recipes of Radio 2584 as the radio page shows them (#recipes): for
  * every flavor, how often it plays, its tempo and swing, its bass and lead, its kick, how hard
  * the music pumps, its scale, how its tracks develop and from what energy each part plays, all
  * read from the generator's own tables (see songs.ts), so the page always says what the radio

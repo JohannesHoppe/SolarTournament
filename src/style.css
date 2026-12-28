@@ -416,7 +416,7 @@ button.primary .mode-note {
     display: none;
   }
 
-  #menu .source {
+  #menu .foot {
     font-size: 0.68rem;
   }
 
@@ -1659,17 +1659,6 @@ body:has(#parlor:not([hidden])) #school-panel {
   margin: 0;
   color: var(--accent-strong);
   font-size: 0.9rem;
-}
-
-/* The AGPL asks a network game to offer its source to the players. */
-.source {
-  margin: 0;
-  font-size: 0.75rem;
-  opacity: 0.6;
-}
-
-.source a {
-  color: inherit;
 }
 
 .standings {
@@ -4982,7 +4971,7 @@ body.page {
   color: var(--accent);
 }
 
-/* the recipes (the footer's link): one card per flavor, its facts in two columns */
+/* the recipes (#recipes): one card per flavor, its facts in two columns */
 .recipes,
 .chips {
   margin-top: 48px;
@@ -5032,16 +5021,6 @@ body.page {
 
 .recipe dd {
   margin: 0;
-}
-
-.station-footer {
-  margin-top: 48px;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.station-footer a {
-  color: inherit;
 }
 
 /* the playhead runs along the shape of the track */
@@ -5170,6 +5149,26 @@ body.page {
 
 .legal a {
   color: var(--accent-strong);
+}
+
+/* every page's foot (tools/licenses/footer.ts): the same quiet row of links everywhere, the page itself among them as plain text */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.station > .foot {
+  margin-top: 48px;
+}
+
+.foot a {
+  color: inherit;
 }
 
 .legal-lead {
