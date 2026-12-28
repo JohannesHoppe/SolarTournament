@@ -87,13 +87,13 @@ The game draws the same world on every device, but not with the same effort: the
 
 | Room | GPU | Draw calls | Triangles |
 |---|---|---|---|
-| Rask's office | 4.6 ms | 426 | 1,069,000 |
-| Patience's galley | 2.6 ms | 127 | 309,000 |
-| The Gullet | 2.4 ms | 77 | 112,000 |
-| The Ballroom | 5.8 ms | 261 | 1,001,000 |
-| The Host deck | 4.8 ms | 104 | 165,000 |
+| Rask's office | 5.0 ms | 294 | 1,073,000 |
+| Patience's galley | 2.4 ms | 125 | 308,000 |
+| The Gullet | 2.2 ms | 77 | 112,000 |
+| The Ballroom | 5.8 ms | 256 | 995,000 |
+| The Host deck | 4.6 ms | 104 | 165,000 |
 
-Most of the office's calls are the yard outside its window; on the higher tiers a lamp's shadow pass draws the room's solid things once more.
+Many of the office's calls are the yard outside its window; on the higher tiers a lamp's shadow pass draws the room's solid things once more.
 
 The HUD's attitude display (horizon, pitch ladder, bank scale, heading tape) is a canvas over the whole screen: it follows the picture's resolution down the ladder (never below 1 pixel per CSS pixel, never above 2) and is drawn anew only when the camera turns or its lens changes. Its lines go out in one stroke for each look (the hairlines, the horizon, the rungs above it, the dashed ones below), since a stroke costs far more than its lines. In a scene in person the page hides the HUD, and none of it is worked out or drawn. The HUD, the radar and the attitude are written once a frame, after the frame's steps of the simulation, however many a slow frame runs. Nothing in a frame asks the page for a size: after the HUD wrote to it, the browser would lay the whole page out anew to answer (`viewport` in `src/view/screen.ts` keeps the window's).
 
@@ -122,20 +122,20 @@ On a phone: open the address with `?bench` (the test stage, or the dev server ov
 
 **What a phone makes of it.** Estimated frames a second on the reference phone, a Pixel 8, where it starts (rung 13) and two rungs up (11), from `PROFILE=pixel8 BENCH_GPU=metal BENCH_RUNG=<n> npm run bench` on an Apple M4, the mean of two runs. The profile slows the processor to the phone's, never the GPU, so the GPU's time is multiplied by how much slower the phone's is by published graphics benchmarks of both: about 3.8 times while the phone is cool, 5.8 times once it is warm. A frame takes the longer of its two parts. It is an estimate, never a phone's own measurement: the two runs lie 12 % apart in the middle, single places up to a third.
 
-| Where | Rung 13, cool or warm | Rung 11, cool | Rung 11, warm |
-|---|---|---|---|
-| Rask's office | 46 | 49 | 38 |
-| The Ballroom's hall | 46 | 45 | 30 |
-| The Crack | 52 | 42 | 42 |
-| The Throat | 56 | 49 | 49 |
-| The Host deck | 58 | 54 | 36 |
-| Occator | 67 | 62 | 52 |
-| Valhalla | 69 | 69 | 65 |
-| The Boneyard | 74 | 75 | 61 |
-| The Belt | 77 | 62 | 62 |
-| The Lineae | 86 | 78 | 59 |
+| Where | Rung 13, cool | Rung 13, warm | Rung 11, cool | Rung 11, warm |
+|---|---|---|---|---|
+| Rask's office | 71 | 48 | 53 | 35 |
+| The Crack | 55 | 55 | 49 | 49 |
+| The Ballroom's hall | 65 | 55 | 45 | 30 |
+| The Throat | 57 | 57 | 54 | 54 |
+| Occator | 67 | 67 | 62 | 52 |
+| Valhalla | 67 | 67 | 65 | 65 |
+| The Boneyard | 74 | 74 | 75 | 61 |
+| The Belt | 77 | 77 | 62 | 62 |
+| The Host deck | 82 | 82 | 57 | 38 |
+| The Lineae | 93 | 93 | 84 | 60 |
 
-Every other arena, place and room measured lies at 68 or more at rung 13, Titan highest at 127, and at 62 or more at rung 11. At rung 13 the processor decides everywhere and the GPU nowhere, so fewer pixels gain nothing there; at rung 11 a warm phone's GPU decides in the rooms.
+Every other arena, place and room measured lies at 68 or more at rung 13, Titan highest at 127, and at 62 or more at rung 11. At rung 13 the processor decides nearly everywhere, so fewer pixels gain nothing there; only in the office and the Ballroom does a warm phone's GPU. At rung 11 a warm phone's GPU decides in the rooms.
 
 **The sun's shadows are drawn in two tiles.** One map holds both (`src/world/sunshadow.ts`): the far tile spans 7 km, the near one 800 m round the eye, more of it ahead, so its texels are nine times as fine (39 cm on the medium tier, against 3.4 m) and a ship's shadow on the ground has the outline of a ship. The near tile fades into the far one towards its edge, holds whatever stands between it and the sun however far off, and moves in whole texels, so no edge crawls. A point is moved off its surface along the surface's own normal before it is looked up, 2 m in the far tile and 23 cm in the near one, which keeps a ground the sun only grazes free of stripes. No shadow is softened by its distance: the sun is so small out there that a shadow 100 m behind its hull blurs over less than half a meter from the Belt outwards. What they cost, on an Apple M4's GPU (`BENCH_GPU=metal BENCH_ONLY=features,parts npm run bench`, 1280 × 720, rung 0, 3 seconds per measurement, one run), as GPU time of a frame with everything on and the share of it the shadows take:
 
