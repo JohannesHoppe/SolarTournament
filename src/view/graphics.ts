@@ -7,7 +7,7 @@ import type { Space } from '../world/space';
 import type { Bloom } from './bloom';
 import { setParticleShare } from './effects';
 import type { Lensing } from './lensing';
-import { COMPILING, deviceHints, guessStartRung, guessTier, Governors, LADDER, loadQuality, saveQuality, tierOf, TIER_RUNGS, TOUCH_DOWN_SECONDS, TOUCH_UP_SECONDS, type Look, type Quality, type Scene, type Tier } from './quality';
+import { COMPILING, deviceHints, guessStartRung, guessTier, Governors, LADDER, loadQuality, pictureRatio, saveQuality, tierOf, TIER_RUNGS, TOUCH_DOWN_SECONDS, TOUCH_UP_SECONDS, type Look, type Quality, type Scene, type Tier } from './quality';
 import type { ReferencePlane } from './plane';
 import type { Showcase } from './showcase';
 import { setHologramLook } from './hologram';
@@ -46,6 +46,7 @@ export class Graphics {
   private waiting = false;
   private governor: Governors | null = null;
   private showcase: Showcase | null = null;
+  private backdrop = false;
   /** The frame rate (frames/s) and the frame's own work (ms) as last measured, for the overlays. */
   fps = 0;
   busy = 0;
@@ -80,7 +81,14 @@ export class Graphics {
 
   /** The device pixels per CSS pixel the picture is drawn with. */
   get pixelRatio() {
-    return Math.min(window.devicePixelRatio, this.look.pixelRatio);
+    return pictureRatio(window.devicePixelRatio, this.look, this.backdrop);
+  }
+
+  /** Whether the arena is the menu's backdrop (see BACKDROP_RATIO); the picture is sized anew only where that changes it. */
+  behindMenu(backdrop: boolean) {
+    const before = this.pixelRatio;
+    this.backdrop = backdrop;
+    if (this.pixelRatio !== before) this.resize();
   }
 
   /** The tier the menu shows: the one chosen, or the one the governor is on in a round. */

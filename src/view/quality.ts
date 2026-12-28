@@ -91,6 +91,17 @@ const STEPS: Partial<Look>[] = [
 ];
 
 /** The looks of the ladder's rungs, from the full picture (0) to the cheapest. */
+/**
+ * The most device pixels per CSS pixel the arena behind the menu is drawn with. The menu draws two
+ * pictures a frame, the arena and before it the title screen's pad with the Host's ship: on a
+ * sharp screen both at 2 together take a whole frame at 60 Hz. The arena is a backdrop there, its
+ * rocks far off and drifting, so it gives way and the ship stays sharp.
+ */
+export const BACKDROP_RATIO = 1.5;
+
+/** The device pixels per CSS pixel the picture is drawn with: the screen's own, capped by the rung's and, behind the menu (`backdrop`), by BACKDROP_RATIO. */
+export const pictureRatio = (screen: number, look: Look, backdrop: boolean) => Math.min(screen, look.pixelRatio, backdrop ? BACKDROP_RATIO : Infinity);
+
 export const LADDER: readonly Look[] = STEPS.reduce<Look[]>((rungs, step) => [...rungs, { ...(rungs.at(-1) ?? FULL), ...step }], []);
 
 /** From this many device pixels per CSS pixel on a screen's own pixels are too fine for a stair on an edge to show, and a picture of four times the pixels, each sampled several times, would cost the memory of a small graphics card. */

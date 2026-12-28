@@ -992,6 +992,7 @@ export class Game implements OnlineGame {
     this.menu.screen(state, this.state);
     this.redraw = true;
     this.state = state;
+    this.graphics.behindMenu(state === 'menu');
     // the solo plate's view beside it (see CameraRig.updateMenuCamera) ends with the menu
     if (state !== 'menu') this.rig.endPreview();
     this.share.close();

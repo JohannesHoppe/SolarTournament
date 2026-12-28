@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACKOFF_SECONDS, CAP_STEPS, COOLDOWN_SECONDS, DOWN_SECONDS, edgeSamples, Governor, Governors, guessTier, LADDER, STABLE_SECONDS, tierOf, TIER_RUNGS, UP_SECONDS, type DeviceHints, type Scene } from './quality';
+import { BACKDROP_RATIO, BACKOFF_SECONDS, CAP_STEPS, COOLDOWN_SECONDS, DOWN_SECONDS, edgeSamples, Governor, Governors, guessTier, LADDER, pictureRatio, STABLE_SECONDS, tierOf, TIER_RUNGS, UP_SECONDS, type DeviceHints, type Scene } from './quality';
 import { log2, pow } from '../detmath';
 
 /** Feeds the governor `seconds` of frames at `fps`, each with `busy` (share of the frame) of own work; returns the rungs it switched to. */
@@ -69,6 +69,16 @@ describe('the quality ladder', () => {
   it('smooths the edges on a screen of coarse pixels on high and medium, never on low or on a fine screen', () => {
     expect([TIER_RUNGS.high, TIER_RUNGS.medium, TIER_RUNGS.low].map((rung) => edgeSamples(LADDER[rung], 1))).toEqual([4, 2, 0]);
     for (const look of LADDER) expect(edgeSamples(look, 2)).toBe(0);
+  });
+});
+
+describe("the picture's pixel ratio", () => {
+  it("is the screen's, capped by the rung, and behind the menu by the backdrop's", () => {
+    expect(pictureRatio(2, LADDER[0], false)).toBe(2);
+    expect(pictureRatio(2, LADDER[0], true)).toBe(BACKDROP_RATIO);
+    // a coarse screen and the cheap rungs are drawn alike in the menu and in a round
+    expect(pictureRatio(1, LADDER[0], true)).toBe(1);
+    expect(pictureRatio(3, LADDER.at(-1)!, true)).toBe(pictureRatio(3, LADDER.at(-1)!, false));
   });
 });
 
