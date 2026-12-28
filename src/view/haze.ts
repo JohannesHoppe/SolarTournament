@@ -22,8 +22,19 @@ import { exp } from '../detmath';
  * Under the deck the haze's light is not one color: it is the light of the clouds the ray runs
  * into (see CLOUD_GLSL), lighter banks and darker belts and towers, brighter looking up towards
  * the deck and darker looking down. That only changes the light the haze scatters, never how
- * much of a point's own light gets through, so what the senses see is what the eye sees.
+ * the haze holds back on the whole.
+ *
+ * The air is no wall: swaths of mist drift through it with the wind. Where a bank of the clouds
+ * lies on the ray the haze is up to SWATH_THICK times as thick, between them down to SWATH_THIN
+ * of it, so the eye looks far through the gaps; over many rays it is the mean the senses reckon
+ * with. Some swaths carry an accent, a color of their own (hazeAccent, up to ACCENT of the
+ * light), and towards the sun the haze glows (hazeSun: its direction; SUN_GLOW, falling off with
+ * the depth as the light does).
  */
+const SWATH_THICK = 1.9;
+const SWATH_THIN = 0.3;
+const ACCENT = 0.75;
+const SUN_GLOW = 1.6;
 export const LIGHT_DEPTH = 24000;
 const FLASH_REACH = 8000;
 export const FLASH_COLOR = new THREE.Color(0.75, 0.82, 1);
@@ -58,10 +69,10 @@ const SWIRL_WIDTH = 12000;
 const SWIRL_SHOVE = 12000;
 /**
  * A layered air (see Air.layered) has no towers, and its banks lie LAYER_WIDTH times as wide
- * (1.2 km across by 70 m tall) and LAYER_LIGHT as strong: still sheets of haze, never columns.
+ * (660 m across by 70 m tall) and LAYER_LIGHT as strong: still sheets of haze, never columns.
  */
-const LAYER_WIDTH = 4;
-const LAYER_LIGHT = 0.6;
+const LAYER_WIDTH = 2.2;
+const LAYER_LIGHT = 1.15;
 const SAMPLE_NEAR = 0.8;
 const SAMPLE_FAR = 2;
 /** The noise the clouds are made of: NOISE_SIZE² texels of value noise, the second channel the first shifted by NOISE_SHIFT per layer, so one lookup reads two layers of a 3D noise. */
@@ -103,6 +114,8 @@ export const HAZE_UNIFORMS = {
   hazeExtinction: { value: HAZE_SHAPE.haze },
   hazeDeck: { value: new THREE.Color() },
   hazeDeep: { value: new THREE.Color() },
+  hazeAccent: { value: new THREE.Color() },
+  hazeSun: { value: new THREE.Vector3(0, 1, 0) },
   hazeFlash: { value: new THREE.Vector4() },
   hazeClouds: { value: new THREE.Vector4() },
   /** 1 in a layered air (see LAYER_WIDTH), else 0. */
@@ -113,9 +126,9 @@ export const HAZE_UNIFORMS = {
 const f = (value: number) => value.toFixed(8);
 
 /**
- * The clouds in the haze (see BANK_WIDTH): hazeCloud(p, up) is how much lighter (up to 1) or
+ * The clouds in the haze (see BANK_WIDTH): hazeCloud(p, up).x is how much lighter (up to 1) or
  * darker (down to about -2) the clouds at a point make the haze's light, `up` the deck's normal
- * near the eye.
+ * near the eye; .y how much of the accent's color they carry (0 to 1).
  */
 const CLOUD_GLSL = /* glsl */ `
   float hazeNoise3(vec3 x) {
@@ -131,7 +144,7 @@ const CLOUD_GLSL = /* glsl */ `
     vec2 s = fract(x);
     return texture2D(hazeNoise, (floor(x) + s * s * (3.0 - 2.0 * s) + 0.5) / ${f(NOISE_SIZE)}).yx;
   }
-  float hazeCloud(vec3 point, vec3 up, float altitude) {
+  vec2 hazeCloud(vec3 point, vec3 up, float altitude) {
     vec3 q = point - hazeClouds.xyz;
     vec3 across = q - up * dot(q, up);
     float grow = exp(-min(altitude, 0.0) / ${f(CLOUD_SHRINK)});
@@ -143,10 +156,12 @@ const CLOUD_GLSL = /* glsl */ `
     // the height's coordinate grows as the clouds shrink, so a bank keeps its height in its own depth
     float level = -grow * ${f(CLOUD_SHRINK / BANK_HEIGHT)};
     vec3 bank = across * (grow / mix(${f(BANK_WIDTH)}, ${f(BANK_WIDTH * LAYER_WIDTH)}, hazeLayered)) + up * level;
-    float banks = 0.65 * hazeNoise3(bank) + 0.35 * hazeNoise3(bank * 2.7 + 11.3);
-    if (hazeLayered > 0.5) return ${f(2.6 * LAYER_LIGHT)} * (banks - 0.5);
+    float fine = mix(0.35, 0.2, hazeLayered);
+    float banks = mix(hazeNoise3(bank), hazeNoise3(bank * 2.7 + 11.3), fine);
+    float accent = smoothstep(0.5, 0.78, hazeNoise3(bank * 0.43 + 5.7)) * smoothstep(0.3, 0.65, banks);
+    if (hazeLayered > 0.5) return vec2(${f(2.6 * LAYER_LIGHT)} * (banks - 0.5), accent);
     vec3 tower = across * (grow / ${f(TOWER_WIDTH)}) + up * (level * ${f(BANK_HEIGHT / TOWER_HEIGHT)}) + 37.0;
-    return 2.6 * (banks - 0.5) - 1.6 * smoothstep(0.58, 0.85, hazeNoise3(tower));
+    return vec2(2.6 * (banks - 0.5) - 1.6 * smoothstep(0.58, 0.85, hazeNoise3(tower)), accent);
   }
 `;
 
@@ -161,6 +176,8 @@ export const HAZE_GLSL = /* glsl */ `
   uniform float hazeExtinction;
   uniform vec3 hazeDeck;
   uniform vec3 hazeDeep;
+  uniform vec3 hazeAccent;
+  uniform vec3 hazeSun;
   uniform vec4 hazeFlash;
   uniform vec4 hazeClouds;
   uniform float hazeLayered;
@@ -180,6 +197,8 @@ export const HAZE_GLSL = /* glsl */ `
     float depth = hazeExtinction * length(ray) * mean;
     float deep = min(mix(from, to, 0.5 / max(depth, 1.0)), 0.0);
     float cloud = 0.0;
+    float accent = 0.0;
+    float glow = 0.0;
     if (hazeClouds.w > 0.5 && from < 0.0) {
       // the clouds where the ray gathers its haze, and the light from above
       float far = length(ray);
@@ -187,15 +206,24 @@ export const HAZE_GLSL = /* glsl */ `
       vec3 up = normalize(eye - hazeCenter);
       float gather = 1.0 / (hazeExtinction * hazeDensity(from));
       float near = min(${f(SAMPLE_NEAR)} * gather, far);
-      cloud = hazeCloud(eye + view * near, up, from + dot(view, up) * near);
+      vec2 mist = hazeCloud(eye + view * near, up, from + dot(view, up) * near);
       if (hazeClouds.w > 1.5) {
         float beyond = min(${f(SAMPLE_FAR)} * gather, far);
-        cloud = mix(cloud, hazeCloud(eye + view * beyond, up, from + dot(view, up) * beyond), 0.45);
+        mist = mix(mist, hazeCloud(eye + view * beyond, up, from + dot(view, up) * beyond), 0.45);
       }
-      cloud *= smoothstep(0.0, ${f(-CLOUD_FADE)}, from);
+      mist *= smoothstep(0.0, ${f(-CLOUD_FADE)}, from);
+      cloud = mist.x;
+      accent = mist.y;
+      depth *= clamp(1.0 + 1.3 * abs(cloud) * sign(cloud + 0.05), ${f(SWATH_THIN)}, ${f(SWATH_THICK)});
+      float toSun = max(dot(view, hazeSun), 0.0);
+      glow = toSun * toSun;
+      glow *= glow * smoothstep(0.0, ${f(-CLOUD_FADE)}, from) * (1.0 + 0.5 * cloud);
       deep += cloud * ${f(CLOUD_LIGHT)} + smoothstep(0.0, ${f(-CLOUD_FADE)}, from) * dot(view, up) * ${f(RISE_LIGHT)};
     }
-    vec3 light = mix(hazeDeep, hazeDeck, min(exp(deep / ${f(LIGHT_DEPTH)}), ${f(LIGHTEST)}));
+    float lit = min(exp(deep / ${f(LIGHT_DEPTH)}), ${f(LIGHTEST)});
+    vec3 light = mix(hazeDeep, hazeDeck, lit);
+    light = mix(light, hazeAccent * (0.35 + 0.65 * lit), ${f(ACCENT)} * accent);
+    light *= 1.0 + ${f(SUN_GLOW)} * glow * lit;
     // lightning lights the clouds around it, the dense ones most
     vec3 closest = eye + ray * clamp(dot(hazeFlash.xyz - eye, ray) / max(dot(ray, ray), 1.0), 0.0, 1.0);
     light += vec3(${f(FLASH_COLOR.r)}, ${f(FLASH_COLOR.g)}, ${f(FLASH_COLOR.b)}) * hazeFlash.w * max(1.0 + 0.6 * cloud, 0.2) * exp(-distance(closest, hazeFlash.xyz) / ${f(FLASH_REACH)});
@@ -281,8 +309,8 @@ export class Haze {
   air: Air | null = null;
   private readonly shade: Shade = { sun: 1, sky: 1 };
 
-  /** The arena's air, or none; the light the haze scatters at the deck and in the depths. */
-  setAir(air: Air | null, deck?: THREE.Color, deep?: THREE.Color) {
+  /** The arena's air, or none; the light the haze scatters at the deck and in the depths, the accent some of its swaths carry, and where the sun stands. */
+  setAir(air: Air | null, deck?: THREE.Color, deep?: THREE.Color, accent?: THREE.Color, sun?: THREE.Vector3) {
     this.air = air;
     if (!air) return;
     HAZE_UNIFORMS.hazeCenter.value.copy(air.center);
@@ -291,6 +319,8 @@ export class Haze {
     HAZE_UNIFORMS.hazeExtinction.value = HAZE_SHAPE.haze * clearOf(air);
     if (deck) HAZE_UNIFORMS.hazeDeck.value.copy(deck);
     if (deep) HAZE_UNIFORMS.hazeDeep.value.copy(deep);
+    if (accent ?? deck) HAZE_UNIFORMS.hazeAccent.value.copy((accent ?? deck)!);
+    if (sun) HAZE_UNIFORMS.hazeSun.value.copy(sun).normalize();
   }
 
   /** How much of the sun's and the sky's light reaches `eye` through the haze above it. */

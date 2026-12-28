@@ -209,9 +209,9 @@ export const FROM_CODE: Record<string, number> = {
   // Jupiter's air (see world/air): what the eye sees just under the deck, a kilometer and two
   // kilometers down (rounded to 10 m); its drag at the deck at the limit; where the limit starts
   // to heat the hull (to 100 m), and what is safe a kilometer and two kilometers down
-  seeDeck: Math.round(km(reachAt(-1, SIGHT_DEPTH)) * 10) / 10,
-  seeKm: Math.round(meters(reachAt(-20000, SIGHT_DEPTH)) / 10) * 10,
-  seeTwoKm: Math.round(meters(reachAt(-40000, SIGHT_DEPTH)) / 10) * 10,
+  seeDeck: Math.round(km(reachAt(-1, SIGHT_DEPTH, clearOf(jupiterAir()))) * 10) / 10,
+  seeKm: Math.round(meters(reachAt(-20000, SIGHT_DEPTH, clearOf(jupiterAir()))) / 10) * 10,
+  seeTwoKm: Math.round(meters(reachAt(-40000, SIGHT_DEPTH, clearOf(jupiterAir()))) / 10) * 10,
   dragDeck: Math.round((dragAt(-1, MAX_SPEED) / G) * 10) / 10,
   // the wind under the deck (m/s)
   jupiterWind: Math.round(meters(jupiterAir().wind!.length())),

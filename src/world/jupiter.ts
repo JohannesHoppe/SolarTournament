@@ -117,6 +117,10 @@ const WISP_TOP = 1000;
 const WISP_OPACITY = 0.55;
 /** The texture of a wisp: WISP_TEXTURE wide, half as tall. */
 const WISP_TEXTURE = 128;
+/** The accent of Jupiter's swaths: the blue grey of the clear, dry air between its belts. */
+export const JUPITER_ACCENT = new THREE.Color(0.1, 0.17, 0.25);
+/** How fast the mist drifts in an air without a wind of its own (units/s, 8 m/s): a waft, felt by nobody. */
+const STILL_DRIFT = 160;
 /** How many samples a ray in the haze takes of its clouds on each tier of detail (see view/haze, hazeClouds). */
 const CLOUD_SAMPLES = [2, 1, 1];
 
@@ -866,7 +870,8 @@ export class Jupiter {
     this.backdrop.visible = false;
     this.group.add(floor, this.backdrop);
     // the air's own wind (see world/air), which drags and heats what flies in it: the clouds show it
-    this.wind.copy(air.wind ?? across.set(0, 0, 0)).normalize();
+    // an air without a wind lets its mist waft level across the field all the same
+    this.wind.copy(air.wind ?? across.set(1, 0, 0.4)).normalize();
     this.windSpeed = air.wind?.length() ?? 0;
     this.wisps = new THREE.Mesh(
       wispGeometry(),
@@ -962,7 +967,8 @@ export class Jupiter {
     this.sky.position.copy(eye);
     // the clouds carried by the wind, the wisps around the eye while it is under the deck
     const clouds = HAZE_UNIFORMS.hazeClouds.value;
-    clouds.set(this.wind.x * this.windSpeed * time, this.wind.y * this.windSpeed * time, this.wind.z * this.windSpeed * time, this.samples);
+    const drift = Math.max(this.windSpeed, STILL_DRIFT) * time;
+    clouds.set(this.wind.x * drift, this.wind.y * drift, this.wind.z * drift, this.samples);
     const wisps = this.wisps.material.uniforms;
     this.wisps.visible = altitude < -WISP_TOP;
     this.backdrop.visible = altitude < 0;

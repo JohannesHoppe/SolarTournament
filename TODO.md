@@ -109,8 +109,6 @@ Ideas Johannes has named that are not built yet, with the day they came up. One 
   - The campaign's places: [ ] Boneyard [ ] Rheasilvia [ ] Occator [ ] Solar Wall [ ] Stickney [ ] Valhalla [ ] Lineae [ ] Flux [ ] Tug Yards [ ] Kraken Mare [ ] Plumes [ ] Two Faces [ ] Rings [ ] Verona [ ] Memorial [ ] Derelict [ ] Last Light [ ] Haumea [ ] Eris [ ] Lantern [ ] Granary [ ] the Ninth [ ] Ballroom [ ] Caloris [ ] Highball
   - Rooms in person: [ ] Rask's cellar [ ] Rask's office [ ] Patience's galley, with Quill's, Crisp's, Spare's and Hedda's visits [ ] the Gullet [ ] the Ballroom's hall [ ] the Host deck; still to be built: [ ] Warm Hands [ ] Highball's restaurant
   - Around them: [x] the title screen's pad [ ] the hangar [ ] the sponsor break [ ] the job board, later the star map [ ] the opening scene of every chapter, 1 to 19, as each is built
-- 2026-12-28 (Johannes): **air one sees through.** No wall of fog in a planet's air (Jupiter, Titan with the Throat, Venus): it is partly clear, and swaths of mist waft through it, with accents of color.
-- 2026-12-28 (Johannes): **Victory Cola's ship is ugly and its colors clash with the world.** Highball over Venus, and its kin, Crisp's yacht: a deeper, aged red, less of it, a shape that convinces, looked at in its place's light.
 
 ## Domains
 

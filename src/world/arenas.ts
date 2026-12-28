@@ -14,11 +14,11 @@ import { setFromAxisAngle, setFromEuler } from '../detthree';
 import { KEEL_HALF, KEEL_TYPE } from './shapes';
 import { BAY_MOUTH, boneyardRacks, EROSION_TYPES, GROUND, PSYCHE_CENTER, PSYCHE_FALL, PSYCHE_RADIUS, RACK_Y, YARD_END, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, ICE_TYPES, LINEAE_TYPE } from './yard';
 import { BIODOME_FOUR, cityPlacements, hallAt, VENUS_AIR, VENUS_FALL, VENUS_SUN } from './venus';
-import { VENUS_DECK_LIGHT, VENUS_DEEP_LIGHT } from './highball';
+import { VENUS_DECK_LIGHT, VENUS_ACCENT, VENUS_DEEP_LIGHT } from './highball';
 import { CALORIS_GROUND, CAMP_AT, campPlacement, groundPlacement as mercuryGround, MERCURY_FALL, MERCURY_SUN } from './mercury';
 import { CALLISTO_FALL, groundPlacement as callistoGround, JUPITER_AT, POST_HALF, postPlacement, VALHALLA_MARK } from './callisto';
 import { SATURN_AT as TITAN_SATURN, seaPlacement as titanSea, TITAN_AIR, TITAN_FALL } from './titan';
-import { TITAN_DECK_LIGHT, TITAN_DEEP_LIGHT } from './kraken';
+import { TITAN_DECK_LIGHT, TITAN_ACCENT, TITAN_DEEP_LIGHT } from './kraken';
 import { CHARON_AT, groundPlacement as plutoGround, PLUTO_FALL } from './pluto';
 import { domePlacement, EARTH_AT as MOON_EARTH, groundPlacement as moonGround, MOON_FALL } from './moon';
 import { DEPOT_AT, ERIS_AT, HAUMEA_AT } from './ladder';
@@ -150,7 +150,7 @@ export interface ArenaProfile {
   /** The height (units) the President's battleship's lane runs at where the arena sets it, the Corona's for the rocks it lays along it (see SHADE_LANE); else laid out from the field (see game/fleet). */
   lane?: number;
   /** The light of the haze of its air (see view/haze), right under the deck and deep down, where it is not Jupiter's (see world/jupiter). */
-  hazeLight?: { deck: THREE.Color; deep: THREE.Color };
+  hazeLight?: { deck: THREE.Color; deep: THREE.Color; accent: THREE.Color };
   /** A place of the campaign: no edge, no grid; a ship may fly on into the empty dark as far as it likes. */
   open?: boolean;
   /** The place whose scenery it shows around its field (see Landmarks.show), where it is not its own: a world fought over shares its place's ground and sky. */
@@ -757,7 +757,7 @@ const MOODS: Record<ArenaId, Mood> = {
     dust: [0.75, 0.7, 0.62],
     grade: { gain: [1.03, 1, 0.96], lift: [0.0012, 0.0012, 0.0011], saturation: 0.9 },
   },
-  // Highball: a dim, golden sky of thick air over the acid clouds, the stars gone, the city's red and gold and its lamps
+  // Highball: a dim, golden sky of thick air over the acid clouds, the stars gone, the city's wine red and bronze and its lamps
   venus: {
     space: 0x5c4a2c,
     sky: 0xc8a878,
@@ -955,7 +955,7 @@ export const PLACES: readonly ArenaProfile[] = [
     // 9.5 AU from the sun, a small cold disk
     sun: { size: 16000, intensity: 3, color: 0xfff0dd },
     mood: MOODS.titan,
-    hazeLight: { deck: TITAN_DECK_LIGHT, deep: TITAN_DEEP_LIGHT },
+    hazeLight: { deck: TITAN_DECK_LIGHT, deep: TITAN_DEEP_LIGHT, accent: TITAN_ACCENT },
     preview: { from: [30000, 6000, 30000], at: [0, -6000, 0] },
     references: [{ glyph: 'planet', label: msg('Saturn'), position: TITAN_SATURN, distance: false }],
     // over the haze, facing down into it
@@ -1167,7 +1167,7 @@ export const PLACES: readonly ArenaProfile[] = [
   {
     id: 'venus',
     name: msg('Highball'),
-    tagline: msg('Victory Cola’s floating city over Venus: an airship of red and gold, gardens under glass, a hotel in the shape of the bottle, and the acid clouds below.'),
+    tagline: msg('Victory Cola’s floating city over Venus: an airship of wine red and bronze, gardens under glass, a hotel in the shape of the bottle, and the acid clouds below.'),
     // nothing loose: the city, on the air over the acid clouds
     layout: { key: 'venus', seed: 21000, kind: 'rock', count: 0, minScale: 1, maxScale: 1, radius: FIELD_RADIUS, inner: 0, spin: 0, toughness: 800, placements: cityPlacements(CITY_TYPES), fall: VENUS_FALL, air: VENUS_AIR },
     sunlight: 2600,
@@ -1175,7 +1175,7 @@ export const PLACES: readonly ArenaProfile[] = [
     // 0.72 AU from the sun: 1.4 times as wide as at Earth, softened by the thick air over the city
     sun: { size: 42000, intensity: 3.6, color: 0xffdca8, direction: VENUS_SUN },
     mood: MOODS.venus,
-    hazeLight: { deck: VENUS_DECK_LIGHT, deep: VENUS_DEEP_LIGHT },
+    hazeLight: { deck: VENUS_DECK_LIGHT, deep: VENUS_DEEP_LIGHT, accent: VENUS_ACCENT },
     preview: { from: [30000, 4000, 30000], at: [0, -2000, 0] },
     references: [{ glyph: 'planet', label: msg('Biodome four'), position: hallAt(BIODOME_FOUR), distance: true }],
     // off the city's edge, facing it
@@ -1279,7 +1279,7 @@ export const ARENAS: readonly ArenaProfile[] = [
       spin: SPIN_RATE,
       toughness: 800,
       well: { position: JUPITER_CENTER, radius: JUPITER_RADIUS - JUPITER_FLOOR, surfaceGravity: JUPITER_GRAVITY * pow((JUPITER_BODY + JUPITER_FLOOR) / JUPITER_BODY, 2), body: JUPITER_BODY },
-      air: { center: JUPITER_CENTER, radius: JUPITER_RADIUS, kelvin: JUPITER_KELVIN, lapse: JUPITER_LAPSE, heatCapacity: HYDROGEN_HEAT, wind: JUPITER_WIND },
+      air: { center: JUPITER_CENTER, radius: JUPITER_RADIUS, clear: 0.5, kelvin: JUPITER_KELVIN, lapse: JUPITER_LAPSE, heatCapacity: HYDROGEN_HEAT, wind: JUPITER_WIND },
     },
     sunlight: 50,
     storms: false,
@@ -1411,7 +1411,7 @@ export const RACE_WORLDS: readonly ArenaProfile[] = [
     // 9.5 AU from the sun, a small cold disk
     sun: { size: 16000, intensity: 3, color: 0xfff0dd },
     mood: MOODS.throat,
-    hazeLight: { deck: TITAN_DECK_LIGHT, deep: TITAN_DEEP_LIGHT },
+    hazeLight: { deck: TITAN_DECK_LIGHT, deep: TITAN_DEEP_LIGHT, accent: TITAN_ACCENT },
     // low over the water before the Esses, looking along the strait
     preview: THROAT_PREVIEW,
     references: [

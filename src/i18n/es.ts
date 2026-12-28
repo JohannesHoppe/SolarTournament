@@ -2517,7 +2517,7 @@ export const ES: Catalog = {
   "Cloud Line": "Línea de nubes",
   "Venus Echo": "Eco de Venus",
   "Highball": "Highball",
-  "Victory Cola’s floating city over Venus: an airship of red and gold, gardens under glass, a hotel in the shape of the bottle, and the acid clouds below.": "La ciudad flotante de Victory Cola sobre Venus: un dirigible rojo y dorado, jardines bajo cristal, un hotel con forma de botella, y debajo las nubes de ácido.",
+  "Victory Cola’s floating city over Venus: an airship of wine red and bronze, gardens under glass, a hotel in the shape of the bottle, and the acid clouds below.": "La ciudad flotante de Victory Cola sobre Venus: un dirigible en rojo vino y bronce, jardines bajo cristal, un hotel con forma de botella, y debajo las nubes de ácido.",
   "Biodome four": "Biodomo cuatro",
   "The Cloud Line, Host: two laps, eight rings, half of them under the acid clouds. Down there it is hot, and it eats paint. Victory Cola’s own pilots against us. Only first counts.": "La Línea de nubes, Host: dos vueltas, ocho anillos, la mitad bajo las nubes de ácido. Allí abajo hace calor, y se come la pintura. Los propios pilotos de Victory Cola contra nosotros. Solo cuenta el primero.",
   "Victory Cola’s own pilots were home before us. The sponsor is not amused. Again.": "Los propios pilotos de Victory Cola llegaron antes que nosotros. Al patrocinador no le hace gracia. Otra vez.",

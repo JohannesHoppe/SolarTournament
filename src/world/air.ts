@@ -84,9 +84,11 @@ const DEEPEST = 30;
 const DECK_DEPTH = 1.5;
 
 /**
- * The haze's extinction at the deck (per unit): 3 / 2.5 km, so the eye sees 2.5 km there (the
- * contrast of a dark ship against the haze falls to 5 % at an optical depth of 3); at 1 km below
- * the deck 790 m, at 2 km 250 m (see SIGHT_DEPTH).
+ * The haze's extinction at the deck (per unit) in an air of `clear` 1: 3 / 2.5 km (the contrast
+ * of a dark ship against the haze falls to 5 % at an optical depth of 3). An air is drawn clearer
+ * by its share of it: in Jupiter's, half of it, the eye sees 5 km at the deck, 1,580 m a kilometer
+ * below, 500 m at 2 km (see SIGHT_DEPTH), as the mean over the swaths of mist and the gaps between
+ * them (see view/haze).
  */
 export const HAZE = 3 / 50000;
 

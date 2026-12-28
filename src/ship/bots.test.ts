@@ -454,25 +454,25 @@ describe("bots in Jupiter's air, by what a Host's HUD shows", () => {
     const f = air();
     const me = ship('Kessler', deep(1000), at(1));
     const bot = new Bot(me, evenSkills(1));
-    // 1.2 km off a kilometer down: beyond the eye's 790 m, within the radar's 1.6 km
-    const rival = ship('Halley', deep(1000, 1200), at(-1));
+    // 2.2 km off a kilometer down: beyond the eye's 1,580 m, within the radar's 2.5 km
+    const rival = ship('Halley', deep(1000, 2200), at(-1));
     let fired = false;
     for (let t = 0; t < 3; t += STEP) fired ||= bot.think(t, [me, rival], f).fire;
     expect(bot.target).toBe(rival);
     expect(fired).toBe(false);
-    // 2 km off: beyond the radar too
-    rival.flight.position.copy(deep(1000, 2000));
+    // 3.4 km off: beyond the radar too
+    rival.flight.position.copy(deep(1000, 3400));
     bot.think(3, [me, rival], f);
     expect(bot.target).toBeNull();
   });
 
   it('turn to a ship that hit the drive from as far as its beam shows, beyond the lock warning', () => {
     const f = air();
-    // a kilometer down: the eye sees 790 m, the lock warning reaches 527 m
+    // a kilometer down: the eye sees 1,580 m, the lock warning reaches 1,050 m
     const me = ship('Kessler', deep(1000), at(1));
     const bot = new Bot(me, evenSkills(0.5));
     const ahead = ship('Laika', deep(1000, 300), at(1));
-    const shooter = ship('Halley', deep(1000, -650), at(1));
+    const shooter = ship('Halley', deep(1000, -1300), at(1));
     bot.struck(shooter, 0);
     bot.think(0, [me, ahead, shooter], f);
     expect(bot.target).toBe(shooter);

@@ -4,7 +4,6 @@ import { sin, pow } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
-import { COLA_RED } from '../game/satire-ads';
 import { litWindows, type Pane } from '../view/windows';
 import { paneGlass } from '../view/glass';
 import { glintHeld } from '../view/skylight';
@@ -13,7 +12,7 @@ import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polished
 /**
  * The Victory Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
  * what the rich own is: one long body of revolution, YACHT_HALF long on each side of its middle,
- * in the brand's red lacquer over polished plates with no rivet or scratch on them, a white band
+ * in lacquer as deep as old wine over polished plates with no rivet or scratch on them, a dark band
  * and a gold ring at its waist, a glazed lounge on its back, dark glass between gold ribs with its lit rooms behind, two swept fins, twin drive
  * bells and the brand's neon on both flanks. Built along x, the bow at -x, as the working hulls of
  * world/barge are; solid as the boxes it is built of.
@@ -24,9 +23,9 @@ export const YACHT_HALF = 1200;
 const YACHT_RADIUS = 180;
 /** The body's profile: its radius at `t` along it (0 the bow's tip, 1 the stern), a long fine bow swelling to its widest past the middle, tapering to the stern. */
 const profile = (t: number) => YACHT_RADIUS * pow(sin(Math.PI * Math.min(1, t * 0.9 + 0.05)), 0.6) * (t < 0.3 ? pow(t / 0.3, 0.35) : 1);
-/** The lacquer: Victory Cola's red, the band white, the trim gold. */
-const RED = COLA_RED;
-const WHITE = 0xf2efe8;
+/** The lacquer: Victory Cola's red as deep as old wine (its bright red is the neon's), the band and the fins nearly black, the trim gold. */
+const WINE = 0x4a0a13;
+const NIGHT = 0x17100f;
 const GOLD = 0xe2aa3e;
 /** The lounge: a long low dome of glass, its middle along the body and over it, its half axes (units), how high up the dome its windows sit (rad), and where along it they stand, seven a side, a gold rib between two of them. */
 const LOUNGE = { x: -0.35 * YACHT_HALF, y: YACHT_RADIUS * 0.82, long: 420, high: 70, wide: 110, rise: 0.42, step: 92 };
@@ -76,12 +75,12 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const body = rotateZ(new THREE.LatheGeometry(points, 48), -Math.PI / 2);
   const uv = body.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * YACHT_RADIUS) / ARMOR_TILE, (uv.getY(i) * 2 * YACHT_HALF) / ARMOR_TILE);
-  root.add(new THREE.Mesh(body, paint(RED)));
+  root.add(new THREE.Mesh(body, paint(WINE)));
 
   // the white band at the waist and the gold ring at its stern edge
   const waist = 0.15 * YACHT_HALF;
   const band = rotateZ(new THREE.CylinderGeometry(YACHT_RADIUS * 1.01, YACHT_RADIUS * 1.01, 260, 48, 1, true), Math.PI / 2).translate(waist, 0, 0);
-  root.add(new THREE.Mesh(band, paint(WHITE)));
+  root.add(new THREE.Mesh(band, paint(NIGHT)));
   const ring = rotateZ(tiledUv(new THREE.TorusGeometry(YACHT_RADIUS * 1.02, 10, 8, 48), 2 * Math.PI * YACHT_RADIUS * 1.02, 2 * Math.PI * 10, GOLD_TILE), Math.PI / 2);
   rotateY(ring, Math.PI / 2).translate(waist + 140, 0, 0);
   root.add(new THREE.Mesh(ring, gold));
@@ -100,7 +99,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const rim = rotateX(tiledUv(new THREE.TorusGeometry(1, 0.06, 6, 48), Math.PI * (425 + 115), 2 * Math.PI * 0.06 * 200, GOLD_TILE), Math.PI / 2).scale(425, 200, 115).translate(LOUNGE.x, LOUNGE.y, 0);
   root.add(new THREE.Mesh(rim, gold));
 
-  // two fins swept back from the waist, white, edged in gold
+  // two fins swept back from the waist, dark, edged in gold
   const fin = new THREE.Shape();
   fin.moveTo(0, 0);
   fin.lineTo(520, 0);
@@ -110,7 +109,7 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   for (const side of [-1, 1]) {
     const blade = new THREE.ExtrudeGeometry(fin, { depth: 16, bevelEnabled: false }).translate(0, 0, -8);
     rotateX(blade, (side * Math.PI) / 2).translate(waist - 200, 0, side * YACHT_RADIUS * 0.7);
-    root.add(new THREE.Mesh(blade, paint(WHITE)));
+    root.add(new THREE.Mesh(blade, paint(NIGHT)));
   }
 
   // twin drive bells at the stern, glowing in their throats
@@ -158,9 +157,9 @@ let board: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 
 /**
  * Victory Cola's billboard for Bellamy Crisp's stunt shoot (see campaign/missions, Stunt Double),
- * new, as only what the rich own is: a satellite that is nothing but a sign. A panel of red lacquer
+ * new, as only what the rich own is: a satellite that is nothing but a sign. A panel of wine lacquer
  * in a rounded frame of engraved gold with a chain of bulbs round it, the brand's logo in neon and TASTE THE
- * WIN on both faces; at either end a slim bus in white with its thrusters, which holds it still, and
+ * WIN on both faces; at either end a slim dark bus with its thrusters, which holds it still, and
  * a solar wing reaching out that feeds it; gold girders over its back edges. Built in its own frame
  * (the board's middle at the origin, a face towards +z), solid as boxes (see world/boxes).
  */
@@ -184,7 +183,7 @@ export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] 
     return shape;
   };
   const panel = new THREE.ExtrudeGeometry(outline(x - 14, y - 14, 70), { depth: z * 2 - 16, bevelEnabled: true, bevelSize: 6, bevelThickness: 8, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, -z + 8);
-  root.add(new THREE.Mesh(boxUv(panel, ARMOR_TILE), paint(RED)));
+  root.add(new THREE.Mesh(boxUv(panel, ARMOR_TILE), paint(WINE)));
   // the frame: a rounded band of gold standing proud of both faces, and the chain of bulbs on it
   const rim = outline(x, y, 84);
   rim.holes.push(outline(x - 30, y - 30, 60));
@@ -195,7 +194,7 @@ export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] 
   const face = new THREE.PlaneGeometry(BILLBOARD_SIGN.x, BILLBOARD_SIGN.y);
   const neon = mergeGeometries([face.clone().translate(0, 0, z + 3), rotateY(face, Math.PI).translate(0, 0, -z - 3)]);
   root.add(new THREE.Mesh(neon, new THREE.MeshBasicMaterial({ map: logoSign('cola', { aspect: BILLBOARD_SIGN.x / BILLBOARD_SIGN.y, under: 'TASTE THE WIN' }), transparent: true, toneMapped: false })));
-  // the buses: white capsules with gold bands, thruster clusters at both ends, the wing's boom and drive
+  // the buses: dark capsules with gold bands, thruster clusters at both ends, the wing's boom and drive
   const white: THREE.BufferGeometry[] = [];
   const cells: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
@@ -220,7 +219,7 @@ export function colaBillboard(): { root: THREE.Group; boxes: readonly HullBox[] 
     for (let k = 0; k <= 4; k++) trim.push(tiledUv(new THREE.BoxGeometry(7, WING.wide, 9).toNonIndexed(), 9, WING.wide, GOLD_TILE).translate(middle + (k / 4 - 0.5) * WING.long, 0, 0));
   }
   const { map, orm } = solarWing();
-  root.add(new THREE.Mesh(mergeGeometries(white), paint(WHITE)), new THREE.Mesh(mergeGeometries(cells), new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMap: shine() })));
+  root.add(new THREE.Mesh(mergeGeometries(white), paint(NIGHT)), new THREE.Mesh(mergeGeometries(cells), new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMap: shine() })));
   root.add(new THREE.Mesh(mergeGeometries(trim.map(unindexed)), gold));
   board = { root, boxes };
   return board;

@@ -22,8 +22,10 @@ import type { Air } from './air';
  */
 
 /** The haze's light (see view/haze): a dull orange right under the deck, a deep brown towards the sea. */
-export const TITAN_DECK_LIGHT = new THREE.Color(0.33, 0.175, 0.06);
-export const TITAN_DEEP_LIGHT = new THREE.Color(0.075, 0.037, 0.016);
+export const TITAN_DECK_LIGHT = new THREE.Color(0.23, 0.115, 0.038);
+export const TITAN_DEEP_LIGHT = new THREE.Color(0.026, 0.014, 0.01);
+/** The accent of Titan's swaths: the violet blue of its upper haze. */
+export const TITAN_ACCENT = new THREE.Color(0.07, 0.085, 0.16);
 
 /** The sea's grid: cells of SEA_CELL (units, 100 m), its ripples a normal map tiled every RIPPLE_TILE (units, 40 m). */
 const SEA_CELL = 2000;

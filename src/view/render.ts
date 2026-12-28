@@ -14,6 +14,7 @@ import type { Belt } from '../world/belt';
 import { JET_WELDS } from '../world/derelict';
 import { setPictureHeight } from '../world/groundlod';
 import type { Landmarks } from '../world/landmarks';
+import { JUPITER_ACCENT } from '../world/jupiter';
 import type { Mining } from '../world/mining';
 import { digCave } from '../world/gullet';
 import { showShelf, type ShelfKeeps } from '../world/shelf';
@@ -219,7 +220,7 @@ export class Render {
     // a planet's air: its haze in every shader that draws the world (see view/haze)
     const air = arena.layout.air ?? null;
     scene.fog = air ? haze.fog : null;
-    haze.setAir(air, arena.hazeLight?.deck ?? landmarks.jupiter.deckLight, arena.hazeLight?.deep ?? landmarks.jupiter.deepLight);
+    haze.setAir(air, arena.hazeLight?.deck ?? landmarks.jupiter.deckLight, arena.hazeLight?.deep ?? landmarks.jupiter.deepLight, arena.hazeLight?.accent ?? JUPITER_ACCENT, arena.sun.direction);
     this.hang(belt.group, arena.id === 'belt');
     mining.setSun(arena.sun.color, arena.sun.intensity);
   }

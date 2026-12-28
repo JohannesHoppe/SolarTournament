@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { AIR_BURN, airAround, airBurn, airKelvin, airStep, FIN_HOLD_SHARE, finHold, FINS, finSpin, airHeat, altitudeIn, stagnation, CLOG_LOSS, clogging, density, densityIn, dragAt, dragOn, heatInto, IN_AIR_TOP, LOCK_DEPTH, opticalDepth, RADAR_DEPTH, REACTOR_WASTE, reachIn, safeSpeed, SIGHT_DEPTH, upIn, windIn } from './air';
+import { AIR_BURN, airAround, airBurn, airKelvin, airStep, FIN_HOLD_SHARE, finHold, FINS, finSpin, airHeat, altitudeIn, stagnation, CLOG_LOSS, clearOf, clogging, density, densityIn, dragAt, dragOn, heatInto, IN_AIR_TOP, LOCK_DEPTH, opticalDepth, RADAR_DEPTH, REACTOR_WASTE, reachIn, safeSpeed, SIGHT_DEPTH, upIn, windIn } from './air';
 import { SEA, TITAN_AIR } from './titan';
 import { THROAT_AIR } from './throat';
 import { footOf, skyPointer } from './reference';
@@ -35,16 +35,18 @@ describe("Jupiter's air", () => {
     expect(density(m(500))).toBeLessThan(0.001);
   });
 
-  it('lets the eye see 2 km 200 m under the deck, 790 m a kilometer down, 250 m two kilometers down', () => {
+  it('lets the eye see 1,580 m a kilometer down, 500 m two kilometers down', () => {
     // a level look rises into thinner haze as the planet curves away below it
-    expect(reachIn(air, at(m(-200)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeGreaterThan(1950);
-    expect(reachIn(air, at(m(-200)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeLessThan(2100);
+    expect(reachIn(air, at(m(-200)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeGreaterThan(3900);
+    expect(reachIn(air, at(m(-200)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeLessThan(4100);
     // just under it a level look meets the curved deck within a few hundred meters
     expect(reachIn(air, at(m(-10)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeLessThan(1000);
-    expect(reachIn(air, at(m(-1000)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeCloseTo(792, -1);
-    expect(reachIn(air, at(m(-2000)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeCloseTo(251, -1);
-    // the radar twice as far, a lock two thirds
-    expect(reachIn(air, at(m(-1000)), SIDEWAYS, RADAR_DEPTH, Infinity) / reachIn(air, at(m(-1000)), SIDEWAYS, SIGHT_DEPTH, Infinity)).toBeCloseTo(2, 1);
+    expect(reachIn(air, at(m(-1000)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeCloseTo(1615, -1);
+    expect(reachIn(air, at(m(-2000)), SIDEWAYS, SIGHT_DEPTH, Infinity) / 20).toBeCloseTo(502, -1);
+    // the radar twice as far, a little more where so long a look rises into thinner haze; a lock two thirds
+    const radar = reachIn(air, at(m(-1000)), SIDEWAYS, RADAR_DEPTH, Infinity) / reachIn(air, at(m(-1000)), SIDEWAYS, SIGHT_DEPTH, Infinity);
+    expect(radar).toBeGreaterThan(2);
+    expect(radar).toBeLessThan(2.2);
     expect(reachIn(air, at(m(-1000)), SIDEWAYS, LOCK_DEPTH, Infinity) / reachIn(air, at(m(-1000)), SIDEWAYS, SIGHT_DEPTH, Infinity)).toBeCloseTo(2 / 3, 1);
   });
 
@@ -268,7 +270,7 @@ describe("Titan's air", () => {
     const along = new THREE.Vector3(1, 0, 0);
     const plain = reachIn(TITAN_AIR, eye, along, SIGHT_DEPTH, 400000);
     const clear = reachIn(THROAT_AIR, eye, along, SIGHT_DEPTH, 400000);
-    expect(clear / plain).toBeCloseTo(3, 1);
+    expect(clear / plain).toBeCloseTo(clearOf(TITAN_AIR) / clearOf(THROAT_AIR), 1);
     expect(clear / 20).toBeGreaterThan(4500);
     expect(densityIn(THROAT_AIR, eye)).toBe(densityIn(TITAN_AIR, eye));
   });

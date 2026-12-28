@@ -110,6 +110,9 @@ const FRAGMENT = /* glsl */ `
     // the lamp under the ceiling, in the room's middle
     float lamp = 1.0 / ( 0.5 + 0.55 * dot( hit - vec3( 0.0, 1.1, deep * 0.55 ), hit - vec3( 0.0, 1.1, deep * 0.55 ) ) );
     vec3 tone = mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.72, 0.86, 1.0 ), vCold < 0.0 ? step( 0.55, windowHash( seed + 3.0 ) ) : vCold );
+    // no two rooms are lit alike: a warm one from a clear lamp to an amber one, bright or dim
+    tone *= mix( vec3( 1.0 ), vec3( 1.0, 0.74, 0.5 ), windowHash( seed + 12.0 ) * step( tone.b, tone.r ) );
+    float bright = 0.5 + 0.8 * windowHash( seed + 14.0 );
     vec3 wall = vec3( 0.55 );
     if ( reach == back ) {
       // shelves and lockers along the back wall
@@ -127,7 +130,7 @@ const FRAGMENT = /* glsl */ `
     } else wall *= 0.6 + 0.3 * step( 0.5, fract( hit.z * 2.0 ) );
     // a blind half down
     float blind = step( 0.72, windowHash( seed + 9.0 ) ) * step( 1.0 - 1.5 * windowHash( seed + 10.0 ), vPane.y );
-    vec3 light = mix( wall * lamp * tone * 1.7, tone * ( 0.16 + 0.1 * step( 0.5, fract( vPane.y * 6.0 ) ) ), blind );
+    vec3 light = mix( wall * lamp * tone * 1.7 * bright, tone * ( 0.16 + 0.1 * step( 0.5, fract( vPane.y * 6.0 ) ) ), blind );
     light *= vRoom.w;
     // dirt towards the frame, and the frame with a bar down its middle
     light *= 1.0 - 0.45 * pow( max( abs( pane.x ), abs( pane.y ) ), 6.0 );
@@ -135,7 +138,7 @@ const FRAGMENT = /* glsl */ `
     vec3 near = mix( light, vec3( 0.012 ), min( frame, 1.0 ) );
     // a pane a few pixels wide has no room to show: it is its lamp's light, seen from afar
     vec2 pixel = fwidth( vPane );
-    vec3 seen = mix( near, tone * 0.62 * vRoom.w, smoothstep( 0.1, 0.4, max( pixel.x, pixel.y ) ) );
+    vec3 seen = mix( near, tone * 0.62 * bright * vRoom.w, smoothstep( 0.1, 0.4, max( pixel.x, pixel.y ) ) );
     // what the glass throws back of the place outside, by the angle it is seen at; the sun in it held
     vec3 sight = normalize( vPaneSight );
     vec3 out_ = normalize( vPaneOut );
