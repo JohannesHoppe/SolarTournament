@@ -11,7 +11,7 @@ async function join(page: Page, room: string) {
 
 /**
  * A room code ending in `tag` whose first round of `mode` lies in an arena without a massive
- * body. A clone left idle at the Event Horizon falls into the black hole, and one over Jupiter
+ * body and away from the Corona, whose sun burns idle hulls and the battleship's parts. A clone left idle at the Event Horizon falls into the black hole, and one over Jupiter
  * sinks into its air, within a minute or so of game time, and a Host's next clone waits for its
  * boot button. A test that needs its clones alive once the tabs have joined (which takes the
  * longer, the busier the machine) plays elsewhere.
@@ -24,7 +24,8 @@ async function calmRoom(context: BrowserContext, tag: string, mode: string) {
       const { arenaOfRound } = (await import(path)) as typeof import('../src/world/arenas');
       for (let i = 0; ; i++) {
         const code = `e2e-${Date.now().toString(36)}${i}${tag}`;
-        if (!arenaOfRound(code, 0, mode).layout.well) return code;
+        const arena = arenaOfRound(code, 0, mode);
+        if (!arena.layout.well && arena.id !== 'corona') return code;
       }
     },
     ['/src/world/arenas.ts', tag, mode] as const,
@@ -33,13 +34,15 @@ async function calmRoom(context: BrowserContext, tag: string, mode: string) {
   return code;
 }
 
-/** Two tabs of one tournament: the first leads, the second joins once the first runs; with the errors of both. */
-async function pair(context: BrowserContext, room: string) {
+/** Two tabs of one tournament: the first leads, the second joins once the first runs; with the errors of both. Each is `prepared` the moment it has joined, before its round goes on. */
+async function pair(context: BrowserContext, room: string, prepare = async (_page: Page) => {}) {
   const a = await context.newPage();
   const errorsA = await join(a, room);
+  await prepare(a);
   await play(a, 7);
   const b = await context.newPage();
   const errorsB = await join(b, room);
+  await prepare(b);
   await play(b, 9);
   return { a, b, errors: errorsA.concat(errorsB) };
 }
@@ -395,16 +398,16 @@ test('two tabs of Capture the Flag agree on the sides and on who has a core in t
 
 test("two tabs of the President's Fleet see one battleship and count the same hits, a torpedo's too", async ({ context }) => {
   // the first tab's clone waits by the battleship until it flies through the nova core
-  const { a, b, errors } = await pair(context, `${await calmRoom(context, 'b', 'fleet')}&m=fleet&bots=0`);
-  // the batteries hold their fire on both tabs, each firing at its own view of the clones, which
-  // sit right above them: the test counts hits, and a clone shot down could not fire the next
-  // shot or fly through the core. The battleship comes in on the field time; both tabs wait for it
-  for (const page of [a, b]) {
-    await page.evaluate(() => {
+  // the batteries hold their fire on both tabs from the start, each firing at its own view of the
+  // clones, which later sit right above them: the test counts hits, and a clone shot down (the
+  // first tab's while it waits for the second, too) could not fire the next shot or fly through the core
+  const { a, b, errors } = await pair(context, `${await calmRoom(context, 'b', 'fleet')}&m=fleet&bots=0`, (page) =>
+    page.evaluate(() => {
       window.game.fireBattery = () => {};
-      window.game.field.setClock(13);
-    });
-  }
+    }),
+  );
+  // the battleship comes in on the field time; both tabs wait for it
+  for (const page of [a, b]) await page.evaluate(() => window.game.field.setClock(13));
   await play(b, 2);
   const where = (page: Page) => page.evaluate(() => window.game.fleet.position.toArray());
   const [atA, atB] = [await where(a), await where(b)];
