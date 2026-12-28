@@ -11,6 +11,7 @@ import { HULL_LENGTH } from './blow';
 import type { Controls } from '../input/input';
 import { DRILL_TORPEDOES, ONLINE_LOAD, TORPEDOES } from '../game/torpedoes';
 import { packItems, unpackItems } from '../game/items';
+import { hasLevels, levelFrom, shapeAt } from './detail';
 import { mendedOf, platedOf } from './plating';
 import { TORPEDO_SLACK } from '../net/plausible';
 import { packLooks, mendedStep, shownLooks, STOCK, unpackLooks, type Looks, type Perks, type UpgradeId } from '../game/hangar';
@@ -641,6 +642,9 @@ export class Ship {
   private readonly ownMaterials: THREE.Material[] = [];
   private flameTime = 0;
   private readonly frames: THREE.Texture[];
+  /** The hull's meshes with their whole shapes, and the level of detail they are drawn at (see ship/detail). */
+  private readonly shapes: { mesh: THREE.Mesh; whole: THREE.BufferGeometry }[] = [];
+  private level = 0;
   /** The glow at the nozzles of a stock drive (see outfit). */
   private readonly stockGlow: THREE.Texture;
 
@@ -663,6 +667,7 @@ export class Ship {
       if (o.name === 'trimLight') o.material = neon.material;
       if (o.name === 'radiator') o.material = own((o.material as THREE.Material).clone());
       o.castShadow = o.receiveShadow = !(o.material as THREE.Material).transparent;
+      if (hasLevels(o.geometry)) this.shapes.push({ mesh: o, whole: o.geometry });
     });
     this.trim = { group: this.model.getObjectByName('trim')!, neon };
     this.flame = new FlameLook(this.model.userData.nozzles ?? []);
@@ -786,12 +791,20 @@ export class Ship {
     return true;
   }
 
-  /** Leaves out the looks' finest parts while the camera at `camera` is too far to see them (see TRIM_SEEN, JET_SEEN). */
-  seenFrom(camera: THREE.Vector3) {
+  /**
+   * Leaves out the looks' finest parts while the camera at `camera` is too far to see them (see
+   * TRIM_SEEN, JET_SEEN), and draws the hull no finer than the picture shows it, where a unit at a
+   * distance of one unit is `sharp` pixels long (see ship/detail).
+   */
+  seenFrom(camera: THREE.Vector3, sharp: number) {
     const distance = this.root.position.distanceToSquared(camera);
     this.trimSeen = distance < TRIM_SEEN * TRIM_SEEN;
     this.jetSeen = distance < JET_SEEN * JET_SEEN;
     this.trim.group.visible = this.looks.neon > 0 && this.trimSeen;
+    const level = levelFrom(Math.sqrt(distance), sharp, this.level);
+    if (level === this.level) return;
+    this.level = level;
+    for (const { mesh, whole } of this.shapes) mesh.geometry = shapeAt(whole, level);
   }
 
   /**
@@ -836,10 +849,12 @@ export class Ship {
     // the plating mends the hull (see ship/armor, HURT) and renews its plates: each coat's shape
     // and material of the step (a hologram's light stays)
     const mend = mendedStep(this.type, perks);
+    for (const shape of this.shapes) {
+      shape.whole = mendedOf(shape.mesh.material)?.(mend) ?? shape.whole;
+      shape.mesh.geometry = shapeAt(shape.whole, this.level);
+    }
     this.model.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      const mended = mendedOf(o.material);
-      if (mended) o.geometry = mended(mend);
       const plated = platedOf(o.material);
       if (plated) o.material = plated.steps[looks.plating];
     });

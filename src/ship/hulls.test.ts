@@ -186,9 +186,9 @@ describe("the interceptors' hulls", () => {
     hangar.levels.human.neon = 1;
     ship.outfit(perksOf(hangar, 'human', false));
     const trim = (ship as unknown as { trim: { group: THREE.Object3D } }).trim.group;
-    ship.seenFrom(new THREE.Vector3(30000, 0, 0));
+    ship.seenFrom(new THREE.Vector3(30000, 0, 0), 900);
     expect(trim.visible).toBe(true);
-    ship.seenFrom(new THREE.Vector3(50000, 0, 0));
+    ship.seenFrom(new THREE.Vector3(50000, 0, 0), 900);
     expect(trim.visible).toBe(false);
   });
 

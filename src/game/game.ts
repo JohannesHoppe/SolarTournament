@@ -84,6 +84,7 @@ import { Warnings } from './warnings';
 import { BASE_RADIUS, Flags } from './flags';
 import { clonesLeft } from './survival';
 import { FlareView } from '../world/flare';
+import { strayPixels } from '../world/groundlod';
 import { RoundSolids } from './roundsolids';
 import { Attackers, onDrive, sparesClones, sparesDrives } from './laser';
 import { Weapons } from './weapons';
@@ -1609,9 +1610,11 @@ export class Game implements OnlineGame {
       this.reentry.update(dt, this.ships, this.field.air, this.me ? this.subject() : null, this.camera);
       // the camera rides behind the ship it follows, in that ship's own plume: it is not drawn
       const followed = this.me ? this.subject() : null;
+      const sharp = strayPixels(1, 1, this.camera.projectionMatrix.elements[5]);
       for (const ship of this.ships) {
         ship.plumeHidden = ship === followed;
-        ship.seenFrom(this.camera.position);
+        // the ship on screen is always drawn whole, the others as finely as the picture shows them
+        ship.seenFrom(this.camera.position, ship === followed ? Infinity : sharp);
       }
       // in an arena's air an explosion billows, in vacuum it flashes (see Effects.inAir)
       this.effects.inAir = !!this.field.air;

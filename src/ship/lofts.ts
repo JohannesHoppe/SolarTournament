@@ -151,6 +151,8 @@ export function hoop(section: Section, ends: End[], z: number, half: number, sta
   }
   const geometry = new THREE.BufferGeometry().setFromPoints(points);
   geometry.computeVertexNormals();
+  // how thick it looks from afar (see ship/detail)
+  geometry.userData = { thick: 2 * half };
   return geometry;
 }
 
@@ -230,6 +232,7 @@ export function pipe(points: readonly THREE.Vector3[], radius: number | ((share:
   for (let k = 1; k + 1 < sides; k++) corners.push(rings[0][0], rings[0][k + 1], rings[0][k], last[0], last[k], last[k + 1]);
   const geometry = new THREE.BufferGeometry().setFromPoints(corners);
   geometry.computeVertexNormals();
+  geometry.userData = { thick: 2 * (typeof radius === 'number' ? radius : Math.max(...points.map((_, i) => radius(i / (points.length - 1))))) };
   return geometry;
 }
 

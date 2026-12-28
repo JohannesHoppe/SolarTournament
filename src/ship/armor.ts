@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
 import { type Cut, type Face, onFace, platedStretch } from '../world/plates';
+import { asPlate } from './detail';
 import { at, bow, type End, hoop, loft, OCTAGON, paint, pipe, RECTANGLE, type Section, shaded, sooty } from './lofts';
 
 /**
@@ -105,7 +106,7 @@ export function clad(section: Section, ends: readonly End[], { seed, color, surp
           if (!top && chance > 100 - sprung * hurt) spring(plate, face, angle);
           // where one was gone, whatever the racks had
           const other = chance < gone || (chance > 50 && chance < 50 + odd);
-          parts.push(paint(plate, tinted(other ? surplus[r.nextInt() % surplus.length] : color, tone), finish));
+          parts.push(paint(asPlate(plate), tinted(other ? surplus[r.nextInt() % surplus.length] : color, tone), finish));
         }
       }
     }

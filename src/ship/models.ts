@@ -13,6 +13,7 @@ import { rotateY } from '../detthree';
 import { Randomizer } from '../random';
 import { COLA_RED } from '../game/satire-ads';
 import { at, bell, BLADE, body, type End, faired, hoop, loft, mirror, OCTAGON, paint, paintAlong, pair, pipe, rounded, type Section, shaded, sooty, RECTANGLE } from './lofts';
+import { coarsened, levelled, thinned } from './detail';
 import { HURT, antenna, clad, type Cladding, coolantTubes, dented, patched, plumbing, rudders, sooted, straps, stretch } from './armor';
 import { crown, medallion, moulding, ring } from './regalia';
 
@@ -281,7 +282,7 @@ function radiator(section: Section, back: End, front: End, warmth: (p: THREE.Vec
  * of the material differs from the hull's lacquered paint (`look`), the color its surface's
  * glowing map glows in, if any (`glow`), and how large a tile of its surface is, if not TILE (`tile`, units).
  */
-type Coat = { parts: THREE.BufferGeometry[] | ((hurt: number) => THREE.BufferGeometry[]); wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; fresh?: Fresh; glint?: number; tile?: number };
+type Coat = { parts: THREE.BufferGeometry[] | ((hurt: number) => THREE.BufferGeometry[]); /** The parts a coarser level (1, 2; see ship/detail) is made of, where leaving out small ones is not enough. */ coarse?: (level: number) => THREE.BufferGeometry[]; wear: Wear; seed: number; look?: THREE.MeshPhysicalMaterialParameters; glow?: THREE.Color; fresh?: Fresh; glint?: number; tile?: number };
 
 /**
  * The plates the hangar's plating puts on a coat (see ship/plating): their `wear`, drawn from the
@@ -299,7 +300,7 @@ type FreshLook = Fresh & { plates: THREE.Texture; map: THREE.Texture; orm: THREE
  * chipped (see hullShader), its relief a normal map, mirroring the sky where it is smooth, under
  * a clear lacquer, the sun in it no brighter than `glint` of the common peak. The texture coordinates follow the facets (see boxUv), the normals the creases.
  */
-function coat({ parts, wear, seed, look, glow, fresh, glint = 1, tile = TILE }: Coat): THREE.Mesh {
+function coat({ parts, coarse, wear, seed, look, glow, fresh, glint = 1, tile = TILE }: Coat): THREE.Mesh {
   const surface = hullSurface(seed, wear, !!glow);
   const make = () => lacquer(
     new THREE.MeshPhysicalMaterial({
@@ -336,9 +337,13 @@ function coat({ parts, wear, seed, look, glow, fresh, glint = 1, tile = TILE }: 
   }
   // a part that brings its texture coordinates keeps them (an ornament's bands round a nacelle)
   const build = (built: THREE.BufferGeometry[]) => {
-    const geometry = mergeGeometries(built.map((part) => (part.attributes.uv ? part : boxUv(part, tile, 'readable'))));
-    if (fresh) plateFore(geometry);
-    return toCreasedNormals(geometry, CREASE);
+    const shape = (drawn: readonly THREE.BufferGeometry[]) => {
+      const geometry = mergeGeometries(drawn.map((part) => (part.attributes.uv ? part : boxUv(part, tile, 'readable'))));
+      if (fresh) plateFore(geometry);
+      return toCreasedNormals(geometry, CREASE);
+    };
+    // whole, and the coarser shapes it is drawn in from afar (see ship/detail)
+    return levelled(shape(built), [1, 2].map((level) => shape(coarsened(coarse ? coarse(level) : built, level))));
   };
   if (fresh && renewed) {
     const { plates } = platedCoat(materials, seed, wear);
@@ -988,7 +993,8 @@ export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
     ...(stripped === 'gutted' ? finFrame() : [fin, stripe]),
     ...(stripped === 'flank' ? finFrame().map(mirror) : [mirror(strut), mirror(plate), ...mounts(DEAD_OLIVE_DARK).map(mirror), mirror(fin), mirror(stripe)]),
   ];
-  return toCreasedNormals(mergeGeometries(parts), CREASE);
+  // the yard has hundreds of them: what is smaller than 30 cm is left out (see ship/detail)
+  return toCreasedNormals(mergeGeometries(coarsened(parts, 1)), CREASE);
 }
 /** A dead hull's olive, faded by decades in the sun: lighter and greyer than a flying hull's, its struts darker; the red-brown primer of a repair never finished; the tournament's orange of its fins faded to a dull ochre; its seat's dark padding. */
 const DEAD_OLIVE = 0x7a8460;
@@ -1332,6 +1338,8 @@ const SOVEREIGN_WING: [End, End] = [{ z: 230, w: 120, h: 9, x: 150, y: 0 }, { z:
 
 /** The Sovereign's cross section: the fighters' octagon with its corners rounded off, a body cast whole. */
 const CAST = rounded(OCTAGON, 0.38, 4);
+/** The same from farther off (see ship/detail). */
+const CAST_FAR = rounded(OCTAGON, 0.38, 1);
 /** The Sovereign's arrowhead, from the nose back: one faired line from its needle to its stern, drawn in at the end. */
 const SOVEREIGN_BODY: End[] = faired([{ z: -380, w: 2, h: 2, y: -4 }, { z: -120, w: 40, h: 26 }, { z: 130, w: 61, h: 39, y: 3 }, { z: 250, w: 60, h: 39, y: 4 }, { z: 266, w: 52, h: 33, y: 4 }], 26);
 /** The gold tip of its nose reaches back to here (units). */
@@ -1382,11 +1390,19 @@ function banded(parts: THREE.BufferGeometry[], ends: End[], bands: number): THRE
  * flames burn where the model file has them.
  */
 export function sovereign(original: THREE.Object3D): THREE.Object3D {
-  const parts: THREE.BufferGeometry[] = [
+  // each level's cross section, and every how many of a faired body's stations it takes (see ship/detail)
+  const cast = [CAST, CAST_FAR, OCTAGON];
+  const every = [1, 2, 6];
+  const smooth = (level: number, ends: End[]) => {
+    // its stretches count as the body they make up, never one by one
+    const thick = 2 * Math.max(...ends.map((end) => Math.max(end.w, end.h)));
+    return body(cast[level], thinned(ends, every[level])).map((part) => Object.assign(part, { userData: { thick } }));
+  };
+  const ivory = (level: number): THREE.BufferGeometry[] => [
     // the arrowhead: a long needle swelling to the drives in one line, its tip gold (see gold)
-    ...body(CAST, stretch(SOVEREIGN_BODY, NOSE_GOLD, SOVEREIGN_BODY[SOVEREIGN_BODY.length - 1].z)).map((part) => paint(part, IVORY)),
+    ...smooth(level, stretch(SOVEREIGN_BODY, NOSE_GOLD, SOVEREIGN_BODY[SOVEREIGN_BODY.length - 1].z)).map((part) => paint(part, IVORY)),
     // the canopy, amber glass in a gold frame (see gold)
-    ...body(CAST, faired([SOVEREIGN_CANOPY[1], { z: -60, w: 22, h: 12, y: 27 }, { ...SOVEREIGN_CANOPY[0], w: 16, h: 9 }], 18)).map((part) => paint(part, AMBER_GLASS)),
+    ...smooth(level, faired([SOVEREIGN_CANOPY[1], { z: -60, w: 22, h: 12, y: 27 }, { ...SOVEREIGN_CANOPY[0], w: 16, h: 9 }], 18)).map((part) => paint(part, AMBER_GLASS)),
     // delta wings swept back to gold tips
     ...pair(paint(loft(BLADE, ...SOVEREIGN_WING), IVORY)),
   ];
@@ -1403,10 +1419,10 @@ export function sovereign(original: THREE.Object3D): THREE.Object3D {
   // everything gold, chased in relief and brushed (see regalia for what is sculpted): the nose's tip,
   // the crest behind the canopy, mouldings along the shoulders and the wings' edges, the wing
   // tips, the canards near the nose, the drive nacelles, the crowns round the bells, the star at the stern
-  const gold: THREE.BufferGeometry[] = [
-    ...body(CAST, stretch(SOVEREIGN_BODY, SOVEREIGN_BODY[0].z, NOSE_GOLD)).map((part) => paint(part, GOLD)),
+  const gilded = (level: number): THREE.BufferGeometry[] => [
+    ...smooth(level, stretch(SOVEREIGN_BODY, SOVEREIGN_BODY[0].z, NOSE_GOLD)).map((part) => paint(part, GOLD)),
     ...burnished([ring(CAST, at(SOVEREIGN_BODY, NOSE_GOLD), 1.3, GOLD)]),
-    ...banded(body(CAST, frame).map((part) => paint(part, GOLD)), frame, 2),
+    ...banded(smooth(level, frame).map((part) => paint(part, GOLD)), frame, 2),
     ...burnished([0.8, -0.8].flatMap((up) => moulding(stretch(SOVEREIGN_BODY, NOSE_GOLD, 262), 0.83, up * 1.02, 1.5, GOLD))).flatMap(pair),
     ...burnished([ring(CAST, { ...SOVEREIGN_BODY[SOVEREIGN_BODY.length - 1], w: 53, h: 34 }, 2.6, GOLD)]),
     ring(CAST, at(SOVEREIGN_BODY, 246), 1.6, GOLD),
@@ -1415,9 +1431,9 @@ export function sovereign(original: THREE.Object3D): THREE.Object3D {
     ...burnished([paint(pipe([new THREE.Vector3(leading.x! + leading.w, leading.y!, leading.z), new THREE.Vector3(trailing.x! + trailing.w, trailing.y!, trailing.z)], 2.2, 8), GOLD)]).flatMap(pair),
     ...burnished([paint(pipe([new THREE.Vector3(trailing.x! - trailing.w * 0.4, trailing.y! + 1, trailing.z), new THREE.Vector3(trailing.x! + trailing.w, trailing.y!, trailing.z)], 2.6, 8), GOLD)]).flatMap(pair),
     ...burnished(rays).flatMap(pair),
-    ...body(CAST, SOVEREIGN_TIP).map((part) => paint(part, GOLD)).flatMap(pair),
+    ...smooth(level, SOVEREIGN_TIP).map((part) => paint(part, GOLD)).flatMap(pair),
     ...pair(paint(loft(BLADE, { z: -170, w: 46, h: 5, x: 64, y: 4 }, { z: -250, w: 14, h: 3, x: 40, y: 4 }), GOLD)),
-    ...banded(body(CAST, SOVEREIGN_NACELLE).map((part) => paint(part, GOLD)), SOVEREIGN_NACELLE, NACELLE_BANDS).flatMap(pair),
+    ...banded(smooth(level, SOVEREIGN_NACELLE).map((part) => paint(part, GOLD)), SOVEREIGN_NACELLE, NACELLE_BANDS).flatMap(pair),
     ...burnished([120, 236].map((z) => ring(CAST, at(SOVEREIGN_NACELLE, z), 1.8, GOLD))).flatMap(pair),
     ...burnished([...bell(OCTAGON, DRIVE_BELL, [GOLD_DARK, GOLD, GOLD], 2.5, [SOOT_GOLD, GOLD_DARK]), ring(OCTAGON, DRIVE_BELL[2], 2.2, GOLD), ...crown({ ...NACELLE_CAP, z: 246 }, 16, 40, GOLD)]).flatMap(pair),
     ...burnished(medallion(SOVEREIGN_STAR, GOLD, GOLD_PALE)),
@@ -1429,8 +1445,8 @@ export function sovereign(original: THREE.Object3D): THREE.Object3D {
   // the delta wings are its radiators, hottest at their roots towards the trailing edge
   const radiators = pair(radiator(BLADE, SOVEREIGN_WING[0], SOVEREIGN_WING[1], (p) => THREE.MathUtils.smoothstep(p.z, -40, 230) * (1 - 0.6 * THREE.MathUtils.smoothstep(Math.abs(p.x), 90, 270))));
   const coats: Coat[] = [
-    { parts, wear: GIFT, seed: 7, glint: SOVEREIGN_GLINT, look: { clearcoat: 0.9, envMapIntensity: 1.3 } },
-    { parts: gold, wear: GILDED, seed: 8, tile: GOLD_TILE_LONG, glint: SOVEREIGN_GLINT, look: { clearcoat: GOLD_LACQUER, envMapIntensity: 2.2 } },
+    { parts: ivory(0), coarse: ivory, wear: GIFT, seed: 7, glint: SOVEREIGN_GLINT, look: { clearcoat: 0.9, envMapIntensity: 1.3 } },
+    { parts: gilded(0), coarse: gilded, wear: GILDED, seed: 8, tile: GOLD_TILE_LONG, glint: SOVEREIGN_GLINT, look: { clearcoat: GOLD_LACQUER, envMapIntensity: 2.2 } },
   ];
   const root = hull(original, 'sovereignHull', coats, HUMAN_NOZZLES, trim, radiators);
   root.add(hullNumber(), ...marks(THRUSTER_LAYOUTS.sovereign, driveBells([0, 0, 0], 0)));
