@@ -17,6 +17,7 @@ const SHINING: Record<string, readonly [number, string]> = {
   'world/cruiser.ts': [1, 'the hangars’ walls in the light of their lamps'],
   'world/gates.ts': [1, 'the coils, hot'],
   'world/highball.ts': [1, 'the hotel’s lit rooms behind the glass'],
+  'world/nozzle.ts': [1, 'an idling drive’s throat, hot'],
   'world/patience.ts': [1, 'the radiators, hot'],
   'world/powercore.ts': [1, 'the core’s heart and windings, hot'],
   'world/wrecks.ts': [2, 'torn edges, red-hot'],

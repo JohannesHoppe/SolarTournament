@@ -824,7 +824,7 @@ export class Ship {
     // the armor panels welded over the bare left flank, once fitted (see models, flankPanels)
     const panels = this.model.getObjectByName('panels');
     if (panels) panels.visible = !perks.bareFlank;
-    // the left fin Victory Cola welds on, once fitted (see models, colaFin)
+    // the left fin Colateral Cola welds on, once fitted (see models, colaFin)
     const fin = this.model.getObjectByName('colaFin');
     if (fin) fin.visible = perks.fins >= FINS;
     // the hull in its last stage, the Magpie, over all of it (see models, magpieHull)

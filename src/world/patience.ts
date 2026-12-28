@@ -4,7 +4,8 @@ import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setFromAxisAngle } from '../detthree';
 import { Randomizer } from '../random';
 import { type HullBox, type Pose, rayHull, touchHull } from './boxes';
-import { beam, bell } from './barge';
+import { beam, bell, bellBore } from './barge';
+import { bores } from './nozzle';
 import { lattice, macroUv, noUv, patchedPlating, PLATING_TILE, wrapped } from './boneyard';
 import { tube } from './fittings';
 import { load, type LoadSpot } from './load';
@@ -267,7 +268,7 @@ export function patience(): { root: THREE.Group; colliders: readonly Collider[] 
     round(1, bell(BELL_RADIUS, BELL_LENGTH).translate(engine, y, z), BELL_RADIUS, BELL_LENGTH);
     hoop(BELL_RADIUS * 0.86, 14, engine + BELL_LENGTH * 0.55, y, z);
     hoop(BELL_RADIUS, 10, engine + BELL_LENGTH - 8, y, z);
-    throats.push(noUv(rotateY(new THREE.CircleGeometry(BELL_RADIUS * 0.4, 20), Math.PI / 2).translate(engine + 40, y, z)));
+    throats.push(bellBore(BELL_RADIUS, BELL_LENGTH, 1, k + 8).translate(engine, y, z));
     box(at(engine + BELL_LENGTH / 2, y, z), at(BELL_LENGTH / 2, BELL_RADIUS, BELL_RADIUS));
   }
   solid(DRIVE_RADIUS, DRIVE_HALF, DRIVE_X, 0, 0);
@@ -288,7 +289,7 @@ export function patience(): { root: THREE.Group; colliders: readonly Collider[] 
   root.add(new THREE.Mesh(boxUv(mergeGeometries(steel), 200), new THREE.MeshStandardMaterial({ ...worn, color: 0x8a8680 })));
   root.add(...load('ore', ore, r));
   root.add(new THREE.Mesh(boxUv(mergeGeometries(panels.map(unindexed)), 200), new THREE.MeshStandardMaterial({ ...worn, color: 0x3a302c, emissive: 0x1c0502 })));
-  root.add(new THREE.Mesh(mergeGeometries(throats), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.5, 0.2).multiplyScalar(0.8) })));
+  root.add(bores(throats, 'idle'));
   // its name and registry on the foremost bins' flanks (see view/lettering), bent round them
   const name = paint({ name: 'PATIENCE', registry: 'MV 0921' }, PATIENCE_SEED, BIN_FIRST, 0, 0, BIN_HALF * 1.8);
   const letters = bentLettering(name.geometry.getAttribute('position'), name.geometry.getAttribute('uv'), BIN_RADIUS + 2, BIN_Z);

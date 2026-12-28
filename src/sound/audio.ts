@@ -1,4 +1,5 @@
 import { followStart, RADIO_BACK, type Epic } from './epic';
+import { Thunder } from './thunder';
 import { RoomSound } from './places';
 
 /**
@@ -36,6 +37,8 @@ export class Sound {
   readonly context = playbackContext();
   private readonly master = this.context.createGain();
   private readonly hull = this.context.createBiquadFilter();
+  /** Thunder after lightning, through the hull and past it (see sound/thunder). */
+  readonly thunder = new Thunder(this.context, this.hull, this.master);
   private readonly driveGain = this.context.createGain();
   private readonly thrusterGain = this.context.createGain();
   private readonly windGain = this.context.createGain();
@@ -57,7 +60,6 @@ export class Sound {
   private loopsStarted = false;
   private whiteNoise: AudioBuffer | null = null;
   /** Brown noise for thunder, made at its first strike. */
-  private rumble: AudioBuffer | null = null;
 
   constructor() {
     this.master.gain.value = 0.6;
@@ -298,33 +300,6 @@ export class Sound {
     this.plasmaGain.gain.setTargetAtTime(strength * strength * 0.9, now, 0.2);
     this.plasmaFilter.frequency.setTargetAtTime(250 + 650 * strength, now, 0.25);
     if (burning && Math.random() < dt * 15) this.patter(0.6 + 0.4 * strength);
-  }
-
-  /**
-   * Thunder after lightning, `delay` seconds from now (its sound's way through the air), through
-   * the hull: a crack when it is `near` (0..1), then a long rolling rumble, `volume` 0..1.
-   */
-  thunder(volume: number, delay: number, near: number) {
-    if (this.context.state !== 'running' || volume < 0.02) return;
-    const start = this.context.currentTime + delay;
-    const length = 2.5 + 2 * (1 - near);
-    const source = this.context.createBufferSource();
-    source.buffer = this.rumble ??= this.noiseBuffer();
-    source.playbackRate.value = 0.55 + 0.25 * near;
-    const filter = this.context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 220 + 900 * near * near;
-    const gain = this.context.createGain();
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume * (0.5 + 0.5 * near), start + 0.02 + 0.3 * (1 - near));
-    // it rolls on: a second swell, then dies away
-    gain.gain.exponentialRampToValueAtTime(volume * 0.35, start + length * 0.35);
-    gain.gain.exponentialRampToValueAtTime(volume * 0.5, start + length * 0.5);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-    source.connect(filter).connect(gain).connect(this.hull);
-    source.loop = true;
-    source.start(start, Math.random());
-    source.stop(start + length + 0.05);
   }
 
   private startLoops() {

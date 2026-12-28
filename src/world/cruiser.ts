@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
-import { rotateX, rotateY, rotateZ } from '../detthree';
+import { rotateX, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
+import { bore, bores } from './nozzle';
 import type { HullBox } from './boxes';
 import { type Cut, evenRows, type Face, onFace, plate, platedStretch, quads, rect, sides, skin, strake } from './plates';
 import { brandFinish } from './yacht';
@@ -445,7 +446,7 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
   root.add(new THREE.Mesh(joined(plates), armored));
   root.add(new THREE.Mesh(joined(trim), gold));
   // the bells' throats, glowing low: the drive idles while the cruiser holds station
-  for (const [y, z, radius] of BELLS) root.add(new THREE.Mesh(rotateY(new THREE.CircleGeometry(radius * 0.66, 28), Math.PI / 2).translate(4720, y, z), glow(new THREE.Color(1, 0.55, 0.25).multiplyScalar(1.1))));
+  root.add(bores(BELLS.map(([y, z, radius]) => bore([[4845, radius * 0.42], [4870, radius * 0.6], [4920, radius * 0.8], [5000, radius * 0.98]]).translate(0, y, z)), 'idle'));
 
   // the radiators: thin dark panels in a frame of the hull's paint, glowing a dull red with the reactor's heat, coolest at their tips
   const panels: THREE.BufferGeometry[] = [];

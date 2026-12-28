@@ -28,6 +28,8 @@ export interface Air {
   lapse: number;
   /** Its specific heat (J/(kg·K)): how much a hull's speed warms the air it rams (see stagnation). */
   heatCapacity: number;
+  /** How fast sound runs through it (units/s), by its temperature and its gas. */
+  sound: number;
   /** How the air moves under the deck (units/s): its wind, the same everywhere there (see windIn); none without. */
   wind?: THREE.Vector3;
 }

@@ -120,7 +120,7 @@ const TALK: Record<Where, readonly Answer[]> = {
 
 export type ThingId = 'bottle' | 'drunk' | 'can' | 'screen';
 /** What the clone can look at or touch, by its name on screen. */
-export const THINGS: Record<ThingId, string> = { bottle: msg('Bottles'), drunk: msg('The sleeper’s table'), can: msg('Victory Cola'), screen: msg('The Ministry’s screen') };
+export const THINGS: Record<ThingId, string> = { bottle: msg('Bottles'), drunk: msg('The sleeper’s table'), can: msg('Colateral Cola'), screen: msg('The Ministry’s screen') };
 
 /** What a talk needs of the game, the bar's and those of campaign/talks: the campaign, keeping a change to it, a line said, a thought of the Host's written, and what happens in the room. */
 export interface ParlorPorts {

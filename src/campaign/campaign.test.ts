@@ -49,7 +49,7 @@ describe('the campaign Lot 7731', () => {
     complete(campaign, MISSIONS.find((mission) => mission.id === 'terminatorRun')!);
     expect(campaign.step).toBe(3);
     expect(trips(campaign)).toEqual(['mercuryEcho']);
-    // Venus once Victory Cola has signed the Host (Swing Shift's sponsor night)
+    // Venus once Colateral Cola has signed the Host (Swing Shift's sponsor night)
     campaign.done = story.slice(0, story.findIndex((mission) => mission.id === 'swingShift') + 1).map((mission) => mission.id);
     expect(trips(campaign)).toEqual(['terminatorRun', 'cloudLine', 'stuntDouble']);
     // the whole story done, the side trips still wait, and a courier run at every place that has one
@@ -455,7 +455,7 @@ describe('the campaign Lot 7731', () => {
     expect(hull.cooling).toBe(1 - FIN_RADIATOR);
   });
 
-  it('has Victory Cola weld the left fin on after Swing Shift’s sponsor night, free: two fins and their radiators for the Qualifying Heat, before every race in thick air', () => {
+  it('has Colateral Cola weld the left fin on after Swing Shift’s sponsor night, free: two fins and their radiators for the Qualifying Heat, before every race in thick air', () => {
     const campaign = freshCampaign();
     const coins = campaign.coins;
     const heat = MISSIONS.findIndex((mission) => mission.id === 'qualifyingHeat');

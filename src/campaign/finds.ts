@@ -95,7 +95,7 @@ export const TAGS: Record<HuntPlace, readonly Tag[]> = {
   ],
   titan: [
     { name: 'Gunnar Oyelaran', role: PILOT, words: msg('The haze looks soft. It is not.') },
-    { name: 'Delphine Mwangi', role: RACER, words: msg('Victory Cola, refreshing the system! They made me say it. Even now.') },
+    { name: 'Delphine Mwangi', role: RACER, words: msg('Colateral Cola, refreshing the system! They made me say it. Even now.') },
     { name: 'Ottilie Chen', role: HAULER, words: msg('Methane rain on the canopy. Like home. I never had a home like this.') },
   ],
   enceladus: [
@@ -169,7 +169,7 @@ export const TAGS: Record<HuntPlace, readonly Tag[]> = {
     { name: 'Ziggy Abernathy', role: RACER, words: msg('A personal best on the Terminator Run! Tell them— no, wait, the sun is—') },
   ],
   venus: [
-    { name: 'Pearl Ostrowski', role: msg('Victory Cola chemist'), words: msg('The secret formula is mostly acid. Do not tell marketing.') },
+    { name: 'Pearl Ostrowski', role: msg('Colateral Cola chemist'), words: msg('The secret formula is mostly acid. Do not tell marketing.') },
     { name: 'Hamid Lund', role: RACER, words: msg('Under the deck the paint goes first. Then the rest.') },
     { name: 'Coco Ferreira', role: msg('gardener'), words: msg('Tomatoes in biodome six. Water them on Tuesdays.') },
   ],

@@ -4,7 +4,7 @@ The faces the sponsors' logos are set in, from [Google Fonts](https://github.com
 
 | Font | Brand | License |
 |---|---|---|
-| `Yellowtail-Regular.ttf` | Victory Cola, Victory Cola Zero | Apache License 2.0 (`LICENSE-yellowtail.txt`) |
+| `Yellowtail-Regular.ttf` | Colateral Cola, Colateral Cola Zero | Apache License 2.0 (`LICENSE-yellowtail.txt`) |
 | `Oswald[wght].ttf` | the word ZERO | OFL 1.1 (`OFL-oswald.txt`) |
 | `Shrikhand-Regular.ttf` | Andromeda Burger | OFL 1.1 (`OFL-shrikhand.txt`) |
 | `Nunito[wght].ttf` | BodyPress | OFL 1.1 (`OFL-nunito.txt`) |

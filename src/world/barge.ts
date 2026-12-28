@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, sin } from '../detmath';
-import { rotateX, rotateY, rotateZ } from '../detthree';
+import { rotateX, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
+import { bore, bores } from './nozzle';
 import { type HullBox, type Pose, rayHull, touchHull } from './boxes';
 import { lattice, macroUv, noUv, patchedPlating, PLATING_TILE } from './boneyard';
 import { load, type LoadSpot } from './load';
@@ -146,6 +147,17 @@ export function bell(radius: number, long: number): THREE.BufferGeometry {
   return rotateZ(new THREE.LatheGeometry(profile, 28), -Math.PI / 2);
 }
 
+/** A stiffening hoop round a bell where it is `radius` wide, at `x` along it. */
+const hoop = (radius: number, x: number, y: number, z: number) =>
+  rotateZ(new THREE.LatheGeometry([[0, 9], [10, 9], [10, -9], [0, -9]].map(([out, along]) => new THREE.Vector2(radius + out, along)), 28), -Math.PI / 2).translate(x, y, z);
+
+/**
+ * The inside of such a bell (see world/nozzle), its chamber no deeper than the bell's own foot, so
+ * it lies before whatever plate carries it; `burst` of its tubes loose on a dead drive.
+ */
+export const bellBore = (radius: number, long: number, burst = 0, seed = 1): THREE.BufferGeometry =>
+  bore([[radius * 0.3, radius * 0.3], [long * 0.24, radius * 0.56], [long * 0.55, radius * 0.82], [long * 0.85, radius * 0.94], [long, radius * 0.98]], burst, seed);
+
 /** A beam of the square section `thick` from `a` to `b`. */
 export function beam(a: THREE.Vector3, b: THREE.Vector3, thick: number): THREE.BufferGeometry {
   const reach = a.distanceTo(b);
@@ -249,11 +261,11 @@ function working(kind: HullKind): { root: THREE.Group; boxes: readonly HullBox[]
   const throats: THREE.BufferGeometry[] = [];
   for (const [y, z] of kind.bells) {
     paint(1, bell(BELL_RADIUS, BELL_LENGTH).translate(S + POD_HALF.x * 2, y, z));
-    frame(drum(BELL_RADIUS * 0.7, 18, S + POD_HALF.x * 2 + 80, y, z));
-    throats.push(noUv(rotateY(new THREE.CircleGeometry(BELL_RADIUS * 0.4, 20), Math.PI / 2).translate(S + POD_HALF.x * 2 + 30, y, z)));
+    frame(hoop(BELL_RADIUS * 0.66, S + POD_HALF.x * 2 + 80, y, z));
+    throats.push(bellBore(BELL_RADIUS, BELL_LENGTH, kind.dead ? 6 : 0, throats.length + 3).translate(S + POD_HALF.x * 2, y, z));
     box(new THREE.Vector3(S + POD_HALF.x * 2 + BELL_LENGTH / 2, y, z), new THREE.Vector3(BELL_LENGTH / 2, BELL_RADIUS, BELL_RADIUS));
   }
-  root.add(new THREE.Mesh(mergeGeometries(throats), new THREE.MeshBasicMaterial({ color: kind.dead ? 0x050404 : new THREE.Color(1, 0.5, 0.2).multiplyScalar(0.8) })));
+  root.add(bores(throats, kind.dead ? 'cold' : 'idle'));
   box(new THREE.Vector3(S + POD_HALF.x, 0, 0), POD_HALF.clone());
 
   // the radiators, edge on to the drive's heat: dark panels in frames, glowing a dull red while the reactor runs

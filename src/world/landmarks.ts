@@ -8,7 +8,9 @@ import { Derelict } from './derelict';
 import { sizeBeacons } from './worldship';
 import { loadPlanetMap, type Planet, type PlanetMaps } from '../assets';
 import { junkyard } from './junkyard';
-import { Jupiter } from './jupiter';
+import { Jupiter, JUPITER_VEILS } from './jupiter';
+import { Lightning } from './lightning';
+import { Veils } from './veils';
 import { Corona } from './corona';
 import { yardwork } from './yardwork';
 import { psyche } from './boneyard';
@@ -854,8 +856,14 @@ export class Landmarks {
   private jupiterMesh!: THREE.Mesh;
   private readonly jupiterCaps: THREE.BufferGeometry[] = [];
   private jupiterDetail = 0;
-  /** Jupiter's deck, its sheets of cloud, its sky and weather (see world/jupiter). */
+  /** Jupiter's deck, its sky and weather (see world/jupiter). */
   jupiter!: Jupiter;
+  /** The curtains of light in an arena's air. */
+  readonly veils = new Veils();
+  /** Its thunderstorms. */
+  readonly lightning = new Lightning(this.veils.surface, this.veils.light);
+  /** Both, in the scene only where an arena has an air. */
+  readonly weather = new THREE.Group();
   /** The derelict's break: its mist and its dead (see world/derelict). */
   private wreck!: Derelict;
   /** The Corona's sun, its spots, glow and prominences (see world/corona). */
@@ -886,6 +894,9 @@ export class Landmarks {
   private readonly ringClear = { value: 1 };
 
   constructor(private readonly maps: PlanetMaps) {
+    this.lightning.heads.behind(this.veils.mesh);
+    this.weather.add(this.lightning.heads.mesh, this.lightning.mesh);
+    this.veils.inSea.add(this.lightning.image, this.lightning.heads.image);
     this.scenes.set('rings', this.rings());
     this.scenes.set('junkyard', this.junkyard());
     this.scenes.set('giant', this.jupiterScene());
@@ -947,8 +958,11 @@ export class Landmarks {
     stonesSun(sun);
     const over = MIRRORED[shown];
     mirrorGiant(over?.at, over?.size, over && new THREE.Color(over.color).multiply(this.light).multiplyScalar(MIRRORED_LIGHT));
+    if (arena.layout.air) this.group.add(this.weather);
+    else this.group.remove(this.weather);
+    this.veils.setAir(arena.layout.air ?? null, arena.hazeLight?.veils ?? JUPITER_VEILS, arena.sea);
+    this.lightning.setAir(arena.layout.air ?? null, arena.sea);
     if (arena.id === 'giant') this.jupiter.shine();
-    else this.jupiter.calm();
   }
 
   /** The picture's height in device pixels: the ring's specks, the derelict's mist and beacons keep their size in the world with it. */
@@ -1076,6 +1090,8 @@ export class Landmarks {
     this.jupiterDetail = tier;
     this.jupiterMesh.geometry = this.jupiterCaps[tier];
     this.jupiter.setDetail(tier);
+    this.veils.setDetail(tier);
+    this.lightning.heads.setDetail(tier);
   }
 
   /** Each planet's map as setDetail wants it, the page's until the sharp one is there. */
@@ -1304,8 +1320,8 @@ export class Landmarks {
     const planet = new THREE.Mesh(this.jupiterCaps[0], this.gas('giant', { frame, longitude: JUPITER_LONGITUDE, haze: 0xffd2a8, storms: true }));
     this.jupiterMesh = planet;
     planet.position.copy(air.center);
-    // its deck, the sheets below it, its sky and weather (see world/jupiter)
-    this.jupiter = new Jupiter(air, planet, this.jupiterCaps, this.light);
+    // its deck, its sky and weather (see world/jupiter)
+    this.jupiter = new Jupiter(air, planet, this.light);
     group.add(planet, this.jupiter.group);
     return group;
   }

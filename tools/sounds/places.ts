@@ -32,8 +32,26 @@ const RECIPES: Record<Room, readonly Part[]> = {
 /** Every room is brought to this loudness (LUFS); how loud it plays is the game's (src/sound/places.ts). */
 const LOUDNESS = -22;
 
+/** Thunder (src/sound/thunder.ts): each a piece of a recording, from its first sound on: Freesound's number, from and how long (s), faded out at its end. */
+const THUNDERS: Record<string, readonly [recording: number, from: number, seconds: number]> = {
+  'near-1': [574412, 2.3, 12],
+  'near-2': [178632, 1.9, 12],
+  'near-3': [434359, 1.9, 15],
+  'middle-1': [264826, 7.2, 13],
+  'middle-2': [616992, 0.9, 17],
+  'middle-3': [717907, 0.4, 13],
+  'far-1': [574387, 1.2, 14],
+  'far-2': [574391, 2.6, 8.5],
+  'far-3': [574384, 2.8, 10],
+  'far-4': [616980, 4, 14],
+};
+/** Every thunder's loudness (LUFS); how loud it is heard is the distance's. */
+const THUNDER_LOUDNESS = -17;
+
 const folder = process.argv[2];
-if (!folder) throw new Error('npm run places -- <folder with the recordings, <number>.mp3 each>');
+// one part alone: the rooms, or the thunder
+const part = process.argv[3];
+if (!folder) throw new Error('npm run places -- <folder with the recordings, <number>.mp3 each> [rooms|thunder]');
 const out = join(fileURLToPath(new URL('../..', import.meta.url)), 'public', 'assets', 'sounds', 'places');
 const ffmpeg = await ffmpegBinary(join(process.env.VOICE_CACHE ?? toolCache(), 'ffmpeg'));
 const run = (args: string[], input?: Uint8Array) => {
@@ -48,7 +66,7 @@ const loudness = (args: string[], input?: Uint8Array) => {
 };
 
 mkdirSync(out, { recursive: true });
-for (const [room, parts] of Object.entries(RECIPES)) {
+for (const [room, parts] of part === 'thunder' ? [] : Object.entries(RECIPES)) {
   const seconds = LOOP_SECONDS[room as Room];
   const mix = new Float32Array(2 * Math.round(seconds * RATE));
   for (const [recording, level, from, filter] of parts) {
@@ -69,4 +87,13 @@ for (const [room, parts] of Object.entries(RECIPES)) {
   const audio = run([...RAW, '-i', 'pipe:0', '-af', `volume=${gain.toFixed(1)}dB,alimiter=limit=0.89:level=disabled`, '-map_metadata', '-1', '-b:a', '96k', '-f', 'mp3', 'pipe:1'], raw).stdout;
   writeWhole(join(out, `${room}.mp3`), audio);
   console.log(`${room}: ${seconds} s, ${Math.round(audio.length / 1024)} KB`);
+}
+
+const thunders = join(out, '..', 'thunder');
+mkdirSync(thunders, { recursive: true });
+for (const [name, [recording, from, seconds]] of part === 'rooms' ? [] : Object.entries(THUNDERS)) {
+  const piece = ['-ss', String(from), '-t', String(seconds), '-i', join(folder, `${recording}.mp3`)];
+  const gain = THUNDER_LOUDNESS - loudness(piece);
+  const { stdout } = run([...piece, '-af', `volume=${gain.toFixed(1)}dB,alimiter=limit=0.95:level=disabled,afade=t=in:d=0.01,afade=t=out:st=${seconds * 0.6}:d=${seconds * 0.4}`, '-ac', '1', '-ar', '44100', '-b:a', '80k', '-map_metadata', '-1', '-f', 'mp3', 'pipe:1']);
+  writeWhole(join(thunders, `${name}.mp3`), stdout);
 }

@@ -32,7 +32,7 @@ export const TITAN_RADIUS = 2575 * KM;
  * to the sea, as the real air near Titan's ground), specific heat 1,040 J/(kg·K): it carries heat
  * off a hull at any speed a ship flies (see world/air, airHeat).
  */
-export const TITAN_AIR: Air = { center: new THREE.Vector3(0, -TITAN_RADIUS, 0), radius: TITAN_RADIUS, clear: 0.4, clogs: false, layered: true, kelvin: 94, lapse: 0, heatCapacity: 1040 };
+export const TITAN_AIR: Air = { center: new THREE.Vector3(0, -TITAN_RADIUS, 0), radius: TITAN_RADIUS, clear: 0.4, clogs: false, layered: true, kelvin: 94, lapse: 0, heatCapacity: 1040, sound: 3900 };
 
 /** The sea's surface under the field's middle (units, 2 km under the deck): still, glassy, liquid methane. */
 export const SEA = -2 * KM;

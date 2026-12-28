@@ -223,8 +223,8 @@ describe('surfaces laid on flat faces', () => {
     expect(DEAD_TUBES).toBe(2);
   });
 
-  it('never lets a rich brand lose a letter: BodyPress, Victory Cola, the Orbital Freedom Network, the Ministry, the Games keep their signs perfect', () => {
-    for (const text of ['BODYPRESS', 'BodyPress', 'VICTORY COLA', 'ORBITAL FREEDOM', 'MINISTRY OF WAR', 'THE PRESIDENTIAL GAMES', 'LANES WATCH']) {
+  it('never lets a rich brand lose a letter: BodyPress, Colateral Cola, the Orbital Freedom Network, the Ministry, the Games keep their signs perfect', () => {
+    for (const text of ['BODYPRESS', 'BodyPress', 'COLATERAL COLA', 'ORBITAL FREEDOM', 'MINISTRY OF WAR', 'THE PRESIDENTIAL GAMES', 'LANES WATCH']) {
       expect(richSign(text), text).toBe(true);
       expect(deadTubes(text, [0, 1, 2, 3, 4, 5]), text).toEqual([]);
     }

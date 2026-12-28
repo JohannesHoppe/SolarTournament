@@ -23,17 +23,17 @@ export interface SatireAd {
 }
 
 /**
- * Victory Cola's red, the one the brand wears everywhere: its lacquer and painted parts (the
+ * Colateral Cola's red, the one the brand wears everywhere: its lacquer and painted parts (the
  * yacht, the floating city, the cans, the fin its mechanics weld on).
  */
 export const COLA_RED = 0xb80d22;
 
 export const ADS: readonly SatireAd[] = [
   {
-    brand: 'Victory Cola',
+    brand: 'Colateral Cola',
     logo: 'cola',
     slogan: msg('Now with less sugar than before!*'),
-    fine: msg('*Before: 412 g per can. Now: 409 g. Victory tastes sweet.'),
+    fine: msg('*Before: 412 g per can. Now: 409 g. You were in the way of refreshment.'),
     product: 'can',
     art: '<rect x="32" y="14" width="36" height="72" rx="8" fill="currentColor"/><rect x="36" y="10" width="28" height="8" rx="3" fill="#d9e3ff"/><path d="M34 44 Q50 34 66 44 L66 56 Q50 46 34 56 Z" fill="#fff"/>',
   },
@@ -46,7 +46,7 @@ export const ADS: readonly SatireAd[] = [
     art: '<path d="M18 46 Q50 10 82 46 Z" fill="currentColor"/><rect x="16" y="50" width="68" height="8" rx="4" fill="#5a2a12"/><rect x="18" y="60" width="64" height="5" rx="2" fill="#7ad86b"/><path d="M18 68 H82 Q82 82 50 82 Q18 82 18 68 Z" fill="currentColor"/>',
   },
   {
-    brand: 'Victory Cola Zero',
+    brand: 'Colateral Cola Zero',
     logo: 'zero',
     slogan: msg('Zero sugar. Zero taste. Zero questions.'),
     fine: msg('Approved by the Ministry of War. Asking questions voids the warranty.'),

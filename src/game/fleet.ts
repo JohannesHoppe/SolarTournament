@@ -4,6 +4,7 @@ import { ROUND_SECONDS } from '../music/songs';
 import { quaternionAngleTo, rotateTowards, rotateX, rotateY, setRotation, slerp } from '../detthree';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Randomizer } from '../random';
+import { bore, bores, type WallPoint } from '../world/nozzle';
 import { blowSpin, blowState, FIELD_RADIUS, outline, RAMMED, raySphere, type Asteroid, type AsteroidField, type Obstacle, type ShovedState } from '../world/asteroids';
 import { contact, MASS, share } from '../world/bodies';
 import { ARENA_LIMIT } from '../world/arena';
@@ -823,7 +824,6 @@ export class Fleet implements Obstacle {
   private readonly flame: PlumeLook;
   private readonly materials: THREE.Material[] = [];
   private readonly geometries: THREE.BufferGeometry[] = [];
-  private readonly burnt: THREE.MeshStandardMaterial;
   private readonly reactorGlow: THREE.MeshBasicMaterial;
   private readonly driveGlow: THREE.MeshBasicMaterial;
   /** Each battery's eyes (its rangefinder's lenses) and muzzles, lighting up before it fires (see batteryEyes). */
@@ -910,7 +910,6 @@ export class Fleet implements Obstacle {
     const recess = plated(0x07080a, 3, 0.4);
     const gunmetal = plated(0x3c414c, 1.1, 1, { flatShading: true, envMap: shine(), envMapIntensity: 0.8 });
     const bell = plated(0x5d5852, 1.1, 1, { side: THREE.DoubleSide, envMap: shine(), envMapIntensity: 0.9 });
-    this.burnt = plated(0x0a0a0a, 4, 0.3);
     const light = (r: number, g: number, b: number, strength: number) => this.material(new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b).multiplyScalar(strength), toneMapped: false }));
     // warm light in the windows and hangars, white on the deck, the drives' plasma white-hot; the
     // hangars' lamps bright under their dark ceilings, so a tunnel reads lit without blooming into
@@ -920,8 +919,6 @@ export class Fleet implements Obstacle {
     // lamplit), so its bulkheads read lit where neither the sun nor the sky reaches
     const hangar = this.material(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
     const marking = light(1, 0.95, 0.85, 1.3);
-    const thruster = light(0.12, 0.2, 0.42, 1);
-    const pilotLight = light(0.75, 0.88, 1, 1);
     this.reactorGlow = light(1, 0.75, 0.4, 2.5);
     this.driveGlow = light(0.5, 0.7, 1, 1);
     // the plasma in a drive's throat: white-hot in its middle, blue and dimmer towards the bell
@@ -1444,18 +1441,26 @@ export class Fleet implements Obstacle {
     }
     // the stern: two great drive bells (they collide as their drives, see below) and four small
     // ones around them, the maneuvering thrusters, part of the hull
+    const wall = (points: readonly WallPoint[]) => grow(rotateY(bore(points), -Math.PI / 2));
+    const great: THREE.BufferGeometry[] = [];
+    const small: THREE.BufferGeometry[] = [];
     for (const side of [-1, 1]) {
+      great.push(wall([[7300, 270], [7390, 440], [7550, 570], [7700, 635], [7846, 676]]).translate(sized(side * 700), 0, 0));
       shaped(rotateX(new THREE.CylinderGeometry(680, 520, 800, 48, 1, true), Math.PI / 2).translate(side * 700, 0, 7450), bell);
       // the coolant's hoops round the great bells, and a gilded lip
       for (const [z, radius] of [[7130, 548], [7290, 580], [7450, 612], [7610, 644]]) shaped(new THREE.TorusGeometry(radius, 14, 8, 48).translate(side * 700, 0, z), bell);
       shaped(new THREE.TorusGeometry(680, 13, 8, 48).translate(side * 700, 0, 7846), gold);
       for (const y of [800, -350]) {
         shaped(rotateX(new THREE.CylinderGeometry(260, 200, 350, 32, 1, true), Math.PI / 2).translate(side * 1450, y, 7175), bell);
-        shaped(rotateX(new THREE.CylinderGeometry(170, 190, 60, 32), Math.PI / 2).translate(side * 1450, y, 7060), thruster);
-        shaped(rotateX(new THREE.CylinderGeometry(60, 60, 10, 24), Math.PI / 2).translate(side * 1450, y, 7094), pilotLight);
+        small.push(wall([[7150, 100], [7190, 165], [7260, 215], [7348, 256]]).translate(sized(side * 1450), sized(y), 0));
         shaped(new THREE.TorusGeometry(258, 8, 8, 32).translate(side * 1450, y, 7347), gold);
         round([side * 1450, y, 0], 260, 2, 7000, 7350);
       }
+    }
+    // what lies in the bells: seen in the great ones once their plasma is out, the small ones idling
+    for (const mesh of [bores(great, 'cold'), bores(small, 'idle')]) {
+      this.geometry(mesh.geometry);
+      this.root.add(mesh);
     }
 
     this.root.add(new THREE.Mesh(this.geometry(hull.merged()), plates), new THREE.Mesh(this.geometry(court.merged()), palace));
@@ -1546,8 +1551,8 @@ export class Fleet implements Obstacle {
       solid([at[0], at[1], at[2] - 740], [390, 130, 960], part);
       this.zones.push({ kind: 'battery', at: turret.position.clone(), radius: sized(300), face, mesh: turret });
     }
-    // its plates' coordinates for the burnt-out drive (see burnt); the glowing one takes none
-    const nozzle = this.geometry(boxUv(grow(rotateX(new THREE.CylinderGeometry(420, 520, 600, 48), Math.PI / 2)), ARMOR_TILE, 'lengthwise'));
+    // the plasma filling a drive's bell while it burns
+    const nozzle = this.geometry(grow(rotateX(new THREE.CylinderGeometry(420, 520, 600, 48), Math.PI / 2)));
     for (const side of [-1, 1]) {
       const drive = new THREE.Mesh(nozzle, this.driveGlow);
       drive.position.set(sized(side * 700), 0, sized(7400));
@@ -2526,11 +2531,10 @@ export class Fleet implements Obstacle {
     if (this.root.visible) shelter.value.copy(this.root.matrix).invert().premultiply(SHELTER_BOX);
     else unshelter();
     for (let i = 0; i < this.beacons.length; i++) this.zoneAt(i, this.beacons[i].flight.position);
-    // a broken drive is burnt out; a broken battery or reactor is gone
     for (let i = 0; i < this.zones.length; i++) {
       const zone = this.zones[i];
-      if (zone.kind === 'drive') (zone.mesh as THREE.Mesh).material = this.broken(i) ? this.burnt : this.driveGlow;
-      else zone.mesh.visible = !this.broken(i);
+      // a broken drive's plasma is out: the cold inside of its bell is what is left
+      zone.mesh.visible = !this.broken(i);
     }
     for (const { zone, material } of this.eyes) material.color.setRGB(1, 0.035, 0.04).multiplyScalar(dying ? 0 : EYE_LIGHT * batteryEyes(zone, clock, this.overheated[zone]));
     this.dome.visible = this.phase < 3 && !dying;

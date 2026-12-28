@@ -10,23 +10,24 @@ import { paneGlass } from '../view/glass';
 import { litWindows, type Pane } from '../view/windows';
 import { ARMOR_TILE, armorSurface, boxUv, GOLD_TILE, lacquer, LOGO_LIGHT, logoSign, shine, tiledUv, unindexed } from '../view/surfaces';
 import { CentripetalCurve, mergeVertices, rotateX, rotateY, rotateZ } from '../detthree';
+import type { VeilColors } from './veils';
 import { brandFinish } from './yacht';
 import { COLA_RED } from '../game/satire-ads';
 import { cos, sin } from '../detmath';
 import { BOTTLE_HEIGHT, DECK_RADIUS, HALLS, VENUS_AIR, VENUS_SUN } from './venus';
 
 /**
- * How Highball over Venus looks (where things are in world/venus): Victory Cola's floating city,
+ * How Highball over Venus looks (where things are in world/venus): Colateral Cola's floating city,
  * new as only what the rich own is: an airship as wide as a town, its hull hung in tiers like a
  * chandelier, storeys of lit cabins in lacquer as deep as old wine edged with bronze, under a round deck of dark stone inlaid with gold, propellers in ducts round it, the
  * brand's neon bent round its collar; a promenade of planted beds and pavilions; six vaults of
- * glass full of gardens in gold ribs; at its middle the hotel, a Victory Cola bottle 400 m high,
+ * glass full of gardens in gold ribs; at its middle the hotel, a Colateral Cola bottle 400 m high,
  * its lit rooms behind fluted red glass, lamps climbing it like fizz: the brand's largest
  * advertisement. Under the city the top
  * of the acid clouds as a sheet at the deck, the yellow haze all around the eye under it.
  */
 
-/** The brand's colors: Victory Cola's red, the white, the gold trim. */
+/** The brand's colors: Colateral Cola's red, the white, the gold trim. */
 const RED = COLA_RED;
 const WHITE = 0xf2efe8;
 /** The city's lacquer: the brand's red as deep as old wine, nearly black in the shade, so it sits in the dusk of the clouds and its lamps and neon carry the color. */
@@ -722,7 +723,7 @@ function fizz(foot: number): THREE.Points {
 }
 
 /**
- * The bottle in its body's box's frame (`half` its half extents): Victory Cola's largest
+ * The bottle in its body's box's frame (`half` its half extents): Colateral Cola's largest
  * advertisement and the hotel its guests sleep in. A bottle of fluted red glass 400 m high, its
  * storeys of lit rooms behind the glass, the label's neon bent round it, lamps climbing it like
  * fizz, a gold crown cork with the bar under it.
@@ -775,11 +776,13 @@ export function bottle(half: THREE.Vector3): THREE.Group {
 }
 
 /** The acid clouds' tops in the late light the haze over them lets through: an old copper, their haze's light a dull amber under the deck and a brown far down (see view/haze). */
-const VENUS_DECK = new THREE.Color(0.17, 0.105, 0.065);
-export const VENUS_DECK_LIGHT = new THREE.Color(0.15, 0.09, 0.05);
-export const VENUS_DEEP_LIGHT = new THREE.Color(0.026, 0.015, 0.009);
+const VENUS_DECK = new THREE.Color(0.055, 0.03, 0.03);
+export const VENUS_DECK_LIGHT = new THREE.Color(0.038, 0.02, 0.024);
+export const VENUS_DEEP_LIGHT = new THREE.Color(0.007, 0.004, 0.009);
 /** The accent of the acid clouds' swaths: a rose where the low sun shines through them. */
-export const VENUS_ACCENT = new THREE.Color(0.2, 0.06, 0.055);
+export const VENUS_ACCENT = new THREE.Color(0.05, 0.012, 0.026);
+/** The curtains of light in Venus's air (see world/veils), the glow of the oxygen its sunlight splits off the carbon dioxide: a green hem, a red crown over it, as the city's wine red. */
+export const VENUS_VEILS: VeilColors = [new THREE.Color(0.16, 0.95, 0.4), new THREE.Color(0.95, 0.1, 0.2)];
 
 /** The sky dome's radius (units, 12 km), drawn behind everything and round the eye. */
 const DOME = 240000;
@@ -827,7 +830,7 @@ function skyDome(): THREE.Mesh {
         float near = max(dot(view, normalize(sun)), 0.0);
         color = mix(color, mix(vec3(0.24, 0.125, 0.085), vec3(0.085, 0.07, 0.1), smoothstep(0.15, 0.7, up)), veil * 0.6);
         color += vec3(1.0, 0.86, 0.55) * (0.12 * pow(near, 6.0) + 0.35 * pow(near, 60.0)) * (1.0 - 0.4 * veil);
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(color * 0.4, 1.0);
       }`,
   }));
   dome.frustumCulled = false;

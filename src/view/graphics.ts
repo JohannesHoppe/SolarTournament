@@ -21,7 +21,7 @@ import { setBeams } from '../world/shafts';
  * The picture's quality as the game draws it: the rung of the ladder (see view/quality) the
  * Host pinned in the menu or the governor found, applied to the renderer, the bloom, the sun's
  * shadows, the hulls' lacquer, the particles, the title screen's pad, the reference plane's
- * grid, Jupiter's cap and sheets of cloud, the black hole's lens and the shadows of a room's lamps
+ * grid, Jupiter's cap, the storm clouds, the black hole's lens and the shadows of a room's lamps
  * in a scene in person. A knob that compiles
  * shaders anew (COMPILING) waits for a moment where a hitch goes unseen: the menu, the results,
  * a dead clone; the others change at once.

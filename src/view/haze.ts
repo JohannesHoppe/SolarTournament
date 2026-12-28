@@ -36,8 +36,8 @@ const SWATH_THIN = 0.3;
 const ACCENT = 0.75;
 const SUN_GLOW = 1.6;
 export const LIGHT_DEPTH = 24000;
-const FLASH_REACH = 8000;
-export const FLASH_COLOR = new THREE.Color(0.75, 0.82, 1);
+const FLASH_REACH = 12000;
+export const FLASH_COLOR = new THREE.Color(0.36, 0.52, 1);
 
 /**
  * The clouds in the haze: banks BANK_WIDTH across and BANK_HEIGHT tall right under the deck
@@ -226,7 +226,7 @@ export const HAZE_GLSL = /* glsl */ `
     light *= 1.0 + ${f(SUN_GLOW)} * glow * lit;
     // lightning lights the clouds around it, the dense ones most
     vec3 closest = eye + ray * clamp(dot(hazeFlash.xyz - eye, ray) / max(dot(ray, ray), 1.0), 0.0, 1.0);
-    light += vec3(${f(FLASH_COLOR.r)}, ${f(FLASH_COLOR.g)}, ${f(FLASH_COLOR.b)}) * hazeFlash.w * max(1.0 + 0.6 * cloud, 0.2) * exp(-distance(closest, hazeFlash.xyz) / ${f(FLASH_REACH)});
+    light += vec3(${f(FLASH_COLOR.r)}, ${f(FLASH_COLOR.g)}, ${f(FLASH_COLOR.b)}) * hazeFlash.w * max(1.0 + 0.6 * cloud, 0.2) * exp(-dot(closest - hazeFlash.xyz, closest - hazeFlash.xyz) / ${f(FLASH_REACH * FLASH_REACH)});
     return vec4(light, exp(-depth));
   }
 `;

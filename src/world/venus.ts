@@ -5,7 +5,7 @@ import type { Air } from './air';
 import type { Placement } from './asteroids';
 
 /**
- * Highball over Venus (a side trip of the campaign, see docs/campaign/): Victory Cola's floating
+ * Highball over Venus (a side trip of the campaign, see docs/campaign/): Colateral Cola's floating
  * city, some 54 km over the surface, where the air has Earth's pressure and a bearable warmth and
  * a breath of Earth's air is a lifting gas. Where things are, for the field and its scenery
  * (world/highball).
@@ -32,7 +32,7 @@ export const DECK = -1 * KM;
  * dioxide (850 J/(kg·K)) at 300 K at the cloud tops, warming by 155 K a kilometer downwards (the
  * real ~9 K a kilometer squeezed as the density is): under the acid clouds the air heats a hull.
  */
-export const VENUS_AIR: Air = { center: new THREE.Vector3(0, DECK - VENUS_RADIUS, 0), radius: VENUS_RADIUS, clear: 0.4, layered: true, kelvin: 300, lapse: 155 / 20000, heatCapacity: 850 };
+export const VENUS_AIR: Air = { center: new THREE.Vector3(0, DECK - VENUS_RADIUS, 0), radius: VENUS_RADIUS, clear: 0.4, layered: true, kelvin: 300, lapse: 155 / 20000, heatCapacity: 850, sound: 5400 };
 
 /**
  * The city's deck: a round one DECK_RADIUS from its middle (units, 550 m) and PLATFORM_THICK thick
@@ -68,7 +68,7 @@ export function hallAt(k: number, out = new THREE.Vector3()): THREE.Vector3 {
 export const BIODOME_FOUR = 3;
 
 /**
- * The tower at the platform's middle: a Victory Cola bottle 400 m high, its body BOTTLE_RADIUS at
+ * The tower at the platform's middle: a Colateral Cola bottle 400 m high, its body BOTTLE_RADIUS at
  * its widest (units, 90 m) up to BODY_HEIGHT (units, 220 m), its shoulders narrowing to the neck
  * NECK_RADIUS (units, 35 m) up to BOTTLE_HEIGHT (units, 400 m); solid as a box inside the body and
  * one inside the neck, each a fifth narrower than its round.

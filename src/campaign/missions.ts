@@ -1348,7 +1348,7 @@ const fluxTubeRace: Drill = {
 };
 
 /**
- * The Victory Cola Circuit over Kraken Mare (chapter 9): HEAT_RINGS Ministry coils on an ellipse
+ * The Colateral Cola Circuit over Kraken Mare (chapter 9): HEAT_RINGS Ministry coils on an ellipse
  * (HEAT_REACH by HEAT_DEPTH) whose one side runs HEAT_HIGH over Titan's haze deck and whose
  * other dips HEAT_LOW into it, where the air brakes and hides (see world/air). The Qualifying
  * Heat (9.1): HEAT_LAPS laps against Perihelion and four of the Circuit, home among the first
@@ -1516,7 +1516,7 @@ const helloHost = duel({ line: CAMPAIGN.helloHost, arena: 'enceladus', name: 'Sp
 
 /**
  * Tiger Stripes (10.3): a time trial down the four stripes, through TIGER_PER_STRIPE coils of the
- * Ministry over each, leased for a Victory Cola ad and moored at the vents (the second and the
+ * Ministry over each, leased for a Colateral Cola ad and moored at the vents (the second and the
  * fourth of each stripe, see VENTS), TIGER_OVER over the plain so the trough and its ridges stay
  * clear beneath; down the first stripe, back up the second, and so on. The clock starts at the
  * first coil, and every coil after it within TIGER_TIME (the ad's length) wins; a coil missed
@@ -1780,7 +1780,7 @@ const ECHO_MERCURY_OVER = 1500;
 export const ECHO_MERCURY = point(ECHO_MERCURY_X, mercuryHeight(ECHO_MERCURY_X, ridgeNorth(ECHO_MERCURY_X)) + ECHO_MERCURY_OVER, ridgeNorth(ECHO_MERCURY_X));
 
 /**
- * Cloud Line (a side trip to Venus): Victory Cola's race round Highball, CLOUD_LAPS laps of
+ * Cloud Line (a side trip to Venus): Colateral Cola's race round Highball, CLOUD_LAPS laps of
  * CLOUD_RINGS rings on an ellipse, its eastern half CLOUD_DIP under the acid clouds' deck (units,
  * 150 m, where the haze hides a ring until it is close and the air brakes and heats the hull), its
  * western half at CLOUD_HIGH (units, 200 m under the field's middle, 800 m over the deck, a little
@@ -3421,7 +3421,7 @@ const keshsCave: Mission = { id: 'keshsCave', name: msg('Kesh’s Cave'), drills
 
 /**
  * Stunt Double (docs/campaign/STORY.md, "Stunt deaths"): Bellamy Crisp pays the Host, once
- * Victory Cola has signed it (Swing Shift), to crash into the brand's new billboard at the tug
+ * Colateral Cola has signed it (Swing Shift), to crash into the brand's new billboard at the tug
  * yards for an ad: nose first at STUNT_SPEED or faster. The crash is the shot; the clone dies of it
  * as it would, and its print is booked as any other, and Crisp's lawyers bill the board's repair
  * (STUNT_BILL on the debt): a net loss, and the feeds love it.
@@ -4097,7 +4097,7 @@ export const ECHO_SIX = point(-24000, 6000, 26000);
 const swingShift: Drill = { ...DRILL.hook, line: CAMPAIGN.swingShift, praise: undefined, arena: 'ganymede', reps: 3 };
 
 /**
- * After Swing Shift's sponsor night (8.3), on for the Qualifying Heat (9.1): Victory Cola's mechanics weld the left fin the hull has lacked since the
+ * After Swing Shift's sponsor night (8.3), on for the Qualifying Heat (9.1): Colateral Cola's mechanics weld the left fin the hull has lacked since the
  * yard (a racer of theirs with one fin is not for their feed), free: two fins, so thick air no
  * longer drags the nose round (see world/air finSpin) before the Circuit's races in Titan's haze
  * and the Cloud Line under Venus's clouds.
@@ -5128,14 +5128,14 @@ export const MISSIONS: readonly Mission[] = withGoals([
   { id: 'hollowJack', name: msg('Hollow Jack'), drills: [job(hollowJack, HEDDA.ganymede, JACK.hello)], pay: 6000, ratings: 600 },
   // Jack's last words while the Host flies out to his wreck
   { id: 'harpoon', name: msg('The Harpoon'), drills: [job(harpoon, undefined, JACK.hit, JACK.last, CAMPAIGN.jackNoLink, CAMPAIGN.jackGone, CAMPAIGN.jackWatched)], pay: 0 },
-  // the hook goes on for the tug crews' drill; then Victory Cola's man in the galley (Sponsor Night)
+  // the hook goes on for the tug crews' drill; then Colateral Cola's man in the galley (Sponsor Night)
   {
     id: 'swingShift',
     name: msg('Swing Shift'),
     drills: [
       job(swingShift, PIM.hook, CAMPAIGN.hook),
       said(CAMPAIGN.swingShiftDone, 'ganymede'),
-      climbOut('sponsor', msg('Patience holds over the tug yards. A shuttle in Victory Cola’s red has docked; your clone climbs up to the galley, where its man is waiting.'), 'ganymede'),
+      climbOut('sponsor', msg('Patience holds over the tug yards. A shuttle in Colateral Cola’s red has docked; your clone climbs up to the galley, where its man is waiting.'), 'ganymede'),
       inRoom(CRISP.hello, 'ganymede'),
       inRoom(CRISP.deal, 'ganymede'),
       climbIn(CAMPAIGN.sponsored, 'ganymede'),
@@ -5146,7 +5146,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   },
   // the sixth echo, out past the tug yards, before Patience leaves Ganymede
   { id: 'ganymedeEcho', name: msg('Ganymede Echo'), drills: [job(echoAt(CAMPAIGN.echoSixCall, 'ganymede', ECHO_SIX)), said(CAMPAIGN.echoSix, 'ganymede'), said(CAMPAIGN.echoSixHeard, 'ganymede')], pay: 0, ratings: 40 },
-  // chapter 9, the Victory Cola Circuit over Kraken Mare on Titan, in the haze; Crisp's fin goes on for it
+  // chapter 9, the Colateral Cola Circuit over Kraken Mare on Titan, in the haze; Crisp's fin goes on for it
   { id: 'qualifyingHeat', name: msg('Qualifying Heat'), drills: [job(announcing(qualifyingHeat, ANNOUNCER_TITAN), HEDDA.titan, CRISP.fin, CAMPAIGN.finFitted), said(CAMPAIGN.qualifyingHeatDone, 'titan')], pay: 4000, ratings: 400, start: HEAT_START, outfit: fitFin },
   { id: 'pitFight', name: msg('Pit Fight'), drills: [job(pitFight), said(CAMPAIGN.pitFightDone, 'titan')], pay: 4000, ratings: 500 },
   { id: 'hazeDuel', name: msg('Haze Duel'), drills: [job(hazeDuel, undefined, CAMPAIGN.hazeDuelIntro), said(CAMPAIGN.hazeDuelDone, 'titan')], pay: 3000, ratings: 400 },
@@ -5257,7 +5257,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   // the side trips, from Act II on: Mercury's sun miners and their race, and an echo there
   { id: 'terminatorRun', name: msg('Terminator Run'), drills: [job(terminatorRun, HEDDA.mercury), said(CAMPAIGN.terminatorRunDone, 'mercury')], pay: 4000, ratings: 300, start: TERMINATOR_START, side: 'pilotEpisode' },
   { id: 'mercuryEcho', name: msg('Mercury Echo'), drills: [job(echoAt(CAMPAIGN.echoMercuryCall, 'mercury', ECHO_MERCURY)), said(CAMPAIGN.echoMercury, 'mercury'), said(CAMPAIGN.echoMercuryHeard, 'mercury')], pay: 0, ratings: 40, side: 'terminatorRun' },
-  // and once Victory Cola has signed the Host (Swing Shift's sponsor night): its city over Venus, the Cloud Line through the acid clouds, and an echo there
+  // and once Colateral Cola has signed the Host (Swing Shift's sponsor night): its city over Venus, the Cloud Line through the acid clouds, and an echo there
   { id: 'cloudLine', name: msg('Cloud Line'), drills: [job(cloudLine, HEDDA.venus), said(CAMPAIGN.cloudLineDone, 'venus')], pay: 5000, ratings: 400, start: CLOUD_START, side: 'swingShift', outfit: fitFin },
   { id: 'venusEcho', name: msg('Venus Echo'), drills: [job(echoAt(CAMPAIGN.echoVenusCall, 'venus', ECHO_VENUS)), said(CAMPAIGN.echoVenus, 'venus'), said(CAMPAIGN.echoVenusHeard, 'venus')], pay: 0, ratings: 40, side: 'cloudLine' },
   // the courier runs, one at each place, offered once its first job is done
@@ -5269,7 +5269,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   // and under Rask’s counter: three bounties and a smuggling run at each place of the courier runs
   ...bounties,
   ...smugglingRuns,
-  // Kesh's pest control at Occator, and Crisp's stunt once Victory Cola has signed the Host
+  // Kesh's pest control at Occator, and Crisp's stunt once Colateral Cola has signed the Host
   pestControlJob,
   keshsCave,
   stuntDouble,

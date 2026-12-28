@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sin, pow } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
+import { bore, bores } from './nozzle';
 import type { HullBox } from './boxes';
 import { sleeveSign } from './fittings';
 import { litWindows, type Pane } from '../view/windows';
@@ -10,7 +11,7 @@ import { glintHeld } from '../view/skylight';
 import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polishedGold, shine, solarWing, tiledUv, unindexed, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
 
 /**
- * The Victory Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
+ * The Colateral Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
  * what the rich own is: one long body of revolution, YACHT_HALF long on each side of its middle,
  * in lacquer as deep as old wine over polished plates with no rivet or scratch on them, a dark band
  * and a gold ring at its waist, a glazed lounge on its back, dark glass between gold ribs with its lit rooms behind, two swept fins, twin drive
@@ -23,7 +24,7 @@ export const YACHT_HALF = 1200;
 const YACHT_RADIUS = 180;
 /** The body's profile: its radius at `t` along it (0 the bow's tip, 1 the stern), a long fine bow swelling to its widest past the middle, tapering to the stern. */
 const profile = (t: number) => YACHT_RADIUS * pow(sin(Math.PI * Math.min(1, t * 0.9 + 0.05)), 0.6) * (t < 0.3 ? pow(t / 0.3, 0.35) : 1);
-/** The lacquer: Victory Cola's red as deep as old wine (its bright red is the neon's), the band and the fins nearly black, the trim gold. */
+/** The lacquer: Colateral Cola's red as deep as old wine (its bright red is the neon's), the band and the fins nearly black, the trim gold. */
 const WINE = 0x4a0a13;
 const NIGHT = 0x17100f;
 const GOLD = 0xe2aa3e;
@@ -48,7 +49,7 @@ const PLATES = 10101;
 let built: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 
 /**
- * Victory Cola's finish, on its yacht and its city over Venus (see world/highball): lacquer in a
+ * Colateral Cola's finish, on its yacht and its city over Venus (see world/highball): lacquer in a
  * color over polished plates of seed `plates` (see armorSurface), with no rivet or scratch on
  * them, and the elite's polished gold, engraved (see polishedGold; its parts take it at GOLD_TILE).
  */
@@ -65,7 +66,6 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const root = new THREE.Group();
   const { paint, gold } = brandFinish(PLATES);
   const glass = paneGlass({ color: 0x1a0f0a });
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.35, 0.3).multiplyScalar(2.2), toneMapped: false });
 
   // the body: a lathe along x, its plates laid on at their true size
   const points: THREE.Vector2[] = [];
@@ -113,14 +113,15 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   }
 
   // twin drive bells at the stern, glowing in their throats
+  const throats: THREE.BufferGeometry[] = [];
   const bellAt = (side: number) => new THREE.Vector3(YACHT_HALF + 40, 0, side * 80);
   for (const side of [-1, 1]) {
     const at = bellAt(side);
     const bell = rotateZ(tiledUv(new THREE.CylinderGeometry(50, 85, 160, 16, 1, true), Math.PI * (50 + 85), 160, GOLD_TILE), Math.PI / 2).translate(at.x, at.y, at.z);
     root.add(new THREE.Mesh(bell, gold));
-    const throat = rotateY(new THREE.CircleGeometry(70, 16), Math.PI / 2).translate(at.x + 60, at.y, at.z);
-    root.add(new THREE.Mesh(throat, glow));
+    throats.push(bore([[-20, 38], [15, 58], [80, 83]]).translate(at.x, at.y, at.z));
   }
+  root.add(bores(throats, 'idle'));
 
   // the brand's neon on both flanks, laid on the lacquer along the body's swell, a hair off it, turned
   // up round the body so its lower edge clears the fins that stand out from the middle of the flanks, and set aft of the gold ring
@@ -156,7 +157,7 @@ const WING = { long: 760, wide: 190 } as const;
 let board: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 
 /**
- * Victory Cola's billboard for Bellamy Crisp's stunt shoot (see campaign/missions, Stunt Double),
+ * Colateral Cola's billboard for Bellamy Crisp's stunt shoot (see campaign/missions, Stunt Double),
  * new, as only what the rich own is: a satellite that is nothing but a sign. A panel of wine lacquer
  * in a rounded frame of engraved gold with a chain of bulbs round it, the brand's logo in neon and TASTE THE
  * WIN on both faces; at either end a slim dark bus with its thrusters, which holds it still, and

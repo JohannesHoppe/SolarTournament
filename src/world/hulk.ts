@@ -11,6 +11,7 @@ import { paint, paintOn } from './worldship';
 import { cos, exp, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setFromAxisAngle } from '../detthree';
 import { Noise } from './noise';
+import { bore, bores } from './nozzle';
 import { CALLISTO_TINT } from './valhalla';
 import { BATTLE_GROUND_CELL, battleHeight, battleRelief, CROSS, freshIce, HALL, HALL_Y, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
 import type { TracePlan } from './traces';
@@ -286,17 +287,16 @@ function brokenDecks(r: Randomizer, end: number): THREE.BufferGeometry[] {
   return parts;
 }
 
-/** The drive's bells at the stern's end (see BELLS), short of it as far as they were crushed in: a rim and a cone of her plating, soot black inside. */
+/** The drive's bells at the stern's end (see BELLS), short of it as far as they were crushed in: a rim of her plating, and inside it what is left of the drive (see world/nozzle). */
 function deadBells(steel: THREE.Material): THREE.Mesh[] {
   const [rims, throats]: THREE.BufferGeometry[][] = [[], []];
   for (const [k, [y, z]] of BELLS.entries()) {
     const wide = 1 - 0.06 * (k % 3);
     const place = (geometry: THREE.BufferGeometry, x: number) => rotateZ(geometry, -Math.PI / 2).scale(1, 1, wide).translate(HULL_HALF.x + x, y, z);
     rims.push(place(new THREE.CylinderGeometry(270, 215, 110, 40, 1, true), 55), place(new THREE.TorusGeometry(268, 12, 8, 40).applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)), 108));
-    throats.push(place(new THREE.CylinderGeometry(262, 90, 100, 40, 1, true), 56), place(new THREE.CircleGeometry(215, 40).applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)), 8));
+    throats.push(bore([[70, 72], [80, 150], [94, 215], [109, 264]], 6, 60 + k).scale(1, 1, wide).translate(HULL_HALF.x, y, z));
   }
-  const bells = [rims, throats].map((parts) => mergeGeometries(parts.map((part) => noUv(part.toNonIndexed()))));
-  return [plated([bells[0]], steel, 0.5), new THREE.Mesh(bells[1], new THREE.MeshStandardMaterial({ color: 0x17130f, roughness: 0.95, metalness: 0.2, side: THREE.DoubleSide }))];
+  return [plated([mergeGeometries(rims.map((part) => noUv(part.toNonIndexed())))], steel, 0.5), bores(throats, 'cold')];
 }
 
 /** The faces of a block of armor through `storeys`, and under them those of its structure, drawn in by BARED. */

@@ -12,7 +12,7 @@ import { atan2, cos, hypot, sin } from '../detmath';
 import { rotateY } from '../detthree';
 import { Randomizer } from '../random';
 import { COLA_RED } from '../game/satire-ads';
-import { at, bell, BLADE, body, type End, faired, hoop, loft, mirror, OCTAGON, paint, paintAlong, pair, pipe, rounded, type Section, shaded, sooty, RECTANGLE } from './lofts';
+import { at, bell, bellInside, BLADE, body, type End, faired, hoop, loft, mirror, OCTAGON, paint, paintAlong, pair, pipe, rounded, type Section, shaded, sooty, RECTANGLE } from './lofts';
 import { coarsened, levelled, thinned } from './detail';
 import { HURT, antenna, clad, type Cladding, coolantTubes, dented, patched, plumbing, rudders, sooted, straps, stretch } from './armor';
 import { crown, medallion, moulding, ring } from './regalia';
@@ -617,6 +617,8 @@ const GUNMETAL = 0x34383e;
 /** The drives' bells, tinted by the heat of the burns as steel goes: straw and bronze halfway out, blued at the rim. */
 const HEAT_TINT = 0x86663a;
 const HEAT_BLUE = 0x3e4c7c;
+/** The copper at a drive's throat, scorched. */
+const SCORCHED = 0x5a3a28;
 const STRIPE = 0xff9d00;
 const GLASS = 0x0d1a2a;
 const TAIL_LIGHT = new THREE.Color(1, 0.12, 0.06).multiplyScalar(2.4);
@@ -655,7 +657,7 @@ const BELL_RING_STAND = 1.8;
  * coolant's tubes down their outside, the left one knocked in while it is hurt.
  */
 function driveBells(colors: number[], rings: number, hurt?: number): THREE.BufferGeometry[] {
-  const parts = bell(OCTAGON, DRIVE_BELL, colors, 2.5);
+  const parts = [...bell(OCTAGON, DRIVE_BELL, colors, 2.5), ...bellInside(OCTAGON, DRIVE_BELL, 2.5, SCORCHED, GUNMETAL)];
   for (const z of BELL_RINGS) parts.push(paint(hoop(OCTAGON, DRIVE_BELL, z, BELL_RING_HALF, BELL_RING_STAND), rings));
   if (hurt === undefined) return parts.flatMap(pair);
   parts.push(...coolantTubes(DRIVE_BELL, HEAT_TINT));
@@ -1221,7 +1223,7 @@ function flankPanels(): THREE.Mesh {
 }
 
 /**
- * The left fin Victory Cola's mechanics weld on at Sponsor Night (see Perks.fins): the right fin
+ * The left fin Colateral Cola's mechanics weld on at Sponsor Night (see Perks.fins): the right fin
  * mirrored, new from a sponsor's stores in the brand's red with its logo in white on both sides,
  * hardly worn yet; one mesh named `colaFin`, hidden while the hull has one fin.
  */
@@ -1435,7 +1437,7 @@ export function sovereign(original: THREE.Object3D): THREE.Object3D {
     ...pair(paint(loft(BLADE, { z: -170, w: 46, h: 5, x: 64, y: 4 }, { z: -250, w: 14, h: 3, x: 40, y: 4 }), GOLD)),
     ...banded(smooth(level, SOVEREIGN_NACELLE).map((part) => paint(part, GOLD)), SOVEREIGN_NACELLE, NACELLE_BANDS).flatMap(pair),
     ...burnished([120, 236].map((z) => ring(CAST, at(SOVEREIGN_NACELLE, z), 1.8, GOLD))).flatMap(pair),
-    ...burnished([...bell(OCTAGON, DRIVE_BELL, [GOLD_DARK, GOLD, GOLD], 2.5, [SOOT_GOLD, GOLD_DARK]), ring(OCTAGON, DRIVE_BELL[2], 2.2, GOLD), ...crown({ ...NACELLE_CAP, z: 246 }, 16, 40, GOLD)]).flatMap(pair),
+    ...burnished([...bell(OCTAGON, DRIVE_BELL, [GOLD_DARK, GOLD, GOLD], 2.5, [SOOT_GOLD, GOLD_DARK]), ...bellInside(OCTAGON, DRIVE_BELL, 2.5, SCORCHED, GOLD_DARK), ring(OCTAGON, DRIVE_BELL[2], 2.2, GOLD), ...crown({ ...NACELLE_CAP, z: 246 }, 16, 40, GOLD)]).flatMap(pair),
     ...burnished(medallion(SOVEREIGN_STAR, GOLD, GOLD_PALE)),
     ...thrusters.housings,
     ...thrusters.nozzles,

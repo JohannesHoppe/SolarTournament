@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { exp, pow } from '../detmath';
+import { exp } from '../detmath';
 import { randomDirection } from '../detthree';
 import type { Charges } from '../game/charges';
 import { GLIDE_SPARKS } from '../game/contacts';
@@ -16,7 +16,7 @@ import type { Landmarks } from '../world/landmarks';
 import type { Mining } from '../world/mining';
 import { SUN_DIRECTION, type Space } from '../world/space';
 import type { Effects } from './effects';
-import { type Haze, skyLight } from './haze';
+import { type Haze, HAZE_UNIFORMS, skyLight } from './haze';
 import type { Reentry } from './reentry';
 import type { Stage } from './stage';
 
@@ -71,16 +71,16 @@ const CHARGE_LAMP_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff9d00 });
 const INDOORS_SKY = 0.17;
 /** Under a planet's cloud deck that is the haze's light, darkening towards its depths' over this depth (units, 1.2 km; see view/haze). */
 const BACKGROUND_DEPTH = 24000;
+/** How much brighter an air lights the ground and the ships than its haze shows, by its deck and by its curtains: a whole sky of them, not the piece one looks at. */
+const DECK_ON_GROUND = 40;
+const VEILS_ON_GROUND = 50;
 /**
- * In a planet's air (see airWeather): sound runs at SOUND_SPEED (units/s, 900 m/s, as in cold
- * hydrogen and helium); thunder is at its loudest THUNDER_LOUD close by and a quarter of that at
- * THUNDER_REACH (units, 1 km, also how far its crack carries); the wind roars at full strength
+ * In a planet's air (see airWeather): thunder comes at the air's speed of sound (see Air.sound), louder and sharper the nearer (see sound/thunder); the wind roars at full strength
  * once the air's push on the hull (density times speed squared) is WIND_FULL of its push at the
  * deck at the speed limit.
  */
-const SOUND_SPEED = 18000;
-const THUNDER_LOUD = 1;
-const THUNDER_REACH = 20000;
+/** Within this a bolt lights the hulls and rocks around it (units, 1 km). */
+const BOLT_LIGHTS = 20000;
 const WIND_FULL = 0.8;
 /**
  * The hover field lifts the ground's dust under a hull riding it faster than GLIDE_SPARKS: up to
@@ -119,6 +119,7 @@ const scratch = new THREE.Vector3();
 const relative = new THREE.Vector3();
 /** Up from a planet's center, through the camera (see airScene). */
 const up = new THREE.Vector3();
+const ahead = new THREE.Vector3();
 /** A solar flare's plasma center, the point of its front nearest the camera and an ember's drift. */
 const flareAt = new THREE.Vector3();
 const frontPoint = new THREE.Vector3();
@@ -179,7 +180,9 @@ export class RoundFx {
   private readonly chargeLamps: THREE.Mesh[] = [];
   /** Whether the air's wind and plasma may be sounding (see airWeather, quietAir): only then are they turned down. */
   private airHeard = false;
-  /** The light that reaches a sheet of cloud this deep (units) under the deck (see world/jupiter). */
+  /** The light that reaches a cloud this deep (units) under the deck (see world/jupiter). */
+  /** The light from above in an air: its deck's and its curtains'. */
+  private readonly fromAbove = new THREE.Color();
   private readonly sheetLight = (depth: number) => skyLight(-depth);
 
   constructor(
@@ -360,13 +363,12 @@ export class RoundFx {
   /**
    * A planet's air around the camera, once a frame (see airScene), and what the own pilot hears
    * of the air outside: the wind by its push on the hull, thunder after lightning, coming as fast
-   * as sound runs through hydrogen (SOUND_SPEED), only while the own ship is in the air.
+   * as sound runs through that air, only while the own ship is in the air.
    */
   airWeather(dt: number) {
     const { landmarks, sound, reentry } = this.parts;
     const struck = this.airScene();
     const air = this.world.field.air;
-    const jupiter = landmarks.jupiter;
     if (!air) {
       this.quietAir();
       return;
@@ -379,18 +381,22 @@ export class RoundFx {
       return;
     }
     this.airHeard = true;
+    void sound.thunder.load();
     const speed = me.flight.velocity.length() / MAX_SPEED;
     sound.setPlasma(reentry.plasmaOf(me), reentry.burning(me), dt);
     sound.setWind(Math.min(1, (density(altitudeIn(air, me.flight.position)) * speed * speed) / WIND_FULL), Math.min(1, speed));
     if (struck) {
-      const distance = jupiter.strikePoint.distanceTo(me.flight.position);
-      sound.thunder(Math.min(1, THUNDER_LOUD / pow(1 + distance / THUNDER_REACH, 2)), distance / SOUND_SPEED, exp(-distance / THUNDER_REACH));
+      const { strikePoint } = landmarks.lightning;
+      const distance = strikePoint.distanceTo(me.flight.position);
+      // a bolt close by lights the hulls and rocks around it
+      if (distance < BOLT_LIGHTS) this.parts.effects.boltLight(strikePoint);
+      sound.thunder.play(distance, distance / air.sound);
     }
   }
 
   /**
    * A planet's air as the camera sees it where it is now (see world/jupiter, view/haze): the
-   * sheets of cloud, the sky and the lightning; the sun's and the sky's light as the haze lets
+   * clouds, the sky and the lightning; the sun's and the sky's light as the haze lets
    * them through; where nothing is drawn, the deep haze's color under the deck. Laid out again
    * for the kill cam's eye while it replays. Returns whether a strike of lightning began.
    */
@@ -413,11 +419,16 @@ export class RoundFx {
     }
     const eye = camera.position;
     const shade = haze.shadeAt(eye, space.sunDirection.dot(up.subVectors(eye, air.center).normalize()));
-    space.shade(shade.sun, shade.sky, jupiter.deckLight, jupiter.deepLight);
+    // the air's own light, and that of the curtains over the eye on what lies under them
+    const [deck, deep] = [HAZE_UNIFORMS.hazeDeck.value, HAZE_UNIFORMS.hazeDeep.value];
+    space.shade(shade.sun, shade.sky, this.fromAbove.copy(landmarks.veils.light).multiplyScalar(VEILS_ON_GROUND / DECK_ON_GROUND).add(deck).multiplyScalar(DECK_ON_GROUND), deep);
     const depth = altitudeIn(air, eye);
-    if (depth < 0) this.background.copy(jupiter.deepLight).lerp(jupiter.deckLight, exp(depth / BACKGROUND_DEPTH));
+    if (depth < 0) this.background.copy(deep).lerp(deck, exp(depth / BACKGROUND_DEPTH));
     else this.background.copy(space.background);
-    return jupiter.update(this.world.field.clock, eye, this.sheetLight);
+    const { clock } = this.world.field;
+    landmarks.veils.update(clock, eye);
+    jupiter.update(clock, eye, this.sheetLight);
+    return landmarks.lightning.update(clock, eye, camera.getWorldDirection(ahead));
   }
 
   /** Turns the air's wind and plasma down, once: not again every frame while nothing sounds. */
@@ -426,5 +437,6 @@ export class RoundFx {
     this.airHeard = false;
     this.parts.sound.setWind(0, 0);
     this.parts.sound.setPlasma(0, false, 0);
+    this.parts.sound.thunder.hush();
   }
 }

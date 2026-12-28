@@ -143,12 +143,13 @@ const L = (x: number, y: number): PathCommand => ({ type: 'L', x, y });
 const C = (x1: number, y1: number, x2: number, y2: number, x: number, y: number): PathCommand => ({ type: 'C', x1, y1, x2, y2, x, y });
 const Z: PathCommand = { type: 'Z' };
 
-/** The swash under Victory Cola's name, as wide as the name. */
+/** The swash under Colateral Cola's name, as wide as the name. */
 function swash(stack: Stack) {
   const [x, y] = [34, stack.height - 2];
-  const at = (command: PathCommand) => transformed(command, (px, py) => [px + x, py + y]);
+  // drawn 400 wide
+  const wide = (stack.width - x) / 400;
+  const at = (command: PathCommand) => transformed(command, (px, py) => [px * wide + x, py + y]);
   stack.add('accent', [M(0, 34), C(90, 8, 190, 6, 262, 14), C(320, 20, 360, 14, 398, 0), C(366, 30, 318, 36, 256, 28), C(180, 18, 90, 18, 0, 34), Z].map(at));
-  stack.width = Math.max(stack.width, x + 400);
   stack.height += 38;
 }
 
@@ -187,8 +188,8 @@ const line = (font: keyof typeof FONTS, size: number, text: string, more: Partia
 
 /** Every brand's lettering, by its key (see view/logos); Solar Wall Bonds' once for each language that names it otherwise. */
 const LETTERINGS: Record<string, Lettering> = {
-  cola: { turn: -4, lines: [line('yellowtail', 112, 'Victory Cola')], more: swash },
-  zero: { turn: -4, lines: [line('yellowtail', 100, 'Victory Cola'), line('oswald', 46, 'ZERO', { spacing: 0.3, left: 262, top: -2, tone: 'accent' })] },
+  cola: { turn: -4, lines: [line('yellowtail', 112, 'Colateral Cola')], more: swash },
+  zero: { turn: -4, lines: [line('yellowtail', 100, 'Colateral Cola'), line('oswald', 46, 'ZERO', { spacing: 0.3, left: 372, top: -2, tone: 'accent' })] },
   burger: { turn: -5, left: 18, lines: [line('shrikhand', 76, 'Andromeda'), line('shrikhand', 104, 'Burger', { left: 62, top: -12 })] },
   bodypress: { lines: [line('nunitoBold', 104, 'BodyPress', { spacing: -0.03 }), line('nunito', 42, 'CLONES', { spacing: 0.56, left: 7, top: 2 })] },
   oxygen: { lines: [{ runs: [{ text: 'oxygen', font: 'oxanium' }], size: 108, spacing: -0.02 }] },

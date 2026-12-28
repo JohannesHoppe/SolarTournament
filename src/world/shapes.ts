@@ -30,6 +30,7 @@ import { biodome, domeGlass, frozenGarden } from './biodome';
 import { beacons, FAILING_SHARE, frosted, paint, windowMaterials } from './worldship';
 import { asin, atan2, cos, hypot, pow, sin } from '../detmath';
 import { cylinderGeometry, rotateX, rotateY, rotateZ } from '../detthree';
+import { bore, bores } from './nozzle';
 import { BUS_DENSITY, CUBIC, ENGINE_SHARE, FAIRING_SHEET, SQUARE, STACK_DENSITY, TANK_WALL, WING_SHEET, type JunkBuild } from './junk';
 
 /**
@@ -346,6 +347,7 @@ export function debrisSet(): TemplateSet {
           return s < 0.35 ? copper.clone().lerp(heat, s / 0.35) : heat.clone().lerp(soot, (s - 0.35) / 0.65);
         }),
       );
+      group.add(bores([bore(bell, 3, DEBRIS_SEED + 50)], 'cold'));
     } else if (kind === 'fairing') {
       // half of a payload fairing: a shell open on one side, its ogive nose, lined inside
       const R = L * 0.2;
@@ -486,6 +488,7 @@ function plating(color: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
 interface HullParts {
   parts: THREE.BufferGeometry[];
   inside: THREE.BufferGeometry[];
+  linings: THREE.BufferGeometry[];
   livery: THREE.BufferGeometry[];
   lights: THREE.BufferGeometry[];
   failing: [THREE.BufferGeometry[], THREE.BufferGeometry[]];
@@ -1145,7 +1148,7 @@ function bowShield(half: THREE.Vector3, { parts, inside }: HullParts, r: Randomi
 }
 
 /** An engine block (see hullSet): a thrust frame clad in armor, tanks lying in its corners, the pumps and pipes on its stern, three bells, cold. */
-function engine(half: THREE.Vector3, { parts, inside }: HullParts, r: Randomizer) {
+function engine(half: THREE.Vector3, { parts, inside, linings }: HullParts, r: Randomizer) {
   const [fore, aft] = [-half.x, half.x * 0.2];
   const long = aft - fore;
   const middle = (fore + aft) / 2;
@@ -1178,10 +1181,8 @@ function engine(half: THREE.Vector3, { parts, inside }: HullParts, r: Randomizer
     const at = (share: number, radius: number): [number, number] => [aft + 80 + deep * share, wide * radius];
     const wall = [at(0, 0.3), at(0.12, 0.44), at(0.3, 0.63), at(0.55, 0.82), at(0.8, 0.94), at(1, 1)];
     parts.push(turned(wall, cy, cz, 36));
-    // its lining, facing inwards, down to the throat
-    const lining = tiledUv(revolve([[aft + 60, 0], ...wall.map(([x, radius]): [number, number] => [x, radius - 5])], 36, { inward: true }), PLATING_TILE * 12, PLATING_TILE * 2, PLATING_TILE).translate(0, cy, cz);
-    lining.userData.laid = true;
-    inside.push(lining);
+    // what one sees looking into it, a few of its tubes burst loose in the centuries since it last burned
+    linings.push(bore(wall, 5, DEBRIS_SEED + 40 + linings.length).translate(0, cy, cz));
     // stiffening hoops, the last one the lip
     for (const share of [0.12, 0.3, 0.55, 0.8, 0.985]) {
       const radius = wide * [0.44, 0.63, 0.82, 0.94, 0.985][[0.12, 0.3, 0.55, 0.8, 0.985].indexOf(share)];
@@ -1370,11 +1371,12 @@ export function hullSet(): TemplateSet {
   // the keel's girder is laid out at its true size, the sections grown 7-fold: the plating keeps its true scale on both
   const tileOf = (i: number) => (i >= KEEL_TYPE ? PLATING_TILE * SECTION_SCALE : PLATING_TILE);
   const near = HULL_BOXES.map((half, i) => {
-    const into: HullParts = { parts: [], inside: [], livery: [], lights: [], failing: [[], []], glass: [], garden: [], beacons: [], decals: [] };
+    const into: HullParts = { parts: [], inside: [], linings: [], livery: [], lights: [], failing: [[], []], glass: [], garden: [], beacons: [], decals: [] };
     builds[i](half, into);
     const group = new THREE.Group();
     group.add(new THREE.Mesh(plated(into.parts, tileOf(i)), half.y < L * 0.05 ? dark : metal));
     if (into.inside.length) group.add(new THREE.Mesh(plated(into.inside, tileOf(i)), inner));
+    if (into.linings.length) group.add(bores(into.linings, 'cold'));
     if (into.livery.length) group.add(new THREE.Mesh(boxUv(flat(into.livery), TILE), livery));
     if (into.lights.length) group.add(new THREE.Mesh(boxUv(flat(into.lights), 400), windows.steady));
     into.failing.forEach((runs, i) => runs.length && group.add(new THREE.Mesh(boxUv(flat(runs), 400), windows.failing[i])));

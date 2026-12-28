@@ -24,7 +24,7 @@ import { broken } from './load';
  * market's mouth, its walls and ceiling the bare hewn rock between steel ribs: the long
  * counter of welded hull plate with its scratched top, stools before it, shelves of bottles
  * behind it lit from below, the bar's name in sickly green neon over them, a Rockborn slogan and
- * a Victory Cola sign, every tube lit as the brand keeps all its signs, on the side walls, two old screens running the Ministry's
+ * a Colateral Cola sign, every tube lit as the brand keeps all its signs, on the side walls, two old screens running the Ministry's
  * propaganda, a few tables, cables hanging from the ceiling, smoke hanging in the light, and in
  * the floor past the counter's end a stair going down to a heavy door under a hazard-striped
  * frame: the Pit; and opposite the counter, once it is blown, Kesh's cave (see digCave). Worn and lived in; only the neon, the screens, the bottles' glow and the lamps
@@ -94,7 +94,7 @@ const LABELS = [new THREE.Color(0.75, 0.68, 0.5), new THREE.Color(0.6, 0.22, 0.1
  * The Gullet's light (see world/lamps), a dim green dive: bare bulbs on their cables throwing
  * pools of warm light on the counter and on Kesh behind it, on the stools before it and on the
  * tables, and dark between them; the bar's green neon washing the shelves' wall and the counter,
- * the slogan's magenta its wall, the Victory Cola sign's red its own, the Pit's door its red. Kesh's
+ * the slogan's magenta its wall, the Colateral Cola sign's red its own, the Pit's door its red. Kesh's
  * face takes the bulb's light thrown back up off her counter's steel (a soft key from below the
  * eyes, so it reads under her brows), and the green neon behind her draws her outline off the
  * shelves; a bulb hangs low over the drunk's table, so he and the hauler read in their pools.
@@ -114,7 +114,7 @@ const GULLET_SPILLS: readonly Spill[] = [
   { at: [-128, 46, -6], color: 0x4dff6a, level: 1.25, reach: 170 },
   // the slogan's magenta along its wall
   { at: [50, 38, -80], color: 0xff3cac, level: 1.0, reach: 90 },
-  // the Victory Cola sign's red along its wall
+  // the Colateral Cola sign's red along its wall
   { at: [-14, 40, 80], color: 0xff2a2a, level: 1.25, reach: 90 },
   // the red over the Pit's door
   { at: [-2, -14, 69], color: 0xff3020, level: 1.2, reach: 70 },
@@ -429,7 +429,7 @@ export function gullet(): THREE.Group {
   root.add(new THREE.Mesh(mergeGeometries(bottles), litGlass()));
 
   // the neon: the bar's name over the shelves, a slogan of the Rockborn on one side wall, a
-  // Victory Cola sign on the other, every tube lit (the rich keep their signs perfect)
+  // Colateral Cola sign on the other, every tube lit (the rich keep their signs perfect)
   flicker(sign(signTexture('THE GULLET', '#4dff6a'), 64, 14, 'x', -hx + 1, hy * 2 - 7.5, middle), 0.004);
   sign(signTexture('THE ROCK REMEMBERS', '#ff3cac'), 76, 19, 'z', 50, 38, -hz + 1);
   sign(logoSign('cola'), 52, 13, '-z', -14, 40, hz - 1);

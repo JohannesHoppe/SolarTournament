@@ -529,7 +529,7 @@ export function firstAid(clutter: Clutter, at: THREE.Vector3, turn: number, open
 /** A drink can's radius and height. */
 const [CAN_RADIUS, CAN_HEIGHT] = [0.33, 2.3];
 
-/** Drink cans (33 cl) at `spots`, standing or knocked over, in Victory Cola's red with its logo up the side, facing -z or turned about y by the last number (radians). The print is lacquer, which takes a room's light where bare metal without a reflection stays black. */
+/** Drink cans (33 cl) at `spots`, standing or knocked over, in Colateral Cola's red with its logo up the side, facing -z or turned about y by the last number (radians). The print is lacquer, which takes a room's light where bare metal without a reflection stays black. */
 export function cans(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean, number?])[]) {
   const list = spots.map(([x, y, z, down, turn = 0]) => {
     const can = new THREE.CylinderGeometry(CAN_RADIUS, CAN_RADIUS, CAN_HEIGHT, 16);

@@ -168,7 +168,7 @@ def emblem(h, w, seed, field, rays, rim=(0.85, 0.66, 0.28)):
 
 
 def wave_pin(h, w, seed):
-    """Victory Cola's pin: red enamel, a white wave across it, a rim of polished gold."""
+    """Colateral Cola's pin: red enamel, a white wave across it, a rim of polished gold."""
     v, u = (np.mgrid[0:h, 0:w] + 0.5) / np.array([h, w])[:, None, None]
     x, y = u * 2 - 1, v * 2 - 1
     r = np.hypot(x, y)

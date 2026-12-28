@@ -116,7 +116,7 @@ export const PHRASES_EN = [
   'presidential games. the biggest crowds in history',
   'golden dome insurance. covered by the president',
   'liquid gold fuel. asteroid fresh. way down in price',
-  'victory cola. the most beautiful word in thirst',
+  'colateral cola. the most beautiful word in thirst',
   'clone again today. cheaper than ever',
   'tariff bank. mars pays. you win',
   'ministry of victory. peace through explosions',
@@ -168,7 +168,7 @@ export const ANNOUNCER_KILL = [
   'another clone for the recycler. thank you {name}',
   'and {name} explodes. the president is probably very happy',
   'what a waste of a perfectly good clone. wonderful',
-  'that one was sponsored. {name} dies for victory cola',
+  'that one was sponsored. {name} dies for colateral cola',
   'beautiful. {name} breathes vacuum now',
 ];
 /** A ship killed by its own side: the announcer scolds the killer ({name}), and the regime loves the waste. */
@@ -762,7 +762,7 @@ export const CAMPAIGN = {
   hazeDuelDone: 'He ran. The Undying, running from us. Nobody on the broadcast said it, but everyone saw it.',
   circuitFinal: 'The Circuit Final. The Throat of Kraken Mare, one run from sea to sea, against the same field. Only the first one home counts.',
   circuitFinalLost: 'Someone was home before us. We race the final again.',
-  circuitFinalDone: 'We won the Circuit, Host. Victory Cola is already printing the cans.',
+  circuitFinalDone: 'We won the Circuit, Host. Colateral Cola is already printing the cans.',
   echoSevenCall: 'The old frequency, low over the sea, under the haze. The eye will not find it, Host. The radar will. Hold us still where it is.',
   echoSeven: 'Scout Two, you are faster than me. If I ever tell you to run, run.',
   echoSevenHeard: 'Run. She said run. I think she told me that before, and I did not.',
@@ -812,8 +812,8 @@ export const CAMPAIGN = {
   echoMercuryCall: 'The old frequency, Host, here too, over the ridge north of the camp. Hold us still over it.',
   echoMercury: 'Teodor says I fly like a librarian. Careful, and always back on time. He says it like it is a bad thing.',
   echoMercuryHeard: 'Teodor. She had a friend who laughed at her. I keep a list of my friends, Host. It is short. You are on it.',
-  cloudLine: 'The Cloud Line, Host: two laps, eight rings, half of them under the acid clouds. Down there it is hot, and it eats paint. Victory Cola’s own pilots against us. Only first counts.',
-  cloudLineLost: 'Victory Cola’s own pilots were home before us. The sponsor is not amused. Again.',
+  cloudLine: 'The Cloud Line, Host: two laps, eight rings, half of them under the acid clouds. Down there it is hot, and it eats paint. Colateral Cola’s own pilots against us. Only first counts.',
+  cloudLineLost: 'Colateral Cola’s own pilots were home before us. The sponsor is not amused. Again.',
   cloudLineDone: 'First. The feeds loved the dive. My paint did not.',
   echoVenusCall: 'The old frequency, Host, here too, over biodome four. Hold us still over it.',
   echoVenus: 'Biodome four has tomatoes today. Ines cried over them. Real tomatoes, under a real roof, going somewhere real.',
@@ -876,7 +876,7 @@ export const CAMPAIGN = {
   tigerStripes: 'Eight coils down the stripes and back. The plumes patter, they do not hurt.',
   tigerStripesMissed: 'We missed a coil. The ad wants all eight. Again.',
   tigerStripesSlow: 'The ad is over, and we are not through. Again, faster.',
-  tigerStripesDone: 'Through in time. Victory Cola has its ad, Host, and the plumes look beautiful in it.',
+  tigerStripesDone: 'Through in time. Colateral Cola has its ad, Host, and the plumes look beautiful in it.',
   helloHost: 'A grey interceptor, Host, SPARE sprayed on its flank. It does not fly like a raider. Watch it.',
   spareBreaks: 'He is breaking off. At half his hull. As we would.',
   spareFlight: 'Host. His flight. It is yours. Every habit. It is exactly yours.',
@@ -890,7 +890,7 @@ export const CAMPAIGN = {
   qualifyingHeatDone: 'Qualified. The Circuit has our name on a can now, Host.',
   swingShift: 'The tug crews swing blocks of ice on their cables all day. Their drill, Host: hook a block, swing round it, and let go faster than sixty-five meters a second. Three times.',
   swingShiftDone: 'Three blocks, three swings. The tug crews clapped, Host. I think that was for us.',
-  sponsored: 'Victory Cola, Host. Every round we fly sells a can now. I liked us better when nobody was watching.',
+  sponsored: 'Colateral Cola, Host. Every round we fly sells a can now. I liked us better when nobody was watching.',
   finFitted: 'Two fins again, Host. In thick air the nose holds now, at any speed. Whose logo is on the new one, I try not to look at.',
   harpoon: 'A piece of his wreck is drifting out of the yard, and his harpoon is still in it. Fly through it before it is gone, and it is ours.',
   harpoonLost: 'It has drifted out of the yard. We go back for it.',
@@ -956,7 +956,7 @@ export const CAMPAIGN = {
   boreClear: "All six are live. Away from the wall, Host.",
   boreDone: "Six out of six. The last one was his.",
   barDance: "At this gravity you spent most of it in the air, Host. Nobody counted but me.",
-  barCan: 'Victory Cola, still full. Nobody in here is that thirsty.',
+  barCan: 'Colateral Cola, still full. Nobody in here is that thirsty.',
   barScreen: 'A tremendous war, it says. It only shows the parts they won. It is a short film.',
 } as const;
 
@@ -1081,7 +1081,7 @@ export const HEDDA = {
   granary: "Granary. The comet for the Ninth leaves tonight, and we ride it. Don't get caught twice.",
   haumea: 'Haumea. The depot crews race their ring. Win, and the depot fuels us for free.',
   rungTwo: "Eris. Rung two. A fuel barge goes from the ice to the depot, and the scavengers out here don't ask whose fuel it is. Bring it in.",
-  venus: "Venus. Highball, Victory Cola's city, floats over the acid clouds, and Crisp's people race the Cloud Line through them for the feeds. Your sponsor wants you in it. Go and look expensive.",
+  venus: "Venus. Highball, Colateral Cola's city, floats over the acid clouds, and Crisp's people race the Cloud Line through them for the feeds. Your sponsor wants you in it. Go and look expensive.",
   mercury: "Mercury. The sun miners in Caloris race the Terminator Run every morning, before the heat of noon comes. Side money, and they pay well. Mind the glare.",
   hunter: "Perihelion's here. Not racing. The Ministry made him a hunter, and you're the job. Two Navy with him.",
   pluto: 'Pluto. The Feeders take on haulers, if their pilots think we can fly. Win the heart.',
@@ -1116,7 +1116,7 @@ export const HEDDA = {
   lastTallymen: "Ma Tally's tug, out at the dark face. Lanes Watch wants the last Tallyman.",
   spare: "Something out of the stripes. One ship, grey, no transponder. It's hailing you. It knows your hull.",
   enceladus: 'Enceladus. Crisp wants an escort through the plumes, for the cameras. The bandits are actors.',
-  titan: "Titan. Victory Cola's Circuit, down in the haze. Top three, or you're not in.",
+  titan: "Titan. Colateral Cola's Circuit, down in the haze. Top three, or you're not in.",
   ganymede: "Ganymede. Lanes Watch has a bounty on Hollow Jack. Six thousand. He's old, and he's good.",
   blackout: 'A sulfur freighter out through the flux tube. The static scrambles computers. Two thousand.',
   blackoutLog: 'Found the Magpie adrift past the tube. Canopy open. Cockpit empty. No body.',
@@ -1171,15 +1171,15 @@ export const JACK = {
   last: "You know where strays go when the Navy catches us? Watch the Games sometime. The house pilots. They never say no. Tell your sponsor I said",
 } as const;
 
-/** Bellamy Crisp, Director of Excitement at Victory Cola: taglines and exclamation marks. Their own voice (see tools/voice). */
+/** Bellamy Crisp, Director of Excitement at Colateral Cola: taglines and exclamation marks. Their own voice (see tools/voice). */
 export const CRISP = {
-  hello: 'Host! Bellamy Crisp, Victory Cola! Taste the win! Everybody watched the Jack thing!',
+  hello: 'Host! Bellamy Crisp, Colateral Cola! Taste the win! Everybody watched the Jack thing!',
   tigerStripes: "Host! We leased the Ministry's coils and moored them at the vents! You fly the stripes, the plumes sparkle, the can pops. Seventy-five seconds, the length of the ad. Go go go!",
   yacht: "Host! Welcome to the show! Our bandits shoot wide, you shoot back pretty, the plumes sparkle, everybody wins. Action!",
   panic: "Those are not my bandits! That is not in the script! Somebody do something heroic! On camera!",
   after: "Real raiders! Real explosions! Nobody could have planned that. Well. Somebody could have. Ha!",
   deal: "Here's the deal, Host! Our probes in your rounds, our logo on your hull. Sign here. Welcome to the family!",
-  fin: "Oh, and Host? One fin! On a Victory Cola racer! Not on our feed. Our mechanics welded you a new one while we talked. Red, with the logo. Aerodynamic excitement! You're welcome!",
+  fin: "Oh, and Host? One fin! On a Colateral Cola racer! Not on our feed. Our mechanics welded you a new one while we talked. Red, with the logo. Aerodynamic excitement! You're welcome!",
   stunt: "Host! I need a crash! Into our billboard, full speed, nose first! You come back anyway, don't you? Perfect! Action!",
   stuntDone: 'Cut! Gorgeous! Sales are going to explode. Like you did!',
 } as const;

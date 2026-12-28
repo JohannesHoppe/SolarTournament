@@ -6,7 +6,6 @@ import { plumeDensity, VENTS } from './enceladus';
 import { stubCanvas } from '../test/canvas';
 import { longTest } from '../test/timeout';
 import type { PlanetMaps } from '../assets';
-import { HAZE_UNIFORMS } from '../view/haze';
 
 describe("the arenas' scenery", () => {
   let landmarks: Landmarks;
@@ -29,8 +28,11 @@ describe("the arenas' scenery", () => {
         expect(landmarks.group.children, arena.id).toHaveLength(0);
         continue;
       }
-      expect(landmarks.group.children, arena.id).toHaveLength(1);
-      const scene = landmarks.group.children[0];
+      // an air's weather hangs beside it
+      const scenes = landmarks.group.children.filter((child) => child !== landmarks.weather);
+      expect(landmarks.group.children.length - scenes.length, arena.id).toBe(arena.layout.air ? 1 : 0);
+      expect(scenes, arena.id).toHaveLength(1);
+      const scene = scenes[0];
       if (!arena.scenery) {
         expect(shown.has(scene), `${arena.id} shares another's scenery`).toBe(false);
         shown.add(scene);
@@ -59,37 +61,18 @@ describe("the arenas' scenery", () => {
     expect(landmarks.meetDead(new THREE.Vector3(), new THREE.Vector3(), 340, 0)).toBe(0);
   });
 
-  it("Jupiter's lightning strikes under the deck now and then, its strokes' flash dying within a second; nothing while the arena is not shown", () => {
-    const giant = ARENAS.find((arena) => arena.id === 'giant')!;
-    const air = giant.layout.air!;
-    landmarks.show(giant);
-    const jupiter = landmarks.jupiter;
-    // the eye 2 km under the deck
-    const eye = air.center.clone().add(new THREE.Vector3(0, air.radius - 40000, 0));
-    let strikes = 0;
-    let time = 0;
-    for (; time < 60; time += 0.1) if (jupiter.update(time, eye, () => 1)) {
-      strikes++;
-      // a strike lies under the deck, beneath and around the eye
-      const depth = air.radius - jupiter.strikePoint.distanceTo(air.center);
-      expect(depth).toBeGreaterThanOrEqual(6000 - 1e-6);
-      expect(depth).toBeLessThanOrEqual(50000 + 1e-6);
-    }
-    // one every 1.5 to 8.5 s, by chance: some in a minute, never one a frame
-    expect(strikes).toBeGreaterThanOrEqual(5);
-    expect(strikes).toBeLessThanOrEqual(41);
-    // a strike begun by hand, just after one by chance (the next 1.5 s off at least), flashes at once and its strokes fade within a tenth of a second each
-    while (!jupiter.update(time, eye, () => 1)) time += 0.1;
-    jupiter.begin(time, eye, eye.clone().setY(eye.y - 10000));
-    const flash = HAZE_UNIFORMS.hazeFlash.value;
-    jupiter.update(time, eye, () => 1);
-    expect(flash.w).toBeCloseTo(0.5, 6);
-    jupiter.update(time + 0.45 + 0.4, eye, () => 1);
-    expect(flash.w).toBeLessThan(0.5 * 0.01);
-    // the arena left: no flash however its weather stood
-    jupiter.begin(time + 1, eye, eye.clone().setY(eye.y - 10000));
-    jupiter.calm();
-    expect(flash.w).toBe(0);
+  it('hangs the thunderstorms in the arenas with an air, and takes them away with it', () => {
+    const at = (id: string) => landmarks.show(ARENAS.find((arena) => arena.id === id)!);
+    at('giant');
+    const eye = new THREE.Vector3(0, -40000, 0);
+    landmarks.lightning.begin(1, eye, new THREE.Vector3(1, 0, 0), true);
+    landmarks.lightning.update(1, eye, new THREE.Vector3(1, 0, 0));
+    expect(landmarks.lightning.mesh.visible).toBe(true);
+    expect(landmarks.veils.mesh.visible).toBe(true);
+    at('belt');
+    expect(landmarks.lightning.mesh.visible).toBe(false);
+    expect(landmarks.veils.mesh.visible).toBe(false);
+    expect(landmarks.lightning.update(400, eye, new THREE.Vector3(1, 0, 0))).toBe(false);
   });
 });
 

@@ -1317,7 +1317,7 @@ export function ravagedSurface(seed: number): PlatingSurface {
 }
 
 /** A plating's maps as its textures: dust in its recesses, the normal map from its heights (and a bump map of them), what glows from `glow`. */
-function platingTextures(m: PlatingMaps, glow: HTMLCanvasElement, paint?: (color: CanvasRenderingContext2D) => void): PlatingSurface {
+function platingTextures(m: PlatingMaps, glow: HTMLCanvasElement, paint?: (color: CanvasRenderingContext2D) => void, dusty = 0.4): PlatingSurface {
   const recess = recesses(m.height);
   const S = PLATING;
   const [colorCanvas, color] = canvas(S);
@@ -1332,7 +1332,7 @@ function platingTextures(m: PlatingMaps, glow: HTMLCanvasElement, paint?: (color
   const grays = new Float32Array(S * S);
   for (let i = 0; i < S * S; i++) {
     grays[i] = 128 + m.height[i] * PLATING_GRAY;
-    const dust = recess[i] * 0.4;
+    const dust = recess[i] * dusty;
     for (let k = 0; k < 3; k++) c.data[i * 4 + k] = m.color[i * 3 + k] + ([150, 145, 136][k] - m.color[i * 3 + k]) * dust;
     o.data[i * 4] = recess[i] * 255;
     o.data[i * 4 + 1] = Math.min(1, Math.max(0, m.rough[i])) * 255;
@@ -2421,11 +2421,11 @@ const TUBE_TINT = 0.45;
 export const DEAD_TUBES = 2;
 
 /**
- * The big, rich companies and the state, who keep their signs perfect: BodyPress, Victory
+ * The big, rich companies and the state, who keep their signs perfect: BodyPress, Colateral
  * Cola, the Orbital Freedom Network, the Ministry, the President and his Games, Lanes Watch. Dead
  * tubes are for the poor (Rask, the Gullet, the Rockborn, a shabby station).
  */
-export const RICH_BRANDS = ['BODYPRESS', 'VICTORY COLA', 'ORBITAL FREEDOM', 'MINISTRY', 'PRESIDENT', 'GAMES', 'LANES WATCH'] as const;
+export const RICH_BRANDS = ['BODYPRESS', 'COLATERAL COLA', 'ORBITAL FREEDOM', 'MINISTRY', 'PRESIDENT', 'GAMES', 'LANES WATCH'] as const;
 /** Whether a sign's text names one of the rich (see RICH_BRANDS). */
 export const richSign = (text: string) => RICH_BRANDS.some((brand) => text.toUpperCase().includes(brand));
 
@@ -2512,7 +2512,7 @@ export function logoPaint(brand: Brand, colors: LogoColors, look: THREE.MeshStan
 export const CAN_RIM = 0.05;
 
 /**
- * The print round a can of Victory Cola, once around it: its red with the logo running up its
+ * The print round a can of Colateral Cola, once around it: its red with the logo running up its
  * side in white, bare metal along both rims (v below CAN_RIM), where the lids take theirs. The can
  * is `around` units once round and `high` units high.
  */
@@ -2631,6 +2631,142 @@ export function screenTexture(lines: readonly string[], tint: string): THREE.Tex
   return toTexture(element);
 }
 
+/** Where along a bell's lining what lies (shares of its texture, from the middle of the injector out to the lip): the injector's plate up to `injector`, the chamber up to `chamber`, the bell's wall from there. */
+export const BORE_BANDS = { injector: 0.2, chamber: 0.3 } as const;
+/** The cooling tubes round half a bell's wall (the surface runs round it twice), and the rings of orifices on the injector. */
+const BORE_TUBES = 64;
+const INJECTOR_RINGS = 7;
+
+let boreLining: PlatingSurface | null = null;
+
+/**
+ * The inside of a drive's bell (see world/nozzle), wrapped round it twice: around it across, from
+ * the middle of the injector to the lip along. The injector's copper with rings of orifices, the
+ * chamber's wall, then the tubes the coolant ran through: blued and bronzed by the heat at the
+ * throat, black tongues of soot running down them, the soot flaked off to bare steel, rust, tubes
+ * burnt through, cracks. Its glow map is the heat of an idling drive: the orifices and the throat.
+ */
+export function boreSurface(): PlatingSurface {
+  if (boreLining) return boreLining;
+  if (!drawable) return (boreLining = blankPlating());
+  const S = PLATING;
+  const r = new Randomizer(90210);
+  const m = new PlatingMaps();
+  const [glowCanvas, glow] = canvas(S);
+  const heat = glow.createImageData(S, S);
+  const [broad, fine, streaks] = [plateNoise(r, 8), plateNoise(r, 64), plateNoise(r, 32)];
+  const { injector, chamber } = BORE_BANDS;
+  // the heat's colors down the wall, from the throat to the lip
+  const tints: readonly (readonly [number, readonly [number, number, number]])[] = [[0, [96, 62, 44]], [0.08, [120, 84, 52]], [0.16, [84, 74, 104]], [0.3, [70, 86, 116]], [0.45, [112, 108, 104]], [1, [126, 122, 116]]];
+  const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+  const tint = (share: number, k: number) => {
+    let i = 1;
+    while (i < tints.length - 1 && share > tints[i][0]) i++;
+    const [[from, a], [to, b]] = [tints[i - 1], tints[i]];
+    return mix(a[k], b[k], smoothstep(from, to, share));
+  };
+  // a few tubes burnt through or gone, each over a stretch of its own
+  const lost = Array.from({ length: 9 }, () => ({ tube: Math.floor(r.range(0, BORE_TUBES)), from: r.range(0.05, 0.7), long: r.range(0.06, 0.3) }));
+  for (let y = 0; y < S; y++) {
+    const v = 1 - (y + 0.5) / S;
+    const wall = (v - chamber) / (1 - chamber);
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const patch = broad(x, y);
+      const grain = fine(x, y);
+      if (v < chamber) {
+        // copper, smoked; the chamber darker towards the throat
+        const k = 0.55 + 0.35 * patch + 0.2 * grain;
+        m.color.set([116 * k, 74 * k, 50 * k], i * 3);
+        m.finish(i, 0.55 + 0.25 * grain, 0.7);
+        if (v < injector) {
+          // the plate's rings, a groove between every two
+          const ring = (v / injector) * INJECTOR_RINGS;
+          const off = Math.abs(ring - Math.round(ring));
+          if (off < 0.09) m.height[i] -= 0.5;
+        } else {
+          const seam = Math.abs(((x / S) * 12) % 1 - 0.5);
+          if (seam > 0.46) m.height[i] -= 0.4;
+        }
+        heat.data[i * 4] = 255 * (v < injector ? 0.1 : 0.16);
+        heat.data[i * 4 + 3] = 255;
+        continue;
+      }
+      // the tubes: rounds side by side, a dark line between them
+      const across = ((x / S) * BORE_TUBES) % 1;
+      const round = Math.sqrt(Math.max(0, 1 - (across * 2 - 1) * (across * 2 - 1)));
+      m.height[i] = round * 1.6;
+      const edge = 0.45 + 0.55 * smoothstep(0, 0.6, round);
+      // soot in tongues down the tubes, thickest below the throat and towards the lip; flaked off in patches
+      const tongue = streaks(x * 2, y * 0.12);
+      const soot = Math.min(1, Math.max(0, 0.42 + 0.5 * wall + (tongue - 0.5) * 1.1 + (patch - 0.5) * 0.7));
+      const flaked = smoothstep(0.6, 0.72, streaks(x + 311, y * 0.5 + 97)) * smoothstep(0.42, 0.6, grain);
+      const black = soot * (1 - flaked * 0.85);
+      for (let k = 0; k < 3; k++) m.color[i * 3 + k] = mix(tint(wall, k) * (0.8 + 0.35 * grain), [23, 21, 20][k], black * 0.92) * edge;
+      m.finish(i, mix(0.42, 0.95, black), mix(0.85, 0.15, black));
+      // rust where water once stood in the grooves
+      const rusty = smoothstep(0.66, 0.8, broad(x + 77, y * 0.4 + 200)) * (1 - round) * 0.8;
+      m.shade(i, rusty, [104, 56, 30]);
+      heat.data[i * 4] = 255 * Math.max(0, 0.3 * (1 - wall / 0.22));
+      heat.data[i * 4 + 3] = 255;
+    }
+  }
+  // stiffened by welded seams round it
+  for (const share of [0.2, 0.62, 0.82]) {
+    const row = (1 - chamber - share * (1 - chamber)) * S;
+    m.around(S / 2, row, S / 2 - 1, 5, (i, _, dy) => {
+      m.height[i] += 1 - Math.abs(dy) / 5;
+      m.shade(i, 0.35, [92, 88, 84]);
+    });
+  }
+  const tube = S / BORE_TUBES;
+  for (const { tube: k, from, long } of lost) {
+    const [cy, half] = [(1 - chamber - (from + long / 2) * (1 - chamber)) * S, (long / 2) * (1 - chamber) * S];
+    m.around((k + 0.5) * tube, cy, tube * 0.55, half, (i, dx, dy) => {
+      const ragged = Math.abs(dy) / half > 0.85 + 0.15 * Math.abs(dx / tube);
+      if (ragged) return m.shade(i, 0.6, [150, 142, 130]);
+      m.height[i] = -2.4;
+      m.shade(i, 0.9, [8, 7, 7]);
+      m.finish(i, 1, 0);
+    });
+  }
+  // cracks wandering down from the throat
+  for (let k = 0; k < 7; k++) {
+    let x = r.range(0, S);
+    const from = (1 - chamber) * S * (1 - r.range(0, 0.35));
+    for (let y = from; y > from - r.range(60, 260); y--) {
+      x += r.range(-1.4, 1.4);
+      m.around(x, y, 1.5, 0.5, (i) => {
+        m.height[i] -= 1.4;
+        m.shade(i, 0.2);
+      });
+    }
+  }
+  // the orifices, more of them the farther out their ring, wider across the texture near the middle where it is drawn together
+  for (let ring = 0; ring < INJECTOR_RINGS; ring++) {
+    const count = 4 + ring * 5;
+    const out = (ring + 0.5) / INJECTOR_RINGS;
+    const y = (1 - out * injector) * S;
+    const high = (injector * S) / INJECTOR_RINGS / 4.5;
+    const across = Math.min(S / count / 3, high / (out * injector * Math.PI));
+    for (let k = 0; k < count; k++) {
+      m.around(((k + 0.5 * (ring % 2)) / count) * S, y, across * 1.5, high * 1.5, (i, dx, dy) => {
+        const off = Math.sqrt((dx / across) * (dx / across) + (dy / high) * (dy / high));
+        if (off > 1.5) return;
+        if (off > 1) return m.shade(i, 0.5, [34, 26, 22]);
+        m.height[i] = -2.5;
+        m.shade(i, 0.95, [6, 5, 5]);
+        m.finish(i, 1, 0);
+        heat.data[i * 4] = 255;
+      });
+    }
+  }
+  for (let i = 0; i < S * S; i++) heat.data[i * 4 + 1] = heat.data[i * 4 + 2] = heat.data[i * 4];
+  glow.putImageData(heat, 0, 0);
+  // hardly any dust: the drive burnt it out, and an orifice stays a dark hole
+  return (boreLining = platingTextures(m, glowCanvas, undefined, 0.06));
+}
+
 /** A material's surface: the color map, roughness and metalness, and the bump of seams and rivets. */
 export function surfaced(surface: Surface, bumpScale: number) {
   return { map: surface.map, roughnessMap: surface.orm, metalnessMap: surface.orm, roughness: 1, metalness: 1, bumpMap: surface.bump, bumpScale };
@@ -2663,7 +2799,7 @@ export function tiledUv<G extends THREE.BufferGeometry>(geometry: G, uLength: nu
 }
 
 /**
- * The elite's gold (the President's Ballroom and battleship, Victory Cola's yacht and city), new
+ * The elite's gold (the President's Ballroom and battleship, Colateral Cola's yacht and city), new
  * as only what the rich own is: polished, brushed along u and engraved in bands of interlaced
  * waves and the regime's stars (see engraving), as the Sovereign's gold is, without a scratch
  * or a fleck of grime.

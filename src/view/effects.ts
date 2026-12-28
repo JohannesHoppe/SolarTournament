@@ -247,6 +247,10 @@ const SMOKE = new THREE.Color(0.12, 0.11, 0.11);
 const VAPOR = new THREE.Color(0.35, 0.38, 0.42);
 /** The flash of an explosion in vacuum: white-hot, gone in a tenth of a second. */
 const FLASH = new THREE.Color(1, 0.85, 0.6);
+/** A bolt's light, and how strong it is: an explosion's of this radius (units, see BlastLights). */
+const BOLT = new THREE.Color(0.72, 0.8, 1);
+const BOLT_LIGHT = 2200;
+const NO_DRIFT = new THREE.Vector3();
 const ROCK = new THREE.Color(0.22, 0.19, 0.16);
 /** At most this many exhaust puffs per frame and ship, even at extreme speed. */
 const TRAIL_MAX_PUFFS = 12;
@@ -296,6 +300,11 @@ export class Effects {
    * sparks flying straight on, cooling.
    */
   inAir = false;
+
+  /** The light a bolt of lightning at `at` throws on what is around it. */
+  boltLight(at: THREE.Vector3) {
+    this.lights.flash(at, BOLT_LIGHT, NO_DRIFT, BOLT);
+  }
 
   explosion(center: THREE.Vector3, radius: number, drift: THREE.Vector3) {
     this.lights.blast(center, radius, drift, this.inAir ? FIRE : FLASH);

@@ -471,6 +471,7 @@ export class Render {
     this.updateShadowMap();
     if (!this.shadersWarm) this.warmShaders();
     // a room shut in rock shows nothing of the world outside; the benchmark hides what it measures for this one picture
+    if (!staged && !bench.has('landmark')) landmarks.lightning.heads.draw(this.renderer, scene, camera, this.composer.readBuffer.width, this.composer.readBuffer.height);
     const outside = staged?.indoors ? besides(scene, [staged.root, this.sheets]) : [];
     if (!bench.size && !outside.length) {
       this.composer.render();

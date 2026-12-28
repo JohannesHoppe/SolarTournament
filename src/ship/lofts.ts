@@ -100,6 +100,40 @@ export function bell(section: Section, ends: End[], colors: number[], wall: numb
   return parts;
 }
 
+/**
+ * What lies in a fighter's bell lofted through `ends`, its wall `wall` thick: the injector's plate
+ * at the throat with a ring of orifices round its middle one, and the tubes of the liner running from it out to
+ * the rim, scorched `hot` at the throat and sooty farther out. The drive's jet hides it while it burns.
+ */
+export function bellInside(section: Section, ends: End[], wall: number, hot: number, steel: number): THREE.BufferGeometry[] {
+  const [root, mouth] = [ends[0], ends[ends.length - 1]];
+  const forward = Math.sign(mouth.z - root.z);
+  const [x, y] = [root.x ?? 0, root.y ?? 0];
+  const foot = root.z + forward * (wall + 0.4);
+  const inner = at(ends[0].z < mouth.z ? ends : [...ends].reverse(), foot);
+  const stud = (cx: number, cy: number, wide: number, long: number, color: number) => paint(loft(OCTAGON, { z: foot, w: wide, h: wide, x: cx, y: cy }, { z: foot + forward * long, w: wide * 0.7, h: wide * 0.7, x: cx, y: cy }, 'back'), color, 0.4);
+  const parts = [
+    paint(loft(section, { ...inner, w: inner.w - wall - 0.3, h: inner.h - wall - 0.3 }, { ...inner, z: foot + forward * 0.5, w: inner.w - wall - 1.2, h: inner.h - wall - 1.2 }, 'back'), hot, 0.4),
+    stud(x, y, inner.w * 0.2, 4.5, steel),
+  ];
+  for (let k = 0; k < 8; k++) {
+    const angle = ((k + 0.5) / 8) * Math.PI * 2;
+    parts.push(stud(x + cos(angle) * inner.w * 0.55, y + sin(angle) * inner.h * 0.55, inner.w * 0.09, 1.8, steel));
+  }
+  // the liner's tubes, three to a face of the bell
+  section.forEach(([px, py], i) => {
+    const [qx, qy] = section[(i + 1) % section.length];
+    for (const k of [0.17, 0.5, 0.83]) {
+      const on = (end: End, off: number) => new THREE.Vector3((end.x ?? 0) + (px + (qx - px) * k) * (end.w - wall - off), (end.y ?? 0) + (py + (qy - py) * k) * (end.h - wall - off), end.z);
+      parts.push(paintAlong(pipe([on(inner, 0.4), ...ends.slice(1).map((end) => on(end, 0.4))], 0.8, 4), root.z, hot, mouth.z, SOOT_WARM, 0.2));
+    }
+  });
+  return parts;
+}
+
+/** The soot at a bell's rim, a shade lighter than the liner's, so its tubes show. */
+const SOOT_WARM = 0x26221f;
+
 /** Mirrors a part to the other side (x), keeping its faces turned outwards. */
 export function mirror(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   const copy = geometry.clone().scale(-1, 1, 1);

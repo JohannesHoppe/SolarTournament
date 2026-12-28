@@ -4,7 +4,7 @@ import { RIBEYE, ribbon } from './ribeye';
 
 /**
  * The icons of the sponsors' logos (view/logos), each drawn in code as flat shapes in a box
- * ICON_BOX wide and high, y down: a crown cap with the V of Victory Cola, a burger in the ring of
+ * ICON_BOX wide and high, y down: a crown cap with the C of Colateral Cola, a burger in the ring of
  * Saturn, a clone growing layer by layer, and so on.
  */
 export type Brand = 'cola' | 'zero' | 'burger' | 'bodypress' | 'oxygen' | 'bonds' | 'napcaster' | 'steaks' | 'care' | 'network' | 'lanes' | 'radio';
@@ -82,9 +82,9 @@ const onPlate = (points: readonly THREE.Vector2[]) => polygon(points.map(({ x, y
 const strip = (most: number) => (t: number) => most * Math.sqrt(sin(Math.PI * (0.04 + 0.92 * t)));
 
 export const ICONS: Record<Brand, readonly Shape[]> = {
-  // Victory Cola: a crown cap, a V on it with a star in its notch
-  cola: [...crown(), { d: 'M29 42H45L60 74L75 42H91L67 90H53Z' + star(60, 42, 11), fill: 'plate' }],
-  // Victory Cola Zero: the cap with a struck zero
+  // Colateral Cola: a crown cap, a C on it with a star in its mouth
+  cola: [...crown(), { d: 'M80 43A26 26 0 1 0 80 77', stroke: 'plate', width: 13 }, { d: star(66, 60, 11), fill: 'plate' }],
+  // Colateral Cola Zero: the cap with a struck zero
   zero: [...crown(), { d: ellipse(60, 60, 17, 25), stroke: 'plate', width: 10 }, { d: 'M42 84L78 36', stroke: 'plate', width: 6 }],
   // Andromeda Burger: bun, patty and bun with the ring of Saturn around them, passing behind and before
   burger: [

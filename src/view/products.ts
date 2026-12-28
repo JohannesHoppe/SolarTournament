@@ -7,7 +7,7 @@ import { RIBEYE, ribbon } from './ribeye';
 
 /**
  * The sponsors' products, modelled in code for their holograms (see view/hologram): a can of
- * Victory Cola with its pull tab, a stacked Andromeda Burger, a ribeye of Orange Steaks with its
+ * Colateral Cola with its pull tab, a stacked Andromeda Burger, a ribeye of Orange Steaks with its
  * crescent of fat and its marbling, and so on, one for every sponsor of game/satire-ads. Each is a single
  * geometry of a few hundred to a few thousand triangles, centered and scaled so its largest
  * side is one unit long, with an attribute `tone` per vertex: how brightly a part glows and how
@@ -102,7 +102,7 @@ function laid(geometry: THREE.BufferGeometry, point: THREE.Vector3, normal: THRE
   return geometry.applyMatrix4(turn).applyMatrix4(face).translate(point.x, point.y, point.z);
 }
 
-/** A can of Victory Cola: rolled rim, necked top with the pull tab, the brand's swoosh around it. */
+/** A can of Colateral Cola: rolled rim, necked top with the pull tab, the brand's swoosh around it. */
 function can(): THREE.BufferGeometry[] {
   const body = lathe([[0, 0.02], [0.24, 0.0], [0.29, 0.02], [0.33, 0.1], [0.33, 1.02], [0.29, 1.14], [0.27, 1.18], [0.28, 1.2], [0.265, 1.21], [0.25, 1.18], [0, 1.18]]);
   // the tab: a rounded plate with a finger hole, flat on the lid, riveted at its middle
@@ -166,7 +166,7 @@ function burger(): THREE.BufferGeometry[] {
   return all;
 }
 
-/** Victory Cola Zero in its contour bottle: waisted body, the label with its zero, the cap. */
+/** Colateral Cola Zero in its contour bottle: waisted body, the label with its zero, the cap. */
 function bottle(): THREE.BufferGeometry[] {
   const body = lathe([[0, 0.01], [0.2, 0], [0.25, 0.03], [0.27, 0.12], [0.26, 0.3], [0.21, 0.44], [0.215, 0.55], [0.27, 0.7], [0.28, 0.86], [0.25, 1.02], [0.18, 1.2], [0.115, 1.37], [0.1, 1.45], [0.12, 1.47], [0, 1.47]]);
   const cap = new THREE.CylinderGeometry(0.12, 0.125, 0.1, 18).translate(0, 1.52, 0);

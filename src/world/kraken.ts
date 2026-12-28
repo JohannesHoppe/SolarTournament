@@ -13,6 +13,7 @@ import { DETAIL_RES, tileNoise } from './rocks';
 import { drawnGround, type GroundGrid } from './groundlod';
 import { SEA, seaHeight, TITAN_AIR } from './titan';
 import type { Air } from './air';
+import { mirrorVeils, VEIL_MIRROR, type VeilColors } from './veils';
 
 /**
  * How Kraken Mare on Titan looks (where things are in world/titan): the sea of liquid methane,
@@ -21,11 +22,13 @@ import type { Air } from './air';
  * top of the orange haze as a sheet at the deck, curving away as Titan does; the haze's light.
  */
 
-/** The haze's light (see view/haze): a dull orange right under the deck, a deep brown towards the sea. */
-export const TITAN_DECK_LIGHT = new THREE.Color(0.23, 0.115, 0.038);
-export const TITAN_DEEP_LIGHT = new THREE.Color(0.026, 0.014, 0.01);
+/** The haze's light (see view/haze), a night lit by the curtains of light: a last ember of orange right under the deck, a brown black towards the sea. */
+export const TITAN_DECK_LIGHT = new THREE.Color(0.085, 0.036, 0.011);
+export const TITAN_DEEP_LIGHT = new THREE.Color(0.02, 0.01, 0.014);
 /** The accent of Titan's swaths: the violet blue of its upper haze. */
-export const TITAN_ACCENT = new THREE.Color(0.07, 0.085, 0.16);
+export const TITAN_ACCENT = new THREE.Color(0.014, 0.024, 0.07);
+/** The curtains of light in Titan's air (see world/veils), nitrogen's glow: a deep blue hem, a violet crown, cold against its orange. */
+export const TITAN_VEILS: VeilColors = [new THREE.Color(0.1, 0.42, 1), new THREE.Color(0.62, 0.16, 0.95)];
 
 /** The sea's grid: cells of SEA_CELL (units, 100 m), its ripples a normal map tiled every RIPPLE_TILE (units, 40 m). */
 const SEA_CELL = 2000;
@@ -37,7 +40,7 @@ export function seaPiece(half: THREE.Vector3): THREE.Group {
 }
 
 /** The haze's light a ray mirrored by the sea runs into, by its height `y` (GLSL): palest along the horizon. */
-const skyLight = (y: string) => `mix( vec3( 0.62, 0.36, 0.13 ), vec3( 0.42, 0.225, 0.075 ), sqrt( clamp( ${y}, 0.0, 1.0 ) ) )`;
+const skyLight = (y: string) => `hazeDeck * mix( vec3( 1.5, 1.6, 2.0 ), vec3( 0.55, 0.65, 0.95 ), sqrt( clamp( ${y}, 0.0, 1.0 ) ) )`;
 /** How much of it the methane mirrors, by how squarely it is seen (GLSL). */
 const mirroredShare = (facing: string) => `( 0.03 + 0.97 * pow( 1.0 - ${facing}, 4.0 ) )`;
 
@@ -139,7 +142,14 @@ const SEA_MIRROR = `
         }
       }
     }
-    vec3 bluff = mix( vec3( 0.045, 0.024, 0.009 ), vec3( 0.3, 0.165, 0.055 ), 1.0 - exp( - way / 45000.0 ) );
+    vec3 bluff = mix( vec3( 0.014, 0.007, 0.004 ), hazeDeck * 1.3, 1.0 - exp( - way / 45000.0 ) );
+    // the curtains of light, drawn as a still sea would show them, shaken by the swell and drawn out towards the eye
+    if ( seaVeilsOn > 0.5 && seaSteps > 7 ) {
+      vec2 here = gl_FragCoord.xy / seaVeilsSize + surface.xz * vec2( 0.25, 0.5 );
+      vec3 veils = vec3( 0.0 );
+      for ( int i = 0; i < 5; i ++ ) veils += texture2D( seaVeils, here + vec2( surface.x * 0.1, 0.022 ) * ( float( i ) - 2.0 ) ).rgb;
+      sky += veils * 0.28;
+    }
     vec3 light = mix( sky, bluff, shore );
     // a race's rings over the water: where the ray thrown back crosses a ring's plane in the band of its windings
     if ( seaSteps > 7 ) {
@@ -157,6 +167,8 @@ const SEA_MIRROR = `
     }
     if ( mirrorShipCount > 0 ) light = mirroredShips( vSeaAt + vSea, back, 0.1 + 0.1 * calm, light );
     totalEmissiveRadiance += mirrored * light;
+    // looked down into, where it mirrors next to nothing, it holds a little of the light of its own air, never a black hole
+    totalEmissiveRadiance += ( 1.0 - mirrored ) * ( 0.22 * hazeDeck + 0.5 * hazeDeep );
   }`;
 
 /** The sea's time (s), and the steps a mirrored ray is followed (see setSeaMirror), shared by every sheet. */
@@ -225,21 +237,24 @@ function seaSheet(half: THREE.Vector3, surface: (x: number, z: number) => number
   }
   geometry.computeVertexNormals();
   // the sun's path on it dazzles (see GLINT_BY_ROUGHNESS in view/skylight)
-  const material = new THREE.MeshStandardMaterial({ color: 0x0a0705, roughness: 0.16, metalness: 0.2, normalMap: rippleTexture(), normalScale: new THREE.Vector2(0.12, 0.12) });
+  const material = new THREE.MeshStandardMaterial({ color: 0x040406, roughness: 0.16, metalness: 0.2, normalMap: rippleTexture(), normalScale: new THREE.Vector2(0.12, 0.12) });
   Object.assign(material.defines!, { DAZZLES: '' });
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
-    Object.assign(shader.uniforms, shores, mirrored, seaRings, { seaTime, seaSteps });
+    Object.assign(shader.uniforms, shores, mirrored, seaRings, VEIL_MIRROR, { seaTime, seaSteps });
     const seen = 'varying vec3 vSea;\nvarying vec3 vSeaEye;\nvarying vec3 vSeaAt;';
     shader.vertexShader = `${seen}\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSea = position;\n  vSeaAt = modelMatrix[ 3 ].xyz;\n  vSeaEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;');
-    shader.fragmentShader = `${seen}\nuniform sampler2D shores;\nuniform vec4 shoreFrame;\nuniform float seaTime;\nuniform int seaSteps;\nuniform vec4 seaRingAt[ ${SEA_RINGS} ];\nuniform vec3 seaRingFacing[ ${SEA_RINGS} ];\nuniform vec3 seaRingGlow[ ${SEA_RINGS} ];\nuniform int seaRingCount;\n${boxes ? `uniform vec3 seaBoxes[ ${boxes} ];\nuniform vec3 seaBoxHalves[ ${boxes} ];\nuniform vec4 seaBoxTurns[ ${boxes} ];\n` : ''}${shader.fragmentShader}`.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SHIP_MIRROR_GLSL}`).replace('#include <emissivemap_fragment>', (boxes ? SEA_MIRROR.replace('SEA_BOXES', String(boxes)) : SEA_MIRROR.replace(/ {4}\/\/ what stands in the water[\s\S]*? {4}vec3 bluff/, '    vec3 bluff')).replace('SEA_RINGS', String(SEA_RINGS)));
+    shader.fragmentShader = `${seen}\nuniform sampler2D shores;\nuniform vec4 shoreFrame;\nuniform float seaTime;\nuniform int seaSteps;\nuniform sampler2D seaVeils;\nuniform vec2 seaVeilsSize;\nuniform float seaVeilsOn;\nuniform vec4 seaRingAt[ ${SEA_RINGS} ];\nuniform vec3 seaRingFacing[ ${SEA_RINGS} ];\nuniform vec3 seaRingGlow[ ${SEA_RINGS} ];\nuniform int seaRingCount;\n${boxes ? `uniform vec3 seaBoxes[ ${boxes} ];\nuniform vec3 seaBoxHalves[ ${boxes} ];\nuniform vec4 seaBoxTurns[ ${boxes} ];\n` : ''}${shader.fragmentShader}`.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SHIP_MIRROR_GLSL}`).replace('#include <emissivemap_fragment>', (boxes ? SEA_MIRROR.replace('SEA_BOXES', String(boxes)) : SEA_MIRROR.replace(/ {4}\/\/ what stands in the water[\s\S]*? {4}vec3 bluff/, '    vec3 bluff')).replace('SEA_RINGS', String(SEA_RINGS)));
   };
   material.customProgramCacheKey = () => `methane-${boxes}`;
+  // on the material, which every clone of the sheet shares: a mesh's own hook is lost where the field clones it
+  material.onBeforeRender = (renderer, _, camera, __, sheet) => {
+    seaTime.value = still ? 0 : performance.now() / 1000;
+    const at = sheet.matrixWorld.elements;
+    if (seaSteps.value > 7) mirrorVeils(renderer, camera, at[13] + surface(camera.position.x - at[12], camera.position.z - at[14]));
+  };
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
-  mesh.onBeforeRender = () => {
-    seaTime.value = still ? 0 : performance.now() / 1000;
-  };
   // nothing it would shade is ever seen: under it lies only the bed under the water
   mesh.userData.shadowless = true;
   return mesh;
@@ -342,8 +357,8 @@ const RINGS = 60;
 const SPOKES = 96;
 const DECK_REACH = 600000;
 const DECK_OPACITY = 0.78;
-/** The deck's color, a dim orange, and its cloud tops: soft billows from a tiling noise, one tile every CLOUD_TILE (units, 2 km). */
-const DECK_COLOR = new THREE.Color(0.34, 0.16, 0.05);
+/** The deck's color, an ember of orange at night, and its cloud tops: soft billows from a tiling noise, one tile every CLOUD_TILE (units, 2 km). */
+const DECK_COLOR = new THREE.Color(0.1, 0.043, 0.013);
 const CLOUD_TILE = 40000;
 
 /** The haze's cloud tops: soft billows, brighter crests over darker troughs, from noise that repeats with the tile, so the tiles meet without a seam. */

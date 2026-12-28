@@ -1,54 +1,33 @@
 import * as THREE from 'three';
-import { acos, asin, atan2, cos, exp, hypot, pow, sin, tan } from '../detmath';
+import { acos, asin, atan2, cos, hypot, pow, sin, tan } from '../detmath';
 import { fbm, noise3 } from './landmarks';
 import { SUN_DIRECTION } from './space';
 import type { Air } from './air';
+import type { VeilColors } from './veils';
 import { CLOUD_SHRINK, FLASH_COLOR, HAZE_UNIFORMS, LIGHT_DEPTH } from '../view/haze';
 import { Randomizer } from '../random';
 
 /**
  * Jupiter around its arena, besides its map (see world/landmarks): the cloud deck as a
- * translucent sheet in the map's colors, two thinner sheets below it, the haze below them, wisps
- * of cloud streaming past under the deck, the wind that carries them, lightning in the clouds,
+ * translucent sheet in the map's colors, the haze below it (its clouds are world/stormclouds'), wisps
+ * of cloud streaming past under the deck, the wind that carries them (its lightning is world/lightning's),
  * the auroras over the south pole and two of its moons in the sky. Scenery only; what the air
  * does is world/air's, what the haze hides is drawn by view/haze.
  */
 
-/**
- * The sheets of cloud below the deck: how deep (units, 400 m and 1.2 km) and how much of the
- * light they hold back where they are thick (0..1); the cheaper rungs of the picture draw only
- * the first, then none (see setDetail).
- */
-const SHEETS = [
-  { depth: 8000, cover: 0.6 },
-  { depth: 24000, cover: 0.75 },
-];
-/** The deck and the sheets fade out within this distance of the eye (units, 50 m, full at four times that), so a ship crossing them never meets a hard surface. */
+/** The deck fades out within this distance of the eye (units, 50 m, full at four times that), so a ship crossing it never meets a hard surface. */
 const SHEET_NEAR = 1000;
 /**
- * Under the sheets, FLOOR_DEPTH below the deck (units, 5 km, where the arena's well begins), a
+ * Under the clouds, FLOOR_DEPTH below the deck (units, 5 km, where the arena's well begins), a
  * sphere catches every view that goes down, out to FLOOR_CAP around the arena (rad, 57°): the
  * haze over it is so thick that only the haze's light shows, never the space behind. While the eye
  * is under the deck, a sphere BACKDROP around it (units, 15 km) takes the floor's place and
- * catches every view the sheets and the floor would leave empty (a shallow look down passes
+ * catches every view the clouds and the floor would leave empty (a shallow look down passes
  * under the floor and leaves the deck's cap), so every view ends in the haze and its clouds.
  */
 const FLOOR_DEPTH = 100000;
 const FLOOR_CAP = 1;
 const BACKDROP = 300000;
-/**
- * Lightning: a strike every STRIKE_EVERY seconds on average (visuals, by chance on each browser),
- * within STRIKE_REACH of the eye across (units, 3 km) and between STRIKE_TOP and STRIKE_BOTTOM
- * below the deck (units, 300 m to 2.5 km), flickering STROKES times over STRIKE_SECONDS.
- */
-const STRIKE_EVERY = 5;
-const STRIKE_REACH = 60000;
-const STRIKE_TOP = 6000;
-const STRIKE_BOTTOM = 50000;
-const STROKES = 3;
-const STRIKE_SECONDS = 0.45;
-/** A stroke's light in the haze at its height (see view/haze's flash): the clouds around it light up without blinding. */
-const FLASH_STRENGTH = 0.5;
 /**
  * The auroras around the south pole, 77° from the arena across the planet: a glowing layer in
  * the thin shell of the upper air where Jupiter's auroras shine, a few hundred kilometers above
@@ -95,9 +74,10 @@ const MOONS = [
   { direction: new THREE.Vector3(-0.35, 0.36, 0.86), size: 0.038, base: 0xe8d36a, mark: 0x7a3a12, cracks: 0 },
   { direction: new THREE.Vector3(-0.92, 0.18, -0.34), size: 0.024, base: 0xf1ece2, mark: 0x9a4a2a, cracks: 1 },
 ];
-/** The deck's light from above, as a share of the lit map's (its haze: the light scattered under it); the depths', a share of that, tinted rust-brown. */
-const DECK_LIGHT = 0.5;
-const DEEP_LIGHT = new THREE.Color(0.32, 0.2, 0.13);
+/** The deck's light from above, as a share of the lit map's (its haze: the light scattered under it); the depths', a share of that; NIGHT is the cast on both: under curtains of magenta and violet the clouds' browns lean to plum. */
+const DECK_LIGHT = 0.14;
+const NIGHT = new THREE.Color(1, 0.68, 1.05);
+const DEEP_LIGHT = new THREE.Color(0.13, 0.07, 0.13);
 /**
  * Wisps of cloud under the deck, streaming past a ship: soft streaks drawn out along the wind,
  * WISP_MIN to WISP_MAX long (units, 50 to 180 m) right under the deck, shorter deeper as the
@@ -118,14 +98,16 @@ const WISP_OPACITY = 0.55;
 /** The texture of a wisp: WISP_TEXTURE wide, half as tall. */
 const WISP_TEXTURE = 128;
 /** The accent of Jupiter's swaths: the blue grey of the clear, dry air between its belts. */
-export const JUPITER_ACCENT = new THREE.Color(0.1, 0.17, 0.25);
+export const JUPITER_ACCENT = new THREE.Color(0.075, 0.018, 0.075);
+/** The curtains of light in Jupiter's air (see world/veils), hydrogen's glow: a magenta hem, a blue violet crown. */
+export const JUPITER_VEILS: VeilColors = [new THREE.Color(1, 0.16, 0.42), new THREE.Color(0.26, 0.2, 1)];
 /** How fast the mist drifts in an air without a wind of its own (units/s, 8 m/s): a waft, felt by nobody. */
 const STILL_DRIFT = 160;
 /** How many samples a ray in the haze takes of its clouds on each tier of detail (see view/haze, hazeClouds). */
 const CLOUD_SAMPLES = [2, 1, 1];
 
 /**
- * The cloud tops' turbulence (see topsGlsl), on the deck and the sheets below it, on top of the
+ * The cloud tops' turbulence (see topsGlsl), on the deck, on top of the
  * map's bands: everything in units on the deck, east (x) and north (y), drawn out east-west as the
  * winds shear it by its STRETCH (x as many times longer). The patterns are tiles of the noise
  * texture (TOPS_SIZE² texels, each channel noise whose coarsest cells are a quarter of the tile),
@@ -370,13 +352,12 @@ const sheetVertex = /* glsl */ `
 `;
 
 /**
- * A sheet of Jupiter's clouds from its map (in the planet's frame, slowly spinning east, as the
- * map's sphere: see landmarks' gasFragment). DECK is the cloud deck: the map sharp, its colors
+ * Jupiter's cloud deck from its map (in the planet's frame, slowly spinning east, as the
+ * map's sphere: see landmarks' gasFragment): the map sharp, its colors
  * stirred and its tops built up by the turbulence of cloudTops (see TOPS_SIZE), the light zones
  * whiter and a little bluer, the dark belts browner, with gaps where it thins; seen from above
  * lit by the sun as cloud tops are, from below glowing dimly with the light that comes through.
- * A sheet below it is the map blurred and shoved about by the large eddies only, in the light the
- * haze lets down to it (`glow`), with wider gaps. The thicker a sheet looks the more slanted the
+ * `glow` is the light the haze lets down to it. The thicker it looks the more slanted the
  * view through it; it fades out up close; the lightning lights it from within; the haze (see
  * view/haze) lies over it as over everything. `meridian` is the longitude of the cap's middle in
  * the map's frame before it turns (rad), from which the deck's own coordinates are measured, so
@@ -423,7 +404,6 @@ const sheetFragment = () => /* glsl */ `
     float wrapped = fract(uv.x + 0.5) - 0.5;
     uv.x = fwidth(fract(uv.x)) <= fwidth(wrapped) ? fract(uv.x) : wrapped;
     vec2 toMap = vec2(1.0 / (6.2831853 * span), 1.0 / (3.14159265 * sheet.w));
-    #if DECK_SHEET
       // a belt or a zone: the map's brightness around the point against its mean
       vec3 broad = texture2D(map, uv, 5.0).rgb;
       float zone = smoothstep(-0.06, 0.06, dot(broad, vec3(0.2126, 0.7152, 0.0722)) - zones);
@@ -444,11 +424,6 @@ const sheetFragment = () => /* glsl */ `
       vec3 white = mix(vec3(1.0, 0.88, 0.7), vec3(0.84, 0.92, 1.0), zone) * clamp(grey * 2.4, 0.55, 0.95);
       color = mix(color, white, cloud.w * 0.85);
       float thick = texture2D(tops, s * ${tile(12000)}).r;
-    #else
-      vec2 shove = (texture2D(tops, s * ${tile(WARP_TILE, WARP_STRETCH)}).rg - 0.5) * ${g(WARP_SHOVE)};
-      vec3 color = texture2D(map, uv + shove * toMap, 4.0).rgb;
-      float thick = texture2D(tops, s * ${tile(26000)}).r;
-    #endif
     // gaps in the sheet, on a pattern that evens out where it shrinks to a few pixels
     float alpha = cover * mix(0.55, 1.0, smoothstep(0.32, 0.62, thick));
     vec3 toSun = normalize(sun);
@@ -456,7 +431,7 @@ const sheetFragment = () => /* glsl */ `
     float incidence = clamp((facing + 0.04) / 1.04, 0.0, 1.0);
     float day = min(2.0 * incidence / (incidence + max(dot(n, view), 0.05)), 1.0) * smoothstep(0.0, 0.08, incidence);
     // from above the sun lights it; from below only what comes through, dimmer the thicker it is
-    vec3 lit = gl_FrontFacing ? color * light * (day * glow + 0.02) : color * light * glow * (0.4 - 0.25 * alpha) * (0.3 + 0.7 * day);
+    vec3 lit = gl_FrontFacing ? color * light * (day * glow + 0.02) : color * light * glow * (0.13 - 0.08 * alpha) * (0.3 + 0.7 * day);
     #ifdef USE_FOG
       // lightning lights the sheet from within, around the strike
       lit += vec3(0.75, 0.82, 1.0) * hazeFlash.w * exp(-distance(vWorld, hazeFlash.xyz) / 15000.0) * (gl_FrontFacing ? 0.5 : 1.0);
@@ -525,7 +500,7 @@ const auroraFragment = /* glsl */ `
     float height = (vElevation - foot) / (top - foot);
     float rising = clamp((vElevation - limb) / max(foot - limb, 1e-6), 0.0, 1.0);
     // cut softly a little below the rim, so the glow reaches down to the cap's facets, which lie
-    // just inside the round limb; the sheets of cloud hide what lies below
+    // just inside the round limb; the deck hides what lies below
     float rim = smoothstep(0.0, 1.5 * fwidth(vElevation), vElevation - limb + 0.12 * (top - limb));
     float breath = time * motion * ${AURORA_PULSE.toFixed(2)};
     float drift = time * ${AURORA_DRIFT.toFixed(3)};
@@ -554,7 +529,7 @@ const auroraFragment = /* glsl */ `
 `;
 
 /**
- * The floor under the sheets (see FLOOR_DEPTH): only the light of the haze over it, whose sum
+ * The floor under the clouds (see FLOOR_DEPTH): only the light of the haze over it, whose sum
  * there is always deep (see view/haze). Its far parts are drawn at the camera's far reach
  * instead of being cut off there, so no view down ever ends in space.
  */
@@ -733,45 +708,29 @@ const moonFragment = () => /* glsl */ `
   }
 `;
 
-
-/** A strike of lightning as it goes on: where, since when, the moments of its strokes. */
-interface Strike {
-  position: THREE.Vector3;
-  at: number;
-  strokes: number[];
-}
-
 const across = new THREE.Vector3();
 
 /**
  * Jupiter's clouds, sky and weather around the arena (see the top of the file). Built from the
- * mesh of its map (`deck`, landmarks' Jupiter, at each of `caps`' detail), whose shader it
- * makes into the cloud deck; `light` is the arena's sun as the planets get it.
+ * mesh of its map (`deck`, landmarks' Jupiter), whose shader it makes into the cloud deck; `light` is the arena's sun as the planets get it.
  */
 export class Jupiter {
   readonly group = new THREE.Group();
   /** The light the haze scatters at the deck and in the depths (linear), from the map's colors around the arena (see shine). */
   readonly deckLight = new THREE.Color();
   readonly deepLight = new THREE.Color();
-  /** A strike that has just begun, for its thunder: where it is (see update). */
-  readonly strikePoint = new THREE.Vector3();
   /** Follows the eye, so the auroras and the moons stay on the sky. */
   private readonly sky = new THREE.Group();
-  /** The sheets below the deck, then the deck, each with how deep it lies (units). */
-  private readonly sheets: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; depth: number }[] = [];
+  private readonly deck: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly timed: THREE.ShaderMaterial[] = [];
   private readonly aurora: THREE.ShaderMaterial;
   /** The wisps streaming past under the deck (see WISPS), and the way the air's wind blows under the deck (a unit vector) and how fast (units/s), carrying the haze's clouds and the wisps. */
   private readonly wisps: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly wind = new THREE.Vector3();
   private readonly windSpeed: number;
-  /** The depths under the sheets, and the haze around the eye that takes their place under the deck (see BACKDROP). */
+  /** The depths under the clouds, and the haze around the eye that takes their place under the deck (see BACKDROP). */
   private readonly floor: THREE.Mesh;
   private readonly backdrop: THREE.Mesh;
-  private strike: Strike | null = null;
-  private nextStrike = STRIKE_EVERY;
-  /** The field time of the last frame (see update). */
-  private clockAt = 0;
   /** The map's mean color around the point below the arena (linear). */
   private readonly cloudColor = new THREE.Color(0.55, 0.42, 0.3);
   /** How many samples a ray in the haze takes of its clouds (see CLOUD_SAMPLES). */
@@ -780,14 +739,12 @@ export class Jupiter {
   constructor(
     private readonly air: Air,
     deck: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>,
-    caps: readonly THREE.BufferGeometry[],
     private readonly light: THREE.Color,
   ) {
     const material = deck.material;
     const fragmentShader = sheetFragment();
     // the map's sphere becomes the deck: see-through where it thins, seen from both sides
     Object.assign(material, { vertexShader: sheetVertex, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });
-    material.defines = { DECK_SHEET: 1 };
     // the cap's middle (its top, straight below the arena) in the map's frame, whence the deck's own coordinates run
     const middle = new THREE.Vector3(0, 1, 0).applyMatrix3(material.uniforms.frame.value as THREE.Matrix3);
     Object.assign(material.uniforms, {
@@ -799,25 +756,7 @@ export class Jupiter {
       meridian: { value: atan2(middle.z, middle.x) },
       zones: { value: 0.3 },
     });
-    for (const sheet of SHEETS) {
-      // the same map, frame and clock as the deck's (the uniforms are shared), its own cover and light
-      const below = new THREE.ShaderMaterial({
-        uniforms: { ...material.uniforms, cover: { value: sheet.cover }, glow: { value: 1 }, sheet: { value: new THREE.Vector4(air.center.x, air.center.y, air.center.z, air.radius - sheet.depth) } },
-        defines: { DECK_SHEET: 0 },
-        vertexShader: sheetVertex,
-        fragmentShader,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        fog: true,
-      });
-      const mesh = new THREE.Mesh(caps[1] ?? caps[0], below);
-      mesh.scale.setScalar((air.radius - sheet.depth) / air.radius);
-      mesh.position.copy(air.center);
-      this.sheets.push({ mesh, depth: sheet.depth });
-      this.group.add(mesh);
-    }
-    this.sheets.push({ mesh: deck, depth: 0 });
+    this.deck = deck;
 
     this.aurora = new THREE.ShaderMaterial({
       uniforms: { time: material.uniforms.time, limb: { value: 0 }, foot: { value: 0.01 }, top: { value: 0.03 }, layers: { value: AURORA_LAYERS[0] }, motion: { value: 1 } },
@@ -836,7 +775,7 @@ export class Jupiter {
     const band = new THREE.CylinderGeometry(AURORA_DISTANCE, AURORA_DISTANCE, 1, 48, 1, true, atan2(pole.x, pole.z) - AURORA_SPAN, AURORA_SPAN * 2);
     const aurora = new THREE.Mesh(band, this.aurora);
     aurora.frustumCulled = false;
-    // drawn before the sheets of cloud (see update), which hide what of it lies behind the planet's limb
+    // drawn before the deck (see update), which hides what of it lies behind the planet's limb
     aurora.renderOrder = -Number.MAX_SAFE_INTEGER;
     this.sky.add(aurora);
     const moonShader = moonFragment();
@@ -852,7 +791,7 @@ export class Jupiter {
       this.sky.add(body);
     }
     this.group.add(this.sky);
-    // the depths under the sheets, wherever a view goes down: all haze (see view/haze), its color the haze's
+    // the depths under the clouds, wherever a view goes down: all haze (see view/haze), its color the haze's
     const floor = new THREE.Mesh(
       new THREE.SphereGeometry(air.radius - FLOOR_DEPTH, 64, 24, 0, Math.PI * 2, 0, FLOOR_CAP),
       new THREE.ShaderMaterial({ vertexShader: floorVertex, fragmentShader: floorFragment, fog: true }),
@@ -929,41 +868,35 @@ export class Jupiter {
 
   /** The haze's light at the deck and in the depths, under the arena's sun (call once the planets' light is set). */
   shine() {
-    this.deckLight.copy(this.cloudColor).multiply(this.light).multiplyScalar(DECK_LIGHT);
+    this.deckLight.copy(this.cloudColor).multiply(this.light).multiplyScalar(DECK_LIGHT).multiply(NIGHT);
     this.deepLight.copy(this.deckLight).multiply(DEEP_LIGHT);
   }
 
   /**
-   * The picture's quality (tier 0 the full picture, see Landmarks.setDetail): both sheets below
-   * the deck, the first, or none; the cloud tops at the tier's level (see topsGlsl); fewer wisps,
+   * The picture's quality (tier 0 the full picture, see Landmarks.setDetail): the cloud tops at the tier's level (see topsGlsl); fewer wisps,
    * the haze's clouds sampled once instead of twice along a ray (see view/haze), and fewer
    * layers of the auroras (see AURORA_LAYERS).
    */
   setDetail(tier: number) {
-    this.sheets.forEach((sheet, i) => (sheet.mesh.visible = sheet.depth === 0 || i < SHEETS.length - tier));
-    this.sheets.at(-1)!.mesh.material.uniforms.level.value = tier;
+    this.deck.material.uniforms.level.value = tier;
     this.wisps.geometry.setDrawRange(0, WISPS[tier] * 6);
     this.samples = CLOUD_SAMPLES[tier];
     this.aurora.uniforms.layers.value = AURORA_LAYERS[tier];
   }
 
   /**
-   * One frame at field time `time`: the sheets drawn from the farthest to the nearest as seen
-   * from `eye`, each in the light `shade` says reaches its depth (units); the sky kept around the
-   * eye, the auroras on its horizon; lightning, on the field time as its flash is, so a paused
-   * round begins no strike that would stand lit through the pause. Returns whether a strike
-   * began (its place in strikePoint), for its thunder.
+   * One frame at field time `time`: the deck in the light `shade` says
+   * reaches a depth (units); the sky kept around the
+   * eye, the auroras on its horizon.
    */
-  update(time: number, eye: THREE.Vector3, shade: (depth: number) => number): boolean {
+  update(time: number, eye: THREE.Vector3, shade: (depth: number) => number) {
     for (const material of this.timed) material.uniforms.time.value = time;
     const altitude = eye.distanceTo(this.air.center) - this.air.radius;
-    for (const { mesh, depth } of this.sheets) {
-      mesh.renderOrder = -Math.round(Math.abs(altitude + depth));
-      mesh.material.uniforms.glow.value = shade(depth);
-      // from above a sheet its undersides are all left out (see sheetFragment): its front faces
-      // alone, instead of a second pass over the undersides that only discards; from below both
-      mesh.material.side = altitude > -depth ? THREE.FrontSide : THREE.DoubleSide;
-    }
+    this.deck.renderOrder = -Math.round(Math.abs(altitude));
+    this.deck.material.uniforms.glow.value = shade(0);
+    // from above, its undersides are all left out (see sheetFragment): its front faces alone,
+    // instead of a second pass over the undersides that only discards; from below both
+    this.deck.material.side = altitude > 0 ? THREE.FrontSide : THREE.DoubleSide;
     this.sky.position.copy(eye);
     // the clouds carried by the wind, the wisps around the eye while it is under the deck
     const clouds = HAZE_UNIFORMS.hazeClouds.value;
@@ -978,17 +911,6 @@ export class Jupiter {
     wisps.eye.value.copy(eye);
     wisps.drift.value.set(clouds.x, clouds.y, clouds.z);
     this.auroraHeights(altitude);
-    // a new round starts its clock again: nothing passes for the strikes
-    this.nextStrike -= Math.max(0, time - this.clockAt);
-    this.clockAt = time;
-    let begun = false;
-    if (this.nextStrike <= 0) {
-      this.nextStrike = STRIKE_EVERY * (0.3 + 1.4 * Math.random());
-      this.begin(time, eye);
-      begun = true;
-    }
-    this.flicker(time);
-    return begun;
   }
 
   /**
@@ -1008,40 +930,5 @@ export class Jupiter {
     uniforms.motion.value = reducedMotion?.matches ? 0 : 1;
   }
 
-  /** A strike from `time` on: at `at`, or by chance somewhere around and below `eye`. The screenshots start one by hand. */
-  begin(time: number, eye: THREE.Vector3, at?: THREE.Vector3) {
-    const strike = (this.strike ??= { position: new THREE.Vector3(), at: 0, strokes: [] });
-    if (at) strike.position.copy(at);
-    else {
-      const angle = Math.random() * Math.PI * 2;
-      const reach = Math.sqrt(Math.random()) * STRIKE_REACH;
-      // beside the eye, then down to its depth along the planet's radius
-      across.set(cos(angle) * reach, 0, sin(angle) * reach).add(eye).sub(this.air.center);
-      strike.position.copy(across).setLength(this.air.radius - STRIKE_TOP - (STRIKE_BOTTOM - STRIKE_TOP) * Math.random()).add(this.air.center);
-    }
-    strike.at = time;
-    strike.strokes = Array.from({ length: STROKES }, (_, i) => (i === 0 ? 0 : Math.random() * STRIKE_SECONDS));
-    this.strikePoint.copy(strike.position);
-  }
 
-  /** The strike's strokes, each a flash that dies within a tenth of a second, into the haze's flash (see view/haze). */
-  private flicker(time: number) {
-    const strike = this.strike;
-    const flash = HAZE_UNIFORMS.hazeFlash.value;
-    if (!strike) {
-      flash.w = 0;
-      return;
-    }
-    const since = time - strike.at;
-    let strength = 0;
-    for (const stroke of strike.strokes) if (since >= stroke) strength = Math.max(strength, exp(-(since - stroke) / 0.06));
-    flash.set(strike.position.x, strike.position.y, strike.position.z, strength * FLASH_STRENGTH);
-    if (since > STRIKE_SECONDS + 0.5) this.strike = null;
-  }
-
-  /** Nothing of the weather goes on while the arena is not shown. */
-  calm() {
-    this.strike = null;
-    HAZE_UNIFORMS.hazeFlash.value.w = 0;
-  }
 }
