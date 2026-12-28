@@ -42,8 +42,8 @@ export function bottleStands({ flown, bar }: Pick<Campaign, 'flown' | 'bar'>): b
   return bar.took !== flown && new Randomizer(7391 + flown * 977).nextFloat() < BOTTLE_CHANCE;
 }
 
-/** What happens in the room for an answer or a touch: a bottle falls or is thrown, the drunk's is taken, the screen looked at, or a night or a dance goes by. */
-export type Happening = 'fall' | 'throw' | 'take' | 'night' | 'dance';
+/** What happens in the room for an answer or a touch: a bottle falls or is thrown, the drunk's is taken, the screen looked at, a night or a dance goes by, or the lever in Rask's cellar is thrown. */
+export type Happening = 'fall' | 'throw' | 'take' | 'night' | 'dance' | 'lever';
 
 type Where = 'drink' | 'price' | 'hub' | 'cave' | 'since' | 'holes' | 'staring';
 /** One answer the Host may give in a talk: its text, what is said back, where the talk goes from there. */

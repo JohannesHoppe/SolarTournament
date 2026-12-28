@@ -217,6 +217,40 @@ export function furTexture(): THREE.Texture {
   });
 }
 
+/** An old mattress's ticking, a tile of 2 m by 2 m: cream cotton gone grey, its blue stripes washed out, button marks, and what years of sleepers left on it: rings of sweat and rust, dark in their rims. */
+export function tickingTexture(): THREE.Texture {
+  return once('ticking', () => {
+    const [element, g] = canvas(512);
+    const r = new Randomizer(8103);
+    g.fillStyle = '#9c917c';
+    g.fillRect(0, 0, 512, 512);
+    for (let x = 0; x < 512; x += 16) {
+      g.fillStyle = 'rgba(52, 62, 82, 0.55)';
+      g.fillRect(x, 0, 4, 512);
+      g.fillRect(x + 6, 0, 1, 512);
+    }
+    for (let k = 0; k < 9000; k++) {
+      g.fillStyle = r.nextFloat() < 0.5 ? 'rgba(30, 26, 20, 0.10)' : 'rgba(220, 210, 190, 0.08)';
+      g.fillRect(r.range(0, 512), r.range(0, 512), 1, r.range(2, 7));
+    }
+    for (let k = 0; k < 26; k++) {
+      const [x, y, size] = [r.range(0, 512), r.range(0, 512), r.range(14, 70)];
+      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
+        const stain = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, size);
+        stain.addColorStop(0, 'rgba(86, 60, 30, 0.16)');
+        stain.addColorStop(0.82, 'rgba(82, 54, 26, 0.24)');
+        stain.addColorStop(0.92, 'rgba(58, 36, 16, 0.42)');
+        stain.addColorStop(1, 'rgba(58, 36, 16, 0)');
+        g.fillStyle = stain;
+        g.fillRect(x + dx - size, y + dy - size, size * 2, size * 2);
+      }
+    }
+    const texture = toTexture(element);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  });
+}
+
 /** The month the calendar was left at, and the days on it scribbled over in Rask's hand. */
 const MONTH = 'MARCH 2584';
 const SCRIBBLED: readonly [number, string][] = [

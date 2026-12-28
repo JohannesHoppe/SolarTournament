@@ -9,6 +9,7 @@ import { CAST_COLORS, CAST_NAMES, castOf } from '../music/lines';
 import type { Sound } from '../sound/audio';
 import type { Speaker } from '../sound/speaker';
 import { GULLET_THINGS, gulletLoose, inGullet } from '../world/gullet';
+import { inCellar, LEVER, throwLever } from '../world/cellar';
 import type { Loose } from '../world/loose';
 import { type FramePoint, toFrame, viewport } from './screen';
 import type { Stage } from './stage';
@@ -30,6 +31,14 @@ export interface ParlorWorld {
   readonly speaker: Speaker;
   readonly sound: Sound;
 }
+
+/** The Host waking in Rask's cellar: its heart's beat (s) with its eyes shut, how long into the first words they open, how long they wait at the most for the voices and the figures, and how long they take (s, the animation lids in style.css). */
+const HEART_BEAT = 0.95;
+const LISTEN_SECONDS = 2.6;
+const WAKE_PATIENCE = 12;
+const OPENING_SECONDS = 2.2;
+/** The lever's throw (s), once Rask's last word is said. */
+const THROW_SECONDS = 0.3;
 
 /** How near a name comes to the screen's side (px). */
 const MARGIN = 6;
@@ -67,6 +76,13 @@ export class ParlorView {
   /** Seconds into the night, from Kesh's word on; null by day. */
   private night: number | null = null;
   private dark = false;
+  /** The eyes still shut (Rask's cellar): seconds since the clone lay there, and since the first word was said (null: not yet). */
+  private asleep: { since: number; heard: number | null; beat: number } | null = null;
+  /** The eyes opening: seconds until the Host can answer. */
+  private opening = 0;
+  /** Seconds into the lever's throw, negative while Rask's word is said; null where nobody throws it. */
+  private lever: number | null = null;
+  private voiced = false;
   private readonly gaze = new THREE.Vector3();
   private readonly seen = new THREE.Vector3();
   private readonly frame: FramePoint = { x: 0, y: 0, offscreen: false, angle: 0 };
@@ -93,11 +109,15 @@ export class ParlorView {
     });
   }
 
-  /** The clone comes into a room, or leaves it (null); the Gullet (`bar`) as this visit finds it. */
-  enter(stage: Stage | null, bar: boolean) {
+  /** The clone comes into a room, or leaves it (null); the Gullet (`bar`) as this visit finds it, Rask's cellar with its eyes still shut (`asleep`). */
+  enter(stage: Stage | null, bar: boolean, asleep = false) {
     this.close();
     this.stage = stage;
     this.loose = null;
+    this.asleep = stage && asleep ? { since: 0, heard: null, beat: 0 } : null;
+    this.opening = 0;
+    $('lids').className = this.asleep ? 'shut' : '';
+    if (asleep) throwLever(0);
     if (!stage || !bar) return;
     this.loose = gulletLoose((what, hard) => this.world.sound.play(what === 'break' ? 'shatter' : 'clink', { volume: 0.3 + 0.7 * hard, room: true }));
     this.loose.set(this.world.run.campaign.bar.knocked, bottleStands(this.world.run.campaign));
@@ -122,7 +142,8 @@ export class ParlorView {
     const talk = new Conversation(who, this.ports());
     this.begin(talk);
     for (const { button } of this.marks) button.hidden = true;
-    if (talk.opening.length) this.say(talk.opening);
+    // with the eyes shut the first words wait for the voices (see wakeUp)
+    if (talk.opening.length && !this.asleep) this.say(talk.opening);
   }
 
   /** What a talk needs of the game. */
@@ -152,6 +173,7 @@ export class ParlorView {
 
   /** The talk is over and its last word said, or read where no voice says it. */
   get over() {
+    if (this.lever !== null) return this.lever >= THROW_SECONDS;
     return !!this.parlor?.over && this.night === null && this.reading <= 0 && !this.world.speaker.speaking;
   }
 
@@ -170,6 +192,11 @@ export class ParlorView {
     if (!this.parlor || (this.bar && !pad)) return false;
     const buttons = $('parlor-answers').children;
     const press = action === 'confirm' || action === 'skip';
+    // pressed with the eyes still shut, they open at once
+    if (press && this.asleep) {
+      this.openEyes();
+      return true;
+    }
     if (press && this.chosen >= 0) (buttons[this.chosen] as HTMLElement | undefined)?.click();
     else if (press || (pad && (action === 'torpedo' || action === 'radio'))) this.mark(Math.min(Math.max(0, this.chosen + (action === 'torpedo' ? -1 : 1)), buttons.length - 1));
     else return false;
@@ -189,6 +216,7 @@ export class ParlorView {
     this.busy = false;
     this.turning = 0;
     this.night = null;
+    this.lever = null;
     this.dim(false);
     $('parlor').hidden = true;
     this.stage?.watch(null);
@@ -202,6 +230,8 @@ export class ParlorView {
     if (this.turning) stage.turnHead(this.turning, 0, dt);
     this.reading = Math.max(0, this.reading - dt);
     this.stepNight(dt);
+    this.wakeUp(dt);
+    this.stepLever(dt);
     if (!loose) return;
     if (this.then && stage.arrived) {
       const then = this.then;
@@ -255,7 +285,7 @@ export class ParlorView {
     const { parlor } = this;
     if (!parlor) return;
     $('parlor-answers').replaceChildren(
-      ...(this.night === null && !this.busy ? parlor.answers() : []).map((answer, i) => {
+      ...(this.night === null && !this.busy && !this.asleep && this.opening <= 0 ? parlor.answers() : []).map((answer, i) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.append(Object.assign(document.createElement('kbd'), { textContent: `${i + 1}` }), t(answer.text));
@@ -270,7 +300,59 @@ export class ParlorView {
     this.mark(this.bar ? -1 : 0);
   }
 
+  /** The Host lies there with its eyes shut, hears its heart and then the two over it, and opens them. */
+  private wakeUp(dt: number) {
+    const { asleep } = this;
+    if (!asleep) {
+      if (this.opening <= 0) return;
+      this.opening -= dt;
+      if (this.opening <= 0) this.showAnswers();
+      return;
+    }
+    asleep.since += dt;
+    if (asleep.since >= asleep.beat) {
+      asleep.beat += HEART_BEAT;
+      this.world.sound.beep(55, 0.12, 0.25);
+      this.world.sound.beep(48, 0.14, 0.2, 0.16);
+    }
+    const late = asleep.since > WAKE_PATIENCE;
+    if (asleep.heard === null) {
+      if (asleep.since < 2 * HEART_BEAT || (!late && (!this.world.speaker.ready || !this.stage!.settled))) return;
+      asleep.heard = 0;
+      this.say((this.parlor as Conversation).opening);
+    }
+    asleep.heard += dt;
+    if (asleep.heard > LISTEN_SECONDS) this.openEyes();
+  }
+
+  private openEyes() {
+    if (this.asleep?.heard === null) this.say((this.parlor as Conversation).opening);
+    this.asleep = null;
+    this.opening = OPENING_SECONDS;
+    $('lids').className = 'opening';
+  }
+
+  /** The lever thrown once Rask has said what for, the Host's eyes on it. */
+  private stepLever(dt: number) {
+    if (this.lever === null) return;
+    if (this.lever < 0) {
+      this.voiced ||= this.world.speaker.speaking;
+      if (this.voiced ? this.world.speaker.speaking : this.reading > 0) return;
+      this.lever = 0;
+      this.world.sound.play('clink', { volume: 1, rate: 0.45, room: true });
+    }
+    this.lever += dt;
+    const share = Math.min(1, this.lever / THROW_SECONDS);
+    throwLever(share * share);
+  }
+
   private happen(what: Happening) {
+    if (what === 'lever') {
+      this.lever = -1;
+      this.voiced = false;
+      this.stage!.watch(inCellar(LEVER, this.gaze));
+      return;
+    }
     if (what === 'night' || what === 'dance') {
       this.night = 0;
       return;

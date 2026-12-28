@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { lampSway, office, EYE } from './office';
+import { office, EYE } from './office';
+import { lampSway } from './tubelamp';
 import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
 import { digCave, gullet, GULLET_EYE } from './gullet';

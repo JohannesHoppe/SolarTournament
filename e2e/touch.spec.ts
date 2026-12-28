@@ -182,14 +182,21 @@ test('every button under the right thumb does what it says, beside a thumb on th
   expect(errors).toEqual([]);
 });
 
-test('the campaign begins with a tap on a phone, its first line read, and its plates fit the screen', async ({ page }) => {
+test('the campaign begins with a tap on a phone, the Host’s questions in the cellar tapped, and its plates fit the screen', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = await openGame(page);
   await page.tap('#campaign');
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.school, null, { timeout: 80_000 });
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing sticks out to the side').toBeLessThanOrEqual(0);
+  for (const answer of ['Who am I?', 'What for?']) {
+    const first = page.locator('#parlor-answers button').first();
+    await expect(first).toContainText(answer, { timeout: 60_000 });
+    await fits();
+    await first.tap();
+  }
+  await page.waitForFunction(() => window.game.school?.stepIndex >= 2 && !window.game.stageName, null, { timeout: 60_000 });
   await play(page, 2);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(wide, 'nothing sticks out to the side').toBeLessThanOrEqual(0);
+  await fits();
   expect(await page.locator('#touch-drive').isVisible()).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -1,12 +1,13 @@
 import { msg } from '../i18n/i18n';
-import { CAMPAIGN, HEDDA, QUILL } from '../music/lines';
+import { CAMPAIGN, HEDDA, PIM, QUILL, RASK } from '../music/lines';
 import type { Campaign } from './campaign';
 import type { ParlorPorts, Spoken, Talk } from './parlor';
 
 /**
  * The talks in person besides the bar's (docs/campaign/STORY.md, "Talking back"): Commissioner
  * Quill's own word with the Host in Patience's galley, where she makes the first move; Hedda in
- * her galley between the jobs; and Hedda's evening. Every one of the campaign's people has a need
+ * her galley between the jobs; Hedda's evening; and the few words in Rask's cellar the campaign
+ * begins with, before he throws the lever. Every one of the campaign's people has a need
  * the Host can find out by asking and meet if it wants to (`Campaign.needs`); none is ever needed
  * for the story, and none is a task on a list. Quill's: to be asked which of her nine bodies was
  * she. Hedda's: one evening on which she is not the captain. Kesh's: the bigger cave her husband
@@ -172,7 +173,25 @@ const evening: Script<'glass' | 'stay'> = {
   },
 };
 
-const SCRIPTS = { quill, galley, evening } as const;
+/** The Host awake on couch 14 where nobody ever is (see campaign/missions, `awake`): whatever he asks, it ends with the lever, and three times Enter gets there. */
+const cellar: Script<'awake' | 'owing'> = {
+  start: 'awake',
+  opening: [RASK.stillHere, PIM.linkFailed, RASK.again],
+  morning: [],
+  lines: {
+    awake: [
+      { text: msg('What’s going on? Who am I?'), says: [RASK.couchFourteen], to: 'owing' },
+      { text: msg('Where are my trousers?'), says: [RASK.trousers], to: 'awake', visit: true },
+      { text: msg('Let me out of here.'), says: [PIM.neverAwake], to: 'awake', visit: true },
+    ],
+    owing: [
+      { text: msg('What for?'), says: [RASK.forThis], to: 'over', happens: 'lever' },
+      { text: msg('And if I don’t pay?'), says: [RASK.stay], to: 'owing', visit: true },
+    ],
+  },
+};
+
+const SCRIPTS = { quill, galley, evening, cellar } as const;
 export type TalkId = keyof typeof SCRIPTS;
 
 /** One of the talks as it runs. */

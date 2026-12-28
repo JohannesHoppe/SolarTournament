@@ -204,6 +204,11 @@ export class Stage {
 
   /** How many people have come in so far, the silent ones too: what stands on the floor changed (see Render's contact shadows). */
   arrivals = 0;
+  private readonly expected: number;
+  /** Whether the people placed in it all stand there (the silent ones come as they are fetched). */
+  get settled() {
+    return this.actors.length >= this.expected;
+  }
 
   /**
    * The set (built in place in the world), the people placed in it, and the clone's eyes at `eye`
@@ -225,6 +230,7 @@ export class Stage {
     /** How near the eyes see (units; see ScenePlan.near), the camera's own if not given. */
     readonly near?: number,
   ) {
+    this.expected = people.length;
     this.eyeNow = eye.clone();
     this.root.add(set);
     // the room's lamps throw the shadows of everything solid in it (see world/lamps)

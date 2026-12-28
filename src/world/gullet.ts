@@ -5,7 +5,7 @@ import { Randomizer } from '../random';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
 import { ashtrays, bottles as strewnBottles, cans, Clutter, crate, deadRat, empties, glasses, mop } from './clutter';
 import { hewn, hewnFace, HEWN_TILE } from './cladding';
-import { deckPlate, FURNITURE_TILE, joined, laid, type Lining, mug, onWall, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { box, deckPlate, FURNITURE_TILE, joined, laid, type Lining, mug, onWall, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
 import { glintHeld } from '../view/skylight';
@@ -135,7 +135,6 @@ const hull: Lining = { key: 'gullet-counter', seed: GULLET_SEED + 1, tint: 0x8a4
 /** The tables' paint, a Rockborn rust red gone brown. */
 const TABLE_PAINT = 0x6a4a3c;
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 const cylinder = (top: number, bottom: number, height: number, sides: number, x: number, y: number, z: number) => new THREE.CylinderGeometry(top, bottom, height, sides).translate(x, y, z).toNonIndexed();
 
 /** Turns a plane facing +z to face +x, -z or -x (a quarter, half or three quarters about y, no trigonometry). */

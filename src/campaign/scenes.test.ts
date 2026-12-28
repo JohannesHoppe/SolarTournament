@@ -108,6 +108,23 @@ describe('the scenes in person', () => {
     expect(view.dot(own.at.clone().sub(eye).setY(0).normalize())).toBeGreaterThan(0.99);
   });
 
+  it('Rask’s cellar: through the Host’s own eyes on couch 14, Rask within an arm’s length or two and Pim at its foot, both in its first look and facing it; shut, a Host asleep on every bunk but two', () => {
+    const { people, eye, look, near, indoors, extras } = planOf('cellar');
+    expect(indoors).toBe(true);
+    expect(near).toBeLessThan(5);
+    const view = new THREE.Vector3(-sin(look), 0, -cos(look));
+    const off = people.map(({ at, facing }) => {
+      const way = new THREE.Vector3(at.x - eye.x, 0, at.z - eye.z);
+      expect(new THREE.Vector3(sin(facing), 0, cos(facing)).dot(way.clone().normalize())).toBeLessThan(-0.99);
+      expect(view.dot(way.clone().normalize())).toBeGreaterThan(cos(0.9));
+      return way.length();
+    });
+    expect(people.map(({ who }) => who)).toEqual(['rask', 'pim']);
+    expect(off[0]).toBeLessThan(35);
+    expect(off[1]).toBeLessThan(60);
+    expect(extras!.filter(({ figure }) => figure !== 'own')).toHaveLength(6);
+  });
+
   it('lets in of the sky’s light what the windows do: the office all of it through its wall of glass, the galley and the Ballroom a share', () => {
     expect(planOf('office').sky).toBeUndefined();
     for (const scene of ['galley', 'visit', 'sponsor', 'file', 'ballroom'] as const) {
@@ -123,7 +140,8 @@ describe('a mission resumed in a scene in person', () => {
     for (const mission of MISSIONS) {
       let inside: SceneName | null = null;
       mission.drills.forEach((drill, i) => {
-        expect(new FlightSchool(null, i, mission).startsStaged).toBe(inside);
+        // a drill that plays in a scene of its own opens there (Rask's cellar, the campaign's first)
+        expect(new FlightSchool(null, i, mission).startsStaged).toBe(drill.scene ?? inside);
         if (drill.sceneAfter !== undefined) inside = drill.sceneAfter;
         if (inside) staged++;
       });

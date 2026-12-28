@@ -4,12 +4,12 @@ import type { SceneName } from '../campaign/scenes';
  * How a room sounds that the clone stands in in person: a loop of the room itself, heard with its
  * own ears and not over the radio (public/assets/sounds/places, mixed by tools/sounds/places.ts).
  */
-export type Room = 'bar' | 'galley' | 'yard' | 'ball' | 'ward';
+export type Room = 'bar' | 'galley' | 'yard' | 'ball' | 'ward' | 'cellar';
 
-const ROOMS: Record<SceneName, Room> = { office: 'yard', galley: 'galley', evening: 'galley', visit: 'galley', sponsor: 'galley', file: 'galley', ballroom: 'ball', gullet: 'bar', couch: 'ward' };
+const ROOMS: Record<SceneName, Room> = { office: 'yard', galley: 'galley', evening: 'galley', visit: 'galley', sponsor: 'galley', file: 'galley', ballroom: 'ball', gullet: 'bar', couch: 'ward', cellar: 'cellar' };
 
 /** How long each loop is (s): the waltz from its first note to its last, the others long enough not to be known by heart. */
-export const LOOP_SECONDS: Record<Room, number> = { bar: 50, galley: 40, yard: 50, ball: 32.6, ward: 45 };
+export const LOOP_SECONDS: Record<Room, number> = { bar: 50, galley: 40, yard: 50, ball: 32.6, ward: 45, cellar: 45 };
 /** Each file goes on past both ends of its loop by so long (s): what is played lies between. */
 export const LOOP_EDGE = 0.5;
 /** How loud a room is under the voices in it, and how long it takes to come up and to go (s). */

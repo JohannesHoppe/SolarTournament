@@ -868,6 +868,27 @@ const talking = (who: TalkId, line: string, arena: ArenaId, scene?: SceneName): 
   leave: (ctx) => ctx.talk(null),
 });
 
+/**
+ * The campaign's first minute (docs/campaign/STORY.md, "The opening"): the Host awake on couch 14
+ * in Rask's cellar, its own eyes opening on him and Pim, a few words, and the lever that throws it
+ * into the hull in rack 7731, the picture white for THROWN_SECONDS.
+ */
+const awake: Drill = { ...talking('cellar', msg('Couch 14, in the cellar under the depot.'), 'boneyard', 'cellar'), scene: 'cellar' };
+const THROWN_SECONDS = 1.1;
+const thrown: Drill = {
+  line: msg('The link takes hold.'),
+  keys: [],
+  arena: 'boneyard',
+  silent: true,
+  sceneAfter: null,
+  enter(ctx) {
+    ctx.linkLost(THROWN_SECONDS, true);
+    ctx.stage(null);
+    stop(ctx);
+  },
+  done: (_, a) => a.seconds > THROWN_SECONDS,
+};
+
 /** The clone climbs back into the cockpit, the hull still held: the scene is over, and `line` said. */
 const climbIn = (line: string, arena: ArenaId): Drill => ({ ...said(line, arena), sceneAfter: null, enter: (ctx) => {
     ctx.stage(null);
@@ -2490,7 +2511,7 @@ const theDeal: Drill = {
 };
 
 /**
- * The Host wakes (19.1, after the parade): for the first time in the campaign the eyes are its
+ * The Host wakes (19.1, after the parade): for the first time since Rask's cellar the eyes are its
  * own, not a clone's, on couch 14 of the Ministry's tournament ship, where the Games keep their
  * Hosts (see campaign/scenes, 'couch'; world/couches). Its face it sees only as a glare in the lid's
  * glass: the campaign never shows who the Host was. Pim, off to the side, says what she sees, and
@@ -2500,7 +2521,7 @@ const theDeal: Drill = {
 const WAKE_SECONDS = 6;
 const LINGER_SECONDS = 10;
 const wake: Drill = {
-  line: msg('Couch 14 opens on the Ministry’s ship. The light is too bright. For the first time, you open your own eyes.'),
+  line: msg('Couch 14 opens on the Ministry’s ship. The light is too bright. No clone this time. These are your own eyes.'),
   keys: ['turn'],
   arena: 'ballroom',
   silent: true,
@@ -5021,14 +5042,16 @@ const withGoals = (missions: readonly Mission[]): Mission[] => missions.map((mis
 
 export const MISSIONS: readonly Mission[] = withGoals([
   {
-    // the first link into the hull in rack 7731, quick to the flying: the yardmaster wakes the
-    // Host on credit, Nicole boots, crashes and boots again, and the hull flies out of the rack
+    // the Host awake for a moment in Rask's cellar, its own eyes; then the first link into the
+    // hull in rack 7731, quick to the flying: the yardmaster wakes the Host on credit, Nicole boots, crashes and boots again, and the hull flies out of the rack
     // while Rask calls it up (the approach counts as its words begin), down the lane and into the
     // depot's bay, where Rask tells the deal in two sentences; the rest of what the Host has to
     // learn is told in flight in the first jobs
     id: 'coldBoot',
     name: msg('Cold Boot'),
     drills: [
+      awake,
+      thrown,
       said(RASK.wake),
       said(CAMPAIGN.bootHello),
       crash,

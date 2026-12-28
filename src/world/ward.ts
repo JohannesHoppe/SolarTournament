@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
-import { laid, tube } from './fittings';
+import { box, laid, tube } from './fittings';
 import { coat, enamel, PANEL_TILE, stainless } from './clinic';
 import { cableCoils, cans, Clutter, crate, crateStack, extinguisher, fileStack, firstAid, jerrycan, looseSheets, mop, mugs, toolbox, tools } from './clutter';
 import { puddles } from './puddles';
@@ -28,7 +28,6 @@ export interface Deck {
   own: number;
 }
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** A quarter turn about y, a bag's flat side to the bed it hangs on. */

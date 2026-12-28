@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN, HEDDA, QUILL } from '../music/lines';
+import { CAMPAIGN, HEDDA, PIM, QUILL, RASK } from '../music/lines';
 import { campaignFrom, freshCampaign } from './campaign';
 import { brood, Conversation, missedFrom, needsFrom, type TalkId } from './talks';
 
@@ -18,6 +18,25 @@ function talk(id: TalkId, campaign = freshCampaign(), ...starts: string[]) {
   return { chat, campaign, said, thought, happened, answer, texts: () => chat.answers().map(({ text }) => text) };
 }
 const later = () => Object.assign(freshCampaign(), { done: ['swingShift'] });
+
+describe('The first words in Rask’s cellar', () => {
+  it('end with the lever whatever the Host asks, by the first answer twice at the quickest', () => {
+    const quick = talk('cellar', undefined, 'What’s going', 'What for');
+    expect(quick.chat.opening).toEqual([RASK.stillHere, PIM.linkFailed, RASK.again]);
+    expect(quick.said).toEqual([RASK.couchFourteen, RASK.forThis]);
+    expect(quick.happened).toEqual(['lever']);
+    expect(quick.chat.over).toBe(true);
+    const slow = talk('cellar', undefined, 'Where are', 'Let me out');
+    // each asked once; what leads on is always there
+    expect(slow.texts()).toEqual(['What’s going on? Who am I?']);
+    slow.answer('What’s going');
+    slow.answer('And if');
+    expect(slow.texts()).toEqual(['What for?']);
+    slow.answer('What for');
+    expect(slow.said).toEqual([RASK.trousers, PIM.neverAwake, RASK.couchFourteen, RASK.stay, RASK.forThis]);
+    expect(slow.happened).toEqual(['lever']);
+  });
+});
 
 describe('Quill’s word with the Host', () => {
   it('and Hedda’s evening open with three answers and end whatever is answered', () => {

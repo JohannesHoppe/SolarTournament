@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rotateX } from '../detthree';
 import { cladUv, type Paint, painted } from './cladding';
-import { deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, tube, type Wall, wallTrim } from './fittings';
+import { box, deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, tube, type Wall, wallTrim } from './fittings';
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
 import { glintHeld } from '../view/skylight';
@@ -83,8 +83,6 @@ const CEILING: Paint = { ...WALLS, seed: GALLEY_SEED + 9, lower: WALLS.upper, li
 const TABLE_PAINT = 0x4c5a68;
 const COUNTER_PAINT = 0x8f886f;
 const LOCKER_PAINT = 0x5f6648;
-
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 
 /** The galley, built once, and the rota's screen, whose last line says where Patience lies. */
 let built: THREE.Group | null = null;

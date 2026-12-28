@@ -330,7 +330,8 @@ export class RoundHud {
   }
 
   /** The link lost for `seconds`: the white over the picture, gone after them; a new loss restarts the clock. */
-  loseLink(seconds: number) {
+  loseLink(seconds: number, wordless = false) {
+    document.getElementById('link-lost')!.classList.toggle('wordless', wordless);
     this.showLinkLost(true);
     window.clearTimeout(this.linkLostTimer);
     this.linkLostTimer = window.setTimeout(() => this.showLinkLost(false), seconds * 1000);

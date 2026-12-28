@@ -223,7 +223,7 @@ export interface SchoolContext {
   /** The self-destruct's button is held (B, the D-pad left, SELF-DESTRUCT on touch), whatever the hull carries. */
   readonly selfDestructing: boolean;
   /** The link to the clone cut for `seconds`: the picture white with LINK LOST on it, the voice gone, no rot of a death. */
-  linkLost(seconds: number): void;
+  linkLost(seconds: number, wordless?: boolean): void;
   /** Static on the link this frame, `strength` from 0 (none) to 1: the picture breaking up as on a hit, the stronger the more (the flux tube at Io). */
   linkStatic(strength: number): void;
   /** What the clone suffers streams into the Host for `seconds`: the link's picture breaking up, the drone of it. */
@@ -341,6 +341,8 @@ export interface Drill {
   autopilotAfter?: boolean;
   /** The scene in person the drill leaves the clone in (null: back in the cockpit), so a mission resumed after it starts in it. */
   sceneAfter?: SceneName | null;
+  /** The scene in person the drill itself plays in, so a mission begun at it opens there, never in the cockpit first. */
+  scene?: SceneName;
   /** While true, the autopilot leaves the drift across the nose alone: the drill's drift is the point. */
   keepsDrift?(ctx: SchoolContext, attempt: Attempt): boolean;
   /** A time trial's gold time (s, from its first coil to its last): flown within it, the job's gold is won (see SchoolContext.goldTime). */
@@ -2576,11 +2578,11 @@ export class FlightSchool {
     return on;
   }
 
-  /** The scene in person a mission resumed at its starting drill starts in, as the drills before left it; null for the cockpit. */
+  /** The scene in person a mission resumed at its starting drill starts in: the drill's own (see Drill.scene), else as the drills before left it; null for the cockpit. */
   get startsStaged(): SceneName | null {
     let scene: SceneName | null = null;
     for (let i = 0; i < this.index; i++) scene = this.drills[i].sceneAfter === undefined ? scene : this.drills[i].sceneAfter!;
-    return scene;
+    return this.drills[this.index]?.scene ?? scene;
   }
 
   /** The music the current drill asks for (see Drill.music, Drill.turn): undefined leaves it to the mission. */

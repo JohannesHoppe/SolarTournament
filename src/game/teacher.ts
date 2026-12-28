@@ -91,8 +91,8 @@ export interface TeachParts {
 export interface TeachCues {
   glitch(strength: number, seconds: number): void;
   crackle(strength: number): void;
-  /** The white of a cut link over the picture, gone after `seconds`. */
-  loseLink(seconds: number): void;
+  /** The white of a cut link over the picture, gone after `seconds`; without its words where a link is taking hold (`wordless`). */
+  loseLink(seconds: number, wordless?: boolean): void;
   enterArena(arena: ArenaProfile): void;
   respawn(ship: Ship): void;
   /** Back to the menu, the flight school's plate open. */
@@ -289,10 +289,10 @@ export class Teacher {
           return parts.input.selfDestructing;
         },
         // pain streams into the Host for `seconds`: the link's picture breaking up, a low drone of it
-        linkLost: (seconds) => {
+        linkLost: (seconds, wordless = false) => {
           // the voice cut off where it was, the picture white, nothing rotting: the link is simply gone
           parts.voice.stop();
-          cues.loseLink(seconds);
+          cues.loseLink(seconds, wordless);
         },
         linkStatic: (strength) => {
           if (strength > 0) cues.glitch(Math.min(1, strength) * STATIC_GLITCH, STATIC_SECONDS);

@@ -114,6 +114,12 @@ export class Speaker {
       });
   }
 
+  /** Whether a line said now would be heard: the voices loaded, the browser letting them sound. */
+  get ready(): boolean {
+    this.prepare();
+    return !!this.voice && this.context.state === 'running';
+  }
+
   get speaking(): boolean {
     return this.context.currentTime < this.busyUntil;
   }

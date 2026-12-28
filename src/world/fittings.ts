@@ -109,6 +109,9 @@ export function lampshade(radius: number, height: number): THREE.Mesh {
   return new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.16, radius, height, 40, 1, true), paint);
 }
 
+/** A box `w` by `h` by `d` about (x, y, z), not indexed, as `laid` and `joined` take it. */
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+
 /** A tube of `radius` (units) from `a` to `b`: a chair's frame, a stool's footring post, a rail. */
 export function tube(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides = 8): THREE.BufferGeometry {
   const along = b.clone().sub(a);
@@ -120,6 +123,15 @@ export function tube(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides =
   const basis = new THREE.Matrix4().makeBasis(side, along, side.clone().cross(along));
   return new THREE.CylinderGeometry(radius, radius, length, sides).applyMatrix4(basis).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).toNonIndexed();
 }
+
+/** A run of tube through `points` (units), each stretch its own tube. */
+export const tubeRun = (points: readonly THREE.Vector3[], radius: number, sides = 6) => points.slice(1).map((p, i) => tube(points[i], p, radius, sides));
+/** A line hanging between two points (units), sagging `sag` at its middle, in `steps` stretches. */
+export const sagging = (a: THREE.Vector3, b: THREE.Vector3, sag: number, steps = 8) =>
+  Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    return a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - 4 * sag * t * (1 - t));
+  });
 
 /**
  * A crew's mug standing at `at` (its foot, units): 12 cm high and 8 cm across, lidded with a

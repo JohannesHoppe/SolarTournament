@@ -26,6 +26,8 @@ const RECIPES: Record<Room, readonly Part[]> = {
   ball: [[543446, -23, 0, 'aecho=0.8:0.6:80|160:0.3|0.2'], [325558, -33, 20], [325195, -42, 8]],
   // the ventilation, one of the sleepers' breathing machines, a heart's monitor
   ward: [[670070, -34, 30], [703025, -32, 3], [137698, -40, 2, 'lowpass=f=2500']],
+  // rock that drips, a sleeper breathing by machine, a transformer
+  cellar: [[353159, -32, 20], [177958, -32, 6], [703025, -36, 2, 'lowpass=f=1800'], [453445, -39, 2]],
 };
 /** Every room is brought to this loudness (LUFS); how loud it plays is the game's (src/sound/places.ts). */
 const LOUDNESS = -22;

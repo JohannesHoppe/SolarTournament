@@ -5,6 +5,7 @@ import { galley, GALLEY_DOOR, GALLEY_EYE, GALLEY_SPOTS, inGalley } from '../worl
 import { FLAG_BACK, FLAG_SIDE, CARPET_TOP, hall, HALL_EYE, HALL_EYE_AT, HALL_SPOTS, inHall, QUARTET } from '../world/hall';
 import { gullet, GULLET_EYE, GULLET_EYE_AT, GULLET_SPOTS, GULLET_STOOL, GULLET_TABLE_SEAT, inGullet } from '../world/gullet';
 import { COUCH_EYE, COUCH_HEAD, COUCH_NEAR, COUCH_SPOTS, couches, inCouches, OWN_BODY, SLEEPERS } from '../world/couches';
+import { cellar, CELLAR_BODY, CELLAR_EYE, CELLAR_HEAD, CELLAR_NEAR, CELLAR_SLEEPERS, CELLAR_SPOTS, inCellar } from '../world/cellar';
 import { type Extra, type Placement, Stage } from '../view/stage';
 import type { Mood } from '../music/radio';
 
@@ -15,10 +16,10 @@ import type { Mood } from '../music/radio';
  * into one (see campaign/missions, `climbOut`) and its lines are then said in the room, not over
  * the comm.
  */
-export type SceneName = 'office' | 'galley' | 'evening' | 'visit' | 'sponsor' | 'file' | 'ballroom' | 'gullet' | 'couch';
+export type SceneName = 'office' | 'galley' | 'evening' | 'visit' | 'sponsor' | 'file' | 'ballroom' | 'gullet' | 'couch' | 'cellar';
 
 /** The music of a scene in person: none, the room is heard itself (its loop, see sound/places); only Crisp brings music along. */
-export const SCENE_MUSIC: Record<SceneName, Mood | null> = { office: null, galley: null, evening: null, visit: null, sponsor: 'bright', file: null, ballroom: null, gullet: null, couch: null };
+export const SCENE_MUSIC: Record<SceneName, Mood | null> = { office: null, galley: null, evening: null, visit: null, sponsor: 'bright', file: null, ballroom: null, gullet: null, couch: null, cellar: null };
 
 /** Who stands where in a scene, where the clone's eyes are and which way they first look (rad about y, 0 towards -z, as a camera looks). */
 export interface ScenePlan {
@@ -259,7 +260,7 @@ function gulletExtras(): Extra[] {
 }
 
 /**
- * The Host deck of the Ministry's ship, through the Host's own eyes for once: on couch 14, its
+ * The Host deck of the Ministry's ship, through the Host's own eyes: on couch 14, its
  * back raised, looking down its own body under the blanket and across the aisle at the far row,
  * the Hosts asleep under their frosted lids; Pim in the aisle off to the right, out of the first
  * look, there to be turned to; no window, only the deck's lamps.
@@ -280,9 +281,30 @@ function couchPlan(): ScenePlan {
   };
 }
 
-const PLANS: Record<SceneName, () => ScenePlan> = { office: officePlan, galley: galleyPlan, evening: eveningPlan, visit: visitPlan, sponsor: sponsorPlan, file: filePlan, ballroom: ballroomPlan, gullet: gulletPlan, couch: couchPlan };
+/**
+ * Rask's couch cellar, where the campaign begins, through the Host's own eyes: on couch 14, its
+ * back raised, looking down itself at the lever's box and the aisle; Rask beside it, far too
+ * close, Pim at its foot; no window, only the tube.
+ */
+function cellarPlan(): ScenePlan {
+  const eye = inCellar(CELLAR_HEAD).setY(inCellar(CELLAR_HEAD).y + CELLAR_EYE);
+  const [rask, pim] = [inCellar(CELLAR_SPOTS.rask), inCellar(CELLAR_SPOTS.pim)];
+  return {
+    people: [
+      { who: 'rask', at: rask, facing: towards(rask, eye) },
+      { who: 'pim', at: pim, facing: towards(pim, eye) },
+    ],
+    eye,
+    look: Math.PI,
+    indoors: true,
+    near: CELLAR_NEAR,
+    extras: [CELLAR_BODY, ...CELLAR_SLEEPERS].map(({ at, facing, figure }): Extra => ({ figure, at: inCellar(at), facing })),
+  };
+}
+
+const PLANS: Record<SceneName, () => ScenePlan> = { office: officePlan, galley: galleyPlan, evening: eveningPlan, visit: visitPlan, sponsor: sponsorPlan, file: filePlan, ballroom: ballroomPlan, gullet: gulletPlan, couch: couchPlan, cellar: cellarPlan };
 /** The sets: the galley's four scenes where Patience lies at the time (its rota says so, its porthole shows the place). */
-const SETS: Record<SceneName, () => THREE.Object3D> = { office, galley: () => galley('rheasilvia'), evening: () => galley('rheasilvia', true), sponsor: () => galley('ganymede'), visit: () => galley('iapetus'), file: () => galley('pluto'), ballroom: hall, gullet, couch: couches };
+const SETS: Record<SceneName, () => THREE.Object3D> = { office, galley: () => galley('rheasilvia'), evening: () => galley('rheasilvia', true), sponsor: () => galley('ganymede'), visit: () => galley('iapetus'), file: () => galley('pluto'), ballroom: hall, gullet, couch: couches, cellar };
 
 /** A scene's plan. */
 export const planOf = (name: SceneName) => PLANS[name]();

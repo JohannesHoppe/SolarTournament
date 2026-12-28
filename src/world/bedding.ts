@@ -3,6 +3,7 @@ import { cos, sin } from '../detmath';
 import { rotateY } from '../detthree';
 import { BODY_GRID, BODY_SHAPES, BODY_STEP } from './bodyshape';
 import { smooth } from './cladding';
+import { drape } from './clinic';
 import { Noise } from './noise';
 
 /**
@@ -116,6 +117,46 @@ export function clothOver(body: (x: number, z: number) => number, half: number, 
     const k = j * w + i;
     return (lie[k] * (1 - s) + lie[k + 1] * s) * (1 - t) + (lie[k + w] * (1 - s) + lie[k + w + 1] * s) * t;
   };
+}
+
+/** A blanket `width` wide over a body of the figure `figure`, from `from` to `head` along it (units from its hips), all of it on the pad: in the body's frame, over the flat pad, its grid `step` fine. */
+export function blanketOver(figure: Lying, width: number, from: number, head: number, seed: number, step: number): THREE.BufferGeometry {
+  const lie = clothOver((x, z) => bodyTop(figure, x, z), width / 2, from, head, seed);
+  const middle = (from + head) / 2;
+  return drape(width, head - from, (x, z) => lie(x, z + middle), step).translate(0, 0, middle);
+}
+
+/** Lays slabs of a couch with its back raised under a body whose hips lie at `hips` (units, the room's frame), its head towards -z: `w` across and `h` thick, their middle `y` over the pad's top, from `from` to `to` along the body. */
+export const raisedPad = (hips: THREE.Vector3) => (w: number, h: number, y: number, from: number, to: number) =>
+  rotateY(reclinedGeometry(new THREE.BoxGeometry(w, h, to - from, 1, 1, 48).translate(0, y, (from + to) / 2)), Math.PI).translate(hips.x, hips.y, hips.z).toNonIndexed();
+
+/** How thick an old mattress is (units, 13 cm), how round its edges, how deep a body's years have pressed it in along its middle. */
+const THICK = 2.6;
+const ROUND = 1.2;
+const HOLLOW = 0.45;
+
+/** An old mattress `width` wide, from `from` to `to` along the body on it, its top at 0: its edges round and lumpy, its middle worn into a hollow, tied down in rows of buttons. */
+export function mattress(width: number, from: number, to: number, seed: number): THREE.BufferGeometry {
+  const lumps = new Noise(seed);
+  const geometry: THREE.BufferGeometry = new THREE.BoxGeometry(width, THICK, to - from, 28, 6, Math.ceil((to - from) * 1.5)).translate(0, -THICK / 2, (from + to) / 2);
+  const { position } = geometry.attributes;
+  const p = new THREE.Vector3();
+  const core = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i);
+    // rounded: every point no farther than ROUND from the box drawn in by as much
+    core.set(Math.min(width / 2 - ROUND, Math.max(ROUND - width / 2, p.x)), Math.min(-ROUND, Math.max(ROUND - THICK, p.y)), Math.min(to - ROUND, Math.max(from + ROUND, p.z)));
+    const out = p.clone().sub(core);
+    if (out.lengthSq() > 0) p.copy(core).add(out.setLength(ROUND));
+    const above = smooth(-THICK / 2, 0, p.y);
+    const middle = smooth(width / 2, 1, Math.abs(p.x));
+    const button = smooth(0.9, 0, Math.min(Math.abs(Math.abs(p.x) - width / 4), 9) + Math.abs(p.z - Math.round(p.z / 6) * 6));
+    p.y += above * (0.3 * lumps.fractal(p.x * 0.3, 2, p.z * 0.25, 2) - HOLLOW * middle - 0.35 * button);
+    p.x += 0.35 * lumps.fractal(p.z * 0.2, p.y * 0.4, Math.sign(p.x) * 4, 2) * smooth(width / 4, width / 2, Math.abs(p.x));
+    position.setXYZ(i, p.x, p.y, p.z);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** Where the own body ends for its own eyes: the base of its neck (units from its hips), its middle over the pad, and over how far it closes there into a round. */

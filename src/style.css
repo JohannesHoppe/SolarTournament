@@ -1513,6 +1513,61 @@ body:has(#parlor:not([hidden])) #school-panel {
   pointer-events: auto;
 }
 
+/* no words on the white where the link takes hold, and in Rask's cellar neither radio nor, with the eyes shut, a head to turn */
+#link-lost.wordless > *,
+body:has(#lids:is(.shut, .opening)) #now-playing,
+body:has(#lids.shut) .parlor-turn {
+  visibility: hidden;
+}
+
+/* the Host's eyelids (view/parlor, Rask's cellar): shut, then a slit, shut again, and open */
+#lids i {
+  position: fixed;
+  left: -20vw;
+  width: 140vw;
+  height: 75vh;
+  background: #000;
+  filter: blur(12px);
+  pointer-events: none;
+  display: none;
+}
+
+#lids i:first-child {
+  top: -10vh;
+  border-radius: 0 0 50% 50% / 0 0 12% 12%;
+  --away: -80vh;
+}
+
+#lids i:last-child {
+  bottom: -10vh;
+  border-radius: 50% 50% 0 0 / 12% 12% 0 0;
+  --away: 80vh;
+}
+
+#lids:is(.shut, .opening) i {
+  display: block;
+}
+
+#lids.opening i {
+  animation: lids 2.2s ease-in-out forwards;
+}
+
+@keyframes lids {
+  0%, 38% { transform: none; }
+  22% { transform: translateY(calc(var(--away) * 0.3)); }
+  100% { transform: translateY(var(--away)); }
+}
+
+@keyframes lids-fade {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lids.opening i {
+    animation-name: lids-fade;
+  }
+}
+
 /* a narrow screen: the talk above, under the radio, the bar's plate below, whoever speaks between them */
 @media (max-width: 760px) {
   #parlor-talk {

@@ -398,7 +398,7 @@ describe('the drill’s context', () => {
       ['crackle', 1],
     ]);
     ctx.linkLost(4);
-    expect(named('loseLink')).toEqual([['loseLink', 4]]);
+    expect(named('loseLink')).toEqual([['loseLink', 4, false]]);
     expect(named('stop')).toHaveLength(2);
     ctx.linkStatic(0);
     ctx.linkStatic(2);

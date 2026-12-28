@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ, setRotation } from '../detthree';
 import { cladUv, type Paint, painted } from './cladding';
-import { deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, pipeRun, tube, upholstery, type Wall, wallTrim } from './fittings';
+import { box, deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, pipeRun, tube, upholstery, type Wall, wallTrim } from './fittings';
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
 import { DEPOT_LAYOUT } from './yard';
@@ -13,6 +13,7 @@ import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture,
 import { smokeTexture } from '../view/textures';
 import type { Surface } from '../view/contact';
 import { hangLamps, type Lamp, type Spill } from './lamps';
+import { type Hung, TUBE_LIGHT, tubeLamp } from './tubelamp';
 
 /**
  * Rask's office (docs/campaign/STORY.md, section 3): a room in the round, glazed cab on top of the
@@ -50,9 +51,7 @@ const RASK_CHAIR = new THREE.Vector3(-480, 0, 0);
  * desk, one tube long dead, the other a cold, greenish white. The cords' tops, how far down the
  * trough hangs (units, 60 cm) and how long it is (units, 1.2 m).
  */
-const HOOKS = new THREE.Vector3(DESK.x + 3, ROOM.height, DESK.z);
-const CORD = 12;
-const TROUGH = 24;
+const TUBE: Hung = { hooks: new THREE.Vector3(DESK.x + 3, ROOM.height, DESK.z), cord: 12, trough: 24, seed: 7350 };
 /**
  * The office's light (see world/lamps): the tube over the desk, bright on the desk and on Rask and
  * Hedda at it, the floor round it falling off into the dim corners, the room's walls bounce faint;
@@ -60,7 +59,6 @@ const TROUGH = 24;
  * room sharp, see Render.stage), striping the floor with the mullions' shadows. The lamp's reach
  * (units, 15 m) hardly leaves the office, so the yard outside the glass stays as the low sun lights it.
  */
-const TUBE_LIGHT = 0xdcecd4;
 /** The lamp on his desk, without which he could not read a line under that tube: its foot, its elbow, its head over the papers and where it points (units); a warm cone in the smoke. */
 const DESK_LAMP = {
   foot: [DESK.x - 6, DESK_SIZE.y + 0.8, 16],
@@ -69,7 +67,7 @@ const DESK_LAMP = {
   aim: [DESK.x + 4, DESK_SIZE.y + 0.8, -2],
 } as const;
 const OFFICE_LAMPS: readonly Lamp[] = [
-  { at: [HOOKS.x, HOOKS.y - CORD - 1.4, HOOKS.z], aim: [HOOKS.x, 0, HOOKS.z], color: TUBE_LIGHT, level: 0.6, angle: 1.25, penumbra: 0.6, soft: 7, reach: 300, rank: 0, bounce: 0.7, bounceAt: [(ROOM.front + ROOM.back) / 2, ROOM.height / 2, 0] },
+  { at: [TUBE.hooks.x, TUBE.hooks.y - TUBE.cord - 1.4, TUBE.hooks.z], aim: [TUBE.hooks.x, 0, TUBE.hooks.z], color: TUBE_LIGHT, level: 0.6, angle: 1.25, penumbra: 0.6, soft: 7, reach: 300, rank: 0, bounce: 0.7, bounceAt: [(ROOM.front + ROOM.back) / 2, ROOM.height / 2, 0] },
   { at: DESK_LAMP.head, aim: DESK_LAMP.aim, color: 0xffb870, level: 3.2, angle: 0.62, penumbra: 0.45, reach: 90, rank: 1, air: 1.6e-3 },
 ];
 /**
@@ -104,8 +102,6 @@ const CEILING: Paint = { ...WALLS, seed: OFFICE_SEED + 9, lower: WALLS.upper, li
 /** The furniture's paint: the desk's old Navy green, the cabinets' and the console's grey. */
 const DESK_PAINT = 0x5d6450;
 const CABINET_PAINT = 0x6c6c66;
-
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 
 /** The office, built once. */
 let built: THREE.Group | null = null;
@@ -222,7 +218,7 @@ export function office(): THREE.Group {
   });
   light([box(1.2, 1.2, 1.2, console_.x + 5, 19.5, console_.z - 18), box(1.2, 1.2, 1.2, console_.x + 5, 19.5, console_.z + 18)], new THREE.Color(1, 0.3, 0.1).multiplyScalar(2));
   // the lamp over the desk with its light (see OFFICE_LAMPS), the console's screens' and the sign's spill
-  root.add(tubeLamp(hangLamps(root, OFFICE_LAMPS, OFFICE_SPILLS)[0], root));
+  root.add(tubeLamp(hangLamps(root, OFFICE_LAMPS, OFFICE_SPILLS)[0], root, TUBE));
   root.add(deskLamp());
   root.userData.surfaces = OFFICE_SURFACES;
   // the ashtray on the desk, pressed steel with three rests in its rim, his cigar in one, still
@@ -317,70 +313,6 @@ function deskLamp(): THREE.Group {
   shade.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), down);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10).translate(head.x, head.y, head.z), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.78, 0.48).multiplyScalar(2), toneMapped: false }));
   return group.add(shade, bulb);
-}
-
-/** How the lamp swings (rad): never far, and never at rest, since the air in a station never is: where the ventilation stops, whoever breathes there suffocates in their own breath. */
-const SWING = 0.045;
-/** A pendulum of the cords' length at Psyche's 0.013 g takes some 14 s to and fro (rad/s); the trough turns about its middle a little faster, and the stiff supply cable shivers in the draft. */
-const SWING_RATE = 0.46;
-const TWIST_RATE = 0.71;
-const SHIVER_RATE = 2.9;
-/** The tube blinks as an old one does: twice in quick succession, every so often (s). */
-const BLINK_EVERY = 17;
-const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** The lamp's swing `t` seconds on: how far it leans out of its hang along x and along z, and how far it is turned (rad). */
-export function lampSway(t: number): { lean: number; along: number; turn: number } {
-  return {
-    lean: SWING * (sin(t * SWING_RATE) + 0.35 * sin(t * SWING_RATE * 1.63 + 1) + 0.08 * sin(t * SHIVER_RATE)),
-    along: 0.3 * SWING * sin(t * SWING_RATE * 1.21 + 2),
-    turn: 0.9 * SWING * sin(t * TWIST_RATE + 0.6),
-  };
-}
-
-/** The lamp hung on its two cords, one a hand shorter where it was knotted, with its light `spot`, which swings along with it (`root.userData.animate`, see view/stage). */
-function tubeLamp(spot: THREE.SpotLight, root: THREE.Group): THREE.Group {
-  const lamp = new THREE.Group();
-  lamp.position.copy(HOOKS);
-  const steel = (parts: THREE.BufferGeometry[], color: number) => lamp.add(laid(parts, paintedSteel(OFFICE_SEED + 10 + color, color), FURNITURE_TILE));
-  // the trough, its sides folded out under the tubes, hanging a little crooked with its tubes
-  const hung = new THREE.Group();
-  hung.position.y = -CORD;
-  setRotation(hung, 0.035, 0, 0);
-  const trough = [box(3.4, 1.4, TROUGH, 0, 0.7, 0), ...[-1, 1].map((s) => rotateZ(box(2.6, 0.2, TROUGH, 0, 0, 0), -s * 0.45).translate(s * 2.7, -0.4, 0)), ...[-1, 1].map((s) => box(4, 1.5, 0.5, 0, -0.7, s * (TROUGH / 2 - 0.25)))];
-  hung.add(laid(trough, paintedSteel(OFFICE_SEED + 10, 0x9a9a8c), FURNITURE_TILE));
-  const glass = (x: number) => rotateX(new THREE.CylinderGeometry(0.62, 0.62, TROUGH - 1.4, 14, 1, true), Math.PI / 2).translate(x, -0.9, 0);
-  const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1.08, 0.94).multiplyScalar(1.7), toneMapped: false });
-  hung.add(new THREE.Mesh(glass(-1), lit), new THREE.Mesh(glass(1), new THREE.MeshStandardMaterial({ color: 0x77776e, roughness: 0.35 })));
-  // the ends of both tubes blackened by their years
-  hung.add(new THREE.Mesh(mergeGeometries([-1, 1].flatMap((x) => [-1, 1].map((s) => rotateX(new THREE.CylinderGeometry(0.65, 0.65, 1.5, 14, 1, true), Math.PI / 2).translate(x, -0.9, s * (TROUGH / 2 - 1.4))))), new THREE.MeshStandardMaterial({ color: 0x1c1a17, roughness: 0.6 })));
-  lamp.add(hung);
-  // the cords, the knot in one of them, and the supply cable sagging from the ceiling to the trough
-  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  const end = TROUGH / 2 - 3;
-  steel([
-    tube(v(0, 0, -end), v(0, -CORD + 1.7, -end), 0.12, 6),
-    tube(v(0, 0, end), v(0, -CORD + 1.1, end), 0.12, 6),
-    new THREE.SphereGeometry(0.42, 8, 6).translate(0, -CORD * 0.45, -end).toNonIndexed(),
-    tube(v(0.4, 0, 1), v(1.2, -CORD * 0.55, 3.4), 0.2, 6),
-    tube(v(1.2, -CORD * 0.55, 3.4), v(0.4, -CORD + 1.3, 4.6), 0.2, 6),
-  ], 0x24221f);
-  for (const part of [spot, spot.target]) lamp.add(part.translateX(-HOOKS.x).translateY(-HOOKS.y).translateZ(-HOOKS.z));
-  // no contact shadow is baked of what swings
-  lamp.userData.moving = true;
-  const full = spot.intensity;
-  let t = 0;
-  root.userData.animate = (dt: number) => {
-    if (still) return;
-    t += dt;
-    const { lean, along, turn } = lampSway(t);
-    setRotation(lamp, along, turn, lean);
-    const beat = t % BLINK_EVERY;
-    const dark = (beat > 0.4 && beat < 0.46) || (beat > 0.58 && beat < 0.7);
-    spot.intensity = dark ? full * 0.25 : full;
-    lit.color.setRGB(1, 1.08, 0.94).multiplyScalar(dark ? 0.5 : 1.7);
-  };
-  return lamp;
 }
 
 /** What the crane console's screens show: its hook's camera over the lane, its load, the yard's watch. */

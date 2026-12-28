@@ -255,7 +255,7 @@ test('Lamplighter counts the beacons held by, one after the other', async ({ pag
 
 test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and the clamps catch the hull near the pad', async ({ page }) => {
   // at the docking drill, the flight into the bay done
-  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 6, coins: 0, bond: 25000 })));
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 8, coins: 0, bond: 25000 })));
   const errors = await openGame(page);
   await page.click('#campaign');
   // nothing of the story done: no job board, the prologue at once
@@ -267,7 +267,7 @@ test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and 
   await page.evaluate(async () => {
     const game = window.game;
     const start = game.time;
-    while (game.school.stepIndex === 6 && game.time - start < 3) {
+    while (game.school.stepIndex === 8 && game.time - start < 3) {
       // the pad: the hall's middle (see PAD in src/world/yard.ts), on the crater floor 60 m below the field's center
       game.me.flight.position.set(24800 + 600, -1200 + game.me.radius + 300, 0);
       game.me.flight.velocity.set(0, 0, 0);
@@ -275,30 +275,37 @@ test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and 
     }
   });
   await expect(page.locator('#waypoint-label')).toContainText(/Clamps|Pad/);
-  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBe(7);
+  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBe(9);
   expect(errors).toEqual([]);
 });
 
-test('a line of the campaign is skipped with Enter, and the pause menu keeps it', async ({ page }) => {
+test('Enter leads through the first words in Rask’s cellar into the hull, skips a line of the campaign, and the pause menu keeps it', async ({ page }) => {
   const errors = await openGame(page);
   await page.click('#campaign');
+  // the Host awake in the cellar, its eyes shut: Enter opens them, then gives the first answer, twice, and the lever is thrown
+  await page.waitForFunction(() => window.game.state === 'playing' && window.game.stageName === 'cellar' && window.game.school?.attempt?.live, null, { timeout: 90_000 });
+  await page.keyboard.press('Enter');
+  for (const answer of ['Who am I?', 'What for?']) {
+    await expect(page.locator('#parlor-answers button').first()).toContainText(answer, { timeout: 60_000 });
+    await page.keyboard.press('Enter');
+  }
+  await page.waitForFunction(() => window.game.school?.stepIndex === 2 && !window.game.stageName, null, { timeout: 60_000 });
   // Rask's wake-up call is said: the panel names the key, Enter skips it
-  await page.waitForFunction(() => window.game.state === 'playing' && window.game.school?.stepIndex === 0, null, { timeout: 90_000 });
   await expect(page.locator('#school-skip')).toBeVisible({ timeout: 60_000 });
   await page.keyboard.press('Enter');
-  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBeGreaterThan(2);
   await page.keyboard.press('Escape');
   await expect(page.locator('#pause-transcript')).toBeVisible();
-  await expect(page.locator('#pause-lines li').first()).toContainText('Rise and shine');
+  await expect(page.locator('#pause-lines')).toContainText('Rise and shine');
   expect(errors).toEqual([]);
 });
 
 test('its first mission flies on the flight school’s machinery, and done it is kept', async ({ page }) => {
   // the mission at its last drill (Nicole's words once docked), so it ends by itself and runs on into the next
-  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 8, coins: 0, bond: 25000 })));
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 10, coins: 0, bond: 25000 })));
   const errors = await openGame(page);
   await takeNextJob(page);
-  await expect(page.locator('#school-step')).toContainText('Cold Boot 9/9', { timeout: 90_000 });
+  await expect(page.locator('#school-step')).toContainText('Cold Boot 11/11', { timeout: 90_000 });
   await expect(page.locator('#school-step')).toContainText('Lamplighter 1/2', { timeout: 60_000 });
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(kept.done).toEqual(['coldBoot']);

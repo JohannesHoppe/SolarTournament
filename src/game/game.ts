@@ -712,7 +712,7 @@ export class Game implements OnlineGame {
       {
         glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
         crackle: (strength) => this.sound.crackle(strength),
-        loseLink: (seconds) => this.roundHud.loseLink(seconds),
+        loseLink: (seconds, wordless) => this.roundHud.loseLink(seconds, wordless),
         enterArena: (arena) => this.enterArena(arena),
         respawn: (ship) => this.respawn(ship),
         schoolPlate: () => {
@@ -1140,12 +1140,22 @@ export class Game implements OnlineGame {
    * (nothing is projected on a clone's eyes), the people's lines said in the room; null climbs back in.
    */
   private setStage(name: SceneName | null) {
+    // thrown out of Rask's cellar into the hull: the link to the clone is made here, not as the round began
+    const thrown = this.stageName === 'cellar' && !name && this.me;
     this.stage = this.render.stage(this.stage, name, this.campaign);
     this.speaker.inPerson = !!name;
     this.stageName = name;
     void this.sound.room.enter(name);
-    this.parlor.enter(this.stage, name === 'gullet');
+    this.parlor.enter(this.stage, name === 'gullet', name === 'cellar');
     this.hud.inPerson(!!this.stage);
+    if (thrown) this.linkUp();
+  }
+
+  /** The Host's mind locks onto the freshly printed clone, whose stamp counts the Host's deaths in the campaign (see campaign/campaign, cloneNumber): the HUD boots with the link. */
+  private linkUp() {
+    this.hud.flashMessage(this.time, this.campaignHull ? t('Establishing live link to clone {n}…', { n: cloneLabel(cloneNumber(this.campaign)) }) : t('Establishing live link to your clone…'), 2);
+    this.hud.boot(this.time);
+    this.glitch.trigger(0.9, 1.1);
   }
 
   private showMenu() {
@@ -1292,7 +1302,7 @@ export class Game implements OnlineGame {
     // campaign until Cold Boot is done (where Nicole says it too, see campaign/missions); in real
     // rounds it is one of Nicole's tips (see Coach), given only in a Host's first rounds with the mouse
     const mouse = !this.input.touchActive && !this.input.gamepadActive;
-    let hint = mouse && (this.school?.course === 'basic' || (!!this.mission && !this.campaign.done.includes(PROLOGUE)));
+    let hint = mouse && staged !== 'cellar' && (this.school?.course === 'basic' || (!!this.mission && !this.campaign.done.includes(PROLOGUE)));
     // the flight school starts with its briefing; a tournament clone just reports in, and
     // once Nicole is through, the announcer opens the broadcast
     if (mode !== 'school') {
@@ -1444,12 +1454,9 @@ export class Game implements OnlineGame {
     }
     this.spawner.place(ship);
     if (ship === this.me) {
-      // the Host's mind locks onto the freshly printed clone: from here on we are the clone
-      // the campaign's clones carry the printer's stamp: their number counts the Host's deaths (see campaign/campaign, cloneNumber)
-      this.hud.flashMessage(this.time, this.campaignHull ? t('Establishing live link to clone {n}…', { n: cloneLabel(cloneNumber(this.campaign)) }) : t('Establishing live link to your clone…'), 2);
-      this.hud.boot(this.time);
+      // from here on we are the clone (but in Rask's cellar, where the link is yet to hold, see setStage)
+      if (this.school?.startsStaged !== 'cellar') this.linkUp();
       if (this.survival && clonesLeft(ship) === 1) this.speaker.say(COMPUTER.lastClone, 'urgent');
-      this.glitch.trigger(0.9, 1.1);
       this.radio.setMuffled(false);
       // a clone printed after a death in a job: its misprint named, its last words now and then, its body's kit out there (see CampaignRun.linked)
       if (this.campaignHull && this.school?.mission) {

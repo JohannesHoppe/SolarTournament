@@ -973,6 +973,12 @@ export const HOLDER_NOTES = [
  * salesman who calls everyone darling. His own voice (see tools/voice).
  */
 export const RASK = {
+  stillHere: "Damn. This one's still here.",
+  again: 'Then do it again.',
+  couchFourteen: 'Couch fourteen, darling. You owe me twenty-five thousand.',
+  trousers: 'Sold, darling. Somebody needed them.',
+  stay: 'Then you stay, darling.',
+  forThis: 'For this.',
   wake: 'Rise and shine, Host! Worst hull in the yard. On credit, darling.',
   deal: "Twenty-five thousand coins, darling. I take forty percent till it's paid. Die all you like. The printer's included.",
   memory: "Don't remember signing? Nobody ever does. The first link burns out the oldest memories. They come back. Mostly.",
@@ -1020,6 +1026,8 @@ export const RASK_GRUMBLES = [
  * fearless. She patches the hull and names it the Magpie. Her own voice (see tools/voice).
  */
 export const PIM = {
+  linkFailed: "The link didn't hold.",
+  neverAwake: 'They never wake up, Rask. Why is this one awake?',
   meet: "Oi! Lot seven thousand whatever! You got Rask's junk computer? Mint. I welded your thrusters, by the way.",
   cutter: "Cutter's on. Don't point it at me. Or at Rask. Actually, point it at Rask.",
   magpie: "Magpie. 'Cause everything on you is nicked. I'm putting it on the fin. Don't tell Rask.",

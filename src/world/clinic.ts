@@ -379,11 +379,11 @@ export function resin(seed: number): THREE.MeshStandardMaterial {
   });
 }
 
-/** The blankets' wool in `color` (see woolPixels). */
-export function wool(seed: number, color: number): THREE.MeshStandardMaterial {
-  return keep(`wool:${seed}:${color}`, () => {
+/** The blankets' wool in `color` (see woolPixels), its ribs standing up by `relief`: less where it is felted with age. */
+export function wool(seed: number, color: number, relief = 0.2): THREE.MeshStandardMaterial {
+  return keep(`wool:${seed}:${color}:${relief}`, () => {
     const t = textures(woolPixels(seed), 0.6);
-    return new THREE.MeshStandardMaterial({ color, map: t.map, roughnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(0.2, 0.2), roughness: 1, metalness: 0 });
+    return new THREE.MeshStandardMaterial({ color, map: t.map, roughnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(relief, relief), roughness: 1, metalness: 0 });
   });
 }
 

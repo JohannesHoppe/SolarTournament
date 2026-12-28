@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { rotateX, rotateY, rotateZ } from '../detthree';
-import { bodyTop, clothOver, type Lying, reclined, reclinedGeometry, SINK } from './bedding';
-import { joined, laid, tube } from './fittings';
-import { coat, cushion, drape, enamel, lidGlass, PANEL_TILE, FLOOR_TILE, resin, stainless, wool } from './clinic';
+import { blanketOver, type Lying, raisedPad, reclined, reclinedGeometry, SINK } from './bedding';
+import { box, joined, laid, sagging, tube, tubeRun as line } from './fittings';
+import { coat, cushion, enamel, lidGlass, PANEL_TILE, FLOOR_TILE, resin, stainless, wool } from './clinic';
 import { polishedGold, screenTexture, signTexture } from '../view/surfaces';
 import type { Surface } from '../view/contact';
 import { ward } from './ward';
@@ -118,16 +118,6 @@ const SPILLS: readonly Spill[] = [
   { at: [-HALF.x + 6, 44, 0], color: 0xffd34d, level: 0.6, reach: 70 },
 ];
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
-/** A run of tube through `points` (units), each stretch its own tube. */
-const line = (points: readonly THREE.Vector3[], radius: number, sides = 6) => points.slice(1).map((p, i) => tube(points[i], p, radius, sides));
-/** A line hanging between two points (units), sagging `sag` at its middle, in `steps` stretches. */
-const sagging = (a: THREE.Vector3, b: THREE.Vector3, sag: number, steps = 8) =>
-  Array.from({ length: steps + 1 }, (_, i) => {
-    const t = i / steps;
-    return a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - 4 * sag * t * (1 - t));
-  });
-
 /** A pad's half length (units), and how far up the Host's own blanket is drawn: over its arms to its chest. */
 const PAD_HALF = (COUCH.length - 4) / 2;
 const OWN_HEM = 8.4;
@@ -136,14 +126,6 @@ const HEM_AT = 3.6;
 /** The blankets' width (units, 72 cm): on the pad with all of it, a hand's breadth of the pad's navy to be seen on either side; and how far from the pad's foot they end. */
 const CLOTH = COUCH.width - 3.6;
 const FOOT_FREE = 0.4;
-
-/** A blanket over a body of the figure `figure`, from the pad's foot (`foot` units from the hips) to `head`, all of it on the pad: in the body's frame, over the flat pad. */
-function blanket(figure: Lying, foot: number, head: number, seed: number, step: number): THREE.BufferGeometry {
-  const from = foot + FOOT_FREE;
-  const lie = clothOver((x, z) => bodyTop(figure, x, z), CLOTH / 2, from, head, seed);
-  const middle = (from + head) / 2;
-  return drape(CLOTH, head - from, (x, z) => lie(x, z + middle), step).translate(0, 0, middle);
-}
 
 let built: THREE.Group | null = null;
 
@@ -248,14 +230,14 @@ export function couches(): THREE.Group {
       if (own) {
         // the raised back: the pad bent up at the hips on its plate, a pillow at its head, two struts under it
         const foot = -(PAD_HALF * 2 + 8 - 24);
-        const bent = (w: number, h: number, y: number, from: number, to: number) => rotateY(reclinedGeometry(new THREE.BoxGeometry(w, h, to - from, 1, 1, 48).translate(0, y, (from + to) / 2)), Math.PI).translate(OWN_HIPS.x, OWN_HIPS.y, OWN_HIPS.z).toNonIndexed();
+        const bent = raisedPad(OWN_HIPS);
         pads.push(bent(COUCH.width, 2.4, -1.2, foot, 17.5), bent(COUCH.width - 6, 2.2, 1.1, 11.5, 17));
         frames.push(bent(COUCH.width + 1, 0.8, -2.8, -1, 17.8));
         for (const s of [-1, 1]) metal.push(tube(ownAt(s * 7, -3, 13), new THREE.Vector3(x - s * 7, COUCH.top - 1, OWN_HIPS.z - 5), 0.5, 10));
         // its own line, from the bags down onto the pad and in under the blanket's hem to its arm
         const down = sagging(new THREE.Vector3(rackX, 38.5, rackZ), ownAt(-7, 0.3, 10.8), 3, 14);
         cables.push(...line([...down, ownAt(-6.6, 0.25, 9.8), ownAt(-6, 0.3, 8.8), ownAt(-5.6, 0.4, 7.4)], 0.08, 6));
-        blankets.push(rotateY(reclinedGeometry(blanket('host', foot, OWN_HEM, SEED + 8, 0.4)), Math.PI).translate(OWN_HIPS.x, OWN_HIPS.y, OWN_HIPS.z));
+        blankets.push(rotateY(reclinedGeometry(blanketOver('host', CLOTH, foot + FOOT_FREE, OWN_HEM, SEED + 8, 0.4)), Math.PI).translate(OWN_HIPS.x, OWN_HIPS.y, OWN_HIPS.z));
         continue;
       }
       // the sleeper: what reaches it, in its own frame (x across as it lies, z towards its head from its hips), turned into the room's
@@ -279,7 +261,7 @@ export function couches(): THREE.Group {
       cables.push(...line(sagging(new THREE.Vector3(rackX, 38.5, rackZ), cannula, 6, 10), 0.14, 4));
       leads.push(box(1, 0.4, 1.6, cannula.x, cannula.y, cannula.z));
       // the blanket from its hips down to the pad's foot
-      const cloth = (covers[sleeper.figure] ??= blanket(sleeper.figure, -PAD_HALF, HEM_AT, SEED + 7, 0.6)).clone();
+      const cloth = (covers[sleeper.figure] ??= blanketOver(sleeper.figure, CLOTH, FOOT_FREE - PAD_HALF, HEM_AT, SEED + 7, 0.6)).clone();
       blankets.push(rotateY(cloth, side > 0 ? 0 : Math.PI).translate(hips.x, PAD_TOP, hips.z));
     }
   }
