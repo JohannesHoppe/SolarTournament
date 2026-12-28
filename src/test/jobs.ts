@@ -604,6 +604,10 @@ export class JobWorld implements SchoolContext {
     });
   }
 
+  blast(at: THREE.Vector3) {
+    this.charging.blast(at, this.me, this.now);
+  }
+
   mining(count: number) {
     this.charges.arm(count);
   }

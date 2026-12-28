@@ -460,25 +460,7 @@ export class Charging {
         this.cabin.flash(now, t('CLOSER · {m} m', { m: Math.ceil(closer * 0.05) }), CLOSER_EVERY * 2);
       }
     }
-    for (const blast of blasts) {
-      this.effects.explosion(blast.position, CHARGE_BLAST * 0.2, away.set(0, 0, 0));
-      this.cues.hearDebris(blast.position, CHARGE_BLAST * 0.2);
-      if (blast.broken) {
-        this.cues.broke(blast.broken);
-        this.cabin.say(COMPUTER.asteroid);
-      }
-      for (const ship of [...world.ships]) {
-        if (!ship.alive || ship.owner !== null) continue;
-        const { hurt, shove } = blastOn(ship.flight.position.distanceTo(blast.position) - ship.radius);
-        if (!hurt) continue;
-        ship.flight.velocity.addScaledVector(away.subVectors(ship.flight.position, blast.position).normalize(), shove);
-        if (ship === me) {
-          this.cabin.damaged();
-          this.cabin.linkHit(Math.min(1, hurt / 60), 0.5);
-        }
-        if (ship.structural(hurt, now) === 'destroyed') world.destroyed(ship, null, 'charge');
-      }
-    }
+    for (const blast of blasts) this.blast(blast.position, me, now, blast.broken);
     // a charge ticking with the clone inside its blast: get clear of the one going off first
     // (kept in a scratch of its own, as the next charge's position overwrites chargeAt)
     let first: THREE.Vector3 | null = null;
@@ -491,5 +473,26 @@ export class Charging {
       }
     }
     if (first && me.alive) world.alarms.raise({ id: 'charge', level: 'warning', text: t('CHARGE · GET CLEAR'), direction: chargeAway.subVectors(me.flight.position, first), seconds: left });
+  }
+
+  /** A charge's gel goes off at `at`, on a rock or in a borehole (see SchoolContext.blast): seen, heard, the rock it `broken`, and what it does to every hull too close. */
+  blast(at: THREE.Vector3, me: Ship | null, now: number, broken: Asteroid | null = null) {
+    this.effects.explosion(at, CHARGE_BLAST * 0.2, away.set(0, 0, 0));
+    this.cues.hearDebris(at, CHARGE_BLAST * 0.2);
+    if (broken) {
+      this.cues.broke(broken);
+      this.cabin.say(COMPUTER.asteroid);
+    }
+    for (const ship of [...this.world.ships]) {
+      if (!ship.alive || ship.owner !== null) continue;
+      const { hurt, shove } = blastOn(ship.flight.position.distanceTo(at) - ship.radius);
+      if (!hurt) continue;
+      ship.flight.velocity.addScaledVector(away.subVectors(ship.flight.position, at).normalize(), shove);
+      if (ship === me) {
+        this.cabin.damaged();
+        this.cabin.linkHit(Math.min(1, hurt / 60), 0.5);
+      }
+      if (ship.structural(hurt, now) === 'destroyed') this.world.destroyed(ship, null, 'charge');
+    }
   }
 }

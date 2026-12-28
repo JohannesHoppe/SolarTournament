@@ -98,6 +98,8 @@ export interface TeachCues {
   /** Back to the menu, the flight school's plate open. */
   schoolPlate(): void;
   stage(name: SceneName | null): void;
+  /** A mining charge's gel goes off in a borehole (see SchoolContext.blast). */
+  blast(at: THREE.Vector3): void;
   announce(line: string): void;
   countdown(text: string, start: boolean): void;
   perfectStart(ship: Ship): void;
@@ -302,6 +304,7 @@ export class Teacher {
         },
         claims: () => parts.mining.claims(world.field),
         stage: (name) => cues.stage(name),
+        blast: (at) => cues.blast(at),
         gulletPlate: (open) => parts.board.showGullet(open),
         get gulletLeft() {
           return parts.board.gulletLeft;

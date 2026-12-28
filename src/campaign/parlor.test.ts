@@ -88,6 +88,42 @@ describe('the talk at the bar', () => {
   });
 });
 
+describe('Kesh’s bigger cave', () => {
+  it('is named once the Host has heard of her husband’s, and wanted once it offers to finish it', () => {
+    const v = visit();
+    v.answer('A drink');
+    const asks = () => v.parlor.answers().some(({ text }) => text.startsWith('How much bigger'));
+    expect(asks()).toBe(false);
+    v.answer('How did you');
+    v.answer('I’m sorry');
+    v.answer('How much bigger');
+    v.answer('Do you dance');
+    expect(v.said.slice(-2)).toEqual([KESH.bigger, KESH.lowCeiling]);
+    expect(v.campaign.needs.found).toEqual([]);
+    expect(asks()).toBe(false);
+    // asked again on another visit
+    const next = visit(v.campaign);
+    next.answer('How much bigger');
+    next.answer('Then let’s');
+    expect(next.said.at(-1)).toBe(KESH.finish);
+    expect(next.campaign.needs.found).toEqual(['kesh']);
+    expect(visit(v.campaign).parlor.answers().some(({ text }) => text.startsWith('How much bigger'))).toBe(false);
+  });
+
+  it('is danced in once, after it is blown', () => {
+    const v = visit();
+    v.answer('A drink');
+    expect(v.parlor.answers().some(({ text }) => text.startsWith('Shall we'))).toBe(false);
+    v.campaign.done.push('keshsCave');
+    v.answer('Shall we');
+    expect(v.happened).toEqual(['dance']);
+    v.parlor.wake();
+    expect(v.said.slice(-3)).toEqual([KESH.dance, KESH.danced, CAMPAIGN.barDance]);
+    expect(v.parlor.answers().some(({ text }) => text.startsWith('Shall we'))).toBe(false);
+    expect(barFrom(v.campaign.bar)).toEqual(v.campaign.bar);
+  });
+});
+
 describe('the things to touch', () => {
   it('has two bottles fall and the third thrown, on the Host’s tab and never below nothing; then hands on the counter', () => {
     for (const [coins, left] of [[100, 100 - BOTTLE_TAB], [5, 0]]) {

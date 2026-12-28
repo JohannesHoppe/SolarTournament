@@ -950,6 +950,12 @@ export const CAMPAIGN = {
   barTaken: "A full bottle, unattended. I've logged it as found.",
   barTwo: 'You already carry one. Two would clink.',
   barNight: 'The link held at full bandwidth all night. I switched myself off. Twice.',
+  // Kesh's cave
+  bore: "Six old boreholes, Host. Hold still at each lamp while I press the gel in.",
+  boreHis: "This one is loaded already. His gel, his wiring. It only wants joining up.",
+  boreClear: "All six are live. Away from the wall, Host.",
+  boreDone: "Six out of six. The last one was his.",
+  barDance: "At this gravity you spent most of it in the air, Host. Nobody counted but me.",
   barCan: 'Victory Cola, still full. Nobody in here is that thirsty.',
   barScreen: 'A tremendous war, it says. It only shows the parts they won. It is a short film.',
 } as const;
@@ -1278,6 +1284,14 @@ export const KESH = {
   tab: 'There. Now you meant it. Twenty on your tab.',
   hands: 'Hands on the counter. Where I can see them.',
   paidUp: "Let him sleep. He's paid up till Thursday.",
+  // the bigger cave, and the dance in it (see campaign/missions, keshsCave)
+  bigger: "Big enough to dance in. He drilled six holes in the cliff next door. He'd loaded one when his pump gave out.",
+  finish: "With real charges? Next to my bottles? Fine. Five holes want gel. I'll move the good stuff.",
+  lowCeiling: "Under this ceiling? I have the scars to prove I tried.",
+  boreBrief: "Easy on that cliff, Host. Half the gallery's still asleep.",
+  boreDone: "The whole wall. And not one bottle. Come down when you like, Host. Bring your feet.",
+  dance: "Put the glass down. And don't count out loud.",
+  danced: "He'd have stepped on my feet. So did you. It was perfect.",
 } as const;
 
 /**

@@ -11,7 +11,7 @@ import { MISSIONS } from './missions';
 import { FAMILIES_PAY, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from './finds';
 import { freshScars, scarHull, scarsFrom, type Scars } from './scars';
 import { barFrom, type BarMemory, freshBar } from './parlor';
-import { freshNeeds, type Needs, needsFrom } from './talks';
+import { freshNeeds, type Need, type Needs, needsFrom } from './talks';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from './gullet';
 import { fitSalvage, kinOffer, salvageById, salvageFrom, salvageHull, salvageOffer, type Salvage, type SalvageId } from './salvage';
 import { GEL_EASE, KITS, type Kit } from './kit';
@@ -190,7 +190,7 @@ export function hullOf(campaign: Campaign): Perks {
   return hull;
 }
 
-export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'ganymedeEcho' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'theDeal' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit' | 'pestControl' | 'stuntDouble';
+export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'ganymedeEcho' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'theDeal' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit' | 'pestControl' | 'keshsCave' | 'stuntDouble';
 
 export interface Mission {
   id: MissionId;
@@ -260,6 +260,8 @@ export interface Mission {
   smuggle?: ArenaId;
   /** Pest control (see campaign/missions, the warren): the place whose rats it vents. */
   pest?: ArenaId;
+  /** A small job that meets what somebody needs (see campaign/talks): whose, and where; on the board only once the Host found the need out, for no coins. */
+  need?: { who: Need; place: ArenaId };
   /** A bounty (see campaign/missions, bounties): the place its target is hunted at, and which of the place's three it is (1 to 3). */
   bounty?: { place: ArenaId; tier: number };
   /** A night in the Pit under the Gullet (see campaign/gullet): offered by Kesh, never on the board's lists, never done; it ends when the clone does. */
@@ -274,7 +276,7 @@ export interface Mission {
 }
 
 /** The place a side job of the job board is flown at (a courier run, an ambush, a mining or smuggling run, a bounty), or null for any other mission. */
-export const sideJobAt = (mission: Mission): ArenaId | null => mission.courier ?? mission.ambush ?? mission.mining ?? mission.smuggle ?? mission.pest ?? mission.bounty?.place ?? null;
+export const sideJobAt = (mission: Mission): ArenaId | null => mission.courier ?? mission.ambush ?? mission.mining ?? mission.smuggle ?? mission.pest ?? mission.need?.place ?? mission.bounty?.place ?? null;
 
 /** Whether the Host passed a trial (see Mission.trial): placed `place` (from 1) in a race or deathmatch, their side leading in Capture the Flag, the battleship down in the President's Fleet. */
 export function trialPassed(trial: NonNullable<Mission['trial']>, outcome: { place: number; sideLeads: boolean; battleshipDown: boolean }): boolean {
@@ -672,7 +674,7 @@ export const clonesLost = (campaign: Campaign): boolean => Object.values(campaig
 export const nextMission = (campaign: Campaign): Mission | null => MISSIONS.find((mission) => !mission.side && !mission.pit && !campaign.done.includes(mission.id)) ?? null;
 
 /** The side trips on offer: those whose mission to start from is done and that are not done themselves (see Mission.side); a bar is none. */
-export const sideTrips = (campaign: Campaign): Mission[] => MISSIONS.filter((mission) => mission.side && !mission.bar && campaign.done.includes(mission.side) && !campaign.done.includes(mission.id) && (!mission.standing || tierAt(campaign.standing, sideJobAt(mission)!) >= mission.standing || rumored(campaign, mission)));
+export const sideTrips = (campaign: Campaign): Mission[] => MISSIONS.filter((mission) => mission.side && !mission.bar && campaign.done.includes(mission.side) && !campaign.done.includes(mission.id) && (!mission.need || campaign.needs.found.includes(mission.need.who)) && (!mission.standing || tierAt(campaign.standing, sideJobAt(mission)!) >= mission.standing || rumored(campaign, mission)));
 
 /** The bars open to the Host: those whose mission to start from is done, every time (see Mission.bar). */
 export const bars = (campaign: Campaign): Mission[] => MISSIONS.filter((mission) => mission.bar && mission.side && campaign.done.includes(mission.side));

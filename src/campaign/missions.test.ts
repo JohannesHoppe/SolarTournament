@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { evenSkills, RACE_SPEED, raceSpeedOf } from '../ship/bots';
 import { RacingLine } from '../game/racingline';
-import { type Attempt, clearOfRock, FlightSchool, judge, type Markers, markOpening, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
+import { type Attempt, clearOfRock, type Drill, FlightSchool, judge, type Markers, markOpening, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
 import { gateAssist, type Opening } from '../ship/computer';
 import { FlightModel } from '../ship/flight';
 import { IDLE } from '../input/input';
@@ -14,10 +14,11 @@ import { testField } from '../test/field';
 import { flyRings, SHIP_RADIUS } from '../test/pilot';
 import { POST_AT, POST_HALF } from '../world/callisto';
 import { fluxStatic } from '../world/io';
-import { ECHO_SIX, JACK_WATCH, DEAL_START, BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, DEN_AT, LAST_START, PICKET_SIGHT, picketsAt, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
+import { BORE_CLEAR, BORES, ECHO_SIX, JACK_WATCH, DEAL_START, BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, DEN_AT, LAST_START, PICKET_SIGHT, picketsAt, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
 import { PSYCHE_FALL } from '../world/yard';
 import { bridgeTower, HATCH_HALF, LOG } from '../world/bridgetower';
 import { BOOST_RADIUS } from '../game/race';
+import { CHARGE_BLAST } from '../game/charges';
 import { ARENA_LIMIT } from '../world/arena';
 import { faceAt } from '../world/miranda';
 import { surfaceHeight as plutoHeight } from '../world/pluto';
@@ -25,7 +26,7 @@ import { DECK } from '../world/venus';
 import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
 import { BILLBOARD_HALF } from '../world/yacht';
 import { P0, VALVE_STICK, VALVES } from './vent';
-import { cloneNumber, FIRST_CLONE, freshCampaign, sideJobAt } from './campaign';
+import { cloneNumber, complete, FIRST_CLONE, freshCampaign, sideJobAt, sideTrips } from './campaign';
 
 /** A middling bot: what a Host is asked to fly, it must manage (see CLAUDE.md, Plausibility). */
 const SKILL = 0.5;
@@ -632,6 +633,93 @@ describe('the Derelict’s bridge tower', () => {
   });
 });
 
+/** A drill stepped for so many seconds, or until it is done: whether it is. */
+const flown = (drill: Drill, ctx: SchoolContext, a: Attempt, markers: Markers) => (seconds: number) => {
+  let done = false;
+  for (let t = 0; t < seconds && !done; t += 0.1) {
+    a.seconds += 0.1;
+    done = drill.done(ctx, a, markers);
+  }
+  return done;
+};
+
+describe('Kesh’s Cave at Occator', () => {
+  const mission = MISSIONS.find((each) => each.id === 'keshsCave')!;
+  const bores = () => {
+    const [drill] = mission.drills;
+    const lit = new Set<number>();
+    const thrown: THREE.Vector3[] = [];
+    const markers = { clear() {}, beacon: () => 0, chargeBeacon() {}, lightBeacon: (n: number) => lit.add(n), debris: (_at: THREE.Vector3, velocity: THREE.Vector3) => thrown.push(velocity) } as unknown as Markers;
+    const blasts: { at: THREE.Vector3; seconds: number }[] = [];
+    const urged: string[] = [];
+    const a = { seconds: 0, held: 0, kept: [] as number[] } as unknown as Attempt;
+    const me = { alive: true, flight: { position: BORE_CLEAR.clone(), velocity: new THREE.Vector3() } };
+    const ctx = { dt: 0.1, me, urge: (line: string) => (urged.push(line), true), blast: (at: THREE.Vector3) => blasts.push({ at, seconds: a.seconds }) } as unknown as SchoolContext;
+    drill.enter!(ctx, a, markers);
+    const step = flown(drill, ctx, a, markers);
+    return { drill, a, ctx, me, markers, lit, thrown, blasts, urged, step };
+  };
+
+  it('has its holes in the cliff beside the market, each lamp free of the rock and within reach, and room to get clear', () => {
+    const field = testField(DETAIL);
+    field.generate(arenaById('occator')!.layout);
+    for (const lamp of BORES) {
+      expect(field.overlap(lamp, 10), `${lamp.toArray()}`).toBeNull();
+      // the rock right behind it, and open room for a hull in front
+      expect(field.overlap(lamp, 60), `${lamp.toArray()}`).not.toBeNull();
+      expect(field.overlap(lamp.clone().lerp(BORE_CLEAR, 700 / lamp.distanceTo(BORE_CLEAR)), 340), `${lamp.toArray()}`).toBeNull();
+      expect(lamp.distanceTo(BORE_CLEAR)).toBeGreaterThan(CHARGE_BLAST * 1.5);
+    }
+    expect(field.overlap(BORE_CLEAR, 1000)).toBeNull();
+    expect(BORE_CLEAR.length()).toBeLessThan(ARENA_LIMIT);
+  });
+
+  it('is offered for no coins once her need is found out, and meets it', () => {
+    const campaign = freshCampaign();
+    campaign.done.push('occator');
+    const offered = () => sideTrips(campaign).some(({ id }) => id === 'keshsCave');
+    expect([offered(), sideJobAt(mission)]).toEqual([false, 'occator']);
+    campaign.needs.found.push('kesh');
+    expect(offered()).toBe(true);
+    const coins = campaign.coins;
+    complete(campaign, mission);
+    expect([campaign.coins, campaign.needs.met, offered()]).toEqual([coins, ['kesh'], false]);
+  });
+
+  it('fills hole after hole, then blows them one by one after the fuse, the rubble flying out of the cliff', () => {
+    const { drill, a, ctx, me, lit, thrown, blasts, urged, step } = bores();
+    step(5);
+    expect(lit.size).toBe(0);
+    BORES.forEach((lamp, i) => {
+      me.flight.position.copy(lamp);
+      expect(drill.waypoint!(ctx, a)).toEqual(lamp);
+      step(3);
+      expect(lit.has(i)).toBe(true);
+    });
+    expect(urged).toEqual([CAMPAIGN.boreClear]);
+    expect(drill.warn!(ctx, a)).toBe(true);
+    expect(drill.waypoint!(ctx, a)).toEqual(BORE_CLEAR);
+    expect(blasts).toHaveLength(0);
+    expect(step(40)).toBe(true);
+    expect(blasts.map(({ at }) => at)).toEqual(BORES);
+    for (let i = 1; i < blasts.length; i++) expect(blasts[i].seconds - blasts[i - 1].seconds).toBeCloseTo(0.5, 0);
+    expect(thrown.length).toBeGreaterThan(BORES.length);
+    const out = BORE_CLEAR.clone().sub(BORES[1]);
+    for (const velocity of thrown) expect(velocity.dot(out)).toBeGreaterThan(0);
+  });
+
+  it('keeps the holes a lost clone filled, the last to be wired up again', () => {
+    const { drill, a, ctx, markers, lit } = bores();
+    a.next = 3;
+    a.kept = drill.keep!(ctx, a);
+    drill.enter!(ctx, a, markers);
+    expect([a.next, lit.size]).toEqual([3, 3]);
+    a.kept = [BORES.length];
+    drill.enter!(ctx, a, markers);
+    expect(a.next).toBe(BORES.length - 1);
+  });
+});
+
 describe('Pest Control at Occator', () => {
   const sector = () => {
     const mission = MISSIONS.find((each) => each.id === 'pestControl')!;
@@ -641,14 +729,7 @@ describe('Pest Control at Occator', () => {
     const ctx = { dt: 0.1, me: { heat: 0, overheated: false, flight: { position: new THREE.Vector3() } }, urge: (line: string) => (urged.push(line), true), field: null } as unknown as SchoolContext;
     const a = { seconds: 0 } as Attempt;
     drill.enter!(ctx, a, markers);
-    const step = (seconds: number) => {
-      let done = false;
-      for (let t = 0; t < seconds && !done; t += 0.1) {
-        a.seconds += 0.1;
-        done = drill.done(ctx, a, markers);
-      }
-      return done;
-    };
+    const step = flown(drill, ctx, a, markers);
     const shoot = (k: number) => {
       markers.strike.copy(WARREN_AT).add(VALVE_LOCKS[k]);
       markers.strikes++;

@@ -719,6 +719,7 @@ export class Game implements OnlineGame {
           this.schoolPlate.show(true);
         },
         stage: (name) => this.setStage(name),
+        blast: (at) => this.charging.blast(at, this.me, this.time),
         announce: (line) => this.radio.announce(line, null),
         countdown: (text, start) => this.count(text, false, start),
         perfectStart: (ship) => this.perfectStart(ship),

@@ -9,12 +9,14 @@ import type { Happening, Spoken, Talk } from './parlor';
  * her galley between the jobs; and Hedda's evening. Every one of the campaign's people has a need
  * the Host can find out by asking and meet if it wants to (`Campaign.needs`); none is ever needed
  * for the story, and none is a task on a list. Quill's: to be asked which of her nine bodies was
- * she. Hedda's: one evening on which she is not the captain. A no ends a flirt with a laugh and is
+ * she. Hedda's: one evening on which she is not the captain. Kesh's: the bigger cave her husband
+ * wanted, room enough to dance in (a job of its own, `keshsCave` in campaign/missions; found out and
+ * danced in at her bar, campaign/parlor). A no ends a flirt with a laugh and is
  * never held against anyone; Pim is never in the room for one.
  */
 
 /** The people whose need the Host can find out and meet. */
-export const NEEDS = ['quill', 'hedda'] as const;
+export const NEEDS = ['quill', 'hedda', 'kesh'] as const;
 export type Need = (typeof NEEDS)[number];
 export interface Needs {
   found: Need[];
@@ -30,10 +32,11 @@ export function needsFrom(kept: unknown): Needs {
   return { found: known, met: among(met, known) };
 }
 
-const find = (who: Need) => (campaign: Campaign) => {
+/** Changes to the campaign: somebody's need found out, and met. */
+export const find = (who: Need) => (campaign: Campaign) => {
   if (!campaign.needs.found.includes(who)) campaign.needs.found.push(who);
 };
-const meet = (who: Need) => (campaign: Campaign) => {
+export const meet = (who: Need) => (campaign: Campaign) => {
   find(who)(campaign);
   if (!campaign.needs.met.includes(who)) campaign.needs.met.push(who);
 };

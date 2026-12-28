@@ -405,11 +405,13 @@ export class Board {
                 : t('Wanted: {name}.', { name: wantedName(mission) })
               : mission.smuggle
                 ? t('Cargo past two Ministry patrols, running silent.')
-                : mission.pest
+                : mission.need
+                  ? t('Six boreholes in the cliff beside the Gullet: fill them, get clear, and Kesh has her cave.')
+                  : mission.pest
                   ? t('Rats in an old gallery: shoot its vent valves open and keep them open until the air is gone.')
                   : t('A side trip: fly it whenever you like.');
     const row = (mission: Mission, where: string) =>
-      this.row({ name: t(mission.name), where, figure: t('{coins} ☉', { coins: coinText(mission.pay) }), stars: starsOf(mission, campaign), note: what(mission), facts: this.jobFacts(mission), act: () => run.startMission(mission) });
+      this.row({ name: t(mission.name), where, figure: mission.need ? '' : t('{coins} ☉', { coins: coinText(mission.pay) }), stars: starsOf(mission, campaign), note: what(mission), facts: this.jobFacts(mission), act: () => run.startMission(mission) });
     $('board-side').replaceChildren(
       ...groups.map(({ place, missions }) => {
         // the trips that name no place stand open on top, each with its place in the row
@@ -441,7 +443,7 @@ export class Board {
       // a side job's client pays again; any other job only its medals
       const note = campaign.owed.includes(mission.id)
         ? t('Its pay is still owed: flown again, it pays {pay} ☉ before the yard’s cut, less what is lost on it.', { pay: coinText(mission.pay) })
-        : sideJobAt(mission)
+        : sideJobAt(mission) && !mission.need
           ? `${t('Flown again, the client pays {fee} ☉.', { fee: coinText(againPay(mission, campaign)) })} ${campaign.medals.includes(mission.id) ? t('★ Medal: flown clean.') : t('Its medal: {bonus} ☉ for a clean run, not one clone lost.', { bonus })}`
           : !hasMedal(mission)
             ? t('Flown again, it pays nothing.')

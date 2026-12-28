@@ -5,7 +5,7 @@ import { ahead, aimError, clear, CORE_SHARE, DRILL, burstOnRock, faceOpenSpace, 
 import type { Skill, Skills } from '../ship/bots';
 import { MASS } from '../world/bodies';
 import { RISE, VESTA_GROUND } from '../world/vesta';
-import { MARKET_DOCK, onFace, onPlace } from '../world/ceres';
+import { CLIFF_X, MARKET_DOCK, onFace, onPlace, TERRACE } from '../world/ceres';
 import { hullInLight } from '../world/wall';
 import { inGrooves, surfaceHeight as phobosHeight } from '../world/phobos';
 import { POST_AT, POST_HALF, surfaceHeight as callistoHeight } from '../world/callisto';
@@ -45,7 +45,7 @@ import { CHARGE_FUSE } from '../game/charges';
 import { Randomizer, textSeed } from '../random';
 import { pitWave } from './gullet';
 import type { SceneName } from './scenes';
-import type { TalkId } from './talks';
+import { meet, type TalkId } from './talks';
 import type { HuntPlace } from './finds';
 
 /**
@@ -3320,6 +3320,85 @@ function pestControl(): Drill {
 const pestControlJob: Mission = { id: 'pestControl', name: msg('Pest Control'), drills: [job(pestControl(), KESH.pests, RASK.binders), said(CAMPAIGN.ventDone, 'occator'), said(KESH.pestsDone, 'occator')], pay: PEST_PAY, ratings: PEST_RATINGS, side: 'occator', pest: 'occator', start: PEST_START };
 
 /**
+ * Kesh's Cave (docs/campaign/STORY.md, "What people need"): the cave her husband never got. BORES
+ * boreholes in the first cliff beside the market, one of them loaded by him long ago: the clone
+ * holds still within BORE_REACH (units, 32 m) of each in turn for BORE_HOLD while the gel is pressed in (at the
+ * last only the wire is joined), then has BORE_FUSE to get clear; they go off one after the other,
+ * BORE_GAP apart, each with a mining charge's blast (see game/charges). Done once the last has
+ * gone off and the clone still flies. No clock but the fuse; a lost clone keeps the holes filled.
+ */
+const BORE_REACH = 650;
+const BORE_HOLD = 2;
+const BORE_FUSE = 15;
+const BORE_GAP = 0.5;
+/** How long after the last blast the job ends (s): the rubble seen flying. */
+const BORE_WATCH = 4;
+/** How far out of the rock a hole's lamp stands on its stake (units, 2 m), and the rubble a hole throws: how many pieces, how fast (units/s, 8 to 25 m/s); the holes stand 65 m apart, so none is in reach at another. */
+const BORE_LAMP = 40;
+const BORE_RUBBLE = 5;
+const RUBBLE_SPEED = [160, 500] as const;
+/** The holes, in two rows up the cliff from the market outwards: where along the wall (units) and at which share of the cliff's rise; and the lamp by each. */
+export const BORES: readonly THREE.Vector3[] = [[2400, 0.65], [3700, 0.65], [5000, 0.65], [5000, 0.85], [3700, 0.85], [2400, 0.85]].map(([w, share]) => {
+  const hole = onFace(1, w, share);
+  return onPlace(hole.x - BORE_LAMP, hole.y, w);
+});
+/** Where the clone is sent to watch from: 600 m out over the terrace, twice as far as a charge's blast reaches and more. */
+export const BORE_CLEAR = onPlace(CLIFF_X - 11000, TERRACE + 4500, 3700);
+const BORE_START = { at: BORE_CLEAR.toArray(), toward: BORES[1].toArray() } as const;
+
+const boreCave: Drill = {
+  line: CAMPAIGN.bore,
+  keys: ['turn', 'drive', 'brake'],
+  arena: 'occator',
+  autopilot: true,
+  enter(_, a, markers) {
+    markers.clear();
+    a.points = BORES.map((lamp) => lamp.clone());
+    for (const lamp of a.points) markers.beacon(lamp, BORE_LAMP * 3);
+    // the holes a lost clone filled stay filled (see keep); the last is wired up again
+    a.next = Math.min(a.kept[0] ?? 0, BORES.length - 1);
+    for (let i = 0; i < a.next; i++) markers.lightBeacon(i);
+    // a.litAt: when the fuse was lit; a.count: the holes gone off
+    a.litAt = NaN;
+    a.count = 0;
+  },
+  keep: (_, a) => [a.next],
+  asides: [{ line: CAMPAIGN.boreHis, when: (_, a) => a.next === BORES.length - 1 }],
+  done(ctx, a, markers) {
+    if (a.next < BORES.length) {
+      const filled = holdFor(ctx, a, ctx.me.flight.position.distanceTo(a.points[a.next]) < BORE_REACH, BORE_HOLD);
+      markers.chargeBeacon(a.next, Math.min(1, a.held / BORE_HOLD));
+      if (!filled) return false;
+      markers.lightBeacon(a.next);
+      a.held = 0;
+      a.next++;
+      if (a.next < BORES.length) return false;
+      a.litAt = a.seconds;
+      ctx.urge(CAMPAIGN.boreClear);
+    }
+    const since = a.seconds - a.litAt - BORE_FUSE;
+    while (a.count < BORES.length && since >= a.count * BORE_GAP) {
+      const hole = a.points[a.count];
+      const r = new Randomizer(textSeed(`bore ${a.count}`));
+      // the rock leaves along the hole, out of the cliff towards the crater
+      for (let i = 0; i < BORE_RUBBLE; i++) markers.debris(hole.clone(), onPlace(-1, r.range(-0.3, 0.6), r.range(-0.6, 0.6)).normalize().multiplyScalar(r.range(...RUBBLE_SPEED)), r.range(40, 160));
+      ctx.blast(hole);
+      a.count++;
+    }
+    return a.count === BORES.length && since >= (BORES.length - 1) * BORE_GAP + BORE_WATCH && ctx.me.alive;
+  },
+  waypoint: (_, a) => a.points[a.next] ?? BORE_CLEAR,
+  warn: (_, a) => a.next >= BORES.length && a.count < BORES.length,
+  mark: (ctx, a) =>
+    a.next >= BORES.length
+      ? t('GET CLEAR · {seconds} s', { seconds: Math.max(0, Math.ceil(a.litAt + BORE_FUSE - a.seconds)) })
+      : a.held > 0
+        ? t('Filling borehole {n}/{total}: hold still', { n: a.next + 1, total: BORES.length })
+        : t('Borehole {n}/{total} · {m} m', { n: a.next + 1, total: BORES.length, m: Math.round(ctx.me.flight.position.distanceTo(a.points[a.next]) * 0.05) }),
+};
+const keshsCave: Mission = { id: 'keshsCave', name: msg('Kesh’s Cave'), drills: [job(boreCave, KESH.boreBrief), said(CAMPAIGN.boreDone, 'occator'), said(KESH.boreDone, 'occator')], pay: 0, side: 'occator', need: { who: 'kesh', place: 'occator' }, fit: meet('kesh'), start: BORE_START };
+
+/**
  * Stunt Double (docs/campaign/STORY.md, "Stunt deaths"): Bellamy Crisp pays the Host, once
  * Victory Cola has signed it (Swing Shift), to crash into the brand's new billboard at the tug
  * yards for an ad: nose first at STUNT_SPEED or faster. The crash is the shot; the clone dies of it
@@ -5169,6 +5248,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   ...smugglingRuns,
   // Kesh's pest control at Occator, and Crisp's stunt once Victory Cola has signed the Host
   pestControlJob,
+  keshsCave,
   stuntDouble,
   // the Pit under the Gullet
   pit,

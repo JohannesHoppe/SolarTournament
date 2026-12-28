@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { lampSway, office, EYE } from './office';
 import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
-import { gullet, GULLET_EYE } from './gullet';
+import { digCave, gullet, GULLET_EYE } from './gullet';
 import { COUCH_EYE, couches, SLEEPERS } from './couches';
 import { CLAMP_AT, cruiser, GLINT, rimLit } from './cruiser';
 import { touchHull } from './boxes';
@@ -283,5 +283,24 @@ describe('Rask’s lamp in the draft', () => {
     const off = at().distanceTo(before);
     expect(off).toBeGreaterThan(0.05);
     expect(off).toBeLessThan(2);
+  });
+});
+
+describe('Kesh’s cave', () => {
+  it('opens the wall opposite the counter once it is dug: seen into from the bar, a clear floor in it', () => {
+    const root = gullet();
+    root.updateMatrixWorld(true);
+    // from the middle of the bar towards the wall, at the eyes' height
+    const from = root.localToWorld(new THREE.Vector3(100, 34, 8));
+    const wallAhead = () => {
+      const shown: THREE.Object3D[] = [];
+      root.traverseVisible((object) => void (object instanceof THREE.Mesh && shown.push(object)));
+      return new THREE.Raycaster(from, new THREE.Vector3(1, 0, 0)).intersectObjects(shown, false)[0].distance;
+    };
+    digCave(false);
+    expect(wallAhead()).toBeLessThan(50);
+    digCave(true);
+    expect(wallAhead()).toBeGreaterThan(120);
+    digCave(false);
   });
 });

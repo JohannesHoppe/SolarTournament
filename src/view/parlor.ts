@@ -264,7 +264,7 @@ export class ParlorView {
   }
 
   private happen(what: Happening) {
-    if (what === 'night') {
+    if (what === 'night' || what === 'dance') {
       this.night = 0;
       return;
     }

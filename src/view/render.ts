@@ -15,6 +15,7 @@ import { JET_WELDS } from '../world/derelict';
 import { setPictureHeight } from '../world/groundlod';
 import type { Landmarks } from '../world/landmarks';
 import type { Mining } from '../world/mining';
+import { digCave } from '../world/gullet';
 import { showShelf, type ShelfKeeps } from '../world/shelf';
 import type { Space } from '../world/space';
 import { animateHull, setHullFrost } from '../world/worldship';
@@ -225,7 +226,7 @@ export class Render {
 
   /**
    * The set of a scene in person `name` put into the world in place of `stage` (null: the clone
-   * climbs back in), with Patience's galley's shelf of what the campaign `keeps` (see world/shelf); the flight computer's lines in space only in the
+   * climbs back in), with Patience's galley's shelf of what the campaign `keeps` (see world/shelf) and Kesh's cave once it is blown; the flight computer's lines in space only in the
    * cockpit. Returns the set now in the world.
    */
   stage(stage: Stage | null, name: SceneName | null, keeps: ShelfKeeps): Stage | null {
@@ -233,6 +234,7 @@ export class Render {
     let set: Stage | null = null;
     if (name) {
       showShelf(keeps);
+      digCave(keeps.done.includes('keshsCave'));
       set = stageOf(name);
       this.parts.scene.add(set.root);
     }

@@ -120,6 +120,7 @@ function round() {
       respawn: log('respawn'),
       schoolPlate: log('schoolPlate'),
       stage: log('stage'),
+    blast: log('blast'),
       announce: log('announce'),
       countdown: log('countdown'),
       perfectStart: log('perfectStart'),
@@ -331,6 +332,9 @@ describe('the drill’s context', () => {
     ctx.owe(20);
     ctx.alarm({ id: 'x' } as never);
     ctx.stage('office');
+    const bore = new THREE.Vector3(1, 2, 3);
+    ctx.blast(bore);
+    expect(named('blast')).toEqual([['blast', bore]]);
     ctx.gulletPlate(true);
     ctx.talk('quill');
     expect(ctx.talkOver).toBe(true);

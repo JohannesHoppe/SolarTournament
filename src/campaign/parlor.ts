@@ -2,6 +2,7 @@ import { msg } from '../i18n/i18n';
 import { CAMPAIGN, KESH } from '../music/lines';
 import { Randomizer } from '../random';
 import type { Campaign } from './campaign';
+import { find } from './talks';
 
 /**
  * The bar as a place to talk and to touch things in (docs/campaign/STORY.md, "The Gullet"): the
@@ -20,7 +21,7 @@ export interface BarMemory {
   /** The jobs flown when the drunk's bottle was last taken (see bottleStands), -1 never. */
   took: number;
 }
-export const TOPICS = ['drink', 'cave', 'free', 'staring', 'night'] as const;
+export const TOPICS = ['drink', 'cave', 'free', 'staring', 'night', 'dance'] as const;
 export type Topic = (typeof TOPICS)[number];
 export const freshBar = (): BarMemory => ({ said: [], knocked: 0, took: -1 });
 
@@ -41,10 +42,10 @@ export function bottleStands({ flown, bar }: Pick<Campaign, 'flown' | 'bar'>): b
   return bar.took !== flown && new Randomizer(7391 + flown * 977).nextFloat() < BOTTLE_CHANCE;
 }
 
-/** What happens in the room for an answer or a touch: a bottle falls or is thrown, the drunk's is taken, the screen looked at, or the night goes by. */
-export type Happening = 'fall' | 'throw' | 'take' | 'night';
+/** What happens in the room for an answer or a touch: a bottle falls or is thrown, the drunk's is taken, the screen looked at, or a night or a dance goes by. */
+export type Happening = 'fall' | 'throw' | 'take' | 'night' | 'dance';
 
-type Where = 'drink' | 'price' | 'hub' | 'cave' | 'since' | 'staring';
+type Where = 'drink' | 'price' | 'hub' | 'cave' | 'since' | 'holes' | 'staring';
 /** One answer the Host may give in a talk: its text, what is said back, where the talk goes from there. */
 export interface Spoken {
   text: string;
@@ -68,6 +69,8 @@ export interface Answer extends Spoken {
   /** Said once a visit. */
   visit?: boolean;
   when?(campaign: Campaign): boolean;
+  /** What else it changes in the campaign. */
+  keeps?(campaign: Campaign): void;
 }
 
 const knows = (campaign: Campaign, topic: Topic) => campaign.bar.said.includes(topic);
@@ -85,7 +88,9 @@ const TALK: Record<Where, readonly Answer[]> = {
     { text: msg('Sorry. That was the clone talking.'), says: [KESH.cloneTalking], to: 'hub' },
   ],
   hub: [
+    { text: msg('Shall we dance?'), says: [KESH.dance], to: 'hub', once: 'dance', happens: 'dance', when: (campaign) => campaign.done.includes('keshsCave') },
     { text: msg('How did you end up down here?'), says: [KESH.cave], to: 'cave', once: 'cave' },
+    { text: msg('How much bigger a cave?'), says: [KESH.bigger], to: 'holes', visit: true, when: (campaign) => knows(campaign, 'cave') && !campaign.needs.found.includes('kesh') },
     { text: msg('About those long nights …'), says: [KESH.since], to: 'since', visit: true, when: (campaign) => knows(campaign, 'cave') && !knows(campaign, 'free') },
     { text: msg('I brought a good bottle.'), says: [KESH.night], to: 'hub', once: 'night', happens: 'night', when: (campaign) => knows(campaign, 'free') && campaign.kit.includes('bottle') },
     { text: msg('Same again tonight?'), says: [KESH.habit], to: 'hub', visit: true, when: (campaign) => knows(campaign, 'night') },
@@ -98,6 +103,10 @@ const TALK: Record<Where, readonly Answer[]> = {
   since: [
     { text: msg('I’ve got a night free.'), says: [KESH.free], to: 'hub', once: 'free' },
     { text: msg('That sounds lonely.'), says: [KESH.lonely], to: 'hub' },
+  ],
+  holes: [
+    { text: msg('Then let’s finish it.'), says: [KESH.finish], to: 'hub', keeps: find('kesh') },
+    { text: msg('Do you dance?'), says: [KESH.lowCeiling], to: 'hub' },
   ],
   // insulted for what he did, never for what he is
   staring: [
@@ -125,6 +134,8 @@ export class Parlor implements Talk {
   readonly over = false;
   private at: Where;
   private readonly visited = new Set<Answer>();
+  /** Whether the black picture is the dance's, else the night's (see wake). */
+  private danced = false;
 
   constructor(private readonly ports: ParlorPorts) {
     this.at = knows(ports.campaign, 'drink') ? 'hub' : 'drink';
@@ -145,16 +156,18 @@ export class Parlor implements Talk {
     if (answer.visit) this.visited.add(answer);
     ports.keep((campaign) => {
       if (answer.once && !knows(campaign, answer.once)) campaign.bar.said.push(answer.once);
+      answer.keeps?.(campaign);
       if (answer.happens === 'night') campaign.kit.splice(campaign.kit.indexOf('bottle'), 1);
     });
     this.at = answer.to;
+    this.danced = answer.happens === 'dance';
     if (answer.happens) ports.happen(answer.happens);
     ports.say(answer.says);
   }
 
-  /** The morning after, once the picture is back (see view/parlor). */
+  /** The morning after, or the end of the dance, once the picture is back (see view/parlor). */
   wake() {
-    this.ports.say([KESH.morning, CAMPAIGN.barNight]);
+    this.ports.say(this.danced ? [KESH.danced, CAMPAIGN.barDance] : [KESH.morning, CAMPAIGN.barNight]);
   }
 
   /** The clone touches a thing. */

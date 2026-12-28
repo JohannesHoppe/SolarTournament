@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NEEDS } from './talks';
 import { BOND, BOND_MAX, CUTTER_HEAT, CUTTER_REACH, campaignFrom, complete, trialPassed, FIN_RADIATOR, freshCampaign, hullOf, LASER_PRICE, MISSIONS, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, nextMission, outfitFor, sideTrips, PATCHED_THRUSTERS, RANKS, rankOf, ratingsOf, SCRAP_DRIVE, SCRAP_THRUSTERS, SPARE_SKILL, spareSkills, YARD_CUT, gold, goldOf, hasMedal, medal, MEDAL_SHARE, ON_AIR, STYLE_PER_RANK, styleRatings, sideJobAt, bars, clonesLost, flownAgain, PROLOGUE, startsAtOnce } from './campaign';
 import { evenSkills } from '../ship/bots';
 import { TORPEDOES } from '../game/torpedoes';
@@ -67,8 +68,9 @@ describe('the campaign Lot 7731', () => {
 
   it('offers every side job it builds: a job a people’s standing opens only where a people counts the Host, and each reached by flying the board', () => {
     for (const mission of MISSIONS.filter((job) => job.standing)) expect(PLACE_PEOPLE[sideJobAt(mission)!], mission.id).toBeDefined();
-    // the whole story done, then every side job the board offers flown, without a rumor, until it offers none
+    // the whole story done, then every side job the board offers flown, without a rumor, everybody's need found out, until it offers none
     const campaign = freshCampaign();
+    campaign.needs.found = [...NEEDS];
     campaign.done = MISSIONS.filter((mission) => !mission.side && !mission.pit).map((mission) => mission.id);
     for (let offered = sideTrips(campaign); offered.length; offered = sideTrips(campaign)) for (const mission of offered) complete(campaign, mission);
     const never = MISSIONS.filter((mission) => mission.side && !mission.bar && !campaign.done.includes(mission.id)).map((mission) => mission.id);

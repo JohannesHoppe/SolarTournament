@@ -4,7 +4,7 @@ import { rotateX } from '../detthree';
 import { Randomizer } from '../random';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
 import { ashtrays, bottles as strewnBottles, cans, Clutter, crate, deadRat, empties, glasses, mop } from './clutter';
-import { hewn, hewnFace } from './cladding';
+import { hewn, hewnFace, HEWN_TILE } from './cladding';
 import { deckPlate, FURNITURE_TILE, joined, laid, type Lining, mug, onWall, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
@@ -16,6 +16,7 @@ import { hazeUniforms } from '../view/haze';
 import type { ThingId } from '../campaign/parlor';
 import { type Knock, Loose } from './loose';
 import { hangLamps, type Lamp, type Spill } from './lamps';
+import { broken } from './load';
 
 /**
  * The Gullet (docs/campaign/STORY.md, "The Gullet"): Kesh's dive in the market gallery of
@@ -26,7 +27,7 @@ import { hangLamps, type Lamp, type Spill } from './lamps';
  * a Victory Cola sign, every tube lit as the brand keeps all its signs, on the side walls, two old screens running the Ministry's
  * propaganda, a few tables, cables hanging from the ceiling, smoke hanging in the light, and in
  * the floor past the counter's end a stair going down to a heavy door under a hazard-striped
- * frame: the Pit. Worn and lived in; only the neon, the screens, the bottles' glow and the lamps
+ * frame: the Pit; and opposite the counter, once it is blown, Kesh's cave (see digCave). Worn and lived in; only the neon, the screens, the bottles' glow and the lamps
  * are light, and the sun's never reaches in (see ScenePlan.indoors). Built in its own frame (the floor's middle at
  * the origin, y up, the counter towards -x) and set at GULLET in the world.
  */
@@ -182,6 +183,88 @@ let knocked: (what: Knock, hard: number) => void = () => undefined;
 /** The Gullet, built once. */
 let built: THREE.Group | null = null;
 
+/**
+ * Kesh's cave (see campaign/missions, keshsCave), blown into the rock opposite the counter: its
+ * mouth's half width and height, how thick the wall is there, and the cave's length, width and
+ * height (units: 2.2 by 2.3 m through 40 cm of rock into 6.5 by 7 m, 3.8 m high, room to dance and
+ * to leap at a thirty-fifth of a g).
+ */
+const MOUTH = { half: 22, height: 46, thick: 8 } as const;
+const CAVE = { long: 130, wide: 140, high: 76 } as const;
+let whole: THREE.Mesh | null = null;
+let dug: THREE.Group | null = null;
+let caveDug = false;
+
+/** The wall opposite the counter as the campaign has it: whole, or open into Kesh's cave (its lamps out while it is shut). */
+export function digCave(open: boolean) {
+  caveDug = open;
+  if (whole) whole.visible = !open;
+  if (dug) dug.visible = open;
+}
+
+/** The wall with its mouth and the cave behind it: fresh broken rock, its rubble swept to the sides, a string of bare bulbs, a floor left clear to dance on. */
+function keshsCave(steel: THREE.Material): THREE.Group {
+  const cave = new THREE.Group();
+  const seed = GULLET_SEED + 40;
+  const face = (length: number, height: number, facing: keyof typeof FACING, x: number, y: number, z: number) => hewnFace(length, height, HOLLOW, seed + Math.round(x + 3 * z + y), 4).applyMatrix4(FACING[facing]).translate(x, y, z);
+  const flat = (long: number, wide: number, x: number, y: number, up: boolean) => rotateX(hewnFace(long, wide, up ? 1 : HOLLOW, seed + y, 4), up ? -Math.PI / 2 : Math.PI / 2).translate(x, y, 0);
+  const { x: hx, y: hy, z: hz } = HALF;
+  const inner = hx + MOUTH.thick;
+  const middle = inner + CAVE.long / 2;
+  const side = hz - MOUTH.half;
+  const beside = CAVE.wide / 2 - MOUTH.half;
+  const r = new Randomizer(seed);
+  const rubble: THREE.BufferGeometry[] = [];
+  const stone = (size: number, x: number, y: number, z: number) => {
+    const ball = new THREE.SphereGeometry(size, 9, 6);
+    ball.computeBoundingBox();
+    const chunk = broken(ball, r.nextInt());
+    chunk.deleteAttribute('fracture');
+    rubble.push(boxUv(chunk, HEWN_TILE).translate(x, y, z));
+  };
+  // the mouth's edge left as the blast broke it, stones still sitting in it
+  for (let y = 2; y < MOUTH.height; y += 6) for (const end of [-1, 1]) stone(r.range(4, 6.5), hx + MOUTH.thick / 2 + r.range(-1, 2), y, end * (MOUTH.half + r.range(1, 4)));
+  for (let z = -MOUTH.half; z <= MOUTH.half; z += 6) stone(r.range(4, 6.5), hx + MOUTH.thick / 2 + r.range(-1, 2), MOUTH.height + r.range(2, 5), z);
+  // the rubble swept against the cave's walls, the biggest at the bottom
+  for (let k = 0; k < 60; k++) {
+    const size = r.range(1.2, 7);
+    const out = r.range(0, 16 - size);
+    const along = r.range(-0.5, 0.5);
+    if (k % 3 === 0) stone(size, inner + CAVE.long - 3 - out, size * 0.35, along * CAVE.wide);
+    else stone(size, middle + along * (CAVE.long - 10), size * 0.35, (k % 3 === 1 ? -1 : 1) * (CAVE.wide / 2 - 3 - out));
+  }
+  cave.add(
+    new THREE.Mesh(
+      joined([
+        face(side, hy * 2, '-x', hx, hy, -(MOUTH.half + side / 2)),
+        face(side, hy * 2, '-x', hx, hy, MOUTH.half + side / 2),
+        face(MOUTH.half * 2, hy * 2 - MOUTH.height, '-x', hx, (hy * 2 + MOUTH.height) / 2, 0),
+        face(beside, CAVE.high, 'x', inner, CAVE.high / 2, -(MOUTH.half + beside / 2)),
+        face(beside, CAVE.high, 'x', inner, CAVE.high / 2, MOUTH.half + beside / 2),
+        face(MOUTH.half * 2, CAVE.high - MOUTH.height, 'x', inner, (CAVE.high + MOUTH.height) / 2, 0),
+        face(CAVE.wide, CAVE.high, '-x', inner + CAVE.long, CAVE.high / 2, 0),
+        face(CAVE.long, CAVE.high, 'z', middle, CAVE.high / 2, -CAVE.wide / 2),
+        face(CAVE.long, CAVE.high, '-z', middle, CAVE.high / 2, CAVE.wide / 2),
+        flat(CAVE.long, CAVE.wide, middle, CAVE.high, false),
+        flat(CAVE.long + MOUTH.thick, CAVE.wide, middle - MOUTH.thick / 2, -0.2, true),
+        ...rubble,
+      ]),
+      hewn(seed, 0xc4bbae),
+    ),
+  );
+  // a string of bulbs from wall to wall, hung on its cable
+  const cable: THREE.BufferGeometry[] = [];
+  const bulbs: THREE.BufferGeometry[] = [];
+  const on = (t: number) => new THREE.Vector3(inner + 12 + (CAVE.long - 24) * t, 62 - 40 * t * (1 - t), -48 + 96 * t);
+  for (let k = 0; k < 12; k++) {
+    cable.push(tube(on(k / 12), on((k + 1) / 12), 0.3, 5));
+    if (k) bulbs.push(new THREE.SphereGeometry(1.1, 10, 8).translate(...on(k / 12).add(new THREE.Vector3(0, -1.6, 0)).toArray()).toNonIndexed());
+  }
+  cave.add(new THREE.Mesh(joined(cable), steel), new THREE.Mesh(joined(bulbs), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.52).multiplyScalar(1.6), toneMapped: false })));
+  hangLamps(cave, [{ at: [middle, 52, 0], aim: [middle, 0, 0], color: 0xffc080, level: 1.2, angle: 1.2, penumbra: 0.9, reach: 190, bounce: 0.35, bounceAt: [middle, CAVE.high / 2, 0] }]);
+  return cave;
+}
+
 export function gullet(): THREE.Group {
   if (built) return built;
   const r = new Randomizer(GULLET_SEED);
@@ -224,7 +307,6 @@ export function gullet(): THREE.Group {
         rock(hx * 2, hy * 2, 'z', 0, hy, -hz),
         rock(hx * 2, hy * 2, '-z', 0, hy, hz),
         rock(hz * 2, hy * 2, 'x', -hx, hy, 0),
-        rock(hz * 2, hy * 2, '-x', hx, hy, 0),
         rock(ex - wx, WELL_DEPTH, 'z', (wx + ex) / 2, down, wz),
         rock(hz - wz, WELL_DEPTH, 'x', wx, down, (wz + hz) / 2),
         rock(hz - wz, WELL_DEPTH, '-x', ex, down, (wz + hz) / 2),
@@ -233,11 +315,16 @@ export function gullet(): THREE.Group {
       hewn(GULLET_SEED, 0xb8aea0),
     ),
   );
+  // the wall opposite the counter, whole or with Kesh's cave blown through it (see digCave)
+  whole = new THREE.Mesh(joined([rock(hz * 2, hy * 2, '-x', hx, hy, 0)]), hewn(GULLET_SEED, 0xb8aea0));
+  dug = keshsCave(steel);
+  root.add(whole, dug);
+  digCave(caveDug);
   // the walls' ribs and rails, open round the screens and the neon (the shelves' wall bare behind them)
   const trim: Wall[] = [
     { along: 'x', at: -hz, inward: 1, from: -hx, to: hx, height: hy * 2, open: [[-50, -6], [10, 90]] },
     { along: 'x', at: hz, inward: -1, from: -hx, to: hx, height: hy * 2, open: [[-42, 54]] },
-    { along: 'z', at: hx, inward: -1, from: -hz, to: hz, height: hy * 2 },
+    { along: 'z', at: hx, inward: -1, from: -hz, to: hz, height: hy * 2, open: [[-MOUTH.half - 6, MOUTH.half + 6]] },
   ];
   metal(trim.flatMap(wallTrim));
   // the steps down, from the floor at the stairwell's near edge to its foot before the door
@@ -281,7 +368,7 @@ export function gullet(): THREE.Group {
   front.kick(guests, COUNTER_FROM, COUNTER_TO, 2);
   services.box(trim[0], -96, 36);
   services.run(trim[0], [[-96, hy * 2 - 4], [-96, 36], [-70, 36], [-70, 8]]);
-  services.cabinet(trim[2], 30, 14, 20, 26);
+  services.cabinet(trim[2], 54, 14, 20, 26);
   services.run(trim[1], [[92, hy * 2 - 4], [92, 4]], 1.3);
   services.valve(trim[1], 92, 26, 5.6);
   fit(root, steel, [[front, steel], [services, paintedSteel(GULLET_SEED + 8, 0x5e6a5a)]]);

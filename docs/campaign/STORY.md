@@ -241,7 +241,7 @@ A data chip holds a track of Radio 2584, its title made of the station's own wor
 
 Once a place's first job is done, the job board offers a **free flight** there: no job, no clock, nothing to fail ("No job and no clock, Host. Fly where you like. Black boxes and data chips drift out here, and I will ping when we are close. The pause menu takes us back to the board."), left through the pause menu for the board, which shows per place what it still hides ("Tags 1/3 · chip found") and the count of all ("Dog tags 7/75 · data chips 3/25").
 
-**What people need** (`src/campaign/talks.ts`, kept as `Campaign.needs`). Everyone the Host meets needs something, and it is never coins. The Host finds it out by asking and meets it if it wants to: never needed for the story, never marked, never a list to work off. Built: Quill's (to be asked which of her nine bodies was she, see "Office Hours") and Hedda's.
+**What people need** (`src/campaign/talks.ts`, kept as `Campaign.needs`). Everyone the Host meets needs something, and it is never coins. The Host finds it out by asking and meets it if it wants to: never needed for the story, never marked, never a list to work off. Built: Quill's (to be asked which of her nine bodies was she, see "Office Hours"), Hedda's and Kesh's.
 
 **Hedda's evening (built).** On a visit to the galley the Host can talk with Hedda, Pim at the counter.
 
@@ -256,6 +256,14 @@ Once a place's first job is done, the job board offers a **free flight** there: 
 - "Let me just sit here with you." *That'll do. That'll do very well.* / "I’d better go, Hedda." *Fair enough. It was a good bottle. It was a good evening.*
 
 She has had her evening whichever it was. On later visits: "Slept well, Captain?" *Ask me that on the bridge, and you walk to Saturn.*
+
+**Kesh's cave (built).** Her husband dug the Gullet and wanted it bigger. Once she has told the Host so, it can ask:
+
+- "How much bigger a cave?" *Big enough to dance in. He drilled six holes in the cliff next door. He'd loaded one when his pump gave out.* / "Then let’s finish it." *With real charges? Next to my bottles? Fine. Five holes want gel. I'll move the good stuff.* / "Do you dance?" *Under this ceiling? I have the scars to prove I tried.*
+
+"Kesh’s Cave" then stands among Occator's side jobs, for no coins. Kesh: *Easy on that cliff, Host. Half the gallery's still asleep.* Nicole: "Six old boreholes, Host. Hold still at each lamp while I press the gel in." At the sixth: "This one is loaded already. His gel, his wiring. It only wants joining up." Then "All six are live. Away from the wall, Host.", and they go off one after the other, his last. "Six out of six. The last one was his." Kesh: *The whole wall. And not one bottle. Come down when you like, Host. Bring your feet.*
+
+In the Gullet the wall opposite the counter stands open into the cave. "Shall we dance?" *Put the glass down. And don't count out loud.* The picture goes black, and after: *He'd have stepped on my feet. So did you. It was perfect.* Nicole: "At this gravity you spent most of it in the air, Host. Nobody counted but me."
 
 **Patience's galley** keeps what the road has left: from Rheasilvia on the job board offers a visit ("Patience’s Galley"), and the galley's every scene shows it too. On two boards left of the porthole a memento of each of ten jobs once it is done: a Saw Brothers' saw blade (Saw Brothers), the cracked lens of a Wall searchlight (Wall Run), Lanes Watch's ON AIR light (Pilot Episode), a cluster of Io's sulfur crystals (Flux Tube Race), the tip of Hollow Jack's harpoon (Hollow Jack), a Victory Cola bottle (Sponsor Night), Ma Tally's ledger (Last of the Tallymen), a shard of the President's battleship, polished and gilded (Trial IV), a settler's brochure of "The President's Planet" (Granary) and Perihelion's cracked visor (First Death). Right of the porthole, under the crew's hand-painted NOT FORGOTTEN, a rail of stamped tags, one for every black box found. Pim, on a visit: "That's the shelf. Everything you dragged home is on it. And the tags on the rail, one for every black box. Somebody's got to remember them."
 

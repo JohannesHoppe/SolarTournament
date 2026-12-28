@@ -121,6 +121,8 @@ export interface SchoolContext {
   readonly rocksBroken: number;
   /** Hands the pilot's clone `count` of the Rockborn's mining charges (see game/charges), none set: the mining jobs alone carry them. */
   mining(count: number): void;
+  /** A mining charge's gel goes off at `at`, in a borehole of the drill's: the blast of a charge set on a rock, hurting and shoving a hull too close. */
+  blast(at: THREE.Vector3): void;
   /** The mining charges the clone still carries. */
   readonly chargesLeft: number;
   /** The pilot's beams that struck what stands on a rock (a rig, a buoy) so far. */

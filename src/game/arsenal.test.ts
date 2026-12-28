@@ -458,6 +458,15 @@ describe('the campaign’s mining charges', () => {
     expect(deaths.map((death) => [death.victim.id, death.cause])).toEqual([['weak', 'charge']]);
   });
 
+  it('go off in a borehole as on a rock, with no rock broken', () => {
+    const { me, sparks, cabin, heard, work } = charging({ placed: null, blasts: [] });
+    work.blast(new THREE.Vector3(-1000, 0, 0), me, NOW);
+    expect(heard).toEqual([`heard ${CHARGE_BLAST * 0.2}`]);
+    expect(sparks.calls.map((call) => call[0])).toEqual(['explosion']);
+    expect(me.flight.velocity.x).toBeGreaterThan(0);
+    expect(cabin.calls.map((call) => call[0])).toEqual(['damaged', 'linkHit']);
+  });
+
   it('warn the own clone inside the blast of the one going off first', () => {
     const later = { rock: 'a', local: new THREE.Vector3(100, 0, 0), at: NOW + 5 };
     const sooner = { rock: 'b', local: new THREE.Vector3(-100, 0, 0), at: NOW + 2 };
