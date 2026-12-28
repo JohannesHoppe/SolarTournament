@@ -52,6 +52,38 @@ describe('every race course', () => {
   }
 });
 
+describe('a rock adrift on the way between two gates', () => {
+  // a rock knocked or broken loose may come to lie on the line, close behind a gate: the line bows
+  // out around it and the racers get past, never held up before it
+  const arena = arenaById('belt')!;
+  const gate = 4;
+  // the farthest leaves the next gate free: a rock lying in a gate is one to leave out, not to fly round
+  for (const { id, size, farthest } of [{ id: '34', size: 'a rock 190 m in radius', farthest: 1300 }, { id: '21', size: 'one of 270 m', farthest: 1000 }]) {
+    for (const [behind, beside] of [[250, 0], [400, 150], [600, 0], [900, -150], [farthest, 0]]) {
+      it(`is flown round by a middling bot: ${size}, ${behind} m behind the gate, ${beside} m beside the line`, () => {
+        const field = gameField();
+        field.generate(arena.layout);
+        const course = new Course(field, arena.layout.seed);
+        const line = course.line;
+        const at = line.gateArc(gate) + behind * 20;
+        const ahead = line.point(at + 200, new THREE.Vector3()).sub(line.point(at, scratch)).normalize();
+        const rock = field.asteroids.get(id)!;
+        field.shove(id, field.clock, new THREE.Vector3(), new THREE.Vector3(0, 1, 0), 0, 1);
+        rock.velocity.set(0, 0, 0);
+        rock.basePosition.copy(scratch).addScaledVector(new THREE.Vector3(0, 1, 0).cross(ahead).normalize(), beside * 20);
+        // from the gate before, through this one and on past the rock to the next two
+        const order = [0, 1, 2].map((i) => (gate + i) % course.count);
+        const rings = { points: order.map((i) => course.points[i]), normals: order.map((i) => course.normals[i]), radius: GATE_RADIUS, core: BOOST_RADIUS, loop: true };
+        const ideal = { gateCount: course.count, target: (from: THREE.Vector3, next: number, speed: number, _: unknown, out: THREE.Vector3) => line.target(from, (gate + next) % course.count, speed, field, out) } as unknown as RacingLine;
+        const start = course.points[gate - 1].clone();
+        const flight = flyRings(field, { ...rings, line: ideal }, start, course.points[gate].clone().sub(start).normalize(), SKILL, RACE_SPEED, 60, MAX_SPEED);
+        expect(flight.crashed, `crashed after ${flight.passed} gates`).toBe(false);
+        expect(flight.passed, `gates in ${flight.seconds.toFixed(0)} s`).toBe(order.length);
+      });
+    }
+  }
+});
+
 describe("every race course's racing line", () => {
   for (const arena of RACE_ARENAS) {
     it(`runs without stray points in ${arena.id}: two points 10 m apart along it lie within 100 m`, () => {

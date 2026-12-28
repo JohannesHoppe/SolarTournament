@@ -196,6 +196,11 @@ export class RacingLine {
    */
   clear(s: number, field: AsteroidField, out: THREE.Vector3): THREE.Vector3 {
     if (this.bowField !== field || Math.abs(field.clock - this.bowClock) > BOW_REFRESH) this.bowAround(field);
+    return this.bent(s, out);
+  }
+
+  /** The point at distance `s` with the bows as they were last laid (see clear). */
+  private bent(s: number, out: THREE.Vector3): THREE.Vector3 {
     const count = this.held.length;
     // around a closed loop, `s` may run past its length (the next lap)
     const at = this.closed ? ((((s % this.length) + this.length) % this.length) / this.step) : THREE.MathUtils.clamp(s / this.step, 0, count - 1);
@@ -222,11 +227,20 @@ export class RacingLine {
     return out.fromArray(this.plain, k * 3).add(point.fromArray(this.bows, k * 3));
   }
 
+  /** The plain line's direction at its point `i`, over the points beside it. */
+  private along(i: number, out: THREE.Vector3): THREE.Vector3 {
+    const count = this.held.length;
+    const before = this.closed ? (i + count - 1) % count : Math.max(0, i - 1);
+    const after = this.closed ? (i + 1) % count : Math.min(count - 1, i + 1);
+    return out.fromArray(this.plain, after * 3).sub(point.fromArray(this.plain, before * 3)).normalize();
+  }
+
   /**
    * Lays the bows around the rock of `field` as it lies now, an elastic band: every rock whose
    * reach plus CLEARANCE comes near the plain line keeps the line out of a sphere that holds that
    * reach and is BOW_RADIUS wide (the same near side, the rest of it behind the rock), so where
-   * the line wraps around it, it bends no tighter than BOW_RADIUS. Pass after pass, every point's
+   * the line wraps around it, it bends no tighter than BOW_RADIUS (tighter only where a gate lies
+   * so close to the rock that a wider sphere would hold it). Pass after pass, every point's
    * bow eases towards its neighbours' and is pushed back out of every sphere it lies in; the
    * stretch through each gate stays on the plain line. As the rocks move on, the bows before go
    * on relaxing from where they were.
@@ -235,6 +249,7 @@ export class RacingLine {
     const fresh = this.bowField !== field || field.clock < this.bowClock;
     this.bowField = field;
     this.bowClock = field.clock;
+    this.laid++;
     const count = this.held.length;
     const keeps: Keep[] = [];
     const add = (center: THREE.Vector3, reach: number) => {
@@ -249,15 +264,30 @@ export class RacingLine {
         }
       }
       if (Math.sqrt(best) > reach + BOW_REACH) return;
+      // the side of the rock the line passes on. The nearest point is one of a grid, up to half a
+      // step from where the line really comes closest: where the line runs through the rock's own
+      // reach, that would turn the side along the line and push the bow back on itself, so there
+      // it is taken square to the line
+      this.along(nearest, tangent);
       off.fromArray(this.plain, nearest * 3).sub(center);
+      const on = off.dot(tangent);
+      if (off.lengthSq() - on * on < (reach - CLEARANCE) * (reach - CLEARANCE)) off.addScaledVector(tangent, -on);
       if (off.lengthSq() < 1) {
         // straight through the center: out upwards (or sideways, for a line that runs up or down)
-        this.bowed(nearest + 1, tangent).sub(this.bowed(nearest, sample)).normalize();
         off.set(0, 1, 0).addScaledVector(tangent, -tangent.y);
         if (off.lengthSq() < 1e-6) off.set(1, 0, 0).addScaledVector(tangent, -tangent.x);
       }
       off.normalize();
-      const radius = Math.max(reach, BOW_RADIUS);
+      // no wider than leaves the points held on the plain line (a gate close to the rock) outside
+      // the sphere: a gate within it would tear the line, its points thrown out on both sides of it
+      let radius = Math.max(reach, BOW_RADIUS);
+      for (let i = 0; i < count; i++) {
+        if (!this.held[i]) continue;
+        sample.fromArray(this.plain, i * 3).sub(center);
+        const short = reach - sample.dot(off);
+        if (short > 0) radius = Math.min(radius, (sample.addScaledVector(off, -reach).lengthSq()) / (2 * short));
+      }
+      radius = Math.max(reach, radius);
       sample.copy(center).addScaledVector(off, reach - radius);
       keeps.push({ x: sample.x, y: sample.y, z: sample.z, radius });
     };
@@ -304,7 +334,7 @@ export class RacingLine {
 
   /**
    * How far along the line a ship on its way to gate `next` is: the point nearest it on the
-   * stretch from the gate before (or the start of an open line) to that gate, but at least
+   * line as it bows around the rock (see clear, as last laid), on the stretch from the gate before (or the start of an open line) to that gate, but at least
    * `before` (units) short of the gate. Around a closed loop it may run past `length`.
    */
   progress(position: THREE.Vector3, next: number, before: number): number {
@@ -366,29 +396,34 @@ export class RacingLine {
   /**
    * The samples closest looks among on the stretch to gate `next` from the gate before (or the
    * start of an open line): for each its distance along the line and its point (s, x, y, z), as
-   * many as the line has samples there. The line never changes, and a racer asks for the stretch
-   * to its next gate every step, so each stretch is sampled once and kept, the very points point
-   * gives.
+   * many as the line has samples there, on the line as its bows were last laid: measured on the
+   * plain line, a racer beside a rock would have its point ahead stand still next to it and
+   * circle there. A racer asks for the stretch to its next gate every step, so each stretch is
+   * sampled once for the bows laid and kept, the very points clear gives.
    */
   private stretch(next: number): Float64Array {
     let kept = this.stretches[next];
-    if (kept) return kept;
+    if (kept && this.sampled[next] === this.laid) return kept;
     const from = this.gateBefore(next);
     const to = this.gateAfter(next, from);
     const steps = Math.max(1, Math.ceil(((to - from) / this.length) * (this.arcs.length - 1)));
-    kept = new Float64Array((steps + 1) * 4);
+    kept ??= new Float64Array((steps + 1) * 4);
     for (let i = 0; i <= steps; i++) {
       const s = from + ((to - from) * i) / steps;
-      this.point(s, sample);
+      this.bent(s, sample);
       kept[i * 4] = s;
       kept[i * 4 + 1] = sample.x;
       kept[i * 4 + 2] = sample.y;
       kept[i * 4 + 3] = sample.z;
     }
     this.stretches[next] = kept;
+    this.sampled[next] = this.laid;
     return kept;
   }
 
   /** The stretches sampled so far (see stretch), by the gate they lead to. */
   private readonly stretches: (Float64Array | undefined)[] = [];
+  /** How often the bows were laid, and at which of these each stretch was sampled: laid anew, it is sampled anew. */
+  private laid = 0;
+  private readonly sampled: number[] = [];
 }
