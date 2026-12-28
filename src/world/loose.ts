@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { setFromAxisAngle } from '../detthree';
-import { bottleGlass, bottleShape, sealed } from './clutter';
+import { bottleGlass, corked, sealed } from './clutter';
 
 /**
  * What the clone can knock over, throw or take in the Gullet (see campaign/parlor): three bottles
@@ -45,7 +45,7 @@ export class Loose {
   /** The one that moves now, for the clone's eyes to follow. */
   moving: THREE.Mesh | null = null;
   private readonly bottles: THREE.Mesh[] = [];
-  private readonly full: THREE.Group;
+  private readonly full: THREE.Mesh;
   private readonly shards: { mesh: THREE.Mesh; velocity: THREE.Vector3; spin: THREE.Vector3 }[] = [];
   private readonly velocity = new THREE.Vector3();
   private angle = 0;
@@ -57,8 +57,12 @@ export class Loose {
     table: THREE.Vector3,
     private readonly knock: (what: Knock, hard: number) => void = () => undefined,
   ) {
-    const glass = new THREE.LatheGeometry(bottleShape(), 14).translate(0, -HALF, 0);
-    for (let i = 0; i < spots.length; i++) this.bottles.push(new THREE.Mesh(glass, bottleGlass(i === 1 ? 0 : 1)));
+    // corked, so what is in them stays in while they fall; their labels towards the guests; turned about their middles
+    for (let i = 0; i < spots.length; i++) {
+      const bottle = corked(i === 1 ? 0 : 1, 0.8, Math.PI / 2 + 0.3 * (i - 1));
+      for (const part of [bottle, ...bottle.children]) (part as THREE.Mesh).geometry.translate(0, -HALF, 0);
+      this.bottles.push(bottle);
+    }
     this.full = sealed();
     this.full.position.copy(table);
     const shard = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.5, -0.4, 0), new THREE.Vector3(0.6, -0.2, 0.15), new THREE.Vector3(0, 0.8, 0)]);

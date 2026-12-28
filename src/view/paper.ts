@@ -131,6 +131,42 @@ export function tagTexture(): THREE.Texture {
   });
 }
 
+/** What the Gullet's bottles hold by their glass (green, brown, clear): the stills of Occator's galleries, a name, what it is and its strength. */
+const BREWS: readonly (readonly [string, string, string, string])[] = [
+  ['THIRD SHIFT', 'GALLERY RED', '14 %', '#6a1a1c'],
+  ['OLD BRINE', 'DARK RUM', '42 %', '#2a3a34'],
+  ['ROCKFALL', 'SPIRITS', '55 %', '#8a3a10'],
+];
+
+/** The label of a bottle in glass `shade`: yellowed paper with a printed frame, the brew's name on its band, a spill run down it. */
+export function bottleLabelTexture(shade: number): THREE.Texture {
+  const [name, kind, strength, ink] = BREWS[shade % BREWS.length];
+  return once(`label:${name}`, () => {
+    const [element, g] = canvas(256, 128);
+    g.fillStyle = '#c9b98e';
+    g.fillRect(0, 0, 256, 128);
+    g.strokeStyle = ink;
+    g.lineWidth = 3;
+    g.strokeRect(8, 8, 240, 112);
+    g.fillStyle = ink;
+    g.fillRect(8, 36, 240, 42);
+    g.textAlign = 'center';
+    g.font = 'bold 15px serif';
+    g.fillText('OCCATOR · CERES', 128, 28);
+    g.fillText(`${kind} · ${strength}`, 128, 102);
+    g.fillStyle = '#e2d6b0';
+    g.font = 'bold 30px serif';
+    g.fillText(name, 128, 68, 226);
+    // what ran down it, and the edge a wet hand rubbed off
+    g.fillStyle = 'rgba(70, 36, 16, 0.3)';
+    g.fillRect(186, 0, 9, 128);
+    g.fillRect(198, 0, 4, 84);
+    g.fillStyle = 'rgba(90, 70, 40, 0.35)';
+    g.fillRect(0, 116, 256, 12);
+    return toTexture(element);
+  });
+}
+
 /** A coffee mug's ring left on a desk: a brown ring, darker at its rim, and a drip; transparent around it. */
 export function coffeeRingTexture(): THREE.Texture {
   return once('coffee', () => {

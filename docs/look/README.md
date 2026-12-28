@@ -68,7 +68,7 @@ What shines tells who looks after a thing. There are two kinds of surface, worn 
 - Glass is never metal. Every pane and dome of a building or a hull is `paneGlass` (`src/view/glass.ts`), a lit window `litWindows` (`src/view/windows.ts`), never a material of its own (the President's golden dome alone is lacquered): both mirror their place and the ships flying past, and a clear pane throws back as much light as a dark one.
 - Polished is only what somebody wipes: what the elite owns, and what lives depend on (a buoy, a suit's visor).
 - A flat wall is held lower than a curved part: it flashes whole. So are a hull's long flat facets (the Sovereign's nose, the Clemency's slopes, a hangar's floor): the look towards the sun, along the hull, is the picture that shows it.
-- A bottle's glass is dark and rich, never milky: hardly any paint, glossy, its color from the light that comes through it, a paper label dull on it (`litGlass` in `src/world/gullet.ts`).
+- A bottle's glass is dark and rich, never milky: hardly any paint, glossy, its color from the light that comes through it, a paper label dull on it (`litGlass` in `src/world/gullet.ts`). A bottle standing about has its label and something left in it (`bottles` in `src/world/clutter.ts`); only one knocked over or back in its crate is empty.
 - Ice has its own way with the light, see below.
 - A new world of ice names the planet over it in `MIRRORED` (`src/world/landmarks.ts`), so its bare ice mirrors what its sky shows; one without a planet mirrors the black sky. Ice under old dust (Ganymede) is `dusty` in `reliefGround`: it lies bare and glitters only where the land's tone is bright.
 

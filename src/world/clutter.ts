@@ -4,7 +4,7 @@ import { rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
 import { COLA_RED } from '../game/satire-ads';
 import { boxUv, canPrint } from '../view/surfaces';
-import { calendarTexture, coffeeRingTexture, furTexture, paperTexture, spineTexture, stickyTexture, tagTexture } from '../view/paper';
+import { bottleLabelTexture, calendarTexture, coffeeRingTexture, furTexture, paperTexture, spineTexture, stickyTexture, tagTexture } from '../view/paper';
 import { sparkTexture } from '../view/textures';
 import { mug, paintedSteel, tube, upholstery } from './fittings';
 import { Randomizer } from '../random';
@@ -42,35 +42,58 @@ const printed = (key: string, map: () => THREE.Texture, extra: THREE.MeshStandar
 /** Bottles of thick, scratched glass: green, brown and clear-grey, glossy. */
 const GLASS = [0x2f5a32, 0x5a3418, 0x8a9294] as const;
 
-/** Bottles (75 cl wine, 70 cl spirits) at `spots`, standing or knocked over, `shade` an index into GLASS. */
-export function bottles(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean, number])[]) {
-  const shape = bottleShape();
-  for (const [x, y, z, down, shade] of spots) {
-    const bottle = new THREE.LatheGeometry(shape, 10);
-    const placedBottle = down ? rotateZ(bottle, Math.PI / 2).translate(x + 3, y + 1.36, z) : bottle.translate(x, y, z);
-    clutter.add(bottleGlass(shade), [placedBottle], 0);
-  }
-}
+/** What stands in them by their glass: red wine, dark rum, amber spirits. */
+const DRINKS = [0x4a0c16, 0x4a2208, 0x9a4e10] as const;
+/** How full the bottles left standing are, one after the other (a share of their height): some drunk up, none untouched. */
+const LEVELS = [0.42, 0.24, 0, 0.52, 0.33] as const;
 
 /** A bottle's outline from its foot up (radius and height, units), turned on a lathe. */
 export const bottleShape = () => [[0, 0], [1.6, 0], [1.6, 3.6], [1.3, 4.4], [0.55, 5.2], [0.5, 6.4], [0.6, 6.6], [0, 6.6]].map(([r, h]) => new THREE.Vector2(r * 0.85, h));
-/** The bottles' glass in a shade of GLASS. */
-export const bottleGlass = (shade: number) => look(`glass:${shade}`, () => new THREE.MeshStandardMaterial({ color: GLASS[shade % GLASS.length], roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 }));
+/** The bottles' glass in a shade of GLASS, thin enough to show what is left in them. */
+export const bottleGlass = (shade: number) => look(`glass:${shade}`, () => new THREE.MeshStandardMaterial({ color: GLASS[shade % GLASS.length], roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.55 }));
+/** A bottle's paper label by its glass, and what it holds. */
+export const bottleLabel = (shade: number) => printed(`bottle-label:${shade % GLASS.length}`, () => bottleLabelTexture(shade));
+export const bottleDrink = (shade: number) => look(`drink:${shade % DRINKS.length}`, () => new THREE.MeshStandardMaterial({ color: DRINKS[shade % DRINKS.length], roughness: 0.1, metalness: 0 }));
 
-/** A full bottle of good spirits standing on its foot: clear glass, amber to the neck, a paper label round its belly, its cork under wax. */
-export function sealed(): THREE.Group {
-  const bottle = new THREE.Group();
-  const amber = look('spirits', () => new THREE.MeshStandardMaterial({ color: 0x9a4e10, roughness: 0.1, metalness: 0 }));
+/** The label round a bottle's belly, its front turned by `turn` (rad, 0 towards +z), the glass bare at its back. */
+export const labelBand = (turn = 0) => new THREE.CylinderGeometry(1.39, 1.39, 2, 16, 1, true, turn - 1.9, 3.8).translate(0, 1.9, 0);
+
+/** What is left in a bottle standing on its foot, `level` of its height: its outline just inside the glass, flat on top. */
+export function drinkIn(level: number, sides = 12): THREE.BufferGeometry {
+  const outline = bottleShape();
+  const top = level * outline[6].y;
+  const inside = outline.slice(0, 6).filter(({ y }) => y < top);
+  const [below, above] = [inside[inside.length - 1], outline[inside.length]];
+  const share = (top - below.y) / (above.y - below.y);
+  const rim = below.x + (above.x - below.x) * share;
+  return new THREE.LatheGeometry([...inside.map(({ x, y }) => new THREE.Vector2(x * 0.92, y + 0.08)), new THREE.Vector2(rim * 0.92, top + 0.08), new THREE.Vector2(0, top + 0.08)], sides);
+}
+
+/**
+ * Bottles (75 cl wine, 70 cl spirits) at `spots`, each with its label, standing with what is left
+ * in them (see LEVELS; `empties`: with nothing) or knocked over and run dry, `shade` an index into GLASS.
+ */
+export function bottles(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean, number])[], empties = false) {
+  const shape = bottleShape();
+  spots.forEach(([x, y, z, down, shade], i) => {
+    const pose = (part: THREE.BufferGeometry) => (down ? rotateZ(part, Math.PI / 2).translate(x + 3, y + 1.36, z) : part.translate(x, y, z));
+    clutter.add(bottleGlass(shade), [pose(new THREE.LatheGeometry(shape, 14))], 0);
+    clutter.add(bottleLabel(shade), [pose(labelBand(i * 2.4))], 0);
+    const level = down || empties ? 0 : LEVELS[i % LEVELS.length];
+    if (level) clutter.add(bottleDrink(shade), [pose(drinkIn(level))], 0);
+  });
+}
+
+/** A bottle with its cork in, in glass `shade`, filled to `level`, standing on its foot: its glass the mesh, what it holds, its label and the cork under wax on it. */
+export function corked(shade: number, level: number, turn = 0): THREE.Mesh {
   const wax = look('wax', () => new THREE.MeshStandardMaterial({ color: 0x6a1512, roughness: 0.45, metalness: 0 }));
-  const inside = bottleShape().slice(0, 6).map(({ x, y }) => new THREE.Vector2(x * 0.9, y * 0.94 + 0.1));
-  bottle.add(
-    new THREE.Mesh(new THREE.LatheGeometry([...inside, new THREE.Vector2(0, inside[5].y)], 18), amber),
-    new THREE.Mesh(new THREE.LatheGeometry(bottleShape(), 18), bottleGlass(2)),
-    new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 2, 18, 1, true).translate(0, 2, 0), printed('bottle-label', () => tagTexture())),
-    new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.6, 1.3, 14).translate(0, 6.3, 0), wax),
-  );
+  const bottle = new THREE.Mesh(new THREE.LatheGeometry(bottleShape(), 18), bottleGlass(shade));
+  bottle.add(new THREE.Mesh(drinkIn(level, 18), bottleDrink(shade)), new THREE.Mesh(labelBand(turn), bottleLabel(shade)), new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.6, 1.3, 14).translate(0, 6.3, 0), wax));
   return bottle;
 }
+
+/** A full bottle of good spirits: clear glass, amber to the neck. */
+export const sealed = () => corked(2, 0.93);
 
 /** A room's clutter, its things gathered by material and joined at the end into one mesh each. */
 export class Clutter {
@@ -436,7 +459,7 @@ export function empties(clutter: Clutter, at: THREE.Vector3, turn: number, shade
       const p = turnedAbout(new THREE.Vector3(at.x - 4.8 + i * 3.2, at.y + 0.4, at.z - 3 + j * 3), at, turn);
       spots.push([p.x, p.y, p.z, false, shade + ((i + j) % 2)]);
     }
-  bottles(clutter, spots);
+  bottles(clutter, spots, true);
 }
 
 /** Loose sheets of paper (A4) dropped round `at` within `spread` (units), `count` of them, each lying flat at a turn of its own, a hair over what they lie on. */
