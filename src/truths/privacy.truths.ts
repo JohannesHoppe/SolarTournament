@@ -134,7 +134,7 @@ const SUBSCRIPTION_WORDS: Record<string, string> = {
 
 /** A subscription made at 0, the list of tournaments opened (or not) after 80 days, and a call of /push after 100: kept or deleted, and the count of all with it. */
 async function expiredBy(variant: string): Promise<string> {
-  if (variant === 'the policy') return named('lösche ich alles, ebenso wenn du die Liste lange nicht mehr öffnest');
+  if (variant === 'the policy') return named('lösche ich diese Daten, ebenso, wenn du die Liste so lange nicht öffnest');
   const day = 24 * 60 * 60;
   const { store, subs } = pushStore();
   await handle(store, { subscribe: subscription(1), locale: 'de' }, 0);
@@ -394,7 +394,7 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-28',
     requirement: 'switching notifications off deletes the subscription, whatever the day’s budgets',
-    source: 'datenschutz.html §5 ("Schaltest du sie ab, lösche ich alles"; consent revocable at any time, Art. 7 Abs. 3 DSGVO)',
+    source: 'datenschutz.html §5 ("Schaltest du sie ab, lösche ich diese Daten"; consent revocable at any time, Art. 7 Abs. 3 DSGVO)',
     expected: { 'budgets left': 'deleted', 'write budget spent': 'deleted', 'read budget spent': 'deleted' },
     check: (variant) => switchedOff(variant === 'write budget spent' ? DAILY_WRITES : 0, variant === 'read budget spent' ? DAILY_READS : 0),
   },
@@ -496,7 +496,7 @@ export const TRUTHS: Truth[] = [
   {
     id: 'DS-43',
     requirement: 'a subscription whose Host has not opened the list of tournaments for 90 days (nor subscribed) is deleted by the next call of /push, the count of all taken down with it, and the policy says so without the figure',
-    source: 'datenschutz.html §5 ("ebenso wenn du die Liste lange nicht mehr öffnest"); storage limitation, Art. 5 Abs. 1 lit. e DSGVO',
+    source: 'datenschutz.html §5 ("ebenso, wenn du die Liste so lange nicht öffnest, dass du die Benachrichtigungen offenbar nicht mehr brauchst"); storage limitation, Art. 5 Abs. 1 lit. e DSGVO',
     expected: { 'not opened for 90 days': 'deleted, counted 0', 'the list opened within 90 days': 'kept, counted 1', 'the policy': 'named' },
     check: expiredBy,
   },
