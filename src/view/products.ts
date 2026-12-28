@@ -7,7 +7,7 @@ import { RIBEYE, ribbon } from './ribeye';
 
 /**
  * The sponsors' products, modelled in code for their holograms (see view/hologram): a can of
- * Victory Cola with its pull tab, a stacked Space Burger, a ribeye of Orange Steaks with its
+ * Victory Cola with its pull tab, a stacked Andromeda Burger, a ribeye of Orange Steaks with its
  * crescent of fat and its marbling, and so on, one for every sponsor of game/satire-ads. Each is a single
  * geometry of a few hundred to a few thousand triangles, centered and scaled so its largest
  * side is one unit long, with an attribute `tone` per vertex: how brightly a part glows and how
@@ -116,7 +116,7 @@ function can(): THREE.BufferGeometry[] {
 }
 
 /**
- * A Space Burger, as plain as space makes it: the flat bottom bun, a thick, rough patty sticking
+ * A Andromeda Burger, as plain as space makes it: the flat bottom bun, a thick, rough patty sticking
  * out past the bun, a slice of cheese with its corners hanging over the patty, a high domed bun
  * with sesame on top. Nothing grows out there, so nothing green. Each layer apart by a dark gap,
  * standing level, so it turns without wobbling. The layers are open shells without their flat
@@ -175,7 +175,7 @@ function bottle(): THREE.BufferGeometry[] {
 }
 
 /**
- * A head and shoulders: the bust a hologram shows of a person (PrintMe's clones, DreamLink's
+ * A head and shoulders: the bust a hologram shows of a person (BodyPress's clones, NapCaster's
  * sleeper, later a caller on the radio). Its head stands 0.62 high, facing +z.
  */
 export function bust(): THREE.BufferGeometry[] {
@@ -187,7 +187,7 @@ export function bust(): THREE.BufferGeometry[] {
   return [part(shoulders, 0.9), part(neck, 0.9), part(head), part(nose), part(ear(-1)), part(ear(1))];
 }
 
-/** PrintMe Bodies: a fresh clone standing on the printer's bed under its gantry ring. */
+/** BodyPress: a fresh clone standing on the printer's bed under its gantry ring. */
 function clone(): THREE.BufferGeometry[] {
   const bed = lathe([[0, 0], [0.36, 0], [0.38, 0.03], [0.36, 0.06], [0, 0.06]]);
   const torso = lathe([[0.06, 0.48], [0.13, 0.5], [0.15, 0.6], [0.13, 0.7], [0.15, 0.82], [0.19, 0.88], [0.17, 0.93], [0.06, 0.95], [0, 0.95]], 24).scale(1, 1, 0.6);
@@ -218,7 +218,7 @@ function clone(): THREE.BufferGeometry[] {
   ];
 }
 
-/** Oxygen+: a gas canister with its valve, hand wheel and gauge, a hose to the breathing mask. */
+/** BreathPlan: a gas canister with its valve, hand wheel and gauge, a hose to the breathing mask. */
 function oxygen(): THREE.BufferGeometry[] {
   const tank = lathe([[0, 0], [0.16, 0], [0.2, 0.04], [0.2, 0.74], ...dome(0.2, 0.74, 0.16).slice(1, -1), [0.05, 0.92], [0.05, 0.98], [0, 0.98]]);
   const valve = box(0.11, 0.09, 0.09, 0, 1.02, 0);
@@ -309,7 +309,7 @@ function bond(): THREE.BufferGeometry[] {
   ];
 }
 
-/** DreamLink: a sleeper's bust under the headset, its band over the head, the visor over the eyes, the crescent at the temple. */
+/** NapCaster: a sleeper's bust under the headset, its band over the head, the visor over the eyes, the crescent at the temple. */
 function headset(): THREE.BufferGeometry[] {
   const band = new THREE.TorusGeometry(0.19, 0.018, 8, 32, Math.PI).translate(0, 0.66, 0);
   const pads = [-1, 1].map((side) => new THREE.CylinderGeometry(0.06, 0.06, 0.035, 20).rotateZ(Math.PI / 2).translate(side * 0.18, 0.64, 0));

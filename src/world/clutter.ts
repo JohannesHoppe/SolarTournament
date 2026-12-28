@@ -162,7 +162,7 @@ export function coatOnHook(clutter: Clutter, at: THREE.Vector3, turn: number) {
   clutter.add(upholstery(9302, 0x4a3a2a), [coat, ...sleeves].map((g) => placed(g, at.x, at.y, at.z, turn)), 10);
 }
 
-/** The pin-up calendar of PrintMe Bodies (see view/paper), 60 by 90 cm, hanging on a wall at `at` (its middle), facing +z turned by `turn`. */
+/** The pin-up calendar of BodyPress (see view/paper), 60 by 90 cm, hanging on a wall at `at` (its middle), facing +z turned by `turn`. */
 export function calendar(clutter: Clutter, at: THREE.Vector3, turn: number) {
   const page = rotateY(new THREE.PlaneGeometry(12, 18), turn).translate(at.x, at.y, at.z);
   clutter.add(printed('calendar', calendarTexture, { alphaTest: 0.5, side: THREE.DoubleSide }), [page], 0);

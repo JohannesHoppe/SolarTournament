@@ -2421,11 +2421,11 @@ const TUBE_TINT = 0.45;
 export const DEAD_TUBES = 2;
 
 /**
- * The big, rich companies and the state, who keep their signs perfect: PrintMe Bodies, Victory
+ * The big, rich companies and the state, who keep their signs perfect: BodyPress, Victory
  * Cola, the Orbital Freedom Network, the Ministry, the President and his Games, Lanes Watch. Dead
  * tubes are for the poor (Rask, the Gullet, the Rockborn, a shabby station).
  */
-export const RICH_BRANDS = ['PRINTME', 'PRINT ME', 'VICTORY COLA', 'ORBITAL FREEDOM', 'MINISTRY', 'PRESIDENT', 'GAMES', 'LANES WATCH'] as const;
+export const RICH_BRANDS = ['BODYPRESS', 'VICTORY COLA', 'ORBITAL FREEDOM', 'MINISTRY', 'PRESIDENT', 'GAMES', 'LANES WATCH'] as const;
 /** Whether a sign's text names one of the rich (see RICH_BRANDS). */
 export const richSign = (text: string) => RICH_BRANDS.some((brand) => text.toUpperCase().includes(brand));
 

@@ -245,7 +245,7 @@ export const FROM_CODE: Record<string, number> = {
   bottle: KIT_PRICES.bottle,
   gel: percent(GEL_EASE),
   bribe: BOTTLE_BRIBE,
-  // the stamps on PrintMe's loyalty card that make a print free
+  // the stamps on BodyPress's loyalty card that make a print free
   loyaltyFree: LOYALTY_FREE,
 };
 
@@ -334,7 +334,7 @@ export const FROM_README: Record<string, { value: number; readme: string }> = {
   yardCut: { value: 40, readme: "the holder's cut of # % of every payout" },
   payDownRating: { value: 50, readme: 'a rating for every # ☉ paid' },
   printPrice: { value: 40, readme: 'is printed for # ☉ from the wallet' },
-  backRoom: { value: 10, readme: "or for # ☉ in PrintMe's back room" },
+  backRoom: { value: 10, readme: "or for # ☉ in BodyPress's back room" },
   stripReach: { value: 50, readme: 'comes within # m of it' },
   stripMatch: { value: 10, readme: 'the velocities matched within # m/s' },
   stripHold: { value: 2, readme: 'holds there # s to strip it' },

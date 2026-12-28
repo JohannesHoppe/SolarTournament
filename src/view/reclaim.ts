@@ -12,7 +12,7 @@ import { industrialSurface, lacquer, logoSign, shine, surfaced, tiledUv } from '
 import { radialTexture } from './textures';
 
 /**
- * The own clone's last body and PrintMe's reclamation drone on screen (see campaign/remains).
+ * The own clone's last body and BodyPress's reclamation drone on screen (see campaign/remains).
  *
  * The body is built in code on the frozen dead's atlas (see view/frozen): limp in free fall,
  * limbs spread, in the thin printed suit with its helmet (pale, the visor cracked) or the
@@ -21,7 +21,7 @@ import { radialTexture } from './textures';
  * thick iron sole), the gloves (tan work gloves with cuffs), the bottle (amber glass on its hip).
  * Stripped, it wears printed slippers and the suit's own thin gloves.
  *
- * The drone is PrintMe's, a rich company's machine, sleek and polished: a flattened lens some
+ * The drone is BodyPress's, a rich company's machine, sleek and polished: a flattened lens some
  * 1.7 m across in white lacquer, an azure band round its rim with the brand's neon bent round it,
  * an azure lens at its nose, four steel thrusters in its rim that puff as it flies, a blinking
  * beacon on top and two slim grab arms with claws under it; latched on and towing, a cable runs
@@ -116,16 +116,16 @@ function bodyLooks(): THREE.MeshStandardMaterial {
 /** The drone's shell, a flattened lens turned on a lathe (radius, height in units: some 1.7 m across, 0.75 m high). */
 const SHELL: readonly (readonly [number, number])[] = [[0, -7], [8, -6.5], [14, -4], [16.5, -1], [16.5, 1.5], [14, 4], [9, 6.5], [0, 7.5]];
 const RIM = 16.5;
-/** PrintMe's colors: its lacquered white and its azure (the band, the lens). */
-const PRINTME_WHITE = 0xeef2f6;
-const PRINTME_AZURE = 0x2d6fd6;
+/** BodyPress's colors: its lacquered white and its azure (the band, the lens). */
+const BODYPRESS_WHITE = 0xeef2f6;
+const BODYPRESS_AZURE = 0x2d6fd6;
 /** The plates' seed of the drone's lacquer (see world/yacht brandFinish). */
 const DRONE_PLATES = 7705;
 
 /**
  * The drone, built once and cloned for its one appearance: a sleek machine of a rich company,
  * new and polished as only what the rich own is. A flattened lens of white lacquer over fine
- * plates, an azure band round its rim with PrintMe's logo in neon bent round it on all four
+ * plates, an azure band round its rim with BodyPress's logo in neon bent round it on all four
  * sides, an azure sensor lens at its nose (+z), four compact thrusters of polished steel let
  * into the rim with their puffs' sprites (named `puff`), two slim grab arms with claws under it,
  * and a beacon on top.
@@ -136,8 +136,8 @@ function droneModel(): THREE.Group {
   const shell = new THREE.LatheGeometry(SHELL.map(([r, y]) => new THREE.Vector2(r, y)), 48);
   const uv = shell.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * RIM) / 40, (uv.getY(i) * 15) / 40);
-  root.add(new THREE.Mesh(shell, paint(PRINTME_WHITE)));
-  const azure = paint(PRINTME_AZURE);
+  root.add(new THREE.Mesh(shell, paint(BODYPRESS_WHITE)));
+  const azure = paint(BODYPRESS_AZURE);
   root.add(new THREE.Mesh(tiledUv(new THREE.CylinderGeometry(RIM + 0.2, RIM + 0.2, 3.6, 48, 1, true).translate(0, 0.25, 0), 2 * Math.PI * RIM, 3.6, 40), azure));
   // the sensor lens at its nose, azure glass in a steel ring
   const steel = lacquer(new THREE.MeshPhysicalMaterial({ color: 0xb8bec6, roughness: 0.18, metalness: 1, envMap: shine(), envMapIntensity: 1.2, clearcoat: 0.6 }));
@@ -162,8 +162,8 @@ function droneModel(): THREE.Group {
     for (const f of [-1, 0, 1]) metal.push(new THREE.BoxGeometry(0.8, 4, 0.8).rotateX(0.5).translate(s * 6 + f * 1.4, -16.5, 10));
   }
   root.add(new THREE.Mesh(mergeGeometries(metal.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => (g.deleteAttribute('uv'), g))), steel));
-  // PrintMe's logo in neon bent round the band on all four sides, every tube lit (a rich company's sign)
-  const neon = new THREE.MeshBasicMaterial({ map: logoSign('printme', { aspect: 15 / 3.4 }), transparent: true, toneMapped: false });
+  // BodyPress's logo in neon bent round the band on all four sides, every tube lit (a rich company's sign)
+  const neon = new THREE.MeshBasicMaterial({ map: logoSign('bodypress', { aspect: 15 / 3.4 }), transparent: true, toneMapped: false });
   for (let k = 0; k < 4; k++) root.add(new THREE.Mesh(wrappedSign(15, 3.4, RIM + 0.35, k).translate(0, 0.25, 0), neon));
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8).translate(0, 8.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.57, 1).multiplyScalar(1.5), toneMapped: false }));
   beacon.name = 'beacon';

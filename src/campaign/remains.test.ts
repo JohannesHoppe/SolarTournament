@@ -45,7 +45,7 @@ function run(s: ReturnType<typeof setup>, seconds: number, me: { position: THREE
   }
 }
 
-describe('the own clone’s body and PrintMe’s reclamation drone', () => {
+describe('the own clone’s body and BodyPress’s reclamation drone', () => {
   it('leaves no body for a nova, a self-destruct or a well; a body drifts on at the hull’s velocity with a push out of the cockpit', () => {
     const s = setup(stubField({ well: (at) => at.x > 50000 }));
     s.remains.drop(new THREE.Vector3(), still, ['boots'], 'nova', HOME, 'a');
@@ -85,7 +85,7 @@ describe('the own clone’s body and PrintMe’s reclamation drone', () => {
     // it latched on, towed the body home, and the kit went with it
     expect(s.remains.body).toBeNull();
     expect(s.said()).toContain(CAMPAIGN.droneTookKit);
-    expect(s.cabin.calls.some(([call, , text]) => call === 'flash' && String(text).startsWith('PrintMe:'))).toBe(true);
+    expect(s.cabin.calls.some(([call, , text]) => call === 'flash' && String(text).startsWith('BodyPress:'))).toBe(true);
     expect(s.remains.drone.phase).toBe('gone');
   });
 
@@ -156,7 +156,7 @@ describe('the own clone’s body and PrintMe’s reclamation drone', () => {
         seen = true;
         expect(eta).toBeGreaterThan(20);
         expect(s.remains.references[0].label).toMatch(/drone in \d+ s/);
-        expect(s.remains.references.map((mark) => mark.label)).toContain('PrintMe drone');
+        expect(s.remains.references.map((mark) => mark.label)).toContain('BodyPress drone');
       }
     }
     expect(seen).toBe(true);

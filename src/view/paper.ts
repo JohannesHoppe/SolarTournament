@@ -191,7 +191,7 @@ const SCRIBBLED: readonly [number, string][] = [
 ];
 
 /**
- * A sponsor's giveaway calendar on Rask's wall: PrintMe Bodies' (the satire ads' clone printer),
+ * A sponsor's giveaway calendar on Rask's wall: BodyPress' (the satire ads' clone printer),
  * a page of 2584 gone yellow, coffee-stained and dog-eared. Above, a pin-up in the retro print
  * style of the regime's posters: a pilot in an open-collared flight suit, one hand on her hip,
  * the other pushing her helmet back, winking over her shoulder against a neon sunset, in flat
@@ -316,7 +316,7 @@ export function calendarTexture(): THREE.Texture {
     g.fillStyle = 'rgba(30, 10, 40, 0.18)';
     for (let y = 34; y < 468; y += 5) for (let x = 30 + ((y / 5) % 2) * 2.5; x < 482; x += 5) g.fillRect(x, y, 1.6, 1.6);
     // the sponsor's logo and line
-    g.drawImage(logoCanvas('printme', houseColors('printme'), 460, 46), 26, 472);
+    g.drawImage(logoCanvas('bodypress', houseColors('bodypress'), 460, 46), 26, 472);
     g.textAlign = 'center';
     g.font = 'italic 21px sans-serif';
     g.fillStyle = '#b0203a';

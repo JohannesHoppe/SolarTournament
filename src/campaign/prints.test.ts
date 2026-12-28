@@ -3,7 +3,7 @@ import { campaignFrom, freshCampaign, printClone, PRINT_PRICE } from './campaign
 import { ALBUM_ROWS, cardOf, CARDS, collect, COUCH_TURN, COUCHES, emptyCouch, endingOf, HOST_COUCH, LAST_WORDS, lastWords, LOGBOOK_MOST, logWords, LOYALTY_BASKET, LOYALTY_FREE, misprint, QUIRK_CHANCE, QUIRKS } from './prints';
 
 describe('what comes with dying cheap', () => {
-  it('stamps PrintMe’s card for every print: every tenth free, the hundredth with its gift basket and the bottle in it', () => {
+  it('stamps BodyPress’s card for every print: every tenth free, the hundredth with its gift basket and the bottle in it', () => {
     const campaign = freshCampaign();
     campaign.coins = 10_000;
     const prints = Array.from({ length: LOYALTY_BASKET }, () => printClone(campaign));

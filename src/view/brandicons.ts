@@ -7,7 +7,7 @@ import { RIBEYE, ribbon } from './ribeye';
  * ICON_BOX wide and high, y down: a crown cap with the V of Victory Cola, a burger in the ring of
  * Saturn, a clone growing layer by layer, and so on.
  */
-export type Brand = 'cola' | 'zero' | 'burger' | 'printme' | 'oxygen' | 'bonds' | 'dreamlink' | 'steaks' | 'care' | 'network' | 'lanes' | 'radio';
+export type Brand = 'cola' | 'zero' | 'burger' | 'bodypress' | 'oxygen' | 'bonds' | 'napcaster' | 'steaks' | 'care' | 'network' | 'lanes' | 'radio';
 
 /**
  * What a shape of a logo is colored as: its `ink`, its `accent`, or the `plate` it stands on
@@ -86,7 +86,7 @@ export const ICONS: Record<Brand, readonly Shape[]> = {
   cola: [...crown(), { d: 'M29 42H45L60 74L75 42H91L67 90H53Z' + star(60, 42, 11), fill: 'plate' }],
   // Victory Cola Zero: the cap with a struck zero
   zero: [...crown(), { d: ellipse(60, 60, 17, 25), stroke: 'plate', width: 10 }, { d: 'M42 84L78 36', stroke: 'plate', width: 6 }],
-  // Space Burger: bun, patty and bun with the ring of Saturn around them, passing behind and before
+  // Andromeda Burger: bun, patty and bun with the ring of Saturn around them, passing behind and before
   burger: [
     { d: ellipse(...turned([60, 66], LEAN, RING_AT), 60, 15, LEAN), stroke: 'accent', width: 6 },
     { d: 'M23 56A37 38 0 0 1 97 56Z', fill: 'ink' },
@@ -98,15 +98,15 @@ export const ICONS: Record<Brand, readonly Shape[]> = {
       return { d: `M${n(from[0])} ${n(from[1])}A60 15 ${LEAN} 0 0 ${n(to[0])} ${n(to[1])}`, stroke, width: stroke === 'plate' ? 13 : 6 };
     }),
   ],
-  // PrintMe Bodies: a clone half out of the printer, layer by layer, over the bed
-  printme: [
+  // BodyPress: a clone half out of the printer, layer by layer, over the bed
+  bodypress: [
     { d: LAYERS.map(([y, height]) => rect(0, y, 120, height)).join(''), fill: 'ink', clip: BODY },
     { d: 'M8 115H112', stroke: 'ink', width: 5, round: true },
   ],
-  // Oxygen+: a bubble open at its shoulder, where the plus stands, two smaller ones in it
+  // BreathPlan: a bubble open at its shoulder, where a small one slips out, two more in it
   oxygen: [
     { d: ellipse(52, 68, 39), stroke: 'ink', width: 14, clip: EVERYWHERE + ellipse(92, 28, 28) },
-    { d: 'M92 8V48M72 28H112', stroke: 'accent', width: 12 },
+    { d: ellipse(92, 29, 14), stroke: 'accent', width: 9 },
     { d: ellipse(44, 76, 8) + ellipse(60, 60, 4.5), fill: 'ink' },
   ],
   // Solar Wall Bonds: a sun rising behind a wall, in the double ring of a seal
@@ -123,8 +123,8 @@ export const ICONS: Record<Brand, readonly Shape[]> = {
       clip: ellipse(60, 60, 49),
     },
   ],
-  // DreamLink: a crescent moon with a closed eye's lashes
-  dreamlink: [
+  // NapCaster: a crescent moon with a closed eye's lashes
+  napcaster: [
     { d: 'M68 12A48 48 0 1 0 108 84A41 41 0 1 1 68 12Z', fill: 'ink' },
     { d: 'M66 46Q84 63 104 44M71 54L66 62M85 57.5V67M98 53L104 61', stroke: 'accent', width: 5.5, round: true },
   ],

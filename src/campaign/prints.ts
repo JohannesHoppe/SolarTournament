@@ -3,22 +3,22 @@ import { Randomizer, textSeed } from '../random';
 import type { Campaign } from './campaign';
 
 /**
- * What comes with dying cheap (docs/campaign/STORY.md, "Prints"), played for black humour: PrintMe's
+ * What comes with dying cheap (docs/campaign/STORY.md, "Prints"), played for black humour: BodyPress's
  * loyalty card, the back room's misprints, the clone's last words, the death album, and the
  * neighbours in Rask's cellar. Solo only, and only the own clone's: no bot is stamped, misprinted
  * or remembered.
  */
 
 /**
- * PrintMe's loyalty card: a stamp for every clone printed; every LOYALTY_FREE-th print is on the
+ * BodyPress's loyalty card: a stamp for every clone printed; every LOYALTY_FREE-th print is on the
  * house, and the LOYALTY_BASKET-th brings a gift basket of printed fruit with a bottle of good
- * spirits hidden in it (see campaign/kit), which nobody at PrintMe will admit to.
+ * spirits hidden in it (see campaign/kit), which nobody at BodyPress will admit to.
  */
 export const LOYALTY_FREE = 10;
 export const LOYALTY_BASKET = 100;
 
 /**
- * Misprints: a clone from PrintMe's back room (see campaign/campaign, BLACK_PRINT_PRICE) comes out
+ * Misprints: a clone from BodyPress's back room (see campaign/campaign, BLACK_PRINT_PRICE) comes out
  * wrong for its one life one time in three (QUIRK_CHANCE): left-handed, hiccupping (a jolt through
  * the link every HICCUP_EVERY seconds), squinting (its stick off by up to SQUINT_SHAKE of a full
  * deflection, as a back-room clone's trembling hands are but a sixth as much, see BLACK_SHAKE), or
@@ -103,7 +103,7 @@ export function logWords(book: string[], words: string): boolean {
 
 /**
  * The death album: a card for each way the campaign's clones die, the first time it happens,
- * kept in the galley; a full row of ALBUM_ROWS pays ALBUM_ROW_PAY in cash (PrintMe's collectors'
+ * kept in the galley; a full row of ALBUM_ROWS pays ALBUM_ROW_PAY in cash (BodyPress's collectors'
  * club, no cut) and ALBUM_ROW_RATINGS (the feeds love a set). `drone`'s card is the one for
  * shooting at or ramming a reclamation drone (see campaign/remains), which no clone dies of.
  */

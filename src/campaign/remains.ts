@@ -16,7 +16,7 @@ import { coinText, rowsText } from './texts';
  * reclamation drone"): nothing lies about in the system for long. The canopy bursts as the clone
  * dies (the hull itself goes home on a tug), and the body drifts on where it died, at the hull's
  * velocity and a push of BODY_THROW out of the cockpit, in the place's gravity, bouncing softly off
- * rock (BODY_BOUNCE). The HUD marks it ("Your last clone"). A while later PrintMe's reclamation
+ * rock (BODY_BOUNCE). The HUD marks it ("Your last clone"). A while later BodyPress's reclamation
  * drone comes for it from the nearest printer (the place's printer, where the job's clones are
  * printed), latches on and tows it back to be rendered down into biomass.
  *
@@ -89,7 +89,7 @@ export interface Body {
   readonly spin: THREE.Vector3;
   readonly turn: THREE.Quaternion;
 }
-/** The bottle adrift once the drone has towed its body off: PrintMe wants biomass, not spirits. */
+/** The bottle adrift once the drone has towed its body off: BodyPress wants biomass, not spirits. */
 export type Bottle = Pick<Body, 'position' | 'velocity' | 'spin' | 'turn'>;
 export interface Drone {
   readonly position: THREE.Vector3;
@@ -145,11 +145,11 @@ export function fineDrone(campaign: Campaign): number {
 }
 
 /** The HUD's labels, marked for translation. */
-const LABELS = { body: msg('Your last clone'), bottle: msg('Your bottle'), drone: msg('PrintMe drone') } as const;
-/** What the drone says on its holo sign, chirping: PrintMe's cheer, its biomass and its fine. */
+const LABELS = { body: msg('Your last clone'), bottle: msg('Your bottle'), drone: msg('BodyPress drone') } as const;
+/** What the drone says on its holo sign, chirping: BodyPress's cheer, its biomass and its fine. */
 export const CHIRPS = {
-  latched: msg('PrintMe: Biomass secured. Thank you for dying with PrintMe Bodies!'),
-  warning: msg('PrintMe: Obstructing a reclamation unit voids your printing contract. Fine booked: {coins} ☉.'),
+  latched: msg('BodyPress: Biomass secured. Thank you for dying with BodyPress!'),
+  warning: msg('BodyPress: Obstructing a reclamation unit voids your printing contract. Fine booked: {coins} ☉.'),
 } as const;
 
 /** Whether the Host's hull holds beside a thing adrift: within reach, the velocities matched. */
@@ -456,7 +456,7 @@ export class Remains {
     return true;
   }
 
-  /** A drone touched: fined once a visit, Rask furious, PrintMe's warning; and its card in the death album. */
+  /** A drone touched: fined once a visit, Rask furious, BodyPress's warning; and its card in the death album. */
   private fine() {
     if (this.fined) return;
     this.fined = true;

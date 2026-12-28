@@ -7,7 +7,7 @@ import { earnStanding, type People } from './standing';
  * The clone's kit (docs/campaign/STORY.md, "The clone's kit"): a clone is printed into a thin
  * pressure suit and printed slippers, and whatever more it wears the Host buys for it between
  * jobs. Kit dies with the clone, but the body stays where it died (see campaign/remains) until
- * PrintMe's reclamation drone tows it off, and what survived the death can be stripped off it.
+ * BodyPress's reclamation drone tows it off, and what survived the death can be stripped off it.
  * Solo only: nothing of it reaches an online round, and no bot wears or loots any.
  *
  * - Boots: ordinary boots, a little chunky, with a sole of iron that the deck's magnets hold.

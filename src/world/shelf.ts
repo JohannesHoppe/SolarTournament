@@ -95,7 +95,7 @@ function logbookCover(): THREE.Texture {
 /** The colors of the album's rows of cards, one a row (see ALBUM_ROWS). */
 const ROW_TINTS = ['#a98f6a', '#c2553a', '#e0a02e', '#6a5aa8', '#4a8fa8'];
 
-/** The album's open pages: PrintMe's collectors' club, a place for each way of dying in its rows, a card with a skull stuck in where the Host has it, a star at the end of a full row. */
+/** The album's open pages: BodyPress's collectors' club, a place for each way of dying in its rows, a card with a skull stuck in where the Host has it, a star at the end of a full row. */
 function albumPages(album: readonly Card[]): THREE.Texture {
   if (typeof document === 'undefined') return new THREE.Texture();
   const [element, g] = canvas(512, 348);

@@ -196,7 +196,7 @@ export class Combat {
     } else if (struck) this.applyLaserHit(struck, origin, direction, shooter, beamLength);
     if (struck && shooter === world.me && struck.allyOf(shooter)) this.warnFriend(COMPUTER.friendHit);
     if (shooter === world.me) this.parts.actors.countShot(world.campaign, !!world.school?.mission, struck);
-    // the campaign's own beam past PrintMe's reclamation drone: fined (see campaign/remains)
+    // the campaign's own beam past BodyPress's reclamation drone: fined (see campaign/remains)
     if (shooter === world.me && world.campaignHull) this.parts.remains.beam(origin, end);
 
     // a beam holes a plate and shoves it, its next shatters it; the hulk takes a burst

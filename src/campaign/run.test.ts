@@ -295,7 +295,7 @@ describe('a clone of the campaign lost', () => {
     expect(held.cabin.calls.filter(([call]) => call === 'say')).toEqual([['say', [CAMPAIGN.firstClone], 'lesson']]);
   });
 
-  it('is printed again at PrintMe’s counter, from the wallet', () => {
+  it('is printed again at BodyPress’s counter, from the wallet', () => {
     const { run, campaign, cabin } = flown();
     campaign.coins = 100;
     campaign.stamps = 1;
@@ -350,7 +350,7 @@ describe('a clone of the campaign lost', () => {
     expect(cues.filter(([cue]) => cue === 'body')).toEqual([]);
   });
 
-  it('pays a full row of the death album, and every tenth print is on PrintMe’s card with its jingle', () => {
+  it('pays a full row of the death album, and every tenth print is on BodyPress’s card with its jingle', () => {
     const { run, campaign, cabin } = flown();
     campaign.coins = 0;
     campaign.album = ['rock', 'wreck', 'ram'];

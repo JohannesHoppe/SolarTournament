@@ -135,7 +135,7 @@ export class Board {
       this.parts.run.keep((campaign) => (campaign.crackle = !campaign.crackle));
       this.showVoiceChoice();
     });
-    // PrintMe's counter or its back room for the next clones (see campaign/campaign, PRINT_PRICE)
+    // BodyPress's counter or its back room for the next clones (see campaign/campaign, PRINT_PRICE)
     $('board-print').addEventListener('click', () => {
       this.parts.run.keep((campaign) => (campaign.blackPrint = !campaign.blackPrint));
       this.showPrintChoice();
@@ -611,14 +611,14 @@ export class Board {
   }
 
   /**
-   * What dying cheap has left (see campaign/prints): PrintMe's loyalty card, the logbook of last
+   * What dying cheap has left (see campaign/prints): BodyPress's loyalty card, the logbook of last
    * words, the death album, and the neighbours in Rask's cellar, a couch of which stands empty now
    * and then (Rask remarks on it once).
    */
   private showDead() {
     const campaign = this.world.campaign;
     const lines: string[] = [];
-    if (campaign.stamps) lines.push(t('PrintMe card: {stamps} stamps, the next free print in {left}.', { stamps: campaign.stamps, left: LOYALTY_FREE - (campaign.stamps % LOYALTY_FREE) }));
+    if (campaign.stamps) lines.push(t('BodyPress card: {stamps} stamps, the next free print in {left}.', { stamps: campaign.stamps, left: LOYALTY_FREE - (campaign.stamps % LOYALTY_FREE) }));
     if (campaign.lastWords.length) lines.push(t('Logbook: {n} last words, the latest “{words}”', { n: campaign.lastWords.length, words: t(campaign.lastWords.at(-1)!) }));
     if (campaign.album.length) lines.push(t('Death album, {cards} of {total} cards: {names}.', { cards: campaign.album.length, total: CARDS.length, names: campaign.album.map((card) => t(CARD_NAMES[card])).join(', ') }));
     const couch = emptyCouch(campaign.flown);
@@ -639,8 +639,8 @@ export class Board {
     // nothing to choose before the first clone is lost: the counter or the back room only means something then
     $('board-print').hidden = !clonesLost(this.world.campaign);
     $('board-print').textContent = this.world.campaign.blackPrint
-      ? t('Prints: PrintMe’s back room, {price} ☉ a clone, booted ragged', { price: BLACK_PRINT_PRICE })
-      : t('Prints: PrintMe’s counter, {price} ☉ a clone', { price: PRINT_PRICE });
+      ? t('Prints: BodyPress’s back room, {price} ☉ a clone, booted ragged', { price: BLACK_PRINT_PRICE })
+      : t('Prints: BodyPress’s counter, {price} ☉ a clone', { price: PRINT_PRICE });
   }
 
   /** The job board's choice of Nicole's voice, once her own is back (see Campaign.crackle). */

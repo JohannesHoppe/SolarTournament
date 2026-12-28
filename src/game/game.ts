@@ -2160,7 +2160,7 @@ export class Game implements OnlineGame {
     },
   };
 
-  /** The own clone's last body in the campaign and PrintMe's drone that comes for it (see campaign/remains), and how the screen shows them (see view/reclaim). */
+  /** The own clone's last body in the campaign and BodyPress's drone that comes for it (see campaign/remains), and how the screen shows them (see view/reclaim). */
   readonly remains = new Remains(this.roundWorld(), this.cabin, () => this.run.refit());
   private readonly reclaim = new ReclaimView();
   /** The campaign's marks of the place flown at: its finds and the last body with its drone, laid anew each frame (see RoundHost.findMarks). */
@@ -2203,7 +2203,7 @@ export class Game implements OnlineGame {
       this.paydayCard.hide();
       this.input.steerWithMouse(this.state === 'playing');
     },
-    // the body stays where the clone died; PrintMe's drone comes for it from the place's printer, where its clones are printed
+    // the body stays where the clone died; BodyPress's drone comes for it from the place's printer, where its clones are printed
     body: (kit, cause, seed) => {
       const start = this.mission?.start?.at ?? this.venue.start?.at ?? [0, 0, 0];
       if (this.me) this.remains.drop(this.me.flight.position, this.me.flight.velocity, kit, cause, new THREE.Vector3(...start), seed);

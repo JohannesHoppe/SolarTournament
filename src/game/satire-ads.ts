@@ -38,7 +38,7 @@ export const ADS: readonly SatireAd[] = [
     art: '<rect x="32" y="14" width="36" height="72" rx="8" fill="currentColor"/><rect x="36" y="10" width="28" height="8" rx="3" fill="#d9e3ff"/><path d="M34 44 Q50 34 66 44 L66 56 Q50 46 34 56 Z" fill="#fff"/>',
   },
   {
-    brand: 'Space Burger',
+    brand: 'Andromeda Burger',
     logo: 'burger',
     slogan: msg('Flame-grilled in a fusion drive. 100 % meat-like!*'),
     fine: msg('*Printed fresh in the same printers as your clone. Do not ask which batch.'),
@@ -54,15 +54,15 @@ export const ADS: readonly SatireAd[] = [
     art: '<rect x="32" y="14" width="36" height="72" rx="8" fill="#10131c" stroke="currentColor" stroke-width="3"/><text x="50" y="58" text-anchor="middle" font-size="26" font-family="Michroma, sans-serif" fill="currentColor">0</text>',
   },
   {
-    brand: 'PrintMe Bodies',
-    logo: 'printme',
+    brand: 'BodyPress',
+    logo: 'bodypress',
     slogan: msg('Your next body is already warm. Premium Skin: 40 % less pain!*'),
     fine: msg('*Pain is not reduced. Your awareness of it is. Memories stream as usual.'),
     product: 'clone',
     art: '<circle cx="50" cy="28" r="12" fill="currentColor"/><path d="M30 86 Q30 46 50 44 Q70 46 70 86 Z" fill="currentColor"/><path d="M14 90 H86" stroke="currentColor" stroke-width="3" stroke-dasharray="4 4"/>',
   },
   {
-    brand: 'Oxygen+',
+    brand: 'BreathPlan',
     logo: 'oxygen',
     slogan: msg('Breathe more. Gold plan: 21 % oxygen. Basic plan: 17 %.'),
     fine: msg('Rockborn not eligible. Holding your breath without a plan is a violation of the terms of service.'),
@@ -78,8 +78,8 @@ export const ADS: readonly SatireAd[] = [
     art: '<g fill="currentColor"><rect x="10" y="62" width="24" height="12"/><rect x="38" y="62" width="24" height="12"/><rect x="66" y="62" width="24" height="12"/><rect x="24" y="46" width="24" height="12"/><rect x="52" y="46" width="24" height="12"/><rect x="38" y="30" width="24" height="12"/></g>',
   },
   {
-    brand: 'DreamLink',
-    logo: 'dreamlink',
+    brand: 'NapCaster',
+    logo: 'napcaster',
     slogan: msg('Sleep through your deaths. Memory filter, now in beta.*'),
     fine: msg('*Beta not available to Hosts. Hosts are reminded that remembering is part of the job.'),
     product: 'headset',

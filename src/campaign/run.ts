@@ -95,7 +95,7 @@ export class CampaignRun {
   untouched = false;
   /** The running mission's time trial was flown within its gold time (see campaign/campaign, gold). */
   goldRun = false;
-  /** The next own clone comes from PrintMe's back room (see campaign/campaign, BLACK_GLITCH). */
+  /** The next own clone comes from BodyPress's back room (see campaign/campaign, BLACK_GLITCH). */
   blackPrinted = false;
 
   /** Whoever holds the debt, grumbling about the dying (see campaign/grumble). */
@@ -320,9 +320,9 @@ export class CampaignRun {
     this.blackPrinted = printing && this.campaign.blackPrint;
     this.world.me!.outfit(hullOf(this.campaign));
     if (printing && this.mission && this.mission.id !== PROLOGUE) this.cues.body(worn, cause, `${this.mission.id}:${this.campaign.stamps}`);
-    const paid = print.free ? t('Next clone printed on your PrintMe card: free.') : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
+    const paid = print.free ? t('Next clone printed on your BodyPress card: free.') : print.owed ? t('Next clone printed: {paid} ☉ paid, {owed} ☉ on the debt.', { paid: coinText(print.paid), owed: coinText(print.owed) }) : t('Next clone printed: {paid} ☉.', { paid: coinText(print.paid) });
     const printed = [t('Last words: “{words}”', { words: t(words) }), printing ? paid : '', rowsText(rows)].filter(Boolean).join(' ');
-    // PrintMe's card: the tenth print's jingle, and the hundredth's basket
+    // BodyPress's card: the tenth print's jingle, and the hundredth's basket
     if (print.free) {
       for (const [k, tone] of [523, 659, 784, 1047].entries()) this.cabin.beep(tone, 0.12, 0.12, k * 0.12);
       this.cabin.say(print.basket ? CAMPAIGN.basket : CAMPAIGN.loyaltyFree, 'chatter');

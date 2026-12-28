@@ -376,7 +376,7 @@ export interface Campaign {
   flown: number;
   /** Standing with the system's peoples (see campaign/standing). */
   standing: Standing;
-  /** The next clones printed in PrintMe's back room, cheap and ragged (see PRINT_PRICE). */
+  /** The next clones printed in BodyPress's back room, cheap and ragged (see PRINT_PRICE). */
   blackPrint: boolean;
   /** The Host has been to the Gullet, Kesh's bar in Occator's market (see Mission.bar): she greets a regular otherwise than a stranger. */
   gullet: boolean;
@@ -394,7 +394,7 @@ export interface Campaign {
   chips: HuntPlace[];
   /** What the clone wears besides its printed suit (see campaign/kit): bought, or stripped off its last body; gone with each clone lost. */
   kit: Kit[];
-  /** PrintMe's loyalty card: the clones printed so far (see campaign/prints, LOYALTY_FREE). */
+  /** BodyPress's loyalty card: the clones printed so far (see campaign/prints, LOYALTY_FREE). */
   stamps: number;
   /** How the clone flying now came out of the back room wrong, for its one life (see campaign/prints, Quirk), or null. */
   quirk: Quirk | null;
@@ -660,7 +660,7 @@ export function campaignFrom(text: string | null): Campaign {
 export const PROLOGUE: MissionId = 'coldBoot';
 /** Whether Lot 7731 taken from the menu starts the prologue at once instead of opening the job board: nothing of the story done yet. */
 export const startsAtOnce = (campaign: Campaign): boolean => !campaign.done.includes(PROLOGUE);
-/** Whether the campaign has lost a clone yet: PrintMe's choice of counter or back room on the job board only means something then. */
+/** Whether the campaign has lost a clone yet: BodyPress's choice of counter or back room on the job board only means something then. */
 export const clonesLost = (campaign: Campaign): boolean => Object.values(campaign.scars).some((deaths) => deaths > 0);
 
 /** The next mission of the story, or null once every mission built is done; side trips are never it (see Mission.side). */
@@ -765,9 +765,9 @@ export function master(campaign: Campaign, mission: Mission, clean: boolean, unt
 
 /**
  * Every clone the campaign loses is printed again, and the print is paid (docs/campaign/STORY.md,
- * "Prints"): PRINT_PRICE at PrintMe's counter, or BLACK_PRINT_PRICE in its back room, whose clones
+ * "Prints"): PRINT_PRICE at BodyPress's counter, or BLACK_PRINT_PRICE in its back room, whose clones
  * boot ragged (see BLACK_GLITCH, BLACK_TREMOR). What the wallet lacks goes on the debt while it is
- * unpaid and not held, up to BOND_MAX; once it is held, PrintMe prints the rest on the house.
+ * unpaid and not held, up to BOND_MAX; once it is held, BodyPress prints the rest on the house.
  */
 export const PRINT_PRICE = 40;
 export const BLACK_PRINT_PRICE = 10;
@@ -777,7 +777,7 @@ export const BLACK_TREMOR = 8;
 export const BLACK_SHAKE = 0.25;
 
 /**
- * A clone printed: stamped on PrintMe's loyalty card (see campaign/prints), its price taken (see
+ * A clone printed: stamped on BodyPress's loyalty card (see campaign/prints), its price taken (see
  * PRINT_PRICE; nothing for every LOYALTY_FREE-th, and the LOYALTY_BASKET-th brings the gift basket,
  * a bottle in it), what the wallet paid and what went on the debt returned (a debt paid off takes
  * nothing more on: what the wallet lacks is forgiven), and whether it was on the house and brought

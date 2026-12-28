@@ -6,11 +6,11 @@ The faces the sponsors' logos are set in, from [Google Fonts](https://github.com
 |---|---|---|
 | `Yellowtail-Regular.ttf` | Victory Cola, Victory Cola Zero | Apache License 2.0 (`LICENSE-yellowtail.txt`) |
 | `Oswald[wght].ttf` | the word ZERO | OFL 1.1 (`OFL-oswald.txt`) |
-| `Shrikhand-Regular.ttf` | Space Burger | OFL 1.1 (`OFL-shrikhand.txt`) |
-| `Nunito[wght].ttf` | PrintMe Bodies | OFL 1.1 (`OFL-nunito.txt`) |
-| `Oxanium[wght].ttf` | Oxygen+ | OFL 1.1 (`OFL-oxanium.txt`) |
+| `Shrikhand-Regular.ttf` | Andromeda Burger | OFL 1.1 (`OFL-shrikhand.txt`) |
+| `Nunito[wght].ttf` | BodyPress | OFL 1.1 (`OFL-nunito.txt`) |
+| `Oxanium[wght].ttf` | BreathPlan | OFL 1.1 (`OFL-oxanium.txt`) |
 | `Cinzel[wght].ttf` | Solar Wall Bonds | OFL 1.1 (`OFL-cinzel.txt`) |
-| `Comfortaa[wght].ttf` | DreamLink | OFL 1.1 (`OFL-comfortaa.txt`) |
+| `Comfortaa[wght].ttf` | NapCaster | OFL 1.1 (`OFL-comfortaa.txt`) |
 | `RozhaOne-Regular.ttf` | Orange Steaks | OFL 1.1 (`OFL-rozhaone.txt`) |
 | `Staatliches-Regular.ttf` | CarrierCare | OFL 1.1 (`OFL-staatliches.txt`) |
 | `Audiowide-Regular.ttf` | Orbital Freedom Network | OFL 1.1 (`OFL-audiowide.txt`) |
