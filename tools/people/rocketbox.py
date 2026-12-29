@@ -244,6 +244,14 @@ if drop:
     leave_out({i for i, slot in enumerate(body.material_slots) if slot.material and slot.material.name.endswith(drop)})
 
 
+def cut(bm, gone):
+    """Takes the faces `gone` out of the body's mesh, and the points they leave alone, and hands it back to the body."""
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(body.data)
+    bm.free()
+
+
 # small loose parts of the avatar the person does not carry (Kesh's radio, its cord and clips, and
 # the vest's clasp, under her apron)
 def unclip(boxes):
@@ -268,10 +276,7 @@ def unclip(boxes):
         us = [l[uv].uv for f in part for l in f.loops]
         if len(part) < 500 and any(all(u0 <= p.x <= u1 and v0 <= p.y <= v1 for p in us) for u0, v0, u1, v1 in boxes):
             gone.extend(part)
-    bmesh.ops.delete(bm, geom=gone, context='FACES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    bm.to_mesh(body.data)
-    bm.free()
+    cut(bm, gone)
 
 
 if person.get('unclip'):
@@ -308,10 +313,7 @@ def untail():
     bm = bmesh.new()
     bm.from_mesh(body.data)
     uv = bm.loops.layers.uv.active
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == slot and all(l[uv].uv.y < 0.4 for l in f.loops) and (to_world @ f.calc_center_median()).y > behind], context='FACES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    bm.to_mesh(body.data)
-    bm.free()
+    cut(bm, [f for f in bm.faces if f.material_index == slot and all(l[uv].uv.y < 0.4 for l in f.loops) and (to_world @ f.calc_center_median()).y > behind])
 
 
 if person.get('tail'):
