@@ -1737,10 +1737,17 @@ def open_neck(boxes):
     return rim if turn > 0 else rim[::-1]
 
 
-# the suit's neck (see neck_seal): the helmet's ring's middle over the neck's bone (m), how much
-# lower it runs at the throat and higher at the nape, as the neck's base does, how far it stands
-# off the skin, its height and thickness, and the steps round it
-SEAL_RISE, SEAL_TILT, SEAL_GAP, SEAL_BAND, SEAL_THICK, SEAL_STEPS = 0.012, 0.028, 0.004, 0.026, 0.008, 48
+# the suit's neck (see neck_seal): the helmet's ring lies on the shoulders, its middle this far over
+# the neck's bone and before it (m), how much lower it runs at the throat and higher at the nape, as
+# the shoulders do, its inner half width and half depth, wide enough for a head to pass, and the
+# steps round it
+SEAL_RISE, SEAL_AHEAD, SEAL_TILT, SEAL_STEPS = 0.004, 0.016, 0.026, 64
+SEAL_WIDE, SEAL_DEEP = 0.096, 0.1
+# the ring's cut, outward from its inner face and up (m): a turned band 24 mm high with the groove
+# the helmet's lock runs in, its edges broken
+SEAL_CUT = ((0, 0), (0.011, 0), (0.0135, 0.002), (0.0135, 0.009), (0.0105, 0.0105), (0.0105, 0.0145), (0.0135, 0.016), (0.0135, 0.022), (0.0115, 0.024), (0.002, 0.024), (0, 0.022))
+# the lock's catches round the ring: where (radians from the front towards the left) and how wide (m); the first is the lever
+SEAL_CATCHES = ((0.62, 0.034), (-0.62, 0.016), (2.4, 0.016), (-2.4, 0.016))
 
 
 def blend(a, b, t):
@@ -1751,7 +1758,7 @@ def blend(a, b, t):
 
 
 def neck_seal(tree, near, rim, mat):
-    """The suit's neck: its cloth from the opening's rim (see open_neck) up to the neck, rising off the chest and rounding in to it, and the helmet's ring snug round the neck where the cloth ends, its plane low at the throat and high at the nape as the neck's base runs. The cloth is the body's own material, mapped onto a plain stretch of a sleeve, skinned from the rim's bones to the neck's; the ring is in `mat`, skinned with the neck. Returns the two objects."""
+    """The suit's neck: its cloth from the opening's rim (see open_neck) up to the helmet's ring; the ring, a turned band of metal lying on the shoulders with room for a head to pass, low at the throat and high at the nape, with the groove, the lever and the catches the helmet locks into; and inside it the soft dark collar that closes round the neck. The cloth is the body's own material, mapped onto a plain stretch of a sleeve; the ring lies still on the chest while the head turns in it, the collar follows the neck. Returns the objects."""
     neck = bone_at('Neck')
     to_world = body.matrix_world
     mesh = body.data
@@ -1766,23 +1773,13 @@ def neck_seal(tree, near, rim, mat):
     # the cloth's lowest row is the rim itself, welded to it once joined (see weld_rim)
     bottoms = [to_world @ mesh.vertices[i].co for i in rim]
     below = [weights_of(i) for i in rim]
-    centre = Vector((neck.x, neck.y, neck.z + SEAL_RISE))
-    # the ring's line round the neck, at even steps of its angle (from the front, towards the left)
-    found_at = []
-    for k in range(SEAL_STEPS):
-        ang = 2 * math.pi * k / SEAL_STEPS
-        out = Vector((math.sin(ang), -math.cos(ang), 0))
-        start = Vector((centre.x, centre.y, centre.z + SEAL_TILT * out.y))
-        found = hit(tree, start + out * 0.3, -out)
-        reach = (found[0] - start).dot(out) if found else None
-        found_at.append((start, out, reach if reach is not None and reach < 0.1 else None))
-    known = sorted(r for _, _, r in found_at if r is not None)
-    usual = known[len(known) // 2]
-    circle = [start + out * ((r if r is not None else usual) + SEAL_GAP) for start, out, r in found_at]
-    # smoothed round, so the ring stands as one even ring
-    for _ in range(4):
-        circle = [(circle[i - 1] + 2 * circle[i] + circle[(i + 1) % SEAL_STEPS]) / 4 for i in range(SEAL_STEPS)]
-    held = dress.weights_near(near, body, circle, ['Bip01 Neck', 'Bip01 Spine2'])
+    centre = Vector((neck.x, neck.y - SEAL_AHEAD, neck.z + SEAL_RISE))
+    outs_at = [Vector((math.sin(2 * math.pi * k / SEAL_STEPS), -math.cos(2 * math.pi * k / SEAL_STEPS), 0)) for k in range(SEAL_STEPS)]
+    # the ring's inner lower edge, at even steps of its angle (from the front, towards the left)
+    line = [centre + Vector((SEAL_WIDE * o.x, SEAL_DEEP * o.y, SEAL_TILT * o.y)) for o in outs_at]
+    up = Vector((0, -SEAL_TILT, SEAL_DEEP)).normalized()
+    chest = {'Bip01 Spine2': 1.0}
+    circle = [p + o * 0.006 + up * 0.003 for p, o in zip(line, outs_at)]
     # each of the rim's columns ends on the ring's line at its own angle
     outs = [Vector((p.x - centre.x, p.y - centre.y, 0)).normalized() for p in bottoms]
     tops = []
@@ -1791,7 +1788,7 @@ def neck_seal(tree, near, rim, mat):
         k = int(at) % SEAL_STEPS
         tops.append(circle[k].lerp(circle[(k + 1) % SEAL_STEPS], at - int(at)))
     n = len(tops)
-    above = dress.weights_near(near, body, tops, ['Bip01 Neck', 'Bip01 Spine2'])
+    above = [chest] * n
     # the cloth: from the rim up off the chest, then rounding in to the ring (a quadratic curve)
     rows = 6
     verts, faces, uvs, weights = [], [], [], []
@@ -1811,10 +1808,51 @@ def neck_seal(tree, near, rim, mat):
                 u0, v0, u1, v1 = NECK_MAP
                 uvs.append((u0 + (u1 - u0) * abs(math.atan2(o.x, -o.y)) / math.pi, v0 + (v1 - v0) * rr / rows))
     made = [dress.mesh_object('neck-cloth', verts, faces, uvs, cloth, weights, away=centre - Vector((0, 0, 0.05)))]
-    # the ring over the cloth's top edge
-    normals = [Vector((p.x - centre.x, p.y - centre.y, 0)).normalized() for p in circle]
-    v, f, uv = dress.solid_ribbon([p + Vector((0, 0, SEAL_BAND / 2 - 0.008)) for p in circle + circle[:1]], normals + normals[:1], SEAL_BAND, SEAL_THICK)
-    made.append(dress.mesh_object('neck-ring', v, f, uv, mat, [held[k // 4 % SEAL_STEPS] for k in range(len(v))]))
+    # the ring, its cut turned round the line
+    m = len(SEAL_CUT)
+    v = [p + o * a + up * h for p, o in zip(line, outs_at) for a, h in SEAL_CUT]
+    f, uv = [], []
+    for k in range(SEAL_STEPS):
+        for i in range(m):
+            f.append((k * m + i, (k + 1) % SEAL_STEPS * m + i, (k + 1) % SEAL_STEPS * m + (i + 1) % m, k * m + (i + 1) % m))
+            for kk, ii in ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1)):
+                uv.append((kk / SEAL_STEPS * 3, ii / m))
+    metal = dress.material(f'{WHO}_ring', *dress.composite(64, 512, 71, (0.5, 0.5, 0.49)), strength=2, roughness=0.34, metallic=0.6, save=save)
+    made.append(dress.mesh_object('neck-ring', v, f, uv, metal, [chest] * len(v)))
+    # the lock: a lever and three catches standing on the band
+    for number, (angle, wide) in enumerate(SEAL_CATCHES):
+        o = Vector((math.sin(angle), -math.cos(angle), 0))
+        along = Vector((math.cos(angle), math.sin(angle), 0))
+        at = centre + Vector((SEAL_WIDE * o.x, SEAL_DEEP * o.y, SEAL_TILT * o.y)) + o * 0.012 + up * 0.0125
+        corners = [at + along * (x * wide / 2) + o * (y * 0.0065) + up * (z * (0.0085 if y > 0 else 0.0105)) for x in (-1, 1) for y in (0, 1) for z in (-1, 1)]
+        sides = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+        made.append(dress.mesh_object(f'neck-catch{number}', corners, sides, [(0.1, 0.1), (0.2, 0.1), (0.2, 0.3), (0.1, 0.3)] * 6, mat if number == 0 else metal, [chest] * 8))
+    # the soft collar: from the ring's inner face in to the neck and a finger's breadth up it
+    skin = []
+    for p, o in zip(line, outs_at):
+        start = Vector((centre.x, centre.y, p.z + 0.03))
+        found = hit(tree, start + o * 0.3, -o)
+        reach = (found[0] - start).dot(o) if found else None
+        skin.append(reach if reach is not None and reach < 0.092 else None)
+    usual = sorted(r for r in skin if r is not None)[len([r for r in skin if r is not None]) // 2]
+    skin = [usual if r is None else r for r in skin]
+    for _ in range(3):
+        skin = [(skin[k - 1] + 2 * skin[k] + skin[(k + 1) % SEAL_STEPS]) / 4 for k in range(SEAL_STEPS)]
+    verts, weights, rows = [], [], ((0.0, 0.014, None), (0.35, 0.0165, None), (0.7, 0.017, None), (0.93, 0.021, None), (1.0, 0.029, 0.0035), (1.0, 0.037, 0.003), (1.0, 0.0385, 0.0005))
+    for share, high, off in rows:
+        for p, o, r in zip(line, outs_at, skin):
+            ring_at = (p - centre).xy.length
+            out = ring_at * (1 - share) + (r + (0.0035 if off is None else off)) * share + (0.002 if share == 0 else 0)
+            verts.append(Vector((centre.x + o.x * out, centre.y + o.y * out, p.z + high)))
+            weights.append(blend(chest, {'Bip01 Neck': 1.0}, share * 0.9))
+    f, uv = [], []
+    for r in range(len(rows) - 1):
+        for k in range(SEAL_STEPS):
+            f.append((r * SEAL_STEPS + k, r * SEAL_STEPS + (k + 1) % SEAL_STEPS, (r + 1) * SEAL_STEPS + (k + 1) % SEAL_STEPS, (r + 1) * SEAL_STEPS + k))
+            for rr, kk in ((r, k), (r, k + 1), (r + 1, k + 1), (r + 1, k)):
+                uv.append((kk / SEAL_STEPS, rr / (len(rows) - 1)))
+    soft = dress.material(f'{WHO}_collar', *dress.fabric(64, 512, 72, (0.075, 0.08, 0.08), ribs=90), strength=2, roughness=0.9, save=save)
+    made.append(dress.mesh_object('neck-collar', verts, f, uv, soft, weights, away=centre - Vector((0, 0, 0.1))))
     return made
 
 
