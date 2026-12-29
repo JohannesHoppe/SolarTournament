@@ -11,7 +11,7 @@ every figure takes (all share Rocketbox's skeleton; see src/view/stage.ts).
 Run in Blender: Blender -b --python rocketbox.py -- <who or moves> <avatars> <animations> <out> <review>,
 <avatars> holding the avatars' folders by their names, <animations> the motions' FBX files
 (all_animations_max_motextr_static) by their names."""
-import bpy, bmesh, glob, math, os, re, sys
+import bpy, bmesh, glob, json, math, os, re, sys
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.kdtree import KDTree
@@ -79,6 +79,12 @@ CAST = {
                  dyes={'_body': [('stamp', (0.45, 0.525, 0.555, 0.59), (-0.1, 0.0)), ('hue', (40, 75), 0.35, (0.2, 0.22, 0.24), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24)), ('grime', 0.6, 41)],
                        '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.7)]},
                  dress=dict(apron=True, boots=((0.26, 0.17, 0.1), False))),
+    'yelka': dict(avatar='Female_Adult_02', grow=0.87, drop=('_opacity',), tail=True, shape=dict(older=0.5, kind=1.5, belly=0.055, chin=0.01, fat=0.01, broad=0.05),
+                  stoop={'Spine': 12, 'Spine1': 14, 'Spine2': 12, 'Neck': -10, 'Head': -12, 'L UpperArm': -32, 'R UpperArm': -32, 'L Thigh': -12, 'R Thigh': -12},
+                  dyes={'_body': [('hue', (30, 170), 0.0, (0.34, 0.15, 0.1), 0, (0.0, 0.2, 1.0, 1.0)), ('hue', (0, 360), 0.0, (0.11, 0.1, 0.1), 0, (0.0, 0.23, 0.325, 0.49)), ('hue', (0, 360), 0.0, (0.11, 0.1, 0.1), 0, (0.675, 0.23, 1.0, 0.49)),
+                                  ('hue', (0, 360), 0.0, (0.2, 0.19, 0.2), 0, (0.0, 0.0, 0.3, 0.24), 'legs'), ('hue', (0, 360), 0.0, (0.2, 0.19, 0.2), 0, (0.7, 0.0, 1.0, 0.24), 'legs'), ('grime', 0.35, 61)],
+                        '_head': [('grey', 1.0), ('age', 0.9), ('wrinkles', 0.36)]},
+                  dress=dict(bun=(0.6, 0.59, 0.57), boots=((0.2, 0.13, 0.08), False))),
 }
 # the motions the people stand, listen and talk in, a woman's (f_) and a man's (m_), as Rocketbox
 # names them; which person takes which is the game's (src/view/stage.ts, MOTIONS)
@@ -294,6 +300,24 @@ def atlas_faces():
             yield f, u, v
 
 
+def untail():
+    """Takes out a ponytail that is one with the head's mesh (its map lies in the atlas under the face's), for a bun in its place: the head's faces there behind the skull."""
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
+    behind = bone_at('Head').y + 0.05
+    to_world = body.matrix_world.copy()
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    uv = bm.loops.layers.uv.active
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == slot and all(l[uv].uv.y < 0.4 for l in f.loops) and (to_world @ f.calc_center_median()).y > behind], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(body.data)
+    bm.free()
+
+
+if person.get('tail'):
+    untail()
+
+
 def face_marks():
     """Where the face's parts lie in the rest pose (world space, m): the eyes' middles (the person's left first) and the mouth's (the teeth's), found by where the heads' shared map holds them (see atlas_part)."""
     to_world = body.matrix_world
@@ -401,6 +425,14 @@ def shape(form):
                 lid = math.exp(-((p.x - eye.x) / 0.015) ** 2) * math.exp(-(((p.z - eye.z) - 0.006) / 0.006) ** 2) * (p.y < eye.y)
                 low = math.exp(-((p.x - eye.x) / 0.015) ** 2) * math.exp(-(((p.z - eye.z) + 0.007) / 0.005) ** 2) * (p.y < eye.y)
                 push += Vector((0, 0, -0.0032 * lid + 0.0014 * low)) * form['smug']
+        if form.get('kind') and w.get('Head', 0) > 0.3 and v.index not in atlas:
+            # a mild face: the mouth's corners lifted and drawn out, the cheeks round over them, the brows' inner ends up
+            across = p.x - face_x
+            side = math.copysign(1, across)
+            corner = math.exp(-((p.z - mouth.z) / 0.012) ** 2) * math.exp(-((abs(across) - 0.024) / 0.012) ** 2) * (p.y < mouth.y + 0.02)
+            cheek = math.exp(-((p.z - (0.4 * eye_z + 0.6 * mouth.z)) / 0.014) ** 2) * math.exp(-((abs(across) - 0.036) / 0.014) ** 2) * (normal.y < 0.3)
+            brow = math.exp(-((p.z - eye_z - 0.018) / 0.01) ** 2) * math.exp(-((abs(across) - 0.014) / 0.012) ** 2) * (p.y < mouth.y + 0.02)
+            push += (Vector((side * 0.002, 0.001, 0.007)) * corner + normal * 0.004 * cheek + Vector((0, 0, 0.006)) * brow) * form['kind']
         if form.get('chin'):
             under = w.get('Neck', 0) + w.get('Head', 0)
             push += (out + Vector((0, 0, -0.4))) * form['chin'] * under * max(0.0, -out.y) * math.exp(-((p.z - chin) / 0.03) ** 2)
@@ -777,6 +809,16 @@ def local_rest(bones, name):
     return (bone.parent.matrix_local.inverted() @ bone.matrix_local if bone.parent else bone.matrix_local).to_quaternion()
 
 
+def bent(name):
+    """How a stooped person's bone is turned further than any motion turns it (CAST's `stoop`, degrees about the axis across the body, forward positive), in its parent's frame: the back bowed, the head lifted again to look ahead, the arms hanging down. The game does the same (src/view/stage.ts), reading the angles from the figure's file."""
+    angle = person.get('stoop', {}).get(name.replace('Bip01 ', ''))
+    if not angle:
+        return Quaternion()
+    parent = rig.data.bones[name].parent
+    axis = (rig.matrix_world @ parent.matrix_local).to_quaternion().inverted() @ Vector((1, 0, 0))
+    return Quaternion(axis, math.radians(angle))
+
+
 MOVING = trunk_bones()
 STEP = 3  # every third of the motions' 30 frames a second: 10 keys a second, the game easing between them
 
@@ -802,7 +844,7 @@ def motion(clip):
         if (name, 0) not in curves or name not in source.data.bones:
             continue
         theirs = local_rest(source.data.bones, name)
-        ours = local_rest(rig.data.bones, name).inverted()
+        ours = local_rest(rig.data.bones, name).inverted() @ bent(name)
         keys = []
         for f in frames:
             # the whole turn from the parent is their rest's and the motion's; ours⁻¹ of it is our key
@@ -1146,8 +1188,59 @@ def gold_tooth():
             TOOTH.extend((corners[0], corners[i], corners[i + 1]) for i in range(1, len(corners) - 1))
 
 
+def wrinkles(rgb, share):
+    """An old woman's wrinkles drawn onto a head's map, dark creases with the skin rising pale beside them: across the forehead, fanning out from the eyes' corners, the bags under them, from the nose past the mouth, down the cheeks, round the lips and across the neck."""
+    rng = np.random.default_rng(71)
+    lines = []
+
+    def line(points, width, depth):
+        points = np.array(points, dtype=np.float64)
+        t = np.linspace(0, len(points) - 1, 24)
+        u, v = (np.interp(t, range(len(points)), points[:, k]) for k in (0, 1))
+        # a hand's unsteadiness along it, faded in and out at its ends
+        wave = np.convolve(rng.normal(0, 1, 32), np.ones(5) / 5, 'same')[4:28]
+        lines.append((np.stack([u, v + 0.0016 * wave], axis=1), width, depth * np.clip(np.sin(np.pi * np.linspace(0.04, 0.96, 24)) * 1.6, 0, 1)))
+
+    for k, v in enumerate((0.788, 0.803, 0.819, 0.836)):
+        line([(0.425 + 0.006 * k, v - 0.004), (0.46, v + 0.003), (0.5, v - 0.001), (0.54, v + 0.003), (0.575 - 0.006 * k, v - 0.004)], 0.0016, 0.8)
+    for side in (-1, 1):
+        at = lambda du, v, s=side: (0.5 + s * du, v)
+        for k, dv in enumerate((0.022, 0.011, 0.0, -0.011, -0.022)):
+            line([at(0.107, 0.713 + dv * 0.3), at(0.125, 0.713 + dv * 0.8), at(0.146 - 0.004 * abs(k - 2), 0.711 + dv * 1.6)], 0.0013, 0.9)
+        for dv, depth in ((0.0, 1.0), (-0.009, 0.7), (-0.017, 0.4)):
+            line([at(0.035, 0.7 + dv), at(0.055, 0.692 + dv), at(0.078, 0.691 + dv), at(0.1, 0.699 + dv)], 0.0016, depth)
+        line([at(0.028, 0.652), at(0.043, 0.632), at(0.055, 0.606), at(0.058, 0.585)], 0.0026, 1.2)
+        line([at(0.046, 0.587), at(0.051, 0.572), at(0.05, 0.555)], 0.002, 1.0)
+        for k in range(4):
+            line([at(0.09 + 0.013 * k, 0.665 - 0.004 * k), at(0.087 + 0.013 * k, 0.63), at(0.072 + 0.014 * k, 0.585 - 0.003 * k)], 0.0014, 0.65 - 0.08 * k)
+    for k in range(9):
+        u = 0.5 + (k - 4) * 0.0082
+        line([(u, 0.606), (0.5 + (u - 0.5) * 1.15, 0.614), (0.5 + (u - 0.5) * 1.25, 0.622)], 0.0009, 0.75)
+        line([(u, 0.582), (0.5 + (u - 0.5) * 1.1, 0.574)], 0.0009, 0.5)
+    for v in (0.5, 0.482, 0.462, 0.44):
+        line([(0.36, v + 0.012), (0.43, v), (0.5, v - 0.004), (0.57, v), (0.64, v + 0.012)], 0.0018, 0.6)
+    h, w = rgb.shape[:2]
+    crease = np.zeros((h, w), dtype=np.float32)
+    ridge = np.zeros((h, w), dtype=np.float32)
+    for points, width, depth in lines:
+        lo, hi = points.min(axis=0) - 5 * width, points.max(axis=0) + 5 * width
+        x0, x1, y0, y1 = int(lo[0] * w), int(hi[0] * w) + 1, int(lo[1] * h), int(hi[1] * h) + 1
+        vs, us = (np.mgrid[y0:y1, x0:x1] + 0.5) / np.array([h, w])[:, None, None]
+        near, deep = np.full(us.shape, 1e9), np.zeros(us.shape)
+        for a, b, d in zip(points[:-1], points[1:], depth):
+            along = b - a
+            t = np.clip(((us - a[0]) * along[0] + (vs - a[1]) * along[1]) / max(along @ along, 1e-12), 0, 1)
+            far = np.hypot(us - a[0] - t * along[0], vs - a[1] - t * along[1])
+            deep = np.where(far < near, d, deep)
+            near = np.minimum(near, far)
+        crease[y0:y1, x0:x1] = np.maximum(crease[y0:y1, x0:x1], deep * np.exp(-(near / width) ** 2))
+        ridge[y0:y1, x0:x1] = np.maximum(ridge[y0:y1, x0:x1], deep * np.exp(-((near - 2.4 * width) / (1.3 * width)) ** 2))
+    rgb *= 1 - share * crease[..., None] * np.array([0.8, 1.0, 1.05], dtype=np.float32) + (0.18 * share * ridge * (1 - np.minimum(crease, 1)))[..., None]
+    np.clip(rgb, 0, 1, out=rgb)
+
+
 def dye(img, how, head, before):
-    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Colateral Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `smooth` smooths the cloth within boxes of the map (see smoothed: Spare's suit without its jacket's pockets, placket and seams); `level` lifts the shade baked in round the neck (see levelled: where Spare's collar lay); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `bald` takes the stubble off a scalp (Rask's), its skin the forehead's; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Colateral Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `smooth` smooths the cloth within boxes of the map (see smoothed: Spare's suit without its jacket's pockets, placket and seams); `level` lifts the shade baked in round the neck (see levelled: where Spare's collar lay); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `wrinkles` draws an old woman's wrinkles (see wrinkles); `bald` takes the stubble off a scalp (Rask's), its skin the forehead's; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -1325,6 +1418,8 @@ def dye(img, how, head, before):
         grey = rgb.mean(axis=-1, keepdims=True)
         aged = (rgb * (1 - 0.2 * how[1]) + grey * 0.2 * how[1]) * detail[..., None] ** (2.4 * how[1])
         rgb[skin] = aged[skin]
+    elif kind == 'wrinkles':
+        wrinkles(rgb, how[1])
     elif kind == 'bald':
         # the stubble a head's map paints over its scalp taken out: the forehead's tone, a third
         # of the scalp's own broad blotches, and the grain of the skin at the side of the neck,
@@ -1908,7 +2003,7 @@ FRONT_EVEN = 0.04
 
 
 def dressed(spec):
-    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `boots`, the magnetic boots in place of the shoes (see unshod, boots); `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Colateral Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
+    """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `boots`, the magnetic boots in place of the shoes (see unshod, boots); `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `bun`, hair of that color wound into a bun at the back of the head (see bun); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Colateral Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
     # the shoes out first: what follows counts the body's vertices as they then are
     feet = unshod() if spec.get('boots') else None
     opening = open_neck(spec['seals'][1]) if spec.get('seals') else None
@@ -2012,6 +2107,8 @@ def dressed(spec):
             ring(hand - along * 0.045, along, 0.035, f'cuff-{side}', 0.025, lambda v, s=side: dress.weights_near(near, body, v, [f'Bip01 {s} Forearm']))
     if spec.get('coif'):
         made.append(coif(tree, spec['coif'], face_x, eye_z, head_only))
+    if spec.get('bun'):
+        made.append(bun(tree, spec['bun'], head, crown, face_x, head_only))
     if spec.get('pin'):
         # on the left lapel, a hand's breadth below the collarbone
         spine2 = bone_at('Spine2')
@@ -2041,6 +2138,42 @@ def dressed(spec):
     if opening:
         weld_rim(opening, first)
     return bust_only
+
+
+def bun(tree, color, head, crown, face_x, head_only):
+    """An old woman's hair wound into a small bun at the back of the head: one thick strand in a coil of two and a half turns, lying on the skull and rising to its middle."""
+    axis = Vector((0, 0.97, 0.22)).normalized()
+    # on the skull either side of where a ponytail may have left a hole
+    middle = Vector((face_x, head.y, 0.45 * head.z + 0.55 * crown.z))
+    beside = [hit(tree, middle + Vector((dx, 0, 0)) + axis * 0.3, -axis) for dx in (-0.032, 0.032)]
+    base = middle + axis * (sum((p[0] - middle).dot(axis) for p in beside if p) / max(1, sum(1 for p in beside if p)) - 0.002)
+    a = Vector((1, 0, 0))
+    b = axis.cross(a)
+    turns, rings, sides = 2.5, 60, 10
+    path = []
+    for i in range(rings + 1):
+        t = i / rings
+        out = 0.026 * (1 - t) + 0.002
+        angle = 2 * math.pi * turns * t
+        path.append((base + (a * math.cos(angle) + b * math.sin(angle)) * out + axis * (0.006 + 0.02 * t), 0.0125 * (1 - 0.25 * t)))
+    verts = []
+    for i, (p, r) in enumerate(path):
+        along = (path[min(i + 1, rings)][0] - path[max(i - 1, 0)][0]).normalized()
+        side = axis.cross(along).normalized()
+        up = along.cross(side)
+        verts += [p + (side * math.cos(2 * math.pi * k / sides) + up * math.sin(2 * math.pi * k / sides)) * r for k in range(sides)]
+    faces, uvs = [], []
+    for i in range(rings):
+        for k in range(sides):
+            n = (k + 1) % sides
+            faces.append((i * sides + k, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + k))
+            # to and fro along the strands' middle, never over their ragged ends
+            u0, u1 = (0.25 + 0.5 * abs((j / 12) % 2 - 1) for j in (i, i + 1))
+            uvs += [(u0, k / sides), (u0, (k + 1) / sides), (u1, (k + 1) / sides), (u1, k / sides)]
+    faces.append(tuple(range(rings * sides, (rings + 1) * sides)))
+    uvs += [(0.5, 0.5)] * sides
+    mat = dress.material(f'{WHO}_bun', dress.strands(256, 256, 83, color, spread=0.12, contrast=0.2, edges=False), roughness=0.6, save=save)
+    return dress.mesh_object('bun', verts, faces, uvs, mat, head_only(verts))
 
 
 def coif(tree, color, face_x, eye_z, head_only):
@@ -2849,17 +2982,22 @@ for role, action, slot, frames in MOTIONS:
     rig.animation_data.action = action
     rig.animation_data.action_slot = slot
     scene.frame_set(frames // 3)
-    for view, at, look in (('front', Vector((0.6, -6.5, 1.0)), Vector((0, 0, 0.88))), ('side', Vector((6.5, -0.6, 1.0)), Vector((0, 0, 0.88))), ('face', Vector((0.25, -1.2, top - 0.08)), Vector((0, 0, top - 0.14)))):
+    # a stooped person's face where it is
+    face = rig.matrix_world @ rig.pose.bones['Bip01 Head'].head + Vector((0, -0.05, 0.04)) if person.get('stoop') else Vector((0, 0, top - 0.14))
+    for view, at, look in (('front', Vector((0.6, -6.5, 1.0)), Vector((0, 0, 0.88))), ('side', Vector((6.5, -0.6, 1.0)), Vector((0, 0, 0.88))), ('face', face + Vector((0.25, -1.2, 0.06)), face)):
         cam.location = at
         cam.rotation_euler = (look - at).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = os.path.join(REVIEW, f'{WHO}-{role}-{view}.png')
         bpy.ops.render.render(write_still=True)
 rig.animation_data.action = None
 scene.frame_set(1)
+if person.get('stoop'):
+    # read by the game, which bends the shared motions by it
+    rig['stoop'] = json.dumps({f'Bip01_{name.replace(" ", "_")}': angle for name, angle in person['stoop'].items()})
 for role, action, slot, frames in MOTIONS:
     bpy.data.actions.remove(action)
 for obj in (sun, cam):
     bpy.data.objects.remove(obj)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'extra-{WHO}.glb' if WHO in extras.CAST else f'{WHO}.glb'), export_format='GLB', use_selection=False, export_yup=True, export_apply=False,
-                          export_skins=True, export_def_bones=True, export_animations=False, export_morph=False, export_image_format='AUTO', export_materials='EXPORT')
+                          export_skins=True, export_def_bones=True, export_animations=False, export_morph=False, export_image_format='AUTO', export_materials='EXPORT', export_extras=bool(person.get('stoop')))
 print('FIGURE', WHO, len(body.data.polygons), 'faces')
