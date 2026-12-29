@@ -13,7 +13,7 @@ import { rotateX, rotateY, rotateZ, setFromAxisAngle } from '../detthree';
 import { Noise } from './noise';
 import { bore, bores } from './nozzle';
 import { CALLISTO_TINT } from './valhalla';
-import { BATTLE_GROUND_CELL, battleHeight, battleRelief, CROSS, freshIce, HALL, HALL_Y, HALVES, HULL_HALF, PAD_AT, PAD_HALF } from './battlefield';
+import { BATTLE_GROUND_CELL, battleHeight, battleRelief, CROSS, freshIce, HALL, HALL_Y, HALVES, HULL_HALF, PAD_AT, PAD_HALF, SPIRE_CELL } from './battlefield';
 import type { TracePlan } from './traces';
 import { evenRows, type Face, onFace, quads, sides, skin, type Storey, storeyCorners } from './plates';
 import type { Stand } from './footing';
@@ -426,7 +426,7 @@ const SPIRE_DUST = new THREE.Color(CALLISTO_TINT).multiplyScalar(0.3);
 const stains = new Noise(5187);
 /** A spire of ice (see world/battlefield, SPIRE_FORMS) about the middle of the box its piece is placed by, `half` its half extents: bright ice, dark with the dust that slid off it round its foot and wherever it is flat enough to hold some. */
 export function iceSpire(form: ErodedForm, { middle, half }: { middle: THREE.Vector3; half: THREE.Vector3 }): THREE.Group {
-  const geometry = erodedBody(form, 2.5);
+  const geometry = erodedBody(form, SPIRE_CELL);
   geometry.scale(20, 20, 20);
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');

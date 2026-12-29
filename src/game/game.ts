@@ -264,8 +264,8 @@ export class Game implements OnlineGame {
     address: (room) => history.replaceState(null, '', `${location.pathname}${location.search}${room ? roomFragment(room) : ''}`),
     // the worlds a round may lead to
     prepare: async () => {
-      await this.field.prepare(TOURNAMENT_ARENAS.map((arena) => arena.layout));
       await this.landmarks.prepare(TOURNAMENT_ARENAS);
+      await this.field.prepare(TOURNAMENT_ARENAS.map((arena) => arena.layout));
     },
     // ?local=1 connects tabs of this browser instead of going over the internet
     connect: (code) => Session.join(code, new URLSearchParams(location.search).has('local')),

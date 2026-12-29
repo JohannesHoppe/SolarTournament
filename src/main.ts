@@ -2,6 +2,7 @@ import { loadAssets } from './assets';
 import { Sound } from './sound/audio';
 import { loadEpic } from './sound/epic';
 import { Game } from './game/game';
+import { bakeErodedBodies } from './world/erodedbake';
 import { initLocale, t, translatePage } from './i18n/i18n';
 import type { BenchSection } from './bench';
 
@@ -28,6 +29,8 @@ async function start() {
   const game = new Game(document.getElementById('game')!, assets, sound);
   // the loading screen stays until the game stands, so a failure still has a place to show
   loading.hidden = true;
+  // what the worlds need longest for is reckoned in the background while the Host is in the menu
+  void bakeErodedBodies();
   if (import.meta.env.DEV) Object.assign(window, { game });
   // the benchmark and the frame meter, loaded only when the address asks for them (see bench.ts)
   const params = new URLSearchParams(location.search);

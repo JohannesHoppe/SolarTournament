@@ -26,6 +26,7 @@ export default defineConfig({
         'src/game/cometview.ts',
         // a worker's entry: it only hands a Worker's messages to the job it runs (runJob, bakeSkyPart,
         // the relief and soil bakes), which the tests run themselves; Node has no worker scope to post from
+        'src/world/eroded.worker.ts',
         'src/world/fracture.worker.ts',
         'src/world/milkyway.worker.ts',
         'src/world/relief.worker.ts',

@@ -292,7 +292,34 @@ const CREASE = 0.6;
 const AXES = [[0, 1, 2], [1, 2, 0], [2, 0, 1]] as const;
 
 /** The form's body drawn (m), three points of its own to a face, a point in every cell of `cell` its surface runs through (a surface net): open where it ends in its cliff and under the bed. */
-export function erodedBody(form: ErodedForm, cell = 3): THREE.BufferGeometry {
+export function erodedBody(form: ErodedForm, cell = BODY_CELL): THREE.BufferGeometry {
+  const job = { form, cell };
+  const { position, normal } = baked.get(keyOf(job)) ?? bakeBody(job);
+  baked.delete(keyOf(job));
+  drawn.add(keyOf(job));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  return geometry;
+}
+
+/** A body to bake: its form and its cell (m). */
+export interface ErodedJob { form: ErodedForm; cell: number }
+/** A body as arrays, to hand from a worker. */
+export interface BodyArrays { position: Float32Array; normal: Float32Array }
+const keyOf = ({ form, cell }: ErodedJob) => `${cell}:${JSON.stringify(form)}`;
+/** The bodies a worker baked ahead (see world/erodedbake), each until it is drawn; and those drawn, which need none. */
+const baked = new Map<string, BodyArrays>();
+const drawn = new Set<string>();
+/** Keeps a body baked ahead until it is drawn. */
+export function keepBody(job: ErodedJob, body: BodyArrays) {
+  if (needsBody(job)) baked.set(keyOf(job), body);
+}
+/** Whether a body is neither baked nor drawn yet. */
+export const needsBody = (job: ErodedJob) => !baked.has(keyOf(job)) && !drawn.has(keyOf(job));
+
+/** Bakes a body (see erodedBody). */
+export function bakeBody({ form, cell }: ErodedJob): BodyArrays {
   const { values, nx, ny, nz, min } = sampled(form, cell);
   const stride = [1, nx, nx * ny];
   const size = [nx, ny, nz];
@@ -334,11 +361,14 @@ export function erodedBody(form: ErodedForm, cell = 3): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setIndex(index);
-  return toCreasedNormals(geometry, CREASE);
+  const creased = toCreasedNormals(geometry, CREASE);
+  return { position: creased.getAttribute('position').array as Float32Array, normal: creased.getAttribute('normal').array as Float32Array };
 }
 
 /** A body's levels: the cells of each as so many of the finest's. */
-const COARSER = [1, 2, 4];
+export const COARSER = [1, 2, 4];
+/** The finest level's cell (m). */
+export const BODY_CELL = 3;
 /**
  * The form's body in levels of detail, each drawn once a cell of it shows no larger than a pixel of
  * the picture: an edge or a crack narrower than a cell is rounded off, which the eye sees long before
@@ -346,7 +376,7 @@ const COARSER = [1, 2, 4];
  * world/groundlod). `dressed` makes the mesh of a level from its body (m), colored and in the frame of its piece,
  * METER to the meter; all levels share the finest's material.
  */
-export function erodedLevels(form: ErodedForm, dressed: (body: THREE.BufferGeometry) => THREE.Mesh, cell = 3): StrayLOD {
+export function erodedLevels(form: ErodedForm, dressed: (body: THREE.BufferGeometry) => THREE.Mesh, cell = BODY_CELL): StrayLOD {
   const lod = new StrayLOD();
   const [finest, ...coarser] = COARSER.map((times) => dressed(erodedBody(form, cell * times)));
   finest.geometry.computeBoundingBox();

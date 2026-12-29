@@ -336,6 +336,8 @@ export const SPIRE_FORMS: readonly ErodedForm[] = [
   { seed: 7104, spires: [{ x: 0, z: 0, wide: 25, high: 76, lean: [4, 7] }, { x: -17, z: -10, wide: 18, high: 52, lean: [-7, -4], blunt: 0.3 }, { x: 16, z: -9, wide: 16, high: 44, lean: [6, -5] }, { x: 4, z: 18, wide: 14, high: 33, lean: [1, 6] }], blocks: [[46, 1, -9, 5], [34, 0, 30, 3]] },
   { seed: 7105, spires: [{ x: 0, z: 0, wide: 17, high: 34, lean: [3, -2], blunt: 0.7 }, { x: -15, z: 8, wide: 12, high: 21, lean: [-4, 2] }, { x: 12, z: -11, wide: 11, high: 15, blunt: 0.6 }], blocks: [[31, 1, 15, 6], [-29, 0, 20, 4], [5, 0, -36, 5]] },
 ];
+/** How finely a spire is drawn (m, see world/eroded erodedBody). */
+export const SPIRE_CELL = 2.5;
 /** Each form as a piece of the field, its boxes 8 m fine. */
 export const SPIRE_BOXES = SPIRE_FORMS.map((form) => erodedPiece(form, 8));
 /** How often each form stands in a group. */
