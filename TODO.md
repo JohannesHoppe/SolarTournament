@@ -5,7 +5,7 @@
 What Johannes and Claude agreed on, in the order it is built (Johannes, 2026-12-29: none of it may be forgotten). Each is described under "Ideas"; pictures go to Johannes before a scene goes live; ticked once it is live.
 
 1. [ ] The rest of the code review: a fight fair as it stands, the battleship drifting without its drives, the gamepad's finer stick
-2. [ ] **The Host's own face** (his clone's, Spare's): he takes his helmet off for the first time in the restaurant, and the Host looks at himself. Two are compared in the scenes before Johannes decides (2026-12-29): the one with the beard, attractive enough that one believes his charm works on a captain and on a commissioner (Rocketbox `Police_Male_07`), and the tired one with the stubble (`Sports_Male_01`), both in Spare's suit, with rings under the eyes and some dirt
+2. [ ] **The Host's own face** (his clone's, Spare's): he takes his helmet off for the first time in the restaurant, and the Host looks at himself. Chosen by Johannes (2026-12-29): the one with the beard, attractive enough that one believes his charm works on a captain and on a commissioner (Rocketbox `Police_Male_07`, the figure `bare` in `tools/people/rocketbox.py`), in Spare's suit
 3. [ ] "Good night, Ma": the wreck, the answering machine, the suit with its tear, the old woman's room, her soup
 4. [ ] "A perfect match": the restaurant of Highball's hotel, the helmet coming off at the table
 5. [ ] "Two for one": the double at Kesh's bar

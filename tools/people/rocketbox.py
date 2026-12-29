@@ -100,6 +100,13 @@ BUST_TONES = {'_head': (1.0, 0.0), '_body': (0.85, 0.0), '_opacity': (1.1, 0.1),
 # mapped onto (see neck_seal), round the neck from the throat to the nape, mirrored on both sides
 NECK_MAP = (0.1, 0.36, 0.22, 0.44)
 
+# Spare with his helmet off, and so the Host's own face, which every clone of his wears: a man in his
+# early thirties with a short beard, good-looking enough that his charm is believed, a little hollow
+# in the cheeks, tired and not quite clean, in the same suit
+CAST['bare'] = {**CAST['spare'], 'head': 'Police_Male_07', 'shape': dict(gaunt=0.003),
+                'dyes': {**CAST['spare']['dyes'], '_head': [('age', 0.12), ('soot', 0.22, 52)]},
+                'dress': {k: v for k, v in CAST['spare']['dress'].items() if k != 'helmet'}}
+
 # the silent people of the scenes (see extras.py), dressed alike, posed and written as figures of their own
 CAST.update(extras.CAST)
 MOVES += extras.DANCES
