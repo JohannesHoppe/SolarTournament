@@ -1,5 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config';
-import { SLOWDOWN } from './src/test/timeout';
+import { SLOWDOWN } from './src/test/timeout.ts';
 
 /** Unit tests of the deterministic core: they run in Node, without a browser. */
 export default defineConfig({

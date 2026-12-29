@@ -21,7 +21,7 @@ describe('Memorial on Triton', () => {
     for (const geyser of GEYSERS_AT) {
       expect(Math.sqrt(geyser.x * geyser.x + geyser.z * geyser.z)).toBeLessThan(ARENA_LIMIT);
       expect(field.gravity(geyser.clone().setY(geyser.y + 2000), g).y).toBeGreaterThan(GEYSER_PUSH * 0.9 - TRITON_FALL);
-      expect(field.gravity(geyser.clone().setY(geyser.y + 2000).add(new THREE.Vector3(GEYSER_RADIUS + 10, 0, 0)), g).y).toBe(-TRITON_FALL);
+      expect(field.gravity(geyser.clone().setY(geyser.y + 2000).add(new THREE.Vector3(-GEYSER_RADIUS - 10, 0, 0)), g).y).toBe(-TRITON_FALL);
       expect(field.gravity(geyser.clone().setY(geyser.y + GEYSER_HEIGHT + 10), g).y).toBe(-TRITON_FALL);
       // high up it pushes where the wind has bent the jet, not straight over the vent
       const half = geyser.clone().setY(geyser.y + GEYSER_HEIGHT / 2);

@@ -319,6 +319,7 @@ describe('bots fly by the Hosts\' rules', () => {
 
   it('flies round a hull a mission set out in its way, whichever side of it lies open', () => {
     const box = [{ center: new THREE.Vector3(), half: new THREE.Vector3(1500, 700, 700), turn: new THREE.Quaternion() }];
+    const empty = field(false);
     for (const aside of [0, 400, -400]) {
       const hull = new THREE.Object3D();
       hull.position.set(0, 0, aside);
@@ -331,7 +332,7 @@ describe('bots fly by the Hosts\' rules', () => {
         if (seen) bot.hulls = { hullRay: (origin, direction, max) => rayHull(box, hull, origin, direction, max) };
         let inside = 0;
         for (let t = 0; t < 30 && me.flight.position.x < 20000; t += STEP) {
-          me.flight.update(STEP, bot.think(t, [me], field(false)), new THREE.Vector3());
+          me.flight.update(STEP, bot.think(t, [me], empty), new THREE.Vector3());
           const p = me.flight.position;
           if (Math.abs(p.x) < 1500 + RADIUS && Math.abs(p.y) < 700 + RADIUS && Math.abs(p.z - aside) < 700 + RADIUS) inside++;
         }
