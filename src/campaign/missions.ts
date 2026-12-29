@@ -3099,14 +3099,16 @@ const HAZE_PLACES: readonly ArenaId[] = ['titan'];
  * with one 4 of 4 and more; Rheasilvia's third at 0.4 1 of 4, at 0.3 won; Europa's first with its
  * escort 2 of 5 (at 0.3 and 0.15 1 of 4), alone; the Tug Yards' third with three escorts 2 of 5,
  * with two won (see src/test/jobsuite for the seeds of the last run).
+ * With a hand of its own for every flight (see src/test/jobhost, HAND_VARIES): Europa's third with
+ * one escort 1 of 10, alone 9 of 9; Io's second with one 18 of 29, alone 12 of 12.
  */
 const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: number; escorts?: number } | null)[]>> = {
   rheasilvia: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }],
   occator: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.4, skill: 0, escorts: 0 }],
   phobos: [{ target: 0.1, skill: 0.1 }, { target: 0.15, skill: 0.1, escorts: 1 }, { target: 0.2, skill: 0.15, escorts: 1 }],
   callisto: [{ target: 0.3, skill: 0.2 }, { target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.25, escorts: 0 }],
-  europa: [{ target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.15, escorts: 1 }, { target: 0.45, skill: 0.2, escorts: 1 }],
-  io: [{ target: 0.4, skill: 0.35, escorts: 0 }, { target: 0.4, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 0 }],
+  europa: [{ target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.15, escorts: 1 }, { target: 0.45, skill: 0.2, escorts: 0 }],
+  io: [{ target: 0.4, skill: 0.35, escorts: 0 }, { target: 0.4, skill: 0.3, escorts: 0 }, { target: 0.45, skill: 0.3, escorts: 0 }],
   ganymede: [null, null, { target: 0.45, skill: 0.3, escorts: 2 }],
   titan: [null, { target: 0.45, skill: 0.3 }, { target: 0.45, skill: 0.3, escorts: 2 }],
   iapetus: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 2 }],

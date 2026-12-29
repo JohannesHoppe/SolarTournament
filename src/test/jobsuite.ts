@@ -47,9 +47,10 @@ export const SEEDS = Math.max(1, Number(process.env.SEEDS ?? 5));
  */
 const SEEDS_OF: Readonly<Record<string, number>> = {
   ...Object.fromEntries(
-    ['ambush:eris', 'ambush:lantern', 'hollowJack', 'firstDeath', 'pilotEpisode', 'bounty:callisto:1', 'bounty:enceladus:2', 'bounty:enceladus:3', 'bounty:ganymede:2', 'bounty:granary:3', 'bounty:iapetus:1', 'bounty:lantern:2', 'bounty:pluto:3', 'bounty:triton:3'].map((id) => [id, 7]),
+    ['ambush:eris', 'ambush:lantern', 'firstDeath', 'pilotEpisode', 'bounty:callisto:1', 'bounty:enceladus:2', 'bounty:enceladus:3', 'bounty:ganymede:2', 'bounty:granary:3', 'bounty:iapetus:1', 'bounty:lantern:2', 'bounty:pluto:3', 'bounty:triton:3'].map((id) => [id, 7]),
   ),
   'bounty:io:2': 11,
+  hollowJack: 11,
 };
 
 /**
