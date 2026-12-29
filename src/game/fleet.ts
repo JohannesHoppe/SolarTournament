@@ -46,8 +46,10 @@ const PLUME_GLOW = new THREE.Color(1, 0.48, 0.18);
  *   drive plume, a kilometer and a half of plasma, burns whatever is in it;
  * - with every battery gone, the dome over the reactor opens; the reactor's end is the ship's.
  *
- * Without drives it drifts on as fast as it flew and burns nothing (see ADRIFT_EDGE). A battleship that goes down takes every ship
- * within SINK_BLAST along.
+ * Without drives it only drifts: straight on as fast as it flew, or falling where something pulls
+ * it (see Fleet.drift), its guns still firing. Once it is out of the arena, or in a massive body, it
+ * has lost (see Fleet.strayed): nobody blows it up. Nor has it got away when the time runs out first
+ * (see Fleet.lost). A battleship that goes down takes every ship within SINK_BLAST along.
  *
  * Its hull blocks the line of sight like a rock: a battery does not fire through it, and a pilot
  * on the far side is hidden from the others. Its hangar deck runs open through it from flank to
@@ -90,7 +92,7 @@ export const ZONE_NAMES: Record<ZoneKind, string> = { battery: msg('Battery'), d
  */
 const SIEGE_FACE = 2;
 /** Hits a part takes. */
-export const ZONE_HITS: Record<ZoneKind, number> = { battery: 64, drive: 94, reactor: 188 };
+export const ZONE_HITS: Record<ZoneKind, number> = { battery: 64, drive: 188, reactor: 188 };
 /** A torpedo counts this many hits on every part it goes off within TORPEDO_REACH of (units, 20 m beyond the part): about a sixth of a battery. */
 export const TORPEDO_HITS = 10;
 const TORPEDO_REACH = 400;
@@ -215,13 +217,6 @@ const EVADE_SPEED = 1000;
 const EVADE_BURN = 2;
 /** How fast the battleship takes up its orbit's course (per s). */
 const STEER = 0.3;
-/**
- * Without drives the battleship drifts on, and its thrusters alone (ADRIFT_PUSH, units/s², 1.5
- * m/s²) keep it in reach: from ADRIFT_EDGE out (units, 500 m short of the arena's edge) they stop
- * it leaving, which even straight outward at FLEET_SPEED takes 20 s and 300 m.
- */
-const ADRIFT_EDGE = ARENA_LIMIT - 10000;
-const ADRIFT_PUSH = 30;
 /**
  * Its orbit runs at a height of its own above or below the field's plane, its lane: of the
  * heights within LANE_MAX (units, 600 m) in steps of LANE_STEP (25 m), the one nearest the
@@ -1975,12 +1970,20 @@ export class Fleet implements Obstacle {
     return this.root.quaternion;
   }
 
-  /** The battleship is in the fight: it has come, and has not gone down. */
+  /** It drifted out of the arena, or into a massive body, without drives: out of the fight, its hull still drifting on. */
+  strayed = false;
+
+  /** The Hosts have beaten it, or will have when the time runs out: it is out of the fight, or without drives cannot get away. */
+  get lost() {
+    return this.down || this.drives === 0;
+  }
+
+  /** The battleship is in the fight: it has come, and has neither gone down nor strayed out of the arena. */
   present(clock: number) {
     return clock >= this.arrivesAt && !this.down;
   }
 
-  /** It went down and has gone up: the Hosts have won the round. */
+  /** It went down and has gone up, or strayed out of the arena: the Hosts have won the round. */
   sunk(clock: number) {
     return this.down && !this.dying(clock);
   }
@@ -2033,7 +2036,7 @@ export class Fleet implements Obstacle {
 
   /**
    * The part to go for from a point, or -1: the nearest battery while one stands (they fire,
-   * and they open the reactor), then the nearest drive or the reactor. Bots aim at it, and the
+   * and they open the reactor), then the reactor, the shortest way to its end. Bots aim at it, and the
    * HUD marks it. With `accept`, only a part it accepts (a bot keeping to the hull's shade, see
    * FleetPlay.siege).
    */
@@ -2042,7 +2045,7 @@ export class Fleet implements Obstacle {
     let distance = Infinity;
     const batteries = this.batteries > 0;
     for (let i = 0; i < this.zones.length; i++) {
-      if (!this.open(i) || (batteries && this.zones[i].kind !== 'battery') || (accept && !accept(i))) continue;
+      if (!this.open(i) || this.zones[i].kind !== (batteries ? 'battery' : 'reactor') || (accept && !accept(i))) continue;
       const d = this.zoneAt(i, local).distanceTo(from);
       if (d < distance) {
         distance = d;
@@ -2356,10 +2359,14 @@ export class Fleet implements Obstacle {
   /**
    * The lead browser flies the battleship: in on its orbit around the field, its stern turned on
    * the nearest pilot in its second phase, out of the way of the round's `comets` and of the
-   * pieces of the field too heavy to ram aside, adrift without drives and while it goes down;
+   * pieces of the field too heavy to ram aside; without drives, and while it goes down, it only drifts;
    * its hull rams aside whatever it meets (see ram).
    */
   lead(dt: number, clock: number, ships: readonly Target[], comets: readonly Comet[] = []) {
+    if (this.strayed || (this.present(clock) && this.drives === 0)) {
+      this.drift(dt, clock);
+      return;
+    }
     if (!this.present(clock)) {
       if (!this.dying(clock)) return;
       this.position.addScaledVector(this.velocity, dt);
@@ -2370,25 +2377,22 @@ export class Fleet implements Obstacle {
     }
     const position = this.position;
     before.copy(this.quaternion);
-    const fleeing = this.drives > 0 ? this.evasion(clock, comets, dodge) : null;
+    const fleeing = this.evasion(clock, comets, dodge);
     const aside = this.aside(clock, clear);
     if (fleeing) want.copy(fleeing).multiplyScalar(EVADE_SPEED);
-    else if (this.drives > 0) {
+    else {
       // the orbit: along its circle around the center at its lane's height, back towards it when off
       const radial = local.copy(position).setY(0);
       const r = radial.length() || 1;
       want.crossVectors(UP, radial).divideScalar(r).multiplyScalar(FLEET_SPEED).addScaledVector(radial, ((ORBIT - r) / r) * 0.05);
       want.y = (this.lane - position.y) * 0.05;
-    } else this.adrift(dt, want.copy(this.velocity));
-    // adrift it keeps what it gained dodging the last piece: only what is missing is added
-    if (aside) want.addScaledVector(aside, this.drives > 0 ? ROCK_EVADE : Math.max(0, ROCK_EVADE - want.dot(aside)));
-    if (fleeing || aside) this.velocity.lerp(want, Math.min(1, dt * STEER * EVADE_BURN));
-    else if (this.drives > 0) this.velocity.lerp(want, Math.min(1, dt * STEER));
-    else this.velocity.copy(want);
+    }
+    if (aside) want.addScaledVector(aside, ROCK_EVADE);
+    this.velocity.lerp(want, Math.min(1, dt * STEER * (fleeing || aside ? EVADE_BURN : 1)));
     position.addScaledVector(this.velocity, dt);
     // its bow along its course, or in its second phase its stern on the nearest pilot
     let prey: Target | null = null;
-    if (this.phase >= 2 && this.drives > 0) {
+    if (this.phase >= 2) {
       let nearest = PLUME_HUNT;
       for (const ship of ships) {
         const d = ship.alive ? ship.flight.position.distanceTo(position) : Infinity;
@@ -2418,20 +2422,23 @@ export class Fleet implements Obstacle {
   }
 
   /**
-   * Without drives nothing slows it: it drifts on. Its thrusters, whole still, push `velocity`
-   * back to its lane's height, take back what they gave it to dodge a piece (faster than
-   * FLEET_SPEED it never drifts on) and, once it is past ADRIFT_EDGE, take out what carries it farther out.
+   * Without drives nothing steers it, slows it or turns it: it drifts on as it flew, falling where
+   * the arena's gravity pulls it, ramming what lies in its way and thrown back by what is heavier
+   * (see ram). Out of the arena, or in a massive body, it is out of the fight (see strayed) and
+   * drifts on.
    */
-  private adrift(dt: number, velocity: THREE.Vector3) {
-    const most = ADRIFT_PUSH * dt;
-    const speed = velocity.length();
-    if (speed > FLEET_SPEED) velocity.multiplyScalar(1 - Math.min(1, dt * STEER * EVADE_BURN) * (1 - FLEET_SPEED / speed));
-    velocity.y += THREE.MathUtils.clamp((this.lane - this.position.y) * 0.05 - velocity.y, -most, most);
-    const out = local.copy(this.position).setY(0);
-    const r = out.length();
-    if (r < ADRIFT_EDGE) return;
-    const leaving = velocity.dot(out.divideScalar(r));
-    if (leaving > 0) velocity.addScaledVector(out, -Math.min(leaving, most));
+  private drift(dt: number, clock: number) {
+    const position = this.position;
+    if (this.field) this.velocity.addScaledVector(this.field.gravity(position, want), dt);
+    position.addScaledVector(this.velocity, dt);
+    this.spin.set(0, 0, 0);
+    this.target = null;
+    this.burning = false;
+    this.root.updateMatrixWorld();
+    this.ram(clock);
+    if (this.strayed) return;
+    this.heatUp(dt, clock);
+    if (position.length() > ARENA_LIMIT || this.field?.insideWell(position, 0)) this.down = this.strayed = true;
   }
 
   /** The way out of a comet's route the battleship sees coming within FLEET_CLEAR (unit length, into `target`), or null when none does. */
@@ -2453,7 +2460,7 @@ export class Fleet implements Obstacle {
   toState(): FleetState {
     const round = (v: number) => +v.toFixed(3);
     return {
-      d: this.down ? 1 : 0,
+      d: this.strayed ? 2 : this.down ? 1 : 0,
       h: [...this.hits],
       p: this.position.toArray().map(Math.round),
       v: this.velocity.toArray().map(Math.round),
@@ -2476,9 +2483,10 @@ export class Fleet implements Obstacle {
       if (by !== null && zone < this.named.length) this.named[zone] = by;
     });
     if (state.s !== undefined && state.w) this.told = { at: state.s, where: new THREE.Vector3().fromArray(state.w) };
-    if (this.down) return [];
+    if (this.down && !this.strayed) return [];
+    if (state.d === 2) this.down = this.strayed = true;
     // a browser that came after it went down saw no fight: it is gone, without a blast or points
-    if (state.d && !this.afloat) {
+    if (state.d === 1 && !this.afloat) {
       this.down = true;
       return [];
     }
@@ -2499,7 +2507,7 @@ export class Fleet implements Obstacle {
     // a browser that comes into the fight (or comes back to it) finds these parts broken: no
     // blast is left to see, and their points were paid as they broke
     if (first) for (const { zone } of events.splice(0)) this.settledZones[zone] = true;
-    if (state.d) return [...events, ...this.sink()];
+    if (state.d === 1) return [...events, ...this.sink()];
     this.heard.fromArray(state.p);
     this.heardTurn.fromArray(state.q).normalize();
     this.velocity.fromArray(state.v);
@@ -2571,7 +2579,7 @@ export class Fleet implements Obstacle {
   update(clock: number, now: number) {
     this.clock = clock;
     const dying = this.dying(clock);
-    this.root.visible = this.present(clock) || dying;
+    this.root.visible = this.inField(clock);
     // the motes stay out of the hangar deck while the battleship is shown
     this.root.updateMatrix();
     if (this.root.visible) shelter.value.copy(this.root.matrix).invert().premultiply(SHELTER_BOX);
@@ -2628,9 +2636,9 @@ export class Fleet implements Obstacle {
     return this.inField(this.clock);
   }
 
-  /** Its hull is in the field at a field time: in the fight, or burning before it goes up. */
+  /** Its hull is in the field at a field time: in the fight, burning before it goes up, or strayed and drifting on, until a massive body has it. */
   private inField(clock: number) {
-    return this.present(clock) || this.dying(clock);
+    return this.present(clock) || this.dying(clock) || (this.strayed && !this.field?.insideWell(this.position, 0));
   }
 
   /** A collider is there: every box of the hull, a battery's while it stands (a broken one is gone), the dome's only while it is closed. */

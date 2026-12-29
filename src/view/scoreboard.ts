@@ -123,8 +123,8 @@ export class Scoreboard {
     const world = this.world;
     const me = world.me;
     this.fill($<HTMLTableElement>('scoreboard'));
-    // the time ran out with the President's battleship still in the fight: it got away
-    if (world.fleet?.present(world.field.clock)) this.cues.escaped();
+    // the time ran out with the President's battleship still in the fight, its drives burning: it got away
+    if (world.fleet?.present(world.field.clock) && !world.fleet.lost) this.cues.escaped();
     // training points from the flight school are no personal best, and pay no coins
     // nor is a trial of the campaign, which pays in the campaign's own coin
     const coins = me ? this.owned.settle(me.score, !world.school && !world.trialOf, world.spectating) : 0;

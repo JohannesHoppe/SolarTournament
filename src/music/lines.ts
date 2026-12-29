@@ -228,6 +228,7 @@ export const ANNOUNCER_FLEET = {
   plume: 'it turns its drive on you. do not stand behind it',
   open: 'the reactor is open. finish it',
   sunk: ['the battleship is down. the president is not amused', 'down it goes. the hosts take the round'],
+  strayed: ['the greatest ship ever built needs a tug. the hosts win', 'no drives, no battle. there goes his battleship. the hosts take the round'],
   escaped: 'the battleship got away. the president wins. as always',
 } as const;
 export const ANNOUNCER_OPEN = ['radio twenty five eighty four. live from the arena', 'this is your announcer. the games continue'];

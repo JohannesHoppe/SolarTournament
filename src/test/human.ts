@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IDLE, MOUSE_DEADZONE, MOUSE_FULL_DEFLECTION, pointerAxis, type Controls } from '../input/input';
+import { IDLE, MOUSE_DEADZONE, MOUSE_FULL_DEFLECTION, pointerAxis, STICK_DEADZONE, stickAxis, type Controls } from '../input/input';
 import { cornerSpeed, flyByNose, MAX_SPEED, MAX_TURN_RATE, type FlightModel } from '../ship/flight';
 import { AIM_ASSIST_RANGE, assistAim, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
@@ -24,6 +24,12 @@ export interface Hands {
   reaction: number;
   stroke: number;
   noise: number;
+  /**
+   * A thumb on a gamepad's stick steers, no mouse: how far off where it means to it holds the stick
+   * (a share of the stick's travel, one standard deviation, wandering as its aim does). The stick
+   * springs back, has the game's dead zone for sticks and a round rim.
+   */
+  thumb?: number;
 }
 /** An ordinary Host's hand. */
 export const ORDINARY: Hands = { reaction: 0.25, stroke: 0.15, noise: 3 };
@@ -71,10 +77,8 @@ const DRIFT_AIM = 100;
 const EYE_FROM = 400;
 const reticle = new THREE.Vector3();
 const aim = new THREE.Vector3();
-/** The pointer's dead zone around the screen's middle (px). */
-const DEAD = MOUSE_DEADZONE * FULL;
-/** An offset seen (px) as a Host's hand holds the pointer for it: scaled by `reach`, past the dead zone. */
-const past = (offset: number, reach: number) => (Math.abs(offset) < 1 ? 0 : Math.sign(offset) * (DEAD + Math.abs(offset) * reach));
+/** An offset seen (px) as a Host's hand holds the pointer (or the stick, its rim at FULL) for it: scaled by `reach`, past the dead zone `dead` (px). */
+const past = (offset: number, reach: number, dead: number) => (Math.abs(offset) < 1 ? 0 : Math.sign(offset) * (dead + Math.abs(offset) * reach));
 
 /**
  * A simulated Host at keyboard and mouse, flying through the game's own input pipeline: it steers
@@ -97,6 +101,8 @@ export class Human {
   private readonly random: Randomizer;
   private readonly goal = new THREE.Vector3();
   private readonly wobble = { x: 0, y: 0, toX: 0, toY: 0, left: 0 };
+  /** The thumb's own imprecision on a stick (px of FULL, see Hands.thumb). */
+  private readonly tremor = { x: 0, y: 0, toX: 0, toY: 0, left: 0 };
   /** The bite of extreme g (0..1, see ship/strainhand) from what the flight's engines push, and the clone's hands under it, as the game's own clone has them. */
   private extreme = 0;
   private readonly hand = new StrainHand();
@@ -139,13 +145,16 @@ export class Human {
     }
     seen.x -= sight.x;
     seen.y -= sight.y;
-    this.wander();
+    this.wander(this.wobble, this.hands.noise);
+    const thumb = this.hands.thumb;
+    if (thumb !== undefined) this.wander(this.tremor, thumb * FULL);
+    const dead = (thumb === undefined ? MOUSE_DEADZONE : STICK_DEADZONE) * FULL;
     // a Host learns how hard the nose answers the pointer, and holds it no farther out than its
     // own lag lets it steer without swinging: the nose turns at `rate` for a full deflection
     const answer = (MAX_TURN_RATE * (0.3 + 0.7 * flight.thrusterFactor)) / (FULL / PIXELS_PER_RADIAN);
     const reach = Math.min(1, CALM / ((this.hands.reaction + this.hands.stroke) * answer));
     // and it knows the dead zone around the middle: it pushes past it for anything it sees off
-    this.seen.push({ x: past(seen.x + this.wobble.x, reach), y: past(seen.y + this.wobble.y, reach) });
+    this.seen.push({ x: past(seen.x + this.wobble.x, reach, dead), y: past(seen.y + this.wobble.y, reach, dead) });
     const late = this.seen.length > Math.round(this.hands.reaction / this.step) ? this.seen.shift()! : { x: 0, y: 0 };
     // the hand's eased stroke towards it, a critically damped spring, never off the screen
     const omega = 4.7 / this.hands.stroke;
@@ -157,7 +166,12 @@ export class Human {
         this.pointer[axis] = THREE.MathUtils.clamp(this.pointer[axis] + this.speed[axis] * (this.step / steps), -half, half);
       }
     }
-    const stick = { ...IDLE, yaw: pointerAxis(this.pointer.x / FULL), pitch: pointerAxis(this.pointer.y / FULL), thrust: pedal === 'drive' ? 1 : 0 };
+    // a stick stops at its round rim
+    const out = thumb === undefined ? 1 : FULL / Math.max(FULL, Math.sqrt(this.pointer.x * this.pointer.x + this.pointer.y * this.pointer.y));
+    this.pointer.x *= out;
+    this.pointer.y *= out;
+    const turn = (px: number, off: number) => (thumb === undefined ? pointerAxis(px / FULL) : stickAxis(THREE.MathUtils.clamp((px + off) / FULL, -1, 1)));
+    const stick = { ...IDLE, yaw: turn(this.pointer.x, this.tremor.x), pitch: turn(this.pointer.y, this.tremor.y), thrust: pedal === 'drive' ? 1 : 0 };
     // the clone's hands under the g it felt, late and unsteady as the game's are
     this.extreme = extremeAfter(this.extreme, feltLoad(flight.felt), this.step);
     const controls = this.hand.step(stick, this.extreme, this.step, () => this.random.nextFloat(), this.held);
@@ -197,21 +211,20 @@ export class Human {
     }
   }
 
-  /** A hand's imprecision: where it aims wanders by a few pixels, to a new offset every WOBBLE seconds (roughly normal, as precise as its hands). */
-  private wander() {
-    const w = this.wobble;
+  /** A hand's imprecision: where it aims wanders by a few pixels (`off`, one standard deviation), to a new offset every WOBBLE seconds (roughly normal). */
+  private wander(w: Human['wobble'], off: number) {
     if ((w.left -= this.step) <= 0) {
       w.left = WOBBLE;
-      w.toX = this.noise();
-      w.toY = this.noise();
+      w.toX = this.noise(off);
+      w.toY = this.noise(off);
     }
     w.x += (w.toX - w.x) * Math.min(1, this.step / WOBBLE);
     w.y += (w.toY - w.y) * Math.min(1, this.step / WOBBLE);
   }
 
-  private noise() {
+  private noise(off: number) {
     const r = this.random;
-    return (r.nextFloat() + r.nextFloat() + r.nextFloat() - 1.5) * 2 * this.hands.noise;
+    return (r.nextFloat() + r.nextFloat() + r.nextFloat() - 1.5) * 2 * off;
   }
 }
 
@@ -301,9 +314,9 @@ export function lapOf(field: AsteroidField, arena: ArenaProfile) {
 }
 
 /** A lap of an arena's race by every hand of SPREAD with every seed of SEEDS, and by a racing bot of `skill`, each in the field as it starts. */
-export function raceLaps(field: AsteroidField, arena: ArenaProfile, skill: number, autopilot = false) {
+export function raceLaps(field: AsteroidField, arena: ArenaProfile, skill: number, autopilot = false, spread: readonly Hands[] = SPREAD) {
   const laps: { hands: Hands; seed: number; flight: Flight }[] = [];
-  for (const hands of SPREAD) {
+  for (const hands of spread) {
     for (const seed of SEEDS) {
       const { start, facing, rings } = lapOf(field, arena);
       const flight = startFlight(start, facing);

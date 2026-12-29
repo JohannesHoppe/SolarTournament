@@ -367,6 +367,27 @@ describe('the sinking', () => {
     expect(of(round.calls, 'moment')).toEqual([['moment', 'sunk']]);
   });
 
+  it('strayed out of the arena without drives: paid as a sinking and called, once, with no blast; nothing to a browser that saw no fight', () => {
+    const round = fleetPlay();
+    round.field.clock = 30;
+    vi.spyOn(round.fleet, 'lead').mockImplementation(() => {});
+    round.play.play(round.fleet, 0.1, 10);
+    round.fleet.down = round.fleet.strayed = true;
+    for (let k = 0; k < 3; k++) round.play.play(round.fleet, 0.1, 11);
+    expect(round.me.score).toBe(SINK_POINTS);
+    expect(round.rival.score).toBe(0);
+    expect(of(round.calls, 'announce').at(-1)).toEqual(['announce', ANNOUNCER_FLEET.strayed]);
+    expect(of(round.cabin.calls, 'flash').at(-1)).toEqual(['flash', 10, `Battleship adrift · the round is yours · +${SINK_POINTS}`, DECIDED_SECONDS]);
+    expect(of(round.calls, 'witnessBlast')).toEqual([]);
+    round.play.show(round.fleet, round.me);
+    expect(of(round.calls, 'plate').at(-1)?.[2]).toBe('Battleship adrift · the Hosts win');
+    const late = fleetPlay();
+    late.field.clock = 30;
+    late.fleet.down = late.fleet.strayed = true;
+    late.play.play(late.fleet, 0.1, 10);
+    expect(late.me.score).toBe(0);
+  });
+
   it('spares a ship out of the blast or behind rock, scores nothing after the round, and goes up where it sank once the battleship is gone', () => {
     const round = fleetPlay();
     round.world.roundOver = true;

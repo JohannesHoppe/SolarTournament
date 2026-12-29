@@ -112,7 +112,7 @@ export const MOUSE_DEADZONE = 0.08;
 /** Shift (fine aim) scales turning down to this share, for precise aiming. */
 const FINE_AIM = 0.3;
 /** Stick deflections below this are treated as zero, so worn sticks do not drift. */
-const STICK_DEADZONE = 0.15;
+export const STICK_DEADZONE = 0.15;
 /** Two taps of a thruster key (or two flicks of the thruster stick) the same way within this time (ms) dodge. */
 const DODGE_TAP_MS = 300;
 /** The thruster keys: which axis each pushes, and which way. */
@@ -528,7 +528,7 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 /** Two keys as one axis: +1 for `plus` held, -1 for `minus`, 0 for both or neither. */
 const keyAxis = (keys: ReadonlySet<string>, plus: string, minus: string) => (keys.has(plus) ? 1 : 0) - (keys.has(minus) ? 1 : 0);
 /** A gamepad's axis past its deadzone, and a button's travel (0..1); 0 without a pad. */
-const stick = (pad: Gamepad | null, i: number) => deadzone(pad?.axes[i] ?? 0);
+const stick = (pad: Gamepad | null, i: number) => stickAxis(pad?.axes[i] ?? 0);
 const button = (pad: Gamepad | null, i: number) => pad?.buttons[i]?.value ?? 0;
 
 /** How long after a screen opened a confirm does not count (ms): a Host still pressing fire has not read it yet. */
@@ -539,6 +539,8 @@ const MODIFIERS = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRig
 
 /** Pointer offset (1 = full deflection) to turn input: dead zone in the center, clamped at the edge. */
 export const pointerAxis = (offset: number) => clamp(deadzone(offset, MOUSE_DEADZONE));
+/** A gamepad's stick (1 = pushed to its rim) to turn input: its dead zone in the center. */
+export const stickAxis = (travel: number) => deadzone(travel);
 
 /** A gamepad's button pressed or a stick pushed well past its dead zone: the Host steers with it. */
 function padTouched(pad: Gamepad): boolean {

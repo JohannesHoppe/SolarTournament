@@ -529,10 +529,10 @@ describe('a mission’s end', () => {
     world.flags = { leading: 1, carrying: () => -1 };
     expect(run.judgeTrial()).not.toContain('failed');
     run.trialOf = byId('trialCarrier');
-    world.fleet = { down: false, zones: [], broken: () => false };
+    world.fleet = { lost: false, zones: [], broken: () => false };
     expect(run.judgeTrial()).toContain('failed');
     run.trialOf = byId('trialCarrier');
-    world.fleet = { down: true, zones: [], broken: () => false };
+    world.fleet = { lost: true, zones: [], broken: () => false };
     expect(run.judgeTrial()).not.toContain('failed');
   });
 

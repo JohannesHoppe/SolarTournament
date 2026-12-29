@@ -91,11 +91,11 @@ export interface SuspicionEvent {
   reported: boolean;
 }
 
-/** The President's battleship (see game/fleet): a hit on a part by a laser, a torpedo, a nova core or the sun burning it, a part broken, the reactor gone critical, a battery's shot (`ship` says whether it fired from 'sun' or 'shade', or 'held' for the turns an overheated battery let go by). */
+/** The President's battleship (see game/fleet): a hit on a part by a laser, a torpedo, a nova core or the sun burning it, a part broken, the reactor gone critical, the ship strayed out of the arena without drives, a battery's shot (`ship` says whether it fired from 'sun' or 'shade', or 'held' for the turns an overheated battery let go by). */
 export interface FleetEvent {
   kind: 'fleet';
   t: number;
-  event: 'hit' | 'broken' | 'sunk' | 'shot';
+  event: 'hit' | 'broken' | 'sunk' | 'strayed' | 'shot';
   /** The shooter (null for the battleship going down by itself, or the sun), the part's kind and index. */
   ship: string | null;
   part: string;

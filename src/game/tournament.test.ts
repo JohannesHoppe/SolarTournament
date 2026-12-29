@@ -470,9 +470,12 @@ describe('the standings', () => {
     expect(standingsCaption(round('deathmatch'))).toBeNull();
     expect(standingsCaption(round('flag', { flags: { captures: [2, 1], leading: 0 } }))).toBe('Orange 2 : 1 Blue · Orange leads');
     expect(standingsCaption(round('flag', { flags: { captures: [1, 1], leading: -1 } }))).toBe('Orange 1 : 1 Blue');
-    const fleet = (down: boolean, comes: number) => ({ down, present: (clock: number) => clock >= comes && !down });
+    const fleet = (down: boolean, comes: number) => ({ down, lost: down, strayed: false, present: (clock: number) => clock >= comes && !down });
     expect(standingsCaption(round('fleet', { fleet: fleet(true, 0) }))).toBe('Battleship down · the Hosts win');
     expect(standingsCaption(round('fleet', { fleet: fleet(false, 0), clock: 10 }))).toBe('The battleship got away · the President wins');
+    // out of the arena without drives, or without them when the time runs out: it has lost
+    expect(standingsCaption(round('fleet', { fleet: { ...fleet(true, 0), strayed: true } }))).toBe('Battleship adrift · the Hosts win');
+    expect(standingsCaption(round('fleet', { fleet: { ...fleet(false, 0), lost: true }, clock: 10 }))).toBe('Battleship adrift · the Hosts win');
     expect(standingsCaption(round('fleet', { fleet: fleet(false, 20), clock: 10 }))).toBe('The battleship is coming');
   });
 

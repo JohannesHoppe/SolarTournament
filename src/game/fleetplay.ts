@@ -117,6 +117,8 @@ export interface FleetCues {
 export class FleetPlay {
   /** Whether the battleship's coming has been announced, and the phase it was in. */
   private called = false;
+  /** Whether its straying out of the arena has been paid and called. */
+  private strayed = false;
   private phase = 1;
   /** Every ship as the battleship's fire control tracks it: its velocity a step ago and how hard it jinks (see trackJinks). */
   private readonly jinks = new Map<Ship, { velocity: THREE.Vector3; jink: number }>();
@@ -130,7 +132,7 @@ export class FleetPlay {
 
   /** A new battleship: its coming not called yet, in its first phase. */
   reset() {
-    this.called = false;
+    this.called = this.strayed = false;
     this.phase = 1;
   }
 
@@ -180,6 +182,7 @@ export class FleetPlay {
       this.cabin.say(COMPUTER.battleship, 'urgent');
       this.cabin.flash(now, t('Battleship · take out its batteries'), 4);
     }
+    if (fleet.strayed && this.called && !this.strayed) this.stray();
     // the battleship's phases, called once each, wherever the hits that changed it came from
     if (fleet.present(clock) && fleet.phase > this.phase) {
       this.phase = fleet.phase;
@@ -362,6 +365,17 @@ export class FleetPlay {
     this.cues.moment('sunk');
   }
 
+  /** The battleship drifted out of the arena without drives: it has lost, and every ship this browser runs is paid as for sinking it, once. A browser that came later saw no fight and pays nothing. */
+  private stray() {
+    const world = this.world;
+    this.strayed = true;
+    devlog?.add({ kind: 'fleet', t: Math.round(world.time), event: 'strayed', ship: null, part: 'drive', zone: -1, weapon: null, count: 0 });
+    if (world.roundOver) return;
+    for (const ship of world.ships) if (ship.owner === null && ship !== world.drone) ship.score += SINK_POINTS;
+    this.cues.announce(ANNOUNCER_FLEET.strayed);
+    this.cabin.flash(world.time, t('Battleship adrift · the round is yours · +{points}', { points: SINK_POINTS }), DECIDED_SECONDS);
+  }
+
   /** The part of the battleship a bot attacks: the nearest it can hurt; none while the battleship is away. */
   siege(bot: Bot, fleet: Fleet): THREE.Vector3 | null {
     const world = this.world;
@@ -439,7 +453,9 @@ export class FleetPlay {
     const clock = this.world.field.clock;
     const step = t("The President's Fleet");
     if (!fleet.present(clock)) {
-      const text = fleet.down
+      const text = fleet.strayed
+        ? t('Battleship adrift · the Hosts win')
+        : fleet.down
         ? fleet.sunk(clock)
           ? t('Battleship down · the Hosts win')
           : t('Reactor critical · get clear')
@@ -450,7 +466,9 @@ export class FleetPlay {
     const total = (kind: string) => fleet.zones.filter((zone) => zone.kind === kind).length;
     const parts = { batteries: fleet.batteries, allBatteries: total('battery'), drives: fleet.drives, allDrives: total('drive') };
     const text =
-      fleet.phase === 3
+      fleet.lost
+        ? t('Its drives are gone · it drifts off and loses · batteries {batteries}/{allBatteries}', parts)
+        : fleet.phase === 3
         ? t('Sink it before the time runs out · batteries {batteries}/{allBatteries} · drives {drives}/{allDrives} · reactor open', parts)
         : t('Sink it before the time runs out · batteries {batteries}/{allBatteries} · drives {drives}/{allDrives} · reactor sealed', parts);
     const zone = fleet.nearestZone(me.flight.position);

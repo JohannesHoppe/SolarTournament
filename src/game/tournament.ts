@@ -103,7 +103,7 @@ export function pingReading(online: { readonly selfId: string; readonly session:
 export interface StandingsRound {
   readonly roundMode: RoundMode;
   readonly flags: Pick<Flags, 'captures' | 'leading'> | null;
-  readonly fleet: Pick<Fleet, 'down' | 'present'> | null;
+  readonly fleet: Pick<Fleet, 'down' | 'lost' | 'strayed' | 'present'> | null;
   /** The field's time, when the battleship comes (see Fleet.present). */
   readonly clock: number;
   readonly course: Pick<Course, 'track' | 'count'> | null;
@@ -120,6 +120,7 @@ export function standingsHeads(round: StandingsRound): string[] {
 /** What the standings say above the pilots: Capture the Flag the sides' captures, the President's Fleet who won; nothing in another mode. */
 export function standingsCaption(round: StandingsRound): string | null {
   const { flags, fleet } = round;
+  if (fleet?.lost && (fleet.strayed || !fleet.down)) return t('Battleship adrift · the Hosts win');
   if (fleet) return fleet.down ? t('Battleship down · the Hosts win') : fleet.present(round.clock) ? t('The battleship got away · the President wins') : t('The battleship is coming');
   if (flags) return flags.leading >= 0 ? t('{score} · {side} leads', { score: flagScore(flags), side: t(TEAM_NAMES[flags.leading]) }) : flagScore(flags);
   return null;

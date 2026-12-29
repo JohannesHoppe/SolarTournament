@@ -284,7 +284,8 @@ const MAX_FLEET_ZONES = 32;
 export function fleetState(x: unknown): FleetState | null {
   if (!isRecord(x)) return null;
   const state = complete<Omit<FleetState, 't'>>({
-    d: int(x.d, 0, 1),
+    // in the fight, gone down, or strayed out of the arena
+    d: int(x.d, 0, 2),
     p: vec(x.p, 3, MAX_COORDINATE),
     v: vec(x.v, 3, MAX_SPEED),
     q: vec(x.q, 4, UNIT_LENGTH),

@@ -26,7 +26,7 @@ export interface RunWorld extends BeatWorld {
   readonly time: number;
   readonly roundEndsAt: number;
   readonly flags: (NonNullable<BeatWorld['flags']> & { readonly leading: number }) | null;
-  readonly fleet: (NonNullable<BeatWorld['fleet']> & { readonly down: boolean }) | null;
+  readonly fleet: (NonNullable<BeatWorld['fleet']> & { readonly lost: boolean }) | null;
   /** The flight school flown now, with the mission it flies (null: a course), or null in a round of the Games. */
   readonly school: { readonly mission: object | null } | null;
 }
@@ -276,7 +276,7 @@ export class CampaignRun {
     const trial = mission.trial!;
     this.trialOf = this.mission = this.failed = null;
     const me = this.world.me!;
-    const passed = this.world.time >= this.world.roundEndsAt && trialPassed(trial, { place: this.world.standings().indexOf(me) + 1, sideLeads: !!this.world.flags && this.world.flags.leading === me.team, battleshipDown: !!this.world.fleet?.down });
+    const passed = this.world.time >= this.world.roundEndsAt && trialPassed(trial, { place: this.world.standings().indexOf(me) + 1, sideLeads: !!this.world.flags && this.world.flags.leading === me.team, battleshipDown: !!this.world.fleet?.lost });
     // the first round of the Games over: the certified Nicole's cheer, a lost one's sulk, and
     // passed, the old Nicole breaking through once, then a word smuggled in on who can thaw her
     if (trial.house) {

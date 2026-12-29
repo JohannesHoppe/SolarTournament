@@ -518,7 +518,7 @@ describe("the President's fleet", () => {
     expect(other.goesUp()).toEqual(lead.goesUp());
   });
 
-  it('points a bot at the nearest battery while one stands, then at the nearest drive or the opened reactor, and at none once all are broken', () => {
+  it('points a bot at the nearest battery while one stands, then at the opened reactor, and at none once all are broken', () => {
     const fleet = battleship();
     const batteries = zonesOf(fleet, 'battery');
     const drives = zonesOf(fleet, 'drive');
@@ -532,11 +532,8 @@ describe("the President's fleet", () => {
     const far = batteries.reduce((best, zone) => (fleet.zoneAt(zone).distanceTo(overDrive) > fleet.zoneAt(best).distanceTo(overDrive) ? zone : best));
     expect(fleet.nearestZone(overDrive, (zone) => zone === far)).toBe(far);
     expect(fleet.nearestZone(overDrive, () => false)).toBe(-1);
-    // the batteries gone: the drive beneath, or the reactor, whichever is nearer
+    // the batteries gone: the reactor, the shortest way to its end, even from right over a drive
     breakAll(fleet, batteries);
-    expect(fleet.nearestZone(overDrive)).toBe(nearest(overDrive, [...drives, reactor]));
-    expect(fleet.nearestZone(fleet.zoneAt(reactor))).toBe(reactor);
-    breakAll(fleet, drives);
     expect(fleet.nearestZone(overDrive)).toBe(reactor);
     breakAll(fleet, [reactor]);
     expect(fleet.nearestZone(overDrive)).toBe(-1);
@@ -588,7 +585,7 @@ describe("the battleship and the field's rock", () => {
    * piece of wreckage and a dropped probe come at it from 1.5 km, 100 m/s faster than it;
    * `hunted`, half its batteries are broken from the start and a pilot circles it above and
    * below, so its stern swings after him, and its drives are shot out half way. Returns the
-   * pieces it dodges (see DODGE_MASS) its hull (hangars and dome included) ever reached into,
+   * pieces it dodges (see DODGE_MASS; without drives it dodges none) its hull (hangars and dome included) ever reached into,
    * whatever of the field, the shower, the wreckage and the probes lay in its hull (turrets and
    * bells included) once a step was resolved, each with the field time, the pieces it rammed
    * aside, and how many of the wreckage and probes met it.
@@ -641,7 +638,7 @@ describe("the battleship and the field's rock", () => {
       hunts ||= fleet.target === pilot.id;
       const when = `at ${time.toFixed(1)} s`;
       for (const piece of field.asteroids.values()) {
-        if (massOf(piece) >= DODGE_MASS && fleet.reaches(piece.object.position, piece.radius)) touched.push(`${piece.id} ${when}`);
+        if (fleet.drives > 0 && massOf(piece) >= DODGE_MASS && fleet.reaches(piece.object.position, piece.radius)) touched.push(`${piece.id} ${when}`);
         if (fleet.depthOf(piece, time, normal, point) > DEPTH) inside.push(`${piece.id} ${when}`);
       }
       for (const wreck of wrecks.list) if (fleet.touches(wreck.mesh.position, wreck.radius)) inside.push(`wreck ${wreck.id} ${when}`);
@@ -672,25 +669,43 @@ describe("the battleship and the field's rock", () => {
     });
   }
 
-  it.each(ARENAS.map(({ id }) => id))('without drives drifts on as fast as it flew in %s, its thrusters stopping it from leaving short of the arena’s edge', (id) => {
+  it.each(ARENAS.map(({ id }) => id))('without drives only drifts in %s: nothing steers or turns it, and once out of the arena or in its massive body it has lost, drifting on', (id) => {
     field.generate(arenaById(id)!.layout);
     const fleet = new Fleet(23, field);
     let time = 0;
-    const steps = (seconds: number, each?: () => void) => {
-      for (const end = time + seconds; time < end; time += STEP_SECONDS) {
+    const steps = (seconds: number, until = () => false) => {
+      for (const end = time + seconds; time < end && !until(); time += STEP_SECONDS) {
         fleet.lead(STEP_SECONDS, time, []);
-        each?.();
+        fleet.update(time, time);
       }
     };
     steps(ARRIVAL + 60);
-    const flew = fleet.velocity.length();
+    expect(fleet.lost).toBe(false);
     breakAll(fleet, zonesOf(fleet, 'drive'));
-    steps(10);
-    expect(fleet.velocity.length()).toBeGreaterThan(flew * 0.9);
-    let farthest = 0;
-    steps(150, () => (farthest = Math.max(farthest, fleet.position.length())));
-    expect(farthest).toBeLessThan(ARENA_LIMIT);
-    expect(fleet.velocity.length()).toBeGreaterThan(flew * 0.5);
+    // not beaten yet, its guns still in the fight, but it cannot get away any more
+    expect([fleet.lost, fleet.down, fleet.present(time)]).toEqual([true, false, true]);
+    const flew = fleet.velocity.clone();
+    const heading = fleet.quaternion.clone();
+    // a second in which it meets nothing: only gravity changes how it flies
+    const pull = field.gravity(fleet.position).length();
+    steps(1);
+    expect(fleet.velocity.clone().sub(flew).length()).toBeLessThan(pull * 1.2 + 1);
+    steps(ROUND_SECONDS - time, () => fleet.strayed);
+    console.info(`${id}: strayed after ${(time - ARRIVAL - 60).toFixed(0)} s`);
+    expect(fleet.quaternion.angleTo(heading)).toBeLessThan(1e-6);
+    expect(fleet.strayed).toBe(true);
+    expect([fleet.down, fleet.present(time), fleet.sunk(time)]).toEqual([true, false, true]);
+    expect(fleet.position.length() > ARENA_LIMIT || field.insideWell(fleet.position, 0)).toBe(true);
+    // no blast, no more hits, its hull drifting on
+    expect(fleet.hit(zonesOf(fleet, 'battery')[0])).toEqual([]);
+    const at = fleet.position.clone();
+    steps(1);
+    expect(fleet.position.distanceTo(at)).toBeGreaterThan(0);
+    // the others take it from the lead's word, one that came later too, and glide after it
+    const other = new Fleet(23, field);
+    expect(other.follow(JSON.parse(JSON.stringify(fleet.toState())))).toEqual([]);
+    expect([other.down, other.strayed]).toEqual([true, true]);
+    expect(other.position.distanceTo(fleet.position)).toBeLessThan(2);
   });
 
   it("flies its orbit over the Rings of Saturn's sheet of ice, clear of it, and in the plane where nothing is in its way", () => {
