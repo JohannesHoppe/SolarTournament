@@ -41,6 +41,7 @@ function round(layout: Layout = {}) {
     me,
     bots: [],
     jumpers: null,
+    racers: null,
     school: null,
     campaign: {} as Campaign,
     campaignHull: false,

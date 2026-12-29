@@ -288,7 +288,7 @@ describe('a mission\'s raiders and rivals', () => {
   it('race their rings, counting one crossed inside, and loiter once every lap is flown', () => {
     const rings = [new THREE.Vector3(0, 0, -10000), new THREE.Vector3(0, 0, -20000)];
     const normals = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)];
-    const racers: Rivals = { bots: [], rings, normals, radius: 500, line: new RacingLine(rings, true), laps: 1, passed: [0], sides: [NaN], openings: [{ center: rings[0], facing: normals[0], radius: 500 }], finished: 0 };
+    const racers: Rivals = { bots: [], rings, normals, radius: 500, line: new RacingLine(rings, true), laps: 1, passed: [0], sides: [NaN], openings: [{ center: rings[0], facing: normals[0], radius: 500 }], finished: 0, spares: false };
     const { brief, bot, ship } = briefing({ racers });
     racers.bots.push(bot);
     ship.flight.position.set(0, 0, -9900);

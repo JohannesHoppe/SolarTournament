@@ -23,7 +23,7 @@ import type { Fleet } from './fleet';
 import type { FleetPlay } from './fleetplay';
 import type { Probes } from './items';
 import { attribute, blownApart, deathLine, judgeKill, killedBy, killPoints, payKill, respawnDelay, skillOf, takeHeld, type Ease } from './kills';
-import { blankShot, laserStrike, traceBeam, type Attackers, type BeamWorld } from './laser';
+import { blankShot, laserStrike, traceBeam, type Attackers, type BeamWorld, type Sparing } from './laser';
 import type { Moment, Moments } from './moments';
 import type { Cabin, Sparks } from './ports';
 import type { Course, RoundMode } from './race';
@@ -51,6 +51,7 @@ export interface CombatWorld extends BeamWorld {
   readonly me: Ship | null;
   readonly bots: readonly Bot[];
   readonly jumpers: Raiders | null;
+  readonly racers: Sparing | null;
   readonly school: Pick<FlightSchool, 'harpoonAlong' | 'bargeRay' | 'struck' | 'mission'> | null;
   readonly campaign: Campaign;
   readonly campaignHull: boolean;
@@ -248,14 +249,14 @@ export class Combat {
     const world = this.world;
     // where the beam meets the ship
     const along = distance ?? scratch.subVectors(ship.flight.position, origin).dot(direction);
-    const { kind, status, zone, serious } = laserStrike(ship, origin, direction, shooter, world.time, weight, world.jumpers);
+    const { kind, status, zone, serious } = laserStrike(ship, origin, direction, shooter, world.time, weight, world.jumpers, world.racers);
     // plating (an item) took a hit into the drive
     if (kind === 'plating') {
       this.sparks.sparks(scratch.copy(origin).addScaledVector(direction, along), PLATING_COLOR, 80);
       if (ship.isLocal) this.cabin.flash(world.time, ship.plating ? t('Plating holds') : t('Plating gone'), 1.2);
       return;
     }
-    // a raider who spares clones only scorches a hull he has worn down
+    // one who spares clones only scorches a hull or a drive worn down
     if (kind === 'spared') {
       this.sparks.sparks(scratch.copy(origin).addScaledVector(direction, along), shooter!.color, 30);
       return;

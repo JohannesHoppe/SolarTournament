@@ -293,6 +293,7 @@ export class DrillActors {
 
   spareClones() {
     if (this.jumpers) this.jumpers.spares = true;
+    if (this.racers) this.racers.spares = true;
   }
 
   standDown(to: THREE.Vector3) {
@@ -325,7 +326,7 @@ export class DrillActors {
       ship.spawn(at, lookingAt(at, rings[0], upward.set(0, 1, 0)), this.world.time);
       ship.protectedUntil = this.world.time;
     }
-    this.racers = { bots, rings, normals, radius, line: new RacingLine(rings, true), laps, passed: bots.map(() => 0), sides: bots.map(() => NaN), openings: bots.map(() => ({ center: rings[0], facing: normals[0], radius })), finished: 0 };
+    this.racers = { bots, rings, normals, radius, line: new RacingLine(rings, true), laps, passed: bots.map(() => 0), sides: bots.map(() => NaN), openings: bots.map(() => ({ center: rings[0], facing: normals[0], radius })), finished: 0, spares: false };
   }
 
   removeRacers() {

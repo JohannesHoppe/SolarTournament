@@ -1143,10 +1143,9 @@ const sawBrothers: Drill = {
  * axes), PEAK_OVER above the flank, PEAK_LAPS laps against PEAK_RIVALS rivals of PEAK_SKILL (see
  * DrillActors.racers); a pipe counts flown through its bore, either way. In the first PEAK_PODIUM it wins;
  * later, the attempt starts over. The kids fly their claims' cutters and no torpedoes (see
- * RaceSpec.cutters). Against a Host of middling skill (see src/test/jobsuite), a rival's shove
- * spinning the hull off its line: home in the first two won 2 of 5 seeds, in the first three 3 of
- * 3; with a shot heard on the sensors (see Ship.silent), full lasers and torpedoes, 2 of 5 for a
- * casual Host (see src/test/jobsuite, CASUAL), with cutters 3 of 4.
+ * RaceSpec.cutters) and never finish a clone: slower than the Host, they have its drive before
+ * them all race long, and shooting to kill they beat a casual Host (see src/test/jobsuite, CASUAL)
+ * on 5 of 10 seeds, less skilled ones on all ten; sparing it, both Hosts win all ten.
  */
 export const PEAK_RINGS = 6;
 const PEAK_REACH = 32000;
@@ -1180,7 +1179,7 @@ interface RaceSpec {
   pipes: { ground: (x: number) => number } | null;
   buoys?: boolean;
   rivals: { names: readonly string[]; skills: readonly number[] };
-  /** The rivals fly the Rockborn's claim cutters and no torpedoes (see SchoolContext.cutterGear). */
+  /** The rivals fly the Rockborn's claim cutters and no torpedoes, and never finish a clone (see SchoolContext.cutterGear, spareClones). */
   cutters?: boolean;
   podium: number;
   /** What a mark is called under the waypoint, with the lap: a text marked with msg(). */
@@ -1217,7 +1216,10 @@ function race(spec: RaceSpec): Drill {
       a.warned = false;
       const skills = spec.rivals.skills.map((skill) => easedSkill(ctx, skill));
       ctx.spawnRacers(a.points, a.normals, bore, spec.laps, skills.length, skills[0], ctx.me.flight.position, spec.rivals.names, skills);
-      if (spec.cutters) ctx.cutterGear();
+      if (spec.cutters) {
+        ctx.cutterGear();
+        ctx.spareClones();
+      }
     },
     // eased, the rivals fly less skilled (see easedSkill)
     ease: CAMPAIGN.easeRace,

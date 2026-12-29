@@ -169,7 +169,7 @@ export interface SchoolContext {
   readonly jumperKills: readonly number[];
   /** The hull left to the raider named first (of 100; 0 without raiders). */
   readonly leaderHull: number;
-  /** The raiders spawned last never finish a clone: a hull they wore down only scorches (The Quiet Man). */
+  /** The raiders and rivals spawned last never finish a clone: a hull or a drive they wore down only scorches (The Quiet Man, the kids of the Peak Run; see game/laser, SPARED_HULL). */
   spareClones(): void;
   /** The raiders stop fighting and fly off to `to`; a ship that comes near them they still fight. */
   standDown(to: THREE.Vector3): void;

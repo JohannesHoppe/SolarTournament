@@ -642,7 +642,7 @@ export class JobWorld implements SchoolContext {
 
   /** A beam through a ship, as the game's laser decides it (see game/laser, laserStrike; Combat.applyLaserHit): plating first, a raider who spares clones only scorching a hull worn down. */
   private laserHit(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, weight = 1) {
-    const { kind, status, serious } = laserStrike(ship, origin, direction, shooter, this.now, weight, this.actors.jumpers);
+    const { kind, status, serious } = laserStrike(ship, origin, direction, shooter, this.now, weight, this.actors.jumpers, this.actors.racers);
     if (kind !== 'hit' || status === 'protected') return;
     // a bot hit in the drive turns to the shooter
     if (shooter && serious) this.bots.get(ship)?.struck(shooter, this.now);

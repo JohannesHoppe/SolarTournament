@@ -111,6 +111,8 @@ export interface Rivals {
   sides: number[];
   openings: Opening[];
   finished: number;
+  /** They never finish a clone (see SchoolContext.spareClones). */
+  spares: boolean;
 }
 
 /** Whether a racer is past its next gate's plane without having gone through it, and still moving away from it. */

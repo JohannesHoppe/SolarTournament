@@ -101,16 +101,20 @@ export interface Raid {
   readonly blanks: boolean;
 }
 
-/** A hull worn down to this (of 100) by a raider who spares clones takes no more from him: he never finishes a clone (The Quiet Man). */
+/** A hull worn down to this (of 100), or a drive to this share of its thrust, by one who spares clones takes no more from him: he never finishes a clone (The Quiet Man, the kids of the Peak Run). Five hits into a drive are its reactor's end, so it is spared after the third. */
 export const SPARED_HULL = 30;
+export const SPARED_DRIVE = 0.5;
 /** An actor's blank shot (see SchoolContext.blanks) flies BLANK_MISS (rad, some 4°) over the nose's line: wide of whatever it is aimed at. */
 export const BLANK_MISS = 0.07;
 const blankUp = new THREE.Vector3();
 const forward = new THREE.Vector3();
 const muzzle = new THREE.Vector3();
 
-/** Whether a ship is a raider who spares clones (see jumpers, The Quiet Man). */
-export function sparesClones(raid: Raid | null, ship: Ship): boolean {
+/** Those of a mission who may spare clones: its raiders, or the rivals of its race (see campaign/drillhost, DrillActors.racers). */
+export type Sparing = Pick<Raid, 'bots' | 'spares'>;
+
+/** Whether a ship is one who spares clones (see jumpers and racers, SchoolContext.spareClones). */
+export function sparesClones(raid: Sparing | null, ship: Ship): boolean {
   return !!raid?.spares && raid.bots.some((bot) => bot.ship === ship);
 }
 
@@ -149,18 +153,18 @@ const strike: LaserStrike = { kind: 'hit', status: 'hit', zone: 'armor', serious
 
 /**
  * A laser beam struck a ship this browser simulates, `weight` hits' worth: plating (an item) takes
- * a hit into the drive, a raider who spares clones only scorches a hull he has worn down, and any
- * other beam hits the hull where it lands (see Ship.laserHit).
+ * a hit into the drive, a raider or a race's rival who spares clones only scorches a hull or a
+ * drive worn down, and any other beam hits the hull where it lands (see Ship.laserHit).
  */
-export function laserStrike(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, now: number, weight: number, raid: Raid | null): LaserStrike {
+export function laserStrike(ship: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null, now: number, weight: number, raid: Raid | null, race: Sparing | null = null): LaserStrike {
   // plating (an item) takes a hit into the drive: a plate burns away what the armor would lose (see PLATES)
   if (ship.plating > 0 && ship.tailToward(direction) && ship.alive && now >= ship.protectedUntil) {
     ship.absorb(ARMOR_DAMAGE * weight);
     strike.kind = 'plating';
     return strike;
   }
-  // a raider who spares clones (see jumpers) only scorches a hull he has worn down
-  if (shooter && ship.hull <= SPARED_HULL && sparesClones(raid, shooter)) {
+  // one who spares clones only scorches a hull or a drive worn down
+  if (shooter && (ship.hull <= SPARED_HULL || ship.drive <= SPARED_DRIVE) && (sparesClones(raid, shooter) || sparesClones(race, shooter))) {
     strike.kind = 'spared';
     return strike;
   }

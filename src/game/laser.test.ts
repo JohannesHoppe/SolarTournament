@@ -7,7 +7,7 @@ import { ARMOR_DAMAGE, LASER_RANGE, MAX_HULL, type Ship } from '../ship/ship';
 import { reachIn, SIGHT_DEPTH } from '../world/air';
 import { TITAN_AIR } from '../world/titan';
 import { beamRock as rock, beamWorld, recordingCabin, shipFor } from '../test/round';
-import { ATTACK_GAP, ATTACK_MEMORY, ATTACK_REPEAT, Attackers, BLANK_MISS, blankShot, laserStrike, onDrive, SPARED_HULL, sparesClones, sparesDrives, traceBeam, type BeamWorld, type Raid } from './laser';
+import { ATTACK_GAP, ATTACK_MEMORY, ATTACK_REPEAT, Attackers, BLANK_MISS, blankShot, laserStrike, onDrive, SPARED_DRIVE, SPARED_HULL, sparesClones, sparesDrives, traceBeam, type BeamWorld, type Raid } from './laser';
 
 /** A shooter at the origin and the line along its nose. */
 function shooting(id = 'shooter') {
@@ -167,6 +167,17 @@ describe('a beam on a ship', () => {
     const fresh = target(false);
     fresh.ship.hull = SPARED_HULL + 1;
     expect(laserStrike(fresh.ship, fresh.origin, fresh.direction, fresh.shooter, 0, 1, spares).kind).toBe('hit');
+  });
+
+  it('never lets one who spares clones shoot a drive to its reactor, a raider or a rival of a race', () => {
+    for (const race of [false, true]) {
+      const back = target(true);
+      const spares = { bots: [{ ship: back.shooter }], spares: true };
+      const shot = () => laserStrike(back.ship, back.origin, back.direction, back.shooter, 0, 1, race ? null : raid([back.shooter], { spares: true }), race ? spares : null).kind;
+      expect(Array.from({ length: 8 }, shot)).toEqual(['hit', 'hit', 'hit', 'spared', 'spared', 'spared', 'spared', 'spared']);
+      expect(back.ship.alive).toBe(true);
+      expect(back.ship.drive).toBeLessThanOrEqual(SPARED_DRIVE);
+    }
   });
 });
 
