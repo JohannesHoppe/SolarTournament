@@ -64,7 +64,7 @@ export const groundPlacement = piece.placement;
 
 /**
  * The geysers: GEYSERS of them seeded over the field, none nearer each other than GEYSER_GAP
- * (units, 1 km), each a column GEYSER_RADIUS wide (units, 80 m) rising GEYSER_HEIGHT (units, 2 km)
+ * (units, 1 km), each a column GEYSER_RADIUS in radius (units, 80 m) rising GEYSER_HEIGHT (units, 2 km)
  * and pushing a ship in it up with GEYSER_PUSH on its axis at its foot (units/s², 6 g: more than a
  * ship's thrusters push, RCS_THRUST, so a flight computer cannot hold a ship that flies in: it is
  * thrown up), see Column.

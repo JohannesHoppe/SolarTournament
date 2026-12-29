@@ -91,7 +91,7 @@ const MOUTH_UP = 3000;
 export const MOUTH = new THREE.Vector3(MOUTH_X, FOOT + MOUTH_UP, faceAt(MOUTH_X, FOOT + MOUTH_UP));
 
 /**
- * Uranus over Miranda: some 25° across (from 130,000 km off, its radius 25,600 km), lying on its
+ * Uranus over Miranda: some 22° across (from 130,000 km off, its radius 25,600 km), lying on its
  * side, 17° up and still in the sky (Miranda keeps one face to it); drawn at URANUS_DISTANCE
  * (units, inside the sky's sphere of stars), ahead of whoever arrives (see inSky).
  */

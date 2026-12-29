@@ -62,7 +62,7 @@ const HULL_TILE = 200;
 const SLOTS = 6;
 const TIERS = 3;
 const TIER_HEIGHT = 300;
-/** The cap of Psyche that is built (rad): out to the field's horizon (some 18.6° around the point beneath it) and a little beyond. */
+/** The cap of Psyche that is built (rad): out to the field's horizon (some 2.8° around the point beneath it) and a little beyond. */
 const PSYCHE_CAP = acos(PSYCHE_RADIUS / (PSYCHE_RADIUS + PSYCHE_BELOW)) + 0.04;
 /** Psyche lies far beyond most of what flies: it is drawn at this depth (clip space, a share of the way to the far plane), in front of the stars. */
 const BEHIND_ALL = 0.99999;

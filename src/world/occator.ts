@@ -458,7 +458,7 @@ const RING_RADIUS = 60000;
 
 /**
  * The launch ring: a torus of the Ministry's polished armor, its coils lit in a row of blue
- * lamps round it, a beacon blinking red at its top; scenery only, drawn behind all that flies.
+ * lamps round it; scenery only, drawn behind all that flies.
  */
 function launchRing(): THREE.Group {
   const group = new THREE.Group();

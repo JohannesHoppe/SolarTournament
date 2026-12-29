@@ -4109,7 +4109,7 @@ const harpoon: Drill = {
   mark: () => t('Harpoon'),
 };
 
-/** The sixth echo (8.4, Ganymede Echo), out past the tug yards among the fallen blocks of ice, some 1.5 km off the yards' middle and 500 m over Ganymede's ground. */
+/** The sixth echo (8.4, Ganymede Echo), out past the tug yards among the fallen blocks of ice, some 1.8 km off the yards' middle and 500 m over Ganymede's ground. */
 export const ECHO_SIX = point(-24000, 6000, 26000);
 
 /** Swing Shift (8.3): the tug yard's drill with the new hook, the flight school's (see DRILL.hook), three times: hook a block of ice, swing round it, let go fast enough. */

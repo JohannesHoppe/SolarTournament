@@ -49,7 +49,7 @@ export const LAND = -16000;
 
 /** How far round the camp no crater lies (units, 300 m). */
 const CAMP_CLEAR = 6000;
-/** The craters: 30 of them seeded over the field, some 50 to 300 m across, their rims 12 % of their radius high (see craterField). */
+/** The craters: 30 of them seeded over the field, some 50 to 300 m in radius, their rims 12 % of their radius high (see craterField). */
 const craters = craterField(20006, 30, 80000, 1000, 6000, CAMP_CLEAR, 0.12);
 
 /**

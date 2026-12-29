@@ -380,9 +380,10 @@ function medkit(): THREE.BufferGeometry[] {
 const BUILDERS: Record<Product, () => THREE.BufferGeometry[]> = { can, burger, bottle, clone, oxygen, bond, headset, steak, medkit };
 
 /**
- * The campaign's people as their holograms call in: busts of figures made with MakeHuman (CC0,
- * see public/assets/people), head and shoulders, thinned out for a hologram. Their file
- * (`<who>.bin`, written by tools/people): "BUST", the number of parts (u16), then each part: its
+ * The campaign's people as their holograms call in: busts, head and shoulders
+ * (those of the people met in person cut from their Microsoft Rocketbox avatars, MIT, the others'
+ * from figures of MakeHuman, CC0; see public/assets/people),
+ * thinned out for a hologram. Their file (`<who>.bin`, written by tools/people): "BUST", the number of parts (u16), then each part: its
  * glow and share of white (see part, two f32), its vertex count (u32), and every vertex of its
  * triangles: its position (three i16, a share of the figure's half extent around its middle) and
  * its normal (three i8, a share of 127). y is up, the face towards +z.

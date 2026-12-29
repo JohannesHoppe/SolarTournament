@@ -65,8 +65,8 @@ export function beyondAll<M extends THREE.Material>(material: M, near: number, f
 /**
  * A cratered plain's craters (the Moon's, Mercury's): `count` bowls seeded from `seed` over a
  * square `reach` on each side of the field's middle, `from` to `to` in radius (units), none within
- * `clear` of the middle; what they add to the ground's height at (x, z): each a bowl a fifth as
- * deep as it is wide, a rim `rim` of its radius high round it, fading out to 1.6 radii. Its
+ * `clear` of the middle; what they add to the ground's height at (x, z): each a bowl a fifth of
+ * its radius deep, a rim `rim` of its radius high round it, fading out to 1.6 radii. Its
  * `ceiling` is the most they add over a rectangle (see world/ceiling): a crater's profile rises
  * with the distance from its middle up to its rim and falls beyond, so each gives its most at the
  * rectangle's distance nearest its rim.

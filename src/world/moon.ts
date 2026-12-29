@@ -33,7 +33,7 @@ export const DOME_RADIUS = 6000;
 export const DOME_HEIGHT = 3000;
 const DOME_CLEAR = 9000;
 
-/** The craters: 40 of them seeded over the field, some 50 to 400 m across, their rims 15 % of their radius high (see craterField). */
+/** The craters: 40 of them seeded over the field, some 50 to 400 m in radius, their rims 15 % of their radius high (see craterField). */
 const craters = craterField(19006, 40, 80000, 1000, 8000, DOME_CLEAR, 0.15);
 /** Hummocks of regolith: a few meters. */
 const BUMPS = 80;

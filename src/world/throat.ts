@@ -49,7 +49,7 @@ const SEA = -SEA_DEPTH;
  */
 export const THROAT_AIR: Air = { ...TITAN_AIR, clear: 1 / 3 };
 
-/** One leg of the strait's middle line: a straight of `length` (m), or a bend of `radius` (m) turning `turn` degrees (positive to the left, seen from above); the water's half `width` along it (m) and how far its `bank` runs from the water to the land's top (m). */
+/** One leg of the strait's middle line: a straight of `length` (m), or a bend of `radius` (m) turning `turn` degrees (positive to the right, seen from above); the water's half `width` along it (m) and how far its `bank` runs from the water to the land's top (m). */
 interface Leg {
   length?: number;
   radius?: number;
@@ -121,7 +121,7 @@ const FINE = 10 * M;
 const SMOOTH = 250 * M;
 const CURL = 100 * M;
 
-/** A middle line sampled every FINE: positions, unit tangents, signed curvature (1/units, positive to the left), the water's half width and the bank's run (units), and each sample's distance along it (units). */
+/** A middle line sampled every FINE: positions, unit tangents, signed curvature (1/units, positive to the right), the water's half width and the bank's run (units), and each sample's distance along it (units). */
 interface Line {
   readonly x: Float64Array;
   readonly z: Float64Array;
@@ -212,8 +212,8 @@ const LEG_STARTS = walked.starts;
 
 /**
  * The river canyon through the Mesa: from where the Loop begins to where it ends, a Hermite curve
- * between the strait's own points, leaving it FORK to the left of its heading where the Loop turns
- * right and joining it again FORK from the right, so the two ways part at once; swaying
+ * between the strait's own points, leaving it FORK to the right of its heading where the Loop turns
+ * left and joining it again FORK from the right, so the two ways part at once; swaying
  * CANYON_SWAY to either side (units, 200 m) in four bends along its way, so it is flown on the
  * lift as the Esses are.
  */
@@ -225,7 +225,7 @@ function canyonOf(strait: Line): { xs: number[]; zs: number[] } {
   const p0 = new THREE.Vector2(strait.x[a], strait.z[a]);
   const p1 = new THREE.Vector2(strait.x[b], strait.z[b]);
   const chord = p0.distanceTo(p1);
-  // a heading turned by `by` to the left (positive), as walk turns it
+  // a heading turned by `by` to the right (positive), as walk turns it
   const turned = (i: number, by: number) => new THREE.Vector2(strait.tx[i] * cos(by) - strait.tz[i] * sin(by), strait.tx[i] * sin(by) + strait.tz[i] * cos(by)).multiplyScalar(chord);
   const t0 = turned(a, FORK);
   const t1 = turned(b, -FORK);
@@ -758,12 +758,12 @@ function across(line: Line, i: number): THREE.Quaternion {
   return setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), atan2(line.tx[i], line.tz[i]));
 }
 
-/** A point beside sample `i` of `line`, `side` units to its left (negative: to its right), on the land or sea there. */
+/** A point beside sample `i` of `line`, `side` units to its right (negative: to its left), on the land or sea there. */
 function beside(line: Line, i: number, side: number): THREE.Vector3 {
   return new THREE.Vector3(line.x[i] - line.tz[i] * side, 0, line.z[i] + line.tx[i] * side);
 }
 
-/** The side of the strait away from a bend's middle at sample `i`: its outside (1 left, -1 right). */
+/** The side of the strait away from a bend's middle at sample `i`: its outside (1 right, -1 left). */
 const outside = (i: number) => (STRAIT.curve[i] > 0 ? -1 : 1);
 
 export const LANDMARKS: readonly Landmark[] = (() => {
@@ -788,7 +788,7 @@ export const LANDMARKS: readonly Landmark[] = (() => {
   // the sign's pylon on the bank outside the Esses' middle bend, where the racers look as they come into it
   const ess = mid(ESS_LEG);
   stand('sign', beside(STRAIT, ess, outside(ess) * (STRAIT.width[ess] + 60 * M)), across(STRAIT, ess), SIGN_HALF);
-  // the tower on the Mesa's tip, between the strait and the canyon 700 m past the split
+  // the tower on the Mesa's tip, between the strait and the canyon 900 m past the split
   const split = LEG_STARTS[LOOP_FIRST] + Math.round((900 * M) / FINE);
   const fork = Math.round((900 * M) / FINE);
   // its foot on the flattest of the ground between the two ways there, never on the Mesa's face
