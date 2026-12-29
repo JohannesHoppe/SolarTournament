@@ -5,8 +5,9 @@ import type { BroadcastState } from '../game/broadcast';
 import { INTRO_HOLD, INTRO_SECONDS } from '../game/opening';
 import { MAX_SPEED } from '../ship/flight';
 import type { Ship } from '../ship/ship';
+import { testField } from '../test/field';
 import { emptyField, groundPlace, overGround, shipFor } from '../test/round';
-import { ARENAS, DEFAULT_ARENA, PLACES, type ArenaId, type ArenaProfile } from '../world/arenas';
+import { ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, PLACES, type ArenaId, type ArenaProfile } from '../world/arenas';
 import { BAY_BACK, BAY_MOUTH, PAD } from '../world/yard';
 import { BOOST_FADE, BOOST_FOV, CameraRig, CINEMA_DISTANCE, KICK_FADE, NEAR_FOV, SPEED_FOV, WALL_FOV, WALL_NEAREST, type CameraCues, type CameraWorld } from './camera';
 import { CAMERA_FOV, CHASE_DISTANCE, CHASE_HEIGHT } from './chase';
@@ -239,6 +240,23 @@ describe("the round's intro", () => {
     setup.rig.updateCamera(STEP);
     me.flight.toWorld(goal.set(0, me.radius * CHASE_HEIGHT, me.radius * CHASE_DISTANCE), goal);
     expect(camera.position.distanceTo(goal)).toBeLessThan(1e-6);
+  });
+
+  it('flies over what stands in its way: over Valhalla never through the wreck of the Steadfast nor its spires, wherever the clone is printed', () => {
+    const venue = FIGHT_WORLDS.find(({ id }) => id === 'valhalla')!;
+    const field = testField();
+    field.generate(venue.layout);
+    for (const pad of venue.pads!) {
+      const setup = rig(venue);
+      Object.assign(setup.world, { field, introFlying: true });
+      setup.me.flight.position.copy(pad).y += setup.me.radius + 200;
+      for (let i = 0; i <= 200; i++) {
+        setup.world.roundSeconds = (INTRO_SECONDS * i) / 200;
+        setup.rig.updateCamera(STEP);
+        const { position } = setup.camera;
+        if (position.distanceTo(setup.me.flight.position) > 1500) expect(field.overlap(position, 20)?.id ?? null).toBeNull();
+      }
+    }
   });
 
   it("is the own clone's only: a dead or another pilot gets the chase camera", () => {

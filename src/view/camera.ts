@@ -80,6 +80,11 @@ const cameraGoal = new THREE.Vector3();
 const introTarget = new THREE.Vector3();
 const introFrom = new THREE.Vector3();
 const introUp = new THREE.Vector3();
+const introAt = new THREE.Vector3();
+/** How high the intro's flight may arch over the straight way at its middle (units), the lowest that is clear taken; how far it keeps off what it passes (units, 10 m); and how often its way is looked at. */
+const INTRO_ARCS = [0, 2000, 4000, 8000, 12000, 16000, 24000];
+const INTRO_ROOM = 200;
+const INTRO_LOOKS = 120;
 const look = new THREE.Matrix4();
 const aim = new THREE.Quaternion();
 /** The ground's normal under the camera's pilot (see feltNear). */
@@ -173,7 +178,9 @@ export class CameraRig {
     const me = this.cues.subject();
     const flight = me.flight;
     this.squeezed = 0;
-    if (world.introFlying && me === world.me && me.alive) {
+    const intro = world.introFlying && me === world.me && me.alive;
+    if (!intro) this.introArc = null;
+    if (intro) {
       this.introCamera(me);
     } else if (world.cockpit) {
       this.camera.position.copy(flight.position).addScaledVector(flight.forward(scratch), me.radius * 0.3);
@@ -241,21 +248,41 @@ export class CameraRig {
   /**
    * The intro's flight (see game/opening): it opens on the arena's landmark as the menu shows it,
    * drifting around it, and sweeps down onto the own ship, ending exactly where the chase camera
-   * sits, so the round takes over without a cut.
+   * sits, so the round takes over without a cut. What stands in its way (a wreck, a wall, a rock)
+   * it flies over (see introClear).
    */
   private introCamera(me: Ship) {
-    const venue = this.world.venue;
     const progress = THREE.MathUtils.clamp(this.world.roundSeconds / INTRO_SECONDS, 0, 1);
-    const at = introTarget.fromArray(venue.preview?.at ?? [0, 0, 0]);
-    const from = applyAxisAngle(introFrom.fromArray(venue.preview?.from ?? PREVIEW_FROM).sub(at), UP, (progress - 0.5) * INTRO_SWING).add(at);
+    this.introArc ??= INTRO_ARCS.find((arc) => this.introClear(me, arc)) ?? 0;
+    const { at, sweep } = this.introPath(me, progress, this.introArc, this.camera.position);
     const flight = me.flight;
-    flight.toWorld(cameraGoal.set(0, me.radius * 0.75, me.radius * 2.6), cameraGoal);
-    // the first part on the landmark, then the sweep, slow at both ends
-    const sweep = THREE.MathUtils.smootherstep(progress, INTRO_HOLD, 1);
-    this.camera.position.copy(from).lerp(cameraGoal, sweep);
     const target = at.lerp(scratch.copy(cameraGoal).addScaledVector(flight.forward(forward), me.radius * 10), sweep);
     look.lookAt(this.camera.position, target, flight.up(introUp).multiplyScalar(sweep).addScaledVector(UP, 1 - sweep));
     this.camera.quaternion.setFromRotationMatrix(look);
+  }
+
+  /** How high the intro's flight arches over the straight way (units), found as it begins; null while none is flown. */
+  private introArc: number | null = null;
+
+  /** Whether the intro's flight arching `arc` up touches nothing solid until it is down at the ship. */
+  private introClear(me: Ship, arc: number): boolean {
+    for (let i = 0; i <= INTRO_LOOKS; i++) {
+      const { sweep } = this.introPath(me, i / INTRO_LOOKS, arc, introAt);
+      if (sweep < 0.99 && this.world.field.overlap(introAt, INTRO_ROOM)) return false;
+    }
+    return true;
+  }
+
+  /** Where the intro's camera is (into `out`) at `progress` of it, the landmark it looks at and its share of the sweep; the chase pose is left in cameraGoal. */
+  private introPath(me: Ship, progress: number, arc: number, out: THREE.Vector3) {
+    const venue = this.world.venue;
+    const at = introTarget.fromArray(venue.preview?.at ?? [0, 0, 0]);
+    const from = applyAxisAngle(introFrom.fromArray(venue.preview?.from ?? PREVIEW_FROM).sub(at), UP, (progress - 0.5) * INTRO_SWING).add(at);
+    me.flight.toWorld(cameraGoal.set(0, me.radius * 0.75, me.radius * 2.6), cameraGoal);
+    // the first part on the landmark, then the sweep, slow at both ends
+    const sweep = THREE.MathUtils.smootherstep(progress, INTRO_HOLD, 1);
+    out.copy(from).lerp(cameraGoal, sweep).addScaledVector(UP, arc * 4 * sweep * (1 - sweep));
+    return { at, sweep };
   }
 
   /**
