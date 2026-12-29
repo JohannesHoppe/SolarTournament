@@ -290,6 +290,8 @@ test('Enter leads through the first words in Rask’s cellar into the hull, skip
   await page.keyboard.press('Enter');
   for (const answer of ['Who am I?', 'What for?']) {
     await expect(page.locator('#parlor-answers button').first()).toContainText(answer, { timeout: 60_000 });
+    // while Rask speaks Enter only skips his line: the answer is given once he is done
+    await page.waitForFunction(() => !window.game.speaker.speaking, null, { timeout: 60_000 });
     await page.keyboard.press('Enter');
   }
   await page.waitForFunction(() => window.game.school?.stepIndex === 2 && !window.game.stageName, null, { timeout: 60_000 });
@@ -326,6 +328,8 @@ test('a job paid ends on its payday card, the money on the HUD: the pay, Rask’
   await expect(page.locator('#payday')).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('#payday-line')).toHaveText('Paid 150 ☉ · Rask keeps 60 ☉ · Debt 24,940 ☉');
   await expect(page.locator('#payday-next')).toContainText('Live Target');
+  // a key pressed as the card opens skips nothing (see CONFIRM_LOCK_MS)
+  await page.waitForTimeout(700);
   await page.keyboard.press('Enter');
   await expect(page.locator('#payday')).toBeHidden();
   await expect(page.locator('#school-step')).toContainText('Live Target', { timeout: 60_000 });

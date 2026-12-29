@@ -907,10 +907,12 @@ export const ON_PAD = { at: [PAD.x, PAD.y + 400, PAD.z] as const, toward: [BAY_M
 /**
  * Claim Survey (2.1): five claims filed, each marked by its buoy (see world/mining), flown past
  * in the order they were filed, within SURVEY_REACH (units, 100 m) of each, before the survey
- * window shuts (SURVEY_WINDOW seconds).
+ * window shuts (SURVEY_WINDOW seconds). The mark stands SURVEY_CLEAR (units, 75 m) out from the
+ * buoy, away from its rock: a Host who flies straight at it flies past the claim, never into it.
  */
 const SURVEY_CLAIMS = 5;
 const SURVEY_REACH = 2000;
+const SURVEY_CLEAR = 1500;
 const SURVEY_WINDOW = 480;
 
 const claimSurvey: Drill = {
@@ -919,7 +921,10 @@ const claimSurvey: Drill = {
   arena: 'rheasilvia',
   autopilot: false,
   enter(ctx, a, markers) {
-    a.points = ctx.claims().slice(0, SURVEY_CLAIMS).map((claim) => claim.buoy);
+    a.points = ctx.claims().slice(0, SURVEY_CLAIMS).map(({ buoy, rock }) => {
+      const center = ctx.field.asteroids.get(rock)?.object.position;
+      return center ? buoy.addScaledVector(heading.subVectors(buoy, center).normalize(), SURVEY_CLEAR) : buoy;
+    });
     // the claims a lost clone logged stay logged (see keep); the last, logged by a clone that died right after, is flown again
     a.next = Math.min(a.kept[0] ?? 0, a.points.length - 1);
     surveyMarkers(a, markers);
