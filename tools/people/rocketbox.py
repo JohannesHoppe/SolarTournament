@@ -26,7 +26,7 @@ WHO, AVATARS, ANIMATIONS, OUT, REVIEW = args[:5]
 TEXTURE = 1024
 # the old face whose wrinkles, spots and sag age a younger one (the heads' maps share one layout)
 OLD_FACE = 'Male_Adult_03'
-# each person: the avatar; how much bigger it is printed (`grow`: Pim, a girl of fifteen, printed a
+# each person: the avatar; another's head on its body (`head`, see take_head()); how much bigger it is printed (`grow`: Pim, a girl of fifteen, printed a
 # little smaller than the young woman's avatar, in its hoodie and shorts); its shape (see shape(): `belly` and `chin` push out
 # a stomach and a double chin by up to so many meters, `fat` lays that much on the neck, jowls,
 # arms and hips, `gaunt` hollows the cheeks by that much, `older` lays the face's shape towards OLD_FACE's by that share, `loose` a coat that much too wide, `smug` the President's square jaw, small nose and sleepy lids, `broad` widens the torso and thickens the
@@ -129,6 +129,89 @@ for group in body.vertex_groups:
     group.name = group.name.replace('Bip02', 'Bip01')
 rig.name = 'Bip01'
 textures = {os.path.basename(p).lower(): p for p in glob.glob(os.path.join(FOLDER, '**', '*.tga'), recursive=True)}
+
+
+# how far under the neck's bone a head taken from another avatar ends (m)
+NECK_END = 0.045
+
+
+def take_head(avatar):
+    """Puts another avatar's head with its neck, hair and lashes on this body in place of its own: the head's bone of the one laid on the other's, the face's bones (jaw, lids, lips) moved to where they lie in that head. Its skin ends NECK_END under the neck's bone, inside the suit's collar: what reaches farther down (a bare chest) is cut off, and a neck a shirt's collar hid is drawn down to there."""
+    global body
+    skin = ('_head', '_opacity')
+    old = set(bpy.data.objects)
+    folder = avatar_folder(avatar)
+    bpy.ops.import_scene.fbx(filepath=next(f for f in glob.glob(os.path.join(folder, '**', '*.fbx'), recursive=True) if 'facial' not in f))
+    new = [o for o in bpy.data.objects if o not in old]
+    theirs = next(o for o in new if o.type == 'ARMATURE')
+    donor = next(o for o in new if o.type == 'MESH')
+    for item in (*theirs.data.bones, *donor.vertex_groups):
+        item.name = item.name.replace('Bip02', 'Bip01')
+    shift = rig.matrix_world @ rig.data.bones['Bip01 Head'].head_local - theirs.matrix_world @ theirs.data.bones['Bip01 Head'].head_local
+    to_rig = rig.matrix_world.inverted() @ Matrix.Translation(shift) @ theirs.matrix_world
+    face = {b.name: (to_rig @ b.head_local, to_rig @ b.tail_local) for b in theirs.data.bones['Bip01 Head'].children_recursive}
+    for obj, gone in ((body, lambda end: end.endswith(skin)), (donor, lambda end: not end.endswith(skin))):
+        slots = {i for i, s in enumerate(obj.material_slots) if s.material and gone(s.material.name.lower())}
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in slots], context='FACES')
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        bm.to_mesh(obj.data)
+        bm.free()
+        for i in sorted(slots, reverse=True):
+            obj.data.materials.pop(index=i)
+    neck = theirs.matrix_world @ theirs.data.bones['Bip01 Neck'].head_local
+    to_world, back = donor.matrix_world.copy(), donor.matrix_world.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(donor.data)
+    uv = bm.loops.layers.uv.active
+    low = lambda v: (to_world @ v.co).z < neck.z - NECK_END
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(low(v) for v in f.verts)], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    slot = next(i for i, s in enumerate(donor.material_slots) if s.material.name.lower().endswith('_head'))
+    edges = [e for e in bm.edges if e.is_boundary and e.link_faces[0].material_index == slot
+             and all((to_world @ v.co).z < neck.z + 0.09 and ((to_world @ v.co).xy - neck.xy).length > 0.03 for v in e.verts)]
+    held = {v: next(l[uv].uv.copy() for l in v.link_loops if l.face.material_index == slot) for e in edges for v in e.verts}
+    grown = bmesh.ops.extrude_edge_only(bm, edges=edges)['geom']
+    for v in [g for g in grown if isinstance(g, bmesh.types.BMVert)]:
+        source = min(held, key=lambda o: (o.co - v.co).length)
+        at = to_world @ v.co
+        out = (at.xy - neck.xy) * 1.06
+        for l in v.link_loops:
+            l[uv].uv = held[source]
+        v.co = back @ Vector((neck.x + out.x, neck.y + out.y, min(at.z, neck.z - NECK_END)))
+    for f in [g for g in grown if isinstance(g, bmesh.types.BMFace)]:
+        f.material_index, f.smooth = slot, True
+        for l in f.loops:
+            if l.vert in held:
+                l[uv].uv = held[l.vert]
+    bmesh.ops.recalc_face_normals(bm, faces=[g for g in grown if isinstance(g, bmesh.types.BMFace)])
+    bm.to_mesh(donor.data)
+    bm.free()
+    donor.data.transform(body.matrix_world.inverted() @ Matrix.Translation(shift) @ donor.matrix_world)
+    donor.parent = body.parent
+    donor.matrix_world = body.matrix_world
+    donor.data.uv_layers.active.name = body.data.uv_layers.active.name
+    bpy.ops.object.select_all(action='DESELECT')
+    donor.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    for name, (head, tail) in face.items():
+        if name in rig.data.edit_bones:
+            bone = rig.data.edit_bones[name]
+            roll = bone.roll
+            bone.head, bone.tail, bone.roll = head, tail, roll
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.data.objects.remove(theirs)
+    textures.update({os.path.basename(p).lower(): p for p in glob.glob(os.path.join(folder, '**', '*.tga'), recursive=True)})
+
+
+if person.get('head'):
+    take_head(person['head'])
+
 
 def leave_out(gone):
     """Takes the faces of the body's materials `gone` (their indices) out of it, and the materials too."""
