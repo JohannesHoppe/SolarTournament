@@ -228,17 +228,24 @@ jobs:
           # (another run's, not byte for byte this one's) stays, and is what the build fetches
           stored="$RUNNER_TEMP/stored"
           mkdir -p "$stored"
-          for file in "$SPRITES"/voice-*; do
-            name=$(basename "$file")
-            if grep -qx "$inputs-$name" <<< "$assets"; then
-              gh release download "$tag" --pattern "$inputs-$name" --dir "$stored" --clobber
-              kept="$stored/$inputs-$name"
-            else
-              kept="$RUNNER_TEMP/$inputs-$name"
-              cp "$file" "$kept"
-              upload "$kept"
+          # an index and its audio are one: a stored pair stays only whole and of one render (the index's
+          # version begins the audio's hash); a run stopped between the two leaves half a pair
+          for sprite in radio en de es fr; do
+            pair="$inputs-voice-$sprite"
+            whole=
+            if grep -qx "$pair.mp3" <<< "$assets" && grep -qx "$pair.json" <<< "$assets"; then
+              gh release download "$tag" --pattern "$pair.*" --dir "$stored" --clobber
+              version=$(jq -r '.version // empty' "$stored/$pair.json")
+              if [ -n "$version" ] && [[ "$(sha256sum "$stored/$pair.mp3" | cut -d' ' -f1)" == "$version"* ]]; then whole=1; fi
             fi
-            jq --arg name "$name" --arg hash "$(sha256sum "$kept" | cut -d' ' -f1)" '. + {($name): $hash}' "$pointer.hashes" > "$pointer.next" && mv "$pointer.next" "$pointer.hashes"
+            for ext in mp3 json; do
+              kept="$stored/$pair.$ext"
+              if [ -z "$whole" ]; then
+                cp "$SPRITES/voice-$sprite.$ext" "$kept"
+                upload "$kept"
+              fi
+              jq --arg name "voice-$sprite.$ext" --arg hash "$(sha256sum "$kept" | cut -d' ' -f1)" '. + {($name): $hash}' "$pointer.hashes" > "$pointer.next" && mv "$pointer.next" "$pointer.hashes"
+            done
           done
           jq --arg inputs "$inputs" '{inputs: $inputs, sha256: .}' "$pointer.hashes" > "$pointer"
           upload "$pointer"

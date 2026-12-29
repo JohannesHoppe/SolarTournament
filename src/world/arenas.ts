@@ -1156,11 +1156,11 @@ export const PLACES: readonly ArenaProfile[] = [
     tagline: msg('The floor of Mercury’s greatest basin, the sun miners’ camp on it, their solar fields beyond, and a morning sun three times as wide as at Earth.'),
     // nothing loose: the plain, its ridges and craters, the camp
     layout: { key: 'mercury', seed: 20000, kind: 'rock', count: 0, minScale: 1, maxScale: 1, radius: FIELD_RADIUS, inner: 0, spin: 0, toughness: 800, placements: [mercuryGround(MERCURY_TYPE), campPlacement(CAMP_TYPE, POST_HALF)], fall: MERCURY_FALL },
-    // a third of an astronomical unit from the sun: nine times Earth's sunlight, still a sliver for the radiators
+    // Mercury at its nearest, a third of an astronomical unit from the sun, when Caloris faces it: nine times Earth's sunlight, still a sliver for the radiators
     sunlight: 12000,
     storms: true,
-    // 0.39 AU from the sun: 2.6 times as wide as at Earth, seven times as bright; on the horizon, the camp on the terminator
-    sun: { size: 78000, intensity: 4.4, color: 0xfff8ee, direction: MERCURY_SUN, ground: CALORIS_GROUND },
+    // three times as wide as at Earth; on the horizon, the camp on the terminator
+    sun: { size: 90000, intensity: 4.4, color: 0xfff8ee, direction: MERCURY_SUN, ground: CALORIS_GROUND },
     mood: MOODS.mercury,
     preview: { from: [30000, 6000, 30000], at: [0, -12000, 0] },
     references: [{ glyph: 'planet', label: msg('Sun miners’ camp'), position: CAMP_AT, distance: true }],

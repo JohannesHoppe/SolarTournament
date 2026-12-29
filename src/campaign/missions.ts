@@ -1784,8 +1784,8 @@ export const ECHO_MERCURY = point(ECHO_MERCURY_X, mercuryHeight(ECHO_MERCURY_X, 
  * Cloud Line (a side trip to Venus): Colateral Cola's race round Highball, CLOUD_LAPS laps of
  * CLOUD_RINGS rings on an ellipse, its eastern half CLOUD_DIP under the acid clouds' deck (units,
  * 150 m, where the haze hides a ring until it is close and the air brakes and heats the hull), its
- * western half at CLOUD_HIGH (units, 200 m under the field's middle, 800 m over the deck, a little
- * over the city's halls); only first home wins.
+ * western half at CLOUD_HIGH (units, 200 m under the field's middle, 800 m over the deck, along the
+ * hull under the city's own deck); only first home wins.
  */
 const CLOUD_RINGS = 8;
 export const CLOUD_LAPS = 2;
