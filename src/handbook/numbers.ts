@@ -43,7 +43,6 @@ const meters = (units: number) => units * METERS_PER_UNIT;
 const km = (units: number) => meters(units) / 1000;
 /** A track's length along its points (units). */
 const lengthOf = (points: readonly THREE.Vector3[]) => points.reduce((sum, point, i, all) => sum + (i ? point.distanceTo(all[i - 1]) : 0), 0);
-/** The tightest bend of a track's racing line (units, radius), measured as the race's bend test measures it: over 50 m either side of every point 20 m apart. */
 /** How much shorter the Throat's canyon is than the strait's own way round the Mesa (units). */
 function throatShortcut(): number {
   const [branch] = THROAT_TRACK.branches;
@@ -51,6 +50,7 @@ function throatShortcut(): number {
   return lengthOf(points.slice(branch.split, branch.join + 1)) - lengthOf([points[branch.split], ...branch.points, points[branch.join]]);
 }
 
+/** The tightest bend of a track's racing line (units, radius), measured as the race's bend test measures it: over 50 m either side of every point 20 m apart. */
 function tightestBend(track: { points: readonly THREE.Vector3[]; gates: readonly number[] }): number {
   const line = new RacingLine(track.points, false, undefined, undefined, track.gates);
   const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];

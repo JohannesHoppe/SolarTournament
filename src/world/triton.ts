@@ -90,8 +90,10 @@ export const GEYSERS_AT: readonly THREE.Vector3[] = (() => {
   return out;
 })();
 
+/** How far the thin wind has carried a geyser's dust at its top (units, 450 m downwind and 150 m across): the jet drawn and the push it gives a ship bend alike. */
+export const GEYSER_LEAN = new THREE.Vector3(9000, 0, 3000);
 /** The geysers as the field's columns (see FieldLayout.columns). */
-export const GEYSER_COLUMNS: readonly Column[] = GEYSERS_AT.map((at) => ({ at, radius: GEYSER_RADIUS, height: GEYSER_HEIGHT, push: GEYSER_PUSH }));
+export const GEYSER_COLUMNS: readonly Column[] = GEYSERS_AT.map((at) => ({ at, radius: GEYSER_RADIUS, height: GEYSER_HEIGHT, push: GEYSER_PUSH, lean: GEYSER_LEAN }));
 
 /** The Navy's Memorial Station: where it stands on the plain, the race's end. */
 export const STATION_AT = new THREE.Vector3(-45000, surfaceHeight(-45000, -35000), -35000);

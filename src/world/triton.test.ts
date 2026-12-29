@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { GEYSER_COLUMNS, GEYSER_HEIGHT, GEYSER_PUSH, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundPlacement, groundRelief, STATION_AT, surfaceHeight, TRITON_FALL } from './triton';
+import { GEYSER_COLUMNS, GEYSER_HEIGHT, GEYSER_LEAN, GEYSER_PUSH, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundPlacement, groundRelief, STATION_AT, surfaceHeight, TRITON_FALL } from './triton';
 import { TRITON_TYPE } from './yard';
 import { groundField, reliefOutside, testField } from '../test/field';
 import { arenaById } from './arenas';
@@ -23,6 +23,10 @@ describe('Memorial on Triton', () => {
       expect(field.gravity(geyser.clone().setY(geyser.y + 2000), g).y).toBeGreaterThan(GEYSER_PUSH * 0.9 - TRITON_FALL);
       expect(field.gravity(geyser.clone().setY(geyser.y + 2000).add(new THREE.Vector3(GEYSER_RADIUS + 10, 0, 0)), g).y).toBe(-TRITON_FALL);
       expect(field.gravity(geyser.clone().setY(geyser.y + GEYSER_HEIGHT + 10), g).y).toBe(-TRITON_FALL);
+      // high up it pushes where the wind has bent the jet, not straight over the vent
+      const half = geyser.clone().setY(geyser.y + GEYSER_HEIGHT / 2);
+      expect(field.gravity(half.clone().addScaledVector(GEYSER_LEAN, 0.25), g).y).toBeCloseTo(GEYSER_PUSH / 2 - TRITON_FALL, 3);
+      expect(field.gravity(half, g).y).toBeLessThan(GEYSER_PUSH / 2 - TRITON_FALL);
     }
     expect(GEYSER_COLUMNS.length).toBe(GEYSERS_AT.length);
   });

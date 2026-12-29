@@ -277,6 +277,8 @@ export interface Column {
   radius: number;
   height: number;
   push: number;
+  /** How far the wind has bent the column aside at its top (units), by the square of the way up as its jet is drawn (see world/plumes). */
+  lean: THREE.Vector3;
 }
 export interface Asteroid {
   id: string;
@@ -1924,12 +1926,13 @@ export class AsteroidField {
   }
 }
 
-/** How hard `column` pushes up at `position` (units/s²): full on its axis at its foot, fading smoothly to its edge and linearly to its top. */
+/** How hard `column` pushes up at `position` (units/s²): full on its axis (bent by its lean) at its foot, fading smoothly to its edge and linearly to its top. */
 export function columnPush(column: Column, position: THREE.Vector3): number {
   const up = position.y - column.at.y;
   if (up <= 0 || up >= column.height) return 0;
-  const dx = position.x - column.at.x;
-  const dz = position.z - column.at.z;
+  const bent = (up / column.height) * (up / column.height);
+  const dx = position.x - column.at.x - column.lean.x * bent;
+  const dz = position.z - column.at.z - column.lean.z * bent;
   const across = Math.sqrt(dx * dx + dz * dz) / column.radius;
   if (across >= 1) return 0;
   return column.push * (1 - across * across) * (1 - across * across) * (1 - up / column.height);

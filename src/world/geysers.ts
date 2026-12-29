@@ -12,7 +12,7 @@ import { litWindows, type Pane } from '../view/windows';
 import type { Jets } from './plumes';
 import { sleeveSign } from './fittings';
 import type { Stand } from './footing';
-import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, memorialFrame, MEMORIAL_HALF, MEMORIAL_HALL, MEMORIAL_MIDDLE, MEMORIAL_SINK, MEMORIAL_SITE, MEMORIAL_SPIRE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
+import { GEYSER_HEIGHT, GEYSER_LEAN, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, memorialFrame, MEMORIAL_HALF, MEMORIAL_HALL, MEMORIAL_MIDDLE, MEMORIAL_SINK, MEMORIAL_SITE, MEMORIAL_SPIRE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
 import type { TracePlan } from './traces';
 
 /**
@@ -187,7 +187,7 @@ function spireLight(shaft: THREE.BufferGeometry, foot: number, map: THREE.Textur
 }
 
 /** The geysers: dark dust rising at 60 m/s, from 15 m wide at the vent to their column's width, bending with the wind at their tops (see world/plumes, Jets). */
-export const TRITON_JETS: Jets = { vents: GEYSERS_AT, reach: GEYSER_HEIGHT, start: 300, end: GEYSER_RADIUS, rise: 1200, wind: new THREE.Vector3(9000, 0, 3000), dark: true, tone: new THREE.Color(0.42, 0.37, 0.34), seed: 14009 };
+export const TRITON_JETS: Jets = { vents: GEYSERS_AT, reach: GEYSER_HEIGHT, start: 300, end: GEYSER_RADIUS, rise: 1200, wind: GEYSER_LEAN, dark: true, tone: new THREE.Color(0.42, 0.37, 0.34), seed: 14009 };
 
 /** Triton's plain: its pinkish nitrogen ice (it reflects some 70 % of the far sun's light), darker in long streaks the geysers' dust laid down downwind (+x), long and thin. */
 const ICE = new THREE.Color(0.46, 0.4, 0.38);

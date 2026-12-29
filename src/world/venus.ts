@@ -50,6 +50,9 @@ export const PLATFORM_HALF = slab(DECK_RADIUS, PLATFORM_THICK);
 /** The solid of the hull under the deck: narrower than the round it is drawn as at its top, about as wide at its foot (units, 380 m by 110 m). */
 export const HULL_SOLID = { radius: 7600, deep: 2200 };
 export const HULL_HALF = slab(HULL_SOLID.radius, HULL_SOLID.deep);
+/** Under it the hull's foot, inside its last tier and its keel (units, 220 m by 45 m): a box more to each of the hull's slabs (see world/yard, RACK_PARTS). */
+export const HULL_FOOT = { radius: 4400, deep: 900 };
+export const HULL_PARTS = [{ center: new THREE.Vector3(0, -(HULL_SOLID.deep + HULL_FOOT.deep) / 2, 0), half: slab(HULL_FOOT.radius, HULL_FOOT.deep) }];
 
 /**
  * The halls: HALLS glass halls on the platform, HALL_RING from its middle (units, 380 m), each
@@ -79,8 +82,8 @@ export const NECK_RADIUS = 700;
 export const BOTTLE_HEIGHT = 8000;
 const INSIDE = 0.8;
 export const BODY_HALF = new THREE.Vector3(BOTTLE_RADIUS * INSIDE, BODY_HEIGHT / 2, BOTTLE_RADIUS * INSIDE);
-/** The neck's box, from the shoulders' top (a third of the way from the body to the cap) to the cap. */
-const NECK_FROM = BODY_HEIGHT + (BOTTLE_HEIGHT - BODY_HEIGHT) / 3;
+/** The neck's box, from the body's top through the shoulders, inside the glass all the way, to the cap. */
+const NECK_FROM = BODY_HEIGHT;
 export const NECK_HALF = new THREE.Vector3(NECK_RADIUS * INSIDE, (BOTTLE_HEIGHT - NECK_FROM) / 2, NECK_RADIUS * INSIDE);
 
 /**

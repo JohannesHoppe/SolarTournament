@@ -545,7 +545,6 @@ const MODIFIERS = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRig
 /** Pointer offset (1 = full deflection) to turn input: dead zone in the center, clamped at the edge. */
 export const pointerAxis = (offset: number) => clamp(deadzone(offset, MOUSE_DEADZONE));
 
-/** Removes the dead zone and rescales the rest of the travel to 0..1. */
 /** A gamepad's button pressed or a stick pushed well past its dead zone: the Host steers with it. */
 function padTouched(pad: Gamepad): boolean {
   for (let i = 0; i < pad.buttons.length; i++) if (pad.buttons[i].value > 0.5) return true;
@@ -553,6 +552,7 @@ function padTouched(pad: Gamepad): boolean {
   return false;
 }
 
+/** Removes the dead zone and rescales the rest of the travel to 0..1. */
 function deadzone(v: number, zone = STICK_DEADZONE) {
   const magnitude = Math.abs(v);
   return magnitude < zone ? 0 : (Math.sign(v) * (magnitude - zone)) / (1 - zone);

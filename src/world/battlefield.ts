@@ -223,6 +223,12 @@ export const ROOF_HALF = new THREE.Vector3(HULL_HALF.x, ROOF / 2, HULL_HALF.z);
 export const WALL_HALF = new THREE.Vector3((HULL_HALF.x - CROSS / 2) / 2, HALL.height / 2, WALL_THICK / 2);
 export const TOWER_HALF = new THREE.Vector3(25 * M, 30 * M, 30 * M);
 export const TURRET_HALF = new THREE.Vector3(18 * M, 8 * M, 18 * M);
+/** What stands out of those two boxes, the bow towards -x (see world/hulk, cruiserTower and cruiserTurret): the citadel's raked foot; the gunhouse's prow and its guns. */
+export const TOWER_PARTS = [{ center: new THREE.Vector3(-0.1 * TOWER_HALF.x, -0.675 * TOWER_HALF.y, 0), half: new THREE.Vector3(1.37 * TOWER_HALF.x, 0.325 * TOWER_HALF.y, 0.95 * TOWER_HALF.z) }];
+export const TURRET_PARTS = [
+  { center: new THREE.Vector3(0.05 * TURRET_HALF.x, -0.22 * TURRET_HALF.y, 0), half: new THREE.Vector3(1.22 * TURRET_HALF.x, 0.33 * TURRET_HALF.y, TURRET_HALF.z) },
+  { center: new THREE.Vector3(-0.95 * TURRET_HALF.x - 28 * M, 0.12 * TURRET_HALF.y + 1.5 * M, 0), half: new THREE.Vector3(28 * M, 4 * M, 0.5 * TURRET_HALF.z + 2 * M) },
+];
 /** The hall's middle over the hull's middle (units): from the floor's top to the roof's underside. */
 export const HALL_Y = -HULL_HALF.y + FLOOR + HALL.height / 2;
 

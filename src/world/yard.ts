@@ -17,10 +17,10 @@ import { GROUND_HALF as TRITON_HALF, groundRelief as tritonRelief, MEMORIAL_BOX,
 import { GROUND_HALF as PLUTO_HALF, groundRelief as plutoRelief } from './pluto';
 import { DOME_HALF, GROUND_HALF as MOON_HALF, groundRelief as moonRelief } from './moon';
 import { GROUND_HALF as MERCURY_HALF, groundRelief as mercuryRelief } from './mercury';
-import { BODY_HALF, HALL_HALF, HULL_HALF as CITY_HULL_HALF, NECK_HALF, PLATFORM_HALF } from './venus';
+import { BODY_HALF, HALL_HALF, HULL_HALF as CITY_HULL_HALF, HULL_PARTS, NECK_HALF, PLATFORM_HALF } from './venus';
 import { CRACK_GROUND_HALF, crackRelief, ICE_BOXES } from './crack';
-import { BEACON_HALF, EROSION_BOXES, RIG_HALF, SIGN_HALF, THROAT_GROUND_HALF, throatRelief, WRECK_HALF } from './throat';
-import { BATTLE_GROUND_HALF, battleRelief, FLOOR_HALF, PAD_HALF, ROOF_HALF, SPIRE_BOXES, TOWER_HALF, TURRET_HALF, WALL_HALF as HULL_WALL_HALF, type BattleTypes } from './battlefield';
+import { BEACON_HALF, EROSION_BOXES, RIG_HALF, SIGN_HALF, SIGN_PARTS, THROAT_GROUND_HALF, throatRelief, WRECK_HALF } from './throat';
+import { BATTLE_GROUND_HALF, battleRelief, FLOOR_HALF, PAD_HALF, ROOF_HALF, SPIRE_BOXES, TOWER_HALF, TOWER_PARTS, TURRET_HALF, TURRET_PARTS, WALL_HALF as HULL_WALL_HALF, type BattleTypes } from './battlefield';
 import type { Relief } from './asteroids';
 
 /**
@@ -215,7 +215,7 @@ export const EROSION_TYPES: readonly number[] = EROSION_BOXES.map((_, k) => WALL
 /** The plates of ice fallen in the Crack's rift (see world/crack, ICE_FORMS), as the eroded rock is. */
 export const ICE_TYPES: readonly number[] = ICE_BOXES.map((_, k) => WALL_TYPE + (k < 2 ? [39, 43][k] : 42 + EROSION_BOXES.length + k));
 /** The boxes a template collides as besides its own (units, about its middle; see AsteroidField.attach), by its type. */
-export const RACK_PARTS = new Map([...EROSION_TYPES.map((type, k) => [type, EROSION_BOXES[k].parts] as const), ...ICE_TYPES.map((type, k) => [type, ICE_BOXES[k].parts] as const), ...SPIRE_TYPES.map((type, k) => [type, SPIRE_BOXES[k].parts] as const), [MEMORIAL_TYPE, MEMORIAL_PARTS] as const]);
+export const RACK_PARTS = new Map([...EROSION_TYPES.map((type, k) => [type, EROSION_BOXES[k].parts] as const), ...ICE_TYPES.map((type, k) => [type, ICE_BOXES[k].parts] as const), ...SPIRE_TYPES.map((type, k) => [type, SPIRE_BOXES[k].parts] as const), [MEMORIAL_TYPE, MEMORIAL_PARTS] as const, [CITY_TYPES.hull, HULL_PARTS] as const, [STRAIT_TYPES.sign, SIGN_PARTS] as const, [BATTLE_TYPES.tower, TOWER_PARTS] as const, [BATTLE_TYPES.turret, TURRET_PARTS] as const]);
 /** The Lineae's ground as a world fought over (see world/europa, fightHeight): a box whose top is the shell's relief, the Crack cut into it and the chaos's rafts beside it. */
 export const LINEAE_TYPE = WALL_TYPE + 40;
 /** The templates whose top is a ground of hills and hollows (see Relief), by their index in RACK_BOXES: Occator's, Phobos's, Callisto's, Europa's, Io's, Ganymede's, Enceladus's, Iapetus's, Miranda's, Triton's, Pluto's, the Moon's and Mercury's, the Crack's and the Throat's as race worlds, Valhalla's and the Lineae's as worlds fought over, and Titan's sea. */

@@ -187,6 +187,8 @@ export interface Comet {
    * nova core's blast (see breakHead). Its shower flies on, each piece stopped by what it meets.
    */
   broken: number;
+  /** The last step of the grid of BREAK_STEP this browser looked for pieces in its way (see runDown): the steps between two looks are looked at too. */
+  looked: number;
   /** Where and when a nova core broke the head into its blocks (see breakHead, Shower.blockAt); null while no nova did. */
   burst: { readonly at: number; readonly point: THREE.Vector3 } | null;
 }
@@ -317,6 +319,7 @@ export function makeComet(at: number, direction: THREE.Vector3, nearest: THREE.V
     edge: from + edge * PATH_STEP,
     swallowed: inside >= 0 ? from + inside * PATH_STEP : Infinity,
     broken: Infinity,
+    looked: -Infinity,
     burst: null,
   };
 }
@@ -584,6 +587,7 @@ export function runDown(comet: Comet, field: AsteroidField, time: number, broke:
     const broken = rock.generation === 0 ? field.shatter(rock.id, at) : field.pulverize(rock.id, at);
     if (broken) broke(broken);
   }
+  comet.looked = Math.floor(time / BREAK_STEP);
   if (wall) strikeWall(comet, field, wall, wallAt, broke, shoved);
 }
 
@@ -592,11 +596,14 @@ function stops(field: AsteroidField, rock: Asteroid): boolean {
   return rock.solid || field.bodyMass(rock) > HEAD_MASS;
 }
 
-/** The first moment of the grid of BREAK_STEP the head touched a piece (`touching` says how), looked for up to LOOK_BACK back from `time` while it touches now; null when it does not. */
+/** The first moment of the grid of BREAK_STEP the head touched a piece (`touching` says how), looked for up to LOOK_BACK back from `time`: from now back while it touches now, else on the steps since the last look (Comet.looked), which a clock set ahead skipped; null when it did not. */
 function firstTouch(comet: Comet, field: AsteroidField, rock: Asteroid, time: number, touching: typeof touches): number | null {
   let step = Math.floor(time / BREAK_STEP);
-  if (!touching(comet, field, rock, step * BREAK_STEP)) return null;
   const first = Math.max(rock.born - 1e-6, time - LOOK_BACK);
+  if (!touching(comet, field, rock, step * BREAK_STEP)) {
+    for (let k = Math.max(comet.looked + 1, Math.ceil(first / BREAK_STEP)); k < step; k++) if (touching(comet, field, rock, k * BREAK_STEP)) return k * BREAK_STEP;
+    return null;
+  }
   while ((step - 1) * BREAK_STEP >= first && touching(comet, field, rock, (step - 1) * BREAK_STEP)) step--;
   return step * BREAK_STEP;
 }

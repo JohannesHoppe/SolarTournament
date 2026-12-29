@@ -712,6 +712,8 @@ export const THROAT_PREVIEW = (() => {
  */
 export const RIG_HALF = new THREE.Vector3(60 * M, 85 * M, 50 * M);
 export const SIGN_HALF = new THREE.Vector3(9 * M, 70 * M, 9 * M);
+/** The billboard on the pylon's head in its frame (units, 137 by 34 by 7 m; see world/strait, sponsorSign), solid as the pylon is. */
+export const SIGN_PARTS = [{ center: new THREE.Vector3(0, SIGN_HALF.y - 16 * M, 0), half: new THREE.Vector3(68.5 * M, 17 * M, 3.5 * M) }];
 export const BEACON_HALF = new THREE.Vector3(12 * M, 80 * M, 12 * M);
 export const WRECK_HALF = new THREE.Vector3(22 * M, 30 * M, 80 * M);
 /** Rock the methane has washed out of the banks (see world/eroded): where it stands on which line, how far it is turned from straight across, and its form (m, x to the right of the way, the sea at y 0). */
