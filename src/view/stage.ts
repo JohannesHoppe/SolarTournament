@@ -199,6 +199,9 @@ function gather(parent: THREE.Object3D, kept: readonly (THREE.Object3D | null)[]
   return lit;
 }
 
+/** An angle past its `limit` brought back by `share` of the way to a little within it; any other stays. */
+const within = (angle: number, limit: number, share: number) => (Math.abs(angle) <= limit ? angle : angle + (Math.sign(angle) * limit * 0.9 - angle) * share);
+
 export class Stage {
   readonly root = new THREE.Group();
   private yaw = 0;
@@ -385,12 +388,17 @@ export class Stage {
     const far = way.length();
     // easing off over the last step
     if (far > 0) this.eyeNow.addScaledVector(way, Math.min(1, (Math.min(WALK, 4 + far * 2) * dt) / far));
-    if (!this.gaze) return;
+    const share = 1 - exp(-GAZE * dt);
+    if (!this.gaze) {
+      // nothing left to follow: a head turned past the stick's reach comes back within it
+      this.yaw = within(this.yaw, this.yawLimit, share);
+      this.pitch = within(this.pitch, PITCH_LIMIT, share);
+      return;
+    }
     const to = step.subVectors(this.gaze, this.eyeNow);
     const pitch = atan2(to.y, hypot(to.x, to.z));
     let yaw = atan2(-to.x, -to.z) - this.look - this.yaw;
     yaw -= Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI;
-    const share = 1 - exp(-GAZE * dt);
     this.yaw += yaw * share;
     this.pitch += (THREE.MathUtils.clamp(pitch, -1.3, 1) - this.pitch) * share;
   }

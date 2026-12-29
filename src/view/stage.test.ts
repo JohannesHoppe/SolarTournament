@@ -50,6 +50,24 @@ describe('the clone on its feet in a room', () => {
     expect(look().x).toBeLessThan(0.5);
   });
 
+  it('lifts its eyes again once what fell to the floor is no longer followed', () => {
+    const stage = stand();
+    const settle = () => {
+      for (let i = 0; i < 300; i++) {
+        stage.turnHead(0, 0, 1 / 60);
+        stage.animate(1 / 60, null);
+      }
+      stage.pose(camera);
+      return look().y;
+    };
+    stage.watch(new THREE.Vector3(0, -1000, -10));
+    const down = settle();
+    stage.watch(null);
+    const back = settle();
+    expect(down).toBeLessThan(-0.9);
+    expect(back).toBeGreaterThan(down + 0.1);
+  });
+
   it('turns no farther than its neck, or all the way round where it stands free', () => {
     const stage = stand();
     stage.turnHead(-1, 0, 10);
