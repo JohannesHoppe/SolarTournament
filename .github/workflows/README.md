@@ -8,4 +8,6 @@ What GitHub runs for the repository: its Actions. (`.github/` itself has no READ
 - `relays.yml` (workflow "Relays"): every Monday, and by hand, checks the public Nostr relays of the online tournament (`npm run relays`) and commits `src/net/relays.json` to `main` when the healthy relays changed. Its two jobs: the check, which runs Trystero's code and reads the relays' answers, may only read and hands the list on as its output; the commit, in a fresh checkout, runs nothing but the shell, jq, git and gh, holds the `GITHUB_TOKEN` with `contents: write` and `actions: write`, and starts the workflow CI for the new commit (a push with that token starts none by itself). It installs without install scripts and holds no other secret. See `tools/relays/README.md`.
 - `cla.yml`: checks every pull request for the signed Contributor License Agreement (`contributors/<login>.txt`, see `CONTRIBUTING.md`), labels it `cla: missing` or `cla: signed` and comments when that changes. It never runs code from the pull request.
 
+A file goes onto a release in up to three tries, and what an upload broken off left there is taken away first. An index and its audio count as one: a pair of which only one half is there, or whose halves are not of one render, is uploaded anew.
+
 The actions they use are pinned to their commits, and each job gets only the permissions it needs.
