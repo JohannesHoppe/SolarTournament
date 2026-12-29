@@ -1,4 +1,5 @@
 import { BLACK_PRINT_PRICE, bars, clonesLost, GOAL_NAMES, goalsOf, startsAtOnce, buyRumor, buySalvage, type Campaign, counterOf, goldOf, hasMedal, hullOf, MISSIONS, type Mission, MODULE_NAMES, nextMission, PART_NAMES, placeBet, PRINT_PRICE, ratingsOf, sideJobAt } from '../campaign/campaign';
+import { linking } from './linking';
 import { againPay, bonusOf, doneJobs, placeOf, rankShare, sideGroups, type JobStar, STAR_NAMES, starsOf, storyCard } from '../campaign/boardrows';
 import type { Finds } from '../campaign/drillhost';
 import { HUNT_PLACES, TAG_IDS, TAGS_PER_PLACE, type HuntPlace } from '../campaign/finds';
@@ -127,7 +128,7 @@ export class Board {
     // the story's first link starts at once: the board, its debt and its rank mean nothing before Rask has named them in Cold Boot
     $('campaign').addEventListener('click', () => this.openCampaign());
     $('board-back').addEventListener('click', () => this.show(false));
-    $('board-go').addEventListener('click', () => this.parts.run.startMission());
+    $('board-go').addEventListener('click', () => this.fly());
     $('board-wallet').addEventListener('click', () => this.showAccount($('board-account').hidden === true));
     for (const list of LISTS)
       $(`board-tab-${list}`).addEventListener('click', () => {
@@ -183,13 +184,18 @@ export class Board {
     return [...$('board-tabs').querySelectorAll<HTMLButtonElement>('button')].filter((tab) => !tab.hidden);
   }
 
+  /** Flies a job, the story's next one unless told another: the link's screen first where its place is entered for the first time. */
+  private fly(mission = nextMission(this.world.campaign)) {
+    if (mission) linking(placeOf(mission, this.world.campaign.step), () => this.parts.run.startMission(mission));
+  }
+
   /** Enter on the board: the row chosen with the keys flies, else the story's next job. */
   confirm() {
     // a place's line reached with the keys: the browser unfolds it
     if (document.activeElement?.tagName === 'SUMMARY') return;
     const row = this.chosen;
     if (row && document.activeElement === row && row.offsetParent) row.click();
-    else if (nextMission(this.world.campaign)) this.parts.run.startMission();
+    else if (nextMission(this.world.campaign)) this.fly();
   }
 
   /** Escape on the board: an open list or the account closes first, then the board. */
@@ -201,7 +207,7 @@ export class Board {
 
   /** Lot 7731 taken from the menu: Cold Boot at once while nothing of the story is done (see startsAtOnce), else the job board. */
   openCampaign() {
-    if (startsAtOnce(this.world.campaign)) this.parts.run.startMission();
+    if (startsAtOnce(this.world.campaign)) this.fly();
     else this.show(true);
   }
 
@@ -257,7 +263,7 @@ export class Board {
       ...bars(campaign).map((mission) => {
         const button = Object.assign(element('button', 'board-tab'), { type: 'button' });
         button.append(element('span', '', t(mission.name)), element('span', 'board-note', t(mission.bar!)));
-        button.addEventListener('click', () => this.parts.run.startMission(mission));
+        button.addEventListener('click', () => this.fly(mission));
         return button;
       }),
     );
@@ -400,7 +406,6 @@ export class Board {
   /** The side jobs and side trips on offer: the place the story stands at open, every other place folded under its name. */
   private showSide() {
     const campaign = this.world.campaign;
-    const { run } = this.parts;
     const next = nextMission(campaign);
     const here = next ? placeOf(next, campaign.step) : null;
     const groups = sideGroups(campaign, here);
@@ -423,7 +428,7 @@ export class Board {
                   ? t('Rats in an old gallery: shoot its vent valves open and keep them open until the air is gone.')
                   : t('A side trip: fly it whenever you like.');
     const row = (mission: Mission, where: string) =>
-      this.row({ name: t(mission.name), where, figure: mission.need ? '' : t('{coins} ☉', { coins: coinText(mission.pay) }), stars: starsOf(mission, campaign), note: what(mission), facts: this.jobFacts(mission), act: () => run.startMission(mission) });
+      this.row({ name: t(mission.name), where, figure: mission.need ? '' : t('{coins} ☉', { coins: coinText(mission.pay) }), stars: starsOf(mission, campaign), note: what(mission), facts: this.jobFacts(mission), act: () => this.fly(mission) });
     $('board-side').replaceChildren(
       ...groups.map(({ place, missions }) => {
         // the trips that name no place stand open on top, each with its place in the row
@@ -448,7 +453,6 @@ export class Board {
   /** The jobs done, to fly again for their stars, a side job's client's fee, or a pay still owed. */
   private showDone() {
     const campaign = this.world.campaign;
-    const { run } = this.parts;
     const done = doneJobs(campaign);
     const again = (mission: Mission) => {
       const bonus = coinText(bonusOf(mission));
@@ -468,7 +472,7 @@ export class Board {
     $('board-done').replaceChildren(
       ...done.map((mission) => {
         const pay = againPay(mission, campaign);
-        return this.row({ name: t(mission.name), where: this.placeName(placeOf(mission)), figure: pay ? t('{coins} ☉', { coins: coinText(pay) }) : '', stars: starsOf(mission, campaign), note: again(mission), facts: this.jobFacts(mission, false), act: () => run.startMission(mission) });
+        return this.row({ name: t(mission.name), where: this.placeName(placeOf(mission)), figure: pay ? t('{coins} ☉', { coins: coinText(pay) }) : '', stars: starsOf(mission, campaign), note: again(mission), facts: this.jobFacts(mission, false), act: () => this.fly(mission) });
       }),
     );
     this.tab('done', done.length);
@@ -477,7 +481,6 @@ export class Board {
   /** A free flight at every place the story has reached, with what it still hides; and Patience's galley once she has taken the Host aboard. */
   private showFree() {
     const campaign = this.world.campaign;
-    const { run } = this.parts;
     const reached = HUNT_PLACES.filter((place) => {
       const first = firstJobAt(place);
       return !!first && campaign.done.includes(first.id);
@@ -486,9 +489,9 @@ export class Board {
       const tags = { n: this.parts.finds.tagsAt(place), total: TAGS_PER_PLACE };
       return campaign.chips.includes(place) ? t('Black boxes {n}/{total} · chip found', tags) : t('Black boxes {n}/{total} · chip not found', tags);
     };
-    const visits = campaign.done.includes('rheasilvia') ? [this.row({ name: t(GALLEY_VISIT.name), where: this.placeName('rheasilvia'), note: t('Climb up and look round: the shelf keeps what the road has left, the rail a tag for every black box found.'), act: () => run.startMission(GALLEY_VISIT) })] : [];
+    const visits = campaign.done.includes('rheasilvia') ? [this.row({ name: t(GALLEY_VISIT.name), where: this.placeName('rheasilvia'), note: t('Climb up and look round: the shelf keeps what the road has left, the rail a tag for every black box found.'), act: () => this.fly(GALLEY_VISIT) })] : [];
     $('board-free').replaceChildren(
-      ...reached.map((place) => this.row({ name: t('Free flight: {place}', { place: this.placeName(place) }), figure: hidden(place), note: t('No clock, nothing to fail; the pause menu brings you back.'), act: () => run.startMission(freeFlight(place)) })),
+      ...reached.map((place) => this.row({ name: t('Free flight: {place}', { place: this.placeName(place) }), figure: hidden(place), note: t('No clock, nothing to fail; the pause menu brings you back.'), act: () => this.fly(freeFlight(place)) })),
       ...visits,
     );
     $('board-finds').textContent = t('Black boxes {n}/{total} · data chips {chips}/{places}', { n: campaign.tags.length, total: TAG_IDS.length, chips: campaign.chips.length, places: HUNT_PLACES.length });
@@ -704,7 +707,7 @@ export class Board {
     const button = modeButton;
     const fly = (mission: Mission) => {
       this.showGullet(false);
-      run.startMission(mission);
+      this.fly(mission);
     };
     const offers: HTMLElement[] = [];
     const bet = campaign.bet;

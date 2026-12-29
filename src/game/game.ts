@@ -131,6 +131,7 @@ import { Scoreboard } from '../view/scoreboard';
 import { TournamentsPlate } from '../view/tournaments';
 import { Board } from '../view/board';
 import { MoneyReadout, type MoneySounds } from '../view/money';
+import { linking } from '../view/linking';
 import { PaydayCard } from '../view/payday';
 import { RoundPlate, SchoolPlate, SoloPlate } from '../view/plates';
 import { invitedRoom, Menu, type State } from '../view/menu';
@@ -247,7 +248,7 @@ export class Game implements OnlineGame {
   /** The tournament this browser is in: its code, name and rules (see net/room). */
   room: Room | null = null;
   /** The plate of a solo round's choices (see view/plates). */
-  readonly soloPlate = new SoloPlate(this.roundWorld(), () => this.startRound('solo'));
+  readonly soloPlate = new SoloPlate(this.roundWorld(), () => this.launchSolo());
   /** The solo round chosen (see SoloPlate). */
   get solo() {
     return this.soloPlate.solo;
@@ -703,7 +704,7 @@ export class Game implements OnlineGame {
       { input: this.input, radio: this.radio, broadcast: this.broadcast, graphics: this.graphics, owned: this.owned, tournaments: this.tournaments, solo: this.soloPlate, school: this.schoolPlate, hangar: this.hangarPlate, board: this.board, round: this.roundPlate },
       {
         openOnline: () => this.openOnline(),
-        launchSolo: () => this.startRound('solo'),
+        launchSolo: () => this.launchSolo(),
         startSchool: (course) => this.startSchool(course),
         leftFullscreen: () => {
           if (this.state === 'playing') this.pause();
@@ -850,6 +851,11 @@ export class Game implements OnlineGame {
   playSolo(mode: RoundMode, arena: ArenaId | null) {
     this.solo = { ...this.solo, mode, arena };
     this.startRound('solo');
+  }
+
+  /** The solo plate's button: the round chosen, the link's screen first where its arena is entered for the first time (or drawn by chance). */
+  private launchSolo() {
+    linking(this.solo.arena, () => this.startRound('solo'));
   }
 
   /** The arena the benchmark's round is starting in, whatever a solo round may be played in. */
