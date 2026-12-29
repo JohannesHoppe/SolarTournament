@@ -5371,8 +5371,11 @@ body.page {
   filter: drop-shadow(0 0 6px rgba(255, 157, 0, 0.55)) drop-shadow(0 0 18px rgba(255, 90, 0, 0.35));
 }
 
+/* over everything on the page: it also stands before a place built for the first time (view/linking) */
 #loading {
+  z-index: 30;
   display: flex;
+  background: #02030a;
   flex-direction: column;
   align-items: center;
   justify-content: center;
