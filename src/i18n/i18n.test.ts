@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { CATALOGS, fill, pickLocale, setLocale, t } from './i18n';
+import { CATALOGS, decimals, fill, pickLocale, setLocale, t } from './i18n';
 import { placeholders, sources } from '../../tools/i18n/sources';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -29,4 +29,10 @@ describe('the languages of the game', () => {
       expect(stale).toEqual([]);
     });
   }
+
+  it('writes decimals with a comma in every language but English', () => {
+    const written = (['en', 'de', 'es', 'fr'] as const).map((language) => (setLocale(language), decimals(12.345, 1)));
+    setLocale('en');
+    expect(written).toEqual(['12.3', '12,3', '12,3', '12,3']);
+  });
 });

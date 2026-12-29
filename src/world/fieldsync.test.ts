@@ -6,7 +6,7 @@ import { CRUMBLE_AFTER, EASE_SECONDS, KNOCKED, type AsteroidField } from './aste
 import { FieldContacts } from './contacts';
 import { FieldLink } from '../game/fieldlink';
 import { NO_SPARKS } from '../game/ports';
-import { EASE_REACH, fieldSlice, SYNC_EVERY, SYNC_SLICES, syncField } from './fieldsync';
+import { EASE_REACH, fieldSlice, sliceRoots, SYNC_EVERY, SYNC_SLICES, syncField } from './fieldsync';
 import { Randomizer } from '../random';
 import { fieldSync } from '../net/validate';
 import type { FractureSet } from './fracture';
@@ -299,5 +299,18 @@ describe("the lead's sync of the field", () => {
     field.posed(piece);
     expect(piece.ease).not.toBeNull();
     expect(piece.object.position.distanceTo(drawn)).toBeLessThan(1);
+  });
+
+  it('keeps a welded structure in one slice, and every family in exactly one', () => {
+    for (const id of ['derelict', 'junkyard']) {
+      const field = testField();
+      field.generate(arenaById(id)!.layout);
+      const slices = Array.from({ length: SYNC_SLICES }, (_, k) => sliceRoots(field, k));
+      expect(slices.flat().sort(), id).toEqual([...field.roots].sort());
+      const welds = slices.map((roots) => new Set(roots.map((root) => field.asteroids.get(root)!.weld).filter((weld) => weld !== null)));
+      const all = welds.flatMap((set) => [...set]);
+      expect(all.length, id).toBeGreaterThan(0);
+      expect(new Set(all).size, id).toBe(all.length);
+    }
   });
 });

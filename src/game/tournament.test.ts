@@ -359,6 +359,23 @@ describe('the lead browser', () => {
     expect(tour.lead()).not.toHaveProperty('a');
   });
 
+  it('takes the arena chosen only for a round whose mode offers it, every mode in turn: no race in the Corona', () => {
+    for (let before = 0; before < ROUND_MODES.length; before++) {
+      const { tour, later } = tournament('mixed', true);
+      tour.reset(true);
+      tour.lead();
+      for (let k = 0; k < before; k++) {
+        later(ROUND_SECONDS + RESULTS_SECONDS);
+        tour.lead();
+      }
+      tour.choose({ arena: 'corona', mode: 'mixed' });
+      later(CUT_RESULTS_SECONDS);
+      const round = tour.lead();
+      expect(round.id).toBe(before + 1);
+      expect(round.a, tour.mode()).toBe(tour.mode() === 'race' ? undefined : 'corona');
+    }
+  });
+
   it('forgets the game master’s choice once another browser leads', () => {
     const { tour, room, later } = tournament('deathmatch', true);
     tour.reset(true);

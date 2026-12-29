@@ -153,4 +153,15 @@ describe('bodies', () => {
       expect(contact(ship, ring, normal, 0.3, 0)).toBe(0);
     });
   });
+
+  it('pulls by each of two ropes to the same body by its own stretch', () => {
+    const body = (x: number): Body => ({ position: new THREE.Vector3(x, 0, 0), velocity: new THREE.Vector3(), mass: MASS.ship });
+    const pulled = (ropes: [object, number][]) => {
+      const [one, two] = [body(0), body(1000)];
+      for (let k = 0; k < 3; k++) for (const [cable, length] of ropes) ropeFrom(one, two, length, 1 / 60, two, 0, cable);
+      return one.velocity.x;
+    };
+    // a slack rope beside the taut one changes nothing of its pull
+    expect(pulled([[{}, 990], [{}, 1200]])).toBe(pulled([[{}, 990]]));
+  });
 });
