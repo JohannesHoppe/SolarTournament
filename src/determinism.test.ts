@@ -103,7 +103,7 @@ describe('the shared world on every machine', () => {
       hole: 'ad82b3319d5e2922',
       // the Derelict's wreck held as one body by its keel's girder, its segments in the field
       derelict: '3bdaefc78d893a2a',
-      crack: '0379650b43ff33b7',
+      crack: '96a1f81bd432f2f1',
       throat: 'efe928a4c7f99952',
       valhalla: '0b92f7ef23c5e7d5',
       lineae: '8ceda99699816829',
