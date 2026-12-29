@@ -76,7 +76,7 @@ export default defineConfig({
       // A part of the tests (COVERAGE_PART, CI's shards) reaches no floor by itself: only the parts merged are held to them.
       thresholds: process.env.COVERAGE_PART ? undefined : {
         'functions/**': { statements: 99.5, branches: 96.7, functions: 100, lines: 99.5 },
-        'src/*.ts': { statements: 60.8, branches: 62.2, functions: 44.5, lines: 62.3 },
+        'src/*.ts': { statements: 60.8, branches: 62.2, functions: 44.5, lines: 65 },
         'src/campaign/**': { statements: 93.6, branches: 83.6, functions: 94.1, lines: 94.6 },
         'src/game/**': { statements: 96.1, branches: 90.9, functions: 97.3, lines: 97.2 },
         'src/handbook/**': { statements: 100, branches: 100, functions: 100, lines: 100 },

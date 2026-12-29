@@ -227,11 +227,12 @@ export class DevLog {
     const afterDecision: Record<string, number> = {};
     const contacts: Record<string, number> = {};
     let shoves = 0;
-    // the battleship: hits by part and weapon, the times its parts broke, when it went critical
+    // the battleship: hits by part and weapon, the times its parts broke, when it went critical or drifted out of the arena
     const fleetHits: Record<string, number> = {};
     const shots: Record<string, number> = {};
     const broken: string[] = [];
     let sunk: number | null = null;
+    let strayed: number | null = null;
     // what bots did with their torpedoes and where those went off
     const torpedoes: Record<string, number> = {};
     for (const e of this.events()) {
@@ -239,6 +240,7 @@ export class DevLog {
         if (e.event === 'shot') shots[e.ship ?? ''] = (shots[e.ship ?? ''] ?? 0) + e.count;
         else if (e.event === 'hit') fleetHits[`${e.part} ${e.weapon}`] = (fleetHits[`${e.part} ${e.weapon}`] ?? 0) + e.count;
         else if (e.event === 'broken') broken.push(`${e.part} ${e.zone} at ${e.t}`);
+        else if (e.event === 'strayed') strayed = e.t;
         else sunk = e.t;
         continue;
       }
@@ -251,7 +253,7 @@ export class DevLog {
       } else if (e.kind === 'contact') count(contacts, e.outcome);
       else if (e.kind === 'shove') shoves++;
     }
-    const fleet = this.mode === 'fleet' ? { hits: fleetHits, shots, broken, sunk } : undefined;
+    const fleet = this.mode === 'fleet' ? { hits: fleetHits, shots, broken, sunk, strayed } : undefined;
     return { mode: this.mode, arena: this.arena, deaths, byShip, whileDoing, afterDecision, contacts, shoves, knockouts: deaths.knockout ?? 0, torpedoes, fleet, strain: this.strainSummary() };
   }
 
