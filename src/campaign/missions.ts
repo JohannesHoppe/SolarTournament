@@ -1063,6 +1063,9 @@ function inTurns(ctx: SchoolContext, a: Attempt, total: number, wave: number | (
 const FOE_EASE = 0.1;
 const easedCount = (ctx: SchoolContext, count: number) => (ctx.eased ? Math.max(1, count - 1) : count);
 const easedSkill = (ctx: SchoolContext, skill: number) => (ctx.eased ? Math.max(0, skill - FOE_EASE) : skill);
+/** The same for a rival whose aim, reflexes and daring are told apart. */
+const easedRival = (ctx: SchoolContext, skill: Skill): Skill =>
+  typeof skill === 'number' ? easedSkill(ctx, skill) : { aim: easedSkill(ctx, skill.aim), reflexes: easedSkill(ctx, skill.reflexes), daring: easedSkill(ctx, skill.daring) };
 
 /** A fight in turns begins: none sent, none down, no hits (see inTurns). */
 function turnsStart(ctx: SchoolContext, a: Attempt) {
@@ -1461,8 +1464,9 @@ function duel(spec: { line: string; arena: ArenaId; name: string; skill: Skill |
     music: 'fight',
     enter(ctx) {
       const leader = typeof spec.skill === 'function' ? spec.skill(ctx) : spec.skill;
-      const skills = names.map((_, i) => (i ? spec.escorts!.skill : leader));
-      ctx.spawnJumpers(null, spec.field, names.length, skills, names, 8000, true);
+      // eased (see Drill.ease), they fly less skilled and one escort stays away
+      const skills = names.slice(0, easedCount(ctx, names.length)).map((_, i) => easedRival(ctx, i ? spec.escorts!.skill : leader));
+      ctx.spawnJumpers(null, spec.field, skills.length, skills, names, 8000, true);
       ctx.me.heat = 0;
       ctx.me.overheated = false;
     },
@@ -1475,6 +1479,7 @@ function duel(spec: { line: string; arena: ArenaId; name: string; skill: Skill |
       }
       return false;
     },
+    ease: CAMPAIGN.easeTurret,
     leave: (ctx) => ctx.removeJumpers(),
     waypoint: () => null,
     mark: (ctx) => (typeof spec.mark === 'string' ? t(spec.mark, { hull: Math.round(ctx.leaderHull) }) : spec.mark(ctx)),
@@ -1709,7 +1714,7 @@ const theSweep: Drill = {
   enter(ctx, a) {
     ctx.removeJumpers();
     // printed out where they come from, and on their way to the mouth at once
-    ctx.spawnJumpers(null, SWEEP_FROM, SWEEPERS, SWEEP_SKILL, SWEEP_NAMES, SWEEP_HOLD);
+    ctx.spawnJumpers(null, SWEEP_FROM, easedCount(ctx, SWEEPERS), easedSkill(ctx, SWEEP_SKILL), SWEEP_NAMES, SWEEP_HOLD);
     ctx.moveJumpers(VERONA_MOUTH);
     ctx.wingman('Spare', ctx.spare, SWEEP_FROM.clone().lerp(VERONA_MOUTH, 0.8));
     ctx.me.heat = 0;
@@ -1722,16 +1727,17 @@ const theSweep: Drill = {
     onTheWing(ctx, a);
     const dt = stepOf(a);
     a.jinks = ctx.jumperNear(VERONA_MOUTH, SWEEP_REACH) ? a.jinks + dt : 0;
-    return a.seconds >= SWEEP_SECONDS || ctx.jumpersDown >= SWEEPERS;
+    return a.seconds >= SWEEP_SECONDS || ctx.jumpersDown >= easedCount(ctx, SWEEPERS);
   },
   fail: (_, a) => (a.jinks >= SWEEP_SIT ? CAMPAIGN.sweepLost : null),
+  ease: CAMPAIGN.easeFirstDeath,
   leave(ctx) {
     ctx.removeJumpers();
     ctx.removeWingman();
     ctx.flock([], QUIET_MAN, wingFlight);
   },
   waypoint: () => VERONA_MOUTH,
-  mark: (ctx, a) => t('Navy {n}/{total} · {seconds} s left', { n: SWEEPERS - ctx.jumpersDown, total: SWEEPERS, seconds: Math.max(0, Math.ceil(SWEEP_SECONDS - a.seconds)) }),
+  mark: (ctx, a) => t('Navy {n}/{total} · {seconds} s left', { n: easedCount(ctx, SWEEPERS) - ctx.jumpersDown, total: easedCount(ctx, SWEEPERS), seconds: Math.max(0, Math.ceil(SWEEP_SECONDS - a.seconds)) }),
 };
 
 /**
@@ -3713,29 +3719,30 @@ const plumeYacht: Drill = {
     markers.bargeAt(yachtAt(a.seconds, yachtNow), YACHT_TURN, yacht);
     ctx.moveJumpers(yachtNow);
     if (a.seconds < STAGED) return false;
-    inTurns(ctx, a, RAIDERS, 1, (count, before) => {
+    inTurns(ctx, a, easedCount(ctx, RAIDERS), 1, (count, before) => {
       if (before === 0) {
         // the first shoots the actors down and takes their place; the actors' blanks never count
-        ctx.ambush(count, RAIDER_SKILL, RAIDER_NAMES, YACHT_HOLD);
+        ctx.ambush(count, easedSkill(ctx, RAIDER_SKILL), RAIDER_NAMES, YACHT_HOLD);
         ctx.say([CAMPAIGN.plumeYachtReal, CRISP.panic]);
         a.jinks = 0;
         a.next = 0;
         a.lit = true;
-      } else ctx.spawnJumpers(null, yachtNow, count, RAIDER_SKILL, RAIDER_NAMES.slice(before), YACHT_HOLD);
+      } else ctx.spawnJumpers(null, yachtNow, count, easedSkill(ctx, RAIDER_SKILL), RAIDER_NAMES.slice(before), YACHT_HOLD);
     });
     // while the real raiders come, a grey hull without a transponder keeps pace with the yacht at the radar's edge, watching
     if (a.lit) watch(ctx, watcherAt.copy(yachtNow).add(YACHT_WATCH), watcherVelocity.copy(YACHT_ACROSS).multiplyScalar(YACHT_SPEED));
-    if (turnsDown(ctx, a) < RAIDERS) return false;
+    if (turnsDown(ctx, a) < easedCount(ctx, RAIDERS)) return false;
     ctx.say([CAMPAIGN.plumeGrey]);
     return true;
   },
   fail: (ctx, a) => (a.lit && turnsWear(ctx, a) >= YACHT_HULL ? CAMPAIGN.plumeYachtLost : null),
+  ease: CAMPAIGN.easeTurret,
   leave(ctx) {
     ctx.removeJumpers();
     ctx.flock([], WATCHER, stillWatching);
   },
   waypoint: () => yachtNow,
-  mark: (ctx, a) => (!a.lit ? t('Yacht · on camera') : t('Raiders {n}/{total} · yacht hull {hull} %', { n: turnsDown(ctx, a), total: RAIDERS, hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / YACHT_HULL))) })),
+  mark: (ctx, a) => (!a.lit ? t('Yacht · on camera') : t('Raiders {n}/{total} · yacht hull {hull} %', { n: turnsDown(ctx, a), total: easedCount(ctx, RAIDERS), hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / YACHT_HULL))) })),
 };
 
 /**
@@ -4739,13 +4746,14 @@ const theRidge: Drill = {
   },
   done(ctx, a, markers) {
     if (a.count === 0 && a.seconds >= WINGMEN_AFTER) {
-      ctx.spawnJumpers(null, WINGMEN_FROM, WINGMEN.length, WINGMAN_SKILL, WINGMEN, 2000);
+      ctx.spawnJumpers(null, WINGMEN_FROM, easedCount(ctx, WINGMEN.length), easedSkill(ctx, WINGMAN_SKILL), WINGMEN, 2000);
       ctx.standDown(ECHO_EIGHT);
       a.count = 1;
     }
     return ridgeEcho.done!(ctx, a, markers);
   },
   fail: (ctx, a) => (a.count === 1 && ctx.jumperNear(ECHO_EIGHT, ECHO_REACH) ? CAMPAIGN.theRidgeLost : null),
+  ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
 };
 
@@ -4851,7 +4859,7 @@ const doseRun: Drill = {
     // the Loose go for the tanker where it is, on its cable or not (haul leaves it in tugNow)
     haul(markers, dt, 1, tankerLane, tankerSide, tankerTurn, tankerOff, tankerLost, noLoss);
     ctx.moveJumpers(tugNow);
-    if (leg > TANKER_OUT && (a.reach === 0 || a.seconds >= LOOSE_QUIET)) inTurns(ctx, a, TANKER_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, tugNow, count, LOOSE_SKILL, LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
+    if (leg > TANKER_OUT && (a.reach === 0 || a.seconds >= LOOSE_QUIET)) inTurns(ctx, a, TANKER_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, tugNow, count, easedSkill(ctx, LOOSE_SKILL), LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
     // the dose, as long as the clone lives; a full one is more than it can take
     if (ctx.me.alive) a.taken = Math.min(1, a.taken + doseRate(ctx.me.flight.position) * dt);
     if (a.taken >= DOSE_WARN && !a.told) {
@@ -4865,6 +4873,7 @@ const doseRun: Drill = {
     return a.seconds >= TAKEN_UP && !a.warned && !tankerLost[0] && flown * TANKER_SPEED >= laneTotal;
   },
   fail: (_, a) => (a.warned ? CAMPAIGN.doseFull : tankerLost[0] ? CAMPAIGN.doseLost : null),
+  ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: (_, a) => {
     tankerAt(a.reach + a.seconds, waypointAt);

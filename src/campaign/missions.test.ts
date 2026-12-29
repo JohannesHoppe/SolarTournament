@@ -1473,3 +1473,11 @@ describe('the late chapters’ fights with a twist', () => {
     expect(home.fly(1)).toBe(true);
   });
 });
+
+describe('the help a lost fight offers', () => {
+  it('is offered by every job of the story that sends foes who can beat the Host; the Quiet Man, who finishes no clone, and the Pit, entered for sport, need none', () => {
+    const fights = (drill: Drill) => Object.values(drill).some((part) => typeof part === 'function' && /spawnJumpers|spawnRacers|ambush|inTurns/.test(String(part)));
+    const without = MISSIONS.filter((mission) => mission.side === undefined && mission.drills.some((drill) => fights(drill) && !drill.ease)).map(({ id }) => id);
+    expect(without.filter((id) => !['quietMan', 'pit', 'pitFight'].includes(id))).toEqual([]);
+  });
+});
