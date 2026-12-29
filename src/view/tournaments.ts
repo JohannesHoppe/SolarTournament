@@ -30,6 +30,9 @@ export interface TournamentsCues {
 /** A row of the list of tournaments, kept while its tournament is listed. */
 type Row = { item: HTMLLIElement; name: HTMLElement; meta: HTMLElement; join: HTMLButtonElement; listing: Listing };
 
+/** A lobby that could not be reached is tried again after this long (ms): soon enough for a link that was gone a moment, seldom enough to leave the relays alone. */
+const LOBBY_RETRY_MS = 5000;
+
 /**
  * The plate of tournaments: the public ones the lobby hears of, the form that starts one (a
  * name, public or private, with or without bots, what its rounds are), and the notification
@@ -47,6 +50,8 @@ export class TournamentsPlate {
   /** The lobby: open while browsing, or while leading a public tournament (see update). */
   private lobby: Lobby | null = null;
   private lobbyOpening = false;
+  /** The lobby could not be reached: when it is tried again (ms on the page's clock); 0 while nothing failed. */
+  private lobbyRetryAt = 0;
   /** The own public tournament as the lobby announces it: one listing, brought up to date every frame in place (the lobby keeps it and sends it as it stands). */
   private readonly listing: Listing = { code: '', name: '', hosts: 0, bots: false, mode: 'race', left: 0 };
   /** The rows of the list, by room code (see render). */
@@ -86,10 +91,13 @@ export class TournamentsPlate {
     $('push-pause-morning').addEventListener('click', pause(() => snoozeUntil('morning', Date.now())));
     $('push-resume').addEventListener('click', pause(() => 0));
     // a notification of an open tournament leads here
-    if (location.hash === '#tournaments') {
+    const byAddress = () => {
+      if (location.hash !== '#tournaments') return;
       history.replaceState(null, '', location.pathname + location.search);
-      queueMicrotask(() => this.show(true));
-    }
+      if (this.world.state === 'menu') queueMicrotask(() => this.show(true));
+    };
+    byAddress();
+    window.addEventListener('hashchange', byAddress);
     // two pairs of switches: who can find the tournament, and whether bots fill it
     const choose = (on: string, off: string, set: (value: boolean) => void, value: boolean) =>
       $(on).addEventListener('click', () => {
@@ -125,11 +133,22 @@ export class TournamentsPlate {
     clearInterval(this.clock);
     if (open) {
       this.render(this.lobby?.list() ?? []);
-      this.clock = window.setInterval(() => this.render(this.lobby?.list() ?? []), 1000);
+      this.clock = window.setInterval(() => {
+        // a lobby that could not be reached is tried again
+        this.update();
+        this.render(this.lobby?.list() ?? []);
+      }, 1000);
+      this.notice('');
       $('room-name').focus();
       void this.renderPush();
     }
     this.update();
+  }
+
+  /** A line over the list: a tournament being joined, or one that could not be; empty for none. */
+  notice(text: string) {
+    $('tournaments-notice').textContent = text;
+    $('tournaments-notice').hidden = !text;
   }
 
   /** The plate's notification button: shown only where the browser and the server can do it, saying what a press does. */
@@ -170,7 +189,7 @@ export class TournamentsPlate {
     const list = $('tournament-list');
     if (!listings.length) {
       this.rows.clear();
-      const text = this.lobby?.settled ? t('No public tournament right now. Start one.') : t('Looking for tournaments…');
+      const text = this.lobby?.settled ? t('No public tournament right now. Start one.') : this.lobbyRetryAt ? t('The list cannot be reached right now. Trying again.') : t('Looking for tournaments…');
       const empty = list.querySelector('li.empty');
       if (empty && list.children.length === 1) {
         if (empty.textContent !== text) empty.textContent = text;
@@ -235,7 +254,7 @@ export class TournamentsPlate {
       return;
     }
     if (!this.lobby) {
-      if (this.lobbyOpening) return;
+      if (this.lobbyOpening || performance.now() < this.lobbyRetryAt) return;
       this.lobbyOpening = true;
       void Lobby.open(new URLSearchParams(location.search).has('local'))
         .then((lobby) => {
@@ -245,12 +264,16 @@ export class TournamentsPlate {
             return;
           }
           this.lobby = lobby;
+          this.lobbyRetryAt = 0;
           lobby.onChange = (listings) => {
             if (this.browsing) this.render(listings);
           };
           if (this.browsing) this.render(lobby.list());
         })
-        .catch((error) => console.warn('Lobby unavailable', error))
+        .catch((error) => {
+          console.warn('Lobby unavailable', error);
+          this.lobbyRetryAt = performance.now() + LOBBY_RETRY_MS;
+        })
         .finally(() => (this.lobbyOpening = false));
       return;
     }

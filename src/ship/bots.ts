@@ -397,6 +397,9 @@ const wayBest: RayHit = { asteroid: null, distance: 0, center: new THREE.Vector3
 const wayPieces: Asteroid[] = [];
 /** Where a ray of wayAhead met a piece of junk, in the piece's frame (see world/junk, onCore). */
 const wayPoint = new THREE.Vector3();
+/** Which side of the way a drill's hull lies on, and what the way meets of it (see Bot.hullAhead). */
+const hullSide = new THREE.Vector3();
+const wayHull = { distance: 0, center: new THREE.Vector3() };
 const groundNormal = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 /** Up from a planet's center through the bot (see Bot.air). */
@@ -612,6 +615,8 @@ export class Bot {
   raceSpeed: number;
   /** Set by the game: the rings of the round, whose housings the bot steers clear of (see RING_HORIZON). */
   rings: readonly Ring[] = [];
+  /** Set by the game: the hulls a mission's drill set out (Patience, a barge, a tug), which the bot flies round as round rock; null for none. */
+  hulls: { hullRay(origin: THREE.Vector3, direction: THREE.Vector3, max: number): number | null } | null = null;
   /** Set by the game in a race: the ring the racer flies through next, which it comes at on its own way (see approach in game/botbrief); its housings only push the bot into the opening. */
   through: Ring | null = null;
   /** Set by the game: the nearest probe, which an idle bot goes for. */
@@ -1272,7 +1277,30 @@ export class Bot {
         best.center = wayMiddle.copy(hit.center);
       }
     }
-    return best;
+    return this.hullAhead(direction, best ? best.distance : length, wall) ?? best;
+  }
+
+  /**
+   * The nearest hull of a mission's drill the way's tube meets before `length` (see wayAhead,
+   * whose directions across the flight it takes): its `center` lies to the side most of the tube
+   * meets it on, so the bot turns off to the other, and up from one that fills the way.
+   */
+  private hullAhead(direction: THREE.Vector3, length: number, wall: number): { distance: number; center: THREE.Vector3 } | null {
+    if (!this.hulls) return null;
+    let nearest = length;
+    hullSide.set(0, 0, 0);
+    for (let i = 0; i < 5; i++) {
+      wayPoint.set(0, 0, 0);
+      if (i > 0) wayPoint.addScaledVector(i < 3 ? across : across2, i % 2 ? wall : -wall);
+      const met = this.hulls.hullRay(wayOrigin.copy(this.ship.flight.position).add(wayPoint), direction, length);
+      if (met === null) continue;
+      nearest = Math.min(nearest, met);
+      hullSide.add(wayPoint);
+    }
+    if (nearest >= length) return null;
+    wayHull.distance = nearest;
+    wayHull.center.copy(this.ship.flight.position).addScaledVector(direction, nearest).add(hullSide);
+    return wayHull;
   }
 
   /** Whether the world's ground `distance` ahead along `direction` (from where the way's ray started, wayOrigin) would strike the hull at its speed: faster into it than the hover field's cushion and what rock forgives (see world/hover, groundBlow). */

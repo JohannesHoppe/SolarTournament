@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rayHull } from '../world/boxes';
 import { describe, expect, it, vi } from 'vitest';
 import { allyInLine, Bot, BOT_NAMES, easesOff, evenSkills, flyGently, flyRound, meanSkill, missOf, NOVA_PATIENCE, NOVA_SHED, NOVA_SIEGE, novaWorth, pressOn, PRESSING, reactionOf, skillsOf, startTiming, strainHold, TORPEDO_CLEARANCE, TURN_GAP, Turns } from './bots';
 import { IDLE } from '../input/input';
@@ -314,6 +315,31 @@ describe('bots fly by the Hosts\' rules', () => {
     expect(flyRound(tankWalls, 1500, 8000)).toBe(false);
     expect(flyRound(wing, 5000, 20000)).toBe(false);
     expect(flyRound(fairingShell, 5000, 20000)).toBe(false);
+  });
+
+  it('flies round a hull a mission set out in its way, whichever side of it lies open', () => {
+    const box = [{ center: new THREE.Vector3(), half: new THREE.Vector3(1500, 700, 700), turn: new THREE.Quaternion() }];
+    for (const aside of [0, 400, -400]) {
+      const hull = new THREE.Object3D();
+      hull.position.set(0, 0, aside);
+      hull.updateMatrixWorld();
+      const fly = (seen: boolean) => {
+        const me = ship('Kessler', at(-40000), at(1));
+        me.flight.velocity.set(4000, 0, 0);
+        const bot = new Bot(me, evenSkills(0.5));
+        bot.lure = at(40000);
+        if (seen) bot.hulls = { hullRay: (origin, direction, max) => rayHull(box, hull, origin, direction, max) };
+        let inside = 0;
+        for (let t = 0; t < 30 && me.flight.position.x < 20000; t += STEP) {
+          me.flight.update(STEP, bot.think(t, [me], field(false)), new THREE.Vector3());
+          const p = me.flight.position;
+          if (Math.abs(p.x) < 1500 + RADIUS && Math.abs(p.y) < 700 + RADIUS && Math.abs(p.z - aside) < 700 + RADIUS) inside++;
+        }
+        return { inside, past: me.flight.position.x > 1500 };
+      };
+      expect(fly(false).inside, 'unseen').toBeGreaterThan(0);
+      expect(fly(true), String(aside)).toEqual({ inside: 0, past: true });
+    }
   });
 
   it('reads who hunts whom from the noses it sees, not from the other bots\' minds', () => {

@@ -185,7 +185,7 @@ describe('what a bot is told on its turn', () => {
   });
 
   it('steers clear of a mission\'s rings still standing where the round has none of its own', () => {
-    const school = { rings: [{ center: new THREE.Vector3(), facing: new THREE.Vector3(0, 0, 1), radius: 500 }] };
+    const school = { hullRay: () => null, rings: [{ center: new THREE.Vector3(), facing: new THREE.Vector3(0, 0, 1), radius: 500 }] };
     const { brief, bot } = briefing({ school });
     brief.think(bot, true, NOW);
     expect(bot.rings).toBe(school.rings);
@@ -388,7 +388,7 @@ describe('what a bot does besides flying', () => {
     brief.act(bot, false, DT, NOW);
     expect(of(calls, 'shove')).toHaveLength(0);
     rival.flight.position.copy(at).addScaledVector(along, BOOST_CLEAR * 1.5);
-    world.school = { rings: [] };
+    world.school = { hullRay: () => null, rings: [] };
     brief.act(bot, false, DT, NOW);
     expect(of(calls, 'shove')).toHaveLength(0);
     world.school = null;

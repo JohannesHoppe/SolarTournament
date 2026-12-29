@@ -96,6 +96,11 @@ export class Graphics {
     return this.quality.choice === 'auto' ? tierOf(this.governor?.round ?? this.rung) : this.quality.choice;
   }
 
+  /** The title screen's pad at the pixel ratio of the screen the window is on. */
+  sizeShowcase() {
+    this.showcase?.setLook(this.look.showcase);
+  }
+
   /** The title screen's pad, once the menu built it. */
   setShowcase(showcase: Showcase) {
     this.showcase = showcase;

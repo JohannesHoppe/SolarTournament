@@ -6,7 +6,7 @@ import { pingPeerOf } from '../net/online';
 import { TOURNAMENT_SIZE, type RoundState } from '../net/session';
 import type { Room } from '../net/room';
 import type { Ship } from '../ship/ship';
-import { arenaById, arenaOfRound, type ArenaId, type ArenaProfile } from '../world/arenas';
+import { arenasFor, arenaById, arenaOfRound, type ArenaId, type ArenaProfile } from '../world/arenas';
 import type { AsteroidField, FieldState } from '../world/asteroids';
 import type { FieldLink } from './fieldlink';
 import { TEAM_NAMES, TEAM_TINTS, type Flags } from './flags';
@@ -328,7 +328,9 @@ export class Tournament {
       // what the game master chose: the mode stays the room's rule from here on, the arena is this round's
       if (this.nextRound) {
         if (world.room) world.room.mode = this.nextRound.mode;
-        this.pickedArena = { round: this.roundId, arena: this.nextRound.arena };
+        // the arena only where the round's mode offers it: it was chosen while another round's number ran
+        const { arena, mode } = this.nextRound;
+        if (arenasFor(modeOfRound(mode, this.roundId)).some((offered) => offered.id === arena)) this.pickedArena = { round: this.roundId, arena };
         this.nextRound = null;
       }
       this.startNext();

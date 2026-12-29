@@ -151,8 +151,8 @@ export interface BriefWorld {
   readonly course: Course | null;
   /** A race's gates or the bases of Capture the Flag (empty in the flight school and a job). */
   readonly rings: readonly Ring[];
-  /** The flight school's (or a job's) drills, whose rings a mission's race still has standing. */
-  readonly school: { readonly rings: readonly Ring[] } | null;
+  /** The flight school's (or a job's) drills: the rings a mission's race still has standing, the hulls a drill set out (see Bot.hulls). */
+  readonly school: ({ readonly rings: readonly Ring[] } & NonNullable<Bot['hulls']>) | null;
   readonly probes: Pick<Probes, 'nearest'>;
   readonly fleet: Fleet | null;
   readonly survival: boolean;
@@ -253,6 +253,7 @@ export class BotBrief {
     // along the ideal line, bowed around the rock as it lies now
     // a race's gates, the bases of Capture the Flag, or the rings of a mission's race still standing
     bot.rings = world.rings.length || !world.school ? world.rings : world.school.rings;
+    bot.hulls = world.school;
     const aim = world.course && ship.finish < 0 ? aimGate(ship, world.course) : -1;
     bot.through = world.course && aim >= 0 ? world.rings[world.course.ringIndex(aim, ship.ways)] : null;
     bot.waypoint = world.course && aim >= 0 ? approach(world.course, ship, world.course.lineOf(ship.ways).target(ship.flight.position, aim, ship.flight.velocity.length(), world.field, this.point(bot))) : null;

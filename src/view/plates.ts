@@ -1,7 +1,7 @@
 import { skillScales } from '../campaign/texts';
 import type { Broadcast } from '../game/broadcast';
 import type { Earned } from '../game/hangar';
-import type { RoomMode, RoundMode } from '../game/race';
+import { modeOfRound, type RoomMode, type RoundMode } from '../game/race';
 import { COURSE_NAMES, FlightSchool, keepSchoolSteps, SCHOOL_COURSES, schoolSteps, type SchoolCourse } from '../game/school';
 import { keepSolo, loadSolo } from '../game/solo';
 import { CLONES } from '../game/survival';
@@ -106,6 +106,8 @@ export class SoloPlate {
 
   /** Marks the solo round's choices. */
   private render() {
+    // an arena the mode does not offer is no choice: the round would start by chance
+    if (!arenasFor(this.solo.mode).some((offered) => offered.id === this.solo.arena)) this.solo.arena = null;
     const { mode, arena, rivals } = this.solo;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-choice="solo-mode"] button[data-value]')) button.classList.toggle('selected', button.dataset.value === mode);
     $('solo-mode-note').textContent = t(mode === 'race' && RACE_WORLDS.some((world) => world.id === arena) ? TRACK_NOTE : SOLO_NOTES[mode], { clones: CLONES });
@@ -130,7 +132,10 @@ export class SoloPlate {
     $('solo').hidden = !open;
     // the seal steps back for the arena the plate shows
     $('crest').hidden = open || !menu;
-    if (open) $('solo-launch').focus();
+    if (!open) return;
+    // a new round from the pause menu may have chosen another
+    this.render();
+    $('solo-launch').focus();
   }
 }
 
@@ -214,6 +219,8 @@ export interface RoundPlateWorld {
   readonly room: Room | null;
   readonly roundMode: RoundMode;
   readonly venue: ArenaProfile;
+  /** The running round's number in the tournament. */
+  readonly roundId: number;
 }
 
 /** What only the game does from the plates over the pause menu. */
@@ -288,7 +295,8 @@ export class RoundPlate {
   /** Marks the choices on the plate of a new round. */
   private render() {
     // a race world is flown by races alone, a world fought over by deathmatches alone: for another mode its choice goes back to the first arena of free space
-    const offered = arenasFor(this.roundChoice.mode);
+    // with every mode in turn, the next round's number says which it is
+    const offered = arenasFor(this.world.online ? modeOfRound(this.roundChoice.mode, this.world.roundId + 1) : this.roundChoice.mode);
     if (!offered.some((a) => a.id === this.roundChoice.arena)) this.roundChoice.arena = offered[0].id;
     const { arena, mode } = this.roundChoice;
     [...$('new-round-arenas').children].forEach((b, i) => {

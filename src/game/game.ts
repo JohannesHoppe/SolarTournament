@@ -261,7 +261,11 @@ export class Game implements OnlineGame {
   });
   /** From the click on a tournament to its first round (see game/joining). */
   private readonly joining = new Joining<Session>({
-    connecting: (on) => this.menu.connecting(on),
+    connecting: (on) => {
+      this.menu.connecting(on);
+      // the list hides the menu, whose button says it otherwise
+      if (on) this.tournaments.notice(t('Connecting…'));
+    },
     address: (room) => history.replaceState(null, '', `${location.pathname}${location.search}${room ? roomFragment(room) : ''}`),
     // the worlds a round may lead to
     prepare: async () => {
@@ -283,7 +287,9 @@ export class Game implements OnlineGame {
       // a session that never got going is left at once, so no relay stays connected
       if (this.online) this.showMenu();
       else session?.leave();
-      this.menu.notice(t('Could not connect to the tournament. Try again in a moment.'));
+      const lost = t('Could not connect to the tournament. Try again in a moment.');
+      this.menu.notice(lost);
+      this.tournaments.notice(lost);
       this.speaker.say(COMPUTER.noLink, 'urgent');
     },
   });
@@ -1627,6 +1633,11 @@ export class Game implements OnlineGame {
 
   private frame() {
     const began = performance.now();
+    // another screen's pixels: Safari and Firefox send no resize for a window moved there
+    if (this.renderer.getPixelRatio() !== this.graphics.pixelRatio) {
+      this.graphics.sizeShowcase();
+      this.resize();
+    }
     this.timer.update();
     const drawn = this.draw();
     this.lastFrameMs = performance.now() - began;

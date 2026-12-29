@@ -192,7 +192,14 @@ export class Menu {
     });
     this.showRadioState();
 
-    if (invitedRoom()) modeName('online').textContent = t('Join tournament');
+    this.nameOnline();
+    // a tournament's link pasted into the open page: the menu offers what Enter does now
+    window.addEventListener('hashchange', () => !$<HTMLButtonElement>('online').disabled && this.nameOnline());
+  }
+
+  /** The online button says what it does, by the page's address, and the menu's main action is marked. */
+  private nameOnline() {
+    modeName('online').textContent = invitedRoom() ? t('Join tournament') : t('Online tournament');
     this.markLeadMode();
   }
 
@@ -233,8 +240,7 @@ export class Menu {
       this.notice('');
       return;
     }
-    modeName('online').textContent = invitedRoom() ? t('Join tournament') : t('Online tournament');
-    this.markLeadMode();
+    this.nameOnline();
   }
 
   /** The tournament is left: the online button names the list again. */

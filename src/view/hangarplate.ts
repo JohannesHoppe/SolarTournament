@@ -114,6 +114,8 @@ export class HangarPlate {
       list.textContent = owned.magpieEarned() ? t('The Magpie flies with every upgrade, and wears everything Pim welded on.') : t('The Magpie is Lot 7731 as Pim finished it, yours once the campaign is done.');
       return;
     }
+    // a purchase builds the rows anew: the focus stays on its row, or goes to the next one that can be pressed
+    const focused = [...list.children].indexOf(document.activeElement as Element);
     // the ship on show: its gear, then its upgrades
     const gear = GEAR.map((piece) => {
       const own = hangar.gear[ship][piece.id];
@@ -149,6 +151,9 @@ export class HangarPlate {
         return row;
       }),
     );
+    if (focused < 0) return;
+    const rows = [...list.children] as HTMLButtonElement[];
+    [...rows.slice(focused), ...rows.slice(0, focused).reverse()].find((row) => !row.disabled)?.focus();
   }
 
   /**
