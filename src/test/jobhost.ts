@@ -39,6 +39,8 @@ export interface Profile {
   hand: number;
   takesEasing: boolean;
 }
+/** How far a Host's hand is quicker or slower than its profile's from one flight to the next, as a share: a job without a fight throws no other dice, so without it every seed would be the same flight. */
+const HAND_VARIES = 0.15;
 export const MIDDLING: Profile = { skill: HOST_SKILL, hand: 0.2, takesEasing: false };
 export const CASUAL: Profile = { skill: 0.3, hand: 0.3, takesEasing: true };
 /** The speed it cruises at between points (units/s, 125 m/s), as a bot roams. */
@@ -552,11 +554,12 @@ export class Pilot {
  * (the easing a drill offers taken by a casual Host, see Profile).
  */
 export function host(behaviors: Record<number, Behavior> = {}, profile: Profile = MIDDLING): Host {
+  const own = { ...profile, hand: profile.hand * (1 + HAND_VARIES * (2 * Math.random() - 1)) };
   let pilot: Pilot | null = null;
   let drill = -1;
   let attempt: JobWorld['attempt'] = null;
   return (world) => {
-    if (!pilot || pilot.me !== world.me) pilot = new Pilot(world.me, profile);
+    if (!pilot || pilot.me !== world.me) pilot = new Pilot(world.me, own);
     // a new drill, or a new attempt or repetition of it: the hands start afresh
     if (world.drillIndex !== drill || world.attempt !== attempt) {
       drill = world.drillIndex;
