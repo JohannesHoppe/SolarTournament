@@ -779,7 +779,7 @@ class Beacon implements Homing {
     return this.fleet.inSight(this.zone, from, field);
   }
 }
-/** Faces round the inside of each of the battleship's drive bells: ten of them, within its share of triangles. */
+/** Faces round the inside of each of the battleship's drive bells: six of them, within its share of triangles. */
 const BELL_ROUND = 24;
 
 

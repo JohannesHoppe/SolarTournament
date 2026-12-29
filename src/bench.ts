@@ -74,6 +74,8 @@ const ROOMS: readonly (readonly [SceneName, ArenaId])[] = [['office', 'boneyard'
 
 /** Seconds of warm-up before each measurement: a switched feature compiles its shaders, buffers are made anew. */
 const WARMUP = 1;
+/** A scene is measured in for at most this long (s), well within its round of 300 s: after the round's end neither the simulation nor the HUD runs. */
+const SCENE_SECONDS = 220;
 /** Seconds the title screen runs before its first measurement. */
 const SETTLE = 3;
 /**
@@ -291,16 +293,30 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
 
   // the features, one by one, in the belt's deathmatch, and the ladder, rung by rung
   if (runs('features') || runs('quality')) {
+    // a round ends: before it does, the scene starts anew, with a new base to compare with
+    let began = performance.now();
+    const fresh = async () => {
+      if (performance.now() - began < SCENE_SECONDS * 1000) return false;
+      await scene('belt', 'deathmatch');
+      began = performance.now();
+      return true;
+    };
     await scene('belt', 'deathmatch');
     let base = await measure(t('features'), t('everything on'));
     if (runs('features')) {
       for (const feature of BENCH_FEATURES) {
         if (feature === 'showcase' || feature === 'guide' || feature === 'lens' || WORLD_ONLY.includes(feature)) continue;
+        if (await fresh()) base = await measure(t('features'), t('everything on'));
         base = await compare(t('features'), feature, base);
       }
     }
     if (runs('quality')) {
       for (let rung = 0; rung < LADDER.length; rung++) {
+        if (await fresh()) {
+          graphics.rung = home;
+          graphics.apply(true, true);
+          base = await measure(t('quality'), t('everything on'));
+        }
         graphics.rung = rung;
         graphics.apply(true, true);
         const m = await measure(t('quality'), `${rung} (${t(TIER_NAMES[tierOf(rung)])})`);
@@ -316,8 +332,8 @@ export async function runBench(game: Game, seconds: number, only: BenchSection[]
     for (const arena of ARENAS) {
       await scene(arena.id, 'deathmatch');
       const all = await measure(t('arenas'), arena.id);
-      await compare(t('arenas'), 'landmark', all);
-      if (arena.id === 'hole') await compare(t('arenas'), 'lens', all);
+      const after = await compare(t('arenas'), 'landmark', all);
+      if (arena.id === 'hole') await compare(t('arenas'), 'lens', after);
     }
   }
 
