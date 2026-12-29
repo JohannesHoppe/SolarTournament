@@ -97,6 +97,7 @@ export const DE: Catalog = {
   'Torpedoes, overdrive, probes, the hook on a ship and the nova core.': 'Torpedos, Overdrive, Sonden, Schiffe an den Haken nehmen und der Nova-Kern.',
 
   // solo round plate
+  'One run from the start to the finish, through every gate. Killing your opponents is explicitly allowed.': 'Ein Lauf vom Start bis ins Ziel, durch jedes Tor. Gegner abschießen ist ausdrücklich erlaubt.',
   'Three laps through eight gates. Killing your opponents is explicitly allowed.': 'Drei Runden durch acht Tore. Gegner abschießen ist ausdrücklich erlaubt.',
   'For the hard pilots: five minutes, every clone for itself.': 'Für harte Piloten: fünf Minuten, jeder Klon für sich.',
   '{clones} clones each. A solar flare sweeps in from the sun and drives everyone to the far side. The last clone standing wins.': 'Jeder hat {clones} Klone. Eine Sonneneruption rollt von der Sonne heran und treibt alle auf die sonnenabgewandte Seite. Wer zuletzt noch einen Klon hat, gewinnt.',
@@ -1187,6 +1188,7 @@ export const DE: Catalog = {
   'It is turning its drive on us. Get out from behind it!': 'Es richtet seinen Antrieb auf uns. Weg von seinem Heck!',
   'The reactor is open. Now, darling!': 'Der Reaktor ist offen. Jetzt, Schätzchen!',
   'Reactor critical! Get clear, darling!': 'Reaktor kritisch! Weg da, Schätzchen!',
+  'A race, darling, and only one run, from the start to the finish. Follow the line, and steer the X into the rings’ very centers: the coils throw you on. Brake where the line glows orange, and shoot whoever is ahead of you.': 'Ein Rennen, Schätzchen, und nur ein einziger Lauf, vom Start bis ins Ziel. Folg der Linie und steuer das X genau in die Mitte der Ringe: Dann schleudern dich die Spulen weiter. Brems, wo die Linie orange leuchtet, und schieß auf jeden, der vor dir fliegt.',
   'A race, darling. Three laps through the rings. Follow the line, and steer the X into their very centers: the coils throw you on. Brake where the line glows orange, and shoot whoever is ahead of you.': 'Ein Rennen, Schätzchen. Drei Runden durch die Ringe. Folg der Linie und steuer das X genau in ihre Mitte: Dann schleudern dich die Spulen weiter. Brems, wo die Linie orange leuchtet, und schieß auf jeden, der vor dir fliegt.',
   'A deathmatch. Every kill counts. Hit their drives from behind, turn your armored nose to anyone behind you, and never fly a straight line.': 'Ein Deathmatch. Jeder Abschuss zählt. Triff ihre Antriebe von hinten, dreh jedem hinter dir deine gepanzerte Nase zu und flieg nie geradeaus.',
   'Last clone standing. Three clones, no more. After a minute a solar flare sweeps in from the sun and burns the arena down to a pocket on the far side. Stay ahead of it, hide behind rock, and stay alive.': 'Der letzte Klon. Drei Klone, mehr nicht. Nach einer Minute rollt eine Sonneneruption von der Sonne heran und brennt die Arena bis auf einen letzten Winkel auf der abgewandten Seite nieder. Bleib vor ihr, versteck dich hinter Fels und bleib am Leben.',
@@ -1368,6 +1370,7 @@ export const DE: Catalog = {
   'down it goes. the hosts take the round': 'Und weg ist es. Die Hosts holen sich die Runde',
   'the battleship got away. the president wins. as always': 'Das Schlachtschiff ist entkommen. Der Präsident gewinnt. Wie immer',
   'radio twenty five eighty four. live from the arena': 'Radio zwei fünf acht vier. Direkt aus der Arena',
+  'one run. no brakes. the president wants a show': 'Ein Lauf. Keine Bremsen. Der Präsident will eine Show',
   'three laps. no brakes. the president wants a show': 'Drei Runden. Keine Bremsen. Der Präsident will eine Show',
   'engines hot. clones ready. let them burn': 'Antriebe heiß. Klone bereit. Lasst sie brennen',
   'eight clones. one winner. the president is watching': 'Acht Klone. Ein Sieger. Der Präsident sieht zu',

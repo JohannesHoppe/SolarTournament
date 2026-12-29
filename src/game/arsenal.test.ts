@@ -282,10 +282,13 @@ describe('a nova core going off', () => {
   });
 
   it('burns up the holder run here, printed again at once without an ad, its cables let go; the torpedoes and wreckage in it go up', () => {
-    const torpedoes = [{ id: 't.near', position: new THREE.Vector3(NOVA_RADIUS * 0.5, 0, 0) }, { id: 't.far', position: new THREE.Vector3(NOVA_RADIUS * 2, 0, 0) }] as Torpedo[];
+    const torpedoes = [{ id: 't.near', own: true, position: new THREE.Vector3(NOVA_RADIUS * 0.5, 0, 0) }, { id: 't.far', own: true, position: new THREE.Vector3(NOVA_RADIUS * 2, 0, 0) }, { id: 't.theirs', own: false, position: new THREE.Vector3() }] as Torpedo[];
     const wrecks = [{ id: 'w.near', mesh: { position: new THREE.Vector3() } }, { id: 'w.far', mesh: { position: new THREE.Vector3(0, NOVA_RADIUS * 2, 0) } }] as Wreck[];
     const { me, cued, cabin, deaths, arsenal } = round({ torpedoes, wrecks });
+    for (const torpedo of torpedoes) torpedo.target = me;
     arsenal.novaBlast(me, new THREE.Vector3(), NOW);
+    // another browser's torpedo is that browser's to tell of; none homes on the next clone
+    expect(torpedoes.map((torpedo) => torpedo.target)).toEqual([null, null, null]);
     expect(deaths).toEqual([]);
     expect(cued).toEqual([['shockwave'], ['dropCables', 'me'], ['respawn', 'me'], ['blowUp', 't.near'], ['shatterWreck', 'w.near']]);
     expect(cabin.calls).toEqual([
@@ -375,7 +378,7 @@ describe('a self-destruct', () => {
   });
 
   it('takes every ship this browser runs within SELF_DESTRUCT_RADIUS along as the holder’s kill, and the torpedoes and wreckage in it', () => {
-    const torpedoes = [{ id: 't', position: new THREE.Vector3(SELF_DESTRUCT_RADIUS * 0.5, 0, 0) }] as Torpedo[];
+    const torpedoes = [{ id: 't', own: true, position: new THREE.Vector3(SELF_DESTRUCT_RADIUS * 0.5, 0, 0) }] as Torpedo[];
     const wrecks = [{ id: 'w', mesh: { position: new THREE.Vector3(0, SELF_DESTRUCT_RADIUS * 2, 0) } }] as Wreck[];
     const { cued, cabin, deaths, arsenal, at } = round({ torpedoes, wrecks });
     const holder = at('holder', SELF_DESTRUCT_RADIUS * 0.5, 'peer');

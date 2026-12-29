@@ -35,6 +35,15 @@ describe('GLSL', () => {
     expect(found).toEqual([]);
   });
 
+  // GLSL leaves smoothstep undefined where its first edge is not below its second: a curve that falls is 1.0 - smoothstep(low, high, x)
+  it('never calls smoothstep with falling edges', () => {
+    const found: string[] = [];
+    for (const file of files('src')) {
+      for (const [call, from, to] of readFileSync(join(ROOT, file), 'utf8').matchAll(/\bsmoothstep\(\s*(-?[\d.]+)\s*(?:\*\s*\w+\s*)?,\s*(-?[\d.]+)\s*(?:\*\s*\w+\s*)?,/g)) if (Number(from) >= Number(to)) found.push(`${file}: ${call}`);
+    }
+    expect(found).toEqual([]);
+  });
+
   it('finds such a name', () => {
     expect('  float out = 1.0;'.match(DECLARATION)).not.toBeNull();
     expect('vec3 bend(vec3 sample, float x)'.match(DECLARATION)).not.toBeNull();

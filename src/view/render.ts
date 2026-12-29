@@ -148,6 +148,11 @@ export class Render {
     // draw calls and triangles count for the whole frame, all passes together (see paint)
     this.renderer.info.autoReset = false;
     container.append(this.renderer.domElement);
+    // a graphics card that was reset gives its textures back but nothing drawn into them: the mirrors are drawn anew
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.aroundFor = '';
+      this.shipMirror.forget();
+    });
 
     this.composer = new EffectComposer(this.renderer);
     // the scene's depth stays readable, so the black hole's lens bends only what lies behind it
@@ -457,7 +462,8 @@ export class Render {
     if (venue.id === 'derelict') this.moveBreak();
     mining.update(field, field.clock);
     landmarks.follow(camera, state === 'menu' ? null : riding);
-    if (venue.id === 'derelict') animateHull(field.clock);
+    // its beacons blink on every hull that carries them
+    animateHull(field.clock);
     const well = field.well;
     // the scene is drawn into the composer's read buffer, which the lens reads right after
     lensing.update(camera, venue.id === 'hole' && well && !bench.has('lens') ? well.position : null, well?.radius ?? 0, this.composer.readBuffer.depthTexture);

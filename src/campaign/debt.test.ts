@@ -64,6 +64,16 @@ describe('the debt as the Host lives with it', () => {
     expect(paydayOf(beforeOf(campaign), campaign, job, { kept: 0, cut: 0 }, null)).toBeNull();
   });
 
+  it('shows the last of the debt paid off by a job’s cut as paid, never as burnt', () => {
+    const campaign = freshCampaign();
+    campaign.bond = 10;
+    const job = MISSIONS.find((m) => m.pay > 0 && !m.side)!;
+    const before = beforeOf(campaign);
+    const card = paydayOf(before, campaign, job, complete(campaign, job), null)!;
+    expect(card.bond).toEqual([10, 0]);
+    expect(card.burnt).toBe(false);
+  });
+
   it('burns the debt to zero on the card at admission, and Debt Day leaves it held, the job’s pay kept whole', () => {
     const campaign = freshCampaign();
     campaign.done.push(...MISSIONS.filter((m) => !m.side).map((m) => m.id).slice(0, MISSIONS.findIndex((m) => m.id === 'debtDay')));

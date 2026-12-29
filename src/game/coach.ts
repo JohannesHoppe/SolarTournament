@@ -5,7 +5,7 @@ import { TIPS } from '../music/lines';
 export type Tip = keyof typeof TIPS;
 
 /** How often each tip is given before a Host has heard enough of it: the briefing of a mode once, a tip of the fight a few times, until it sits. */
-const TIMES: Partial<Record<Tip, number>> = { race: 1, deathmatch: 1, survival: 1, flag: 1, fleet: 1 };
+const TIMES: Partial<Record<Tip, number>> = { race: 1, track: 1, deathmatch: 1, survival: 1, flag: 1, fleet: 1 };
 const TIP_TIMES = 3;
 /** How often this browser has heard each tip, so a Host who knows a thing is not told again. */
 const TIPS_KEY = 'solartournament.tips';

@@ -858,7 +858,7 @@ describe("the lead browser of a room with the server's receipts", () => {
     expect(session.joinedTime('q')).toBeCloseTo(25, 0);
   });
 
-  it('shows its receipt to every newcomer, takes one a peer and no broken one, and asks again only once a minute', () => {
+  it('shows its receipt to every newcomer, takes one a peer and no broken one, and asks again after 5 s, then after twice as long each time up to a minute', () => {
     const { session, transport, witness, show } = alone('me');
     transport.came('p');
     expect(transport.sent.at(-1)).toMatchObject({ type: 'rc', to: 'p' });
@@ -869,13 +869,14 @@ describe("the lead browser of a room with the server's receipts", () => {
     at(20);
     show('p', 1);
     expect(session.joinedTime('p')).toBeCloseTo(8, 0);
-    session.tick();
-    expect(witness.again).not.toHaveBeenCalled();
-    for (const time of [61, 62, 125]) {
-      at(time);
+    const asked: number[] = [];
+    witness.again.mockImplementation(() => void asked.push(now));
+    let now = 0;
+    for (now = 20; now <= 260; now++) {
+      at(now);
       session.tick();
     }
-    expect(witness.again).toHaveBeenCalledTimes(2);
+    expect(asked).toEqual([20, 30, 50, 90, 150, 210]);
     witness.again.mock.calls[0][0]();
     expect(transport.sent.at(-1)).toMatchObject({ type: 'rc', to: undefined });
     expect(session.joinedTime(null)).toBe(Infinity);

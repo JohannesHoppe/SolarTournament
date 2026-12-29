@@ -198,7 +198,7 @@ function glows(): THREE.Points {
         if (d >= 1.0) discard;
         // a light: a hot point in its halo; gas: a soft ball
         float halo = (1.0 - d) * (1.0 - d);
-        float shape = mix(halo, halo * halo * 0.35 + smoothstep(0.16, 0.04, d) * 2.0, vHard);
+        float shape = mix(halo, halo * halo * 0.35 + (1.0 - smoothstep(0.04, 0.16, d)) * 2.0, vHard);
         gl_FragColor = vec4(vGlow * shape, 1.0);
       }`,
     ),

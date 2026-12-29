@@ -18,6 +18,13 @@ const STICK_LOOK = {
  * (hold), a mining charge (hold close to a rock), autopilot, overdrive, torpedo, decoy, pause.
  * nipplejs is only loaded once the touch UI is used.
  */
+/**
+ * Whether a key is one of a keyboard under the Host's hands: typing in a text field may be a
+ * phone's on-screen keyboard, and its volume keys or a headset's media keys have no key code, or
+ * a key named Audio… or Media….
+ */
+export const fromKeyboard = (e: KeyboardEvent) => !(e.target instanceof HTMLInputElement) && !!e.code && !/^(Audio|Media)/.test(e.key) && !/^(Audio|Media)/.test(e.code);
+
 export class TouchControls {
   /** Stick positions and held buttons, read by Input every frame. */
   readonly turn = { x: 0, y: 0 };
@@ -41,11 +48,7 @@ export class TouchControls {
     const media = (query: string) => window.matchMedia?.(query).matches ?? false;
     this.setActive(media('(pointer: coarse)') && !media('(any-pointer: fine)'));
     window.addEventListener('keydown', (e) => {
-      // typing the callsign on a phone's on-screen keyboard is not a switch to a hardware
-      // keyboard, nor are the phone's volume keys or a headset's media keys (no key code, or
-      // a key named Audio… or Media…)
-      if (e.target instanceof HTMLInputElement || !e.code || /^(Audio|Media)/.test(e.key) || /^(Audio|Media)/.test(e.code)) return;
-      this.setActive(false);
+      if (fromKeyboard(e)) this.setActive(false);
     });
     window.addEventListener('pointerdown', (e) => {
       // Only ever switch towards touch here: some browsers report touches as mouse events.

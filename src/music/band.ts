@@ -942,8 +942,12 @@ export class Band {
     }
   }
 
+  /** The tape stop that runs or ran last (context time, s): a pedal note struck in it starts as low as the record is by then. */
+  private slide = { from: Infinity, until: Infinity };
+
   /** The record slows down: every tonal part slides two octaves down, the level falls away. */
   private tapeStop(t: number, length: number) {
+    this.slide = { from: t, until: t + length };
     const tonal = [this.bass, ...this.pedalSaws, this.pedalSub, this.hook, this.acid, this.hoover, this.bell, this.arp];
     for (const synth of tonal) {
       // cents are already logarithmic: a straight line in cents is the slowing record
@@ -968,10 +972,14 @@ export class Band {
    */
   private pedalNote(song: Song, step: number, info: BarInfo, frequency: number, gate: number, t: number, velocity: number) {
     const drift = (hash(song.seed, 77, step) / 4294967296 - 0.5) * 2 * PEDAL_DRIFT + (hash(song.seed, 78) / 4294967296 - 0.5) * 2 * PEDAL_TUNING;
+    const { from, until } = this.slide;
+    const sliding = t >= from && t < until;
     const [a, b] = this.pedalSaws;
     for (const [saw, side] of [[a, 1], [b, -1]] as const) {
+      const off = drift + (side * song.pedalVoice.spread) / 2;
       saw.frequency.setValueAtTime(frequency, t);
-      saw.detune.setValueAtTime(drift + (side * song.pedalVoice.spread) / 2, t);
+      saw.detune.setValueAtTime(off + (sliding ? (-2400 * (t - from)) / (until - from) : 0), t);
+      if (sliding) saw.detune.linearRampToValueAtTime(-2400, until);
     }
     // at a peak the filter sweeps slowly up and down over PEDAL_SWEEP_BARS bars
     const position = info.bar + (step % STEPS_PER_BAR) / STEPS_PER_BAR;

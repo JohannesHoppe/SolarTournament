@@ -38,8 +38,8 @@ function racePlay(course: Course | null = null) {
     venue: { id: 'rings' },
     field: {
       asteroids: rocks,
-      overlap: (center: THREE.Vector3, radius: number) => {
-        for (const rock of rocks.values()) if (rock.object.position.distanceTo(center) < rock.radius + radius) return rock;
+      overlap: (center: THREE.Vector3, radius: number, ground = true) => {
+        for (const rock of rocks.values()) if ((ground || !rock.relief) && rock.object.position.distanceTo(center) < rock.radius + radius) return rock;
         return null;
       },
     },
@@ -93,6 +93,20 @@ describe('the gates a racer passes', () => {
     race.passGates(rival, loop);
     expect(rival.gates).toBe(1);
     expect(rival.score).toBe(GATE_POINTS);
+  });
+
+  it('sets the points of a place right once an earlier finish is heard of later', () => {
+    const { race, world, me, rival } = racePlay(loop);
+    world.race = 300;
+    me.gates = loop.finishGates - 1;
+    through(me, loop, me.gates % loop.count);
+    race.passGates(me, loop);
+    const first = me.score;
+    rival.finish = me.finish - 0.05;
+    world.time++;
+    race.passGates(me, loop);
+    race.passGates(me, loop);
+    expect(me.score).toBe(first - PLACE_POINTS[0] + PLACE_POINTS[1]);
   });
 
   it('counts nothing for a ship dead or finished', () => {
@@ -292,7 +306,11 @@ describe('the standings', () => {
     me.score = 100;
     world.outAt.set(me, 50).set(rival, 40);
     expect(race.standings()).toEqual([me, rival]);
+    // one that was out before this browser came ranks below those it saw go out
+    world.outAt.delete(me);
     world.time = 1;
+    expect(race.standings()).toEqual([rival, me]);
+    world.time = 2;
     rival.deaths = 1;
     expect(race.standings()).toEqual([rival, me]);
   });
@@ -344,6 +362,14 @@ describe('a close call', () => {
     };
     return { ...round, rock, at };
   }
+
+  it('pays nothing for a world\'s ground skimmed', () => {
+    const { at, me, rock } = pass();
+    (rock as { relief: unknown }).relief = {};
+    at(0);
+    at(10000, CLOSE_CALL_REACH * 2);
+    expect(me.score).toBe(0);
+  });
 
   it('pays CLOSE_CALL_POINTS once the pass is over, ahead of the nose', () => {
     const { at, me, calls, cabin } = pass();

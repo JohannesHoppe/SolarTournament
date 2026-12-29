@@ -35,6 +35,9 @@ const SOLO_NOTES: Record<RoundMode, string> = {
   fleet: msg('The President wants blood and sends a battleship into the ring. Because he can. Everyone against it: sink it before the time runs out.'),
 };
 
+/** What a race over a race world is, whose track is flown once. */
+const TRACK_NOTE = msg('One run from the start to the finish, through every gate. Killing your opponents is explicitly allowed.');
+
 /** An arena on the solo menu and the game master's plate: its name and what it is like; a race world stands first and carries its mark (see RACE_WORLDS). */
 function arenaButton(arena: ArenaProfile): HTMLButtonElement {
   const raced = RACE_WORLDS.includes(arena);
@@ -105,7 +108,7 @@ export class SoloPlate {
   private render() {
     const { mode, arena, rivals } = this.solo;
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-choice="solo-mode"] button[data-value]')) button.classList.toggle('selected', button.dataset.value === mode);
-    $('solo-mode-note').textContent = t(SOLO_NOTES[mode], { clones: CLONES });
+    $('solo-mode-note').textContent = t(mode === 'race' && RACE_WORLDS.some((world) => world.id === arena) ? TRACK_NOTE : SOLO_NOTES[mode], { clones: CLONES });
     // a race world is flown by races alone, a world fought over by deathmatches alone
     [...$('solo-arenas').children].forEach((b, i) => {
       b.classList.toggle('selected', i === 0 ? arena === null : TOURNAMENT_ARENAS[i - 1].id === arena);
@@ -273,7 +276,7 @@ export class RoundPlate {
     $('dj-play').addEventListener('click', () => this.playDjWords());
     // Enter in the title words plays them at once, however soon after the plate opened (the game's confirm waits out a key held from before)
     $('dj-words').addEventListener('keydown', (event) => {
-      if (!isEnter(event.code) || event.isComposing) return;
+      if (!isEnter(event) || event.isComposing) return;
       event.stopPropagation();
       this.playDjWords();
     });

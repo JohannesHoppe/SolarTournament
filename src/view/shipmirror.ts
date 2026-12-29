@@ -215,6 +215,11 @@ export class ShipMirror {
     if (sky) SHIP_MIRROR.mirrorSkyLight.value.copy(sky.color).add(sky.groundColor).multiplyScalar(0.5 * sky.intensity * (1 / Math.PI));
   }
 
+  /** Every ship is drawn anew the next time it is needed: the pictures are lost. */
+  forget() {
+    this.drawn.clear();
+  }
+
   /** Draws one kind of ship from every direction onto its two sheets, as one picture each; false while its hull is hidden. */
   private draw(ship: MirroredShip): boolean {
     const { renderer } = this;

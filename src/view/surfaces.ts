@@ -1354,7 +1354,7 @@ function platingTextures(m: PlatingMaps, glow: HTMLCanvasElement, paint?: (color
 
 /** A station's plating repeats every STATION_TILE units (8 m): its plates of 0.5 to 2 m, rivets a hand apart, at about 1.6 cm a pixel. */
 export const STATION_TILE = 160;
-const stations = new Map<number, PlatingSurface>();
+const stations = new Map<string, PlatingSurface>();
 
 /**
  * Paint over the plates in patches, as plates were replaced and painted over again by whoever
@@ -1448,10 +1448,11 @@ function hazardBand(r: Randomizer, m: PlatingMaps) {
  * with grooved seams and rivets a hand apart, hatches and vents, patched and painted over in
  * whatever paint there was, rust bleeding from the seams, oil stains, soot where something
  * burned, a band of hazard stripes, the yard's stencils; the relief as a normal map. At its true
- * scale: one tile every STATION_TILE units. A surface per seed, built once.
+ * scale: one tile every STATION_TILE units. A surface per seed and stencils, built once.
  */
 export function stationSurface(seed: number, texts: readonly string[]): PlatingSurface {
-  const kept = stations.get(seed);
+  const key = `${seed}:${texts.join('|')}`;
+  const kept = stations.get(key);
   if (kept) return kept;
   if (!drawable) return blankPlating();
   const r = new Randomizer(seed);
@@ -1475,7 +1476,7 @@ export function stationSurface(seed: number, texts: readonly string[]): PlatingS
       color.fillText(texts[k], r.range(8, Math.max(8, PLATING - width - 8)), row * 32 + 8);
     });
   });
-  stations.set(seed, surface);
+  stations.set(key, surface);
   return surface;
 }
 

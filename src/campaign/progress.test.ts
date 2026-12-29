@@ -96,6 +96,11 @@ describe('Rask’s counter', () => {
     const turns = new Set<string>();
     for (let flown = 0; flown < 20; flown++) turns.add(salvageOffer(flown, () => true, []).map((part) => part.id).join());
     expect(turns.size).toBeGreaterThan(10);
+    // a part bought leaves the other two on the counter
+    for (let flown = 0; flown < 20; flown++) {
+      const [bought, ...others] = salvageOffer(flown, () => true, []).map((part) => part.id);
+      expect(salvageOffer(flown, () => true, [bought]).map((part) => part.id).slice(0, 2)).toEqual(others);
+    }
     campaign.coins = 100_000;
     const part = counterOf(campaign)[0];
     expect(buySalvage(campaign, part.id)).toBe(true);

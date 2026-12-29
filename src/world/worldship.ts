@@ -215,7 +215,7 @@ export function frosted<M extends THREE.MeshStandardMaterial>(material: M, surfa
           + 0.17 * sin(p.y * 2.9 - p.z * 1.1 + sin(p.x * 1.3 + p.z))
           + 0.13 * sin((p.z - p.x) * 4.7 + sin(p.y * 3.1));
         patches += 0.25 * (0.5 - dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)));
-        float shade = smoothstep(0.05, -0.4, dot(normalize(vFrostNormal), frostSun));
+        float shade = (1.0 - smoothstep(-0.4, 0.05, dot(normalize(vFrostNormal), frostSun)));
         rime = shade * (0.55 + 0.45 * smoothstep(0.25, 0.65, patches));
         #ifdef PLATING
           vec3 q = vFrostAt * 0.0027;
@@ -280,7 +280,7 @@ export function paintMaterial(lettering: Lettering, seed: number): THREE.MeshSta
       // afar keep the coverage as filtered.
       float coverage = sampledDiffuseColor.a;
       float texels = length(fwidth(vMapUv * vec2(textureSize(map, 0))));
-      float edge = smoothstep(0.15, 0.4, fwidth(coverage) / max(texels, 1e-4)) * smoothstep(1.0, 0.5, texels);
+      float edge = smoothstep(0.15, 0.4, fwidth(coverage) / max(texels, 1e-4)) * (1.0 - smoothstep(0.5, 1.0, texels));
       float crisp = clamp((coverage - 0.5) / max(fwidth(coverage), 1e-4) + 0.5, 0.0, 1.0);
       diffuseColor.a = opacity * mix(coverage, crisp, edge);`,
     );

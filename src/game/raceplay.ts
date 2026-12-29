@@ -9,7 +9,7 @@ import { lapClock, parseLaps, type LapTimer } from './laps';
 import type { Cabin, Sparks } from './ports';
 import { BOOST_RADIUS, coilPush, GATE_POINTS, GATES, lapOf, LAPS, PLACE_POINTS, type Course } from './race';
 import type { RoundClock } from './roundclock';
-import { CLONES } from './survival';
+import { CLONES, isOut } from './survival';
 
 /** The best lap of each arena's course: its time and splits (see game/laps). */
 export const LAPS_KEY = 'solartournament.laps';
@@ -92,6 +92,9 @@ export class RacePlay {
   /** The rock the own ship is passing close by, and whether it touched it. */
   private closePass: { id: string; touched: boolean } | null = null;
 
+  /** The place each finished ship this browser runs was paid for (see settlePlace). */
+  private readonly places = new WeakMap<Ship, number>();
+
   constructor(
     private readonly world: RaceWorld,
     private readonly clock: Pick<RoundClock, 'raceSeconds'>,
@@ -103,6 +106,11 @@ export class RacePlay {
   /** A new round: no close pass running, no rock owing one (see closeCall). */
   reset() {
     this.closeCalls.clear();
+    this.endPass();
+  }
+
+  /** The own ship is printed elsewhere: a pass that ran pays nothing. */
+  endPass() {
     this.closePass = null;
   }
 
@@ -111,11 +119,23 @@ export class RacePlay {
     this.rankedAt = -1;
   }
 
+  /** Another browser's ship finished earlier but was heard of later: the place's points paid are set right. */
+  private settlePlace(ship: Ship) {
+    const paid = this.places.get(ship);
+    if (paid === undefined || this.world.roundOver) return;
+    const place = this.standings().indexOf(ship);
+    if (place <= paid) return;
+    this.places.set(ship, place);
+    ship.score += (PLACE_POINTS[place] ?? 0) - (PLACE_POINTS[paid] ?? 0);
+    if (ship === this.world.me) this.cabin.flash(this.world.time, t('Finished · {place} · +{points}', { place: ordinal(place + 1), points: PLACE_POINTS[place] ?? 0 }), 4);
+  }
+
   /**
    * A ship this browser runs flew through its next gate: a gate's points, a lap, and after
    * the last lap the finish, with the points of its place among those finished before it.
    */
   passGates(ship: Ship, course: Course) {
+    if (ship.finish >= 0) this.settlePlace(ship);
     if (!ship.alive || ship.finish >= 0) return;
     const world = this.world;
     // a gate counts on either way of a track's branch, and the way it was passed on is the racer's
@@ -155,6 +175,7 @@ export class RacePlay {
       this.rankedAt = -1;
       const place = this.standings().indexOf(ship);
       ship.score += PLACE_POINTS[place] ?? 0;
+      this.places.set(ship, place);
       if (ship === world.me) {
         this.cabin.flash(world.time, t('Finished · {place} · +{points}', { place: ordinal(place + 1), points: PLACE_POINTS[place] ?? 0 }), 4);
         this.cues.fanfare();
@@ -221,7 +242,8 @@ export class RacePlay {
   private readonly rank = (a: Ship, b: Ship) => {
     const finished = (ship: Ship) => (ship.finish >= 0 ? ship.finish : Infinity);
     const lost = (ship: Ship) => (this.world.survival ? Math.min(ship.deaths, CLONES) : 0);
-    const held = (ship: Ship) => this.world.outAt.get(ship) ?? Infinity;
+    // one whose last death this browser never saw went out before those it saw
+    const held = (ship: Ship) => this.world.outAt.get(ship) ?? (isOut(ship) ? -Infinity : Infinity);
     return finished(a) - finished(b) || b.gates - a.gates || lost(a) - lost(b) || held(b) - held(a) || b.score - a.score;
   };
 
@@ -259,7 +281,7 @@ export class RacePlay {
       const rock = world.field.asteroids.get(id);
       if (!rock || rock.object.position.distanceTo(flight.position) > rock.radius + me.radius * CLOSE_CALL_CLEAR) this.closeCalls.delete(id);
     }
-    const near = world.field.overlap(flight.position, me.radius * CLOSE_CALL_REACH);
+    const near = world.field.overlap(flight.position, me.radius * CLOSE_CALL_REACH, false);
     const pass = this.closePass;
     if (pass && near?.id !== pass.id) {
       // the pass is over: it pays if it was fast and never touched the rock

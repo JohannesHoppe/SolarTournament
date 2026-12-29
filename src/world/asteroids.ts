@@ -1705,9 +1705,10 @@ export class AsteroidField {
     return !!well && center.distanceTo(well.position) < well.radius + radius;
   }
 
-  /** First asteroid whose surface is closer than radius to a point. */
-  overlap(center: THREE.Vector3, radius: number): Asteroid | null {
+  /** First asteroid whose surface is closer than radius to a point, a world's ground among them only if asked for. */
+  overlap(center: THREE.Vector3, radius: number, ground = true): Asteroid | null {
     for (const asteroid of this.asteroids.values()) {
+      if (!ground && asteroid.relief) continue;
       const reach = asteroid.radius + radius;
       if (asteroid.object.position.distanceToSquared(center) > reach * reach) continue;
       if (this.touches(asteroid, center, radius)) return asteroid;

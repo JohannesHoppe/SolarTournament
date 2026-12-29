@@ -59,12 +59,15 @@ export const salvageById = (id: string): Salvage | undefined => SALVAGE.find((pa
 /** Parts on the counter at once. */
 export const SALVAGE_OFFER = 3;
 
-/** The counter after `flown` jobs: SALVAGE_OFFER parts of those the hull can take and has not fitted, picked by the jobs flown (the same for the same jobs). */
+/** The counter after `flown` jobs: SALVAGE_OFFER parts of those the hull can take and has not fitted, in an order drawn by the jobs flown, so a part bought leaves the others on offer. */
 export function salvageOffer(flown: number, takes: (part: Salvage) => boolean, fitted: readonly SalvageId[]): Salvage[] {
-  const open = SALVAGE.filter((part) => !part.kin && takes(part) && !fitted.includes(part.id));
+  const open = SALVAGE.filter((part) => !part.kin && takes(part));
   const r = new Randomizer(7731 + flown * 101);
   const offer: Salvage[] = [];
-  while (offer.length < SALVAGE_OFFER && open.length) offer.push(open.splice(Math.floor(r.nextFloat() * open.length), 1)[0]);
+  while (offer.length < SALVAGE_OFFER && open.length) {
+    const [part] = open.splice(Math.floor(r.nextFloat() * open.length), 1);
+    if (!fitted.includes(part.id)) offer.push(part);
+  }
   return offer;
 }
 

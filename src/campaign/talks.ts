@@ -111,7 +111,7 @@ const quill: Script<'open' | 'form' | 'first'> = {
       refused(msg('No, thank you, Commissioner.'), msg('“No, thank you, Commissioner.” Did I really just say that? Idiot.')),
       { text: msg('Which of the nine was you?'), says: [QUILL.which], to: 'first', keeps: meet('quill') },
     ],
-    form: [{ text: msg('Then we do it without one.'), says: [HEDDA.notHere, QUILL.shuttle], to: 'over', happens: 'night' }, refused(msg('On second thought: no.'), msg('She meant it. And I back out. What is wrong with me?'))],
+    form: [{ text: msg('Then we do it without one.'), says: [HEDDA.notHere, QUILL.shuttle], to: 'over', happens: 'night', keeps: takeUp('quill') }, refused(msg('On second thought: no.'), msg('She meant it. And I back out. What is wrong with me?'))],
     first: [
       { text: msg('Then say hello to her from me.'), says: [QUILL.toFirst], to: 'over' },
       { text: msg('And the ninth is nearly unused?'), says: [QUILL.noForm], to: 'form' },

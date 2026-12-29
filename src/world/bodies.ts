@@ -150,14 +150,16 @@ export function ropeOver(a: Body, b: Body, aTo: Body, bTo: Body, length: number,
  * hold the frame's thrust. Only pulls; never more in a frame than the rigid rope would. True
  * when it was taut. A rope wrapped around the field's pieces (see game/cable) pulls `a`
  * towards `toward`, the point its stretch runs to, the rest of the rope (`beyond`) as long as
- * the other browser last had it.
+ * the other browser last had it. `cable` stands for this rope among all `a` hangs on.
  */
-export function ropeFrom(a: Body, b: Body, length: number, dt: number, toward: Body = b, beyond = 0): boolean {
+export function ropeFrom(a: Body, b: Body, length: number, dt: number, toward: Body = b, beyond = 0, cable: object = b): boolean {
   line.subVectors(toward.position, a.position);
   const distance = line.length();
   const over = distance + beyond - length;
-  const before = stretched.get(a);
-  stretched.set(a, Math.max(0, over));
+  let cables = stretched.get(a);
+  if (!cables) stretched.set(a, (cables = new WeakMap()));
+  const before = cables.get(cable);
+  cables.set(cable, Math.max(0, over));
   if (over <= 0 || distance < 1e-6 || dt <= 0) return false;
   line.divideScalar(distance);
   const growing = before === undefined ? 0 : (over - before) / dt;
@@ -167,8 +169,8 @@ export function ropeFrom(a: Body, b: Body, length: number, dt: number, toward: B
   return true;
 }
 
-/** How far each body's rope between two browsers was stretched last frame (see ropeFrom). */
-const stretched = new WeakMap<Body, number>();
+/** How far each of a body's ropes between two browsers was stretched last frame (see ropeFrom), by what stands for the rope: a ship may hang on several. */
+const stretched = new WeakMap<Body, WeakMap<object, number>>();
 
 /** The rate of a rope between two browsers (1/s): two interceptors burning their drives against each other stretch it some 2.5 m; slow enough that a browser at 20 frames a second pulls as hard as one at 120. */
 const ROPE_RATE = 10;

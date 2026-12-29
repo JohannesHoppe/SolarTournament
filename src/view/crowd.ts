@@ -249,6 +249,11 @@ export class RiggedFar extends THREE.LOD {
     first.parent!.add(this.add(this.far));
   }
 
+  /** Frees the coarse shape. */
+  dispose() {
+    this.far.geometry.dispose();
+  }
+
   override update(camera: THREE.Camera) {
     if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
     lookThrough(camera);
@@ -350,6 +355,8 @@ export class Crowd {
   readonly root = new THREE.Group();
   /** The crowd's clock (s), every part's idle reading it. */
   private readonly clock = { value: 0 };
+  /** The scene is over: a figure still on its way comes too late. */
+  private left = false;
 
   /** The members, each figure's coming in as `load` fetches it. */
   constructor(
@@ -367,7 +374,7 @@ export class Crowd {
     for (const member of members) byFigure.set(member.figure, [...(byFigure.get(member.figure) ?? []), member]);
     for (const [figure, standing] of byFigure) {
       load(figure).then(
-        (loaded) => this.add(loaded, standing),
+        (loaded) => void (this.left || this.add(loaded, standing)),
         (error) => console.warn('Figure failed', figure, error),
       );
     }
@@ -395,6 +402,16 @@ export class Crowd {
     this.root.add(standing);
     this.root.userData.members += members.length;
     this.arrived();
+  }
+
+  /** Frees what the crowd alone holds on the graphics card: its members' copies of the figures' parts, their coarse shapes and their places. The shaders stay for the next visit, and the figures' own pictures with them. */
+  dispose() {
+    this.left = true;
+    this.root.traverse((part) => {
+      if (!(part instanceof THREE.InstancedMesh)) return;
+      part.geometry.dispose();
+      part.dispose();
+    });
   }
 
   /** The crowd moves on by `dt` (s). */

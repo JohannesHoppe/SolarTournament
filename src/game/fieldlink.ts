@@ -33,6 +33,9 @@ export const takeMotion = (state: ShovedState) => syncShare(hypot(state.v[0], st
 
 /** Where a piece lay before a motion another browser gave it, and where the hull meets a piece rammed. */
 const scratch = new THREE.Vector3();
+/** How fast a struck piece's center flies in the world, by the message and as this browser had it. */
+const struckTo = new THREE.Vector3();
+const struckFrom = new THREE.Vector3();
 /** Where the lead's battleship pushed a piece it rammed (see remoteRam). */
 const rammedTo = new THREE.Vector3();
 
@@ -111,6 +114,8 @@ export class FieldLink {
         if (comet.broken < slice.t - SYNC_GRACE) comet.broken = Infinity;
       } else if (Math.abs(comet.broken - at) > 1e-3) {
         const whole = comet.broken === Infinity;
+        // the clock here only just comes there, or is behind: this browser strikes the piece itself (see comet runDown)
+        if (whole && at > this.world.field.clock - SYNC_GRACE) return;
         comet.broken = at;
         if (whole && this.world.shower?.comet === comet) this.cues.headBroke(comet);
       }
@@ -139,7 +144,12 @@ export class FieldLink {
     if (!piece?.junk || !this.fieldMotion(piece, state, round)) return;
     const before = this.world.field.positionOf(piece, state.b, scratch);
     const gap = Math.max(0, ship.flight.position.distanceTo(before) - piece.radius - ship.radius);
-    const change = Math.max(0, hypot(state.v[0] - piece.velocity.x, state.v[1] - piece.velocity.y, state.v[2] - piece.velocity.z));
+    // how fast its center flew before the blow and after it, in the world: its orbit turns its drift on
+    struckTo.copy(piece.orbitAxis).multiplyScalar(piece.orbitRate).cross(piece.object.position);
+    struckTo.x += state.v[0];
+    struckTo.y += state.v[1];
+    struckTo.z += state.v[2];
+    const change = struckTo.distanceTo(this.world.field.surfaceVelocity(piece, piece.object.position, struckFrom, state.b));
     if (strikeShare(before, rammedTo.fromArray(state.p), change, share(this.world.field.bodyMass(piece), ship.body.mass), gap, state.b - this.world.field.clock) > 1) return;
     this.world.field.move(state);
   }

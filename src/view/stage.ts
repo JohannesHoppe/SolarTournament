@@ -397,8 +397,9 @@ export class Stage {
 
   /** The Host's stick turns the clone's head (rate per second, as it turns a ship's nose). */
   turnHead(yaw: number, pitch: number, dt: number) {
-    this.yaw = THREE.MathUtils.clamp(this.yaw - yaw * TURN_RATE * dt, -this.yawLimit, this.yawLimit);
-    this.pitch = THREE.MathUtils.clamp(this.pitch + pitch * TURN_RATE * dt, -PITCH_LIMIT, PITCH_LIMIT);
+    // eyes that follow something past the stick's reach are not pulled back by it
+    this.yaw = THREE.MathUtils.clamp(this.yaw - yaw * TURN_RATE * dt, Math.min(-this.yawLimit, this.yaw), Math.max(this.yawLimit, this.yaw));
+    this.pitch = THREE.MathUtils.clamp(this.pitch + pitch * TURN_RATE * dt, Math.min(-PITCH_LIMIT, this.pitch), Math.max(PITCH_LIMIT, this.pitch));
   }
 
   /** The camera at the clone's eyes, looking where its head is turned. */
@@ -412,6 +413,8 @@ export class Stage {
   remove() {
     for (const actor of this.actors) actor.mixer.stopAllAction();
     for (const dancer of this.dancers) dancer.mixer.stopAllAction();
+    this.crowd?.dispose();
+    this.root.traverse((part) => void (part instanceof RiggedFar && part.dispose()));
     this.root.removeFromParent();
   }
 }

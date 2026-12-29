@@ -48,7 +48,7 @@ export class HangarPlate {
         button.addEventListener('click', () => {
           this.tint = index;
           saveTint(index);
-          this.renderTints();
+          this.render();
         });
         return button;
       }),
@@ -67,7 +67,7 @@ export class HangarPlate {
     const owned = this.owned;
     const ship = owned.shipShown;
     const locked = !owned.earned(ship);
-    this.showcase?.show(ship, perksOf(owned.hangar, ship, false), locked);
+    this.showcase?.show(ship, perksOf(owned.hangar, ship, false), locked, TINTS[this.tint].hex);
     $('ship-name').textContent = t(SHIP_NAMES[ship]);
     const how = ship === 'magpie' ? t('Bring Lot 7731 through the campaign, and it is yours.') : t('Make both interceptors complete in the hangar, and it is yours.');
     $('ship-note').textContent = locked ? how : ship === owned.selectedShip ? t('Your ship') : '';

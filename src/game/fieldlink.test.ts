@@ -176,7 +176,12 @@ describe("the field's link: a slice of the lead's field", () => {
     const stale = { broken: 1 } as Comet;
     const recent = { broken: 10 - SYNC_GRACE / 2 } as Comet;
     const same = { broken: 3 } as Comet;
-    const { link, cued } = linked({ comets: [shown, other, stale, recent, same], shower: shown });
+    const { link, cued, world } = linked({ comets: [shown, other, stale, recent, same], shower: shown });
+    // the clock here is not past the strike yet: this browser strikes the piece itself
+    world.field.clock = 5;
+    link.syncField({ t: 5, i: 0, f: [] }, ROUND, [5]);
+    expect(shown.broken).toBe(Infinity);
+    world.field.clock = 10;
     const slice: FieldSlice = { t: 10, i: 0, f: [] };
     link.syncField(slice, ROUND, [5, 6, null, null, 3.0005, 8]);
     expect([shown, other, stale, recent, same].map((c) => c.broken)).toEqual([5, 6, Infinity, 10 - SYNC_GRACE / 2, 3]);

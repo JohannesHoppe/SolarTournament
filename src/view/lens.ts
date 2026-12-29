@@ -34,7 +34,7 @@ uniform vec2 mistFrame;
 float lensGhost( vec2 at, vec2 middle, float size ) {
 	vec2 d = abs( ( at - middle ) / size );
 	float blades = max( d.x * 0.866 + d.y * 0.5, d.y );
-	return smoothstep( 1.0, 0.94, blades ) * ( 0.45 + 0.55 * smoothstep( 0.5, 1.0, blades ) );
+	return (1.0 - smoothstep(0.94, 1.0, blades )) * ( 0.45 + 0.55 * smoothstep( 0.5, 1.0, blades ) );
 }
 `;
 

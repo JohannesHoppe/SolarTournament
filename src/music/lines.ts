@@ -234,6 +234,7 @@ export const ANNOUNCER_OPEN = ['radio twenty five eighty four. live from the are
 /** The announcer calls the round as its countdown begins, by mode (see the round's opening in game.ts). */
 export const ANNOUNCER_START = {
   race: ['three laps. no brakes. the president wants a show', 'engines hot. clones ready. let them burn'],
+  track: ['one run. no brakes. the president wants a show', 'engines hot. clones ready. let them burn'],
   deathmatch: ['eight clones. one winner. the president is watching', 'ladies and gentlemen. let them bleed'],
   survival: ['three clones each. the flare is hungry', 'everybody dies tonight. the winner just does it last'],
   flag: ['orange against blue. bring the core home', 'two sides. two cores. no mercy'],
@@ -467,6 +468,8 @@ export const COMPUTER = {
 export const TIPS = {
   mouse: 'Your mouse pointer turns your nose. Center it to fly straight on.',
   race: 'A race, darling. Three laps through the rings. Follow the line, and steer the X into their very centers: the coils throw you on. Brake where the line glows orange, and shoot whoever is ahead of you.',
+  /** A race over a race world, whose track is flown once. */
+  track: 'A race, darling, and only one run, from the start to the finish. Follow the line, and steer the X into the rings’ very centers: the coils throw you on. Brake where the line glows orange, and shoot whoever is ahead of you.',
   deathmatch: 'A deathmatch. Every kill counts. Hit their drives from behind, turn your armored nose to anyone behind you, and never fly a straight line.',
   survival: 'Last clone standing. Three clones, no more. After a minute a solar flare sweeps in from the sun and burns the arena down to a pocket on the far side. Stay ahead of it, hide behind rock, and stay alive.',
   flag: 'Capture the flag. Touch their core, and tow it into our ring. We only score while our own core is at home, so guard it, or bring it back.',
@@ -605,6 +608,7 @@ const SOBER: Readonly<Record<string, string>> = {
   [COMPUTER.friend]: 'That is a friend! Hold your fire.',
   [COMPUTER.friendHit]: 'You hit one of ours. Watch your aim.',
   [TIPS.race]: 'A race, Host. Follow the line, and steer the X into the rings’ very centers: the coils throw us on.',
+  [TIPS.track]: 'A race, Host. Follow the line, and steer the X into the rings’ very centers: the coils throw us on.',
   [TIPS.tail]: 'Someone is on our drive. Turn your nose to them, now.',
   [TIPS.crossing]: 'It is crossing us. Slide on, and turn your nose onto it.',
   [TIPS.sun]: 'This sun burns hulls. Stay in the shade.',

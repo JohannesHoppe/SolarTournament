@@ -141,6 +141,8 @@ function checkEnd() {
 
 /** The last pressing, with the link its file is saved from as often as the Host likes. */
 let kept: { title: string; url: string } | null = null;
+/** The title pressed on this visit: one kept from an earlier visit may come from a generator that played it otherwise. */
+let pressed: string | null = null;
 
 const fileName = (title: string) => `SolarTournament - ${title}.wav`;
 
@@ -167,7 +169,7 @@ async function download() {
   if (!song) return;
   const status = $('download-status');
   // the track tuned is pressed already: its file is saved again at once
-  if (kept?.title === song.title) {
+  if (kept && pressed === song.title && kept.title === pressed) {
     save(kept);
     status.textContent = '';
     return;
@@ -183,6 +185,7 @@ async function download() {
     });
     const file = { title: pressing.title, wav: new Blob([wav], { type: 'audio/wav' }) };
     offer(file);
+    pressed = file.title;
     save(kept!);
     void keepPressing(file);
     status.textContent = t('{size} MB. Make the sponsor happy.', { size: (wav.byteLength / 1048576).toFixed(0) });

@@ -194,7 +194,7 @@ export class Showcase {
   }
 
   /** Puts a ship on show in its looks, or its hologram while it is `locked`. */
-  show(type: ShipType, perks: Perks, locked: boolean) {
+  show(type: ShipType, perks: Perks, locked: boolean, tint: string) {
     this.locked = locked;
     const on = type + locked;
     if (on !== this.on) this.revealedFrom = this.still.matches ? -Infinity : NaN;
@@ -217,6 +217,8 @@ export class Showcase {
       this.ships.set(type, ship);
       this.scene.add(ship.root);
     }
+    // its neon burns in the Host's tint, as in a round
+    ship.setTint(tint);
     ship.outfit(perks);
     ship.root.visible = true;
     this.shown = ship;

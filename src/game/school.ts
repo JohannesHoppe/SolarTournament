@@ -1342,9 +1342,9 @@ export const DRILL = {
       stop(ctx);
       ctx.spawnBot(clear(ctx, ahead(ctx, 0, 0, -12000), 2000), false, 0.2);
     },
-    done: (ctx) => ctx.hooked && !!ctx.bot && ctx.bot.flight.position.distanceTo(ctx.me.flight.position) < HOOKED_CLOSE,
+    done: (ctx) => !!ctx.bot && ctx.hookedShip === ctx.bot && ctx.bot.flight.position.distanceTo(ctx.me.flight.position) < HOOKED_CLOSE,
     // the runner got away beyond the hook's reach, or crashed: once more
-    fail: (ctx) => (ctx.bot && (!ctx.bot.alive || (!ctx.hooked && ctx.bot.flight.position.distanceTo(ctx.me.flight.position) > HOOK_ESCAPED)) ? SCHOOL.again : null),
+    fail: (ctx) => (ctx.bot && (!ctx.bot.alive || (ctx.hookedShip !== ctx.bot && ctx.bot.flight.position.distanceTo(ctx.me.flight.position) > HOOK_ESCAPED)) ? SCHOOL.again : null),
     leave: (ctx) => ctx.removeBot(),
     waypoint: (ctx) => (ctx.bot?.alive ? ctx.bot.flight.position : null),
     mark: () => t('Hook it'),
@@ -2021,7 +2021,9 @@ export class Markers {
     const arm = [new THREE.BoxGeometry(5, 46, 5).translate(0, BORE_COLLAR + 20, 14), new THREE.BoxGeometry(5, 5, 26).translate(0, BORE_COLLAR + 42, 26), new THREE.CylinderGeometry(9, 6, 10, 12).translate(0, BORE_COLLAR + 38, 38)];
     const body = mergeGeometries([rim, ...stays, ...arm].map((part) => boxUv(part.index ? part.toNonIndexed() : part, STATION_TILE / 4)));
     const { group, n } = this.wired(at.clone().addScaledVector(out, -deep), body, new THREE.Vector3(0, BORE_COLLAR + 32, 38), BORE_LENS, BORE_HALO);
-    group.add(new THREE.Mesh(new THREE.CircleGeometry(22, 20).translate(0, 0, 4), new THREE.MeshBasicMaterial({ color: 0x020202 })));
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(22, 20).translate(0, 0, 4), new THREE.MeshBasicMaterial({ color: 0x020202 }));
+    this.owned.push(hole.geometry, hole.material);
+    group.add(hole);
     group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
     return n;
   }
@@ -2486,6 +2488,8 @@ export class Markers {
     this.canisterMaterial?.dispose();
     this.beaconSteel?.dispose();
     this.beaconHalo?.dispose();
+    this.frostLook?.map?.dispose();
+    this.frostLook?.dispose();
     this.pipeGeometry?.dispose();
     this.pipeMaterial?.dispose();
     this.kit.dispose();
@@ -2936,6 +2940,8 @@ export class FlightSchool {
     this.easedIndex = this.index;
     this.accepted = true;
     this.restart = true;
+    // what a lost clone would keep of the attempt is kept as well (see Drill.keep)
+    this.died = true;
     this.pending = [CAMPAIGN.eased];
     return true;
   }

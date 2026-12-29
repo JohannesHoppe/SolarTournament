@@ -72,8 +72,8 @@ const RINGS = [340, 520, 700, 880];
 const MEDALLION = 160;
 const BEAM_WIDTH = 24;
 const BEAM_DEPTH = 30;
-/** The chandeliers: the great one over the dais, its foot 14.5 m up, and CHANDELIERS more round it (units, 30 m out), smaller, their feet 14 m up. */
-const GREAT_FOOT = 290;
+/** The chandeliers: the great one over the dais, its foot 11.25 m up, so its crown and chain hang clear of the ceiling, and CHANDELIERS more round it (units, 30 m out), smaller, their feet 14 m up. */
+const GREAT_FOOT = 225;
 const CHANDELIERS = 8;
 const CHANDELIER_RING = 600;
 const CHANDELIER_FOOT = 280;

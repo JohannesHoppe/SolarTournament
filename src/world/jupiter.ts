@@ -408,7 +408,8 @@ const sheetFragment = () => /* glsl */ `
       vec3 broad = texture2D(map, uv, 5.0).rgb;
       float zone = smoothstep(-0.06, 0.06, dot(broad, vec3(0.2126, 0.7152, 0.0722)) - zones);
       // the light zones drift east against the dark belts, the turbulence with them
-      s.x += ${g(SHEAR)} * time * (2.0 * zone - 1.0);
+      // (s is where the pattern is read: read farther west, it lies farther east)
+      s.x -= ${g(SHEAR)} * time * (2.0 * zone - 1.0);
       vec2 east = normalize(vec2(planet.z, -planet.x));
       vec3 toSunHere = frame * normalize(sun);
       vec2 sunFlat = vec2(dot(toSunHere.xz, east), toSunHere.y * length(planet.xz) - dot(planet.xz, toSunHere.xz) * planet.y / max(length(planet.xz), 0.001));
@@ -522,7 +523,7 @@ const auroraFragment = /* glsl */ `
       color = mix(color, vec3(0.5, 0.25, 1.0), smoothstep(0.45, 1.1, height));
       light += color * profile * (0.55 + 0.8 * fold) * pulse / (1.0 + 1.5 * layer);
     }
-    float ends = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x);
+    float ends = smoothstep(0.0, 0.25, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x));
     gl_FragColor = vec4(light * striae * rim * ends * 0.18, 1.0);
     #include <fog_fragment>
   }
@@ -586,9 +587,9 @@ const wispVertex = /* glsl */ `
     vec3 side = cross(toEye, along);
     vec3 world = center + along * (position.x * size) + side * (position.y * size * 0.25);
     vUv = vec2(fract(seed.w * 13.0) < 0.5 ? position.x : -position.x, position.y) * 0.5 + 0.5;
-    vFade = smoothstep(${(WISP_BOX * 0.5).toFixed(1)}, ${(WISP_BOX * 0.38).toFixed(1)}, away)
+    vFade = (1.0 - smoothstep(${(WISP_BOX * 0.38).toFixed(1)}, ${(WISP_BOX * 0.5).toFixed(1)}, away))
       * smoothstep(${WISP_NEAR.toFixed(2)} * size, ${(WISP_NEAR * 3).toFixed(2)} * size, away)
-      * smoothstep(${(-WISP_TOP).toFixed(1)}, ${(-WISP_TOP * 4).toFixed(1)}, altitude)
+      * (1.0 - smoothstep(${(-WISP_TOP * 4).toFixed(1)}, ${(-WISP_TOP).toFixed(1)}, altitude))
       * smoothstep(0.15, 0.5, across);
     vAltitude = altitude;
     vTone = (seed.w < 0.35 ? 0.45 : 1.3) * (1.0 + 0.3 * position.y * sign(dot(side, up)));

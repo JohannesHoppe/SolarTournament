@@ -413,6 +413,7 @@ describe("the President's fleet", () => {
     const other = new Fleet(7);
     expect(other.present(ARRIVAL - 1)).toBe(false);
     const battery = zonesOf(lead, 'battery')[0];
+    other.follow(JSON.parse(JSON.stringify(lead.toState())));
     breakAll(lead, [battery]);
     let events = other.follow(JSON.parse(JSON.stringify(lead.toState())));
     expect(other.broken(battery)).toBe(true);
@@ -468,6 +469,32 @@ describe("the President's fleet", () => {
     lead.hit(second, lead.hitsOf(second), 'p:a');
     again.follow(JSON.parse(JSON.stringify(lead.toState())));
     expect(again.settle(false)).toEqual([{ zone: second, by: 'p:a' }]);
+  });
+
+  it('shows a browser that comes into the fight no blast of the parts broken before', () => {
+    const lead = battleship();
+    breakAll(lead, zonesOf(lead, 'battery').slice(0, 2));
+    const late = battleship();
+    expect(late.follow(JSON.parse(JSON.stringify(lead.toState())))).toEqual([]);
+    expect(zonesOf(late, 'battery').filter((zone) => late.broken(zone))).toHaveLength(2);
+  });
+
+  it("takes the lead's lower count of a part's hits once none was counted here for two seconds", () => {
+    const lead = battleship();
+    const other = battleship();
+    const [battery] = zonesOf(lead, 'battery');
+    const follow = () => other.follow(JSON.parse(JSON.stringify(lead.toState())));
+    lead.firing(40);
+    other.firing(40);
+    follow();
+    // a hit the lead never took breaks the part here alone
+    other.hit(battery, other.hitsOf(battery), 'p:a');
+    other.firing(41);
+    follow();
+    expect(other.broken(battery)).toBe(true);
+    other.firing(42.5);
+    follow();
+    expect(other.broken(battery)).toBe(false);
   });
 
   it("goes up where and when the lead's went down on every browser, one that sank it first as well", () => {

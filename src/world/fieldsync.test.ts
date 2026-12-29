@@ -262,6 +262,24 @@ describe("the lead's sync of the field", () => {
     expect(follower.asteroids.get(second.id)!.hitPoints).toBe(lead.asteroids.get(second.id)!.hitPoints);
   });
 
+  it('leaves a piece struck here a moment ago to the message on its way to the lead', () => {
+    const arena = arenaById('rings')!;
+    const lead = testField();
+    const follower = testField();
+    for (const field of [lead, follower]) field.generate(arena.layout);
+    const piece = [...lead.asteroids.values()].find((a) => !a.solid && lead.roots.indexOf(a.id) % SYNC_SLICES === 0)!;
+    for (const field of [lead, follower]) field.clock = 30;
+    const mine = follower.asteroids.get(piece.id)!;
+    follower.move({ id: piece.id, b: 29.9, p: mine.object.position.toArray(), v: [300, 0, 0], q: mine.object.quaternion.toArray(), s: [0, 1, 0, 0.1], c: KNOCKED });
+    const slice = () => fieldSync(JSON.parse(JSON.stringify(fieldSlice(lead, 0))))!;
+    syncField(follower, slice());
+    expect(follower.asteroids.get(piece.id)!.shovedBy).toBe(KNOCKED);
+    // a strike the lead never heard of goes with the next cycle
+    for (const field of [lead, follower]) field.clock = 40;
+    syncField(follower, slice());
+    expect(follower.asteroids.get(piece.id)!.shovedBy).toBeNull();
+  });
+
   it('leaves a correction easing in out of what every browser decides alike', () => {
     const field = testField();
     field.generate(arenaById('rings')!.layout);

@@ -126,7 +126,7 @@ const FRAGMENT = /* glsl */ `
     } else if ( reach == side.y ) {
       wall *= way.y > 0.0 ? 0.9 : 0.4;
       // the lamp itself
-      if ( way.y > 0.0 ) wall += 7.0 * smoothstep( 0.5, 0.35, max( abs( hit.x ) * 0.7, abs( hit.z - deep * 0.55 ) * 1.6 ) );
+      if ( way.y > 0.0 ) wall += 7.0 * (1.0 - smoothstep(0.35, 0.5, max( abs( hit.x ) * 0.7, abs( hit.z - deep * 0.55 ) * 1.6 ) ));
     } else wall *= 0.6 + 0.3 * step( 0.5, fract( hit.z * 2.0 ) );
     // a blind half down
     float blind = step( 0.72, windowHash( seed + 9.0 ) ) * step( 1.0 - 1.5 * windowHash( seed + 10.0 ), vPane.y );

@@ -130,7 +130,7 @@ export class GuideLine {
           // the gaps stay dark until a pulse runs through them, so the light travels unbroken
           float lit = dash ? 1.0 : pulse * 0.8;
           if (lit < 0.02) discard;
-          float core = smoothstep(1.0, 0.45, abs(vSide));
+          float core = (1.0 - smoothstep(0.45, 1.0, abs(vSide)));
           // the flight computer's projection draws it: its azure (#4d91ff), the orange of acting
           // now (#ff9d00) in a brake zone, white where a pulse runs, in a dark rim that keeps it
           // readable on a bright disk or a sunlit rock

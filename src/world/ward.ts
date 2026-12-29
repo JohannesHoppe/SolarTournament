@@ -105,8 +105,8 @@ export function ward(root: THREE.Group, { half, along, reach, own }: Deck, seed:
     dark.push(box(half.x * 2 - 24, 0.06, 4, 0, 0.03, side * edge));
     for (let x = -half.x + 13; x < half.x - 12; x += 1.5) metal.push(box(0.35, 0.16, 4, x, 0.12, side * edge));
     for (const off of [-2.1, 2.1]) metal.push(box(half.x * 2 - 24, 0.3, 0.4, 0, 0.15, side * (edge + off)));
-    // the air duct along the ceiling over the aisle's edge, riveted in lengths, its grilles looking down
-    const duct = side * (half.z - 33);
+    // the air duct along the ceiling between the lamps and the aisle, riveted in lengths, its grilles looking down
+    const duct = side * (half.z - 45);
     ribs.push(box(half.x * 2, 5, 8, 0, top - 2.7, duct));
     for (let x = -half.x + 20; x < half.x; x += 40) {
       metal.push(box(1.2, 5.6, 8.6, x, top - 2.7, duct));

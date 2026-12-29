@@ -11,6 +11,7 @@ import { SCAR_KINDS, scarTier } from '../campaign/scars';
 import { PEOPLE_NAMES, PEOPLES, STANDING_NAMES, standingTier } from '../campaign/standing';
 import { coinText, rankText, salvageText, scarText } from '../campaign/texts';
 import { t } from '../i18n/i18n';
+import { TINTS } from '../ship/tints';
 import type { Input } from '../input/input';
 import { CAST_COLORS, CAST_NAMES, KESH, PIM, RASK, type Cast } from '../music/lines';
 import { BOTTLE_BRIBE, BOTTLE_STANDING, bribes, buyKit, GEL_EASE, KIT_EFFECTS, KIT_NAMES, KIT_PRICES, KIT_SELLERS, kitOffer, shareBottle, shares, slipBottle, type Kit } from '../campaign/kit';
@@ -39,6 +40,8 @@ function modeButton(label: string, note: string, act: () => void, disabled = fal
 /** Who sells the clone's kit, as the board names them (names stay). */
 const SELLER_NAMES = { rask: 'Rask', pim: 'Pim', kesh: 'Kesh' } as const;
 
+/** What the arrow keys stop at in an open list: its rows, those of a folded place aside, and the places' own lines, which unfold them. */
+const BOARD_STOPS = '.board-row:not(:disabled):not(details:not([open]) *), summary';
 /** The board's lists, each opened by its button under the story's card (`#board-tab-<list>`) into its panel (`#board-panel-<list>`). */
 const LISTS = ['side', 'done', 'free', 'counter', 'kit', 'ship'] as const;
 type List = (typeof LISTS)[number];
@@ -156,7 +159,7 @@ export class Board {
   private onKey(event: KeyboardEvent) {
     if (!this.open || this.world.state !== 'menu' || event.target instanceof HTMLInputElement || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
-      const stops = [$('board-go'), ...(this.list ? [...$(`board-panel-${this.list}`).querySelectorAll<HTMLButtonElement>('.board-row')] : [])].filter((stop) => stop.offsetParent && !(stop as HTMLButtonElement).disabled);
+      const stops = [$('board-go'), ...(this.list ? [...$(`board-panel-${this.list}`).querySelectorAll<HTMLElement>(BOARD_STOPS)] : [])].filter((stop) => stop.offsetParent && !(stop as HTMLButtonElement).disabled);
       if (!stops.length) return;
       const at = stops.indexOf(document.activeElement as HTMLElement);
       const next = at < 0 ? 0 : Math.max(0, Math.min(stops.length - 1, at + (event.code === 'ArrowDown' ? 1 : -1)));
@@ -172,7 +175,7 @@ export class Board {
     event.preventDefault();
     tab.click();
     // a list opened from the keys starts at its first row
-    if (this.list) $(`board-panel-${this.list}`).querySelector<HTMLButtonElement>('.board-row:not(:disabled)')?.focus();
+    if (this.list) $(`board-panel-${this.list}`).querySelector<HTMLElement>(BOARD_STOPS)?.focus();
   }
 
   /** The buttons under the card that are shown, in their order (the lists and the bars). */
@@ -182,6 +185,8 @@ export class Board {
 
   /** Enter on the board: the row chosen with the keys flies, else the story's next job. */
   confirm() {
+    // a place's line reached with the keys: the browser unfolds it
+    if (document.activeElement?.tagName === 'SUMMARY') return;
     const row = this.chosen;
     if (row && document.activeElement === row && row.offsetParent) row.click();
     else if (nextMission(this.world.campaign)) this.parts.run.startMission();
@@ -241,7 +246,7 @@ export class Board {
     const rows = () => (this.list ? [...$(`board-panel-${this.list}`).querySelectorAll<HTMLButtonElement>('.board-row')] : []);
     const focused = fresh ? -1 : rows().indexOf(document.activeElement as HTMLButtonElement);
     const campaign = this.world.campaign;
-    hangar.showcase?.show('magpie', hullOf(campaign), false);
+    hangar.showcase?.show('magpie', hullOf(campaign), false, TINTS[hangar.tint].hex);
     this.showStory();
     this.showAccount(!$('board-account').hidden);
     this.showSide();
@@ -608,8 +613,9 @@ export class Board {
               name: t('Slip the bottle to {holder}', { holder: HOLDER_NAMES[debtHolder(campaign)] }),
               note: t('{coins} ☉ off the debt. Nobody tells the Ministry.', { coins: coinText(Math.min(BOTTLE_BRIBE, campaign.bond)) }),
               act: () => {
+                const holder = debtHolder(run.campaign);
                 run.keep((kept) => slipBottle(kept));
-                speaker.say(RASK.bottle);
+                if (holder === 'rask') speaker.say(RASK.bottle);
               },
             }),
           ]
@@ -750,7 +756,6 @@ export class Board {
         t('Down to the Pit'),
         `${t('Wave after wave, one clone, {purse} ☉ cash a wave.', { purse: PIT_PURSE })} ${campaign.pit ? t('Record: {waves} waves.', { waves: campaign.pit }) : ''}`.trim(),
         () => {
-          speaker.say(KESH.pit, 'lesson');
           fly(pit);
         },
       ),

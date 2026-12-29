@@ -86,8 +86,8 @@ const vertex = /* glsl */ `
     vToEye = eye - world;
     vRun = run;
     float away = distance(world, eye);
-    vFade = smoothstep(0.5, 0.3, distance(world.xz, eye.xz) / box) * smoothstep(${(VEIL_NEAR * 0.3).toFixed(1)}, ${(VEIL_NEAR * 1.6).toFixed(1)}, away)
-      * smoothstep(1.0, 0.55, abs(position.x)) * (sheet == 0.0 ? 0.46 : 0.27);
+    vFade = (1.0 - smoothstep(0.3, 0.5, distance(world.xz, eye.xz) / box)) * smoothstep(${(VEIL_NEAR * 0.3).toFixed(1)}, ${(VEIL_NEAR * 1.6).toFixed(1)}, away)
+      * (1.0 - smoothstep(0.55, 1.0, abs(position.x))) * (sheet == 0.0 ? 0.46 : 0.27);
     // seen in a sea: as deep under its surface as it stands over it
     if (mirror > 0.5) world.y = 2.0 * surface - world.y;
     vec4 mvPosition = viewMatrix * vec4(world, 1.0);
@@ -126,7 +126,7 @@ const fragment = /* glsl */ `
     // a soft hem, the light brightest just over it and running out upwards, a wide pale glow round it
     float core = smoothstep(0.0, 0.11, h) * exp(-5.5 * max(up - 0.08, 0.0));
     float glow = smoothstep(0.0, 0.3, h) * exp(-2.2 * up);
-    float light = (core * 1.5 + glow * 0.4) * ray * smoothstep(1.0, 0.55, h);
+    float light = (core * 1.5 + glow * 0.4) * ray * (1.0 - smoothstep(0.55, 1.0, h));
     // towards a fold the sheet is seen along, through more of its light, and where it turns away it ends softly
     float facing = abs(dot(normalize(vec2(-vRun.y, vRun.x)), normalize(vToEye.xz + 0.001)));
     light *= 0.75 / max(0.45, facing) * smoothstep(0.02, 0.4, facing);

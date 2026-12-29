@@ -370,7 +370,7 @@ const ICE_COLOR_CHUNK = /* glsl */ `
 	vec3 iceOff = iceCells - ( iceCell + 0.25 + 0.5 * iceHash( iceCell ) );
 	vec3 iceUp = normalize( vRockFacing );
 	iceOff -= dot( iceOff, iceUp ) * iceUp;
-	iceSpot = smoothstep( 2.0 * icePixel, 0.7 * icePixel, length( iceOff ) ) * smoothstep( 0.17, 0.08, icePixel ) * mix( iceResponse.z, ${glsl(ICE_BREAK_GLINT)}, reliefFracture );
+	iceSpot = ( 1.0 - smoothstep( 0.7 * icePixel, 2.0 * icePixel, length( iceOff ) ) ) * (1.0 - smoothstep(0.08, 0.17, icePixel )) * mix( iceResponse.z, ${glsl(ICE_BREAK_GLINT)}, reliefFracture );
 	vec3 iceFace = normalize( reliefNormal + ( iceHash( iceCell + 17.0 ) - 0.5 ) * 1.4 );
 	iceFacet = normalize( normalMatrix * ( mat3( vRockTurnX, vRockTurnY, vRockTurnZ ) * iceFace ) );
 `;

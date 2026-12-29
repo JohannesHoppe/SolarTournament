@@ -75,6 +75,8 @@ export function clad(section: Section, ends: readonly End[], { seed, color, surp
   const r = new Randomizer(seed);
   // what is broken about a plate has dice of its own, so mending one never moves the others
   const breaks = new Randomizer(seed * 31 + 7);
+  // and so has the paint of the plate that takes a lost one's place
+  const spares = new Randomizer(seed * 17 + 3);
   const cut: Cut = { short, long, ...PLATES };
   const parts: THREE.BufferGeometry[] = [];
   const thin = (end: End, along: number): End => ({ ...end, z: end.z + along, w: Math.max(0.5, end.w - PLATES.lift - 0.4), h: Math.max(0.5, end.h - PLATES.lift - 0.4) });
@@ -94,6 +96,7 @@ export function clad(section: Section, ends: readonly End[], { seed, color, surp
           const chance = r.nextFloat() * 100;
           const [angle, slack] = [breaks.range(...SPRUNG), breaks.range(-3, 1)];
           const tone = r.range(0.72, 1.12);
+          const spare = spares.nextInt();
           const stretch = [u, row / rows, to, (row + 1) / rows] as const;
           u = to;
           if (!top && chance < gone * hurt) {
@@ -105,8 +108,8 @@ export function clad(section: Section, ends: readonly End[], { seed, color, surp
           plate.deleteAttribute('uv');
           if (!top && chance > 100 - sprung * hurt) spring(plate, face, angle);
           // where one was gone, whatever the racks had
-          const other = chance < gone || (chance > 50 && chance < 50 + odd);
-          parts.push(paint(asPlate(plate), tinted(other ? surplus[r.nextInt() % surplus.length] : color, tone), finish));
+          const other = chance > 50 && chance < 50 + odd ? r.nextInt() : chance < gone ? spare : null;
+          parts.push(paint(asPlate(plate), tinted(other === null ? color : surplus[other % surplus.length], tone), finish));
         }
       }
     }

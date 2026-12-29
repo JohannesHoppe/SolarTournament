@@ -172,9 +172,9 @@ const fragment = /* glsl */ `
     float swell = texture(volume, vec3(where.xz / 190000.0, 0.3)).r;
     float shape = 0.62 * texture(volume, where / 52000.0).r + 0.38 * mix(texture(volume, where / 19000.0 + 0.21).r, 0.5, smoothstep(90000.0, 220000.0, t));
     float dense = remap(clamp((0.42 + 1.0 * swell - high) * 2.0, 0.0, 1.0), 1.0 - shape);
-    if (fine && dense > 0.0) dense = remap(dense, 0.4 * smoothstep(110000.0, 30000.0, t) * (1.0 - texture(volume, where / 8000.0).g) * (1.0 - dense));
+    if (fine && dense > 0.0) dense = remap(dense, 0.4 * (1.0 - smoothstep(30000.0, 110000.0, t)) * (1.0 - texture(volume, where / 8000.0).g) * (1.0 - dense));
     // closed underneath: between the billows one looks into dark hollows, never through
-    return max(dense, smoothstep(0.4, 0.12, high + 0.3 * (shape - 0.5)));
+    return max(dense, (1.0 - smoothstep(0.12, 0.4, high + 0.3 * (shape - 0.5))));
   }
 
   // the light at a point of a cloud: from above and from the low sun through "over" of cloud, from all round the deeper haze, and a strike's from within
@@ -258,7 +258,7 @@ const fragment = /* glsl */ `
       float t = max(down, 0.0);
       float pace = max(420.0, 0.012 * t);
       t += pace * jitter;
-      float show = flooring * smoothstep(420000.0, 220000.0, down);
+      float show = flooring * (1.0 - smoothstep(220000.0, 420000.0, down));
       for (int i = 0; i < floorSteps; i++) {
         vec3 p = vFrom + ray * t;
         float dense = billow(p, t, true);

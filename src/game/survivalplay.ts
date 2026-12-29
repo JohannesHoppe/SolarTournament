@@ -118,7 +118,9 @@ export class SurvivalPlay {
   show(me: Ship, subject: Ship): THREE.Vector3 | null {
     const clock = this.world.field.clock;
     const ships = this.world.standings();
-    const step = isOut(me) ? t('Out · {place}', { place: ordinal(ships.indexOf(me) + 1) }) : t('Last Clone Standing · {left}', { left: clonesLeftText(clonesLeft(me)) });
+    // a Host who only watches reads the clones of the pilot on screen
+    const pilot = this.world.spectating ? subject : me;
+    const step = isOut(pilot) ? t('Out · {place}', { place: ordinal(ships.indexOf(pilot) + 1) }) : t('Last Clone Standing · {left}', { left: clonesLeftText(clonesLeft(pilot)) });
     const clearance = flareClearance(subject.flight.position, clock);
     const reach = { meters: Math.round(Math.abs(clearance) * METERS_PER_UNIT) };
     const flare =

@@ -22,6 +22,7 @@ export interface RosterWorld {
   /** The ship models a new ship is built from. */
   readonly assets: Assets;
   readonly time: number;
+  readonly roundId: number;
   /** Online tournament this browser takes part in, or null offline. */
   readonly online: { readonly selfId: string; readonly session: Pick<Session, 'joinedTime'> } | null;
   /** The flight school or a job of the campaign, whose drills' ships fly lean. */
@@ -29,6 +30,8 @@ export interface RosterWorld {
   readonly course: Pick<Course, 'lapOf' | 'wayAt'> | null;
   readonly flags: Pick<Flags, 'rename'> | null;
   readonly venue: ArenaProfile;
+  /** When each ship's last clone died in Last Clone Standing (game time, s). */
+  readonly outAt: Map<Ship, number>;
   readonly me: Ship | null;
   /** The Host watches: its clone is not printed and not reported. */
   readonly spectating: boolean;
@@ -64,6 +67,9 @@ export class Roster {
   bots: Bot[] = [];
   /** When the Hosts' tints are settled next (s, real time, see tint). */
   tintedAt = 0;
+
+  /** What a bot dropped for a Host had counted, by its id: one that comes back counts on, so its torpedoes, items and wreckage never carry an id of its own from before. */
+  private readonly counts = new Map<string, { round: number; deaths: number; torpedoes: number }>();
 
   constructor(
     private readonly world: RosterWorld,
@@ -134,6 +140,7 @@ export class Roster {
   }
 
   remove(ship: Ship) {
+    if (ship.kind === 'bot' && ship.owner === null) this.counts.set(ship.id, { round: this.world.roundId, deaths: ship.deaths, torpedoes: ship.torpedoesFired });
     // gone from every screen: no camera follows it, no torpedo homes on it, no cable holds it
     ship.alive = false;
     this.cues.leaving(ship);
@@ -155,6 +162,7 @@ export class Roster {
     }
     this.ships = [];
     this.bots = [];
+    this.counts.clear();
   }
 
   /**
@@ -165,19 +173,27 @@ export class Roster {
   setBotCount(count: number, heirs: readonly Ship[] = [], wanted: readonly string[] = BOT_NAMES, skills: (name: string) => Skills = skillsOf) {
     const world = this.world;
     while (this.bots.length > count) this.remove(this.bots[this.bots.length - 1].ship);
+    const outAt = heirs.map((heir) => world.outAt.get(heir));
     for (const heir of heirs) this.remove(heir);
     const taken = new Set(this.ships.map((s) => s.name));
     const names = wanted.filter((n) => !taken.has(n) && !heirs.some((heir) => heir.name === n));
     for (let i = this.bots.length, next = 0, free = 0; i < count; i++) {
       const id = world.online ? `b:${world.online.selfId}:${i}` : `bot${i}`;
+      const out = outAt[next];
       const heir = heirs[next++];
       const ship = heir ? this.add(id, heir.name, heir.type, false) : this.add(id, names[free++] ?? `Bot ${i + 1}`, i % 2 === 0 ? 'alien' : 'human', false);
       // a bot that takes over a Host's Magpie flies it as the Magpie it is
       ship.outfit(hullLooks(ship.type, BOT_GEAR));
       this.bots.push(new Bot(ship, skills(ship.name)));
+      const count = this.counts.get(id);
+      if (count) {
+        ship.torpedoesFired = count.torpedoes;
+        if (!heir && count.round === world.roundId) ship.deaths = count.deaths;
+      }
       if (!heir) this.cues.respawn(ship);
       else {
         ship.adopt(heir, world.time, world.course ? world.course.lapOf(heir.gates) : -1);
+        if (out !== undefined) world.outAt.set(ship, out);
         // its side, the core it tows, and the way of a track's branch it is on stay its own
         ship.team = heir.team;
         world.flags?.rename(heir.id, ship.id);

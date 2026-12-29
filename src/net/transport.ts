@@ -39,7 +39,7 @@ export interface Transport {
  * a lobby of their own. A change to a message that a build before it would read otherwise (a
  * key added, removed or required, a bound narrowed, a meaning changed) raises it by one.
  */
-export const PROTOCOL = 41;
+export const PROTOCOL = 42;
 /** Identifies the game and its protocol on the signaling relays and between local tabs; peers with other app ids never meet. */
 const APP_ID = `solartournament-2584-p${PROTOCOL}`;
 /**
@@ -75,7 +75,7 @@ export function withRelays(relays: RTCIceServer[]): RTCIceServer[] {
 }
 
 /** Why functions/turn.ts hands out no relay, in the words the HUD translates (the function names nothing else; what an upstream answered stays in its log); any other answer goes to the console. */
-const RELAY_REASONS = [msg('foreign site'), msg('not set up'), msg('monthly budget spent'), msg('budget unreadable'), msg('Cloudflare answered')];
+const RELAY_REASONS = [msg('foreign site'), msg('not set up'), msg('monthly budget spent'), msg('budget unreadable'), msg('Cloudflare answered'), msg('no answer')];
 
 function relayReason(off: string): string {
   const reason = RELAY_REASONS.find((known) => off.startsWith(known));

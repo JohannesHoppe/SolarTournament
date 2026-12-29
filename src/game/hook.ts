@@ -277,7 +277,7 @@ const across = new THREE.Vector3();
  * shortening rope ever faster (its angular momentum stays) and come in after many seconds or not
  * at all. A torpedo on a string keeps its swing, which flings it.
  */
-export function pullOn(body: Body, anchor: Body, length: number, reeling: boolean, floor: number, speedLimit: number, dt: number, anchorEnd: 'moved' | 'fixed' | 'elsewhere' = 'fixed', path: CablePath | null = null, farFloor = 0, steady = 0): number | null {
+export function pullOn(body: Body, anchor: Body, length: number, reeling: boolean, floor: number, speedLimit: number, dt: number, anchorEnd: 'moved' | 'fixed' | 'elsewhere' = 'fixed', path: CablePath | null = null, farFloor = 0, steady = 0, tether: object = anchor): number | null {
   const moveAnchor = anchorEnd === 'moved';
   const near = path ? path.near : anchor;
   toAnchor.subVectors(near.position, body.position);
@@ -323,13 +323,13 @@ export function pullOn(body: Body, anchor: Body, length: number, reeling: boolea
   }
   if (!path) {
     cable = Math.max(floor, cable);
-    if (anchorEnd === 'elsewhere') ropeFrom(body, anchor, cable, dt);
+    if (anchorEnd === 'elsewhere') ropeFrom(body, anchor, cable, dt, anchor, 0, tether);
     else rope(body, anchor, cable, true, moveAnchor);
     return cable;
   }
   // a rock's end lies on it for good; a moving end keeps its own floor too
   cable = Math.max(floor + path.between + (anchorEnd === 'fixed' ? reach : farFloor), cable);
-  if (anchorEnd === 'elsewhere') ropeFrom(body, anchor, cable, dt, near, between);
+  if (anchorEnd === 'elsewhere') ropeFrom(body, anchor, cable, dt, near, between, tether);
   else ropeOver(body, anchor, near, path.far, cable - path.between, true, moveAnchor);
   return cable;
 }

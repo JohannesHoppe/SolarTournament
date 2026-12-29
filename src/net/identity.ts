@@ -51,7 +51,12 @@ export async function newIdentity(): Promise<Identity> {
 
 let own: Promise<Identity> | null = null;
 /** This page's identity, the same in every room it opens. */
-export const ownIdentity = () => (own ??= newIdentity());
+export const ownIdentity = () =>
+  (own ??= newIdentity().catch((error) => {
+    // the next attempt makes a new one
+    own = null;
+    throw error;
+  }));
 
 /** Whether `signature` is the one of `key`'s owner under `text`. */
 export async function signedBy(key: string, text: string, signature: unknown): Promise<boolean> {

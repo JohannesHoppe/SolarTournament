@@ -130,6 +130,11 @@ describe('the plate', () => {
     place(rival, -4000, world.field.clock);
     me.deaths = CLONES;
     play.show(me, rival);
+    world.spectating = true;
+    play.show(me, rival);
+    expect(calls.at(-1)![1]).toBe(`Last Clone Standing · ${clonesLeftText(CLONES)}`);
+    world.spectating = false;
+    play.show(me, rival);
     expect(calls.at(-1)).toEqual(['plate', 'Out · 1st', '1 of 2 standing · in the flare, 200 m deep · away from the sun', play.pocket.toArray()]);
   });
 });

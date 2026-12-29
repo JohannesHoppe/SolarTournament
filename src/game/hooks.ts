@@ -258,6 +258,8 @@ export class HookPlay {
           // a miss is reeled back; so is a harpoon whose rock broke or whose ship died on the way
           const at = tether.anchor ? anchorPoint(tether.anchor, hookPoint) : null;
           if (!at || !tether.anchor) {
+            // it held nothing (see unhook)
+            tether.anchor = null;
             this.unhook(owner);
             continue;
           }
@@ -327,11 +329,11 @@ export class HookPlay {
       const steady = probe ? PROBE_STEADY : 0;
       if (owns) {
         hookBefore.copy(owner.flight.velocity);
-        length = pullOn(owner.body, anchor, length, true, floor, limit, dt, runsAnchor ? 'moved' : target ? 'elsewhere' : 'fixed', path, farFloor, steady);
+        length = pullOn(owner.body, anchor, length, true, floor, limit, dt, runsAnchor ? 'moved' : target ? 'elsewhere' : 'fixed', path, farFloor, steady, tether);
         // past its breaking load the cable snaps (see CABLE_BREAK), on the browser that runs the hook
         tether.pull = cablePull(tether.pull, hookBefore, owner.flight.velocity, owner.body.mass, dt);
         if (tether.pull > CABLE_BREAK) length = null;
-      } else if (runsAnchor && (target || held)) length = pullOn(anchor, owner.body, length, true, floor, limit, dt, 'elsewhere', path, farFloor, steady);
+      } else if (runsAnchor && (target || held)) length = pullOn(anchor, owner.body, length, true, floor, limit, dt, 'elsewhere', path, farFloor, steady, tether);
       if (length === null) {
         this.cableSnapped(owner);
         continue;

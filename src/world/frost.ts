@@ -111,7 +111,7 @@ const FROST_GRAINS = /* glsl */ `
 		#else
 			const float bareFrom = ${BARE_FROM.toFixed(2)};
 		#endif
-		frostBare = smoothstep( bareFrom, bareFrom + ${BARE_RIM.toFixed(2)}, 0.1 * smoothstep( 0.8, 0.3, abs( frostUp.y ) ) + 0.65 * frostNoise( patchAt ) + 0.35 * patchFine );
+		frostBare = smoothstep( bareFrom, bareFrom + ${BARE_RIM.toFixed(2)}, 0.1 * (1.0 - smoothstep(0.3, 0.8, abs( frostUp.y ) )) + 0.65 * frostNoise( patchAt ) + 0.35 * patchFine );
 		#ifdef FROST_DIRTY
 			// dust lies on it: neither bare nor glittering there
 			float clean = smoothstep( 0.25, 0.7, vColor.g );
@@ -164,7 +164,7 @@ const FROST_MIRROR = /* glsl */ `
 		#if NUM_DIR_LIGHTS > 0
 			vec3 sunward = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix );
 			float opposite = 0.5 - 0.5 * dot( normalize( back.xz + 1e-4 ), normalize( sunward.xz + 1e-4 ) );
-			seen += directionalLights[ 0 ].color * vec3( 0.045, 0.062, 0.08 ) * ( 0.15 + 0.85 * opposite ) * smoothstep( 0.6, 0.0, back.y ) * smoothstep( -0.5, 0.1, back.y );
+			seen += directionalLights[ 0 ].color * vec3( 0.045, 0.062, 0.08 ) * ( 0.15 + 0.85 * opposite ) * (1.0 - smoothstep(0.0, 0.6, back.y )) * smoothstep( -0.5, 0.1, back.y );
 		#endif
 		if ( frostGiant.w < 1.0 ) {
 			float giant = dot( back, frostGiant.xyz );

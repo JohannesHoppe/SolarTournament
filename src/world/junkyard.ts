@@ -235,7 +235,7 @@ const earthFragment = () => /* glsl */ `
   float peopled(float v) { return smoothstep(${f(LIGHT_EDGES[0])}, ${f(LIGHT_EDGES[1])}, v); }
   float lit(float v) { return max(v - ${f(MAP_LAND)}, 0.0) / ${f(1 - MAP_LAND)}; }
   // how far noise of this grain shows: in full while it is a few pixels large, faded out before it crawls
-  float seen(vec3 p) { return smoothstep(0.6, 0.25, length(fwidth(p))); }
+  float seen(vec3 p) { return (1.0 - smoothstep(0.25, 0.6, length(fwidth(p)))); }
   // a satellite burning up: lane k's turn at this time, where it starts, which way it runs
   vec3 burn(vec3 n, float k, float pixel) {
     float turn = time / ${f(BURN_EVERY)} + k * 0.5;
@@ -500,7 +500,7 @@ const junkFragment = /* glsl */ `
     float cover = body;
     if (vKind < 1.5) {
       // the bus at the wing's root
-      float bus = smoothstep(1.4, 0.6, length(at));
+      float bus = (1.0 - smoothstep(0.6, 1.4, length(at)));
       color = mix(color, vBus, bus);
       cover = max(cover, bus);
     }

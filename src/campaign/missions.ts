@@ -35,7 +35,7 @@ import { PLACE_PEOPLE } from './standing';
 import type { Claim } from '../world/mining';
 import { arenaById, type ArenaId } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
-import { BAY_MOUTH, GROUND, HOPPER, PAD, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
+import { BAY_HALF_WIDTH, BAY_MOUTH, GROUND, HOPPER, PAD, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, YARD_END } from '../world/yard';
 import { atan2, cos, exp, hypot, sin } from '../detmath';
 import { RacingLine } from '../game/racingline';
 import { CLAMP_AT, cruiser } from '../world/cruiser';
@@ -59,7 +59,7 @@ const said = (line: string, arena: ArenaId = 'boneyard'): Drill => ({ ...saying(
 
 const point = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** How far back along a race's loop (rad of its ellipse) a clone that flies in to the start is printed (see groundLoop): some 1.5 km on the Stickney Grand's. */
-const APPROACH_ARC = 0.045;
+const APPROACH_ARC = 0.76;
 /** The yard's middle, over the middle of the lane (the place's center). */
 const OFFICE = point(0, 0, 0);
 /** The crusher's hopper, behind the depot's hall. */
@@ -89,7 +89,7 @@ const LAMP_VIA_REACH = 2000;
 
 /** Out of the depot's bay first, from the pad a job starts on: the point 120 m before its mouth on the lane, where a clone in the bay is led before anything else. */
 const BAY_EXIT = point(BAY_MOUTH - 2400, GROUND + RACK_HEIGHT + 100, 0);
-const inBay = (position: THREE.Vector3) => position.x > BAY_MOUTH - 400;
+const inBay = (position: THREE.Vector3) => position.x > BAY_MOUTH - 400 && Math.abs(position.z) < BAY_HALF_WIDTH;
 
 /** How far the clone has to fly to the next beacon along the way the marker leads (units). */
 function lampWay(ctx: SchoolContext, a: Attempt): number {
@@ -101,7 +101,7 @@ function lampWay(ctx: SchoolContext, a: Attempt): number {
     way += from.distanceTo(BAY_EXIT);
     from = BAY_EXIT;
   }
-  for (let i = a.next === LAMP_FAR ? a.count : LAMP_VIA.length; i < LAMP_VIA.length; i++) {
+  for (let i = a.next >= LAMP_FAR ? a.count : LAMP_VIA.length; i < LAMP_VIA.length; i++) {
     way += from.distanceTo(LAMP_VIA[i]);
     from = LAMP_VIA[i];
   }
@@ -138,7 +138,7 @@ const lamplighter: Drill = {
   },
   keep: (_, a) => [a.next],
   done(ctx, a, markers) {
-    if (a.next === LAMP_FAR && a.count < LAMP_VIA.length && ctx.me.flight.position.distanceTo(LAMP_VIA[a.count]) < LAMP_VIA_REACH) a.count++;
+    if (a.next >= LAMP_FAR && a.count < LAMP_VIA.length && ctx.me.flight.position.distanceTo(LAMP_VIA[a.count]) < LAMP_VIA_REACH) a.count++;
     const lit = holdFor(ctx, a, ctx.me.flight.position.distanceTo(a.points[a.next]) < LAMP_REACH, LAMP_HOLD);
     markers.chargeBeacon(a.next, Math.min(1, a.held / LAMP_HOLD));
     if (!lit) return false;
@@ -150,7 +150,7 @@ const lamplighter: Drill = {
   },
   fail: (_, a) => (a.seconds > LAMP_SHIFT ? CAMPAIGN.lamplighterLate : null),
   // across to the far side, the way round the rows' ends first
-  waypoint: (ctx, a) => (inBay(ctx.me.flight.position) ? BAY_EXIT : a.next === LAMP_FAR && a.count < LAMP_VIA.length ? LAMP_VIA[a.count] : (a.points[a.next] ?? null)),
+  waypoint: (ctx, a) => (inBay(ctx.me.flight.position) ? BAY_EXIT : a.next >= LAMP_FAR && a.count < LAMP_VIA.length ? LAMP_VIA[a.count] : (a.points[a.next] ?? null)),
   mark: (ctx, a) =>
     a.held > 0
       ? t('Lighting beacon {n}/{total}: hold still', { n: a.next + 1, total: a.points.length })
@@ -377,11 +377,11 @@ function takeGlint(ctx: SchoolContext, a: Attempt, markers: Markers) {
 }
 
 /** The middle of the field's piece nearest the pilot that is not solid (rock or ice it can break), if any; walks the field without allocating, as it runs every step. */
-function nearestRock(ctx: SchoolContext): THREE.Vector3 | null {
+function nearestRock(ctx: SchoolContext, wanted: (id: string) => boolean = () => true): THREE.Vector3 | null {
   let best: THREE.Vector3 | null = null;
   let nearest = Infinity;
   for (const rock of ctx.field.asteroids.values()) {
-    if (rock.solid) continue;
+    if (rock.solid || !wanted(rock.id)) continue;
     const distance = rock.object.position.distanceToSquared(ctx.me.flight.position);
     if (distance < nearest) {
       nearest = distance;
@@ -802,7 +802,7 @@ const torpedoShakedown = shakedown(
       ctx.spawnDrone(clear(ctx, ahead(ctx, 0, 0, -12000), 2000), new THREE.Vector3());
       a.count = ctx.me.torpedoes;
     },
-    used: (ctx, a) => ctx.me.torpedoes < a.count || ctx.torpedoesHit > 0,
+    used: (ctx, a) => ctx.me.torpedoes < a.count,
     waypoint: (ctx) => (ctx.drone?.alive ? ctx.drone.flight.position : null),
     mark: msg('Torpedo'),
   },
@@ -937,10 +937,10 @@ const claimSurvey: Drill = {
 };
 
 /** The next claim's buoy in its sphere; the others wait their turn. */
-function surveyMarkers(a: Attempt, markers: Markers) {
+function surveyMarkers(a: Attempt, markers: Markers, reach = SURVEY_REACH) {
   markers.clear();
   const next = a.points[a.next];
-  if (next) markers.zone(next, SURVEY_REACH);
+  if (next) markers.zone(next, reach);
 }
 
 /**
@@ -1010,12 +1010,13 @@ const cutAndHaul: Drill = {
     // the ore a lost clone hauled stays hauled (see keep), all but the last piece: a drill done from its first step never ends (see Attempt.armed)
     a.next = Math.min(a.kept[0] ?? 0, HAUL_ORE - 1);
     a.points = [];
-    a.rigBeams = ctx.rigBeams;
+    // and so do the beams on the rig, its fine with them
+    a.rigBeams = ctx.rigBeams - (a.kept[1] ?? 0);
     a.litAt = NaN;
     ctx.me.heat = 0;
     ctx.me.overheated = false;
   },
-  keep: (_, a) => [a.next],
+  keep: (ctx, a) => [a.next, ctx.rigBeams - a.rigBeams],
   done(ctx, a, markers) {
     // the claim's pieces shed their glints; a rock broken elsewhere sheds none for this job
     while (a.jinks < ctx.rocksBroken - a.count) {
@@ -1030,8 +1031,7 @@ const cutAndHaul: Drill = {
   },
   waypoint(ctx, a) {
     // the nearest glint, else the nearest piece of the claim
-    const pieces = [...ctx.field.asteroids.values()].filter((rock) => !rock.solid && ofClaim(rock.id)).map((rock) => rock.object.position);
-    return nearestOf(ctx, a.points.length ? a.points : pieces);
+    return a.points.length ? nearestOf(ctx, a.points) : nearestRock(ctx, ofClaim);
   },
   mark: (ctx, a) => t('Ore {ore}/{needed} · rig hits {hits} · charges {left}', { ore: a.next, needed: HAUL_ORE, hits: ctx.rigBeams - a.rigBeams, left: ctx.chargesLeft }),
 };
@@ -1594,12 +1594,12 @@ const veronaDrop: Drill = {
     // held still, so a restart for flying too fast never fails again on its first frame
     stop(ctx);
     a.points = DROP_COURSE.map((buoy) => buoy.clone());
-    surveyMarkers(a, markers);
+    surveyMarkers(a, markers, DROP_REACH);
   },
   done(ctx, a, markers) {
     if (ctx.me.flight.position.distanceTo(a.points[a.next]) >= DROP_REACH) return false;
     a.next++;
-    surveyMarkers(a, markers);
+    surveyMarkers(a, markers, DROP_REACH);
     return a.next >= a.points.length;
   },
   fail(ctx, a) {
@@ -1875,12 +1875,12 @@ const kiln: Drill = {
   autopilot: true,
   enter(_, a, markers) {
     a.points = COURIER_BUOYS.slice(0, KILN_CALLS).map((buoy) => buoy.clone());
-    surveyMarkers(a, markers);
+    surveyMarkers(a, markers, COURIER_REACH);
   },
   done(ctx, a, markers) {
     if (ctx.me.flight.position.distanceTo(a.points[a.next]) >= COURIER_REACH) return false;
     a.next++;
-    surveyMarkers(a, markers);
+    surveyMarkers(a, markers, COURIER_REACH);
     return a.next >= a.points.length;
   },
   fail: (_, a) => (a.seconds > KILN_WINDOW ? CAMPAIGN.kilnLate : null),
@@ -2064,7 +2064,7 @@ const scoutStill = new THREE.Vector3();
 /** Scout One where she lies, held still among the ice (the hole's pull on her answered by the Feeders' moorings). */
 function parkScout(ctx: SchoolContext) {
   // a Scout One lost (to the guns, the shower) is printed again, so a restart never begins with her dead
-  if (!ctx.drone || ctx.drone.name !== SCOUT_NAME || !ctx.drone.alive) ctx.spawnDrone(SCOUT_AT, scoutStill, SCOUT_NAME);
+  if (!ctx.drone || ctx.drone.name !== SCOUT_NAME || !ctx.drone.alive) ctx.spawnDrone(SCOUT_AT, scoutStill, SCOUT_NAME, MASS.scout);
   ctx.drone!.flight.position.copy(SCOUT_AT);
   ctx.drone!.flight.velocity.set(0, 0, 0);
 }
@@ -2255,6 +2255,8 @@ const towScout: Drill = {
   keepsDrift: () => true,
   towsDrone: true,
   enter(ctx, a, markers) {
+    // taken away first, so no cable of the attempt before pulls her or the hull
+    ctx.removeDrone();
     parkScout(ctx);
     // a.told: Scout One has been on the hook, and lies free of her moorings
     a.told = false;
@@ -2318,9 +2320,10 @@ const firstDeath: Drill = {
   waypoint: () => null,
 };
 
-/** Orbit (18.5): the Magpie flown into a stable orbit about the hole inside the disk's glare, as the flight school's orbit drill asks; Patience's printer is gone, so a death goes black first (see Drill.lastClone). */
 /**
- * Orbit (18.5): the flight school's orbit drill with no printer behind the clone (lastClone), and
+ * Orbit (18.5): the Magpie flown into a stable orbit about the hole inside the disk's glare, as
+ * the flight school's orbit drill asks; Patience's printer is gone, so a death goes black first
+ * (see Drill.lastClone), and
  * Scout One drifting ORBIT_SCOUT ahead of the hull along its flight, at her own mass (MASS.scout):
  * hooked, she is towed, and the orbit counts only while she hangs on the hook; lost to the hole,
  * the attempt starts over.
@@ -2984,11 +2987,14 @@ function miningRun(arena: ArenaId): Drill {
       a.next = 0;
       a.points = [];
       a.clockFrom = NaN;
+      a.litAt = NaN;
       ctx.me.heat = 0;
       ctx.me.overheated = false;
     },
     done(ctx, a, markers) {
       while (a.jinks < ctx.rocksBroken - a.count) glintsOf(a, markers, ctx, ++a.jinks);
+      // every charge gone and no rock broken: no clock runs, so a crate more
+      crateWhenOut(ctx, a, a.jinks === 0, MINE_CHARGES);
       if (a.jinks > 0 && Number.isNaN(a.clockFrom)) a.clockFrom = a.seconds;
       takeGlint(ctx, a, markers);
       return a.next >= MINE_ORE;
@@ -3256,7 +3262,7 @@ const pitNight: Drill = {
   mark: (ctx) => t('Wave {n} · {left} left', { n: pitCleared + 1, left: pitWave(pitCleared + 1).count - ctx.jumpersDown }),
 };
 /** A night in the Pit, from the Gullet: never done, never the story's (see Mission.pit). */
-const pit: Mission = { id: 'pit', name: msg('The Pit'), drills: [job(pitNight)], pay: 0, pit: true };
+const pit: Mission = { id: 'pit', name: msg('The Pit'), drills: [job(pitNight, KESH.pit)], pay: 0, pit: true };
 
 /** The smuggling runs as jobs: one at each place of the courier runs with a people of its own, offered once they count the Host as Known. */
 const smugglingRuns: Mission[] = COURIER_PLACES.filter(([arena]) => PLACE_PEOPLE[arena]).map(([arena, after]) => ({ id: `smuggle:${arena}`, name: msg('Smuggling Run'), drills: [job(smuggling(arena))], pay: SMUGGLE_PAY, ratings: SMUGGLE_RATINGS, side: after, smuggle: arena, standing: 1 }));
@@ -3428,9 +3434,10 @@ const keshsCave: Mission = { id: 'keshsCave', name: msg('Kesh’s Cave'), drills
  * (STUNT_BILL on the debt): a net loss, and the feeds love it.
  */
 const STUNT_SPEED = 2000;
-/** Scratch: the hull off the billboard, and that along its face alone. */
+/** Scratch: the hull off the billboard, that along the billboard's own axes, and the turn into them. */
 const stuntOff = new THREE.Vector3();
 const stuntAcross = new THREE.Vector3();
+const stuntTurn = new THREE.Quaternion();
 const STUNT_BILL = 400;
 const STUNT_PAY = 300;
 const STUNT_RATINGS = 200;
@@ -3459,15 +3466,16 @@ function stunt(): Drill {
       board.face.set(0, 0, 1).applyQuaternion(board.turn);
       markers.iceTugAt(0, board.at, board.turn, colaBillboard);
     },
-    // into its face, nose first and fast: within its edge and a ship's length of its face, closing at
+    // into its face, nose first and fast: within its edges and a ship's length of its face, closing at
     // STUNT_SPEED (a.lit), the bill booked once; the clone killed by it is the shot: the next one's
     // attempt keeps it (see keep) and counts as it lives
     done(ctx, a) {
       if (a.kept[0] === 1) return a.jinks++ > 0;
       const off = stuntOff.copy(ctx.me.flight.position).sub(board.at);
       const into = -ctx.me.flight.velocity.dot(board.face);
-      const across = stuntAcross.copy(off).addScaledVector(board.face, -off.dot(board.face));
-      if (!a.lit && off.dot(board.face) < BILLBOARD_HALF.z + 700 && off.dot(board.face) > 0 && across.length() < BILLBOARD_HALF.x && into >= STUNT_SPEED) {
+      const across = stuntAcross.copy(off).applyQuaternion(stuntTurn.copy(board.turn).invert());
+      const reach = ctx.me.radius;
+      if (!a.lit && off.dot(board.face) < BILLBOARD_HALF.z + 700 && off.dot(board.face) > 0 && Math.abs(across.x) < BILLBOARD_HALF.x + reach && Math.abs(across.y) < BILLBOARD_HALF.y + reach && into >= STUNT_SPEED) {
         a.lit = true;
         ctx.owe(STUNT_BILL);
       }
@@ -3948,7 +3956,10 @@ const blackout: Drill = {
     freighterAt(0, freighterNow);
     markers.iceTugAt(0, freighterNow, FREIGHTER_TURN, sulfurFreighter);
   },
+  // the link cut is the end of it: a clone that dies in the white changes nothing (see lamplighter's note on Attempt.armed)
+  keep: (_, a) => [Number.isNaN(a.doneAt) && a.kept[0] !== 1 ? 0 : 1],
   done(ctx, a, markers) {
+    if (a.kept[0] === 1) return a.jinks++ > 0;
     if (!Number.isNaN(a.doneAt)) return a.seconds >= a.doneAt;
     const share = freighterAt(a.seconds, freighterNow);
     markers.iceTugAt(0, freighterNow, FREIGHTER_TURN, sulfurFreighter);
@@ -4737,8 +4748,8 @@ const echoThree = echoAt(CAMPAIGN.echoThreeCall, 'callisto', ECHO_THREE);
  */
 const ECHO_FOUR_OVER = 1000;
 const STATION = stationPlacement(0, POST_HALF).position;
-// the station is turned along the Crack: its dish stands 28 m along -z from its middle
-export const ECHO_FOUR = point(STATION.x, STATION.y + POST_HALF.y + ECHO_FOUR_OVER, STATION.z - 560);
+// the station is turned along the Crack: its dish stands 25 m along +z from its middle
+export const ECHO_FOUR = point(STATION.x, STATION.y + POST_HALF.y + ECHO_FOUR_OVER, STATION.z + 500);
 const echoFour = echoAt(CAMPAIGN.echoFourCall, 'europa', ECHO_FOUR);
 
 /**

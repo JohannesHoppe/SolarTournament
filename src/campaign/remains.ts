@@ -298,8 +298,8 @@ export class Remains {
     }
     tumble(bottle, dt);
     if (!me || me.position.distanceTo(bottle.position) > MARK_RANGE) return;
-    // a body still in its kit goes first: one thing held at a time
-    if (!this.body?.kit.length) {
+    // a body that can still be stripped goes first: one thing held at a time
+    if (!this.strippable()) {
       this.looting = beside(me, bottle) ? this.looting + dt : 0;
       if (this.looting >= LOOT_HOLD) {
         this.looting = 0;
@@ -403,14 +403,18 @@ export class Remains {
     this.bodyGone();
   }
 
+  /** Whether the body's kit can be taken: some on it, no snatch under way, and the drone not at it yet. */
+  private strippable(): boolean {
+    return !!this.body?.kit.length && !this.snatch && (this.drone.phase === 'waiting' || this.drone.phase === 'coming');
+  }
+
   /** The Host at the body: held within reach and matched for LOOT_HOLD seconds, it strips it (never during a snatch, nor once the drone has it). */
   private strip(dt: number, me: { position: THREE.Vector3; velocity: THREE.Vector3 }) {
     const body = this.body!;
-    // nothing left on it: what is held beside may be the bottle (see stepBottle)
-    if (!body.kit.length && this.bottle) return;
-    const close = beside(me, body);
-    const open = body.kit.length > 0 && !this.snatch && (this.drone.phase === 'waiting' || this.drone.phase === 'coming');
-    this.looting = close && open ? this.looting + dt : 0;
+    const open = this.strippable();
+    // nothing to take off it: what is held beside may be the bottle (see stepBottle)
+    if (!open && this.bottle) return;
+    this.looting = open && beside(me, body) ? this.looting + dt : 0;
     if (this.looting < LOOT_HOLD) return;
     this.looting = 0;
     const loot = body.kit;
@@ -486,7 +490,7 @@ export class Remains {
     const eta = this.eta();
     const label = t(LABELS.body);
     this.bodyMark.label =
-      this.looting > 0
+      this.looting > 0 && this.strippable()
         ? t('{label} · stripping {percent} %', { label, percent: Math.round((this.looting / LOOT_HOLD) * 100) })
         : eta !== null
           ? t('{label} · drone in {seconds} s', { label, seconds: Math.ceil(eta) })

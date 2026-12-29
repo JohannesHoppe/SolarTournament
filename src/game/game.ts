@@ -401,7 +401,7 @@ export class Game implements OnlineGame {
   private readonly share = new ShareButton(
     $('now-playing'),
     () => this.shareWhere(),
-    (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.board.pointing),
+    (open) => this.input.steerWithMouse(this.state === 'playing' && !open && !this.pointing),
   );
   /** What explosions and hits throw on rock and hulls near them. */
   private readonly blastLights = new BlastLights(() => motionQuery.matches, this.camera.position);
@@ -699,6 +699,9 @@ export class Game implements OnlineGame {
         openOnline: () => this.openOnline(),
         launchSolo: () => this.startRound('solo'),
         startSchool: (course) => this.startSchool(course),
+        leftFullscreen: () => {
+          if (this.state === 'playing') this.pause();
+        },
         resume: () => this.resume(),
         endRound: () => this.endRound(),
         showMenu: () => this.showMenu(),
@@ -902,6 +905,11 @@ export class Game implements OnlineGame {
     this.director.spectate(watching);
   }
 
+  /** The mouse is a pointer for buttons over the round: the campaign's plates', the payday card's. */
+  private get pointing(): boolean {
+    return this.board.pointing || this.run.paydayShown;
+  }
+
   /** A sponsor break in progress ends without booting a clone; HUD and mouse come back. */
   private endSponsorBreak() {
     if (!this.sponsors.visible) return;
@@ -1029,8 +1037,9 @@ export class Game implements OnlineGame {
     if (state !== 'playing') this.sponsors.hide();
     this.hud.show(state === 'playing');
     this.parlor.show(state === 'playing');
-    this.input.steerWithMouse(state === 'playing' && !this.board.pointing);
+    this.input.steerWithMouse(state === 'playing' && !this.pointing);
     if (state !== 'playing') {
+      this.roundHud.hideLinkLost();
       this.sound.setEngine(0, 0);
       this.sound.setGround(0, 0, 0);
       // the look of a nova core belongs to the round; the next frame of play brings it back
@@ -1118,9 +1127,10 @@ export class Game implements OnlineGame {
     this.render.scenery(arena);
     // hulls leave their scrape marks on airless ground only, as the traces people left lie there alone (see world/traces)
     this.scrapes.enabled = !arena.layout.air;
+    // a snapshot of the lead's field brings the wreckage with it
+    if (state || !keepWreckage) this.wrecks.clear();
     if (!keepWreckage) {
       this.scrapes.clear();
-      this.wrecks.clear();
       this.torpedoes.clear();
       this.decoys.clear();
     }
@@ -1249,6 +1259,10 @@ export class Game implements OnlineGame {
     }
     // the comet called belongs to the round that ends: the next venue's field time starts over
     this.cometPlay.endRound();
+    // nor does what it showed hang behind the menu: the last body with its drone, a charge's lamp
+    this.remains.clear();
+    this.reclaim.update(this.remains, 0);
+    this.fx.drawCharges(this.time);
   }
 
   /**
@@ -1259,7 +1273,7 @@ export class Game implements OnlineGame {
     if (this.input.touchActive) this.menu.enterFullscreen();
     // every round starts with its HUD: cinema mode is the round's, never carried into the next
     if (this.rig.cinema) this.setCinema(false);
-    this.roundHud.showLinkLost(false);
+    this.roundHud.linkBack();
     this.shipStep.reset();
     this.hands.reset();
     const callsign = this.menu.callsign();
@@ -1480,12 +1494,15 @@ export class Game implements OnlineGame {
     this.hud.reset();
     this.opening.reset();
     this.autopilot = false;
+    this.helm.reset();
+    if (this.me) this.me.overdriveReadyAt = 0;
     this.attackers.clear();
   }
 
   /** Spawns a ship on the edge of the field, facing the center, away from asteroids (see game/spawn); no cable comes along. */
   private respawn(ship: Ship) {
     this.dropCables(ship);
+    if (ship === this.me) this.race.endPass();
     // a back-room print boots ragged: its link glitching, its hands trembling (see campaign/campaign, BLACK_GLITCH)
     if (ship === this.me && this.run.blackPrinted && this.campaignHull) {
       this.run.blackPrinted = false;
@@ -1570,6 +1587,8 @@ export class Game implements OnlineGame {
   private resume() {
     // a solo round stood still during the pause; its real-time end moves on accordingly
     this.clock.resume();
+    // a thruster tapped twice on the pause screen was no dodge
+    this.input.takeDodge();
     this.setScreen('playing');
   }
 
@@ -1720,7 +1739,7 @@ export class Game implements OnlineGame {
     if (this.roundOver) this.endSponsorBreak();
     this.scoreboard.showStandings(wallClock(), this.state === 'playing' && this.input.standings && !this.menu.resultsShown);
     // the campaign's money: on the HUD while one of its jobs is flown (once the prologue has named the debt), on the board, on the payday card
-    if (this.state === 'playing' && this.school?.mission && !startsAtOnce(this.campaign)) this.hudMoney.step(this.campaign, real);
+    if (this.state === 'playing' && this.campaignHull && !startsAtOnce(this.campaign)) this.hudMoney.step(this.campaign, real);
     else this.hudMoney.hide();
     this.board.step(real);
     // a long frame (a hitch, a tab come back from the background) never skips the card
@@ -1784,7 +1803,7 @@ export class Game implements OnlineGame {
     if (recorder) this.recorded(myControls);
     this.helm.ignite(myControls);
     const dodge = this.input.takeDodge();
-    if (dodge && this.state === 'playing' && !this.spectating && !this.stage) this.dodge(dodge);
+    if (dodge && this.state === 'playing' && !this.spectating && !this.stage && !this.clamped) this.dodge(dodge);
     const clamped = (this.clamped = this.opening.step(myControls));
     // Last Clone Standing: the solar flare, the same on every browser by the field time
     this.fx.showFlare(dt, this.lastStanding.flare(this.subject()));
@@ -1955,7 +1974,7 @@ export class Game implements OnlineGame {
     this.sound.beep(660, 0.12, 0.2);
     if (this.school) return;
     this.crowd.swell(CROWD_COUNT[Number(text)] ?? 0.5, 0.8, 1);
-    if (first) this.radio.announce(pick(ANNOUNCER_START[this.roundMode]), null);
+    if (first) this.radio.announce(pick(ANNOUNCER_START[this.roundMode === 'race' && this.course?.track ? 'track' : this.roundMode]), null);
   }
 
   /** The own drive stalled in a false start (see RoundOpening): said and beeped. */
@@ -2328,7 +2347,7 @@ export class Game implements OnlineGame {
     respawn: (ship) => this.respawn(ship),
     dropCables: (ship) => this.dropCables(ship),
     shatterWreck: (wreck) => this.shatterWreck(wreck),
-    blowUp: (torpedo) => this.weapons.blowUp(torpedo),
+    blowUp: (torpedo) => this.weapons.caught(torpedo),
     standings: () => this.standings(),
   });
 
@@ -2336,7 +2355,8 @@ export class Game implements OnlineGame {
   private readonly fieldLink = new FieldLink(this.roundWorld(), this.sparks, {
     hearDebris: (position, size) => this.combat.hearDebris(position, size),
     headBroke: (comet) => this.cometPlay.headBroke(comet),
-    enterArena: (arena, state) => this.enterArena(arena, state),
+    // a browser that starts over in the arena it is in keeps what flies there: a torpedo on its way hits it all the same
+    enterArena: (arena, state) => this.enterArena(arena, state, arena === this.venue),
   });
 
   /** The own clone's mining charges in the campaign's mining jobs (see game/arsenal). */

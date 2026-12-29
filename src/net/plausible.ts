@@ -229,22 +229,26 @@ export class Plausibility {
 
   /**
    * A ship's browser started over: its clone may be printed again, anywhere, with a fresh load;
-   * what it did before still counts, and a nova core it held it may still hold (a browser that
-   * starts over in the same round keeps its clone).
+   * what it did before still counts, and what it held of probes (a nova core, torpedoes,
+   * decoys) it may still hold (a browser that starts over in the same round keeps its clone).
    */
   reprint(id: string, now: number) {
     const track = this.tracks.get(id);
     if (!track) return;
     this.regrace(track, now);
+    const torpedoes = track.torpedoes - track.launched;
+    const decoys = track.decoys - track.dropped;
     this.freshClone(track);
+    track.torpedoes = Math.max(LOAD, torpedoes);
+    track.decoys = Math.max(0, decoys);
   }
 
-  /** This browser saw a ship's clone die (its owner said so to everyone): the next clone is printed anew. */
   /** Whether a ship holds a nova core as far as this browser knows: one it was seen to take, or held as it was first seen. */
   holdsNova(id: string, now: number): boolean {
     return this.track(id, now).nova;
   }
 
+  /** This browser saw a ship's clone die (its owner said so to everyone): the next clone is printed anew. */
   died(id: string, now: number) {
     const track = this.track(id, now);
     track.diedAt = now;

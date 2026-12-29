@@ -1608,9 +1608,10 @@ function shorn(aft: End, fore: End, color: number, notches: readonly { from: num
 /** The claws of horn round a drive pod's mouth on one side, curving in over the flame; the left pod has lost one and broken another until they grow back (`hurt`, see ship/armor, HURT). */
 function claws(side: number, hurt: number): THREE.BufferGeometry[] {
   const mouth = ALIEN_POD[1];
-  return [0.8, 2.3, 3.9, 5.5].filter((_, k) => side > 0 || k !== 1 || hurt < 0.5).map((angle, k) => {
+  return [0.8, 2.3, 3.9, 5.5].flatMap((angle, k) => {
+    if (side < 0 && k === 1 && hurt >= 0.5) return [];
     const on = (z: number, reach: number) => new THREE.Vector3(side * mouth.x! + cos(angle) * reach, mouth.y! + sin(angle) * reach, z);
-    const long = k === 2 && side < 0 ? 40 - 26 * hurt : 40;
+    const long = k === 3 && side < 0 ? 40 - 26 * hurt : 40;
     // out over the rim, then curling in to a point
     const spine = Array.from({ length: 9 }, (_, i) => on(mouth.z - 34 + ((34 + long) * i) / 8, 17 + 9 * sin((i / 8) * 2.6) - 5 * (i / 8) * (i / 8)));
     const broken = long < 30;

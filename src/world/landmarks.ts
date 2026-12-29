@@ -379,7 +379,7 @@ const gasFragment = /* glsl */ `
       // lightning flickering in the night side's storms, dark where motion is to be reduced (motion 0)
       vec3 cells = q * 260.0;
       float flash = hash(floor(cells) + floor(time * 4.0));
-      float bolt = step(0.9993, flash) * smoothstep(0.5, 0.0, length(fract(cells) - 0.5));
+      float bolt = step(0.9993, flash) * (1.0 - smoothstep(0.0, 0.5, length(fract(cells) - 0.5)));
       lit += vec3(0.75, 0.82, 1.0) * bolt * motion * (1.0 - smoothstep(-0.08, 0.3, facing)) * 1.6;
       // aurora over the poles
       float polar = smoothstep(0.82, 0.95, abs(q.y));
@@ -661,7 +661,7 @@ const ringFragment = /* glsl */ `
     float width = length(fwidth(plane));
     float wakes = sin(${RING_WAKE_TURNS.toFixed(1)} * theta + r * ${((2 * Math.PI) / RING_WAKE_SPACING).toFixed(6)})
       * smoothstep(0.5, 0.75, noise(orbit * ${(RING_CLUMP_TURNS * 4.0).toFixed(1)} + vec3(2.7, 9.1, r / ${(RING_CLUMP_ACROSS / 2.0).toFixed(1)})))
-      * smoothstep(0.25, 0.08, width / ${RING_WAKE_SPACING.toFixed(1)});
+      * (1.0 - smoothstep(0.08, 0.25, width / ${RING_WAKE_SPACING.toFixed(1)}));
     vec3 view = normalize(cameraPosition - vWorld);
     // the line of sight runs share / sin(elevation) of the slab's thickness through the ring
     float slant = min(1.0, share / max(abs(view.y), 1e-3));
@@ -683,7 +683,7 @@ const ringFragment = /* glsl */ `
     vec2 cell = floor(cells);
     float pixel = length(fwidth(cells));
     vec2 spot = cell + 0.2 + 0.6 * vec2(hash(vec3(cell, 3.0)), hash(vec3(cell, 4.0)));
-    float dot = smoothstep(1.5 * pixel, 0.5 * pixel, length(cells - spot)) * smoothstep(0.4, 0.12, pixel);
+    float dot = (1.0 - smoothstep(0.5 * pixel, 1.5 * pixel, length(cells - spot))) * (1.0 - smoothstep(0.12, 0.4, pixel));
     vec3 facet = vec3(hash(vec3(cell, 1.0)) - 0.5, 0.6, hash(vec3(cell, 2.0)) - 0.5);
     lit += vec3(1.0, 0.96, 0.88) * light * 2.5 * dot * step(0.5, hash(vec3(cell, 5.0))) * glint(facet, toSun, view, 80.0) * front * sunny;
     gl_FragColor = vec4(lit, color.a);
@@ -777,7 +777,7 @@ const speckFragment = /* glsl */ `
   ${iceFragmentPars}
   void main() {
     vec2 at = gl_PointCoord - 0.5;
-    float round = smoothstep(0.25, 0.1, dot(at, at)) * vFade;
+    float round = (1.0 - smoothstep(0.1, 0.25, dot(at, at))) * vFade;
     if (round <= 0.0) discard;
     gl_FragColor = vec4(iceLit(), round * 0.85);
   }
@@ -1233,6 +1233,8 @@ export class Landmarks {
     const sight = at.clone().normalize();
     const normal = new THREE.Vector3(0, 1, 0).addScaledVector(sight, -sight.y).normalize().addScaledVector(sight, tilt).normalize();
     ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    // its cloud bands lie in the ring's plane
+    planet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
     ring.position.copy(at);
     ring.userData.shadowless = true;
     return [planet, ring];

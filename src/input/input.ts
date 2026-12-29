@@ -1,4 +1,4 @@
-import { TouchControls } from './touch';
+import { fromKeyboard, TouchControls } from './touch';
 import { viewport } from '../view/screen';
 import { msg, t } from '../i18n/i18n';
 import { DJ_KEYS, PLACE_KEYS, keyboardLayout, keySpan, nameKeys, type DjKey, type KeyLayout } from './keys';
@@ -185,7 +185,7 @@ const BOUND_BY_PLACE: ReadonlySet<string> = new Set<string>(PLACE_KEYS);
 /** The DJ's keys (see keys.ts DJ_KEYS). */
 const DJ_ACTIONS = Object.keys(DJ_KEYS) as DjKey[];
 /** Enter, on the main block or the numeric keypad. */
-export const isEnter = (code: string) => code === 'Enter' || code === 'NumpadEnter';
+export const isEnter = ({ code, key }: Pick<KeyboardEvent, 'code' | 'key'>) => code === 'Enter' || code === 'NumpadEnter' || (!code && key === 'Enter');
 
 /**
  * Mouse flight: the pointer stays visible and the ship turns towards it. Its offset from the
@@ -227,7 +227,9 @@ export class Input {
   private layout?: KeyLayout;
 
   constructor(private readonly canvas: HTMLElement) {
-    window.addEventListener('keydown', () => (this.last = 'keyboard'), { capture: true });
+    window.addEventListener('keydown', (e) => {
+      if (fromKeyboard(e)) this.last = 'keyboard';
+    }, { capture: true });
     // a finger on the screen, or the mouse moved or pressed (phones emulate no pointer events
     // of the mouse type for taps)
     window.addEventListener('pointerdown', (e) => (this.last = e.pointerType === 'mouse' ? 'keyboard' : 'touch'), { capture: true });
@@ -485,7 +487,7 @@ export class Input {
       // in a text field only Enter, Escape and F1 belong to the game; the rest is typing
       if (e.code === 'F1') e.preventDefault();
       if (!down || e.repeat) return;
-      if (isEnter(e.code)) this.handler('confirm');
+      if (isEnter(e)) this.handler('confirm');
       if (e.code === 'Escape') this.handler('back');
       if (e.code === 'F1') this.handler('help');
       return;
@@ -493,18 +495,18 @@ export class Input {
     // a button or link the Host reached with Tab is pressed by Enter (a button by Space too) as
     // usual, and a slider reached so is moved by the arrows
     const reached = !this.steering && e.target instanceof HTMLElement && e.target.matches(':focus-visible');
-    if (reached && e.target instanceof HTMLButtonElement && (isEnter(e.code) || e.code === 'Space')) {
+    if (reached && e.target instanceof HTMLButtonElement && (isEnter(e) || e.code === 'Space')) {
       // a key held from the flight, or pressed as the screen just opened, was never meant for its button
       if (down && (e.repeat || performance.now() - this.steeredUntil < CONFIRM_LOCK_MS)) e.preventDefault();
       return;
     }
-    if (reached && e.target instanceof HTMLAnchorElement && isEnter(e.code)) return;
+    if (reached && e.target instanceof HTMLAnchorElement && isEnter(e)) return;
     // a folded part of a plate opens and closes by its own keys
-    if (reached && (e.target as HTMLElement).tagName === 'SUMMARY' && (isEnter(e.code) || e.code === 'Space')) return;
+    if (reached && (e.target as HTMLElement).tagName === 'SUMMARY' && (isEnter(e) || e.code === 'Space')) return;
     if (reached && e.target instanceof HTMLInputElement && e.code.startsWith('Arrow')) return;
     if (down) this.keys.add(e.code);
     // keys the game uses never also press the button that happens to have the focus
-    if (isEnter(e.code) || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (isEnter(e) || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     // Tab switches the watched pilot while spectating, not the focus
     if (e.code === 'Tab' && this.steering) e.preventDefault();
     // F1 opens the controls, not the browser's help

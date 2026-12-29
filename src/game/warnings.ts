@@ -368,7 +368,7 @@ export class Warnings {
       // the link frays in a panic: short and seldom, never long enough to hide a warning
       if (this.dice() < dt * CRITICAL_GLITCHES) this.cues.glitch(0.2 + this.dice() * 0.2, 0.06 + this.dice() * 0.1);
       // death is a breath away: the music drops out, only the heart and the alarm remain
-      if ((impact < SILENCE_BEFORE || (well > 0 && this.well.escape === 'lost')) && now >= this.silenceReadyAt) {
+      if ((impact < SILENCE_BEFORE || this.well.call === 'lost') && now >= this.silenceReadyAt) {
         this.cues.dropout(SILENCE_SECONDS);
         this.silenceReadyAt = now + SILENCE_COOLDOWN;
       }

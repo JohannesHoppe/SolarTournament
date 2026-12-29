@@ -258,6 +258,11 @@ describe('the campaign as it is flown', () => {
     run.choose('quietManSpared');
     run.choose('quietManSpared');
     expect(campaign.choices).toEqual(['quietManSpared']);
+    // a job flown again changes no story
+    campaign.choices = [];
+    run.flyingAgain = true;
+    run.choose('quietManSpared');
+    expect(campaign.choices).toEqual([]);
     run.visitGullet();
     expect(campaign.gullet).toBe(true);
   });

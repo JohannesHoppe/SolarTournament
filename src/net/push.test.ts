@@ -331,6 +331,25 @@ describe('the notification when a public tournament opens', () => {
     expect(subs().size).toBe(3);
   });
 
+  it('keeps a new VAPID token before the first push, and reaches everyone past a push service that never answers', async () => {
+    const { store } = pushStore();
+    const targets: Target[] = [1, 2, 3].map((n) => ({ ...subscription(n), locale: 'en', id: n }));
+    const kept: number[] = [];
+    const sent: string[] = [];
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new Error('no answer in time')));
+    await sendAll(store, targets, 1, await vapid(), 1000, async (url: string | URL | Request, init?: RequestInit) => {
+      kept.push((await store.tokens([new URL(String(url)).origin])).size);
+      if (String(url) === targets[0].endpoint) return new Promise<Response>((_, reject) => reject(init!.signal!.reason));
+      sent.push(String(url));
+      return new Response(null, { status: 201 });
+    });
+    expect(kept).toEqual([1, 1, 1]);
+    expect(sent.sort()).toEqual([targets[1].endpoint, targets[2].endpoint].sort());
+    expect(logged.mock.calls.flat().join(' ')).toContain('no answer in time');
+    vi.restoreAllMocks();
+  });
+
   it('signs one VAPID token for a push service and uses it again across calls while it holds', async () => {
     const { store } = pushStore();
     const signer = await vapid();

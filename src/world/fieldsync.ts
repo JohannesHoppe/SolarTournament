@@ -53,9 +53,14 @@ export type HitState = [string, number] | [string, number, number];
 /** A slice of the field: the lead's field time, which slice, and its families. */
 export type FieldSlice = { t: number; i: number; f: FamilyState[] };
 
-/** The families of slice `index` of a field. */
+/** The families of slice `index` of a field; the pieces welded into one structure all lie in the slice of its first, so it is never set right piece by piece. */
 export function sliceRoots(field: AsteroidField, index: number): string[] {
-  return field.roots.filter((_, k) => k % SYNC_SLICES === index);
+  const welds = new Map<number, number>();
+  return field.roots.filter((root, k) => {
+    const weld = field.asteroids.get(root)?.weld ?? null;
+    if (weld !== null && !welds.has(weld)) welds.set(weld, k);
+    return (weld === null ? k : welds.get(weld)!) % SYNC_SLICES === index;
+  });
 }
 
 /** The lead's state of slice `index` of its field (see FieldSlice). */
@@ -94,8 +99,10 @@ export function syncField(field: AsteroidField, slice: FieldSlice, take: (state:
     // what each piece standing looks like now, to glide from there
     const was = new Map(mine.alive.map((a) => [a.id, { position: a.object.position.clone(), turn: a.object.quaternion.clone() }]));
     const moved = new Map(family.m.map((state) => [state.id, state]));
+    // a piece struck here within SYNC_GRACE of the slice that the lead has not heard of yet: its message is still on its way
+    const struck = (a: Asteroid) => a.shovedBy !== null && a.born > slice.t - SYNC_GRACE && !((moved.get(a.id)?.b ?? -Infinity) >= a.born);
     const sameDust = mine.dust.length === family.d.length && family.d.every((id) => mine.dust.includes(id));
-    const rebuilt = !sameBreaks(mine.broken, family.x) || !sameDust || !sameStanding(mine.alive, family.a) || mine.alive.some((a) => a.shovedBy !== null && !moved.has(a.id) && a.generation > 0);
+    const rebuilt = !sameBreaks(mine.broken, family.x) || !sameDust || !sameStanding(mine.alive, family.a) || mine.alive.some((a) => a.shovedBy !== null && !moved.has(a.id) && a.generation > 0 && !struck(a));
     if (rebuilt) {
       field.rebuildFamily(family.r, family.x, family.d);
       result.rebuilt++;
@@ -107,6 +114,7 @@ export function syncField(field: AsteroidField, slice: FieldSlice, take: (state:
       // piece built again has none of its own)
       const theirs = hits.get(a.id);
       if (theirs && (rebuilt || Math.max(theirs.at, a.lastHit) <= slice.t - SYNC_GRACE)) a.hitPoints = theirs.left;
+      if (struck(a)) continue;
       const state = moved.get(a.id) ?? (a.shovedBy !== null ? field.originOf(a.id) : null);
       if (state && !sameMotion(field, a, state)) {
         field.move(state);

@@ -81,7 +81,7 @@ export interface ArsenalCues extends Pick<WeaponCues, 'hitFleet' | 'hearDebris' 
   dropCables(ship: Ship): void;
   /** A piece of wreckage bursts (see Game.shatterWreck). */
   shatterWreck(wreck: Wreck): void;
-  /** A torpedo goes off where it is (see Weapons.blowUp). */
+  /** A torpedo this browser decides over goes off where it is, every browser told (see Weapons.caught). */
   blowUp(torpedo: Torpedo): void;
   /** The round's ships in their order (see RacePlay.standings). */
   standings(): readonly Ship[];
@@ -244,6 +244,8 @@ export class Arsenal {
       this.cues.hearDebris(cometHead, HEAD_RADIUS * 3);
       if (holder === world.me) this.cues.moment('shattered');
     }
+    // the wreckage lying in it shatters, what its kills leave behind stays
+    const wreckage = world.wrecks.list.filter((wreck) => wreck.mesh.position.distanceTo(position) < NOVA_RADIUS);
     this.blastRock(position, blastEnergy(NOVA_RADIUS), blastTime(at), 'nova');
     for (const ship of [...world.ships]) {
       if (ship === holder || ship.owner !== null || !ship.alive || ship.flight.position.distanceTo(position) > NOVA_RADIUS) continue;
@@ -258,6 +260,8 @@ export class Arsenal {
     // Every browser hears of the nova and lets go of the cables on it, the hooks it runs
     // telling the others
     this.cues.dropCables(holder);
+    // what homed on it lost it: the next clone is another hot body elsewhere
+    for (const torpedo of world.torpedoes.list) if (torpedo.target === holder) torpedo.target = null;
     if (holder.owner === null && holder.alive) {
       this.cues.respawn(holder);
       if (holder === world.me) {
@@ -265,8 +269,8 @@ export class Arsenal {
         this.cabin.flash(now, t('Sponsors thrilled · no ad · next clone ready'), 3);
       }
     }
-    for (const torpedo of [...world.torpedoes.list]) if (torpedo.position.distanceTo(position) < NOVA_RADIUS) this.cues.blowUp(torpedo);
-    for (const wreck of [...world.wrecks.list]) if (wreck.mesh.position.distanceTo(position) < NOVA_RADIUS) this.cues.shatterWreck(wreck);
+    for (const torpedo of [...world.torpedoes.list]) if (torpedo.own && torpedo.position.distanceTo(position) < NOVA_RADIUS) this.cues.blowUp(torpedo);
+    for (const wreck of wreckage) this.cues.shatterWreck(wreck);
     // whoever sees it is blinded for a moment, and hears its debris from far
     if (this.witnessBlast(position, NOVA_RADIUS * 3, 1, 'nova')) this.cues.novaFlash();
     if (holder !== world.me) this.cabin.flash(now, t('NOVA · {name}', { name: holder.name }), 2.5);
@@ -326,6 +330,8 @@ export class Arsenal {
     const now = world.time;
     this.effects.explosion(position, holder.radius * 6, holder.flight.velocity);
     this.cues.shockwave(position);
+    // the wreckage lying in it shatters, what its kills leave behind stays
+    const wreckage = world.wrecks.list.filter((wreck) => wreck.mesh.position.distanceTo(position) < SELF_DESTRUCT_RADIUS);
     this.blastRock(position, blastEnergy(SELF_DESTRUCT_RADIUS), blastTime(at), 'self');
     for (const ship of [...world.ships]) {
       if (ship === holder || ship.owner !== null || !ship.alive || ship.flight.position.distanceTo(position) > SELF_DESTRUCT_RADIUS) continue;
@@ -338,8 +344,8 @@ export class Arsenal {
       holder.protectedUntil = Math.min(holder.protectedUntil, now);
       if (holder.structural(Infinity, now) === 'destroyed') world.destroyed(holder, null, 'self');
     }
-    for (const torpedo of [...world.torpedoes.list]) if (torpedo.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.cues.blowUp(torpedo);
-    for (const wreck of [...world.wrecks.list]) if (wreck.mesh.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.cues.shatterWreck(wreck);
+    for (const torpedo of [...world.torpedoes.list]) if (torpedo.own && torpedo.position.distanceTo(position) < SELF_DESTRUCT_RADIUS) this.cues.blowUp(torpedo);
+    for (const wreck of wreckage) this.cues.shatterWreck(wreck);
     if (holder !== world.me) this.cabin.flash(now, t('SELF-DESTRUCT · {name}', { name: holder.name }), 2.5);
   }
 

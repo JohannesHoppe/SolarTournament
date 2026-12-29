@@ -336,6 +336,14 @@ export class CameraRig {
       if (world.state === 'menu' && world.venue !== DEFAULT_ARENA) this.cues.enterArena(DEFAULT_ARENA);
     }
     this.endPreview();
+    // behind the results the picture stands off the arena's middle, where a hole or a hub may be
+    if (world.venue !== DEFAULT_ARENA) {
+      const at = scratch.fromArray(world.venue.preview?.at ?? [0, 0, 0]);
+      this.camera.position.fromArray(world.venue.preview?.from ?? PREVIEW_FROM).sub(at);
+      applyAxisAngle(this.camera.position, UP, world.time * PREVIEW_DRIFT).add(at);
+      this.camera.lookAt(at);
+      return;
+    }
     const t = world.time * 0.08;
     this.camera.position.set(0, 0, 0);
     this.camera.lookAt(cos(t), sin(t * 0.7) * 0.2, sin(t));

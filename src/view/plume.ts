@@ -54,7 +54,7 @@ const FRAGMENT = /* glsl */ `
     // it rises from nothing where it starts, inside the hull, to full half a core behind it, so
     // its mouth never shows as a disc; and goes soft to nothing at its far end
     float rise = smoothstep(0.0, 0.5 * core, vAlong);
-    float glow = max(fall * fall, ${TAIL.toFixed(2)} * (1.0 - vAlong)) * rise * smoothstep(1.0, 0.7, vAlong);
+    float glow = max(fall * fall, ${TAIL.toFixed(2)} * (1.0 - vAlong)) * rise * (1.0 - smoothstep(0.7, 1.0, vAlong));
     // thicker seen through its middle than at its rim, whose edge fades out to nothing
     float body = vFacing * vFacing * vFacing;
     // a faint shimmer running down it

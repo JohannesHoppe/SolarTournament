@@ -53,6 +53,7 @@ const LINK_SLACK = SETTLE_MS / 1000;
 const PEER_RESTART_GAP = 2;
 /** How often a browser that got no receipt asks the server for one again (s, see net/receipt): it is behind every browser that has one. */
 const RECEIPT_RETRY = 60;
+const RECEIPT_FIRST_RETRY = 5;
 /** A browser without a receipt ranks this far behind those with one (s), beyond any time in a room: an age nobody witnessed never goes ahead of a witnessed one. */
 const UNWITNESSED = 1e9;
 /** How often a settled browser checks its election against whom the others follow (s, see Session.reconcile). */
@@ -370,6 +371,8 @@ export class Session {
   private readonly pongBudget = new Budget(MAX_PING_RATE);
   /** When every peer is next pinged (see tick). */
   private nextPingAt = 0;
+  /** How long to the next asking for a missing receipt (s): soon at first, since a lead without one loses its round to the first newcomer that has one. */
+  private receiptWait = RECEIPT_FIRST_RETRY;
   /** The number of the ping outstanding to each peer: a pong naming any other is stale and ignored. */
   private readonly pingSeq = new Map<string, number>();
   /** When the outstanding ping to each peer went out, on this browser's clock (s). */
@@ -393,7 +396,7 @@ export class Session {
     /** Checks who has been here since when; none between the tabs of one browser. */
     private readonly witness: Witness | null = null,
   ) {
-    this.nextReceiptAt = this.joinedAt + RECEIPT_RETRY;
+    this.nextReceiptAt = this.joinedAt + this.receiptWait;
     transport.on('rc', (d, from) => {
       const receipt = receiptFrom(d);
       if (!receipt || !this.witness || this.receipts.has(from) || this.checking.has(from) || !this.receiptBudget.spend(from)) return;
@@ -579,7 +582,8 @@ export class Session {
       // lead it elects, a peer that was here before it; the field is read only then
       const age = num(d?.g, 0, MAX_FIELD_TIME);
       if (age === null || !this.snapshotBudget.spend(from)) return;
-      this.hear(from, age);
+      // its parts wait their turn and carry the age they were queued at, while its states overtake them
+      this.hear(from, Math.max(age, this.heardAge.get(from) ?? 0));
       const held = this.checking.get(from);
       if (held) held.push(() => this.takePart(d, from));
       else this.takePart(d, from);
@@ -819,7 +823,8 @@ export class Session {
       this.resync(now);
     }
     if (now >= this.nextReceiptAt) {
-      this.nextReceiptAt = now + RECEIPT_RETRY;
+      this.receiptWait = Math.min(RECEIPT_RETRY, this.receiptWait * 2);
+      this.nextReceiptAt = now + this.receiptWait;
       this.witness?.again(() => this.guard(() => this.showReceipt()));
     }
     if (now >= this.nextPingAt) {

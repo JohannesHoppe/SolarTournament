@@ -72,6 +72,8 @@ export class SponsorBreak {
   }
 
   hide() {
+    // no break shown: the hologram may be a caller's (see view/board)
+    if (!this.visible) return;
     this.generation++;
     this.root.hidden = true;
     this.onDone = null;

@@ -208,6 +208,13 @@ describe('plausibility of what other browsers report', () => {
     expect(next.nova('t', [0, 0, 0], 3)).toBe('nova');
   });
 
+  it('leave a browser that started over the torpedoes of its probes', () => {
+    const check = flying(new Plausibility());
+    for (let i = 0; i < 2; i++) check.probe('s', `p${i}.0`, 'torpedoes', 21 + i);
+    check.reprint('s', 24);
+    for (let i = 0; i < ONLINE_LOAD + 2 * TORPEDOES_PER_PROBE; i++) expect(check.torpedo('s', 25 + i * 2)).toBeNull();
+  });
+
   it('give a browser that started over a new clone, without forgetting its kills', () => {
     const check = flying(new Plausibility());
     for (let i = 0; i < ALLOWED; i++) check.torpedo('s', 21);

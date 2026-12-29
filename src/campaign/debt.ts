@@ -97,7 +97,8 @@ export function paydayOf(before: Before, campaign: Campaign, mission: Mission, p
     medal: star(medalled, campaign.medals, before.medals),
     gold: star(medalled && goldOf(mission) !== null, campaign.golds, before.golds),
     master: star(medalled, campaign.masters, before.masters),
-    burnt: before.bond > 0 && campaign.bond <= 0,
+    // only admission burns a debt, and only one the anonymous holder has; one paid off is paid
+    burnt: campaign.held && before.bond > 0 && campaign.bond <= 0,
     met: goalsOf(campaign).filter((goal) => goal.met && !before.goals.includes(goal.goal)).map((goal) => goal.goal),
     next: next?.name ?? null,
     notes,

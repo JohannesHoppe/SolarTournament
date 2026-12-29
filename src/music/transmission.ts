@@ -1,5 +1,5 @@
 import type { Spoken } from './band';
-import { currentLocale, t } from '../i18n/i18n';
+import { currentLocale, fill, t } from '../i18n/i18n';
 
 /**
  * Whatever the radio says also runs across the screen, in neon, while it is spoken: the
@@ -22,8 +22,7 @@ export function showTransmission(spoken: Spoken, delay: number, title: string | 
   const words =
     station && title
       ? `${spoken.language === 'de' ? 'Es läuft' : 'Now playing'}: ${title}`
-      : spoken.line
-          .replace('{name}', name ?? t('pilot'))
+      : fill(spoken.line, { name: name ?? t('pilot') })
           .split(/(?<=[.?!])\s+/)
           .map((sentence) => sentence.charAt(0).toUpperCase() + sentence.slice(1))
           .join(' ');

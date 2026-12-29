@@ -197,6 +197,8 @@ export class Flags {
   private seq = 0;
   private taken = 0;
   private followed = false;
+  /** Another browser led until now (see lead). */
+  private following = false;
   /** Each core's look, where it is shown (see TOW_CABLE), its tow cable while in tow, and how far it has faded (see view). */
   private readonly looks: CoreLook[] = [];
   private readonly shown: THREE.Vector3[] = [];
@@ -266,6 +268,9 @@ export class Flags {
    * harpoon), sent home, captured.
    */
   lead(ships: readonly Flier[], now: number) {
+    // the lead before may have told others of events this browser never heard: its own count on past them
+    if (this.following) this.seq += EVENT_KEEP;
+    this.following = false;
     this.assign(ships);
     for (let team = 0; team < this.cores.length; team++) {
       const core = this.cores[team];
@@ -449,6 +454,7 @@ export class Flags {
     // a browser that just came hears what happens from now on, not what happened before it
     if (!this.followed) this.taken = this.seq;
     this.followed = true;
+    this.following = true;
   }
 
   /** The events since the game last asked, oldest first (the same list each time, filled anew: the game asks every frame). */
@@ -616,7 +622,7 @@ export class Flags {
       this.towLines[team] = null;
       // a core adrift glides to where the lead has it; one sent home is there at once
       if (core.home || shown.distanceTo(core.position) > GLIDE_REACH) shown.copy(core.position);
-      else shown.lerp(core.position, 1 - exp(-4 * dt));
+      else shown.addScaledVector(core.velocity, dt).lerp(core.position, 1 - exp(-4 * dt));
       root.position.copy(shown);
       setRotation(root, core.home ? 0.35 : now * 0.35, now * (core.home ? 0.4 : 0.55), core.home ? 0.2 : 0);
       return;

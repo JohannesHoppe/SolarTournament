@@ -16,7 +16,7 @@ type World = { -readonly [K in keyof RosterWorld]: RosterWorld[K] };
 function roster(lights = 3) {
   const calls: unknown[][] = [];
   const joined = new Map<string | null, number>();
-  const world: World = { assets: nodeAssets(), time: 20, online: null, school: null, course: null, flags: null, venue: DEFAULT_ARENA, me: null, spectating: false };
+  const world: World = { assets: nodeAssets(), time: 20, roundId: 1, online: null, school: null, course: null, flags: null, venue: DEFAULT_ARENA, outAt: new Map(), me: null, spectating: false };
   const scene = new THREE.Scene();
   const drive = Array.from({ length: lights }, () => new THREE.PointLight());
   const ships = new Roster(world, scene, drive, {
@@ -131,6 +131,20 @@ describe('the bots this browser runs', () => {
     expect(ships.ships.map((ship) => ship.id)).toEqual(['bot0']);
   });
 
+  it('hands a bot that made room and comes back its counts again, so its torpedoes and wreckage never share an id', () => {
+    const { ships, world } = roster();
+    ships.setBotCount(1);
+    ships.ships[0].deaths = 2;
+    ships.ships[0].torpedoesFired = 5;
+    ships.setBotCount(0);
+    ships.setBotCount(1);
+    expect([ships.ships[0].deaths, ships.ships[0].torpedoesFired]).toEqual([2, 5]);
+    ships.setBotCount(0);
+    world.roundId = 2;
+    ships.setBotCount(1);
+    expect([ships.ships[0].deaths, ships.ships[0].torpedoesFired]).toEqual([0, 5]);
+  });
+
   it("adopts the bots of a browser that left, by its own ids, a dead one printed after the bots' wait", () => {
     const { ships, calls, online, world } = roster();
     online('self');
@@ -145,8 +159,11 @@ describe('the bots this browser runs', () => {
     const dead = ships.add('b:gone:1', 'Vex', 'alien', false);
     dead.owner = 'gone';
     dead.alive = false;
+    world.outAt.set(dead, 80);
     calls.length = 0;
     ships.setBotCount(2, [alive, dead]);
+    expect(world.outAt.get(ships.ships[1])).toBe(80);
+    expect(world.outAt.has(ships.ships[0])).toBe(false);
     expect(ships.ships.map((ship) => [ship.id, ship.name, ship.type, ship.owner])).toEqual([
       ['b:self:0', 'Kessler', 'human', null],
       ['b:self:1', 'Vex', 'alien', null],

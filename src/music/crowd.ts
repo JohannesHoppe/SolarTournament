@@ -116,7 +116,10 @@ export class Crowd {
   air(on: boolean) {
     if (on === this.live) return;
     this.live = on;
-    if (on) this.swell(MURMUR, MURMUR_RETURN);
+    if (on) {
+      for (const gain of [this.bed, this.layer]) gain.gain.cancelScheduledValues(this.context.currentTime);
+      this.swell(MURMUR, MURMUR_RETURN);
+    }
     else this.hush();
   }
 
@@ -154,6 +157,8 @@ export class Crowd {
     if (!this.live) return;
     this.start();
     const now = this.context.currentTime;
+    // the roar before may still have its settling scheduled, in the middle of this one
+    for (const gain of [this.bed, this.layer]) gain.gain.cancelScheduledValues(now);
     this.bed.gain.setTargetAtTime(LEVEL, now, 0.05);
     this.layer.gain.setTargetAtTime(LAYER_LEVEL, now, 0.05);
     this.bed.gain.setTargetAtTime(MURMUR * LEVEL, now + seconds, seconds / 2);

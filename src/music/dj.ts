@@ -23,11 +23,11 @@ export const MAX_DJ_OFFSET = 9999;
 export const DJ_TITLE_MAX = 40;
 /** The most words a typed title may have. */
 const DJ_TITLE_WORDS = 6;
-/** What a typed title may be made of: letters of any script, digits, spaces, hyphens and apostrophes. */
-const TITLE_CHARS = /^[\p{L}\p{N}' -]+$/u;
+/** What a typed title may be made of: letters of any script with their marks, digits, spaces, hyphens and apostrophes. */
+const TITLE_CHARS = /^[\p{L}\p{M}\p{N}' -]+$/u;
 
-/** Capitalizes each word; words start after a space, so ß or ö inside a word stay as they are. Shared with the radio page, so a title reads alike on both. */
-export const tidyTitle = (title: string) => title.trim().replace(/\s+/g, ' ').replace(/(^| )(\p{L})/gu, (_, space: string, c: string) => space + c.toUpperCase());
+/** One spelling for the same words (composed letters, plain apostrophes), each word capitalized; words start after a space, so ß or ö inside a word stay as they are. Shared with the radio page, so a title reads alike on both. */
+export const tidyTitle = (title: string) => title.normalize('NFC').replace(/[‘’]/g, "'").trim().replace(/\s+/g, ' ').replace(/(^| )(\p{L})/gu, (_, space: string, c: string) => space + c.toUpperCase());
 
 /**
  * The title a DJ's words tune to, tidied as the radio page tidies it (the same words always give

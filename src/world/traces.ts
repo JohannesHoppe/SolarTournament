@@ -1283,7 +1283,7 @@ export class ScrapeMarks {
     for (const name of UPLOADED) {
       const attribute = this.geometry.getAttribute(name) as THREE.BufferAttribute;
       const size = attribute.itemSize * 3;
-      attribute.clearUpdateRanges();
+      // beside what other hulls laid since the last picture; the renderer clears them once they are through
       attribute.addUpdateRange(first * size, tail * size);
       if (count > tail) attribute.addUpdateRange(0, (count - tail) * size);
       attribute.needsUpdate = true;
@@ -1302,6 +1302,7 @@ export class ScrapeMarks {
     this.ages.fill(-1e9);
     const age = this.geometry.getAttribute('age') as THREE.BufferAttribute;
     age.clearUpdateRanges();
+    age.addUpdateRange(0, this.ages.length);
     age.needsUpdate = true;
     this.geometry.setDrawRange(0, 0);
     this.last = new WeakMap();

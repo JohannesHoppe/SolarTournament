@@ -377,6 +377,8 @@ export function cometAt(comets: readonly Comet[], clock: number): Comet | null {
 }
 
 const sample = new THREE.Vector3();
+/** Scratch of headAt alone: its target may be any other. */
+const routeEnd = new THREE.Vector3();
 
 /** Where a comet's head is at a field time: on its route, beyond its ends straight on. */
 export function headAt(comet: Comet, time: number, target: THREE.Vector3): THREE.Vector3 {
@@ -384,7 +386,7 @@ export function headAt(comet: Comet, time: number, target: THREE.Vector3): THREE
   const s = (time - comet.from) / PATH_STEP;
   const i = Math.min(Math.max(Math.floor(s), 0), last - 1);
   target.fromArray(comet.path, i * 3);
-  return target.lerp(sample.fromArray(comet.path, i * 3 + 3), s - i);
+  return target.lerp(routeEnd.fromArray(comet.path, i * 3 + 3), s - i);
 }
 
 /** The head's velocity is taken from where it is this much field time before and after (s): its route bends slowly, even near a well. */

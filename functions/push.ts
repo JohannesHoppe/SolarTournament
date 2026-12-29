@@ -106,6 +106,9 @@ export const SUBSCRIPTION_KEEP = 90 * 24 * 60 * 60;
 export const SEEN_EVERY = 24 * 60 * 60;
 /** Pushes sent in one call (see `more`): with the D1 calls around them, a call stays within SUBREQUESTS. */
 export const PUSH_BATCH = 25;
+/** Pushes on their way at the same time (a Worker holds at most six connections open), and how long a push service has to answer (ms): a whole batch stays within the 30 s Cloudflare lets a call run on after its answer. */
+const PUSHES_AT_ONCE = 6;
+const PUSH_TIMEOUT = 5000;
 /** A source (see sourceOf) whose other tournament was heard within this long (s) opens no new one: a Host plays one tournament at a time. */
 export const SOURCE_GAP = 60 * 60;
 /** Tournaments heard within this are kept and counted on the admin page as the last day's (s); older rows are deleted by the next call of /push, of any kind. */
@@ -281,26 +284,25 @@ async function decide(store: PushStore, body: unknown, now: number, source: stri
     // one source, one tournament at a time: a new one beside another is not kept at all
     if (fresh && look.busy) return OK;
     if (!canWrite(look.used) || !canRead(look.used)) return SPENT;
-    await store.heard(room, now, source);
+    // a new tournament waits to be told of from the start: whatever fails after this, the next word of any open one tells it
+    await store.heard(room, now, source, fresh && !look.waiting);
     // a heartbeat: a notification whose calls stopped (its lead left) is carried on by this lead
     if (!fresh && !look.waiting) return { status: 200, body: { ok: true, more: look.pushing !== null } };
     if (now - look.lastPush < PUSH_GAP) {
-      // within the gap: a new one waits for the gap's end, announced by the next word of any open tournament
-      if (fresh && !look.waiting) await store.setWaiting(true);
+      // within the gap: a new one waits for the gap's end, announced by the next word of any open tournament;
       // a notification whose calls stopped is carried on here too
       return { status: 200, body: { ok: true, more: look.pushing !== null } };
     }
-    if (look.waiting) await store.setWaiting(false);
     const open = await store.openCount(now);
     const send = await store.subscriptions(open, now, -1, PUSH_BATCH);
     // nobody asked to hear of this many: the gap stays open for the next
-    if (!send.length) return OK;
-    // the gap taken in one statement: of two calls at once, only one sends
-    if (!(await store.claim(now))) {
-      // the one that sends may have counted before this tournament was kept: it waits for the next
-      await store.setWaiting(true);
+    if (!send.length) {
+      await store.setWaiting(false);
       return OK;
     }
+    // the gap taken in one statement: of two calls at once, only one sends; that one may have
+    // counted before this tournament was kept, which waits for the next
+    if (!(await store.claim(now))) return OK;
     const more = send.length === PUSH_BATCH;
     await store.started(send.length, more ? { open, at: now, after: send[send.length - 1].id } : null);
     return { status: 200, body: { ok: true, more }, send, open };
@@ -524,8 +526,8 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
       return { used: used(days), pushing: pushingOf(state) };
     },
     /** Keeps a tournament as heard of now, from `source` (see sourceOf; null for none known). */
-    async heard(room: string, now: number, source: string | null) {
-      await batch(['INSERT INTO tournaments (room, heard, source, site) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(room) DO UPDATE SET heard = ?2, source = ?3, site = ?4', room, now, source, site]);
+    async heard(room: string, now: number, source: string | null, waiting = false) {
+      await batch(...(waiting ? [setState('waiting', 1)] : []), ['INSERT INTO tournaments (room, heard, source, site) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(room) DO UPDATE SET heard = ?2, source = ?3, site = ?4', room, now, source, site]);
     },
     async setWaiting(waiting: boolean) {
       await batch(setState('waiting', waiting ? 1 : 0));
@@ -537,7 +539,7 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
     },
     /** A notification started: its pushes counted, and its next calls (null: it went to everyone at once). */
     async started(pushes: number, pushing: Pushing | null) {
-      await batch(addState('pushes', pushes), ...(pushing ? [setState('pushOpen', pushing.open), setState('pushAt', pushing.at), setState('pushAfter', pushing.after)] : [setState('pushAfter', -1)]));
+      await batch(setState('waiting', 0), addState('pushes', pushes), ...(pushing ? [setState('pushOpen', pushing.open), setState('pushAt', pushing.at), setState('pushAfter', pushing.after)] : [setState('pushAfter', -1)]));
     },
     /** Moves the notification going out on from the subscription `after` to `next` (-1: done); false if another call moved it first. */
     async advance(after: number, next: number) {
@@ -596,13 +598,13 @@ export function d1Store(db: D1Like, site = PRODUCTION, key = '') {
       const [rows] = await batch([`SELECT aud, token, exp FROM tokens WHERE k = ?1 AND aud IN (${audiences.map((_, i) => `?${i + 2}`).join(', ')})`, key, ...audiences]);
       return new Map((rows as { aud: string; token: string; exp: number }[]).map(({ aud, token, exp }) => [aud, { token, exp }]));
     },
-    /** After a batch of pushes: forgets the subscriptions found gone, keeps the tokens signed anew and drops expired ones. One call. */
-    async finish(gone: string[], signed: { aud: string; token: string; exp: number }[], now: number) {
-      await batch(
-        ['DELETE FROM tokens WHERE exp < ?1', now],
-        ...signed.map(({ aud, token, exp }): [string, ...unknown[]] => ['INSERT INTO tokens (aud, k, token, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(aud, k) DO UPDATE SET token = ?3, exp = ?4', aud, key, token, exp]),
-        ...gone.flatMap(forgetting),
-      );
+    /** Keeps the tokens signed anew. One call. */
+    async keepTokens(signed: { aud: string; token: string; exp: number }[]) {
+      await batch(...signed.map(({ aud, token, exp }): [string, ...unknown[]] => ['INSERT INTO tokens (aud, k, token, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(aud, k) DO UPDATE SET token = ?3, exp = ?4', aud, key, token, exp]));
+    },
+    /** After a batch of pushes: forgets the subscriptions found gone and drops expired tokens. One call. */
+    async finish(gone: string[], now: number) {
+      await batch(['DELETE FROM tokens WHERE exp < ?1', now], ...gone.flatMap(forgetting));
     },
     /** The figures of the admin page (functions/admin.ts) for this site. One call. */
     async stats(day: string, now: number): Promise<PushStats> {
@@ -739,13 +741,15 @@ async function encryptable(p256dh: string): Promise<boolean> {
  * those made for another VAPID key. A push that fails for any other reason (the signing, the
  * network) forgets nothing. A push service's VAPID token is signed once and used again while it
  * holds (see TOKEN_RENEW), kept in the store between calls. Every request this makes is counted
- * among the call's SUBREQUESTS: one call for the tokens, one push a target, one call at the end.
+ * among the call's SUBREQUESTS: one call for the tokens, one to keep those
+ * signed anew, one push a target, one call at the end.
  */
 export async function sendAll(store: PushStore, targets: Target[], open: number, vapid: Vapid, now: number, post: typeof fetch = fetch) {
   const audiences = [...new Set(targets.map((target) => new URL(target.endpoint).origin))];
   const tokens = await store.tokens(audiences);
   const gone: string[] = [];
   const signed: { aud: string; token: string; exp: number }[] = [];
+  const pushes: { endpoint: string; request: Awaited<ReturnType<typeof pushRequest>> }[] = [];
   for (const target of targets) {
     if (target.stale || !(await encryptable(target.keys.p256dh))) {
       // a subscription no push can reach: made for another key, or a key nothing can be encrypted for
@@ -753,7 +757,6 @@ export async function sendAll(store: PushStore, targets: Target[], open: number,
       gone.push(target.endpoint);
       continue;
     }
-    let request: Awaited<ReturnType<typeof pushRequest>>;
     try {
       const aud = new URL(target.endpoint).origin;
       let kept = tokens.get(aud);
@@ -762,23 +765,31 @@ export async function sendAll(store: PushStore, targets: Target[], open: number,
         tokens.set(aud, kept);
         signed.push({ aud, ...kept });
       }
-      request = await pushRequest(target, JSON.stringify(pushText(target.locale, open)), vapid, kept.token);
+      pushes.push({ endpoint: target.endpoint, request: await pushRequest(target, JSON.stringify(pushText(target.locale, open)), vapid, kept.token) });
     } catch (error) {
       console.error(`push: ${error instanceof Error ? error.message : 'building the push failed'}`);
-      continue;
-    }
-    try {
-      const answer = await post(request.url, request.init);
-      if (refusedForGood(answer.status)) gone.push(target.endpoint);
-      else if (!answer.ok) {
-        const reason = refusalReason(await answer.text().catch(() => ''));
-        console.error(`push: the push service answered ${answer.status}${reason ? ` (${reason})` : ''}`);
-      }
-    } catch (error) {
-      console.error(`push: ${error instanceof Error ? error.message : 'sending failed'}`);
     }
   }
-  await store.finish(gone, signed, now);
+  // kept before the first push: the notification's next call, a second later, uses them again
+  if (signed.length) await store.keepTokens(signed);
+  // one that does not answer holds up nobody but its few neighbours, and not for long
+  for (let i = 0; i < pushes.length; i += PUSHES_AT_ONCE) {
+    await Promise.all(
+      pushes.slice(i, i + PUSHES_AT_ONCE).map(async ({ endpoint, request }) => {
+        try {
+          const answer = await post(request.url, { ...request.init, signal: AbortSignal.timeout(PUSH_TIMEOUT) });
+          if (refusedForGood(answer.status)) gone.push(endpoint);
+          else if (!answer.ok) {
+            const reason = refusalReason(await answer.text().catch(() => ''));
+            console.error(`push: the push service answered ${answer.status}${reason ? ` (${reason})` : ''}`);
+          }
+        } catch (error) {
+          console.error(`push: ${error instanceof Error ? error.message : 'sending failed'}`);
+        }
+      }),
+    );
+  }
+  await store.finish(gone, now);
   await store.account(dayOf(now));
 }
 

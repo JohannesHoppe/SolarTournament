@@ -60,7 +60,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
  * The reason is one of a few fixed words; what an upstream answered (a status, an error's text)
  * goes to the function's log only, never to the public.
  */
-const off = (reason: 'foreign site' | 'not set up' | 'budget unreadable' | 'monthly budget spent' | 'Cloudflare answered', status = 200, detail?: string) => {
+const off = (reason: 'foreign site' | 'not set up' | 'budget unreadable' | 'monthly budget spent' | 'Cloudflare answered' | 'no answer', status = 200, detail?: string) => {
   if (detail) console.error(`turn: ${reason}: ${detail}`);
   return json({ iceServers: [], off: reason }, status);
 };
@@ -115,6 +115,15 @@ export async function onRequestGet({ env, request }: { env: TurnEnv; request: Re
   const { gb, unread } = await monthlyGb(env);
   if (gb === Infinity) return off('budget unreadable', 200, unread);
   if (gb >= MONTHLY_BUDGET_GB) return off('monthly budget spent');
+  try {
+    return await credentials(env);
+  } catch (error) {
+    return off('no answer', 200, String(error).slice(0, 80));
+  }
+}
+
+/** Asks Cloudflare for credentials and hands its servers on. */
+async function credentials(env: TurnEnv): Promise<Response> {
   const answer = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
     method: 'POST',
     headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, 'content-type': 'application/json' },

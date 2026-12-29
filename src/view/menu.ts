@@ -60,6 +60,8 @@ export interface MenuCues {
   launchSolo(): void;
   /** A course of the flight school starts. */
   startSchool(course: SchoolCourse): void;
+  /** The page left its fullscreen: a round flown pauses. */
+  leftFullscreen(): void;
   /** Back from the pause menu into the round. */
   resume(): void;
   /** The round is left from the pause menu. */
@@ -183,7 +185,11 @@ export class Menu {
       $('fullscreen').setAttribute('aria-label', name);
     };
     fullscreenName();
-    document.addEventListener('fullscreenchange', fullscreenName);
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenName();
+      // Escape leaves the fullscreen without reaching the page: the round pauses as at any other Escape
+      if (!document.fullscreenElement) this.cues.leftFullscreen();
+    });
     this.showRadioState();
 
     if (invitedRoom()) modeName('online').textContent = t('Join tournament');

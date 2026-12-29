@@ -161,7 +161,7 @@ const sheathFragment = /* glsl */ `
     tongues *= tongues * tongues;
     float bands = 0.75 + 0.25 * sin(vTail * 14.0 - time * 6.0);
     // the streamers trail from the flanks and behind; ahead the shock layer glows where it is pressed
-    float flanks = 0.3 + 0.7 * smoothstep(0.4, -0.3, vLead);
+    float flanks = 0.3 + 0.7 * (1.0 - smoothstep(-0.3, 0.4, vLead));
     float envelope = rim * rim * (0.02 + 1.3 * tongues) * bands * flanks;
     float fade = (1.0 - vTail) * (1.0 - vTail);
     float strength = heat * (stagnation * 1.1 + envelope) * fade;

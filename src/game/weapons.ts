@@ -231,6 +231,12 @@ export class Weapons {
   }
 
   /** A torpedo goes off where it is: its fireball, its debris heard, and it is gone. */
+  /** An own torpedo caught in a nova or a self-destruct goes off, every browser told. */
+  caught(torpedo: Torpedo) {
+    this.blowUp(torpedo);
+    this.world.online?.sendTorpedoGone(torpedo.id, torpedo.position, null, torpedo.holder ?? torpedo.flinger);
+  }
+
   blowUp(torpedo: Torpedo) {
     this.effects.explosion(torpedo.position, TORPEDO_FIREBALL, torpedo.velocity);
     this.cues.hearDebris(torpedo.position, TORPEDO_FIREBALL);

@@ -1194,7 +1194,7 @@ describe('the grey hull that watches, and the later fights’ ends', () => {
     return { ctx: target, run: ctx as unknown as SchoolContext, calls };
   }
   const markers = new Proxy({}, { get: () => () => new THREE.Mesh() }) as unknown as Markers;
-  const attempt = () => ({ count: 0, next: 0, jinks: 0, seconds: 0, held: 0, doneAt: NaN, site: new THREE.Vector3(), points: [], normals: [] }) as unknown as Attempt;
+  const attempt = () => ({ count: 0, next: 0, jinks: 0, seconds: 0, held: 0, doneAt: NaN, site: new THREE.Vector3(), points: [], normals: [], kept: [] as number[] }) as unknown as Attempt;
   const firstOf = (id: string) => MISSIONS.find((mission) => mission.id === id)!.drills[0];
 
   it('brings the real raiders to the Plume Yacht with the grey hull keeping pace, and clears both on leaving', () => {
@@ -1242,6 +1242,11 @@ describe('the grey hull that watches, and the later fights’ ends', () => {
     }
     expect(calls.indexOf('urge')).toBeGreaterThanOrEqual(0);
     expect(calls.indexOf('urge')).toBeLessThan(calls.indexOf('linkLost'));
+    // a clone that dies in the white has ended the job as well: the next one's attempt counts at once
+    const next = { ...attempt(), kept: drill.keep!(run, a) } as Attempt;
+    expect(next.kept).toEqual([1]);
+    drill.enter!(run, next, markers);
+    expect([drill.done(run, next, markers), drill.done(run, next, markers)]).toEqual([false, true]);
   });
 
   it('has Spare break off once his hull is worn down, and names the number his clone was printed with', () => {

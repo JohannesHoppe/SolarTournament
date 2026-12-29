@@ -201,7 +201,7 @@ const prominenceVertex = /* glsl */ `
     // a loop rises as it fills with plasma, then fades while its plasma rains back down
     float height = mix(0.7, 1.12, smoothstep(0.0, 0.8, life));
     vBody = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.7, 0.97, life));
-    vRain = 0.35 + 0.65 * smoothstep(0.45, 0.8, life) * (1.0 - smoothstep(0.93, 1.0, life));
+    vRain = (0.35 * smoothstep(0.0, 0.12, life) + 0.65 * smoothstep(0.45, 0.8, life)) * (1.0 - smoothstep(0.93, 1.0, life));
     vPlace = place;
     vSeed = loop.z;
     vLength = loop.w;

@@ -73,6 +73,8 @@ export interface RoundHudWorld {
   /** What the benchmark leaves out (see bench.ts). */
   readonly bench: ReadonlySet<BenchFeature>;
   readonly tethers: ReadonlyMap<Ship, Tether>;
+  /** The own clone flies the campaign's hull, in a job or a trial's round. */
+  readonly campaignHull: boolean;
   /** Nicole keeps a crackle in the campaign (see Campaign.crackle). */
   readonly crackle: boolean;
   /** Nicole is the campaign's, before the Ministry's variant of her: she never flirts (see Speaker.sober). */
@@ -120,8 +122,8 @@ export interface RoundHudCues {
 export class RoundHud {
   /** The heat sink's share last shown beside SILENT RUNNING (%). */
   private sinkShown = -1;
-  /** The timer that ends a link lost in a drill (see loseLink). */
-  private linkLostTimer = 0;
+  /** When a link lost in a drill comes back (the game's clock, see loseLink). */
+  private linkLostUntil = -Infinity;
 
   constructor(
     private readonly world: RoundHudWorld,
@@ -158,8 +160,9 @@ export class RoundHud {
     const now = world.time;
     const bench = world.bench;
     // Nicole's own voice only once the campaign gives it back (see Speaker.thin), and only if the Host keeps it clean
-    this.parts.speaker.thin = !cues.aid('voice') || (!!world.school?.mission && world.crackle);
+    this.parts.speaker.thin = !cues.aid('voice') || (world.campaignHull && world.crackle);
     this.parts.speaker.sober = world.sober;
+    shown('link-lost', world.state === 'playing' && now < this.linkLostUntil);
     // in person nothing of the HUD is seen, so none of it is worked out or drawn
     if (world.inPerson) return;
     if (me.alive && world.state === 'playing') hud.setCrosshair(camera, marks.crosshair(waypoint));
@@ -324,17 +327,21 @@ export class RoundHud {
     if (document.body.classList.contains('nova-held') !== holding) document.body.classList.toggle('nova-held', holding);
   }
 
-  /** The white of a cut link over the picture, with its words (see SchoolContext.linkLost), or gone. */
-  showLinkLost(on: boolean) {
-    shown('link-lost', on);
+  /** No link is lost: a round begins, or the menu opens. */
+  linkBack() {
+    this.linkLostUntil = -Infinity;
+    this.hideLinkLost();
   }
 
-  /** The link lost for `seconds`: the white over the picture, gone after them; a new loss restarts the clock. */
+  /** The white of a cut link steps aside for another screen. */
+  hideLinkLost() {
+    shown('link-lost', false);
+  }
+
+  /** The link lost for `seconds` of the round: the white over the picture with its words (see SchoolContext.linkLost), gone after them (see present); a new loss restarts the clock. */
   loseLink(seconds: number, wordless = false) {
     document.getElementById('link-lost')!.classList.toggle('wordless', wordless);
-    this.showLinkLost(true);
-    window.clearTimeout(this.linkLostTimer);
-    this.linkLostTimer = window.setTimeout(() => this.showLinkLost(false), seconds * 1000);
+    this.linkLostUntil = this.world.time + seconds;
   }
 
   /** The flight school in the HUD, as the frame's last step left it (see Teacher.teach): its plate, marker, rings and racing line; returns the marker for the crosshair. */

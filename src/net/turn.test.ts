@@ -127,4 +127,14 @@ describe('the TURN credentials of /turn (functions/turn.ts)', () => {
     expect(text).not.toContain('500');
     expect(log.mock.calls.flat().join(' ')).toContain('status 500');
   });
+
+  it('says that the TURN service gave no answer when it cannot be reached or answers without JSON', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const turn of [() => new Response('<html>'), () => { throw new Error('unreachable'); }]) {
+      upstream(() => usage(0), turn);
+      const answer = await onRequestGet({ env, request: request() });
+      expect(await answer.json()).toEqual({ iceServers: [], off: 'no answer' });
+    }
+    expect(log.mock.calls.flat().join(' ')).toContain('unreachable');
+  });
 });

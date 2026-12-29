@@ -156,6 +156,8 @@ export class CometPlay {
   endRound() {
     this.called = null;
     this.tailCalled = null;
+    this.flying = null;
+    this.cues.show(null, 0);
   }
 
   /** A ship gone from the round: what of the shower struck it goes with it. */

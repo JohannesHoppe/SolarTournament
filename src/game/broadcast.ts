@@ -8,7 +8,7 @@ import { moodCue, type Mood, type MusicCue, type Radio } from '../music/radio';
 import { hash, ROUND_SECONDS, textSeed, titleFor } from '../music/songs';
 import type { Ship } from '../ship/ship';
 import type { ChatterMoment } from '../sound/chatter';
-import type { ArenaId } from '../world/arenas';
+import { RACE_WORLDS, type ArenaId } from '../world/arenas';
 import type { CampaignRun } from '../campaign/run';
 import type { Coach } from './coach';
 import type { DeathCause } from './deaths';
@@ -289,7 +289,7 @@ export class Broadcast {
   /** A round of a known mode begins: every tip may come once more, and the first round of a mode opens with its briefing, after whatever Nicole is saying. */
   briefRound() {
     this.parts.coach.newRound();
-    this.parts.coach.give(this.world.roundMode, (line) => this.cabin.say(line, 'lesson'));
+    this.parts.coach.give(this.world.roundMode === 'race' && RACE_WORLDS.some((world) => world.id === this.world.venue.id) ? 'track' : this.world.roundMode, (line) => this.cabin.say(line, 'lesson'));
   }
 
   /**

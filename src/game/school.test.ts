@@ -381,6 +381,18 @@ describe('a drill eased after it failed often enough', () => {
     expect((step as unknown as { eased: boolean }).eased).toBe(false);
   });
 
+  it('hands the eased attempt what a lost clone would keep of the one before', () => {
+    const { step } = run([]);
+    const { drill } = failing('take it easy?');
+    const kept: (readonly number[])[] = [];
+    const escort = { ...drill, enter: (_: unknown, a: { kept: readonly number[] }) => void kept.push(a.kept), keep: () => [7] };
+    const school = new FlightSchool(null, 0, { name: 'test', drills: [escort] });
+    for (let i = 0; i < 200 && !school.offer; i++) school.update(step);
+    school.accept();
+    for (let i = 0; i < 5; i++) school.update(step);
+    expect(kept).toContainEqual([7]);
+  });
+
   it('never offers one a drill does not have, and counts a lost clone as a failure', () => {
     const eases: string[] = [];
     const { ctx, step } = run(eases);

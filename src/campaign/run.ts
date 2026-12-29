@@ -168,7 +168,7 @@ export class CampaignRun {
 
   /** Whether the own flight computer has a module (see campaign/campaign, Module): every one but in a mission of the campaign, where Nicole has only those installed and not gone dark (see dim). */
   aid(module: Module): boolean {
-    return !this.world.school?.mission || (this.campaign.modules.includes(module) && !this.dimmed.has(module));
+    return (!this.world.school?.mission && !this.trialOf) || (this.campaign.modules.includes(module) && !this.dimmed.has(module));
   }
 
   /** Nicole's aids gone dark in the mission flown now (the Ministry's firmware in the Parade, see SchoolContext.dim). */
@@ -447,8 +447,9 @@ export class CampaignRun {
     this.goldRun = false;
   }
 
-  /** A choice the story asked of the Host, kept once. */
+  /** A choice the story asked of the Host, kept once; a job flown again changes no story. */
   choose(choice: Choice) {
+    if (this.flyingAgain) return;
     this.keep((campaign) => {
       if (!campaign.choices.includes(choice)) campaign.choices.push(choice);
     });
@@ -570,6 +571,7 @@ export class CampaignRun {
     // what befell the ship under the card counts for no job
     if (next) {
       this.freshJob();
+      this.dimmed.clear();
       this.cues.fly();
     }
     else if (board) this.toBoard();

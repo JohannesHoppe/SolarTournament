@@ -442,6 +442,9 @@ export interface Target {
   readonly flight: { readonly position: THREE.Vector3 };
 }
 
+/** The lead's lower count of a part's hits stands once none was counted here for this long (s): by then every hit under way has reached both. */
+const COUNT_GRACE = 2;
+
 /** A part broke, or the ship went down, and where. */
 export type FleetEvent = { kind: 'broken' | 'sunk'; zone: number; position: THREE.Vector3 };
 
@@ -837,6 +840,8 @@ export class Fleet implements Obstacle {
   private readonly procession: THREE.ShaderMaterial;
   private readonly textures: THREE.Texture[] = [];
   private lastClock = 0;
+  /** The field time each part's hits were last counted here (see follow). */
+  private readonly countedAt: number[] = [];
   /** The field time of the frame it was last shown in (see update). */
   private clock = 0;
   /** When the battleship went down (field time, to the millisecond as the lead sends it). */
@@ -2054,6 +2059,7 @@ export class Fleet implements Obstacle {
   hit(zone: number, count = 1, by: string | null = null): FleetEvent[] {
     if (this.down || !this.open(zone)) return [];
     this.hits[zone] = Math.min(this.hits[zone] + count, this.hitsOf(zone));
+    this.countedAt[zone] = this.lastClock;
     if (!this.broken(zone)) return [];
     this.struck[zone] = by;
     const broken: FleetEvent = { kind: 'broken', zone, position: this.zoneAt(zone) };
@@ -2433,7 +2439,8 @@ export class Fleet implements Obstacle {
       o: this.overheated.map((hot) => (hot ? 1 : 0)),
       x: this.zones.map((_, zone) => this.breaker(zone, true)),
       ...(this.rammedAt === null ? {} : { c: this.rammedAt }),
-      ...(this.down && this.sunkAt > -Infinity ? { s: this.sunkAt, w: this.sunkWhere.toArray() } : {}),
+      // a lead before this one may have said where and when it went down
+      ...(this.down && this.told ? { s: this.told.at, w: this.told.where.toArray() } : this.down && this.sunkAt > -Infinity ? { s: this.sunkAt, w: this.sunkWhere.toArray() } : {}),
     };
   }
 
@@ -2453,15 +2460,20 @@ export class Fleet implements Obstacle {
     const first = !this.afloat;
     this.afloat = true;
     const events: FleetEvent[] = [];
-    // hits only add up: the lead's count fills in hits not heard here, those that sank it too
+    // the lead's count fills in hits not heard here, those that sank it too; a lower one stands
+    // once nothing was counted here for a while: a hit the lead never took, or one counted twice
+    // because its message came after the lead's count
     state.h.forEach((hits, zone) => {
-      if (hits <= this.hits[zone] || zone >= this.hits.length) return;
+      if (zone >= this.hits.length) return;
+      if (hits < this.hits[zone] && this.lastClock - (this.countedAt[zone] ?? -Infinity) > COUNT_GRACE) this.hits[zone] = hits;
+      if (hits <= this.hits[zone]) return;
       const was = this.broken(zone);
       this.hits[zone] = Math.min(hits, this.hitsOf(zone));
       if (!was && this.broken(zone)) events.push({ kind: 'broken', zone, position: this.zoneAt(zone) });
     });
-    // a browser that comes into the fight (or comes back to it) finds these parts broken: their points were paid as they broke
-    if (first) for (const { zone } of events as { zone: number }[]) this.settledZones[zone] = true;
+    // a browser that comes into the fight (or comes back to it) finds these parts broken: no
+    // blast is left to see, and their points were paid as they broke
+    if (first) for (const { zone } of events.splice(0)) this.settledZones[zone] = true;
     if (state.d) return [...events, ...this.sink()];
     this.heard.fromArray(state.p);
     this.heardTurn.fromArray(state.q).normalize();

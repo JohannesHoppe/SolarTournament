@@ -89,6 +89,8 @@ export function lampShaft({ at, aim, color, intensity, angle, air }: Shaft): THR
           // a square facing the eye at the lamp's depth, as wide as the cone's ball looks from there
           float size = reach * 1.3;
           seen = lamp + vec3(position.xy * size, 0.0);
+          // the eye stands at the lamp, or past it inside its light: a square over the whole view, clear of the near plane
+          if (-lamp.z < 12.0 && lamp.z < reach) seen = vec3(position.xy * 12.0 / vec2(projectionMatrix[0][0], projectionMatrix[1][1]), -12.0);
           gl_Position = projectionMatrix * vec4(seen, 1.0);
         }`,
       fragmentShader: /* glsl */ `
