@@ -1366,16 +1366,18 @@ export const HEAT_START = heat.start;
 /**
  * The Circuit's field: Perihelion holding back on the sponsor's own Circuit, and four of its
  * racers. A middling Host with both fins (Sponsor Night) won 1 of 4 seeds of the Qualifying Heat
- * against 0.65 and 0.35 to 0.45, its clones shot down in the haze; at these skills 3 of 3.
+ * against 0.65 and 0.35 to 0.45, its clones shot down in the haze. A casual Host over 19 to 25
+ * flights: Perihelion of 0.45 and the four of 0.25 to 0.35 won 72 % and took 3.7 clones a flight,
+ * at these skills 95 % and 1.3.
  */
-const CIRCUIT_RIVALS = { names: ['Perihelion', 'Vasquez', 'Fizz', 'Kade', 'Vega'], skills: [0.45, 0.35, 0.3, 0.3, 0.25] };
+const CIRCUIT_RIVALS = { names: ['Perihelion', 'Vasquez', 'Fizz', 'Kade', 'Vega'], skills: [0.3, 0.3, 0.25, 0.25, 0.2] };
 /**
- * The Final's field, the same but Perihelion racing for the win. A round's bot flies at its skill's
+ * The Final's field, the same racers flying harder and Perihelion racing for the win. A round's bot flies at its skill's
  * pace (see raceSpeedOf in ship/bots): the four at 160 to 168 m/s, 143 to 148 s down the Throat,
  * Perihelion at 188 m/s, 130 s. A simulated Host alone on the track takes 110 to 131 s in free
  * drift by its hands, 77 to 79 s with the autopilot.
  */
-const FINAL_RIVALS = { names: CIRCUIT_RIVALS.names, skills: [0.6, ...CIRCUIT_RIVALS.skills.slice(1)] };
+const FINAL_RIVALS = { names: CIRCUIT_RIVALS.names, skills: [0.6, 0.35, 0.3, 0.3, 0.25] };
 
 const qualifyingHeat = race({
   line: CAMPAIGN.qualifyingHeat,
@@ -3967,9 +3969,10 @@ const blackout: Drill = {
  * a Host of middling skill (see src/test/jobsuite), the hull worn down from fight to fight: Jack
  * of 0.7 and three of 0.45 at once, Jack's death ending it, won 4 of 6 seeds; the three one after
  * the other, then Jack, 0 of 4; two of 0.3, then Jack of 0.55, 2 of 6; one of 0.3, then Jack of
- * 0.65, 4 of 7, of 0.6, 4 of 4.
+ * 0.65, 4 of 7, of 0.6, 4 of 4. A casual Host over 20 to 29 flights: Jack of 0.6 won 62 % and
+ * took 3.6 clones a flight, of 0.5 78 % and 3.0, of 0.4 95 % and 1.6.
  */
-const JACK_SKILL = 0.6;
+const JACK_SKILL = 0.4;
 const JACK_RAIDERS = 1;
 const JACK_RAIDER_SKILL = 0.3;
 const JACK_FIELD = point(-10000, 0, -15000);
