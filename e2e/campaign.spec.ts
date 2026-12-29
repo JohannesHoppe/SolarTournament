@@ -1601,6 +1601,8 @@ test('Certification at the Parade’s end: the President in the flesh on his dai
 
 test('the job board offers Nicole’s voice clean or with the old board’s crackle only once her own is back, and keeps the choice', async ({ page }) => {
   const errors = await takeJobFrom(page, trialsHull());
+  // the link's screen first: a job that starts behind the board would cover it
+  await page.waitForFunction(() => window.game.state === 'playing');
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.game.showBoard(true));
   await page.click('#board-tab-ship');
