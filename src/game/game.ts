@@ -1747,7 +1747,7 @@ export class Game implements OnlineGame {
     this.glitch.update();
     this.datamosh.update();
     // Tab held in a round: the standings over the running game
-    if (this.roundOver) this.endSponsorBreak();
+    if (this.state !== 'menu' && this.roundOver) this.endSponsorBreak();
     this.scoreboard.showStandings(wallClock(), this.state === 'playing' && this.input.standings && !this.menu.resultsShown);
     // the campaign's money: on the HUD while one of its jobs is flown (once the prologue has named the debt), on the board, on the payday card
     if (this.state === 'playing' && this.campaignHull && !startsAtOnce(this.campaign)) this.hudMoney.step(this.campaign, real);
