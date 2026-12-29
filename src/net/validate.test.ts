@@ -122,7 +122,7 @@ describe('messages from other browsers', () => {
     expect(fleetState({ ...fleet, o: [2] })).toBeNull();
     expect(fleetState({ ...fleet, k: undefined })).toBeNull();
     expect(fleetState({ ...fleet, t: null })?.t).toBeNull();
-    expect(fleetState({ ...fleet, d: 2 })).toBeNull();
+    expect(fleetState({ ...fleet, d: 3 })).toBeNull();
     expect(fleetState({ ...fleet, h: [1.5] })).toBeNull();
     expect(fleetState({ ...fleet, q: [0, 0, 0, 0] })).toBeNull();
     // the field time a comet broke up on its hull, once one did
