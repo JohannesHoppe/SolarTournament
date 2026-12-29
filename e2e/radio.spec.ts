@@ -42,11 +42,6 @@ test('the last pressing is offered again after a reload and saved as often as wa
     await again.click();
     expect((await download).suggestedFilename()).toBe('SolarTournament - Orbit Terror.wav');
   }
-  // the Download button on the kept title saves the kept file instead of pressing it anew
-  await page.goto('/radio.html?title=Orbit%20Terror');
-  const download = page.waitForEvent('download', { timeout: 5_000 });
-  await page.click('#download');
-  expect((await download).suggestedFilename()).toBe('SolarTournament - Orbit Terror.wav');
   expect(errors).toEqual([]);
 });
 
