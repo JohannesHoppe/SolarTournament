@@ -187,7 +187,7 @@ function kiln(): { group: THREE.Group; material: THREE.ShaderMaterial } {
     body.position.copy(at);
     group.add(body);
   }
-  const lamps = lights(COURIER_BUOYS.map((at, i) => ({ at: at.clone().setY(at.y + 70), color: BEACON_COLOR, size: 14, period: BEACON_BLINK, phase: i / COURIER_BUOYS.length })));
+  const lamps = lights(COURIER_BUOYS.map((at, i) => ({ at: at.clone().setY(at.y + 70), color: BEACON_COLOR, size: 14, period: BEACON_BLINK, phase: 1 - i / COURIER_BUOYS.length })));
   group.add(lamps.points);
   return { group, material: lamps.material };
 }
@@ -232,11 +232,11 @@ export function lantern(): { group: THREE.Group; material: THREE.ShaderMaterial;
   return { group: new THREE.Group().add(skyBody(LANTERN_AT, LANTERN_SIZE, lanternFace()), night, beacons.group), material, lights: beacons.material };
 }
 
-/** A tug's running lights in its own frame (units; its spine along x, 60 m each way): red to port, green to starboard, a white strobe on top blinking every TUG_STROBE seconds, a white lamp at bow and stern. */
+/** A tug's running lights in its own frame (units; its spine along x, 60 m each way): red to port, green to starboard, a white strobe on top blinking every TUG_STROBE seconds, a white lamp at bow and stern (its bow at -x). */
 const TUG_STROBE = 1.4;
 const TUG_LIGHTS: readonly [THREE.Vector3, THREE.Color, number, number][] = [
-  [new THREE.Vector3(0, 300, -400), new THREE.Color(1, 0.1, 0.08).multiplyScalar(2), 6, 0],
-  [new THREE.Vector3(0, 300, 400), new THREE.Color(0.1, 1, 0.3).multiplyScalar(2), 6, 0],
+  [new THREE.Vector3(0, 300, 400), new THREE.Color(1, 0.1, 0.08).multiplyScalar(2), 6, 0],
+  [new THREE.Vector3(0, 300, -400), new THREE.Color(0.1, 1, 0.3).multiplyScalar(2), 6, 0],
   [new THREE.Vector3(0, 520, 0), new THREE.Color(1, 1, 1).multiplyScalar(2.5), 10, TUG_STROBE],
   [new THREE.Vector3(1500, 200, 0), new THREE.Color(1, 0.95, 0.85).multiplyScalar(1.6), 5, 0],
   [new THREE.Vector3(-1700, 200, 0), new THREE.Color(1, 0.95, 0.85).multiplyScalar(1.6), 5, 0],

@@ -374,13 +374,13 @@ function vineGeometry(): THREE.BufferGeometry {
   const rough = new Noise(21110);
   const vine = new THREE.BoxGeometry(240, 80, 26, 30, 10, 4).translate(0, 40, 0);
   const position = vine.getAttribute('position');
-  const normal = vine.getAttribute('normal');
   const colors: number[] = [];
   for (let i = 0; i < position.count; i++) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
     const lump = rough.fractal(x / 14 + 40, y / 14 + 40, z / 14 + 40, 2);
     const out = lump * 22 - 6;
-    position.setXYZ(i, x + normal.getX(i) * out * 0.3, y + (normal.getY(i) > 0.5 ? out : 0), z + (Math.abs(z) > 12 ? Math.sign(z) * out : 0));
+    // by where a corner lies, so the faces that meet at it stay together
+    position.setXYZ(i, x + (Math.abs(x) > 119 ? Math.sign(x) * out * 0.3 : 0), y + (y > 79 ? out : 0), z + (Math.abs(z) > 12 ? Math.sign(z) * out : 0));
     const fruit = rough.fractal(x / 5 + 90, y / 5 + 90, z / 5 + 90, 1) > 0.42 && y < 66;
     const light = (0.35 + 0.65 * (y / 80)) * (0.6 + 0.6 * Math.max(0, lump));
     colors.push(...(fruit ? [0.7, 0.05, 0.03] : [0.17 * light, 0.38 * light, 0.08 * light]));

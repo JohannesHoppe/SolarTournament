@@ -129,7 +129,7 @@ function plateOf(plate: Plate, noise: Noise): Solid {
     const s = dx * up.x + dy * up.y + dz * up.z;
     const t = dx * through.x + dy * through.y + dz * through.z;
     const v = dx * across.x + dy * across.y + dz * across.z;
-    const far = Math.max(Math.abs(t) - thick, Math.abs(v) - 1.35 * wide, s - 1.12 * high, -SUNK - s);
+    const far = Math.max(Math.abs(t) - thick, Math.abs(v) - (1.1 * wide + 0.135 * high), s - 1.12 * high, -SUNK - s);
     if (far > WORN + 4) return far;
     const side = Math.sign(v);
     // the breaks run in straight stretches from joint to joint, not in curves
@@ -226,7 +226,7 @@ export function erodedRoom({ walls = [], stacks = [], plates = [], spires = [], 
   for (const plate of plates) {
     const { up, through, across } = plateAxes(plate);
     for (const s of [-SUNK - 4, plate.high * 1.12]) for (const t of [-1, 1]) for (const v of [-1, 1]) {
-      room.expandByPoint(new THREE.Vector3(plate.x, plate.y, plate.z).addScaledVector(up, s).addScaledVector(through, t * (plate.thick + 6)).addScaledVector(across, v * (1.35 * plate.wide + 6)));
+      room.expandByPoint(new THREE.Vector3(plate.x, plate.y, plate.z).addScaledVector(up, s).addScaledVector(through, t * (plate.thick + 6)).addScaledVector(across, v * (1.1 * plate.wide + 0.135 * plate.high + 6)));
     }
   }
   for (const { x, z, wide, high, lean = [0, 0], blunt = 0 } of spires) {

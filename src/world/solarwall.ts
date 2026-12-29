@@ -71,7 +71,7 @@ export function wallPiece(half: THREE.Vector3): THREE.Group {
     }
   }
   group.add(new THREE.Mesh(boxUv(mergeGeometries(girders), 400), steel));
-  // the mesh between them, both faces (flat: either, never both, so one pass), its wires every 2 m
+  // the mesh between them, both faces (flat: either, never both, so one pass), its wires every 16 m
   const net = meshTexture();
   net.repeat.set((half.z * 2) / 2560, (half.y * 2) / 2560);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(half.z * 2, half.y * 2).applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1)), new THREE.MeshStandardMaterial({ map: net, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.6, metalness: 0.8 }));
@@ -190,7 +190,7 @@ export class WallScene {
 
   constructor() {
     // the far stretch: a band 2 km tall under the top edge, both ways from 8 km to its end
-    const band = new THREE.MeshBasicMaterial({ color: 0x0c0d10, transparent: true, depthWrite: false });
+    const band = new THREE.MeshBasicMaterial({ color: 0x0c0d10, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     const lights: number[] = [];
     for (const side of [-1, 1]) {
       const length = WALL_LENGTH / 2 - 160000;

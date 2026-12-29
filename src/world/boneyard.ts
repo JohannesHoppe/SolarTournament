@@ -15,7 +15,7 @@ import { letteringTexture, PAINT_ASPECT } from '../view/lettering';
 import { litWindows, type Pane } from '../view/windows';
 import { wrappedSign } from './fittings';
 import { DEPOT, deadInterceptor, type Stripped } from '../ship/models';
-import { rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
+import { mergeVertices, rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
 import { acos, atan2, cos, exp, hypot, sin } from '../detmath';
 import { BAY_BACK, boneyardRacks, BAY_HALF_WIDTH, BAY_HEIGHT, BAY_MOUTH, CAB_RADIUS, CRATER_CREST, DOME_RADIUS, GROUND, HAB_LIFT, HAB_RADIUS, TOWER_RADIUS, VAULT_RADIUS, CRATER_HEIGHT, CRATER_RADIUS, DEPOT_LAYOUT, DEPOT_PARTS, DEPOT_TYPE, EROSION_TYPES, type DepotPart, PAD, PAD_RADIUS, PSYCHE_BELOW, PSYCHE_CENTER, PSYCHE_RADIUS, RACK_BOXES, RACK_PARTS, RACK_DEPTH, RACK_GAP, RACK_HEIGHT, RACK_LENGTH, ROW_SPACING, TANK_RADIUS, YARD_SEED, VESTA_GROUND_TYPE, OCCATOR_TYPE, WALL_TYPE, PHOBOS_TYPE, CALLISTO_TYPE, POST_TYPE, EUROPA_TYPE, STATION_TYPE, IO_TYPE, GANYMEDE_TYPE, TITAN_TYPE, ENCELADUS_TYPE, IAPETUS_TYPE, MIRANDA_TYPE, TRITON_TYPE, MEMORIAL_TYPE, PLUTO_TYPE, MOON_TYPE, BALLROOM_TYPE, MERCURY_TYPE, CAMP_TYPE, CITY_TYPES, CRACK_TYPE, THROAT_TYPE, BATTLE_TYPES, STRAIT_TYPES, ICE_TYPES, SPIRE_TYPES, LINEAE_TYPE, RACK_RELIEFS } from './yard';
 import { bottle, colliderOnly, hall, platform } from './highball';
@@ -371,6 +371,8 @@ const PAINT_OF: Partial<Record<DepotPart, keyof typeof MODULE_PAINT>> = {
 
 const platings = new Map<string, THREE.MeshStandardMaterial>();
 let grime: THREE.Texture | null = null;
+/** The photograph every ground of a world is laid with, once on the graphics card. */
+let photo: THREE.Texture | null = null;
 let patches: THREE.Texture | null = null;
 
 /**
@@ -632,7 +634,7 @@ function cablesOn(r: Randomizer, half: THREE.Vector3, count: number): THREE.Buff
 /** Turns a shape built along y to lie along -x or z, and a ring lying in the xy plane to stand in the yz plane (quarter turns, no trigonometry). */
 const Y_TO_MINUS_X = new THREE.Matrix4().set(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 const Y_TO_Z = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
-const XY_TO_YZ = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1);
+const XY_TO_YZ = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
 /** How high the habitation cylinders' saddles stand (units, 6 m; see HAB_LIFT in world/yard). */
 const HAB_LIFT_DRAWN = HAB_LIFT;
 
@@ -914,7 +916,8 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
     }
     case 'dish': {
       add(lattice(half, 160), steel);
-      group.add(new THREE.Mesh(new THREE.SphereGeometry(320, 24, 8, 0, Math.PI * 2, 0, 0.8).applyMatrix4(Y_TO_X).translate(-200, half.y, 0), steel));
+      // a thin bowl, seen from both sides
+      group.add(new THREE.Mesh(new THREE.SphereGeometry(320, 24, 8, 0, Math.PI * 2, 0, 0.8).applyMatrix4(Y_TO_X).translate(-200, half.y, 0), Object.assign(steel.clone(), { side: THREE.DoubleSide })));
       add([block(40, 40, 40, 0, half.y + 60, 0)], looks.beacon);
       break;
     }
@@ -1166,7 +1169,7 @@ function depotFeet() {
  */
 export function groundMaterial(color: number, metalness: number, tile = DUST_TILE, soil: SoilKind = 'dust'): THREE.MeshStandardMaterial {
   grime ??= grimeTexture();
-  const middle = groundPhoto('2k');
+  const middle = (photo ??= groundPhoto('2k'));
   const material = new THREE.MeshStandardMaterial({ map: dustTexture(), roughness: 0.9, metalness, color, aoMap: grime, aoMapIntensity: 0 });
   const dustPatches = dustPatchTexture();
   material.onBeforeCompile = (shader) => {
@@ -1392,7 +1395,7 @@ export function reliefGround(half: THREE.Vector3, relief: Relief, color: number 
   }
   drawnOn(ground, grid);
   const [tint, plain] = [new THREE.Color(), new THREE.Color(typeof color === 'number' ? color : 0xffffff)];
-  ground.add(groundStones(grid, (traces?.seed ?? 0) + 500, land ?? ((x, z, out) => (shade?.(x, z, tint), out.copy(plain).multiply(shade ? tint : plain).multiplyScalar(0.35))), traces?.sites ?? []));
+  ground.add(groundStones(grid, (traces?.seed ?? 0) + 500, land ?? ((x, z, out) => (shade?.(x, z, tint), out.copy(plain).multiply(tint).multiplyScalar(0.35))), traces?.sites ?? []));
   return withCollider(ground, half);
 }
 
@@ -1538,7 +1541,8 @@ const BOULDER_CHUNKS = 6;
  */
 function boulders(list: readonly Pit[], top: number, ground: THREE.Material): THREE.Group {
   const r = new Randomizer(YARD_SEED + 74);
-  const shape = new THREE.IcosahedronGeometry(1, 0);
+  // welded, so a corner stays one point for all the faces that meet at it
+  const shape = mergeVertices(new THREE.IcosahedronGeometry(1, 0).deleteAttribute('uv').deleteAttribute('normal'));
   const p = shape.getAttribute('position');
   // a lumpy shape: each corner pushed in or out a little, flattened towards its base
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * r.range(0.8, 1.2), p.getY(i) * r.range(0.5, 0.8), p.getZ(i) * r.range(0.8, 1.2));

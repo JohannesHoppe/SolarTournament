@@ -52,8 +52,10 @@ function solarFields(): THREE.InstancedMesh {
   const uv = panel.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (PANEL_LENGTH / PANEL_HEIGHT) * (WING_CELLS_ACROSS / WING_CELLS_ALONG), WING_FRONT[0] + uv.getY(i) * (WING_FRONT[1] - WING_FRONT[0]));
   const cells = solarWing();
-  const material = behindAll(new THREE.MeshStandardMaterial({ map: cells.map, roughnessMap: cells.orm, metalnessMap: cells.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 0.6, side: THREE.DoubleSide }));
+  const material = behindAll(new THREE.MeshStandardMaterial({ map: cells.map, roughnessMap: cells.orm, metalnessMap: cells.orm, roughness: 1, metalness: 1, envMap: shine(), envMapIntensity: 0.6, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }));
   const mesh = new THREE.InstancedMesh(panel, material, FIELDS * ROWS * PANELS);
+  // after the plain they stand on, before all that flies
+  mesh.renderOrder = -1;
   const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), MERCURY_SUN);
   // a row runs square to the sun's bearing over the plain
   const along = new THREE.Vector3(-MERCURY_SUN.z, 0, MERCURY_SUN.x).normalize();

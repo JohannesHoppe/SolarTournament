@@ -94,7 +94,7 @@ export function ward(root: THREE.Group, { half, along, reach, own }: Deck, seed:
       pipes[0].push(tube(v(x + (couch % 2 ? 11 : -11), 10.4, middle + 4), v(x + (couch % 2 ? 9.5 : -9.5), 14, middle + 1), 0.16, 5));
       // the back of the monitor over the head: slots, a sticker's plate, the plug and its cable to the wall
       const back = wall - side * 8.35;
-      for (let q = 0; q < 5; q++) dark.push(box(6, 0.3, 0.12, x + 8, 41 + q * 0.75, back + side * 0.12 + side * 0.36 * (43 - 41 - q * 0.75) * -1));
+      for (let q = 0; q < 5; q++) dark.push(box(6, 0.3, 0.12, x + 8, 41 + q * 0.75, back + side * 0.12 + side * 0.36 * (43 - 41 - q * 0.75)));
       metal.push(box(2, 1.4, 1, x + 12.4, 42.6, back + side * 0.4));
       dark.push(tube(v(x + 12.4, 42.6, back + side * 0.8), v(x + 14, 37, wall - side * 3), 0.25, 5), tube(v(x + 14, 37, wall - side * 3), v(x + 13, 31, wall - side * 1), 0.25, 5));
       // a hatch in the wall beside each head, low down
@@ -140,7 +140,7 @@ export function ward(root: THREE.Group, { half, along, reach, own }: Deck, seed:
   cableCoils(clutter, v(-50, 0, 24), 3);
   jerrycan(clutter, v(28, 0, 29), 0.5);
   mop(clutter, v(14, 0, 24), 0.8);
-  fileStack(clutter, v(-138, 19.2, 6), 0.2, 4, seed + 22);
+  fileStack(clutter, v(-150, 19.2, 6), 0.2, 4, seed + 22);
   looseSheets(clutter, v(-110, 0, -12), 12, 5, seed + 23);
   mugs(clutter, [[-150, 19.2, 26], [-149, 19.2, -28], [-24, 18.8, -11]]);
   cans(clutter, [[-151, 19.2, 30, false], [-104, 0, 18, true]]);

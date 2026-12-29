@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { cos, sin } from '../detmath';
+import { glintHeld } from '../view/skylight';
+import { LAMP_GLINT } from './cladding';
 import { COLA_RED } from '../game/satire-ads';
 import { boxUv, canPrint } from '../view/surfaces';
 import { bottleLabelTexture, calendarTexture, coffeeRingTexture, furTexture, paperTexture, spineTexture, stickyTexture, tagTexture } from '../view/paper';
@@ -208,10 +210,12 @@ export function crate(clutter: Clutter, at: THREE.Vector3, turn: number, w: numb
 /** A crate's lid: its paint dulled by the hands and boots on it, scuffed matt, so a lamp over it never flares off its top. */
 const lidSteel = (paint: Paint) =>
   look(`lid:${paint}`, () => {
-    const material = steel(paint).clone();
+    // a clone leaves its original's held glint behind
+    const material = glintHeld(steel(paint).clone(), LAMP_GLINT);
     // no relief on a lid's thin edges, whose steep bumps would catch the lamp as a white streak
-    material.bumpMap = null;
+    material.normalMap = null;
     material.roughnessMap = null;
+    material.metalnessMap = null;
     material.roughness = 0.92;
     material.metalness = 0.3;
     material.envMapIntensity = 0.3;

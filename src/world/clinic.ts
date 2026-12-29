@@ -191,7 +191,7 @@ export function floorPixels(seed: number): Pixels {
 
 /**
  * The blanket's wool: a twill, its ribs running on the diagonal four threads a step, each thread
- * a shade of its own; matt. Its color is the material's (the Ministry's navy); the map holds the
+ * a shade of its own; matt. Its color is the material's (a washed-out blue-grey); the map holds the
  * weave's light and shade.
  */
 export function woolPixels(seed: number): Pixels {

@@ -356,6 +356,8 @@ class Burn {
 
   /** Shows the plasma at its strength and the hull's glow, flowing along `flow` (world, unit length). */
   show(flow: THREE.Vector3, time: number) {
+    // the hull changes its level of detail as it nears: the glow lies on the one it wears
+    for (const skin of this.skins) skin.geometry = (skin.parent as THREE.Mesh).geometry;
     const uniforms = this.sheath.material.uniforms;
     uniforms.flow.value.copy(flow);
     uniforms.heat.value = this.plasma;

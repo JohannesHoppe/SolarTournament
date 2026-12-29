@@ -352,8 +352,8 @@ const plumeBack = new THREE.Vector3();
  * Bots do not fly into a ring's housings (a race's gate, a base of Capture the Flag). Where
  * their way would cross a ring's plane within RING_HORIZON seconds on its housings or struts,
  * or within RING_MARGIN ship radii of them, the wanted velocity is pushed sideways, up to
- * CRUISE_SPEED the nearer the crossing: into the opening when the way meets the inner half of
- * the housings, else out past them.
+ * CRUISE_SPEED the nearer the crossing: into the opening when the way meets the inner
+ * quarter of the housings, else out past them.
  */
 const RING_HORIZON = 2;
 const RING_MARGIN = 1.5;

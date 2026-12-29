@@ -921,7 +921,8 @@ function canopyFrame(): THREE.BufferGeometry[] {
   for (const z of [front.z + 4, (front.z + back.z) / 2, back.z - 4]) {
     const end = at(along, z);
     // a bow: the canopy's upper half of its octagon as a thin hoop
-    const upper = OCTAGON.filter(([, y]) => y >= -0.6);
+    const over = OCTAGON.filter(([, y]) => y >= -0.6);
+    const upper = [...over.slice(1), over[0]];
     for (let i = 0; i + 1 < upper.length; i++) {
       const [p, q] = [upper[i], upper[i + 1]];
       const corner = ([cx, cy]: [number, number], dz: number) => ({ z: end.z + dz, w: 1.4, h: 1.4, x: cx * end.w, y: (end.y ?? 0) + cy * end.h });
@@ -978,12 +979,11 @@ export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
   const bells = driveBells([GUNMETAL, HEAT_TINT, HEAT_BLUE], STEEL);
   const parts = [
     ...panels,
-    ...canopyFrame(),
     paint(loft(RECTANGLE, ...HUMAN_SPINE), STEEL),
     paint(loft(RECTANGLE, { z: 160, w: 34, h: 12, y: -50 }, { z: -150, w: 22, h: 8, y: -40 }), STEEL),
     ...pair(paint(loft(OCTAGON, HUMAN_NACELLE[1], HUMAN_NACELLE[0]), STEEL)),
     ...pair(paint(loft(OCTAGON, NACELLE_CAP, NACELLE_END, 'back'), GUNMETAL)),
-    // the gutted hull has lost its left bell (the first half of driveBells' parts are the right side's)
+    // the gutted hull has lost its left bell (driveBells' parts alternate, right and left)
     ...(stripped === 'gutted' ? bells.filter((_, k) => k % 2 === 0) : bells),
     paint(loft(RECTANGLE, { z: 262, w: 40, h: 28, y: -2 }, { z: 200, w: 44, h: 32, y: 0 }), GUNMETAL),
     ...RIBS.map((y) => paint(loft(RECTANGLE, { z: 266, w: 46, h: 2.5, y }, { z: 214, w: 46, h: 2.5, y }), STEEL)),
@@ -996,7 +996,8 @@ export function deadInterceptor(stripped: Stripped): THREE.BufferGeometry {
     ...(stripped === 'flank' ? finFrame().map(mirror) : [mirror(strut), mirror(plate), ...mounts(DEAD_OLIVE_DARK).map(mirror), mirror(fin), mirror(stripe)]),
   ];
   // the yard has hundreds of them: what is smaller than 30 cm is left out (see ship/detail)
-  return toCreasedNormals(mergeGeometries(coarsened(parts, 1)), CREASE);
+  // but for the canopy's bars, thin as they are: the frame is what is left of the cockpit
+  return toCreasedNormals(mergeGeometries([...coarsened(parts, 1), ...canopyFrame()]), CREASE);
 }
 /** A dead hull's olive, faded by decades in the sun: lighter and greyer than a flying hull's, its struts darker; the red-brown primer of a repair never finished; the tournament's orange of its fins faded to a dull ochre; its seat's dark padding. */
 const DEAD_OLIVE = 0x7a8460;

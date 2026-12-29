@@ -1300,8 +1300,8 @@ export class Ship {
   }
 
   /**
-   * The nanobots (see NANO_WAIT), gear bought in the hangar (Perks.nanobots; stock ships, the
-   * bots' too, carry none): once nothing has hurt the drive or the thrusters for NANO_WAIT
+   * The nanobots (see NANO_WAIT), gear bought in the hangar (Perks.nanobots; a stock ship
+   * carries none, a bot's does, see BOT_GEAR in game/hangar): once nothing has hurt the drive or the thrusters for NANO_WAIT
    * seconds, they mend both back to whole in NANO_SECONDS; a new blow stops them and the wait
    * begins again. The hull they leave alone: it is the clone's life. Run by the browser that
    * flies the ship, so the others see the mended parts in its state.

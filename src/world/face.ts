@@ -137,6 +137,7 @@ export function skyBody(at: THREE.Vector3, axes: THREE.Vector3 | number, face: F
   const [map, normalMap] = [texture(THREE.SRGBColorSpace), texture(THREE.NoColorSpace)];
   const material = order(new THREE.MeshStandardMaterial({ map, normalMap, normalMapType: THREE.ObjectSpaceNormalMap, roughness: 1, metalness: 0 }));
   const behind = material.onBeforeCompile;
+  const ordered = material.customProgramCacheKey.bind(material);
   const air = face.air === undefined ? null : { value: new THREE.Color(face.air) };
   material.onBeforeCompile = (shader, renderer) => {
     behind.call(material, shader, renderer);
@@ -158,7 +159,9 @@ export function skyBody(at: THREE.Vector3, axes: THREE.Vector3 | number, face: F
   #include <opaque_fragment>`,
       );
   };
-  material.customProgramCacheKey = () => (air ? 'airy-face' : 'face');
+  // how it is ordered in depth (behindAll) is part of its shader, and so of its key
+  const key = ordered();
+  material.customProgramCacheKey = () => `${key}-${air ? 'airy-face' : 'face'}`;
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48).scale(half.x, half.y, half.z), material);
   mesh.position.copy(at);
   mesh.userData.shadowless = true;

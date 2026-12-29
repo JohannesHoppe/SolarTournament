@@ -246,7 +246,9 @@ export class RiggedFar extends THREE.LOD {
     this.far.bind(first.skeleton, first.bindMatrix);
     this.far.frustumCulled = false;
     this.far.visible = false;
-    first.parent!.add(this.add(this.far));
+    // before the figure's parts: three.js asks it which shape shows on its way through them
+    const siblings = first.parent!.add(this.add(this.far)).children;
+    siblings.unshift(siblings.pop()!);
   }
 
   /** Frees the coarse shape. */

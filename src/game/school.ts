@@ -443,7 +443,7 @@ const STOP_SPEED = 200;
 /** Radius of the debris of the dodge drill: 15 m. */
 const DEBRIS_RADIUS = 300;
 /** The debris is an icosahedron as large as DEBRIS_RADIUS: its faces lie this share of it out from its center, as far as it meets rock. */
-const DEBRIS_FILL = 0.8;
+export const DEBRIS_FILL = 0.8;
 /** The debris that burst on rock (see Markers.update), by its live position: it threatens nobody any more. */
 const burst = new WeakSet<THREE.Vector3>();
 /** Whether a chunk of debris (its live position, see Markers.debris) burst on rock. */

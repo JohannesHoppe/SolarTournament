@@ -44,7 +44,7 @@ export const YARD_SEED = 7731;
 /** Racks stand in rows this far apart (units, 260 m), with this gap between two racks of a row (80 m). */
 export const ROW_SPACING = 5200;
 export const RACK_GAP = 1600;
-/** The far end of the lane through the yard (units, 1.3 km out): beside the last racks of the rows, where rack 7731 stands. */
+/** The far end of the lane through the yard (units, 1.08 km out): beside the last racks of the rows, where rack 7731 stands. */
 export const YARD_END = 3 * (RACK_LENGTH + RACK_GAP) + RACK_LENGTH / 2;
 /** A rack's middle stands this high: on the ground. */
 export const RACK_Y = GROUND + RACK_HEIGHT / 2;

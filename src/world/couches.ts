@@ -280,7 +280,7 @@ export function couches(): THREE.Group {
   glass.renderOrder = 1;
   root.add(glass);
 
-  // the couches' numbers hung from the cable tray over each head, 11 to 20; 14 the Host's
+  // the couches' numbers hung from the cable tray over each head, 12 to 21; 14 the Host's
   for (const side of [-1, 1])
     for (const [k, x] of ALONG.entries()) {
       const number = numberOf(side, k);
@@ -294,7 +294,6 @@ export function couches(): THREE.Group {
   for (const s of [-1, 1]) {
     trays.push(box(hx * 2 - 8, 0.6, 8, 0, hy * 2 - 5, s * (hz - 5)), box(hx * 2 - 8, 2.4, 0.4, 0, hy * 2 - 4, s * (hz - 9)));
     for (let x = -hx + 12; x < hx; x += 24) trays.push(box(0.6, 4, 0.6, x, hy * 2 - 2.5, s * (hz - 9)));
-    for (const dz of [2, 3.6, 5.2, 6.8]) cables.push(rotateZ(new THREE.CylinderGeometry(0.6, 0.6, hx * 2 - 10, 6), Math.PI / 2).translate(0, hy * 2 - 4, s * (hz - dz)));
   }
   root.add(laid(trays, steel, 10));
   const housings: THREE.BufferGeometry[] = [];

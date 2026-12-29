@@ -6,8 +6,8 @@ import { METERS_PER_UNIT } from './flight';
  * Extreme g: what still costs a clone its steadiness. The Games' clones are seasoned pilots in
  * their gel (see Ship.strain): a full burn, the hardest turn of a race, a dogfight's pulls and an
  * overdrive's shove they fly through unhindered, only their view darkening. Past EXTREME_G (g,
- * beyond the gel's 25 g and the overdrive's shove) the load bites: a carve in air at 35 to 40 g,
- * a cable's swing at 30 g, a hard ram. The bite (0..1) builds while the load stays past it, full
+ * beyond the gel's 25 g and the overdrive's shove) the load bites: a carve in air at up to 40 g,
+ * a hard ram. The bite (0..1) builds while the load stays past it, full
  * after EXTREME_ONSET seconds, and fades in EXTREME_FADE once it eases.
  */
 export const EXTREME_G = 38;

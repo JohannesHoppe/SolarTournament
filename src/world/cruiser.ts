@@ -523,17 +523,17 @@ export function cruiser(): { root: THREE.Group; boxes: readonly HullBox[] } {
     for (const [from, x, wide, high] of [[NAME.from, NAME.x, 1700, 280], [SEAL.from, SEAL.x, 420, 360], ...HANGARS.map(({ from, x }) => [from, x, 1000, 370] as const)] as const) lay(from, x, wide, high, 4, wash);
   }
 
-  // the running lights: red at the bow to port (-z), green to starboard, white along the spine and at the stern
+  // the running lights: red at the bow to port (+z, its bow at -x), green to starboard, white along the spine and at the stern
   const lamp = (color: string, at: readonly [number, number, number], size: number) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowDot(color), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     sprite.position.set(...at);
     sprite.scale.setScalar(size);
     root.add(sprite);
   };
-  lamp('#ff3a2a', [-4800, 0, -330], 110);
-  lamp('#3aff7a', [-4800, 0, 330], 110);
+  lamp('#ff3a2a', [-4800, 0, 330], 110);
+  lamp('#3aff7a', [-4800, 0, -330], 110);
   for (const side of [-1, 1]) for (const [x, y] of [[-6400, 60], [-3400, 370], [850, 640], [4500, 440]] as const) lamp('#ffffff', [x, side * y, 0], 90);
-  for (const s of [-1, 1]) for (const v of [-1, 1]) lamp(s > 0 ? '#3aff7a' : '#ff3a2a', new THREE.Vector3(FIN.tip[1], FIN.reach + 30, 0).applyMatrix4(finFrame(s, v)).toArray(), 90);
+  for (const s of [-1, 1]) for (const v of [-1, 1]) lamp(s > 0 ? '#ff3a2a' : '#3aff7a', new THREE.Vector3(FIN.tip[1], FIN.reach + 30, 0).applyMatrix4(finFrame(s, v)).toArray(), 90);
   // the floodlights at the jaws of the clamps, white over the azure
   for (const side of [-1, 1]) for (const along of [-1, 1]) lamp('#e8f2ff', [CLAMP_AT.x + along * ARM_SPREAD, 140, side * (BEAM + ARM_REACH)], 200);
 

@@ -382,7 +382,7 @@ function texture(data: Uint8Array, { width, height }: CladPixels, srgb: boolean,
 }
 
 /** The most a lamp glints on a lining or a piece of furniture (linear): these are dull things, no lamp blinds from them. */
-const LAMP_GLINT = 0.5;
+export const LAMP_GLINT = 0.5;
 const materials = new Map<string, THREE.MeshStandardMaterial>();
 function material(key: string, pixels: () => CladPixels, tiled: boolean, tint: number): THREE.MeshStandardMaterial {
   let made = materials.get(key);

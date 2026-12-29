@@ -333,7 +333,7 @@ export class Hologram {
     const height = this.canvas.clientHeight;
     if (width === 0 || height === 0) return;
     const ratio = Math.min(window.devicePixelRatio, look.pixelRatio);
-    if (this.canvas.width !== Math.round(width * ratio) || this.canvas.height !== Math.round(height * ratio)) {
+    if (this.canvas.width !== Math.floor(width * ratio) || this.canvas.height !== Math.floor(height * ratio)) {
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(width, height, false);
       this.aim(width / height);

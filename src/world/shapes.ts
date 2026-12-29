@@ -777,7 +777,9 @@ function outfit(half: THREE.Vector3, frames: readonly number[], end: number, dom
       if (r.nextFloat() < 0.75) {
         const z = side * hz * 0.45;
         const y = -hy - 33;
-        parts.push(turned([[from + 6, 0], [from + 10, 14], [from + 22, 24], [from + 36, 28], [to - 36, 28], [to - 22, 24], [to - 10, 14], [to - 6, 0]], y, z, 14));
+        // a short bay's tank is all shoulders: its rings never pass each other
+        const waist = (from + to) / 2;
+        parts.push(turned([[from + 6, 0], [from + 10, 14], [from + 22, 24], [Math.min(from + 36, waist), 28], [Math.max(to - 36, waist), 28], [to - 22, 24], [to - 10, 14], [to - 6, 0]], y, z, 14));
         for (const share of [0.22, 0.78]) inside.push(block(12, 40, 66, from + share * (to - from), -hy - 18, z));
       }
     }

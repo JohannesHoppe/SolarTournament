@@ -53,9 +53,12 @@ export function warren(): { root: THREE.Group; boxes: readonly HullBox[] } {
   for (let k = 0; k < 14; k++) {
     const angle = r.range(-1.3, 1.6);
     const [w, h] = [r.range(30, 90), r.range(16, 40)];
-    patches.push(boxUv(rotateX(new THREE.BoxGeometry(w, 2, h), Math.PI / 2 - angle).translate(r.range(-x + 70, x - 70), sin(angle) * (y + 1), cos(angle) * (z + 1) * (k % 2 ? 1 : -1)).toNonIndexed(), PLATING_TILE));
+    // flat on the drum's ellipse where it lies, on one flank or the other
+    const flank = k % 2 ? 1 : -1;
+    const lean = atan2(sin(angle) / y, cos(angle) / z);
+    patches.push(boxUv(rotateX(new THREE.BoxGeometry(w, 2, h), flank * (Math.PI / 2 - lean)).translate(r.range(-x + 70, x - 70), sin(angle) * (y + 1), cos(angle) * (z + 1) * flank).toNonIndexed(), PLATING_TILE));
   }
-  for (const end of [-1, 1]) patches.push(boxUv(new THREE.BoxGeometry(4, 60, 44).translate(end * (x - 4), -10, 0).toNonIndexed(), PLATING_TILE));
+  for (const end of [-1, 1]) patches.push(boxUv(new THREE.BoxGeometry(10, 60, 44).translate(end * (x - 2), -10, 0).toNonIndexed(), PLATING_TILE));
   root.add(new THREE.Mesh(macroUv(mergeGeometries(patches), r.range(0, 1)), patchedPlating(`${PAINT.key}-patch`, { ...PAINT, seed: PAINT.seed + 1, tint: 0x7a6a52 })));
   // the valves: a housing round each pipe, its hand wheel, and the lock in hazard paint
   const steel = new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(3092), 0.6), color: 0x6d6a64 });

@@ -113,8 +113,8 @@ export class Helm {
   flipAligned = false;
   /**
    * The autopilot flies the own ship where its nose points (see flyByNose); in free drift the
-   * input turns the nose and nothing else, and the ship slides on. On at the start of a round; T
-   * switches to free drift and back at once.
+   * input turns the nose and nothing else, and the ship slides on. Off at the start of a round; T
+   * switches to it and back at once.
    */
   autopilot = false;
   /** The nose is on a ship: the laser would hit now (see assistAim). */

@@ -1767,7 +1767,13 @@ export class Game implements OnlineGame {
       this.hud.show(!replaying && this.state === 'playing' && !this.sponsors.visible);
     }
     // the air's scenery follows the kill cam's eye (the next frame lays it out for the cockpit's again)
-    if (replaying) this.fx.airScene();
+    if (replaying) {
+      this.fx.airScene();
+      // and the ships are drawn as finely as they stand before it, a muzzle's flash as large
+      const sharp = strayPixels(1, 1, this.camera.projectionMatrix.elements[5]);
+      for (const ship of this.ships) ship.seenFrom(this.camera.position, sharp);
+      this.replayEffects.setViewport(viewport.height * this.renderer.getPixelRatio(), this.camera.fov);
+    }
     this.render.paint();
     if (replaying) this.killcam.restore();
     return true;

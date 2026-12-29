@@ -7,7 +7,7 @@
  * points). So two shoves as close together as the recharge lets them are safe (40, then 72), a
  * third that soon is not (104); a racer who waits until the gauge is down to 60 may shove again.
  * The boost never takes a ship faster than the tournament's limit plus one shove (see
- * BOOST_CAP in Game), so it lifts a racer back to speed out of a bend rather than piling speed on
+ * BOOST_CAP in game/botbrief), so it lifts a racer back to speed out of a bend rather than piling speed on
  * speed.
  */
 export const BOOST_RECHARGE = 8;

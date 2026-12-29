@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxUv, deckSurface, STATION_TILE, stationSurface, surfaced, wornSurface, type Wear } from '../view/surfaces';
 import { cos, sin } from '../detmath';
-import { sheetSteel } from './cladding';
+import { LAMP_GLINT, sheetSteel } from './cladding';
+import { glintHeld } from '../view/skylight';
 
 /**
  * What the rooms of the scenes in person (Rask's office, Patience's galley, the Gullet) are lined
@@ -105,7 +106,7 @@ export function sleeveSign(length: number, height: number, radius: (x: number) =
 
 /** A lamp's shade, `radius` across its mouth and `height` tall, seen from under it too: a painted cone, its middle at the origin. */
 export function lampshade(radius: number, height: number): THREE.Mesh {
-  const paint = kept('shade', () => Object.assign(sheetSteel(1, 0x4c4f48).clone(), { side: THREE.DoubleSide }));
+  const paint = kept('shade', () => Object.assign(glintHeld(sheetSteel(1, 0x4c4f48).clone(), LAMP_GLINT), { side: THREE.DoubleSide }));
   return new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.16, radius, height, 40, 1, true), paint);
 }
 

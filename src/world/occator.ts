@@ -397,7 +397,12 @@ function gatehouse(): THREE.Group {
   for (let k = 0; k < 9; k++) hull.push(box(r.range(120, 340), r.range(80, 200), 120).translate(r.range(-1, 1) * (wide - 200), (k % 2 ? -high + r.range(200, 700) : high - r.range(160, 380)), -deep - 30));
   // the ramp from the sill down to the terrace, in two flights
   steel.push(beam(new THREE.Vector3(-300, -high + 110, -deep - 1500), new THREE.Vector3(-300, mouthY - mh - 20, -deep), 420, 30));
-  for (const z of [-300, -700, -1100]) steel.push(...[-480, -120].map((x) => box(26, 700, 26).translate(x, -high + 250 - z * 0.05 - 300, -deep + z)));
+  // its posts, from under it down into the ground
+  const sill = mouthY - mh - 20;
+  for (const z of [-300, -700, -1100]) {
+    const [top, foot] = [sill + (z / -1500) * (-high + 110 - sill) - 10, -high - 400];
+    steel.push(...[-480, -120].map((x) => box(26, top - foot, 26).translate(x, (top + foot) / 2, -deep + z)));
+  }
   for (let k = -4; k <= 4; k++) if (k !== 2) lamps.push(box(30, 22, 30).translate((k / 4) * mw * 0.92, mouthY - mh + 20, -deep - 60));
   for (const side of [-1, 1]) lamps.push(box(60, 26, 40).translate(side * mw * 0.7, mouthY + mh + 90, -deep - 100));
   group.add(new THREE.Mesh(macroUv(joined(hull.map((part) => put(boxUv(part.toNonIndexed(), STATION_TILE)))), 0.2), patchedPlating('occator-dome-1', DOME_PAINTS[1])));

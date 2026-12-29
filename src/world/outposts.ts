@@ -188,14 +188,14 @@ export const SCIENCE_STATION: Outpost = { paint: { key: 'europa-station', seed: 
 export function scienceStation(half: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
   const deck = FLOOR + DECK;
-  /** An octagonal tube along x, lying on a flat side. */
+  /** An octagonal tube along x, lying on a flat side, `radius` at its +x end and `end` at the other. */
   const tube = (x: number, long: number, radius: number, end = radius) => rotateZ(rotateY(new THREE.CylinderGeometry(end, radius, long, 8), Math.PI / 8), Math.PI / 2).translate(x, deck, 0).toNonIndexed();
   const shells: THREE.BufferGeometry[] = [];
   const bands: THREE.BufferGeometry[] = [];
   const bellows: THREE.BufferGeometry[] = [];
   const metal: THREE.BufferGeometry[] = [];
   for (const { x, half: long, radius } of MODULES) {
-    shells.push(tube(x, long * 2 - 80, radius), tube(x - long + 20, 40, radius * 0.86, radius).clone(), tube(x + long - 20, 40, radius, radius * 0.86));
+    shells.push(tube(x, long * 2 - 80, radius), tube(x - long + 20, 40, radius, radius * 0.86), tube(x + long - 20, 40, radius * 0.86, radius));
     for (const end of [-1, 1]) bands.push(tube(x + end * long * 0.7, 34, radius + 4));
     // the radiators, standing on edge along the roof
     for (const side of [-1, 1]) metal.push(rotateX(block(long * 1.3, 90, 6, 0, 45, 0), side * 0.35).translate(x, deck + radius * FLAT, side * radius * 0.28));

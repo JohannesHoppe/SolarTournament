@@ -143,7 +143,7 @@ export function memorialStation(box: THREE.Vector3): THREE.Group {
   const roof = floor + hall.high + hall.across / 2;
   const mastHalf = new THREE.Vector3(60, 300, 60);
   group.add(new THREE.Mesh(boxUv(mergeGeometries(lattice(mastHalf, 150).map((part) => noUv(part.translate(hall.x - 1100, roof + mastHalf.y - 40, 0)))), 400), steel));
-  group.add(new THREE.Mesh(rotateZ(rotateX(new THREE.SphereGeometry(300, 20, 6, 0, Math.PI * 2, 0, 0.7), Math.PI).translate(0, 300, 0), -0.5).translate(hall.x - 1100, roof + mastHalf.y * 2 - 40, 0), steel));
+  group.add(new THREE.Mesh(rotateZ(rotateX(new THREE.SphereGeometry(300, 20, 6, 0, Math.PI * 2, 0, 0.7), Math.PI).translate(0, 300, 0), -0.5).translate(hall.x - 1100, roof + mastHalf.y * 2 - 40, 0), Object.assign(steel.clone(), { side: THREE.DoubleSide })));
   // lamps at the plinth's corners lighting the spire; the beacon
   const lamps = plinthLamps(floor).map(({ x, y, z }) => block(50, 50, 50, x, y, z));
   group.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(2.5), toneMapped: false })));

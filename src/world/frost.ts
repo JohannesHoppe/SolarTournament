@@ -98,7 +98,7 @@ const FROST_GRAINS = /* glsl */ `
 			float share = k == 0 ? 1.0 - fract( frostSize ) : fract( frostSize );
 			// most crystals are small and dull, a few flash
 			float strong = frostHash( cell + 41.0 ).x;
-			frostSpot[ k ] = smoothstep( 1.1 * pixel, 0.3 * pixel, length( off ) ) * share * strong * strong * strong;
+			frostSpot[ k ] = ( 1.0 - smoothstep( 0.3 * pixel, 1.1 * pixel, length( off ) ) ) * share * strong * strong * strong;
 			frostFacet[ k ] = normalize( normalMatrix * ( frostUp + ( frostHash( cell + 17.0 + level ) - 0.5 ) * 1.3 ) );
 		}
 		// the patches lie in space, not on a plane chosen by the slope: they run on over every edge, their rims drawn out, and drawn long downwards, so a wall is bared in runs from its lip to its foot and never in blots

@@ -76,6 +76,9 @@ export function yacht(): { root: THREE.Group; boxes: readonly HullBox[] } {
   const uv = body.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 2 * Math.PI * YACHT_RADIUS) / ARMOR_TILE, (uv.getY(i) * 2 * YACHT_HALF) / ARMOR_TILE);
   root.add(new THREE.Mesh(body, paint(WINE)));
+  // its stern, closed round the bells' mounts
+  const stern = profile(1);
+  root.add(new THREE.Mesh(rotateY(new THREE.CircleGeometry(stern, 48), Math.PI / 2).translate(YACHT_HALF, 0, 0), paint(NIGHT)));
 
   // the white band at the waist and the gold ring at its stern edge
   const waist = 0.15 * YACHT_HALF;

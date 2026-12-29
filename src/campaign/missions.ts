@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { msg, t } from '../i18n/i18n';
 import { ANNOUNCER_ADMITTED, ANNOUNCER_BOUNTY, ANNOUNCER_TITAN, ANNOUNCER_UNDYING, CAMPAIGN, CRISP, HEDDA, JACK, KESH, NAVY, PERIHELION, PIM, PRESIDENT, QUILL, RASK, SAW, SPARE, TALLY, TIPS, VEY } from '../music/lines';
-import { ahead, aimError, clear, CORE_SHARE, DRILL, burstOnRock, faceOpenSpace, holdFor, passRing, PIPE_BORE, RING_RADIUS, saying, stop, type Aside, type Attempt, type Drill, type Markers, type SchoolContext } from '../game/school';
+import { ahead, aimError, clear, CORE_SHARE, DEBRIS_FILL, DRILL, burstOnRock, faceOpenSpace, holdFor, passRing, PIPE_BORE, RING_RADIUS, saying, stop, type Aside, type Attempt, type Drill, type Markers, type SchoolContext } from '../game/school';
 import type { Skill, Skills } from '../ship/bots';
 import { MASS } from '../world/bodies';
 import { RISE, VESTA_GROUND } from '../world/vesta';
@@ -3409,7 +3409,12 @@ const boreCave: Drill = {
       const hole = a.points[a.count];
       const r = new Randomizer(textSeed(`bore ${a.count}`));
       // the rock leaves along the hole, out of the cliff towards the crater
-      for (let i = 0; i < BORE_RUBBLE; i++) markers.debris(hole.clone(), onPlace(-1, r.range(-0.3, 0.6), r.range(-0.6, 0.6)).normalize().multiplyScalar(r.range(...RUBBLE_SPEED)), r.range(40, 160));
+      // each piece starts clear of the cliff by its own size: one that touches rock is gone
+      for (let i = 0; i < BORE_RUBBLE; i++) {
+        const size = r.range(40, 160);
+        const out = onPlace(-1, r.range(-0.3, 0.6), r.range(-0.6, 0.6)).normalize();
+        markers.debris(onPlace(-1, 0, 0).multiplyScalar(size * DEBRIS_FILL).add(hole), out.multiplyScalar(r.range(...RUBBLE_SPEED)), size);
+      }
       ctx.blast(hole);
       a.count++;
     }

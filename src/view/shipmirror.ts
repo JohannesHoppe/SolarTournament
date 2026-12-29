@@ -162,16 +162,21 @@ export interface MirroredShip {
   readonly driveLight: { burn: number; color: THREE.Color };
   /** The light of its neon trim's stripes, black without any. */
   readonly neonLight: THREE.Color;
+  /** What it wears, as far as its kind has two looks: the campaign's hull is scrap or the Magpie. */
+  readonly perks?: { readonly magpie: boolean };
 }
 
 /** Draws the ships' views and tells the shaders each frame which ships fly near the eye. */
 export class ShipMirror {
   private sheets: THREE.WebGLArrayRenderTarget | null = null;
-  private readonly drawn = new Set<ShipType>();
+  /** The kinds drawn, and whether as the Magpie. */
+  private readonly drawn = new Map<ShipType, boolean>();
   /** How far each kind reaches from its middle (units), and its box's half extents as shares of that. */
   private readonly reach = new Map<ShipType, number>();
   private readonly half = new Map<ShipType, THREE.Vector3>();
   private readonly near: { ship: MirroredShip; far: number }[] = [];
+  /** The entries `near` is filled from, kept from frame to frame. */
+  private readonly entries: { ship: MirroredShip; far: number }[] = [];
   private readonly position = new THREE.Vector3();
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {}
@@ -188,7 +193,11 @@ export class ShipMirror {
     for (const ship of ships) {
       if (!ship.alive) continue;
       const far = ship.root.getWorldPosition(this.position).distanceTo(eye);
-      if (far < FARTHEST) near.push({ ship, far });
+      if (far >= FARTHEST) continue;
+      const entry = (this.entries[near.length] ??= { ship, far });
+      entry.ship = ship;
+      entry.far = far;
+      near.push(entry);
     }
     near.sort((a, b) => a.far - b.far);
     near.length = Math.min(near.length, MIRRORED_SHIPS);
@@ -197,7 +206,7 @@ export class ShipMirror {
     let count = 0;
     for (const { ship } of near) {
       // a fresh clone's hull blinks: its views wait for a frame that shows it
-      if (!this.drawn.has(ship.type) && !this.draw(ship)) continue;
+      if (this.drawn.get(ship.type) !== !!ship.perks?.magpie && !this.draw(ship)) continue;
       const i = count++;
       const { mirrorShipAt, mirrorShipTurn, mirrorShipLook } = SHIP_MIRROR;
       const { x, y, z } = ship.root.position;
@@ -241,7 +250,7 @@ export class ShipMirror {
       box.union(part.geometry.boundingBox!.clone().applyMatrix4(matrix));
     });
     if (!skins.length) return false;
-    this.drawn.add(ship.type);
+    this.drawn.set(ship.type, !!ship.perks?.magpie);
     if (!box.isEmpty()) reach = Math.max(box.min.length(), box.max.length());
     this.reach.set(ship.type, reach);
     this.half.set(ship.type, new THREE.Vector3(Math.max(-box.min.x, box.max.x), Math.max(-box.min.y, box.max.y), Math.max(-box.min.z, box.max.z)).multiplyScalar(1.03 / reach));
@@ -270,7 +279,8 @@ export class ShipMirror {
       hazeUniforms(shader, facing);
       shader.fragmentShader = shader.fragmentShader.replace(/}\s*$/, 'gl_FragColor.a = 0.0;\n}');
     };
-    const mark = new THREE.MeshBasicMaterial({ color: 0x8080ff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false });
+    // the stripes face as the hull under them does, just before it
+    const mark = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const stand = (geometry: THREE.BufferGeometry, paint: THREE.Material, matrix: THREE.Matrix4) => {
       const copy = new THREE.InstancedMesh(geometry, paint, views.length);
       views.forEach((view, k) => copy.setMatrixAt(k, view.clone().multiply(matrix)));

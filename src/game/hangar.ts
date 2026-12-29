@@ -506,7 +506,9 @@ export class Earned {
 
   /** The best score a round of the Games has brought. */
   get best() {
-    return Number(storageGet(BEST_SCORE_KEY) ?? 0);
+    const kept = Number(storageGet(BEST_SCORE_KEY) ?? 0);
+    // an unreadable entry would never be beaten
+    return Number.isFinite(kept) ? kept : 0;
   }
 
   /**
