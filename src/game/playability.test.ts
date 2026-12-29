@@ -9,7 +9,7 @@ import { IDLE, MOUSE_FULL_DEFLECTION, pointerAxis } from '../input/input';
 import { BRAKE_COURSE, COIL_COURSE, CORE_SHARE, CURVE_COURSE, CURVE_SPEED, CURVE_ZONE, LINE_COURSE, LINE_PACE, LINE_SPARE, RING_COURSE, RING_RADIUS, ringCourse } from './school';
 import { testField } from '../test/field';
 import { flyCourse, SHIP_RADIUS, startFlight, STEP } from '../test/pilot';
-import { Human, ORDINARY, racer, type Pedal } from '../test/human';
+import { Human, ORDINARY, racer, SPREAD, type Pedal } from '../test/human';
 import { RacingLine } from './racingline';
 import { DETAIL } from '../world/rocks';
 
@@ -142,6 +142,32 @@ describe('a simulated Host in open space', () => {
 
   // with the autopilot the nose waits for a fast flight; to keep the nose on a crossing ship a
   // Host switches to free drift, where the nose turns freely and the ship slides on
+  it("brings a gamepad's crosshair onto a crossing bot nearly as fast as the mouse's", () => {
+    const bot = (t: number) => new THREE.Vector3(4000 - 800 * t, 1000, -12000);
+    const toBot = new THREE.Vector3();
+    /** Until the nose is first on the bot (s), the mean over every pair of hands. */
+    const first = (thumb?: number) => {
+      let sum = 0;
+      for (const hands of SPREAD) for (const seed of [1, 2]) {
+        const flight = startFlight(new THREE.Vector3(), new THREE.Vector3(0, 0, -1), 1000);
+        const human = new Human(flight, STEP, seed, { ...hands, thumb });
+        human.autopilot = false;
+        let t = 0;
+        for (; t < 10; t += STEP) {
+          flight.update(STEP, human.fly(flight, bot(t), 'coast', still, bot(t)), still);
+          toBot.copy(bot(t)).sub(flight.position);
+          if (angleTo(flight.forward(), toBot) < SHIP_RADIUS / toBot.length()) break;
+        }
+        sum += t;
+      }
+      return sum / (SPREAD.length * 2);
+    };
+    const still = new THREE.Vector3();
+    const mouse = first(), thumb = first(0.07);
+    console.info(`Host's nose on a crossing bot after ${mouse.toFixed(2)} s by mouse, ${thumb.toFixed(2)} s by a trembling thumb`);
+    expect(thumb).toBeLessThan(mouse * 1.4);
+  });
+
   it('holds a crossing bot under the crosshair long enough to hit it, in free drift', () => {
     // a bot 600 m ahead and to the right, crossing at 40 m/s
     const bot = (t: number) => new THREE.Vector3(4000 - 800 * t, 1000, -12000);

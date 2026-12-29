@@ -180,16 +180,18 @@ function quantize(v: { x: number; y: number }) {
 }
 
 /**
- * The turn stick's answer to the finger: nothing within TURN_DEAD of its middle, then by the
- * power TURN_CURVE of the way out, so a small push turns the nose slowly enough to aim with, and
- * only the stick's rim turns it at full rate. The finger's few millimetres would else be full
- * deflection.
+ * A turn stick's answer to the finger (the touch stick's, and a gamepad's with a dead zone and a
+ * curve of its own, see STICK_CURVE in ./input): nothing within `dead` of its middle, then by the
+ * power `curve` of the way out, so a small push turns the nose slowly enough to aim with, and only
+ * the stick's rim turns it at full rate. The finger's few millimetres would else be full
+ * deflection. Written into `out`.
  */
-export function turnShape(v: { x: number; y: number }) {
-  const out = Math.min(1, Math.sqrt(v.x * v.x + v.y * v.y));
-  if (out <= TURN_DEAD) return { x: 0, y: 0 };
-  const scale = pow((out - TURN_DEAD) / (1 - TURN_DEAD), TURN_CURVE) / out;
-  return { x: v.x * scale, y: v.y * scale };
+export function turnShape(v: { x: number; y: number }, dead = TURN_DEAD, curve = TURN_CURVE, out = { x: 0, y: 0 }) {
+  const push = Math.min(1, Math.sqrt(v.x * v.x + v.y * v.y));
+  const scale = push <= dead ? 0 : pow((push - dead) / (1 - dead), curve) / push;
+  out.x = v.x * scale;
+  out.y = v.y * scale;
+  return out;
 }
 const TURN_DEAD = 0.08;
 const TURN_CURVE = 2.2;

@@ -1,4 +1,4 @@
-import { fromKeyboard, TouchControls } from './touch';
+import { fromKeyboard, TouchControls, turnShape } from './touch';
 import { viewport } from '../view/screen';
 import { msg, t } from '../i18n/i18n';
 import { DJ_KEYS, PLACE_KEYS, keyboardLayout, keySpan, nameKeys, type DjKey, type KeyLayout } from './keys';
@@ -113,6 +113,14 @@ export const MOUSE_DEADZONE = 0.08;
 const FINE_AIM = 0.3;
 /** Stick deflections below this are treated as zero, so worn sticks do not drift. */
 export const STICK_DEADZONE = 0.15;
+/**
+ * A gamepad's turn stick answers by this power of the way out past its dead zone: fine in the
+ * middle, full rate at the rim. Flown by a simulated thumb that trembles by 2 to 10 % of the
+ * stick's travel (src/test/human.ts), a straight answer took it up to 2.3 s to bring a ship
+ * crossing 600 m off under the crosshair, and flew it into the walls of the Throat and the Crack; this one
+ * 0.9 to 1.1 s, a mouse 0.8 s, and every race to its finish in the mouse's time.
+ */
+export const STICK_CURVE = 2;
 /** Two taps of a thruster key (or two flicks of the thruster stick) the same way within this time (ms) dodge. */
 const DODGE_TAP_MS = 300;
 /** The thruster keys: which axis each pushes, and which way. */
@@ -363,10 +371,13 @@ export class Input {
     // fine aim: Shift, or pressing the left stick in
     const aim = keys.has('ShiftLeft') || keys.has('ShiftRight') || button(pad, PAD.leftStick) > 0.5 ? FINE_AIM : 1;
 
+    padStick.x = pad?.axes[0] ?? 0;
+    padStick.y = pad?.axes[1] ?? 0;
+    const turn = stickTurn(padStick, padStick);
     // the same object every frame, and no function made per call: reading the controls allocates nothing
     const out = this.controls;
-    out.yaw = clamp(keyAxis(keys, 'ArrowRight', 'ArrowLeft') + this.mouseStick.x + stick(pad, 0) + touch.turn.x) * aim;
-    out.pitch = clamp(keyAxis(keys, 'ArrowUp', 'ArrowDown') + this.mouseStick.y + stick(pad, 1) + touch.turn.y) * aim;
+    out.yaw = clamp(keyAxis(keys, 'ArrowRight', 'ArrowLeft') + this.mouseStick.x + turn.x + touch.turn.x) * aim;
+    out.pitch = clamp(keyAxis(keys, 'ArrowUp', 'ArrowDown') + this.mouseStick.y + turn.y + touch.turn.y) * aim;
     // the pilot does not roll: the flight computer keeps the ship upright (see Helm.fly in game/helm)
     out.roll = 0;
     out.thrust = Math.max(keys.has('KeyW') || touch.drive ? 1 : 0, button(pad, PAD.rt));
@@ -528,7 +539,7 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 /** Two keys as one axis: +1 for `plus` held, -1 for `minus`, 0 for both or neither. */
 const keyAxis = (keys: ReadonlySet<string>, plus: string, minus: string) => (keys.has(plus) ? 1 : 0) - (keys.has(minus) ? 1 : 0);
 /** A gamepad's axis past its deadzone, and a button's travel (0..1); 0 without a pad. */
-const stick = (pad: Gamepad | null, i: number) => stickAxis(pad?.axes[i] ?? 0);
+const stick = (pad: Gamepad | null, i: number) => deadzone(pad?.axes[i] ?? 0);
 const button = (pad: Gamepad | null, i: number) => pad?.buttons[i]?.value ?? 0;
 
 /** How long after a screen opened a confirm does not count (ms): a Host still pressing fire has not read it yet. */
@@ -539,8 +550,9 @@ const MODIFIERS = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRig
 
 /** Pointer offset (1 = full deflection) to turn input: dead zone in the center, clamped at the edge. */
 export const pointerAxis = (offset: number) => clamp(deadzone(offset, MOUSE_DEADZONE));
-/** A gamepad's stick (1 = pushed to its rim) to turn input: its dead zone in the center. */
-export const stickAxis = (travel: number) => deadzone(travel);
+/** A gamepad's turn stick (1 = pushed to its rim) to turn input, written into `out`: nothing in its middle, then by STICK_CURVE. */
+export const stickTurn = (travel: { x: number; y: number }, out?: { x: number; y: number }) => turnShape(travel, STICK_DEADZONE, STICK_CURVE, out);
+const padStick = { x: 0, y: 0 };
 
 /** A gamepad's button pressed or a stick pushed well past its dead zone: the Host steers with it. */
 function padTouched(pad: Gamepad): boolean {

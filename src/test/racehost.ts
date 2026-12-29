@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { ArenaProfile } from '../world/arenas';
 import { DETAIL } from '../world/rocks';
 import { testField } from './field';
-import { ORDINARY, raceLaps } from './human';
+import { ORDINARY, raceLaps, SPREAD } from './human';
 import { longTest } from './timeout';
 
 /** A middling bot, the yardstick of the lap times. */
@@ -22,6 +22,21 @@ const RACE_TIMEOUT = longTest(120_000);
  */
 export function raceTest(arena: ArenaProfile) {
   for (const autopilot of [false, true]) raceLap(arena, autopilot);
+}
+
+/** How far off a trembling thumb holds a gamepad's stick (share of its travel, see Hands.thumb). */
+const TREMBLE = 0.07;
+
+/** The same lap with a gamepad and the autopilot: a trembling thumb gets every ordinary and slow hand to the finish. */
+export function thumbTest(arena: ArenaProfile) {
+  it(
+    `a lap in ${arena.id} with a gamepad's stick under a trembling thumb: never lost, every gate passed`,
+    () => {
+      const { laps, gates } = raceLaps(testField(DETAIL), arena, SKILL, true, [SPREAD[1], SPREAD[3]].map((hands) => ({ ...hands, thumb: TREMBLE })));
+      for (const { hands, seed, flight } of laps) expect(flight.crashed ? 'lost' : `${flight.passed} of ${gates}`, `reaction ${hands.reaction} s, seed ${seed}`).toBe(`${gates} of ${gates}`);
+    },
+    RACE_TIMEOUT,
+  );
 }
 
 function raceLap(arena: ArenaProfile, autopilot: boolean) {

@@ -692,7 +692,7 @@ describe("the battleship and the field's rock", () => {
     expect(fleet.velocity.clone().sub(flew).length()).toBeLessThan(pull * 1.2 + 1);
     steps(ROUND_SECONDS - time, () => fleet.strayed);
     console.info(`${id}: strayed after ${(time - ARRIVAL - 60).toFixed(0)} s`);
-    expect(fleet.quaternion.angleTo(heading)).toBeLessThan(1e-6);
+    expect(quaternionAngleTo(fleet.quaternion, heading)).toBeLessThan(1e-6);
     expect(fleet.strayed).toBe(true);
     expect([fleet.down, fleet.present(time), fleet.sunk(time)]).toEqual([true, false, true]);
     expect(fleet.position.length() > ARENA_LIMIT || field.insideWell(fleet.position, 0)).toBe(true);

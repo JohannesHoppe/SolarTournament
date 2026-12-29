@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IDLE, MOUSE_DEADZONE, MOUSE_FULL_DEFLECTION, pointerAxis, STICK_DEADZONE, stickAxis, type Controls } from '../input/input';
+import { IDLE, MOUSE_DEADZONE, MOUSE_FULL_DEFLECTION, pointerAxis, STICK_CURVE, STICK_DEADZONE, stickTurn, type Controls } from '../input/input';
 import { cornerSpeed, flyByNose, MAX_SPEED, MAX_TURN_RATE, type FlightModel } from '../ship/flight';
 import { AIM_ASSIST_RANGE, assistAim, Brake, gateAssist, keepUpright, type Opening } from '../ship/computer';
 import { CAMERA_FOLLOW, CAMERA_FOV, CAMERA_TURN, CHASE_DISTANCE, CHASE_HEIGHT } from '../view/chase';
@@ -10,7 +10,7 @@ import { flyCourse, flyRings, marksOf, SHIP_RADIUS, startFlight, STEP, type Driv
 import { BOOST_RADIUS, Course, GATE_RADIUS } from '../game/race';
 import { RACE_SPEED } from '../ship/bots';
 import type { ArenaProfile } from '../world/arenas';
-import { exp, tan } from '../detmath';
+import { exp, pow, tan } from '../detmath';
 import { feltLoad } from '../ship/ship';
 import { extremeAfter, StrainHand } from '../ship/strainhand';
 import { angleTo, slerp, updateProjection } from '../detthree';
@@ -148,13 +148,23 @@ export class Human {
     this.wander(this.wobble, this.hands.noise);
     const thumb = this.hands.thumb;
     if (thumb !== undefined) this.wander(this.tremor, thumb * FULL);
-    const dead = (thumb === undefined ? MOUSE_DEADZONE : STICK_DEADZONE) * FULL;
     // a Host learns how hard the nose answers the pointer, and holds it no farther out than its
     // own lag lets it steer without swinging: the nose turns at `rate` for a full deflection
     const answer = (MAX_TURN_RATE * (0.3 + 0.7 * flight.thrusterFactor)) / (FULL / PIXELS_PER_RADIAN);
     const reach = Math.min(1, CALM / ((this.hands.reaction + this.hands.stroke) * answer));
     // and it knows the dead zone around the middle: it pushes past it for anything it sees off
-    this.seen.push({ x: past(seen.x + this.wobble.x, reach, dead), y: past(seen.y + this.wobble.y, reach, dead) });
+    const push = { x: seen.x + this.wobble.x, y: seen.y + this.wobble.y };
+    if (thumb === undefined) {
+      push.x = past(push.x, reach, MOUSE_DEADZONE * FULL);
+      push.y = past(push.y, reach, MOUSE_DEADZONE * FULL);
+    } else {
+      // on a stick it has learned how far out the turn it wants lies (stickTurn the other way round)
+      const want = Math.sqrt(push.x * push.x + push.y * push.y) * reach;
+      const far = want < 1 ? 0 : (FULL * (STICK_DEADZONE + (1 - STICK_DEADZONE) * pow(Math.min(1, want / FULL), 1 / STICK_CURVE)) * reach) / want;
+      push.x *= far;
+      push.y *= far;
+    }
+    this.seen.push(push);
     const late = this.seen.length > Math.round(this.hands.reaction / this.step) ? this.seen.shift()! : { x: 0, y: 0 };
     // the hand's eased stroke towards it, a critically damped spring, never off the screen
     const omega = 4.7 / this.hands.stroke;
@@ -170,8 +180,11 @@ export class Human {
     const out = thumb === undefined ? 1 : FULL / Math.max(FULL, Math.sqrt(this.pointer.x * this.pointer.x + this.pointer.y * this.pointer.y));
     this.pointer.x *= out;
     this.pointer.y *= out;
-    const turn = (px: number, off: number) => (thumb === undefined ? pointerAxis(px / FULL) : stickAxis(THREE.MathUtils.clamp((px + off) / FULL, -1, 1)));
-    const stick = { ...IDLE, yaw: turn(this.pointer.x, this.tremor.x), pitch: turn(this.pointer.y, this.tremor.y), thrust: pedal === 'drive' ? 1 : 0 };
+    const turn =
+      thumb === undefined
+        ? { x: pointerAxis(this.pointer.x / FULL), y: pointerAxis(this.pointer.y / FULL) }
+        : stickTurn({ x: (this.pointer.x + this.tremor.x) / FULL, y: (this.pointer.y + this.tremor.y) / FULL });
+    const stick = { ...IDLE, yaw: THREE.MathUtils.clamp(turn.x, -1, 1), pitch: THREE.MathUtils.clamp(turn.y, -1, 1), thrust: pedal === 'drive' ? 1 : 0 };
     // the clone's hands under the g it felt, late and unsteady as the game's are
     this.extreme = extremeAfter(this.extreme, feltLoad(flight.felt), this.step);
     const controls = this.hand.step(stick, this.extreme, this.step, () => this.random.nextFloat(), this.held);

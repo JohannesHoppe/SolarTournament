@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONFIRM_LOCK_MS, Input } from './input';
+import { CONFIRM_LOCK_MS, Input, STICK_DEADZONE, stickTurn } from './input';
 import { KeyLayout } from './keys';
 import { sheetRows } from './sheet';
 
@@ -142,6 +142,16 @@ describe('a flick of a thruster stick', () => {
     expect(flicked([0, 0.3, 0.6, 0.8, 1, 0.7, 0.4, 0.2, 0.6, 0.8, 1])).toEqual({ x: 1, y: 0 });
     expect(flicked([0, 1, 0.8, 1, 0.8, 1])).toBeNull();
     expect(flicked([0, 1, 0, -1])).toBeNull();
+  });
+});
+
+describe('the gamepad\u2019s turn stick', () => {
+  it('does nothing within its dead zone whichever way it leans, turns finely in its middle and at full rate at its rim', () => {
+    expect(stickTurn({ x: STICK_DEADZONE * 0.7, y: -STICK_DEADZONE * 0.7 })).toEqual({ x: 0, y: -0 });
+    expect(stickTurn({ x: 0.3, y: 0 }).x).toBeCloseTo((0.15 / 0.85) * (0.15 / 0.85), 9);
+    expect(stickTurn({ x: 0, y: -1 }).y).toBeCloseTo(-1, 9);
+    const leaning = stickTurn({ x: 0.5, y: 0.25 });
+    expect(leaning.x / leaning.y).toBeCloseTo(2, 9);
   });
 });
 
