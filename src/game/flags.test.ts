@@ -90,6 +90,18 @@ describe('capture the flag', () => {
     expect(Math.abs(sides[0] - sides[1])).toBeLessThan(2);
   });
 
+  it('keeps the side and the core in tow of a bot that goes on under another id', () => {
+    const { flags: f } = flags();
+    const ships = [pilot('b:old:0'), pilot('b:old:1')];
+    f.lead(ships, 0);
+    const side = f.teamOf('b:old:0');
+    f.cores[1 - side].carrier = 'b:old:0';
+    f.rename('b:old:0', 'b:new:0');
+    f.rename('nobody', 'someone');
+    expect([f.teamOf('b:old:0'), f.teamOf('b:new:0'), f.teamOf('someone')]).toEqual([-1, side, -1]);
+    expect(f.cores[1 - side].carrier).toBe('b:new:0');
+  });
+
   it('takes a core in tow, drops it with its carrier, sends it home, and captures', () => {
     const { f, orange, blue, ships } = match();
     expect([f.teamOf('o'), f.teamOf('b')]).toEqual([0, 1]);

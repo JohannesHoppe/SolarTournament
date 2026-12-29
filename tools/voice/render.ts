@@ -111,7 +111,8 @@ async function cloneIndex(store: string): Promise<CloneIndex | null> {
   const copy = join(clonesCache, `${store}.json`);
   try {
     const answer = await fetchRelease(releaseUrl(`${store}.json`), 20);
-    if (answer.status === 404 && !store.startsWith('nicole-')) return null;
+    // (one whose index was here before is only missing for now: an upload replaces it by deleting it first)
+    if (answer.status === 404 && !store.startsWith('nicole-') && !existsSync(copy)) return null;
     if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
     const text = await answer.text();
     const index = JSON.parse(text) as CloneIndex;

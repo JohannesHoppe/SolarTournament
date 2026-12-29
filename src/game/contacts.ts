@@ -45,6 +45,9 @@ export const SCRAPE_COLOR = new THREE.Color(1, 0.7, 0.3);
 export const STILL = new THREE.Vector3();
 /** A ship another browser runs is seen touching the ground within this much (units, 50 cm) more than its radius: its place comes eased in from the network, never pushed out of the ground as the ships run here are (see scrapeRemote). */
 const REMOTE_TOUCH = 10;
+/** Two ships that met have parted once this far (units, 2 m) stands between their hulls; and a blow has reached every browser after this long (s), so what still presses then is a new one. */
+const PARTED = 40;
+const BLOW_SETTLES = 0.5;
 /** The most a ship's strike sets a piece of junk tumbling (rad/s on top of its spin): a slow, visible turn, as a comet's shower or the battleship's ram leaves it. */
 const JUNK_TUMBLE = 0.6;
 
@@ -282,7 +285,29 @@ export class ShipContacts {
    */
   collideShips(now: number) {
     this.ramNow = now;
+    this.partPairs(now);
     meetPairs(this.world.ships, this.meetShips);
+  }
+
+  /**
+   * The meetings with ships of other browsers whose blow was dealt here, until they part: their
+   * picture flies on as before until their own browser's word of the blow arrives, so the hulls
+   * would close, and strike, again every frame.
+   */
+  private readonly struck: { a: Ship; b: Ship; at: number }[] = [];
+
+  /** Whether the pair's blow was dealt already (see struck). */
+  private dealt(a: Ship, b: Ship): boolean {
+    for (const pair of this.struck) if (pair.a === a && pair.b === b) return true;
+    return false;
+  }
+
+  /** Lets go of the pairs that parted, or whose blow has long arrived everywhere. */
+  private partPairs(now: number) {
+    for (let i = this.struck.length - 1; i >= 0; i--) {
+      const { a, b, at } = this.struck[i];
+      if (now - at > BLOW_SETTLES || now < at || a.flight.position.distanceTo(b.flight.position) > a.radius + b.radius + PARTED) this.struck.splice(i, 1);
+    }
   }
 
   /** The field time of collideShips' pass, for meetShips (a method kept bound, no closure a frame). */
@@ -303,8 +328,11 @@ export class ShipContacts {
     const overlap = (reach - distance) / 2;
     if (ownA) a.flight.position.addScaledVector(ramApart, -overlap);
     if (ownB) b.flight.position.addScaledVector(ramApart, overlap);
+    const apart = ownA && ownB;
+    if (!apart && this.dealt(a, b)) return;
     const closing = ram(a.body, b.body, ramApart, ownA, ownB);
     if (closing <= 0) return;
+    if (!apart) this.struck.push({ a, b, at: now });
     if (ownA) a.syncTransform();
     if (ownB) b.syncTransform();
     ramPoint.copy(a.flight.position).addScaledVector(ramApart, a.radius);

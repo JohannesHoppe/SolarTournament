@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocalTransport, MAX_MESSAGE_BYTES, PROTOCOL, TrysteroTransport, TURN_REFRESH_MS, withRelays } from './transport';
+import { LocalTransport, MAX_MESSAGE_BYTES, PROTOCOL, TrysteroTransport, TURN_REFRESH_MS, TURN_RETRY_MS, withRelays } from './transport';
 import relays from './relays.json';
 import { newIdentity, newNonce, ownIdentity, statement, type Hello, type Identity } from './identity';
 
@@ -250,6 +250,17 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     return who.id;
   }
 
+  it('opens the room only once what its listener waits for is there', async () => {
+    let ready = () => {};
+    const joining = TrysteroTransport.join('some-room-abcdef', new Promise<void>((resolve) => (ready = resolve)));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(trystero.state.rooms).toHaveLength(0);
+    ready();
+    const transport = await joining;
+    expect(trystero.state.rooms).toHaveLength(1);
+    transport.leave();
+  });
+
   it('takes a peer only once it signed this very connection with its key, under the id of that key', async () => {
     const transport = await TrysteroTransport.join('some-room-abcdef');
     const [room] = trystero.state.rooms;
@@ -452,6 +463,22 @@ describe('the tournament over WebRTC (TrysteroTransport)', () => {
     const before = fetched.length;
     await vi.advanceTimersByTimeAsync(TURN_REFRESH_MS);
     expect(fetched.length).toBe(before);
+  });
+
+  it('keeps the relay in use when a refresh brings none, and asks again soon', async () => {
+    const { transport, room } = await answered();
+    room.peers = { p1: connection() };
+    const { iceServers } = room.config.rtcConfig;
+    turnAnswer = async () => new Response('<h1>502</h1>', { status: 502 });
+    await vi.advanceTimersByTimeAsync(TURN_REFRESH_MS);
+    expect(room.config.rtcConfig.iceServers).toBe(iceServers);
+    expect(room.peers.p1.config.iceServers).toEqual([]);
+    const fresh = [{ urls: ['turn:turn.cloudflare.com:3478'], username: 'again', credential: 'c' }];
+    turnAnswer = async () => Response.json({ iceServers: fresh });
+    await vi.advanceTimersByTimeAsync(TURN_RETRY_MS);
+    expect(room.peers.p1.config.iceServers).toEqual(withRelays(fresh));
+    transport.leave();
+    turnAnswer = async () => Response.json({ iceServers: [{ urls: ['turn:turn.cloudflare.com:3478'], username: 'u', credential: 'c' }] });
   });
 
   it('leaves the TURN credentials as they are when the room was left while fresh ones were fetched', async () => {

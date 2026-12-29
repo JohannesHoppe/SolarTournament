@@ -17,7 +17,7 @@ const ROUND = Number(process.env.SOAK_ROUND ?? 100);
 const MODES = 5;
 
 /** Joins a tournament of tabs; the Host's clone flies with a wild hand on the keys. */
-async function join(page: Page, room: string) {
+async function join(page: Page, room: string, errors: string[]) {
   // three tabs of the GPU-less test browser play too slowly with their audio on: it stays
   // suspended here, the checks need none of it
   await page.addInitScript(() => {
@@ -33,7 +33,7 @@ async function join(page: Page, room: string) {
     };
   });
   // a page takes its time on a loaded machine; a round takes longer anyway
-  const errors = await openGame(page, `/?local=1#t=${room}`, 240_000);
+  await openGame(page, `/?local=1#t=${room}`, 240_000, errors);
   await page.evaluate(() => {
     const game = window.game;
     game.cheaters = [];
@@ -63,7 +63,6 @@ async function join(page: Page, room: string) {
     });
     document.getElementById('online')!.click();
   });
-  return errors;
 }
 
 /** A wild hand on the keys: every few tenths of a second other keys held, now and then a double tap (a dodge), the hook, the overdrive, a torpedo. */
@@ -119,7 +118,7 @@ test('honest tabs play a round of every mode and never take each other for cheat
   const errors: string[] = [];
   for (let i = 0; i < TABS; i++) {
     const page = await context.newPage();
-    errors.push(...(await join(page, room)));
+    await join(page, room, errors);
     await play(page, i === 0 ? 7 : 9);
     pages.push(page);
   }

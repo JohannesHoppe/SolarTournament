@@ -426,6 +426,9 @@ function sharedRadius(assets: Assets): number {
   return Math.max(colliderRadius(assets.ships.human), colliderRadius(assets.ships.alien)) * 0.8;
 }
 
+/** What is left of a drive: what rounding leaves of the last hit is nothing. */
+const worn = (left: number) => (left > 1e-6 ? left : 0);
+
 export class Ship {
   readonly flight = new FlightModel();
   /** The ship as a body on a rope or in a bump (see world/bodies): its flight, and an interceptor's mass (a drill's ship may weigh less: Scout One, see SchoolContext.spawnDrone). */
@@ -580,6 +583,8 @@ export class Ship {
     return Math.max(0, this.sunHeat - this.radiating);
   }
   alive = true;
+  /** From when (game time) a Host whose browser fell silent is out of the standings (see ABSENT_SECONDS in net/online); Infinity while it sends. */
+  absentAt = Infinity;
   score = 0;
   kills = 0;
   deaths = 0;
@@ -1048,6 +1053,7 @@ export class Ship {
     r.orientation.fromArray(state.q).normalize();
     r.spin.fromArray(state.w);
     r.at = now;
+    this.absentAt = Infinity;
     r.alive = state.a;
     this.flight.velocity.copy(r.velocity);
     this.flight.throttle = state.th;
@@ -1366,8 +1372,8 @@ export class Ship {
     }
 
     // into the drive: it loses thrust, and once nothing is left its reactor goes critical
-    this.drive = Math.max(0, this.drive - DRIVE_HIT * weight);
-    if (this.drive > 1e-6) return { status: this.structural(ARMOR_DAMAGE * weight, now), zone: 'drive' };
+    this.drive = worn(this.drive - DRIVE_HIT * weight);
+    if (this.drive > 0) return { status: this.structural(ARMOR_DAMAGE * weight, now), zone: 'drive' };
     return { status: this.structural(Infinity, now), zone: 'reactor' };
   }
 
@@ -1387,7 +1393,7 @@ export class Ship {
     if (damage.hull <= 0) return { status: 'hit', zone };
     this.thrusters = Math.max(0, this.thrusters - damage.thrusters);
     if (damage.drive > 0) {
-      this.drive = Math.max(0, this.drive - damage.drive);
+      this.drive = worn(this.drive - damage.drive);
       // the drive crushed: its reactor goes, as under the laser
       if (this.drive <= 1e-6) return { status: this.structural(Infinity, now), zone };
     }

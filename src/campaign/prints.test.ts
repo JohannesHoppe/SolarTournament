@@ -41,7 +41,9 @@ describe('what comes with dying cheap', () => {
     expect(cardOf(null, 'laser', false)).toBe('laser');
     expect(cardOf(null, undefined, false)).toBeNull();
     expect(cardOf('exhaust', undefined, false)).toBe('plume');
-    expect(cardOf('burnout', undefined, false)).toBe('blast');
+    for (const cause of ['burnout', 'reactor', 'charge', 'blast']) expect(cardOf(cause, undefined, false)).toBe(cause);
+    // nothing in the campaign kills by these: no card waits for them
+    for (const cause of ['sun', 'flare', 'self']) expect(cardOf(cause, undefined, false)).toBeNull();
     expect(cardOf('rock', undefined, false)).toBe('rock');
     expect(cardOf('edge', undefined, false)).toBeNull();
     expect(CARDS.length).toBe(ALBUM_ROWS.length * 4);

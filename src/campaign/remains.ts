@@ -62,7 +62,7 @@ export const TOW_SECONDS = 40;
 export const SNATCH_FROM = 12000;
 export const SNATCH_RANGE = 8000;
 export const SNATCH_AFTER = 3;
-/** A beam passing within DRONE_HIT (units, 4 m) of the drone, or the hull closing on it within RAM_REACH (units, 20 m) faster than RAM_SPEED (units/s, 10 m/s), costs DRONE_FINE (☉). */
+/** A beam passing within DRONE_HIT (units, 4 m) of the drone, or the hull flying at it within RAM_REACH (units, 20 m) and closing on it, both faster than RAM_SPEED (units/s, 10 m/s), costs DRONE_FINE (☉). */
 export const DRONE_HIT = 80;
 export const RAM_REACH = 400;
 export const RAM_SPEED = 200;
@@ -439,7 +439,8 @@ export class Remains {
     const distance = gap.length();
     if (distance > RAM_REACH || distance === 0) return;
     const closing = scratch.subVectors(me.velocity, drone.velocity).dot(gap) / distance;
-    if (closing < RAM_SPEED) return;
+    // a hull that holds still beside its body rams nobody, however fast the drone comes in
+    if (Math.min(closing, me.velocity.dot(gap) / distance) < RAM_SPEED) return;
     // it is quicker than any hull: a sidestep out of the way, square to the hull's flight (or to any side of a hull coming straight at it)
     if (scratch.crossVectors(gap, me.velocity).lengthSq() < 1) scratch.crossVectors(gap, ACROSS);
     if (scratch.lengthSq() < 1) scratch.crossVectors(gap, UP);

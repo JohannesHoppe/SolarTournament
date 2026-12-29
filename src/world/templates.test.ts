@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rackSet } from './boneyard';
 import { HULL_BOXES, hullSet } from './shapes';
 import { DOMES } from './ceres';
-import { OCCATOR_TYPE, RACK_BOXES } from './yard';
+import { DEPOT_PARTS, DEPOT_TYPE, OCCATOR_TYPE, RACK_BOXES } from './yard';
 import type { TemplateSet } from './asteroids';
 import { stubCanvas } from '../test/canvas';
 import { longTest } from '../test/timeout';
@@ -61,6 +61,11 @@ describe('the yards\' pieces (kind rack)', () => {
     racks.builds!.forEach((build, type) => {
       if (build) expect(measure(racks.near[type]).meshes).toBe(0);
     });
+  });
+
+  it('the Boneyard\'s each draw something where a ship meets them', () => {
+    const bare = DEPOT_PARTS.filter((_part, k) => !measure(rackTemplates[DEPOT_TYPE + k]).meshes);
+    expect(bare).toEqual([]);
   });
 
   it('each collides as exactly the box of RACK_BOXES, centered on the piece, whatever it draws', () => {

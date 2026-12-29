@@ -62,6 +62,8 @@ const TURN_PATH = '/turn';
 const TURN_PATIENCE_MS = 3000;
 /** The credentials hold an hour (functions/turn.ts); fresh ones are fetched well before (ms). */
 export const TURN_REFRESH_MS = 50 * 60 * 1000;
+/** A refresh that brought no relay is tried again after this long (ms). */
+export const TURN_RETRY_MS = 60 * 1000;
 
 /**
  * The servers a browser uses once /turn answered: Cloudflare's list (its STUN addresses among
@@ -98,8 +100,8 @@ async function iceServers(): Promise<{ servers: RTCIceServer[]; off: string | nu
     if (Array.isArray(relays) && relays.length) return { servers: withRelays(relays), off: null };
     return { servers: ICE_SERVERS, off: typeof off === 'string' ? relayReason(off) : msg('no relay') };
   } catch {
-    // not the game's function (the dev server answers with a page)
-    return { servers: ICE_SERVERS, off: null };
+    // not the game's function (the dev server answers with a page), or an error's page
+    return { servers: ICE_SERVERS, off: answer.ok ? null : msg('no answer') };
   }
 }
 /**
@@ -220,6 +222,8 @@ export class TrysteroTransport extends BaseTransport {
   /** Trystero reads it for every new connection, so fresh credentials reach the next one too. */
   private readonly rtcConfig: RTCConfiguration;
   private readonly refresh: number;
+  /** The next try after a refresh that brought no relay (see renewRelays). */
+  private retry?: number;
   private readonly fallback: number;
   private left = false;
 
@@ -355,10 +359,14 @@ export class TrysteroTransport extends BaseTransport {
     this.connected.delete(peer);
   }
 
-  /** Loads Trystero only when a player goes online, and asks for the TURN relay meanwhile. */
-  static async join(roomId: string): Promise<TrysteroTransport> {
+  /**
+   * Loads Trystero only when a player goes online, and asks for the TURN relay meanwhile. The room
+   * opens only once `ready` is settled too: whoever listens to the transport is there before the
+   * first peer's link, whose receipt and field come once.
+   */
+  static async join(roomId: string, ready?: Promise<unknown>): Promise<TrysteroTransport> {
     guardRelays();
-    const [trystero, identity, relays] = await Promise.all([import('trystero'), ownIdentity(), iceServers()]);
+    const [trystero, identity, relays] = await Promise.all([import('trystero'), ownIdentity(), iceServers(), ready]);
     return new TrysteroTransport(trystero, roomId, identity, relays);
   }
 
@@ -383,6 +391,12 @@ export class TrysteroTransport extends BaseTransport {
   private async renewRelays() {
     const { servers, off } = await iceServers();
     if (this.left) return;
+    // no relay in the answer, but not for the budget's sake: the one in use still holds a while, so it stays, and is asked for again soon
+    if (servers === ICE_SERVERS && this.rtcConfig.iceServers !== ICE_SERVERS && off !== msg('monthly budget spent')) {
+      clearTimeout(this.retry);
+      this.retry = window.setTimeout(() => void this.renewRelays(), TURN_RETRY_MS);
+      return;
+    }
     this.rtcConfig.iceServers = servers;
     this.relayOff = off;
     for (const connection of Object.values(this.room.getPeers())) {
@@ -402,6 +416,7 @@ export class TrysteroTransport extends BaseTransport {
     if (this.left) return;
     this.left = true;
     clearInterval(this.refresh);
+    clearTimeout(this.retry);
     clearTimeout(this.fallback);
     for (const wire of [...this.links.keys()]) this.unlink(wire);
     void this.room.leave();

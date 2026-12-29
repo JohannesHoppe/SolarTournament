@@ -45,8 +45,8 @@ export interface Witness {
   readonly own: OwnReceipt | null;
   /** Asks for the own receipt again where none could be had; `then` runs once one is there. */
   again(then: () => void): void;
-  /** Checks a peer's receipt for this room; `then` gets its time (ms), or is not called for a forged one. */
-  check(peer: string, receipt: Receipt, then: (time: number) => void): void;
+  /** Checks a peer's receipt for this room; `then` gets its time (ms), or null for a forged one. */
+  check(peer: string, receipt: Receipt, then: (time: number | null) => void): void;
 }
 
 const seconds = () => performance.now() / 1000;
@@ -100,11 +100,10 @@ export class Receipts implements Witness {
     });
   }
 
-  check(peer: string, receipt: Receipt, then: (time: number) => void) {
+  check(peer: string, receipt: Receipt, then: (time: number | null) => void) {
     void this.room
       .then((room) => signedBy(this.key, receiptText(room, peer, receipt.t), receipt.s))
-      .then((signed) => {
-        if (signed) then(receipt.t);
-      });
+      .catch(() => false)
+      .then((signed) => then(signed ? receipt.t : null));
   }
 }

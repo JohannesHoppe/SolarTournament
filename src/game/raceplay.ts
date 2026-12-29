@@ -208,7 +208,12 @@ export class RacePlay {
     this.rankedCount = world.ships.length;
     const list = this.ranked;
     list.length = 0;
-    for (const ship of world.ships) if (ship !== world.drone && !(world.spectating && ship === world.me)) list.push(ship);
+    for (const ship of world.ships) {
+      if (ship === world.drone || (world.spectating && ship === world.me)) continue;
+      // a Host whose browser fell silent holds no round open; what it finished stands
+      if (world.time >= ship.absentAt && ship.finish < 0) continue;
+      list.push(ship);
+    }
     return list.sort(this.rank);
   }
 

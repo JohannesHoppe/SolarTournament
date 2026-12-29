@@ -260,6 +260,27 @@ describe('ships against each other', () => {
     expect(a.shovedBy).toBe(b);
   });
 
+  it('deal one blow for one meeting with another browser\'s ship, however long its picture flies on', () => {
+    const { a, b } = pair(RAM_SAFE * 1.5, true);
+    const { contacts, cabin } = round(boxField, [a, b]);
+    contacts.collideShips(4);
+    const hull = a.hull;
+    expect(hull).toBeLessThan(MAX_HULL);
+    for (let frame = 1; frame <= 6; frame++) {
+      b.flight.position.x = a.flight.position.x + a.radius * 2 - 30;
+      contacts.collideShips(4 + frame / 60);
+    }
+    expect(a.hull).toBe(hull);
+    expect(names(cabin.calls).filter((name) => name === 'jolt')).toHaveLength(1);
+    // parted and met again: a blow of its own
+    b.flight.position.x = a.flight.position.x + a.radius * 2 + 100;
+    contacts.collideShips(4.2);
+    b.flight.position.x = a.flight.position.x + a.radius * 2 - 30;
+    a.flight.velocity.x = b.flight.velocity.x + RAM_SAFE * 1.5;
+    contacts.collideShips(4.3);
+    expect(names(cabin.calls).filter((name) => name === 'jolt')).toHaveLength(2);
+  });
+
   it('keep apart even when they lie on one another', () => {
     const a = flying('host', v(0), v(0));
     const b = flying('b', v(0), v(0), false);

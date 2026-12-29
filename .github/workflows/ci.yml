@@ -199,6 +199,22 @@ jobs:
         run: |
           tag=voice-sprites
           gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --title "Voice sprites" --notes "The voice sprites the workflow CI rendered, for the site's build (see tools/voice/prebuilt.ts). Not a release of the game." --prerelease
+          # one file onto the release, up to three times; an upload broken off leaves an asset GitHub
+          # neither lists as uploaded nor lets a new one of its name replace, so that goes first
+          upload() {
+            local name release try
+            name=$(basename "$1")
+            release=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.id') || return 1
+            for try in 1 2 3; do
+              for broken in $(gh api --paginate "repos/$GH_REPO/releases/$release/assets?per_page=100" --jq ".[] | select(.name == \"$name\" and .state != \"uploaded\") | .id"); do
+                gh api -X DELETE "repos/$GH_REPO/releases/assets/$broken" || true
+              done
+              if gh release upload "$tag" "$1" --clobber; then return 0; fi
+              sleep $((try * ${UPLOAD_PAUSE:-10}))
+            done
+            echo "::error::$name could not be uploaded"
+            return 1
+          }
           inputs=$(jq -r '.inputs // empty' "$SPRITES/voice-en.json")
           if ! [[ "$inputs" =~ ^[0-9a-f]{12}$ ]]; then echo "::error::The sprites carry no inputs' key"; exit 1; fi
           for sprite in radio en de es fr; do
@@ -220,12 +236,12 @@ jobs:
             else
               kept="$RUNNER_TEMP/$inputs-$name"
               cp "$file" "$kept"
-              gh release upload "$tag" "$kept" --clobber
+              upload "$kept"
             fi
             jq --arg name "$name" --arg hash "$(sha256sum "$kept" | cut -d' ' -f1)" '. + {($name): $hash}' "$pointer.hashes" > "$pointer.next" && mv "$pointer.next" "$pointer.hashes"
           done
           jq --arg inputs "$inputs" '{inputs: $inputs, sha256: .}' "$pointer.hashes" > "$pointer"
-          gh release upload "$tag" "$pointer" --clobber
+          upload "$pointer"
           # the newest 30 pointers stay, and the renders they name
           pointers=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.assets | map(select(.name | test("^sprites-[0-9a-f]{12}\\.json$"))) | sort_by(.created_at) | reverse | .[].name')
           keep=$(head -n 30 <<< "$pointers")

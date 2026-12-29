@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Input } from './input';
+import { CONFIRM_LOCK_MS, Input } from './input';
 import { KeyLayout } from './keys';
 import { sheetRows } from './sheet';
 
@@ -122,5 +122,75 @@ describe('the keyboard', () => {
     press('KeyM', true, false, ',');
     expect(actions).toEqual(['songBack']);
     expect(djKeys(layout)).toBe(', / .');
+  });
+});
+
+describe('a flick of a thruster stick', () => {
+  /** The stick at these travels, a frame each; whether they asked for a dodge. */
+  const flicked = (travels: number[]) => {
+    const input = Object.create(Input.prototype) as Input;
+    const state = input as unknown as { lastPush: object; lastTap: object; dodge: unknown; detectDodge(axis: string, value: number): void };
+    state.lastPush = { x: 0, y: 0 };
+    state.lastTap = { axis: '', sign: 0, at: -Infinity };
+    state.dodge = null;
+    for (const travel of travels) state.detectDodge('x', travel);
+    return input.takeDodge();
+  };
+
+  it('counts however many frames its travel takes, twice the same way, and once while it is held', () => {
+    expect(flicked([0, 1, 0, 1])).toEqual({ x: 1, y: 0 });
+    expect(flicked([0, 0.3, 0.6, 0.8, 1, 0.7, 0.4, 0.2, 0.6, 0.8, 1])).toEqual({ x: 1, y: 0 });
+    expect(flicked([0, 1, 0.8, 1, 0.8, 1])).toBeNull();
+    expect(flicked([0, 1, 0, -1])).toBeNull();
+  });
+});
+
+describe('the gamepad\u2019s B', () => {
+  it('that left the pause menu does not brake until it was let go', () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons }] });
+    const input = Object.create(Input.prototype) as Input;
+    Object.assign(input, { keys: new Set(), touch: {}, padFresh: [], padDown: new Set(), handler: () => {}, padPress: () => false });
+    buttons[1] = { pressed: true, value: 1 };
+    input.poll();
+    input.holdFire();
+    expect(input.braking).toBe(false);
+    input.poll();
+    expect(input.braking).toBe(false);
+    buttons[1] = { pressed: false, value: 0 };
+    input.poll();
+    buttons[1] = { pressed: true, value: 1 };
+    input.poll();
+    expect(input.braking).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('a fire key held as the flight ends', () => {
+  it('presses no button of the screen that opened, neither by its repeats nor at once', () => {
+    class Button {
+      matches = () => true;
+    }
+    for (const name of ['HTMLElement', 'HTMLButtonElement']) vi.stubGlobal(name, Button);
+    vi.stubGlobal('HTMLInputElement', class {});
+    vi.stubGlobal('HTMLAnchorElement', class {});
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const input = Object.create(Input.prototype) as Input;
+    Object.assign(input, { keys: new Set(), canvas: { classList: { toggle() {} } }, resetMouse() {}, handler() {} });
+    const stopped = (repeat: boolean) => {
+      let prevented = false;
+      const e = { code: 'Space', key: ' ', repeat, isComposing: false, keyCode: 0, target: new Button(), preventDefault: () => (prevented = true) };
+      (input as unknown as { onKey(e: object, down: boolean): void }).onKey(e, true);
+      return prevented;
+    };
+    input.steerWithMouse(true);
+    input.steerWithMouse(false);
+    expect(stopped(false)).toBe(true);
+    now += CONFIRM_LOCK_MS + 1;
+    expect(stopped(true)).toBe(true);
+    expect(stopped(false)).toBe(false);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });

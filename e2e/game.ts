@@ -7,9 +7,8 @@ declare global {
   }
 }
 
-/** Opens the game and waits until it runs, at most `timeout` ms; collects the page's errors. */
-export async function openGame(page: Page, path = '/', timeout = 60_000): Promise<string[]> {
-  const errors: string[] = [];
+/** Opens the game and waits until it runs, at most `timeout` ms; whatever the page throws, now or later, goes into `errors`. */
+export async function openGame(page: Page, path = '/', timeout = 60_000, errors: string[] = []): Promise<string[]> {
   page.on('pageerror', (error) => errors.push(String(error)));
   // the low tier, pinned: the governor would only step down further without a GPU
   await page.addInitScript(() => localStorage.setItem('solartournament.quality', JSON.stringify({ choice: 'low' })));

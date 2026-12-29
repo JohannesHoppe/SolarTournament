@@ -1,4 +1,4 @@
-import { Band } from './band';
+import { Band, holdable } from './band';
 import { barSeconds, createSong, ROUND_SECONDS, STEPS_PER_BAR, type Energy, type Flavor, type Song, type SongOptions } from './songs';
 import { loadVoice } from './voice';
 
@@ -65,6 +65,7 @@ export async function renderTrack(song: Song, from: number, seconds: number, sam
       for (; this.blocks * block < until; this.blocks++) this.emit('tick');
     }
   })({ context: raw, clockSource: 'offline', lookAhead: 0, updateInterval: block });
+  holdable();
   // Tone builds on its global context: the band's nodes are made in this one, and the global
   // context is handed back before anything is awaited
   const within = <R>(work: () => R): R => {

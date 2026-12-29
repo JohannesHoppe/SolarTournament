@@ -312,6 +312,18 @@ describe('the standings', () => {
     expect(race.standings()).toEqual([me]);
   });
 
+  it('leave out a Host whose browser fell silent, but keep what it finished', () => {
+    const { race, world, me, rival } = racePlay();
+    rival.absentAt = 10;
+    world.time = 9;
+    expect(race.standings()).toContain(rival);
+    world.time = 10;
+    expect(race.standings()).toEqual([me]);
+    rival.finish = 80;
+    race.rerank();
+    expect(race.standings()).toEqual([rival, me]);
+  });
+
   it('name the places in English', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st', '111th']);
   });

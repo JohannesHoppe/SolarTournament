@@ -142,15 +142,20 @@ export class Teacher {
    * dropped, a drill of words alone over; with nothing said, the easing offered taken (see
    * Drill.ease). Whether there was anything to skip or take.
    */
-  skip(): boolean {
+  skip(eases = true): boolean {
     const school = this.world.school;
     if (!school) return false;
     const speaking = this.parts.voice.speaking;
     // with nothing left to say, the key takes the easing offered (see FlightSchool.accept)
-    if (!speaking && !school.waiting && school.accept()) return true;
+    if (eases && !speaking && !school.waiting && school.accept()) return true;
     const waiting = school.skip();
     this.parts.voice.stop();
     return speaking || waiting;
+  }
+
+  /** The easing offered taken by a button of its own, whatever is being said (a gamepad's D-pad left: its A fires). Whether there was one. */
+  ease(): boolean {
+    return !!this.world.school?.accept();
   }
 
   /** The marker and racing line taken off the HUD. */

@@ -1,4 +1,4 @@
-import { Band, type Spoken } from './band';
+import { Band, holdable, type Spoken } from './band';
 import { barSeconds, createSong, STEPS_PER_BAR, type Energy, type Flavor, type Song } from './songs';
 import { loadVoice } from './voice';
 import { t } from '../i18n/i18n';
@@ -277,6 +277,7 @@ export class Radio {
     this.loading = true;
     try {
       const T = await import('tone');
+      holdable();
       T.setContext(this.context);
       const band = new Band(T);
       band.onSpeak = (spoken) => this.onSpeak(spoken, (spoken.time - this.context.currentTime) * 1000);

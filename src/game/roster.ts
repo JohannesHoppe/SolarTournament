@@ -7,6 +7,7 @@ import { assignTints, TINTS } from '../ship/tints';
 import { outsideArena } from '../world/arena';
 import type { ArenaProfile } from '../world/arenas';
 import type { DeathCause } from './deaths';
+import type { Flags } from './flags';
 import { BOT_GEAR, hullLooks } from './hangar';
 import { unpackItems } from './items';
 import type { Course } from './race';
@@ -25,11 +26,19 @@ export interface RosterWorld {
   readonly online: { readonly selfId: string; readonly session: Pick<Session, 'joinedTime'> } | null;
   /** The flight school or a job of the campaign, whose drills' ships fly lean. */
   readonly school: object | null;
-  readonly course: Pick<Course, 'lapOf'> | null;
+  readonly course: Pick<Course, 'lapOf' | 'wayAt'> | null;
+  readonly flags: Pick<Flags, 'rename'> | null;
   readonly venue: ArenaProfile;
   readonly me: Ship | null;
   /** The Host watches: its clone is not printed and not reported. */
   readonly spectating: boolean;
+}
+
+/** The round's ships in an order every browser shares: the Hosts by when they joined the tournament, then the bots as their browser lists them; alone (`session` missing) as they are. */
+export function byJoining(ships: readonly Ship[], session: Pick<Session, 'joinedTime'> | undefined): readonly Ship[] {
+  if (!session) return ships;
+  const hosts = ships.filter((ship) => ship.kind === 'host').sort((a, b) => session.joinedTime(ownerOf(a.id)) - session.joinedTime(ownerOf(b.id)) || (a.id < b.id ? -1 : 1));
+  return [...hosts, ...ships.filter((ship) => ship.kind !== 'host')];
 }
 
 /** What only the game does as ships come and go. */
@@ -71,9 +80,7 @@ export class Roster {
    */
   tint(now: number) {
     this.tintedAt = now + TINT_SECONDS;
-    const hosts = this.ships.filter((ship) => ship.kind === 'host' && !ship.trophy);
-    const session = this.world.online?.session;
-    if (session) hosts.sort((a, b) => session.joinedTime(ownerOf(a.id)) - session.joinedTime(ownerOf(b.id)) || (a.id < b.id ? -1 : 1));
+    const hosts = byJoining(this.ships, this.world.online?.session).filter((ship) => ship.kind === 'host' && !ship.trophy);
     assignTints(hosts.map((ship) => ship.wish)).forEach((index, i) => hosts[i].setTint(TINTS[index].hex));
   }
 
@@ -171,6 +178,10 @@ export class Roster {
       if (!heir) this.cues.respawn(ship);
       else {
         ship.adopt(heir, world.time, world.course ? world.course.lapOf(heir.gates) : -1);
+        // its side, the core it tows, and the way of a track's branch it is on stay its own
+        ship.team = heir.team;
+        world.flags?.rename(heir.id, ship.id);
+        if (world.course) ship.ways = world.course.wayAt(ship.ways, ship.gates, ship.flight.position);
         if (!ship.alive) ship.respawnAt = world.time + BOT_RESPAWN_SECONDS;
       }
     }

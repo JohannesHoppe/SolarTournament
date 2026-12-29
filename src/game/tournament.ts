@@ -226,6 +226,11 @@ export class Tournament {
     return picked ?? this.rotation(round);
   }
 
+  /** Whether a field by its layout's `key` is the running round's; any is while the round is not known. */
+  fieldOfRound(key: string): boolean {
+    return this.roundId < 0 || key === this.arena().layout.key;
+  }
+
   /** The arena the room's rotation gives round `round` (see arenaOfRound): a deathmatch's place among the room's deathmatches is every round's in a room of them, every fifth's in a mixed one. */
   rotation(round: number): ArenaProfile {
     const mode = this.world.room?.mode ?? 'deathmatch';
@@ -339,7 +344,7 @@ export class Tournament {
   }
 
   /**
-   * Online: scores of the own ships start from zero, the scoreboard closes, the field and its
+   * Online: scores of the own ships (and of a silent Host's) start from zero, the scoreboard closes, the field and its
    * wreckage come back fresh, as in a solo round.
    */
   private startNext() {
@@ -389,13 +394,14 @@ export class Tournament {
     }
   }
 
-  /** Online: scores of the own ships start from zero, the scoreboard closes, the wreckage goes. */
+  /** Online: scores of the own ships (and of a silent Host's) start from zero, the scoreboard closes, the wreckage goes. */
   private clearRound() {
     // the own clone too while it watches: it starts the round it flies with nothing
     for (const ship of this.world.ships) {
-      if (ship.owner !== null) continue;
+      // another browser tells of its own ships, but one that fell silent would keep the last round's
+      if (ship.owner !== null && ship.absentAt === Infinity) continue;
       ship.score = ship.kills = ship.deaths = ship.gates = ship.ways = 0;
-      ship.finish = ship.skipLap = -1;
+      ship.finish = ship.skipLap = ship.team = -1;
     }
     // nothing of the round before runs on in this one (a battleship's sinking blast, the crowd)
     this.cues.clearRound();

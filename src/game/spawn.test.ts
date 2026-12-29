@@ -28,7 +28,7 @@ const rock = {} as Asteroid;
 function round(field: World['field'] = open(), venue: ArenaProfile = DEFAULT_ARENA, seed = 7) {
   const me = shipFor('me', 'human', true);
   const rival = shipFor('rival');
-  const world: World = { time: 3, me, ships: [me, rival], course: null, field, venue, mission: null, survival: false, flags: null };
+  const world: World = { time: 3, me, ships: [me, rival], online: null, course: null, field, venue, mission: null, survival: false, flags: null };
   const chance = new Randomizer(seed);
   const spawner = new Spawner(world, () => chance.nextFloat());
   return { world, spawner, me, rival };
@@ -175,6 +175,15 @@ describe('a new clone in a round of a mode', () => {
     expect(rival.flight.position.toArray()).toEqual([1000, 0, -5000]);
     expect(offTarget(rival, gates[0])).toBeLessThan(1e-6);
     expect(rival.flight.velocity.length()).toBe(0);
+    // online by when the Hosts joined, whatever the order this browser lists the ships in
+    const joined: Record<string, number> = { late: 9, early: 4 };
+    const [late, early, bot] = ['p:late', 'p:early', 'b:early:0'].map((id) => shipFor(id));
+    world.online = { session: { joinedTime: (peer) => joined[peer ?? ''] ?? Infinity } };
+    world.ships = [bot, late, early];
+    for (const ship of [early, late, bot]) spawner.place(ship);
+    expect([early, late, bot].map((ship) => ship.flight.position.x)).toEqual([0, 1000, 2000]);
+    world.ships = [me, rival];
+    world.online = null;
     // a gate passed: where the last clone was, facing the next gate, unless that spot is out of the arena
     rival.gates = 1;
     rival.flight.position.set(2000, 0, 3000);
@@ -229,6 +238,15 @@ describe('a new clone over a world fought over', () => {
       expect(taken).toBeGreaterThanOrEqual(0);
       expect(rival.flight.position.y).toBe(pads[taken].y + rival.radius + HOVER_HEIGHT);
       expect(offTarget(rival, new THREE.Vector3(0, rival.flight.position.y, 0))).toBeLessThan(1e-6);
+      // online a round's first clones go to pads of their own by the order every browser shares
+      const hosts = ['p:a', 'p:b', 'p:c'].map((id) => shipFor(id));
+      for (const own of hosts) {
+        const there = round(field, valhalla, 11 + hosts.indexOf(own));
+        there.world.ships = [own, ...hosts.filter((ship) => ship !== own)];
+        there.world.online = { session: { joinedTime: (peer) => 'abc'.indexOf(peer!) } };
+        there.spawner.place(own);
+      }
+      expect(hosts.map(padOf)).toEqual([0, 1, 2]);
       for (let i = 0; i < 20; i++) {
         spawner.place(me);
         expect(padOf(me)).toBeGreaterThanOrEqual(0);

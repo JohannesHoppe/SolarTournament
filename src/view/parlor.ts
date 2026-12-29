@@ -105,7 +105,7 @@ export class ParlorView {
     }
     window.addEventListener('keydown', (event) => {
       const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(event.code);
-      if (this.parlor && !$('parlor').hidden && n >= 0 && !event.repeat) ($('parlor-answers').children[n] as HTMLElement | undefined)?.click();
+      if (this.parlor && !$('parlor').hidden && n >= 0 && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) ($('parlor-answers').children[n] as HTMLElement | undefined)?.click();
     });
   }
 
@@ -192,6 +192,8 @@ export class ParlorView {
     if (!this.parlor || (this.bar && !pad)) return false;
     const buttons = $('parlor-answers').children;
     const press = action === 'confirm' || action === 'skip';
+    // while somebody speaks the key only skips the line (see Teacher.skip), it never answers
+    if (press && this.world.speaker.speaking && !this.asleep) return false;
     // pressed with the eyes still shut, they open at once
     if (press && this.asleep) {
       this.openEyes();

@@ -64,5 +64,13 @@ describe('the kill cam', () => {
     expect(killcam.pose(camera)).toBe(true);
     expect(killer.root.position.x).toBe(50000);
     killcam.restore();
+    // run out, it loops behind the ad, and is no replay the next clone waits for
+    expect(killcam.active).toBe(true);
+    clock.mockReturnValue(1e6);
+    expect(killcam.pose(camera)).toBe(false);
+    killcam.again();
+    expect(killcam.pose(camera)).toBe(true);
+    expect(killcam.active).toBe(false);
+    killcam.restore();
   });
 });

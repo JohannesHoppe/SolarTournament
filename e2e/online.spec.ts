@@ -2,11 +2,10 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { openGame, play } from './game';
 import { hypot } from '../src/detmath';
 
-/** Joins a tournament of tabs in this browser (?local=1). */
-async function join(page: Page, room: string) {
-  const errors = await openGame(page, `/?local=1#t=${room}`);
+/** Joins a tournament of tabs in this browser (?local=1); what the page throws, now or later, goes into `errors`. */
+async function join(page: Page, room: string, errors: string[]) {
+  await openGame(page, `/?local=1#t=${room}`, undefined, errors);
   await page.evaluate(() => document.getElementById('online')!.click());
-  return errors;
 }
 
 /**
@@ -37,14 +36,15 @@ async function calmRoom(context: BrowserContext, tag: string, mode: string) {
 /** Two tabs of one tournament: the first leads, the second joins once the first runs; with the errors of both. Each is `prepared` the moment it has joined, before its round goes on. */
 async function pair(context: BrowserContext, room: string, prepare = async (_page: Page) => {}) {
   const a = await context.newPage();
-  const errorsA = await join(a, room);
+  const errors: string[] = [];
+  await join(a, room, errors);
   await prepare(a);
   await play(a, 7);
   const b = await context.newPage();
-  const errorsB = await join(b, room);
+  await join(b, room, errors);
   await prepare(b);
   await play(b, 9);
-  return { a, b, errors: errorsA.concat(errorsB) };
+  return { a, b, errors };
 }
 
 const world = (page: Page) =>
@@ -496,7 +496,7 @@ test('a nova from a ship without a core never goes off; once is forgiven, and wh
   const errors: string[] = [];
   for (const wait of [7, 9, 9]) {
     const page = await context.newPage();
-    errors.push(...(await join(page, room)));
+    await join(page, room, errors);
     await play(page, wait);
     pages.push(page);
   }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { blowState, KNOCKED, outline, type Asteroid, type AsteroidField, type ShovedState } from './asteroids';
+import { anchored, blowState, KNOCKED, outline, type Asteroid, type AsteroidField, type ShovedState } from './asteroids';
 import { IMMOVABLE, share } from './bodies';
 import { ringRim, ringSamples, touchRing } from './gates';
 import { hypot } from '../detmath';
@@ -66,11 +66,6 @@ export function ringFixture(center: THREE.Vector3, facing: THREE.Vector3, radius
 
 /** The world itself, for points already in it (see pointsInto). */
 const WORLD = new THREE.Matrix4();
-
-/** Whether a piece stands where its place set it for good, as the ring stations do (IMMOVABLE): a world's ground, and what the Boneyard stands on it (the racks, the depot's modules); a piece striking it bounces off and never knocks it loose, and a comet's head breaks up on it without moving it (see game/comet). */
-export function anchored(piece: Asteroid): boolean {
-  return !!piece.ground || piece.kind === 'rack';
-}
 
 /** One piece in a step of the grid: where it is then, how heavy, whether it moves at all. */
 interface Entry {

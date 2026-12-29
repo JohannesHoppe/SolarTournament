@@ -283,3 +283,15 @@ describe('a hull without its left armor panels', () => {
     expect(hit(false, left)).toBeGreaterThan(0);
   });
 });
+
+describe('a drive shot off', () => {
+  it('is wholly gone with the fifth hit from behind, never a rounding\u2019s rest', () => {
+    const s = ship('scrap');
+    s.flight.position.set(0, 0, 0);
+    const behind = new THREE.Vector3(0, 0, 5000);
+    let last = '';
+    for (let k = 0; k < 5; k++) last = s.laserHit(behind, new THREE.Vector3(0, 0, -1), 10).zone;
+    expect(last).toBe('reactor');
+    expect(s.drive).toBe(0);
+  });
+});

@@ -95,19 +95,49 @@ export const GEYSER_COLUMNS: readonly Column[] = GEYSERS_AT.map((at) => ({ at, r
 
 /** The Navy's Memorial Station: where it stands on the plain, the race's end. */
 export const STATION_AT = new THREE.Vector3(-45000, surfaceHeight(-45000, -35000), -35000);
-/** Its box's half extents (units, 240 m long, 170 m high with the spire, 140 m across): the Navy's oldest base, its hall, wings and memorial spire (see world/geysers). */
+/** Half the space it stands in (units, 240 m long, 170 m high with the spire, 140 m across): the Navy's oldest base, its hall, wings and memorial spire (see world/geysers), laid out about this frame's middle. */
 export const MEMORIAL_HALF = new THREE.Vector3(2400, 1700, 1400);
 /** The radius (units, 145 m) round the station where the traces people left start (see world/traces, TraceSite): past its box's corners. */
 export const MEMORIAL_SITE = 2900;
 
+/** The hall (its middle along the station, how long, how high up to its vault, how wide) and the spire's plinth (its middle, half its width), units. */
+export const MEMORIAL_HALL = { x: -600, length: 3200, high: 480, across: 1120 };
+export const MEMORIAL_SPIRE = { x: 1700, half: 450 };
+
 /** How deep the station's box is sunk into the plain (units, 10 m), so no corner of it hangs over a dimple. */
 export const MEMORIAL_SINK = 200;
 
-/** The Memorial Station as the field's piece of `type`, `half` its box, standing on the plain. */
-export function memorialPlacement(type: number, half: THREE.Vector3): Placement {
-  const at = STATION_AT.clone();
-  at.y += half.y - MEMORIAL_SINK;
-  return { kind: 'rack', type, scale: 1, position: at, orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), 0.6), solid: true };
+/** The ground's height in the station's frame. */
+const FLOOR = MEMORIAL_SINK - MEMORIAL_HALF.y;
+const HALL_TOP = FLOOR + MEMORIAL_HALL.high;
+/** The box the station collides as is its hall's, from its foundation to its vault (half extents, units), about MEMORIAL_MIDDLE in the station's frame. */
+export const MEMORIAL_BOX = new THREE.Vector3(MEMORIAL_HALL.length / 2, (MEMORIAL_HALL.high + MEMORIAL_SINK) / 2, MEMORIAL_HALL.across / 2);
+export const MEMORIAL_MIDDLE = new THREE.Vector3(MEMORIAL_HALL.x, HALL_TOP - MEMORIAL_BOX.y, 0);
+/** Everything else of it reaches out of that box (see RACK_PARTS in world/yard), as it is drawn: the vault in two steps, the wings, the mast, the plinth and the spire narrowing in three. */
+export const MEMORIAL_PARTS = (
+  [
+    [MEMORIAL_HALL.x, HALL_TOP + 170, 0, MEMORIAL_BOX.x, 170, 480],
+    [MEMORIAL_HALL.x, HALL_TOP + 440, 0, MEMORIAL_BOX.x, 100, 260],
+    ...[-1, 1].map((side) => [MEMORIAL_HALL.x - 600, FLOOR + 80, side * (MEMORIAL_HALL.across / 2 + 250), 500, 280, 250]),
+    [MEMORIAL_HALL.x - 1100, HALL_TOP + 860, 0, 60, 300, 60],
+    [MEMORIAL_SPIRE.x, FLOOR - 20, 0, MEMORIAL_SPIRE.half, 180, MEMORIAL_SPIRE.half],
+    [MEMORIAL_SPIRE.x, FLOOR + 660, 0, 310, 500, 310],
+    [MEMORIAL_SPIRE.x, FLOOR + 1660, 0, 240, 500, 240],
+    [MEMORIAL_SPIRE.x, FLOOR + 2650, 0, 170, 490, 170],
+  ] as const
+).map(([x, y, z, wide, high, deep]) => ({ center: new THREE.Vector3(x, y, z).sub(MEMORIAL_MIDDLE), half: new THREE.Vector3(wide, high, deep) }));
+
+/** Where the station's frame stands on the plain, and how it is turned. */
+export function memorialFrame() {
+  const position = STATION_AT.clone();
+  position.y -= FLOOR;
+  return { position, orientation: setFromAxisAngle(new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), 0.6) };
+}
+
+/** The Memorial Station as the field's piece of `type`, standing on the plain. */
+export function memorialPlacement(type: number): Placement {
+  const { position, orientation } = memorialFrame();
+  return { kind: 'rack', type, scale: 1, position: position.add(MEMORIAL_MIDDLE.clone().applyQuaternion(orientation)), orientation, solid: true };
 }
 
 /**

@@ -66,6 +66,7 @@ import { Radar } from '../view/radar';
 import { KillCam } from '../view/killcam';
 import { TITLE_WIDE } from '../view/showcase';
 import { storageGet, storageSet } from '../storage';
+import { CAMPAIGN_KEY } from '../campaign/finds';
 import { Earned, HANGAR_KEY, perksOf, SCHOOL_DONE_KEY } from './hangar';
 import { TORPEDOES, Torpedoes, type Homing, type Torpedo } from './torpedoes';
 import { Probes, type ItemKind, type ProbeState } from './items';
@@ -729,14 +730,15 @@ export class Game implements OnlineGame {
         blast: (at) => this.charging.blast(at, this.me, this.time),
         announce: (line) => this.radio.announce(line, null),
         countdown: (text, start) => this.count(text, false, start),
-        perfectStart: (ship) => this.perfectStart(ship),
-        stall: (ship) => this.stall(ship),
+        perfectStart: (ship) => this.opening.perfect(ship),
+        stall: (ship) => this.opening.stall(ship),
       },
     );
     this.owned.read();
     // another tab changed what is kept, or the Host did by hand (no event in the own tab: looked at every two seconds)
     window.addEventListener('storage', (event) => {
       if (event.key === null || event.key === HANGAR_KEY || event.key === SCHOOL_DONE_KEY) this.owned.read();
+      if (event.key === null || event.key === CAMPAIGN_KEY) this.run.reread();
     });
     setInterval(() => this.owned.watch(), EARNED_WATCH_MS);
     this.bindMenu();
@@ -904,6 +906,7 @@ export class Game implements OnlineGame {
   private endSponsorBreak() {
     if (!this.sponsors.visible) return;
     this.sponsors.hide();
+    this.killcam.stop();
     if (this.state === 'playing') {
       this.hud.show(true);
       this.input.steerWithMouse(true);
@@ -960,8 +963,23 @@ export class Game implements OnlineGame {
     this.menu.showControlsSheet(open, device);
   }
 
+  /** A gamepad's button starts the sound; where the browser wants a key or a click for it all the same, the screen says so, once. */
+  private wakeSound() {
+    this.sound.unlock();
+    if (this.soundAsked) return;
+    this.soundAsked = true;
+    setTimeout(() => {
+      if (!this.sound.locked) return;
+      const text = t('Press a key or click for sound');
+      if (this.state === 'menu') this.menu.notice(text);
+      else this.hud.flashMessage(this.time, text, 5);
+    }, 1000);
+  }
+  private soundAsked = false;
+
   /** What a key or button does: the menu's screens through view/menu, a round flown here. */
   private onAction(action: Action) {
+    if (this.input.device === 'gamepad' && this.sound.locked) this.wakeSound();
     // a talk in person takes Enter, and a gamepad's A and d-pad, for its answers
     if (this.state === 'playing' && this.parlor.act(action, this.input.device)) return;
     if (this.menu.act(action)) return;
@@ -987,7 +1005,9 @@ export class Game implements OnlineGame {
     if (action === 'confirm' && this.opening.introOpen) this.opening.skipIntro();
     // Enter (the gamepad's A, a tap on the panel) skips what the flight school or a job says; the A
     // that skipped it does not also fire
-    if ((action === 'skip' || action === 'confirm') && this.school && this.teacher.skip()) this.input.holdFire();
+    if ((action === 'skip' || action === 'confirm') && this.school && this.teacher.skip(this.input.device !== 'gamepad')) this.input.holdFire();
+    // on a gamepad A fires too, so the easing offered has a button of its own (see teacher.ease)
+    if (action === 'ease' && this.state === 'playing' && this.school) this.teacher.ease();
     // the clamps of the opening hold the overdrive and the torpedoes too, and so does a scene
     // in person: the clone is out of the cockpit (see stage)
     if (action === 'overdrive' && !this.clamped && !this.stage) this.helm.overdrive();
@@ -1080,8 +1100,8 @@ export class Game implements OnlineGame {
     this.field.obstacle = this.fleet;
     this.fleetPlay.reset();
     // against the President every ship is on one side; a mission's raiders and wingman keep theirs
-    // through a drill's change of arena
-    for (const ship of this.ships) if (!this.mission || (ship.team !== JUMPER_TEAM && ship.team !== ALLY_TEAM)) ship.team = this.fleet ? 0 : -1;
+    // through a drill's change of arena; a snapshot of the lead's field leaves the sides of Capture the Flag as they were
+    if (!(state && this.flags)) for (const ship of this.ships) if (!this.mission || (ship.team !== JUMPER_TEAM && ship.team !== ALLY_TEAM)) ship.team = this.fleet ? 0 : -1;
     // the course of an arena is always the same: its best lap races along; the browser keeps only
     // what parseLaps reads back of the kept laps
     const kept = this.course ? parseLaps(storageGet(LAPS_KEY)) : null;
@@ -1105,6 +1125,10 @@ export class Game implements OnlineGame {
       this.decoys.clear();
     }
     this.environment.storming = false;
+  }
+
+  fieldOfRound(state: FieldState): boolean {
+    return this.tournament.fieldOfRound(state.k);
   }
 
   /** The lead browser's field (see game/fieldlink). */
@@ -1242,6 +1266,9 @@ export class Game implements OnlineGame {
     if (mode !== 'online') this.leaveOnline();
     if (this.soloPlate.open) this.soloPlate.show(false);
     if (this.schoolPlate.open) this.schoolPlate.show(false);
+    // a tournament joined meanwhile starts under whatever plate was opened
+    if (this.board.open) this.board.show(false);
+    if (this.hangarPlate.open) this.hangarPlate.show(false);
 
     this.clearShips();
     // the flight school trains in the default arena; a solo round is in the arena chosen; online the
@@ -1428,6 +1455,12 @@ export class Game implements OnlineGame {
     this.tournament.rejoin();
   }
 
+  /** No link to the browser that leads this tournament (see Session.heed): without it no round ever starts here, so back to the menu, and the Host is told why. */
+  unreachable() {
+    this.showMenu();
+    this.menu.notice(t('No connection to the browser that leads this tournament. Try again, or play from another network.'));
+  }
+
   syncRound(round: RoundState) {
     this.tournament.sync(round);
   }
@@ -1466,7 +1499,7 @@ export class Game implements OnlineGame {
       if (this.survival && clonesLeft(ship) === 1) this.speaker.say(COMPUTER.lastClone, 'urgent');
       this.radio.setMuffled(false);
       // a clone printed after a death in a job: its misprint named, its last words now and then, its body's kit out there (see CampaignRun.linked)
-      if (this.campaignHull && this.school?.mission) {
+      if (this.campaignHull) {
         this.run.linked(!!this.remains.body?.kit.length);
         this.hands.printed();
       }
@@ -1560,6 +1593,7 @@ export class Game implements OnlineGame {
     }
     // a round flown to its end is cheered; one left from the pause menu is not
     if (this.time >= this.roundEndsAt) this.crowd.finale();
+    this.radio.setMuffled(false);
     this.scoreboard.render();
     this.menu.results(this.run.trialOf ? this.run.judgeTrial() : '', this.run.canRetry);
     this.sayChatter('roundOver');
@@ -1683,6 +1717,7 @@ export class Game implements OnlineGame {
     this.glitch.update();
     this.datamosh.update();
     // Tab held in a round: the standings over the running game
+    if (this.roundOver) this.endSponsorBreak();
     this.scoreboard.showStandings(wallClock(), this.state === 'playing' && this.input.standings && !this.menu.resultsShown);
     // the campaign's money: on the HUD while one of its jobs is flown (once the prologue has named the debt), on the board, on the payday card
     if (this.state === 'playing' && this.school?.mission && !startsAtOnce(this.campaign)) this.hudMoney.step(this.campaign, real);
@@ -1740,7 +1775,7 @@ export class Game implements OnlineGame {
       this.parlor.step(dt);
     }
     // the own clone's last body drifts and the drone comes for it (see campaign/remains)
-    if (this.state === 'playing' && this.school?.mission) this.remains.step(dt, me.alive ? me.flight : null);
+    if (this.state === 'playing' && this.campaignHull) this.remains.step(dt, me.alive ? me.flight : null);
     this.reclaim.update(this.remains, dt);
     // the clone's hands: trembling, hiccuping, late under extreme g (see game/hands)
     const hand = this.hands.step(read, me, dt);
@@ -1978,7 +2013,8 @@ export class Game implements OnlineGame {
   private selfDestructOwn(now: number) {
     const me = this.me!;
     const allowed = me.perks.selfDestruct && !this.school && this.roundMode !== 'race';
-    this.roundHud.gear(allowed, this.hookCarried(me), me.alive && me.decoys > 0);
+    // on touch the button also stands for a choice made with it (see the drill's keys)
+    this.roundHud.gear(allowed || !!this.school?.asks('selfDestruct'), this.hookCarried(me), me.alive && me.decoys > 0);
     const holding = allowed && this.state === 'playing' && me.alive && !this.spectating && !this.clamped && !this.stage && this.input.selfDestructing;
     this.arsenal.holdSelfDestruct(me, now, holding);
   }
@@ -2426,7 +2462,8 @@ export class Game implements OnlineGame {
       cloneDied: () => {
         this.glitch.trigger(0.7, 0.5);
         this.datamosh.trigger();
-        this.radio.setMuffled(true);
+        // a Host whose last clone this was watches on, and hears the round as everyone does
+        this.radio.setMuffled(!this.watching());
       },
       named: (kind, name) => markedName(kind, name),
       kill: (killer, victim) => this.hud.kill(this.time, killer, victim),
@@ -2516,6 +2553,7 @@ export class Game implements OnlineGame {
     watching: () => this.watching(),
     standDown: () => {
       this.cockpit = false;
+      this.radio.setMuffled(false);
       this.endSponsorBreak();
     },
     respawn: (ship) => this.respawn(ship),
@@ -2567,7 +2605,7 @@ export class Game implements OnlineGame {
       fire: (ship) => this.fireLaser(ship),
       respawn: (ship) => this.respawn(ship),
       sponsorBreak: () => {
-        if (!this.sponsors.visible && this.state === 'playing' && !this.killcam.active) this.sponsorBreak();
+        if (!this.sponsors.visible && this.state === 'playing' && !this.roundOver && !this.killcam.active) this.sponsorBreak();
       },
       noClone: (on) => this.roundHud.noClone(on),
     },

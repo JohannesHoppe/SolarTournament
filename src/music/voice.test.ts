@@ -22,13 +22,16 @@ class FakeBuffer {
   copyToChannel() {}
 }
 
+/** A voice file as the server answers it: a sprite's manifest, or four bytes of its audio. */
+const served = (url: string, manifest: object) => new Response(url.endsWith('.json') ? JSON.stringify(manifest) : new Uint8Array(4));
+
 /** The voice files as the server has them; `down` lists the sprites that fail to load. */
 function serve(down: Set<string>) {
   return vi.fn((url: string) => {
     const sprite = /voice-(\w+)\./.exec(url)![1];
     if (down.has(sprite)) return Promise.reject(new Error('offline'));
     const manifest = { sampleRate: 1, version: '1', clips: { [`${sprite === 'radio' ? 'en' : 'mod'}:clip`]: [0, 1], ...(sprite === 'radio' ? {} : { 'sys:line': [3, 2] }) } };
-    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(manifest), arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) });
+    return Promise.resolve(served(url, manifest));
   });
 }
 
@@ -106,7 +109,7 @@ describe('loading the voices', () => {
       const sprite = /voice-(\w+)\./.exec(url)![1];
       if (sprite === 'radio' && url.endsWith('.json') && radioCalls++ === 0) return Promise.reject(new Error('offline'));
       if (sprite === 'en' && url.endsWith('.json') && englishCalls++ === 0) return new Promise((_, reject) => (failEnglish = reject));
-      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(manifest(sprite)), arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) });
+      return Promise.resolve(served(url, manifest(sprite)));
     });
     vi.stubGlobal('fetch', fetch);
     const { loadVoice } = await import('./voice');

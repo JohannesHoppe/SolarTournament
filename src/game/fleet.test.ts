@@ -457,6 +457,19 @@ describe("the President's fleet", () => {
     expect(lead.settle(true)).toEqual([]);
   });
 
+  it('never pays a part again to a browser that starts over in the round, only those broken after', () => {
+    const lead = battleship();
+    const [first, second] = zonesOf(lead, 'battery');
+    lead.hit(first, lead.hitsOf(first), 'p:a');
+    const again = battleship();
+    again.follow(JSON.parse(JSON.stringify(lead.toState())));
+    expect(again.broken(first)).toBe(true);
+    expect(again.settle(false)).toEqual([]);
+    lead.hit(second, lead.hitsOf(second), 'p:a');
+    again.follow(JSON.parse(JSON.stringify(lead.toState())));
+    expect(again.settle(false)).toEqual([{ zone: second, by: 'p:a' }]);
+  });
+
   it("goes up where and when the lead's went down on every browser, one that sank it first as well", () => {
     const lead = battleship();
     const other = battleship();

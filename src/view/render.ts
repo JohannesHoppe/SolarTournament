@@ -254,8 +254,6 @@ export class Render {
     this.shadersWarm = false;
     // where none of the sun's light falls in, its shadows are kept as they are
     this.parts.space.holdShadows(!!set && (set.indoors || set.sun === 0));
-    // the reference plane's grid and the drop lines are the flight computer's too
-    this.parts.hudScene.visible = !set;
     return set;
   }
 
@@ -434,6 +432,8 @@ export class Render {
     // over a world's ground, kilometers past the shadow map's reach, the map follows the eye; in a
     // room in person it takes in the room alone, so the sun through a window throws sharp shadows
     const staged = this.staged;
+    // the flight computer's lines in space: in the cockpit of a running round only
+    this.parts.hudScene.visible = !staged && (state === 'playing' || state === 'paused');
     if (staged) space.shadowAround(camera.position, camera, ROOM_SHADOW_REACH);
     else space.shadowAround(field.grounded ? camera.position : null, camera);
     this.occlusion.enabled = !!staged && this.parts.graphics.look.occlusion > 0;

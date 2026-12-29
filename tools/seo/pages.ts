@@ -133,7 +133,17 @@ function headTags(html: string, page: Page, language: Language, translate: (text
 export function localizePage(html: string, page: Page, language: Language, translate: (text: string) => string, numbers: Record<string, string> = {}) {
   const marked = html.replace('<html lang="en"', language === 'en' ? '<html lang="en"' : `<html lang="${language}" data-locale="${language}"`);
   const placed = pointLinks(placeTexts(marked, translate, numbers), language);
-  return placed.replace('</head>', `${headTags(placed, page, language, translate)}</head>`);
+  return placed.replace(`href="${MANIFEST}"`, `href="${manifestFile(language)}"`).replace('</head>', `${headTags(placed, page, language, translate)}</head>`);
+}
+
+/** What a page added to the home screen starts as, in public/ (English) and as the build writes it for each other language. */
+const MANIFEST = 'manifest.webmanifest';
+export const manifestFile = (language: Language) => (language === 'en' ? MANIFEST : `manifest-${language}.webmanifest`);
+
+/** The manifest of a language from the English one: the game started from the home screen opens the page it was added from, in its language. */
+export function localizeManifest(manifest: string, language: Language, translate: (text: string) => string) {
+  const read = JSON.parse(manifest) as { description: string };
+  return `${JSON.stringify({ ...read, description: translate(read.description), lang: language, start_url: `./${stem('index', language)}` }, null, 2)}\n`;
 }
 
 /** Every address of the site worth finding. */

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { testField } from '../test/field';
+import { boxLayout, testField } from '../test/field';
 import { arenaById } from './arenas';
 import { CRUMBLE_AFTER, EASE_SECONDS, KNOCKED, type AsteroidField } from './asteroids';
 import { FieldContacts } from './contacts';
@@ -218,6 +218,23 @@ describe("the lead's sync of the field", () => {
     expect(forged((s) => (s.f[0].a[0][1] = 5000))).toBeNull();
     expect(forged((s) => (s.f[0].m = [{ id: s.f[0].r, b: 1, p: [0, 0, 0], v: [1e9, 0, 0], q: [0, 0, 0, 1], s: [0, 1, 0, 0], c: KNOCKED }]))).toBeNull();
     expect(forged((s) => (s.f = Array.from({ length: 500 }, () => s.f[0])))).toBeNull();
+  });
+
+  it("takes no break nor motion of a solid piece from anyone: a world's ground stays under the ships", () => {
+    const layout = boxLayout('ground', true);
+    const field = testField();
+    field.generate(layout);
+    const grounds = () => [...field.asteroids.values()].filter((a) => a.ground).map((a) => [a.id, ...a.object.position.toArray()]);
+    const before = grounds();
+    expect(before.length).toBeGreaterThan(0);
+    const root = before[0][0] as string;
+    field.rebuildFamily(root, [[root, 0]]);
+    field.move({ id: root, b: 0, p: [0, -90000, 0], v: [0, -900, 0], q: [0, 0, 0, 1], s: [0, 1, 0, 0], c: KNOCKED });
+    field.update(1);
+    expect(grounds()).toEqual(before);
+    const state = field.snapshot();
+    field.restore({ ...state, a: state.a.filter((a) => a.id !== root), x: [...state.x, { id: root, b: 0 }] }, layout);
+    expect(grounds()).toEqual(before);
   });
 
   it('leaves a hit on its way to the other browser to the message carrying it, and sets an older count right', () => {

@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
   } catch {
     // a push without a readable text still shows the game's name
   }
-  event.waitUntil(self.registration.showNotification(text.title, { body: text.body, icon: '/icon-180.png', tag: 'tournament-open', data: { url: text.url }, actions: text.actions }));
+  event.waitUntil(self.registration.showNotification(text.title, { body: text.body, icon: '/icon-180.png', tag: 'tournament-open', renotify: true, data: { url: text.url }, actions: text.actions }));
 });
 
 // when a pause ends (s since 1970), as snoozeUntil in src/net/pushtext.ts reckons it: an hour, or 8 o'clock on the device's clock

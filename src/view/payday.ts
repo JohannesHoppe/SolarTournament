@@ -3,6 +3,7 @@ import { GOAL_NAMES } from '../campaign/campaign';
 import { rankShare, STAR_NAMES } from '../campaign/boardrows';
 import { coinText, rankText } from '../campaign/texts';
 import { t } from '../i18n/i18n';
+import { CONFIRM_LOCK_MS } from '../input/input';
 
 /** How long the payday card counts its figures (s), after a breath (s), and when it goes on by itself (s). */
 export const PAYDAY_COUNT = 3;
@@ -31,6 +32,8 @@ export class PaydayCard {
   open = false;
   private card: Payday | null = null;
   private elapsed = 0;
+  /** When the card opened (ms). */
+  private since = -Infinity;
   private ticked = 0;
   private burnt = false;
 
@@ -46,6 +49,8 @@ export class PaydayCard {
         if (!this.open || $('payday').hidden || event.key !== 'Enter') return;
         event.preventDefault();
         event.stopImmediatePropagation();
+        // a key still held from the flight, or pressed as the card opens, skips nothing
+        if (event.repeat || performance.now() - this.since < CONFIRM_LOCK_MS) return;
         this.next(false);
       },
       true,
@@ -56,6 +61,7 @@ export class PaydayCard {
     this.card = card;
     this.open = true;
     this.elapsed = 0;
+    this.since = performance.now();
     this.ticked = 0;
     this.burnt = false;
     $('payday').hidden = false;

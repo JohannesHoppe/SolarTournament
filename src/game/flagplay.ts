@@ -97,10 +97,11 @@ export class FlagPlay {
     flags.update(dt, ships, now);
     for (const ship of world.ships) {
       const team = flags.teamOf(ship.id);
-      if (team === ship.team) continue;
+      // a side not known (yet: the lead's word comes a moment after its field) leaves the ship on the one it has
+      if (team === ship.team || team < 0) continue;
       const fresh = ship.team < 0;
       ship.team = team;
-      if (!fresh || team < 0 || !ship.alive) continue;
+      if (!fresh || !ship.alive) continue;
       // every browser sees the side given, and lets go of the cables on the clone printed anew
       this.cues.dropCables(ship);
       if (ship.owner === null) this.cues.respawn(ship);

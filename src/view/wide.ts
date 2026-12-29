@@ -70,9 +70,9 @@ export const WIDE_VERTEX = /* glsl */ `
   }
 `;
 
-/** The corners of a segment's quad: across (-1, 1) and along (0 at its start, 1 at its end). */
+/** The corners of a segment's quad: across (-1, 1) and along (0 at its start, 1 at its end); its triangles run counterclockwise on screen, their front to the eye. */
 const QUAD = [-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0];
-const QUAD_INDEX = [0, 1, 2, 2, 1, 3];
+const QUAD_INDEX = [0, 2, 1, 2, 3, 1];
 
 /**
  * Room for `segments` wide segments: their starts and ends as instance attributes, written by

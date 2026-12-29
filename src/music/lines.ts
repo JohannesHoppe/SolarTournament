@@ -470,7 +470,7 @@ export const TIPS = {
   deathmatch: 'A deathmatch. Every kill counts. Hit their drives from behind, turn your armored nose to anyone behind you, and never fly a straight line.',
   survival: 'Last clone standing. Three clones, no more. After a minute a solar flare sweeps in from the sun and burns the arena down to a pocket on the far side. Stay ahead of it, hide behind rock, and stay alive.',
   flag: 'Capture the flag. Touch their core, and tow it into our ring. We only score while our own core is at home, so guard it, or bring it back.',
-  fleet: 'The President’s fleet. We all fight his battleship together. Take out its batteries first, then its drives. When the reactor opens, hit it, and get clear before it blows. Keep moving: its batteries miss fast ships.',
+  fleet: 'The President’s fleet. We all fight his battleship together. Take out its batteries first, then its drives. When the reactor opens, hit it, and get clear before it blows. Never fly straight: jink across their line of fire, and they miss.',
   tail: 'Someone is on your drive, sweetheart. Turn your nose to them, now.',
   hot: 'Your laser is cooking. Short bursts, and only when the crosshair glows.',
   torpedo: 'Torpedo! Shoot it down, or put a rock between you and it.',

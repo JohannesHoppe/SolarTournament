@@ -133,6 +133,21 @@ interface PolyScheduling {
 }
 
 /**
+ * Firefox has no cancelAndHoldAtTime, and Tone.js calls it all the same: the call throws, and the
+ * rest of the step it stands in would never play. What is scheduled up to the moment stays there,
+ * what comes after goes; Tone.js then sets the value it held itself.
+ */
+export function holdable(param: { prototype: AudioParam } | undefined = globalThis.AudioParam) {
+  if (!param || typeof param.prototype.cancelAndHoldAtTime === 'function') return;
+  param.prototype.cancelAndHoldAtTime = function (time: number) {
+    return this.cancelScheduledValues(time + 1e-6);
+  };
+}
+
+/** The most notes a PolySynth holds at once. */
+const VOICES = 64;
+
+/**
  * A PolySynth that hands every note to the audio clock the moment it is played, as the band's
  * other instruments do. Tone.js's own holds a note back until it is within the context's
  * lookahead of the audio clock (0.1 s) and starts it from a timer on the main thread, so a long
@@ -142,6 +157,8 @@ interface PolyScheduling {
  * note has rung out.
  */
 export function onTime<P extends ToneLib.PolySynth>(poly: P): P {
+  // a rendering plays a stretch ahead before its clock runs, so no voice comes free meanwhile: room for all its notes (Tone.js drops what is beyond)
+  poly.maxPolyphony = VOICES;
   const own = poly as unknown as PolyScheduling;
   own._scheduleEvent = (type, notes, time, velocity) => {
     if (type === 'attack') own._triggerAttack(notes, time, velocity);

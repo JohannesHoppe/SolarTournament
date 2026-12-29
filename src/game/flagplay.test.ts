@@ -128,6 +128,13 @@ describe('the round', () => {
     play.play(real(flags), 0.05, 3);
     expect(late.team).toBe(0);
     expect(calls).toHaveLength(3);
+    // the sides not known for a moment (a snapshot of the lead's field): everyone keeps its own and flies on
+    flags.sides.clear();
+    play.play(real(flags), 0.05, 4);
+    flags.sides.set('me', 1).set('rival', 1);
+    play.play(real(flags), 0.05, 5);
+    expect([me.team, rival.team]).toEqual([1, 1]);
+    expect(calls).toHaveLength(3);
   });
 });
 

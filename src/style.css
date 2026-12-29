@@ -3458,8 +3458,8 @@ body.touch #school-panel {
   text-wrap: pretty;
 }
 
-/* a tap or click on the panel skips what is being said (see Input, 'skip') */
-#school-panel {
+/* a tap or click on the panel skips what is being said (see Input, 'skip'); with nothing to skip it lies under the pointer like the rest of the HUD, or it would swallow a shot */
+#school-panel:has(#school-skip:not([hidden])) {
   pointer-events: auto;
 }
 
@@ -3958,6 +3958,11 @@ body.touch #touch {
 #no-clone {
   z-index: 2999;
   background: #000;
+}
+
+/* the pause menu stands over the black */
+body:not(.playing) #no-clone {
+  display: none;
 }
 
 #link-lost strong,

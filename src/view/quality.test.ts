@@ -142,6 +142,21 @@ describe('the governor', () => {
     expect(run(governor, DOWN_SECONDS + 0.1, 20, 0.9)).toEqual([1]);
   });
 
+  it('steps past the rungs a coarse screen draws alike to the one that helps', () => {
+    // a screen of one pixel per CSS pixel: only rungs under that ratio draw fewer, and those run at 60
+    const governor = new Governor(0);
+    governor.screen = 1;
+    run(governor, 600, (rung) => (LADDER[rung].pixelRatio < 1 ? 60 : 40), 0.2);
+    expect(LADDER[governor.rung].pixelRatio).toBeLessThan(1);
+    expect(governor.cap).toBe(0);
+    // capped at 30 Hz it finds nothing gained down to the last rung, and goes back
+    const capped = new Governor(0);
+    capped.screen = 1;
+    run(capped, 600, 30, 0.2);
+    expect(capped.rung).toBe(0);
+    expect(capped.cap).toBeCloseTo(30, 0);
+  });
+
   it('does not take a fill-rate-bound GPU for a capped screen: rungs that only thin rocks gain nothing', () => {
     // 40 frames/s from the first rung at 1.75 device pixels down through those that change no resolution (rocks, shadows), the lower resolutions run at 52
     const start = LADDER.findIndex((look) => look.pixelRatio < LADDER[0].pixelRatio);

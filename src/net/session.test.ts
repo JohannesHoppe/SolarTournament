@@ -10,6 +10,7 @@ import { arenaById } from '../world/arenas';
 import { KNOCKED, MAX_GENERATION, type FieldState } from '../world/asteroids';
 import type { Witness } from './receipt';
 import { HELD_MAX, packItems, unpackItems } from '../game/items';
+import { ONLINE_LOAD } from '../game/torpedoes';
 
 /** A transport that only delivers what the test hands it. */
 class FakeTransport implements Transport {
@@ -374,6 +375,24 @@ describe('the lead browser', () => {
     expect(restarts).toBe(0);
   });
 
+  it('sees a start over it slept through, whatever the age the peer has reached since', () => {
+    const { session, transport } = joined('n');
+    let restarts = 0;
+    session.onPeerRestart = () => restarts++;
+    at(1);
+    transport.states('a', 5);
+    // this browser's network is gone; meanwhile the peer starts over, and is older than it was when they meet again
+    transport.left('a');
+    at(100);
+    transport.states('a', 40);
+    expect(restarts).toBe(1);
+    // a link that only broke off and came back is no start over
+    transport.left('a');
+    at(120);
+    transport.states('a', 60);
+    expect(restarts).toBe(1);
+  });
+
   it('goes on leading a room of two when its only peer falls silent and speaks again; the younger one starts over when it was cut off', () => {
     // this browser came first; the other joins after it settled
     const { session, transport } = joined('n');
@@ -398,6 +417,23 @@ describe('the lead browser', () => {
     at(10);
     younger.transport.states('o', 110, 'o', true);
     expect(started).toBe(1);
+  });
+
+  it('starts over when it was cut off from a room of several, though their links come back one by one', () => {
+    // this browser came first and leads two others; its own link fails for eleven seconds
+    const { session, transport } = joined('n');
+    let restarts = 0;
+    session.onRestart = () => restarts++;
+    const speak = (time: number, ...peers: string[]) => peers.forEach((peer) => transport.states(peer, time - 7, 'n'));
+    frames(session, 0, 7, () => {});
+    frames(session, 7, 15, (time) => speak(time, 'a', 'b'));
+    expect(session.isLead).toBe(true);
+    transport.connected.length = 0;
+    frames(session, 15, 26, () => {});
+    // the first of them is back alone: it was not the only one there was
+    at(26);
+    speak(26, 'a');
+    expect(restarts).toBe(1);
   });
 
   it('takes every laser hit of a twin laser, sent as a 30 fps frame steps its shots and bunched by the network, and no more than it fires', () => {
@@ -465,7 +501,7 @@ function witnessOf(id: string, asked: number, { to, delay = 0.1 }: Given): Witne
     own: to(id) ? { t, s: signature(id, t), asked, at: asked + delay } : null,
     again() {},
     check: (peer, receipt, then) => {
-      if (receipt.s === signature(peer, receipt.t)) then(receipt.t);
+      then(receipt.s === signature(peer, receipt.t) ? receipt.t : null);
     },
   };
 }
@@ -476,7 +512,7 @@ function witnessOf(id: string, asked: number, { to, delay = 0.1 }: Given): Witne
  * itself); an attacker's ids send scripted states through the same transport. Returns whom each
  * Host elects at the end, how often it started over and whose round clock it took last.
  */
-function room(hosts: Host[], end: number, attack?: Attack, given?: Given) {
+function room(hosts: Host[], end: number, attack?: Attack, given?: Given, { fieldFromLead = false, hidden }: { fieldFromLead?: boolean; hidden?: { id: string; from: number; to: number } } = {}) {
   const LATENCY = 0.03;
   const sessions = new Map<string, Session>();
   const handlers = new Map<string, Map<string, (data: unknown, from: string) => void>>();
@@ -493,6 +529,7 @@ function room(hosts: Host[], end: number, attack?: Attack, given?: Given) {
   const queue: { at: number; to: string; type: string; data: unknown; from: string }[] = [];
   const restarts = new Map<string, number>();
   const rounds = new Map<string, string>();
+  const unreachable = new Map<string, number>();
   let now = 0;
   const peersOf = (self: string) => [...sessions.keys(), ...scripted].filter((peer) => peer !== self && linked.has(pair(peer, self)));
   const post = (from: string, type: string, data: unknown, to?: string) => {
@@ -516,13 +553,18 @@ function room(hosts: Host[], end: number, attack?: Attack, given?: Given) {
     const session = new (Session as unknown as new (transport: Transport, room: string, witness: Witness | null) => Session)(transport, 'room', given ? witnessOf(self, now, given) : null);
     // the field a lead hands a browser is not part of the election: it has one from the start, and again at once after a start over
     const synced = () => ((session as unknown as { synced: boolean }).synced = true);
-    synced();
+    if (!fieldFromLead || self === hosts[0].id) synced();
+    session.onUnreachable = () => void unreachable.set(self, now);
     session.onRestart = () => {
       restarts.set(self, (restarts.get(self) ?? 0) + 1);
-      synced();
+      if (!fieldFromLead) synced();
     };
     session.onStates = (_states, round, from) => {
-      if (round && from !== self) rounds.set(self, from);
+      if (round && from !== self) {
+        rounds.set(self, from);
+        // the lead's field, where this browser follows it
+        if (fieldFromLead && from === session.leadId) synced();
+      }
     };
     sessions.set(self, session);
   };
@@ -565,11 +607,12 @@ function room(hosts: Host[], end: number, attack?: Attack, given?: Given) {
       handlers.get(message.to)?.get(message.type)?.(message.data, message.from);
     }
     for (const [self, session] of sessions) {
+      if (self === hidden?.id && now >= hidden.from && now < hidden.to) continue;
       session.tick();
       if (session.statesDue(now)) session.sendStates(now, [], session.leadId === self ? { id: 4, left: 200, field: now } : null);
     }
   }
-  return [...sessions].map(([self, session]) => ({ self, lead: session.leadId, restarts: restarts.get(self) ?? 0, round: rounds.get(self) }));
+  return [...sessions].map(([self, session]) => ({ self, lead: session.leadId, restarts: restarts.get(self) ?? 0, round: rounds.get(self), unreachable: unreachable.get(self) }));
 }
 
 const hostsOf = (n: number): Host[] => Array.from({ length: n }, (_, i) => ({ id: `h${String.fromCharCode(97 + i)}`, at: i }));
@@ -687,6 +730,29 @@ describe("the lead browser of a room with the server's receipts", () => {
     }
   });
 
+  it('is the one the oldest follows, where the oldest gave the lead away before a newcomer without a receipt came', () => {
+    const hosts = [...hostsOf(2), { id: 'hz', at: 30 }];
+    for (const host of room(hosts, 80, undefined, { to: (id) => id !== 'hz' }, { fieldFromLead: true, hidden: { id: 'ha', from: 12, to: 16 } })) {
+      expect(host.lead, host.self).toBe('hb');
+      if (host.self !== 'hb') expect(host.round, host.self).toBe('hb');
+      expect(host.unreachable, host.self).toBeUndefined();
+      if (host.self === 'hz') expect(host.restarts).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('is no other for a browser without a link to it: its Host is told, and it starts nothing over in the meantime', () => {
+    for (const given of [all, undefined]) {
+      const hosts = [...hostsOf(2), { id: 'hz', at: 12, reach: { ha: Infinity } }];
+      const [ha, hb, hz] = room(hosts, 60, undefined, given, { fieldFromLead: true });
+      expect([ha.lead, hb.lead]).toEqual(['ha', 'ha']);
+      expect([ha.unreachable, hb.unreachable]).toEqual([undefined, undefined]);
+      expect(hz.lead).toBe('hb');
+      expect(hz.restarts).toBe(0);
+      expect(hz.unreachable).toBeGreaterThan(30);
+      expect(hz.unreachable).toBeLessThan(45);
+    }
+  });
+
   it('is the first also for a newcomer that hears the liars while it settles', () => {
     for (const host of room([...hostsOf(2), { id: 'hz', at: 12 }], 30, { at: 10, age: 1e6, sybils: 5 }, all)) expect(host.lead, host.self).toBe('ha');
   });
@@ -722,6 +788,50 @@ describe("the lead browser of a room with the server's receipts", () => {
     const show = (peer: string, time: number) => transport.handlers.get('rc')!({ t: SERVER_ZERO + time * 1000, s: signature(peer, SERVER_ZERO + time * 1000) }, peer);
     return { session, transport, witness, show };
   }
+
+  it('steps back for the lower id where two started over at once and each takes the other for the later', () => {
+    for (const [self, other, steps] of [['n', 'a', 1], ['a', 'n', 0]] as const) {
+      const { session, transport, show } = alone(self);
+      const inner = session as unknown as { synced: boolean; restart(): void };
+      let restarts = 0;
+      // the field is not part of this: it has one at once
+      session.onRestart = () => {
+        restarts++;
+        inner.synced = true;
+      };
+      inner.synced = true;
+      frames(session, 0, 10, () => {});
+      transport.connected.push(other);
+      show(other, 5);
+      frames(session, 10, 24, (time) => transport.states(other, time - 5, self));
+      // both stalled: this browser starts over at 24 s, the other a moment after it, and leads too
+      at(24);
+      inner.restart();
+      restarts = 0;
+      frames(session, 24.1, 32, (time) => transport.states(other, time - 24.05, other, time > 29));
+      expect(restarts, self).toBe(steps);
+    }
+  });
+
+  it("holds a peer's field until its receipt is checked, and takes it once the receipt makes that peer the lead", () => {
+    for (const forged of [false, true]) {
+      const { session, transport, witness } = alone('n');
+      const checks: ((time: number | null) => void)[] = [];
+      witness.check = (_peer, _receipt, then) => void checks.push(then);
+      const synced = vi.fn();
+      session.onSync = synced;
+      const field = testField();
+      field.generate(arenaById('rings')!.layout);
+      at(1);
+      transport.connected.push('old');
+      const t = SERVER_ZERO - 100_000;
+      transport.handlers.get('rc')!({ t, s: signature('old', t) }, 'old');
+      transport.handlers.get('y')!({ g: 101, n: 1, i: 0, f: field.snapshot(), w: [], p: [], q: [] }, 'old');
+      expect(synced).not.toHaveBeenCalled();
+      checks[0](forged ? null : t);
+      expect(synced).toHaveBeenCalledTimes(forged ? 0 : 1);
+    }
+  });
 
   it('counts a peer that started over from then on, and by its receipt again once an earlier message was only late', () => {
     const { session, transport, show } = alone('me');
@@ -1249,7 +1359,7 @@ describe('the messages between two browsers', () => {
     const { z } = pair();
     const hits = heard(z.session, 'onFleetHit');
     const bh = z.transport.handlers.get('bh')!;
-    const blast = (from: string) => bh({ i: `p:${from}`, z: 1, n: 1, c: 10 }, from);
+    const blast = (from: string) => bh({ i: `p:${from}`, z: 1, n: 1, c: 10, v: 1 }, from);
     z.transport.states('other', 5);
     for (const from of ['abc', 'other', 'abc', 'other']) blast(from);
     expect(hits).toHaveLength(2);
@@ -1343,7 +1453,7 @@ describe('the messages between two browsers', () => {
     ]);
   });
 
-  it("counts a laser's hits on a part of the battleship at the laser's rate, a torpedo's blast and a nova core's once on a part, and no more hits than they deal", () => {
+  it("counts a laser's hits on a part of the battleship at the laser's rate, a salvo's torpedoes all together up to a clone's load, a nova core's once on a part, and no more hits than they deal", () => {
     const { z } = pair();
     const hits = heard(z.session, 'onFleetHit');
     const bh = z.transport.handlers.get('bh')!;
@@ -1352,8 +1462,6 @@ describe('the messages between two browsers', () => {
     bh({ i: 'p:abc', z: 1, n: 1, c: 189, v: 1 }, 'abc');
     bh({ i: 'p:abc', z: 40, n: 1, c: 1 }, 'abc');
     expect(hits).toEqual([]);
-    bh({ i: 'p:abc', z: 1, n: 1, c: 10 }, 'abc');
-    // the same blast told twice at once is one
     bh({ i: 'p:abc', z: 1, n: 1, c: 10 }, 'abc');
     bh({ i: 'p:abc', z: 2, n: 1, c: 10 }, 'abc');
     bh({ i: 'p:abc', z: 1, n: 1, c: 188, v: 1 }, 'abc');
@@ -1366,6 +1474,10 @@ describe('the messages between two browsers', () => {
     at(10.1);
     bh({ i: 'p:abc', z: 1, n: 1, c: 10 }, 'abc');
     expect(hits).toHaveLength(4);
+    // a salvo's torpedoes go off at one part at once, no more of them than a clone carries
+    hits.length = 0;
+    for (let i = 0; i < 20; i++) bh({ i: 'p:abc', z: 7, n: 1, c: 10 }, 'abc');
+    expect(hits).toHaveLength(ONLINE_LOAD);
     // a laser hits one part a shot: a burst of HIT_BURST at once, then at its rate
     hits.length = 0;
     for (let i = 0; i < 20; i++) bh({ i: 'p:abc', z: 5, n: 1, c: 1 }, 'abc');

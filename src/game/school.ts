@@ -2916,6 +2916,11 @@ export class FlightSchool {
     this.pending.push(drill.ease);
   }
 
+  /** The drill flown now asks for `command` (see Drill.keys). */
+  asks(command: Command): boolean {
+    return !!this.drills[this.index]?.keys.includes(command);
+  }
+
   /** The easing of the drill flown now stands offered (see Drill.ease): the skip's key takes it (see accept). */
   get offer(): boolean {
     return this.offering && this.failIndex === this.index && this.easedIndex !== this.index;

@@ -12,7 +12,7 @@ import { litWindows, type Pane } from '../view/windows';
 import type { Jets } from './plumes';
 import { sleeveSign } from './fittings';
 import type { Stand } from './footing';
-import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, MEMORIAL_HALF, memorialPlacement, MEMORIAL_SINK, MEMORIAL_SITE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
+import { GEYSER_HEIGHT, GEYSER_RADIUS, GEYSERS_AT, GROUND_HALF, groundRelief, memorialFrame, MEMORIAL_HALF, MEMORIAL_HALL, MEMORIAL_MIDDLE, MEMORIAL_SINK, MEMORIAL_SITE, MEMORIAL_SPIRE, NEPTUNE_AT, NEPTUNE_SIZE, STATION_AT, surfaceHeight } from './triton';
 import type { TracePlan } from './traces';
 
 /**
@@ -41,8 +41,6 @@ const LAMP_LEVEL = 0.75;
 const LAMP_REACH = 800;
 
 /** The station's hall (units: its middle along x, its length, its walls' height, its width) and where its spire's plinth stands along x, half of it to each side. */
-const MEMORIAL_HALL = { x: -600, length: 3200, high: 480, across: 1120 };
-const MEMORIAL_SPIRE = { x: 1700, half: 450 };
 
 /** The windows along the hall's flanks in the station's frame, the ground at `floor`: half of them dark. */
 function memorialPanes(floor: number): Pane[] {
@@ -62,7 +60,7 @@ const plinthLamps = (floor: number) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) 
 
 /** The station on the plain (see world/footing): the walls' shade, the pools of the plinth's lamps and of the lit windows, the ice its crews banked up against the hall and its wings; the pilgrims keep the plinth clear. */
 function memorialStand(): Stand {
-  const { position, orientation } = memorialPlacement(0, MEMORIAL_HALF);
+  const { position, orientation } = memorialFrame();
   const [hall, spire] = [MEMORIAL_HALL, MEMORIAL_SPIRE];
   const floor = MEMORIAL_SINK - MEMORIAL_HALF.y;
   const glows = memorialPanes(floor).filter((pane) => pane.lit).map(({ at, facing }) => ({ at: at.clone().addScaledVector(facing, 20), light: new THREE.Color(9, 7, 4.6) }));
@@ -110,15 +108,16 @@ const leaning = (x: number, z: number, high: number) => {
 };
 
 /**
- * The Memorial Station (where it stands in world/triton), in its box's frame (`half` its half
- * extents): the Navy's oldest base, a hall of 160 m under a vault with two wings beside it, rows
+ * The Memorial Station (where it stands in world/triton), about its hall's middle (`box` the
+ * hall's half extents, which it collides as with MEMORIAL_PARTS): the Navy's oldest base, a hall of 160 m under a vault with two wings beside it, rows
  * of small windows, half of them dark; MEMORIAL STATION · NEVER FORGET in blue neon along both its
  * flanks, tubes gone dead; the memorial, a spire of 149 m on its plinth, four blades of hull plate leaning together, one snapped off where it was hit, with a red beacon
  * on top and lamps lighting it from the plinth's corners; a mast with the dish on the hall's roof.
  * All of it in the Navy's oldest grey, patched where it was hit.
  */
-export function memorialStation(half: THREE.Vector3): THREE.Group {
+export function memorialStation(box: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
+  const half = MEMORIAL_HALF;
   // the ground it stands on in its box's frame: the box is sunk, so what stands on the ground starts here
   const floor = MEMORIAL_SINK - half.y;
   const plated: THREE.BufferGeometry[] = [];
@@ -156,7 +155,9 @@ export function memorialStation(half: THREE.Vector3): THREE.Group {
     if (side < 0) rotateY(sign, Math.PI);
     group.add(new THREE.Mesh(sign.translate(hall.x, floor + hall.high, 0), neon));
   }
-  return withCollider(group, half);
+  // the piece turns about its hall's middle, the station is laid out about its frame's
+  for (const part of group.children) part.position.sub(MEMORIAL_MIDDLE);
+  return withCollider(group, box);
 }
 
 /**

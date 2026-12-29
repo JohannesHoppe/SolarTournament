@@ -129,7 +129,7 @@ const FRAGMENT = /* glsl */ `
     #ifdef SURFACE
     // a volume of light: faint where it faces the eye, bright where it turns away, both sides alike
     float facing = abs(dot(normalize(vNormal), normalize(vView)));
-    float rim = pow(1.0 - facing, 2.2);
+    float rim = pow(max(1.0 - facing, 0.0), 2.2);
     glow *= 0.1 + 1.1 * rim;
     white += rim * 0.35;
     #endif

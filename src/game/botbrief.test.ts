@@ -196,7 +196,7 @@ describe('what a bot is told on its turn', () => {
     const { course } = loopCourse(12, 200000, { branches: 1, choose });
     const { brief, bot, ship } = briefing({ course });
     brief.think(bot, false, NOW);
-    expect(choose).toHaveBeenCalledWith(0, 0, bot.skills.daring >= RISKY_DARING, ship.flight.position);
+    expect(choose).toHaveBeenCalledWith(0, 0, bot.skills.daring >= RISKY_DARING);
     expect(ship.ways).toBe(1);
   });
 

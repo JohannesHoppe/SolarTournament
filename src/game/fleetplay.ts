@@ -326,6 +326,8 @@ export class FleetPlay {
         // the reactor goes critical; SINK_SECONDS later the battleship goes up
         const position = event.position.clone();
         const fallback = world.field.clock + SINK_SECONDS;
+        // the sinking counts from here, so a round that ends before the blast still pays it
+        if (!world.roundOver) for (const ship of world.ships) if (ship.owner === null && ship !== world.drone) ship.score += SINK_POINTS;
         devlog?.add({ kind: 'fleet', t: Math.round(world.time), event: 'sunk', ship: shooter?.name ?? null, part: 'reactor', zone: -1, weapon: null, count: 0 });
         this.cabin.say(COMPUTER.reactorCritical, 'urgent');
         this.cabin.flash(world.time, t('Reactor critical · get clear · {distance}', { distance: this.cues.distance(SINK_BLAST) }), SINK_SECONDS);
@@ -339,8 +341,7 @@ export class FleetPlay {
   }
 
   /**
-   * The battleship goes up: every ship this browser runs within SINK_BLAST goes with it, and
-   * every ship it runs scores the sinking; the rock in it breaks at field time `at`.
+   * The battleship goes up: every ship this browser runs within SINK_BLAST goes with it; the rock in it breaks at field time `at`.
    */
   private sinkBlast(position: THREE.Vector3, at: number) {
     const world = this.world;
@@ -351,7 +352,6 @@ export class FleetPlay {
     this.cues.blastRock(position, blastEnergy(SINK_BLAST), blastTime(at), 'sink');
     for (const ship of [...world.ships]) {
       if (ship.owner !== null || ship === world.drone) continue;
-      if (!world.roundOver) ship.score += SINK_POINTS;
       if (!ship.alive || ship.flight.position.distanceTo(position) > SINK_BLAST) continue;
       if (!world.field.lineOfSight(position, ship.flight.position, Infinity)) continue;
       ship.protectedUntil = Math.min(ship.protectedUntil, now);

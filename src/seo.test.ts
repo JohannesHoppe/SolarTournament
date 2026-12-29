@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { headersFile } from '../tools/cloudflare/headers';
-import { LANGUAGES, LEGAL_PAGE, pageFile, PAGES, pageUrl, sitemap } from '../tools/seo/pages';
-import { source, written } from './test/site';
+import { LANGUAGES, LEGAL_PAGE, localizeManifest, manifestFile, pageFile, PAGES, pageUrl, sitemap } from '../tools/seo/pages';
+import { ROOT, source, written } from './test/site';
 import { ARENAS } from './world/arenas';
 
 describe('the addresses', () => {
@@ -17,6 +19,19 @@ describe('the addresses', () => {
     const map = sitemap();
     for (const page of PAGES) for (const language of LANGUAGES) expect(map).toContain(`<loc>${pageUrl(page, language)}</loc>`);
     expect(map).not.toMatch(/impressum|datenschutz/);
+  });
+});
+
+describe('the game on the home screen', () => {
+  it('starts in the language of the page it was added from', () => {
+    const manifest = readFileSync(resolve(ROOT, 'public/manifest.webmanifest'), 'utf8');
+    for (const language of LANGUAGES) {
+      expect(written('index', language)).toContain(`<link rel="manifest" href="${manifestFile(language)}">`);
+      const made = JSON.parse(localizeManifest(manifest, language, (text) => `${language}: ${text}`));
+      expect([made.lang, made.start_url]).toEqual([language, language === 'en' ? './' : `./${language}`]);
+      expect(made.description).toBe(`${language}: ${JSON.parse(manifest).description}`);
+      expect(made.icons).toEqual(JSON.parse(manifest).icons);
+    }
   });
 });
 

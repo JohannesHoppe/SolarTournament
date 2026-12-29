@@ -116,10 +116,17 @@ export class ArenaMirror {
       part.visible = false;
       hidden.push(part);
     };
-    for (const part of scene.children) {
-      if (!scenery.has(part) && !(part as THREE.Light).isLight && !part.children.some((child) => (child as THREE.Light).isLight)) hide(part);
-      else part.traverseVisible((inner) => void ((inner as THREE.Points).isPoints && hidden.push(inner)));
-    }
+    // a piece of the ground hangs in its field's group: what holds scenery stays, and only the rest in it goes
+    const holders = new Set<THREE.Object3D>();
+    for (const part of scenery) for (let up = part.parent; up; up = up.parent) holders.add(up);
+    const sort = (parts: readonly THREE.Object3D[]) => {
+      for (const part of parts) {
+        if (scenery.has(part) || (part as THREE.Light).isLight || part.children.some((child) => (child as THREE.Light).isLight)) part.traverseVisible((inner) => void ((inner as THREE.Points).isPoints && hidden.push(inner)));
+        else if (holders.has(part)) sort(part.children);
+        else hide(part);
+      }
+    };
+    sort(scene.children);
     for (const part of hidden) part.visible = false;
     const before = { background: scene.background, shadows: renderer.shadowMap.autoUpdate };
     if (!air) {

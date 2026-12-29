@@ -47,7 +47,11 @@ let moves: Promise<Map<string, THREE.AnimationClip>> | null = null;
 export function loadFigure(who: Cast): Promise<THREE.Group> {
   let figure = figures.get(who);
   if (!figure) {
-    figure = loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/${who}.glb`).then((gltf) => personLook(gltf.scene));
+    figure = loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/${who}.glb`).then((gltf) => personLook(gltf.scene)).catch((error) => {
+      // a lost download is asked for again the next time
+      figures.delete(who);
+      throw error;
+    });
     figures.set(who, figure);
   }
   return figure;
@@ -104,7 +108,11 @@ export function loadExtra(figure: string): Promise<THREE.Group> {
   let made = extras.get(figure);
   if (!made) {
     const other = MADE[figure];
-    made = other ? loadExtra(other.from).then(other.make) : loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/extra-${figure}.glb`).then((gltf) => personLook(gltf.scene));
+    made = (other ? loadExtra(other.from).then(other.make) : loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/extra-${figure}.glb`).then((gltf) => personLook(gltf.scene))).catch((error) => {
+      // a lost download is asked for again the next time
+      extras.delete(figure);
+      throw error;
+    });
     extras.set(figure, made);
   }
   return made;
@@ -114,7 +122,10 @@ export function loadExtra(figure: string): Promise<THREE.Group> {
 export function loadMoves(): Promise<Map<string, THREE.AnimationClip>> {
   moves ??= loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/moves.glb`).then(
     (gltf) => new Map(gltf.animations.map((clip) => [clip.name, new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.filter((track) => track.name.endsWith('.quaternion')))])),
-  );
+  ).catch((error) => {
+    moves = null;
+    throw error;
+  });
   return moves;
 }
 

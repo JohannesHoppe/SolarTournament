@@ -265,16 +265,18 @@ describe("a track's branches and its run", () => {
     }
   });
 
-  it('takes a bot coming up to a branch the way its nerve picks, and within a branch the way whose gate lies nearer', () => {
+  it('takes a bot coming up to a branch the way its nerve picks, and keeps it within the branch; one whose way nobody knows is on the way whose gate lies nearer', () => {
     const [first, second] = branchGates[0];
     // both branches of the Crack are a shorter, riskier way
-    expect(crack.choose(0, first, true, at.set(0, 0, 0))).toBe(1);
-    expect(crack.choose(1, first, false, at)).toBe(0);
-    // within the branch: by where the bot is
-    expect(crack.choose(0, second, false, crack.gatePoint(second, 1))).toBe(1);
-    expect(crack.choose(1, second, true, crack.gatePoint(second, 0))).toBe(0);
+    expect(crack.choose(0, first, true)).toBe(1);
+    expect(crack.choose(1, first, false)).toBe(0);
+    // within the branch: the way taken, however near the other's gate
+    for (const risky of [true, false]) for (const ways of [0, 1]) expect(crack.choose(ways, second, risky)).toBe(ways);
+    expect(crack.wayAt(0, second, crack.gatePoint(second, 1))).toBe(1);
+    expect(crack.wayAt(1, second, crack.gatePoint(second, 0))).toBe(0);
+    expect(crack.wayAt(1, first, crack.gatePoint(first, 0))).toBe(1);
     // outside the branches the way is left as it is
-    expect(crack.choose(2, 0, true, at)).toBe(2);
+    expect(crack.choose(2, 0, true)).toBe(2);
   });
 
   it('shows a racer coming up to a branch the line of the way its flight heads for, and keeps it while the flight is undecided', () => {

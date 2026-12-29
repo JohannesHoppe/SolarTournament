@@ -5,7 +5,7 @@ import type { SchoolCourse } from '../game/school';
 import { MODE_NAMES } from '../game/tournament';
 import { pageHref } from '../i18n/links';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, t } from '../i18n/i18n';
-import type { Action, Command, Device, Input } from '../input/input';
+import { CONFIRM_LOCK_MS, type Action, type Command, type Device, type Input } from '../input/input';
 import { fillSheet, SHEET_TABS } from '../input/sheet';
 import { bindVolume, type Radio } from '../music/radio';
 import type { Song } from '../music/songs';
@@ -26,8 +26,6 @@ const modeName = (id: string) => $(id).querySelector<HTMLElement>('.mode-label')
 
 /** The Host's callsign, as typed last. */
 const CALLSIGN_KEY = 'solartournament.callsign';
-/** Confirm presses are ignored this long after a screen changes (ms). */
-const CONFIRM_LOCK_MS = 600;
 
 /** The screens of the game: the menu, a round flown, its pause menu, the scoreboard at its end. */
 export type State = 'menu' | 'playing' | 'paused' | 'results';

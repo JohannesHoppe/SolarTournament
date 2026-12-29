@@ -281,6 +281,10 @@ export interface Column {
 export interface Asteroid {
   id: string;
   object: THREE.Object3D;
+  /** Its shape, that shape's number and its scale: kept here and never in the object's `userData`, which three.js serializes whole whenever the object is cloned. */
+  template: Template;
+  type: number;
+  scale: number;
   /** Radius of the bounding sphere. */
   radius: number;
   /** Average of the three semi-axes, used for gravity and effects. */
@@ -628,6 +632,11 @@ let rayPart: Attachment | null = null;
 const castMiddle = new THREE.Vector3();
 let castCenter: THREE.Vector3 | null = null;
 
+/** Whether a piece stands where its place set it for good, as the ring stations do (IMMOVABLE): a world's ground, and what the Boneyard stands on it (the racks, the depot's modules); a piece striking it bounces off and never knocks it loose, and a comet's head breaks up on it without moving it (see game/comet). */
+export function anchored(piece: Asteroid): boolean {
+  return !!piece.ground || piece.kind === 'rack';
+}
+
 /**
  * The field of an arena: few, huge rocks (or chunks of ice, or the debris of a station, or the
  * hull of a wreck) that take a lot of fire before they break apart and pull ships gently
@@ -805,7 +814,7 @@ export class AsteroidField {
     }
     // the pieces of the shapes in the field are cut in the background, before any of them breaks
     const fracture = this.fractures[layout.kind];
-    if (fracture) for (const type of new Set([...this.asteroids.values()].map((a) => a.object.userData.type as number))) fracture.prefetch(type, []);
+    if (fracture) for (const type of new Set([...this.asteroids.values()].map((a) => a.type))) fracture.prefetch(type, []);
     for (const [i, piece] of (layout.placements ?? []).entries()) {
       const id = `h${i}`;
       this.add(id, piece.kind, piece.type, this.templates[piece.kind][piece.type], piece.scale, 0, 0, piece.position, new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), 0, piece.solid);
@@ -827,7 +836,7 @@ export class AsteroidField {
     this.origins.clear();
     for (const a of this.asteroids.values()) {
       this.roots.push(a.id);
-      this.origins.set(a.id, { ...a, position: a.basePosition.clone(), spinAxis: a.spinAxis.clone(), velocity: a.velocity.clone(), orbitAxis: a.orbitAxis.clone(), baseOrientation: a.baseOrientation.clone(), type: a.object.userData.type, scale: a.object.userData.scale, template: a.object.userData.template });
+      this.origins.set(a.id, { ...a, position: a.basePosition.clone(), spinAxis: a.spinAxis.clone(), velocity: a.velocity.clone(), orbitAxis: a.orbitAxis.clone(), baseOrientation: a.baseOrientation.clone() });
     }
   }
 
@@ -837,8 +846,8 @@ export class AsteroidField {
   /** Draws the placed pieces of every shape marked `userData.alike` (never moving, never breaking) as instances. */
   private standAlike() {
     const places = new Map<THREE.Object3D, THREE.Matrix4[]>();
-    for (const { object } of this.asteroids.values()) {
-      const shape = (object.userData.template as Template).object;
+    for (const { object, template } of this.asteroids.values()) {
+      const shape = template.object;
       if (!shape.userData.alike) continue;
       const list = places.get(shape);
       if (list) list.push(object.matrixWorld.clone());
@@ -870,11 +879,11 @@ export class AsteroidField {
   /**
    * Builds a family again from its root as the layout placed it, broken where `breaks` say (each
    * id and the field time it broke, parents first), those in `dust` gone to dust without pieces:
-   * what another browser has of it. Its pieces are new, with the motion their breaks give them.
+   * what another browser has of it (a solid piece never breaks, so it stays as it is). Its pieces are new, with the motion their breaks give them.
    */
   rebuildFamily(root: string, breaks: readonly (readonly [string, number])[], dust: readonly string[] = []) {
     const origin = this.origins.get(root);
-    if (!origin) return;
+    if (!origin || origin.solid) return;
     for (const a of this.familyOf(root).alive) {
       this.group.remove(a.object);
       this.asteroids.delete(a.id);
@@ -1038,6 +1047,9 @@ export class AsteroidField {
     const asteroid: Asteroid = {
       id,
       object,
+      template,
+      type,
+      scale,
       radius: this.boundingRadius(template, scale),
       meanRadius,
       hitPoints: solid ? SOLID : Math.round(4 + meanRadius / (this.layout?.toughness ?? 800)),
@@ -1074,9 +1086,6 @@ export class AsteroidField {
     // a ground's ceiling is built with the field, never in the middle of a round
     if (template.relief?.ceiling) pyramidOf(template.relief.ceiling, template.semiAxes);
     this.asteroids.set(id, asteroid);
-    object.userData.type = type;
-    object.userData.scale = scale;
-    object.userData.template = template;
     if (template.parts.length) this.attachments.set(id, template.parts);
     this.place(asteroid);
     asteroid.radius = this.reachOf(asteroid, asteroid.radius);
@@ -1370,11 +1379,12 @@ export class AsteroidField {
   /**
    * A piece takes a motion another browser (or the lead's battleship here) decided: from where
    * `state` puts it at its field time, it drifts on, keeps circling with its orbit, and turns as
-   * the state says (see ShovedState). Returns the piece when this field has it.
+   * the state says (see ShovedState); one that stands for good stays, whoever says otherwise (see
+   * anchored). Returns the piece when this field has it.
    */
   move(state: ShovedState): Asteroid | undefined {
     const a = this.asteroids.get(state.id);
-    if (!a) return undefined;
+    if (!a || anchored(a)) return undefined;
     a.born = state.b;
     a.basePosition.fromArray(state.p);
     a.velocity.fromArray(state.v);
@@ -1391,11 +1401,12 @@ export class AsteroidField {
    * Breaks a rock at a field time: the fragments start from where it stood then. A break dated
    * before the rock took its motion (a shooter's, heard after a knock or a ram) breaks it where
    * that motion starts: before it, the rock was elsewhere. Without `pieces` it goes to dust
-   * instead (see crumble, pulverize).
+   * instead (see crumble, pulverize). A solid piece never breaks, whoever says so: another
+   * browser that names one gets nothing.
    */
   private destroy(id: string, time: number, pieces = true): Asteroid | undefined {
     const asteroid = this.asteroids.get(id);
-    if (!asteroid) return undefined;
+    if (!asteroid || asteroid.solid || asteroid.ground) return undefined;
     const at = Math.max(time, asteroid.born);
     this.group.remove(asteroid.object);
     this.asteroids.delete(id);
@@ -1410,7 +1421,7 @@ export class AsteroidField {
     }
     const r = new Randomizer(textSeed(id));
     const count = 2 + (r.nextInt() % 2);
-    const scale = asteroid.object.userData.scale * FRAGMENT_SCALE;
+    const scale = asteroid.scale * FRAGMENT_SCALE;
     // the fragments fly apart from where the piece stood, and keep circling with its orbit
     const origin = positionAt(asteroid, at, new THREE.Vector3());
     const drift = driftAt(asteroid, at, new THREE.Vector3());
@@ -1440,9 +1451,7 @@ export class AsteroidField {
    */
   private split(rock: Asteroid, at: number) {
     const fracture = this.fractures[rock.kind]!;
-    const type = rock.object.userData.type as number;
-    const scale = rock.object.userData.scale as number;
-    const parent = rock.object.userData.template as Template;
+    const { type, scale, template: parent } = rock;
     const path = piecePath(rock.id);
     const r = new Randomizer(textSeed(rock.id));
     const age = at - rock.born;
@@ -1517,9 +1526,9 @@ export class AsteroidField {
     };
     for (const rock of state.a) ensure(rock.id);
     const dust = new Set(state.d ?? []);
-    for (const id of [...this.asteroids.keys()]) {
-      if (listed.has(id) || later.has(rootOf(id))) continue;
-      this.group.remove(this.asteroids.get(id)!.object);
+    for (const [id, piece] of [...this.asteroids]) {
+      if (listed.has(id) || later.has(rootOf(id)) || piece.solid || piece.ground) continue;
+      this.group.remove(piece.object);
       this.asteroids.delete(id);
       this.broken.set(id, breaks.get(id) ?? state.t);
       if (dust.has(id)) this.dust.add(id);
@@ -1527,7 +1536,7 @@ export class AsteroidField {
     // the breaks of pieces never built here (a piece whose own pieces all crumbled since): kept as
     // the lead keeps them, so its families and the lead's agree
     for (const { id, b } of state.x) {
-      if (this.broken.has(id) || later.has(rootOf(id))) continue;
+      if (this.broken.has(id) || this.asteroids.has(id) || later.has(rootOf(id))) continue;
       this.broken.set(id, b);
       if (dust.has(id)) this.dust.add(id);
     }
@@ -1543,7 +1552,7 @@ export class AsteroidField {
   /** Whether a piece breaks at once: into copies of whole shapes, into none, or into pieces cut already (see world/fracture, ready, which asks the worker for them when not). */
   breaksAtOnce(piece: Asteroid): boolean {
     const fracture = this.fractures[piece.kind];
-    return !fracture || piece.generation >= MAX_GENERATION || fracture.ready(piece.object.userData.type, piecePath(piece.id));
+    return !fracture || piece.generation >= MAX_GENERATION || fracture.ready(piece.type, piecePath(piece.id));
   }
 
   /** Whether a family can be built again broken where `breaks` say without cutting a piece here and now (see breaksAtOnce). */
@@ -1849,7 +1858,7 @@ export class AsteroidField {
       let drawn = this.drawn.get(ground);
       if (drawn === undefined) {
         // the piece's ground lies where it was placed, for good
-        const found = drawnGround((ground.object.userData.template as Template).object);
+        const found = drawnGround(ground.template.object);
         ground.object.updateMatrixWorld(true);
         const toWorld = found && new THREE.Matrix4().multiplyMatrices(ground.object.matrixWorld, found.matrix);
         drawn = found && toWorld ? { grid: found.grid, toWorld, fromWorld: toWorld.clone().invert() } : null;

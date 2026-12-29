@@ -177,7 +177,8 @@ const FRAGMENT = /* glsl */ `
       // a bell glowing with heat: plain thermal light, yellow at the hot throat to cherry red at the rim
       light = mix(vec3(1.6, 0.95, 0.25), vec3(0.7, 0.05, 0.02), vAlong) * heat * (0.6 + 0.4 * vFacing);
     } else {
-      float fall = 1.0 - vAlong;
+      // never below 0, where multisampling reads past the jet's open end: a power of a negative number is undefined
+      float fall = max(0.0, 1.0 - vAlong);
       // thick seen through its middle, soft at its rim
       float body = vFacing * vFacing * vFacing;
       // a pulsed jet glows in its bunches, fading as they travel back; a smooth one all along

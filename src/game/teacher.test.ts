@@ -179,8 +179,17 @@ describe('the flight school as the round runs it', () => {
     r.school.waiting = true;
     expect(r.teacher.skip()).toBe(true);
     expect(r.school.accepted).toBe(1);
+    // a gamepad's A fires too: it takes no easing, the D-pad left does, whatever is being said
+    r.school.waiting = false;
+    r.school.offer = true;
+    expect(r.teacher.skip(false)).toBe(false);
+    expect(r.school.accepted).toBe(1);
+    expect(r.teacher.ease()).toBe(true);
+    expect(r.school.accepted).toBe(2);
+    expect(r.teacher.ease()).toBe(false);
     // no school: nothing to skip
     r.world.school = null;
+    expect(r.teacher.ease()).toBe(false);
     expect(r.teacher.skip()).toBe(false);
   });
 

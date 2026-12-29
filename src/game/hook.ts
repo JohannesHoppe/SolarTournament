@@ -160,7 +160,8 @@ export function aimHook(owner: Ship, field: AsteroidField, ships: readonly Ship[
     for (const asteroid of field.asteroids.values()) {
       const line = toward.subVectors(asteroid.object.position, origin);
       const distance = line.length();
-      if (distance - asteroid.radius > HOOK_RANGE) continue;
+      // a world's ground, or a long hull the ship flies beside, lies about it on every side: bitten only straight ahead
+      if (asteroid.ground || distance <= asteroid.radius || distance - asteroid.radius > HOOK_RANGE) continue;
       const off = angleTo(line, forward) - asin(Math.min(1, asteroid.radius / distance));
       if (off >= nearest) continue;
       const hit = field.raycast(origin, line.divideScalar(distance), HOOK_RANGE, true);

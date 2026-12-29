@@ -28,6 +28,8 @@ export interface OnlineGame {
   setBotCount(count: number, heirs?: readonly Ship[]): void;
   /** This browser started over in the tournament: the next round clock and field come from the lead browser. */
   rejoin(): void;
+  /** No link to the browser that leads this tournament: the Host leaves and is told why. */
+  unreachable(): void;
   showBeam(shooter: Ship, from: THREE.Vector3, to: THREE.Vector3): void;
   /** A beam from another peer hit a ship this browser simulates. */
   applyLaserHit(target: Ship, origin: THREE.Vector3, direction: THREE.Vector3, shooter: Ship | null): void;
@@ -99,6 +101,8 @@ export interface OnlineGame {
   announceCheater(name: string): void;
   /** Number of the running online round. */
   readonly roundId: number;
+  /** Whether a snapshot's field is the running round's arena; any is while the round is not known. */
+  fieldOfRound(field: FieldState): boolean;
   /** Seconds since the running round started (0 while it is not known), and on the race clock (since BURN!). */
   roundSeconds(): number;
   raceSeconds(): number;
@@ -134,6 +138,8 @@ const SUSPICIONS_KEPT = 200;
  * measured in it (a respawn's delay, a beam's age) would come out wrong there.
  */
 const wall = () => performance.now() / 1000;
+/** Seconds a silent Host's ship stays in the standings: a short look at another tab decides no Last Clone Standing and costs no place. */
+export const ABSENT_SECONDS = 10;
 /** A ship's start over clears what the checks know of its clone at most once in this long (s); the field goes to it every time. */
 const REPRINT_GAP = 10;
 
@@ -181,6 +187,7 @@ export class Online {
     /** The room's rule: bots fill the places no Host takes. */
     private readonly bots: boolean,
   ) {
+    session.onUnreachable = () => game.unreachable();
     session.onStates = (states, round, peer, sent) => this.receiveStates(states, round, peer, sent);
     session.onFire = (shooter, a, b) => {
       from.fromArray(a);
@@ -373,6 +380,8 @@ export class Online {
       game.applyTorpedoHit(ship, gun, torpedo);
     };
     session.onSync = (field, wrecks, probesTaken, probes) => {
+      // one sent in parts may come whole only after the lead started the next round: its arena is over
+      if (!game.fieldOfRound(field)) return;
       game.restoreField(field);
       game.restoreWrecks(wrecks);
       game.restoreProbes(probesTaken, probes);
@@ -438,7 +447,9 @@ export class Online {
     }
     // the ships of a peer that went quiet (a hidden tab) leave every screen until it sends again
     for (const ship of this.game.allShips()) {
-      if (ship.owner !== null && ship.alive && this.session.isSilent(ship.owner)) {
+      if (ship.owner === null || !this.session.isSilent(ship.owner)) continue;
+      if (ship.kind === 'host' && ship.absentAt === Infinity) ship.absentAt = this.game.time + ABSENT_SECONDS;
+      if (ship.alive) {
         ship.alive = false;
         ship.root.visible = false;
       }

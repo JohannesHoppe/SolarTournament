@@ -76,11 +76,18 @@ export class Sound {
     this.grindGain.gain.value = 0;
     // Browsers only start audio after a user gesture; for a finger that is its lifting
     // (pointerup, touchend), for a mouse or a key already the press.
-    const unlock = () => {
-      void this.context.resume();
-      this.startLoops();
-    };
-    for (const gesture of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(gesture, unlock);
+    for (const gesture of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'gamepadconnected']) window.addEventListener(gesture, () => this.unlock());
+  }
+
+  /** Starts the sound where the browser lets it: at every gesture of the page, and at a gamepad's button, which is polled and no event of the page (see Game.onAction). */
+  unlock() {
+    void this.context.resume();
+    this.startLoops();
+  }
+
+  /** Whether the browser still holds all sound back. */
+  get locked(): boolean {
+    return this.context.state !== 'running';
   }
 
   setBuffers(buffers: Record<string, AudioBuffer | null>) {

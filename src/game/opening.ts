@@ -160,6 +160,10 @@ export class RoundOpening {
     this.countdown = 0;
     this.lightsOn = 0;
     this.introOpen = false;
+    // a drive held on from the round before counts as lit when this one's clock first sees it
+    this.driveLit = false;
+    this.driveLitAt = -Infinity;
+    this.startOpen = false;
   }
 
   /** The intro of a round (see Game.startIntro): it runs, not skipped yet. */
@@ -187,14 +191,14 @@ export class RoundOpening {
     if (left > 0) this.clock.setEnd(this.clock.endsAt - this.world.time - left);
   }
 
-  /** A perfect start: the drive lights the moment the clamps let go, a shove along the nose. */
-  private perfect(ship: Ship) {
+  /** A perfect start: the drive lights the moment the clamps let go, a shove along the nose; the flight school's start drill calls it too. */
+  perfect(ship: Ship) {
     ship.flight.velocity.addScaledVector(ship.flight.forward(forward), BOOST_PUSH);
     this.cues.perfectStart(ship);
   }
 
-  /** A false start: the drive was lit before BURN! and stalls (see FALSE_START_STALL). */
-  private stall(ship: Ship) {
+  /** A false start: the drive was lit before BURN! and stalls (see FALSE_START_STALL); the flight school's start drill calls it too. */
+  stall(ship: Ship) {
     ship.overheatDrive(this.world.time + FALSE_START_STALL);
     this.cues.stall(ship);
   }

@@ -4,7 +4,7 @@ import { FlightModel, MAIN_THRUST, MAX_SPEED, OVERDRIVE_PUSH } from '../ship/fli
 import { aimHook, CABLE_BREAK, HARPOON_MASS, harpoonDamage, HOOK_PULL, HOOK_RANGE, HOOK_SPEED, keepsHold, pullOn } from './hook';
 import type { Ship } from '../ship/ship';
 import { ARENAS } from '../world/arenas';
-import { testField } from '../test/field';
+import { boxLayout, testField } from '../test/field';
 import { SAFE_IMPACT } from '../ship/impact';
 import { IMMOVABLE, MASS, type Body } from '../world/bodies';
 
@@ -219,5 +219,19 @@ describe("the harpoon's aim", () => {
     expect(aimHook(owner, field, [owner], [core])?.anchor.mark).toBe(core);
     const rival = ship(core.position);
     expect(aimHook(owner, field, [owner, rival], [])?.anchor.ship).toBe(rival);
+  });
+});
+
+describe('the hook over a world', () => {
+  it('bites no ground that merely lies beside the nose', () => {
+    const field = testField();
+    field.generate(boxLayout('ground', true));
+    const ground = [...field.asteroids.values()].find((a) => a.ground)!;
+    // 50 m over the slab, level: within its bounding sphere, nothing ahead
+    const flight = new FlightModel();
+    flight.position.copy(ground.object.position).add(new THREE.Vector3(0, 1200, 0));
+    const owner = { flight, radius: 300, alive: true, nose: (at: THREE.Vector3) => at.copy(flight.position) } as unknown as Ship;
+    expect(ground.radius).toBeGreaterThan(1000);
+    expect(aimHook(owner, field, [owner])).toBeNull();
   });
 });

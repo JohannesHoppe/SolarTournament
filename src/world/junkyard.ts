@@ -381,7 +381,8 @@ const airFragment = /* glsl */ `
     // long way through the air, the twilight's deep blue after it, then the dark
     vec3 lit = sunThrough(e + ${f(LIMB_DIP)});
     float dusk = (e + 2.0) / 4.5;
-    vec3 sunset = vec3(1.0, 0.45, 0.16) * exp(-dusk * dusk) + vec3(1.0, 0.75, 0.35) * 0.4 * exp(-pow((e - 3.0) / 4.0, 2.0));
+    float low = (e - 3.0) / 4.0;
+    vec3 sunset = vec3(1.0, 0.45, 0.16) * exp(-dusk * dusk) + vec3(1.0, 0.75, 0.35) * 0.4 * exp(-low * low);
     // the colors full along the rim, faint in front of the planet, where the land at dusk shows
     vec3 color = haze * light * (vec3(0.2, 0.42, 1.0) * 0.03 * (lit + 4.0 * twilight(e)) + sunset * (b2 < 1.0 ? 0.005 : 0.02));
     color += glow * vec3(0.45, 0.9, 0.4) * 0.0006 * (1.0 - 0.8 * smoothstep(-6.0, 4.0, e));

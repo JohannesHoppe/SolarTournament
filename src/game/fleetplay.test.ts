@@ -342,15 +342,17 @@ describe('the sinking', () => {
   it('the reactor going critical: Nicole, the warning with the blast reach, and SINK_SECONDS later the battleship goes up where the lead says', () => {
     const round = fleetPlay();
     round.field.clock = 30;
+    round.world.drone = shipFor('drone');
+    round.world.ships.push(round.world.drone);
     round.play.events(round.fleet.sink(), round.me);
+    // paid as the reactor breaks: a round that ends before the blast still pays it
+    expect(round.me.score).toBe(SINK_POINTS);
     expect(of(round.cabin.calls, 'say')).toEqual([['say', COMPUTER.reactorCritical, 'urgent']]);
     expect(of(round.cabin.calls, 'flash')).toEqual([['flash', 10, `Reactor critical · get clear · ${SINK_BLAST * 0.05} m`, SINK_SECONDS]]);
     expect(of(round.calls, 'cue')).toEqual([['cue', SINK_SECONDS]]);
     const blast = round.fleet.goesUp();
     // the own ship close by, in sight; the rival another browser runs; a drone of a drill
     round.me.flight.position.set(SINK_BLAST / 2, 0, 0);
-    round.world.drone = shipFor('drone');
-    round.world.ships.push(round.world.drone);
     round.runs[0]();
     expect(round.sparks.calls).toContainEqual(['explosion', blast.position.toArray(), 12000, [0, 0, 0]]);
     expect(of(round.calls, 'shockwave')).toEqual([['shockwave', blast.position.toArray()]]);
@@ -367,10 +369,10 @@ describe('the sinking', () => {
 
   it('spares a ship out of the blast or behind rock, scores nothing after the round, and goes up where it sank once the battleship is gone', () => {
     const round = fleetPlay();
+    round.world.roundOver = true;
     round.play.events(round.fleet.sink(), null);
     const where = round.fleet.position.clone();
     round.world.fleet = null;
-    round.world.roundOver = true;
     round.me.flight.position.set(SINK_BLAST * 2, 0, 0);
     round.runs[0]();
     expect(of(round.calls, 'shockwave')).toEqual([['shockwave', where.toArray()]]);

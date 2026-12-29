@@ -543,7 +543,7 @@ function markShaders(weight: string, vertex = { head: '', main: '' }, fragment =
       varying float vFacing;
       ${fragment.head}
       void main() {
-        float rim = pow(1.0 - vFacing, 2.0);
+        float rim = pow(max(1.0 - vFacing, 0.0), 2.0);
         ${fragment.main}
         vec3 light = color * strength * (${weight});
         gl_FragColor = vec4(light, clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0));

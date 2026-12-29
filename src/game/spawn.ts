@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { randomDirection } from '../detthree';
+import type { Session } from '../net/session';
 import { HOVER_HEIGHT } from '../ship/flight';
 import { LOCK_RANGE, type Ship } from '../ship/ship';
 import { ARENA_LIMIT } from '../world/arena';
@@ -9,6 +10,7 @@ import { SUN_DIRECTION } from '../world/space';
 import { inGrip, WELL_CAUTION } from './alarms';
 import { BASE_RADIUS, type Flags } from './flags';
 import { TRACK_RESPAWN_SPEED, type Course } from './race';
+import { byJoining } from './roster';
 import { FLARE_KEEP, flareClearance, flarePocket } from './survival';
 
 /** Random places on the edge of the field a respawn chooses from. */
@@ -20,6 +22,9 @@ export const SPAWN_OVER_GROUND = 2000;
 /** Over a world fought over a clone is printed on the ground: level ground has its normal at least LEVEL up (about 14° of slope at most); and no clone is printed within PAD_CLEAR (units, 80 m) of another ship. */
 export const LEVEL = 0.97;
 export const PAD_CLEAR = 1600;
+
+/** The race's grid has as many slots as a tournament has places. */
+const GRID_SLOTS = 8;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const facing = new THREE.Matrix4();
@@ -39,6 +44,8 @@ export interface SpawnWorld {
   readonly time: number;
   readonly me: Ship | null;
   readonly ships: readonly Ship[];
+  /** The tournament this browser takes part in, whose Hosts' join times order the grid alike on every browser. */
+  readonly online: { readonly session: Pick<Session, 'joinedTime'> } | null;
   readonly course: Course | null;
   readonly field: Pick<AsteroidField, 'overlap' | 'insideWell' | 'well' | 'clock' | 'layout' | 'groundBelow' | 'lineOfSight'>;
   readonly venue: ArenaProfile;
@@ -80,7 +87,7 @@ export class Spawner {
       // world always at the last gate passed, on the way it passed it on, along the track (see
       // TRACK_RESPAWN_SPEED)
       const spot = ship.flight.position;
-      const slot = Math.max(0, world.ships.indexOf(ship)) % 8;
+      const slot = this.slot(ship) % GRID_SLOTS;
       if (!course.track && ship.gates > 0 && ship.outsideSince === null && !world.field.overlap(spot, ship.radius * 4) && !world.field.insideWell(spot, ship.radius * 40) && !inGrip(world.field.well, spot, WELL_CAUTION)) position.copy(spot);
       else course.startOf(ship.gates, slot, position, ship.ways);
       if (course.track) candidate.copy(position).add(course.startHeading(ship.gates, heading, ship.ways));
@@ -134,6 +141,11 @@ export class Spawner {
     if (course?.track && ship.gates > 0) ship.flight.velocity.subVectors(candidate, position).setLength(TRACK_RESPAWN_SPEED);
   }
 
+  /** The ship's place in an order every browser shares, so no two browsers print on one spot. */
+  private slot(ship: Ship): number {
+    return Math.max(0, byJoining(this.world.ships, this.world.online?.session).indexOf(ship));
+  }
+
   /** How good a place `at` is for a new clone of `ship`: the farther from the nearest enemy the better (up to three field radii), and far worse where an enemy within lock range sees it; -Infinity where any other ship is within PAD_CLEAR (on top of a rival). */
   spawnScore(ship: Ship, at: THREE.Vector3): number {
     let nearest = Infinity;
@@ -158,13 +170,16 @@ export class Spawner {
   private groundSpawn(ship: Ship, position: THREE.Vector3, edge: number): boolean {
     const pads = this.world.venue.pads;
     let best = -Infinity;
+    // online each browser prints its own ships at once as a round starts, seeing the others where
+    // they flew before: a round's first clones go to the pads by the order they all share
+    const own = pads && this.world.online && ship.deaths === 0 ? this.slot(ship) % pads.length : -1;
     for (let i = 0; i < (pads?.length ?? SPAWN_CANDIDATES); i++) {
       if (pads) groundSpot.copy(pads[i]);
       else if (!this.levelGround(groundSpot, edge)) continue;
       groundSpot.y += ship.radius + HOVER_HEIGHT;
       if (this.world.field.overlap(groundSpot, ship.radius)) continue;
       // ties (no enemy alive yet, as a round starts) go to a pad by chance
-      const score = this.spawnScore(ship, groundSpot) + this.chance();
+      const score = this.spawnScore(ship, groundSpot) + this.chance() + (i === own ? FIELD_RADIUS * 10 : 0);
       if (score > best) {
         best = score;
         position.copy(groundSpot);

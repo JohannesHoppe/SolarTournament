@@ -22,14 +22,14 @@ export interface Controls {
 
 export const IDLE: Readonly<Controls> = { yaw: 0, pitch: 0, roll: 0, thrust: 0, strafeX: 0, strafeY: 0, strafeZ: 0, fire: false };
 
-export type Action = 'confirm' | 'back' | 'pause' | 'quit' | 'camera' | 'radio' | 'songBack' | 'songNext' | 'help' | 'autopilot' | 'overdrive' | 'torpedo' | 'decoy' | 'watch' | 'skip';
+export type Action = 'confirm' | 'back' | 'pause' | 'quit' | 'camera' | 'radio' | 'songBack' | 'songNext' | 'help' | 'autopilot' | 'overdrive' | 'torpedo' | 'decoy' | 'watch' | 'skip' | 'ease';
 type ActionHandler = (action: Action) => void;
 
 /** What the Host flies with. */
 export type Device = 'keyboard' | 'gamepad' | 'touch';
 
 /** What the Host can be asked to use, by the flight school's drills and by the HUD's labels. */
-export type Command = 'turn' | 'fine' | 'drive' | 'brake' | 'flip' | 'slide' | 'dodge' | 'fire' | 'autopilot' | 'camera' | 'hook' | 'overdrive' | 'torpedo' | 'decoy' | 'selfDestruct' | 'charge' | 'skip';
+export type Command = 'turn' | 'fine' | 'drive' | 'brake' | 'flip' | 'slide' | 'dodge' | 'fire' | 'autopilot' | 'camera' | 'hook' | 'overdrive' | 'torpedo' | 'decoy' | 'selfDestruct' | 'charge' | 'skip' | 'ease';
 
 /**
  * The keys, buttons and sticks of each device for each command, as keycaps show them (the first
@@ -56,6 +56,7 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     selfDestruct: [keySpan('KeyB')],
     charge: [keySpan('KeyK')],
     skip: ['Enter'],
+    ease: ['Enter'],
   },
   gamepad: {
     turn: [msg('Left stick')],
@@ -75,6 +76,7 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     selfDestruct: [msg('D-pad left')],
     charge: [msg('D-pad left')],
     skip: ['A'],
+    ease: [msg('D-pad left')],
   },
   touch: {
     turn: [msg('Left stick')],
@@ -94,6 +96,7 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     selfDestruct: [msg('SELF-DESTRUCT')],
     charge: [msg('CHARGE')],
     skip: [msg('Tap the text')],
+    ease: [msg('Tap the text')],
   },
 };
 
@@ -138,6 +141,8 @@ const PAD_ACTIONS: [number, Action][] = [
   // off the flight (the pause menu, the scoreboard) the d-pad works the radio: on, off and the DJ's songs
   [PAD.down, 'radio'],
   [PAD.left, 'songBack'],
+  // in flight it takes the easing a drill offers (see Teacher.ease)
+  [PAD.left, 'ease'],
   [PAD.right, 'songNext'],
 ];
 /** Each button of PAD_ACTIONS once: a button with two actions is read once a frame. */
@@ -198,6 +203,8 @@ export class Input {
   private mouseFire = false;
   private mouseHook = false;
   private steering = false;
+  /** When a clone was last let go of (performance.now): a fire key still held then presses no button of the screen that opened. */
+  private steeredUntil = -Infinity;
   private handler: ActionHandler = () => {};
   private readonly padPressed = new Set<number>();
   /** Which of PAD_BUTTONS went down this frame (see poll), by button. */
@@ -206,6 +213,8 @@ export class Input {
   private pad: Gamepad | null = null;
   /** A held since a screen changed (see holdFire). */
   private fireHeld = false;
+  /** B held since a screen changed: the B that left the pause menu does not also brake (see holdFire). */
+  private brakeHeld = false;
   /** The thruster axes as last read, and the last time each was pushed fully one way (see dodge detection in read). */
   private readonly lastPush = { x: 0, y: 0 };
   private lastTap = { axis: '', sign: 0, at: -Infinity };
@@ -260,7 +269,7 @@ export class Input {
     // a pointer outside the window does not keep the ship spinning
     document.documentElement.addEventListener('mouseleave', () => this.resetMouse());
     // in flight a right click opens no menu, which would swallow the release of held keys
-    canvas.addEventListener('contextmenu', (e) => {
+    window.addEventListener('contextmenu', (e) => {
       if (this.steering) e.preventDefault();
     });
   }
@@ -271,6 +280,7 @@ export class Input {
 
   /** The mouse steers while a clone is flying; in menus it is just a pointer. */
   steerWithMouse(on: boolean) {
+    if (this.steering && !on) this.steeredUntil = performance.now();
     this.steering = on;
     this.canvas.classList.toggle('steering', on);
     this.resetMouse();
@@ -312,7 +322,7 @@ export class Input {
 
   /** The brake is held: S, B on the gamepad, or BRAKE on touch. The flight computer flips and burns. */
   get braking(): boolean {
-    return this.keys.has('KeyS') || this.touch.brake || this.padHeld(PAD.b);
+    return this.keys.has('KeyS') || this.touch.brake || (this.padHeld(PAD.b) && !this.brakeHeld);
   }
 
   /** The hook's button is down: V, the right mouse button, the D-pad down, or HOOK on touch. Pressed it fires, pressed again it lets go (see HookPlay.hookOwn in game/hooks). */
@@ -382,10 +392,12 @@ export class Input {
 
   /** A thruster stick pushed fully one way twice in quick succession asks for a dodge that way. */
   private detectDodge(axis: 'x' | 'y', value: number) {
-    const before = this.lastPush[axis];
-    this.lastPush[axis] = value;
-    if (Math.abs(value) < 0.9 || Math.abs(before) >= 0.5) return;
-    this.tapped(axis, Math.sign(value));
+    // the side it was pushed to stays latched until it is let back, so a slow thumb or a fast screen, with the travel spread over many frames, still flicks
+    if (Math.abs(value) < 0.5) this.lastPush[axis] = 0;
+    const side = Math.abs(value) >= 0.9 ? Math.sign(value) : 0;
+    if (!side || side === this.lastPush[axis]) return;
+    this.lastPush[axis] = side;
+    this.tapped(axis, side);
   }
 
   /** A thruster key or stick went fully one way: the second time within DODGE_TAP_MS asks for a dodge. */
@@ -402,10 +414,10 @@ export class Input {
 
   /**
    * A screen changed: the A button that confirmed it does not also fire the laser, until it
-   * is let go. A is both confirm and a fire button.
+   * is let go, nor the B that went back brake. A is both confirm and a fire button, B back and the brake.
    */
   holdFire() {
-    this.fireHeld = true;
+    this.fireHeld = this.brakeHeld = true;
   }
 
   /** Polls gamepad buttons once per frame and turns new presses into actions. */
@@ -413,6 +425,7 @@ export class Input {
     this.readPads();
     const pad = this.gamepad();
     if (!pad || !((pad.buttons[PAD.a]?.value ?? 0) > 0.5)) this.fireHeld = false;
+    if (!pad?.buttons[PAD.b]?.pressed) this.brakeHeld = false;
     if (!pad) return;
     if (padTouched(pad)) this.last = 'gamepad';
     // LB dodges the way the thruster stick points, sideways to the right when it rests
@@ -480,8 +493,14 @@ export class Input {
     // a button or link the Host reached with Tab is pressed by Enter (a button by Space too) as
     // usual, and a slider reached so is moved by the arrows
     const reached = !this.steering && e.target instanceof HTMLElement && e.target.matches(':focus-visible');
-    if (reached && e.target instanceof HTMLButtonElement && (isEnter(e.code) || e.code === 'Space')) return;
+    if (reached && e.target instanceof HTMLButtonElement && (isEnter(e.code) || e.code === 'Space')) {
+      // a key held from the flight, or pressed as the screen just opened, was never meant for its button
+      if (down && (e.repeat || performance.now() - this.steeredUntil < CONFIRM_LOCK_MS)) e.preventDefault();
+      return;
+    }
     if (reached && e.target instanceof HTMLAnchorElement && isEnter(e.code)) return;
+    // a folded part of a plate opens and closes by its own keys
+    if (reached && (e.target as HTMLElement).tagName === 'SUMMARY' && (isEnter(e.code) || e.code === 'Space')) return;
     if (reached && e.target instanceof HTMLInputElement && e.code.startsWith('Arrow')) return;
     if (down) this.keys.add(e.code);
     // keys the game uses never also press the button that happens to have the focus
@@ -514,6 +533,9 @@ const keyAxis = (keys: ReadonlySet<string>, plus: string, minus: string) => (key
 /** A gamepad's axis past its deadzone, and a button's travel (0..1); 0 without a pad. */
 const stick = (pad: Gamepad | null, i: number) => deadzone(pad?.axes[i] ?? 0);
 const button = (pad: Gamepad | null, i: number) => pad?.buttons[i]?.value ?? 0;
+
+/** How long after a screen opened a confirm does not count (ms): a Host still pressing fire has not read it yet. */
+export const CONFIRM_LOCK_MS = 600;
 
 /** The modifier keys: they stay held around a press of Command (see Input.onKey). */
 const MODIFIERS = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);

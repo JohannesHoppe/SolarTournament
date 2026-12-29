@@ -138,6 +138,8 @@ export function batteryEyes(zone: number, clock: number, overheated: boolean): n
   const charge = Math.max(0, 1 - (BATTERY_PERIOD - since) / BATTERY_CHARGE);
   return Math.max(BATTERY_SMOLDER, charge * charge, 1 - since / BATTERY_COOL);
 }
+/** The field's clock pulled back by less than this (s) is the lead's word nudging it; by more, a field set anew. */
+const CLOCK_NUDGE = 1;
 export const BATTERY_RANGE = 30000;
 /**
  * The parts' heat, by the fighters' rules (see ship/ship): each part's radiators shed RADIATE and
@@ -2328,7 +2330,8 @@ export class Fleet implements Obstacle {
         fired.push(entry);
       }
     }
-    this.lastClock = clock;
+    // the lead's word may pull the clock back a little: a shot fired is never fired again
+    if (clock > this.lastClock || clock < this.lastClock - CLOCK_NUDGE) this.lastClock = clock;
     return fired;
   }
   /** The turns an overheated battery let go by, counted for the development log. */
@@ -2447,6 +2450,7 @@ export class Fleet implements Obstacle {
       this.down = true;
       return [];
     }
+    const first = !this.afloat;
     this.afloat = true;
     const events: FleetEvent[] = [];
     // hits only add up: the lead's count fills in hits not heard here, those that sank it too
@@ -2456,6 +2460,8 @@ export class Fleet implements Obstacle {
       this.hits[zone] = Math.min(hits, this.hitsOf(zone));
       if (!was && this.broken(zone)) events.push({ kind: 'broken', zone, position: this.zoneAt(zone) });
     });
+    // a browser that comes into the fight (or comes back to it) finds these parts broken: their points were paid as they broke
+    if (first) for (const { zone } of events as { zone: number }[]) this.settledZones[zone] = true;
     if (state.d) return [...events, ...this.sink()];
     this.heard.fromArray(state.p);
     this.heardTurn.fromArray(state.q).normalize();

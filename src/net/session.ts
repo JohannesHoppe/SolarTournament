@@ -11,6 +11,7 @@ import type { RoomMode } from '../game/race';
 import { arenaById, type ArenaId } from '../world/arenas';
 import type { DjWire } from '../music/dj';
 import { HELD_MAX, type ProbeState } from '../game/items';
+import { ONLINE_LOAD } from '../game/torpedoes';
 import type { FlagsState } from '../game/flags';
 import { TORPEDO_HITS, ZONE_HITS, type FleetState } from '../game/fleet';
 import { complete, djWire, fieldState, fieldSync, flagsState, headTimes, fleetState, id, ids, int, probeStates, isRecord, MAX_COORDINATE, MAX_COUNT, MAX_FIELD_TIME, MAX_ROUND_FIELD, MAX_SPEED, num, ROUND_LIMIT, shipState, shovedState, UNIT_LENGTH, vec, wreckStates } from './validate';
@@ -35,6 +36,8 @@ const LIVENESS_MS = 2500;
  * is the one that starts over, not the ones that went on without it.
  */
 const CUT_OFF_MS = 2000;
+/** A browser whose peers follow a lead it has no link to waits this long for that link (s) before the Host is told; a first link over the relay takes a few seconds. */
+const UNREACHABLE_SECONDS = 20;
 /** A reported join time this much later than the known one means the peer started over (s); well above network jitter. */
 const RESTART_SLACK = 1;
 /**
@@ -79,7 +82,7 @@ export const TOURNAMENT_SIZE = 8;
 /** Ships one peer may run: its own and the bots of a lead browser, at most a full tournament. */
 const MAX_SHIPS_PER_PEER = TOURNAMENT_SIZE;
 /**
- * A torpedo's blast or a nova core of one shooter counts on one part of the battleship once: the
+ * A nova core of one shooter counts on one part of the battleship once: the
  * same part named again by it within this long (s) is the same blast told twice.
  */
 const MIN_BLAST_INTERVAL = 0.07;
@@ -277,6 +280,8 @@ export class Session {
   onSync: (field: FieldState, wrecks: WreckState[], probesTaken: string[], probes: ProbeState[]) => void = () => {};
   onPeerJoin: (id: string) => void = () => {};
   onPeerLeave: (id: string) => void = () => {};
+  /** The lead this room follows cannot be reached from here (see heed): no field and no round clock will come. Told once. */
+  onUnreachable: () => void = () => {};
   /** This browser started over (see restart): it takes the round and field of the lead browser again. */
   onRestart: () => void = () => {};
   /** Another peer started over and waits for the field. */
@@ -304,6 +309,11 @@ export class Session {
   private readonly late = new Set<string>();
   /** The lead each peer says it follows (its states carry it), checked against the own election (see reconcile). */
   private readonly follows = new Map<string, string>();
+  /** Peers left out of the election: by age they would lead, but they say they follow another (see heed). */
+  private readonly passed = new Set<string>();
+  /** The elected peer that follows another, whom it follows, and since when it was so (s; see heed). */
+  private deferred: { lead: string; to: string; since: number } | null = null;
+  private toldUnreachable = false;
   /** The peers each peer says came before it (its states carry them once a second), vouching for a late peer's join time (see vouch). */
   private readonly elders = new Map<string, Set<string>>();
   /** Late peers whose own join time is believed: the others follow it (reconcile) or vouch for it (vouch). */
@@ -320,6 +330,8 @@ export class Session {
   private readonly heardAge = new Map<string, number>();
   /** The times on the peers' receipts (ms, the server's clock), each checked (see net/receipt). */
   private readonly receipts = new Map<string, number>();
+  /** The peers whose receipt is being checked, each with the parts of its field that came meanwhile: whether it leads is known only then. */
+  private readonly checking = new Map<string, (() => void)[]>();
   /** The peers with a receipt that started over since, and when (s, this browser's clock). */
   private readonly over = new Map<string, number>();
   /** This browser's clock (s) at the server's zero while it has no receipt of its own: read off the first peer's that showed one. */
@@ -341,6 +353,8 @@ export class Session {
   private readonly lastBlast = new Map<string, number>();
   /** Each shooter's laser hits on each ship ("shooter>target", "shooter>@" for the battleship), see HIT_BURST. */
   private readonly laserHits = new Budget(2 / LASER_COOLDOWN, HIT_BURST);
+  /** Each shooter's torpedo blasts on each part of the battleship ("shooter>@zone"): a salvo of a clone's whole load at once, then as often as a reloaded one; that each torpedo counts once is the evidence's to see (see Evidence.fleetHit). */
+  private readonly blastHits = new Budget(1, ONLINE_LOAD);
   private readonly hitBudget = new Budget(MAX_HITS_PER_SECOND);
   private readonly destroyBudget = new Budget(MAX_DESTRUCTIONS_PER_SECOND);
   private readonly wreckBudget = new Budget(MAX_WRECK_HITS_PER_SECOND);
@@ -382,8 +396,16 @@ export class Session {
     this.nextReceiptAt = this.joinedAt + RECEIPT_RETRY;
     transport.on('rc', (d, from) => {
       const receipt = receiptFrom(d);
-      if (!receipt || !this.witness || this.receipts.has(from) || !this.receiptBudget.spend(from)) return;
-      this.witness.check(from, receipt, (time) => this.guard(() => this.receipted(from, time)));
+      if (!receipt || !this.witness || this.receipts.has(from) || this.checking.has(from) || !this.receiptBudget.spend(from)) return;
+      this.checking.set(from, []);
+      this.witness.check(from, receipt, (time) => {
+        const held = this.checking.get(from) ?? [];
+        this.checking.delete(from);
+        this.guard(() => {
+          if (time !== null) this.receipted(from, time);
+          for (const take of held) take();
+        });
+      });
     });
     transport.on('s', (d, from) => this.receiveStates(d, from));
     transport.on('f', (d, from) => {
@@ -425,8 +447,8 @@ export class Session {
       const nova = d?.v === 1;
       const count = int(d?.c, 1, nova ? MAX_PART_HITS : TORPEDO_HITS);
       if (!shooter || zone === null || round === null || count === null || ownerOf(shooter) !== from || !this.hitBudget.spend(from)) return;
-      // a laser hits one part a shot, as often as it fires; a torpedo's blast and a nova each part once
-      if (!(nova || count > 1 ? this.spaced(`${shooter}>${nova ? '*' : '@'}${zone}`) : this.laserHits.spend(`${shooter}>@`))) return;
+      // a laser hits one part a shot, as often as it fires; a torpedo's blast each part once, a salvo's all together; a nova each part once
+      if (!(nova ? this.spaced(`${shooter}>*${zone}`) : count > 1 ? this.blastHits.spend(`${shooter}>@${zone}`) : this.laserHits.spend(`${shooter}>@`))) return;
       this.guard(() => this.onFleetHit(zone, round, shooter, count, nova));
     });
     transport.on('br', (d, from) => {
@@ -558,33 +580,9 @@ export class Session {
       const age = num(d?.g, 0, MAX_FIELD_TIME);
       if (age === null || !this.snapshotBudget.spend(from)) return;
       this.hear(from, age);
-      if (this.synced || !this.takingSnapshot(seconds())) return;
-      if (from !== this.leadId || this.joinedTime(from) >= this.joinedTime(this.selfId)) return;
-      const part = fieldState(d?.f);
-      const count = int(d?.n, 1, MAX_SNAPSHOT_PARTS);
-      const index = int(d?.i, 0, MAX_SNAPSHOT_PARTS - 1);
-      if (!part || count === null || index === null || index >= count) return;
-      // the first part carries the wreckage and the probes besides
-      const rest = index === 0 ? complete<SnapshotRest>({ wrecks: wreckStates(d?.w), taken: ids(d?.p), probes: probeStates(d?.q) }) : null;
-      if (index === 0 && !rest) return;
-      // a part of another snapshot (the lead sent it again, of a later field time) starts the parts over
-      let parts = this.parts;
-      if (!parts || parts.from !== from || parts.count !== count || parts.k !== part.k || parts.t !== part.t) parts = this.parts = { from, count, k: part.k, t: part.t, at: 0, of: new Map(), rest: null };
-      parts.at = seconds();
-      parts.of.set(index, part);
-      if (rest) parts.rest = rest;
-      if (!parts.rest || parts.of.size < count) return;
-      // joined, the field still keeps every bound of one
-      const field = fieldState(joinParts([...parts.of.entries()].sort(([a], [b]) => a - b).map(([, p]) => p)));
-      const { wrecks, taken, probes } = parts.rest;
-      this.parts = null;
-      if (!field) return;
-      this.synced = true;
-      // building the field cuts the pieces of its broken rocks (seconds on a slow device): that
-      // work is no gap in the frames, only the time before the next one
-      const began = seconds();
-      this.guard(() => this.onSync(field, wrecks, taken, probes));
-      if (this.lastFrameAt) this.lastFrameAt += seconds() - began;
+      const held = this.checking.get(from);
+      if (held) held.push(() => this.takePart(d, from));
+      else this.takePart(d, from);
     });
     transport.onPeerJoin((peer) => {
       this.showReceipt(peer);
@@ -593,10 +591,13 @@ export class Session {
     transport.onPeerLeave((peer) => {
       // join time and last word stay: a link that comes back belongs to the same peer
       this.backAt.delete(peer);
+      // whatever comes over its next link was sent over that link: an age lower than its join time asks for is a start over, never a late message
+      this.heardAge.set(peer, Infinity);
       for (const budget of [this.hitBudget, this.destroyBudget, this.wreckBudget, this.torpedoBudget, this.cheatBudget, this.ramBudget, this.knockBudget, this.strikeBudget, this.syncBudget, this.stateBudget, this.beamBudget, this.receiptBudget, this.pingBudget, this.pongBudget, this.snapshotBudget]) budget.forget(peer);
       const shotBy = (key: string) => ownerOf(key.slice(0, key.indexOf('>'))) === peer;
       for (const key of this.lastBlast.keys()) if (shotBy(key)) this.lastBlast.delete(key);
       this.laserHits.forgetWhere(shotBy);
+      this.blastHits.forgetWhere(shotBy);
       this.pingSeq.delete(peer);
       this.pingSentAt.delete(peer);
       this.pingSamples.delete(peer);
@@ -607,13 +608,44 @@ export class Session {
     });
   }
 
+  /** Takes a part of the lead's field (see sendSync), and the field once every part is there. */
+  private takePart(d: any, from: string) {
+    if (this.synced || !this.takingSnapshot(seconds())) return;
+    if (from !== this.leadId || this.joinedTime(from) >= this.joinedTime(this.selfId)) return;
+    const part = fieldState(d?.f);
+    const count = int(d?.n, 1, MAX_SNAPSHOT_PARTS);
+    const index = int(d?.i, 0, MAX_SNAPSHOT_PARTS - 1);
+    if (!part || count === null || index === null || index >= count) return;
+    // the first part carries the wreckage and the probes besides
+    const rest = index === 0 ? complete<SnapshotRest>({ wrecks: wreckStates(d?.w), taken: ids(d?.p), probes: probeStates(d?.q) }) : null;
+    if (index === 0 && !rest) return;
+    // a part of another snapshot (the lead sent it again, of a later field time) starts the parts over
+    let parts = this.parts;
+    if (!parts || parts.from !== from || parts.count !== count || parts.k !== part.k || parts.t !== part.t) parts = this.parts = { from, count, k: part.k, t: part.t, at: 0, of: new Map(), rest: null };
+    parts.at = seconds();
+    parts.of.set(index, part);
+    if (rest) parts.rest = rest;
+    if (!parts.rest || parts.of.size < count) return;
+    // joined, the field still keeps every bound of one
+    const field = fieldState(joinParts([...parts.of.entries()].sort(([a], [b]) => a - b).map(([, p]) => p)));
+    const { wrecks, taken, probes } = parts.rest;
+    this.parts = null;
+    if (!field) return;
+    this.synced = true;
+    // building the field cuts the pieces of its broken rocks (seconds on a slow device): that
+    // work is no gap in the frames, only the time before the next one
+    const began = seconds();
+    this.guard(() => this.onSync(field, wrecks, taken, probes));
+    if (this.lastFrameAt) this.lastFrameAt += seconds() - began;
+  }
+
   /** Joins a tournament room; `local` connects tabs of this browser instead of the internet. */
   static async join(room: string, local: boolean): Promise<Session> {
     if (local) return new Session(new LocalTransport(room), room);
-    // the receipt is asked for while the transport opens, so it costs no time of its own
+    // the receipt is asked for while the transport loads, so it costs hardly any time of its own; the
+    // room opens once it is there, since a peer shows its receipt and hands its field out only once
     const receipts = new Receipts(room, (await ownIdentity()).id);
-    const [transport] = await Promise.all([TrysteroTransport.join(room), receipts.ask()]);
-    return new Session(transport, room, receipts);
+    return new Session(await TrysteroTransport.join(room, receipts.ask()), room, receipts);
   }
 
   get selfId() {
@@ -644,7 +676,7 @@ export class Session {
     let lead = this.selfId;
     let leadJoined = this.joinedTime(lead);
     for (const peer of this.peers) {
-      if (!this.isLive(peer)) continue;
+      if (!this.isLive(peer) || this.passed.has(peer)) continue;
       // peers that have not reported yet count as newer
       const joined = this.joinedTime(peer);
       if (joined < leadJoined || (joined === leadJoined && peer < lead)) {
@@ -779,6 +811,7 @@ export class Session {
     // no frames ran for a while (a hidden tab, a sleeping device): the others went on without it
     if (this.lastFrameAt && now - this.lastFrameAt > CUT_OFF_MS / 1000 && this.peers.length > 0) this.restart();
     this.lastFrameAt = now;
+    this.heed(now);
     if (!this.justJoined && now >= this.nextReconcile) {
       this.nextReconcile = now + RECONCILE_SECONDS;
       this.reconcile();
@@ -801,6 +834,40 @@ export class Session {
     const merge = this.followed !== null && lead !== this.selfId && back !== undefined && now - back < (2 * LIVENESS_MS) / 1000;
     if ((merge || this.metOlder(lead)) && now - this.restartedAt > (2 * LIVENESS_MS) / 1000) this.restart();
     this.followed = this.leadId;
+  }
+
+  /**
+   * A lead follows itself. A peer elected here that has said for longer than LIVENESS_MS that it
+   * follows another hands out neither field nor round clock (it started over before this browser
+   * came, or knows an older one): it is left out of the election while it follows a peer this
+   * browser hears, so that the next in age is elected, and the room comes to one lead. Where this
+   * browser has no link to the one followed, leaving it out would make a second lead of the next in
+   * age: the election stays as it is, and after UNREACHABLE_SECONDS the Host is told.
+   */
+  private heed(now: number) {
+    for (const peer of this.passed) {
+      const to = this.follows.get(peer);
+      if (to === undefined || to === peer || to === this.selfId || !this.hears(to)) this.passed.delete(peer);
+    }
+    const lead = this.leadId;
+    const to = this.follows.get(lead);
+    if (this.justJoined || lead === this.selfId || to === undefined || to === lead || to === this.selfId) {
+      this.deferred = null;
+      return;
+    }
+    if (this.deferred?.lead !== lead || this.deferred.to !== to) this.deferred = { lead, to, since: now };
+    const waited = now - this.deferred.since;
+    if (this.hears(to)) {
+      if (waited > LIVENESS_MS / 1000) this.passed.add(lead);
+    } else if (waited > UNREACHABLE_SECONDS && !this.toldUnreachable) {
+      this.toldUnreachable = true;
+      this.guard(() => this.onUnreachable());
+    }
+  }
+
+  /** Whether a peer is linked to this browser and live. */
+  private hears(peer: string): boolean {
+    return this.peers.includes(peer) && this.isLive(peer);
   }
 
   /**
@@ -1168,10 +1235,12 @@ export class Session {
    * before it, once the time to take one is over, starts over: the lead hands a browser that
    * started over the field again (see Online), which a lead sends once otherwise. That field went
    * out while this browser elected another (the others' votes moved it since, see reconcile), or
-   * a part of it was lost (see sendSync).
+   * a part of it was lost (see sendSync). Not from one that follows another itself: it has none
+   * to hand out (see heed).
    */
   private resync(now: number) {
     const lead = this.leadId;
+    if (this.deferred) return;
     if (this.synced || lead === this.selfId || this.takingSnapshot(now) || this.joinedTime(lead) >= this.joinedTime(this.selfId)) return;
     this.restart();
   }
@@ -1191,7 +1260,8 @@ export class Session {
   private hear(peer: string, age: number) {
     const now = seconds();
     const last = this.lastHeard.get(peer);
-    const cutOff = now - this.lastHeardAny > CUT_OFF_MS / 1000;
+    const silent = this.lastHeardAny;
+    const cutOff = now - silent > CUT_OFF_MS / 1000;
     this.lastHeardAny = now;
     if (last !== undefined && now - last > LIVENESS_MS / 1000) this.backAt.set(peer, now);
     this.lastHeard.set(peer, now);
@@ -1212,13 +1282,19 @@ export class Session {
         this.peerRestartedAt.set(peer, now);
         this.guard(() => this.onPeerRestart(peer));
       }
-    } else if (last !== undefined && cutOff && !(this.peers.every((other) => other === peer) && this.joinedTime(this.selfId) < this.joinedTime(peer))) {
+    } else if (last !== undefined && cutOff && !(this.alone(peer, silent) && this.joinedTime(this.selfId) < this.joinedTime(peer))) {
       // a peer this browser knew speaks again after it heard nobody for a while: its own link was
-      // down. With that peer the only one, silence cannot tell whose link failed: the older of
-      // the two (the lead, whose world counts) goes on, and the younger starts over by its own
+      // down. With that peer the only one there was before it, silence cannot tell whose link
+      // failed: the older of the two (the lead, whose world counts) goes on, and the younger starts over by its own
       // silence when it was the one cut off
       this.restart();
     }
+  }
+
+  /** Whether `peer` was the only one this browser still heard as everyone fell silent at `silent` (s). Links come back one by one, so who is connected now says nothing. */
+  private alone(peer: string, silent: number): boolean {
+    for (const [other, heard] of this.lastHeard) if (other !== peer && heard >= silent - LIVENESS_MS / 1000) return false;
+    return true;
   }
 
   private receiveStates(d: unknown, from: string) {
@@ -1238,10 +1314,12 @@ export class Session {
     // two browsers lead at once because their join times lie too close to tell apart over the
     // network: the one with the higher id steps back (a peer that came clearly later, or was
     // lined up behind the lead, cannot make the lead step back by sending a round clock)
-    // where both have receipts, their times tell them apart
+    // where both have receipts, their times tell them apart, unless both started over at once: each
+    // then takes the other's start over for the later one
     const told = this.witnessed(from) && this.witnessed(this.selfId) && !this.over.has(from);
     const tie = !told && !this.linedUp.has(from) && !this.late.has(from) && Math.abs((this.peerJoinedAt.get(from) ?? Infinity) - this.startedAt) <= RESTART_SLACK;
-    if (round && tie && this.isLead && this.isLive(from) && from < this.selfId) this.restart();
+    const both = this.over.has(from) && this.restartedAt > -Infinity && Math.abs(this.joinedTime(from) - this.startedAt) <= RESTART_SLACK;
+    if (round && (tie || both) && this.isLead && this.isLive(from) && from < this.selfId) this.restart();
     const sent = d.c === undefined ? null : num(d.c, 0, MAX_FIELD_TIME);
     if (sent === null && d.c !== undefined) return;
     this.guard(() => this.onStates(states as ShipState[], round, from, sent));
@@ -1284,7 +1362,7 @@ export class Session {
     return state;
   }
 
-  /** Whether a blast `pair` ("shooter>@zone", "shooter>*zone") comes at least MIN_BLAST_INTERVAL after the last; notes it. */
+  /** Whether a blast `pair` ("shooter>*zone") comes at least MIN_BLAST_INTERVAL after the last; notes it. */
   private spaced(pair: string): boolean {
     const now = seconds();
     if (now - (this.lastBlast.get(pair) ?? -Infinity) < MIN_BLAST_INTERVAL) return false;

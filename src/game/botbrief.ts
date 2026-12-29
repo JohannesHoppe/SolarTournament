@@ -226,7 +226,7 @@ export class BotBrief {
     const ship = bot.ship;
     bot.ease = world.online ? 0 : world.ease;
     // at a branch of a track, the way its daring takes (see RISKY_DARING)
-    if (world.course?.branches) ship.ways = world.course.choose(ship.ways, ship.gates, bot.skills.daring >= RISKY_DARING, ship.flight.position);
+    if (world.course?.branches) ship.ways = world.course.choose(ship.ways, ship.gates, bot.skills.daring >= RISKY_DARING);
     // what a bot looks at and is told of, on its turn alone: it decides on nothing else
     if (turn) this.brief(bot, ship);
     // a mission's rival races its rings, counting them every step

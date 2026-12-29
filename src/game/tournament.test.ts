@@ -236,11 +236,15 @@ describe('following the lead browser', () => {
   });
 
   it('leaves the round a browser started over in behind when the lead is in another', () => {
-    const { tour, calls, me, bot, other } = tournament();
+    const { tour, calls, world, me, bot, other } = tournament();
     tour.reset(false);
     tour.roundId = 1;
     tour.roundCut = true;
-    for (const ship of [me, bot, other]) {
+    const silent = shipFor('silent');
+    silent.owner = 'silent';
+    silent.absentAt = 1;
+    world.ships = [...world.ships, silent];
+    for (const ship of [me, bot, other, silent]) {
       ship.score = ship.kills = ship.deaths = ship.gates = ship.ways = 3;
       ship.finish = ship.skipLap = 2;
     }
@@ -250,6 +254,8 @@ describe('following the lead browser', () => {
     for (const ship of [me, bot]) expect([ship.score, ship.kills, ship.deaths, ship.gates, ship.ways, ship.finish, ship.skipLap]).toEqual([0, 0, 0, 0, 0, -1, -1]);
     // another browser's ship keeps what its owner says of it
     expect([other.score, other.finish]).toEqual([3, 2]);
+    // but for one that fell silent: nobody tells of its new round
+    expect([silent.score, silent.finish]).toEqual([0, -1]);
     expect(tour.roundCut).toBe(false);
   });
 
@@ -276,6 +282,15 @@ describe('following the lead browser', () => {
     calls.length = 0;
     tour.sync(state(1));
     expect([tour.roundId, calls]).toEqual([2, []]);
+  });
+
+  it('takes a snapshot of the running round’s arena alone, any while the round is not known', () => {
+    const { tour } = tournament();
+    tour.reset(true);
+    expect(tour.fieldOfRound('anywhere')).toBe(true);
+    tour.sync(state(0));
+    expect(tour.fieldOfRound(tour.arena().layout.key)).toBe(true);
+    expect(tour.fieldOfRound('anywhere')).toBe(false);
   });
 
   it("follows the lead's clock", () => {

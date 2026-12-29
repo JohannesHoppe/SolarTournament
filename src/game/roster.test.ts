@@ -16,7 +16,7 @@ type World = { -readonly [K in keyof RosterWorld]: RosterWorld[K] };
 function roster(lights = 3) {
   const calls: unknown[][] = [];
   const joined = new Map<string | null, number>();
-  const world: World = { assets: nodeAssets(), time: 20, online: null, school: null, course: null, venue: DEFAULT_ARENA, me: null, spectating: false };
+  const world: World = { assets: nodeAssets(), time: 20, online: null, school: null, course: null, flags: null, venue: DEFAULT_ARENA, me: null, spectating: false };
   const scene = new THREE.Scene();
   const drive = Array.from({ length: lights }, () => new THREE.PointLight());
   const ships = new Roster(world, scene, drive, {
@@ -138,6 +138,10 @@ describe('the bots this browser runs', () => {
     alive.owner = 'gone';
     alive.alive = true;
     alive.score = 7;
+    alive.team = 1;
+    const renamed: string[][] = [];
+    world.flags = { rename: (...ids) => void renamed.push(ids) };
+    world.course = { lapOf: () => 0, wayAt: () => 2 };
     const dead = ships.add('b:gone:1', 'Vex', 'alien', false);
     dead.owner = 'gone';
     dead.alive = false;
@@ -148,6 +152,8 @@ describe('the bots this browser runs', () => {
       ['b:self:1', 'Vex', 'alien', null],
     ]);
     expect(ships.ships[0].score).toBe(7);
+    expect([ships.ships[0].team, ships.ships[0].ways]).toEqual([1, 2]);
+    expect(renamed).toEqual([['b:gone:0', 'b:self:0'], ['b:gone:1', 'b:self:1']]);
     expect(ships.ships[1].respawnAt).toBe(world.time + BOT_RESPAWN_SECONDS);
     // the heirs leave the scene; nothing is printed afresh
     expect(calls.filter((call) => call[0] === 'respawn')).toEqual([]);

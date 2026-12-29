@@ -42,7 +42,9 @@ describe('the receipt of a room', () => {
       const then = vi.fn();
       new Receipts(code, 'other', key).check(peer, { t, s }, then);
       await new Promise((resolve) => setTimeout(resolve, 20));
-      return then.mock.calls.length === 1 && then.mock.calls[0][0] === t;
+      // a forged one is told too: what waits for the check goes on
+      expect(then).toHaveBeenCalledTimes(1);
+      return then.mock.calls[0][0] === t;
     };
     expect(await held('abcdefgh', id)).toBe(true);
     expect(await held('abcdefgi', id)).toBe(false);

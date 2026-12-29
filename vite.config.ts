@@ -5,7 +5,7 @@ import { headersFile } from './tools/cloudflare/headers.ts';
 import { siteFiles, siteProblems } from './tools/cloudflare/limits.ts';
 import { deployedCommit } from './tools/licenses/footer.ts';
 import { LEGAL_COMMENTS, NOTICES_FILE, thirdPartyNotices } from './tools/licenses/notices.ts';
-import { LANGUAGES, localizePage, pageFile, PAGES, sitemap } from './tools/seo/pages.ts';
+import { LANGUAGES, localizeManifest, localizePage, manifestFile, pageFile, PAGES, sitemap } from './tools/seo/pages.ts';
 import { shellNotFound, shellPage } from './tools/shell/shell.ts';
 
 /** The commit the pages' source links point at (see tools/licenses/footer.ts). */
@@ -34,6 +34,8 @@ async function writeLanguages(dist: string) {
         writeFileSync(join(dist, pageFile(page, language)), localizePage(built, page, language, translate, numbers));
       }
     }
+    const manifest = readFileSync(join(dist, manifestFile('en')), 'utf8');
+    for (const language of LANGUAGES) writeFileSync(join(dist, manifestFile(language)), localizeManifest(manifest, language, (text) => CATALOGS[language]?.[text] ?? text));
   } finally {
     await loader.close();
   }

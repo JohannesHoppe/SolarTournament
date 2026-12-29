@@ -280,6 +280,16 @@ describe('the own clone’s body and BodyPress’s reclamation drone', () => {
     expect(s.remains.drone.position.distanceTo(at)).toBeGreaterThan(RAM_REACH / 2);
   });
 
+  it('fines no hull that holds still beside its body while the drone comes in fast', () => {
+    const s = setup();
+    s.remains.drop(new THREE.Vector3(), still, ['gloves'], 'air', HOME, 'still');
+    while (s.remains.drone.phase === 'waiting') run(s, 1);
+    const drone = s.remains.drone;
+    drone.velocity.set(0, 2000, 0);
+    s.remains.step(0.01, { position: drone.position.clone().add(new THREE.Vector3(0, RAM_REACH / 2, 0)), velocity: new THREE.Vector3() });
+    expect(s.campaign.bond).toBe(25000);
+  });
+
   it('bounces softly off rock, falls in the place’s pull, and the drone goes round a piece across its way', () => {
     const s = setup(stubField({ rock: (at) => at.y < 0, pull: new THREE.Vector3(0, -100, 0), across: { id: 'x', radius: 3000, object: { position: new THREE.Vector3(-10000, 0, 0) } } as unknown as Asteroid }));
     s.remains.drop(new THREE.Vector3(0, 40, 0), new THREE.Vector3(0, -500, 0), ['gloves'], 'air', HOME, 'bounce');

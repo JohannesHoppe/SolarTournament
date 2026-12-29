@@ -340,6 +340,15 @@ export class Flags {
     core.home = false;
   }
 
+  /** A ship goes on under another id (a bot a new lead browser adopted): its side and the core it tows stay its own. */
+  rename(from: string, to: string) {
+    const team = this.teams.get(from);
+    if (team === undefined) return;
+    this.teams.delete(from);
+    this.teams.set(to, team);
+    for (const core of this.cores) if (core.carrier === from) core.carrier = to;
+  }
+
   /** A harpoon of `ship` bit the core of side `team`: the lead's rules take it next frame (see lead). */
   claim(ship: string, team: number) {
     this.claims.push({ ship, team });

@@ -831,6 +831,23 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       add([block(40, 40, 40, CAB_RADIUS * 0.3, half.y + 510, 0)], looks.beacon);
       break;
     }
+    case 'lattice': {
+      // the crane over the yard: its boom on a mast on the cab's roof, held by ties from the mast's
+      // head, a counterweight behind; the trolley and its hook hang on two cables far out
+      const mast = half.x - 100;
+      const foot = DEPOT_LAYOUT.cab.center.y - center.y + DEPOT_LAYOUT.cab.half.y * 0.45 + CAB_RADIUS * 0.45 - 30;
+      const head = half.y + 420;
+      const hook = -half.x + 400;
+      add(lattice(half, 240), steel);
+      add(lattice(new THREE.Vector3(50, (head - foot) / 2, 50), 160).map((g) => g.translate(mast, (head + foot) / 2, 0)), steel);
+      add([block(200, 180, 180, half.x - 20, -20, 0), block(150, 60, 150, hook, -half.y - 30, 0), block(110, 130, 80, hook, -half.y - 700, 0), new THREE.TorusGeometry(50, 14, 6, 16, Math.PI * 1.4).translate(hook, -half.y - 810, 0)], steel);
+      const top = new THREE.Vector3(mast, head, 0);
+      const ropes = [-0.9, -0.2].map((k) => cable(top, new THREE.Vector3(half.x * k, half.y, 0), 0, 7));
+      for (const dz of [-30, 30]) ropes.push(cable(new THREE.Vector3(hook, -half.y - 60, dz), new THREE.Vector3(hook, -half.y - 640, dz), 0, 5));
+      group.add(new THREE.Mesh(mergeGeometries(ropes.map(noUv)), looks.cable));
+      group.add(new THREE.Mesh(noUv(block(40, 40, 40, -half.x + 20, half.y + 30, 0)), looks.beacon));
+      break;
+    }
     case 'dome': {
       // the printer hall: a dome on the ground, ribbed, with its stacks glowing and anchors round its foot
       const base = -center.y + GROUND;
@@ -1288,9 +1305,9 @@ export function vertexTones(geometry: THREE.BufferGeometry, tone: Tone, at: (x: 
  * `rimShadow`, 1 inside and 0 at the rim (RIM_MIN to RIM_MAX in the geometry's own x and z),
  * easing over RIM_FADE (units).
  */
-const RIM_LIGHTS = `vec2 rimIn = min( vRimAt - RIM_MIN, RIM_MAX - vRimAt );
-  float rimShadow = smoothstep( 0.0, RIM_FADE, min( rimIn.x, rimIn.y ) );
-  ${THREE.ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowIntensity', 'directionalLightShadow.shadowIntensity * rimShadow')}`;
+const RIM_SHADOW = `vec2 rimIn = min( vRimAt - RIM_MIN, RIM_MAX - vRimAt );
+  float rimShadow = smoothstep( 0.0, RIM_FADE, min( rimIn.x, rimIn.y ) );`;
+const SHADOW_STRENGTH = 'directionalLightShadow.shadowIntensity';
 
 /**
  * A ground (`geometry` drawn with groundMaterial's `material`, white) in the tone of the land
@@ -1310,7 +1327,10 @@ export function landTone(geometry: THREE.BufferGeometry, material: THREE.MeshSta
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec2 vRimAt;\nvoid main() {\n  vRimAt = position.xz;');
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec2 vRimAt;\nvoid main() {').replace('#include <lights_fragment_begin>', RIM_LIGHTS);
+    // three.js's lights may stand written out already, where the material's own patch reads the shadow at a ragged place (see world/soil, raggedShadows)
+    const lights = shader.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);
+    if (!lights.includes(SHADOW_STRENGTH)) throw new Error("three.js's lights scale a directional shadow otherwise");
+    shader.fragmentShader = lights.replace(SHADOW_STRENGTH, `${SHADOW_STRENGTH} * rimShadow`).replace('void main() {', `varying vec2 vRimAt;\nvoid main() {\n  ${RIM_SHADOW}`);
   };
 }
 

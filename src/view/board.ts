@@ -237,6 +237,9 @@ export class Board {
       this.list = null;
       $('board-account').hidden = true;
     }
+    // the rows are drawn anew: the keys stay on the row they were on, or the next that can be taken
+    const rows = () => (this.list ? [...$(`board-panel-${this.list}`).querySelectorAll<HTMLButtonElement>('.board-row')] : []);
+    const focused = fresh ? -1 : rows().indexOf(document.activeElement as HTMLButtonElement);
     const campaign = this.world.campaign;
     hangar.showcase?.show('magpie', hullOf(campaign), false);
     this.showStory();
@@ -258,6 +261,10 @@ export class Board {
     this.showKit();
     this.openList(this.list);
     if (fresh) (nextMission(campaign) ? $('board-go') : $('board-back')).focus();
+    else if (focused >= 0) {
+      const now = rows();
+      (now.slice(focused).find((row) => !row.disabled) ?? now.slice(0, focused).reverse().find((row) => !row.disabled) ?? $('board-back')).focus();
+    }
   }
 
   /** The story's next job as a briefing: chapter and place, its name, what it is about, its pay, ratings and gold time, Continue. */

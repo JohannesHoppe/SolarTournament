@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../i18n/i18n';
 import { CAMPAIGN, HEDDA, KESH, RASK, RASK_GRUMBLES, SPARE } from '../music/lines';
 import { BOT_GEAR, STOCK } from '../game/hangar';
@@ -697,3 +697,35 @@ describe('a mission’s end', () => {
 function nameOf(mission: Mission) {
   return t(mission.name);
 }
+
+describe('two tabs of the campaign', () => {
+  const kept = new Map<string, string>();
+  beforeEach(() => {
+    kept.clear();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keep each other’s progress: a change goes on top of what the other tab kept', () => {
+    const first = flown();
+    const second = flown();
+    first.run.keep((campaign) => (campaign.coins = 700));
+    second.run.keep((campaign) => (campaign.ratings = 90));
+    expect([second.campaign.coins, second.campaign.ratings]).toEqual([700, 90]);
+    first.run.reread();
+    expect([first.campaign.coins, first.campaign.ratings]).toEqual([700, 90]);
+  });
+});
+
+describe('a bill once the debt is settled', () => {
+  it('goes to the wallet, never below nothing, and on the debt while there is one', () => {
+    const { run, campaign } = flown();
+    const bond = campaign.bond;
+    run.owe(100);
+    expect(campaign.bond).toBe(bond + 100);
+    campaign.bond = 0;
+    campaign.coins = 60;
+    run.owe(100);
+    expect([campaign.bond, campaign.coins]).toEqual([0, 0]);
+  });
+});

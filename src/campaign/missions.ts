@@ -495,7 +495,8 @@ const dockingLane: Drill = {
       a.lit = true;
       return false;
     }
-    if (markers.touchesHull(struck.copy(drone.flight.position), drone.radius, strikeNormal)) {
+    // a little wider than the hull: the round's contacts have pushed it out to exactly its radius
+    if (markers.touchesHull(struck.copy(drone.flight.position), drone.radius * 1.1, strikeNormal)) {
       a.jinks++;
       ctx.removeDrone();
       a.lit = false;
@@ -1006,8 +1007,8 @@ const cutAndHaul: Drill = {
     a.site.copy(claim?.object.position ?? ctx.me.flight.position);
     a.count = ctx.rocksBroken;
     a.jinks = 0;
-    // the ore a lost clone hauled stays hauled (see keep)
-    a.next = a.kept[0] ?? 0;
+    // the ore a lost clone hauled stays hauled (see keep), all but the last piece: a drill done from its first step never ends (see Attempt.armed)
+    a.next = Math.min(a.kept[0] ?? 0, HAUL_ORE - 1);
     a.points = [];
     a.rigBeams = ctx.rigBeams;
     a.litAt = NaN;
@@ -4603,21 +4604,29 @@ const geyserField = timeTrial({ line: CAMPAIGN.geyserField, arena: 'triton', poi
  * Navy's guard at MEMORIAL_GUARD_SKILL fight outside, one of them at a time, the next coming out
  * once the one before is down (all four of 0.5 at once won none of 3 seeds against a Host of
  * middling skill, see src/test/jobsuite; with a shot heard on the sensors, see Ship.silent, four
- * in turns 0 of 3, four of 0.35 0 of 3, two of 0.35 3 of 3). Grave Shift (14.4): the whole guard,
- * GUARDS at GUARD_SKILL, on the hull's tail, out of the tower to the arena's edge (within
- * EDGE_SHARE of ARENA_LIMIT).
+ * in turns 0 of 3, four of 0.35 0 of 3, two of 0.35 3 of 3). Grave Shift (14.4): the other
+ * two, GRAVE_GUARDS at GUARD_SKILL, waiting GUARD_HOLD round the tower's foot, from which the Host
+ * breaks out to the arena's edge (within EDGE_SHARE of ARENA_LIMIT): 6 of 6 seeds, no clone lost
+ * in four of them, two and four in the others.
  */
 export const TOWER_AT = point(-8000, -2600, -5100);
 export const ECHO_NINE = TOWER_AT.clone().add(LOG);
 const TOWER_HATCHES = HATCHES.map((hatch) => hatch.clone().add(TOWER_AT));
 const TOWER_TURN = new THREE.Quaternion();
-const GUARDS = 4;
+/** Grave Shift's guards: those of the four the Host has not met in The Memorial. */
+const GRAVE_GUARDS = 2;
 const GUARD_SKILL = 0.5;
 /** The guards who come out at the tower in The Memorial, one at a time, and their skill. */
 const MEMORIAL_GUARDS = 2;
 const MEMORIAL_GUARD_SKILL = 0.35;
 const GUARD_NAMES = ['Lt. Hale', 'Ens. Dorn', 'Ens. Pike', 'Lt. Wen'];
 const EDGE_SHARE = 0.92;
+/** Grave Shift begins under the tower's open foot (GRAVE_UNDER below it), the nose away from the wreck. */
+const GRAVE_UNDER = 1200;
+const GRAVE_FROM = TOWER_AT.clone().add(point(0, -GRAVE_UNDER, 0));
+/** How far off the foot the guards wait: posted across the way out they shoot the Host head-on, whose clone then dies up to six times over. */
+const GUARD_HOLD = 5000;
+export const GRAVE_START = { at: [GRAVE_FROM.x, GRAVE_FROM.y, GRAVE_FROM.z] as const, toward: [3 * GRAVE_FROM.x, 3 * GRAVE_FROM.y, 3 * GRAVE_FROM.z] as const };
 const memorialEcho = echoAt(CAMPAIGN.memorial, 'derelict', ECHO_NINE);
 
 /** The tower set out where it drifts (see Markers.iceTugAt). */
@@ -4661,12 +4670,12 @@ const graveShift: Drill = {
   autopilot: false,
   music: 'fight',
   enter(ctx, _, markers) {
-    // the guard waits round the tower the hull climbed: down its hatches and out under it
     setTower(markers);
-    ctx.spawnJumpers(null, TOWER_AT, GUARDS, GUARD_SKILL, GUARD_NAMES, 6000, true);
+    ctx.spawnJumpers(null, GRAVE_FROM, GRAVE_GUARDS, easedSkill(ctx, GUARD_SKILL), GUARD_NAMES.slice(MEMORIAL_GUARDS), GUARD_HOLD, true);
   },
   done: (ctx) => ctx.me.flight.position.length() > ARENA_LIMIT * EDGE_SHARE,
   leave: (ctx) => ctx.removeJumpers(),
+  ease: CAMPAIGN.easeTurret,
   waypoint: (ctx) => ctx.me.flight.position.clone().setLength(ARENA_LIMIT),
   mark: (ctx) => t('Edge · {meters} m', { meters: Math.max(0, Math.round((ARENA_LIMIT * EDGE_SHARE - ctx.me.flight.position.length()) * 0.05)) }),
 };
@@ -5192,7 +5201,7 @@ export const MISSIONS: readonly Mission[] = withGoals([
   // flies out past his station, then the Derelict's bow and its log
   { id: 'geyserField', name: msg('Geyser Field'), drills: [job(geyserField, HEDDA.triton, PIM.thrustersTwo), said(CAMPAIGN.geyserFieldDone, 'triton'), arrive('triton', VEY_WAY, VEY.visitor, VEY.order, VEY.medal, CAMPAIGN.veyHeard)], pay: 3000, ratings: 300, start: GEYSER_START, outfit: fitThrustersTwo },
   { id: 'theMemorial', name: msg('The Memorial'), drills: [job(theMemorial, HEDDA.memorial), said(CAMPAIGN.echoNine, 'derelict'), said(CAMPAIGN.echoNineHeard, 'derelict')], pay: 4000, ratings: 400 },
-  { id: 'graveShift', name: msg('Grave Shift'), drills: [job(graveShift), said(CAMPAIGN.graveShiftDone, 'derelict')], pay: 3000, ratings: 300 },
+  { id: 'graveShift', name: msg('Grave Shift'), drills: [job(graveShift), said(CAMPAIGN.graveShiftDone, 'derelict')], pay: 3000, ratings: 300, start: GRAVE_START },
   // chapter 15, Last Light at Pluto: the Feeders' race, Spare's file in the galley, the tenth echo, the pickets at the last dock
   {
     id: 'heartRun',

@@ -149,6 +149,22 @@ jobs:
           STORE: ${{ runner.temp }}/store
         run: |
           failed=0
+          # one file onto the release, up to three times; an upload broken off leaves an asset GitHub
+          # neither lists as uploaded nor lets a new one of its name replace, so that goes first
+          upload() {
+            local name release try
+            name=$(basename "$1")
+            release=$(gh api "repos/$GH_REPO/releases/tags/voice-nicole" --jq '.id') || return 1
+            for try in 1 2 3; do
+              for broken in $(gh api --paginate "repos/$GH_REPO/releases/$release/assets?per_page=100" --jq ".[] | select(.name == \"$name\" and .state != \"uploaded\") | .id"); do
+                gh api -X DELETE "repos/$GH_REPO/releases/assets/$broken" || true
+              done
+              if gh release upload "voice-nicole" "$1" --clobber; then return 0; fi
+              sleep $((try * ${UPLOAD_PAUSE:-10}))
+            done
+            echo "::error::$name could not be uploaded"
+            return 1
+          }
           # the speakers' voices: the German job makes those the release has none of
           assets=$(gh release view voice-nicole --json assets --jq '.assets[].name')
           for conds in "$STORE"/store-de/*-conds.pt; do
@@ -158,7 +174,7 @@ jobs:
             speaker="${BASH_REMATCH[1]}"
             reference=$([ "$speaker" = nicole ] && echo reference.wav || echo "reference-$speaker.wav")
             if ! grep -qx "$name" <<< "$assets" && [ -f "$STORE/store-de/$reference" ]; then
-              gh release upload voice-nicole "$conds" "$STORE/store-de/$reference" --clobber
+              { upload "$STORE/store-de/$reference" && upload "$conds"; } || failed=1
             fi
           done
           for language in de es fr; do
@@ -175,8 +191,9 @@ jobs:
               fi
               audio="$store-${fingerprint:0:16}.flac"
               cp "$dir/$store.flac" "$dir/$audio"
-              gh release upload voice-nicole "$dir/$audio" --clobber
-              gh release upload voice-nicole "$index" --clobber
+              # audio the release holds already needs no upload, and its index names it already
+              if grep -qx "$audio" <<< "$assets" && gh release download voice-nicole --pattern "$store.json" --output - 2> /dev/null | cmp -s - "$index"; then continue; fi
+              if ! { { grep -qx "$audio" <<< "$assets" || upload "$dir/$audio"; } && upload "$index"; }; then failed=1; continue; fi
               for old in $(gh release view voice-nicole --json assets --jq '.assets[].name' | grep -E "^$store(-[0-9a-f]{16})?\.flac$" | grep -vx "$audio"); do
                 gh release delete-asset voice-nicole "$old" --yes
               done

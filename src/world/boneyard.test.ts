@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { flatGrid, landTone, type Tone } from './boneyard';
+import { flatGrid, groundMaterial, landTone, type Tone } from './boneyard';
 
 /** A tone that tells the point it was read at: red the world's x in km, green its z. */
 const where: Tone = (x, z, color) => color.setRGB(x / 20000, z / 20000, 0.5);
@@ -39,6 +39,15 @@ describe('a ground in the tone of the land beyond it', () => {
     expect(shader.fragmentShader).not.toContain('#include <lights_fragment_begin>');
     expect(shader.fragmentShader).toContain('directionalLightShadow.shadowIntensity * rimShadow');
     expect(shader.fragmentShader).toContain('smoothstep( 0.0, RIM_FADE, min( rimIn.x, rimIn.y ) )');
+  });
+
+  it('fades it on the ground as the places build it, whose own patch has written the lights out', () => {
+    const material = groundMaterial(0xffffff, 0.04);
+    landTone(flatGrid(new THREE.Vector3(4000, 100, 4000), 2000), material, where, new THREE.Box2(new THREE.Vector2(-4000, -4000), new THREE.Vector2(4000, 4000)), 600);
+    const shader = compiled(material).fragmentShader;
+    expect(shader).toContain('directionalLightShadow.shadowIntensity * rimShadow');
+    expect(shader).toContain('* ragged');
+    expect(shader.indexOf('float rimShadow')).toBeLessThan(shader.indexOf('* rimShadow'));
   });
 
   it('keeps the material\'s own patch of the shader', () => {

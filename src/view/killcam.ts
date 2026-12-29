@@ -63,8 +63,9 @@ export class KillCam {
 
   constructor(private readonly effects: Effects) {}
 
+  /** The replay of a death runs, before the sponsor break; the one looping behind the ad is part of the break. */
   get active() {
-    return this.replay !== null;
+    return this.replay !== null && !this.replay.loop;
   }
 
   /**

@@ -602,19 +602,24 @@ export class Course {
   }
 
   /**
-   * The way through the branches of a racer at `position` that has passed `passed` gates and
+   * The way through the branches of a racer that has passed `passed` gates and
    * chooses by its nerve: coming up to a branch (its next gate the branch's first), the shorter,
-   * riskier way when `risky`, else the longer, safer one; within a branch the way it is on; else
-   * `ways` as it is.
+   * riskier way when `risky`, else the longer, safer one; within a branch and outside them
+   * `ways` as it is: the way taken stays.
    */
-  choose(ways: number, passed: number, risky: boolean, position: THREE.Vector3): number {
+  choose(ways: number, passed: number, risky: boolean): number {
     const next = this.nextGate(passed);
     const b = this.branchOf(next);
-    if (b < 0) return ways;
-    // within a branch, the way it is on: the one whose next gate lies nearer (a bot a new lead
-    // browser adopted there knows no way of its own yet)
-    if (!this.splits(next)) return this.points[next].distanceToSquared(position) > this.otherPoints[next]!.distanceToSquared(position) ? ways | (1 << b) : ways & ~(1 << b);
+    if (b < 0 || !this.splits(next)) return ways;
     return risky === this.riskyOther[b] ? ways | (1 << b) : ways & ~(1 << b);
+  }
+
+  /** The way of a racer at `position` whose way nobody here knows (a bot a new lead browser adopted): within a branch the one whose next gate lies nearer, else `ways` as it is. */
+  wayAt(ways: number, passed: number, position: THREE.Vector3): number {
+    const next = this.nextGate(passed);
+    const b = this.branchOf(next);
+    if (b < 0 || this.splits(next)) return ways;
+    return this.points[next].distanceToSquared(position) > this.otherPoints[next]!.distanceToSquared(position) ? ways | (1 << b) : ways & ~(1 << b);
   }
 
   /** Every gate's ring, the track's own way first and the branches' other ways after it: where it stands and the way it faces (the bots keep clear of them all, see Game.rings). */

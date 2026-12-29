@@ -75,17 +75,32 @@ export function loadVoice(): Promise<Voice> {
 async function load(sprite: string): Promise<Sprite> {
   const base = import.meta.env.BASE_URL + 'assets/voice/';
   const fetchOk = async (file: string, init?: RequestInit) => {
-    const response = await fetch(base + file, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
-    return response;
+    // given up after FETCH_TIMEOUT_MS without a byte, however long a slow connection takes for the whole
+    const silent = new AbortController();
+    const giveUp = () => silent.abort(new Error(`${file}: no answer`));
+    let timer = setTimeout(giveUp, FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(base + file, { ...init, signal: silent.signal });
+      if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+      const parts: BlobPart[] = [];
+      const reader = response.body!.getReader();
+      for (let piece = await reader.read(); !piece.done; piece = await reader.read()) {
+        clearTimeout(timer);
+        timer = setTimeout(giveUp, FETCH_TIMEOUT_MS);
+        parts.push(piece.value);
+      }
+      return { file: new Blob(parts), whole: response.status !== 206 };
+    } finally {
+      clearTimeout(timer);
+    }
   };
   // the manifest is always asked for anew (a cheap revalidation), the sprite under the
   // manifest's fingerprint of it: a cached older sprite can never play a newer manifest's clips
-  const manifest = await fetchOk(`voice-${sprite}.json`, { cache: 'no-cache' }).then((r) => r.json() as Promise<Manifest>);
+  const manifest = await fetchOk(`voice-${sprite}.json`, { cache: 'no-cache' }).then(async ({ file }) => JSON.parse(await file.text()) as Manifest);
   const file = `voice-${sprite}.mp3?v=${manifest.version}`;
   const pieces = new Pieces(async (first, last) => {
-    const response = await fetchOk(file, { headers: { Range: `bytes=${first}-${last}` } });
-    return { bytes: new Uint8Array(await response.arrayBuffer()), whole: response.status !== 206 };
+    const { file: part, whole } = await fetchOk(file, { headers: { Range: `bytes=${first}-${last}` } });
+    return { bytes: new Uint8Array(await part.arrayBuffer()), whole };
   });
   const audio = new Mp3(await pieces.read(0, HEAD_BYTES), (from, to) => pieces.read(from, to));
   // decoded at the sprite's own rate (half the memory of 44.1 kHz), usable in the live and in

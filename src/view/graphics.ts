@@ -126,7 +126,9 @@ export class Graphics {
 
   /** Starts the governor's watch anew: after a pause, a hidden tab, a change of screen. */
   pause() {
-    this.governor?.reset();
+    if (!this.governor) return;
+    this.governor.screen = window.devicePixelRatio;
+    this.governor.reset();
   }
 
   /** Applies the rung (and the benchmark's knobs over it); the compiling knobs only when `safe`. */
@@ -179,6 +181,7 @@ export class Graphics {
     }
     const tuning = this.touch ? { downSeconds: TOUCH_DOWN_SECONDS, upSeconds: TOUCH_UP_SECONDS } : undefined;
     this.governor = new Governors(this.rung, tuning, this.governor?.scene);
+    this.governor.screen = window.devicePixelRatio;
     // the rung that held in a round is where this device starts next time
     this.governor.stable = (rung) => {
       if (this.quality.choice !== 'auto' || this.quality.rung === rung) return;

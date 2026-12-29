@@ -140,10 +140,25 @@ export class CampaignRun {
     if (this.cabin.say(CAMPAIGN.lastWords, 'chatter')) this.cues.recorded(t('The last clone'), t(words));
   }
 
-  /** Changes the campaign and keeps it. */
+  /** The entry as this tab last read or wrote it. */
+  private kept = storageGet(CAMPAIGN_KEY);
+
+  /** Takes over what another tab kept since: the campaign is written whole, so an older state here would wipe it out. */
+  reread() {
+    const text = storageGet(CAMPAIGN_KEY);
+    if (text === this.kept) return;
+    this.kept = text;
+    const campaign = this.campaign as unknown as Record<string, unknown>;
+    for (const key of Object.keys(campaign)) delete campaign[key];
+    Object.assign(campaign, campaignFrom(text));
+  }
+
+  /** Changes the campaign and keeps it, on top of what another tab kept meanwhile. */
   keep(change: (campaign: Campaign) => void) {
+    this.reread();
     change(this.campaign);
     storageSet(CAMPAIGN_KEY, JSON.stringify(this.campaign));
+    this.kept = storageGet(CAMPAIGN_KEY);
   }
 
   /** The own hull fitted anew as the campaign stands (a piece of kit bought or stripped, see campaign/kit), if one flies. */
@@ -408,9 +423,12 @@ export class CampaignRun {
     this.missionFine = coins;
   }
 
-  /** A new print on the campaign's debt (see campaign/campaign), as far as the debt may grow. */
+  /** A bill on the campaign's debt (see campaign/campaign), as far as the debt may grow; once the debt is settled no job pays one off, so the wallet pays what it can. */
   owe(coins: number) {
-    this.keep((campaign) => addDebt(campaign, coins));
+    this.keep((campaign) => {
+      if (campaign.bond > 0) addDebt(campaign, coins);
+      else campaign.coins = Math.max(0, campaign.coins - coins);
+    });
   }
 
   /** The running mission's time trial flown within its gold time; never in a mission eased. */

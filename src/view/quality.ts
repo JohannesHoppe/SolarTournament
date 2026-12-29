@@ -255,6 +255,8 @@ export class Governor {
   private probe: { from: number; fps: number; steps: number } | null = null;
   /** The frame rate (frames/s) the screen is capped at, or 0: while capped, the governor neither steps down nor names a rung stable. */
   cap = 0;
+  /** The screen's own pixels per CSS pixel: a rung above it is drawn at it (see pictureRatio). */
+  screen = Infinity;
   /** Called once the current rung held STABLE_SECONDS (see held). */
   stable: (rung: number) => void = () => {};
 
@@ -300,7 +302,7 @@ export class Governor {
       this.smooth = 0;
       return null;
     }
-    if (fps < TARGET_FPS && this.rung < this.last) return this.slow(fps, spare);
+    if (fps < TARGET_FPS && (this.rung < this.last || (this.probe && spare))) return this.slow(fps, spare);
     this.probe = null;
     this.smooth = fps >= UP_FPS && spare ? this.smooth + stretch : 0;
     const up = this.rung - 1;
@@ -309,13 +311,15 @@ export class Governor {
   }
 
   /** A stretch at `fps`, below TARGET_FPS: a rung down, or back up to where the steps began once they show a capped screen (see CAP_STEPS). */
-  private slow(fps: number, spare: boolean): number {
+  private slow(fps: number, spare: boolean): number | null {
     this.cap = 0;
     const probe = this.probe;
     if (spare && probe && fps < probe.fps * CAP_GAIN) {
       // only a stretch on a rung that draws fewer pixels than the probe began on is evidence: a GPU bound by its fill rate gains nothing from rungs that only thin rocks
-      if (LADDER[this.rung].pixelRatio < LADDER[probe.from].pixelRatio) probe.steps++;
-      if (probe.steps >= CAP_STEPS) {
+      const drawn = (rung: number) => pictureRatio(this.screen, LADDER[rung], false);
+      if (drawn(this.rung) < drawn(probe.from)) probe.steps++;
+      // at the ladder's end one such stretch must do
+      if (probe.steps >= CAP_STEPS || (probe.steps && this.rung === this.last)) {
         // the screen, not the picture, holds the frame rate: the rungs left were not too slow
         for (let rung = probe.from; rung < this.rung; rung++) this.barred.delete(rung);
         this.cap = probe.fps;
@@ -323,6 +327,7 @@ export class Governor {
         return this.step(probe.from);
       }
     } else this.probe = spare ? { from: this.rung, fps, steps: 0 } : null;
+    if (this.rung === this.last) return null;
     const bar = this.barred.get(this.rung) ?? { until: 0, times: 0 };
     this.barred.set(this.rung, { until: this.clock + BACKOFF_SECONDS * pow(2, bar.times), times: bar.times + 1 });
     return this.step(this.rung + 1);
@@ -357,6 +362,11 @@ export class Governors {
   ) {
     this.governors = { menu: new Governor(rung, undefined, tuning), round: new Governor(rung, undefined, tuning) };
     this.governors.round.stable = (held) => this.stable(held);
+  }
+
+  /** The screen's own pixels per CSS pixel (see Governor.screen). */
+  set screen(ratio: number) {
+    this.governors.menu.screen = this.governors.round.screen = ratio;
   }
 
   /** The round's rung, the device's as far as it is known. */

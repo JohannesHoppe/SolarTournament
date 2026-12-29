@@ -105,14 +105,14 @@ export function logWords(book: string[], words: string): boolean {
  * The death album: a card for each way the campaign's clones die, the first time it happens,
  * kept in the galley; a full row of ALBUM_ROWS pays ALBUM_ROW_PAY in cash (BodyPress's collectors'
  * club, no cut) and ALBUM_ROW_RATINGS (the feeds love a set). `drone`'s card is the one for
- * shooting at or ramming a reclamation drone (see campaign/remains), which no clone dies of.
+ * shooting at or ramming a reclamation drone (see campaign/remains), which no clone dies of. The Corona's sun, a solar flare and the self-destruct have none: nothing in the campaign kills by them.
  */
-export type Card = 'rock' | 'wreck' | 'ram' | 'knockout' | 'laser' | 'torpedo' | 'ownTorpedo' | 'battery' | 'air' | 'sun' | 'plume' | 'flare' | 'well' | 'blast' | 'nova' | 'self' | 'comet' | 'shower' | 'ministry' | 'drone';
+export type Card = 'rock' | 'wreck' | 'ram' | 'knockout' | 'laser' | 'torpedo' | 'ownTorpedo' | 'battery' | 'air' | 'burnout' | 'plume' | 'charge' | 'well' | 'blast' | 'nova' | 'reactor' | 'comet' | 'shower' | 'ministry' | 'drone';
 export const ALBUM_ROWS: readonly (readonly Card[])[] = [
   ['rock', 'wreck', 'ram', 'knockout'],
   ['laser', 'torpedo', 'ownTorpedo', 'battery'],
-  ['air', 'sun', 'plume', 'flare'],
-  ['well', 'blast', 'nova', 'self'],
+  ['air', 'burnout', 'plume', 'charge'],
+  ['well', 'blast', 'nova', 'reactor'],
   ['comet', 'shower', 'ministry', 'drone'],
 ];
 export const CARDS: readonly Card[] = ALBUM_ROWS.flat();
@@ -126,13 +126,13 @@ export const CARD_NAMES: Record<Card, string> = {
   ownTorpedo: msg('Own torpedo'),
   battery: msg('Battleship'),
   air: msg('Burnt in air'),
-  sun: msg('Sunburn'),
+  burnout: msg('Burnout'),
   plume: msg('Drive plume'),
-  flare: msg('Solar flare'),
+  charge: msg('Mining charge'),
   well: msg('Fell in'),
   blast: msg('Blast'),
   nova: msg('Nova'),
-  self: msg('Self-destruct'),
+  reactor: msg('Reactor'),
   comet: msg('Comet'),
   shower: msg('Comet grit'),
   ministry: msg('The Ministry'),
@@ -145,7 +145,6 @@ export const ALBUM_ROW_RATINGS = 50;
 export function cardOf(cause: string | null, what: string | undefined, own: boolean): Card | null {
   if (cause === null) return what === 'torpedo' ? (own ? 'ownTorpedo' : 'torpedo') : what === 'laser' ? 'laser' : null;
   if (cause === 'exhaust') return 'plume';
-  if (cause === 'burnout' || cause === 'reactor' || cause === 'charge') return 'blast';
   return (CARDS as readonly string[]).includes(cause) ? (cause as Card) : null;
 }
 

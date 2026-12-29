@@ -316,6 +316,8 @@ export class JobWorld implements SchoolContext {
       ship.inShadow = shaded(this.field, ship.flight.position, sunToward(this.venue.sun));
       ship.sunlight = this.venue.sunlight;
       if (ship.update(JOB_STEP, now, controls, gravity)) this.fireLaser(ship);
+      // the nozzles' step ends a dodge's kick
+      ship.fireJets(JOB_STEP, now);
       this.environment.friction(ship, JOB_STEP, now);
       this.environment.keepInArena(ship, now);
       this.shipContacts.collide(ship, JOB_STEP, now);
@@ -689,6 +691,7 @@ export class JobWorld implements SchoolContext {
   /** The job's place as a new clone's place reads it (see game/spawn, SpawnWorld): no course, flare or sides. */
   private readonly spawner = ((job: JobWorld) =>
     new Spawner({
+      online: null,
       get time() {
         return job.now;
       },

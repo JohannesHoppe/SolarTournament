@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isLeadHost, Online, pingPeerOf, type OnlineGame } from './online';
+import { ABSENT_SECONDS, isLeadHost, Online, pingPeerOf, type OnlineGame } from './online';
 import type { Session } from './session';
 import type { Ship } from '../ship/ship';
 import type { Torpedo } from '../game/torpedoes';
@@ -231,6 +231,7 @@ function wired(ships: Ship[], game: Record<string, unknown> = {}, session: Recor
   const answers: Record<string, unknown> = {
     time: 0,
     roundId: 1,
+    fieldOfRound: (field: unknown) => field !== 'old field',
     finishGates: 10,
     field: { clock: 0, lineOfSight: () => true, snapshot: () => 'field' },
     allShips: () => ships,
@@ -550,11 +551,16 @@ describe('the online layer', () => {
     said.isLead = false;
     session.onPeerJoin('other');
     expect(calls.sendSync).toHaveLength(2);
+    // a snapshot whole only after the next round began is over with its arena
+    session.onSync('old field' as never, [], ['probe.0'], []);
     session.onSync('lead field' as never, [], ['probe.1'], []);
     expect(calls.restoreField).toEqual([['lead field']]);
     expect(calls.restoreProbes).toEqual([[['probe.1'], []]]);
     session.onRestart();
     expect(calls.rejoin).toHaveLength(1);
+    // no link to the lead: the game takes the Host out
+    session.onUnreachable();
+    expect(calls.unreachable).toHaveLength(1);
   });
 
   it('fills the free places with bots while it leads a room with bots, and the next lead adopts them', () => {
@@ -611,7 +617,7 @@ describe('the online layer', () => {
   });
 
   it("hides the ships of a peer gone quiet, drops the bots of a browser that no longer leads, and a peer's ships once it leaves", () => {
-    const quiet = fullShip('p:quiet', 'quiet');
+    const quiet = fullShip('p:quiet', 'quiet', [0, 0, 0], { kind: 'host', absentAt: Infinity });
     const oldBot = fullShip('b:old:0', 'old');
     const leaving = fullShip('p:gone', 'gone');
     const ships = [quiet, oldBot, leaving];
@@ -620,6 +626,11 @@ describe('the online layer', () => {
     expect(quiet.alive).toBe(false);
     expect((quiet as unknown as { root: { visible: boolean } }).root.visible).toBe(false);
     expect(ships).not.toContain(oldBot);
+    // out of the standings ABSENT_SECONDS after it fell silent, however often that is seen
+    const absentAt = quiet.absentAt;
+    expect(absentAt).toBeGreaterThanOrEqual(ABSENT_SECONDS);
+    online.update(1);
+    expect(quiet.absentAt).toBe(absentAt);
     session.onPeerLeave('gone');
     expect(ships).toEqual([quiet]);
   });

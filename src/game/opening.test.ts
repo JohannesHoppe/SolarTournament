@@ -141,6 +141,16 @@ describe('a round\'s opening', () => {
     expect(early.cabin.calls).toEqual([['say', COMPUTER.falseStart, 'urgent']]);
   });
 
+  it('judges a drive held on from the round before by when this round first saw it', () => {
+    const held = opening();
+    held.clock.start(true);
+    held.at(0, 1);
+    held.show.reset();
+    held.at(START_AT - START_WINDOW / 2, 1);
+    held.at(START_AT, 1);
+    expect(of(held.calls, 'perfect')).toEqual([['perfect', 'me']]);
+  });
+
   it('shoves a perfect start along the nose, and stalls the drive of a false one for FALSE_START_STALL', () => {
     const good = opening();
     good.at(START_AT - 0.5);
