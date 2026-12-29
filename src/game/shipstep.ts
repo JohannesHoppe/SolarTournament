@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DrillActors } from '../campaign/drillhost';
 import { devlog } from '../devlog';
-import { t } from '../i18n/i18n';
+import { t, decimals } from '../i18n/i18n';
 import { IDLE, type Controls } from '../input/input';
 import { COMPUTER } from '../music/lines';
 import type { Bot, Turns } from '../ship/bots';
@@ -195,7 +195,7 @@ export class ShipStep {
     } else if (parts.lastStanding.watching()) {
       cabin.flash(now, t('Out · watching {watched} · Tab: next pilot', { watched: subject === me ? t('the field') : subject.name }), 0.2);
     } else if (outsideArena) {
-      cabin.flash(now, school ? t('Return to the field') : t('Return to the field — charge in {seconds}s', { seconds: Math.max(0, ARENA_GRACE - (now - me.outsideSince!)).toFixed(1) }), 0.2);
+      cabin.flash(now, school ? t('Return to the field') : t('Return to the field — charge in {seconds}s', { seconds: decimals(Math.max(0, ARENA_GRACE - (now - me.outsideSince!)), 1) }), 0.2);
       if (!this.toldToReturn) this.toldToReturn = cabin.say(school ? COMPUTER.arena : COMPUTER.charge, 'urgent');
     } else if (parts.helm.flipping) {
       cabin.flash(now, parts.helm.flipAligned ? t('Flipped · drive brakes') : t('Flip'), 0.2);

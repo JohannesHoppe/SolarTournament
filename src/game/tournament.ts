@@ -1,4 +1,4 @@
-import { msg, t } from '../i18n/i18n';
+import { msg, t, decimals } from '../i18n/i18n';
 import { djFromWire, djNewRound, djToWire, type DjState } from '../music/dj';
 import { ROUND_SECONDS } from '../music/songs';
 import type { Listing } from '../net/lobby';
@@ -128,7 +128,7 @@ export function standingsCaption(round: StandingsRound): string | null {
 /** A ship's cells in the standings of the mode's own column: a race's finish, gate or lap, the clones left, the side in its color (null where the mode has no such column). */
 export function standingsCells(ship: Pick<Ship, 'finish' | 'gates' | 'team' | 'deaths'>, round: StandingsRound): { race: string | null; clones: string | null; side: { text: string; color: string } | null } {
   const course = round.course;
-  const race = round.roundMode !== 'race' ? null : ship.finish >= 0 ? t('{time} s', { time: ship.finish.toFixed(1) }) : course?.track ? t('Gate {n}/{gates}', { n: ship.gates, gates: course.count }) : t('Lap {lap}/{laps}', { lap: lapOf(ship.gates), laps: LAPS });
+  const race = round.roundMode !== 'race' ? null : ship.finish >= 0 ? t('{time} s', { time: decimals(ship.finish, 1) }) : course?.track ? t('Gate {n}/{gates}', { n: ship.gates, gates: course.count }) : t('Lap {lap}/{laps}', { lap: lapOf(ship.gates), laps: LAPS });
   const clones = round.roundMode !== 'survival' ? null : isOut(ship) ? t('Out') : t('{n} left', { n: clonesLeft(ship) });
   const side = round.flags ? { text: TEAM_NAMES[ship.team] ? t(TEAM_NAMES[ship.team]) : '–', color: TEAM_TINTS[ship.team] ?? '' } : null;
   return { race, clones, side };

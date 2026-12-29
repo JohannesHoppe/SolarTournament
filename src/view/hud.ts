@@ -7,7 +7,7 @@ import { markedName, swatch, type Kind } from './marks';
 import { shownTint } from '../ship/tints';
 import { ink } from './ink';
 import { between, DriftAids, driftAidsDrawn, driftAidsShown, findTag, hits, inPicture, Side, sideOf, toFrame, viewport, type FramePoint, type Segment, type TagRoom } from './screen';
-import { msg, t } from '../i18n/i18n';
+import { msg, t, decimals } from '../i18n/i18n';
 import { Attitude } from './attitude';
 import { Streaks } from './streaks';
 import { WELL_GAUGE, WELL_LOST, wellLevel, type Alarm, type AlarmLevel } from '../game/alarms';
@@ -516,7 +516,7 @@ export class Hud {
     const gauge = this.hook.parentElement!;
     if (gauge.hidden === carried) gauge.hidden = !carried;
     if (!carried) return;
-    setText(this.hook, cable !== null ? t('Hooked · {m} m', { m: Math.round(cable) }) : seconds > 0 ? t('Hook {s} s', { s: seconds.toFixed(1) }) : t('Hook ready'));
+    setText(this.hook, cable !== null ? t('Hooked · {m} m', { m: Math.round(cable) }) : seconds > 0 ? t('Hook {s} s', { s: decimals(seconds, 1) }) : t('Hook ready'));
     const state = cable !== null ? 'held' : seconds > 0 ? '' : 'ready';
     if (this.hook.className !== `readout ${state}`.trim()) this.hook.className = `readout ${state}`.trim();
   }
@@ -655,7 +655,7 @@ export class Hud {
    */
   setWorld(gravity: number | null, air: number | null, hover: number | null, scraping: boolean, grip: number | null) {
     setHidden(this.grav, gravity === null);
-    if (gravity !== null) setText(this.gravValue, t('{g} g', { g: gravity.toFixed(gravity < 1 ? 2 : 1) }));
+    if (gravity !== null) setText(this.gravValue, t('{g} g', { g: decimals(gravity, gravity < 1 ? 2 : 1) }));
     setHidden(this.air, air === null);
     if (air !== null) setText(this.airValue, `${Math.round(air * 100)} %`);
     setHidden(this.hover, hover === null);
@@ -682,7 +682,7 @@ export class Hud {
       if (!alarm.text || shown === rows.length) continue;
       const line = rows[shown++];
       setHidden(line.row, false);
-      setText(line.text, alarm.seconds === null ? alarm.text : `${alarm.text} · ${alarm.seconds.toFixed(1)} s`);
+      setText(line.text, alarm.seconds === null ? alarm.text : `${alarm.text} · ${decimals(alarm.seconds, 1)} s`);
       for (const level of LEVELS) setClass(line.row, level, level === alarm.level);
       setHidden(line.arrow, !alarm.hasDirection);
       if (!alarm.hasDirection) continue;
@@ -740,7 +740,7 @@ export class Hud {
   /** Tunnel vision under sustained acceleration, 0..1: only hinted, the edges darken a little and close in a little, so the picture stays readable. */
   setStrain(strain: number) {
     // in hundredths, written only when they change: a style write every frame restyles the overlay
-    const shown = strain < 0.005 ? '0' : strain.toFixed(2);
+    const shown = strain < 0.005 ? '0' : decimals(strain, 2);
     if (shown === this.strainShown) return;
     this.strainShown = shown;
     this.vignette.style.opacity = shown;
@@ -751,7 +751,7 @@ export class Hud {
   /** A solar flare's heat on the screen, 0..1: its edges glow orange, then the whole picture. */
   setFlareHeat(heat: number) {
     // compared with the string written last: the browser reads "0.50" back as "0.5"
-    const shown = heat < 0.01 ? '0' : heat.toFixed(2);
+    const shown = heat < 0.01 ? '0' : decimals(heat, 2);
     if (this.flareShown === shown) return;
     this.flareShown = shown;
     this.flareHeat.style.opacity = shown;
@@ -1305,7 +1305,7 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 /** A distance in world units as the HUD shows it: meters, kilometers from 1000 m on; below zero (under Jupiter's deck) with a typographic minus. */
 export function meters(units: number): string {
   const m = Math.abs(units) * METERS_PER_UNIT;
-  const text = m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+  const text = m < 1000 ? `${Math.round(m)} m` : `${decimals(m / 1000, 1)} km`;
   return units < 0 && Math.round(m) > 0 ? `−${text}` : text;
 }
 

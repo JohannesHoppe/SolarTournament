@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { msg, t } from '../i18n/i18n';
+import { msg, t, decimals } from '../i18n/i18n';
 import type { Ring } from '../ship/bots';
 import { gripAt, HOVER_HEIGHT, HOVER_REACH } from '../ship/flight';
 import { detectable, G, Ship } from '../ship/ship';
@@ -455,7 +455,7 @@ export class RoundMarks {
       board.missed = false;
       board.label = '';
       board.step = t('Finished · {place}', { place });
-      board.text = t('{time} s. Now hunt the others.', { time: me.finish.toFixed(1) });
+      board.text = t('{time} s. Now hunt the others.', { time: decimals(me.finish, 1) });
       return board;
     }
     const lap = course.lapOf(me.gates);

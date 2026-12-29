@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { t } from '../i18n/i18n';
+import { t, decimals } from '../i18n/i18n';
 import { COMPUTER } from '../music/lines';
 import { MAX_SPEED } from '../ship/flight';
 import type { Ship } from '../ship/ship';
@@ -255,7 +255,7 @@ export class RacePlay {
     const world = this.world;
     const event = world.laps?.pass(gate, this.clock.raceSeconds());
     if (!event || event.kind === 'start') return;
-    const delta = event.delta === null ? '' : ` · ${event.delta < 0 ? '−' : '+'}${Math.abs(event.delta).toFixed(2)}`;
+    const delta = event.delta === null ? '' : ` · ${event.delta < 0 ? '−' : '+'}${decimals(Math.abs(event.delta), 2)}`;
     if (event.kind === 'split') {
       this.cues.split(world.time, `${t('Gate {n}', { n: event.gate + 1 })} · ${lapClock(event.split)}${delta}`, event.delta === null ? null : event.delta < 0);
       return;

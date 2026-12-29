@@ -21,7 +21,7 @@ export const CATALOGS: Record<Exclude<Locale, 'en'>, Catalog> = { de: DE, es: ES
 
 let locale: Locale = 'en';
 
-/** The language a Host gets: the one it chose, else the first of its browser's languages the game speaks, else English. */
+/** The language a Host gets: the one it chose, else the first of its browser's languages the game speaks, else English; the built site's addresses choose for it (see pageLocale). */
 export function pickLocale(chosen: string | null, browser: readonly string[]): Locale {
   if (LOCALES.includes(chosen as Locale)) return chosen as Locale;
   for (const tag of browser) {
@@ -54,7 +54,7 @@ export function initLocale() {
   const page = typeof document !== 'undefined';
   const query = page ? new URLSearchParams(location.search).get(LANG_PARAM) : null;
   setLocale(pageLocale(page ? document.documentElement.dataset.locale : undefined, builtSite(), query, typeof navigator === 'undefined' ? [] : navigator.languages));
-  // what older builds kept of the language: it decides nothing any more, so it goes
+  // a kept language decides nothing: the address does
   try {
     localStorage.removeItem('solartournament.language');
   } catch {
@@ -94,6 +94,12 @@ export function t(source: string, params?: Record<string, string | number>): str
 export function writtenNumbers(numbers: Record<string, number>, language: Locale): Record<string, string> {
   const format = new Intl.NumberFormat(language);
   return Object.fromEntries(Object.entries(numbers).map(([name, value]) => [name, format.format(value)]));
+}
+
+/** `value` with `digits` decimals as the current language writes it: only English has a point there. A mere replacement, since the HUD asks for several a frame. */
+export function decimals(value: number, digits: number): string {
+  const written = value.toFixed(digits);
+  return locale === 'en' ? written : written.replace('.', ',');
 }
 
 /** Marks a text for translation where it is kept (a table, a constant) and shown elsewhere through t(): it returns the text as it is. */

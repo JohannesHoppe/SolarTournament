@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { devlog, type BlastEvent } from '../devlog';
-import { t } from '../i18n/i18n';
+import { t, decimals } from '../i18n/i18n';
 import { COMPUTER } from '../music/lines';
 import type { Online } from '../net/online';
 import { PLATE_POINTS, PLATES, type Ship } from '../ship/ship';
@@ -309,7 +309,7 @@ export class Arsenal {
     this.selfDestructSince ??= now;
     const left = SELF_DESTRUCT_HOLD - (now - this.selfDestructSince);
     if (left > 0) {
-      this.cabin.flash(now, t('Self-destruct in {s} s', { s: left.toFixed(1) }), 0.2);
+      this.cabin.flash(now, t('Self-destruct in {s} s', { s: decimals(left, 1) }), 0.2);
       return;
     }
     this.selfDestructSince = null;

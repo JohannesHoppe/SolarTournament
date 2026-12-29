@@ -1,10 +1,11 @@
 import { GATES } from './race';
+import { decimals } from '../i18n/i18n';
 import { arenaById } from '../world/arenas';
 
 /** A lap time as 1:02.34, rounded to hundredths before the minutes are split off (59.996 s is 1:00.00). */
 export function lapClock(seconds: number): string {
   const hundredths = Math.round(seconds * 100);
-  return `${Math.floor(hundredths / 6000)}:${((hundredths % 6000) / 100).toFixed(2).padStart(5, '0')}`;
+  return `${Math.floor(hundredths / 6000)}:${decimals((hundredths % 6000) / 100, 2).padStart(5, '0')}`;
 }
 
 /**

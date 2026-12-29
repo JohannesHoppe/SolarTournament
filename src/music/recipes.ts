@@ -1,4 +1,4 @@
-import { msg, t } from '../i18n/i18n';
+import { msg, t, decimals } from '../i18n/i18n';
 import { createSong, FLAVOR_SETTINGS, FLAVOR_WEIGHTS, GATES, KICK_SHAPES, MOTORIK_CHANCE, PUMP, ROUND_SECONDS, SCALES, STRATEGIES, titleFor, TURNAROUND, type BassStyle, type Flavor, type KickDesign, type Layer, type LeadVoice, type Strategy } from './songs';
 
 /**
@@ -105,7 +105,7 @@ function card(flavor: Flavor, listen: (flavor: Flavor) => void): HTMLElement {
   const parts = (Object.keys(gates) as Layer[])
     .filter((layer) => gates[layer] <= 1)
     .sort((a, b) => gates[a] - gates[b])
-    .map((layer) => t('{part} from {energy}', { part: t(LAYER_NAMES[layer]), energy: gates[layer].toFixed(2) }));
+    .map((layer) => t('{part} from {energy}', { part: t(LAYER_NAMES[layer]), energy: decimals(gates[layer], 2) }));
   const facts: [string, string][] = [
     [msg('Share of tracks'), t('{percent} %', { percent: percent(flavorShare(flavor)) })],
     [msg('Tempo'), t('{min} to {max} BPM', { min: settings.bpm[0], max: settings.bpm[1] })],

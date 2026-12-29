@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { msg, t } from '../i18n/i18n';
+import { msg, t, decimals } from '../i18n/i18n';
 import { ANNOUNCER_ADMITTED, ANNOUNCER_BOUNTY, ANNOUNCER_TITAN, ANNOUNCER_UNDYING, CAMPAIGN, CRISP, HEDDA, JACK, KESH, NAVY, PERIHELION, PIM, PRESIDENT, QUILL, RASK, SAW, SPARE, TALLY, TIPS, VEY } from '../music/lines';
 import { ahead, aimError, clear, CORE_SHARE, DEBRIS_FILL, DRILL, burstOnRock, faceOpenSpace, holdFor, passRing, PIPE_BORE, RING_RADIUS, saying, stop, type Aside, type Attempt, type Drill, type Markers, type SchoolContext } from '../game/school';
 import type { Skill, Skills } from '../ship/bots';
@@ -2123,9 +2123,9 @@ const theDrain: Drill = {
   waypoint: () => null,
   mark: (_, a) =>
     a.held > 0
-      ? t('Scanning · {seconds} s', { seconds: Math.max(0, SCAN_HOLD - a.held).toFixed(1) })
+      ? t('Scanning · {seconds} s', { seconds: decimals(Math.max(0, SCAN_HOLD - a.held), 1) })
       : underCrosshair && !scanned.has(underCrosshair)
-        ? t('Scanning · {seconds} s', { seconds: Math.max(0, SCAN_HOLD - (a.seconds - a.lastShot)).toFixed(1) })
+        ? t('Scanning · {seconds} s', { seconds: decimals(Math.max(0, SCAN_HOLD - (a.seconds - a.lastShot)), 1) })
         : t('Hold the crosshair on a body · scanned {n}', { n: scanned.size }),
 };
 
