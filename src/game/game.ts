@@ -1003,6 +1003,12 @@ export class Game implements OnlineGame {
       return;
     }
     if (action === 'pause') this.pause();
+    // the payday card hears Enter itself (see view/payday); a gamepad's A comes this way, and does not also fire
+    if (action === 'confirm' && this.state === 'playing' && this.run.paydayShown) {
+      this.input.holdFire();
+      this.paydayCard.confirm();
+      return;
+    }
     // in the sponsor break the kill cam runs behind the ad: Enter boots the clone
     if (this.sponsors.visible) {
       if (action === 'confirm') this.sponsors.confirm();

@@ -26,7 +26,7 @@ export interface PaydayCues {
  * debt's holder kept and what the debt is now, the wallet counting up, the debt's bar shrinking
  * (frozen once it is held, burning to zero at admission), the rank's bar, the stars of the medal,
  * the gold time and the master's run (open ones the next goal), and the next job, with Continue
- * (Enter) and the board. It goes on by itself after PAYDAY_SECONDS. DOM only.
+ * (Enter, a gamepad's A) and the board. It goes on by itself after PAYDAY_SECONDS. DOM only.
  */
 export class PaydayCard {
   open = false;
@@ -51,9 +51,8 @@ export class PaydayCard {
         if (!this.open || $('payday').hidden || event.key !== 'Enter') return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        // a key still held from the flight, or pressed as the card opens, skips nothing
-        if (event.repeat || performance.now() - this.since < CONFIRM_LOCK_MS) return;
-        this.next(document.activeElement === $('payday-board'));
+        // a key still held from the flight skips nothing
+        if (!event.repeat) this.confirm();
       },
       true,
     );
@@ -96,6 +95,11 @@ export class PaydayCard {
     $('payday-next').textContent = card.next ? t('Next: {job}', { job: t(card.next) }) : t('Next: the job board');
     this.render(0);
     $('payday-continue').focus();
+  }
+
+  /** Enter or a gamepad's A: on to what the marked button says; pressed as the card opens, it skips nothing. */
+  confirm() {
+    if (this.open && performance.now() - this.since >= CONFIRM_LOCK_MS) this.next(document.activeElement === $('payday-board'));
   }
 
   hide() {
