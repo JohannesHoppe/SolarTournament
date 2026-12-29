@@ -35,6 +35,8 @@ const ROUNDS_PER_ARENA: Record<string, number> = { deathmatch: 24, survival: 6, 
 const TIME_LAPSE = 10;
 /** Rounds played side by side, each on a page of its own (BALANCE_PAGES on a busy or small machine). */
 const PAGES = Number(process.env.BALANCE_PAGES ?? 7);
+/** Rounds a browser plays before a fresh one takes over: a deathmatch's 216 rounds are more than an hour of loading and dropping whole worlds, and a browser that gives up on the way would take every round's result with it. */
+const ROUNDS_PER_BROWSER = 12;
 /** A busy machine plays the time-lapse slower: BALANCE_SLOW=4 gives each round four times as long. */
 const SLOW = Number(process.env.BALANCE_SLOW ?? 1);
 /** Real seconds a round may take at most, its loading included. */
@@ -50,7 +52,7 @@ type Round = { arena: string; standings: Pilot[]; captures: number; sunk: boolea
 
 /** Plays a whole solo round of `mode` in `arena` on a fresh page with the Host out, and returns how it went. */
 async function playRound(browser: Browser, mode: string, arena: string): Promise<Round> {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   try {
     const page = await context.newPage();
     await openGame(page);
@@ -105,7 +107,14 @@ async function playRounds(browser: Browser, mode: string) {
   const queue = (await arenas(browser, mode)).flatMap((arena) => Array.from({ length: ROUNDS_PER_ARENA[mode] }, () => arena));
   const rounds: Round[] = [];
   const next = async () => {
-    for (let arena = queue.shift(); arena; arena = queue.shift()) rounds.push(await playRound(browser, mode, arena));
+    while (queue.length) {
+      const fresh = await browser.browserType().launch(test.info().project.use.launchOptions);
+      try {
+        for (let k = 0; k < ROUNDS_PER_BROWSER && queue.length; k++) rounds.push(await playRound(fresh, mode, queue.shift()!));
+      } finally {
+        await fresh.close();
+      }
+    }
   };
   expect(queue.length, 'the arenas the time-out was made for').toBe(arenaCount(mode) * ROUNDS_PER_ARENA[mode]);
   await Promise.all(Array.from({ length: PAGES }, next));
