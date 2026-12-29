@@ -10,8 +10,8 @@ export default defineConfig({
     environment: 'node',
     // two test files at a time on a developer's machine, which other work shares (TEST_WORKERS=<n> for more); every core in CI
     ...(process.env.CI ? {} : { maxWorkers: Number(process.env.TEST_WORKERS) || 2 }),
-    // many tests fly whole rounds or courses, seconds of work on a busy machine and more on the
-    // site's build machine, which runs them before every build; a test's verdict is its
+    // many tests fly whole rounds or courses, seconds of work on a busy machine and more on
+    // the workflow CI's, which runs them before a commit goes live; a test's verdict is its
     // assertions, never the wall clock; under coverage every test runs slower, and so may take longer (src/test/timeout.ts)
     testTimeout: 60_000 * SLOWDOWN,
     // `npm run coverage`: what of src the unit tests run, by statements, branches, functions and

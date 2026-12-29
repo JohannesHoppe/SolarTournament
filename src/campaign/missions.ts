@@ -2339,6 +2339,8 @@ const lastOrbit: Drill = {
   enter(ctx, a) {
     DRILL.orbit.enter!(ctx, a);
     const flight = ctx.me.flight;
+    // the last attempt's hook lets go of her before she stands elsewhere
+    ctx.removeDrone();
     ctx.spawnDrone(flight.position.clone().addScaledVector(towOff.copy(flight.velocity).normalize(), ORBIT_SCOUT), flight.velocity.clone(), SCOUT_NAME, MASS.scout);
     ctx.drone!.hull = 100;
   },

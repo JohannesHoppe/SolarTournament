@@ -17,15 +17,18 @@ async function takeNextJob(page: Page) {
 
 /**
  * Shoots down a fight's raiders as they come, one turn after another (see inTurns in
- * src/campaign/missions.ts), until the mission has moved on to step `step` (or past it).
+ * src/campaign/missions.ts), until the mission has moved on to step `step` (or past it), or was
+ * left as done: one left undone counts for nothing.
  */
 async function downInTurns(page: Page, step: number) {
   await expect
     .poll(
       () =>
         page.evaluate((step) => {
-          for (const bot of window.game.jumpers?.bots ?? []) bot.ship.alive = false;
-          return (window.game.school?.stepIndex ?? Infinity) >= step;
+          const game = window.game;
+          for (const bot of game.jumpers?.bots ?? []) bot.ship.alive = false;
+          if (game.mission) document.documentElement.dataset.job = game.mission.id;
+          return game.school ? game.school.stepIndex >= step : game.campaign.done.includes(document.documentElement.dataset.job);
         }, step),
       { timeout: 120_000 },
     )
@@ -1100,9 +1103,11 @@ test('Hello, Host: Spare in his grey interceptor, fighting with the Host’s hab
   expect(spare.name).toBe('Spare');
   expect(spare.skills.aim).toBeCloseTo(0.75);
   expect(spare.skills.daring).toBeCloseTo(0.6);
-  await page.evaluate(() => (window.game.jumpers.bots[0].ship.hull = 45));
+  // his ship is kept in hand: the drill lets go of its people as it ends
+  const his = await page.evaluateHandle(() => window.game.jumpers.bots[0].ship);
+  await his.evaluate((ship) => (ship.hull = 45));
   await page.waitForFunction(() => (window.game.school?.stepIndex ?? 0) > 0, null, { timeout: 60_000 });
-  expect(await page.evaluate(() => window.game.jumpers?.bots[0]?.ship.alive ?? true)).toBe(true);
+  expect(await his.evaluate((ship) => ship.hull)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 

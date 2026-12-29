@@ -98,6 +98,25 @@ describe('joining a tournament', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
+  it('waits, joining the same room again, until the attempt given up there is through and has left', async () => {
+    const { said, pending, joining } = setup();
+    const alpha = room('Alpha');
+    const first = joining.join(alpha, false);
+    await settle();
+    joining.abandon();
+    const second = joining.join(alpha, false);
+    await settle();
+    expect(pending).toHaveLength(1);
+    pending[0].open();
+    await first;
+    await settle();
+    expect(said.at(-1)).toBe('left true');
+    expect(pending).toHaveLength(2);
+    pending[1].open();
+    await second;
+    expect(said.slice(-2)).toEqual(['enter Alpha', 'settled']);
+  });
+
   it('given up before it connects, never connects; giving up nothing leaves the address alone', async () => {
     const { said, pending, joining } = setup();
     joining.abandon();

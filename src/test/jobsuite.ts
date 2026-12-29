@@ -185,6 +185,8 @@ export function flyJobs(from: number, to: number) {
     const dice = seededDice();
 
     const only = process.env.JOB?.split(',');
+    const unknown = only?.filter((id) => !MISSIONS.some((m) => m.id === id)) ?? [];
+    if (unknown.length) throw new Error(`no such job: ${unknown.join(', ')}`);
     const trace = Number(process.env.TRACE ?? 0);
     const jobs = MISSIONS.slice(from, to).filter((m) => (!only || only.includes(m.id)) && (!CASUAL_RUN || storyJob(m)));
     // a share with none of the job asked for (JOB) has nothing to fly

@@ -19,7 +19,7 @@ test("the Derelict's dead are figures: all fourteen load, drawn whole up close a
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => {
-    if (/Shader Error|WebGLProgram|Frozen figure failed/.test(message.text())) errors.push(message.text());
+    if (/GL_INVALID|Shader Error|WebGLProgram|Frozen figure failed/.test(message.text())) errors.push(message.text());
   });
   await page.addInitScript(() => localStorage.setItem('solartournament.quality', JSON.stringify({ choice: 'low' })));
   await page.goto('/');

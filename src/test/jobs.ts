@@ -24,6 +24,7 @@ import { HookPlay, type HookWorld } from '../game/hooks';
 import type { OrbitState } from '../game/orbit';
 import { DRILL_TORPEDOES, Torpedoes, type Torpedo } from '../game/torpedoes';
 import { Weapons, type WeaponCues, type WeaponWorld } from '../game/weapons';
+import { RoundSolids, type SolidsWorld } from '../game/roundsolids';
 import { attribute, Ease, judgeKill, payKill, respawnDelay } from '../game/kills';
 import { Spawner } from '../game/spawn';
 import { PELT_WEIGHT } from '../game/teacher';
@@ -326,7 +327,7 @@ export class JobWorld implements SchoolContext {
     // the own hook's key pressed this step: it fires, or lets go (see Game.hookOwn)
     if (hands.hook && this.me.alive && !this.scene) this.hooks.press(now);
     this.hooks.updateHooks(JOB_STEP);
-    this.torpedoList.update(JOB_STEP, now, this.field, this.ships, this.weapons.detonate);
+    this.torpedoList.update(JOB_STEP, now, this.field, this.ships, this.weapons.detonate, this.solids.touchesSolid);
     this.decoyList.update(JOB_STEP, now, this.torpedoList.list);
     this.teach();
     // then the field steps on, its pieces meeting each other and the ground (see Game.draw, knock)
@@ -440,6 +441,27 @@ export class JobWorld implements SchoolContext {
       destroyed: (victim, killer, cause, what) => this.destroyed(victim, killer, cause ?? null, what),
     };
   }
+
+  /** What sets off a torpedo besides rock and hull (see game/roundsolids): the job's rings and hulls and another's torpedo; a job's place has no wreckage, probes or comet. */
+  private readonly solids = new RoundSolids(
+    ((job: JobWorld) => ({
+      get school() {
+        return job.school;
+      },
+      get torpedoes() {
+        return job.torpedoList;
+      },
+      get field() {
+        return job.field;
+      },
+      rings: [],
+      flags: null,
+      wrecks: { ...NO_WRECKS, ...NO_BEAM_WRECKS },
+      probes: NO_PROBES,
+      shower: null,
+      course: null,
+    }))(this) as unknown as SolidsWorld,
+  );
 
   /**
    * The round as the game's laser looks for a beam's end (see game/laser, BeamWorld): the job's

@@ -32,6 +32,12 @@ export class Joining<S extends Joined> {
   /** Counts the attempts: one that is not the latest was given up. */
   private attempt = 0;
   private busy = false;
+  /**
+   * The connections still being set up, by their room's code. A room joined twice at once is one
+   * room to the transport, and leaving the given-up one would tear down the other: the next
+   * attempt on a room waits until the last one is through.
+   */
+  private readonly running = new Map<string, Promise<void>>();
 
   constructor(private readonly cues: JoinCues<S>) {}
 
@@ -47,11 +53,20 @@ export class Joining<S extends Joined> {
       cues.address(room);
       await cues.prepare();
       if (attempt !== this.attempt) return;
-      session = await cues.connect(room.code);
-      if (attempt !== this.attempt) {
-        session.leave();
-        return;
-      }
+      await this.running.get(room.code);
+      if (attempt !== this.attempt) return;
+      const connecting = cues.connect(room.code);
+      const through = connecting.then(
+        (arrived) => {
+          if (attempt !== this.attempt) arrived.leave();
+        },
+        () => {},
+      );
+      this.running.set(room.code, through);
+      void through.then(() => void (this.running.get(room.code) === through && this.running.delete(room.code)));
+      session = await connecting;
+      await through;
+      if (attempt !== this.attempt) return;
       cues.enter(session, room);
       if (created) await cues.invite();
     } catch (error) {

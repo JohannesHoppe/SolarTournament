@@ -6,6 +6,7 @@ import { siteFiles, siteProblems } from './tools/cloudflare/limits.ts';
 import { deployedCommit } from './tools/licenses/footer.ts';
 import { LEGAL_COMMENTS, NOTICES_FILE, thirdPartyNotices } from './tools/licenses/notices.ts';
 import { LANGUAGES, localizeManifest, localizePage, manifestFile, pageFile, PAGES, sitemap } from './tools/seo/pages.ts';
+import { pointLinks } from './src/i18n/links.ts';
 import { shellNotFound, shellPage } from './tools/shell/shell.ts';
 
 /** The commit the pages' source links point at (see tools/licenses/footer.ts). */
@@ -33,6 +34,11 @@ async function writeLanguages(dist: string) {
         const numbers = page === 'handbook' ? writtenNumbers(HANDBOOK_NUMBERS, language) : {};
         writeFileSync(join(dist, pageFile(page, language)), localizePage(built, page, language, translate, numbers));
       }
+    }
+    // the legal pages are German: so is the game they lead back to
+    for (const page of ['impressum', 'datenschutz']) {
+      const file = join(dist, `${page}.html`);
+      writeFileSync(file, pointLinks(readFileSync(file, 'utf8'), 'de'));
     }
     const manifest = readFileSync(join(dist, manifestFile('en')), 'utf8');
     for (const language of LANGUAGES) writeFileSync(join(dist, manifestFile(language)), localizeManifest(manifest, language, (text) => CATALOGS[language]?.[text] ?? text));

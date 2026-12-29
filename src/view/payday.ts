@@ -42,7 +42,9 @@ export class PaydayCard {
   bind() {
     $('payday-continue').addEventListener('click', () => this.next(false));
     $('payday-board').addEventListener('click', () => this.next(true));
-    // Enter goes on at once, before the round's own keys hear it
+    // Space fires in flight: it never presses the button that has the focus
+    window.addEventListener('keyup', (event) => void (this.open && !$('payday').hidden && event.code === 'Space' && event.preventDefault()), true);
+    // Enter goes on at once, or to the board if that has the focus, before the round's own keys hear it
     window.addEventListener(
       'keydown',
       (event) => {
@@ -51,7 +53,7 @@ export class PaydayCard {
         event.stopImmediatePropagation();
         // a key still held from the flight, or pressed as the card opens, skips nothing
         if (event.repeat || performance.now() - this.since < CONFIRM_LOCK_MS) return;
-        this.next(false);
+        this.next(document.activeElement === $('payday-board'));
       },
       true,
     );
