@@ -191,7 +191,7 @@ export const TRUTHS: Truth[] = [
     requirement: 'credentials hold at most 48 hours, renewed in the session before they expire',
     source:
       'Realtime TURN FAQ: "You can set a expiration time for a credential up to 48 hours in the future"; generate-credentials: "credentials can be refreshed during a WebRTC session using the RTCPeerConnection setConfiguration() API"',
-    expected: { [ALL]: 'ttl 3600 s, within 172800 s; renewed after 3000 s' },
+    expected: { [ALL]: 'ttl 21600 s, within 172800 s; renewed after 10800 s' },
     check: async () => {
       const { requests } = await askTurn(0);
       const { ttl } = JSON.parse(String(requests.find(([to]) => to.startsWith('https://rtc.live'))![1]?.body)) as { ttl: number };

@@ -12,7 +12,7 @@
  * rather stops than costs money.
  *
  * To whoever found this endpoint and thinks of a free relay: there is nothing to get here.
- * Every IP gets five answers per ten seconds, every credential dies after an hour, and the
+ * Every IP gets five answers per ten seconds, every credential dies after six hours, and the
  * month's budget is small and locks the relay for everyone once it is spent. You would only
  * take it from players behind strict firewalls, until the first of the next month.
  * Don't be silly. Just play a nice match with us, mate!
@@ -25,8 +25,8 @@ export interface TurnEnv {
   TURN_ANALYTICS_TOKEN?: string;
 }
 
-/** How long the credentials hold (s): short, so a credential taken away is worthless soon; the game fetches fresh ones before (src/net/transport.ts). */
-const TTL = 60 * 60;
+/** How long the credentials hold (s, six hours): a relayed connection ends with its credential, so they outlast an evening's tournament, and one taken away is still worthless the next day; the game fetches fresh ones before (src/net/transport.ts). */
+const TTL = 6 * 60 * 60;
 
 /** Outbound relay traffic a month (GB) after which no credentials go out: half of the 1,000 GB Cloudflare gives free, the rest is room for credentials already handed out. */
 export const MONTHLY_BUDGET_GB = 500;

@@ -961,13 +961,12 @@ describe('the parts tried at once and the flights in to a job', () => {
   });
 });
 
-describe('the story’s fights in turns, and eased', () => {
+describe('the story’s fights in turns', () => {
   /** A context that keeps every raider sent (names, skills) and how many of the last turn are down. */
-  function arena(eased = false) {
+  function arena() {
     const sent: { names: string[]; skills: number[] }[] = [];
     let armed = 0;
     const ctx = {
-      eased,
       jumpersDown: 0,
       rigWear: 0,
       leaderHull: 80,
@@ -989,8 +988,8 @@ describe('the story’s fights in turns, and eased', () => {
   }
   const drillOf = (id: string, k = 0) => MISSIONS.find((mission) => mission.id === id)!.drills[k];
   /** Flies a fight drill turn by turn, every turn shot down at once; the turns sent and whether it was won. */
-  function fight(id: string, k = 0, eased = false) {
-    const { ctx, run, sent, armed } = arena(eased);
+  function fight(id: string, k = 0) {
+    const { ctx, run, sent, armed } = arena();
     const drill = drillOf(id, k);
     const a = { count: 0, next: 0, jinks: 0, site: new THREE.Vector3(), seconds: 0 } as unknown as Attempt;
     drill.enter!(run, a, null as unknown as Markers);
@@ -1005,7 +1004,7 @@ describe('the story’s fights in turns, and eased', () => {
     return { sent, won, marks, armed: armed(), drill };
   }
 
-  it('sends a story bounty’s band a turn at a time, the named target alone and last (Red Ledger alone at once), and offers an easing', () => {
+  it('sends a story bounty’s band a turn at a time, the named target alone and last (Red Ledger alone at once)', () => {
     const pilot = fight('pilotEpisode', 1);
     expect(pilot.sent.map((turn) => turn.names)).toEqual([['Red Ledger']]);
     expect(pilot.won).toBe(true);
@@ -1018,33 +1017,6 @@ describe('the story’s fights in turns, and eased', () => {
     expect(final.sent.map((turn) => turn.names)).toEqual([['Lt. Ames', 'Ens. Kolb'], ['Lt. Hale', 'Ens. Dorn'], ['Perihelion']]);
     expect(final.marks[0]).toBe('Navy fighters down 0/4');
     expect(final.won).toBe(true);
-    for (const { drill } of [pilot, jack, final]) expect(drill.ease).toBeTruthy();
-  });
-
-  it('eased, sends one escort fewer and every raider less skilled; the target still comes alone, last', () => {
-    const final = fight('firstDeath', 0, true);
-    expect(final.sent.map((turn) => turn.names)).toEqual([['Lt. Ames', 'Ens. Kolb'], ['Lt. Hale'], ['Perihelion']]);
-    expect(final.sent[2].skills[0]).toBeCloseTo(fight('firstDeath').sent[2].skills[0] - 0.1, 6);
-    const jack = fight('hollowJack', 0, true);
-    expect(jack.sent.map((turn) => turn.names)).toEqual([['Hollow Jack']]);
-    expect(jack.marks[0]).toBe('Bounty: Hollow Jack');
-  });
-
-  it('eases the other fights by fewer or weaker foes or wider limits, never anything of the Host’s', () => {
-    // the Saw Brothers' rig braced: it falls later, the brothers less skilled
-    const saw = drillOf('sawBrothers');
-    const plain = arena();
-    const braced = arena(true);
-    const a = { count: 0, next: 0, jinks: 120, site: new THREE.Vector3() } as unknown as Attempt;
-    expect(saw.fail!(plain.run, a)).toBe(CAMPAIGN.sawBrothersFell);
-    expect(saw.fail!(braced.run, a)).toBeNull();
-    // the collectors one fewer, and the races' rivals less skilled
-    expect(fight('debtDay').sent).toHaveLength(2);
-    expect(fight('debtDay', 0, true).sent).toHaveLength(1);
-    for (const id of ['debtDay', 'iceRun', 'repoMen', 'oreBarge', 'theMemorial', 'lastTallymen', 'feedersComet', 'peakRun', 'stickneyGrand', 'fluxTubeRace', 'lastLight', 'rungTwo']) {
-      const drills = MISSIONS.find((mission) => mission.id === id)!.drills;
-      expect(drills.some((drill) => drill.ease), id).toBe(true);
-    }
   });
 });
 
@@ -1181,7 +1153,7 @@ describe('the grey hull that watches, and the later fights’ ends', () => {
   /** A context that answers every call it is not given with nothing, and names each call. */
   function anything(given: Record<string, unknown> = {}) {
     const calls: string[] = [];
-    const target: Record<string, unknown> = { jumpersDown: 0, rigWear: 0, eased: false, leaderHull: 100, leaderDown: false, me: { flight: new FlightModel(), heat: 0, alive: true }, ...given };
+    const target: Record<string, unknown> = { jumpersDown: 0, rigWear: 0, leaderHull: 100, leaderDown: false, me: { flight: new FlightModel(), heat: 0, alive: true }, ...given };
     const ctx = new Proxy(target, {
       get: (own, key) =>
         typeof key === 'string' && !(key in own)
@@ -1270,7 +1242,7 @@ describe('the grey hull that watches, and the later fights’ ends', () => {
 describe('the late chapters’ fights with a twist', () => {
   type Raid = { rig: THREE.Vector3; name: string; skill: number; hooks: boolean };
   /** A mission's drill (its first, or `step`) flown by hand: the raiders sent, the flock's size, what is said, the markers' cable and barge. */
-  function bench(id: string, kept: number[] = [], eased = false, step = 0) {
+  function bench(id: string, kept: number[] = [], step = 0) {
     const drill = MISSIONS.find((mission) => mission.id === id)!.drills[step];
     const raids: Raid[] = [];
     const said: string[] = [];
@@ -1278,7 +1250,6 @@ describe('the late chapters’ fights with a twist', () => {
     const flight = new FlightModel();
     const ctx = {
       now: 0,
-      eased,
       jumpersDown: 0,
       rigWear: 0,
       me: { flight, heat: 0, overheated: false, silent: () => state.silent },
@@ -1355,7 +1326,7 @@ describe('the late chapters’ fights with a twist', () => {
   });
 
   it('Last Light: seen, the pickets go for Patience in turns, the nearest first from where it flew; all three down wins, too many hits lose', () => {
-    const { drill, raids, said, state, ctx, run, a, flight, fly } = bench('lastLight', [], true);
+    const { drill, raids, said, state, ctx, run, a, flight, fly } = bench('lastLight');
     state.silent = false;
     fly(1);
     flight.position.copy(besidePicket(a.seconds, 10000));
@@ -1365,7 +1336,7 @@ describe('the late chapters’ fights with a twist', () => {
     expect(raids).toHaveLength(1);
     // spawnJumpers sets a lone raider beside and over its target: this one so where the picket flew
     expect(raids[0].rig.clone().add(new THREE.Vector3(12000, 6000, 0)).distanceTo(besidePicket(a.seconds, 0))).toBeLessThan(1);
-    expect(raids[0].skill).toBeCloseTo(0.4, 6);
+    expect(raids[0].skill).toBeCloseTo(0.5, 6);
     expect(state.moved.toArray()).toEqual([...LAST_START.toward]);
     expect(drill.turn!(run, a)).toBe('fight');
     ctx.rigWear = 250;
@@ -1436,13 +1407,13 @@ describe('the late chapters’ fights with a twist', () => {
     lost.hookedBy[0] = { alive: true, flight: { position: new THREE.Vector3() } };
     expect(lost.fly(200)).toBe(false);
     expect(lost.drill.fail!(lost.run, lost.a)).toBe(CAMPAIGN.rungTwoLost);
-    const on = bench('rungTwo', [2, 0, 100, 200], true);
+    const on = bench('rungTwo', [2, 0, 100, 200]);
     expect(on.a.site.toArray()).toEqual([0, 100, 200]);
     on.fly(9);
     expect(on.raids).toEqual([]);
     on.fly(40);
     expect(on.raids.map((raid) => raid.name)).toEqual(['Talus']);
-    expect(on.raids[0].skill).toBeCloseTo(0.45, 6);
+    expect(on.raids[0].skill).toBeCloseTo(0.55, 6);
     const depot = arenaById('eris')!.references![0].position;
     const docked = bench('rungTwo', [3, ...depot.toArray()]);
     expect(docked.fly(0.1)).toBe(false);
@@ -1454,11 +1425,11 @@ describe('the late chapters’ fights with a twist', () => {
     ['dose', 1, 0, 200, 'Driftwood'],
   ] as const)('%s: a clone lost leaves the ships where they had flown to and the raiders down, the next raider after 15 s, and the lane goes on to its end', (id, step, down, flown, next) => {
     // a run from its start: what it keeps is how long its ships have flown
-    const start = bench(id, [], false, step);
+    const start = bench(id, [], step);
     start.fly(12);
     expect(start.drill.keep!(start.run, start.a)[1]).toBeCloseTo(12, 6);
     const there = start.drill.waypoint!(start.run, start.a)!.clone();
-    const on = bench(id, [down, flown], false, step);
+    const on = bench(id, [down, flown], step);
     expect(on.drill.waypoint!(on.run, on.a)!.distanceTo(there)).toBeGreaterThan(50000);
     on.fly(14);
     expect(on.raids).toEqual([]);
@@ -1468,16 +1439,8 @@ describe('the late chapters’ fights with a twist', () => {
     expect(on.drill.keep!(on.run, on.a)[1]).toBeCloseTo(flown + 16, 6);
     expect(on.fly(120)).toBe(true);
     // lost right at the lane's end: won, but not in the attempt's first moment (see Attempt.armed)
-    const home = bench(id, [down, 400], false, step);
+    const home = bench(id, [down, 400], step);
     expect(home.fly(0.5)).toBe(false);
     expect(home.fly(1)).toBe(true);
-  });
-});
-
-describe('the help a lost fight offers', () => {
-  it('is offered by every job of the story that sends foes who can beat the Host; the Quiet Man, who finishes no clone, and the Pit, entered for sport, need none', () => {
-    const fights = (drill: Drill) => Object.values(drill).some((part) => typeof part === 'function' && /spawnJumpers|spawnRacers|ambush|inTurns/.test(String(part)));
-    const without = MISSIONS.filter((mission) => mission.side === undefined && mission.drills.some((drill) => fights(drill) && !drill.ease)).map(({ id }) => id);
-    expect(without.filter((id) => !['quietMan', 'pit', 'pitFight'].includes(id))).toEqual([]);
   });
 });

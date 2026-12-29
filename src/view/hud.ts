@@ -360,15 +360,14 @@ export class Hud {
 
   /**
    * How to skip what is being said, under the flight school's panel (Enter, the gamepad's A, a tap
-   * on the text: see Input), for the Host's `device`; with nothing said, how to take the easing
-   * offered (`offer`, see Drill.ease), the same key but on a gamepad, where A fires; hidden while neither (`talking`).
+   * on the text: see Input), for the Host's `device`; hidden while nothing is said (`talking`).
    */
-  setSkip(talking: boolean, device: Device, offer = false) {
-    setHidden(this.schoolSkip, !talking && !offer);
-    if (!talking && !offer) return;
+  setSkip(talking: boolean, device: Device) {
+    setHidden(this.schoolSkip, !talking);
+    if (!talking) return;
     // a key or button as a keycap; on touch the words alone
-    const keys = controlLabels(device, talking ? 'skip' : 'ease').map((key) => `<kbd>${key}</kbd>`).join(' ');
-    const hint = talking ? (device === 'touch' ? t('Tap the text to skip') : `${keys} ${t('Skip')}`) : device === 'touch' ? t('Tap the text to take it easier') : `${keys} ${t('Take it easier')}`;
+    const keys = controlLabels(device, 'skip').map((key) => `<kbd>${key}</kbd>`).join(' ');
+    const hint = device === 'touch' ? t('Tap the text to skip') : `${keys} ${t('Skip')}`;
     if (this.schoolSkip.dataset.hint !== hint) {
       this.schoolSkip.dataset.hint = hint;
       this.schoolSkip.innerHTML = hint;

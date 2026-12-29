@@ -22,14 +22,14 @@ export interface Controls {
 
 export const IDLE: Readonly<Controls> = { yaw: 0, pitch: 0, roll: 0, thrust: 0, strafeX: 0, strafeY: 0, strafeZ: 0, fire: false };
 
-export type Action = 'confirm' | 'back' | 'pause' | 'quit' | 'camera' | 'radio' | 'songBack' | 'songNext' | 'help' | 'autopilot' | 'overdrive' | 'torpedo' | 'decoy' | 'watch' | 'skip' | 'ease';
+export type Action = 'confirm' | 'back' | 'pause' | 'quit' | 'camera' | 'radio' | 'songBack' | 'songNext' | 'help' | 'autopilot' | 'overdrive' | 'torpedo' | 'decoy' | 'watch' | 'skip';
 type ActionHandler = (action: Action) => void;
 
 /** What the Host flies with. */
 export type Device = 'keyboard' | 'gamepad' | 'touch';
 
 /** What the Host can be asked to use, by the flight school's drills and by the HUD's labels. */
-export type Command = 'turn' | 'fine' | 'drive' | 'brake' | 'flip' | 'slide' | 'dodge' | 'fire' | 'autopilot' | 'camera' | 'hook' | 'overdrive' | 'torpedo' | 'decoy' | 'selfDestruct' | 'charge' | 'skip' | 'ease';
+export type Command = 'turn' | 'fine' | 'drive' | 'brake' | 'flip' | 'slide' | 'dodge' | 'fire' | 'autopilot' | 'camera' | 'hook' | 'overdrive' | 'torpedo' | 'decoy' | 'selfDestruct' | 'charge' | 'skip';
 
 /**
  * The keys, buttons and sticks of each device for each command, as keycaps show them (the first
@@ -56,7 +56,6 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     selfDestruct: [keySpan('KeyB')],
     charge: [keySpan('KeyK')],
     skip: ['Enter'],
-    ease: ['Enter'],
   },
   gamepad: {
     turn: [msg('Left stick')],
@@ -76,7 +75,6 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     selfDestruct: [msg('D-pad left')],
     charge: [msg('D-pad left')],
     skip: ['A'],
-    ease: [msg('D-pad left')],
   },
   touch: {
     turn: [msg('Left stick')],
@@ -96,7 +94,6 @@ export const CONTROLS: Record<Device, Record<Command, string[]>> = {
     selfDestruct: [msg('SELF-DESTRUCT')],
     charge: [msg('CHARGE')],
     skip: [msg('Tap the text')],
-    ease: [msg('Tap the text')],
   },
 };
 
@@ -141,8 +138,6 @@ const PAD_ACTIONS: [number, Action][] = [
   // off the flight (the pause menu, the scoreboard) the d-pad works the radio: on, off and the DJ's songs
   [PAD.down, 'radio'],
   [PAD.left, 'songBack'],
-  // in flight it takes the easing a drill offers (see Teacher.ease)
-  [PAD.left, 'ease'],
   [PAD.right, 'songNext'],
 ];
 /** Each button of PAD_ACTIONS once: a button with two actions is read once a frame. */

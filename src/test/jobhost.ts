@@ -30,19 +30,17 @@ export const HOST_SKILL = 0.5;
  * Who flies a job (see host): the middling Host of the plausibility rule, or a casual one (the
  * story's gate for a Host who plays now and then, see jobsuite's CASUAL): skill 0.3, hands slower
  * on the stick, flying by the drill's marker alone with no knack of its own for a drill (see
- * CASUAL_DROPS in jobbehaviors), and taking the easing a drill offers once it failed often enough
- * (see Drill.ease), where the middling Host never does.
+ * CASUAL_DROPS in jobbehaviors).
  */
 export interface Profile {
   skill: number;
   /** How long the hand takes to move the stick, drive and thrusters where it wants them (s). */
   hand: number;
-  takesEasing: boolean;
 }
 /** How far a Host's hand is quicker or slower than its profile's from one flight to the next, as a share: a job without a fight throws no other dice, so without it every seed would be the same flight. */
 const HAND_VARIES = 0.15;
-export const MIDDLING: Profile = { skill: HOST_SKILL, hand: 0.2, takesEasing: false };
-export const CASUAL: Profile = { skill: 0.3, hand: 0.3, takesEasing: true };
+export const MIDDLING: Profile = { skill: HOST_SKILL, hand: 0.2 };
+export const CASUAL: Profile = { skill: 0.3, hand: 0.3 };
 /** The speed it cruises at between points (units/s, 125 m/s), as a bot roams. */
 const CRUISE = 2500;
 /** It reckons with this share of the drive's push for stopping, and starts its stop this far early (units, 15 m), for the turn round. */
@@ -550,8 +548,7 @@ export class Pilot {
 /**
  * The Host for a job: each step, the drill's own behavior if it has one, else the default: hold
  * still while a line is said, fight what is hostile when the drill's keys hold the trigger, fly a
- * course of rings through, fly to the drill's marker and hold there; flown as `profile` has it
- * (the easing a drill offers taken by a casual Host, see Profile).
+ * course of rings through, fly to the drill's marker and hold there; flown as `profile` has it.
  */
 export function host(behaviors: Record<number, Behavior> = {}, profile: Profile = MIDDLING): Host {
   const own = { ...profile, hand: profile.hand * (1 + HAND_VARIES * (2 * Math.random() - 1)) };
@@ -567,8 +564,7 @@ export function host(behaviors: Record<number, Behavior> = {}, profile: Profile 
       pilot.reset();
     }
     const behavior = behaviors[drill];
-    const hands = pilot.hands(world, behavior ? behavior(world, pilot) : standard(world, pilot));
-    return profile.takesEasing && world.school.offer ? { ...hands, ease: true } : hands;
+    return pilot.hands(world, behavior ? behavior(world, pilot) : standard(world, pilot));
   };
 }
 

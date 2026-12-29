@@ -66,11 +66,10 @@ export const OUTMATCHED: Readonly<Record<string, string>> = {};
 
 /**
  * The casual gate (`CASUAL=1`, see jobhost, CASUAL): every job of the story (no side job, no bar,
- * no night in the Pit) flown by a casual Host, which takes a drill's easing once offered (see
- * Drill.ease); in the first hour, from Cold Boot through Occator's chapter (up to FIRST_HOUR), a
+ * no night in the Pit) flown by a casual Host; in the first hour, from Cold Boot through Occator's chapter (up to FIRST_HOUR), a
  * win needs every drill done within CASUAL_ATTEMPTS attempts and the clone lost to the place
- * itself at most CASUAL_CRASHES times in any drill, so no easing comes into it; after it, a
- * job is won as the middling Host wins one (see won), eased or not.
+ * itself at most CASUAL_CRASHES times in any drill; after it, a
+ * job is won as the middling Host wins one (see won).
  */
 export const CASUAL_RUN = !!process.env.CASUAL;
 export const FIRST_HOUR = 3;
@@ -116,7 +115,7 @@ export function report(run: JobRun): string {
     const fails = [...new Set(d.fails)].map((line) => `"${line.slice(0, 80)}" ×${d.fails.filter((f) => f === line).length}`);
     return `  drill ${d.index}${d.done ? '' : ' NOT DONE'}: ${d.seconds.toFixed(0)} s, ${d.attempts} attempt(s)${d.quick ? `, ${d.quick} failed at once` : ''}${fails.length ? `, started over: ${fails.join(', ')}` : ''}`;
   });
-  return [`${run.seconds.toFixed(0)} s, deaths ${JSON.stringify(run.deaths.causes)}${run.buried ? `, printed in rock ${run.buried}×` : ''}${run.eased ? ', eased' : ''}`, ...drills].join('\n');
+  return [`${run.seconds.toFixed(0)} s, deaths ${JSON.stringify(run.deaths.causes)}${run.buried ? `, printed in rock ${run.buried}×` : ''}`, ...drills].join('\n');
 }
 
 /** The jobs are flown in this many test files side by side, each a share of MISSIONS in order. */
@@ -204,7 +203,6 @@ export function flyJobs(from: number, to: number) {
         const seeds = outmatched || endless ? 1 : Math.max(SEEDS, SEEDS_OF[mission.id] ?? 0);
         const need = Math.floor(seeds / 2) + 1;
         let wins = 0;
-        let eased = 0;
         let flown = 0;
         let lost: string | null = null;
         for (let seed = 0; seed < seeds && wins < need && flown - wins <= seeds - need; seed++) {
@@ -221,10 +219,9 @@ export function flyJobs(from: number, to: number) {
           if (!QUICK_KNOWN.includes(mission.id)) for (const drill of run.drills) expect(drill.quick, text).toBe(0);
           if (CASUAL_RUN ? casualWon(mission, run) : won(run)) {
             wins++;
-            if (run.eased) eased++;
           } else lost ??= `seed ${seed}: ${text}`;
         }
-        shares.push(`${mission.id}: ${wins} of ${flown} won${eased ? ` (${eased} eased)` : ''}${outmatched ? ' (outmatched)' : endless ? ' (endless)' : ''}`);
+        shares.push(`${mission.id}: ${wins} of ${flown} won${outmatched ? ' (outmatched)' : endless ? ' (endless)' : ''}`);
         if (outmatched || endless) return;
         expect(wins, `won ${wins} of ${flown} seeds, ${need} needed; the first lost, ${lost}`).toBeGreaterThanOrEqual(need);
       }, JOB_TIMEOUT * Math.max(SEEDS, SEEDS_OF[mission.id] ?? 0));

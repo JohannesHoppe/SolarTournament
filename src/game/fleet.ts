@@ -46,7 +46,7 @@ const PLUME_GLOW = new THREE.Color(1, 0.48, 0.18);
  *   drive plume, a kilometer and a half of plasma, burns whatever is in it;
  * - with every battery gone, the dome over the reactor opens; the reactor's end is the ship's.
  *
- * Without drives it drifts and burns nothing. A battleship that goes down takes every ship
+ * Without drives it drifts on as fast as it flew and burns nothing (see ADRIFT_EDGE). A battleship that goes down takes every ship
  * within SINK_BLAST along.
  *
  * Its hull blocks the line of sight like a rock: a battery does not fire through it, and a pilot
@@ -215,6 +215,13 @@ const EVADE_SPEED = 1000;
 const EVADE_BURN = 2;
 /** How fast the battleship takes up its orbit's course (per s). */
 const STEER = 0.3;
+/**
+ * Without drives the battleship drifts on, and its thrusters alone (ADRIFT_PUSH, units/s², 1.5
+ * m/s²) keep it in reach: from ADRIFT_EDGE out (units, 500 m short of the arena's edge) they stop
+ * it leaving, which even straight outward at FLEET_SPEED takes 20 s and 300 m.
+ */
+const ADRIFT_EDGE = ARENA_LIMIT - 10000;
+const ADRIFT_PUSH = 30;
 /**
  * Its orbit runs at a height of its own above or below the field's plane, its lane: of the
  * heights within LANE_MAX (units, 600 m) in steps of LANE_STEP (25 m), the one nearest the
@@ -2372,8 +2379,9 @@ export class Fleet implements Obstacle {
       const r = radial.length() || 1;
       want.crossVectors(UP, radial).divideScalar(r).multiplyScalar(FLEET_SPEED).addScaledVector(radial, ((ORBIT - r) / r) * 0.05);
       want.y = (this.lane - position.y) * 0.05;
-    } else want.copy(this.velocity).multiplyScalar(Math.max(0, 1 - dt * 0.2));
-    if (aside) want.addScaledVector(aside, ROCK_EVADE);
+    } else this.adrift(dt, want.copy(this.velocity));
+    // adrift it keeps what it gained dodging the last piece: only what is missing is added
+    if (aside) want.addScaledVector(aside, this.drives > 0 ? ROCK_EVADE : Math.max(0, ROCK_EVADE - want.dot(aside)));
     if (fleeing || aside) this.velocity.lerp(want, Math.min(1, dt * STEER * EVADE_BURN));
     else if (this.drives > 0) this.velocity.lerp(want, Math.min(1, dt * STEER));
     else this.velocity.copy(want);
@@ -2407,6 +2415,23 @@ export class Fleet implements Obstacle {
     this.root.updateMatrixWorld();
     this.ram(clock);
     this.heatUp(dt, clock);
+  }
+
+  /**
+   * Without drives nothing slows it: it drifts on. Its thrusters, whole still, push `velocity`
+   * back to its lane's height, take back what they gave it to dodge a piece (faster than
+   * FLEET_SPEED it never drifts on) and, once it is past ADRIFT_EDGE, take out what carries it farther out.
+   */
+  private adrift(dt: number, velocity: THREE.Vector3) {
+    const most = ADRIFT_PUSH * dt;
+    const speed = velocity.length();
+    if (speed > FLEET_SPEED) velocity.multiplyScalar(1 - Math.min(1, dt * STEER * EVADE_BURN) * (1 - FLEET_SPEED / speed));
+    velocity.y += THREE.MathUtils.clamp((this.lane - this.position.y) * 0.05 - velocity.y, -most, most);
+    const out = local.copy(this.position).setY(0);
+    const r = out.length();
+    if (r < ADRIFT_EDGE) return;
+    const leaving = velocity.dot(out.divideScalar(r));
+    if (leaving > 0) velocity.addScaledVector(out, -Math.min(leaving, most));
   }
 
   /** The way out of a comet's route the battleship sees coming within FLEET_CLEAR (unit length, into `target`), or null when none does. */

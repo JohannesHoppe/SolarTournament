@@ -1059,13 +1059,6 @@ function inTurns(ctx: SchoolContext, a: Attempt, total: number, wave: number | (
   send(count, a.count);
   a.count += count;
 }
-/** An eased fight's raiders (see Drill.ease): this much less skilled, and one fewer of them (never none). */
-const FOE_EASE = 0.1;
-const easedCount = (ctx: SchoolContext, count: number) => (ctx.eased ? Math.max(1, count - 1) : count);
-const easedSkill = (ctx: SchoolContext, skill: number) => (ctx.eased ? Math.max(0, skill - FOE_EASE) : skill);
-/** The same for a rival whose aim, reflexes and daring are told apart. */
-const easedRival = (ctx: SchoolContext, skill: Skill): Skill =>
-  typeof skill === 'number' ? easedSkill(ctx, skill) : { aim: easedSkill(ctx, skill.aim), reflexes: easedSkill(ctx, skill.reflexes), daring: easedSkill(ctx, skill.daring) };
 
 /** A fight in turns begins: none sent, none down, no hits (see inTurns). */
 function turnsStart(ctx: SchoolContext, a: Attempt) {
@@ -1102,9 +1095,6 @@ const JUMPERS = 3;
 const JUMPER_SKILL = 0.05;
 const JUMPERS_DOWN = 2;
 const RIG_FALLS = 120;
-/** Eased (see Drill.ease), Hedda's crew braces the rig: it falls at this many times RIG_FALLS hits, and the brothers saw less skilled. */
-const RIG_BRACED = 1.5;
-const fallsAt = (ctx: SchoolContext) => (ctx.eased ? RIG_FALLS * RIG_BRACED : RIG_FALLS);
 const SAW_NAMES = ['Saw', 'Saw', 'Saw'];
 /** The music turns to the fight once the pilot is this near the rig (units, 1.2 km): the brothers hold 400 m off it and heed a ship within 800 m of them. */
 const SAW_FIGHT = 24000;
@@ -1133,16 +1123,15 @@ const sawBrothers: Drill = {
     inTurns(ctx, a, JUMPERS, 1, (count, before) => {
       const claim = sawnClaim(ctx);
       if (!claim?.rig) return;
-      ctx.spawnJumpers(claim.rock, claim.rig, count, easedSkill(ctx, JUMPER_SKILL), SAW_NAMES.slice(before));
+      ctx.spawnJumpers(claim.rock, claim.rig, count, JUMPER_SKILL, SAW_NAMES.slice(before));
       ctx.cutterGear();
     });
     return turnsDown(ctx, a) >= JUMPERS_DOWN;
   },
-  fail: (ctx, a) => (turnsWear(ctx, a) >= fallsAt(ctx) ? CAMPAIGN.sawBrothersFell : null),
-  ease: CAMPAIGN.easeSawBrothers,
+  fail: (ctx, a) => (turnsWear(ctx, a) >= RIG_FALLS ? CAMPAIGN.sawBrothersFell : null),
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: (_, a) => a.site,
-  mark: (ctx, a) => t('Down {n}/{needed} · rig {wear}/{falls}', { n: turnsDown(ctx, a), needed: JUMPERS_DOWN, wear: turnsWear(ctx, a), falls: fallsAt(ctx) }),
+  mark: (ctx, a) => t('Down {n}/{needed} · rig {wear}/{falls}', { n: turnsDown(ctx, a), needed: JUMPERS_DOWN, wear: turnsWear(ctx, a), falls: RIG_FALLS }),
 };
 
 /**
@@ -1222,15 +1211,13 @@ function race(spec: RaceSpec): Drill {
       a.next = 0;
       a.side = NaN;
       a.warned = false;
-      const skills = spec.rivals.skills.map((skill) => easedSkill(ctx, skill));
+      const skills = spec.rivals.skills.map((skill) => skill);
       ctx.spawnRacers(a.points, a.normals, bore, spec.laps, skills.length, skills[0], ctx.me.flight.position, spec.rivals.names, skills);
       if (spec.cutters) {
         ctx.cutterGear();
         ctx.spareClones();
       }
     },
-    // eased, the rivals fly less skilled (see easedSkill)
-    ease: CAMPAIGN.easeRace,
     done(ctx, a) {
       const k = a.next % count;
       const offset = a.site.subVectors(ctx.me.flight.position, a.points[k]);
@@ -1464,8 +1451,7 @@ function duel(spec: { line: string; arena: ArenaId; name: string; skill: Skill |
     music: 'fight',
     enter(ctx) {
       const leader = typeof spec.skill === 'function' ? spec.skill(ctx) : spec.skill;
-      // eased (see Drill.ease), they fly less skilled and one escort stays away
-      const skills = names.slice(0, easedCount(ctx, names.length)).map((_, i) => easedRival(ctx, i ? spec.escorts!.skill : leader));
+      const skills = names.slice(0, names.length).map((_, i) => i ? spec.escorts!.skill : leader);
       ctx.spawnJumpers(null, spec.field, skills.length, skills, names, 8000, true);
       ctx.me.heat = 0;
       ctx.me.overheated = false;
@@ -1479,7 +1465,6 @@ function duel(spec: { line: string; arena: ArenaId; name: string; skill: Skill |
       }
       return false;
     },
-    ease: CAMPAIGN.easeTurret,
     leave: (ctx) => ctx.removeJumpers(),
     waypoint: () => null,
     mark: (ctx) => (typeof spec.mark === 'string' ? t(spec.mark, { hull: Math.round(ctx.leaderHull) }) : spec.mark(ctx)),
@@ -1714,7 +1699,7 @@ const theSweep: Drill = {
   enter(ctx, a) {
     ctx.removeJumpers();
     // printed out where they come from, and on their way to the mouth at once
-    ctx.spawnJumpers(null, SWEEP_FROM, easedCount(ctx, SWEEPERS), easedSkill(ctx, SWEEP_SKILL), SWEEP_NAMES, SWEEP_HOLD);
+    ctx.spawnJumpers(null, SWEEP_FROM, SWEEPERS, SWEEP_SKILL, SWEEP_NAMES, SWEEP_HOLD);
     ctx.moveJumpers(VERONA_MOUTH);
     ctx.wingman('Spare', ctx.spare, SWEEP_FROM.clone().lerp(VERONA_MOUTH, 0.8));
     ctx.me.heat = 0;
@@ -1727,17 +1712,16 @@ const theSweep: Drill = {
     onTheWing(ctx, a);
     const dt = stepOf(a);
     a.jinks = ctx.jumperNear(VERONA_MOUTH, SWEEP_REACH) ? a.jinks + dt : 0;
-    return a.seconds >= SWEEP_SECONDS || ctx.jumpersDown >= easedCount(ctx, SWEEPERS);
+    return a.seconds >= SWEEP_SECONDS || ctx.jumpersDown >= SWEEPERS;
   },
   fail: (_, a) => (a.jinks >= SWEEP_SIT ? CAMPAIGN.sweepLost : null),
-  ease: CAMPAIGN.easeFirstDeath,
   leave(ctx) {
     ctx.removeJumpers();
     ctx.removeWingman();
     ctx.flock([], QUIET_MAN, wingFlight);
   },
   waypoint: () => VERONA_MOUTH,
-  mark: (ctx, a) => t('Navy {n}/{total} · {seconds} s left', { n: easedCount(ctx, SWEEPERS) - ctx.jumpersDown, total: easedCount(ctx, SWEEPERS), seconds: Math.max(0, Math.ceil(SWEEP_SECONDS - a.seconds)) }),
+  mark: (ctx, a) => t('Navy {n}/{total} · {seconds} s left', { n: SWEEPERS - ctx.jumpersDown, total: SWEEPERS, seconds: Math.max(0, Math.ceil(SWEEP_SECONDS - a.seconds)) }),
 };
 
 /**
@@ -2206,11 +2190,9 @@ const feedersComet: Drill = {
     // a torpedo of the last attempt's still in flight to where she lies is no fault of this one: she is printed again
     if (ctx.drone?.alive || a.seconds < SCOUT_GRACE) parkScout(ctx);
     // the next gun comes in once the hull is back with her: they want her, not a dogfight far off
-    if (ctx.me.alive && ctx.me.flight.position.distanceTo(SCOUT_AT) < GUN_WAIT) inTurns(ctx, a, GUNS, 1, (count, before) => ctx.spawnJumpers(null, SCOUT_AT, count, easedSkill(ctx, GUN_SKILL), GUN_NAMES.slice(before), 8000));
+    if (ctx.me.alive && ctx.me.flight.position.distanceTo(SCOUT_AT) < GUN_WAIT) inTurns(ctx, a, GUNS, 1, (count, before) => ctx.spawnJumpers(null, SCOUT_AT, count, GUN_SKILL, GUN_NAMES.slice(before), 8000));
     return turnsDown(ctx, a) >= GUNS;
   },
-  // eased, the guns fly less skilled (see easedSkill)
-  ease: CAMPAIGN.easeTurret,
   fail: (ctx, a) => (!ctx.drone?.alive && a.seconds >= SCOUT_GRACE ? CAMPAIGN.feedersCometLost : null),
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: () => SCOUT_AT,
@@ -2318,7 +2300,6 @@ const finalFight = bountyInTurns(
   FINAL_WAVE,
   'Perihelion',
   (ctx, _, down, total) => (down < total - 1 ? t('Navy fighters down {n}/{total}', { n: down, total: total - 1 }) : t('Perihelion · hull {hull} %', { hull: Math.round(ctx.leaderHull) })),
-  CAMPAIGN.easeFirstDeath,
 );
 const firstDeath: Drill = {
   ...finalFight,
@@ -2606,13 +2587,12 @@ const debtDay: Drill = {
     ctx.me.overheated = false;
   },
   done(ctx, a) {
-    inTurns(ctx, a, easedCount(ctx, COLLECTORS), 1, (count, before) => ctx.spawnJumpers(null, GROOVES, count, easedSkill(ctx, COLLECTOR_SKILL), COLLECTOR_NAMES.slice(before), 12000, true));
-    return turnsDown(ctx, a) >= easedCount(ctx, COLLECTORS);
+    inTurns(ctx, a, COLLECTORS, 1, (count, before) => ctx.spawnJumpers(null, GROOVES, count, COLLECTOR_SKILL, COLLECTOR_NAMES.slice(before), 12000, true));
+    return turnsDown(ctx, a) >= COLLECTORS;
   },
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: () => GROOVES,
-  mark: (ctx, a) => t('Collectors down {n}/{needed}', { n: turnsDown(ctx, a), needed: easedCount(ctx, COLLECTORS) }),
-  ease: CAMPAIGN.easeTurret,
+  mark: (ctx, a) => t('Collectors down {n}/{needed}', { n: turnsDown(ctx, a), needed: COLLECTORS }),
 };
 
 /**
@@ -2657,50 +2637,35 @@ const BOUNTY_FIELD = point(-30000, callistoHeight(-30000, 20000) + 5000, 20000);
  * inTurns): `names` and `skills` in the order the raiders come, `wave` at a time, the next once
  * those flying are down, each guarding `field` and fighting every ship it sees; all of them down
  * wins. The target is the one named `target`; `arm` gives it a bot's gear of the Games once it
- * comes (Hollow Jack). Eased (see Drill.ease), every raider is FOE_EASE less skilled
- * and the last escort to come stays away.
+ * comes (Hollow Jack).
  */
-function bountyInTurns(line: string, arena: ArenaId, field: THREE.Vector3, names: readonly string[], skills: readonly number[], wave: number, target: string, mark: (ctx: SchoolContext, a: Attempt, down: number, total: number) => string, ease: string, arm = false): Drill {
-  const all = { names, skills };
-  // asked every step: the eased field is made once
-  let fewer: typeof all | null = null;
-  const comes = (ctx: SchoolContext) => {
-    if (!ctx.eased) return all;
-    if (fewer) return fewer;
-    // the last escort to come stays away
-    let away = names.length - 1;
-    while (away >= 0 && names[away] === target) away--;
-    const keep = (_: unknown, i: number) => i !== away;
-    return (fewer = { names: names.filter(keep), skills: skills.filter(keep).map((skill) => easedSkill(ctx, skill)) });
-  };
+function bountyInTurns(line: string, arena: ArenaId, field: THREE.Vector3, names: readonly string[], skills: readonly number[], wave: number, target: string, mark: (ctx: SchoolContext, a: Attempt, down: number, total: number) => string, arm = false): Drill {
   return {
     line,
     keys: ['turn', 'drive', 'fire'],
     arena,
     autopilot: false,
     music: 'fight',
-    ease,
     enter(ctx, a) {
       turnsStart(ctx, a);
       ctx.me.heat = 0;
       ctx.me.overheated = false;
     },
     done(ctx, a) {
-      const band = comes(ctx);
       // the target comes alone: a turn of escorts ends short of it
       const turn = (before: number) => {
-        const at = band.names.indexOf(target, before);
+        const at = names.indexOf(target, before);
         return at === before ? 1 : at < 0 ? wave : Math.min(wave, at - before);
       };
-      inTurns(ctx, a, band.names.length, turn, (count, before) => {
-        ctx.spawnJumpers(null, field, count, band.skills.slice(before), band.names.slice(before), 12000, true);
-        if (arm && band.names[before] === target) ctx.armLeader();
+      inTurns(ctx, a, names.length, turn, (count, before) => {
+        ctx.spawnJumpers(null, field, count, skills.slice(before), names.slice(before), 12000, true);
+        if (arm && names[before] === target) ctx.armLeader();
       });
-      return turnsDown(ctx, a) >= band.names.length;
+      return turnsDown(ctx, a) >= names.length;
     },
     leave: (ctx) => ctx.removeJumpers(),
     waypoint: () => field,
-    mark: (ctx, a) => mark(ctx, a, turnsDown(ctx, a), comes(ctx).names.length),
+    mark: (ctx, a) => mark(ctx, a, turnsDown(ctx, a), names.length),
   };
 }
 
@@ -2731,7 +2696,6 @@ const pilotEpisode = bountyInTurns(
   1,
   BOUNTY_NAMES[0],
   () => t('Bounty: {name}', { name: BOUNTY_NAMES[0] }),
-  CAMPAIGN.easePilotEpisode,
 );
 
 /**
@@ -2758,12 +2722,10 @@ const lastTallymen: Drill = {
     ctx.me.overheated = false;
   },
   done(ctx, a) {
-    inTurns(ctx, a, LAST_TALLY_ESCORTS + 1, 1, (count, before) => ctx.spawnJumpers(null, LAST_TALLY_FIELD, count, easedSkill(ctx, before < LAST_TALLY_ESCORTS ? ESCORT_SKILL : LAST_TALLY_SKILL), LAST_TALLY_NAMES.slice(before), 12000, true));
+    inTurns(ctx, a, LAST_TALLY_ESCORTS + 1, 1, (count, before) => ctx.spawnJumpers(null, LAST_TALLY_FIELD, count, before < LAST_TALLY_ESCORTS ? ESCORT_SKILL : LAST_TALLY_SKILL, LAST_TALLY_NAMES.slice(before), 12000, true));
     return turnsDown(ctx, a) > LAST_TALLY_ESCORTS;
   },
   mark: (ctx, a) => t('Tallymen {n}/{total}', { n: turnsDown(ctx, a), total: LAST_TALLY_ESCORTS + 1 }),
-  // eased, they fly less skilled (see easedSkill): Ma Tally's band stays whole
-  ease: CAMPAIGN.easeTurret,
 };
 
 /**
@@ -3083,19 +3045,19 @@ const HAZE_PLACES: readonly ArenaId[] = ['titan'];
  * Callisto's second and third (0.35 and 0.4, escorts of 0.2 and 0.25): at the tiers' own 3 of 9
  * and 5 of 11; with their escorts 1 of 4 and 2 of 5; with one escort 3 of 3 (4 of 6 on seven) and
  * 4 of 6. Europa's second and third (0.4 and 0.45, one escort of 0.15 and 0.2): at the tiers' own
- * 3 of 9 and 0 of 3; as eased 4 of 4 and 4 of 5. Io's second (0.4, one escort of 0.3): at the
+ * 3 of 9 and 0 of 3; as set here 4 of 4 and 4 of 5. Io's second (0.4, one escort of 0.3): at the
  * tier's own 3 of 7, at 0.45 with one escort of 0.3 16 of 25, with one of 0.2 16 of 24, at 0.4
  * (one escort of 0.3) 16 of 22; its third (0.45 alone, with the hook): at the tier's own
  * 0 of 3, with two escorts of 0.3 1 of 4, with one 4 of 7 and 2 of 5, with one of 0.2 1 of 5,
  * alone 4 of 5. Titan's second and third (0.45, escorts of 0.3, one fewer in the haze): at the
- * tiers' own 3 of 7 and 0 of 3; as eased 3 of 4 and 4 of 4. Iapetus's second (0.45, one escort of
- * 0.3): at the tier's own 1 of 4, as eased 4 of 4. The Tug Yards' and Iapetus's third (0.45,
- * escorts of 0.3, at Iapetus two of them): at the tier's own 2 of 5 and 1 of 4; as eased 4 of 4
+ * tiers' own 3 of 7 and 0 of 3; as set here 3 of 4 and 4 of 4. Iapetus's second (0.45, one escort of
+ * 0.3): at the tier's own 1 of 4, as set here 4 of 4. The Tug Yards' and Iapetus's third (0.45,
+ * escorts of 0.3, at Iapetus two of them): at the tier's own 2 of 5 and 1 of 4; as set here 4 of 4
  * and 4 of 5. The Lantern's third with three escorts of 0.35: 5 of 6, then 2 of 5; with two 4 of 4.
  * The first faces at Phobos (Corporal Nobody), Callisto (Mother Static), Europa (Blue Fenn) and Io
  * (Sulfur Pike) with their escorts: at the tier's own a Host of middling skill won 1 of 4 seeds at
  * Europa, none of 3 at Io and 2 of 7 at Callisto; Phobos at 0.2 and 0.2 4 of 9, at 0.2 and 0.1 3 of
- * 8; Europa at 0.4 and 0.35 2 of 7. As eased: 6 of 6 at Phobos, 6 of 8 at Callisto, 6 of 9 at Europa.
+ * 8; Europa at 0.4 and 0.35 2 of 7. As set here: 6 of 6 at Phobos, 6 of 8 at Callisto, 6 of 9 at Europa.
  * The third face at the Lantern (Glow), in a field with nothing to hide behind: at the tier's own
  * 1 of 4 seeds won (1 of 6 on more), at 0.45 and 0.35 5 of 6.
  * Once raiders pressing the hull shove it into a spin: Callisto's second and third with one escort
@@ -3655,12 +3617,11 @@ const iceRun: Drill = {
       if (convoyLost.filter(Boolean).length === 1) ctx.say([CAMPAIGN.iceRunTugLost]);
     });
     ctx.moveJumpers(front ?? convoyAt(0, flown, tugNow));
-    if (a.seconds >= LOOSE_QUIET) inTurns(ctx, a, easedCount(ctx, ICE_RAIDERS), 1, (count, before) => ctx.spawnJumpers(null, front ?? tugNow, count, easedSkill(ctx, ICE_RAIDER_SKILL), LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
+    if (a.seconds >= LOOSE_QUIET) inTurns(ctx, a, ICE_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, front ?? tugNow, count, ICE_RAIDER_SKILL, LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
     const home = CONVOY_LENGTH + (CONVOY - 1) * CONVOY_GAP;
     return a.seconds >= TAKEN_UP && flown * CONVOY_SPEED >= home && convoyLost.filter(Boolean).length <= 1;
   },
   fail: () => (convoyLost.filter(Boolean).length > 1 ? CAMPAIGN.iceRunLost : null),
-  ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: (_, a) => convoyAt(1, a.reach + a.seconds, waypointAt).add(convoyOff[1]),
   mark: () => t('Tugs {n}/{total} · lost {lost}', { n: CONVOY - convoyLost.filter(Boolean).length, total: CONVOY, lost: convoyLost.filter(Boolean).length }),
@@ -3719,30 +3680,29 @@ const plumeYacht: Drill = {
     markers.bargeAt(yachtAt(a.seconds, yachtNow), YACHT_TURN, yacht);
     ctx.moveJumpers(yachtNow);
     if (a.seconds < STAGED) return false;
-    inTurns(ctx, a, easedCount(ctx, RAIDERS), 1, (count, before) => {
+    inTurns(ctx, a, RAIDERS, 1, (count, before) => {
       if (before === 0) {
         // the first shoots the actors down and takes their place; the actors' blanks never count
-        ctx.ambush(count, easedSkill(ctx, RAIDER_SKILL), RAIDER_NAMES, YACHT_HOLD);
+        ctx.ambush(count, RAIDER_SKILL, RAIDER_NAMES, YACHT_HOLD);
         ctx.say([CAMPAIGN.plumeYachtReal, CRISP.panic]);
         a.jinks = 0;
         a.next = 0;
         a.lit = true;
-      } else ctx.spawnJumpers(null, yachtNow, count, easedSkill(ctx, RAIDER_SKILL), RAIDER_NAMES.slice(before), YACHT_HOLD);
+      } else ctx.spawnJumpers(null, yachtNow, count, RAIDER_SKILL, RAIDER_NAMES.slice(before), YACHT_HOLD);
     });
     // while the real raiders come, a grey hull without a transponder keeps pace with the yacht at the radar's edge, watching
     if (a.lit) watch(ctx, watcherAt.copy(yachtNow).add(YACHT_WATCH), watcherVelocity.copy(YACHT_ACROSS).multiplyScalar(YACHT_SPEED));
-    if (turnsDown(ctx, a) < easedCount(ctx, RAIDERS)) return false;
+    if (turnsDown(ctx, a) < RAIDERS) return false;
     ctx.say([CAMPAIGN.plumeGrey]);
     return true;
   },
   fail: (ctx, a) => (a.lit && turnsWear(ctx, a) >= YACHT_HULL ? CAMPAIGN.plumeYachtLost : null),
-  ease: CAMPAIGN.easeTurret,
   leave(ctx) {
     ctx.removeJumpers();
     ctx.flock([], WATCHER, stillWatching);
   },
   waypoint: () => yachtNow,
-  mark: (ctx, a) => (!a.lit ? t('Yacht · on camera') : t('Raiders {n}/{total} · yacht hull {hull} %', { n: turnsDown(ctx, a), total: easedCount(ctx, RAIDERS), hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / YACHT_HULL))) })),
+  mark: (ctx, a) => (!a.lit ? t('Yacht · on camera') : t('Raiders {n}/{total} · yacht hull {hull} %', { n: turnsDown(ctx, a), total: RAIDERS, hull: Math.max(0, Math.round(100 * (1 - turnsWear(ctx, a) / YACHT_HULL))) })),
 };
 
 /**
@@ -3835,14 +3795,13 @@ const lastLight: Drill = {
       picketRig.copy(a.points[before]);
       picketRig.x -= PICKET_HOLD;
       picketRig.y -= PICKET_HOLD / 2;
-      ctx.spawnJumpers(null, picketRig, count, easedSkill(ctx, PICKET_SKILL), PICKET_NAMES.slice(before), PICKET_HOLD);
+      ctx.spawnJumpers(null, picketRig, count, PICKET_SKILL, PICKET_NAMES.slice(before), PICKET_HOLD);
       ctx.moveJumpers(LAST_BERTH);
     });
     return a.seconds >= TAKEN_UP && turnsDown(ctx, a) >= PICKETS;
   },
   keep: (ctx, a) => (a.lit ? [1, turnsDown(ctx, a)] : []),
   fail: (ctx, a) => (turnsWear(ctx, a) >= PATIENCE_HULL ? CAMPAIGN.lastLightLost : null),
-  ease: CAMPAIGN.easeTurret,
   leave(ctx) {
     ctx.removeJumpers();
     ctx.flock([], PICKET_NAMES, picketVelocity);
@@ -3919,12 +3878,11 @@ const rungTwo: Drill = {
     markers.tether(0, held ? held.flight.position : null);
     ctx.moveJumpers(a.site);
     const share = 1 - a.site.distanceTo(DEPOT_AT) / FUEL_FROM.distanceTo(DEPOT_AT);
-    if (a.seconds >= FUEL_QUIET && share >= (FUEL_SHARES[a.count] ?? 1)) inTurns(ctx, a, FUEL_SKILLS.length, 1, (count, before) => ctx.spawnJumpers(null, a.site, count, easedSkill(ctx, FUEL_SKILLS[before]), FUEL_NAMES.slice(before), FUEL_HOLD, false, true));
+    if (a.seconds >= FUEL_QUIET && share >= (FUEL_SHARES[a.count] ?? 1)) inTurns(ctx, a, FUEL_SKILLS.length, 1, (count, before) => ctx.spawnJumpers(null, a.site, count, FUEL_SKILLS[before], FUEL_NAMES.slice(before), FUEL_HOLD, false, true));
     return a.seconds >= TAKEN_UP && docked;
   },
   keep: (ctx, a) => [turnsDown(ctx, a), a.site.x, a.site.y, a.site.z],
   fail: (_, a) => (a.site.distanceTo(DEN_AT) < DEN_REACH ? CAMPAIGN.rungTwoLost : null),
-  ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: (_, a) => a.site,
   warn: (_, a) => a.lit,
@@ -4026,7 +3984,6 @@ const jackBounty = bountyInTurns(
   1,
   'Hollow Jack',
   (_, __, down, total) => (down < total - 1 ? t('Bounty: {name} · his raiders {n}/{total}', { name: 'Hollow Jack', n: down, total: total - 1 }) : t('Bounty: {name}', { name: 'Hollow Jack' })),
-  CAMPAIGN.easeHollowJack,
   true,
 );
 /** A drill as it is, the announcer saying `line` on the broadcast as it begins. */
@@ -4386,11 +4343,11 @@ function bargeRun(run: BargeRun): Drill {
       markers.bargeAt(bargeNow, turn);
       ctx.moveJumpers(bargeNow);
       if (a.count === a.next && a.count < waves && a.seconds >= run.quiet) {
-        ctx.spawnJumpers(null, bargeNow, run.count, easedSkill(ctx, run.skills[a.count]), waveNames(run, a.count), run.hold);
+        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[a.count], waveNames(run, a.count), run.hold);
         a.count++;
       } else if (a.count > a.next && a.count < waves && ctx.jumpersDown >= run.count) {
         a.jinks += ctx.rigWear;
-        ctx.spawnJumpers(null, bargeNow, run.count, easedSkill(ctx, run.skills[a.count]), waveNames(run, a.count), run.hold);
+        ctx.spawnJumpers(null, bargeNow, run.count, run.skills[a.count], waveNames(run, a.count), run.hold);
         a.count++;
       }
       // every wave down (those cleared by a clone before this one sent none now)
@@ -4399,8 +4356,6 @@ function bargeRun(run: BargeRun): Drill {
     },
     keep: (ctx, a) => [a.reach + a.seconds, a.count > a.next ? a.count - 1 + (ctx.jumpersDown >= run.count ? 1 : 0) : a.next],
     fail: (ctx, a) => (a.jinks + ctx.rigWear >= run.hull ? run.lost : null),
-    // eased, the raiders fly less skilled (see easedSkill)
-    ease: CAMPAIGN.easeTurret,
     leave: (ctx) => ctx.removeJumpers(),
     waypoint: () => bargeNow,
     mark: (ctx, a) => t('Wave {n}/{waves} · barge hull {hull} %', { n: Math.max(1, a.count), waves, hull: Math.max(0, Math.round(100 * (1 - (a.jinks + ctx.rigWear) / run.hull))) }),
@@ -4455,7 +4410,7 @@ const repoMen: Drill = {
     }
     markers.clear();
     markers.tugAt(TUG_AT, TUG_TURN);
-    ctx.spawnJumpers(null, TUG_AT, easedCount(ctx, TALLYMEN), easedSkill(ctx, TALLY_SKILL), TALLY_NAMES, TALLY_HOLD, true);
+    ctx.spawnJumpers(null, TUG_AT, TALLYMEN, TALLY_SKILL, TALLY_NAMES, TALLY_HOLD, true);
     // a.reach: the cable's length (0 while the harpoon has not bitten)
     a.reach = 0;
     ctx.me.heat = 0;
@@ -4487,7 +4442,6 @@ const repoMen: Drill = {
     return false;
   },
   fail: (ctx) => (ctx.me.flight.position.distanceTo(winchNow) < TUG_CATCH ? CAMPAIGN.repoMenCaught : null),
-  ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: () => winchNow,
   mark: (ctx, a) => (a.reach > 0 ? t('Winch {hits}/{needed} · down {n}/{down} · cable {meters} m', { hits: a.count, needed: WINCH_HITS, n: ctx.jumpersDown, down: TALLY_DOWN, meters: Math.round(a.reach / 20) }) : t('Tug')),
@@ -4679,11 +4633,11 @@ const theMemorial: Drill = {
     // a.next: the hatches climbed through so far; a.count: the guards come out so far
     a.next = 0;
     a.count = 1;
-    ctx.spawnJumpers(null, TOWER_AT, 1, easedSkill(ctx, MEMORIAL_GUARD_SKILL), GUARD_NAMES, 10000, true);
+    ctx.spawnJumpers(null, TOWER_AT, 1, MEMORIAL_GUARD_SKILL, GUARD_NAMES, 10000, true);
   },
   done(ctx, a, markers) {
     // one guard at a time: the next comes out once the one before is down
-    if (ctx.jumpersDown > 0 && a.count < easedCount(ctx, MEMORIAL_GUARDS)) ctx.spawnJumpers(null, TOWER_AT, 1, easedSkill(ctx, MEMORIAL_GUARD_SKILL), GUARD_NAMES.slice(a.count++), 10000, true);
+    if (ctx.jumpersDown > 0 && a.count < MEMORIAL_GUARDS) ctx.spawnJumpers(null, TOWER_AT, 1, MEMORIAL_GUARD_SKILL, GUARD_NAMES.slice(a.count++), 10000, true);
     if (a.next < TOWER_HATCHES.length) {
       if (inShaftAbove(ctx.me.flight.position, TOWER_HATCHES[a.next].y)) a.next++;
       return false;
@@ -4693,7 +4647,6 @@ const theMemorial: Drill = {
   waypoint: (_, a) => TOWER_HATCHES[a.next] ?? ECHO_NINE,
   mark: (_, a) => (a.next < TOWER_HATCHES.length ? t('Deck {n} of {total}', { n: a.next + 1, total: DECKS }) : t('Signal')),
   leave: (ctx) => ctx.removeJumpers(),
-  ease: CAMPAIGN.easeTurret,
   // the crew's rats float whole round the first hatch: the spacers' proverb, once (see world/bridgetower)
   asides: [...(memorialEcho.asides ?? []), { line: CAMPAIGN.ratProverb, when: (_, a) => a.next >= 1 }],
 };
@@ -4705,11 +4658,10 @@ const graveShift: Drill = {
   music: 'fight',
   enter(ctx, _, markers) {
     setTower(markers);
-    ctx.spawnJumpers(null, GRAVE_FROM, GRAVE_GUARDS, easedSkill(ctx, GUARD_SKILL), GUARD_NAMES.slice(MEMORIAL_GUARDS), GUARD_HOLD, true);
+    ctx.spawnJumpers(null, GRAVE_FROM, GRAVE_GUARDS, GUARD_SKILL, GUARD_NAMES.slice(MEMORIAL_GUARDS), GUARD_HOLD, true);
   },
   done: (ctx) => ctx.me.flight.position.length() > ARENA_LIMIT * EDGE_SHARE,
   leave: (ctx) => ctx.removeJumpers(),
-  ease: CAMPAIGN.easeTurret,
   waypoint: (ctx) => ctx.me.flight.position.clone().setLength(ARENA_LIMIT),
   mark: (ctx) => t('Edge · {meters} m', { meters: Math.max(0, Math.round((ARENA_LIMIT * EDGE_SHARE - ctx.me.flight.position.length()) * 0.05)) }),
 };
@@ -4746,14 +4698,13 @@ const theRidge: Drill = {
   },
   done(ctx, a, markers) {
     if (a.count === 0 && a.seconds >= WINGMEN_AFTER) {
-      ctx.spawnJumpers(null, WINGMEN_FROM, easedCount(ctx, WINGMEN.length), easedSkill(ctx, WINGMAN_SKILL), WINGMEN, 2000);
+      ctx.spawnJumpers(null, WINGMEN_FROM, WINGMEN.length, WINGMAN_SKILL, WINGMEN, 2000);
       ctx.standDown(ECHO_EIGHT);
       a.count = 1;
     }
     return ridgeEcho.done!(ctx, a, markers);
   },
   fail: (ctx, a) => (a.count === 1 && ctx.jumperNear(ECHO_EIGHT, ECHO_REACH) ? CAMPAIGN.theRidgeLost : null),
-  ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
 };
 
@@ -4859,7 +4810,7 @@ const doseRun: Drill = {
     // the Loose go for the tanker where it is, on its cable or not (haul leaves it in tugNow)
     haul(markers, dt, 1, tankerLane, tankerSide, tankerTurn, tankerOff, tankerLost, noLoss);
     ctx.moveJumpers(tugNow);
-    if (leg > TANKER_OUT && (a.reach === 0 || a.seconds >= LOOSE_QUIET)) inTurns(ctx, a, TANKER_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, tugNow, count, easedSkill(ctx, LOOSE_SKILL), LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
+    if (leg > TANKER_OUT && (a.reach === 0 || a.seconds >= LOOSE_QUIET)) inTurns(ctx, a, TANKER_RAIDERS, 1, (count, before) => ctx.spawnJumpers(null, tugNow, count, LOOSE_SKILL, LOOSE_NAMES.slice(before), LOOSE_HOLD, false, true));
     // the dose, as long as the clone lives; a full one is more than it can take
     if (ctx.me.alive) a.taken = Math.min(1, a.taken + doseRate(ctx.me.flight.position) * dt);
     if (a.taken >= DOSE_WARN && !a.told) {
@@ -4873,7 +4824,6 @@ const doseRun: Drill = {
     return a.seconds >= TAKEN_UP && !a.warned && !tankerLost[0] && flown * TANKER_SPEED >= laneTotal;
   },
   fail: (_, a) => (a.warned ? CAMPAIGN.doseFull : tankerLost[0] ? CAMPAIGN.doseLost : null),
-  ease: CAMPAIGN.easeTurret,
   leave: (ctx) => ctx.removeJumpers(),
   waypoint: (_, a) => {
     tankerAt(a.reach + a.seconds, waypointAt);

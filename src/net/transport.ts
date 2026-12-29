@@ -60,8 +60,8 @@ const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 /** Cloudflare's TURN relay comes with credentials from the game's own Pages Function (functions/turn.ts); a slow answer is not waited for (ms). */
 const TURN_PATH = '/turn';
 const TURN_PATIENCE_MS = 3000;
-/** The credentials hold an hour (functions/turn.ts); fresh ones are fetched well before (ms). */
-export const TURN_REFRESH_MS = 50 * 60 * 1000;
+/** The credentials hold six hours (functions/turn.ts); fresh ones are fetched after half of it, so whoever is met holds at least three (ms). */
+export const TURN_REFRESH_MS = 3 * 60 * 60 * 1000;
 /** A refresh that brought no relay is tried again after this long (ms). */
 export const TURN_RETRY_MS = 60 * 1000;
 

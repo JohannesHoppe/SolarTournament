@@ -955,6 +955,8 @@ export class Ship {
     this.seat.reset();
     this.overdrivePending.set(0, 0, 0);
     this.overdriveLeft = 0;
+    // the new ship has its own charge, full: nothing of the lost one's wait goes over
+    this.overdriveReadyAt = 0;
     this.driveOfflineUntil = 0;
     this.driveHeat.reset();
     this.shovedBy = null;

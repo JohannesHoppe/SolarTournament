@@ -53,7 +53,7 @@ export const PELT_WEIGHT = 1.5;
 export interface TeachWorld {
   readonly time: number;
   readonly me: Ship | null;
-  readonly school: Pick<FlightSchool, 'arena' | 'stepIndex' | 'update' | 'course' | 'finished' | 'caller' | 'track' | 'skip' | 'waiting' | 'accept'> | null;
+  readonly school: Pick<FlightSchool, 'arena' | 'stepIndex' | 'update' | 'course' | 'finished' | 'caller' | 'track' | 'skip' | 'waiting'> | null;
   readonly venue: ArenaProfile;
   readonly mission: { readonly pit?: boolean } | null;
   readonly field: AsteroidField;
@@ -70,7 +70,7 @@ export interface TeachWorld {
 
 /** The parts of the round a drill reaches into. */
 export interface TeachParts {
-  readonly run: Pick<CampaignRun, 'fine' | 'owe' | 'shakedown' | 'visitGullet' | 'goldTime' | 'ease' | 'choose' | 'reached' | 'endPit' | 'finish' | 'watch' | 'dim'>;
+  readonly run: Pick<CampaignRun, 'fine' | 'owe' | 'shakedown' | 'visitGullet' | 'goldTime' | 'choose' | 'reached' | 'endPit' | 'finish' | 'watch' | 'dim'>;
   readonly helm: Pick<Helm, 'toggleAutopilot' | 'dodges'>;
   readonly warnings: Pick<Warnings, 'impactAhead' | 'orbitState'>;
   readonly actors: DrillActors;
@@ -139,23 +139,15 @@ export class Teacher {
 
   /**
    * The Host skips what is being said (see FlightSchool.skip): the voice cut off, the lines waiting
-   * dropped, a drill of words alone over; with nothing said, the easing offered taken (see
-   * Drill.ease). Whether there was anything to skip or take.
+   * dropped, a drill of words alone over. Whether there was anything to skip.
    */
-  skip(eases = true): boolean {
+  skip(): boolean {
     const school = this.world.school;
     if (!school) return false;
     const speaking = this.parts.voice.speaking;
-    // with nothing left to say, the key takes the easing offered (see FlightSchool.accept)
-    if (eases && !speaking && !school.waiting && school.accept()) return true;
     const waiting = school.skip();
     this.parts.voice.stop();
     return speaking || waiting;
-  }
-
-  /** The easing offered taken by a button of its own, whatever is being said (a gamepad's D-pad left: its A fires). Whether there was one. */
-  ease(): boolean {
-    return !!this.world.school?.accept();
   }
 
   /** The marker and racing line taken off the HUD. */
@@ -352,8 +344,6 @@ export class Teacher {
           return world.campaign.spare;
         },
         dim: (module) => parts.run.dim(module),
-        eased: false,
-        ease: () => parts.run.ease(),
         get bootsTaken() {
           return world.campaign.snatches > 0;
         },

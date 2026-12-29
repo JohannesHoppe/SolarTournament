@@ -295,3 +295,12 @@ describe('a drive shot off', () => {
     expect(s.drive).toBe(0);
   });
 });
+
+describe("a new clone's ship", () => {
+  it("has its own overdrive charged, whatever was left of the lost ship's wait", () => {
+    const s = shipFor('own');
+    s.overdriveReadyAt = 119;
+    s.spawn(new THREE.Vector3(), new THREE.Quaternion(), 103);
+    expect(s.overdriveReadyAt).toBeLessThanOrEqual(103);
+  });
+});

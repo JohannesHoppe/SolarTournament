@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Assets } from '../assets';
-import { CAMPAIGN } from '../music/lines';
 import { IDLE, type Controls, type Device } from '../input/input';
 import { Turns, type Bot, type Skills } from '../ship/bots';
 import { BotBrief, type BriefParts, type BriefWorld } from '../game/botbrief';
@@ -111,8 +110,6 @@ export interface Hands {
   charge?: boolean;
   /** The autopilot as the Host wants it: its key pressed where it is otherwise (left out: as it is). */
   autopilot?: boolean;
-  /** The skip's key pressed with an easing offered: the Host takes it (see FlightSchool.accept). */
-  ease?: boolean;
 }
 
 /** A simulated Host: given the world as the HUD shows it, its hands for the step. */
@@ -282,8 +279,6 @@ export class JobWorld implements SchoolContext {
     this.goingEasy.fade(JOB_STEP);
     const hands: Hands = this.me.alive && !this.scene ? this.host(this) : { controls: IDLE, brake: false, hook: false, selfDestruct: false, torpedo: false };
     this.selfDestructing = hands.selfDestruct;
-    // the skip's key with an easing offered and nothing left to say takes it, as the game's does (see Teacher.skip)
-    if (hands.ease && this.voice <= 0 && !this.school.waiting) this.school.accept();
     const mine = this.flightComputer(hands);
     // braking as the game's drills read it: the brake's switch on and braking (see Helm.brakeManeuver)
     this.braking = this.helm.brakePhase === 'brake';
@@ -983,13 +978,6 @@ export class JobWorld implements SchoolContext {
     this.gold = true;
   }
 
-  /** The drill flown now is eased (see Drill.ease), and whether any drill of the job was. */
-  eased = false;
-  easedJob = false;
-  ease() {
-    this.easedJob = true;
-  }
-
   pelt(at: THREE.Vector3, direction: THREE.Vector3, ship?: Ship) {
     const hull = ship ?? this.me;
     if (hull.alive) this.laserHit(hull, at, direction, null, PELT_WEIGHT);
@@ -1123,8 +1111,6 @@ export interface JobRun {
   deaths: Deaths;
   /** How often the own clone was printed inside a piece of the field. */
   buried: number;
-  /** The Host took an easing in the job (see Drill.ease). */
-  eased: boolean;
 }
 
 /**
@@ -1154,9 +1140,8 @@ export function flyJob(mission: Mission, campaign: Campaign, host: Host, limit =
     if (now && now !== attempt) {
       // a new attempt at the same repetition is a start over: the clone lost, or the line said for
       // the fail (a line a drill says on the way, then a death, is the death)
-      // (an easing taken starts the attempt over too, see FlightSchool.accept: no fail)
       const line = world.deaths.total > died ? undefined : world.said.slice(heard).pop();
-      if (attempt && now.rep === attempt.rep && line !== CAMPAIGN.eased) {
+      if (attempt && now.rep === attempt.rep) {
         run.fails.push(line ?? 'clone lost');
         if (line && attempt.seconds < QUICK_FAIL) run.quick++;
       }
@@ -1172,5 +1157,5 @@ export function flyJob(mission: Mission, campaign: Campaign, host: Host, limit =
     if (world.deaths.list.length > deathsFrom + run.deaths.length) run.deaths = world.deaths.list.slice(deathsFrom);
     if (world.drillIndex !== index || world.school.finished) run.done = true;
   }
-  return { done: world.school.finished, seconds: world.now, drills, deaths: world.deaths, buried: world.buried, eased: world.easedJob };
+  return { done: world.school.finished, seconds: world.now, drills, deaths: world.deaths, buried: world.buried };
 }

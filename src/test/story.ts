@@ -35,7 +35,6 @@ interface Page {
   attempts: number;
   drills: number;
   deaths: Record<string, number>;
-  eased: boolean;
   snags: string[];
   coins: number;
   bond: number;
@@ -72,7 +71,7 @@ function flyStory(casual: boolean, roll: (seed: number) => void): { campaign: Ca
   const pages: Page[] = [];
   for (let mission = nextMission(campaign); mission; mission = nextMission(campaign)) {
     outfitFor(campaign, mission);
-    const page: Page = { mission, goes: 0, seconds: 0, attempts: 0, drills: 0, deaths: {}, eased: false, snags: [], coins: 0, bond: 0, ratings: 0 };
+    const page: Page = { mission, goes: 0, seconds: 0, attempts: 0, drills: 0, deaths: {}, snags: [], coins: 0, bond: 0, ratings: 0 };
     pages.push(page);
     let done = false;
     while (!done && page.goes < GOES) {
@@ -84,7 +83,6 @@ function flyStory(casual: boolean, roll: (seed: number) => void): { campaign: Ca
       page.drills = Math.max(page.drills, run.drills.length);
       for (const drill of run.drills) page.attempts += drill.attempts;
       for (const [cause, n] of Object.entries(run.deaths.causes)) page.deaths[cause] = (page.deaths[cause] ?? 0) + n;
-      page.eased ||= run.eased;
       page.snags.push(...snagsOf(run));
     }
     if (done) complete(campaign, mission);
@@ -97,10 +95,10 @@ function flyStory(casual: boolean, roll: (seed: number) => void): { campaign: Ca
 /** The story as a table, and under it where it snagged. */
 function table(pages: Page[]): string {
   const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
-  const rows = [['ch', 'job', 'time', 'goes', 'drills', 'attempts', 'lost', 'eased', 'wallet', 'debt', 'rank', 'by']];
+  const rows = [['ch', 'job', 'time', 'goes', 'drills', 'attempts', 'lost', 'wallet', 'debt', 'rank', 'by']];
   for (const p of pages) {
     const lost = Object.values(p.deaths).reduce((sum, n) => sum + n, 0);
-    rows.push([String(chapterOf(p.mission) ?? ''), p.mission.id, minutes(p.seconds), String(p.goes), String(p.drills), String(p.attempts), String(lost), p.eased ? 'yes' : '', String(p.coins), String(p.bond), rankOf(p.ratings), Object.entries(p.deaths).map(([cause, n]) => `${cause} ${n}`).join(', ')]);
+    rows.push([String(chapterOf(p.mission) ?? ''), p.mission.id, minutes(p.seconds), String(p.goes), String(p.drills), String(p.attempts), String(lost), String(p.coins), String(p.bond), rankOf(p.ratings), Object.entries(p.deaths).map(([cause, n]) => `${cause} ${n}`).join(', ')]);
   }
   const widths = rows[0].map((_, i) => Math.max(...rows.map((row) => row[i].length)));
   const seconds = pages.reduce((sum, p) => sum + p.seconds, 0);

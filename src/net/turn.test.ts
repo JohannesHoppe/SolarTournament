@@ -80,7 +80,7 @@ describe('the TURN credentials of /turn (functions/turn.ts)', () => {
     }
   });
 
-  it("hands out credentials for an hour below the month's budget, and none from the budget on", async () => {
+  it("hands out credentials for six hours below the month's budget, and none from the budget on", async () => {
     let bytes = (MONTHLY_BUDGET_GB - 0.001) * 1e9;
     const calls = upstream(() => usage(bytes));
     const answer = await onRequestGet({ env, request: request() });
@@ -93,7 +93,7 @@ describe('the TURN credentials of /turn (functions/turn.ts)', () => {
     expect(new Headers(analytics.init?.headers).get('authorization')).toBe('Bearer analytics');
     expect(turn.url).toBe('https://rtc.live.cloudflare.com/v1/turn/keys/key/credentials/generate-ice-servers');
     expect(new Headers(turn.init?.headers).get('authorization')).toBe('Bearer token');
-    expect(JSON.parse(String(turn.init?.body))).toEqual({ ttl: 3600 });
+    expect(JSON.parse(String(turn.init?.body))).toEqual({ ttl: 21600 });
     now += 2 * USAGE_MEMORY_MS;
     vi.setSystemTime(now);
     bytes = MONTHLY_BUDGET_GB * 1e9;

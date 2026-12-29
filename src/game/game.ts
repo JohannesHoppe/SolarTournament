@@ -1031,9 +1031,7 @@ export class Game implements OnlineGame {
     if (action === 'confirm' && this.opening.introOpen) this.opening.skipIntro();
     // Enter (the gamepad's A, a tap on the panel) skips what the flight school or a job says; the A
     // that skipped it does not also fire
-    if ((action === 'skip' || action === 'confirm') && this.school && this.teacher.skip(this.input.device !== 'gamepad')) this.input.holdFire();
-    // on a gamepad A fires too, so the easing offered has a button of its own (see teacher.ease)
-    if (action === 'ease' && this.state === 'playing' && this.school) this.teacher.ease();
+    if ((action === 'skip' || action === 'confirm') && this.school && this.teacher.skip()) this.input.holdFire();
     // the clamps of the opening hold the overdrive and the torpedoes too, and so does a scene
     // in person: the clone is out of the cockpit (see stage)
     if (action === 'overdrive' && !this.clamped && !this.stage) this.helm.overdrive();

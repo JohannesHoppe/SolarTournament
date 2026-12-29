@@ -11,6 +11,7 @@ import { Bot, evenSkills, NOVA_SIEGE, SIEGE_DISTANCE } from '../ship/bots';
 import type { Ship } from '../ship/ship';
 import { driftProbes, testField } from '../test/field';
 import { battleship } from '../test/round';
+import { ARENA_LIMIT } from '../world/arena';
 import { arenaById, ARENAS, RING_SHEET, type ArenaProfile } from '../world/arenas';
 import { DISTANT_DETAIL } from '../world/rocks';
 import { HULL_BOXES } from '../world/shapes';
@@ -670,6 +671,27 @@ describe("the battleship and the field's rock", () => {
       expect(hunting.inside).toEqual([]);
     });
   }
+
+  it.each(ARENAS.map(({ id }) => id))('without drives drifts on as fast as it flew in %s, its thrusters stopping it from leaving short of the arena’s edge', (id) => {
+    field.generate(arenaById(id)!.layout);
+    const fleet = new Fleet(23, field);
+    let time = 0;
+    const steps = (seconds: number, each?: () => void) => {
+      for (const end = time + seconds; time < end; time += STEP_SECONDS) {
+        fleet.lead(STEP_SECONDS, time, []);
+        each?.();
+      }
+    };
+    steps(ARRIVAL + 60);
+    const flew = fleet.velocity.length();
+    breakAll(fleet, zonesOf(fleet, 'drive'));
+    steps(10);
+    expect(fleet.velocity.length()).toBeGreaterThan(flew * 0.9);
+    let farthest = 0;
+    steps(150, () => (farthest = Math.max(farthest, fleet.position.length())));
+    expect(farthest).toBeLessThan(ARENA_LIMIT);
+    expect(fleet.velocity.length()).toBeGreaterThan(flew * 0.5);
+  });
 
   it("flies its orbit over the Rings of Saturn's sheet of ice, clear of it, and in the plane where nothing is in its way", () => {
     const rings = arenaById('rings')!;
