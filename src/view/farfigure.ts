@@ -37,7 +37,7 @@ export function readerOf(texture: THREE.Texture): Reader {
 /** Whether a part is glass: seen from across a room there is nothing of it to see. */
 const seeThrough = (material: THREE.Material) => material.transparent && !material.alphaTest;
 /** Whether a part is the clothes, which take each member's tint (see view/crowd). */
-export const isCloth = (material: THREE.Material) => material.name.endsWith('_cloth');
+export const isCloth = (material: THREE.Material) => /_(cloth|garb)$/.test(material.name);
 
 /** One cell: its points summed up (position, normal, idle shares, how many), and the outermost faces that meet in it (color, how much of it is cloth, how many). */
 interface Cell {

@@ -14,7 +14,7 @@ const TICK_EVERY = 0.08;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** What the card hands back: a figure ticking, the debt burning to zero, and the way on (Continue, or the job board). */
+/** What the card hands back: a figure ticking, the debt burning to zero, and the way on (Continue, or the star map). */
 export interface PaydayCues {
   tick(): void;
   burn(): void;
@@ -74,15 +74,15 @@ export class PaydayCard {
       ? t('Admission settles the debt: {bond} ☉ burnt.', { bond: coinText(card.bond[0]) })
       : card.paid === 0
         ? card.holder === 'held'
-          ? t('Debt {bond} ☉ · held', { bond })
+          ? t('Debt {bond} ☉ · on hold', { bond })
           : t('Debt {bond} ☉', { bond })
         : card.cut > 0
           ? t('Paid {paid} ☉ · {holder} keeps {cut} ☉ · Debt {bond} ☉', { paid: coinText(card.paid), holder: HOLDER_NAMES[card.holder], cut: coinText(card.cut), bond })
           : card.holder === 'held'
-            ? t('Paid {paid} ☉ · nobody takes a cut · Debt {bond} ☉ held', { paid: coinText(card.paid), bond })
+            ? t('Paid {paid} ☉ · nobody takes a cut · Debt {bond} ☉ on hold', { paid: coinText(card.paid), bond })
             : t('Paid {paid} ☉ · Debt {bond} ☉', { paid: coinText(card.paid), bond });
     $('payday-line').textContent = line;
-    $('payday-holder').textContent = card.burnt ? t('Debt') : t('Held by: {holder}', { holder: card.holder === 'rask' || card.holder === 'tally' ? HOLDER_NAMES[card.holder] : t(HOLDER_NAMES[card.holder]) });
+    $('payday-holder').textContent = card.burnt ? t('Debt') : t('You owe this to: {holder}', { holder: card.holder === 'rask' || card.holder === 'tally' ? HOLDER_NAMES[card.holder] : t(HOLDER_NAMES[card.holder]) });
     $('payday-stars').replaceChildren(
       ...(['medal', 'gold', 'master'] as const)
         .filter((kind) => card[kind] !== null)
@@ -92,7 +92,7 @@ export class PaydayCard {
         }),
     );
     $('payday-notes').replaceChildren(...[...card.met.map((goal) => `✓ ${t(GOAL_NAMES[goal])}`), ...card.notes].map((text) => Object.assign(document.createElement('p'), { textContent: text })));
-    $('payday-next').textContent = card.next ? t('Next: {job}', { job: t(card.next) }) : t('Next: the job board');
+    $('payday-next').textContent = card.next ? t('Next: {job}', { job: t(card.next) }) : t('Next: the star map');
     this.render(0);
     $('payday-continue').focus();
   }

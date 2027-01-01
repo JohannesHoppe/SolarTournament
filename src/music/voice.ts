@@ -24,9 +24,10 @@ interface Sprite {
   buffer: AudioBuffer;
   clips: Manifest['clips'];
   lines: Manifest['clips'];
+  recorded: ReadonlySet<string>;
   line: Voice['line'];
 }
-type Manifest = { sampleRate: number; version: string; clips: Record<string, [number, number]> };
+type Manifest = { sampleRate: number; version: string; clips: Record<string, [number, number]>; recorded?: string[] };
 
 /** Whether the radio plays a clip (the regime's words and the announcer's, by their key's language); the rest are the Speaker's lines. */
 const onRadio = (key: string) => /^(en|de|mod):/.test(key);
@@ -123,6 +124,7 @@ async function load(sprite: string): Promise<Sprite> {
     buffer,
     clips,
     lines,
+    recorded: new Set(manifest.recorded),
     line: (key) => {
       const clip = lines[key];
       // the lines of one story follow one another in the sprite: the next piece comes along
@@ -136,12 +138,12 @@ async function load(sprite: string): Promise<Sprite> {
 
 /** The voice of both sprites: the radio's clips of the second after the first's in one buffer, its lines from its file. */
 function join(first: Sprite, second: Sprite | null): Voice {
-  if (!second) return { buffer: first.buffer, clips: first.clips, lines: {}, line: first.line, partial: true };
+  if (!second) return { buffer: first.buffer, clips: first.clips, lines: {}, line: first.line, recorded: first.recorded, partial: true };
   const buffer = new AudioBuffer({ length: first.buffer.length + second.buffer.length, sampleRate: first.buffer.sampleRate, numberOfChannels: 1 });
   buffer.copyToChannel(first.buffer.getChannelData(0), 0, 0);
   buffer.copyToChannel(second.buffer.getChannelData(0), 0, first.buffer.length);
   const offset = first.buffer.duration;
   const clips = { ...first.clips };
   for (const [key, [start, length]] of Object.entries(second.clips)) clips[key] = [start + offset, length];
-  return { buffer, clips, lines: Object.fromEntries(Object.entries(second.lines).map(([key, [, length]]) => [key, length])), line: second.line };
+  return { buffer, clips, lines: Object.fromEntries(Object.entries(second.lines).map(([key, [, length]]) => [key, length])), line: second.line, recorded: second.recorded };
 }

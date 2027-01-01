@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cos, sin } from '../detmath';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from '../test/storage';
-import { coursesFrom, DRILL, FlightSchool, judge, keepSchoolSteps, ringCourse, SCHOOL_COURSES, SCHOOL_STEP_KEY, schoolSteps, schoolStepsFrom, schoolStepsText } from './school';
+import { coursesFrom, DRILL, FlightSchool, judge, keepSchoolSteps, ringCourse, SCHOOL_COURSES, SCHOOL_STEP_KEY, schoolSteps, schoolStepsFrom, schoolStepsText, own } from './school';
 import { ARENA_LIMIT } from '../world/arena';
 import { SCHOOL } from '../music/lines';
 
@@ -357,6 +357,18 @@ describe('the machinery a mission runs on', () => {
     steps(school, run, 20);
     // on, and the closing words said and over at once
     expect(school.finished).toBe(true);
+  });
+
+  it('shows the Host’s own words without a voice, long enough to be read: said back under his name, a thought alone', () => {
+    const [says, thinks] = [own('says', 'Why am I in here?'), own('thinks', 'How do I get out of here?')];
+    for (const drill of [says, thinks]) expect([drill.silent, drill.talk]).toEqual([true, true]);
+    const at = (drill: typeof says, seconds: number) => drill.done(null as never, { seconds } as never, null as never);
+    expect([at(says, 1), at(says, 6)]).toEqual([false, true]);
+    // the music stops for the thought alone
+    expect([says.music, thinks.music]).toEqual([undefined, null]);
+    const shown = (drill: typeof says) => new FlightSchool(null, 0, { name: 'test', drills: [drill] }).status('keyboard');
+    expect(shown(says)).toMatchObject({ text: 'You: “Why am I in here?”', thought: false });
+    expect(shown(thinks)).toMatchObject({ text: 'How do I get out of here?', thought: true });
   });
 
   it('skips what is being said: the lines waiting dropped, kept in the transcript', () => {

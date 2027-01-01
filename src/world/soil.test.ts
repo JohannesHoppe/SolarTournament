@@ -80,10 +80,11 @@ describe('the soil in a shader', () => {
     expect([0, 0.04, 0.06].map((at) => bedAt(at, [0.05, 0.5]))).toEqual([1, 1, 0]);
   });
 
-  it('lays the rock upright on a steep face: every layer along both sides, its beds up the face', () => {
+  it('lays the rock upright on a steep face: every layer along both sides, its beds up the face, the small one close by alone', () => {
     const read = rockRead('vHere', 'up', 'plain');
-    expect(read.match(/textureGrad\( rockMap, vHere\.zy /g)).toHaveLength(3);
-    expect(read.match(/textureGrad\( rockMap, vHere\.xy /g)).toHaveLength(3);
+    expect(read.match(/textureGrad\( rockMap, vHere\.zy /g)).toHaveLength(4);
+    expect(read.match(/textureGrad\( rockMap, vHere\.xy /g)).toHaveLength(4);
+    expect(read.split('if ( cragNear > 0.0 )')[1].match(/textureGrad/g)).toHaveLength(2);
   });
 
   it('moves the place a shadow is read at by the soil’s slopes, in the one read of the sun’s shadow', () => {

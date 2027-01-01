@@ -58,7 +58,7 @@ export class CloneHands {
   private get shake() {
     const { time, campaign } = this.world;
     const tremor = time < this.tremorUntil ? BLACK_SHAKE * (campaign.kit.includes('gloves') ? GLOVE_STEADY : 1) : 0;
-    return tremor + (this.quirk === 'squint' ? SQUINT_SHAKE : 0);
+    return tremor + (this.quirk === 'squint' || this.quirk === 'blackEye' ? SQUINT_SHAKE : 0);
   }
 
   private get quirk() {

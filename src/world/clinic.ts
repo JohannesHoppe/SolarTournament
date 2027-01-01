@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
+import { glintHeld } from '../view/skylight';
 import { normalPixels } from '../view/surfaces';
 import { cos, exp, hypot, sin } from '../detmath';
+import { LAMP_GLINT } from './cladding';
 import { Noise } from './noise';
 
 /**
@@ -197,12 +199,12 @@ export function floorPixels(seed: number): Pixels {
 export function woolPixels(seed: number): Pixels {
   const p = blank();
   const r = new Randomizer(seed);
-  const threads = Array.from({ length: CLINIC_SIZE }, () => r.range(-10, 10));
+  const threads = Array.from({ length: CLINIC_SIZE }, () => r.range(-4, 4));
   for (let y = 0; y < CLINIC_SIZE; y++) {
     for (let x = 0; x < CLINIC_SIZE; x++) {
       const i = y * CLINIC_SIZE + x;
       const rib = 0.5 + 0.5 * cos(((x + y) % 8) * (Math.PI / 4));
-      const lum = 216 + 16 * rib + threads[(x + 2 * y) % CLINIC_SIZE] + r.range(-8, 8);
+      const lum = 220 + 5 * rib + threads[(x + 2 * y) % CLINIC_SIZE] + r.range(-8, 8);
       put(p, i, [lum, lum, lum], 0.92, 0, rib);
     }
   }
@@ -216,7 +218,7 @@ export function woolPixels(seed: number): Pixels {
 export function brushedPixels(seed: number): Pixels {
   const p = blank();
   const r = new Randomizer(seed);
-  const rows = Array.from({ length: CLINIC_SIZE }, () => r.range(-11, 11));
+  const rows = Array.from({ length: CLINIC_SIZE }, () => r.range(-6, 6));
   for (let y = 0; y < CLINIC_SIZE; y++) {
     for (let x = 0; x < CLINIC_SIZE; x++) {
       const i = y * CLINIC_SIZE + x;
@@ -342,6 +344,8 @@ export function deckMirror(): THREE.CubeTexture {
   mirror = new THREE.CubeTexture([face(wall), face(wall), face(ceiling), face(floor), face(wall), face(wall)]);
   mirror.colorSpace = THREE.SRGBColorSpace;
   mirror.needsUpdate = true;
+  // a room in person shows itself in its place (see view/mirror)
+  mirror.userData.standIn = true;
   return mirror;
 }
 
@@ -359,7 +363,7 @@ const ENAMEL_MIRROR = 0.18;
 export function enamel(seed: number, tint = 0xffffff): THREE.MeshStandardMaterial {
   return keep(`enamel:${seed}:${tint}`, () => {
     const t = textures(panelPixels(seed), 3);
-    return new THREE.MeshStandardMaterial({ color: tint, map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: ENAMEL_MIRROR });
+    return glintHeld(new THREE.MeshStandardMaterial({ color: tint, map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: ENAMEL_MIRROR }), LAMP_GLINT);
   });
 }
 
@@ -367,7 +371,15 @@ export function enamel(seed: number, tint = 0xffffff): THREE.MeshStandardMateria
 export function coat(seed: number, tint: number): THREE.MeshStandardMaterial {
   return keep(`coat:${seed}:${tint}`, () => {
     const t = textures(coatPixels(seed), 1);
-    return new THREE.MeshStandardMaterial({ color: tint, map: t.map, roughnessMap: t.orm, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: ENAMEL_MIRROR });
+    return glintHeld(new THREE.MeshStandardMaterial({ color: tint, map: t.map, roughnessMap: t.orm, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: ENAMEL_MIRROR }), LAMP_GLINT);
+  });
+}
+
+/** The lacquer on what the rich sell, in `tint`: spotless, only its shine a little uneven (see coatPixels). */
+export function lacquer(seed: number, tint: number): THREE.MeshStandardMaterial {
+  return keep(`lacquer:${seed}:${tint}`, () => {
+    const t = textures(coatPixels(seed), 1);
+    return glintHeld(new THREE.MeshStandardMaterial({ color: tint, roughnessMap: t.orm, roughness: 0.8, metalness: 0, envMap: deckMirror(), envMapIntensity: ENAMEL_MIRROR * 1.6 }), LAMP_GLINT);
   });
 }
 
@@ -375,7 +387,7 @@ export function coat(seed: number, tint: number): THREE.MeshStandardMaterial {
 export function resin(seed: number): THREE.MeshStandardMaterial {
   return keep(`resin:${seed}`, () => {
     const t = textures(floorPixels(seed), 2);
-    return new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: 0.3 });
+    return glintHeld(new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, normalMap: t.normal, roughness: 1, metalness: 0, envMap: deckMirror(), envMapIntensity: 0.3 }), LAMP_GLINT);
   });
 }
 
@@ -391,7 +403,7 @@ export function wool(seed: number, color: number, relief = 0.2): THREE.MeshStand
 export function cushion(seed: number, color: number): THREE.MeshStandardMaterial {
   return keep(`cushion:${seed}:${color}`, () => {
     const t = textures(woolPixels(seed), 2);
-    return new THREE.MeshStandardMaterial({ color, map: t.map, roughnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.5, metalness: 0, envMap: deckMirror(), envMapIntensity: 0.3 });
+    return glintHeld(new THREE.MeshStandardMaterial({ color, map: t.map, roughnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.5, metalness: 0, envMap: deckMirror(), envMapIntensity: 0.3 }), LAMP_GLINT);
   });
 }
 
@@ -399,7 +411,7 @@ export function cushion(seed: number, color: number): THREE.MeshStandardMaterial
 export function stainless(seed: number): THREE.MeshStandardMaterial {
   return keep(`stainless:${seed}`, () => {
     const t = textures(brushedPixels(seed), 1);
-    return new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, metalnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(0.3, 0.3), roughness: 1, metalness: 1, envMap: deckMirror(), envMapIntensity: 0.45 });
+    return glintHeld(new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.orm, metalnessMap: t.orm, normalMap: t.normal, normalScale: new THREE.Vector2(0.12, 0.12), roughness: 1, metalness: 1, envMap: deckMirror(), envMapIntensity: 0.45 }), LAMP_GLINT);
   });
 }
 

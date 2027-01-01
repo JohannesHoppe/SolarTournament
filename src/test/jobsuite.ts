@@ -118,6 +118,21 @@ export function report(run: JobRun): string {
   return [`${run.seconds.toFixed(0)} s, deaths ${JSON.stringify(run.deaths.causes)}${run.buried ? `, printed in rock ${run.buried}×` : ''}`, ...drills].join('\n');
 }
 
+/**
+ * How often a try at each drill was won over a job's flights, for the drills that were ever failed
+ * ("drill 2 won 3 of 7 tries"): what tells a fight that is lost now and then from one nobody loses.
+ */
+export function tries(runs: readonly JobRun[]): string {
+  const drills = new Map<number, { won: number; tries: number }>();
+  for (const { index, done, attempts } of runs.flatMap((run) => run.drills)) {
+    const drill = drills.get(index) ?? { won: 0, tries: 0 };
+    drill.won += done ? 1 : 0;
+    drill.tries += attempts;
+    drills.set(index, drill);
+  }
+  return [...drills].filter(([, drill]) => drill.tries > drill.won).map(([index, drill]) => `; drill ${index} won ${drill.won} of ${drill.tries} tries`).join('');
+}
+
 /** The jobs are flown in this many test files side by side, each a share of MISSIONS in order. */
 export const SHARDS = 6;
 
@@ -205,11 +220,13 @@ export function flyJobs(from: number, to: number) {
         let wins = 0;
         let flown = 0;
         let lost: string | null = null;
+        const runs: JobRun[] = [];
         for (let seed = 0; seed < seeds && wins < need && flown - wins <= seeds - need; seed++) {
           // SEED=<n> starts at other dice (the n-th of the job's seeds), to see how far its outcome is chance
           dice.roll(textSeed(mission.id) + Number(process.env.SEED ?? 0) + seed);
           const pilot = CASUAL_RUN ? host(behaviorsOf(mission.id, true), CASUAL) : host(BEHAVIORS[mission.id], MIDDLING);
           const run = flyJob(mission, campaignFor(mission), pilot, DRILL_LIMIT, CASUAL_RUN && firstHour(mission) ? CASUAL_ATTEMPTS : ATTEMPTS, trace > 0 ? tracer(trace) : undefined);
+          runs.push(run);
           const text = report(run);
           flown++;
           if (only) console.log(`${mission.id}, seed ${seed}: ${run.done ? 'done' : 'not done'}\n${text}`);
@@ -221,7 +238,7 @@ export function flyJobs(from: number, to: number) {
             wins++;
           } else lost ??= `seed ${seed}: ${text}`;
         }
-        shares.push(`${mission.id}: ${wins} of ${flown} won${outmatched ? ' (outmatched)' : endless ? ' (endless)' : ''}`);
+        shares.push(`${mission.id}: ${wins} of ${flown} won${outmatched ? ' (outmatched)' : endless ? ' (endless)' : ''}${tries(runs)}`);
         if (outmatched || endless) return;
         expect(wins, `won ${wins} of ${flown} seeds, ${need} needed; the first lost, ${lost}`).toBeGreaterThanOrEqual(need);
       }, JOB_TIMEOUT * Math.max(SEEDS, SEEDS_OF[mission.id] ?? 0));

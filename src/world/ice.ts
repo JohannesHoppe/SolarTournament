@@ -72,6 +72,14 @@ export const ICE_RAMP: IceLook[] = [
 /** The ice's color, a slightly cool white. */
 const ICE_COLOR = 0xf2f7ff;
 
+/** The color of the field's ice, one for its meshes, its pieces and its billboards: clean ice, or as much duller as the place's ice is (see setFieldIce). */
+export const FIELD_ICE = new THREE.Color(ICE_COLOR);
+/** The field's ice at a place: `dirt` its color against clean ice (linear RGB), clean without. */
+export function setFieldIce(dirt?: readonly [number, number, number]) {
+  FIELD_ICE.set(ICE_COLOR);
+  if (dirt) FIELD_ICE.setRGB(FIELD_ICE.r * dirt[0], FIELD_ICE.g * dirt[1], FIELD_ICE.b * dirt[2]);
+}
+
 /** How much of the shape's small crags the ice's relief keeps: little, frost and sublimation round them off. */
 const ICE_CRAGS = 0.15;
 
@@ -456,7 +464,7 @@ const ICE_TRANSLUCENT = new THREE.Color(0.018, 0.026, 0.034);
 
 /** A billboard of an ice shape (see world/rocks, shapeImpostor): the rock's silhouette, painted from the ice's own relief map as its meshes paint it (ICE_TINT_CHUNK). */
 export function iceImpostor(index: number): THREE.Mesh {
-  const impostor = shapeImpostor(index, { ...iceSurface(), relief: iceReliefMap(index), pars: ICE_PARS, chunk: WHOLE_SHAPE + ICE_TINT_CHUNK, translucent: ICE_TRANSLUCENT });
+  const impostor = shapeImpostor(index, { ...iceSurface(), color: FIELD_ICE, relief: iceReliefMap(index), pars: ICE_PARS, chunk: WHOLE_SHAPE + ICE_TINT_CHUNK, translucent: ICE_TRANSLUCENT });
   impostor.name = `ice-impostor-${index}`;
   return impostor;
 }

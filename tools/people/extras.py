@@ -8,7 +8,7 @@ under its feet (`anchor` 'feet'), or on the seat under it ('seat'), facing +z as
 A pose (`pose`): a Rocketbox motion at one of its frames, then bones turned in the world from
 there (`turns`: (bone, axis, degrees), each about the bone's head), the whole figure turned after
 (`lie`: degrees about the axis across it, a figure lying on its back), and bones moved without
-turning (`shifts`: (bone, offset in m), the lids closed over the eyes of one asleep); `holds`: what is in its hand
+turning (`shifts`: (bone, offset in m), the lids closed over the eyes of one asleep); `watch`: the left wrist held before the eyes; `holds`: what is in its hand
 (a lidded tumbler, a champagne flute, a silver tray of flutes), set at the hand as posed."""
 import math
 import bmesh, bpy
@@ -31,20 +31,37 @@ JACKET = [('hue', (0, 360), -1.0, (0.86, 0.85, 0.8), 0, box) for box in ((0.29, 
 LAID = [('L UpperArm', (0, 1, 0), 6), ('R UpperArm', (0, 1, 0), -6), ('L UpperArm', (1, 0, 0), 10), ('R UpperArm', (1, 0, 0), 10), ('L Forearm', (1, 0, 0), 8), ('R Forearm', (1, 0, 0), 8)]
 
 
+# the elite's overgarment (see garb.py): spotless, a high collar, a gold cord; a guest's in the color each wears in the game (`tint`: its cloth a light grey), a waiter's white
+def gala(closing=0.6, hem=0.07, collar=0.05, seed=201):
+    return dict(kind='fine', color=(0.62, 0.62, 0.62), trim=(0.78, 0.56, 0.2), hem=hem, collar=collar, closing=closing, band=0.01, seed=seed)
+
+
+WHITE = dict(kind='fine', color=(0.84, 0.83, 0.79), trim=(0.78, 0.56, 0.2), hem=0.06, collar=0.045, closing=0.6, band=0.01)
+
+
 def shut(top):
     return [(f'{side}EyeBlink{lid}', (0, 0, offset)) for side in 'LR' for lid, offset in (('Top', -top), ('Bottom', 0.002))]
+
+# a laugh on the face: the mouth's corners drawn out and up, the cheeks lifted with them (m)
+SMILE = [('LMouthCorner', (0.004, 0, 0.005)), ('RMouthCorner', (-0.004, 0, 0.005)), ('LCheek', (0, 0, 0.003)), ('RCheek', (0, 0, 0.003)), ('MBottomLip', (0, 0, -0.002))]
 
 CAST = {
     # the Gullet: Rockborn miners after a shift, in their worn work clothes
     'miner': dict(avatar='Construction_Male_02', drop=('_helmet',), dyes={'_body': [('hue', (40, 75), 0.35, (0.24, 0.22, 0.2), 30), ('grime', 0.8, 62)]},
-                  dress=dict(boots=((0.2, 0.15, 0.1), False)), pose=dict(motion='m_sit_table_idle_neutral_01', frame=20, anchor='seat', holds=[('tumbler', 'R')], idle='lift')),
+                  dress=dict(garb=dict(kind='quilt', color=(0.27, 0.2, 0.13), trim=(0.12, 0.11, 0.1), hem=0.03, collar=0.035, closing=0.3, wear=0.9, seed=211, patches=((0.85, 0.5, 0.05, 0.08, (0.2, 0.24, 0.26)),)), boots=((0.2, 0.15, 0.1), False)), pose=dict(motion='m_sit_table_idle_neutral_01', frame=20, anchor='seat', holds=[('tumbler', 'R')], idle='lift')),
     'hauler': dict(avatar='Construction_Male_03', drop=('_helmet',), dyes={'_body': [('hue', (190, 250), 0.25, (0.25, 0.28, 0.3)), ('grime', 0.75, 63)]},
-                   dress=dict(boots=((0.14, 0.11, 0.09), False)), pose=dict(motion='m_sit_table_idle_neutral_01', frame=60, anchor='seat', idle='breathe')),
+                   dress=dict(garb=dict(kind='canvas', color=(0.15, 0.2, 0.24), trim=(0.45, 0.22, 0.05), hem=0.03, collar=0.035, closing=0.3, wear=0.9, seed=221, patches=()), boots=((0.14, 0.11, 0.09), False)), pose=dict(motion='m_sit_table_idle_neutral_01', frame=60, anchor='seat', idle='breathe')),
     'drunk': dict(avatar='Construction_Male_06', drop=('_helmet',), dyes={'_body': [('hue', (40, 75), 0.3, (0.3, 0.24, 0.18), 30), ('grime', 0.9, 64)]},
                   dress=dict(boots=((0.18, 0.12, 0.08), False)),
                   pose=dict(motion='m_sit_table_idle_neutral_01', frame=1, anchor='seat', slump=dict(top=0.3, ahead=0.73, radius=0.5), idle='heavy')),
     'sleeper': dict(avatar='Male_Adult_05', dyes={'_body': [('grime', 0.9, 65)]}, dress=dict(boots=((0.16, 0.12, 0.1), False)),
                     pose=dict(motion='m_idle_drunk_01', frame=30, anchor='feet', lie=-90, turns=[('L Thigh', (1, 0, 0), -30), ('L Calf', (1, 0, 0), 45), ('R UpperArm', (0, 1, 0), 40), ('Head', (0, 1, 0), 30)], idle='still')),
+    # leaning at the wall, a sole against it, his glass in his hand (see lean_back)
+    'loafer': dict(avatar='Construction_Male_01', drop=('_helmet', '_opacity'), dyes={'_body': [('hue', (185, 255), 0.12, (0.24, 0.25, 0.22)), ('times', (0.76, 0.71, 0.64)), ('grime', 0.9, 67)]},
+                   dress=dict(garb=dict(kind='canvas', color=(0.24, 0.23, 0.2), trim=(0.14, 0.09, 0.06), hem=0.03, collar=0.035, closing=0.3, wear=0.9, seed=231, patches=((0.12, 0.4, 0.05, 0.07, (0.3, 0.16, 0.1)),)), boots=((0.17, 0.12, 0.08), False)), pose=dict(motion='m_drink_idle', frame=40, anchor='feet', leans=dict(back=6), holds=[('tumbler', 'R')], idle='lift')),
+    # the same man once the Host has said too much to him: off the wall, his old revolver at the end of his arm
+    'gunman': dict(avatar='Construction_Male_01', drop=('_helmet', '_opacity'), dyes={'_body': [('hue', (185, 255), 0.12, (0.24, 0.25, 0.22)), ('times', (0.76, 0.71, 0.64)), ('grime', 0.9, 67)]},
+                   dress=dict(garb=dict(kind='canvas', color=(0.24, 0.23, 0.2), trim=(0.14, 0.09, 0.06), hem=0.03, collar=0.035, closing=0.3, wear=0.9, seed=231, patches=((0.12, 0.4, 0.05, 0.07, (0.3, 0.16, 0.1)),)), boots=((0.17, 0.12, 0.08), False)), pose=dict(motion='m_idle_neutral_01', frame=1, anchor='feet', levels=True, holds=[('revolver', 'R')], idle='breathe')),
     # the Host deck of the Ministry's ship: the Hosts asleep in their link couches, laid out by the
     # deck's crew as a body lies for years, on its back, straight, the arms along its sides, the face
     # at rest and the eyes shut (the lids drawn together, see shut); bare-chested in his shorts and in her vest, so the couch's leads reach the skin.
@@ -59,35 +76,41 @@ CAST = {
     # the Ballroom: waiters in white jackets and white gloves, standing still with their trays of
     # flutes; the guests in the elite's dress, pressed, a flute in hand
     'waiter': dict(avatar='Business_Male_03', rough={'_body': 0.6}, dyes={'_body': [*JACKET]},
-                   dress=dict(gloves=(0.92, 0.92, 0.9), boots=((0.03, 0.03, 0.035), True)),
+                   dress=dict(garb=WHITE, gloves=(0.92, 0.92, 0.9), boots=((0.03, 0.03, 0.035), True)),
                    pose=dict(motion='m_idle_neutral_02', frame=1, anchor='feet', turns=[('R UpperArm', (0, 1, 0), -10), ('R Forearm', (1, 0, 0), -80)], holds=[('tray', 'R')], idle='breathe')),
     'waitress': dict(avatar='Business_Female_03', rough={'_body': 0.6}, dyes={'_body': [('hue', (0, 360), -1.0, (0.86, 0.85, 0.8), 0, (0.0, 0.3, 1.0, 0.74), 'all'), ('hue', (0, 360), -1.0, (0.86, 0.85, 0.8), 0, (0.26, 0.18, 0.74, 0.31), 'all'), ('hue', (0, 360), -1.0, (0.04, 0.04, 0.045), 0, (0.3, 0.75, 0.7, 1.0), 'all')]},
-                     dress=dict(gloves=(0.92, 0.92, 0.9), boots=((0.03, 0.03, 0.035), True)),
+                     dress=dict(garb=WHITE, gloves=(0.92, 0.92, 0.9), boots=((0.03, 0.03, 0.035), True)),
                      pose=dict(motion='f_idle_neutral_02', frame=1, anchor='feet', turns=[('R UpperArm', (0, 1, 0), -10), ('R Forearm', (1, 0, 0), -80)], holds=[('tray', 'R')], idle='breathe')),
     # the guests: their clothes tinted guest by guest in the game (`tint`, see cloth() in
-    # rocketbox.py), a flute in hand lifted to the lips now and then (`idle` 'lift'), or talking
-    # and listening with their hands still ('breathe')
-    'gala': dict(avatar='Business_Female_02', rough={'_body': 0.42}, tint=True, dress=dict(pin='ministry', boots=((0.42, 0.05, 0.06), True)), pose=dict(motion='f_drink_idle', frame=40, anchor='feet', holds=[('flute', 'R')], idle='lift')),
-    'debutante': dict(avatar='Business_Female_01', rough={'_body': 0.42}, tint=True, skin=(0.09, 0.14), dress=dict(boots=((0.05, 0.12, 0.08), True)), pose=dict(motion='f_gestic_listen_neutral_01', frame=30, anchor='feet', idle='breathe')),
-    'magnate': dict(avatar='Business_Male_04', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.06, 0.05, 0.05), True)), pose=dict(motion='m_drink_idle', frame=40, anchor='feet', holds=[('flute', 'R')], idle='lift')),
-    'minister': dict(avatar='Business_Male_02', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.2, 0.08, 0.05), True)), pose=dict(motion='m_gestic_talk_relaxed_01', frame=45, anchor='feet', idle='breathe')),
+    # rocketbox.py), a flute in hand lifted to the lips now and then (`idle` 'lift'), or in lively
+    # talk, the hands up: telling a story, laughing, waving a point home ('breathe')
+    'gala': dict(avatar='Business_Female_02', rough={'_body': 0.42}, tint=True, dress=dict(garb=gala(-0.7, 0.05, 0.06), pin='ministry', boots=((0.42, 0.05, 0.06), True)), pose=dict(motion='f_drink_idle', frame=40, anchor='feet', holds=[('flute', 'R')], idle='lift')),
+    'debutante': dict(avatar='Business_Female_01', rough={'_body': 0.42}, tint=True, skin=(0.09, 0.14), dress=dict(boots=((0.05, 0.12, 0.08), True)), pose=dict(motion='f_gestic_talk_excited_01', frame=763, anchor='feet', shifts=SMILE, idle='breathe')),
+    'magnate': dict(avatar='Business_Male_04', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.0, 0.16), pin='ministry', boots=((0.06, 0.05, 0.05), True)), pose=dict(motion='m_drink_idle', frame=40, anchor='feet', holds=[('flute', 'R')], idle='lift')),
+    'minister': dict(avatar='Business_Male_02', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(), pin='ministry', boots=((0.2, 0.08, 0.05), True)), pose=dict(motion='m_gestic_talk_excited_01', frame=598, anchor='feet', shifts=SMILE, idle='breathe')),
     'heiress': dict(avatar='Female_Party_02', rough={'_body': 0.42}, tint=True, skin=(0.1, 0.3), dress=dict(boots=((0.3, 0.05, 0.1), True)), pose=dict(motion='f_drink_idle', frame=70, anchor='feet', holds=[('flute', 'R')], idle='lift')),
-    'officer': dict(avatar='Pilot_Male_02', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_gestic_listen_neutral_01', frame=30, anchor='feet', idle='breathe')),
-    'elder': dict(avatar='Male_Adult_03', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.12, 0.06, 0.04), True)), pose=dict(motion='m_drink_idle', frame=70, anchor='feet', holds=[('flute', 'R')], idle='lift')),
+    'officer': dict(avatar='Pilot_Male_02', head='Male_Adult_08', shorn=True, drop=('_opacity',), rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.4, 0.1), pin='ministry', boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_gestic_laugh_extreme', frame=508, anchor='feet', shifts=SMILE, idle='breathe')),
+    'elder': dict(avatar='Male_Adult_03', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.8, 0.2, 0.06), pin='ministry', boots=((0.12, 0.06, 0.04), True)), pose=dict(motion='m_drink_idle', frame=70, anchor='feet', holds=[('flute', 'R')], idle='lift')),
+    # the couples at their tables in the restaurant (see src/world/restaurant.ts), seated as people sit who have all evening: leaning in, or back with a glass
+    'patron': dict(avatar='Business_Male_04', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.0, 0.03), boots=((0.06, 0.05, 0.05), True)), pose=dict(motion='m_sit_table_idle_relaxed_01', frame=30, anchor='seat', turns=[('Head', (1, 0, 0), -18)], idle='breathe')),
+    'patroness': dict(avatar='Business_Female_02', rough={'_body': 0.42}, tint=True, dress=dict(garb=gala(-0.7, 0.02, 0.06), boots=((0.42, 0.05, 0.06), True)), pose=dict(motion='f_sit_table_idle_relaxed_01', frame=30, anchor='seat', turns=[('Head', (1, 0, 0), -18)], idle='breathe')),
+    'suitor': dict(avatar='Business_Male_02', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.6, 0.03), boots=((0.2, 0.08, 0.05), True)), pose=dict(motion='m_sit_table_gestic_shrug_01', frame=38, anchor='seat', turns=[('Head', (1, 0, 0), -10)], idle='breathe')),
+    'coquette': dict(avatar='Female_Party_02', rough={'_body': 0.42}, tint=True, skin=(0.1, 0.3), dress=dict(boots=((0.3, 0.05, 0.1), True)), pose=dict(motion='f_sit_table_idle_neutral_01', frame=40, anchor='seat', turns=[('Head', (1, 0, 0), -18)], idle='breathe')),
     # the dancers: rigged, no pose, dancing in the game (see src/view/stage.ts, Extra.motion)
-    'beau': dict(avatar='Pilot_Male_01', rough={'_body': 0.5}, tint=True, dress=dict(boots=((0.03, 0.03, 0.035), True)), rigged=True),
-    'swain': dict(avatar='Business_Male_03', rough={'_body': 0.5}, tint=True, dress=dict(pin='ministry', boots=((0.08, 0.05, 0.04), True)), rigged=True),
+    'beau': dict(avatar='Pilot_Male_01', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.4), boots=((0.03, 0.03, 0.035), True)), rigged=True),
+    'swain': dict(avatar='Business_Male_03', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(), pin='ministry', boots=((0.08, 0.05, 0.04), True)), rigged=True),
     'belle': dict(avatar='Business_Female_01', rough={'_body': 0.42}, tint=True, skin=(0.09, 0.14), dress=dict(boots=((0.05, 0.05, 0.06), True)), rigged=True),
-    'muse': dict(avatar='Business_Female_03', rough={'_body': 0.42}, tint=True, skin=(0.07, 0.6), dress=dict(boots=((0.25, 0.04, 0.08), True)), rigged=True),
+    'muse': dict(avatar='Business_Female_03', rough={'_body': 0.42}, tint=True, skin=(0.07, 0.6), dress=dict(garb=gala(-0.5, 0.03), boots=((0.25, 0.04, 0.08), True)), rigged=True),
     # the string quartet by the dais, seated, its bows moving (`idle` 'bow'): their hands set where
     # their instruments need them (`plays`, see play())
-    'violin': dict(avatar='Business_Male_06', rough={'_body': 0.5}, tint=True, dress=dict(boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='violin', idle='bow')),
-    'second': dict(avatar='Pilot_Female_01', drop=('_hat',), rough={'_body': 0.5}, tint=True, dress=dict(boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='f_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='violin', idle='bow')),
-    'viola': dict(avatar='Male_Adult_08', rough={'_body': 0.5}, tint=True, dress=dict(boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='viola', idle='bow')),
-    'cello': dict(avatar='Male_Adult_12', rough={'_body': 0.5}, tint=True, dress=dict(boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='cello', idle='bow')),
+    'violin': dict(avatar='Business_Male_06', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.0, 0.03), boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='violin', idle='bow')),
+    'second': dict(avatar='Pilot_Female_01', drop=('_hat',), rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(-0.5, 0.03), boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='f_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='violin', idle='bow')),
+    'viola': dict(avatar='Male_Adult_08', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.5, 0.03), boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='viola', idle='bow')),
+    'cello': dict(avatar='Male_Adult_12', rough={'_body': 0.5}, tint=True, dress=dict(garb=gala(0.0, 0.03), boots=((0.03, 0.03, 0.035), True)), pose=dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='feet', plays='cello', idle='bow')),
 }
-# the motions the dancers dance in, carried into moves.glb with the people's (see rocketbox.py, MOVES)
+# the motions the dancers dance in and a guest at a table sits, listens and talks in, carried into moves.glb with the people's (see rocketbox.py, MOVES)
 DANCES = ['m_dancing_cool', 'm_dancing_neutral', 'f_dancing_affective', 'f_dancing_neutral']
+SEATED = ['m_sit_chair_idle_relaxed_01', 'm_sit_table_idle_neutral_02', 'm_sit_table_idle_relaxed_01', 'm_sit_table_gestic_shrug_01', 'm_sit_table_gestic_thoughtful']
 
 
 def turn_bones(rig, turns):
@@ -232,8 +255,53 @@ def slump(rig, body, spec):
     return top
 
 
+def lean_back(rig, body, spec):
+    """Somebody leaning with their back at a wall (the figure faces -y, the wall behind it): the
+    whole body tilted `back` degrees onto its shoulders from the heel that stands, the head upright
+    again, the left knee bent so far that its sole stands against the wall, the left hand on the
+    belt, the right one round a glass held low before the belly (see hold). Prints where the wall is, its distance behind the origin (m), for the scene that sets them there."""
+    foot = head_of(rig, 'R Foot')
+    about = Matrix.Translation(foot) @ Matrix.Rotation(math.radians(-spec['back']), 4, 'X') @ Matrix.Translation(-foot)
+    pelvis = rig.pose.bones['Bip01 Pelvis']
+    pelvis.matrix = rig.matrix_world.inverted() @ about @ rig.matrix_world @ pelvis.matrix
+    bpy.context.view_layer.update()
+    turn_bones(rig, [('R Foot', (1, 0, 0), spec['back']), ('Neck', (1, 0, 0), spec['back'] * 0.5), ('Head', (1, 0, 0), spec['back'] * 0.8 + 6)])
+    wall = max(p.y for p in skin_of(rig, body, ('Bip01 Spine', 'Bip01 Pelvis')))
+    hip, knee, ankle = (head_of(rig, f'L {n}') for n in ('Thigh', 'Calf', 'Foot'))
+    thigh, shin = (knee - hip).length, (ankle - knee).length
+    # the ankle a boot's sole off the wall, a hand's breadth under the other knee: the knee where both reach it, forward and a little out
+    sole = Vector((hip.x + 0.02, wall - 0.118, foot.z + 0.27))
+    way = sole - hip
+    far = min(way.length, (thigh + shin) * 0.995)
+    way.normalize()
+    along = (thigh ** 2 - shin ** 2 + far ** 2) / (2 * far)
+    out = Vector((0.25, -1, 0))
+    out = (out - way * out.dot(way)).normalized()
+    aim(rig, 'L Thigh', 'L Calf', hip + way * along + out * math.sqrt(max(0.0, thigh ** 2 - along ** 2)))
+    aim(rig, 'L Calf', 'L Foot', sole)
+    # the sole flat on the wall, the toes down and a little out (the toe joint lies closer to the sole than the ankle)
+    aim(rig, 'L Foot', 'L Toe0', head_of(rig, 'L Foot') + Vector((0.12, 0.6, -0.85)))
+    belt = head_of(rig, 'Pelvis') + Vector((0.17, -0.13, 0.06))
+    reach(rig, 'L', belt, Vector((-0.35, -0.2, -0.9)), Vector((-0.8, 0.55, 0)), Vector((1, 0.5, 0)), (25, 30, 20))
+    glass = head_of(rig, 'Pelvis') + Vector((-0.13, -0.33, 0.2))
+    reach(rig, 'R', glass, Vector((0.4, -0.9, 0.1)), Vector((0.9, 0.4, 0)), Vector((-1, 0.6, -0.3)), (42, 48, 30))
+    rig['glass'] = tuple(glass)
+    pelvis_at = head_of(rig, 'Pelvis')
+    print('LEANS wall', round(wall - pelvis_at.y, 3), 'm behind the pelvis, sole', round(max(p.y for p in skin_of(rig, body, ('Bip01 L Foot', 'Bip01 L Toe'))) - wall, 3), 'm into it')
+
+
+def level(rig):
+    """The right arm stretched out ahead at the height of the shoulder, a gun's grip in the fist (the figure faces -y), the head a little down behind it (see hold)."""
+    grip = head_of(rig, 'R UpperArm') + Vector((0.1, -0.54, -0.03))
+    reach(rig, 'R', grip, Vector((0.08, -1, 0)), Vector((1, 0.08, 0)), Vector((-0.6, 0.2, -1)), (62, 70, 35))
+    turn_bones(rig, [('Head', (1, 0, 0), 5)])
+    rig['glass'] = tuple(grip)
+
+
 def hold(rig, side):
-    """Where the hand of `side` holds a thing (world space, m): between the palm's root and the fingers, a little inside it."""
+    """Where the hand of `side` holds a thing (world space, m): between the palm's root and the fingers, a little inside it, or where the hand was laid round it (see lean_back)."""
+    if side == 'R' and rig.get('glass'):
+        return Vector(rig['glass'])
     hand = rig.pose.bones[f'Bip01 {side} Hand']
     root, tip = rig.matrix_world @ hand.head, rig.matrix_world @ hand.tail
     return root + (tip - root) * 1.6
@@ -298,8 +366,52 @@ def props(rig, holds):
         bpy.context.scene.collection.objects.link(obj)
         made.append(obj)
 
+    def revolver(at):
+        """A big old revolver, 30 cm, its muzzle towards -y: a barrel under a rib, a drum, a frame, a guard, a hammer and a wooden grip in the fist at `at`."""
+        mesh = bpy.data.meshes.new('revolver')
+        bm = bmesh.new()
+        slots = [material('extra_gunmetal', (0.12, 0.125, 0.13), 0.38, 0.9), material('extra_grip', (0.16, 0.08, 0.04), 0.6)]
+
+        def part(make, place, slot, **size):
+            before = len(bm.faces)
+            make(bm, matrix=Matrix.Translation(at) @ place, **size)
+            for f in list(bm.faces)[before:]:
+                f.material_index = slot
+
+        def block(x, y, z, slot, w, d, h, tilt=0):
+            part(bmesh.ops.create_cube, Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(tilt), 4, 'X') @ Matrix.Diagonal((w, d, h, 1)), slot, size=1)
+
+        def rod(y, z, slot, r, d, sides=20):
+            part(bmesh.ops.create_cone, Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.radians(90), 4, 'X'), slot, cap_ends=True, segments=sides, radius1=r, radius2=r, depth=d)
+
+        rod(-0.17, 0.082, 0, 0.0115, 0.17)
+        rod(-0.257, 0.082, 0, 0.0135, 0.012)
+        rod(-0.13, 0.062, 0, 0.006, 0.08)
+        block(0, -0.165, 0.096, 0, 0.007, 0.17, 0.007)
+        block(0, -0.247, 0.104, 0, 0.004, 0.014, 0.012)
+        rod(-0.05, 0.072, 0, 0.0225, 0.05, 6)
+        block(0, -0.05, 0.099, 0, 0.012, 0.09, 0.008)
+        block(0, -0.048, 0.046, 0, 0.012, 0.086, 0.01)
+        block(0, 0.004, 0.066, 0, 0.024, 0.034, 0.066)
+        block(0, 0.026, 0.1, 0, 0.007, 0.012, 0.026, 30)
+        block(0, -0.034, 0.02, 0, 0.008, 0.05, 0.004)
+        block(0, -0.059, 0.032, 0, 0.008, 0.004, 0.026)
+        block(0, -0.028, 0.032, 0, 0.005, 0.005, 0.02, 15)
+        block(0, 0.012, -0.012, 1, 0.029, 0.04, 0.11, 12)
+        block(0, 0.026, -0.066, 1, 0.033, 0.05, 0.02, 12)
+        bm.to_mesh(mesh)
+        bm.free()
+        for mat in slots:
+            mesh.materials.append(mat)
+        obj = bpy.data.objects.new('revolver', mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        made.append(obj)
+
     for kind, side in holds:
         at = hold(rig, side)
+        if kind == 'revolver':
+            revolver(at)
+            continue
         if kind == 'flute':
             build('flute', [(FLUTE, at - Vector((0, 0, 0.09)), glass), (WINE, at - Vector((0, 0, 0.09)), wine)])
         elif kind == 'tumbler':

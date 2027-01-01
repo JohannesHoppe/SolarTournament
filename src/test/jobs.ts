@@ -34,7 +34,7 @@ import { Environment, outside, shaded, type EnvironmentWorld } from '../game/env
 import { sunToward } from '../world/space';
 import { hullOf, spareSkills, type Campaign, type Choice, type Mission } from '../campaign/campaign';
 import type { SceneName } from '../campaign/scenes';
-import type { TalkId } from '../campaign/talks';
+import { callsHim, type VisitId } from '../campaign/talks';
 import type { ItemKind } from '../game/items';
 import { arenaById, DEFAULT_ARENA, type ArenaProfile } from '../world/arenas';
 import type { AsteroidField } from '../world/asteroids';
@@ -899,12 +899,15 @@ export class JobWorld implements SchoolContext {
     this.plateAt = open ? this.now : null;
   }
 
+  /** A film is watched to its end by nobody here. */
+  readonly filmOver = true;
+
   get gulletLeft() {
     return this.plateAt !== null && this.now - this.plateAt > GULLET_STAY;
   }
 
   /** A guest's talk: the simulated Host takes as long over it as over the Gullet's plate. */
-  talk(who: TalkId | null) {
+  talk(who: VisitId | null) {
     this.gulletPlate(!!who);
   }
 
@@ -914,6 +917,10 @@ export class JobWorld implements SchoolContext {
 
   get gulletRegular() {
     return this.campaign.gullet;
+  }
+
+  get eveningCall() {
+    return callsHim(this.campaign);
   }
 
   visitGullet() {

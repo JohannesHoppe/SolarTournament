@@ -28,12 +28,12 @@ export const KIT_PRICES: Record<Kit, number> = { boots: 120, gloves: 80, suit: 6
 /** Who sells each piece: Rask over his counter, Pim from Patience's stores, Kesh behind hers. */
 export const KIT_SELLERS: Record<Kit, 'rask' | 'pim' | 'kesh'> = { boots: 'rask', gloves: 'rask', suit: 'pim', bottle: 'kesh' };
 export const KIT_NAMES: Record<Kit, string> = { boots: msg('Boots'), gloves: msg('Gloves'), suit: msg('Pressure suit'), bottle: msg('A bottle of good spirits') };
-/** What each piece does, for the job board. */
+/** What each piece does, for the star map. */
 export const KIT_EFFECTS: Record<Kit, string> = {
-  boots: msg('an iron sole the deck holds; warm feet'),
-  gloves: msg('a back-room clone’s hands tremble half as much'),
+  boots: msg('magnetic soles and warm feet'),
+  gloves: msg('a clone from the back room trembles only half as much'),
   suit: msg('a gel lining: every push felt {percent} % softer'),
-  bottle: msg('banned, so worth more than it costs: a bribe or a round for the crew'),
+  bottle: msg('alcohol is banned in space: use it as a bribe or share it with the crew'),
 };
 export const GEL_EASE = 0.9;
 export const GLOVE_STEADY = 0.5;

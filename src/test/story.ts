@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { BOND_MAX, complete, freshCampaign, hullOf, nextMission, outfitFor, printClone, rankOf, type Campaign, type Mission } from '../campaign/campaign';
+import { BOND_MAX } from '../campaign/bill';
+import { complete, freshCampaign, hullOf, nextMission, outfitFor, printClone, rankOf, type Campaign, type Mission } from '../campaign/campaign';
 import { scar, scarOf } from '../campaign/scars';
+import { empty, openWants, satisfy, SOME } from '../campaign/wants';
 import { chapterOf } from '../campaign/boardrows';
 import { textSeed } from '../random';
 import { behaviorsOf, BEHAVIORS } from './jobbehaviors';
@@ -20,7 +22,7 @@ import { ATTEMPTS, DRILL_LIMIT, seededDice } from './jobsuite';
  * it with other dice.
  */
 
-/** A job given up is taken up again from the job board, at most this many flights in all; a Host who needs more is stuck. */
+/** A job given up is taken up again from the star map, at most this many flights in all; a Host who needs more is stuck. */
 export const GOES = 3;
 /** A drill started over this often is a snag: named in the report. */
 export const SNAG = 3;
@@ -65,6 +67,11 @@ function snagsOf(run: JobRun): string[] {
     });
 }
 
+/** The Host seen to between two jobs, as the board's buttons say: whatever ran empty met by its first way, which costs nothing (see campaign/wants, whose test walks them). */
+function tend(campaign: Campaign) {
+  for (const want of openWants(campaign)) if (empty(campaign.wants, want)) satisfy(campaign.wants, want, SOME);
+}
+
 /** Flies the story to its end, or to the job the Host is stuck in; one page a job. */
 function flyStory(casual: boolean, roll: (seed: number) => void): { campaign: Campaign; pages: Page[]; stuck: Mission | null } {
   const campaign = freshCampaign();
@@ -85,7 +92,10 @@ function flyStory(casual: boolean, roll: (seed: number) => void): { campaign: Ca
       for (const [cause, n] of Object.entries(run.deaths.causes)) page.deaths[cause] = (page.deaths[cause] ?? 0) + n;
       page.snags.push(...snagsOf(run));
     }
-    if (done) complete(campaign, mission);
+    if (done) {
+      complete(campaign, mission);
+      tend(campaign);
+    }
     Object.assign(page, { coins: campaign.coins, bond: campaign.bond, ratings: campaign.ratings });
     if (!done) return { campaign, pages, stuck: mission };
   }

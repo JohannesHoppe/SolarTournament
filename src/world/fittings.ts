@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import type { Surface } from '../view/contact';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxUv, deckSurface, STATION_TILE, stationSurface, surfaced, wornSurface, type Wear } from '../view/surfaces';
+import { boxUv, deckSurface, industrialSurface, STATION_TILE, stationSurface, surfaced, wornSurface, type Wear } from '../view/surfaces';
+import { repeating } from '../view/textures';
 import { cos, sin } from '../detmath';
 import { LAMP_GLINT, sheetSteel } from './cladding';
 import { glintHeld } from '../view/skylight';
@@ -21,7 +23,7 @@ export const FURNITURE_TILE = 40;
 /** How far apart a wall's ribs stand (units, 1.2 m), how wide and how deep each is (units: 12 cm, 8 cm). */
 export const RIB_STEP = 24;
 const RIB_WIDTH = 2.4;
-const RIB_DEPTH = 1.6;
+export const RIB_DEPTH = 1.6;
 /** The skirting rail at a wall's foot and the rail under its ceiling (units: 20 cm high, 4 cm proud of the ribs). */
 const RAIL_HEIGHT = 4;
 const RAIL_DEPTH = RIB_DEPTH + 0.8;
@@ -105,16 +107,69 @@ export function sleeveSign(length: number, height: number, radius: (x: number) =
 }
 
 /** A lamp's shade, `radius` across its mouth and `height` tall, seen from under it too: a painted cone, its middle at the origin. */
-export function lampshade(radius: number, height: number): THREE.Mesh {
+export function lampshade(radius: number, height: number, lit: number | null = 0xffc890): THREE.Mesh {
   const paint = kept('shade', () => Object.assign(glintHeld(sheetSteel(1, 0x4c4f48).clone(), LAMP_GLINT), { side: THREE.DoubleSide }));
-  return new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.16, radius, height, 40, 1, true), paint);
+  const cone = (share: number) => new THREE.CylinderGeometry(radius * 0.16 * share, radius * share, height, 40, 1, true);
+  const shade = new THREE.Mesh(cone(1), paint);
+  // the bulb lights its inside, which no lamp of the room reaches
+  if (lit !== null) {
+    // bright round the bulb, darker down to its rim, so one looks up into a cone and not at a disc
+    const inside = new THREE.CylinderGeometry(radius * 0.16 * 0.97, radius * 0.97, height, 40, 8, true);
+    const at = inside.getAttribute('position');
+    const tone = Float32Array.from({ length: at.count * 3 }, (_, i) => {
+      const down = 0.5 - at.getY(Math.floor(i / 3)) / height;
+      // the light's own color gone out of it last: the rim is the warmest
+      return (0.95 - 0.8 * down * (1.5 - 0.5 * down)) * [1, 1 - 0.12 * down, 1 - 0.3 * down][i % 3];
+    });
+    inside.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+    shade.add(new THREE.Mesh(inside, new THREE.MeshBasicMaterial({ color: lit, vertexColors: true, side: THREE.BackSide })));
+  }
+  return shade;
 }
 
 /** A box `w` by `h` by `d` about (x, y, z), not indexed, as `laid` and `joined` take it. */
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 
-/** A tube of `radius` (units) from `a` to `b`: a chair's frame, a stool's footring post, a rail. */
-export function tube(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides = 8): THREE.BufferGeometry {
+/** A pad of `w` by `h` by `d` (units) round the origin, its edges rounded by `round`, its faces swelling with their stuffing by `swell` of that. */
+export function pad(w: number, h: number, d: number, round: number, swell = 0.35): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d, 12, 12, 12);
+  const at = g.attributes.position;
+  const half = new THREE.Vector3(w / 2, h / 2, d / 2);
+  const inner = half.clone().subScalar(round);
+  const [p, core] = [new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < at.count; i++) {
+    p.fromBufferAttribute(at, i);
+    const [a, b, c] = [p.x / half.x, p.y / half.y, p.z / half.z].map((t) => 1 - t * t);
+    core.set(Math.min(inner.x, Math.max(-inner.x, p.x)), Math.min(inner.y, Math.max(-inner.y, p.y)), Math.min(inner.z, Math.max(-inner.z, p.z)));
+    p.sub(core).setLength(round * (1 + swell * Math.max(a * b, b * c, a * c))).add(core);
+    at.setXYZ(i, p.x, p.y, p.z);
+  }
+  g.computeVertexNormals();
+  return g.toNonIndexed();
+}
+
+/** A hard housing of `w` by `h` by `d` round the origin, its edges rounded by `round` and its faces flat: what a screen or a sign is set into, which a pad's swelling face would swallow. */
+export const casing = (w: number, h: number, d: number, round: number) => pad(w, h, d, round, 0);
+
+/** A plane facing +z turned to face +x (a quarter turn about y, no trigonometry). */
+export const FACING_X = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+
+/** The four walls of a room of the inner half extents `half` (units), its floor's middle at the origin: slabs of 20 cm standing round it. */
+export const roomWalls = ({ x, y, z }: THREE.Vector3): THREE.BufferGeometry[] => [box(x * 2, y * 2, 4, 0, y, -z - 2), box(x * 2, y * 2, 4, 0, y, z + 2), box(4, y * 2, z * 2, -x - 2, y, 0), box(4, y * 2, z * 2, x + 2, y, 0)];
+
+/** The worn plating of a room's bare steel in `color`: its ribs, rails and legs, too narrow for a word to stand on whole. Only a broad plate carries `words` stenciled. */
+export const roomSteel = (seed: number, color: number, words: readonly string[] = []) => glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(seed, words), 0.6), color }), 0.45);
+
+/** A finished room set at `place` in the world, with the surfaces figures stand on. */
+export function placed(root: THREE.Group, place: THREE.Vector3, surfaces: readonly Surface[]): THREE.Group {
+  root.userData.surfaces = surfaces;
+  root.position.copy(place);
+  root.updateMatrixWorld(true);
+  return root;
+}
+
+/** A tube of `radius` (units) from `a` to `b`, `end` thick at `b`: a chair's frame, a stool's footring post, a rail. */
+export function tube(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides = 8, end = radius): THREE.BufferGeometry {
   const along = b.clone().sub(a);
   const length = along.length();
   along.normalize();
@@ -122,7 +177,7 @@ export function tube(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides =
   if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
   side.normalize();
   const basis = new THREE.Matrix4().makeBasis(side, along, side.clone().cross(along));
-  return new THREE.CylinderGeometry(radius, radius, length, sides).applyMatrix4(basis).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).toNonIndexed();
+  return new THREE.CylinderGeometry(end, radius, length, sides).applyMatrix4(basis).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).toNonIndexed();
 }
 
 /** A run of tube through `points` (units), each stretch its own tube. */
@@ -151,6 +206,12 @@ export function mug(at: THREE.Vector3): THREE.BufferGeometry[] {
 /** A half torus (built in the xy plane, its arc from +x through +y) turned a quarter back about z, to bulge off a mug's side towards +x. */
 const HANDLE = new THREE.Matrix4().set(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 
+/** A candle's flame: a drop of light `high` (units) from its wick, widest low down, drawn out to a tip. */
+export function candleFlame(high: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const outline = [[0, 0], [0.09, 0.03], [0.15, 0.12], [0.17, 0.24], [0.15, 0.4], [0.1, 0.6], [0.05, 0.8], [0, 1]].map(([out, up]) => new THREE.Vector2(out * high, up * high));
+  return new THREE.LatheGeometry(outline, 14).translate(x, y, z).toNonIndexed();
+}
+
 /** A part without its index (as it is drawn, triangle by triangle), so parts built either way join. */
 const unindexed = (part: THREE.BufferGeometry) => (part.index ? part.toNonIndexed() : part);
 /** Parts joined into one geometry. */
@@ -158,7 +219,7 @@ export const joined = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts.m
 
 /** A room's parts in one of its materials, laid at `tile`: one mesh. */
 export function laid(parts: THREE.BufferGeometry[], material: THREE.Material, tile: number): THREE.Mesh {
-  return new THREE.Mesh(joined(parts.map((part) => boxUv(unindexed(part), tile))), material);
+  return new THREE.Mesh(joined(parts.map((part) => boxUv(unindexed(part), tile))), repeating(material));
 }
 
 /**
@@ -175,6 +236,8 @@ export interface Wall {
   to: number;
   height: number;
   open?: readonly (readonly [number, number])[];
+  /** Stretches of the wall without ribs, its rails running on: where a window sits in it. */
+  bare?: readonly (readonly [number, number])[];
 }
 
 /** A box on a wall: `s` along it, `y` up, `d` out from its face into the room, of size (length along, height, depth). */
@@ -190,7 +253,7 @@ export function onWall(wall: Wall, length: number, height: number, depth: number
  */
 export function wallTrim(wall: Wall): THREE.BufferGeometry[] {
   const parts: THREE.BufferGeometry[] = [];
-  const open = (s: number, reach: number) => (wall.open ?? []).some(([a, b]) => s + reach > a && s - reach < b);
+  const open = (s: number, reach: number) => [...(wall.open ?? []), ...(wall.bare ?? [])].some(([a, b]) => s + reach > a && s - reach < b);
   const first = wall.from + RIB_STEP / 2;
   for (let s = first; s < wall.to - RIB_STEP / 4; s += RIB_STEP) {
     if (!open(s, RIB_WIDTH)) parts.push(onWall(wall, RIB_WIDTH, wall.height, RIB_DEPTH, s, wall.height / 2, RIB_DEPTH / 2));

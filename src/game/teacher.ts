@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { callsHim } from '../campaign/talks';
 import { spareSkills, type Campaign } from '../campaign/campaign';
 import { lendActors, type ActorContext, type DrillActors, type Finds } from '../campaign/drillhost';
 import type { CampaignRun } from '../campaign/run';
@@ -23,6 +24,7 @@ import type { RacePlay } from './raceplay';
 import { RacingLine } from './racingline';
 import { DRILL_TORPEDOES, type Torpedoes } from './torpedoes';
 import { keepSchoolSteps, schoolSteps, type FlightSchool, type SchoolContext } from './school';
+import type { Film } from '../view/film';
 import type { Warnings } from './warnings';
 import type { Weapons } from './weapons';
 
@@ -61,8 +63,8 @@ export interface TeachWorld {
   readonly cockpit: boolean;
   readonly brakePhase: 'off' | 'brake' | 'return';
   readonly tethers: ReadonlyMap<Ship, Pick<Tether, 'anchor' | 'flying'>>;
-  readonly stage: unknown;
-  readonly campaign: Pick<Campaign, 'choices' | 'gullet' | 'habits' | 'snatches' | 'spare'>;
+  readonly stage: { readonly film: Pick<Film, 'over' | 'cut'> | null } | null;
+  readonly campaign: Pick<Campaign, 'done' | 'choices' | 'gullet' | 'habits' | 'snatches' | 'spare'>;
   readonly torpedoes: Pick<Torpedoes, 'list'>;
   readonly probes: Pick<Probes, 'drop' | 'list' | 'park'>;
   readonly wrecks: Pick<Wrecks, 'clear'>;
@@ -139,7 +141,7 @@ export class Teacher {
 
   /**
    * The Host skips what is being said (see FlightSchool.skip): the voice cut off, the lines waiting
-   * dropped, a drill of words alone over. Whether there was anything to skip.
+   * dropped, a drill of words alone over, a film cut short. Whether there was anything to skip.
    */
   skip(): boolean {
     const school = this.world.school;
@@ -147,7 +149,9 @@ export class Teacher {
     const speaking = this.parts.voice.speaking;
     const waiting = school.skip();
     this.parts.voice.stop();
-    return speaking || waiting;
+    // a film is cut to its end with its words
+    const cut = this.world.stage?.film?.cut() ?? false;
+    return speaking || waiting || cut;
   }
 
   /** The marker and racing line taken off the HUD. */
@@ -303,6 +307,9 @@ export class Teacher {
         stage: (name) => cues.stage(name),
         blast: (at) => cues.blast(at),
         gulletPlate: (open) => parts.board.showGullet(open),
+        get filmOver() {
+          return world.stage?.film?.over ?? true;
+        },
         get gulletLeft() {
           return parts.board.gulletLeft;
         },
@@ -314,6 +321,9 @@ export class Teacher {
           return world.campaign.gullet;
         },
         visitGullet: () => parts.run.visitGullet(),
+        get eveningCall() {
+          return callsHim(world.campaign);
+        },
         // a touch the clone feels streams into the Host: a jolt in the link, a dull thump
         feel: () => {
           cues.glitch(FEEL_GLITCH, FEEL_SECONDS);

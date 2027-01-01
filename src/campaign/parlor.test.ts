@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, KESH } from '../music/lines';
-import { campaignFrom, freshCampaign } from './campaign';
+import { campaignFrom, freshCampaign, PRINT_PRICE } from './campaign';
 import { type Answer, BOTTLE_CHANCE, BOTTLE_TAB, barFrom, bottleStands, freshBar, type Happening, Parlor, type ThingId, THINGS } from './parlor';
+import { SHOT_WORDS } from './prints';
 
 function visit(campaign = freshCampaign()) {
   const said: string[] = [];
@@ -43,19 +44,19 @@ describe('the talk at the bar', () => {
   it('never repeats what was said, on this visit or the next', () => {
     const first = visit();
     first.answer('A drink');
-    first.answer('That man');
+    first.answer('What’s that old');
     first.answer('Forget him');
     expect(first.said).toEqual([KESH.manners, KESH.staring, KESH.soft]);
     const next = visit(first.campaign);
     const texts = next.parlor.answers().map(({ text }) => text);
-    expect(texts.some((text) => text.startsWith('A drink') || text.startsWith('That man'))).toBe(false);
+    expect(texts.some((text) => text.startsWith('A drink') || text.startsWith('What’s that old'))).toBe(false);
   });
 
   it('is turned down until asked twice: the night costs a good bottle, comes once, and a no stays a no', () => {
     const v = visit();
     v.answer('And what does');
     v.answer('I could pay');
-    v.answer('How did you');
+    v.answer('How does anybody');
     v.answer('And since');
     v.answer('I’ve got a night');
     // no bottle, no night
@@ -77,7 +78,7 @@ describe('the talk at the bar', () => {
   it('lets the Host come back to the long nights on another visit, and takes no answer that is not open', () => {
     const v = visit();
     v.answer('A drink');
-    v.answer('How did you');
+    v.answer('How does anybody');
     v.answer('I’m sorry');
     v.answer('About those');
     v.answer('That sounds');
@@ -91,13 +92,70 @@ describe('the talk at the bar', () => {
   });
 });
 
+describe('the price of a big mouth', () => {
+  /** The regular who stares, answered with the line that starts with `answer`; the campaign after it. */
+  const stared = (answer: string) => {
+    const campaign = freshCampaign();
+    const parlor = new Parlor({ campaign, keep: (change) => change(campaign), say: () => {}, think: () => {}, happen: () => {} });
+    for (const start of ['A drink, then', 'What’s that old', answer]) parlor.pick(parlor.answers().find(({ text }) => text.startsWith(start))!);
+    return campaign;
+  };
+  it('is a black eye for the best line, and nothing for the others', () => {
+    expect(stared('I’ve scraped').quirk).toBe('blackEye');
+    expect(stared('Forget him').quirk).toBeNull();
+    expect(stared('Does your brother').quirk).toBeNull();
+  });
+
+  it('is twenty coins for asking what the landlady costs, never more than he has', () => {
+    for (const [coins, left] of [[100, 80], [5, 0]]) {
+      const campaign = { ...freshCampaign(), coins };
+      const parlor = new Parlor({ campaign, keep: (change) => change(campaign), say: () => {}, think: () => {}, happen: () => {} });
+      parlor.pick(parlor.answers().find(({ text }) => text.startsWith('And what does the landlady'))!);
+      expect(campaign.coins).toBe(left);
+    }
+  });
+});
+
+describe('one joke too many', () => {
+  const insulted = () => {
+    const v = visit();
+    v.answer('A drink');
+    expect(v.parlor.answers().some(({ text }) => text.startsWith('Hey, filter'))).toBe(false);
+    v.answer('What’s that old');
+    v.answer('Forget him');
+    Object.assign(v.campaign, { coins: 500, kit: ['boots'], quirk: 'blackEye' });
+    v.answer('Hey, filter');
+    expect(v.said.at(-1)).toBe(KESH.gun);
+    return v;
+  };
+
+  it('gets the clone shot: the next one printed and paid, what it wore gone, its joke in the logbook, once a campaign', () => {
+    const v = insulted();
+    v.answer('Him?');
+    expect(v.happened).toEqual(['shot']);
+    expect(v.campaign).toMatchObject({ coins: 500 - PRINT_PRICE, stamps: 1, kit: [], quirk: null, lastWords: [SHOT_WORDS] });
+    expect(campaignFrom(JSON.stringify(v.campaign)).lastWords).toEqual([SHOT_WORDS]);
+    v.parlor.wake();
+    expect(v.said.slice(-2)).toEqual([KESH.onTheWall, CAMPAIGN.barShot]);
+    expect(v.thoughts).toHaveLength(1);
+    expect(visit(v.campaign).parlor.answers().some(({ text }) => text.startsWith('Hey, filter'))).toBe(false);
+  });
+
+  it('is taken back for nothing, and can be made again another evening', () => {
+    const v = insulted();
+    v.answer('All right');
+    expect([v.said.at(-1), v.happened, v.campaign.coins]).toEqual([KESH.learns, [], 500]);
+    expect(visit(v.campaign).parlor.answers().some(({ text }) => text.startsWith('Hey, filter'))).toBe(true);
+  });
+});
+
 describe('Kesh’s bigger cave', () => {
   it('is named once the Host has heard of her husband’s, and wanted once it offers to finish it', () => {
     const v = visit();
     v.answer('A drink');
     const asks = () => v.parlor.answers().some(({ text }) => text.startsWith('How much bigger'));
     expect(asks()).toBe(false);
-    v.answer('How did you');
+    v.answer('How does anybody');
     v.answer('I’m sorry');
     v.answer('How much bigger');
     v.answer('Do you dance');

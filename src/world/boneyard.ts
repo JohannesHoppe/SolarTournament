@@ -651,6 +651,34 @@ function roundShell(radius: number, length: number, axis: 'x' | 'y' | 'z', theta
   return macroUv(turned, shift);
 }
 
+/** A shell as it is seen from inside it: its faces turned in, its plating turned about so a stencil reads there too. */
+function lining(shell: THREE.BufferGeometry): THREE.BufferGeometry {
+  const [index, uv, normal] = [shell.getIndex()!, shell.getAttribute('uv'), shell.getAttribute('normal')];
+  for (let k = 0; k < index.count; k += 3) {
+    const second = index.getX(k + 1);
+    index.setX(k + 1, index.getX(k + 2));
+    index.setX(k + 2, second);
+  }
+  for (let i = 0; i < uv.count; i++) {
+    uv.setX(i, -uv.getX(i));
+    normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+  }
+  return shell;
+}
+
+/** The hangar hall's own light, what its tubes throw and the tubes themselves, apart from every other lamp of the yard, so its night shift can turn it down. */
+const hallLights: THREE.MeshBasicMaterial[] = [];
+/** Turns the hall's light to `share` of the day's (see world/weldbay). */
+export function lightHall(share: number) {
+  // a tube turned down goes dark long before its light on the plates does: the eye takes it for a white bar else
+  for (const material of hallLights) material.color.copy(material.userData.full as THREE.Color).multiplyScalar(material.userData.tube ? share * share : share);
+}
+function hallLit(material: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial {
+  material.userData.full = material.color.clone();
+  hallLights.push(material);
+  return material;
+}
+
 /** Texture coordinates for a curved part (a dome, a cap, a tube) from where its points lie, at the plating's scale: no pole pinched, no seam stretched. */
 function planarUv(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   const p = geometry.getAttribute('position');
@@ -723,6 +751,7 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
       const length = half.x * 2;
       const base = -center.y + GROUND;
       group.add(new THREE.Mesh(roundShell(VAULT_RADIUS, length, 'x', Math.PI, Math.PI, shift).translate(0, base, 0), platingOf(part)));
+      group.add(new THREE.Mesh(lining(roundShell(VAULT_RADIUS - 6, length, 'x', Math.PI, Math.PI, shift).translate(0, base, 0)), platingOf(part)));
       // ribs round the outside every 20 m, the door's arch in hazard paint, lamps along it
       const ribs: THREE.BufferGeometry[] = [];
       for (let x = -half.x + 50; x < half.x; x += 400) ribs.push(arch(VAULT_RADIUS + 20, 40, 60, x, base));
@@ -746,7 +775,9 @@ function depotPart(part: DepotPart, half: THREE.Vector3, steel: THREE.Material, 
         }
       }
       add(boxes, steel);
-      add(panels, looks.light);
+      const tubes = hallLit(looks.light.clone());
+      tubes.userData.tube = true;
+      add(panels, tubes);
       add([block(50, 50, 50, half.x * 0.5, base + VAULT_RADIUS + 25, 0)], looks.beacon);
       anchors(group, looks, steel, r, [-1, 1].flatMap((side) => [-0.7, 0, 0.7].map((k) => [new THREE.Vector3(k * half.x, base + VAULT_RADIUS * 0.7, side * VAULT_RADIUS * 0.7), new THREE.Vector3(k * half.x, base, side * (VAULT_RADIUS + 700))] as const)));
       break;
@@ -964,7 +995,7 @@ function hallLight(at: THREE.Vector3, looks: ReturnType<typeof depotLooks>): THR
   const onPad = new THREE.CircleGeometry(PAD_RADIUS - 2, 40).applyMatrix4(FLAT).translate(at.x, at.y + 24, at.z);
   const deck = new THREE.PlaneGeometry(x1 - x0 + HALL_DECK.front, BAY_HALF_WIDTH * 2 - 10, 24, 20).applyMatrix4(FLAT).translate(at.x - HALL_DECK.front / 2, at.y + HALL_DECK.high + 1.5, at.z);
   const end = halfDisc(VAULT_RADIUS - 16).translate(x1 - 6, at.y, at.z);
-  const vault = roundShell(VAULT_RADIUS - 14, x1 - x0, 'x', Math.PI, Math.PI, 0).translate(at.x, at.y, at.z);
+  const vault = lining(roundShell(VAULT_RADIUS - 14, x1 - x0, 'x', Math.PI, Math.PI, 0)).translate(at.x, at.y, at.z);
   // the vault's coordinates for its grime: the deck and the end wall have none
   vault.deleteAttribute('uv1');
   const parts = [deck, onPad, end, vault].map((part) => noUv(part.index ? part.toNonIndexed() : part));
@@ -979,8 +1010,7 @@ function hallLight(at: THREE.Vector3, looks: ReturnType<typeof depotLooks>): THR
     for (const lamp of lamps) {
       way.subVectors(lamp.at, p);
       const square = way.lengthSq();
-      // the vault's shell faces out: lit on whichever side looks at the lamp
-      const facing = Math.abs(n.dot(way)) / Math.sqrt(square);
+      const facing = Math.max(0, n.dot(way)) / Math.sqrt(square);
       sum.r += (lamp.light.r * facing) / (square + 20_000);
       sum.g += (lamp.light.g * facing) / (square + 20_000);
       sum.b += (lamp.light.b * facing) / (square + 20_000);
@@ -988,7 +1018,7 @@ function hallLight(at: THREE.Vector3, looks: ReturnType<typeof depotLooks>): THR
     sum.toArray(colors, i * 3);
   }
   lit.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const sheet = new THREE.Mesh(lit, new THREE.MeshBasicMaterial({ map: looks.pad.map, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const sheet = new THREE.Mesh(lit, hallLit(new THREE.MeshBasicMaterial({ map: looks.pad.map, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
   sheet.userData.shadowless = true;
   return sheet;
 }
@@ -1479,7 +1509,9 @@ function laneLights(floor: number): THREE.Group {
     const x = column * (RACK_LENGTH + RACK_GAP) - RACK_LENGTH / 2;
     const z = side * ROW_SPACING;
     const [wide, high] = [1100, 275];
-    group.add(new THREE.Mesh(new THREE.PlaneGeometry(wide, high).applyMatrix4(FACING_OUT).translate(x - 14, top + 60 + high / 2, z), new THREE.MeshBasicMaterial({ map: signTexture(text, color, [...dead]), toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true })));
+    group.add(new THREE.Mesh(new THREE.PlaneGeometry(wide, high).applyMatrix4(FACING_OUT).translate(x - 14, top + 60 + high / 2, z), new THREE.MeshBasicMaterial({ map: signTexture(text, color, [...dead]), toneMapped: false })));
+    // its back is a sheet of steel: from behind nobody reads it the wrong way round
+    steel.push(block(6, high, wide, x - 9, top + 60 + high / 2, z));
     for (const k of [-0.42, 0, 0.42]) steel.push(block(20, high + 120, 20, x + 4, top + high / 2, z + k * wide));
     steel.push(block(16, 16, wide, x + 4, top + 60, z), block(16, 16, wide, x + 4, top + 60 + high, z));
   }

@@ -5,9 +5,16 @@ import { clone as cloneRigged } from 'three/addons/utils/SkeletonUtils.js';
 import type { Cast } from '../music/lines';
 import { atan2, exp, hypot } from '../detmath';
 import { setFromAxisAngle, setFromEuler } from '../detthree';
+import { heldThing } from '../world/held';
 import { shadowed } from '../world/lamps';
-import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Mouth, type Role, roleOf } from './gestures';
+import type { Film } from './film';
+import { type Habit, type Gesture, Hands, HABITS, type HeldThing, type Lean, leaning } from './habits';
+import { Grip, gripOf, type Holding } from './grip';
+import { Reach } from './reach';
+import { BLEND, Blink, JAW_OPEN, LID_CLOSE, MOTIONS, Regard, Stir, SEATED, SEATED_AS, seatDrop, stooped, Mouth, type Role, roleOf } from './gestures';
+import { isCloth } from './farfigure';
 import { Crowd, RiggedFar } from './crowd';
+import { Locks } from './locks';
 import { personLook, wornLook } from './personlook';
 import { shine } from './surfaces';
 
@@ -30,21 +37,59 @@ const GAZE = 4;
 /** A person's figure is built in meters (see tools/people); the world counts in units of 5 cm. */
 const UNITS_PER_METER = 20;
 
+/** A figure somebody is seen as besides their own (see Placement.figure). */
+export type Seen = 'bare' | 'welder' | 'dealer' | 'cleaner' | 'tugger' | 'sulfur' | 'painter' | 'usher' | 'doorman' | 'newcomer' | 'clerk' | 'steward';
+
+/** What somebody does in a film (see view/film) besides standing about: what they look at and where their right hand lies at a moment of it (s; world). */
+export interface Act {
+  who: Cast;
+  /** What they look at. */
+  gaze(t: number): THREE.Vector3;
+  /** Where the right wrist lies, and how much of the arm goes there (0 none: their motion's own); without it their hands keep their habit (see view/habits). */
+  hand?(t: number): { at: THREE.Vector3; share: number };
+  /** How that hand is closed, and round what (see view/grip); left out, on something thin between thumb and fingers. */
+  holds?(t: number): Holding;
+  /**
+   * What their mouth does while they eat, in place of talking: how far the jaw hangs open (rad), and
+   * how far what they hold is at their lips (0 to 1), their fingers then `held` from the lips' middle
+   * (units; x to their left, y up, z ahead), wherever the head has turned.
+   */
+  mouth?(t: number): { open: number; near: number; held: THREE.Vector3 } | null;
+  /** What their hands do in place of their habit (null: the habit's own). */
+  gesture?(t: number): Gesture | null;
+  /** Which way they stand (rad about y, as Placement.facing); they turn on their feet between two shots. */
+  facing?(t: number): number;
+  /** Their whole body's place and turn, as they fall or lie (world; its origin between their heels, facing +z at no turn), in place of `facing`. */
+  body?(t: number): { at: THREE.Vector3; turn: THREE.Quaternion };
+}
+
 /** Where a person stands in a scene: on the floor at `at` (world units), facing `facing` (rad about y, 0 towards +z). */
 export interface Placement {
   who: Cast;
+  /** The figure they are seen as, where it is not their own (`bare`: Spare without his helmet, the face every clone of the Host has; `welder`: Pim in her pressure suit, at work in vacuum; `dealer`: a dealer of Occator's market, `cleaner`: the night shift's at Stickney, `tugger`: an ice tug's pilot; these three are silent and stand about in the motions of `who`). */
+  figure?: Seen;
+  /** They sit at a table (see view/gestures, SEATED), `at` the seat under them. */
+  seated?: boolean;
+  /** They lean on what stands beside them, one hand on its top. */
+  leans?: Lean;
+  /** What their hands do here in place of their own habit. */
+  habit?: Habit;
+  /** What they hold here in place of what their habit has in that hand. */
+  holds?: HeldThing;
+  /** They are not seen until `unmask` puts them in the place of the one who sits there. */
+  waits?: boolean;
   at: THREE.Vector3;
   facing: number;
 }
 
 const loader = new GLTFLoader();
 /** The people's figures as fetched (`public/assets/people/<who>.glb`), once each. */
-const figures = new Map<Cast, Promise<THREE.Group>>();
+const figures = new Map<Cast | Seen, Promise<THREE.Group>>();
 /** The motions every figure shares (`public/assets/people/moves.glb`), by their names, fetched once. */
 let moves: Promise<Map<string, THREE.AnimationClip>> | null = null;
 
 /** Fetches a person's figure, once. */
-export function loadFigure(who: Cast): Promise<THREE.Group> {
+export function loadFigure(who: Cast | Seen): Promise<THREE.Group> {
   let figure = figures.get(who);
   if (!figure) {
     figure = loader.loadAsync(`${import.meta.env.BASE_URL}assets/people/${who}.glb`).then((gltf) => personLook(gltf.scene)).catch((error) => {
@@ -79,6 +124,10 @@ export interface Extra {
   facing: number;
   size?: number;
   tint?: number;
+  /** Still in its printer, done this high (see view/crowd, Member). */
+  printed?: number;
+  /** Not in the room until Stage.show brings them in. */
+  waits?: boolean;
 }
 
 /** The parade's clones' visor: a pilot's sun visor, mirrored in a full gold that stands out from the pale marble it mirrors, no face behind it to be seen. */
@@ -90,7 +139,7 @@ export function dress(person: THREE.Object3D, tint: number | undefined, sunVisor
     if (!(part instanceof THREE.Mesh)) return;
     const material = part.material as THREE.MeshStandardMaterial;
     if (sunVisor && material.name.endsWith('_visor')) part.material = SUN_VISOR;
-    else if (tint !== undefined && material.name.endsWith('_cloth')) {
+    else if (tint !== undefined && isCloth(material)) {
       part.material = wornLook(material.clone());
       (part.material as THREE.MeshStandardMaterial).color.set(tint);
     }
@@ -103,6 +152,15 @@ const extras = new Map<string, Promise<THREE.Group>>();
 /** The figures made from another's: the Host's own body in its couch, as its own eyes see it. */
 const MADE: Readonly<Record<string, { from: string; make: (figure: THREE.Group) => THREE.Group }>> = { own: { from: 'host', make: ownBody } };
 
+/** Who lies under a holed hull's frost (see world/hoarfrost), and how thick. */
+const FROSTED: Readonly<Record<string, number>> = { toma: 0.12 };
+const under = (group: THREE.Group, hoar: number) => {
+  group.traverse((part) => {
+    if (part instanceof THREE.Mesh) for (const material of [part.material].flat()) (material as THREE.Material).userData.hoar = hoar;
+  });
+  return group;
+};
+
 /** Fetches a silent person's posed figure, once. */
 export function loadExtra(figure: string): Promise<THREE.Group> {
   let made = extras.get(figure);
@@ -113,6 +171,7 @@ export function loadExtra(figure: string): Promise<THREE.Group> {
       extras.delete(figure);
       throw error;
     });
+    if (figure in FROSTED) made = made.then((group) => under(group, FROSTED[figure]));
     extras.set(figure, made);
   }
   return made;
@@ -136,6 +195,25 @@ interface Hinge {
   axis: THREE.Vector3;
 }
 
+/** The bones a mouth is measured by: both lips' middles, on the skin, and the head they sit in. */
+interface Lips {
+  upper: THREE.Object3D;
+  lower: THREE.Object3D;
+  head: THREE.Object3D;
+}
+function lipsOf(figure: THREE.Object3D): Lips | null {
+  const [upper, lower, head] = ['Bip01_MUpperLip', 'Bip01_MBottomLip', 'Bip01_Head'].map((name) => figure.getObjectByName(name));
+  return upper && lower && head ? { upper, lower, head } : null;
+}
+const [lipsMiddle, ahead, aside] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+/** The point `held` from the lips' middle, in the head's own directions laid level (see Act.mouth). */
+export function fromLips({ upper, lower, head }: Lips, held: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+  upper.getWorldPosition(lipsMiddle).add(lower.getWorldPosition(out)).multiplyScalar(0.5);
+  ahead.subVectors(lipsMiddle, head.getWorldPosition(out)).setY(0).normalize();
+  aside.crossVectors(UP, ahead);
+  return out.copy(lipsMiddle).addScaledVector(aside, held.x).addScaledVector(UP, held.y).addScaledVector(ahead, held.z);
+}
+
 /** A person standing in the scene, moving. */
 interface Actor {
   who: Cast;
@@ -143,14 +221,29 @@ interface Actor {
   actions: Record<Role, THREE.AnimationAction>;
   role: Role;
   jaw: Hinge | null;
+  lips: Lips | null;
   lids: Hinge[];
   mouth: Mouth;
   blink: Blink;
+  /** How it looks at the clone; those who are only in the room with others do not. */
+  regard: Regard | null;
+  stir: Stir;
+  /** Their loose hair, swinging after the head. */
+  locks: Locks;
+  /** What their hands are at while they stand about (see view/habits); nothing in a film, which directs them, nor at a table. */
+  hands: Hands | null;
+  /** The right hand's reach, where a film directs it (see Act). */
+  reach: Reach | null;
+  grip: Grip | null;
 }
 
+/** How a directed hand is closed where its film says nothing else. */
+const PINCH: Holding = { how: 'pinch' };
 const across = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
+const AHEAD = new THREE.Vector3(0, 0, 1);
 const step = new THREE.Vector3();
+const [laid, off, toLips] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const turn = new THREE.Quaternion();
 const world = new THREE.Quaternion();
 
@@ -202,6 +295,12 @@ function gather(parent: THREE.Object3D, kept: readonly (THREE.Object3D | null)[]
 /** An angle past its `limit` brought back by `share` of the way to a little within it; any other stays. */
 const within = (angle: number, limit: number, share: number) => (Math.abs(angle) <= limit ? angle : angle + (Math.sign(angle) * limit * 0.9 - angle) * share);
 
+/** The materials a suit's helmet is made of (see tools/people/rocketbox.py, helmet). */
+const HELMET_PARTS = /_(helmet|visor|trim_helmet)$/;
+
+/** How long a film waits for its people (s). */
+const FILM_WAITS = 8;
+
 export class Stage {
   readonly root = new THREE.Group();
   private yaw = 0;
@@ -215,6 +314,18 @@ export class Stage {
   private readonly actors: Actor[] = [];
   private readonly crowd: Crowd | null = null;
   private readonly dancers: { person: THREE.Object3D; mixer: THREE.AnimationMixer; orbit?: Extra['orbit']; angle: number; at: THREE.Vector3; facing: number }[] = [];
+
+  /** The film the scene is (see view/film), and what its people do in it; the clone's own eyes see a scene without one. */
+  film: Film | null = null;
+  /** The arena's field is not drawn behind it (see ScenePlan.empty). */
+  empty = false;
+  /** When the film has the stadium's crowd on the loudspeakers (s). */
+  roar: readonly [number, number] | null = null;
+  get roars() {
+    return !!this.film && !!this.roar && this.film.time >= this.roar[0] && this.film.time < this.roar[1];
+  }
+  acts: readonly Act[] = [];
+  private waited = 0;
 
   /** How many people have come in so far, the silent ones too: what stands on the floor changed (see Render's contact shadows). */
   arrivals = 0;
@@ -257,6 +368,7 @@ export class Stage {
       const posed = silent.filter((extra) => !extra.cast && !extra.motion);
       if (posed.length) {
         this.crowd = new Crowd(posed, loadExtra, () => this.arrivals++);
+        for (const { figure, waits } of posed) if (waits) this.crowd.show(figure, false);
         crowd.add(this.crowd.root);
       }
       for (const extra of silent) {
@@ -274,7 +386,7 @@ export class Stage {
       }
     }
     for (const placement of people) {
-      Promise.all([loadFigure(placement.who), loadMoves()]).then(
+      Promise.all([loadFigure(placement.figure ?? placement.who), loadMoves()]).then(
         ([figure, clips]) => this.enter(placement, figure, clips),
         (error) => console.warn('Figure failed', placement.who, error),
       );
@@ -313,29 +425,84 @@ export class Stage {
   }
 
   /** A person steps in: their own copy of the figure, its bones and its motions, standing about at a moment of its own; they throw the lamps' shadows and take them. */
-  private enter({ who, at, facing }: Placement, figure: THREE.Group, clips: Map<string, THREE.AnimationClip>, into: THREE.Object3D = this.root, size = 1, sunVisor = false) {
+  private enter({ who, at, facing, seated, waits, leans, holds, habit: here, figure: seenAs }: Placement, figure: THREE.Group, clips: Map<string, THREE.AnimationClip>, into: THREE.Object3D = this.root, size = 1, sunVisor = false) {
     const person = cloneRigged(figure) as THREE.Group;
-    if (sunVisor) dress(person, undefined, true);
+    if (sunVisor || seenAs === 'welder') dress(person, undefined, true);
     person.updateMatrixWorld(true);
     const jaw = hinge(person, 'Bip01_MJaw');
     const lids = ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map((name) => hinge(person, name)).filter((h): h is Hinge => h !== null);
+    const pelvis = (person.getObjectByName('Bip01_Pelvis')?.getWorldPosition(new THREE.Vector3()).y ?? 0) - person.getWorldPosition(new THREE.Vector3()).y;
     // a skinned body's bounds are its rest's: never culled by them
     person.traverse((part) => (part.frustumCulled = false));
+    const motions = seated ? (SEATED_AS[who] ?? SEATED) : MOTIONS[who];
+    // read off the figure at rest, before it is turned into its place
+    const as = (role: Role) => stooped(clips.get(motions?.[role] ?? '') ?? new THREE.AnimationClip(role, 0, []), person);
+    const regard = into === this.root ? new Regard(person) : null;
+    const reach = this.acts.some((act) => act.who === who && act.hand) ? new Reach(person, 'R') : null;
+    const down = seated ? seatDrop(person) * UNITS_PER_METER * size : 0;
+    const moving = { idle: as('idle'), listen: as('listen'), talk: as('talk') };
     this.stand(person, at, facing, size, into);
-    const motions = MOTIONS[who];
+    person.position.y -= down;
+    // over towards that side, on their feet
+    if (leans) person.quaternion.multiply(setFromAxisAngle(turn, AHEAD, leans.on === 'R' ? leans.tilt : -leans.tilt));
+    if (seenAs === 'bare') this.masked.under = person;
+    else if (seated) this.masked.over = person;
+    if (waits) person.visible = false;
     if (!motions) return;
     const mixer = new THREE.AnimationMixer(person);
-    const action = (role: Role) => mixer.clipAction(clips.get(motions[role]) ?? new THREE.AnimationClip(motions[role], 0, []));
+    const action = (role: Role) => mixer.clipAction(moving[role]);
     const actions = { idle: action('idle'), listen: action('listen'), talk: action('talk') };
     // nobody in a room moves in step with anyone else
     actions.idle.play();
     actions.idle.time = Math.random() * actions.idle.getClip().duration;
-    this.actors.push({ who, mixer, actions, role: 'idle', jaw, lids, mouth: new Mouth(), blink: new Blink(Math.random) });
+    const own = into !== this.root ? undefined : (here ?? (seated || reach ? undefined : HABITS[who]));
+    const all = leans ? leaning(own, leans, pelvis) : own;
+    // the right hand a film directs lies where the film says, whatever their habit does with the other
+    const habit = all && reach ? { ...all, R: undefined } : all;
+    const held = habit?.thing ? heldThing(holds ?? habit.thing.what) : null;
+    if (held) {
+      shadowed(held);
+      this.root.add(held);
+    }
+    const hands = habit ? new Hands(person, habit, held, Math.random() * 9) : null;
+    this.actors.push({ who, mixer, actions, role: 'idle', jaw, lips: lipsOf(person), lids, mouth: new Mouth(), blink: new Blink(Math.random), regard, stir: new Stir(Math.random), locks: new Locks(person), reach, grip: reach && new Grip(person, 'R'), hands });
+  }
+
+  /** Who sits there in a helmet, and the same man without it, waiting unseen (see Placement.waits). */
+  private readonly masked: { over: THREE.Object3D | null; under: THREE.Object3D | null } = { over: null, under: null };
+
+  /**
+   * The helmet comes off (looks only): the figure in it gives its place to the one without, and the
+   * helmet lies at `at` (world, its rim's middle), turned by `facing`, a copy of the parts the
+   * figure wears it as, at rest.
+   */
+  unmask(at: THREE.Vector3, facing: number) {
+    const { over, under } = this.masked;
+    if (!over || !under || !over.visible) return;
+    over.visible = false;
+    under.visible = true;
+    const helmet = new THREE.Group();
+    over.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || !HELMET_PARTS.test((part.material as THREE.Material).name)) return;
+      const shell = new THREE.Mesh(part.geometry.clone(), part.material as THREE.Material);
+      shell.geometry.deleteAttribute('skinIndex');
+      shell.geometry.deleteAttribute('skinWeight');
+      helmet.add(shell);
+    });
+    // its rim to the origin
+    const bounds = new THREE.Box3().setFromObject(helmet);
+    for (const part of helmet.children) (part as THREE.Mesh).geometry.translate(-(bounds.min.x + bounds.max.x) / 2, -bounds.min.y, -(bounds.min.z + bounds.max.z) / 2);
+    this.stand(helmet, at, facing, 1, this.root);
   }
 
   /** The people move on by `dt` (s): who speaks (`talking`, one of them or nobody) talks, the others listen, and nobody stands still. */
   animate(dt: number, talking: Cast | null) {
-    this.move(dt);
+    if (this.film) {
+      // it begins once its people stand in it, or without them where they cannot be fetched
+      this.waited += dt;
+      if (this.settled || this.waited > FILM_WAITS) this.film.step(dt);
+      (this.set.userData.play as ((t: number) => void) | undefined)?.(this.film.time);
+    } else this.move(dt);
     this.crowd?.animate(dt);
     // what moves in the room by itself (Rask's lamp in the draft)
     (this.set.userData.animate as ((dt: number) => void) | undefined)?.(dt);
@@ -356,11 +523,60 @@ export class Stage {
         actor.actions[actor.role].fadeOut(BLEND);
         actor.role = role;
       }
+      const act = this.film && this.acts.find(({ who }) => who === actor.who);
+      actor.grip?.release();
+      actor.reach?.release();
+      actor.regard?.release();
+      actor.hands?.release();
       actor.mixer.update(dt);
-      if (actor.jaw) bend(actor.jaw, JAW_OPEN * actor.mouth.step(dt, role === 'talk', Math.random));
+      if (act?.body) {
+        const { at, turn: lies } = act.body(this.film!.time);
+        const person = actor.mixer.getRoot() as THREE.Object3D;
+        person.position.copy(at);
+        person.quaternion.copy(lies);
+      }
+      actor.regard?.meet(act ? act.gaze(this.film!.time) : this.eyeNow, dt);
+      // who falls or lies there does not nod
+      if (!act?.body) actor.regard?.stir(actor.stir.step(dt, role));
+      if (act?.gesture && actor.hands) actor.hands.gesture = act.gesture(this.film!.time);
+      actor.hands?.lay(role, dt);
+      if (act?.facing) setFromEuler((actor.mixer.getRoot() as THREE.Object3D).quaternion, 0, act.facing(this.film!.time), 0);
+      const eats = act?.mouth?.(this.film!.time);
+      if (actor.jaw) bend(actor.jaw, eats ? eats.open : JAW_OPEN * actor.mouth.step(dt, role === 'talk', Math.random));
+      if (act?.hand && actor.reach) {
+        const { at, share } = act.hand(this.film!.time);
+        actor.reach.lay(at, share);
+        this.take(actor, at, share, act.holds?.(this.film!.time) ?? PINCH, eats);
+        (this.set.userData.hold as ((t: number, grip: THREE.Object3D) => void) | undefined)?.(this.film!.time, actor.reach.hand);
+      }
+      actor.locks.swing(dt);
       const closed = LID_CLOSE * actor.blink.step(dt, Math.random);
       for (const lid of actor.lids) bend(lid, closed);
     }
+  }
+
+  /** A directed hand closed on what it holds; where that has a place of its own, the wrist is laid anew until the fingers are there. */
+  private take({ reach, grip, lips }: Actor, wrist: THREE.Vector3, share: number, holding: Holding, eats?: ReturnType<NonNullable<Act['mouth']>>) {
+    if (!reach || !grip) return;
+    grip.close(reach.hand, holding, share);
+    let at = holding.at;
+    if (eats && eats.near > 0 && lips) at = gripOf(reach.hand, toLips).lerp(fromLips(lips, eats.held, step), eats.near);
+    if (!at || share <= 0) return;
+    laid.copy(wrist);
+    for (let round = 0; round < 3; round++) {
+      off.copy(at).sub(gripOf(reach.hand, step));
+      if (off.lengthSq() < 0.001) return;
+      laid.add(off);
+      grip.release();
+      reach.release();
+      reach.lay(laid, share);
+      grip.close(reach.hand, holding, share);
+    }
+  }
+
+  /** A silent figure brought into the room, or taken out of it (see Extra.waits). */
+  show(figure: string, on: boolean) {
+    this.crowd?.show(figure, on);
   }
 
   /** The clone steps over so its eyes stand at `to` (world), or back to where it stood; whether it is there yet is `arrived`. */
@@ -410,8 +626,12 @@ export class Stage {
     this.pitch = THREE.MathUtils.clamp(this.pitch + pitch * TURN_RATE * dt, Math.min(-PITCH_LIMIT, this.pitch), Math.max(PITCH_LIMIT, this.pitch));
   }
 
-  /** The camera at the clone's eyes, looking where its head is turned. */
+  /** The camera at the clone's eyes, looking where its head is turned; in a film on its rails. */
   pose(camera: THREE.Camera) {
+    if (this.film) {
+      this.film.pose(camera);
+      return;
+    }
     camera.position.copy(this.eyeNow);
     setFromEuler(camera.quaternion, this.pitch, this.look + this.yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
@@ -419,6 +639,7 @@ export class Stage {
 
   /** The set and the people leave the world (the figures and the set stay cached for the next time). */
   remove() {
+    (this.set.userData.left as (() => void) | undefined)?.();
     for (const actor of this.actors) actor.mixer.stopAllAction();
     for (const dancer of this.dancers) dancer.mixer.stopAllAction();
     this.crowd?.dispose();

@@ -155,12 +155,12 @@ export function milkyWayLight(d: THREE.Vector3, out: Float32Array | Uint8Array |
 }
 
 
-/** The faint stars below the catalogue's limit (see faintStars), and the magnitudes they span. */
+/** The faint stars generated beside the known ones (see faintStars), and the magnitudes they span. */
 const FAINT_COUNT = 24000;
 const FAINT_MAGNITUDES = [6.8, 9];
 
 /**
- * The stars too faint for the catalogue (fainter than the seventh magnitude, below what the eye
+ * The stars too faint for the table of real ones (fainter than the seventh magnitude, below what the eye
  * sees under a dark sky), generated: FAINT_COUNT of them, scattered over the sky the more
  * densely the brighter the Milky Way (see milkyWayLight) is there, a few everywhere, ever more
  * of them the fainter (as on the real sky), in the colors of ordinary stars. None of them is

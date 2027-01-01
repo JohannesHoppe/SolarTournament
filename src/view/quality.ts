@@ -35,11 +35,11 @@ export interface Look {
   traces: boolean;
   /** Whether the stones strewn over a world's ground are drawn (see world/stones, setStones). */
   stones: boolean;
-  /** Whether a room in person mirrors itself in its metal, marble and glass (see view/mirror), and what is polished outside the ships flying past it (see view/shipmirror). */
+  /** Whether what is polished outside mirrors the ships flying past it (see view/shipmirror), the camera's lens the sun and a plume's ice the light (see view/lens). A room in person mirrors itself on every rung (see view/mirror). */
   mirrors: boolean;
   /** Whether the air under a room's lamps shows their cones and its dust (see world/shafts, setBeams). */
   beams: boolean;
-  /** The share of the picture's resolution the shade in a room's corners is reckoned at (see view/occlusion), 0 for none. */
+  /** The share of the picture's resolution the shade in a room's corners is reckoned at (see view/occlusion), 0 for none; at most half: the shade is soft and smoothed, in full it looks the same and takes some 8 ms more a frame at 1080p on an Apple M4. */
   occlusion: number;
   /** Samples per pixel the scene's edges are smoothed with on a screen of coarse pixels (see edgeSamples), 0 for none. */
   edges: number;
@@ -52,7 +52,7 @@ export interface Look {
 /** Knobs whose change compiles shaders anew: the governor turns them only where a hitch goes unseen (see Look, safe). */
 export const COMPILING: readonly (keyof Look)[] = ['shadows', 'lacquer', 'lampShadows', 'mirrors'];
 
-const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 3072, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, stones: true, mirrors: true, beams: true, occlusion: 1, edges: 4, lampShadows: 3, lampMap: 1024 };
+const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 3072, lacquer: true, particles: 1, rocks: 1, belt: 1, showcase: { pixelRatio: 2, shadows: true, every: 1 }, spokes: true, landmark: 1, lens: 6, traces: true, stones: true, mirrors: true, beams: true, occlusion: 0.5, edges: 4, lampShadows: 3, lampMap: 1024 };
 
 /**
  * The ladder, each rung a change to the one above it: the largest saving for the least loss
@@ -76,7 +76,7 @@ const FULL: Look = { pixelRatio: 2, bloom: 1, shadows: 3072, lacquer: true, part
 const STEPS: Partial<Look>[] = [
   {},
   { pixelRatio: 1.75 },
-  { bloom: 0.5, lens: 4, occlusion: 0.5 },
+  { bloom: 0.5, lens: 4 },
   { rocks: 0.5 },
   { rocks: 0.25, landmark: 0.5 },
   { shadows: 2048, lampMap: 512, edges: 2 },

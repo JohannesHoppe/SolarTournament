@@ -13,6 +13,8 @@
  */
 :root {
   --accent: #ff9d00;
+  /* the card beside the campaign's star map */
+  --board-card: clamp(330px, 27vw, 410px);
   --accent-strong: #4d91ff;
   /* Neon: white tube, a halo in shades of the color */
   --neon-orange: 0 0 1px #fff, 0 0 3px #ffd9a0, 0 0 8px #ff9d00, 0 0 14px #ff9d00, 0 0 24px #ff7b00, 0 0 40px #ff5a00, 0 0 64px #ff5a00;
@@ -696,39 +698,225 @@ body:has(#hangar-plate:not([hidden])) #hangar {
 }
 
 /*
- * The job board: a briefing, not a terminal. The wallet over the story's next job, the job as a
- * card with Continue, a row of small buttons to everything else, each opening one short list
- * under them. It stands where the menu stood, its top fixed, so a list opened or a detail line
- * growing pushes only downwards.
+ * The campaign's star map (see view/board): the map fills the screen to the left of the card, the
+ * wallet and the card stand on the right, what the Host needs and his two buttons at the foot. On
+ * an upright screen all of it stands in one column, the map scrolled sideways.
  */
 #board {
-  /* over any other plate it is opened above (the pause menu, when a free flight is left for it) */
+  position: fixed;
+  inset: 0;
+  /* over any plate it is opened above (the pause menu, when a free flight is left for it) */
   z-index: 25;
-  top: max(16px, 6vh);
-  max-height: calc(100dvh - max(16px, 6vh) - 16px);
-  transform: translateX(-50%);
-  width: min(440px, calc(100vw - 32px));
+  overflow: hidden;
+  background: #04060e;
   text-align: left;
-  background: rgba(6, 12, 28, 0.72);
-  backdrop-filter: blur(3px);
 }
 
-.board-top {
+/* the ship on its pad beside the card (see Board.look): the map steps back */
+#board.pad {
+  background: none;
+}
+
+#board.pad .board-map {
+  display: none;
+}
+
+/* the wallet stands where the menu's radio box does; the radio's key works on */
+body:has(#board:not([hidden])) #now-playing {
+  visibility: hidden;
+}
+
+/* the map, and the HUD's ship markers: the whole screen, nothing past its edge */
+.board-map,
+.markers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.board-map {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.board-map:active {
+  cursor: grabbing;
+}
+
+/* the map's picture, and the attitude (horizon, pitch ladder and heading tape), each on a canvas of its own */
+.board-picture,
+#hud-attitude {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* the names step back while the map moves */
+.board-places {
+  transition: opacity 0.18s;
+}
+
+.moving .board-places {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* how close the map is: closer, farther, and the three sights of the whole */
+.board-zoom {
+  position: absolute;
+  right: calc(var(--board-card) + 52px);
+  bottom: 22px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
-.board-top h2 {
-  font-size: 1rem;
-  letter-spacing: 0.08em;
+.board-zoom button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+.board-zoom > button {
+  padding: 0;
+  font-size: 1.15rem;
+}
+
+.board-levels {
+  display: flex;
+  gap: 8px;
+}
+
+.board-levels [aria-pressed='true'] {
+  border-color: #9dbcff;
+  color: #fff;
+}
+
+/* a place: its button is a round field over its world, its name stands beside it */
+.map-place {
+  position: absolute;
+  width: max(34px, 2 * var(--rim) + 12px);
+  aspect-ratio: 1;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: none;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+
+.map-place:hover,
+.map-place[aria-pressed='true']:not(.next) {
+  box-shadow: 0 0 0 1.5px #9dbcff;
+}
+
+.map-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: max-content;
+  text-shadow: 0 0 3px #04060e, 0 0 3px #04060e, 0 0 6px #04060e;
+}
+
+.right .map-label {
+  left: calc(50% + var(--rim) + 13 * var(--unit));
+  top: 50%;
+  transform: translateY(-50%);
+  align-items: flex-start;
+}
+
+.left .map-label {
+  right: calc(50% + var(--rim) + 13 * var(--unit));
+  top: 50%;
+  transform: translateY(-50%);
+  align-items: flex-end;
+}
+
+.above .map-label {
+  left: 50%;
+  bottom: calc(50% + var(--rim) + 10 * var(--unit));
+  transform: translateX(-50%);
+  align-items: center;
+}
+
+.below .map-label {
+  left: 50%;
+  top: calc(50% + var(--rim) + 10 * var(--unit));
+  transform: translateX(-50%);
+  align-items: center;
+}
+
+.map-name {
+  font-family: var(--font-display);
+  font-size: clamp(10px, 13.9 * var(--unit), 17px);
+  line-height: 1.2;
   white-space: nowrap;
+  color: #fff;
+}
+
+.next .map-name {
+  font-size: clamp(12px, 16.8 * var(--unit), 20px);
+  color: #ffb84d;
+}
+
+.map-world {
+  font-size: clamp(10px, 12 * var(--unit), 14px);
+  line-height: 1.2;
+  color: #9db4dc;
+}
+
+.map-sign {
+  margin-top: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  background: #1a0f02;
+  font-size: clamp(10px, 12 * var(--unit), 14px);
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow: none;
+  color: #ffd9a0;
+}
+
+.board-head {
+  position: absolute;
+  left: 30px;
+  top: 22px;
+  max-width: min(420px, 34vw);
+  pointer-events: none;
+}
+
+.board-head h2 {
+  font-size: 1.5rem;
+  color: #fff;
+  text-shadow: var(--neon-orange);
+}
+
+.board-head p {
+  margin: 8px 0 0;
+  text-wrap: pretty;
+  color: #bcd2ff;
+}
+
+.board-side {
+  position: absolute;
+  right: 26px;
+  top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: var(--board-card);
+  max-height: calc(100dvh - 44px);
+  overflow-y: auto;
 }
 
 .board-wallet {
-  padding: 4px 8px;
-  font-size: 0.82rem;
+  align-self: flex-end;
+  flex: none;
+  padding: 7px 14px;
+  background: rgba(10, 18, 48, 0.78);
 }
 
 .board-wallet[aria-expanded='true'] {
@@ -768,13 +956,15 @@ body:has(#hangar-plate:not([hidden])) #hangar {
 }
 
 /* the next job: chapter and place in the HUD's azure, the name in Michroma, the figures in a row of numbers */
-.board-story {
+.board-story,
+.board-here {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 14px 14px;
-  border-left: 2px solid var(--accent);
-  background: linear-gradient(315deg, transparent 12px, rgba(255, 157, 0, 0.07) 12px);
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  background: rgba(10, 18, 48, 0.94);
 }
 
 .board-chapter {
@@ -794,12 +984,17 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   color: #fff;
 }
 
+.board-so-far,
 .board-goal {
   margin: 0;
   font-size: 0.9rem;
   text-align: justify;
   text-align-last: left;
   hyphens: auto;
+}
+
+.board-so-far {
+  color: var(--muted);
 }
 
 .board-facts {
@@ -839,129 +1034,369 @@ body:has(#hangar-plate:not([hidden])) #hangar {
   opacity: 0.8;
 }
 
-/* the lists under the card: small buttons with a count, numbered for the keys where there are keys */
-.board-tabs {
+.board-foot {
+  position: absolute;
+  left: 26px;
+  bottom: 20px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* what the Host needs: the pyramid (see view/pyramid), his thought beside it, and a button for every empty need */
+.board-wants {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.board-pyramid {
+  flex: none;
+  width: clamp(200px, 15.5vw, 270px);
+}
+
+.board-mind {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: clamp(230px, 18vw, 290px);
+  padding: 8px;
+  background: rgba(3, 5, 12, 0.72);
+}
+
+.board-pyramid svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.board-pyramid text {
+  font-size: 17px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: #eaf1ff;
+  stroke: #03050c;
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+.want-glass {
+  fill: rgba(7, 18, 38, 0.85);
+}
+
+.want-fill {
+  fill: #0062ff;
+  opacity: 0.62;
+}
+
+.want-line {
+  fill: var(--hud-bright);
+}
+
+.want-rim {
+  fill: none;
+  stroke: var(--accent-strong);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 3px #0062ff);
+}
+
+.want.empty .want-glass {
+  fill: rgba(42, 21, 0, 0.9);
+}
+
+.want.empty .want-rim {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+
+.board-pyramid .want.empty text {
+  fill: #ffc46b;
+}
+
+.board-pyramid .want-none {
+  font-size: 14.5px;
+  text-transform: uppercase;
+}
+
+/* the good feeling: an outline nobody asks after, and warm light for the jobs it lasts */
+.want-tip polygon {
+  fill: rgba(7, 18, 38, 0.6);
+  stroke: var(--accent-strong);
+  stroke-width: 1.2;
+  stroke-opacity: 0.35;
+}
+
+.board-pyramid .want-tip text {
+  text-anchor: start;
+  fill: #7f95bd;
+}
+
+.want-tip.glows polygon {
+  fill: #ffc766;
+  fill-opacity: var(--glow);
+  stroke: #fff1cf;
+  stroke-opacity: 1;
+  filter: drop-shadow(0 0 16px rgba(255, 157, 0, var(--glow)));
+}
+
+.board-pyramid .want-tip.glows text {
+  fill: #ffe2a8;
+}
+
+.board-thought {
+  margin: 0;
+  font-size: 0.9rem;
+  font-style: italic;
+  text-wrap: pretty;
+}
+
+.board-ways {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  counter-reset: board-tab;
+  width: 100%;
 }
 
-.board-bar {
-  display: contents;
+.board-way {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-color: var(--accent);
+  color: #ffc46b;
+  text-align: left;
 }
 
-.board-tab {
-  padding: 5px 9px;
+/* three or four needs empty at once: a line each, so the panel stays below the map's signs */
+.board-mind:has(.board-way:nth-child(3)) {
+  width: 326px;
+}
+
+.board-mind:has(.board-way:nth-child(3)) .board-way {
+  padding: 6px 10px;
   font-size: 0.78rem;
+}
+
+.board-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.board-button {
+  padding: 9px 16px;
+  background: rgba(10, 18, 48, 0.8);
+  text-align: left;
+}
+
+.board-button b,
+.board-button small {
+  display: block;
+}
+
+.board-button small {
   color: var(--muted);
-  border-color: rgba(255, 157, 0, 0.22);
-  counter-increment: board-tab;
 }
 
-body:not(.touch) .board-tab::before {
-  content: counter(board-tab);
-  margin-right: 6px;
-  padding: 0 4px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  font-size: 0.85em;
-  opacity: 0.6;
-}
-
-.board-tab.selected {
-  color: var(--accent);
+.board-button[aria-pressed='true'] {
   border-color: var(--accent);
 }
 
-.board-count {
-  font-family: var(--font-numbers);
-  font-weight: 400;
-  color: var(--accent-strong);
-}
-
-.board-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-}
-
-.board-panel .plate-note {
-  text-align: left;
-}
-
-.board-list {
-  display: flex;
-  flex-direction: column;
-  max-height: min(36vh, 300px);
-  overflow-y: auto;
-  border-top: 1px solid var(--line);
-}
-
-/* a row: name, place, figure, stars; only the chosen one shows more, below the list */
-.board-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto 2.8em;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border: none;
-  border-bottom: 1px solid rgba(255, 157, 0, 0.14);
-  border-radius: 0;
-  text-align: left;
+.board-note {
+  margin: 0;
   font-size: 0.86rem;
-}
-
-.board-row:hover,
-.board-row.chosen {
-  background: rgba(255, 157, 0, 0.08);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.board-row:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.board-row-name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  text-align: justify;
+  text-align-last: left;
   hyphens: auto;
-}
-
-.board-row-where {
-  font-size: 0.76rem;
   color: var(--muted);
 }
 
-.board-row-figure {
-  font-family: var(--font-numbers);
-  font-size: 0.82rem;
+/* an instant photograph: its white frame, broad at the foot for the name written there */
+.photo-picture {
+  display: block;
+  box-sizing: border-box;
+  padding: 6% 6% 0;
+  background: #ece7da;
+  color: #2a2722;
+}
+
+.photo-picture img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #191713;
+}
+
+.photo-picture em {
+  display: block;
+  padding: 6px 0 8px;
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+.progress-row {
+  display: grid;
+  grid-template-columns: 1fr 110px 4.4em;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress-row .money-bar {
+  width: auto;
+}
+
+.progress-row b {
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* a memory just won, over everything the round or the map shows */
+#memory {
+  position: fixed;
+  z-index: 60;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  padding: 20px 26px 22px;
+  border: 1px solid var(--accent);
+  background: rgba(8, 10, 22, 0.95);
+  box-shadow: 0 0 60px rgba(255, 157, 0, 0.35);
+  text-align: center;
+  pointer-events: none;
+  animation: memory-in 0.6s ease-out;
+}
+
+#memory .photo-picture {
+  width: 230px;
+  margin: 0 auto 14px;
+  rotate: -3deg;
+}
+
+#memory p {
+  margin: 4px 0;
+  text-wrap: pretty;
+}
+
+.memory-kind {
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+.memory-thought {
+  font-style: italic;
+}
+
+.memory-count {
+  font-weight: 600;
+  color: #ffc46b;
+}
+
+.memory-gain {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+@keyframes memory-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px) scale(0.92);
+  }
+}
+
+@media (max-height: 500px) {
+  #memory {
+    top: 8px;
+    padding: 8px 16px;
+  }
+
+  #memory .photo-picture {
+    width: 96px;
+    margin-bottom: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #memory {
+    animation: none;
+  }
+}
+
+/* what a place, the ship's yard or the clone's outfitters offer: what it is, and the button that takes it */
+.board-offers {
+  display: flex;
+  flex-direction: column;
+}
+
+.board-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(77, 145, 255, 0.2);
+}
+
+.board-offer-text {
+  min-width: 0;
+}
+
+.board-offer small {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.board-offer small::first-letter {
+  text-transform: uppercase;
+}
+
+.board-offer .board-offer-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--hud-bright);
 }
 
-.board-row-stars {
-  text-align: right;
+.board-offer-facts span {
+  white-space: nowrap;
+}
+
+.board-offer button {
+  flex: none;
+  padding: 6px 12px;
+  border-color: var(--accent);
+  font-size: 0.86rem;
+  color: #ffd9a0;
+}
+
+.board-stars {
   letter-spacing: 1px;
   color: var(--muted);
 }
 
-.board-row-stars i {
+.board-stars i {
   font-style: normal;
 }
 
-.board-row-stars .won {
+.board-stars .won {
   color: var(--accent);
 }
 
-/* what a row says is kept in it for screen readers; the eye reads it in the detail line (and a
-   sponsor's name in its logo) */
-.board-note,
+.board-again summary {
+  padding: 10px 0;
+  border-top: 1px solid rgba(77, 145, 255, 0.2);
+  font-size: 0.88rem;
+  color: #9dbcff;
+  cursor: pointer;
+}
+
+/* a sponsor's name in its logo, read by a screen reader */
 .satire-brand span {
   position: absolute;
   width: 1px;
@@ -971,84 +1406,95 @@ body:not(.touch) .board-tab::before {
   white-space: nowrap;
 }
 
-.board-detail {
-  min-height: 3.4em;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.board-detail:empty {
-  min-height: 0;
-}
-
-.board-detail-note {
-  margin: 0;
-  text-align: justify;
-  text-align-last: left;
-  hyphens: auto;
-}
-
-.board-detail .board-facts {
-  margin-top: 4px;
-}
-
-/* the side jobs of a place, folded under its name but where the story stands */
-.board-group summary {
-  padding: 6px 8px;
-  border-bottom: 1px solid rgba(255, 157, 0, 0.14);
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent-strong);
-  cursor: pointer;
-  list-style: none;
-}
-
-.board-group summary::-webkit-details-marker {
-  display: none;
-}
-
-.board-group summary::before {
-  content: '▸';
-  display: inline-block;
-  width: 1.2em;
-}
-
-.board-group[open] summary::before {
-  content: '▾';
-}
-
-.board-group summary .board-count {
-  margin-left: 8px;
-}
-
-.board-back {
-  align-self: flex-start;
-  padding: 6px 12px;
-}
-
-/* a finger needs room: rows and buttons at least 40 px tall */
-@media (pointer: coarse) {
-  .board-row,
-  .board-tab,
-  .board-group summary,
-  .board-wallet {
-    min-height: 40px;
-  }
-
-  .board-row {
-    align-items: center;
-  }
-}
-
-body.touch .board-row,
-body.touch .board-tab,
-body.touch .board-group summary,
+/* a finger needs room */
+body.touch .board-offer button,
+body.touch .board-again summary,
+body.touch .board-way,
 body.touch .board-wallet {
   min-height: 40px;
 }
 
-/* the way out of the cellar once the debt is held: three goals in a row, each ticked once met */
+/* an upright or narrow screen: one column, the map in a window of its own */
+@media (max-width: 899px), (max-aspect-ratio: 5/4) {
+  #board {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px 20px;
+    overflow-y: auto;
+  }
+
+  .board-head,
+  .board-foot {
+    position: static;
+    width: auto;
+    max-width: none;
+  }
+
+  /* its parts stand in the board's own column, so the way on can stay in reach at its foot */
+  .board-side {
+    display: contents;
+  }
+
+  .board-story,
+  .board-here,
+  .board-account {
+    flex: none;
+  }
+
+  .board-go {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex: none;
+  }
+
+  .board-head {
+    order: -3;
+  }
+
+  /* the next job shows under the map at once, the money after it */
+  .board-story {
+    order: -1;
+  }
+
+  .board-map {
+    position: relative;
+    order: -2;
+    flex: none;
+    inset: auto;
+    height: min(62dvh, 100vw);
+    margin: 0 -16px;
+  }
+
+  .board-zoom {
+    position: static;
+    order: -2;
+    flex-wrap: wrap;
+  }
+}
+
+/* less wide: the zoom stands upright beside the card, clear of the foot's buttons and of what the needs ask for */
+@media (min-width: 900px) and (max-width: 1439px) and (min-aspect-ratio: 5/4) {
+  .board-zoom,
+  .board-levels {
+    flex-direction: column;
+  }
+}
+
+/* a low wide screen: the foot steps aside, its needs in the scrolling column's way */
+@media (max-height: 560px) and (min-width: 900px) {
+  .board-pyramid {
+    width: 170px;
+  }
+
+  .board-foot {
+    gap: 8px;
+    bottom: 10px;
+  }
+}
+
+/* the way out of the cellar once Nicole has named it: three goals in a row, each ticked once met */
 .board-goals {
   display: flex;
   flex-wrap: wrap;
@@ -1473,6 +1919,58 @@ body:has(#parlor:not([hidden])) #school-panel {
   opacity: 1;
 }
 
+/* a photograph or a souvenir in the cabin: nothing but its outline, once the pointer is over it */
+.cabin-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+}
+
+.cabin-spot:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+
+/* what was said on entering the cabin, once the Host turns to something there (view/cabin) */
+#school-panel.heard {
+  display: none;
+}
+
+/* what there is to read in the cabin about what the Host looks at (view/cabin) */
+#cabin-look {
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  background: rgba(2, 3, 10, 0.72);
+}
+
+#cabin-look b {
+  color: #ffc46b;
+}
+
+#cabin-look p {
+  margin: 4px 0 0;
+}
+
+#cabin-look ul {
+  display: grid;
+  gap: 7px;
+  max-height: 38vh;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  pointer-events: auto;
+  list-style: none;
+  font-size: 0.86rem;
+}
+
+#cabin-look small {
+  display: block;
+  color: var(--muted);
+}
+
 .parlor-turn {
   position: absolute;
   top: 42%;
@@ -1506,6 +2004,15 @@ body:has(#parlor:not([hidden])) #school-panel {
   opacity: 0;
   transition: opacity 1.4s;
   z-index: 30;
+}
+
+/* a shot: black at once */
+#parlor-night.shot {
+  transition: none;
+}
+
+#parlor-night.shot > * {
+  visibility: hidden;
 }
 
 #parlor-night.dark {
@@ -1872,14 +2379,6 @@ body:has(#lids.shut) .parlor-turn {
   from {
     opacity: 0;
   }
-}
-
-/* the attitude: horizon, pitch ladder and heading tape, drawn on a canvas of its own */
-#hud-attitude {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 #crosshair {
@@ -2887,13 +3386,7 @@ body.nova-flash #hud::after {
   }
 }
 
-/* ship markers */
-
-.markers {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
+/* ship markers (their frame: see .board-map) */
 
 .marker {
   position: absolute;
@@ -3408,6 +3901,36 @@ body.touch #hud-room {
   color: var(--hud-bright);
 }
 
+/* a film's caption: low under the picture, like a subtitle */
+#school-panel.film {
+  top: auto;
+  bottom: 28px;
+}
+
+/* what the Host thinks: no pane of the flight computer's, his own words alone in the middle of the picture */
+#school-panel.thought {
+  top: 36%;
+  width: min(720px, calc(100% - 48px));
+  background: none;
+  border-color: transparent;
+}
+
+#school-panel.thought #school-step {
+  visibility: hidden;
+}
+
+#school-panel.thought #school-text {
+  font-size: clamp(1.25rem, 2.6vw, 1.9rem);
+  font-style: italic;
+  color: #fff;
+  text-shadow:
+    0 0 3px #000,
+    0 0 14px rgb(0 0 0 / 0.9);
+  text-align: center;
+  text-align-last: center;
+  text-wrap: balance;
+}
+
 /* the keys of the drill as big keycaps */
 #school-keys {
   display: flex;
@@ -3437,7 +3960,7 @@ body.touch #hud-room {
   box-shadow: 0 0 8px rgb(255 157 0 / 0.35);
 }
 
-body.touch #school-panel {
+body.touch #school-panel:where(:not(.thought, .film)) {
   top: 110px;
 }
 
@@ -4737,7 +5260,7 @@ body.touch #transmission {
     top: 196px;
   }
 
-  body.touch #school-panel,
+  body.touch #school-panel:where(:not(.thought, .film)),
   body.touch #killfeed {
     top: 88px;
   }
@@ -5273,8 +5796,7 @@ body.page {
     transform: translateY(-50%);
   }
 
-  /* the board and the hangar beside the pad, below the radio's box, the ship on the pad in view */
-  #board,
+  /* the hangar beside the pad, below the radio's box, the ship on the pad in view */
   #hangar-plate {
     top: max(64px, 9vh);
     max-height: calc(100dvh - max(64px, 9vh) - 16px);
@@ -5290,36 +5812,10 @@ body.page {
 
 /* beside the pad on a low screen: below the radio's box, from the top */
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) and (max-height: 560px) {
-  #menu,
-  #board {
+  #menu {
     top: 58px;
     transform: none;
     max-height: calc(100dvh - 66px);
-  }
-}
-
-/* a low screen: the briefing closes up, so the next job and Continue stand whole in view */
-@media (max-height: 560px) {
-  #board {
-    gap: 6px;
-    padding: 10px 14px 8px;
-  }
-
-  .board-story {
-    gap: 4px;
-    padding: 8px 10px;
-  }
-
-  .board-job {
-    font-size: 1.05rem;
-  }
-
-  .board-go {
-    padding: 7px 12px;
-  }
-
-  .board-back {
-    padding: 4px 10px;
   }
 }
 

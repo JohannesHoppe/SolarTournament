@@ -4,8 +4,8 @@ import { rotateX } from '../detthree';
 import { Randomizer } from '../random';
 import { CLIFF_X, onPlace, TERRACE } from './ceres';
 import { ashtrays, bottles as strewnBottles, cans, Clutter, crate, deadRat, empties, glasses, mop } from './clutter';
-import { hewn, hewnFace, HEWN_TILE } from './cladding';
-import { box, deckPlate, FURNITURE_TILE, joined, laid, type Lining, mug, onWall, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
+import { FACING, hewn, hewnFace, HEWN_TILE } from './cladding';
+import { box, deckPlate, FURNITURE_TILE, joined, laid, lampshade, type Lining, mug, onWall, paintedSteel, tube, upholstery, type Wall, WALL_TILE, wallPlating, wallTrim } from './fittings';
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
 import { glintHeld } from '../view/skylight';
@@ -35,7 +35,7 @@ import { broken } from './load';
 /** Where the Gullet lies at Occator: in the rock of the wall's first cliff, 200 m behind the market's mouth, level with it. */
 export const GULLET = onPlace(CLIFF_X + 4000, TERRACE + 2400, 0);
 /** The room's inner half extents (units: 14 m long, 9 m wide, 2.8 m high, a low cave). */
-const HALF = new THREE.Vector3(140, 28, 90);
+export const GULLET_HALF = new THREE.Vector3(140, 28, 90);
 /** Where the clone stands, on the guests' side a step behind the stools, and its eyes' height over the floor (units, 1.7 m). */
 export const GULLET_EYE_AT = new THREE.Vector3(-36, 0, -6);
 export const GULLET_EYE = 34;
@@ -44,6 +44,8 @@ export const GULLET_SPOTS = { keeper: new THREE.Vector3(-88, 0, -6) } as const;
 /** The stools at the counter (units): how far out from its middle they stand (x) and the top of their seats; the top of the tables' stools' seats. */
 export const GULLET_STOOL = { x: -48, seat: 16.2 } as const;
 export const GULLET_TABLE_SEAT = 14.7;
+/** Where the man at the wall stands once he has come off it with his gun in his hand (units). */
+export const GULLET_GUNMAN = new THREE.Vector3(-4, 0, -76);
 /** The counter: its middle along x, how deep, how high (units: 0.8 m, 1 m), and from where to where along z. */
 const COUNTER_X = -70;
 const COUNTER_DEPTH = 16;
@@ -87,43 +89,56 @@ const BOTTLES: readonly (readonly [number, number])[][] = [
   [[0, 0], [1.05, 0], [1.05, 0.62], [0.95, 0.7], [0.4, 0.76], [0.36, 0.9], [0.42, 0.92], [0.42, 1], [0, 1]],
   [[0, 0], [1.25, 0], [1.4, 0.3], [1.15, 0.55], [0.35, 0.68], [0.3, 0.8], [0, 0.8]],
 ];
-/** The labels' papers, faded: cream, a dull red, a grimy white. */
-const LABELS = [new THREE.Color(0.75, 0.68, 0.5), new THREE.Color(0.6, 0.22, 0.18), new THREE.Color(0.7, 0.72, 0.7)];
+/** A label's lower and upper edge up a bottle (shares of its height). */
+const LABEL = [0.18, 0.42] as const;
 
+/** A bottle's outline with a ring on either side of each edge of its label, so the paper ends sharply there instead of running out into the glass up to the outline's next point. */
+function ringed(shape: readonly (readonly [number, number])[]): (readonly [number, number])[] {
+  const rings = LABEL.flatMap((edge) => [edge - 0.004, edge + 0.004]);
+  return shape.flatMap((from, k) => {
+    const to = shape[k + 1];
+    if (!to) return [from];
+    const between = rings.filter((up) => up > from[1] && up < to[1]).map((up) => [from[0] + ((to[0] - from[0]) * (up - from[1])) / (to[1] - from[1]), up] as const);
+    return [from, ...between];
+  });
+}
+/** The labels' papers, faded: cream, a dull red, a grimy white. */
+const LABELS = [new THREE.Color(0.2, 0.17, 0.11), new THREE.Color(0.2, 0.06, 0.045), new THREE.Color(0.17, 0.175, 0.16)];
+
+/** The bulb over the counter (units). */
+const COUNTER_BULB = { x: -77, y: 49, z: 6 } as const;
 /**
  * The Gullet's light (see world/lamps), a dim green dive: bare bulbs on their cables throwing
  * pools of warm light on the counter and on Kesh behind it, on the stools before it and on the
  * tables, and dark between them; the bar's green neon washing the shelves' wall and the counter,
- * the slogan's magenta its wall, the Colateral Cola sign's red its own, the Pit's door its red. Kesh's
- * face takes the bulb's light thrown back up off her counter's steel (a soft key from below the
- * eyes, so it reads under her brows), and the green neon behind her draws her outline off the
- * shelves; a bulb hangs low over the drunk's table, so he and the hauler read in their pools.
+ * the slogan's magenta its wall, the Colateral Cola sign's red its own, the Pit's door its red. The
+ * bulb over the counter hangs a step to Kesh's side, so one half of her face lies in its light and
+ * the other in its own shade; a bulb hangs low over the drunk's table, so he and the hauler read in
+ * their pools.
  */
 const GULLET_LAMPS: readonly Lamp[] = [
-  // the bulb over the counter, on Kesh, the counter's top and her shelves
-  { at: [-80, 47, -6], aim: [-76, 0, -6], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, air: 4e-4, bounce: 0.5, bounceAt: [-60, HALF.y, -6] },
+  // the bulb over the counter, a step to Kesh's side: one side of her face in its light, the other in its own shade
+  { at: [COUNTER_BULB.x, COUNTER_BULB.y - 2, COUNTER_BULB.z], aim: [-76, 0, 0], color: 0xffcf98, level: 1.5, angle: 1.0, penumbra: 0.8, reach: 150, rank: 0, air: 0.8e-4, wide: 0.35 },
   // the low bulb over the guests' side of the counter, on the stools, the glasses and the floor
-  { at: [-54, 39.5, -30], aim: [-54, 0, -26], color: 0xffb070, level: 1.7, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1, air: 2.5e-4 },
+  { at: [-54, 39.5, -12], aim: [-54, 0, -20], color: 0xffb070, level: 1.7, angle: 1.05, penumbra: 0.8, reach: 120, rank: 1, air: 1.1e-4, wide: 0.4 },
   // the bare bulb hanging low over the drunk's table, on him slumped over it
-  { at: [62, 35.5, -14], aim: [62, 0, -14], color: 0xffc890, level: 1.5, angle: 0.95, penumbra: 0.85, reach: 110, rank: 2, air: 2.5e-4 },
+  { at: [62, 35.5, -14], aim: [62, 0, -14], color: 0xffc890, level: 1.5, angle: 0.95, penumbra: 0.85, reach: 110, rank: 2, air: 1.8e-4, wide: 0.4 },
   // the bulb over the middle of the room, its light slanting onto the hauler's table
-  { at: [40, 48.5, 10], aim: [22, 0, -44], color: 0xffc890, level: 1.3, angle: 1.0, penumbra: 0.8, reach: 200, air: 2.5e-4, bounce: 0.42, bounceAt: [40, HALF.y, 0] },
+  { at: [40, 48.5, 10], aim: [22, 0, -44], color: 0xffc890, level: 1.3, angle: 1.0, penumbra: 0.8, reach: 200, air: 0.9e-4, wide: 0.4 },
 ];
 const GULLET_SPILLS: readonly Spill[] = [
   // the bar's green over the shelves and the counter, and round Kesh's outline
-  { at: [-128, 46, -6], color: 0x4dff6a, level: 1.25, reach: 170 },
+  { at: [-132, 46, -6], color: 0x4dff6a, level: 1.25, reach: 170 },
   // the slogan's magenta along its wall
-  { at: [50, 38, -80], color: 0xff3cac, level: 1.0, reach: 90 },
+  { at: [50, 38, -82], color: 0xff3cac, level: 1.0, reach: 90 },
   // the Colateral Cola sign's red along its wall
-  { at: [-14, 40, 80], color: 0xff2a2a, level: 1.25, reach: 90 },
+  { at: [-14, 40, 82], color: 0xff2a2a, level: 1.9, reach: 140 },
   // the red over the Pit's door
-  { at: [-2, -14, 69], color: 0xff3020, level: 1.2, reach: 70 },
-  // the bulb's light off the counter's top, up into Kesh's face
-  { at: [-74, 22, -6], color: 0xffcf98, level: 0.9, reach: 50 },
+  { at: [0, -14, 69], color: 0xff3020, level: 1.2, reach: 70 },
 ];
 /** What stands on the floor, the counter and the tables sits on them (see view/contact). */
 const GULLET_SURFACES: readonly Surface[] = [
-  { y: 0, rect: [-HALF.x, -HALF.z, HALF.x, HALF.z] },
+  { y: 0, rect: [-GULLET_HALF.x, -GULLET_HALF.z, GULLET_HALF.x, GULLET_HALF.z] },
   { y: COUNTER_HEIGHT, rect: [COUNTER_X - 9, COUNTER_FROM - 2, COUNTER_X + 13, COUNTER_TO + 2] },
   { y: 20.7, rect: [6, -64, 74, 64] },
 ];
@@ -136,14 +151,6 @@ const hull: Lining = { key: 'gullet-counter', seed: GULLET_SEED + 1, tint: 0x8a4
 const TABLE_PAINT = 0x6a4a3c;
 
 const cylinder = (top: number, bottom: number, height: number, sides: number, x: number, y: number, z: number) => new THREE.CylinderGeometry(top, bottom, height, sides).translate(x, y, z).toNonIndexed();
-
-/** Turns a plane facing +z to face +x, -z or -x (a quarter, half or three quarters about y, no trigonometry). */
-const FACING = {
-  x: new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1),
-  '-z': new THREE.Matrix4().set(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1),
-  '-x': new THREE.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1),
-  z: new THREE.Matrix4(),
-} as const;
 
 /** A tube flickering as old neon does: off for a few frames now and then, held lit where motion is to be reduced. */
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -207,7 +214,7 @@ function keshsCave(steel: THREE.Material): THREE.Group {
   const seed = GULLET_SEED + 40;
   const face = (length: number, height: number, facing: keyof typeof FACING, x: number, y: number, z: number) => hewnFace(length, height, HOLLOW, seed + Math.round(x + 3 * z + y), 4).applyMatrix4(FACING[facing]).translate(x, y, z);
   const flat = (long: number, wide: number, x: number, y: number, up: boolean) => rotateX(hewnFace(long, wide, up ? 1 : HOLLOW, seed + y, 4), up ? -Math.PI / 2 : Math.PI / 2).translate(x, y, 0);
-  const { x: hx, y: hy, z: hz } = HALF;
+  const { x: hx, y: hy, z: hz } = GULLET_HALF;
   const inner = hx + MOUTH.thick;
   const middle = inner + CAVE.long / 2;
   const side = hz - MOUTH.half;
@@ -260,7 +267,7 @@ function keshsCave(steel: THREE.Material): THREE.Group {
     if (k) bulbs.push(new THREE.SphereGeometry(1.1, 10, 8).translate(...on(k / 12).add(new THREE.Vector3(0, -1.6, 0)).toArray()).toNonIndexed());
   }
   cave.add(new THREE.Mesh(joined(cable), steel), new THREE.Mesh(joined(bulbs), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.52).multiplyScalar(1.6), toneMapped: false })));
-  hangLamps(cave, [{ at: [middle, 52, 0], aim: [middle, 0, 0], color: 0xffc080, level: 2.6, angle: 1.2, penumbra: 0.9, reach: 190, bounce: 0.6, bounceAt: [middle, CAVE.high / 2, 0] }]);
+  hangLamps(cave, [{ at: [middle, 52, 0], aim: [middle, 0, 0], color: 0xffc080, level: 2.6, angle: 1.2, penumbra: 0.9, reach: 190, housing: { look: 'cage', off: CAVE.high - 53 } }]);
   return cave;
 }
 
@@ -278,7 +285,7 @@ export function gullet(): THREE.Group {
     root.add(mesh);
     return mesh;
   };
-  const { x: hx, y: hy, z: hz } = HALF;
+  const { x: hx, y: hy, z: hz } = GULLET_HALF;
   const wall = 4;
   const [wx, wz, ex] = [WELL_FROM.x, WELL_FROM.y, WELL_END];
 
@@ -397,13 +404,15 @@ export function gullet(): THREE.Group {
   for (const y of [14, 23, 32]) {
     // a rail across the bottles' fronts, as in a ship's galley: at 0.03 g a knock floats a bottle off an open shelf
     shelves.push(box(8, 1, length - 10, -hx + 4, y, middle), box(0.6, 0.6, length - 10, -hx + 8.4, y + 4, middle));
-    strips.push(box(0.6, 0.5, length - 12, -hx + 8, y - 0.8, middle));
+    // a lip hides the strip but for a thin line under it
+    shelves.push(box(0.3, 0.5, length - 10, -hx + 8.2, y - 0.7, middle));
+    strips.push(box(0.4, 0.5, length - 12, -hx + 7.7, y - 0.85, middle));
     for (let z = COUNTER_FROM + 8; z < COUNTER_TO - 6; z += r.range(2.6, 5)) {
       if (r.nextFloat() < 0.15) continue;
       const tall = r.range(5, 8);
       const shape = BOTTLES[Math.floor(r.range(0, BOTTLES.length))];
       const radius = r.range(1, 1.5);
-      const bottle = new THREE.LatheGeometry(shape.map(([out, up]) => new THREE.Vector2(out * radius, up * tall)), 18).toNonIndexed().translate(-hx + r.range(3, 6), y + 0.5, z);
+      const bottle = new THREE.LatheGeometry(ringed(shape).map(([out, up]) => new THREE.Vector2(out * radius, up * tall)), 18).toNonIndexed().translate(-hx + r.range(3, 6), y + 0.5, z);
       // brighter at the foot, where the strip lights it; a label round the belly of most
       const tint = glass[Math.floor(r.range(0, glass.length))];
       const label = r.nextFloat() < 0.7 ? LABELS[Math.floor(r.range(0, LABELS.length))] : null;
@@ -412,10 +421,10 @@ export function gullet(): THREE.Group {
       const tone = new THREE.Color();
       for (let i = 0; i < position.count; i++) {
         const up = (position.getY(i) - y - 0.5) / tall;
-        const paper = !!label && up > 0.18 && up < 0.42;
+        const paper = !!label && up > LABEL[0] && up < LABEL[1];
         // the light from below dies away up the glass
         tone.copy(paper ? label : tint);
-        if (!paper) tone.multiply(tint).multiplyScalar(0.12 + 0.9 * Math.max(0, 1 - 1.3 * up));
+        if (!paper) tone.multiply(tint).multiplyScalar(0.03 + 0.4 * Math.max(0, 1 - 1.7 * up));
         tone.toArray(colors, i * 4);
         colors[i * 4 + 3] = paper ? 1 : 0;
       }
@@ -425,7 +434,7 @@ export function gullet(): THREE.Group {
     }
   }
   metal([...shelves, box(2, 34, 2, -hx + 4, 17, COUNTER_FROM + 4), box(2, 34, 2, -hx + 4, 17, COUNTER_TO - 4)]);
-  light(strips, new THREE.Color(1, 0.8, 0.5).multiplyScalar(0.9));
+  light(strips, new THREE.Color(1, 0.66, 0.32).multiplyScalar(0.7));
   root.add(new THREE.Mesh(mergeGeometries(bottles), litGlass()));
 
   // the neon: the bar's name over the shelves, a slogan of the Rockborn on one side wall, a
@@ -517,10 +526,14 @@ export function gullet(): THREE.Group {
   }
   metal(ceiling);
   // bare bulbs on their cables over the tables and the counter
-  light([new THREE.SphereGeometry(1.6, 8, 6).translate(40, 50, 10), new THREE.SphereGeometry(1.6, 8, 6).translate(-80, 49, -6)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
+  light([new THREE.SphereGeometry(1.6, 8, 6).translate(40, 50, 10), new THREE.SphereGeometry(1.6, 8, 6).translate(COUNTER_BULB.x, COUNTER_BULB.y, COUNTER_BULB.z)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
   // the two low bulbs dimmer, so they glow without blinding the guests round them
-  light([new THREE.SphereGeometry(0.8, 8, 6).translate(-54, 41, -30), new THREE.SphereGeometry(0.8, 8, 6).translate(62, 37, -14)], new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3));
-  metal([box(0.5, 4, 0.5, 40, 53.5, 10), box(0.5, 5, 0.5, -80, 53, -6), box(0.4, 14, 0.4, -54, 49, -30), box(0.4, 20, 0.4, 62, 46, -14)]);
+  light([new THREE.SphereGeometry(0.8, 8, 6).translate(-54, 41, -12), new THREE.SphereGeometry(0.8, 8, 6).translate(62, 37, -14)], new THREE.Color(1, 0.8, 0.55).multiplyScalar(1.3));
+  metal([box(0.5, 4, 0.5, 40, 53.5, 10), box(0.5, 5, 0.5, COUNTER_BULB.x, COUNTER_BULB.y + 4, COUNTER_BULB.z), box(0.4, 14, 0.4, -54, 49, -12), box(0.4, 20, 0.4, 62, 46, -14)]);
+  // the one over the counter under a tin shade, so it lights her and never blinds whoever looks at her sign
+  const tin = lampshade(5.2, 3.8);
+  tin.position.set(COUNTER_BULB.x, COUNTER_BULB.y + 1, COUNTER_BULB.z);
+  root.add(tin);
   hangLamps(root, GULLET_LAMPS, GULLET_SPILLS);
   root.userData.surfaces = GULLET_SURFACES;
 
@@ -530,7 +543,7 @@ export function gullet(): THREE.Group {
   // ceiling
   const smoke = smokeTexture();
   for (const [x, y, z, size, tint] of [[-56, 32, -10, 60, 0x9fffb4], [24, 26, -46, 70, 0xffd2a0], [62, 25, -10, 60, 0xff9fe0], [48, 27, 48, 60, 0xffffff]] as const) {
-    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: smoke, color: tint, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: smoke, color: tint, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
     puff.position.set(x, y, z);
     puff.scale.setScalar(size);
     root.add(puff);

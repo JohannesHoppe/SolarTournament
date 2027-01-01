@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Randomizer } from '../random';
 import { houseColors, logoCanvas } from './logos';
-import { canvas, toTexture } from './textures';
+import { canvas, keeper, toTexture } from './textures';
 
 /**
  * What is printed, written or grown on the rooms' small things, drawn on canvases from fixed
@@ -11,13 +11,7 @@ import { canvas, toTexture } from './textures';
  * empty texture.
  */
 
-const drawable = typeof document !== 'undefined';
-const kept = new Map<string, THREE.Texture>();
-const once = (key: string, draw: () => THREE.Texture) => {
-  let texture = kept.get(key);
-  if (!texture) kept.set(key, (texture = drawable ? draw() : new THREE.Texture()));
-  return texture;
-};
+const once = keeper();
 
 /** Lines of grey type across a page, a few struck through and scribbled over by hand. */
 function typeLines(g: CanvasRenderingContext2D, r: Randomizer, x0: number, y0: number, x1: number, y1: number, step: number) {
@@ -51,6 +45,26 @@ export function paperTexture(): THREE.Texture {
     g.beginPath();
     g.ellipse(96, 150, 9, 12, 0.4, 0, Math.PI * 2);
     g.fill();
+    return toTexture(element);
+  });
+}
+
+/** The Office of Admissions' tablet: a form on a dark screen, line under line, half its boxes ticked. */
+export function formScreenTexture(): THREE.Texture {
+  return once('form-screen', () => {
+    const [element, g] = canvas(128, 176);
+    const r = new Randomizer(8102);
+    g.fillStyle = '#0a1430';
+    g.fillRect(0, 0, 128, 176);
+    g.fillStyle = '#4d91ff';
+    g.fillRect(0, 0, 128, 14);
+    for (let y = 24; y < 160; y += 11) {
+      g.strokeStyle = g.fillStyle = '#4d91ff';
+      g.strokeRect(8.5, y + 0.5, 6, 6);
+      if (r.nextFloat() < 0.5) g.fillRect(10, y + 2, 4, 4);
+      g.fillStyle = '#9ab8e8';
+      g.fillRect(22, y + 2, r.range(30, 94), 3);
+    }
     return toTexture(element);
   });
 }
@@ -106,6 +120,24 @@ export function spineTexture(label: string, seed: number): THREE.Texture {
       g.fillStyle = `rgba(60, 50, 40, ${r.range(0.05, 0.2)})`;
       g.fillRect(r.range(0, 64), r.range(0, 256), r.range(2, 10), r.range(2, 10));
     }
+    return toTexture(element);
+  });
+}
+
+/** What is stencilled on a carton: its lines one under the other in black on brown card, the first the largest. */
+export function cartonTexture(lines: readonly string[]): THREE.Texture {
+  return once(`carton:${lines.join('|')}`, () => {
+    const [element, g] = canvas(512, 176);
+    g.fillStyle = '#8a6d4a';
+    g.fillRect(0, 0, 512, 176);
+    g.fillStyle = 'rgba(24, 18, 12, 0.88)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const step = 160 / (lines.length + 0.4);
+    lines.forEach((line, k) => {
+      g.font = `bold ${Math.round(step * (k ? 0.72 : 0.95))}px sans-serif`;
+      g.fillText(line, 256, 8 + step * (k + 0.7), 488);
+    });
     return toTexture(element);
   });
 }
@@ -457,3 +489,23 @@ export function calendarTexture(): THREE.Texture {
     return toTexture(element);
   });
 }
+
+/** A sheet of `wide` by `high` texels in one color, `print` on it. */
+export function printedSheet(wide: number, high: number, ground: string, print: (g: CanvasRenderingContext2D) => void): THREE.Texture {
+  if (typeof document === 'undefined') return new THREE.Texture();
+  const [element, g] = canvas(wide, high);
+  g.fillStyle = ground;
+  g.fillRect(0, 0, wide, high);
+  g.textBaseline = 'middle';
+  print(g);
+  return toTexture(element);
+}
+
+/** One line printed in the signs' face across such a sheet, its letters `size` of the sheet's height. */
+export const printedLine = (text: string, { ink, ground, wide, high, size = 0.5 }: { ink: string; ground: string; wide: number; high: number; size?: number }) =>
+  printedSheet(wide, high, ground, (g) => {
+    g.fillStyle = ink;
+    g.font = `700 ${high * size}px Michroma, sans-serif`;
+    g.textAlign = 'center';
+    g.fillText(text, wide / 2, high * 0.54, wide * 0.9);
+  });

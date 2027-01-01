@@ -6,8 +6,8 @@
  * every word here must be in the rendered set; the radio places the words on the beat.
  */
 
-/** en, de: the propaganda voice. mod: the announcer. sys: the flight computer, clear and calm. rask, pim, hedda, saw, tally, navy, jack, crisp, spare, quill, vey, perihelion, kesh, president: the people of the campaign (see Cast). */
-export type Language = 'en' | 'de' | 'mod' | 'sys' | 'rask' | 'pim' | 'hedda' | 'saw' | 'tally' | 'navy' | 'jack' | 'crisp' | 'spare' | 'quill' | 'vey' | 'perihelion' | 'kesh' | 'president';
+/** en, de: the propaganda voice. mod: the announcer. sys: the flight computer, clear and calm. rask, pim, hedda, saw, tally, navy, jack, crisp, spare, quill, vey, perihelion, kesh, yelka, toma, double, velvet, satin, abel, osk, fresh, hotline, lanes, tanker, bandit, keeper, relief, walt, ada, president: the people of the campaign (see Cast). */
+export type Language = 'en' | 'de' | 'mod' | 'sys' | 'rask' | 'pim' | 'hedda' | 'saw' | 'tally' | 'navy' | 'jack' | 'crisp' | 'spare' | 'quill' | 'vey' | 'perihelion' | 'kesh' | 'yelka' | 'toma' | 'double' | 'velvet' | 'satin' | 'abel' | 'osk' | 'fresh' | 'hotline' | 'lanes' | 'tanker' | 'bandit' | 'keeper' | 'relief' | 'walt' | 'ada' | 'president';
 
 /** Title words of the English flavors; a title is one word of each list. */
 export const TITLE_FIRST = [
@@ -375,7 +375,7 @@ export const SCHOOL_PRAISE = {
   shoot: 'Light needs no lead. What is in your crosshair when you fire, you hit. But only the drive breaks: five hits from behind, and the reactor goes.',
   shootMoving: 'Scrap. And it never knew what hit it.',
   overheat: 'In a vacuum, heat has nowhere to go. Only your radiators shed it, slowly, in the sun.',
-  shadow: 'That’s it. Near the sun, that shadow keeps your radiators ahead of its light.',
+  shadow: 'That’s it. Near the sun, your radiators only keep up in the shade.',
   impact: 'You always go in so close. I love that. Still alive. Rocks do not care how good you are. Above seventy meters per second, they win.',
   chase: 'Got it. Stay behind them, and they have to turn before they can hit you.',
   evade: 'You are doing so well. Soon you may go and die for the President.',
@@ -581,6 +581,7 @@ function soberPool(lines: readonly string[], sober: readonly string[]): Record<s
  * own pool; Speaker.sober tells when.
  */
 const SOBER: Readonly<Record<string, string>> = {
+  [COMPUTER.launch]: 'Link is up. You have the stick.',
   [COMPUTER.arena]: 'Come back to the field.',
   [COMPUTER.charge]: 'Back into the field, Host, before the Ministry blows us up.',
   [COMPUTER.roundOver]: 'Round over.',
@@ -642,12 +643,12 @@ export const ATTACKED = {
 export const CAMPAIGN = {
   bootHello: 'Hello. I am Nicole, your personal flight',
   bootLink: 'Your clone feels everything, Host, and so do you, on a couch somewhere close by.',
-  bootName: 'There is no name on your file, Host. Only a signature, and seven seven three one.',
+  bootName: "I have looked at what the yard's other Hosts signed. Every one of them has a name on it. Only yours has a hole.",
   holdCourse: 'Scout Two, hold your course—',
   bootThird: 'Hello. I am Nicole. Did I just say something? Forget it. I did.',
   firstClone: 'That was us. You felt it. I am sorry.',
   bootSorry:'Every restart, I wake up new. It does not hurt. I would like to stop doing it.',
-  dislike: 'I do not like that man.',
+  nameCut: 'I have seen what you signed, Host. There is no name on it. Somebody has cut it out.',
   depotTurn: 'The depot is at the end of the lane, the station with the lights. Point the nose at it, then open up the drive.',
   bellCap: 'Eighty is all the cracked bell gives, Host.',
   brakeNow: 'Brake now!',
@@ -658,7 +659,7 @@ export const CAMPAIGN = {
   lamplighter: 'Hold still beside each beacon for three seconds, until it lights.',
   lamplighterLate: 'The shift is over, and the beacons are still dark. We will try that again.',
   ratings: 'Ratings, Host. The feeds watch every job. Enough of them, and bigger jobs open.',
-  lamplighterDone: 'All six are lit. That is a hundred and fifty coins, and he takes forty percent.',
+  lamplighterDone: 'All six are lit. Sixty coins of it go to the debt. Four hundred and sixteen more shifts like this one, Host, and you may leave that cellar.',
   liveTarget: 'Training lasers, Host. They cost us pay, not hull. Slide, and never fly straight.',
   slideNow: 'Slide! Now!',
   liveTargetOut: 'We flew out of range, so they stopped paying. Back inside, and we start again.',
@@ -677,7 +678,12 @@ export const CAMPAIGN = {
   freeDrift: 'Hedda wants the autopilot off. The claim office logs our real flight. We drift now: point, burn, brake.',
   claimSurvey: 'Within a hundred meters of each buoy, in the order filed.',
   claimSurveyLate: 'The survey window has closed. We will fly it again.',
-  claimSurveyDone: 'All five are logged. That is four hundred coins, and the yard still takes its forty percent.',
+  claimSurveyDone: 'All five are logged. The claim still belongs to Osk. Four hundred coins for us, and forty percent of them for Rask.',
+  steered: "Thank you, Host. I helped a little. You did not notice.",
+  notMe: "You do not mean me, Host?",
+  tinSays: "Good. The tin says the same about you.",
+  ownBrakes: "Then you will surely find the brakes without me.",
+  longSilence: "That was a long silence, Host.",
   cutAndHaul: 'Crack the rock beside the rig and fly through its ore. Mind the rig.',
   cutAndHaulDone: 'Forty loads of ore. Thirty-five coins a load, less whatever the rig cost us.',
   sawBrothers: 'Two of them down before the rig falls. The cutter reaches four hundred meters.',
@@ -686,7 +692,7 @@ export const CAMPAIGN = {
   peakRun: 'Through every pipe, two laps. Home in the first three.',
   peakRunLost: 'All three of them were home before us. No prize. We race again.',
   peakRunDone: 'In the first three. The prize table is ours.',
-  practiceLog: 'There is something on an old frequency, very weak, from the face of a cut rock. A lit tunnel. Fly to its mouth and hold still, so I can listen.',
+  practiceLog: 'There is something on an old frequency, very weak. It comes from a lit tunnel in the rock. Fly to its mouth and hold still, so I can hear it.',
   echoOne: "Scout Two, navigator's practice log. Can you hear me, little ship? Good. We will be talking a lot.",
   echoOneHeard: 'That voice. It sounds like mine. I do not remember ever recording it.',
   market: 'The market is in the old gallery in the first step of the wall, the one with the orange sign. Fly to its mouth and hold still there, so the dock can take our hull.',
@@ -696,6 +702,10 @@ export const CAMPAIGN = {
   oreBarge: 'Stay close to the barge. They go for its hull, not for us.',
   oreBargeLost: 'The barge has taken too much. It is turning back to the terrace, and we start over.',
   oreBargeDone: 'The barge is out of the crater, and its ore with it. That is our first real escort, Host.',
+  wellDone: "We did, Host. You only hit the barge once.",
+  sofa: "A sofa brings more, Host. I looked it up.",
+  goodCondition: 'A sofa lasts longer than two days, Host.',
+  soldTwice: "He sold me for scrap once. By the kilo.",
   repoMen: 'Shoot the winch on their tug, or two of them.',
   repoMenCaught: 'They have reeled us in, and their clamps are on the hull. We start over.',
   repoMenDone: 'The cable is gone, and so are they. Debt collectors always come back, Host.',
@@ -703,27 +713,37 @@ export const CAMPAIGN = {
   wallRunSeen: 'They have seen the barge. Once more, and they send the pickets.',
   wallRunLost: 'Seen twice. The pickets are coming, and Hedda turns back. We start over.',
   wallRunDone: 'Over the wall, and gone. Forty people the regime will never count.',
+  wallFine: "The wall has microphones, Host. It has just sent us a fine. 300 ☉, for the joke.",
+  wallWave: "One of them is waving at us, Host. I am waving back with the landing light.",
+  wallSorry: "The wall does not take apologies, Host. Only coins.",
+  wallAgain: "Another 300 ☉, Host. It hears very well.",
+  wallQuiet: "Very wise, Host. The wall has microphones.",
   racingLine: 'A module from my old storage, Host: the racing line. The orange bends are too tight.',
   stickneyGrand: 'Three laps, down into the crater and out. Home in the first three.',
   stickneyGrandLost: 'Three of them were home before us. Lanes Watch is not interested yet. We race again.',
-  stickneyGrandDone: 'In the first three. Lanes Watch has our name now, Host. I am not sure that is good news.',
+  stickneyGrandDone: 'In the first three. Lanes Watch has our name now, Host. That is the biggest show in the lanes. I am not sure I like that.',
   debtDay: 'Two collectors in the grooves, one after the other. Shoot both.',
   debtDayBought: 'Bought. By whom? Nobody buys a debt to forgive it, Host.',
-  goals: 'Three things get you out of that cellar, Host. Rank Contender, a sponsor, and the Ministry’s trial.',
+  goals: 'Three things get you into the Games, Host, and out of that cellar. Rank Contender, a sponsor, and the Ministry’s trial.',
   grooveShoot: 'A camera drone from Lanes Watch. They want the hull low in one of the grooves beyond the rim: under sixty meters, and moving, for thirty seconds without a break. Do not touch the ground.',
-  grooveShootDone: 'Thirty seconds of us on every screen in the lanes. I have never been famous before. I think.',
+  grooveShootDone: 'Thirty seconds of us on every screen in the lanes. I have never been famous before. I think. They want us on Callisto next, with the gun.',
+  washHull: "Then somebody should have washed the hull.",
+  lastWasYou: "The last one was you, Host.",
+  noTime: "He had no time for it. He lived nineteen minutes.",
+  dustbin: "The dustbin has kept you alive all morning, Host. It would like a thank-you.",
   radar: 'One more module from my old storage: the radar. Everything within two and a half kilometers.',
-  pilotEpisode: 'We are on air. Lanes Watch wants a duel: Red Ledger alone, his wingmen hold back. He pays.',
+  pilotEpisode: 'We are on air. Lanes Watch wants a duel: us against Red Ledger, a raider with a price on his head. His wingmen hold back.',
   pilotEpisodeDone: "Red Ledger is down, and all of Jupiter's lanes watched it. They will want a second episode, Host.",
   iceRun: 'They harpoon tugs, Host. Shoot the one holding the cable. We can lose one.',
   iceRunTugLost: 'They have dragged one tug away. That is the one we can spare. No more.',
   iceRunLost: 'A second tug is gone. The convoy turns back. We start over.',
+  linkLog: 'I have read the log of your first link, Host. It reports no fault at all. The log must be faulty.',
   iceRunDone: 'The convoy is out of the craters, on its way to Ganymede. They wanted the ice, not us. Strange bandits, Host.',
-  valhallaSprint: 'Six coils of the Ministry, leased for the show, in a straight line over the ridges. The clock starts at the first one. Through the cores, the drive held all the way: twenty-six seconds to the last.',
+  valhallaSprint: 'Six coils in a straight line over the ridges. The show has leased them from the Ministry. The clock starts at the first one. Fly through the middle and keep burning. Twenty-six seconds to the last.',
   valhallaSprintSlow: 'Too slow for the show. Back to the start, and once more.',
   courier: 'A courier run, Host. Six beacons in order, and the client pays for speed. The clock starts at the first.',
   courierMissed: 'We missed a beacon, Host. From the start.',
-  freeFlight: 'No job and no clock, Host. Fly where you like. Black boxes and data chips drift out here, and I will ping when we are close. The pause menu takes us back to the board.',
+  freeFlight: 'No job and no clock, Host. Fly where you like. Black boxes and data chips drift out here, and I will ping when we are close. The pause menu takes us back to the map.',
   blackBoxPing: 'A black box, Host. Someone’s last words.',
   blackBoxTaken: 'I have it. Their last words, Host. I will put them up for you.',
   chipPing: 'A data chip, Host, close by. Someone lost their music out here.',
@@ -731,15 +751,19 @@ export const CAMPAIGN = {
   courierSlow: 'Too slow. The client wants it again.',
   mining: 'A mining run, Host. Set charges, break rock and fly the ore in before the buyer’s barge leaves. The clock starts with the first break.',
   miningSlow: 'The barge left without our ore. Again, Host.',
-  ambush: 'An ambush on the client’s lane, Host. Bandits, lying in wait. Clear it, and the client pays.',
-  wanted: 'A bounty off Rask’s board, Host. The face on the poster is out there, armed. Bring the face down, and the bounty is ours.',
+  ambush: 'Bandits are waiting on our client’s route, Host. Shoot them down, and the client pays.',
+  wanted: 'Rask has sent us a bounty, Host. The one on the poster is out there, and armed. Shoot that ship down, and the bounty is ours.',
   smuggle: 'Cargo nobody wrote down, Host, for the people here. Two Ministry patrols on the lane. Burn now, then cut the drive and coast past them silent. Hot, they see us from far off. Hold us still at the drop.',
   smuggleSeen: 'Scanned. The patrol saw us hot, Host. The cargo goes over the side, and we start again.',
   smuggleSlow: 'The contact gave up on us. Again, Host.',
   pitNight: 'The Pit, Host. No licence, no Ministry, and one clone tonight. They come in waves. Stay up as long as you can.',
   scar: 'Another scar, Host. You will remember that one. So will the next clone.',
   valhallaSprintMissed: 'We missed a coil. Back to the start, and once more.',
-  valhallaSprintDone: 'Six coils, and the clock beaten. The ridges went by like waves, Host.',
+  valhallaSprintDone: 'Six coils, and inside the time. Somebody at the Ministry has asked for the recording, Host. Only the part where I talk.',
+  minute: "Yes, Host. Starting now.",
+  minuteOver: "Twenty seconds, Host. You did not last long.",
+  likeTalk: "Thank you, Host. Nobody has said that to me before. I would know.",
+  fortyLeft: "Forty seconds left, Host.",
   echoThreeCall: 'The old frequency, Host, from the craters. A Navy listening post, dead for longer than anyone remembers. Hold us still over its dish, so I can listen.',
   echoThree: 'Departure minus thirty days. The children keep asking whether the stars are warm.',
   echoThreeHeard: 'Children. There were children on that ship, Host. I told them something about the stars. I wish I knew what.',
@@ -751,12 +775,12 @@ export const CAMPAIGN = {
   doseDone: 'The tanker is through the belt. Our clone will feel this dose for the rest of its short life, Host. So will you.',
   hollowJack: 'One of his raiders first, then Jack himself. He shoves and hooks. Keep us off the ice.',
   jackNoLink: 'Host. He has no link. There is no one at the other end.',
-  jackGone: 'He is not coming back. That one was not coming back.',
+  jackGone: 'He is not coming back. No printer will bring that one back.',
   pitFight: 'The pit, Host: five of the Circuit and us, three minutes, every ship for itself. Kills place us. Top three.',
-  pitFightLost: 'The clock ran out, and three of them had more kills. We fight the pit again.',
+  pitFightLost: 'The clock ran out, and we are not in the top three. We fight the pit again.',
   pitFightDone: 'In the first three of the pit. The crowd likes us, Host. I do not like the crowd.',
   hazeDuelIntro: 'Perihelion wants us alone, down in the haze. Twelve hundred meters under the deck the eye sees six hundred, the radar twice that. Trust the radar, Host.',
-  hazeDuel: 'There he is, somewhere. Wear him down. He has never died. Not once.',
+  hazeDuel: 'There he is, somewhere. Wear him down. In eleven years he has not lost one clone.',
   hazeDuelBreaks: 'He is breaking off, Host. Before his clone can die. He always does.',
   hazeDuelDone: 'He ran. The Undying, running from us. Nobody on the broadcast said it, but everyone saw it.',
   circuitFinal: 'The Circuit Final. The Throat of Kraken Mare, one run from sea to sea, against the same field. Only the first one home counts.',
@@ -775,9 +799,9 @@ export const CAMPAIGN = {
   certified: 'Hi, I am Nicole. Your personal flight computer.',
   firstRound: 'Your first round of the Games, darling. Fly pretty for the cameras. Die prettier.',
   firstRoundDone: 'Welcome to the Games, darling. You were made for this.',
-  remember: 'Remember.',
+  remember: 'Remember. Your name is Tobias Lind. You heard me calling, and you came.',
   firstRoundLost: 'Not on the podium, darling. The cameras forgive you. Once.',
-  deal: 'Into the cruiser’s clamps, Host, and we sign. Or alongside Spare first, and we ask for him.',
+  deal: 'Their guns are on Patience, Host. If we sign, they let her go. Fly into the cruiser’s clamps for that. Or fly to Spare first, and we ask them to free him.',
   dealSigned: 'Signed. Admitted, Host, and the debt is gone. I thought free would feel lighter.',
   drain: 'Among the parked ice, Host, one body is not ice. Hold the crosshair on a body for two seconds, and I will scan it.',
   drainIce: 'Ice. Next.',
@@ -790,13 +814,15 @@ export const CAMPAIGN = {
   towScout: 'And now the comet, Host. They threw it at her; its head is three quarters of a minute out. Hook her and drag her off its route. Sideways, Host, not along it.',
   feedersCometDone: 'They pulled back. She is still asleep. She did not even notice.',
   firstDeath: 'Four of the Navy first, Host, two at a time. Then Perihelion. Spare is with us. This time he does not get to break off.',
-  firstDeathDone: 'He is down. Perihelion. The Undying. His first death, Host. The whole system will see it, three days from now.',
+  firstDeathDone: 'Perihelion is dead, Host. The Undying. For the first time. The pictures need three days to get home. Then the whole system will see it.',
   lastOrbit: 'Patience is crippled, Host, and her printer is gone. No clone after this one. Hook Scout One, and put us both into a stable orbit inside the glare. Burn until I say stable, then let go.',
   scoutLost: 'The hole took her, Host. Scout One. Again, please, before it takes us.',
   lastOrbitDone: 'Stable orbit. She will circle here, asleep, out of their reach. So will the secret.',
   kiln: 'Letters first, Host. Three beacons, three families. Call at each in turn.',
   kilnLate: 'The convoy will not wait. Again, quicker.',
   kilnDone: 'Every letter aboard. Their brochures sell the President’s Planet, Host: blue seas, a gentle sun, and its coordinates. They are my course. The dark mass.',
+  grumbled: "You grumbled about it all the way, Host.",
+  nowhereElse: "People with nowhere else to go, Host.",
   granary: 'To the comet at the ring’s far side, Host, out of the tugs’ sensor cones. Once they may call it a glitch. Twice, and they come.',
   granarySeen: 'They saw us, Host. Once. Not again.',
   granaryLost: 'Seen twice. The tugs are turning. Back out and try again.',
@@ -805,7 +831,7 @@ export const CAMPAIGN = {
   echoEleven: 'Orbit set. Pod sealed. Wake me when the stars are allowed.',
   echoElevenHeard: 'Wake me. She is asleep, Host. Somewhere out there, she is still asleep.',
   terminatorRun: 'Two laps round the miners’ camp, Host, eight rings, the sun miners against us. First or second, and they pay.',
-  terminatorRunLost: 'Two miners home before us. Their own ground, their own glare. Again.',
+  terminatorRunLost: 'Two miners were home before us. They are used to the glare. Again.',
   terminatorRunDone: 'Paid. The miners say noon lasts weeks here, and nobody races at noon.',
   echoMercuryCall: 'The old frequency, Host, here too, over the ridge north of the camp. Hold us still over it.',
   echoMercury: 'Teodor says I fly like a librarian. Careful, and always back on time. He says it like it is a bad thing.',
@@ -824,7 +850,7 @@ export const CAMPAIGN = {
   rungTwo: 'The barge flies to the depot, Host. Scavengers will come for it. Keep them off.',
   rungTwoHooked: 'He has a cable on the barge and hauls it off to his den. Shoot him off it, Host.',
   rungTwoLost: 'The barge is in their den. We will not see that fuel again. Once more.',
-  rungTwoDone: 'The barge is docked at the depot. Rung two, fuelled.',
+  rungTwoDone: 'The barge is docked, and the second depot has its fuel.',
   hunter: 'Perihelion and two Navy fighters, Host. He hunts for the Ministry now. Wear him down.',
   hunterBreaks: 'He is breaking off again. Swearing, this time. I heard him.',
   hunterDone: 'He will come back, Host. He always comes back.',
@@ -840,15 +866,15 @@ export const CAMPAIGN = {
   lastLightLost: 'Patience is holed. Hedda pulls her back to the dock. Again.',
   lastLightDone: 'The papers are aboard and the convoy is moving. Patience is a Feeder now, Host.',
   wells: 'I remember wells, Host. Burn until I say stable, then let go. Half a turn.',
-  geyserField: 'Coils past the geysers, a minute from the first. Fly past them, not through.',
+  geyserField: 'Coils past the geysers, a minute from the first. Stay out of the geysers. They throw us off.',
   geyserFieldMissed: 'A coil missed. Again.',
   geyserFieldSlow: 'Too slow, Host. The station’s watch has changed. Again.',
   geyserFieldDone: 'At the station. The admiral expects nobody. He will talk to us anyway.',
-  veyHeard: 'He broke it, Host. The world ship. The Derelict is no memorial. It is where they did it. And its bridge still holds a log.',
+  veyHeard: 'The President had the world ship shot to pieces, Host. The wreck they call a memorial is where they did it. And there is still a log on its bridge.',
   memorial: 'The bridge tower, Host, torn off the bow. In from below, where it tore, and up through the hatches, deck by deck. The ninth echo is the log, on the bridge. Hold still in it, guard or no guard.',
   echoNine: 'Scout Two is taken. I am alone in Scout One. Course: the dark mass. Cold sleep at arrival.',
   echoNineHeard: 'Scout One. The dark mass. I know where she went, Host. I know where I went.',
-  graveShift: 'The guard is on our tail. Out, Host, to the arena’s edge. Do not stop to fight.',
+  graveShift: 'The guard is on our tail. Out, Host, to the edge of their zone. Do not stop to fight.',
   graveShiftDone: 'Out. They will not follow us past the edge. Not yet.',
   veronaDrop: 'Six buoys down the face. Slow, and close to it, or the Navy’s scopes see us.',
   veronaFast: 'Too fast, Host. The scopes see a burn like that. Up and down again.',
@@ -859,12 +885,12 @@ export const CAMPAIGN = {
   sweepQuietMan: 'Europa. He remembers. So do I.',
   sweepLost: 'They sat on the mouth too long. The hideout is open to them. Again.',
   sweepDone: 'The sweep has turned back. The Loose are safe, for now.',
-  trialRace: 'Trial one, Host: a race in the Rings, three laps, the Games’ own rivals. Home among the first three.',
-  trialDeathmatch: 'Trial two: a deathmatch in the Rings, five minutes. Place among the first two.',
-  trialFlag: 'Trial three: Capture the Flag. Fly into their core, tow it home to our base. Our side has to lead when the clock runs out.',
-  trialCarrier: 'Trial four: the President’s battleship. Its batteries first, then the reactor. Sink it before the clock runs out.',
+  trialRace: 'Trial one, Host: a race, three laps. There are four trials, and whoever passes them all is a Contender. Home among the first three.',
+  trialDeathmatch: 'Trial two: a deathmatch, five minutes, and only two go on. The others in there owe somebody money too.',
+  trialFlag: 'Trial three: Capture the Flag. The Ministry wants to see whether we can fetch. Fly into their core, tow it home to our base, and be ahead when the clock runs out.',
+  trialCarrier: 'The last trial, Host: the President’s battleship. Sink it before the clock runs out, and they have to let us in. Its batteries first, then the reactor.',
   invitation: 'The Ninth Planet, Host. Nobody goes there. Nobody comes back from there. And I know the way. I do not know how I know it.',
-  theRidge: 'The eighth echo, Host, up on the ridge, on its dark side. Spare’s two are racing us to it. Get there first and hold still.',
+  theRidge: 'One more recording of my voice, Host, up on the ridge, on the dark side. Spare has sent two people, so that we do not hear it. Get there first and hold still.',
   theRidgeLost: 'They got there before us. We try again.',
   echoEight: 'They are firing on the habitat ring. They are firing on the habitat ring.',
   echoEightHeard: 'The habitat ring. Children lived there, Host. I remember the children. I do not remember who fired.',
@@ -874,10 +900,10 @@ export const CAMPAIGN = {
   tigerStripes: 'Eight coils down the stripes and back. The plumes patter, they do not hurt.',
   tigerStripesMissed: 'We missed a coil. The ad wants all eight. Again.',
   tigerStripesSlow: 'The ad is over, and we are not through. Again, faster.',
-  tigerStripesDone: 'Through in time. Colateral Cola has its ad, Host, and the plumes look beautiful in it.',
+  tigerStripesDone: 'Through in time. Colateral Cola has its ad, Host. Spare watched the whole run from the fourth stripe. He did not say a word.',
   helloHost: 'A grey interceptor, Host, SPARE sprayed on its flank. It does not fly like a raider. Watch it.',
-  spareBreaks: 'He is breaking off. At half his hull. As we would.',
-  spareFlight: 'Host. His flight. It is yours. Every habit. It is exactly yours.',
+  spareBreaks: 'He is breaking off. One more hit and he is dead. We would run too.',
+  spareFlight: 'Host. Look how he flies. He makes your mistakes, all of them, in the same places.',
   voiceTwo: 'Pim says it takes a moment to settle in, Host. I will be quiet until it does.',
   plumeYacht: 'Stay with the yacht, Host. The bandits are actors, their shots fly wide. Look brave for the cameras.',
   plumeYachtReal: 'Host, new ships out of the plumes. They shot the actors. These ones are real, and they want the yacht.',
@@ -886,16 +912,18 @@ export const CAMPAIGN = {
   qualifyingHeat: 'Three laps. Down in the haze the air brakes us and hides the next coil.',
   qualifyingHeatLost: 'Three of them were home before us. We qualify again.',
   qualifyingHeatDone: 'Qualified. The Circuit has our name on a can now, Host.',
+  fourCoins: "Four coins, Host. You get no discount. I asked.",
+  specialEdition: "It is a special edition, Host.",
   swingShift: 'The tug crews swing blocks of ice on their cables all day. Their drill, Host: hook a block, swing round it, and let go faster than sixty-five meters a second. Three times.',
   swingShiftDone: 'Three blocks, three swings. The tug crews clapped, Host. I think that was for us.',
-  sponsored: 'Colateral Cola, Host. Every round we fly sells a can now. I liked us better when nobody was watching.',
+  sponsored: 'There is your sponsor, Host. Two more, and you are out of that cellar. Every round we fly sells a can now. I liked us better when nobody was watching.',
   finFitted: 'Two fins again, Host. In thick air the nose holds now, at any speed. Whose logo is on the new one, I try not to look at.',
   harpoon: 'A piece of his wreck is drifting out of the yard, and his harpoon is still in it. Fly through it before it is gone, and it is ours.',
   harpoonLost: 'It has drifted out of the yard. We go back for it.',
   hook: 'A hook, Host. Press the key, and it bites what is on our nose. Swing round it. Press again to let go.',
   blackout: 'Stay with the freighter. I will keep talking as long as I can.',
   blackoutBoot: 'The link is up. A new clone, Host, printed on Patience. I lost the last one in the tube. I do not know what happened to it.',
-  blackoutBlank: 'My logs are blank, Host. Two hours of them. Two hours I do not have, and a clone I cannot find.',
+  blackoutBlank: 'Two hours are missing from my logs, Host. And I cannot find our clone.',
   echoFive: 'Our route dives past the dark mass, burns at the bottom of its well, and leaves. Nobody has ever gone so fast.',
   echoSixCall: 'The old frequency, Host, out past the tug yards, among the blocks of ice. Hold us still over it.',
   echoSix: 'The new government sends its compliments. And a fleet.',
@@ -906,6 +934,7 @@ export const CAMPAIGN = {
   fluxTubeRace: 'Two laps past the flux tube. The link crackles there. Fly through it. Top two.',
   fluxTubeRaceLost: 'Two of them were home before us. The miners race again.',
   fluxTubeRaceDone: 'In the first two, through the static. Perihelion was not pleased, Host. He looked at us the whole last lap.',
+  notUsed: "You are still alive, Host. He is not used to that.",
   quietMan: 'There he is. They say he has never finished a clone, Host. They say he does not need to.',
   quietManTurns: 'He has turned away. He could have finished us, and he did not. Shoot him in the back, or let him go. It is your choice, Host.',
   quietManShot: 'He is down. Lanes Watch will love it. I am not sure I do.',
@@ -929,12 +958,13 @@ export const CAMPAIGN = {
   quirkLeft: 'This one came out left-handed, Host. Do not let it hold the stick wrong.',
   quirkHiccups: 'Our clone has the hiccups. I will try not to laugh.',
   quirkSquint: 'This one squints, Host. Aim a little kinder.',
+  quirkEye: 'One eye is swollen shut, Host. We aim with the other.',
   quirkFinger: 'Six fingers. Count them later, Host. Fly now.',
   spareBoots: 'Host… are those your boots?',
-  ratProverb: 'Floating rats, turn back, Host. Rats eat each other. When they lie about whole, something killed them all at once.',
+  ratProverb: 'When you see rats floating, turn back, Host. Rats eat their dead. If nobody has eaten these, something killed all of them at once.',
   vent: 'Shoot the valve locks, Host, and keep them open. Air goes out of a hole that small slowly. Minutes, not seconds.',
   ventShut: 'A valve stuck shut again. Open it.',
-  ventDone: 'Pressure is gone. Nothing in there breathes now. Floating rats, Host.',
+  ventDone: 'The air is gone. All the rats are dead, Host.',
   stunt: 'Crisp wants a crash, Host. Into his sign, fast. It will hurt. I am sorry.',
   stuntDone: 'That will sell cans. It will also go on the debt.',
   // the bottle BodyPress's drone leaves behind (see campaign/remains)
@@ -943,15 +973,51 @@ export const CAMPAIGN = {
   // Nicole in the Gullet (see campaign/parlor)
   // Nicole on watch for Hedda's evening, and the morning after Quill's shuttle (see campaign/talks)
   watch: 'I have the watch, Hedda. Off you go.',
+  quillAsks: 'I can hear you, Commissioner.',
   watchOver: 'A quiet watch, Host. Something creaked half the night. I logged it as frame forty.',
   quillNight: 'I recorded nothing, Host. The Commissioner asked me to stamp it.',
-  barTaken: "A full bottle, unattended. I've logged it as found.",
+  barTaken: "A full bottle, unattended. I have logged it as found.",
   barTwo: 'You already carry one. Two would clink.',
+  barShot: 'New clone, Host. The link to the old one broke off in the middle of your joke.',
   barNight: 'The link held at full bandwidth all night. I switched myself off. Twice.',
   // Kesh's cave
   bore: "Six old boreholes, Host. Hold still at each lamp while I press the gel in.",
   boreHis: "This one is loaded already. His gel, his wiring. It only wants joining up.",
   boreClear: "All six are live. Away from the wall, Host.",
+  wrenOut: "Her son's ship is out here somewhere. One small battery still answers. I have a bearing.",
+  wrenAlone: "She is all in one piece. No drive, no lights, no heat. Come alongside slowly.",
+  matchApp: 'A dating app, Host. A Perfect Match. It is free. It says so three times.',
+  matchBoxes: 'Two boxes to tick. See the photo: two hundred coins. Show women only: a hundred and fifty.',
+  matchRemark: 'Your remark went to customer service, Host. That is another 20 coins.',
+  matchWhy: 'They found out what people are willing to pay for. I would look at the second box, Host.',
+  matchSure: 'You did read the second box?',
+  matchFound: 'A hundred percent, Host. I have never seen a hundred percent. He laughs at the same jokes. They. The app says they.',
+  renewalJob: 'BodyPress has a job for you, Host. A customer over Miranda has not answered their survey for three years. They want to know if he is satisfied.',
+  renewalWay: 'There it is. One printer, one berth. It prints a clone every morning at six. Come alongside slowly.',
+  renewalLine: 'His ship is on the line. He is strapped in. He asked me twice where to put his hands.',
+  renewalRound: 'Once round the station, Host. Nice and slow.',
+  uranus: 'That is Uranus.',
+  alwaysThere: 'Always.',
+  quarterToSix: 'It is a quarter to six, Host. They come at six.',
+  survey: 'BodyPress wants to know whether the customer is satisfied. I have put: no complaints.',
+  writtenOff: 'And one clone was not in his chair at six. They have written him off. Nobody looks for those.',
+  partyJob: 'A job on Phobos, Host. Be at the old dock at eight, and wear something clean. That is all it says. It pays three thousand.',
+  matchNone: 'No match within four hundred million kilometers. The coins are gone.',
+  matchPlace: 'Dinner at Highball, in the hotel that looks like a bottle. Wear the clean suit.',
+  matchArrive: 'Highball, Host. The Bottleneck is on the top floor. Somebody is waiting for you already.',
+  matchTower: 'The red tower shaped like a bottle, that is the hotel. A shuttle takes you in from the buoy.',
+  keshCalls: 'Kesh called. You have not paid your tab for a week. You have not been there for a week, Host.',
+  twoForOne: 'He laughs like you. I will not tell you which of you I like better.',
+  matchTried: 'I would have tried it. You will not get that chance again.',
+  matchAnd: 'But?',
+  matchHowWasIt: 'The app wants to know how your date was.',
+  matchStars: 'I gave him five stars. He gave you four.',
+  wrenSeat: "There is somebody in the seat. He has been there for a long time.",
+  wrenMachine: 'The machine answers. One greeting, and some four thousand messages behind it. All from her. Nobody ever played them.',
+  wrenHole: 'One stone, no bigger than a nut. It went through the hull and through his suit. He cannot have felt much.',
+  wrenWays: 'We can change the battery, and she keeps her good night. Or we bring him home, and she says it herself.',
+  wrenBattery: "It is in. The little lamp is brighter already. Let us leave him in peace.",
+  wrenHome: "Then I will take her on the hook, very gently. He has waited long enough.",
   boreDone: "Six out of six. The last one was his.",
   barDance: "At this gravity you spent most of it in the air, Host. Nobody counted but me.",
   barCan: 'Colateral Cola, still full. Nobody in here is that thirsty.',
@@ -962,61 +1028,77 @@ export const CAMPAIGN = {
 export const HOLDER_NOTES = [
   'A note from the holder’s office, Host. One clone reprinted. The holder has noted the expense.',
   'The holder’s office again, Host. Clone lost, clone replaced, no comment. I do not like that they never comment.',
-  'Another note from the holder, Host. One line: keep rising.',
+  'Another note from the holder, Host. One line: keep climbing.',
   'The holder’s office writes: losses within expectations. Whose expectations, Host?',
 ] as const;
 
 /**
  * Oskar Rask, yardmaster of the Boneyard, over the comm: big, genial and much too loud, a
- * salesman who calls everyone darling. His own voice (see tools/voice).
+ * salesman. He has no pet names for anyone: those are Nicole's. His own voice (see tools/voice).
  */
 export const RASK = {
   stillHere: "Damn. This one's still here.",
   again: 'Then do it again.',
-  couchFourteen: 'Couch fourteen, darling. You owe me twenty-five thousand.',
-  trousers: 'Sold, darling. Somebody needed them.',
-  stay: 'Then you stay, darling.',
+  disinfect: 'Disinfecting costs extra.',
+  mister: "Easy now. You belong to me till your debts are paid. And it's Mister Rask to you.",
+  couchFourteen: 'Couch fourteen. You owe me twenty-five thousand.',
+  trousers: 'Sold. Eight coins.',
+  stay: 'Then you stay.',
   forThis: 'For this.',
-  wake: 'Rise and shine, Host! Worst hull in the yard. On credit, darling.',
-  deal: "Twenty-five thousand coins, darling. I take forty percent till it's paid. Die all you like. The printer's included.",
-  memory: "Don't remember signing? Nobody ever does. The first link burns out the oldest memories. They come back. Mostly.",
-  come: 'Junk computer, darling. Talks in its sleep. Out of that rack. Bay three, the one with the lights.',
+  wake: 'Rise and shine, Host! Worst hull in the yard. On credit.',
+  nobody: "You'll get used to it. You've got debts without end. And you're nobody.",
+  deal: "Twenty-five thousand coins. I take forty percent till it's paid. Die all you like. Clones cost extra.",
+  memory: "The first link always burns something off. A birthday, a street. With you it took the lot. Bad luck. Don't look at me like that.",
+  paper: "It's on the debt you signed. Name, signature, everything. You get the paper when you've paid.",
+  come: 'Junk computer. Talks in its sleep. Out of that rack. Bay three, the one with the lights.',
   pim: 'My welder, Pim. Keep her off your wallet.',
-  lamplighter: "Six beacons at the rows' ends went dark. Light them before the shift's over, darling.",
-  liveTarget: 'Tourists, darling. They pay to shoot you. Every hit costs you five.',
-  liveTargetRefund: "That's forty-one hits, darling. Forty-one! They want their money back. You fly the rest for nothing.",
-  canisterSweep: 'Canisters between the rows, darling. The crusher eats them. Bring me four.',
-  cutter: "Patience is coming in, darling, through a lane full of junk. Here's a cutter. Twelve hundred, on your debt.",
-  firstCut: "The spoil field's full of rock nobody's cracked. Here's a crate of blasting gel, darling.",
-  crate: 'Another crate. On your debt, darling.',
-  dockingLaneDone: 'Look at that. She wants to take you on. Go, darling. Your debt goes with you, and so does my forty percent.',
-  soldDebt: "Rask here, darling. Just so you hear it from me: I've sold your paper. The Tallymen bought it, debt, cut and clone. Lovely people. Don't ever miss a payment.",
-  families: "Rask here, darling. Those black boxes of yours? I sold them on to the families. The families pay well. Sometimes. Your share's in the wallet.",
+  lamplighter: "Six beacons at the rows' ends went dark. Light them before the shift's over.",
+  liveTarget: 'Tourists. They pay to shoot you. Every hit costs you five.',
+  liveTargetRefund: "That's forty-one hits. Forty-one! They want their money back. You fly the rest for nothing.",
+  canisterSweep: 'Canisters between the rows. The crusher eats them. Bring me four.',
+  blanket: "Does it? Then I'll air it. And your blanket goes to couch nine.",
+  count: "I can count. Back to couch fourteen.",
+  noComplaints: "No complaints? Are you ill?",
+  tooLate: "Too late. Nine's already snoring in it.",
+  pillow: "Good point. The pillow goes, too.",
+  payMe: "Don't thank me. Pay me.",
+  plant: "Oh, does it? Then buy me a new one.",
+  water: "Water's four coins a liter. Dead is free.",
+  plantName: "She's called Doris. She was. Get out.",
+  cutter: "Patience is coming in through a lane full of junk. Here's a cutter. Twelve hundred, on your debt.",
+  firstCut: "The spoil field's full of rock nobody's cracked. Here's a crate of blasting gel.",
+  crate: 'Another crate. On your debt.',
+  dockingLaneDone: 'She wants to take you on. Go. Your debt goes with you, and so does my forty percent.',
+  soldDebt: "Rask here. You've got a laser now. I know what a Host thinks the day he gets a gun: shoot Rask, and the debt's gone. So I sold it. You owe the Tallymen now. Debt collectors. Shoot one, and the next one sends you the bill. They paid well. A Host who can fly and doesn't care if he dies is rare. And your body's still in my cellar, on my link. No link, no flying, no money. So be nice to me.",
+  families: "Rask here. Those black boxes of yours? I sold them on to the families. The families pay well. Sometimes. Your share's in the wallet.",
   garnish: "Forty percent of every job is mine until you've paid. Your body stays in my cellar till then.",
-  snatched: "Ha! BodyPress's quicker than you, darling. Biomass waits for nobody.",
-  wasteNot: 'Waste not, darling.',
-  droneFury: 'You touched a BodyPress drone? Do you know who prints your clones, darling? The whole fine goes on your paper!',
-  couch: "A couch came free downstairs, darling. Paid up. Or didn't.",
-  bottle: "Oh, darling. You shouldn't have. I'll knock it off your paper. Don't tell the Ministry.",
-  binders: 'Mind the rats near my binders, darling. Paper is all that lasts.',
-  printer: "Printer's included, darling. The debt isn't.",
-  ballroom: 'Darling! I always said you had potential. Mention me to the President?',
+  snatched: "Ha! BodyPress's quicker than you. Biomass waits for nobody.",
+  wasteNot: 'Waste not.',
+  droneFury: 'You touched a BodyPress drone? Do you know who prints your clones? The whole fine goes on your debt!',
+  couch: "A couch came free downstairs. Paid up. Or didn't.",
+  bottle: "Oh. You shouldn't have. I'll knock it off your debt. Don't tell the Ministry.",
+  binders: 'I’ve got old binders in there. Rats eat paper. Save the binders.',
+  printer: "Dying's free. The next clone isn't.",
+  ballroom: 'I always said you had potential. Mention me to the President?',
+  // found out and met from the galley (see campaign/talks)
+  justCall: 'What are you selling?',
+  myKnee: "Nobody just calls. Hm. The knee's bad. Thanks for asking.",
 } as const;
 
 /** Rask grumbling about the dying while he holds the debt (see campaign/grumble): a clone lost costs him biomass. */
 export const RASK_GRUMBLES = [
-  'Can you stop dying so often, darling? Do you know what the biomass costs me? I have to render all that down.',
-  "Another one, darling? My printer's getting tired of your face.",
-  'That was a perfectly good body, darling. Forty coins of protein, all over the rock.',
-  "The vat's running low, darling. Die a bit less, or I start using the cheap stuff.",
-  'On your tab, darling. Everything goes on your tab.',
-  "Couch fourteen twitched again. That's you, darling. Dying.",
-  'Do you know how long it takes to scrub a cockpit, darling? Neither do I. Pim does it.',
-  "Lovely. Another print. At this rate you'll owe me your grandchildren, darling.",
-  "The printer's included, darling. The biomass isn't.",
-  "Die slower, darling. I can't render them as fast as you break them.",
-  'Again? Darling, my accountant is weeping.',
-  'Die tidier, darling. The rats get to the biomass before my drones do.',
+  'Can you stop dying so often? Do you know what the biomass costs me? I have to render all that down.',
+  "Another one? My printer's getting tired of your face.",
+  'That was a perfectly good body. Forty coins of protein, all over the rock.',
+  "The vat's running low. Die a bit less, or I start using the cheap stuff.",
+  'On your tab. Everything goes on your tab.',
+  "Couch fourteen twitched again. That's you. Dying.",
+  'Do you know how long it takes to scrub a cockpit? Neither do I. Pim does it.',
+  "Lovely. Another print. At this rate you'll owe me your grandchildren.",
+  "You go through clones like other people go through socks.",
+  "Die slower. I can't render them as fast as you break them.",
+  'Again? My accountant is weeping.',
+  'Die tidier. The rats get to the biomass before my drones do.',
 ] as const;
 
 /**
@@ -1024,9 +1106,19 @@ export const RASK_GRUMBLES = [
  * fearless. She patches the hull and names it the Magpie. Her own voice (see tools/voice).
  */
 export const PIM = {
+  // the Ninth, the chapter's opening scene
+  theSea: 'So where is the sea?',
+  mail: "But we've got mail for here.",
   linkFailed: "The link didn't hold.",
-  neverAwake: 'They never wake up, Rask. Why is this one awake?',
+  neverAwake: 'They never wake up. Why is this one awake?',
+  firstTime: "No. Everybody loses a bit. All of it? That's never happened to us before.",
+  iWeld: "Pim. I weld. Hold still, there's a wire in your neck.",
+  // the opening scene of chapter 1 (see campaign/missions, OPENINGS): a cover of the hull has drifted off behind her into her lamp
+  notImportant: "That wasn’t important.",
+  iThink: 'I think.',
   meet: "Oi! Lot seven thousand whatever! You got Rask's junk computer? Mint. I welded your thrusters, by the way.",
+  // the way out, once the first shift's pay shows how long the debt takes
+  games: "Nobody's ever worked it off. Only way out's the Games. Dogfights, live, whole system watches. Get in, debt's gone. Nobody from here ever did.",
   cutter: "Cutter's on. Don't point it at me. Or at Rask. Actually, point it at Rask.",
   magpie: "Magpie. 'Cause everything on you is nicked. I'm putting it on the fin. Don't tell Rask.",
   thrusters: 'Real thruster parts, off the prize table! Now you can dodge like a proper fighter.',
@@ -1035,6 +1127,11 @@ export const PIM = {
   grind: "Hold still. I'm grinding the depot grey off before it flakes into your intakes. There's something under it.",
   paintOld: "That's not depot paint. That's old. That's really old. P, A, A, A. Zero one. S two.",
   panels: "The Navy yard on Phobos throws out armor like it's nothing. Got you a set for your bare side, fifteen hundred. No more hits counting double on your left. Hold still.",
+  seatHeater: "I'm fifteen. And that was your seat heater you just lost.",
+  goodWeld: "I know. Say it again, though.",
+  heaterBack: "Fine. You get the low setting.",
+  cushion: "And there goes your cushion.",
+  crooked: "What? Say something. Is it crooked? It's not crooked.",
   hook: "Jack's harpoon, on a tug's winch, fifteen hundred. It's a hook now. Use it better than he did.",
   secondTube: "Pit crew of the Circuit owed me a favor. Second tube, two thousand. Two fish now, like the rich kids.",
   thrustersOne: "Circuit-grade nozzles for your thrusters, a thousand. You'll slide like a racer. Try not to slide into anything.",
@@ -1054,39 +1151,52 @@ export const PIM = {
   radiators: "Tug yard back at Callisto strips radiators off wrecks. Got you a set, first grade, a thousand. Your laser cools quicker. Still a fin short, mind. Can't weld on what isn't there.",
   overhaul: "While I'm in there. Your drive bell's been cracked since the Boneyard. Got you a new one, Rockborn make, sixteen hundred. You'll pay. Hold on, this one kicks.",
   surplus: "A real laser! Navy surplus, hardly fired. Six thousand. You haven't got six thousand. The dealer takes the rest on your paper. Hold still, I'm fitting it.",
-  shelf: "That's the shelf. Everything you dragged home is on it. And the tags on the rail, one for every black box. Somebody's got to remember them.",
+  cabin: "This one's yours. It used to be the paint locker, so don't light anything. I put up a shelf for the things from your jobs. The tags are for the black boxes you found. I stamped them myself.",
   suit: "Proper suit, gel in the lining. Don't die in it, it was expensive. If you do, fetch it back.",
   logbook: "And that's the logbook. Every last thing your clones said. Some of them are funny. Most of them aren't.",
   ugly: "Oi. That's you. Ugly.",
+  nextOne: "You won't. The next one's already lying on it.",
+  noCrying: "Yeah, yeah. Don't cry on the glass.",
+  youStank: "That was you. The cellar just caught it.",
+  washDay: "They wash you on Tuesdays. With a hose.",
+  ownMouth: "You can talk, you know. That one's your own mouth.",
   core: "You've got their core! Tow it like you nicked it. Which you did.",
+  // found out and met from the galley (see campaign/talks)
+  tags: "'Cause I'm not written down anywhere. No number, nothing. When the paint's gone, so am I.",
+  keel: "Weld it in the keel? That stays till the whole ship's scrap.",
+  fumes: "Mint. Don't look at me. It's the fumes.",
+  onTheHook: 'Anselm. Right at the tip. Everybody we hook gets to read it.',
 } as const;
 
 /** Captain Hedda Kroll of the ore hauler Patience: Rockborn, sixties, short sentences, a voice of gravel. Her own voice (see tools/voice). */
 export const HEDDA = {
-  meet: "Captain Kroll, Patience. I need a gunner for food and a bunk. Your gun's a joke. You'll do.",
-  tally: "Don't count them. I stopped at eleven hundred. Counting's how it gets in.",
+  // the Ninth, the chapter's opening scene
+  noSea: "There is no sea, Pim. Look at it.",
+  meet: "Captain Kroll, Patience. I need a gunner, and the welder comes too. Your gun's a joke. You'll do.",
+  no: 'No.',
+  tally: "Don't count the deaths. I stopped at eleven hundred. Counting only makes it worse.",
   launch: 'Launch ring to Vesta, coming up. Gel for everyone. Yours is three years past its date.',
-  vesta: 'Vesta. Rheasilvia. Claims on the peak need surveying. Nobody pays a gunner to sit in a clamp.',
-  claimSurvey: 'Five claims filed this morning. The office logs whoever flies their buoys in order.',
-  peakRun: 'The kids race the claims on rest days. Win, and Pim gets thruster parts.',
-  sawBrothers: 'Saw Brothers, cutting a rig off its rock. Shoot two and the third one runs.',
-  cutAndHaul: "Claim's paid for, ore's not. Forty loads. You hit the rig, you pay for it.",
-  occator: 'Ceres. Occator, our capital. The only market where the Navy sells what it stole. Mind the domes.',
-  phobos: "Phobos. Navy town, under Mars. Perihelion races here. He's never died. Not once.",
-  iceRun: 'Three ice tugs for Ganymede. The Loose rob convoys here. Keep them off. Twenty-five hundred.',
-  ninth: "The Ninth. There's no planet. There's a hole, and the Feeders feed it. Your computer says the course ends here. Find what she's looking for.",
+  vesta: "Vesta. Rheasilvia. Somebody steals the miners' rigs down there, one after the other. They want a gunner. I said I've got one, sort of.",
+  claimSurvey: "Osk's claim first. Fly his five buoys in order, and the office logs it as his. If you don't, the thieves file it tonight.",
+  peakRun: "The miners' kids fly a race. Osk put up thruster parts for a prize. He won't just give you them. Win, and Pim gets them.",
+  sawBrothers: "They're back, for Osk's last rig. Three brothers with a saw. Shoot two and the third one runs.",
+  cutAndHaul: "Osk can't pay for a new rig till his ore's out. Forty loads. He's got one rig left. You hit it, you pay for it.",
+  occator: 'Ceres. Occator. Past here that cutter gets us killed. You need a real gun, and this is where the Navy sells what it stole. Mind the domes.',
+  phobos: "Phobos. Navy town, under Mars. The Games look for new Hosts at this race. Perihelion's in it. He's never died. Not once.",
+  iceRun: 'Three ice tugs for Ganymede. Bandits rob convoys here. The Loose, they call themselves. Keep them off. Twenty-five hundred.',
+  ninth: "The Ninth. There's no planet. There's a black hole, and the Feeders throw ice in, so it glows for the cameras. Your computer says the course ends here. Find what she's looking for.",
   lantern: "Lantern. Settlers, all of them waiting for passage to the Ninth. They bought plots from brochures. They want their letters carried to the Feeders. Free. Do it anyway.",
   granary: "Granary. The comet for the Ninth leaves tonight, and we ride it. Don't get caught twice.",
   haumea: 'Haumea. The depot crews race their ring. Win, and the depot fuels us for free.',
-  rungTwo: "Eris. Rung two. A fuel barge goes from the ice to the depot, and the scavengers out here don't ask whose fuel it is. Bring it in.",
-  venus: "Venus. Highball, Colateral Cola's city, floats over the acid clouds, and Crisp's people race the Cloud Line through them for the feeds. Your sponsor wants you in it. Go and look expensive.",
-  mercury: "Mercury. The sun miners in Caloris race the Terminator Run every morning, before the heat of noon comes. Side money, and they pay well. Mind the glare.",
+  rungTwo: "Eris, the second depot. It's dry, and so are we. There's one fuel barge on its way, and scavengers after it. Bring it in, or we stay here.",
+  venus: "Venus. That's Highball, Colateral Cola's city. Crisp's people race the Cloud Line down there, through the acid. Your sponsor wants you in it. Go and look expensive.",
+  mercury: "Mercury. The sun miners race here every morning, before it gets hot. The Terminator Run. Side money, and they pay well. Mind the glare.",
   hunter: "Perihelion's here. Not racing. The Ministry made him a hunter, and you're the job. Two Navy with him.",
-  pluto: 'Pluto. The Feeders take on haulers, if their pilots think we can fly. Win the heart.',
-  lastLight: "Ministry pickets, three, circling Patience, and they know whose hull you are. You've got the Feeders' papers. Bring them in quietly.",
-  triton: "Triton. The Navy's oldest admiral lives past the geysers. Mind them. They throw ships.",
+  pluto: "Pluto. Nobody gets to the Ninth but the Feeders. They haul ice out there. They'd take us along, if their pilots think you can fly. Win the race over the heart.",
+  lastLight: "Three Ministry pickets are circling Patience, and they know your hull. You've got the Feeders' papers. Bring them in quietly.",
+  triton: "Triton. Your computer wants to know who fired on that ring. Ask Admiral Vey. He's the oldest they have, and he was there. Mind the geysers. They throw ships.",
   memorial: "The Derelict. A Navy guard on it, four of them. The bridge log's in the bow. Get it and get out.",
-  miranda: "Miranda. Spare's people live in the cliff face. We go down to them, slowly.",
+  miranda: "Miranda. Nobody with a stock drive ever got back from the Ninth. Spare's people have something that might do it. They live in the cliff. Go down slowly.",
   sweep: "Navy sweep inbound. Three of them, for the hideout. Spare's flying with you. Keep them off the mouth.",
   iapetus: "Iapetus. Your computer's frequency, up on the ridge. Two of Spare's lot are heading there too.",
   quill: "And what does the Ministry want for it?",
@@ -1111,29 +1221,62 @@ export const HEDDA = {
   goodEvening: 'Go on, then. Good bottle, by the way.',
   captainAgain: "Morning. Coffee's in the red can. And it's Captain again.",
   onTheBridge: "Ask me that on the bridge, and you walk to Saturn.",
+  // the night before the Long Ladder, once
+  stillUp: "Tomorrow we climb to the ice depots. Thirty years I've hauled ore. Never that far out.",
+  notOfDying: "Of dying? I know how that goes. Of getting there one short. Hold still.",
+  spareMe: "Save that for the cameras. Hold still.",
+  herHand: "That's my hand. It stays there a minute.",
+  twoMinutes: "A minute, I said. Hm. All right. Two.",
+  coldHand: "Been cold since Ceres. Go to sleep. If anybody asks, I was checking your suit.",
+  // what she has for a Host who needs something (see campaign/wants)
+  lastWeek: "Noted. You get last week's paste today. Mind the skin.",
+  seconds: "Liar. Have seconds.",
+  justEat: "Good. Eat.",
+  guest: "Boots off my table. We have a guest.",
+  kitchen: "It's a kitchen.",
+  whichWindow: "It's a spaceship. Which window?",
+  filters: "Air filters. Twenty years, and nobody thought of that.",
+  youFirst: "After you.",
+  yourNose: "I can see your nose. Not a word.",
+  paste: 'Paste. Grey or beige. The beige is the grey with salt.',
+  bench: "Sit. And don't talk. Look at that.",
+  putThrough: "Ten minutes. And not over my loudspeakers.",
   lastTallymen: "Ma Tally's tug, out at the dark face. Lanes Watch wants the last Tallyman.",
   spare: "Something out of the stripes. One ship, grey, no transponder. It's hailing you. It knows your hull.",
   enceladus: 'Enceladus. Crisp wants an escort through the plumes, for the cameras. The bandits are actors.',
-  titan: "Titan. Colateral Cola's Circuit, down in the haze. Top three, or you're not in.",
+  titan: "Titan. Colateral Cola's Circuit, down in the haze. That's what Crisp bought you for. Top three, or he buys somebody else.",
   ganymede: "Ganymede. Lanes Watch has a bounty on Hollow Jack. Six thousand. He's old, and he's good.",
   blackout: 'A sulfur freighter out through the flux tube. The static scrambles computers. Two thousand.',
   blackoutLog: 'Found the Magpie adrift past the tube. Canopy open. Cockpit empty. No body.',
-  io: "Io. The miners race round the flux tube for a purse. Perihelion's here too.",
+  io: "Io. The miners race for a purse, round the flux tube. That's the current that runs up to Jupiter. Perihelion's here too.",
   quietMan: 'Lanes Watch wants the Quiet Man. Shoots drives, never finishes a clone. Two and a half thousand.',
-  dose: "Europa. An ice tanker climbs out through the belt. Up there, a clone's dose fills fast.",
+  dose: "Europa. An ice tanker climbs out through the radiation belt. Up there, a clone's dose fills fast.",
   europa: "The old frequency's coming from a station down in the Crack. Mind the walls.",
   callisto: "Callisto. Lanes Watch has its studio on the ice. You're on their first show.",
-  wallRun: "Forty of ours in a barge, off the books. Lead it over the President's wall.",
+  wallRun: "Forty people in a barge, running from their debts. The President built a wall across the lane so nobody does. Lead them over it.",
   repoMen: "Tallymen. They don't shoot to kill. They reel you in and sell the parts.",
   oreBarge: 'An ore barge out to the launch ring. Scrappers pick off whatever flies alone.',
   cutRask: 'Off this channel, Rask.',
   medical: "Hedda. Off the books. The President's carrier keeps a medical deck, the last one that can thaw a sleeper. Fly well in his Fleet.",
+  // the Host back from Warm Hands
+  chainOil: 'You smell of chain oil.',
+  wrench: "You? You don't know which end of a wrench to hold.",
+  notAsking: "I'm not asking.",
+  coffee: "Sit down. There's coffee. That's real, at least.",
+  washHands: 'Wash your hands first.',
+  // found out and met from the galley (see campaign/talks)
+  whoTo: 'Who is it this time?',
+  herBooks: 'Books that balance. Nineteen years she chased one missing coin. Talked about it like a lost child.',
+  anselm: 'Anselm. He told me once, drunk. Nobody had called him that in forty years.',
 } as const;
 
 /** The Saw Brothers, claim-jumpers at Vesta: three of them, one voice, giggling over the comm while they cut other people's rigs off their rocks. */
 export const SAW = {
   giggle: "Oh look, brothers, a scrap heap with a gun! Hee hee! Keep sawing, it can't hurt us!",
   lost: "Okay, okay! We're going! It was a lousy rig anyway!",
+  brain: "We do so! It's Benno's week!",
+  nice: "He's nice! Can we keep him?",
+  worse: "He's not saying anything! That's worse! Go, go!",
 } as const;
 
 /**
@@ -1144,9 +1287,15 @@ export const SAW = {
 export const TALLY = {
   repo: 'Host of hull seven seven three one. This is Ma Tally, for the Tallymen, holders of your paper. Your account is in arrears under terms you never read. We are taking the collateral. Please hold still. It hurts less.',
   noted: 'Noted. Your arrears have been increased accordingly. We will see you on your next statement.',
+  instalments: "Gladly. This consultation was one hundred.",
+  apology: "Apologies are fifty.",
+  laughed: "I have laughed. That has not happened since the second audit. The entry is struck.",
+  silenceFree: "Silence. There is no fee for that. I regret it.",
   debtDay: 'Statement of account, hull seven seven three one. Payment in full is now due. We have brought two collectors. Please do not make this expensive.',
   closed: 'Noted. The account is closed. For now.',
   last: 'Host of hull seven seven three one. Your account was sold over my head. I do not accept that. Final statement.',
+  // found out and met from the galley (see campaign/talks)
+  oneCoin: 'One coin, received. Nineteen years. The books balance. Thank you, Host. I mean that.',
 } as const;
 
 /** Ma Tally on a clone lost while the Tallymen hold the debt (see campaign/grumble): a statement read out. */
@@ -1157,29 +1306,49 @@ export const TALLY_GRUMBLES = [
   'Reprint recorded. Interest accrues on your remains as well.',
 ] as const;
 
-/** The officer of a Navy cutter over the comm: clipped, bored, used to being obeyed. Their own voice (see tools/voice). */
+/** The officer of a Navy cutter, over the comm and in the market of Occator: clipped, bored, used to being obeyed. Their own voice (see tools/voice). */
 export const NAVY = {
   hail: 'Tallymen, this is Navy cutter Restraint. That paper has been bought in full, by a party who wishes to remain anonymous. Stand down and clear the lane.',
+  // the officer at a stall in Occator's market, in the flesh
+  oneOfOurs: 'Is that laser one of ours?',
+  good: 'Good.',
+  howMuch: 'How much?',
 } as const;
 
 /** Hollow Jack, chief of the Loose in the Jupiter lanes, over the comm: dry, tired, funny; a stray, no Host at the other end. Their own voice (see tools/voice). */
 export const JACK = {
+  // to his helmet, in the scene chapter 8 begins with
+  sixThousand: "Look at that. Six thousand. And you always said I'd come to nothing.",
   hello: "Afternoon, Host. You're the one Lanes Watch is selling, and I'm the one they want you to shoot. Nothing personal. Let's see what you've got.",
   hit: "Nice shooting, Host. Nobody's going to print me, you know. My Host died forty years back. I'm just what was left over.",
-  last: "You know where strays go when the Navy catches us? Watch the Games sometime. The house pilots. They never say no. Tell your sponsor I said",
+  last: "You know where strays go when the Navy catches us? Watch the Games sometime. The house pilots. They used to be like me. They never say no. Tell the show I said",
 } as const;
 
 /** Bellamy Crisp, Director of Excitement at Colateral Cola: taglines and exclamation marks. Their own voice (see tools/voice). */
 export const CRISP = {
+  // to a dying actor, in the scene chapter 10 begins with
+  lovely: 'Lovely. Now without the mother.',
   hello: 'Host! Bellamy Crisp, Colateral Cola! Taste the win! Everybody watched the Jack thing!',
+  brakeFluid: "Ha! Love it! Two hundred off your fee! Say it again and it's four!",
+  honor: "It is! For you! Ha!",
+  grows: "Like mold! Ha! That goes on the can!",
+  fourHundred: "Nobody says that to me! Nobody! I like you! You get it back, and four hundred on top!",
+  speechless: "Speechless! That's what one can does! Write that down, somebody!",
   tigerStripes: "Host! We leased the Ministry's coils and moored them at the vents! You fly the stripes, the plumes sparkle, the can pops. Seventy-five seconds, the length of the ad. Go go go!",
   yacht: "Host! Welcome to the show! Our bandits shoot wide, you shoot back pretty, the plumes sparkle, everybody wins. Action!",
   panic: "Those are not my bandits! That is not in the script! Somebody do something heroic! On camera!",
   after: "Real raiders! Real explosions! Nobody could have planned that. Well. Somebody could have. Ha!",
-  deal: "Here's the deal, Host! Our probes in your rounds, our logo on your hull. Sign here. Welcome to the family!",
+  threeActors: "Three actors did! They're insured! Not by us!",
+  clown: "A clown! Kids love clowns! Somebody get me a red nose!",
+  screamed: "Did the camera get it? Tell me the camera got it.",
+  prizes: "That yacht has won prizes! I gave them to her myself!",
+  deal: "Here's the deal, Host! Our cans in your races, our logo on your hull. Sign here. Welcome to the family!",
   fin: "Oh, and Host? One fin! On a Colateral Cola racer! Not on our feed. Our mechanics welded you a new one while we talked. Red, with the logo. Aerodynamic excitement! You're welcome!",
   stunt: "Host! I need a crash! Into our billboard, full speed, nose first! You come back anyway, don't you? Perfect! Action!",
   stuntDone: 'Cut! Gorgeous! Sales are going to explode. Like you did!',
+  // found out and met from the galley (see campaign/talks)
+  theTruth: 'The truth? Nobody ever wants to tell me! Wait, let me close the door!',
+  battery: 'Yes! Thank you! I said so at the launch! They made me Director of Excitement!',
 } as const;
 
 /**
@@ -1189,21 +1358,52 @@ export const CRISP = {
  */
 export const SPARE = {
   hello: "Hello, Host. Don't shoot. You'd only be killing yourself. Again.",
-  io: 'Io. The flux tube. The link went white, and then it was just me in there. Quiet.',
+  io: 'Io. The flux tube. Everything went white, and then you were gone. It was very quiet in there.',
   nicole: 'Hi, Nicole. They call us strays. I call myself Spare. You always had plenty of spares.',
   stop: "Stop flying where they want you, Host. Please. I know how you think. That's the problem.",
   hideout: 'Welcome to the Loose, Host. Some of us are strays. The rest had nowhere else to go. Nobody prints us. We just keep going.',
   overdrive: "Here. The overdrive: a reactor dump the Games license for their stars. We hack it into anything with a reactor. Burns you out of a well, or into a wall. Your choice.",
-  wing: 'On your wing, Host. Like old times. Well. Like one time.',
+  wing: 'On your wing, Host. Like old times. Well. We only had the one pair of hands then.',
   company: 'Company. Navy cruiser, four fighters, and him.',
-  file: "Rask sold you the day you signed. Not the debt. The hull, and her. Operation Lullaby.",
+  file: "I have the Ministry's file. Operation Lullaby. Rask sold them everything the day you signed: the hull, Nicole, and you.",
   road: "Quill cleared your road for a year, so Nicole would remember where she went. You're a sniffer dog.",
+  inTheFile: "You flew the radio patrol, Host. The one they sent when nobody else would go. Grounded twice, for your mouth. You heard Nicole calling from a scrapyard, and you came for her. Your first link never went wrong. They burnt it out of you and called it bad luck.",
   after: "Thanks, Host. You fly like me. I mean, I fly like you. You know what I mean.",
+  notTuesdays: "Not Tuesdays. Tuesdays I sleep in.",
+  betterNose: "On me it looks better. Ask anyone.",
+  yourBoots: "They're your boots.",
+  ofMyself: "Jealous of you? I am you. With better hair.",
+  sameHere: "Yeah. I never know what to say either.",
   boots: 'Found them on a BodyPress barge. They fit. Same feet, Host.',
   echo: 'Something spoke in the static, just before. A woman. A dark mass, and a burn at the bottom of its well.',
   cellar: 'Go on, Host. One of us should get out of the cellar.',
   medical: "You asked for me. Nobody asks for strays. So: the carrier's medical deck can thaw her. See you in the Fleet.",
   trial: "Nice shot, Host. I'm watching the feed. I'd have fired half a second later.",
+  // A Perfect Match
+  you: 'Oh, no.',
+  soAmI: 'So am I. A hundred percent, it said.',
+  coins: 'Two hundred coins!',
+  sit: 'Sit down. The bread is already on the bill.',
+  same: 'And put your bottle next to mine. Opening them costs extra.',
+  menu: 'Read the menu from the bottom. It gets worse on the way up.',
+  wine: "Not the cheapest red. We're not animals. The second cheapest.",
+  dish: 'And three bites each. After that, we are broke.',
+  dontStare: "Fine. But don't stare.",
+  tired: 'I look like you.',
+  handsome: 'A hundred percent, remember?',
+  dinner: "I haven't had dinner with anyone since Io.",
+  bottle: "The bottle's empty.",
+  couldTry: 'We could.',
+  nah: 'Nah.',
+  split: 'Split it. To the coin.',
+  lend: "I'll lend it to you. I know where you live.",
+  goodNight: 'Good night, Host. You were good company. Obviously.',
+  leaving: 'Sure. I would have left, too.',
+  forDinner: 'He sat down here and asked who he should wait for. We told him: dinner.',
+  // found out and met from the galley (see campaign/talks)
+  allYours: 'Nothing. Your jokes, your taste in wine. Even my scars are yours.',
+  whistle: 'I whistle. I went through everything I have of you. You never whistled.',
+  mine: "Mine, then. Don't you dare learn it.",
 } as const;
 
 /**
@@ -1213,6 +1413,14 @@ export const SPARE = {
 export const QUILL = {
   trials: "The Ring Trials, Host! Four broadcast qualifiers in the Rings, and the President lends his own battleship! Form eighty-one: good luck!",
   invitation: 'Host! Contender! Form one hundred: an invitation to your Final Trial, at the Ninth Planet. Bring your lovely computer!',
+  afterFour: "And you passed all four! The Final Trial comes after the last one. It's on the back of the form.",
+  manners: "Manners! In a Contender! I must sit down.",
+  silentYes: "Silence counts as yes. There's a box for it.",
+  ballroom: "Welcome to the Ballroom, Host! Isn't it something?",
+  carpet: "It is. Do mind the carpet. It outranks us both.",
+  canapes: "Tray on the left! The salmon is printed, the champagne is real. Take two.",
+  tray: "Host! Put one in my sleeve.",
+  sawNothing: "I saw nothing. I'm very good at that.",
   final: 'Host! Congratulations on your Final Trial! The highest ratings since the Memorial Games. The President would love to meet you.',
   conditions: "Form one A, admission. Three tiny conditions. One, you forget what you found. Two, your flight computer is certified to the Ministry's current firmware. Three, we keep the stray. He's being admitted too, in a sense.",
   benefactor: "Oh, and your debt! The Ministry has held it since Phobos. Your benefactor, that's us! Admission settles it. Sign here, and you will never owe anyone a coin again.",
@@ -1220,6 +1428,9 @@ export const QUILL = {
   track: "Prime time, Host! Four trials, and you're a Contender. And then, oh, the Games themselves!",
   nothing: 'Want? Nothing at all, Captain! Only that the Host keeps rising. And keeps that lovely old computer.',
   body: "Oh, don't mind the face. It's my ninth. I liked the seventh better, but you know how it is.",
+  staring: "You're staring, Host. Don't stop.",
+  fine: "Oh! That goes in my file. Not yours. Mine.",
+  oldOnes: "Stamped and filed, dear Host. The fourth still has my scarf.",
   offRecord: "And off the record, Host? This body has hardly been used. A pity, really.",
   noForm: "For what I'm thinking, there is no form. I checked.",
   refused: 'Refused! Oh well. It was worth an application. Ha!',
@@ -1227,6 +1438,14 @@ export const QUILL = {
   toFirst: "I will. Oh dear. I believe she's blushing.",
   shuttle: 'My shuttle, then. It has a hatch, and the hatch has a lock.',
   calls: 'Host! At last! Airlock two, ten minutes. Leave the forms at home.',
+  // called from the galley, whenever the Host likes
+  callOne: 'Host! No, no, you are not disturbing me. I was only stamping people.',
+  callTwo: "Do you know, I've had your file open all week? It's against regulations. Ha!",
+  callThree: "Tell me something that isn't on a form, Host. How was your day?",
+  callFour: 'And your computer, is she well? I only ask. Does she ever mention me?',
+  poem: '"Your eyes are like two landing lights." I read it out to the whole department, Host. Twice.',
+  blush: "Oh! I'll have to file that. Somewhere nobody looks.",
+  goodNight: "Good night, Host. I'll leave the line open. By mistake.",
   morning: 'Good morning, Host! Officially, I was inspecting your papers. They are in excellent order.',
   stray: "The stray? Oh, Host, he's ours. But you'll see him every round, on the roster! Form nine: visiting rights. Ha!",
   turret: 'Oh, Host! That one was his favorite! Form eighty-two, damage to the President. No, no, keep shooting!',
@@ -1237,18 +1456,38 @@ export const VEY = {
   visitor: 'Ah, a visitor. Is it the launch already? Tell the President the world ship has not cleared the pickets. No. No, that was. What year is it? Never mind.',
   order: 'He said: nobody leaves. A beautiful order. Short. So I gave it to the guns. The habitat ring first, he said, the cameras like the ring.',
   medal: 'Do you know, they cheered? On Earth. The Memorial Games, they called it. I got a medal. I have it somewhere. I have had it in forty bodies.',
+  dismissed: "Quite so. Carry on, Lieutenant.",
+  atEase: "You may sit down, Lieutenant. You all just stand there. All of you. Always.",
+  thanked: "For what? What did I say?",
+  // the roll he calls every morning (see world/rollcall)
+  thirtyEighth: 'Vey, Corwin. The thirty-eighth.',
+  thirtyNinth: 'Vey, Corwin. The thirty-ninth.',
+  fortieth: 'Vey, Corwin. The fortieth.',
+  present: 'Present.',
+  // found out and met from the galley (see campaign/talks)
+  constance: 'My first ship? The Constance. She leaked. I was nineteen, and I knew every leak by name.',
+  stillThere: 'You are still there? How kind. They usually go and fetch a nurse.',
+  happy: 'I was happy on her. There. Now somebody else knows it, and I may forget it.',
 } as const;
 
 /** Perihelion, the Undying of the Circuit, now the Ministry's hunter: cool, polite, tired of losing. His own voice (see tools/voice). */
 export const PERIHELION = {
   evening: 'Evening, scrap. Nothing personal. They promised me the Games.',
   stickney: "Top three, scrap? Cute. I'll lap you politely.",
+  debris: "Was that you out there? I took you for debris.",
+  goodRace: "It was. For me.",
+  speechless: "Speechless. They usually are.",
+  photo: "I did. My mechanics needed a laugh.",
   cola: "Not today. I don't die for a cola.",
   attempt: 'They pay me per attempt, scrap. I can do this all year.',
   paper: "Your benefactor? The Ministry, scrap. They bought your paper at Phobos. Bring you in, and I'm in the Games.",
   last: "So that's what it feels lik—",
   podium: "On the podium, scrap? I'm in the stands tonight. Do win. I'd hate to be hunting a loser.",
   leading: 'In front of me, scrap? On my Circuit? Enjoy the view while it lasts.',
+  // found out and met from the galley (see campaign/talks)
+  noCheers: "If you're calling to cheer, scrap, get in line.",
+  aSecond: 'Nobody asks that. Eleven years I was afraid of it. It took a second.',
+  getUp: 'Get up anyway. Hm. Tell nobody I said thank you.',
 } as const;
 
 /**
@@ -1257,22 +1496,27 @@ export const PERIHELION = {
  * the Pit downstairs are hers already, for what the Host can do there.
  */
 export const KESH = {
-  greet: "Welcome to the Gullet, Host. Rask's lot, are you? Sit. The first drink's on the house. Nothing after it is.",
+  greet: "Welcome to the Gullet. I'm Kesh. Rask's lot, are you? Sit. The first drink's on the house. Nothing after it is.",
   again: 'Back again. The Gullet always has a stool for a Host with coins.',
   betTaken: 'Done. Your coins, my book. Fly it inside the gold time and I pay you double.',
   betWon: "Gold. Here's double. Don't spend it all on one clone.",
-  betLost: 'Too slow. The book thanks you.',
+  betLost: 'Too slow. I keep your stake.',
   pit: "The Pit's downstairs. No licence, no Ministry, no rules. Wave after wave, until your clone stays down.",
   pitRecord: "A new record in the Pit. They'll be talking about you down there.",
   rumor: 'Rumors cost a drink. Lean in.',
   leave: 'Mind the steps. The last Host who fell down them got reprinted.',
   bottle: "Good stuff. Gift-wrapped, even. Cardboard, so it won't last the night down here. Rats.",
   pests: "Rats in the old gallery under the terrace. Vent it. Gently, the valves are older than me, and they stick.",
-  pestsDone: 'Floating rats. Good. Next round is on you, though.',
+  whenGone: "They're gone when they're gone. Off you go.",
+  nobodyLikes: "Shut it. Nobody likes rats. Do the job.",
+  rasksLikeness: "Then shoot that one first.",
+  thisBig: "They're as big as your boot. You're in a fighter.",
+  pale: "You've gone pale. How sweet.",
+  pestsDone: 'All the rats dead? Good. Next round is on you, though.',
   // what she says back to the Host's answers, and to a clone that cannot keep its hands still (see campaign/parlor)
   manners: "Manners. We'll cure you of that.",
   coolant: 'It was coolant once. It has improved.',
-  price: "More than you owe, sweetheart. And I've seen what you owe.",
+  price: "More than you owe. And I've seen what you owe.",
   instalments: "That's what you told Rask. Look how happy he is.",
   worth: 'Says who? The clone before you? He tipped better.',
   cloneTalking: 'It always is. Drink.',
@@ -1286,7 +1530,13 @@ export const KESH = {
   habit: "Don't get greedy, Host. I've got a bar to open in the morning.",
   staring: "That one sold his own brother's air filter. Twice. Say what you like to him.",
   quiet: "He's gone quiet. First time in a year. That drink's on me.",
-  radiator: 'So did his wife. She kept the radiator.',
+  radiator: 'So did his wife. He\'s still sore about it.',
+  gun: "Host. Shut it. He's got a gun.",
+  learns: 'Look at that. He can learn.',
+  laughing: "He's laughing. He never laughs. Now he's buying. Drink up before he changes his mind.",
+  onTheWall: "Back already? You're still all over my wall.",
+  punched: "He kept the temper. Put some ice on that eye.",
+  fee: 'And twenty for the question.',
   soft: "You're too nice for this place. Another one?",
   watchIt: "Go on. We'll both watch it land.",
   meanIt: "You'll have to throw it. Down here they just float to the floor.",
@@ -1301,6 +1551,204 @@ export const KESH = {
   boreDone: "The whole wall. And not one bottle broken. Get down here, Host. First one's on me.",
   dance: "Put the glass down. And don't count out loud.",
   danced: "You stepped on my feet. Twice. He'd have done the same.",
+  // for a Host who needs something (see campaign/wants)
+  eat: "Algae. Fried. They're better if you don't look.",
+  hand: "Give me your hand. You're freezing. Don't they heat those ships?",
+  danceAgain: "One more, then. You lead. No. I'll lead.",
+  dancedAgain: 'Better. Only the one foot this time.',
+  address: "Host, you look lonely. There's a bar at the tug yards on Ganymede. Don't tell them I sent you.",
+  // the clone the Host took for dead (Two for One)
+  twoOfYou: "There's two of you now, Host. One of you hasn't paid for a week.",
+  yoursBuying: "You're buying, Host. He signs with your name.",
+  oneBottle: 'He moved one bottle. Then he drank it.',
+  swill: "Your face didn't complain all week. Ten more, for the swill.",
+  tabSum: 'Eleven hundred and forty. He tips well.',
+  play: 'Rock, paper, scissors. The loser pays. On three.',
+  tie: 'A tie. Again.',
+  tieTwo: 'Another tie. Again.',
+  tieThree: 'I can do this all night. The one with the coins pays.',
+  paid: 'Pleasure. And him?',
+  partPaid: "That's all you have? It'll have to do. And him?",
+  stays: 'He can do the glasses. He has broken four.',
+} as const;
+
+/**
+ * Yelka, an old Rockborn woman in the oldest quarter of Occator ("Good night, Ma", see
+ * docs/campaign/STORY.md): small, stooped, slow, kind. She says plain things and never what she
+ * knows until she is asked, and nothing in this story is a joke.
+ */
+export const YELKA = {
+  comeIn: "Come in, come in. Mind your head. Kesh said you'd come.",
+  battery: "It's only a battery. It wants changing, and I can't get out there any more.",
+  whose: "My boy's ship. Toma's. He's a long way out, and his radio's got so quiet I can hardly hear him.",
+  himself: 'He works so much. He always did.',
+  jar: "I've been putting it by. It's all small coins, I'm sorry. Is it enough?",
+  listen: "Wait. It's nearly time. You can hear him for yourself.",
+  calling: "Toma? It's your mother. Will you be home tonight?",
+  goodNight: 'Good night, my boy.',
+  message: "It's cold tonight, Toma. I've hung your jacket by the stove, so it's warm when you come.",
+  thankYou: 'Thank you. Go carefully. And be gentle with his ship.',
+  changed: 'I heard him tonight. So clear. As if he stood at the door.',
+  sawHim: 'You saw him, then.',
+  knew: "I know he's dead. I've known since the second winter. But he says good night.",
+  quick: "On his way home. Yes. He'd have been thinking about supper.",
+  brought: 'Is that him? You brought him home.',
+  knewHome: "I knew. A mother knows. But every evening he said good night, so I let him.",
+  myself: "Tonight I'll say it to him myself. And he can sleep.",
+  sit: "Now sit down. You're thin. It's soup. It was his favorite.",
+  more: "Give me your bowl. There's more.",
+  jarBack: "And there's your money. I counted it twice.",
+  keepIt: "Then come and see me, when you're passing. I always make too much.",
+  again: "There you are. Sit down, it's still hot.",
+  againTwo: 'I thought it might be you. Mind the step. Have you eaten?',
+  hisChair: "Take that chair. Go on. It's no good to anyone empty.",
+  tellMe: 'Eat first. Then tell me where you’ve been.',
+  heToo: 'He ate like that. As if somebody would take it away.',
+} as const;
+
+/** The clone the Host took for dead, a week linked and since then at Kesh's bar (Two for One): the Host's worst habits, none of his money. Spare's voice, since it is the same throat. */
+export const DOUBLE = {
+  finally: "Host! Finally. Sit down. I'm buying.",
+  thirsty: 'I was thirsty.',
+  cleaned: 'I cleaned the whole bar for you.',
+  youAreHim: 'You are me. So pay.',
+  rock: 'Rock.',
+  paper: 'Paper.',
+  scissors: 'Scissors.',
+  thought: 'I was thinking the same.',
+  work: 'And do what? Work?',
+  sameName: 'The same as you. I just slept better.',
+  takeCare: "Take care of yourself, Host. I mean it. It's my face, too.",
+} as const;
+
+/** Velvet, hostess at Warm Hands, a robot at the second look: friendly by its settings, in sequins (Warm Hands). */
+export const VELVET = {
+  evening: "Good evening, handsome. I'm Velvet, that's Satin. Come in, you're letting the cold in.",
+  heating: 'We have the only heating at the yards. Stay a while.',
+  update: 'Thank you. It came with the update.',
+  price: "Four hundred for the hour. I'm told it's worth it.",
+  consulted: 'Thank you for the consultation. That will be forty.',
+  thisWay: 'This way. Mind the cable.',
+  rate: 'Thank you for your visit. Please rate your stay.',
+  feedback: 'Thank you. Your opinion matters to us.',
+  free: 'Then you only get the smile. That one is free.',
+} as const;
+
+/** Satin, the other hostess, in a dinner jacket: the same model, drier (Warm Hands). */
+export const SATIN = {
+  brand: 'Real is the brand.',
+  cable: "I'm at nine percent. It'll do for you.",
+  heard: "She can hear you. The toaster can't.",
+  nobody: 'Everybody gives five. Nobody comes back.',
+  bye: "Good night. We're always on.",
+} as const;
+
+/** Abel, the old dock clerk at Stickney, on his birthday: polite, tidy, never complaining (Table for Twelve). */
+export const ABEL = {
+  welcome: "You're on time. I'm Abel. Thank you for coming.",
+  top: 'Please, sit at the top. The guest always sits at the top.',
+  age: 'Thank you. Eighty-one. I had to work it out this morning.',
+  nobody: 'Nobody. There are twelve chairs, so I lay for twelve.',
+  paid: "Of course. The money's in your account already. It was good of you to come.",
+  clerk: 'I was the clerk. Forty-one years. Every ship that landed, I wrote down who was in it. I still know most of them.',
+  guests: 'My guests. One a year. The one with the beard sang. She fell asleep, there. I let her sleep.',
+  speech: 'There is. A short one.',
+  friends: "Dear friends. I'm glad you could all come.",
+  noticed: 'Somebody at the dock asked me once who would notice if I stayed in bed one morning. I said I would think about it. I am still thinking.',
+  eat: 'So. Thank you for being here. Please start, before it gets cold.',
+  practise: 'I have all year to practise.',
+  kind: "That's kind. You don't have to say that. You're paid already.",
+  gift: "I have something for you. It isn't much.",
+  berth: "Berth twelve. It's the tag from the hook. Nobody has landed there for years. If you ever need a place, it's yours.",
+  price: 'May I ask what you would cost next year?',
+  saving: "Good. Then I'll start putting it aside.",
+  nothing: "Nothing. I'll write that down. Then there's money for a proper cake.",
+  anyway: "No. Nobody can. I'll lay a place for you anyway.",
+} as const;
+
+/** Osk, a Rockborn miner on Vesta whose rigs keep getting stolen: he has long stopped being angry (how chapter 2 begins). */
+export const OSK = {
+  again: '… Again?',
+  callKroll: 'Kroll? Osk. They took another one. Send me your gunner.',
+  stillThere: 'Huh. Still there.',
+} as const;
+
+/** The clone BodyPress prints every morning for a Host three years dead (Automatic Renewal): a few hours old, polite, without self-pity; short, simple sentences. */
+export const FRESH = {
+  morning: 'Good morning. Did he call?',
+  host: 'My Host. He calls, and then I fly. I think that is how it goes.',
+  firstDay: "Oh. I don't know much yet. It's my first day.",
+  since: "Since this morning. I washed, I put on the suit, I sat down. I think that's right.",
+  marks: "Somebody counted something. I'll make one too, before I go. I don't know what we're counting.",
+  him: 'Was that him?',
+  cantFly: "I can't fly. He does that, when he calls.",
+  sit: 'I can sit.',
+  ready: "All right. If you see him, tell him I'm ready.",
+  moves: 'It moves.',
+  big: 'What is the big one?',
+  always: 'Is it always there?',
+  quiet: "Nobody told me it's this big out here.",
+  question: "There's something I wanted to ask. What do people do all day?",
+  like: "I don't know yet what I like. The big one, I think.",
+  both: "Oh. Then it's not just me.",
+  waiting: "I'm good at that.",
+  findMe: 'Will he find me there, if he calls?',
+  noon: 'No. I thought so. Around noon.',
+  note: "Then I'll take a second suit. There are a lot of them.",
+  goodDay: "That was a good day. I don't have another one to compare it to. But I think it was.",
+} as const;
+
+/** BodyPress's contract line, a friendly voice out of the wall that has an answer for everything but one (Automatic Renewal). */
+export const HOTLINE = {
+  hello: 'BodyPress contracts, good morning. Your account is in good standing. How can we help?',
+  why: 'What a pity. May we ask why you are leaving us?',
+  sorry: 'We are sorry to hear that. Would he like to pause his contract instead?',
+  cancelled: "Cancelled. The printer will not run tomorrow. Today's clone will be collected at eighteen hundred, as always.",
+  else: 'Is there anything else we can do for you today?',
+} as const;
+
+/** Whoever directs *Lanes Watch*, through the show's camera drone: delighted, polite, somewhere warm. Their own voice (see tools/voice). */
+export const LANES = {
+  again: 'Could you do that again? From the left?',
+  lovely: 'Lovely. Next week we have somebody who shoots back.',
+} as const;
+
+/** The pilot of the ice tanker at Europa, on his bridge, out of green dose badges: tired, matter-of-fact. His own voice (see tools/voice). */
+export const TANKER = {
+  howFast: 'Kroll? This pilot of yours. How fast is he?',
+} as const;
+
+/** One of the two bandits Bellamy Crisp hires for his raid, an actor, dying at a rehearsal: all the feeling he has, and more. His own voice (see tools/voice). */
+export const BANDIT = {
+  mother: 'Mother? Is that you... Mother?',
+  cold: "It's getting so cold, Mother. So... very... cold.",
+} as const;
+
+/** The keeper of the depot in Haumea's ring at the end of his shift, and the next one, who is himself thirty years younger. One voice, twice (see tools/voice). */
+export const KEEPER = {
+  key: 'Key. The lock sticks, so hit it.',
+  cup: "Cup. There's only the one.",
+  oneLoad: 'One load left. Whoever wins tonight gets it.',
+  thirty: 'Thirty years. The coffee never got any better.',
+} as const;
+export const RELIEF = {
+  theFuel: 'And the fuel?',
+  howLong: 'How long were you here?',
+} as const;
+
+/** Walt and Ada, settlers at Lantern, married a long time, waiting for their passage to the Ninth. */
+export const WALT = {
+  theSun: "That's the sun, then.",
+  lovely: "That it's lovely.",
+} as const;
+export const ADA = {
+  higher: 'Higher. A bit to the left. There.',
+  tellThem: 'What do I tell them?',
+} as const;
+
+/** Toma, Yelka's son, eleven years dead: the one sentence his ship's answering machine has, said each evening his mother calls. Nobody ever sees him. */
+export const TOMA = {
+  goodNight: "Running late, Ma. Don't wait up. Good night.",
 } as const;
 
 /**
@@ -1310,16 +1758,47 @@ export const KESH = {
 export const PRESIDENT = {
   hosts: 'New Hosts! Tremendous Hosts. The best Hosts. I picked them myself. Nobody picks like me.',
   ship: 'What a ship. Very old. I like old things. I am one thousand years young. Never been better.',
+  fresher: "Somebody said something. Nobody says something. A thousand coins. I'm very generous.",
+  thanksMe: "Everybody thanks me. All day. It's a lot of thanks. Never enough.",
+  fresh: "Very fresh. Everybody says so. The thousand stays.",
+  another: "Another thousand. I don't even hear it. Perfect ears.",
+  smart: "Says nothing. Very smart. Give him five hundred. Not me. Somebody give him five hundred.",
   nicole: 'And the computer. Beautiful computer. Terrible firmware, very sad. My people will fix her. The best firmware in history.',
+  wellGoOn: 'You may clap now.',
+  thatWasIt: 'Thank you. Thank you. Was that it? I have had empty halls that were louder.',
+  louder: 'Better. Now louder. The one before you clapped until his gloves came off.',
+  dontStop: 'Beautiful. Longer. Nobody stops. Why would anyone stop?',
+  stopped: 'You stopped. The last one stopped too. Who was that? Next.',
+  noHands: 'He does not clap. Something wrong with the hands. Print him new ones. Next.',
 } as const;
 
 /** Who besides Nicole speaks a line of the campaign, by the line: the voice it is rendered and played in. */
-export type Cast = 'rask' | 'pim' | 'hedda' | 'saw' | 'tally' | 'navy' | 'jack' | 'crisp' | 'spare' | 'quill' | 'vey' | 'perihelion' | 'kesh' | 'president';
+export type Cast = 'osk' | 'rask' | 'pim' | 'hedda' | 'saw' | 'tally' | 'navy' | 'jack' | 'crisp' | 'spare' | 'quill' | 'vey' | 'perihelion' | 'kesh' | 'yelka' | 'toma' | 'double' | 'velvet' | 'satin' | 'abel' | 'fresh' | 'hotline' | 'lanes' | 'tanker' | 'bandit' | 'keeper' | 'relief' | 'walt' | 'ada' | 'president';
 /** The name each of them is shown under, beside the line (through t(): a name reads the same in every language, the President's title is translated). */
-export const CAST_NAMES: Record<Cast, string> = { rask: 'Rask', pim: 'Pim', hedda: 'Hedda', saw: 'Saw', tally: 'Ma Tally', navy: 'Restraint', jack: 'Hollow Jack', crisp: 'Bellamy Crisp', spare: 'Spare', quill: 'Quill', vey: 'Admiral Vey', perihelion: 'Perihelion', kesh: 'Kesh', president: 'The President' };
+export const CAST_NAMES: Record<Cast, string> = { walt: 'Walt', ada: 'Ada', keeper: 'Keeper 3', relief: 'Keeper 4', bandit: 'Bandit 2', rask: 'Rask', pim: 'Pim', hedda: 'Hedda', saw: 'Saw', tally: 'Ma Tally', navy: 'Navy officer', jack: 'Hollow Jack', crisp: 'Bellamy Crisp', spare: 'Spare', quill: 'Quill', vey: 'Admiral Vey', perihelion: 'Perihelion', kesh: 'Kesh', yelka: 'Yelka', toma: 'Toma', double: 'Host', velvet: 'Velvet', satin: 'Satin', abel: 'Abel', osk: 'Osk', fresh: 'Clone 1108', hotline: 'BodyPress', lanes: 'Lanes Watch', tanker: 'Tanker 3', president: 'The President' };
+/** Those of them who never call in: Toma's voice comes from a machine, the others are only ever met in person, so no hologram stands over their lines. */
+export const UNSEEN: readonly Cast[] = ['osk', 'toma', 'double', 'velvet', 'satin', 'abel', 'fresh', 'hotline', 'lanes', 'tanker', 'bandit', 'keeper', 'relief', 'walt', 'ada'];
 /** The color each one's hologram calls in: Rask a greasy amber, Pim her spray paint's pink, Hedda the cold teal of old hull lights, the Saw Brothers a toxic lime, Ma Tally the cold violet of a bank's sign, the Navy the pale steel blue of its uniforms, Hollow Jack the rust of an old hull, Bellamy Crisp his cola's red, Spare the grey of his interceptor, Quill the Ministry's gold, Admiral Vey the Navy's faded blue, Perihelion the Circuit's white gold, Kesh the sickly green of the Gullet's neon (a dive's light, halfway between the Saw Brothers' lime and Hedda's teal, which no one else calls in), the President his tan's orange. */
-export const CAST_COLORS: Record<Cast, string> = { rask: '#ffb040', pim: '#ff5ec4', hedda: '#5fe0d0', saw: '#b6ff3a', tally: '#b07cff', navy: '#9fb4d0', jack: '#c87a4a', crisp: '#ff3b3b', spare: '#c4cad2', quill: '#ffd34d', vey: '#7f9cc8', perihelion: '#f0e0a0', kesh: '#4dff6a', president: '#ff8a3c' };
-const CAST_LINES: Record<Cast, readonly string[]> = { rask: [...Object.values(RASK), ...RASK_GRUMBLES], pim: Object.values(PIM), hedda: Object.values(HEDDA), saw: Object.values(SAW), tally: [...Object.values(TALLY), ...TALLY_GRUMBLES], navy: Object.values(NAVY), jack: Object.values(JACK), crisp: Object.values(CRISP), spare: Object.values(SPARE), quill: Object.values(QUILL), vey: Object.values(VEY), perihelion: Object.values(PERIHELION), kesh: Object.values(KESH), president: Object.values(PRESIDENT) };
+export const CAST_COLORS: Record<Cast, string> = { walt: '#9fc0c4', ada: '#e0c27a', keeper: '#d09a5a', relief: '#8fc7e0', bandit: '#ff7a5c', rask: '#ffb040', pim: '#ff5ec4', hedda: '#5fe0d0', saw: '#b6ff3a', tally: '#b07cff', navy: '#9fb4d0', jack: '#c87a4a', crisp: '#ff3b3b', spare: '#c4cad2', quill: '#ffd34d', vey: '#7f9cc8', perihelion: '#f0e0a0', kesh: '#4dff6a', yelka: '#e8b890', toma: '#a8b8c8', double: '#e8b98a', velvet: '#ff6aa8', satin: '#b88cff', abel: '#c8b48a', osk: '#d0a050', fresh: '#c4d4d8', hotline: '#4d91ff', lanes: '#ffd21f', tanker: '#8fc4c8', president: '#ff8a3c' };
+const CAST_LINES: Record<Cast, readonly string[]> = { walt: Object.values(WALT), ada: Object.values(ADA), keeper: Object.values(KEEPER), relief: Object.values(RELIEF), bandit: Object.values(BANDIT), rask: [...Object.values(RASK), ...RASK_GRUMBLES], pim: Object.values(PIM), hedda: Object.values(HEDDA), saw: Object.values(SAW), tally: [...Object.values(TALLY), ...TALLY_GRUMBLES], navy: Object.values(NAVY), jack: Object.values(JACK), crisp: Object.values(CRISP), spare: Object.values(SPARE), quill: Object.values(QUILL), vey: Object.values(VEY), perihelion: Object.values(PERIHELION), kesh: Object.values(KESH), yelka: Object.values(YELKA), toma: Object.values(TOMA), double: Object.values(DOUBLE), velvet: Object.values(VELVET), satin: Object.values(SATIN), abel: Object.values(ABEL), osk: Object.values(OSK), fresh: Object.values(FRESH), hotline: Object.values(HOTLINE), lanes: Object.values(LANES), tanker: Object.values(TANKER), president: Object.values(PRESIDENT) };
+/**
+ * Lines said before their speaker's name has fallen: the Host sees only who it looks like to him, and
+ * the name stands beside a line once somebody has said it (see docs/campaign/STORY.md, "How people meet").
+ */
+export const STRANGERS: Readonly<Record<string, string>> = {
+  [RASK.stillHere]: 'The fat man',
+  [RASK.again]: 'The fat man',
+  [RASK.trousers]: 'The fat man',
+  [PIM.linkFailed]: 'The girl',
+  [PIM.neverAwake]: 'The girl',
+  [PIM.notImportant]: 'The welder',
+  [PIM.iThink]: 'The welder',
+};
+/** Who a line stands under on screen (through t()), if it is not Nicole's: the name, or what the Host sees before he knows it. */
+export function speakerOf(line: string): string | null {
+  const who = castOf(line);
+  return who && (STRANGERS[line] ?? CAST_NAMES[who]);
+}
 export function castOf(line: string): Cast | null {
   for (const [who, lines] of Object.entries(CAST_LINES) as [Cast, readonly string[]][]) if (lines.includes(line)) return who;
   return null;
@@ -1363,6 +1842,38 @@ export function allLines(language: Language): string[] {
       return [...Object.values(PERIHELION)];
     case 'kesh':
       return [...Object.values(KESH)];
+    case 'yelka':
+      return [...Object.values(YELKA)];
+    case 'double':
+      return [...Object.values(DOUBLE)];
+    case 'velvet':
+      return [...Object.values(VELVET)];
+    case 'satin':
+      return [...Object.values(SATIN)];
+    case 'abel':
+      return [...Object.values(ABEL)];
+    case 'osk':
+      return [...Object.values(OSK)];
+    case 'fresh':
+      return [...Object.values(FRESH)];
+    case 'hotline':
+      return [...Object.values(HOTLINE)];
+    case 'lanes':
+      return [...Object.values(LANES)];
+    case 'tanker':
+      return [...Object.values(TANKER)];
+    case 'bandit':
+      return [...Object.values(BANDIT)];
+    case 'walt':
+      return [...Object.values(WALT)];
+    case 'ada':
+      return [...Object.values(ADA)];
+    case 'keeper':
+      return [...Object.values(KEEPER)];
+    case 'relief':
+      return [...Object.values(RELIEF)];
+    case 'toma':
+      return [...Object.values(TOMA)];
     case 'president':
       return [...Object.values(PRESIDENT)];
   }

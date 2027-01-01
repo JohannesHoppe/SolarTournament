@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxContact } from './boxes';
 import { glintHeld } from '../view/skylight';
-import { hazardSurface, industrialSurface, LOGO_LIGHT, logoSign, shine, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
+import { hazardSurface, industrialSurface, LOGO_LIGHT, logoSign, RING_STENCILS, shine, surfaced, windingSurface, WIRE_GLOW } from '../view/surfaces';
 import { Randomizer } from '../random';
 import { sponsorLogos } from '../game/satire-ads';
 import { cos, hypot, sin } from '../detmath';
@@ -458,7 +458,7 @@ export class GateKit {
    * industrialSurface), tiled at the same density on every face, each housing in a paint of its
    * own (see PAINTS); its side away from the sun shows by the sky's light (see view/skylight).
    */
-  private readonly metal = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GATE_SEED), 1.5), color: 0xffffff, vertexColors: true, flatShading: true, roughness: 0.8, envMap: shine(), envMapIntensity: 1 }), 2);
+  private readonly metal = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GATE_SEED, RING_STENCILS), 1.5), color: 0xffffff, vertexColors: true, flatShading: true, roughness: 0.8, envMap: shine(), envMapIntensity: 1 }), 2);
   /** Worn hazard paint (see hazardSurface) along the housings' faces by the opening, around the struts' ends and across the module's foot. */
   private readonly hazard = new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), envMap: shine(), envMapIntensity: 0.4 });
   /** The sponsors' lit signs on the station modules, one sponsor a ring, in turn (see build). */

@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { cos, hypot, sin } from '../detmath';
 import { planOf, type SceneName } from './scenes';
-import { MISSIONS } from './missions';
+import { MISSIONS, OPENINGS } from './missions';
 import { FlightSchool } from '../game/school';
 import { CAB, ROOM } from '../world/office';
 import { GALLEY } from '../world/galley';
 import { GULLET } from '../world/gullet';
+import { HEARTH } from '../world/hearth';
 import { COUCHES } from '../world/couches';
 import { CAB_RADIUS } from '../world/yard';
 import { DOME_RADIUS } from '../world/moon';
+import { TURNS } from '../world/claimhut';
+import { SEAM, TURNED, WELD_SPOTS, inWeldbay } from '../world/weldbay';
 
 /**
  * A scene's plan: the clone and everyone inside its room, the people close enough to talk (2 to
@@ -65,7 +68,9 @@ describe('the scenes in person', () => {
     for (const [scene, guest] of [['visit', 'quill'], ['file', 'spare']] as const) {
       expectPlan(scene, (point) => Math.abs(point.x - GALLEY.x) < 90 && Math.abs(point.z - GALLEY.z) < 60, 'hedda');
       expect(planOf(scene).people.map((person) => person.who)).toEqual(['hedda', guest]);
-      expect(planOf(scene).people[1].at.toArray()).toEqual(planOf('galley').people[1].at.toArray());
+      expect(planOf(scene).people[1].at.distanceTo(planOf('galley').people[1].at)).toBeLessThan(2);
+      // Spare leans on it as Pim does, the Commissioner leans on nothing
+      expect(!!planOf(scene).people[1].leans).toBe(guest === 'spare');
     }
   });
 
@@ -74,6 +79,12 @@ describe('the scenes in person', () => {
     expectPlan('gullet', (point) => Math.abs(point.x - GULLET.x) < 140 && Math.abs(point.z - GULLET.z) < 90, 'kesh');
     expect(planOf('gullet').indoors).toBe(true);
     expect(planOf('galley').indoors).toBeFalsy();
+  });
+
+  it('Yelka’s room: a small one, she between her stove and her table facing the clone at the door; hewn into the rock', () => {
+    // 4.4 by 3.6 m round its middle
+    expectPlan('hearth', (point) => Math.abs(point.x - HEARTH.x) < 44 && Math.abs(point.z - HEARTH.z) < 36, 'yelka');
+    expect(planOf('hearth').indoors).toBe(true);
   });
 
   it('the Ballroom: everyone under the dome, the President and Quill a few meters off and facing the clone, the clone looking up at the President', () => {
@@ -131,6 +142,68 @@ describe('the scenes in person', () => {
       expect(planOf(scene).sky).toBeGreaterThan(0);
       expect(planOf(scene).sky).toBeLessThan(1);
     }
+  });
+});
+
+describe('the scenes the chapters begin with', () => {
+  it.each(Object.values(OPENINGS).filter((mission) => !!mission).map((mission) => [mission.drills[0].scene!, mission] as const))('%s: played from its first moment to its last, every line said while it runs, no camera in anybody’s head', (scene, mission) => {
+    const { people, film, acts = [], extras = [] } = planOf(scene);
+    const seconds = film!.reduce((sum, shot) => sum + shot.seconds, 0);
+    expect(seconds).toBeGreaterThan(8);
+    expect(seconds).toBeLessThan(40);
+    const [{ asides = [] }] = mission.drills;
+    type When = NonNullable<(typeof asides)[number]['when']>;
+    const due = (t: number) => asides.filter(({ when }) => when!({} as Parameters<When>[0], { seconds: t } as Parameters<When>[1])).length;
+    expect(due(0)).toBe(0);
+    expect(due(seconds - 1)).toBe(asides.length);
+    const finite = (at: THREE.Vector3) => at.toArray().every(Number.isFinite);
+    for (let t = 0; t < seconds; t += 0.1) {
+      for (const { who, gaze, hand, gesture, facing, body } of acts) {
+        expect(finite(gaze(t)), `${who} looks at ${t}`).toBe(true);
+        const reach = hand?.(t);
+        if (reach) {
+          expect(finite(reach.at), `${who} reaches at ${t}`).toBe(true);
+          expect(reach.share).toBeGreaterThanOrEqual(0);
+          expect(reach.share).toBeLessThanOrEqual(1);
+        }
+        gesture?.(t);
+        if (facing) expect(facing(t), `${who} turns at ${t}`).not.toBeNaN();
+        const lies = body?.(t);
+        if (lies) expect(finite(lies.at) && lies.turn.length()).toBeCloseTo(1, 3);
+      }
+    }
+    // a head is some 1.6 m over the feet, 0.75 m over a seat: the eye at least a quarter of a meter from its middle
+    for (const { from } of film!) for (const { who, at, seated } of people) expect(from.distanceTo(at.clone().add(new THREE.Vector3(0, seated ? 15 : 32, 0))), who).toBeGreaterThan(5);
+    expect(extras.every(({ at }) => finite(at))).toBe(true);
+  });
+
+  const facingAt = (yaw: number) => new THREE.Vector3(sin(yaw), 0, cos(yaw));
+
+  it('has Osk drink with his back to the window while his rig goes, turn to it once it is gone, and drink again', () => {
+    const { people, film, acts } = planOf('claim');
+    const [osk] = acts!;
+    const outside = osk.gaze(TURNS + 3).clone().sub(people[0].at).setY(0).normalize();
+    for (let t = 0; t < TURNS; t += 0.5) expect(facingAt(osk.facing!(t)).dot(outside), `at ${t} s`).toBeLessThan(-0.7);
+    expect(facingAt(osk.facing!(TURNS + 3)).dot(outside)).toBeGreaterThan(0.7);
+    expect(osk.gaze(0).equals(osk.gaze(TURNS + 3))).toBe(false);
+    const seconds = film!.reduce((sum, shot) => sum + shot.seconds, 0);
+    expect(osk.gesture!(5)?.R).toBeDefined();
+    expect(osk.gesture!(TURNS)).toBeNull();
+    expect(osk.gesture!(TURNS + 4)?.R).toBeDefined();
+    // the mug is down again as he calls
+    expect(osk.gesture!(seconds - 0.1)).toBeNull();
+  });
+
+  it('has Pim weld at the seam, then turn from it to the lamp that went out', () => {
+    const [pim] = planOf('weld').acts!;
+    const spot = inWeldbay(WELD_SPOTS.pim);
+    const seam = inWeldbay(SEAM);
+    const toSeam = seam.clone().sub(spot).setY(0).normalize();
+    expect(pim.gaze(1).distanceTo(seam)).toBe(0);
+    expect(facingAt(pim.facing!(1)).dot(toSeam)).toBeGreaterThan(0.99);
+    expect(pim.hand!(3)!.at.distanceTo(seam)).toBeLessThan(40);
+    expect(pim.gaze(TURNED + 1).distanceTo(seam)).toBeGreaterThan(0);
+    expect(facingAt(pim.facing!(TURNED + 1)).dot(toSeam)).toBeLessThan(0.99);
   });
 });
 

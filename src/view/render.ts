@@ -14,10 +14,15 @@ import type { Belt } from '../world/belt';
 import { JET_WELDS } from '../world/derelict';
 import { setPictureHeight } from '../world/groundlod';
 import type { Landmarks } from '../world/landmarks';
+import { setFieldIce } from '../world/ice';
 import { JUPITER_ACCENT } from '../world/jupiter';
 import type { Mining } from '../world/mining';
 import { digCave } from '../world/gullet';
-import { showShelf, type ShelfKeeps } from '../world/shelf';
+import { showShelf } from '../world/shelf';
+import { showBunk } from '../world/bunk';
+import type { Campaign } from '../campaign/campaign';
+import { memoriesOf } from '../campaign/memories';
+import { playedThrough } from '../campaign/progress';
 import type { Space } from '../world/space';
 import { animateHull, setHullFrost } from '../world/worldship';
 import type { Wrecks } from '../world/wrecks';
@@ -39,7 +44,8 @@ import { refreshLampShadows } from '../world/lamps';
 import { ArenaMirror, RoomMirror } from './mirror';
 import { ShipMirror } from './shipmirror';
 import { OcclusionPass } from './occlusion';
-import { darkness, grid, LOOK_FROM, masks, outline, PEOPLE_HEIGHT, SHADE_HEIGHT, sheet, type Surface, SURFACE_ABOVE, SURFACE_BELOW } from './contact';
+import { SmokePass } from './smoke';
+import { darkness, grid, LOOK_FROM, masks, outline, PEOPLE_DARK, PEOPLE_DARK_LIT, PEOPLE_HEIGHT, SHADE_HEIGHT, sheet, type Surface, SURFACE_ABOVE, SURFACE_BELOW } from './contact';
 
 /** How long after the last of a scene's people came in its contact shadows are baked again (ms): the figures come in one by one as they are fetched. */
 const CONTACT_SETTLE = 600;
@@ -123,6 +129,8 @@ export class Render {
   private readonly shipMirror: ShipMirror;
   /** The shade in a room's corners (see view/occlusion). */
   private readonly occlusion: OcclusionPass;
+  /** The lit smoke under a room's lamps (see view/smoke). */
+  private readonly smoke: SmokePass;
   private contactsFor = -1;
   /** Whether the last bake took in the people's own shade, the lamps throwing none (see contacts). */
   private contactsUnlit = false;
@@ -142,6 +150,7 @@ export class Render {
     this.around = new ArenaMirror(this.renderer, scene);
     this.shipMirror = new ShipMirror(this.renderer);
     this.occlusion = new OcclusionPass(scene, camera);
+    this.smoke = new SmokePass(scene, camera);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -159,6 +168,7 @@ export class Render {
     for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) target.depthTexture = new THREE.DepthTexture(1, 1);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.occlusion);
+    this.composer.addPass(this.smoke);
     this.composer.addPass(lensing.pass);
     // the flight computer's lines in space go straight into the display, after the lens: it bends
     // the picture of space, never the HUD (they are drawn over everything, so they need no depth)
@@ -220,6 +230,7 @@ export class Render {
     space.setMood(arena.mood, bare, !arena.layout.air);
     output.set(arena.mood.grade);
     setGlint(arena.sun.intensity);
+    setFieldIce(arena.ice);
     landmarks.show(arena);
     setHullFrost(arena.id === 'derelict');
     // a planet's air: its haze in every shader that draws the world (see view/haze)
@@ -235,11 +246,14 @@ export class Render {
    * climbs back in), with Patience's galley's shelf of what the campaign `keeps` (see world/shelf) and Kesh's cave once it is blown; the flight computer's lines in space only in the
    * cockpit. Returns the set now in the world.
    */
-  stage(stage: Stage | null, name: SceneName | null, keeps: ShelfKeeps): Stage | null {
+  stage(stage: Stage | null, name: SceneName | null, keeps: Campaign): Stage | null {
     if (stage) stage.remove();
     let set: Stage | null = null;
     if (name) {
-      showShelf(keeps);
+      if (name === 'bunk') {
+        showShelf(keeps);
+        showBunk(memoriesOf(keeps), playedThrough(keeps));
+      }
       digCave(keeps.done.includes('keshsCave'));
       set = stageOf(name);
       this.parts.scene.add(set.root);
@@ -274,7 +288,7 @@ export class Render {
       this.arrivalsSeen = stage.arrivals;
       this.arrivedAt = now;
     }
-    // without the lamps' shadows the people's own shade goes into the bake (see view/contact, PEOPLE_DARK)
+    // without the lamps' shadows the people's own shade is the darker (see view/contact, PEOPLE_DARK)
     const unlit = this.parts.graphics.look.lampShadows === 0;
     const settled = this.contactsFor === stage.arrivals && this.contactsUnlit === unlit;
     if (settled || (this.contactsFor >= 0 && now - this.arrivedAt < CONTACT_SETTLE)) return;
@@ -333,15 +347,12 @@ export class Render {
         read(toward, LOOK_FROM, 0, SHADE_HEIGHT - LOOK_FROM),
         width * depth,
       );
-      // the people alone, their outline up to a standing person's chest, where no lamp throws their shadow
-      let people: Float32Array | null = null;
-      if (unlit) {
-        stage.set.visible = false;
-        people = outline(read(slab, LOOK_FROM, 0, PEOPLE_HEIGHT - LOOK_FROM), width * depth);
-        stage.set.visible = true;
-      }
+      // the people alone, their outline up to a standing person's chest
+      stage.set.visible = false;
+      const people = outline(read(slab, LOOK_FROM, 0, PEOPLE_HEIGHT - LOOK_FROM), width * depth);
+      stage.set.visible = true;
       target.dispose();
-      sheets.add(sheet(surface, darkness(floor, contact, shade, width, depth, grid(surface).texel, people), width, depth));
+      sheets.add(sheet(surface, darkness(floor, contact, shade, width, depth, grid(surface).texel, people, unlit ? PEOPLE_DARK : PEOPLE_DARK_LIT), width, depth));
     }
     slab.dispose();
     away.dispose();
@@ -433,29 +444,33 @@ export class Render {
     const { state, me, venue, field, riding, bench } = this.world;
     const { space, camera, arena, landmarks, mining, lensing, scene } = this.parts;
     this.startBuffers();
-    space.follow(camera, state === 'menu' ? null : riding);
+    // in a room the clone's ship is docked: no dust drifts or streaks past its windows
+    space.dust.visible = !this.staged;
+    space.follow(camera, state === 'menu' || this.staged ? null : riding);
     // over a world's ground, kilometers past the shadow map's reach, the map follows the eye; in a
     // room in person it takes in the room alone, so the sun through a window throws sharp shadows
     const staged = this.staged;
+    field.group.visible = !staged?.empty;
     // the flight computer's lines in space: in the cockpit of a running round only
     this.parts.hudScene.visible = !staged && (state === 'playing' || state === 'paused');
     if (staged) space.shadowAround(camera.position, camera, ROOM_SHADOW_REACH);
     else space.shadowAround(field.grounded ? camera.position : null, camera);
     this.occlusion.enabled = !!staged && this.parts.graphics.look.occlusion > 0;
+    this.smoke.enabled = !!staged && this.parts.graphics.look.beams;
     if (staged) {
       this.occlusion.setShare(this.parts.graphics.look.occlusion);
       this.contacts(staged, performance.now());
       refreshLampShadows(scene);
-      if (!this.parts.graphics.look.mirrors) this.mirror.drop();
-      else if (!this.mirror.hung || this.mirrorFor !== this.contactsFor) {
+      // on every rung: the light a room throws back is this picture's alone (see view/mirror)
+      if (!this.mirror.hung || this.mirrorFor !== this.contactsFor) {
         // drawn again with every bake of the contact shadows, once more of the room stands in it
         this.mirrorFor = this.contactsFor;
         this.mirror.bake(staged.set, staged.root.children.filter((part) => part !== staged.set), camera.position);
       }
     }
     // the edge's grid is the flight computer's: in a round's cockpit only, never on the menu's
-    // backdrop, in cinema mode or in the kill cam's replay
-    arena.mesh.visible = !venue.open && (state === 'playing' || state === 'paused') && !this.world.cinema && !this.world.replaying;
+    // backdrop, in a scene, in cinema mode or in the kill cam's replay
+    arena.mesh.visible = !staged && !venue.open && (state === 'playing' || state === 'paused') && !this.world.cinema && !this.world.replaying;
     arena.shape(venue.bounds ?? null);
     arena.update(state !== 'menu' && me?.alive ? me.flight.position : null);
     landmarks.update(field.clock, state !== 'menu' && me?.alive ? me.flight.position : null);
@@ -477,7 +492,8 @@ export class Render {
     this.updateShadowMap();
     if (!this.shadersWarm) this.warmShaders();
     // a room shut in rock shows nothing of the world outside; the benchmark hides what it measures for this one picture
-    if (!staged && !bench.has('landmark')) landmarks.lightning.heads.draw(this.renderer, scene, camera, this.composer.readBuffer.width, this.composer.readBuffer.height);
+    // (a room with windows does: without their picture drawn anew, the storm clouds would cover its sky in black)
+    if (!staged?.indoors && !bench.has('landmark')) landmarks.lightning.heads.draw(this.renderer, scene, camera, this.composer.readBuffer.width, this.composer.readBuffer.height);
     const outside = staged?.indoors ? besides(scene, [staged.root, this.sheets]) : [];
     if (!bench.size && !outside.length) {
       this.composer.render();

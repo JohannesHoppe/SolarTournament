@@ -5,8 +5,9 @@ import type { Cast } from '../music/lines';
  * the speed it was rendered at, which lowers or raises its pitch with it (Rask's a fat man's
  * voice at 78 %, Pim's a girl's at 112 %, Hedda's low and worn at 84 %, the Saw Brothers' quick
  * and giggling at 116 %, Ma Tally's even and cool at 92 %, the Navy officer's clipped at 96 %,
- * Spare's as rendered, flat; Quill's bright at 106 %, Admiral Vey's old and slow at 86 %,
- * Perihelion's cool at 98 %, Kesh's dry and low at 90 %, the President's big and pleased with
+ * Spare's as rendered, flat, and so the double's, the same throat; Velvet's a little too bright at 103 %, Satin's low at 95 %; Abel's an old man's, a little slow and unsteady; Quill's bright at 106 %, Admiral Vey's old and slow at 86 %,
+ * Perihelion's cool at 98 %, Kesh's dry and low at 90 %, Yelka's an old woman's, slow and unsteady, at 94 %, her son's
+ * at 98 %, *Lanes Watch*'s director's light and pleased at 105 %, the President's big and pleased with
  * itself at 92 %). `pace` is how fast a line is heard against the rendering: where it differs
  * from the rate, the voice tool (tools/voice/render.ts) shortens or stretches the rendered line
  * by pace / rate without changing its pitch, so a deep voice need not drag (Rask's heard at 92 %
@@ -27,6 +28,22 @@ export const CAST_VOICES: Record<Cast, { rate: number; pace: number; tremble: nu
   vey: { rate: 0.86, pace: 0.86, tremble: 30 },
   perihelion: { rate: 0.98, pace: 0.98, tremble: 0 },
   kesh: { rate: 0.9, pace: 0.9, tremble: 0 },
+  yelka: { rate: 0.94, pace: 0.88, tremble: 40 },
+  toma: { rate: 0.98, pace: 0.96, tremble: 0 },
+  double: { rate: 1, pace: 1, tremble: 0 },
+  velvet: { rate: 1.03, pace: 1, tremble: 0 },
+  fresh: { rate: 1, pace: 0.92, tremble: 0 },
+  hotline: { rate: 1.03, pace: 1.02, tremble: 0 },
+  lanes: { rate: 1.05, pace: 1.02, tremble: 0 },
+  tanker: { rate: 0.95, pace: 0.95, tremble: 0 },
+  walt: { rate: 0.94, pace: 0.92, tremble: 20 },
+  ada: { rate: 0.95, pace: 0.92, tremble: 20 },
+  keeper: { rate: 0.9, pace: 0.9, tremble: 25 },
+  relief: { rate: 1, pace: 0.96, tremble: 0 },
+  bandit: { rate: 1.02, pace: 0.88, tremble: 0.12 },
+  abel: { rate: 0.93, pace: 0.9, tremble: 25 },
+  osk: { rate: 0.9, pace: 0.9, tremble: 0 },
+  satin: { rate: 0.95, pace: 0.95, tremble: 0 },
   president: { rate: 0.92, pace: 0.92, tremble: 0 },
 };
 export const TREMBLE_RATE = 5;

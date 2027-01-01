@@ -16,7 +16,7 @@ import { CRACK_GROUND, CRACK_SUN } from './crack';
 const DEG = Math.PI / 180;
 const angle = (a: THREE.Vector3, b: THREE.Vector3) => angleTo(a, b) / DEG;
 
-/** The shipped stars (public/assets/sky/stars.bin, packed by tools/sky from the Yale Bright Star Catalogue). */
+/** The shipped stars (public/assets/sky/stars.bin, packed by tools/sky from Wikidata). */
 const file = readFileSync(join(import.meta.dirname, '../../public/assets/sky/stars.bin'));
 const stars = decodeStars(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
 const starAt = (i: number) => new THREE.Vector3().fromArray(stars.directions, i * 3);
@@ -82,7 +82,7 @@ describe('the cube map of the real sky', () => {
     expect(read(celestial(150, 50))).toBe(0);
   });
 
-  it('keeps a star\'s brightness within 3 % through its byte, from the catalogue\'s faintest to Sirius', () => {
+  it('keeps a star\'s brightness within 3 % through its byte, from the faintest to Sirius', () => {
     for (const flux of [0.16, 0.5, 3, 100, magnitudeFlux(-1.46)]) expect(Math.abs(starFlux(starBrightnessCode(flux)) / flux - 1)).toBeLessThan(0.03);
   });
 
@@ -96,8 +96,8 @@ describe('the cube map of the real sky', () => {
 });
 
 describe('the stars of the real sky', () => {
-  it('are every star of the Yale Bright Star Catalogue, small to ship', () => {
-    expect(stars.count).toBe(9096);
+  it('are the bright stars Wikidata knows, small to ship', () => {
+    expect(stars.count).toBe(8876);
     expect(file.byteLength).toBeLessThan(80_000);
   });
 
@@ -145,7 +145,7 @@ describe('the stars of the real sky', () => {
     expect(spectralBV('')).toBe(0.65);
   });
 
-  it('adds faint stars only below the catalogue\'s limit, the more of them the nearer the Milky Way, alike on every call', () => {
+  it('adds faint stars only below the real ones\' limit, the more of them the nearer the Milky Way, alike on every call', () => {
     const faint = faintStars();
     expect(Math.max(...faint.fluxes)).toBeLessThanOrEqual(magnitudeFlux(6.8) * 1.0001);
     expect(faintStars().directions).toEqual(faint.directions);
@@ -159,7 +159,7 @@ describe('the stars of the real sky', () => {
 
 describe('the Milky Way', () => {
   it('lies along the galactic plane where the galactic pole and center say', () => {
-    // the frame: its center and pole, longitude 90Â° in Cygnus, and Sirius where the catalogue puts it (227.23Â°, -8.89Â°)
+    // the frame: its center and pole, longitude 90Â° in Cygnus, and Sirius where the sky has it (227.23Â°, -8.89Â°)
     expect(galactic(celestial(266.40499, -28.93617)).l).toBeCloseTo(0, 3);
     expect(galactic(celestial(266.40499, -28.93617)).b).toBeCloseTo(0, 3);
     expect(galactic(celestial(192.85948, 27.12825)).b).toBeCloseTo(90, 3);

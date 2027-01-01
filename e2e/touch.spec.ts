@@ -188,7 +188,7 @@ test('the campaign begins with a tap on a phone, the Host’s questions in the c
   await page.tap('#campaign');
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.school, null, { timeout: 80_000 });
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing sticks out to the side').toBeLessThanOrEqual(0);
-  for (const answer of ['Who am I?', 'What for?']) {
+  for (const answer of ['Who are you', 'What debts?', 'Is that normal?', 'disinfect', 'What for?']) {
     const first = page.locator('#parlor-answers button').first();
     await expect(first).toContainText(answer, { timeout: 60_000 });
     await fits();

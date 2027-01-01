@@ -26,7 +26,8 @@ describe('the flight school as the game reads it', () => {
     const rask = { line: RASK[Object.keys(RASK)[0] as keyof typeof RASK], keys: [], done: () => false, music: 'calm' as const, lastClone: true, arena: 'boneyard' as const };
     const job = new FlightSchool(null, 0, { name: 'Cold Boot', drills: [rask] });
     expect(job.caller).toBe('rask');
-    expect(job.status('keyboard').text).toBe(`Rask: ${rask.line}`);
+    // nobody has told the Host his name yet (see STRANGERS)
+    expect(job.status('keyboard').text).toBe(`The fat man: ${rask.line}`);
     expect(job.status('keyboard').step).toBe('Cold Boot 1/1');
     expect(job.music).toBe('calm');
     expect(job.lastClone).toBe(true);
@@ -148,6 +149,24 @@ describe("a drill's props", () => {
     expect(lines(markers)).toBe(1);
     markers.clear();
     expect(markers.root.children).toEqual([]);
+    markers.dispose();
+  });
+
+  it('tows a hull beside the ship where its pilot sees it, turned as the ship is', () => {
+    const markers = new Markers();
+    const towing = ship(new THREE.Vector3(0, 30000, 0));
+    Object.assign(towing.flight, { orientation: new THREE.Quaternion(0, 1, 0, 0) });
+    const hull = markers.prop(new THREE.Object3D(), new THREE.Vector3(3000, 30000, 0));
+    expect([hull.position.x, markers.towed()]).toEqual([3000, null]);
+    markers.tow(hull, towing, new THREE.Vector3(900, -90, -260));
+    const field = testField();
+    for (let k = 0; k < 600; k++) markers.update(1 / 60, field);
+    // half a turn about: to the ship's right is towards -x now, ahead towards +z
+    expect(hull.position.distanceTo(new THREE.Vector3(-900, 29910, 260))).toBeLessThan(1);
+    expect(Math.abs(hull.quaternion.dot(towing.flight.orientation))).toBeCloseTo(1, 6);
+    expect(markers.towed()).toBe(hull);
+    markers.clear();
+    expect(markers.towed()).toBeNull();
     markers.dispose();
   });
 });

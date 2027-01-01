@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { deployedCommit, licensedPage, sourceAt } from '../../tools/licenses/footer';
 import { NOTICES_FILE, shippedPackages, thirdPartyNotices } from '../../tools/licenses/notices';
 import { CLONE, COMPUTER_VOICE } from '../../tools/voice/nicole';
+import { DESIGNER } from '../../tools/voice/takes';
 import { ALL, type Truth } from './truth';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -215,21 +216,15 @@ export const TRUTHS: Truth[] = [
     id: 'LIC-11',
     requirement: 'CC0 works: no duty, credited all the same',
     source: 'Freesound 130568, Openclipart 282180, Quaternius pack page and MakeHuman LICENSE.md: CC0 1.0',
-    expected: { rooms: 'Freesound, CC0', thunder: 'Freesound, CC0', crowd: 'benfree, CC0', eagle: 'GDJ, CC0', people: 'MakeHuman, Quaternius, CC0' },
-    check: (variant) => ({ rooms: () => holds(credit('rooms'), 'Freesound', 'CC0'), thunder: () => holds(credit('thunder'), 'Freesound', 'CC0'), crowd: () => holds(credit('crowd'), 'benfree', 'CC0'), eagle: () => holds(credit('eagle'), 'GDJ', 'CC0'), people: () => holds(credit('people'), 'MakeHuman', 'Quaternius', 'CC0') })[variant]!(),
+    expected: { rooms: 'Freesound, CC0', thunder: 'Freesound, CC0', hull: 'Freesound, CC0', crowd: 'benfree, CC0', eagle: 'GDJ, CC0', people: 'MakeHuman, Quaternius, CC0' },
+    check: (variant) => ({ rooms: () => holds(credit('rooms'), 'Freesound', 'CC0'), thunder: () => holds(credit('thunder'), 'Freesound', 'CC0'), hull: () => holds(credit('hull'), 'Freesound', 'CC0'), crowd: () => holds(credit('crowd'), 'benfree', 'CC0'), eagle: () => holds(credit('eagle'), 'GDJ', 'CC0'), people: () => holds(credit('people'), 'MakeHuman', 'Quaternius', 'CC0') })[variant]!(),
   },
   {
     id: 'LIC-12',
-    requirement: 'Yale Bright Star Catalogue: its authors and NASA HEASARC named; its legal status claimed nowhere it is not settled',
-    source:
-      'https://data.nasa.gov/dataset/bright-star-catalog: license "https://www.usa.gov/government-works"; HEASARC, "A Note on Licensing": "does not own the copyright … It is possible that Yale University Observatory and/or the authors … still retain the copyright" (the two disagree: the question stays open for Johannes, docs/truths/sky.md SKY-01)',
-    expected: { repository: 'Hoffleit, HEASARC, government works', site: 'Hoffleit, HEASARC, no status claimed' },
-    check: (variant) => {
-      if (variant === 'repository') return holds(read('public/assets/sky/README.md'), 'Hoffleit', 'HEASARC', 'government works');
-      const text = credit('stars');
-      const named = holds(text, 'Hoffleit', 'HEASARC');
-      return /government|public domain/i.test(text) ? `${named}, a status claimed` : `${named}, no status claimed`;
-    },
+    requirement: "the stars of the real sky: Wikidata named with its license, CC0",
+    source: 'wikidata.org, the foot of every page: "All structured data from the main, Property, Lexeme, and EntitySchema namespaces is available under the Creative Commons CC0 License" (CC0 asks for no credit; the game gives it all the same)',
+    expected: { repository: 'Wikidata, CC0', site: 'Wikidata, CC0' },
+    check: (variant) => holds(variant === 'repository' ? read('public/assets/sky/README.md') : credit('stars'), 'Wikidata', 'CC0'),
   },
   {
     id: 'LIC-13',
@@ -294,13 +289,13 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'LIC-19',
-    requirement: 'the voice tools named as used: Kokoro in the ONNX conversion the tool loads, Chatterbox, eSpeak NG',
-    source: 'Hugging Face onnx-community/Kokoro-82M-v1.0-ONNX (license apache-2.0); tools/voice/nicole.ts COMPUTER_VOICE.model and CLONE.code',
-    expected: { repository: 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, https://github.com/resemble-ai/chatterbox', site: 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, https://github.com/resemble-ai/chatterbox, eSpeak NG' },
+    requirement: 'the voice tools named as used: Kokoro in the ONNX conversion the tool loads, Chatterbox, Qwen3-TTS, eSpeak NG',
+    source: 'Hugging Face onnx-community/Kokoro-82M-v1.0-ONNX (license apache-2.0); tools/voice/nicole.ts COMPUTER_VOICE.model and CLONE.code, takes.ts DESIGNER',
+    expected: { repository: 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, https://github.com/resemble-ai/chatterbox, https://github.com/QwenLM/Qwen3-TTS', site: 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, https://github.com/resemble-ai/chatterbox, https://github.com/QwenLM/Qwen3-TTS, eSpeak NG' },
     check: (variant) => {
       const kokoro = `https://huggingface.co/${COMPUTER_VOICE.model}`;
       const chatterbox = CLONE.code.replace(/^git\+/, '').replace(/@[0-9a-f]+$/, '');
-      return variant === 'repository' ? holds(licenseParagraph('Voices'), kokoro, chatterbox) : holds(credit('voices'), kokoro, chatterbox, 'eSpeak NG');
+      return variant === 'repository' ? holds(licenseParagraph('Voices'), kokoro, chatterbox, DESIGNER) : holds(credit('voices'), kokoro, chatterbox, DESIGNER, 'eSpeak NG');
     },
   },
   {
@@ -381,7 +376,7 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'LIC-31',
-    requirement: 'the voice tools (espeak-ng GPL-3.0, Kokoro, Chatterbox) never shipped, only their output',
+    requirement: 'the voice tools (espeak-ng GPL-3.0, Kokoro, Chatterbox, Qwen3-TTS) never shipped, only their output',
     source:
       'https://www.gnu.org/licenses/gpl-faq.en.html#WhatCaseIsOutputGPL: "The output of a program is not, in general, covered by the copyright on the code of the program. … The exception would be when the program displays a full screen of text and/or art that comes from the program. Then the copyright on that text and/or art covers the output. Programs that output audio, such as video games, would also fit into this exception." espeak-ng builds recorded samples of its own (phsource/ufric/*.wav, GPL-3.0) into its speech, so the voice files carry GPL-3.0 sounds (see LIC-38)',
     expected: { [ALL]: 'no voice tool shipped' },

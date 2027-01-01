@@ -5,7 +5,8 @@ import { CAMPAIGN, RASK } from '../music/lines';
 import { Randomizer } from '../random';
 import { recordingCabin } from '../test/round';
 import type { Asteroid, AsteroidField } from '../world/asteroids';
-import { BOND_MAX, type Campaign, freshCampaign } from './campaign';
+import { BOND_MAX } from './bill';
+import { type Campaign, freshCampaign } from './campaign';
 import type { Kit } from './kit';
 import { BODY_RADIUS, BOTTLE_BREAKS, DRONE_DELAY, DRONE_FINE, DRONE_LATE, DRONE_SPEED, droneDelay, fineDrone, LATCH_SECONDS, LOOT_HOLD, LOOT_MATCH, LOOT_REACH, RAM_REACH, Remains, segmentDistance, SNATCH_AFTER, SNATCH_RANGE, snatchDue, TOW_SECONDS } from './remains';
 

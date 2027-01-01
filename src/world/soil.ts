@@ -279,12 +279,16 @@ const HOLLOW = 0.9;
 export const SOIL_UNIFORMS = 'uniform sampler2D soilMap;\n';
 /** From which share of a tile a pixel spans a layer fades, and at which it is gone (a tile some 80 px wide, and 28): smaller, its repeats would stand in rows over the far ground as a grid. */
 const LAYER_FADES = [0.012, 0.036] as const;
+/** The same along the line of sight, where a flat ground is seen foreshortened: a layer fades from a tile some 7 px deep and is gone at 2.5, whose rows would weave a grid towards the horizon. */
+const ROW_FADES = [0.15, 0.4] as const;
 /** Reads the soil at `at` (a vec2, the ground's x and z in units), into soilSlope (rise over run along x and z) and soilOpen (what light the hollows keep, about 1). */
 export const soilRead = (at: string) => `
   vec2 soilSlope = vec2(0.0);
   float soilOpen = 0.0;
-  // what a pixel spans of the ground across the line of sight, never along it, where a flat ground is seen foreshortened
-  float soilPixel = min( length( dFdx( ${at} ) ), length( dFdy( ${at} ) ) );
+  // what a pixel spans of the ground across the line of sight, and along it, where a flat ground is seen foreshortened
+  vec2 soilSpans = vec2( length( dFdx( ${at} ) ), length( dFdy( ${at} ) ) );
+  float soilPixel = min( soilSpans.x, soilSpans.y );
+  float soilRow = max( soilSpans.x, soilSpans.y );
 ${LAYERS.map(({ tile: span, turn, strength }) => {
   const [c, s] = [cos(turn).toFixed(5), sin(turn).toFixed(5)];
   // the tile turned by `turn`: its slopes turned back into the ground's x and z
@@ -292,6 +296,7 @@ ${LAYERS.map(({ tile: span, turn, strength }) => {
     vec2 g = ${at};
     vec3 soil = texture2D( soilMap, vec2( ${c} * g.x - ${s} * g.y, ${s} * g.x + ${c} * g.y ) / ${span.toFixed(1)} ).rgb * 2.0 - 1.004;
     soil *= 1.0 - smoothstep( ${LAYER_FADES[0]}, ${LAYER_FADES[1]}, soilPixel / ${span.toFixed(1)} );
+    soil *= 1.0 - smoothstep( ${ROW_FADES[0]}, ${ROW_FADES[1]}, soilRow / ${span.toFixed(1)} );
     soilSlope += ${strength.toFixed(2)} * vec2( ${c} * soil.x + ${s} * soil.y, ${c} * soil.y - ${s} * soil.x );
     soilOpen += soil.z;
   }`;
@@ -340,6 +345,12 @@ const ROCK_LAYERS = [
   { tile: 6800, strength: 0.75 },
   { tile: 34000, strength: 0.5 },
 ] as const;
+/**
+ * The rock's tile once more, small, for whoever stands before the face (units a tile, 7 m), how
+ * strong its slopes and hollows show, and what a pixel spans of the face (units) where it begins
+ * to fade and where it is gone: farther off it is neither seen nor read.
+ */
+const ROCK_NEAR = { tile: 140, strength: 0.5, open: 0.7, fades: [0.12, 0.45] } as const;
 /** From which lean on a face is rock: none of it where its normal stands this high (37° steep), all of it from the second on (51°). */
 const ROCK_FROM = [0.8, 0.63] as const;
 /** How strongly a steep face of ice shows its beds beside one of rock: bright and glossy, it would break up into blotches in the sun. */
@@ -351,7 +362,7 @@ export const ROCK_UNIFORMS = 'uniform sampler2D rockMap;\nuniform mat3 normalMat
  * (its beds level, `at` the point and `up` its normal, both in the ground's own frame), read
  * along whichever of x and z it looks along less, both mixed at a corner. Gives `crag`, how much
  * of the face is rock, and `cragLean`, what leans its normal; `soilOpen` and `soilSlope` become
- * the rock's, and the ground's color `plain` (its layers' mean) with dust on the ledges. `bold` scales how strongly the rock shows (see ICE_BOLD).
+ * the rock's, close by with the tile's small relief once more (ROCK_NEAR), and the ground's color `plain` (its layers' mean) with dust on the ledges. `bold` scales how strongly the rock shows (see ICE_BOLD).
  */
 export const rockRead = (at: string, up: string, plain: string, bold = 1) => `
   float crag = smoothstep( ${ROCK_FROM[0].toFixed(2)}, ${ROCK_FROM[1].toFixed(2)}, ${up}.y );
@@ -372,6 +383,14 @@ ${ROCK_LAYERS.map(({ tile: span, strength }, k) =>
 ).join('\n')}
     cragLean *= ${bold.toFixed(2)};
     cragOpen *= ${bold.toFixed(2)};
+    float cragNear = 1.0 - smoothstep( ${ROCK_NEAR.fades[0]}, ${ROCK_NEAR.fades[1]}, min( length( cragX ), length( cragY ) ) );
+    if ( cragNear > 0.0 ) {
+${(['zy', 'xy'] as const).map((axes, side) => `      if ( cragSide.${'xy'[side]} > 0.04 ) {
+        rock = cragNear * ( textureGrad( rockMap, ${at}.${axes} / ${ROCK_NEAR.tile.toFixed(1)}, cragX.${axes} / ${ROCK_NEAR.tile.toFixed(1)}, cragY.${axes} / ${ROCK_NEAR.tile.toFixed(1)} ).rgb * 2.0 - 1.004 );
+        cragLean.${axes} += cragSide.${'xy'[side]} * ${(ROCK_NEAR.strength * SOIL_STEEPEST).toFixed(3)} * rock.xy;
+        cragOpen += cragSide.${'xy'[side]} * ${ROCK_NEAR.open.toFixed(2)} * rock.z;
+      }`).join('\n')}
+    }
     float cragLedge = smoothstep( 0.35, 0.8, normalize( ${up} - cragLean ).y );
     diffuseColor.rgb = mix( diffuseColor.rgb, ${plain} * mix( 1.12, 0.8, cragLedge ), crag );
     soilOpen = mix( soilOpen, clamp( 1.0 + 0.8 * cragOpen, 0.3, 1.45 ), crag );

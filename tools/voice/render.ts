@@ -31,7 +31,8 @@ import { ClipCache } from './clipcache.ts';
 import { concat, makeClip, SAMPLE_RATE, type Engines, type Espeak, type EspeakModule, type Kokoro, type Recipe } from './clips.ts';
 import { fetchPrebuilt } from './prebuilt.ts';
 import { tempoOf } from '../../src/sound/castvoices.ts';
-import { CATALOGS, cloneAudioName, CLONED, cloneKey, COMPUTER_VOICE, fetchRelease, releaseUrl, SPEAKER_NAMES, SPEAKERS, speakerLines, storeName, type Cloned, type Speaker } from './nicole.ts';
+import { audioName, CATALOGS, CLONED, cloneKey, COMPUTER_VOICE, fetchRelease, RELEASE, releaseUrl, SPEAKER_NAMES, SPEAKERS, speakerLines, storeName, type Speaker } from './nicole.ts';
+import { isRecorded, takeKey, TAKES_TAG, takesName } from './takes.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'public/assets/voice');
@@ -107,10 +108,10 @@ function missClones(store: string, reason: string) {
 // held (a speaker not cloned into the language yet) is no loss: its lines are spoken by Kokoro.
 type CloneIndex = { sampleRate: number; audio: string; clips: Record<string, [number, number]> };
 const clonesCache = join(cacheRoot, 'clones');
-async function cloneIndex(store: string): Promise<CloneIndex | null> {
+async function cloneIndex(store: string, tag: string): Promise<CloneIndex | null> {
   const copy = join(clonesCache, `${store}.json`);
   try {
-    const answer = await fetchRelease(releaseUrl(`${store}.json`), 20);
+    const answer = await fetchRelease(releaseUrl(`${store}.json`, tag), 20);
     // (one whose index was here before is only missing for now: an upload replaces it by deleting it first)
     if (answer.status === 404 && !store.startsWith('nicole-') && !existsSync(copy)) return null;
     if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
@@ -132,11 +133,10 @@ async function cloneIndex(store: string): Promise<CloneIndex | null> {
   }
 }
 /** A store's audio in the cache, fetched from the release unless the cache holds it under its fingerprint already; throws where it cannot be had or is not the audio its index names. */
-async function storeAudio(speaker: Speaker, locale: Cloned, index: CloneIndex): Promise<string> {
-  const store = storeName(speaker, locale);
+async function storeAudio(store: string, tag: string, index: CloneIndex): Promise<string> {
   let file = cachedStore(clonesCache, store, index.audio);
   if (!file) {
-    const answer = await fetchRelease(releaseUrl(cloneAudioName(speaker, locale, index.audio)), 120);
+    const answer = await fetchRelease(releaseUrl(audioName(store, index.audio), tag), 120);
     if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
     const bytes = Buffer.from(await answer.arrayBuffer());
     // the audio is named by its fingerprint, which its index names; a download cut short is not used
@@ -156,13 +156,12 @@ async function storeAudio(speaker: Speaker, locale: Cloned, index: CloneIndex): 
  * more, since a store replaced in between names its new audio there.
  */
 type Store = { index: CloneIndex; file: string };
-async function cloneStore(speaker: Speaker, locale: Cloned): Promise<Store | null> {
-  const store = storeName(speaker, locale);
+async function fetchStore(store: string, tag: string): Promise<Store | null> {
   for (let attempt = 1; ; attempt++) {
-    const index = await cloneIndex(store);
+    const index = await cloneIndex(store, tag);
     if (!index) return null;
     try {
-      return { index, file: await storeAudio(speaker, locale, index) };
+      return { index, file: await storeAudio(store, tag, index) };
     } catch (error) {
       if (attempt === 2) {
         missClones(store, (error as Error).message);
@@ -171,10 +170,13 @@ async function cloneStore(speaker: Speaker, locale: Cloned): Promise<Store | nul
     }
   }
 }
-const stores = SPEAKER_NAMES.flatMap((speaker) => CLONED.map((locale) => storeName(speaker, locale)));
-const clones = Object.fromEntries(
-  await Promise.all(SPEAKER_NAMES.flatMap((speaker) => CLONED.map(async (locale) => [storeName(speaker, locale), await cloneStore(speaker, locale)] as const))),
-) as Record<string, Store | null>;
+const LOCALES = ['en', ...CLONED] as const;
+/** The stores by their names, the clones' and the takes' (see takes.ts), each with the release it is kept in. */
+const stores = SPEAKER_NAMES.flatMap((speaker) => [
+  ...CLONED.map((locale) => [storeName(speaker, locale), RELEASE.tag] as const),
+  ...LOCALES.filter((locale) => isRecorded(speaker, locale)).map((locale) => [takesName(speaker, locale), TAKES_TAG] as const),
+]);
+const clones = Object.fromEntries(await Promise.all(stores.map(async ([store, tag]) => [store, await fetchStore(store, tag)] as const))) as Record<string, Store | null>;
 
 // the sprites are rendered again only when what they are made of has changed: the lines and
 // their translations, the clones, this tool (with the model revision) and the engines'
@@ -182,13 +184,13 @@ const clones = Object.fromEntries(
 const packageVersion = (name: string) => (JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')) as { version: string }).version;
 const clipCode = readFileSync(join(root, 'tools/voice/clips.ts'));
 const engines = ENGINES.map(packageVersion).join() + '\u0000' + (ffmpegHash() ?? 'no ffmpeg');
-const hash = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(clipCode).update(readFileSync(join(root, 'tools/voice/nicole.ts'))).update(engines);
+const hash = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(clipCode).update(readFileSync(join(root, 'tools/voice/nicole.ts'))).update(readFileSync(join(root, 'tools/voice/takes.ts'))).update(engines);
 hash.update(readFileSync(join(root, 'src/music/lines.ts')));
 // how fast each of the cast is heard against how it is played (see quicken in clips.ts)
 hash.update(readFileSync(join(root, 'src/sound/castvoices.ts')));
 // of the catalogs only what is spoken: a text of the screen never renders the voice again
 for (const locale of CLONED) for (const line of [...allLines('mod'), ...SPEAKER_NAMES.flatMap((speaker) => allLines(SPEAKERS[speaker].language))]) hash.update(`${line}\u0000${CATALOGS[locale][line] ?? ''}\u0000`);
-for (const store of stores) hash.update(clones[store]?.index.audio ?? '-');
+for (const [store] of stores) hash.update(clones[store]?.index.audio ?? '-');
 const inputs = hash.digest('hex').slice(0, 12);
 const upToDate = SPRITES.every((sprite) => existsSync(manifest(sprite)) && (JSON.parse(readFileSync(manifest(sprite), 'utf8')) as { inputs?: string }).inputs === inputs);
 // with a store missed, the key cannot tell what the sprites should hold: neither the stamped
@@ -277,10 +279,13 @@ const clip = (recipe: Recipe) => clipCache.clip(recipe, () => makeClip(recipe, c
 class Sprite {
   private readonly chunks: Int16Array[] = [];
   readonly clips: Record<string, [number, number]> = {};
+  /** The clips that are takes, which the game plays as they are (see takes.ts). */
+  private readonly recorded: string[] = [];
   private position = 0;
   private readonly gap = new Int16Array(Math.round(GAP * SAMPLE_RATE));
 
-  add(key: string, pcm: Int16Array) {
+  add(key: string, pcm: Int16Array, recorded = false) {
+    if (recorded) this.recorded.push(key);
     this.clips[key] = [this.position / SAMPLE_RATE, pcm.length / SAMPLE_RATE];
     this.chunks.push(pcm, this.gap);
     this.position += pcm.length + this.gap.length;
@@ -307,7 +312,7 @@ class Sprite {
     // the sprite's fingerprint: the game loads the MP3 under it, so a cached older sprite can
     // never meet a newer manifest
     const version = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
-    writeFileSync(manifest(name), JSON.stringify({ sampleRate: SAMPLE_RATE, version, inputs, clips: this.clips }, null, 1) + '\n');
+    writeFileSync(manifest(name), JSON.stringify({ sampleRate: SAMPLE_RATE, version, inputs, recorded: this.recorded, clips: this.clips }, null, 1) + '\n');
     console.log(`${name}: ${Object.keys(this.clips).length} clips, ${(pcm.length / SAMPLE_RATE).toFixed(1)} s`);
   }
 }
@@ -320,7 +325,14 @@ radio.write('radio');
 
 const uncloned = new Map<Speaker, number>();
 
-/** A speaker says a line: English as Kokoro speaks them; any other language as their clone (see README.md), or, where there is no clone of the line yet, in the phonemes espeak spells it in. */
+/** A speaker's take of a line (see takes.ts), or null where there is none. */
+async function take(speaker: Speaker, locale: Locale, line: string): Promise<Int16Array | null> {
+  const index = clones[takesName(speaker, locale)]?.index;
+  const at = index?.clips[takeKey(line)];
+  return index && at ? clip({ engine: 'clone', audio: index.audio, sampleRate: index.sampleRate, at, tempo: 1 }) : null;
+}
+
+/** A speaker without a take of a line says it: English as Kokoro speaks them; any other language as their clone (see README.md), or, where there is no clone of the line yet, in the phonemes espeak spells it in. */
 async function speaks(speaker: Speaker, locale: Locale, line: string): Promise<Int16Array> {
   const tempo = speaker === 'nicole' ? 1 : tempoOf(speaker);
   if (locale !== 'en') {
@@ -336,13 +348,16 @@ async function speaks(speaker: Speaker, locale: Locale, line: string): Promise<I
   return (await clip({ engine: 'kokoro', model: COMPUTER_VOICE.model, revision: COMPUTER_VOICE.revision, voice, speed, spelledIn: locale === 'en' ? null : ANNOUNCER_LANGUAGE[locale], text: line, tempo }))!;
 }
 
-for (const locale of ['en', 'de', 'es', 'fr'] as const) {
+for (const locale of LOCALES) {
   const translate = (line: string) => (locale === 'en' ? line : (CATALOGS[locale][line] ?? line));
   const sprite = new Sprite();
   await sprite.speak('mod', allLines('mod').map(translate), { voice: `${ANNOUNCER_LANGUAGE[locale]}+m3`, ...ANNOUNCER });
   for (const speaker of SPEAKER_NAMES) {
     const lines = locale === 'en' ? [...new Set(allLines(SPEAKERS[speaker].language))] : speakerLines(speaker, locale);
-    for (const line of lines) sprite.add(clipKey(SPEAKERS[speaker].language, line), await speaks(speaker, locale, line));
+    for (const line of lines) {
+      const recorded = await take(speaker, locale, line);
+      sprite.add(clipKey(SPEAKERS[speaker].language, line), recorded ?? (await speaks(speaker, locale, line)), !!recorded);
+    }
   }
   sprite.write(locale);
 }

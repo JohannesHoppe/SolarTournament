@@ -140,6 +140,8 @@ const BARE: Rgb = [92, 88, 82];
 
 /** A painted wall (see the module's head). */
 export function wallPixels({ seed, upper, lower, under, line, smoke, damp, ceiling = false }: Paint, width = CLAD_WIDTH, height = CLAD_HEIGHT): CladPixels {
+  // a height in units here would paint the whole wall in its lower color
+  if (line > 1) throw new RangeError(`a wall's line is a share of its height, not ${line}`);
   const sheet = new Sheet(width, height);
   const r = new Randomizer(seed);
   const noise = new Noise(seed);
@@ -276,6 +278,25 @@ function brokenFaces(cells: number, seed: number) {
   };
 }
 
+/** `rise` (`size` px a side, wrapping every way) with its steps let down over some `reach` px to either side. */
+function eased(rise: Float32Array, size: number, reach: number): Float32Array {
+  let from = rise;
+  for (const step of [1, size]) {
+    const to = new Float32Array(from.length);
+    for (let i = 0; i < from.length; i++) {
+      const at = step === 1 ? i % size : Math.floor(i / size);
+      const line = i - at * step;
+      let sum = 0;
+      for (let d = -reach; d <= reach; d++) sum += from[line + ((at + d + size) % size) * step] * (reach + 1 - Math.abs(d));
+      to[i] = sum / ((reach + 1) * (reach + 1));
+    }
+    from = to;
+  }
+  return from;
+}
+/** How far a break's edge runs down to the face below it (px): over a single one, a low light would draw it as a black flight of stairs. */
+const BREAK = 5;
+
 /** Rock as picks and drills left it: dark, broken in slanting faces with smaller ones on them, the blows' grooves across it in patches, hairline cracks, damp in its hollows. Wraps every way. */
 export function hewnPixels(seed: number, size = HEWN_SIZE): CladPixels {
   const sheet = new Sheet(size, size);
@@ -284,6 +305,7 @@ export function hewnPixels(seed: number, size = HEWN_SIZE): CladPixels {
   const warp = closed(new Noise(seed + 1), 12, 4);
   const grit = closed(new Noise(seed + 2), 60, 3);
   const [large, small] = [brokenFaces(5, seed + 3), brokenFaces(15, seed + 4)];
+  const faces = new Float32Array(size * size);
   sheet.each((i, u, v) => {
     const [b, w, g] = [broad(u, v), warp(u, v), grit(u, v)];
     // edges ragged, never ruled
@@ -291,14 +313,16 @@ export function hewnPixels(seed: number, size = HEWN_SIZE): CladPixels {
     const face = large(wu, wv);
     const [high, own, rim] = [face.height, face.own, face.edge];
     const chip = small(wu, wv);
-    const height = 16 * high + 4.5 * chip.height + 6 * b + 1.6 * g;
-    const crease = 0.6 * smooth(0.09, 0, rim) + 0.3 * smooth(0.12, 0, chip.edge);
+    faces[i] = 16 * high + 6.5 * chip.height;
+    // a break shows as an edge the light catches, here and there as a dark seam: an outline round every face would be dried mud
+    const crease = (0.6 * smooth(0.09, 0, rim) + 0.3 * smooth(0.12, 0, chip.edge)) * smooth(0.05, 0.55, w + 0.6 * b);
     const damp = smooth(0.5, 0.15, high + 0.5 * b);
-    const lum = (72 + 30 * own + 14 * chip.own + 34 * b + 20 * g + r.range(-4, 4)) * (1 - 0.3 * damp) * (1 - 0.55 * crease);
+    const lum = (74 + 16 * own + 12 * chip.own + 34 * b + 16 * w + 34 * g + r.range(-9, 9)) * (1 - 0.3 * damp) * (1 - 0.2 * crease);
     sheet.color.set([lum * 1.04, lum * 0.98, lum * 0.91], i * 3);
     sheet.rough[i] = 0.92 - 0.4 * damp;
-    sheet.rise[i] = height - 2.4 * crease;
+    sheet.rise[i] = 6 * b + 2.2 * w + 2.6 * g - 1.1 * crease;
   });
+  eased(faces, size, BREAK).forEach((height, i) => (sheet.rise[i] += height));
   const wrap = (x: number, y: number) => sheet.at(x, ((y % size) + size) % size);
   // the picks' blows: short parallel grooves, a patch of them wherever somebody stood
   for (let k = 0; k < 26; k++) {
@@ -315,13 +339,21 @@ export function hewnPixels(seed: number, size = HEWN_SIZE): CladPixels {
       }
     }
   }
-  for (let k = 0; k < 7; k++) {
+  for (let k = 0; k < 5; k++) {
     let [x, y, a] = [r.range(0, size), r.range(0, size), r.range(0, Math.PI * 2)];
     const long = r.range(60, 260);
     for (let s = 0; s < long; s++) {
-      const i = wrap(x, y);
-      sheet.rise[i] -= 2.2;
-      sheet.stain(i, [16, 14, 12], 0.75);
+      // a hair at its ends and wider between, laid over the pixels it crosses by its share of each: a row of whole pixels would show as stairs
+      const deep = Math.min(1, s / 25, (long - s) / 40) * (0.6 + 0.4 * sin(s * 0.13 + k));
+      const [left, low] = [Math.floor(x), Math.floor(y)];
+      for (let c = 0; c < 16; c++) {
+        const [cx, cy] = [left - 1 + (c & 3), low - 1 + (c >> 2)];
+        const share = deep * Math.max(0, 1 - hypot(x - cx, y - cy) / 1.9);
+        const i = wrap(cx, cy);
+        // each pixel is met by some four steps: together they make a dark hair, never a black cord
+        sheet.rise[i] -= 0.2 * share;
+        sheet.stain(i, [30, 27, 24], 0.09 * share);
+      }
       a += r.range(-0.14, 0.14);
       x += cos(a);
       y += sin(a);
@@ -423,6 +455,14 @@ export function cladUv(part: THREE.BufferGeometry, height: number, side = 100): 
   }
   return part.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
+
+/** Turns a plane facing +z to face +x, -z or -x (a quarter, half or three quarters about y, no trigonometry). */
+export const FACING = {
+  x: new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1),
+  '-z': new THREE.Matrix4().set(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1),
+  '-x': new THREE.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1),
+  z: new THREE.Matrix4(),
+} as const;
 
 /**
  * A face of hewn rock, `length` by `height` (units), in the xy plane about its middle, facing +z:

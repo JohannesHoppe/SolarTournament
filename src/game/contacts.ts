@@ -193,7 +193,7 @@ export class ShipContacts {
       // through a sheet, once as the hull enters: torn panels flying, a crunch through the hull
       this.piercing.set(ship, piece);
       this.sparks.sparks(junkPoint, SCRAPE_COLOR, 30 + closing * 0.03);
-      if (ship.isLocal) this.cabin.play('explosion', { volume: Math.min(0.8, closing / 4000), rate: 2.6 });
+      if (ship.isLocal) this.cabin.play('crunch', { volume: Math.min(0.8, closing / 4000) });
     }
     const felt = struck.felt;
     // the piece's motion since: its center taking the change, a tumble from where it was struck
@@ -240,7 +240,7 @@ export class ShipContacts {
     const speed = ship.flight.velocity.length();
     if (speed < GLIDE_SPARKS || this.looks() > dt * GLIDE_SPARK_RATE) return;
     this.sparks.sparks(scratch.copy(ship.flight.position).addScaledVector(normal, -ship.radius), SCRAPE_COLOR, 10 + speed * 0.01);
-    if (ship.isLocal) this.cabin.play('explosion', { volume: Math.min(0.5, speed / 4000), rate: 2.2 });
+    if (ship.isLocal) this.cabin.play('scrape', { volume: Math.min(0.5, speed / 4000) });
   }
 
   /** A ship another browser runs leaves its scrape marks here too, from where it is seen: wherever its hull touches a world's ground (looks only, nothing is sent for them). */
@@ -263,7 +263,7 @@ export class ShipContacts {
   bounceHurts(ship: Ship, approach: number, now: number, what: 'rock' | 'hull' | 'gate' | 'junk' | 'core' | 'ground', normal: THREE.Vector3) {
     if (approach < SAFE_IMPACT * 0.4) return;
     this.sparks.sparks(scratch.copy(ship.flight.position).addScaledVector(normal, -ship.radius), SCRAPE_COLOR, 40 + approach * 0.05);
-    if (ship.isLocal) this.cabin.play('explosion', { volume: Math.min(1.4, approach / 800), rate: 1.9 });
+    if (ship.isLocal) this.cabin.play(what === 'rock' || what === 'ground' ? 'thud' : 'clang', { volume: Math.min(1.4, approach / 800) });
     if (approach < SAFE_IMPACT) return;
     const status = ship.structural(impactDamage(approach), now);
     if (ship.isLocal && status !== 'protected') {
@@ -336,7 +336,7 @@ export class ShipContacts {
     if (ownA) a.syncTransform();
     if (ownB) b.syncTransform();
     ramPoint.copy(a.flight.position).addScaledVector(ramApart, a.radius);
-    if (a.isLocal || b.isLocal) this.cabin.play('explosion', { volume: Math.min(1.4, closing / 800), rate: closing < RAM_SAFE ? 2.4 : 1.6 });
+    if (a.isLocal || b.isLocal) this.cabin.play(closing < RAM_SAFE ? 'clang' : 'ram', { volume: Math.min(1.4, closing / 800) });
     const hullA = a.hull;
     const hullB = b.hull;
     if (closing >= SHOVE_SPEED) {
@@ -403,12 +403,12 @@ export class ShipContacts {
     }
     const felt = feltBlow(impact, ship.body.mass, wreck.mass);
     if (felt < SAFE_IMPACT) {
-      if (ship.isLocal) this.cabin.play('explosion', { volume: Math.min(0.8, 0.2 + impact / 2000), rate: 2.4 });
+      if (ship.isLocal) this.cabin.play('clang', { volume: Math.min(0.8, 0.2 + impact / 2000), rate: 1.4 });
       return;
     }
     const status = ship.structural(impactDamage(felt), now);
     if (ship.isLocal && status !== 'protected') {
-      this.cabin.play('explosion', { volume: Math.min(1.4, 0.3 + impact / 1000), rate: 2.1 });
+      this.cabin.play('clang', { volume: Math.min(1.4, 0.3 + impact / 1000), rate: 1.2 });
       this.cabin.damaged();
       this.cabin.flash(now, t('Debris impact'), 1.2);
       this.cabin.say(COMPUTER.debris);

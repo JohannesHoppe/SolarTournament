@@ -1,4 +1,5 @@
 import { brood } from './talks';
+import { struck } from './wants';
 import { t } from '../i18n/i18n';
 import type { Command } from '../input/input';
 import { MAX_HULL, type Ship } from '../ship/ship';
@@ -9,17 +10,19 @@ import type { Cabin } from '../game/ports';
 import { SPARE_NAME } from '../game/solo';
 import { evenSkills, type Skills, skillsOf } from '../ship/bots';
 import { TORPEDOES } from '../game/torpedoes';
-import { CAMPAIGN, CAST_NAMES, castOf, HEDDA, KESH, RASK, SPARE } from '../music/lines';
+import { CAMPAIGN, castOf, HEDDA, KESH, RASK, SPARE, speakerOf } from '../music/lines';
 import { type BeatWorld, trialBeat } from './beats';
 import { beforeOf, debtHolder, FIRST_PAY, type Payday, paydayOf } from './debt';
 import { Grumbles } from './grumble';
-import { addDebt, type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, spareSkills, styleRatings, trialPassed } from './campaign';
+import { charge } from './bill';
+import { type Campaign, campaignFrom, type Choice, complete, flownAgain, freshRun, gold, hullOf, isJob, keepsStep, master, medal, type Mission, type Module, nextMission, outfitFor, pitNight, printClone, PROLOGUE, settleBet, SHAKEDOWN_RATINGS, spareSkills, styleRatings, trialPassed } from './campaign';
 import { CAMPAIGN_KEY } from './finds';
-import { pitWaves } from './missions';
+import { openingOf, pitWaves } from './missions';
 import { scar, scarOf } from './scars';
 import type { Kit } from './kit';
 import { cardOf, collectCard, LAST_WORDS_GAP, LAST_WORDS_REPLAY, lastWords, logWords, misprint, type Quirk } from './prints';
-import { coinText, goldText, masterText, medalText, scarText, standingText, rowsText } from './texts';
+import { coinText, goldText, masterText, medalText, moodTexts, scarText, standingText, rowsText } from './texts';
+import { type MemoryId, memoriesOf } from './memories';
 
 /** The round as the campaign's run reads it: the own clone, the clock and the round's end, how the round stands, and the flight school flown. */
 export interface RunWorld extends BeatWorld {
@@ -31,13 +34,13 @@ export interface RunWorld extends BeatWorld {
   readonly school: { readonly mission: object | null } | null;
 }
 
-/** What only the game does around the campaign's run: rounds, the menu, the job board and its notices. */
+/** What only the game does around the campaign's run: rounds, the menu, the star map and its notices. */
 export interface RunCues {
   /** A round of the flight school, the mission's drills (see Game.startRound). */
   fly(): void;
   /** A trial's round: a solo round of its mode in its arena against the Games' default rivals or its own (see Mission.trial, rivals), the Host's own choice of a solo round kept (see Mission.trial). */
   flyTrial(trial: NonNullable<Mission['trial']>): void;
-  /** The job board shut, if it is open. */
+  /** The star map shut, if it is open. */
   closeBoard(): void;
   /** The people who call in, fetched ahead of their first call. */
   fetchCast(): void;
@@ -51,17 +54,21 @@ export interface RunCues {
   hidePayday(): void;
   /** The own clone's body left where it died, wearing what it wore (see campaign/remains), the death's seed. */
   body(kit: readonly Kit[], cause: string | null, seed: string): void;
+  /** A good memory just won (see campaign/memories). */
+  remembered(memory: MemoryId): void;
   /** Words up on screen as a recording (see music/transmission, showRecorded). */
   recorded(speaker: string, words: string): void;
   /** The link's picture breaking up (see view/glitch). */
   glitch(strength: number, seconds: number): void;
 }
 
+/** A job's end before it is reckoned (see campaign/campaign, complete). */
+const UNPAID: ReturnType<typeof complete> = { kept: 0, cut: 0, ratings: 0, rank: null, standing: null, haggled: 0, mood: null };
 /** How long the certified Nicole's picture breaks up as the old one says her word at the first round's end (s). */
 const REMEMBER_GLITCH = 1.6;
 
 /** What Nicole says of a misprinted clone as its link comes up (see campaign/prints, Quirk). */
-const QUIRK_LINES: Record<Quirk, string> = { leftHanded: CAMPAIGN.quirkLeft, hiccups: CAMPAIGN.quirkHiccups, squint: CAMPAIGN.quirkSquint, sixthFinger: CAMPAIGN.quirkFinger };
+const QUIRK_LINES: Record<Quirk, string> = { leftHanded: CAMPAIGN.quirkLeft, hiccups: CAMPAIGN.quirkHiccups, squint: CAMPAIGN.quirkSquint, sixthFinger: CAMPAIGN.quirkFinger, blackEye: CAMPAIGN.quirkEye };
 
 /** An aid going dark (see CampaignRun.dim): the link's glitch (strength, seconds), and the HUD's two falling tones (Hz). */
 const DIM_GLITCH = [0.45, 0.45] as const;
@@ -153,12 +160,14 @@ export class CampaignRun {
     Object.assign(campaign, campaignFrom(text));
   }
 
-  /** Changes the campaign and keeps it, on top of what another tab kept meanwhile. */
+  /** Changes the campaign and keeps it, on top of what another tab kept meanwhile; a good deed in it is a memory won. */
   keep(change: (campaign: Campaign) => void) {
     this.reread();
+    const before = memoriesOf(this.campaign);
     change(this.campaign);
     storageSet(CAMPAIGN_KEY, JSON.stringify(this.campaign));
     this.kept = storageGet(CAMPAIGN_KEY);
+    for (const memory of memoriesOf(this.campaign)) if (!before.includes(memory)) this.cues.remembered(memory);
   }
 
   /** The own hull fitted anew as the campaign stands (a piece of kit bought or stripped, see campaign/kit), if one flies. */
@@ -225,6 +234,19 @@ export class CampaignRun {
     this.missionStyle = run.style;
     this.trialOf = null;
     this.dimmed.clear();
+    this.take();
+  }
+
+  /** The job a chapter's opening scene leads into, while the scene runs. */
+  private follows: Mission | null = null;
+
+  /** Into the mission taken, by the scene its chapter begins with where the Host has not seen it (see OPENINGS). */
+  private take() {
+    const scene = this.flyingAgain || this.missionStep() > 0 ? null : openingOf(this.mission, this.campaign);
+    if (scene) {
+      this.follows = this.mission;
+      this.mission = scene;
+    }
     this.cues.fly();
   }
 
@@ -248,7 +270,7 @@ export class CampaignRun {
     return !!this.failed;
   }
 
-  /** The failed trial's round once more, straight from the results screen: neither the job board nor its briefing in between. */
+  /** The failed trial's round once more, straight from the results screen: neither the star map nor its briefing in between. */
   again() {
     const mission = this.failed;
     if (!mission) return;
@@ -263,12 +285,12 @@ export class CampaignRun {
     const line = trialBeat(this.trialOf.trial!, this.world);
     if (!line || !this.cabin.say(line)) return;
     this.beatSaid = true;
-    this.cabin.flash(this.world.time, t('{who}: {line}', { who: t(CAST_NAMES[castOf(line)!]), line: t(line) }), 5);
+    this.cabin.flash(this.world.time, t('{who}: {line}', { who: t(speakerOf(line)!), line: t(line) }), 5);
   }
 
   /**
    * A trial's round over (see Mission.trial): flown to its end and passed, the mission is done and
-   * paid as any other (nothing when flown again); else it waits on the job board to be flown again.
+   * paid as any other (nothing when flown again); else it waits on the star map to be flown again.
    * What the results screen says of it.
    */
   judgeTrial(): string {
@@ -290,18 +312,19 @@ export class CampaignRun {
     if (verdict) this.cabin.say(verdict, 'lesson');
     if (!passed) {
       this.failed = mission;
-      return t('{mission} failed. It waits on the job board.', { mission: t(mission.name) });
+      return t('{mission} failed. It waits on the star map.', { mission: t(mission.name) });
     }
     if (this.flyingAgain) {
       this.flyingAgain = false;
       // flown again, it turns Rask's counter as every job does (see Campaign.flown)
-      this.keep((campaign) => flownAgain(campaign, mission));
-      return t('{mission} done.', { mission: t(mission.name) });
+      let mood: ReturnType<typeof flownAgain>['mood'] = null;
+      this.keep((campaign) => ({ mood } = flownAgain(campaign, mission)));
+      return [t('{mission} done.', { mission: t(mission.name) }), ...moodTexts(mood, this.campaign)].join(' ');
     }
-    let paid: ReturnType<typeof complete> = { kept: 0, cut: 0, ratings: 0, rank: null, standing: null };
+    let paid = UNPAID;
     this.keep((campaign) => (paid = complete(campaign, mission, 0)));
     const done = t('{mission} done: {kept} ☉ for you, {ratings} ratings.', { mission: t(mission.name), kept: coinText(paid.kept), ratings: paid.ratings });
-    return paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
+    return [done, paid.rank ? t('The feeds rank you: {rank}.', { rank: t(paid.rank) }) : '', ...moodTexts(paid.mood, this.campaign, paid.haggled)].filter(Boolean).join(' ');
   }
 
   /**
@@ -353,7 +376,7 @@ export class CampaignRun {
       // whoever holds the debt grumbles about the print now and then (see campaign/grumble), on the comm and under the price
       const line = !first && printing && this.mission && this.mission.id !== PROLOGUE ? this.grumbles.line(debtHolder(this.campaign), this.clock()) : null;
       const said = !!line && this.cabin.say(line);
-      if (printed) this.cabin.flash(this.world.time, said ? `${printed} ${castOf(line) ? t('{who}: {line}', { who: CAST_NAMES[castOf(line)!], line: t(line) }) : t(line)}` : printed, said || thought ? 5 : 3);
+      if (printed) this.cabin.flash(this.world.time, said ? `${printed} ${castOf(line) ? t('{who}: {line}', { who: t(speakerOf(line)!), line: t(line) }) : t(line)}` : printed, said || thought ? 5 : 3);
       return;
     }
     const { kind, tier } = scarred as NonNullable<ReturnType<typeof scar>>;
@@ -361,7 +384,7 @@ export class CampaignRun {
     this.cabin.flash(this.world.time, `${scarText(kind, tier)} ${printed}`.trim(), 5);
   }
 
-  /** The mission left for the job board: nothing paid or counted, the menu and the board open. */
+  /** The mission left for the star map: nothing paid or counted, the menu and the board open. */
   toBoard() {
     this.mission = null;
     this.cues.clearSchoolHud();
@@ -381,6 +404,7 @@ export class CampaignRun {
 
   /** The menu: a mission or a trial's round left for it ends there, so no round after it spawns at its start. */
   leave() {
+    this.follows = null;
     this.trialOf = this.mission = this.failed = null;
     this.flyingAgain = false;
     if (this.paying) {
@@ -424,10 +448,7 @@ export class CampaignRun {
 
   /** A bill on the campaign's debt (see campaign/campaign), as far as the debt may grow; once the debt is settled no job pays one off, so the wallet pays what it can. */
   owe(coins: number) {
-    this.keep((campaign) => {
-      if (campaign.bond > 0) addDebt(campaign, coins);
-      else campaign.coins = Math.max(0, campaign.coins - coins);
-    });
+    this.keep((campaign) => charge(campaign, coins));
   }
 
   /** The running mission's time trial flown within its gold time. */
@@ -456,23 +477,36 @@ export class CampaignRun {
   finish(): boolean {
     // the story waits on the payday card (see afterPayday)
     if (this.paying) return true;
+    // a chapter's opening scene seen: into its job, or back to the star map it was watched from
+    const opens = this.mission?.opens;
+    if (opens) {
+      const { follows } = this;
+      this.follows = null;
+      this.keep((campaign) => void (campaign.opened.includes(opens) || campaign.opened.push(opens)));
+      this.cues.clearSchoolHud();
+      if (follows) {
+        this.mission = follows;
+        this.cues.fly();
+      } else this.toBoard();
+      return true;
+    }
     // a trial's drills done: its round is flown next (see Mission.trial, endRound)
     if (this.mission?.trial && !this.trialOf) {
       this.startTrial(this.mission);
       return true;
     }
-    // a visit to a bar over (see Mission.bar): nothing paid or counted, back to the job board
-    if (this.mission?.bar) {
+    // a visit over, to a bar, the galley or the Host's cabin (see Mission.bar, open): nothing paid or counted, back to the star map
+    if (this.mission?.bar || this.mission?.open) {
       this.toBoard();
       return true;
     }
-    // a mission flown again done: nothing paid but its medals (a side job its fee), back to the job board
+    // a mission flown again done: nothing paid but its medals (a side job its fee), back to the star map
     if (this.mission && this.flyingAgain) {
       const mission = this.mission;
       let bonus: number | null = null;
       let golden: number | null = null;
       let mastered: number | null = null;
-      let fee: ReturnType<typeof flownAgain> = { kept: 0, cut: 0, standing: null };
+      let fee: ReturnType<typeof flownAgain> = { kept: 0, cut: 0, standing: null, mood: null };
       let bet: number | null = null;
       const before = beforeOf(this.campaign);
       this.keep((campaign) => {
@@ -484,13 +518,13 @@ export class CampaignRun {
       });
       this.flyingAgain = false;
       const paid = fee.kept + fee.cut ? (this.campaign.held ? t('{mission} done again: {kept} ☉ for you.', { mission: t(mission.name), kept: coinText(fee.kept) }) : t('{mission} done again: {kept} ☉ for you, {cut} ☉ for the yard.', { mission: t(mission.name), kept: coinText(fee.kept), cut: coinText(fee.cut) })) : '';
-      const settled = bet === null ? '' : bet ? t('Kesh pays your bet: {coins} ☉.', { coins: coinText(bet) }) : t('No gold: the book keeps your stake.');
-      const won = [paid, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(fee.standing), settled].filter(Boolean).join(' ');
+      const settled = bet === null ? '' : bet ? t('Kesh pays your bet: {coins} ☉.', { coins: coinText(bet) }) : t('Not fast enough for gold: Kesh keeps your stake.');
+      const won = [paid, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(fee.standing), settled, ...moodTexts(fee.mood, this.campaign)].filter(Boolean).join(' ');
       if (won) this.cues.notice(won);
       if (bet !== null) this.cabin.say(bet ? KESH.betWon : KESH.betLost);
       // the card of what it paid, then the board; nothing paid, the board at once
       this.mission = null;
-      const card = paydayOf(before, this.campaign, mission, fee, null, [standingText(fee.standing), settled].filter(Boolean));
+      const card = paydayOf(before, this.campaign, mission, fee, null, [standingText(fee.standing), settled, ...moodTexts(fee.mood, this.campaign)].filter(Boolean));
       if (card) this.payday(card, null, true);
       else this.toBoard();
       return true;
@@ -498,7 +532,7 @@ export class CampaignRun {
     // a mission of the campaign done: paid (its medal too, if flown clean), and back to the menu
     if (this.mission) {
       const mission = this.mission;
-      let paid: ReturnType<typeof complete> = { kept: 0, cut: 0, ratings: 0, rank: null, standing: null };
+      let paid = UNPAID;
       let bonus: number | null = null;
       let golden: number | null = null;
       let mastered: number | null = null;
@@ -513,18 +547,20 @@ export class CampaignRun {
       });
       this.freshJob();
       // the story runs on into its next mission without the menu, from the pad; the menu only
-      // once all that is built is flown, and the job board after a side trip
-      this.mission = mission.side ? null : nextMission(this.campaign);
+      // once all that is built is flown, and the star map after a side trip
+      // a Host on strike flies nothing more of it: the board, until somebody is nice to him (see campaign/wants)
+      const board = !!mission.side || struck(this.campaign);
+      this.mission = board ? null : nextMission(this.campaign);
       const next = this.mission;
       // the card of what the job paid (see campaign/debt), its figures before what the next job fits
-      const card = paydayOf(before, this.campaign, mission, paid, next, [paid.rank ? t('The feeds rank you: {rank}.', { rank: t(paid.rank) }) : '', standingText(paid.standing)].filter(Boolean));
+      const card = paydayOf(before, this.campaign, mission, paid, next, [paid.rank ? t('The feeds rank you: {rank}.', { rank: t(paid.rank) }) : '', standingText(paid.standing), ...moodTexts(paid.mood, this.campaign, paid.haggled)].filter(Boolean));
       if (next?.outfit) this.keep((campaign) => outfitFor(campaign, next));
       this.cues.clearSchoolHud();
       if (card) {
-        this.payday(card, next, !!mission.side);
+        this.payday(card, next, board);
         // the garnish explained once, at the first job that pays; what ratings are for, at the first given
         this.cabin.say([...(mission.id === FIRST_PAY && paid.cut > 0 ? [RASK.garnish] : []), ...(unrated && paid.ratings > 0 ? [CAMPAIGN.ratings] : [])], 'lesson');
-      } else this.onward(next, !!mission.side);
+      } else this.onward(next, board);
       const done =
         paid.kept + paid.cut === 0
           ? t('{mission} done.', { mission: t(mission.name) })
@@ -532,7 +568,7 @@ export class CampaignRun {
             ? t('{mission} done: {kept} ☉ for you, {ratings} ratings.', { mission: t(mission.name), kept: coinText(paid.kept), ratings: paid.ratings })
             : t('{mission} done: {kept} ☉ for you, {cut} ☉ for the yard, {ratings} ratings. You still owe {bond} ☉.', { mission: t(mission.name), kept: coinText(paid.kept), cut: coinText(paid.cut), ratings: paid.ratings, bond: coinText(this.campaign.bond) });
       const ranked = paid.rank ? `${done} ${t('The feeds rank you: {rank}.', { rank: t(paid.rank) })}` : done;
-      this.cues.notice([ranked, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(paid.standing)].filter(Boolean).join(' '));
+      this.cues.notice([ranked, bonus !== null ? medalText(bonus) : '', golden !== null ? goldText(golden) : '', mastered !== null ? masterText(mastered) : '', standingText(paid.standing), ...moodTexts(paid.mood, this.campaign, paid.haggled)].filter(Boolean).join(' '));
       return true;
     }
     return false;
@@ -559,13 +595,13 @@ export class CampaignRun {
     if (next) {
       this.freshJob();
       this.dimmed.clear();
-      this.cues.fly();
+      this.take();
     }
     else if (board) this.toBoard();
     else this.cues.showMenu();
   }
 
-  /** The payday card closed: on into the next job (Continue), or to the job board (`board`, the board's button). */
+  /** The payday card closed: on into the next job (Continue), or to the star map (`board`, the board's button). */
   afterPayday(board: boolean) {
     if (!this.paying) return;
     const { next, board: side } = this.paying;

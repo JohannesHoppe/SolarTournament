@@ -14,8 +14,8 @@ import { inGrip, WELL_CAUTION } from '../game/alarms';
 const up = new THREE.Vector3(0, 1, 0);
 
 describe('what the campaign’s places hide', () => {
-  it('hides it at every arena the story’s jobs fly in, in the order the story reaches them, side trips last', () => {
-    const story = MISSIONS.filter((mission) => !mission.courier && !mission.ambush && !mission.mining);
+  it('hides it at every arena the story’s jobs fly in, in the order the story reaches them, side trips last; nothing where an errand leads', () => {
+    const story = MISSIONS.filter((mission) => !mission.courier && !mission.ambush && !mission.mining && !mission.errand);
     const flown = (missions: typeof story) => [...new Set(missions.flatMap((mission) => mission.drills.map((drill) => drill.arena).filter((arena) => arena !== undefined)))];
     expect(HUNT_PLACES).toEqual([...flown(story.filter((mission) => !mission.side)), ...flown(story.filter((mission) => mission.side)).filter((arena) => !flown(story.filter((mission) => !mission.side)).includes(arena))]);
     for (const place of HUNT_PLACES) expect(firstJobAt(place), place).not.toBeNull();

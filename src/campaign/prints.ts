@@ -24,8 +24,10 @@ export const LOYALTY_BASKET = 100;
  * deflection, as a back-room clone's trembling hands are but a sixth as much, see BLACK_SHAKE), or
  * with a sixth finger. Small and fair: two of them change nothing in flight. The next death ends it.
  */
-export type Quirk = 'leftHanded' | 'hiccups' | 'squint' | 'sixthFinger';
-export const QUIRKS: readonly Quirk[] = ['leftHanded', 'hiccups', 'squint', 'sixthFinger'];
+export type Quirk = 'leftHanded' | 'hiccups' | 'squint' | 'sixthFinger' | 'blackEye';
+const MISPRINTS: readonly Quirk[] = ['leftHanded', 'hiccups', 'squint', 'sixthFinger'];
+/** The misprints, and what no printer does to a clone: the black eye the Host's mouth earns it at the bar, which aims as a squint does (see campaign/parlor). */
+export const QUIRKS: readonly Quirk[] = [...MISPRINTS, 'blackEye'];
 export const QUIRK_CHANCE = 1 / 3;
 export const HICCUP_EVERY: readonly [number, number] = [5, 9];
 export const SQUINT_SHAKE = 0.04;
@@ -33,12 +35,12 @@ export const SQUINT_SHAKE = 0.04;
 /** The misprint of a back-room clone, if it comes out wrong (`random` in [0, 1)). */
 export function misprint(random: () => number): Quirk | null {
   if (random() >= QUIRK_CHANCE) return null;
-  return QUIRKS[Math.min(QUIRKS.length - 1, Math.floor(random() * QUIRKS.length))];
+  return MISPRINTS[Math.min(MISPRINTS.length - 1, Math.floor(random() * MISPRINTS.length))];
 }
 
 /**
  * The clone's last words, from how it died (see game/deaths, DeathCause): shown as it is lost, kept
- * in the logbook on Pim's shelf (see Campaign.lastWords), and now and then played back by Nicole as
+ * in the logbook in his cabin (see Campaign.lastWords), and now and then played back by Nicole as
  * the next clone boots. Never spoken: they are its own, in nobody's voice.
  */
 export type Ending = 'stone' | 'beam' | 'warhead' | 'heat' | 'well' | 'button';
@@ -55,6 +57,9 @@ export const LOGBOOK_MOST = 40;
 /** Nicole plays a death's last words back to the next clone one boot in LAST_WORDS_REPLAY, never twice within LAST_WORDS_GAP seconds of the clock that runs on. */
 export const LAST_WORDS_REPLAY = 4;
 export const LAST_WORDS_GAP = 300;
+
+/** The last words of a clone shot in a bar (see campaign/parlor): the joke that got it shot. */
+export const SHOT_WORDS = msg('Him? He couldn’t hit his own foot.');
 
 /** How a death ended, for its last words (see LAST_WORDS). */
 export function endingOf(cause: string | null, what: string | undefined): Ending {
@@ -103,7 +108,7 @@ export function logWords(book: string[], words: string): boolean {
 
 /**
  * The death album: a card for each way the campaign's clones die, the first time it happens,
- * kept in the galley; a full row of ALBUM_ROWS pays ALBUM_ROW_PAY in cash (BodyPress's collectors'
+ * kept in his cabin; a full row of ALBUM_ROWS pays ALBUM_ROW_PAY in cash (BodyPress's collectors'
  * club, no cut) and ALBUM_ROW_RATINGS (the feeds love a set). `drone`'s card is the one for
  * shooting at or ramming a reclamation drone (see campaign/remains), which no clone dies of. The Corona's sun, a solar flare and the self-destruct have none: nothing in the campaign kills by them.
  */

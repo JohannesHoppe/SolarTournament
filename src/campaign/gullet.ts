@@ -24,7 +24,7 @@ export const RUMORS: readonly { place: ArenaId; job: 'smuggle' | 'bounty2' | 'bo
   { place: 'occator', job: 'smuggle', word: msg('A Rockborn family on the third step needs cargo nobody counts. I told them you don’t count either.') },
   { place: 'rheasilvia', job: 'smuggle', word: msg('The claims on Vesta pay for filters the Ministry says they don’t need. Somebody has to fly them in.') },
   { place: 'occator', job: 'bounty2', word: msg('The Dowager drinks here on Sundays. Not this Sunday. She owes everyone.') },
-  { place: 'phobos', job: 'smuggle', word: msg('The Navy town under Mars runs on what isn’t on the manifest. Ask for the quartermaster. Don’t ask his name.') },
+  { place: 'phobos', job: 'smuggle', word: msg('The Navy town under Mars lives on smuggled goods. Ask for the quartermaster. Don’t ask his name.') },
   { place: 'callisto', job: 'smuggle', word: msg('Lanes Watch films the bandits. Nobody films the medicine runs. That’s the point.') },
   { place: 'rheasilvia', job: 'bounty2', word: msg('Scrapjaw sawed a rig with a family still on it. The Rockborn will pay you to make it right.') },
   { place: 'titan', job: 'smuggle', word: msg('The Circuit’s pit crews want parts the sponsors don’t sell. Titan’s haze hides a lot.') },

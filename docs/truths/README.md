@@ -19,6 +19,6 @@ What a source leaves open, or what could not be read, is marked **UNBELEGT** in 
 | `cloudflare.md` | Cloudflare's APIs, headers and free-plan limits, Nostr NIP-01 and NIP-66 |
 | `input.md` | The W3C standard gamepad, `KeyboardEvent.code` and the keyboard layouts (US, QWERTZ, AZERTY) against the controls and their labels |
 | `share.md` | The share links of the networks, `mailto:` (RFC 6068) and the Web Share API |
-| `sky.md` | The Yale Bright Star Catalogue's format and the astronomical constants |
+| `sky.md` | The stars taken from Wikidata and the astronomical constants |
 | `seo.md` | Google's rules for hreflang, canonical and sitemaps, Open Graph, schema.org |
 | `licenses.md` | What the licenses of the shipped assets and code demand of the site, the AGPL's source offer, the Impressum |

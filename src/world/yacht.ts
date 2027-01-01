@@ -8,7 +8,7 @@ import { sleeveSign } from './fittings';
 import { litWindows, type Pane } from '../view/windows';
 import { paneGlass } from '../view/glass';
 import { glintHeld } from '../view/skylight';
-import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, polishedGold, shine, solarWing, tiledUv, unindexed, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
+import { armorSurface, ARMOR_TILE, boxUv, GOLD_TILE, lacquer, logoSign, plainGold, polishedGold, shine, solarWing, tiledUv, unindexed, WING_CELLS_ACROSS, WING_CELLS_ALONG, WING_FRONT } from '../view/surfaces';
 
 /**
  * The Colateral Cola yacht of Bellamy Crisp (chapter 10's Plume Yacht), fresh from the dock as only
@@ -51,13 +51,13 @@ let built: { root: THREE.Group; boxes: readonly HullBox[] } | null = null;
 /**
  * Colateral Cola's finish, on its yacht and its city over Venus (see world/highball): lacquer in a
  * color over polished plates of seed `plates` (see armorSurface), with no rivet or scratch on
- * them, and the elite's polished gold, engraved (see polishedGold; its parts take it at GOLD_TILE).
+ * them, and the elite's polished gold, engraved (see polishedGold; its parts take it at GOLD_TILE), plain on `trim`, what is slender.
  */
-export function brandFinish(plates: number): { paint: (color: number, glint?: number) => THREE.MeshPhysicalMaterial; gold: THREE.MeshPhysicalMaterial } {
+export function brandFinish(plates: number): { paint: (color: number, glint?: number) => THREE.MeshPhysicalMaterial; gold: THREE.MeshPhysicalMaterial; trim: THREE.MeshPhysicalMaterial } {
   const plating = armorSurface(plates);
   const paint = (color: number, glint = 3) =>
     glintHeld(lacquer(new THREE.MeshPhysicalMaterial({ color, map: plating.map, roughnessMap: plating.orm, metalnessMap: plating.orm, roughness: 0.8, metalness: 0.5, normalMap: plating.normal, envMap: shine(), envMapIntensity: 1.1, clearcoat: 1, clearcoatRoughness: 0.12 })), glint);
-  return { paint, gold: glintHeld(polishedGold(GOLD, 0.3), 3) };
+  return { paint, gold: glintHeld(polishedGold(GOLD, 0.3), 3), trim: glintHeld(plainGold(), 1.5) };
 }
 
 /** The yacht's model and its boxes, built at its first use (a drill takes the model and poses it). */

@@ -7,15 +7,17 @@ import { DRIVE_STEP, PLATING_STEP, RADIATOR_STEP, STOCK, THRUSTER_STEP, type Per
 import { TORPEDOES } from '../game/torpedoes';
 import { msg } from '../i18n/i18n';
 import { evenSkills, type Skills } from '../ship/bots';
+import { BOND_MAX } from './bill';
 import { MISSIONS } from './missions';
 import { FAMILIES_PAY, isHuntPlace, TAG_IDS, tagId, tagOf, TAGS_PER_PLACE, type HuntPlace } from './finds';
 import { freshScars, scarHull, scarsFrom, type Scars } from './scars';
 import { barFrom, type BarMemory, freshBar } from './parlor';
+import { content, freshWants, HAGGLE, isWork, lived, type Mood as HostMood, satisfy, type Wants, wantsFrom } from './wants';
 import { freshMissed, freshNeeds, type Missed, missedFrom, type Need, type Needs, needsFrom } from './talks';
 import { BET_ODDS, BET_STAKES, PIT_PURSE, RUMOR_PRICE, RUMORS } from './gullet';
 import { fitSalvage, kinOffer, salvageById, salvageFrom, salvageHull, salvageOffer, type Salvage, type SalvageId } from './salvage';
 import { GEL_EASE, KITS, type Kit } from './kit';
-import { CARDS, LAST_WORDS, LOGBOOK_MOST, LOYALTY_BASKET, LOYALTY_FREE, QUIRKS, type Card, type Quirk } from './prints';
+import { CARDS, LAST_WORDS, LOGBOOK_MOST, LOYALTY_BASKET, LOYALTY_FREE, QUIRKS, SHOT_WORDS, type Card, type Quirk } from './prints';
 import { BOUNTY_STANDING, earnStanding, freshStanding, STANDING_AGAIN, STANDING_FIRST, standingFrom, tierAt, type People, type Standing } from './standing';
 
 /**
@@ -29,12 +31,6 @@ export { MISSIONS };
 
 /** The debt the Host signed with the yard: what it owes (☉). The yard adds what it fits on credit. */
 export const BOND = 25000;
-/** The most the debt can grow to with what the yard fits on credit (☉). */
-export const BOND_MAX = 100_000;
-/** Coins put on the debt, as far as it may grow (BOND_MAX). */
-export function addDebt(campaign: Pick<Campaign, 'bond'>, coins: number) {
-  campaign.bond = Math.min(BOND_MAX, campaign.bond + coins);
-}
 /** The yard's cut of every payout while the debt is unpaid (a share). */
 export const YARD_CUT = 0.4;
 
@@ -108,7 +104,7 @@ export const TUBES_THREE_PRICE = 6000;
 /** What the yard can fit to the hull: the mining cutter, Pim's patch on the thrusters, her rebuilt thrusters, the military laser, the drive's overhaul, the armor panels, the radiators' and the plating's first steps, a torpedo tube, the main drive's first step, the hook, the second tube, the thrusters' first step, the plating's second, the main drive's and the radiators' second, the tubes' first step, the overdrive, the thrusters' second and third steps, the plating's third, the main drive's and the radiators' third, the tubes' second and third; the left fin Colateral Cola welds on (Sponsor Night); and the depot's grey ground off it (Scout Two). */
 export type Part = 'cutter' | 'patch' | 'thrusters' | 'laser' | 'stripped' | 'drive' | 'panels' | 'radiators' | 'plating' | 'tube' | 'driveOne' | 'hook' | 'secondTube' | 'thrustersOne' | 'platingTwo' | 'driveTwo' | 'radiatorsTwo' | 'tubesOne' | 'overdrive' | 'thrustersTwo' | 'thrustersThree' | 'platingThree' | 'driveThree' | 'radiatorsThree' | 'tubesTwo' | 'tubesThree' | 'magpie' | 'fin';
 const PARTS: readonly Part[] = ['cutter', 'patch', 'thrusters', 'laser', 'stripped', 'drive', 'panels', 'radiators', 'plating', 'tube', 'driveOne', 'hook', 'secondTube', 'thrustersOne', 'platingTwo', 'driveTwo', 'radiatorsTwo', 'tubesOne', 'overdrive', 'thrustersTwo', 'thrustersThree', 'platingThree', 'driveThree', 'radiatorsThree', 'tubesTwo', 'tubesThree', 'magpie', 'fin'];
-/** What the job board calls each part fitted. */
+/** What the star map calls each part fitted. */
 export const PART_NAMES: Record<Part, string> = { cutter: msg('the mining cutter'), patch: msg('the thrusters welded up'), thrusters: msg('the thrusters rebuilt to stock'), laser: msg('the military laser'), stripped: msg('the old livery, the paint ground off'), drive: msg('the main drive overhauled to stock'), panels: msg('armor panels on the bare flank'), radiators: msg('radiators of the first grade'), plating: msg('plating of the first grade'), tube: msg('a torpedo tube'), driveOne: msg('the main drive of the first grade'), hook: msg('the hook, Hollow Jack’s harpoon'), secondTube: msg('a second torpedo tube'), thrustersOne: msg('the thrusters of the first grade'), platingTwo: msg('plating of the second grade'), driveTwo: msg('the main drive of the second grade'), radiatorsTwo: msg('radiators of the second grade'), tubesOne: msg('torpedo tubes of the first grade'), overdrive: msg('the overdrive, the Loose’s hack'), thrustersTwo: msg('the thrusters of the second grade'), thrustersThree: msg('the thrusters of the third grade'), platingThree: msg('plating of the third grade'), driveThree: msg('the main drive of the third grade'), radiatorsThree: msg('radiators of the third grade'), tubesTwo: msg('torpedo tubes of the second grade'), tubesThree: msg('torpedo tubes of the third grade'), magpie: msg('the Magpie’s livery, brushed by hand, its nose, mast and pod rebuilt'), fin: msg('the left fin, Colateral Cola’s') };
 
 /**
@@ -122,7 +118,7 @@ export const PART_NAMES: Record<Part, string> = { cutter: msg('the mining cutter
  */
 export type Module = 'targeting' | 'racingLine' | 'radar' | 'threat' | 'voice' | 'wells';
 const MODULES: readonly Module[] = ['targeting', 'racingLine', 'radar', 'threat', 'voice', 'wells'];
-/** What the job board calls each of Nicole's modules. */
+/** What the star map calls each of Nicole's modules. */
 export const MODULE_NAMES: Record<Module, string> = { targeting: msg('targeting'), racingLine: msg('racing line'), radar: msg('radar'), threat: msg('threat'), voice: msg('her own voice'), wells: msg('wells') };
 
 /** How the campaign's ship flies as far as it is fitted (see Perks). */
@@ -190,14 +186,14 @@ export function hullOf(campaign: Campaign): Perks {
   return hull;
 }
 
-export type MissionId = 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'ganymedeEcho' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'theDeal' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | 'galleyVisit' | 'pestControl' | 'keshsCave' | 'stuntDouble';
+export type MissionId = 'cabinVisit' | 'coldBoot' | 'lamplighter' | 'liveTarget' | 'canisterSweep' | 'firstCut' | 'dockingLane' | 'rheasilvia' | 'claimSurvey' | 'cutAndHaul' | 'sawBrothers' | 'peakRun' | 'practiceLog' | 'occator' | 'oreBarge' | 'repoMen' | 'wallRun' | 'scoutTwo' | 'stickneyGrand' | 'debtDay' | 'grooveShoot' | 'pilotEpisode' | 'iceRun' | 'valhallaSprint' | 'callistoEcho' | 'dose' | 'underTheLineae' | 'quietMan' | 'fluxTubeRace' | 'blackout' | 'hollowJack' | 'harpoon' | 'ganymedeEcho' | 'swingShift' | 'qualifyingHeat' | 'pitFight' | 'hazeDuel' | 'circuitFinal' | 'methaneEcho' | 'plumeYacht' | 'helloHost' | 'tigerStripes' | 'theRidge' | 'lastTallymen' | 'trialRace' | 'trialDeathmatch' | 'trialFlag' | 'trialCarrier' | 'veronaDrop' | 'theSweep' | 'geyserField' | 'theMemorial' | 'graveShift' | 'heartRun' | 'plutoEcho' | 'lastLight' | 'haumeaRing' | 'rungTwo' | 'theHunter' | 'granary' | 'granaryEcho' | 'rideComet' | 'theDrain' | 'feedersComet' | 'firstDeath' | 'lastOrbit' | 'theDeal' | 'parade' | 'firstRound' | 'terminatorRun' | 'mercuryEcho' | 'cloudLine' | 'venusEcho' | `courier:${ArenaId}` | `ambush:${ArenaId}` | 'gullet' | `mining:${ArenaId}` | `bounty:${ArenaId}:${number}` | `smuggle:${ArenaId}` | 'pit' | `free:${HuntPlace}` | `scene:${HuntPlace}` | 'galleyVisit' | 'pestControl' | 'keshsCave' | 'goodNightMa' | 'perfectMatch' | 'twoForOne' | 'warmHands' | 'tableForTwelve' | 'automaticRenewal' | 'yelkasTable' | 'stuntDouble';
 
 export interface Mission {
   id: MissionId;
   /** Its name, shown over its drills as a flight school course's is. */
   name: string;
   drills: Drill[];
-  /** What a story job is about, in a line, for the job board (see view/board): "Relight six beacons before the shift ends." */
+  /** What a story job is about, in a line, for the star map (see view/board): "Relight six beacons before the shift ends." */
   goal?: string;
   /** What it watches every step, whatever drill it is at (Cold Boot's call to brake, see campaign/missions). */
   watch?: (ctx: SchoolContext) => void;
@@ -236,47 +232,53 @@ export interface Mission {
     lost?: string;
   };
   /**
-   * A side trip (Mercury, Venus): offered on the job board beside the next job once the mission
+   * A side trip (Mercury, Venus): offered on the star map beside the next job once the mission
    * `side` names is done, and flown whenever the Host likes, never in the story's order; always
    * from its start, and leaving the drill reached in the story's next mission as it was.
    */
   side?: MissionId;
   /** On the broadcast (Lanes Watch's Pilot Episode): the moments of style pay ON_AIR times the ratings (see styleRatings). */
   onAir?: boolean;
-  /** A courier run (see campaign/missions, COURIER_PLACES): the place it is flown at, which the job board names. */
+  /** A courier run (see campaign/missions, COURIER_PLACES): the place it is flown at, which the star map names. */
   courier?: ArenaId;
-  /** An ambush (see campaign/missions, ambush): the place it is fought at, which the job board names. */
+  /** An ambush (see campaign/missions, ambush): the place it is fought at, which the star map names. */
   ambush?: ArenaId;
-  /** A mining run (see campaign/missions, miningRun): the place it is flown at, which the job board names. */
+  /** A mining run (see campaign/missions, miningRun): the place it is flown at, which the star map names. */
   mining?: ArenaId;
   /**
    * A place to go in person between the jobs (the Gullet, see campaign/missions): offered on the
-   * job board by a button of its own once the mission `side` names is done, always, however often
+   * star map by a button of its own once the mission `side` names is done, always, however often
    * it was visited, with what the board says of it; never a job, so it pays nothing, is never
    * counted as done and leaves the story's next mission as it was.
    */
   bar?: string;
+  /** The scene a chapter begins with, only watched (see campaign/missions, OPENINGS): the place it is at. */
+  opens?: HuntPlace;
   /** A smuggling run (see campaign/missions, smuggling): the place it is flown at. */
   smuggle?: ArenaId;
   /** Pest control (see campaign/missions, the warren): the place whose rats it vents. */
   pest?: ArenaId;
   /** A small job that meets what somebody needs (see campaign/talks): whose, and where; on the board only once the Host found the need out, for no coins. */
   need?: { who: Need; place: ArenaId };
+  /** A story met once at a place between the jobs (Good Night, Ma, see campaign/missions): the place the board lists it at. It asks the Host for a decision that stands, so it is never flown again. */
+  errand?: ArenaId;
+  /** What has to have happened to the Host before the board offers it, beyond the job it starts from. */
+  offered?(campaign: Campaign): boolean;
   /** A bounty (see campaign/missions, bounties): the place its target is hunted at, and which of the place's three it is (1 to 3). */
   bounty?: { place: ArenaId; tier: number };
   /** A night in the Pit under the Gullet (see campaign/gullet): offered by Kesh, never on the board's lists, never done; it ends when the clone does. */
   pit?: boolean;
-  /** The standing its place's people must hold the Host at before the job board offers it (see campaign/standing, standingTier). */
+  /** The standing its place's people must hold the Host at before the star map offers it (see campaign/standing, standingTier). */
   standing?: number;
   /**
    * A flight with no end of its own (a free flight at a place, a visit to Patience's galley, see
-   * campaign/missions): never done, paying nothing, left through the pause menu for the job board.
+   * campaign/missions): never done, paying nothing, left through the pause menu for the star map.
    */
   open?: boolean;
 }
 
-/** The place a side job of the job board is flown at (a courier run, an ambush, a mining or smuggling run, a bounty), or null for any other mission. */
-export const sideJobAt = (mission: Mission): ArenaId | null => mission.courier ?? mission.ambush ?? mission.mining ?? mission.smuggle ?? mission.pest ?? mission.need?.place ?? mission.bounty?.place ?? null;
+/** The place a side job of the star map is flown at (a courier run, an ambush, a mining or smuggling run, a bounty), or null for any other mission. */
+export const sideJobAt = (mission: Mission): ArenaId | null => mission.courier ?? mission.ambush ?? mission.mining ?? mission.smuggle ?? mission.pest ?? mission.need?.place ?? mission.errand ?? mission.bounty?.place ?? null;
 
 /** Whether the Host passed a trial (see Mission.trial): placed `place` (from 1) in a race or deathmatch, their side leading in Capture the Flag, the battleship down in the President's Fleet. */
 export function trialPassed(trial: NonNullable<Mission['trial']>, outcome: { place: number; sideLeads: boolean; battleshipDown: boolean }): boolean {
@@ -333,9 +335,9 @@ export function rankProgress(ratings: number): { rank: string; from: number; nex
 export type Goal = 'contender' | 'sponsor' | 'trial';
 export const GOAL_NAMES: Record<Goal, string> = { contender: msg('Rank Contender'), sponsor: msg('A sponsor'), trial: msg('The Ministry’s trial') };
 export const CONTENDER = RANKS[RANKS.length - 1].from;
-/** The goals and whether each is met, once the debt is held; none before. */
+/** The goals and whether each is met, once Nicole has named them (in the Stickney Grand); none before. */
 export function goalsOf(campaign: Campaign): { goal: Goal; met: boolean }[] {
-  if (!campaign.held) return [];
+  if (!campaign.done.includes('stickneyGrand')) return [];
   return [
     { goal: 'contender', met: campaign.ratings >= CONTENDER },
     { goal: 'sponsor', met: campaign.done.includes('swingShift') },
@@ -359,7 +361,7 @@ export interface Campaign {
   held: boolean;
   /** What the Host chose where the story asks (see Choice), for what remembers it later. */
   choices: Choice[];
-  /** Nicole's voice through the old voice board's narrow band once her own is back (the module `voice`), as the Host chose on the job board: a look only. */
+  /** Nicole's voice through the old voice board's narrow band once her own is back (the module `voice`), as the Host chose on the star map: a look only. */
   crackle: boolean;
   /** How the Host fights, counted until the link cut at Io (see Habits). */
   habits: Habits;
@@ -387,6 +389,8 @@ export interface Campaign {
   bar: BarMemory;
   /** What the campaign's people need, as far as the Host found it out and met it (see campaign/talks). */
   needs: Needs;
+  /** What the Host himself needs (see campaign/wants). */
+  wants: Wants;
   /** The offers the Host turned down and may still take up (see campaign/talks). */
   missed: Missed;
   /** The bet in Kesh's book (see campaign/gullet): the job and the stake, or null. */
@@ -399,6 +403,8 @@ export interface Campaign {
   tags: string[];
   /** The places whose data chip is found (see campaign/finds, CHIPS), in the order found. */
   chips: HuntPlace[];
+  /** The places whose chapter's opening scene the Host has seen (see campaign/missions, OPENINGS). */
+  opened: HuntPlace[];
   /** What the clone wears besides its printed suit (see campaign/kit): bought, or stripped off its last body; gone with each clone lost. */
   kit: Kit[];
   /** BodyPress's loyalty card: the clones printed so far (see campaign/prints, LOYALTY_FREE). */
@@ -525,7 +531,7 @@ const HABIT_DARING_GAIN = 1.2;
 const SPARE_LEAST = 0.35;
 const SPARE_MOST = 0.85;
 /** Spare's skill where the habits tell nothing, and always his reflexes: a clone's hands are the Host's hands. */
-export const SPARE_SKILL = 0.6;
+export const SPARE_SKILL = 0.8;
 
 /** Spare's skills (see Habits): he fights as the Host fought until Io, hitting as often and closing in as much. */
 export function spareSkills(habits: Habits): Skills {
@@ -538,9 +544,9 @@ const freshHabits = (): Habits => ({ shots: 0, hits: 0, fight: 0, near: 0 });
 /** The most of any count the browser keeps: far beyond what a campaign fires or fights. */
 const HABITS_MAX = 10_000_000;
 
-/** The choices the story asks of the Host: the Quiet Man let go when he turned away (The Quiet Man, chapter 6); Spare asked for before signing (The Deal, chapter 18). */
-export type Choice = 'quietManSpared' | 'askedForSpare';
-const CHOICES: readonly Choice[] = ['quietManSpared', 'askedForSpare'];
+/** The choices the story asks of the Host: the Quiet Man let go when he turned away (The Quiet Man, chapter 6); Spare asked for before signing (The Deal, chapter 18); Yelka's son brought home, where her battery would have been changed else, and her jar of coins left on her table (Good Night, Ma); the evening with Spare had to its end, where the Host would have walked out else (A Perfect Match); Hedda's hand on his shoulder, the night before the Long Ladder (see campaign/talks); his own cabin moved into (see campaign/cabin). */
+export type Choice = 'quietManSpared' | 'askedForSpare' | 'broughtToma' | 'leftJar' | 'keptDate' | 'warmHands' | 'stayedForCake' | 'flewHim' | 'tookHim' | 'herHand' | 'ownCabin';
+const CHOICES: readonly Choice[] = ['quietManSpared', 'askedForSpare', 'broughtToma', 'leftJar', 'keptDate', 'warmHands', 'stayedForCake', 'flewHim', 'tookHim', 'herHand', 'ownCabin'];
 
 export const freshCampaign = (): Campaign => ({
   done: [],
@@ -567,12 +573,14 @@ export const freshCampaign = (): Campaign => ({
   gullet: false,
   bar: freshBar(),
   needs: freshNeeds(),
+  wants: freshWants(),
   missed: freshMissed(),
   bet: null,
   rumors: 0,
   pit: 0,
   tags: [],
   chips: [],
+  opened: [],
   kit: [],
   stamps: 0,
   quirk: null,
@@ -585,7 +593,7 @@ export const freshCampaign = (): Campaign => ({
 });
 
 /** Every line a clone can die saying (see campaign/prints, LAST_WORDS): the logbook keeps no other. */
-const SAID = new Set(Object.values(LAST_WORDS).flat());
+const SAID = new Set([...Object.values(LAST_WORDS).flat(), SHOT_WORDS]);
 
 /** A campaign from what the browser kept; anything it cannot read is a fresh start, a mission or part it does not know is passed over. */
 export function campaignFrom(text: string | null): Campaign {
@@ -610,7 +618,8 @@ export function campaignFrom(text: string | null): Campaign {
     const golds = Array.isArray(kept.golds) ? done.filter((id) => kept.golds!.includes(id) && goldOf(MISSIONS.find((mission) => mission.id === id)!) !== null) : [];
     // black boxes and chips only of places that hide them, each once, in the order found
     const tags = Array.isArray(kept.tags) ? [...new Set(kept.tags.filter((id): id is string => typeof id === 'string' && TAG_IDS.includes(id)))] : [];
-    const chips = Array.isArray(kept.chips) ? [...new Set(kept.chips.filter((place): place is HuntPlace => typeof place === 'string' && isHuntPlace(place)))] : [];
+    const places = (list: unknown) => (Array.isArray(list) ? [...new Set(list.filter((place): place is HuntPlace => typeof place === 'string' && isHuntPlace(place)))] : []);
+    const chips = places(kept.chips);
     const run = (typeof kept.run === 'object' && kept.run !== null ? kept.run : {}) as Partial<Run>;
     const standing = standingFrom(kept.standing);
     return {
@@ -640,6 +649,7 @@ export function campaignFrom(text: string | null): Campaign {
       gullet: kept.gullet === true,
       bar: barFrom(kept.bar),
       needs: needsFrom(kept.needs),
+      wants: wantsFrom(kept.wants),
       missed: missedFrom(kept.missed),
       // a bet only on a job done with a gold time, at a stake of the book's
       bet: kept.bet && typeof kept.bet === 'object' && done.includes(kept.bet.mission) && goldOf(MISSIONS.find((mission) => mission.id === kept.bet!.mission)!) !== null && BET_STAKES.includes(kept.bet.stake) ? { mission: kept.bet.mission, stake: kept.bet.stake } : null,
@@ -647,6 +657,7 @@ export function campaignFrom(text: string | null): Campaign {
       pit: number(kept.pit, 0, 10_000),
       tags,
       chips,
+      opened: places(kept.opened),
       // the kit and the album only of what exists, each once; the logbook only lines the clones can say
       kit: Array.isArray(kept.kit) ? KITS.filter((kit) => kept.kit!.includes(kit)) : [],
       stamps: number(kept.stamps, 0, 1_000_000),
@@ -664,21 +675,21 @@ export function campaignFrom(text: string | null): Campaign {
 }
 
 /**
- * The prologue (Cold Boot): the first link into the hull, flown before the job board means
+ * The prologue (Cold Boot): the first link into the hull, flown before the star map means
  * anything. Lot 7731 taken from the menu flies it at once (see startsAtOnce), and Nicole's HUD
  * boots in it with the bare few (see CampaignRun.booted).
  */
 export const PROLOGUE: MissionId = 'coldBoot';
-/** Whether Lot 7731 taken from the menu starts the prologue at once instead of opening the job board: nothing of the story done yet. */
+/** Whether Lot 7731 taken from the menu starts the prologue at once instead of opening the star map: nothing of the story done yet. */
 export const startsAtOnce = (campaign: Campaign): boolean => !campaign.done.includes(PROLOGUE);
-/** Whether the campaign has lost a clone yet: BodyPress's choice of counter or back room on the job board only means something then. */
+/** Whether the campaign has lost a clone yet: BodyPress's choice of counter or back room on the star map only means something then. */
 export const clonesLost = (campaign: Campaign): boolean => Object.values(campaign.scars).some((deaths) => deaths > 0);
 
 /** The next mission of the story, or null once every mission built is done; side trips are never it (see Mission.side). */
 export const nextMission = (campaign: Campaign): Mission | null => MISSIONS.find((mission) => !mission.side && !mission.pit && !campaign.done.includes(mission.id)) ?? null;
 
 /** The side trips on offer: those whose mission to start from is done and that are not done themselves (see Mission.side); a bar is none. */
-export const sideTrips = (campaign: Campaign): Mission[] => MISSIONS.filter((mission) => mission.side && !mission.bar && campaign.done.includes(mission.side) && !campaign.done.includes(mission.id) && (!mission.need || campaign.needs.found.includes(mission.need.who)) && (!mission.standing || tierAt(campaign.standing, sideJobAt(mission)!) >= mission.standing || rumored(campaign, mission)));
+export const sideTrips = (campaign: Campaign): Mission[] => MISSIONS.filter((mission) => mission.side && !mission.bar && campaign.done.includes(mission.side) && !campaign.done.includes(mission.id) && (!mission.need || campaign.needs.found.includes(mission.need.who)) && (mission.offered?.(campaign) ?? true) && (!mission.standing || tierAt(campaign.standing, sideJobAt(mission)!) >= mission.standing || rumored(campaign, mission)));
 
 /** The bars open to the Host: those whose mission to start from is done, every time (see Mission.bar). */
 export const bars = (campaign: Campaign): Mission[] => MISSIONS.filter((mission) => mission.bar && mission.side && campaign.done.includes(mission.side));
@@ -714,8 +725,9 @@ export function outfitFor(campaign: Campaign, mission: Mission) {
  * mission starts at its beginning. Returns what the Host kept, what the yard took, the ratings
  * earned and the rank reached, if the ratings raised it.
  */
-export function complete(campaign: Campaign, mission: Mission, fine = 0, style = 0): { kept: number; cut: number; ratings: number; rank: string | null; standing: { people: People; tier: number } | null } {
+export function complete(campaign: Campaign, mission: Mission, fine = 0, style = 0): { kept: number; cut: number; ratings: number; rank: string | null; standing: { people: People; tier: number } | null; haggled: number; mood: HostMood | null } {
   const first = !campaign.done.includes(mission.id);
+  const haggles = content(campaign);
   if (first) {
     campaign.done.push(mission.id);
     outfitFor(campaign, mission);
@@ -731,6 +743,8 @@ export function complete(campaign: Campaign, mission: Mission, fine = 0, style =
   if (first && mission.pay > 0 && pay === 0 && !campaign.owed.includes(mission.id)) campaign.owed.push(mission.id);
   // the debt's holder takes its cut until the benefactor holds the debt
   const { kept, cut } = payOut(campaign, pay);
+  // a Host with all he needs talks the client up a little
+  const haggled = haggles ? payOut(campaign, Math.round(pay * HAGGLE)).kept : 0;
   const ratings = first ? ratingsOf(mission, campaign) + style : 0;
   const before = rankOf(campaign.ratings);
   campaign.ratings += ratings;
@@ -738,18 +752,28 @@ export function complete(campaign: Campaign, mission: Mission, fine = 0, style =
   campaign.flown++;
   const place = sideJobAt(mission);
   const standing = place && first ? earnStanding(campaign.standing, place, mission.bounty ? BOUNTY_STANDING : STANDING_FIRST) : null;
-  return { kept, cut, ratings, rank: rank !== before ? rank : null, standing };
+  return { kept, cut, ratings, rank: rank !== before ? rank : null, standing, haggled, mood: moodAfter(campaign, mission) };
 }
 
+/** What a job does to the Host himself (see campaign/wants); null for a visit, which is no work. */
+const moodAfter = (campaign: Campaign, mission: Mission) => (isWork(mission) ? lived(campaign, thrilling(mission)) : null);
+/** A job with a race, a clock to beat or a fight for money in it. */
+const thrilling = (mission: Mission) => goldOf(mission) !== null || !!(mission.trial || mission.ambush || mission.bounty);
+
 /**
- * A side job of the job board pays AGAIN_SHARE of its pay on every flight again (the client hires
+ * A side job of the star map pays AGAIN_SHARE of its pay on every flight again (the client hires
  * whoever is there), less `fine` and the yard's cut while the debt is unpaid; every other job flown
  * again pays nothing but its medals.
  */
 export const AGAIN_SHARE = 0.2;
 
 /** A job flown again done: a side job's fee and its people's standing (see AGAIN_SHARE, campaign/standing), the counter turned. */
-export function flownAgain(campaign: Campaign, mission: Mission, fine = 0): { kept: number; cut: number; standing: { people: People; tier: number } | null } {
+export function flownAgain(campaign: Campaign, mission: Mission, fine = 0): { kept: number; cut: number; standing: { people: People; tier: number } | null; mood: HostMood | null } {
+  const fee = feeAgain(campaign, mission, fine);
+  return { ...fee, mood: moodAfter(campaign, mission) };
+}
+
+function feeAgain(campaign: Campaign, mission: Mission, fine: number): { kept: number; cut: number; standing: { people: People; tier: number } | null } {
   campaign.flown++;
   // a job whose first pay its fine took whole pays it now, as the first time, until it has paid something
   if (campaign.owed.includes(mission.id)) {
@@ -862,6 +886,7 @@ export function settleBet(campaign: Campaign, mission: Mission, golden: boolean)
 export function pitNight(campaign: Campaign, waves: number): { purse: number; record: boolean } {
   const purse = waves * PIT_PURSE;
   campaign.coins += purse;
+  satisfy(campaign.wants, 'thrill');
   const record = waves > campaign.pit;
   if (record) campaign.pit = waves;
   return { purse, record };

@@ -4,7 +4,13 @@ import { office, EYE } from './office';
 import { lampSway } from './tubelamp';
 import { galley, GALLEY_EYE } from './galley';
 import { hall, HALL_EYE, QUARTET } from './hall';
+import { hearth, HEARTH_EYE } from './hearth';
+import { restaurant, SEATED_EYE } from './restaurant';
+import { WREN_EYE, wrenCabin } from './wren';
 import { digCave, gullet, GULLET_EYE } from './gullet';
+import { party, PARTY_EYE } from './party';
+import { PRINT_EYE, printpoint } from './printpoint';
+import { WARM_EYE, warmHands } from './warmhands';
 import { COUCH_EYE, couches, SLEEPERS } from './couches';
 import { CLAMP_AT, cruiser, GLINT, rimLit } from './cruiser';
 import { touchHull } from './boxes';
@@ -37,12 +43,12 @@ const SOLE = 1.5;
 const ray = new THREE.Raycaster();
 const down = new THREE.Vector3(0, -1, 0);
 
-/** The set's drawn meshes as the raycaster meets them, the colliders and glows left out. */
+/** The set's drawn meshes as the raycaster meets them, the colliders, the glows and what somebody wears left out. */
 function solidOf(set: THREE.Object3D): THREE.Object3D[] {
   set.updateMatrixWorld(true);
   const meshes: THREE.Object3D[] = [];
   set.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || o.userData.collider || !o.visible) return;
+    if (!(o instanceof THREE.Mesh) || o.userData.collider || o.userData.worn || !o.visible) return;
     const material = o.material as THREE.Material;
     // light (a lamp's glow, a sign's neon, smoke) is nothing to stand in
     if (material.transparent || material.blending === THREE.AdditiveBlending) return;
@@ -93,6 +99,12 @@ const SETS: Record<string, { build: () => THREE.Object3D; scenes: SceneName[]; e
   galley: { build: galley, scenes: ['galley', 'visit', 'sponsor', 'file'], eye: GALLEY_EYE },
   hall: { build: hall, scenes: ['ballroom'], eye: HALL_EYE },
   gullet: { build: gullet, scenes: ['gullet'], eye: GULLET_EYE },
+  hands: { build: warmHands, scenes: ['hands'], eye: WARM_EYE },
+  party: { build: party, scenes: ['party'], eye: PARTY_EYE },
+  printpoint: { build: printpoint, scenes: ['printpoint'], eye: PRINT_EYE },
+  table: { build: restaurant, scenes: ['table'], eye: SEATED_EYE },
+  wren: { build: wrenCabin, scenes: ['wren'], eye: WREN_EYE },
+  hearth: { build: hearth, scenes: ['hearth'], eye: HEARTH_EYE },
 };
 
 describe('the Ballroom’s gala', () => {
@@ -176,7 +188,8 @@ describe('the sets of the scenes in person', () => {
     it(`${name}: the silent ones stand, sit or lie on something of the set (a floor, a carpet, a stool's seat)`, () => {
       const meshes = solidOf(build());
       for (const scene of scenes) {
-        for (const { figure, at } of planOf(scene).extras ?? []) {
+        const { extras = [], people } = planOf(scene);
+        for (const { figure, at } of [...extras, ...people.filter(({ seated }) => seated).map(({ who, at }) => ({ figure: who, at }))]) {
           const below = surfacesBelow(meshes, at.clone().setY(at.y + HEIGHT));
           expect(below.some((distance) => Math.abs(distance - HEIGHT) < 1), `${scene}: ${figure}`).toBe(true);
         }
@@ -187,7 +200,7 @@ describe('the sets of the scenes in person', () => {
       const triangles = trianglesOf(solidOf(build()));
       const figure = new THREE.Box3();
       for (const scene of scenes) {
-        for (const { who, at } of planOf(scene).people) {
+        for (const { who, at } of planOf(scene).people.filter(({ seated }) => !seated)) {
           figure.min.set(at.x - REACH, at.y + SOLE, at.z - REACH);
           figure.max.set(at.x + REACH, at.y + HEIGHT, at.z + REACH);
           const struck = triangles.find((triangle) => figure.intersectsTriangle(triangle));

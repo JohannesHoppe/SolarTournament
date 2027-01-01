@@ -112,6 +112,26 @@ describe('the crowd', () => {
     expect(crowd.time).toBe(0.75);
   });
 
+  it('prints a body up to its ring and lays a dead ship’s frost over whoever lies in it, each a program of its own', () => {
+    const compiled = (material: THREE.Material) => {
+      const shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+      material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
+      return shader;
+    };
+    const spec = idleOf(figure());
+    const printing = idleMaterial(new THREE.MeshStandardMaterial({ name: 'gala_body' }), spec, { value: 0 }, false, true);
+    expect(printing.side).toBe(THREE.DoubleSide);
+    expect(compiled(printing).fragmentShader).toContain('if (vUnder < 0.0) discard;');
+    const cold = new THREE.MeshStandardMaterial({ name: 'toma_body' });
+    cold.userData.hoar = 0.12;
+    const frosted = idleMaterial(cold, spec, { value: 0 });
+    const shader = compiled(frosted);
+    expect(shader.uniforms.hoarAmount.value).toBe(0.12);
+    expect(shader.uniforms.hoarScale.value).toBe(20);
+    for (const part of ['float hoar = ', 'float spark = ', 'vec3 grain = ']) expect(shader.fragmentShader).toContain(part);
+    expect(new Set([printing, frosted, idleMaterial(new THREE.MeshStandardMaterial({ name: 'gala_body' }), spec, { value: 0 })].map((material) => material.customProgramCacheKey())).size).toBe(3);
+  });
+
   it('fetches each figure once for all its members, and lets one that fails to come stay away', async () => {
     const asked: string[] = [];
     const crowd = new Crowd([...members(3), { figure: 'waiter', at: new THREE.Vector3(), facing: 0 }], (name) => {
@@ -178,6 +198,17 @@ describe('the crowd', () => {
     expect(drawnAs(crowd, 1).visible).toBe(false);
     standing.update(new THREE.OrthographicCamera());
     expect(near[0].count).toBe(3);
+  });
+
+  it('takes a figure out of the room and brings it in again, before and after it has come', () => {
+    const crowd = new Crowd([], () => Promise.reject(new Error()));
+    crowd.show('gala', false);
+    crowd.add(figure(), members(2), 'gala');
+    crowd.add(figure(), members(1), 'miner');
+    expect(crowd.root.children.map(({ visible }) => visible)).toEqual([false, true]);
+    crowd.show('gala', true);
+    crowd.show('miner', false);
+    expect(crowd.root.children.map(({ visible }) => visible)).toEqual([true, false]);
   });
 
   it('draws a rigged dancer in full close by, as its coarse shape on the same bones far off, and not at all out of view', () => {

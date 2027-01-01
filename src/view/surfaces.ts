@@ -1887,7 +1887,7 @@ export function normalPixels(heights: ArrayLike<number>, size: number, slope: nu
 
 /** The industrial plating drawn so far, by the stencils on it (each drawn once, from the seed it was first asked with). */
 const industrial = new Map<string, Surface>();
-/** The rings' own stencils: their coils' numbers and the Ministry's mark (MOW-2584), the default. */
+/** The rings' own stencils: their coils' numbers and the Ministry's mark (MOW-2584). */
 export const RING_STENCILS = ['COIL 07', 'HV 40 kA', 'NO DOCKING', 'MOW-2584'] as const;
 
 /**
@@ -1895,9 +1895,9 @@ export const RING_STENCILS = ['COIL 07', 'HV 40 kA', 'NO DOCKING', 'MOW-2584'] a
  * over the years in lighter and darker steel, scuffed bare along their edges, streaked with
  * rust and soot, with coil numbers stenciled on. The hazard paint is a surface of its own (see
  * hazardSurface), laid only where it warns. Whatever else is built of such plating (a room's
- * trim, the Boneyard's racks) carries its own `stencils`, never the rings'.
+ * trim, the Boneyard's racks) carries its own words or none, never the rings'.
  */
-export function industrialSurface(seed: number, stencilled: readonly string[] = RING_STENCILS): Surface {
+export function industrialSurface(seed: number, stencilled: readonly string[] = []): Surface {
   const key = stencilled.join('|');
   const kept = industrial.get(key);
   if (kept) return kept;
@@ -2831,6 +2831,15 @@ export function polishedGold(color = 0xe2aa3e, roughness = NEW_GOLD.roughness, t
       clearcoatRoughness: 0.2,
     }),
   );
+}
+
+/**
+ * The elite's gold on what is slender (rods, rims, mouldings, cutlery): plain and polished, since the
+ * walls' engraving shows on a thin bar as brown spots. Half of the light comes back as its own color,
+ * for a dim room gives a mirror nothing but brown.
+ */
+export function plainGold(color = 0xe8b04a): THREE.MeshPhysicalMaterial {
+  return Object.assign(polishedGold(color, 0.24), { map: null, roughnessMap: null, metalnessMap: null, bumpMap: null, normalMap: null, roughness: 0.24, metalness: 0.72 });
 }
 
 /** The axis a vertex's face is projected along by boxUv: its normal's dominant one (0 x, 1 y, 2 z). */

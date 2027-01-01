@@ -106,26 +106,31 @@ export function blur(values: Float32Array, width: number, depth: number, radius:
 /**
  * The darkness of the sheet over a surface (0 clear to 1 black), from the bake's three masks (1
  * where something is, 0 where nothing; width × depth texels of `texel` units): where the
- * `surface` is, how dark the blurred `contact` and `shade` make it.
+ * `surface` is, how dark the blurred `contact` and `shade` make it, and the `people` over it, at
+ * most `peopleDark`.
  */
-export function darkness(surface: Float32Array, contact: Float32Array, shade: Float32Array, width: number, depth: number, texel: number, people: Float32Array | null = null): Float32Array {
+export function darkness(surface: Float32Array, contact: Float32Array, shade: Float32Array, width: number, depth: number, texel: number, people: Float32Array | null = null, peopleDark = PEOPLE_DARK): Float32Array {
   blur(contact, width, depth, CONTACT_SPREAD / texel);
   blur(shade, width, depth, SHADE_SPREAD / texel);
   if (people) blur(people, width, depth, PEOPLE_SPREAD / texel);
   const dark = new Float32Array(width * depth);
-  for (let i = 0; i < dark.length; i++) dark[i] = surface[i] * (1 - (1 - CONTACT_DARK * contact[i]) * (1 - SHADE_DARK * shade[i]) * (1 - PEOPLE_DARK * (people?.[i] ?? 0)));
+  for (let i = 0; i < dark.length; i++) dark[i] = surface[i] * (1 - (1 - CONTACT_DARK * contact[i]) * (1 - SHADE_DARK * shade[i]) * (1 - peopleDark * (people?.[i] ?? 0)));
   return dark;
 }
 
 /**
- * Where no lamp throws a person's shadow (the cheaper rungs, see view/quality), the shade the
- * people cast round themselves on the surface they stand, sit or lie on: their whole outline seen
- * from below up to a standing person's chest (a drunk slumped over a table, a sitter's legs and
- * stool), blurred (units, 20 cm) and as dark as a lamp's soft shadow.
+ * The shade the people cast round themselves on the surface they stand, sit or lie on: their whole
+ * outline seen from below up to a standing person's chest (a drunk slumped over a table, a sitter's
+ * legs and stool), blurred (units, 20 cm). Where no lamp throws a person's shadow (the cheaper
+ * rungs, see view/quality) it is as dark as a lamp's soft shadow. Where the lamps do, it is the
+ * light of the room they keep off the floor, beside the lamps' shadows: a boot alone is too narrow
+ * to darken a floor to be seen, and in a hall lit from everywhere people would stand on it as if
+ * pasted there.
  */
 export const PEOPLE_HEIGHT = 30;
 export const PEOPLE_SPREAD = 4;
 export const PEOPLE_DARK = 0.55;
+export const PEOPLE_DARK_LIT = 0.4;
 
 /** The people's outline from what a picture of them alone from below reads back (RGBA bytes, black where one is). */
 export function outline(picture: Uint8Array, count: number): Float32Array {

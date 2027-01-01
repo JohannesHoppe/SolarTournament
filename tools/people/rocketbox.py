@@ -15,8 +15,9 @@ import bpy, bmesh, glob, json, math, os, re, sys
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.kdtree import KDTree
+from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import boot, bustfile, dress, extras
+import boot, bustfile, dress, garb, extras, robot, wig
 
 args = sys.argv[sys.argv.index('--') + 1:]
 WHO, AVATARS, ANIMATIONS, OUT, REVIEW = args[:5]
@@ -32,8 +33,7 @@ OLD_FACE = 'Male_Adult_03'
 # arms and hips, `gaunt` hollows the cheeks by that much, `older` lays the face's shape towards OLD_FACE's by that share, `loose` a coat that much too wide, `smug` the President's square jaw, small nose and sleepy lids, `broad` widens the torso and thickens the
 # forearms by that share); its head shaved at the sides to a strip on top (`shave`, see shave(); the President's with a strip
 # as wide as the head, his hair pulled in to his skull under the coiffure built over it);
-# the avatar's parts it does not carry, by their material's name ending (`drop`) or as small loose
-# parts by where its map holds them (`unclip`, see unclip); its own colors
+# the avatar's parts it does not carry, by their material's name ending (`drop`); its own colors
 # over the avatar's, by material (`dyes`, see dye()); how glossy its materials are where it differs
 # (`rough`: Rask's greasy skin, the elite's pressed cloth); and what it wears or carries built in
 # code (`dress`, see dress(); `boots`, every person's magnetic boots, their leather's color and
@@ -41,24 +41,25 @@ OLD_FACE = 'Male_Adult_03'
 # people's clothes take dirt, stains and fading, the elite's a polish and gold.
 CAST = {
     'rask': dict(avatar='Business_Male_07', shape=dict(belly=0.1, chin=0.022, fat=0.012), rough={'_head': 0.38},
-                 dyes={'_body': [('pale', (0.8, 0.75, 0.58)), ('stains', [(0.36, 0.33, 0.07, 0.5), (0.47, 0.26, 0.06, 0.55), (0.07, 0.48, 0.06, 0.6), (0.93, 0.48, 0.06, 0.6), (0.5, 0.52, 0.05, 0.5), (0.4, 0.66, 0.07, 0.4)]), ('grime', 0.55, 11)],
+                 dyes={'_body': [('pale', (0.8, 0.75, 0.58)), *[('hue', (0, 360), -1.0, (0.2, 0.19, 0.165), 0, box) for box in ((0.0, 0.555, 0.305, 0.98), (0.7, 0.555, 1.0, 0.98))], ('stains', [(0.36, 0.33, 0.07, 0.5), (0.47, 0.26, 0.06, 0.55), (0.07, 0.48, 0.06, 0.6), (0.93, 0.48, 0.06, 0.6), (0.5, 0.52, 0.05, 0.5), (0.4, 0.66, 0.07, 0.4)]), ('grime', 0.55, 11)],
                        '_head': [('age', 0.75), ('bald',), ('tooth', (0.9, 0.6, 0.12))]},
-                 dress=dict(cigar=True, boots=((0.3, 0.2, 0.12), False))),
+                 dress=dict(garb=dict(kind='canvas', color=(0.23, 0.19, 0.13), trim=(0.13, 0.1, 0.08), hem=0.05, collar=0.02, thick=True, closing=0.0, band=0.03, wear=0.9, seed=11, patches=((0.3, 0.3, 0.05, 0.08, (0.2, 0.22, 0.24)), (0.86, 0.45, 0.04, 0.06, (0.3, 0.16, 0.08)))), cigar=True, boots=((0.3, 0.2, 0.12), False))),
     'pim': dict(avatar='Female_Adult_12', grow=0.96,
                 dyes={'_body': [('cover', (0.42, 0.45, 0.57, 0.6), (0.2, 0.21, 0.19)), ('hue', (90, 160), 0.3, (0.3, 0.32, 0.26)), ('hue', (250, 330), 0.25, (0.22, 0.2, 0.2)), ('grime', 0.85, 21),
                                  ('spray', [(0.555, 0.43, 0.045, (0.95, 0.25, 0.65)), (0.5, 0.85, 0.06, (0.2, 0.85, 0.9)), (0.12, 0.43, 0.045, (0.98, 0.8, 0.1)), (0.87, 0.41, 0.04, (0.95, 0.25, 0.65))]), ('soot', 0.7, 22)],
-                      '_head': [('tint', (0.74, 0.24, 0.45), 'hair'), ('soot', 0.35, 23)], '_opacity': [('tint', (0.74, 0.24, 0.45), 'cards')]},
-                dress=dict(goggles=True, boots=((0.16, 0.11, 0.09), False))),
-    'hedda': dict(avatar='Security_Female_01', drop=('_hat', '_pistol'),
+                      '_head': [('tint', (0.5, 0.11, 0.26), 'hair'), ('brow', 'Business_Female_04'), ('soot', 0.35, 23)]}, tail=True, drop=('_opacity',),
+                dress=dict(wig=dict(file='faydaen', mesh='hair1.obj', map='hair.png', color=(0.78, 0.17, 0.4), roots=0.3, combed=0.84, ends=0.16, full=0.05, tousle=0.009, layers=(0, 0, 24, 20), without=(119,), fine=1), goggles=True, boots=((0.16, 0.11, 0.09), False))),
+    'hedda': dict(avatar='Security_Female_01', head='Female_Adult_13', fringe=True, drop=('_hat', '_pistol'),
                   dyes={'_body': [('stamp', (0.418, 0.718, 0.592, 0.786), (0.0, -0.085)), ('stamp', (0.372, 0.494, 0.443, 0.539), (0.0, -0.05)),
                                   ('hue', (0, 360), -1.0, (0.3, 0.25, 0.17), 0, (0.29, 0.27, 0.71, 1.0)), ('hue', (0, 360), -1.0, (0.3, 0.25, 0.17), 0, (0.0, 0.17, 0.3, 0.57)), ('hue', (0, 360), -1.0, (0.3, 0.25, 0.17), 0, (0.7, 0.17, 1.0, 0.57)),
                                   ('patches', [(0.07, 0.3, 0.17, 0.4, (0.26, 0.28, 0.2)), (0.83, 0.32, 0.93, 0.41, (0.2, 0.22, 0.25)), (0.33, 0.42, 0.41, 0.5, (0.22, 0.18, 0.13)), (0.55, 0.8, 0.66, 0.9, (0.26, 0.28, 0.2))]),
                                   ('grime', 0.8, 31), ('soot', 0.35, 32)],
-                        '_head': [('age', 0.9), ('grey', 0.9)], '_opacity': [('grey', 0.9)]},
-                  shape=dict(fat=0.004), dress=dict(boots=((0.09, 0.085, 0.08), False))),
-    'quill': dict(avatar='Business_Female_04', rough={'_body': 0.62},
+                        '_head': [('age', 0.6), ('wrinkles', 0.08, 0.012), ('tint', (0.56, 0.55, 0.53), 'hair', None, None, 0.2)],
+                        '_opacity': [('tint', (0.56, 0.55, 0.53), 'cards', (0.0, 0.0, 0.25, 0.25), 0.2)]},
+                  shape=dict(older=0.6, gaunt=0.004), dress=dict(garb=dict(kind='canvas', color=(0.19, 0.2, 0.16), trim=(0.12, 0.13, 0.11), hem=0.05, collar=0.028, closing=0.45, band=0.03, wear=0.85, seed=31, patches=((0.3, 0.32, 0.05, 0.06, (0.26, 0.28, 0.2)), (0.7, 0.55, 0.045, 0.07, (0.3, 0.2, 0.12)))), boots=((0.09, 0.085, 0.08), False))),
+    'quill': dict(avatar='Business_Female_04', rough={'_body': 0.8},
                   dyes={'_body': [('plain', (0.17, 0.17, 0.18), 4), ('smooth', [(0.0, 0.0, 1.0, 1.0)], 0.003), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.17, 0.75, 0.3, 0.87)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.7, 0.75, 0.83, 0.87))]},
-                  dress=dict(pin='ministry', boots=((0.05, 0.05, 0.07), True))),
+                  dress=dict(garb=dict(kind='fine', color=(0.2, 0.2, 0.215), trim=(0.3, 0.31, 0.34), rough=0.8, hem=0.03, collar=0.036, closing=0.0, band=0.03, wear=0.0, seed=59, patches=()), pin='ministry', boots=((0.05, 0.05, 0.07), True))),
     'spare': dict(avatar='Construction_Male_05', drop=('_helmet',), shape=dict(gaunt=0.006),
                   dyes={'_body': [('hue', (0, 360), 0.0, (0.15, 0.19, 0.18), 0, (0.0, 0.27, 1.0, 1.0)), ('hue', (190, 240), 0.25, (0.15, 0.19, 0.18)), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.21, 0.0, 0.42, 0.27), 'boots'), ('hue', (20, 60), 0.2, (0.13, 0.14, 0.14), 0, (0.6, 0.0, 0.8, 0.27), 'boots'), ('pale', (0.15, 0.19, 0.18)),
                                   ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.2, 0.0, 0.33, 0.27)), ('hue', (0, 360), 0.0, (0.09, 0.08, 0.07), 0, (0.67, 0.0, 0.8, 0.27)),
@@ -70,25 +71,26 @@ CAST = {
                   dress=dict(seals=((0.3, 0.31, 0.32), [(0.29, 0.9, 0.71, 1.0), (0.31, 0.17, 0.69, 0.3), (0.43, 0.48, 0.57, 0.61, 'front')]), helmet=(0.6, 0.59, 0.56), boots=((0.13, 0.14, 0.14), False))),
     'crisp': dict(avatar='Business_Male_05', rough={'_body': 0.62},
                   dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
-                  dress=dict(pin='cola', boots=((0.4, 0.05, 0.05), True))),
+                  dress=dict(garb=dict(kind='fine', color=(0.3, 0.02, 0.05), trim=(0.78, 0.56, 0.2), rough=0.72, hem=0.08, collar=0.045, closing=0.6, band=0.012), pin='cola', boots=((0.4, 0.05, 0.05), True))),
     'president': dict(avatar='Business_Male_01', shape=dict(older=0.85, belly=0.075, chin=0.018, fat=0.009, loose=0.016, smug=1.0), rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',), shave=dict(strip=0.3, low=-1.0, stubble=0.002, hair=0.004, whole=1, nape=-0.03),
                       dyes={'_head': [('tint', (0.8, 0.66, 0.38), 'hair'), ('oldface', 0.95), ('age', 0.9), ('times', (1.08, 0.93, 0.55)), ('goggled', 0.75)],
                             '_body': [('skin', (1.08, 0.93, 0.55)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
                       dress=dict(pin='ministry', opencoat=dict(coat=(0.05, 0.07, 0.17), tie=(0.95, 0.76, 0.33)), coif=(0.86, 0.68, 0.34), boots=((0.22, 0.08, 0.06), True))),
-    'kesh': dict(avatar='Construction_Female_01', drop=('_helmet',), unclip=[(0.4, 0.0, 0.62, 0.14), (0.47, 0.52, 0.53, 0.575)], shape=dict(broad=0.08), shave=dict(strip=0.035, low=0.08, stubble=0.002, hair=0.02, whole=1),
-                 dyes={'_body': [('stamp', (0.45, 0.525, 0.555, 0.59), (-0.1, 0.0)), ('hue', (40, 75), 0.35, (0.2, 0.22, 0.24), 30), ('hue', (195, 250), 0.2, (0.2, 0.22, 0.24)), ('grime', 0.6, 41)],
-                       '_head': [('age', 0.7), ('grey', 0.75, (0.13, 0.1, 0.08), 'scalp'), ('shave', (0.13, 0.1, 0.08), 0.7)]},
-                 dress=dict(apron=True, boots=((0.26, 0.17, 0.1), False))),
+    'kesh': dict(avatar='Female_Adult_01', shape=dict(older=0.2), volume=0.016, ponytail=True,
+                 dyes={'_body': [('hue', (325, 10), 0.2, (0.06, 0.065, 0.075), 0, (0.17, 0.0, 0.83, 1.0), 'all'), ('hue', (325, 10), 0.3, (0.06, 0.065, 0.075), 0, (0.0, 0.4, 1.0, 0.8), 'all'), ('hue', (0, 360), -1.0, (0.09, 0.1, 0.12), 0, (0.0, 0.0, 1.0, 0.45), 'legs'), ('grime', 0.25, 41)],
+                       '_head': [('age', 0.38), ('wrinkles', 0.045), ('tint', (0.88, 0.88, 0.88), 'hair', 0.8, (0.5, 0.76, 0.16, 0.107), 0.12), ('salt', (0.56, 0.56, 0.57), 0.12, (0.5, 0.76, 0.16, 0.107))],
+                       '_opacity': [('tint', (0.88, 0.88, 0.88), 'cards', (0.74, 0.0, 1.0, 0.16), 0.14), ('salt', (0.56, 0.56, 0.57), 0.12, (0.74, 0.0, 1.0, 0.16))]},
+                 dress=dict(wisps=((0.5, 0.76, 0.16, 0.107), (0.88, 0.88, 0.88)), apron=dict(color=(0.2, 0.045, 0.06), trim=(0.5, 0.42, 0.34)))),
     'yelka': dict(avatar='Female_Adult_02', grow=0.87, drop=('_opacity',), tail=True, shape=dict(older=0.5, kind=1.5, belly=0.055, chin=0.01, fat=0.01, broad=0.05),
                   stoop={'Spine': 12, 'Spine1': 14, 'Spine2': 12, 'Neck': -10, 'Head': -12, 'L UpperArm': -32, 'R UpperArm': -32, 'L Thigh': -12, 'R Thigh': -12},
                   dyes={'_body': [('hue', (30, 170), 0.0, (0.34, 0.15, 0.1), 0, (0.0, 0.2, 1.0, 1.0)), ('hue', (0, 360), 0.0, (0.11, 0.1, 0.1), 0, (0.0, 0.23, 0.325, 0.49)), ('hue', (0, 360), 0.0, (0.11, 0.1, 0.1), 0, (0.675, 0.23, 1.0, 0.49)),
                                   ('hue', (0, 360), 0.0, (0.2, 0.19, 0.2), 0, (0.0, 0.0, 0.3, 0.24), 'legs'), ('hue', (0, 360), 0.0, (0.2, 0.19, 0.2), 0, (0.7, 0.0, 1.0, 0.24), 'legs'), ('grime', 0.35, 61)],
-                        '_head': [('grey', 1.0), ('age', 0.9), ('wrinkles', 0.36)]},
-                  dress=dict(bun=(0.6, 0.59, 0.57), boots=((0.2, 0.13, 0.08), False))),
+                        '_head': [('grey', 1.0), ('age', 0.9), ('wrinkles', 0.36), ('grown', 'hair', (0.8, 0.78, 0.74), 0.85)]},
+                  dress=dict(wig=dict(file='ponytail01', mesh='ponytail01.obj', map='ponytail01_diffuse.png', line=(0.56, 0.96, 0.026), color=(0.74, 0.72, 0.68), ends=0, bulk=0.02, full=0.025, clear=0.004, tousle=0.004, long=0.3, knot=(7.8, 0.32)), garb=dict(kind='quilt', color=(0.36, 0.15, 0.09), trim=(0.16, 0.12, 0.09), hem=0.05, collar=0.03, closing=0.0, band=0.03, wear=0.6, seed=61, patches=((0.3, 0.3, 0.05, 0.07, (0.2, 0.24, 0.28)), (0.72, 0.5, 0.04, 0.06, (0.42, 0.34, 0.18)))), boots=((0.2, 0.13, 0.08), False))),
 }
 # the motions the people stand, listen and talk in, a woman's (f_) and a man's (m_), as Rocketbox
 # names them; which person takes which is the game's (src/view/stage.ts, MOTIONS)
-MOVES = ['f_idle_neutral_01', 'f_idle_neutral_02', 'f_gestic_listen_neutral_01', 'f_gestic_talk_cool', 'f_gestic_talk_excited_01', 'f_gestic_talk_relaxed_01', 'f_gestic_talk_self-assured_01',
+MOVES = ['f_idle_neutral_01', 'f_idle_neutral_02', 'f_idle_waiting_01', 'm_moderate_01', 'f_gestic_listen_neutral_01', 'f_gestic_talk_cool', 'f_gestic_talk_excited_01', 'f_gestic_talk_relaxed_01', 'f_gestic_talk_self-assured_01',
          'm_idle_neutral_01', 'm_idle_neutral_02', 'm_gestic_listen_neutral_01', 'm_gestic_talk_cool', 'm_gestic_talk_excited_01', 'm_gestic_talk_relaxed_01', 'm_gestic_talk_sad_01']
 # how rough each material looks: skin a little glossy, cloth matt
 ROUGHNESS = {'_head': 0.55, '_body': 0.8, '_opacity': 0.7}
@@ -113,11 +115,194 @@ CAST['bare'] = {**CAST['spare'], 'head': 'Police_Male_07', 'shape': dict(gaunt=0
                 'dyes': {**CAST['spare']['dyes'], '_head': [('age', 0.12), ('soot', 0.22, 52)]},
                 'dress': {k: v for k, v in CAST['spare']['dress'].items() if k != 'helmet'}}
 
+
+# Abel, the old dock clerk who hires a guest for his birthday every year: small, stooped, his hair
+# grey and thin over the brow, in the one good jacket he owns and a paper hat
+CAST['abel'] = dict(avatar='Male_Adult_07', head='Male_Adult_11', grow=0.94, drop=('_opacity',), shape=dict(older=0.9, belly=0.03, gaunt=0.003),
+                    stoop={'Spine': 11, 'Spine1': 12, 'Spine2': 10, 'Neck': -9, 'Head': -11, 'L UpperArm': -28, 'R UpperArm': -28, 'L Thigh': -7, 'R Thigh': -7},
+                    dyes={'_body': [('hue', (170, 260), 0.08, (0.085, 0.08, 0.08), 0, (0.0, 0.0, 1.0, 1.0), 'legs'), ('grime', 0.12, 71)], '_head': [('oldface', 0.8), ('grey', 1.0, None, 'brow'), ('age', 1.0), ('wrinkles', 0.3)]},
+                    dress=dict(garb=dict(kind='canvas', color=(0.16, 0.2, 0.24), trim=(0.42, 0.24, 0.08), hem=0.05, collar=0.035, closing=0.0, band=0.03, wear=0.7, seed=71, patches=((0.68, 0.62, 0.05, 0.035, (0.5, 0.42, 0.24)), (0.3, 0.28, 0.04, 0.06, (0.24, 0.2, 0.14)))), paper=(0.8, 0.16, 0.12), boots=((0.13, 0.09, 0.07), False)))
+
+
+# a checked shirt's sleeves on the avatars that wear one (Construction_Male_01's map): its checks smeared out of them and dyed to work cloth
+def sleeves(color):
+    boxes = [(0.0, 0.165, 0.31, 0.58), (0.69, 0.165, 1.0, 0.58)]
+    return [('smooth', boxes, 0.02), *[('hue', (0, 360), -1.0, color, 0, box) for box in boxes]]
+
+
+# Osk, the miner on Vesta whose rigs keep getting stolen: stout, grey, in ochre work clothes no
+# laundry has seen for a while
+CAST['osk'] = dict(avatar='Construction_Male_01', head='Male_Adult_20', drop=('_helmet', '_opacity'), shape=dict(older=0.7, belly=0.05, broad=0.03),
+                   dyes={'_body': [('skin', (1.2, 1.55, 2.2)), ('times', (0.78, 0.55, 0.36)), *sleeves((0.2, 0.17, 0.13)), ('grime', 0.95, 91)], '_head': [('oldface', 0.5), ('grey', 0.35, None, 'brow'), ('age', 0.8), ('times', (1.0, 0.84, 0.7)), ('grown', 'beard', (0.2, 0.15, 0.11), 0.92), ('soot', 0.4, 92)]},
+                   dress=dict(garb=dict(kind='quilt', color=(0.42, 0.27, 0.1), trim=(0.14, 0.12, 0.1), hem=0.03, collar=0.04, closing=0.0, band=0.03, wear=0.9, seed=21, patches=((0.82, 0.55, 0.05, 0.07, (0.24, 0.26, 0.28)),)), boots=((0.17, 0.12, 0.08), False)))
+
+
+# The Navy officer who shops at the market of Occator (docs/campaign/STORY.md, "How a chapter
+# begins"): a pilot's dark uniform kept by somebody else, not a speck on it
+CAST['navy'] = dict(avatar='Pilot_Male_02', head='Male_Adult_08', shorn=True, drop=('_opacity',), rough={'_body': 0.6}, shape=dict(older=0.3),
+                    dyes={'_body': [('hue', (0, 360), 0.0, (0.05, 0.08, 0.17), 0, 'dark')], '_head': [('age', 0.35)]}, dress=dict(boots=((0.03, 0.03, 0.035), True), garb=dict(kind='fine', color=(0.13, 0.17, 0.23), trim=(0.5, 0.36, 0.13), hem=0.09, collar=0.05, closing=0.55)))
+
+# The dealer who sells what the Navy lost: a lean old man in a leather apron over a mechanic's
+# clothes, his hands and his face black with other people's guns
+CAST['dealer'] = dict(avatar='Construction_Male_06', drop=('_helmet', '_opacity'), shape=dict(older=0.75, gaunt=0.004),
+                      dyes={'_body': [('hue', (40, 75), 0.35, (0.24, 0.22, 0.2), 30), ('hue', (190, 250), 0.2, (0.2, 0.22, 0.23)), ('pale', (0.3, 0.25, 0.19)), ('grime', 1.0, 95)], '_head': [('oldface', 0.6), ('age', 0.9), ('soot', 0.6, 96)]},
+                      dress=dict(apron=True, boots=((0.15, 0.1, 0.07), False)))
+
+
+# The sign painter of the Circuit (docs/campaign/STORY.md, "How a chapter begins"): a woman in white
+# work clothes gone grey at the cuffs with other people's names
+CAST['painter'] = dict(avatar='Construction_Female_01', head='Female_Adult_09', drop=('_helmet', '_opacity'), shape=dict(older=0.3),
+                       dyes={'_body': [('hue', (15, 75), 0.35, (0.62, 0.6, 0.55), 30), ('hue', (195, 245), 0.3, (0.55, 0.54, 0.5)), ('grime', 0.35, 105)], '_head': [('age', 0.35)]},
+                       dress=dict(garb=dict(kind='canvas', color=(0.62, 0.58, 0.5), trim=(0.45, 0.05, 0.06), hem=0.05, collar=0.03, closing=0.5, wear=0.7, seed=31), boots=((0.3, 0.28, 0.25), False)))
+
+# Hollow Jack in his cabin (docs/campaign/STORY.md, "How a chapter begins"): an old man in warm
+# clothes worn for decades, grey, thin in the face, every color of them gone to rust and dust
+CAST['jack'] = dict(avatar='Construction_Male_06', head='Construction_Male_01', drop=('_helmet', '_opacity'), shape=dict(gaunt=0.005),
+                    stoop={'Spine1': 5, 'Spine2': 6, 'Neck': -4, 'Head': -6},
+                    dyes={'_body': [('hue', (40, 75), 0.35, (0.3, 0.17, 0.1), 30), ('hue', (190, 250), 0.2, (0.24, 0.2, 0.16)), ('pale', (0.36, 0.3, 0.22)), ('grime', 0.9, 103)], '_head': [('grey', 0.6, None, 'brow'), ('age', 0.95), ('soot', 0.2, 104)]},
+                    dress=dict(garb=dict(kind='quilt', color=(0.3, 0.14, 0.08), trim=(0.2, 0.17, 0.12), hem=0.05, collar=0.05, closing=0.4, wear=1.0, seed=41, patches=((0.14, 0.4, 0.05, 0.08, (0.3, 0.27, 0.2)), (0.84, 0.7, 0.04, 0.06, (0.16, 0.2, 0.22)))), boots=((0.14, 0.11, 0.08), False)))
+
+# The cleaner of the racers' print room at Stickney (docs/campaign/STORY.md, "How a chapter
+# begins"): a small woman near her pension in the company's grey smock, on the night shift for years
+CAST['cleaner'] = dict(avatar='Medical_Female_03', drop=('_opacity',), tail=True, grow=0.94, shape=dict(older=0.75),
+                       stoop={'Spine1': 5, 'Spine2': 5, 'Neck': -4, 'Head': -6},
+                       dyes={'_body': [('pale', (0.42, 0.46, 0.48)), ('hue', (150, 260), 0.12, (0.36, 0.41, 0.44)), ('grime', 0.35, 97)], '_head': [('oldface', 0.6), ('age', 0.8), ('grey', 0.7, None, 'brow')]},
+                       dress=dict(bun=(0.5, 0.48, 0.45), garb=dict(kind='fine', color=(0.62, 0.68, 0.72), trim=(0.1, 0.32, 0.75), hem=0.1, collar=0.03, closing=0.5, wear=0.25, seed=51), boots=((0.2, 0.2, 0.2), False)))
+
+
+# The pilot of the ice tug held up over Callisto (docs/campaign/STORY.md, "How a chapter begins"): a
+# woman of the lanes in worn work clothes, ten years on the same run
+CAST['tugger'] = dict(avatar='Construction_Female_01', drop=('_helmet', '_opacity'), shape=dict(older=0.45),
+                      dyes={'_body': [('hue', (15, 75), 0.35, (0.2, 0.25, 0.31), 30), ('hue', (195, 245), 0.4, (0.17, 0.24, 0.32)), ('grime', 0.8, 98)], '_head': [('oldface', 0.35), ('age', 0.5), ('soot', 0.2, 99)]},
+                      dress=dict(garb=dict(kind='quilt', color=(0.17, 0.24, 0.31), trim=(0.62, 0.3, 0.06), hem=0.02, collar=0.045, closing=0.3, wear=0.7, seed=61), boots=((0.16, 0.11, 0.08), False)))
+
+# The pilot of the ice tanker at Europa (docs/campaign/STORY.md, "How a chapter begins"): a man of
+# the lanes in his fifties who has flown the belt too often, in a faded work suit
+CAST['tanker'] = dict(avatar='Construction_Male_03', drop=('_helmet', '_opacity'), shape=dict(older=0.6, belly=0.03, gaunt=0.004),
+                      dyes={'_body': [('hue', (15, 75), 0.35, (0.34, 0.31, 0.24), 30), ('hue', (195, 245), 0.3, (0.26, 0.28, 0.27)), ('grime', 0.6, 101)], '_head': [('oldface', 0.45), ('age', 0.7), ('soot', 0.12, 102)]},
+                      dress=dict(garb=dict(kind='quilt', color=(0.34, 0.31, 0.2), trim=(0.1, 0.1, 0.1), hem=0.02, collar=0.045, closing=0.0, band=0.03, wear=0.7, seed=71), boots=((0.15, 0.12, 0.09), False)))
+
+def recolored(how, colors):
+    """A part of a person's looks (nested tuples, lists and dicts) with each color of `colors` (a dict) that stands in it changed to its other (keyed by how it is written, since a part may hold lists)."""
+    if repr(how) in colors:
+        return colors[repr(how)]
+    if isinstance(how, dict):
+        return {k: recolored(v, colors) for k, v in how.items()}
+    return type(how)(recolored(v, colors) for v in how) if isinstance(how, (tuple, list)) else how
+
+
+# the clone of Automatic Renewal (docs/campaign/STORY.md), printed this morning for a Host three years
+# dead: a young man without a mark on him, his hair cropped by the machine, in the clones' suit as BodyPress
+# hands it out new, pale and clean, with its orange
+NEW = {repr(old): new for old, new in {(0.15, 0.19, 0.18): (0.46, 0.47, 0.46), (0.6, 0.59, 0.56): (0.66, 0.66, 0.64), (0.72, 0.36, 0.12): (0.78, 0.36, 0.08), (0.3, 0.31, 0.32): (0.4, 0.41, 0.42), (0.13, 0.14, 0.14): (0.3, 0.31, 0.31)}.items()}
+CAST['fresh'] = {**CAST['spare'], 'head': 'Male_Adult_11', 'shape': {},
+                 'dyes': {'_body': [dye for dye in recolored(CAST['spare']['dyes']['_body'], NEW) if dye[0] != 'grime']},
+                 'dress': {k: v for k, v in recolored(CAST['spare']['dress'], NEW).items() if k != 'helmet'}}
+
+# Pim at work on the pad in vacuum (docs/campaign/STORY.md, "How a chapter begins"): the clones' suit cut
+# down to her size, its cloth the yard's oily olive, every plate and the helmet in her own pink, worn
+# dull, its edges turquoise; nothing of her face behind a welder's visor
+PINK = {repr(old): new for old, new in {(0.15, 0.19, 0.18): (0.17, 0.175, 0.15), (0.6, 0.59, 0.56): (0.62, 0.17, 0.36), (0.72, 0.36, 0.12): (0.1, 0.45, 0.47), (0.3, 0.31, 0.32): (0.22, 0.22, 0.23)}.items()}
+CAST['welder'] = {**recolored(CAST['spare'], PINK), 'grow': 0.88}
+CAST['welder']['dress'] = {**CAST['welder']['dress'], 'pack': True, 'gloves': (0.34, 0.2, 0.09)}
+
+# A sulfur miner of Io in vacuum (docs/campaign/STORY.md, "How a chapter begins"): the clones' suit in
+# cloth stained brown by the ground he works, its plates and helmet the miners' yellow, dulled, edged
+# in black; nothing of his face behind the visor
+SULFUR = {repr(old): new for old, new in {(0.15, 0.19, 0.18): (0.17, 0.14, 0.1), (0.6, 0.59, 0.56): (0.6, 0.45, 0.1), (0.72, 0.36, 0.12): (0.1, 0.09, 0.08), (0.3, 0.31, 0.32): (0.2, 0.19, 0.18)}.items()}
+CAST['sulfur'] = recolored(CAST['spare'], SULFUR)
+CAST['sulfur']['dress'] = {**CAST['sulfur']['dress'], 'pack': True, 'gloves': (0.16, 0.12, 0.08)}
+
+# Two of the Loose at their door in the cliff (docs/campaign/STORY.md, "How a chapter begins"), in
+# suits put together from what others threw away: the one on watch in rust and dirty white, and the
+# newcomer in worn green, who has lost his right boot on the way down
+WATCH = {repr(old): new for old, new in {(0.15, 0.19, 0.18): (0.22, 0.1, 0.07), (0.6, 0.59, 0.56): (0.5, 0.47, 0.4), (0.72, 0.36, 0.12): (0.12, 0.13, 0.13), (0.3, 0.31, 0.32): (0.24, 0.2, 0.17)}.items()}
+CAST['doorman'] = recolored(CAST['spare'], WATCH)
+CAST['doorman']['dress'] = {**CAST['doorman']['dress'], 'pack': True, 'gloves': (0.2, 0.17, 0.13)}
+ARRIVED = {repr(old): new for old, new in {(0.15, 0.19, 0.18): (0.13, 0.16, 0.09), (0.6, 0.59, 0.56): (0.42, 0.47, 0.44), (0.72, 0.36, 0.12): (0.5, 0.4, 0.08), (0.3, 0.31, 0.32): (0.22, 0.24, 0.23)}.items()}
+CAST['newcomer'] = recolored(CAST['spare'], {**ARRIVED, repr((0.13, 0.14, 0.14)): (0.5, 0.47, 0.4), repr((0.09, 0.08, 0.07)): (0.44, 0.41, 0.35)})
+CAST['newcomer']['dress'] = {**CAST['newcomer']['dress'], 'pack': True, 'gloves': (0.13, 0.13, 0.12), 'boots': ((0.24, 0.13, 0.07), False, 'L')}
+# what is on his other foot: a thick grey sock
+SOCK = (0.2, 0.0, 0.42, 0.27)
+CAST['newcomer']['dyes'] = {**CAST['newcomer']['dyes'], '_body': [*CAST['newcomer']['dyes']['_body'], ('smooth', [SOCK], 0.02), ('hue', (0, 360), -1.0, (0.33, 0.33, 0.31), 0, SOCK)]}
+
+# Fleet Admiral Corwin Vey on Triton (docs/campaign/STORY.md, "How a chapter begins"): very old, thin
+# and a little bent, in the Navy's dress blues, kept spotless
+CAST['vey'] = dict(avatar='Pilot_Male_02', head='Male_Adult_09', shorn=True, drop=('_opacity',), rough={'_body': 0.6}, shape=dict(older=1.0, gaunt=0.005),
+                   stoop={'Spine': 5, 'Spine1': 7, 'Spine2': 7, 'Neck': -5, 'Head': -8},
+                   dyes={'_body': [('hue', (0, 360), 0.0, (0.05, 0.08, 0.17), 0, 'dark')], '_head': [('oldface', 0.8), ('grey', 1.0, None, 'brow'), ('age', 1.0), ('wrinkles', 0.4)]}, dress=dict(garb=dict(kind='fine', color=(0.045, 0.05, 0.075), trim=(0.5, 0.36, 0.13), hem=0.14, collar=0.05, closing=0.55), boots=((0.03, 0.03, 0.035), True)))
+
+# The clerk of the last post counter on Pluto (docs/campaign/STORY.md, "How a chapter begins"): past
+# fifty, a uniform that has seen as many winters
+CAST['clerk'] = dict(avatar='Business_Female_03', shape=dict(older=0.6),
+                     dyes={'_body': [('hue', (0, 360), 0.0, (0.1, 0.09, 0.075), 0, 'dark'), ('grime', 0.25, 151)], '_head': [('age', 0.8)]}, dress=dict(garb=dict(kind='quilt', color=(0.13, 0.2, 0.17), trim=(0.62, 0.45, 0.1), hem=0.05, collar=0.045, closing=0.0, wear=0.45, seed=81), boots=((0.06, 0.05, 0.045), False)))
+
+# The keeper of the depot in Haumea's ring at the end of his shift, and the next one, printed an
+# hour ago (docs/campaign/STORY.md, "How a chapter begins"): one man, some thirty years apart
+DEPOT = [('hue', (195, 245), 0.3, (0.24, 0.27, 0.3))]
+CAST['relief'] = dict(avatar='Construction_Male_05', head='Business_Male_07', drop=('_helmet', '_opacity'), shape={}, dyes={'_body': DEPOT, '_head': [('smooth', [(0.36, 0.765, 0.64, 0.88), (0.3, 0.5, 0.44, 0.665), (0.56, 0.5, 0.7, 0.665)], 0.007), ('grown', 'hair', (0.13, 0.085, 0.055), 0.88)]}, dress=dict(garb=dict(kind='canvas', color=(0.26, 0.33, 0.4), trim=(0.6, 0.3, 0.06), hem=0.04, collar=0.035, closing=0.5, seed=91), boots=((0.13, 0.1, 0.08), False)))
+CAST['keeper'] = {**CAST['relief'], 'dress': {**CAST['relief']['dress'], 'garb': {**CAST['relief']['dress']['garb'], 'color': (0.21, 0.21, 0.2), 'trim': (0.27, 0.19, 0.12), 'wear': 1.0, 'patches': ((0.14, 0.5, 0.05, 0.07, (0.3, 0.18, 0.1)), (0.9, 0.3, 0.05, 0.08, (0.12, 0.14, 0.17)), (0.8, 0.72, 0.035, 0.05, (0.34, 0.3, 0.2)))}}, 'shape': dict(older=0.8, belly=0.03), 'stoop': {'Spine': 3, 'Spine1': 5, 'Spine2': 5, 'Neck': -4, 'Head': -6},
+                  'dyes': {'_body': [*DEPOT, ('times', (0.7, 0.68, 0.64)), ('grime', 1.0, 161)], '_head': [('oldface', 0.75), ('age', 1.0), ('wrinkles', 0.32), ('grown', 'fringe', (0.62, 0.6, 0.57), 0.8), ('grown', 'beard', (0.7, 0.68, 0.64), 0.88), ('soot', 0.2, 162)]}, 'stoop': {'Spine1': 6, 'Spine2': 6, 'Neck': 3, 'Head': -9}}
+
+# Two settlers waiting at Lantern for their passage to the Ninth (docs/campaign/STORY.md, "How a
+# chapter begins"): an old couple who have been married a long time, in what they keep for the sea
+CAST['walt'] = dict(avatar='Male_Adult_09', drop=('_opacity',), shape=dict(older=0.8, belly=0.05), stoop={'Spine1': 5, 'Spine2': 5, 'Neck': -3, 'Head': -6},
+                    dyes={'_body': [('stamp', (0.53, 0.165, 0.62, 0.215), (-0.12, 0.0)), ('stamp', (0.44, 0.31, 0.59, 0.47), (0.0, -0.17)),
+                                    ('hue', (0, 360), -1.0, (0.42, 0.5, 0.52), 0, (0.32, 0.0, 0.68, 1.0), 'all'), ('hue', (0, 360), -1.0, (0.42, 0.5, 0.52), 0, (0.0, 0.42, 0.32, 0.57)), ('hue', (0, 360), -1.0, (0.42, 0.5, 0.52), 0, (0.68, 0.42, 1.0, 0.57)),
+                                    *[('hue', (0, 360), -1.0, (0.2, 0.18, 0.15), 0, box) for box in ((0.0, 0.57, 0.31, 1.0), (0.69, 0.57, 1.0, 1.0))], ('grime', 0.7, 171)], '_head': [('grey', 1.0, None, 'brow'), ('oldface', 0.9), ('age', 1.0), ('wrinkles', 0.35)]},
+                    dress=dict(boots=((0.2, 0.15, 0.1), False), garb=dict(kind='quilt', color=(0.12, 0.25, 0.27), trim=(0.3, 0.24, 0.16), hem=0.04, collar=0.035, closing=0.0, wear=0.5, seed=101, patches=((0.2, 0.35, 0.05, 0.07, (0.34, 0.2, 0.12)),))))
+CAST['ada'] = dict(avatar='Female_Adult_13', head='Medical_Female_03', grow=0.93, tail=True, drop=('_opacity',), shape=dict(older=0.7, kind=1.0, belly=0.03),
+                   dyes={'_body': [*[('hue', (0, 360), -1.0, (0.24, 0.2, 0.19), 0, box) for box in ((0.0, 0.0, 0.32, 0.45), (0.68, 0.0, 1.0, 0.45))], ('grime', 0.6, 172)], '_head': [('oldface', 0.7), ('tint', (0.62, 0.61, 0.6), 'hair'), ('age', 1.0), ('wrinkles', 0.42, 0.012), ('grey', 0.95, None, 'brow', 0.565)]},
+                   dress=dict(wig=dict(file='toigo', mesh='curled.obj', map='curled.png', color=(0.7, 0.685, 0.66), roots=0.15, ends=0.05, bulk=0.02, tousle=0.002), boots=((0.17, 0.13, 0.11), False), garb=dict(kind='quilt', color=(0.36, 0.2, 0.22), trim=(0.4, 0.34, 0.24), hem=0.05, collar=0.03, closing=0.4, wear=0.4, seed=121)))
+
+# The waiter who lays the last cover in the President's Ballroom (docs/campaign/STORY.md, "How a
+# chapter begins"): the gala's white jacket and gloves (see extras.py), and thirty years of it
+CAST['steward'] = dict(avatar='Business_Male_02', shape=dict(older=0.6),
+                       dyes={'_body': [('hue', (0, 360), -1.0, (0.86, 0.85, 0.8), 0, box) for box in ((0.29, 0.17, 0.71, 0.58), (0.29, 0.58, 0.71, 1.0), (0.0, 0.17, 0.3, 0.58), (0.7, 0.17, 1.0, 0.58))] + [('hue', (0, 360), -1.0, (0.03, 0.03, 0.035), 0, (0.36, 0.0, 0.58, 0.15))], '_head': [('age', 0.7)]},
+                       dress=dict(garb=dict(kind='fine', color=(0.84, 0.83, 0.79), trim=(0.78, 0.56, 0.2), hem=0.06, collar=0.045, closing=0.6, band=0.01), gloves=(0.92, 0.92, 0.9), close=True, boots=((0.03, 0.03, 0.035), True)))
+
+# The man who sets up the spectators at the Ring Trials (docs/campaign/STORY.md, "How a chapter
+# begins"): somebody of the Games' stage crew at the end of a long shift, in worn grey overalls
+CAST['usher'] = dict(avatar='Construction_Male_05', drop=('_helmet', '_opacity'), shape=dict(older=0.5, belly=0.04),
+                     dyes={'_body': [('hue', (195, 245), 0.3, (0.27, 0.27, 0.3)), ('grime', 0.6, 121)], '_head': [('oldface', 0.4), ('age', 0.6)]},
+                     dress=dict(garb=dict(kind='canvas', color=(0.24, 0.24, 0.27), trim=(0.6, 0.28, 0.05), hem=0.04, collar=0.03, closing=0.5, wear=0.8, seed=111), boots=((0.13, 0.12, 0.11), False)))
+
+# The two bandits Bellamy Crisp hires (docs/campaign/STORY.md, "How a chapter begins"): the clones'
+# suit as a costume, black cloth, plates of a red no raider would wear, its edges gold, brand new,
+# their faces bare; one falls and talks, the other lies dead already and looks at his watch
+COSTUME = {repr(old): new for old, new in {(0.15, 0.19, 0.18): (0.05, 0.05, 0.055), (0.6, 0.59, 0.56): (0.5, 0.05, 0.05), (0.72, 0.36, 0.12): (0.75, 0.52, 0.14), (0.3, 0.31, 0.32): (0.1, 0.1, 0.1), (0.13, 0.14, 0.14): (0.09, 0.08, 0.08)}.items()}
+CAST['bandit'] = {**CAST['spare'], 'head': 'Male_Adult_20', 'shape': {},
+                  'dyes': {'_body': [dye for dye in recolored(CAST['spare']['dyes']['_body'], COSTUME) if dye[0] != 'grime']},
+                  'dress': {k: v for k, v in recolored(CAST['spare']['dress'], COSTUME).items() if k != 'helmet'}}
+extras.CAST['corpse'] = {**CAST['bandit'], 'head': 'Male_Adult_07', 'texture': 1024, 'faces': 12000,
+                         'pose': dict(motion='m_idle_neutral_01', frame=1, anchor='feet', lie=-90, turns=[('R UpperArm', (0, 1, 0), 25), ('L Thigh', (0, 1, 0), -9), ('R Thigh', (0, 1, 0), 8), ('Head', (1, 0, 0), 14)], watch=True, idle='still')}
+
+# Toma in the seat of his ship (docs/campaign/STORY.md, "Good night, Ma"), eleven years dead: nothing
+# of him is seen, only his pressure suit, the clones' own cut in a Rockborn's blue, faded, with plates of
+# cream on chest, arms and legs, so nothing of it could be taken for skin, his helmet on, its visor broken open, only dark behind it; he lies back in the seat, tipped a little to
+# one side against its headrest, his arms where they fell; over his heart the tear that killed him, gaping
+FADED = {repr(old): new for old, new in {(0.15, 0.19, 0.18): (0.085, 0.15, 0.2), (0.6, 0.59, 0.56): (0.68, 0.64, 0.54), (0.72, 0.36, 0.12): (0.42, 0.13, 0.07), (0.3, 0.31, 0.32): (0.3, 0.27, 0.22)}.items()}
+extras.CAST['toma'] = {**CAST['spare'], 'texture': 1024, 'faces': 12000,
+                       'dyes': {'_body': recolored(CAST['spare']['dyes']['_body'], FADED) + [('plates', (0.68, 0.64, 0.54), (0.42, 0.13, 0.07), [('L UpperArm', 'front', -0.06, 0.06, -0.06, 0.06, 'pair'), ('L Thigh', 'front', -0.06, 0.06, -0.1, 0.06, 'pair')]), ('hoar', 0.35)]},
+                       'dress': {**recolored(CAST['spare']['dress'], FADED), 'gloves': (0.16, 0.11, 0.07), 'cracked': True, 'rent': ('Spine2', 0.075, -0.045, (0.085, 0.15, 0.2))},
+                       'pose': dict(motion='m_sit_chair_idle_neutral_01', frame=1, anchor='seat', idle='still',
+                                    turns=[('Spine', (1, 0, 0), -30), ('Spine1', (1, 0, 0), -19), ('Spine2', (1, 0, 0), -14), ('Spine2', (0, 1, 0), 9), ('L UpperArm', (1, 0, 0), 36), ('R UpperArm', (1, 0, 0), 40)])}
+
 # the silent people of the scenes (see extras.py), dressed alike, posed and written as figures of their own
+# the hostesses of Warm Hands: grown women to look at, elegantly dressed, and robots at the second look (see robot.py)
+CAST['velvet'] = dict(avatar='Female_Party_01', bared=True, drop=('_opacity',), dyes={'_head': [('tint', (0.06, 0.3, 0.38), 'hair')]},
+                      dress=dict(wig=dict(file='toigo', mesh='bob.obj', map='bob.png', color=(0.08, 0.42, 0.53), roots=0.3, ends=0.05, bared=True, tousle=0.0)),
+                      robot=dict(arms=0.42, gown=(0.42, 0.05, 0.16), iris=(0.35, 0.85, 1.0)))
+CAST['satin'] = dict(avatar='Business_Female_01', rough={'_body': 0.4}, dyes={'_body': [('hue', (0, 360), -1.0, (0.09, 0.08, 0.13), 0, (0.0, 0.0, 1.0, 1.0))]},
+                     robot=dict(arms=0.97, iris=(1.0, 0.45, 0.75)))
+# the loafer's shirt is a checked one too
+for who in ('loafer', 'gunman'):
+    worn = extras.CAST[who]['dyes']['_body']
+    worn[1:1] = sleeves((0.17, 0.19, 0.2))
 CAST.update(extras.CAST)
-MOVES += extras.DANCES
+MOVES += extras.DANCES + extras.SEATED
 if WHO in extras.CAST:
-    TEXTURE = extras.TEXTURE
+    TEXTURE = CAST[WHO].get('texture', extras.TEXTURE)
 MOVES_ONLY = WHO == 'moves'
 # the motions are carried over onto the first person's rig: a bone's whole turn is the same on every rig
 person = next(iter(CAST.values())) if MOVES_ONLY else CAST[WHO]
@@ -173,6 +358,9 @@ def take_head(avatar):
         bm.free()
         for i in sorted(slots, reverse=True):
             obj.data.materials.pop(index=i)
+    # what its own clothes' map holds up there (a cap's band) goes with its head
+    brow = (rig.matrix_world @ rig.data.bones['Bip01 Head'].head_local).z + 0.06
+    robot.cut_away(body, {v.index for v in body.data.vertices if (body.matrix_world @ v.co).z > brow})
     neck = theirs.matrix_world @ theirs.data.bones['Bip01 Neck'].head_local
     to_world, back = donor.matrix_world.copy(), donor.matrix_world.inverted()
     bm = bmesh.new()
@@ -180,6 +368,10 @@ def take_head(avatar):
     uv = bm.loops.layers.uv.active
     low = lambda v: (to_world @ v.co).z < neck.z - NECK_END
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(low(v) for v in f.verts)], context='FACES')
+    if person.get('shorn'):
+        # a tail of hair down the nape
+        tail = lambda v: (to_world @ v.co).y > neck.y + 0.075 and (to_world @ v.co).z < neck.z + 0.1
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(tail(v) for v in f.verts)], context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     slot = next(i for i, s in enumerate(donor.material_slots) if s.material.name.lower().endswith('_head'))
     edges = [e for e in bm.edges if e.is_boundary and e.link_faces[0].material_index == slot
@@ -252,36 +444,10 @@ def cut(bm, gone):
     bm.free()
 
 
-# small loose parts of the avatar the person does not carry (Kesh's radio, its cord and clips, and
-# the vest's clasp, under her apron)
-def unclip(boxes):
-    """Takes out of the body the small loose parts (fewer than 500 faces, apart from the rest of its mesh) whose map lies within one of `boxes` (u0, v0, u1, v1): gear clipped on that the person does not carry."""
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    uv = bm.loops.layers.uv.active
-    seen, gone = set(), []
-    for start in bm.faces:
-        if start.index in seen:
-            continue
-        part, stack = [], [start]
-        seen.add(start.index)
-        while stack:
-            f = stack.pop()
-            part.append(f)
-            for e in f.edges:
-                for g in e.link_faces:
-                    if g.index not in seen:
-                        seen.add(g.index)
-                        stack.append(g)
-        us = [l[uv].uv for f in part for l in f.loops]
-        if len(part) < 500 and any(all(u0 <= p.x <= u1 and v0 <= p.y <= v1 for p in us) for u0, v0, u1, v1 in boxes):
-            gone.extend(part)
-    cut(bm, gone)
-
-
-if person.get('unclip'):
-    unclip(person['unclip'])
-
+if (person.get('dress') or {}).get('wig'):
+    wig.strands(rig, person['dress']['wig'])
+if person.get('ponytail'):
+    wig.strands(rig, {'tail': True})
 if person.get('grow'):
     rig.scale *= person['grow']
 bpy.context.view_layer.update()
@@ -318,6 +484,44 @@ def untail():
 
 if person.get('tail'):
     untail()
+
+
+def bared():
+    """Takes out a head of hair that is one with the head's mesh, under a wig that covers it all: every piece of the head's map but the face's with the neck, and the teeth, eyes and earrings in the map's left corner."""
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    uv = bm.loops.layers.uv.active
+    corner = lambda l: (l.vert.index, round(l[uv].uv.x, 4), round(l[uv].uv.y, 4))
+    pieces, on = [], {}
+    for f in bm.faces:
+        if f.material_index == slot:
+            for l in f.loops:
+                on.setdefault(corner(l), []).append(f)
+    left = {f for faces in on.values() for f in faces}
+    while left:
+        stack = [left.pop()]
+        piece = []
+        while stack:
+            f = stack.pop()
+            piece.append(f)
+            for l in f.loops:
+                for g in on[corner(l)]:
+                    if g in left:
+                        left.remove(g)
+                        stack.append(g)
+        pieces.append(piece)
+    gone = []
+    for piece in pieces:
+        points = [l[uv].uv for f in piece for l in f.loops]
+        u, v = sum(p.x for p in points) / len(points), sum(p.y for p in points) / len(points)
+        if not (max(p.x for p in points) - min(p.x for p in points) > 0.8 or (u < 0.3 and v < 0.4) or (u < 0.15 and v < 0.6)):
+            gone += piece
+    cut(bm, gone)
+
+
+if person.get('bared'):
+    bared()
 
 
 def face_marks():
@@ -546,7 +750,7 @@ if person.get('shape'):
 
 
 def shave(form):
-    """Shaves the head at the sides to a strip on top (Kesh). The avatar's hair is a shell over its skull (the scalp of the heads' map and wherever the avatar's map paints hair), its swept fringe a flap of it: the flap is cut off and its gap closed with a patch. The shaven head's skull (SKULL) is laid under the shell, fitted on the face both heads share, and the shell drawn along its outward direction to `stubble` (m) over the skull on the sides, while the strip, `strip` m either side of the head's middle and reaching back to `low` m over the head's bone behind the crown, stands `hair` m high; a smooth minimum keeps whatever on the sides already lies closer, the strip's edge and its front over the brow ease in over 1.5 and 2.5 cm. The half the fringe covered (the other one is `whole`: +1 towards +x) takes the whole half's shell and heights across the middle, the heights are smoothed where the shell does not meet the skin, and the normals there follow the new shape. A head without a fringe (the President's) has no flap; below `nape` (m over the head's bone, where given) the shell keeps its own place, eased in over 4 cm. SHAVED keeps where everything lies on the map, for the dye (see dye's `shave`); CROPPED the cropped head (CROP) laid onto this one."""
+    """Shaves the head at the sides to a strip on top. The avatar's hair is a shell over its skull (the scalp of the heads' map and wherever the avatar's map paints hair), its swept fringe a flap of it: the flap is cut off and its gap closed with a patch. The shaven head's skull (SKULL) is laid under the shell, fitted on the face both heads share, and the shell drawn along its outward direction to `stubble` (m) over the skull on the sides, while the strip, `strip` m either side of the head's middle and reaching back to `low` m over the head's bone behind the crown, stands `hair` m high; a smooth minimum keeps whatever on the sides already lies closer, the strip's edge and its front over the brow ease in over 1.5 and 2.5 cm. The half the fringe covered (the other one is `whole`: +1 towards +x) takes the whole half's shell and heights across the middle, the heights are smoothed where the shell does not meet the skin, and the normals there follow the new shape. A head without a fringe (the President's) has no flap; below `nape` (m over the head's bone, where given) the shell keeps its own place, eased in over 4 cm. SHAVED keeps where everything lies on the map, for the dye (see dye's `shave`); CROPPED the cropped head (CROP) laid onto this one."""
     slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
     mesh = body.data
     to_world = body.matrix_world
@@ -825,6 +1029,124 @@ MOVING = trunk_bones()
 STEP = 3  # every third of the motions' 30 frames a second: 10 keys a second, the game easing between them
 
 
+def volume(share):
+    """The hair a head's map paints given body, `share` (m) at the crown: from the hairline, where it lies on the skin, the scalp rises under it within a few centimeters, less at the sides and towards the nape and where a ponytail is tied."""
+    h, w = HEAD_BEFORE.shape[:2]
+    rise = np.clip((blur(painted_hair(HEAD_BEFORE).astype(np.float32), w // 24) - 0.5) / 0.5, 0, 1)
+    slot = next(i for i, s in enumerate(body.material_slots) if s.material and s.material.name.lower().endswith('_head'))
+    uv, found = body.data.uv_layers.active.data, {}
+    for p in body.data.polygons:
+        if p.material_index == slot:
+            for li in p.loop_indices:
+                u, v = uv[li].uv
+                # the face's and the scalp's part of the map, not the atlas under it
+                if v > 0.55:
+                    found.setdefault(body.data.loops[li].vertex_index, []).append(rise[min(h - 1, int(v * h)), min(w - 1, int(u * w))])
+    head, to_world, back = bone_at('Head'), body.matrix_world.copy(), body.matrix_world.inverted()
+    middle = head + Vector((0, 0.0, 0.1))
+    for i, rises in found.items():
+        p = to_world @ body.data.vertices[i].co
+        high = min(1.0, max(0.0, (p.z - head.z - 0.05) / 0.12))
+        tied = min(1.0, (p - (head + Vector((0, 0.115, 0.1)))).length / 0.06)
+        body.data.vertices[i].co = back @ (p + (p - middle).normalized() * share * min(rises) * (0.3 + 0.7 * high) * tied)
+
+
+def wisps(face, color):
+    """The fine hairs no comb holds, over the edge of the hair a head's map paints (`face`: its hairline's oval on the map, see past_hairline): short ones growing out of the skin along the hairline and lying back over it, some long ones standing off the crown, and a thin strand loose before each ear. Cards of a few hairs each, in `color`, held by the head's bone."""
+    at, facing = surface_map('_head', (1024, 1024))
+    rng = np.random.default_rng(53)
+
+    def place(turn, out):
+        """The point of the head `out` times as far from the face's middle as its hairline, `turn` round it from straight up; and which way the head faces there."""
+        u, v = face[0] + face[2] * out * math.sin(turn), face[1] + face[3] * out * math.cos(turn)
+        spot = min(1023, max(0, int(v * 1024))), min(1023, max(0, int(u * 1024)))
+        return None if np.isnan(at[spot][0]) else (Vector(at[spot].tolist()), Vector(facing[spot].tolist()))
+
+    # the picture: eight cards side by side, each a few hairs running up it, thinning out to their tips
+    h, w, cards = 512, 1024, 8
+    alpha, light = np.zeros((h, w), dtype=np.float32), np.ones((h, w), dtype=np.float32)
+    down = (np.arange(h) + 0.5) / h
+    for card in range(cards):
+        for _ in range(9 if card < 6 else 26):
+            root, lean, bend = rng.uniform(0.12, 0.88), rng.normal(0, 0.12), rng.normal(0, 0.1)
+            long = rng.uniform(0.55, 1.0)
+            mid = (card + np.clip(root + lean * down + bend * down ** 2, 0.03, 0.97)) * w / cards
+            thick = 1.7 * np.clip((long - down) / 0.35, 0, 1) ** 0.6
+            line = np.clip(thick[:, None] - np.abs(np.arange(w)[None] + 0.5 - mid[:, None]) + 0.5, 0, 1) * (thick[:, None] > 0.05)
+            tone = rng.uniform(0.7, 1.08)
+            light = np.where(line > 0.05, tone, light)
+            alpha = np.maximum(alpha, line)
+    picture = np.dstack([np.clip(np.array(color)[None, None] * light[..., None], 0, 1), alpha])
+    verts, faces, uvs, outwards = [], [], [], []
+
+    def card(points, normals, wide, kind):
+        """A ribbon of hairs along `points`, `wide` (m) at its root, lying across `normals`."""
+        start, n = len(verts), len(points)
+        for k, (p, normal) in enumerate(zip(points, normals)):
+            along = (points[min(n - 1, k + 1)] - points[max(0, k - 1)]).normalized()
+            side = along.cross(normal).normalized() * wide / 2
+            verts.extend([p - side, p + side])
+            outwards.extend([normal, normal])
+        for k in range(n - 1):
+            a = start + 2 * k
+            faces.append((a, a + 1, a + 3, a + 2))
+            for s, e in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                uvs.append(((kind + 0.02 + 0.96 * s) / cards, (k + e) / (n - 1)))
+
+    def lying(turn, first, last, lift, steps):
+        """A way over the head from `first` to `last` (see place), rising off it by `lift` (m) towards its end."""
+        sway = rng.normal(0, 0.05)
+        way = [place(turn + sway * k / steps, first + (last - first) * k / steps) for k in range(steps + 1)]
+        if any(p is None for p in way):
+            return None
+        return [p + n * (0.0006 + lift * (k / steps) ** 1.5) for k, (p, n) in enumerate(way)], [n for _, n in way]
+
+    for _ in range(110):
+        first = rng.uniform(0.93, 1.06)
+        found = lying(rng.uniform(-1.45, 1.45), first, first + rng.uniform(0.2, 0.42), rng.uniform(0.0008, 0.003), 4)
+        if found:
+            card(*found, rng.uniform(0.007, 0.012), int(rng.integers(0, 6)))
+    for _ in range(26):
+        first = rng.uniform(1.15, 1.6)
+        found = lying(rng.uniform(-1.3, 1.3), first, first + rng.uniform(0.3, 0.45), rng.uniform(0.002, 0.0055), 6)
+        if found:
+            card(*found, rng.uniform(0.008, 0.014), int(rng.integers(0, 6)))
+    skin = dress.body_tree(body)[0]
+    for side, long in ((-1, 0.1), (1, 0.085)):
+        found = place(side * 1.62, 1.1)
+        if not found:
+            continue
+        p, normal = found
+        points, normals = [], []
+        for k in range(11):
+            t = k / 10
+            q = p + normal * (0.002 + 0.007 * math.sin(math.pi * min(1, t * 1.2))) + Vector((0, -0.012 * math.sin(math.pi * t * 0.9), 0.012 - long * t))
+            near, out, _, far = skin.find_nearest(q)
+            if near is not None and (q - near).dot(out) < 0.003:
+                q = near + out * 0.003
+            points.append(q)
+            normals.append(normal)
+        card(points, normals, 0.011, 6 + (side > 0))
+    mat = dress.material(f'{WHO}_wisps_opacity', picture, roughness=0.55, cut=True, save=save)
+    made = dress.mesh_object('wisps', verts, faces, uvs, mat, [{'Bip01 Head': 1.0} for _ in verts], away=bone_at('Head') + Vector((0, 0.02, 0.08)))
+    # lit as the hair they lie on is, not each by its own way
+    made.data.normals_split_custom_set_from_vertices([tuple(n) for n in outwards])
+    return made
+
+
+def ponytail():
+    """A ponytail that is one with the figure (its map in the atlas under the face's, its loose ends on hair cards) hung on a chain of bones, which the game swings (see wig.strands)."""
+    ends = {i: s.material.name.lower() for i, s in enumerate(body.material_slots) if s.material}
+    uv, head, only = body.data.uv_layers.active.data, bone_at('Head'), set()
+    for p in body.data.polygons:
+        end = ends.get(p.material_index, '')
+        behind = (body.matrix_world @ p.center).y > head.y + 0.05
+        if behind and (end.endswith('_opacity') or (end.endswith('_head') and all(uv[li].uv.y < 0.4 and uv[li].uv.x > 0.45 for li in p.loop_indices))):
+            only.update(p.vertices)
+    wig.hung(body, {'tail': True}, head, only)
+    print('PONYTAIL', len(only), 'points')
+
+
 def motion(clip):
     """The motion `clip` carried over onto the rig as an action of its own."""
     before = set(bpy.data.objects)
@@ -1035,7 +1357,26 @@ def painted_hair(before, brow=0.845):
     mask = (((hair_mask(before, temples=True, nape=True) | scalp_region(u, v)) & (v > 0.56) & ~atlas) | cards) & ~forehead
     hue, sat, light = hsv(before)
     cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
+    if person.get('ponytail'):
+        # her own ponytail in the atlas, down to the edge of the chest's skin beside it: fair hair is
+        # too near the skin's color to be told from it
+        mask = (mask & ~atlas) | (atlas & (u > 0.485) & ((v < 0.145 + 0.57 * (u - 0.4875)) | (u > 0.79)) & (before.max(axis=-1) > 0.02))
+    if person.get('fringe'):
+        # a fringe's own piece of the map in the atlas, fair as the skin beside it: all of it, down
+        # from the line between it and the neck
+        mask = (mask & ~atlas) | ((u > 0.61) & (v < 0.36) & (v < 0.14 + 0.95 * (u - 0.6)) & (before.max(axis=-1) > 0.02))
+    # down the cheek before the ear is skin with a shadow on it
+    mask &= ~((np.abs(u - 0.5) < 0.3) & (v < 0.67) & ~atlas)
     return mask | (~atlas & (v > 0.77) & (((hue - np.median(hue[cheek]) > 7) & (hue < 70) & (sat > 0.2)) | (light < 0.55 * np.median(light[cheek]))))
+
+
+def past_hairline(before, face):
+    """0 on the face, 1 in the hair, where a head's hairline runs as an oval round the face (`face`: its middle and its half width and height, u and v): over some 2 cm strand by strand, the hair the map paints there told by its light against the skin round it."""
+    u, v, atlas = head_regions(before.shape[:2])
+    light = before.mean(axis=-1)
+    strand = blur(light, max(2, light.shape[1] // 60)) - blur(light, 1)
+    out = np.hypot((u - face[0]) / face[2], np.maximum(v - face[1], 0) / face[3])
+    return np.where(atlas, 1.0, np.clip((out - 0.98) / 0.12 + np.clip(strand / 0.02, -1, 1) * np.clip((out - 0.92) / 0.08, 0, 1) * np.clip((1.12 - out) / 0.08, 0, 1) * 0.45, 0, 1)).astype(np.float32)
 
 
 def surface_map(end, size):
@@ -1071,7 +1412,7 @@ def plates(rgb, color, trim, boxes):
     relief = np.zeros(rgb.shape[:2], dtype=np.float32)
     for bone, side, x0, x1, z0, z1, *pair in boxes:
         origin = bone_at(bone)
-        faces = {'front': facing[..., 1] < -0.35, 'back': facing[..., 1] > 0.35, 'up': facing[..., 2] > 0.35}[side] & known
+        faces = {'front': facing[..., 1] < -0.35, 'back': facing[..., 1] > 0.1, 'up': facing[..., 2] > 0.35}[side] & known
         for mirror in ((1, -1) if pair else (1,)):
             rx = (x if mirror == 1 else 2 * middle - x) - origin.x
             rz = z - origin.z
@@ -1088,6 +1429,41 @@ def plates(rgb, color, trim, boxes):
             relief = np.maximum(relief, np.where(faces, np.clip(inside / 0.004, 0, 1), 0))
     global PLATED
     PLATED = relief
+
+
+def hoar(rgb, share):
+    """Hoarfrost on a suit (`rgb`, in place), `share` of it at its thickest: on what faces up (as the figure stands) and to the front, where the air blew out, in patches and feathers, the cloth showing through between them."""
+    at, facing = surface_map('_body', rgb.shape[:2])
+    known = ~np.isnan(at[..., 0])
+    h, w = rgb.shape[:2]
+    cover = 0.75 * dress.fbm(h, w, 14, 97) + 0.35 * dress.fbm(h, w, 90, 98) + 0.22 * np.nan_to_num(facing[..., 2]) - 0.12 * np.nan_to_num(facing[..., 1]) - 0.32
+    cover = np.where(known, np.clip(cover / 0.4, 0, 1), 0) * share
+    cover[rgb.max(axis=-1) < 0.012] = 0
+    rgb[:] = rgb * (1 - cover[..., None]) + np.array((0.66, 0.73, 0.8), dtype=np.float32) * cover[..., None]
+
+
+def short_hair(rgb, where, color, share):
+    """Short hair painted onto a head's map (`rgb`, in place) in `color`, covering at most `share` of the skin: 'hair' a cropped head from the hairline to the nape, 'fringe' what is left of it round a bald crown, 'beard' cheeks, chin and upper lip, the lips left out."""
+    h, w = rgb.shape[:2]
+    u, v, atlas = head_regions((h, w))
+    off = np.abs(u - 0.5)
+    ears = (np.abs(off - 0.25) < 0.055) & (v > 0.57) & (v < 0.725)
+    if where == 'beard':
+        jaw = (off < 0.2) & (v > 0.488) & (v < 0.56 + 1.0 * np.clip(off - 0.07, 0, 0.11))
+        lip = (off < 0.066) & (v > 0.55) & (v < 0.637 - 0.3 * off)
+        there = (jaw | lip) & ~((off < 0.062) & (np.abs(v - 0.595) < 0.011))
+    else:
+        face = (off / 0.165) ** 2 + ((v - 0.7) / 0.19) ** 2 < 1
+        there = ~face & ~ears & ((v > 0.72) | ((off > 0.3) & (v > 0.62)) | ((np.abs(off - 0.18) < 0.02) & (v > 0.66)))
+        if where == 'fringe':
+            there &= v < 0.86 - 0.25 * np.clip(off - 0.16, 0, 0.3)
+    edge = blur(there.astype(np.float32), max(2, w // (150 if where == 'beard' else 90)))
+    rng = np.random.default_rng(83)
+    fine = blur(rng.normal(0, 1, (h, w)).astype(np.float32), max(1, w // 1024))
+    fine = np.clip(0.5 + fine / (3 * max(1e-4, fine.std())), 0, 1)
+    thick = np.clip(edge * 1.5 - 0.5 * fine, 0, 1) * share * (0.6 + 0.4 * fine) * ~atlas
+    tone = np.array(color, dtype=np.float32) * (0.8 + 0.4 * fine[..., None])
+    rgb[...] = np.clip(rgb * (1 - thick[..., None]) + tone * thick[..., None], 0, 1)
 
 
 def smoothed(rgb, boxes, radius):
@@ -1190,8 +1566,8 @@ def gold_tooth():
             TOOTH.extend((corners[0], corners[i], corners[i + 1]) for i in range(1, len(corners) - 1))
 
 
-def wrinkles(rgb, share):
-    """An old woman's wrinkles drawn onto a head's map, dark creases with the skin rising pale beside them: across the forehead, fanning out from the eyes' corners, the bags under them, from the nose past the mouth, down the cheeks, round the lips and across the neck."""
+def wrinkles(rgb, share, low=0.0):
+    """An old woman's wrinkles drawn onto a head's map, dark creases with the skin rising pale beside them: across the forehead, fanning out from the eyes' corners, the bags under them, from the nose past the mouth, down the cheeks, round the lips and across the neck. `low` keeps those of the forehead that much lower, under a low hairline."""
     rng = np.random.default_rng(71)
     lines = []
 
@@ -1203,7 +1579,7 @@ def wrinkles(rgb, share):
         wave = np.convolve(rng.normal(0, 1, 32), np.ones(5) / 5, 'same')[4:28]
         lines.append((np.stack([u, v + 0.0016 * wave], axis=1), width, depth * np.clip(np.sin(np.pi * np.linspace(0.04, 0.96, 24)) * 1.6, 0, 1)))
 
-    for k, v in enumerate((0.788, 0.803, 0.819, 0.836)):
+    for k, v in enumerate(0.788 + share_up * (0.048 - low) for share_up in (0, 0.31, 0.65, 1)):
         line([(0.425 + 0.006 * k, v - 0.004), (0.46, v + 0.003), (0.5, v - 0.001), (0.54, v + 0.003), (0.575 - 0.006 * k, v - 0.004)], 0.0016, 0.8)
     for side in (-1, 1):
         at = lambda du, v, s=side: (0.5 + s * du, v)
@@ -1242,7 +1618,7 @@ def wrinkles(rgb, share):
 
 
 def dye(img, how, head, before):
-    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Colateral Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `smooth` smooths the cloth within boxes of the map (see smoothed: Spare's suit without its jacket's pockets, placket and seams); `level` lifts the shade baked in round the neck (see levelled: where Spare's collar lay); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `wrinkles` draws an old woman's wrinkles (see wrinkles); `bald` takes the stubble off a scalp (Rask's), its skin the forehead's; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
+    """Lays one of the person's colors over a texture (`before`, its colors as the avatar has them): `times` multiplies each channel (the President's sprayed-on orange); `skin` multiplies the skin a body's map paints (his hands); `pale` dyes the pale, unsaturated pixels (Rask's yellowed shirt); `hue` dyes the pixels within a range of hue (wrapping past 360) and over a saturation, each keeping its light and dark, and, given a sixth value, only cloth: the dark cloth (`dark`: a suit, not the shirt under it) or the cloth within a box of the map (Kesh's vest her coverall's grey, Crisp's shirt Colateral Cola's red, the President's tie gold and his suit the regime's navy, Quill's suit navy; a seventh value takes every pixel within the box, the skin's colors too: Spare's tan boots); `plates` lays a suit's hard plates by where the map lies on the body (see plates); `smooth` smooths the cloth within boxes of the map (see smoothed: Spare's suit without its jacket's pockets, placket and seams); `level` lifts the shade baked in round the neck (see levelled: where Spare's collar lay); `hatless` lifts the shade a cap left on the forehead (Hedda's); `cover` paints bare skin within a box as a top worn under the clothes (Pim's, under her open hoodie); `stamp` paints a box out with the cloth beside it (Hedda's SECURITY print and badge, Kesh's radio); `grime`, `soot`, `stains` and `spray` lay dirt, a welder's soot, sweat and grease, and spray-painted tags (see dress.py); `tint` dyes hair a color, strand by strand (Pim's pink, the President's gold), on a head's map (`hair`, its fringe, scalp and the cards at its lower right, never the chest's skin the map lays out beside them; a fourth value moves the forehead's edge up to that v) or on a map of hair cards (`cards`, a box of it left out where given); `salt` turns a share of a head's or its hair cards' strands another color, along the way they run; `tooth` gilds one upper front tooth (see gold_tooth); `grey` greys the hair by a share, each strand against the light around it, towards a color where one is given (salt and pepper), over the whole scalp with `scalp` (fair hair near the skin's color); `age` lays the wrinkles, spots and sag of an old face over the skin by a share; `wrinkles` draws an old woman's wrinkles (see wrinkles); `bald` takes the stubble off a scalp (Rask's), its skin the forehead's; `shave` lays the shaved head over the hair (see shave): the strip's hair, the scalp's skin carried in from the head's own and the stubble the cropped head grows, the dark color's and grey, at most at a density."""
     px = pixels(img)
     rgb = px[..., :3]
     kind = how[0]
@@ -1306,8 +1682,12 @@ def dye(img, how, head, before):
             rgb[stitches] *= 0.45
     elif kind == 'plates':
         plates(rgb, how[1], how[2], how[3])
+    elif kind == 'hoar':
+        hoar(rgb, how[1])
     elif kind == 'smooth':
         smoothed(rgb, how[1], how[2])
+    elif kind == 'grown':
+        short_hair(rgb, *how[1:])
     elif kind == 'level':
         levelled(rgb, how[1])
     elif kind == 'grime':
@@ -1334,7 +1714,7 @@ def dye(img, how, head, before):
         # hair dyed a color, each strand keeping its light against the hair's mean: on a head's
         # map the hair it paints, on a map of hair cards all of it (a box of it left out: lashes)
         if how[2] == 'hair':
-            mask = painted_hair(before, how[3] if len(how) > 3 else 0.845)
+            mask = painted_hair(before, how[3] if len(how) > 3 and how[3] else 0.845)
         else:
             # every texel a card shows, by its alpha: a strand painted near black too
             mask = px[..., 3] > 0.02
@@ -1346,8 +1726,27 @@ def dye(img, how, head, before):
         strand = light - blur(light, max(2, rgb.shape[1] // 100))
         strand /= max(float(strand[mask].std()), 1e-3)
         share = np.clip(blur(mask.astype(np.float32), max(2, rgb.shape[1] // 250)) * 1.6 - 0.3, 0, 1)[..., None]
-        dyed = np.array(how[1], dtype=np.float32) * np.clip(1 + 0.3 * strand, 0.4, 1.6)[..., None]
+        if how[2] == 'hair' and len(how) > 4 and how[4]:
+            share = share * past_hairline(before, how[4])[..., None]
+        # (white hair shows less of its strands: a sixth value, or a hair card's fifth)
+        depth = how[5] if head and len(how) > 5 else how[4] if not head and len(how) > 4 else 0.3
+        dyed = np.array(how[1], dtype=np.float32) * np.clip(1 + depth * strand, 0.4, 1.6)[..., None]
         rgb[...] = rgb * (1 - share) + dyed * share
+    elif kind == 'salt':
+        # strands of the hair a map paints gone another color, along the way they run: on a head's
+        # map or on one of hair cards (a box of it left out: lashes)
+        if head:
+            mask = painted_hair(before)
+        else:
+            mask = px[..., 3] > 0.02
+            if len(how) > 3:
+                mask &= dress.region(rgb.shape[:2], how[3]) < 0.5
+        light = before.mean(axis=-1)
+        around = blur(light, max(2, rgb.shape[1] // 100))
+        gone = (wig.streaks(light, mask.astype(np.float32), how[2]) * mask)[..., None]
+        if head and len(how) > 3:
+            gone = gone * past_hairline(before, how[3])[..., None]
+        rgb[...] = rgb * (1 - gone) + np.array(how[1], dtype=np.float32) * np.clip(light / np.maximum(around, 1e-3), 0.5, 1.6)[..., None] * gone
     elif kind == 'tooth':
         # one of the upper front teeth gold (see TOOTH), its own shading kept
         mask = triangles_mask(rgb.shape[:2], TOOTH)
@@ -1364,10 +1763,33 @@ def dye(img, how, head, before):
         if head and len(how) > 3:
             # fair hair a head's map paints over its whole scalp, too near the skin's color to
             # be told from it: the scalp as the heads' shared map lays it out, ears left out
+            # ('brow': the hair told by its color, only the forehead kept clear)
             u, v, atlas = head_regions(rgb.shape[:2])
-            mask |= scalp_region(u, v) & (rgb.max(axis=-1) > 0.05)
+            if how[3] == 'scalp':
+                mask |= scalp_region(u, v) & (rgb.max(axis=-1) > 0.05)
             # never on the forehead below the hairline, which a fringe's shadow yellows
-            mask &= ~((np.abs(u - 0.5) < 0.12) & (v < 0.845))
+            forehead = (np.abs(u - 0.5) < 0.12) & (v < 0.845)
+            if how[3] == 'brow':
+                # the hairline a bow over the brow, falling to the temples, its strands uneven,
+                # and hair all the way behind it; whatever a cap's shadow made of the skin there
+                side = np.abs(u - 0.5) / 0.15
+                uneven = 0.004 * np.sin(u * 47) + 0.0007 * np.sin(u * 937 + 1.3) + 0.0006 * np.sin(u * 2210 + 0.4)
+                line = 0.735 + 0.115 * np.sqrt(np.clip(1 - side * side, 0, 1)) + uneven
+                forehead = (side < 1) & (v < line)
+                mask |= (side < 1) & (v >= line) & (v < 0.9)
+            forehead &= ~atlas
+            mask &= ~forehead
+            if len(how) > 4:
+                # no hair below this height of the map: the neck's skin in the hair's shade
+                mask &= atlas | (v > how[4])
+            # the skin under the hairline takes the forehead's own tone, its pores and creases kept
+            tone = np.median(rgb[(np.abs(u - 0.5) < 0.07) & (v > 0.77) & (v < 0.79)], axis=0)
+            r = max(2, rgb.shape[1] // 80)
+            theirs = blur(forehead.astype(np.float32), r)
+            broad = blur_rgb(rgb * forehead[..., None], r) / np.maximum(theirs, 1e-3)[..., None]
+            even = np.clip((v - 0.77) / 0.03, 0, 1) * np.clip((0.15 - np.abs(u - 0.5)) / 0.04, 0, 1) * forehead
+            rgb *= 1 + even[..., None] * (np.clip(tone / np.maximum(broad, 1e-3), 0.6, 1.8) - 1)
+            np.clip(rgb, 0, 1, out=rgb)
         light = rgb.mean(axis=-1)
         # the strands as the map draws them, their light against the light around them, so a
         # shadow painted into the hair stays grey and a pale patch of it (a lighter band painted
@@ -1382,8 +1804,19 @@ def dye(img, how, head, before):
             salt = np.clip(0.6 + 0.4 * strand, 0, 1)[..., None]
             white = pepper * (1 - salt) + white * salt
         # the hair's edge eased into the skin over a few pixels
-        share = np.clip(blur(mask.astype(np.float32), 2) * 1.6 - 0.3, 0, 1)[..., None] * how[1]
+        soft = 9 if len(how) > 3 and how[3] == 'brow' else 2
+        share = np.clip(blur(mask.astype(np.float32), soft) * 1.6 - 0.3, 0, 1)[..., None] * how[1]
         rgb[...] = rgb * (1 - share) + white * share
+    elif kind == 'brow':
+        # the forehead, brows and temples of another avatar's bare one in place of a fringe the map
+        # paints over them (the heads share one map), in this skin's own tone
+        u, v, _ = head_regions(rgb.shape[:2])
+        theirs = pixels(head_map(how[1], 'color', img))[..., :3]
+        cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
+        theirs = theirs * (np.median(before[cheek], axis=0) / np.maximum(np.median(theirs[cheek], axis=0), 1e-3))
+        side = np.abs(u - 0.5)
+        share = np.clip((v - (how[2] if len(how) > 2 else 0.728) + 0.045 * np.clip((side - 0.115) / 0.02, 0, 1)) / 0.014, 0, 1) * np.clip((0.9 - v) / 0.02, 0, 1) * np.clip((0.2 - side) / 0.03, 0, 1)
+        rgb[...] = rgb * (1 - share[..., None]) + np.clip(theirs, 0, 1) * share[..., None]
     elif kind == 'goggled':
         # the pale rings the tanner's goggles left round the eyes
         u, v, _ = head_regions(rgb.shape[:2])
@@ -1420,22 +1853,35 @@ def dye(img, how, head, before):
         grey = rgb.mean(axis=-1, keepdims=True)
         aged = (rgb * (1 - 0.2 * how[1]) + grey * 0.2 * how[1]) * detail[..., None] ** (2.4 * how[1])
         rgb[skin] = aged[skin]
+    elif kind == 'hatless':
+        # the shadow a cap left baked in on the forehead under it, lifted off the skin and off
+        # the colors the hair is told by; up into the hairline it stays
+        u, v, _ = head_regions(rgb.shape[:2])
+        line = 0.8255 - 0.27 * np.abs(u - 0.5)
+        under = np.clip((v - line) / 0.003 + 0.5, 0, 1) * np.clip((0.885 - v) / 0.03, 0, 1) * (np.abs(u - 0.5) < 0.17)
+        for part in (rgb, before):
+            fair = np.clip((part.mean(axis=-1) - 0.24) / 0.12, 0, 1)
+            part *= 1 + (under * fair)[..., None] * (np.array(how[1], dtype=np.float32) - 1)
+        np.clip(rgb, 0, 1, out=rgb)
     elif kind == 'wrinkles':
-        wrinkles(rgb, how[1])
+        wrinkles(rgb, *how[1:])
     elif kind == 'bald':
         # the stubble a head's map paints over its scalp taken out: the forehead's tone, a third
-        # of the scalp's own broad blotches, and the grain of the skin at the side of the neck,
+        # of the scalp's own broad blotches, and the grain of the skin under the jaw (well inside
+        # the map: its edge in the patch would stand all over the scalp as a row of scars),
         # laid mirrored so no seam shows; eased in behind the hairline and round the ears
         h, w = rgb.shape[:2]
         u, v, atlas = head_regions((h, w))
         r = max(2, w // 90)
         head = ~atlas & (rgb.max(axis=-1) > 0.05)
-        bare = blur((scalp_region(u, v) & (v > 0.6)).astype(np.float32), r) * head
+        # and the shaven rest of the sideburns, a grey patch between the temple and the ear
+        side = (np.abs(np.abs(u - 0.5) - 0.187) < 0.022) & (v > 0.66) & (v < 0.8)
+        bare = blur(((scalp_region(u, v) & (v > 0.6)) | side).astype(np.float32), r) * head
         brow = head & (np.abs(u - 0.5) < 0.08) & (v > 0.85) & (v < 0.87)
         tone = np.median(rgb[brow], axis=0)
         broad = blur_rgb(rgb, r * 3)
         broad = 1 + (broad / np.maximum(np.median(broad[bare > 0.9], axis=0), 1e-3) - 1) * 0.33
-        rows, cols = np.nonzero((u > 0.2) & (u < 0.34) & (v > 0.41) & (v < 0.49))
+        rows, cols = np.nonzero((u > 0.3) & (u < 0.42) & (v > 0.4) & (v < 0.48))
         patch = rgb[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
         grain = patch / np.maximum(blur_rgb(patch, max(2, w // 200)), 1e-3)
         grain = np.concatenate([grain, grain[::-1]], axis=0)
@@ -1528,10 +1974,13 @@ def dye(img, how, head, before):
         nape = np.clip((at[..., 2] - 0.005) / 0.03, 0, 1)
         burns = 1 - (1 - np.clip((at[..., 1] + 0.04) / 0.02, 0, 1)) * (1 - np.clip((at[..., 2] - 0.06) / 0.02, 0, 1))
         thins = np.clip(blur(rim, r) / 0.6, 0, 1)
-        density = np.clip(blur(density, 2 * r) / 0.8, 0, 1) * (0.75 + 0.5 * salt) * how[2] * nape * burns * reach * thins
+        # (on her temples the cropped head's own hairline lies farther back than hers)
+        density = np.maximum(density, 0.62 * thins)
+        density = np.clip(np.clip(blur(density, 2 * r) / 0.8, 0, 1) * (0.75 + 0.5 * salt) * how[2] * nape * burns * reach * thins, 0, 0.94)
         density = density[..., None]
         salt = salt[..., None]
-        stubble = np.array(how[1], dtype=np.float32) * (1 - salt) + np.array([0.5, 0.49, 0.48], dtype=np.float32) * salt
+        # (its grey hairs as light as `how` says: near the skin's own tone they would pass for bare skin)
+        stubble = np.array(how[1], dtype=np.float32) * (1 - salt) + np.array([1, 0.98, 0.96], dtype=np.float32) * how[3] * salt
         shorn = bare * (1 - density) + stubble * density
         rgb[head] = (shorn * (1 - on) + strip * on)[head]
         # the patch where the fringe was (see shave): the other half of the head as laid above, mirrored
@@ -1704,11 +2153,17 @@ def bleed(img):
     img.update()
 
 
+named = set()
 for slot in body.material_slots:
     old = slot.material
     stem = old.name.lower()
     end = next((e for e in ROUGHNESS if stem.endswith(e)), '_body')
-    plain = bpy.data.materials.new(f'{WHO}{end}')
+    # a part beside the body (a tool belt, a badge) is colored as the body is, and its maps are
+    # written under a name of its own: two maps of one name are one picture in the file
+    part = end if end not in named else '_' + stem.split('.')[0].rsplit('_', 1)[-1]
+    assert part not in named, f'{WHO}: two maps would be named {part}'
+    named.add(part)
+    plain = bpy.data.materials.new(f'{WHO}{part}')
     plain.use_nodes = True
     nodes, links = plain.node_tree.nodes, plain.node_tree.links
     bsdf = nodes['Principled BSDF']
@@ -1724,7 +2179,7 @@ for slot in body.material_slots:
             dye(img, how, end == '_head', before)
         if cut:
             bleed(img)
-        save(img, f'{WHO}{end}', 'PNG' if cut else 'JPEG')
+        save(img, f'{WHO}{part}', 'PNG' if cut else 'JPEG')
         tex = nodes.new('ShaderNodeTexImage')
         tex.image = img
         links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
@@ -1780,7 +2235,7 @@ for slot in body.material_slots:
                 stamp(px[..., :3], how[1], how[2])
             img.pixels.foreach_set(px.reshape(-1))
             img.update()
-        save(img, f'{WHO}{end}_normal', 'JPEG')
+        save(img, f'{WHO}{part}_normal', 'JPEG')
         tex = nodes.new('ShaderNodeTexImage')
         tex.image = img
         tex.image.colorspace_settings.name = 'Non-Color'
@@ -2007,7 +2462,7 @@ FRONT_EVEN = 0.04
 def dressed(spec):
     """What the person wears or carries built in code (CAST's `dress`), joined into the body so one skinned mesh carries it: `boots`, the magnetic boots in place of the shoes (see unshod, boots); `seals`, a pressure suit's seals in its first value's color: the jacket's collar, lapels and the shirt in its opening taken out where its second value's boxes of the map lie (see open_neck), the suit's cloth closing over the chest and rising into the helmet's ring snug round the base of the neck (see neck_seal), the gloves' rings at the cuffs and the air and gel ports on the chest; `cigar`, a cigar in the mouth's left corner (the bust's alone: in person it smoulders in the office's ashtray); `goggles`, welding goggles pushed up onto the forehead, their cups tipped up against it, their thin strap lying on the head; `coif`, hair of that color lacquered into one combed-back piece (see coif); `bun`, hair of that color wound into a bun at the back of the head (see bun); `pin`, a round pin on the left lapel (`ministry`: gold, the regime's sun and stars in its navy enamel; `cola`: Colateral Cola's red with its white wave); `apron`, a leather apron draped over the front from the chest to above the knees, hanging straight across the legs, with a strap round the neck and ties round the waist. Returns the names of the materials only the bust shows."""
     # the shoes out first: what follows counts the body's vertices as they then are
-    feet = unshod() if spec.get('boots') else None
+    feet = unshod(('L', 'R') if len(spec['boots']) < 3 else (spec['boots'][2],)) if spec.get('boots') else None
     opening = open_neck(spec['seals'][1]) if spec.get('seals') else None
     tree, near, verts = dress.body_tree(body)
     left_eye, right_eye, mouth, _ = face_marks()
@@ -2028,6 +2483,15 @@ def dressed(spec):
         v, f, uv = dress.tube(start, axis, 0.14, 0.0095, sides=14, rings=12, taper=0.08)
         made.append(dress.mesh_object('cigar', v, f, uv, mat, head_only(v)))
         bust_only.append(mat.name)
+    over = tree
+    if spec.get('wig'):
+        locks = wig.wig(WHO, body, bone_at('Head'), spec['wig'], (left_eye + right_eye) / 2, crown, save)
+        made.append(locks)
+        # the goggles press that hair down, they do not lie under it
+        whole = [tuple(p.vertices) for p in body.data.polygons if not body.data.materials[p.material_index].name.lower().endswith('_opacity')]
+        over = BVHTree.FromPolygons([*verts, *(v.co for v in locks.data.vertices)], [*whole, *(tuple(len(verts) + i for i in p.vertices) for p in locks.data.polygons)])
+    if spec.get('wisps'):
+        made.append(wisps(*spec['wisps']))
     if spec.get('goggles'):
         # pushed up off the eyes: the strap a thin elastic band lying on the head, round the
         # forehead at the hairline and down behind over the widest of the skull, pressing the
@@ -2035,14 +2499,52 @@ def dressed(spec):
         strap = []
         for i in range(48):
             a = 2 * math.pi * i / 48
-            z = eye_z + 0.068 - 0.07 * (1 - math.cos(a)) / 2
+            z = eye_z + (0.086 if spec.get('wig') else 0.068) - 0.07 * (1 - math.cos(a)) / 2
             centre = Vector((face_x, head.y + 0.005, z))
             ray = Vector((math.sin(a), -math.cos(a), 0))
-            found = hit(tree, centre + ray * 0.25, -ray)
+            found = hit(over, centre + ray * 0.25, -ray)
             if found:
                 strap.append([found[0], found[1].normalized(), a])
+        if spec.get('wig'):
+            # an elastic band presses thick hair to one even line
+            axis = Vector((face_x, head.y + 0.005, 0))
+            far = [(Vector((s[0].x, s[0].y, 0)) - axis).length for s in strap]
+            middle = sorted(far)[len(far) // 2]
+            far = [max(0.85 * middle, min(1.2 * middle, r)) for r in far]
+            # as far out as the hair mostly lies there: what stands off is held under it
+            far = [sorted(far[(i + d) % len(far)] for d in range(-3, 4))[3] for i in range(len(far))]
+            far = [sum(far[(i + d) % len(far)] for d in range(-2, 3)) / 5 + 0.002 for i in range(len(far))]
+            for s, r in zip(strap, far):
+                s[0] = Vector((face_x + math.sin(s[2]) * r, head.y + 0.005 - math.cos(s[2]) * r, s[0].z))
+                s[1] = Vector((math.sin(s[2]), -math.cos(s[2]), 0.15)).normalized()
         for _ in range(3):
             strap = [[(strap[i - 1][0] + 2 * strap[i][0] + strap[(i + 1) % len(strap)][0]) / 4, ((strap[i - 1][1] + 2 * strap[i][1] + strap[(i + 1) % len(strap)][1]) / 4).normalized(), strap[i][2]] for i in range(len(strap))]
+        if spec.get('wig'):
+            # the hair swells up again above and below it, and lies under the two cups as well
+            hub = Vector((face_x, head.y + 0.005, 0))
+
+            def pressed(at, under):
+                # how a point lies once the strap and the cups are on, `under` them (m)
+                out = Vector((at.x, at.y, 0)) - hub
+                a = math.atan2(out.x, -out.y)
+                p = min(strap, key=lambda s_: abs((s_[2] - a + math.pi) % (2 * math.pi) - math.pi))[0]
+                cup = abs(abs(a) - 0.34) < 0.24
+                off = max(0.0, at.z - p.z - (0.034 if cup else 0.008), p.z - at.z - (0.016 if cup else 0.008))
+                most = (Vector((p.x, p.y, 0)) - hub).length - under + off * 0.9
+                # squeezed together, never laid on one shell: the lower layers, dark at their
+                # roots, stay under the upper ones
+                give = 0.014
+                deep = out.length - (most - give)
+                return at - out * (1 - (most - give * math.exp(-deep / give)) / out.length) if deep > 0 else at
+
+            for v in locks.data.vertices:
+                v.co = pressed(v.co, 0.002)
+            # the skull above the strap gives way with it, or its skin shows through the hair
+            place, back = body.matrix_world, body.matrix_world.inverted()
+            for v in body.data.vertices:
+                at = place @ v.co
+                if at.z > strap[0][0].z + 0.004 and at.z > head.z:
+                    v.co = back @ pressed(at, 0.018)
         ring = [p + n * 0.0025 for p, n, _ in strap]
         ring.append(ring[0])
         normals = [n for _, n, _ in strap] + [strap[0][1]]
@@ -2054,19 +2556,19 @@ def dressed(spec):
         rubber = dress.material(f'{WHO}_goggles', color, height, strength=2, roughness=0.55, metallic=0.3, save=save)
         glass = dress.material(f'{WHO}_lens', color, height, strength=1, roughness=0.08, save=save)
         # the two cups on the strap either side of the forehead's middle, tipped up against the
-        # head so their glass looks up at the ceiling, joined by a bridge of steel
+        # head so their glass looks up over whoever stands before them, joined by a bridge of steel
         centres = []
         for side in (1, -1):
             p, n, _ = min(strap, key=lambda s_: abs(((s_[2] - side * 0.34) + math.pi) % (2 * math.pi) - math.pi))
-            normal = (n + Vector((0, 0, 1.6))).normalized()
-            base = p + n * 0.004
+            normal = (n + Vector((0, 0, 1.3))).normalized()
+            base = p + n * (0.005 if spec.get('wig') else 0.004)
             v, f, uv = dress.tube(base, normal, 0.016, 0.02, sides=18, rings=2, cap=False, taper=-0.1)
             made.append(dress.mesh_object(f'goggle-cup{side}', v, f, [(u * 0.5, w) for u, w in uv], rubber, head_only(v)))
             v, f, uv = dress.disc(base + normal * 0.015, normal, 0.0215, 0.001)
             made.append(dress.mesh_object(f'goggle-glass{side}', v, f, [(0.5 + 0.5 * u, w) for u, w in uv], glass, head_only(v)))
             centres.append(base + normal * 0.008)
         if len(centres) == 2:
-            v, f, uv = dress.tube(centres[0], centres[1] - centres[0], (centres[1] - centres[0]).length, 0.003, sides=8, rings=2)
+            v, f, uv = dress.tube(centres[0], centres[1] - centres[0], (centres[1] - centres[0]).length, 0.0045, sides=8, rings=2)
             made.append(dress.mesh_object('goggle-bridge', v, f, [(0.34 + 0.15 * u, w) for u, w in uv], rubber, head_only(v)))
     if spec.get('seals'):
         # a pressure suit's seals: the helmet's ring snug round the base of the neck, the gloves'
@@ -2107,30 +2609,47 @@ def dressed(spec):
             hand, fore = bone_at(f'{side} Hand'), bone_at(f'{side} Forearm')
             along = (hand - fore).normalized()
             ring(hand - along * 0.045, along, 0.035, f'cuff-{side}', 0.025, lambda v, s=side: dress.weights_near(near, body, v, [f'Bip01 {s} Forearm']))
+    if spec.get('rent'):
+        made.extend(rent(tree, near, *spec['rent']))
     if spec.get('coif'):
         made.append(coif(tree, spec['coif'], face_x, eye_z, head_only))
+    if spec.get('paper'):
+        made.append(paper_hat(tree, spec['paper'], eye_z, head, face_x, head_only))
     if spec.get('bun'):
         made.append(bun(tree, spec['bun'], head, crown, face_x, head_only))
+    outer = tree
+    if spec.get('garb'):
+        cloth = garb.garment(body, near, bone_at, WHO, spec['garb'], save)
+        made.extend(cloth)
+        # what is pinned on is pinned to the garment
+        verts_out, faces_out = [], []
+        for part in cloth:
+            start = len(verts_out)
+            verts_out.extend(part.matrix_world @ v.co for v in part.data.vertices)
+            faces_out.extend([start + i for i in f.vertices] for f in part.data.polygons)
+        outer = BVHTree.FromPolygons(verts_out, faces_out)
     if spec.get('pin'):
         # on the left lapel, a hand's breadth below the collarbone
         spine2 = bone_at('Spine2')
-        found = hit(tree, Vector((spine2.x + 0.085, spine2.y - 0.4, bone_at('Neck').z - 0.085)), Vector((0, 1, 0)))
+        found = hit(outer, Vector((spine2.x + 0.085, spine2.y - 0.4, bone_at('Neck').z - 0.085)), Vector((0, 1, 0)))
         if found:
             if spec['pin'] == 'ministry':
                 color, height = dress.emblem(256, 256, 65, (0.8, 0.6, 0.22), (0.06, 0.08, 0.22))
             else:
                 color, height = dress.wave_pin(256, 256, 66)
             mat = dress.material(f'{WHO}_pin', color, height, strength=3, roughness=0.35, metallic=0.0, save=save)
-            v, f, uv = dress.disc(found[0] + found[1] * 0.001, found[1], 0.014, 0.003)
+            v, f, uv = dress.disc(found[0] + found[1] * (0.004 if outer is not tree else 0.001), found[1], 0.014, 0.003)
             made.append(dress.mesh_object('pin', v, f, uv, mat, dress.weights_near(near, body, v, ['Bip01 Spine2', 'Bip01 Spine1'])))
     if spec.get('opencoat'):
         made.extend(opencoat(tree, near, spec['opencoat']))
     if spec.get('apron'):
-        made.extend(apron(tree, near))
+        made.extend(apron(outer, near) if spec['apron'] is True else waist_apron(outer, near, spec['apron']))
     if spec.get('gloves'):
-        gloves(spec['gloves'])
+        gloves(spec['gloves'], spec.get('close', False))
     if spec.get('helmet'):
-        made.extend(helmet(spec['helmet'], verts))
+        made.extend(helmet(spec['helmet'], verts, spec.get('cracked', False)))
+    if spec.get('pack'):
+        made.extend(lifepack(spec['helmet'], tree))
     if feet:
         made.extend(boots(tree, feet, *spec['boots']))
     for obj in made:
@@ -2139,14 +2658,142 @@ def dressed(spec):
     dress.join(body, made)
     if opening:
         weld_rim(opening, first)
+    if spec.get('garb'):
+        garb.bare(body, bone_at, spec['garb'], first)
     return bust_only
 
 
+def paper_hat(tree, color, eye_z, head, face_x, head_only):
+    """A birthday's hat of tissue paper in `color`: a band pulled down over the brow and round above the
+    ears, snug on the hair, its upper edge cut into points of uneven height that stand as the paper
+    lets them, one of them flopped over outwards; too wide for the head, so its slack is laid in a
+    fold behind one temple; crumpled from having been folded flat for a year."""
+    n, rows, points = 240, 8, 11
+    rng = np.random.default_rng(91)
+    heights, leans = rng.uniform(0.026, 0.038, points), rng.uniform(-0.008, 0.005, points)
+    flopped, fold = 7, 2 * math.pi * 0.3
+    verts, faces, uvs = [], [], []
+    base = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        # on the middle of the brow, over the ears, a little lower at the back, askew
+        z = eye_z + 0.052 - 0.016 * (1 - math.cos(a)) / 2 + 0.005 * math.sin(a)
+        centre = Vector((face_x, head.y + 0.005, z))
+        ray = Vector((math.sin(a), -math.cos(a), 0))
+        # the widest the head is over the band's lower half: paper bridges a hollow, it never sinks into it
+        out = [(found[0] - centre).dot(ray) for dz in (0, 0.008, 0.016) for found in [hit(tree, centre + ray * 0.25 + Vector((0, 0, dz)), -ray)] if found]
+        base.append((centre, ray, max(out) if out else 0.09))
+    reach = [r for _, _, r in base]
+    for _ in range(14):
+        reach = [max(reach[i], (reach[i - 1] + 2 * reach[i] + reach[(i + 1) % n]) / 4) if _ < 7 else (reach[i - 1] + 2 * reach[i] + reach[(i + 1) % n]) / 4 for i in range(n)]
+    crumple = dress.fbm(64, n, 34, 92) - 0.5
+    for i in range(n):
+        centre, ray, _ = base[i]
+        part = i * points / n
+        k_point = int(part) % points
+        saw = 1 - abs(part % 1 * 2 - 1)
+        # the cut runs a little hollow from tip to notch, as scissors through folded paper leave it
+        tall = 0.03 + heights[k_point] * saw ** 1.15
+        # the fold: the paper doubled back on itself
+        a = 2 * math.pi * i / n
+        doubled = 0.0035 * max(0.0, 1 - abs(a - fold) / 0.09)
+        for k in range(rows + 1):
+            t = k / rows
+            up = max(0.0, (tall * t - 0.03) / 0.036)
+            bent = crumple[int(t * 60), i] * (0.0025 + 0.009 * t) + 0.0009 * math.sin(i * 1.9) * t
+            lean = -0.003 * t + leans[k_point] * up * up
+            down = 0.0
+            if k_point == flopped:
+                lean += 0.03 * up ** 1.5
+                down = 0.024 * up * up
+            verts.append(centre + ray * (reach[i] + 0.0016 + doubled + bent + lean) + Vector((0, 0, tall * t - down)))
+    for i in range(n):
+        j = (i + 1) % n
+        for k in range(rows):
+            q = [c * (rows + 1) + r for c, r in ((i, k), (j, k), (j, k + 1), (i, k + 1))]
+            faces.append(q)
+            uvs.extend([(i / n * 4, k / rows), ((i + 1) / n * 4, k / rows), ((i + 1) / n * 4, (k + 1) / rows), (i / n * 4, (k + 1) / rows)])
+    # tissue: fine crinkles up and down, sharp creases where it lay folded, its dye paler along them
+    h, w = 512, 512
+    crinkle = 0.6 * dress.noise(h, w, 90, 93) + 0.4 * dress.fbm(h, w, 24, 94)
+    u = np.linspace(0, 1, w, endpoint=False)
+    creases = np.clip(1 - np.abs((u * 3) % 1 - 0.5) * w / 3 / 2.5, 0, 1)[None, :] * np.ones((h, 1))
+    tone = 0.8 + 0.35 * (crinkle - 0.5) + 0.3 * creases
+    mat = dress.material(f'{WHO}_paper', np.clip(tone[..., None] * np.array(color)[None, None], 0, 1), crinkle + 0.5 * creases, strength=5, roughness=0.95, save=save)
+    # one sheet, seen from both sides, its faces turned off the head
+    return dress.mesh_object('paper', verts, faces, uvs, mat, head_only(verts), away=Vector((face_x, head.y + 0.005, eye_z + 0.06)))
+
+
+def rent(tree, near, bone, x0, z0, color):
+    """Where a stone no bigger than a nut went through a suit of `color`, `x0` to the left of `bone` and
+    `z0` over it (m): a round hole, the cloth split from it in four, its flaps bent outwards by the air
+    that left, their torn edges pale with the lining's threads, a crust of frost round it all."""
+    origin = bone_at(bone)
+    found = hit(tree, Vector((origin.x + x0, origin.y - 0.4, origin.z + z0)), Vector((0, 1, 0)))
+    middle, out = found[0], (found[1] if found[1].y < 0 else -found[1]).normalized()
+    side = out.cross(Vector((0, 0, 1))).normalized()
+    rise = side.cross(out)
+    n = 144
+    fray = np.random.default_rng(95).uniform(-1, 1, n)
+    # each split: its direction (rad), how long it runs (m), its half width where it starts (rad)
+    splits = ((0.9, 0.056, 0.34), (2.5, 0.026, 0.36), (4.15, 0.046, 0.34), (5.5, 0.02, 0.36))
+
+    def edge(phi):
+        """How far from the hole's middle the cloth begins (m)."""
+        far = 0.008
+        for way, long, wide in splits:
+            off = abs((phi - way + math.pi) % (2 * math.pi) - math.pi) / wide
+            if off < 1:
+                far = max(far, 0.008 + long * (1 - off) ** 1.6)
+        return far
+
+    def on(phi, r, off):
+        """A point `r` from the hole's middle on the cloth, `off` out of it."""
+        flat = middle + (side * math.cos(phi) + rise * math.sin(phi)) * r
+        lies = hit(tree, flat + out * 0.1, -out)
+        return (lies[0] if lies and (lies[0] - flat).length < 0.03 else flat) + out * off
+
+    made = []
+
+    def add(name, bands, mat):
+        """A sheet of rings of points, `bands` from the hole outwards."""
+        verts = [p for band in bands for p in band]
+        faces = [(b * n + k, b * n + (k + 1) % n, (b + 1) * n + (k + 1) % n, (b + 1) * n + k) for b in range(len(bands) - 1) for k in range(n)]
+        uvs = [(u, v) for b in range(len(bands) - 1) for k in range(n) for u, v in ((k / n * 2, b / (len(bands) - 1)), ((k + 1) / n * 2, b / (len(bands) - 1)), ((k + 1) / n * 2, (b + 1) / (len(bands) - 1)), (k / n * 2, (b + 1) / (len(bands) - 1)))]
+        made.append(dress.mesh_object(name, verts, faces, uvs, mat, dress.weights_near(near, body, verts, ['Bip01 Spine2', 'Bip01 Spine1']), away=middle - out * 0.2))
+
+    phis = [2 * math.pi * k / n for k in range(n)]
+    dark = dress.material(f'{WHO}_hole', np.full((8, 8, 3), 0.004), roughness=1.0, save=save)
+    add('rent-hole', [[on(phi, edge(phi) * share, 0.0006) for phi in phis] for share in (0.02, 0.5, 1.12)], dark)
+    # from the torn edge out to where the crust ends
+    steps = (0, 0.0015, 0.0035, 0.007, 0.012, 0.018)
+    bands = []
+    for s, away in enumerate(steps):
+        band = []
+        for k, phi in enumerate(phis):
+            r = edge(phi) + away * (1 + 0.3 * fray[k] * (s == len(steps) - 1)) + 0.0009 * fray[k] * (s == 0)
+            # a flap stands up most between two splits, close to the hole
+            flap = math.exp(-r / 0.016) * (1 - s / (len(steps) - 1)) ** 2
+            band.append(on(phi, r, 0.0011 * (s < len(steps) - 1) - 0.0004 * (s == len(steps) - 1) + 0.024 * flap + 0.0006 * fray[k] * (s < 2)))
+        bands.append(band)
+    h, w = 128, 512
+    v = np.linspace(0, 1, h)[:, None]
+    thread = dress.noise(h, w, 170, 96)
+    weave = 0.75 + 0.5 * dress.noise(h, w, 120, 98)
+    lining = 1 - dress.smooth(0.1, 0.3, v + 0.25 * (thread - 0.5))
+    crust = dress.smooth(0.35, 0.9, v + 0.7 * (dress.fbm(h, w, 40, 99) - 0.5))
+    cloth = weave[..., None] * np.array(color)[None, None]
+    cloth = cloth * (1 - lining[..., None]) + (0.35 + 0.5 * thread)[..., None] * np.array((0.8, 0.74, 0.62))[None, None] * lining[..., None]
+    cloth = cloth * (1 - crust[..., None]) + np.array((0.66, 0.73, 0.8))[None, None] * crust[..., None]
+    add('rent-cloth', bands, dress.material(f'{WHO}_rent', cloth, thread * 0.6 + crust * 0.6, strength=3, roughness=0.9, save=save))
+    return made
+
+
 def bun(tree, color, head, crown, face_x, head_only):
-    """An old woman's hair wound into a small bun at the back of the head: one thick strand in a coil of two and a half turns, lying on the skull and rising to its middle."""
-    axis = Vector((0, 0.97, 0.22)).normalized()
+    """An old woman's hair wound into a bun high on the back of the head, where it is seen from the front too: one thick strand in a coil of two and a half turns, lying on the skull and rising to its middle."""
+    axis = Vector((0, 0.66, 0.75)).normalized()
     # on the skull either side of where a ponytail may have left a hole
-    middle = Vector((face_x, head.y, 0.45 * head.z + 0.55 * crown.z))
+    middle = Vector((face_x, head.y, 0.2 * head.z + 0.8 * crown.z))
     beside = [hit(tree, middle + Vector((dx, 0, 0)) + axis * 0.3, -axis) for dx in (-0.032, 0.032)]
     base = middle + axis * (sum((p[0] - middle).dot(axis) for p in beside if p) / max(1, sum(1 for p in beside if p)) - 0.002)
     a = Vector((1, 0, 0))
@@ -2155,9 +2802,9 @@ def bun(tree, color, head, crown, face_x, head_only):
     path = []
     for i in range(rings + 1):
         t = i / rings
-        out = 0.026 * (1 - t) + 0.002
+        out = 0.03 * (1 - t) + 0.002
         angle = 2 * math.pi * turns * t
-        path.append((base + (a * math.cos(angle) + b * math.sin(angle)) * out + axis * (0.006 + 0.02 * t), 0.0125 * (1 - 0.25 * t)))
+        path.append((base + (a * math.cos(angle) + b * math.sin(angle)) * out + axis * (0.008 + 0.032 * t), 0.0155 * (1 - 0.25 * t)))
     verts = []
     for i, (p, r) in enumerate(path):
         along = (path[min(i + 1, rings)][0] - path[max(i - 1, 0)][0]).normalized()
@@ -2291,14 +2938,14 @@ def coif(tree, color, face_x, eye_z, head_only):
         along = math.degrees(math.atan2(d.y, d.z))
         back = min(1.0, max(0.0, (along + 90) / 220))
         # combed across as it goes back: off the brow the strands run over to one side, and turn back towards the nape
-        return (0.08 + 0.9 * back, math.asin(max(-1.0, min(1.0, d.x / max(d.length, 1e-6)))) * 0.1 / 0.04 + 5 * (1 - math.exp(-6 * back)))
-    # each face cut in four, the shell's new points smoothed between the old, so the strands'
+        return (0.08 + 0.9 * back, math.asin(max(-1.0, min(1.0, d.x / max(d.length, 1e-6)))) * 0.1 / 0.04 + 2.4 * (1 - math.exp(-3 * back)))
+    # each face cut in sixteen, the shell's new points smoothed between the old, so the strands'
     # picture bends smoothly over it; each point's (u, v) where it lies over the head
     shell = bmesh.new()
     points = [shell.verts.new(p) for p in grid]
     for f in polys:
         shell.faces.new([points[i] for i in f])
-    bmesh.ops.subdivide_edges(shell, edges=shell.edges[:], cuts=1, smooth=1.0, use_grid_fill=True)
+    bmesh.ops.subdivide_edges(shell, edges=shell.edges[:], cuts=3, smooth=1.0, use_grid_fill=True)
     shell.verts.index_update()
     grid = [v.co.copy() for v in shell.verts]
     polys = [tuple(v.index for v in f.verts) for f in shell.faces]
@@ -2312,7 +2959,10 @@ def coif(tree, color, face_x, eye_z, head_only):
         free = min(1.0, min((p - q).length for q in line) / 0.02)
         grid[i] = p + (p - centre).normalized() * (0.001 * (1 + lock) * free)
     uvs = [mapped(grid[i]) for f in polys for i in f]
-    mat = dress.material(f'{WHO}_coif', dress.strands(256, 256, 81, color, spread=0.15, grease=0.1, contrast=0.35, edges=False), roughness=0.5, cut=True, save=save)
+    lacquer = dress.strands(256, 256, 81, color, spread=0.15, grease=0.1, contrast=0.2, edges=False)
+    # one closed piece, frayed at the hairline alone: behind a gap between its strands lies only dark
+    lacquer[:, 20:, 3] = 1
+    mat = dress.material(f'{WHO}_coif', lacquer, lacquer[..., :3].mean(axis=-1), strength=1.5, roughness=0.5, cut=True, save=save)
     return dress.mesh_object('coif', grid, polys, uvs, mat, head_only(grid), away=centre)
 
 
@@ -2327,8 +2977,8 @@ BOOT_ROOM, BOOT_SHAFT, SHAFT_ROOM = 0.006, 0.25, 0.005
 SHAFT_LEG, LEG_REACH, TUCK = (0.04, 0.056), 0.105, 0.09
 
 
-def unshod():
-    """Takes the avatar's shoes out of the body: the faces whose every corner is skinned more than half to a foot's bones (Foot, Toe0) and lies below SHOE_TOP. Returns for each foot ('L', 'R') the shoe's points (world space, m), which the boot is fitted to."""
+def unshod(sides=('L', 'R')):
+    """Takes the avatar's shoes (those of `sides`) out of the body: the faces whose every corner is skinned more than half to a foot's bones (Foot, Toe0) and lies below SHOE_TOP. Returns for each foot ('L', 'R') the shoe's points (world space, m), which the boot is fitted to."""
     names = {g.index: g.name for g in body.vertex_groups}
     to_world = body.matrix_world
     side_of = {}
@@ -2342,23 +2992,19 @@ def unshod():
         side = max(weights, key=weights.get)
         if weights[side] > 0.5 and (to_world @ v.co).z < SHOE_TOP:
             side_of[v.index] = side
+    side_of = {i: side for i, side in side_of.items() if side in sides}
     feet = {'L': [], 'R': []}
     for i, side in side_of.items():
         feet[side].append(to_world @ body.data.vertices[i].co)
     # and whatever else the boot's shaft will hold, a trouser's hem, the leg in it: below the
     # shaft's top, near either ankle
-    ankles = [bone_at(f'{s} Foot') for s in ('L', 'R')]
+    ankles = [bone_at(f'{s} Foot') for s in sides]
     held = set(side_of)
     for v in body.data.vertices:
         p = to_world @ v.co
         if p.z < BOOT_SHAFT - 0.006 and any(math.hypot(p.x - a.x, p.y - a.y) < 0.2 for a in ankles):
             held.add(v.index)
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.index in held for v in f.verts)], context='FACES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    bm.to_mesh(body.data)
-    bm.free()
+    robot.cut_away(body, held)
     return feet
 
 
@@ -2381,14 +3027,16 @@ def tuck(shin, leg):
         v.co = to_local @ (p + away * ((leg + (wide - leg) * share) / wide - 1))
 
 
-def boots(tree, feet, color, polished):
+def boots(tree, feet, color, polished, only=None):
     """The person's magnetic boots: laced work boots built in code (see boot.py) fitted to each foot
     (see unshod), along the foot, as long as the shoe it replaces and as wide, the straight shaft
     up the shin round the leg in it; in leather of `color` (`polished` for the elite: smooth and
     glossy, else worn, scuffed and stained), the toe cap, the heel counter, the tongue and the
     collar in a darker leather of the same, the sole and the lace black rubber, the slim iron
     plates, the drum, the eyelets and the speed hooks iron; skinned to the foot's bones (the toe to
-    Toe0, the shaft to the calf). Returns the objects to join into the body."""
+    Toe0, the shaft to the calf). `only` one foot ('L', 'R') wears one, the other its own shoe; the
+    boot by itself is then written too, standing on its sole at the origin, its toe towards -y
+    (`boot.glb`). Returns the objects to join into the body."""
     seed = 81 if polished else 82
     leather_rgb, leather_h = dress.leather(256, 512, seed, color, stitch=True)
     cap_rgb, cap_h = dress.leather(256, 256, seed + 4, tuple(0.72 * c for c in color), stitch=True)
@@ -2460,93 +3108,375 @@ def boots(tree, feet, color, polished):
             if f:
                 mat = {'upper': leather, 'cap': cap, 'sole': rubber, 'iron': iron}[name]
                 made.append(dress.mesh_object(f'boot-{name}-{side}', v, f, uv, mat, [skinned(p) for p in v]))
+        if only:
+            lone_boot(foot, min(v.co.z for obj in made for v in obj.data.vertices), made)
     return made
 
 
-# the clones' helmet: the helmet of Quaternius's astronaut (Ultimate Modular Men Pack, CC0, kept as
-# public/assets/people/suit-astronaut.glb, its mesh SpaceSuit_Head without the neck in it), fitted
-# round the head HELMET_ROOM off it, its rim on the suit's neck ring; its edges kept sharp where
-# its plates meet at more than HELMET_CREASE degrees (m)
-HELMET_ROOM, HELMET_CREASE = 0.012, 40
-SUIT_ASTRONAUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'assets', 'people', 'suit-astronaut.glb')
+# a boot's parts to be written by themselves once the figure is
+LONE = []
 
 
-def helmet(color, verts):
-    """The clone's helmet over the head, the suit's own (docs/campaign/STORY.md, "A clone is printed
-    into its suit"): the astronaut's helmet (see SUIT_ASTRONAUT), its shell in the suit's worn
-    composite of `color`, its trim in the suit's orange, its visor down over the face, frosted
-    grey and scratched all over so no face shows through it (the game gives the parade's clones a mirrored
-    gold one, see src/view/stage.ts); fitted round the head as it stands, its rim on the
-    suit's neck ring, skinned to the head. Returns the objects to join into the body."""
+def lone_boot(foot, sole, parts):
+    """Keeps a copy of a boot's `parts`, the ankle over the origin, the sole on it."""
+    for obj in parts:
+        mesh = obj.data.copy()
+        mesh.transform(Matrix.Translation((-foot.x, -foot.y, -sole)))
+        LONE.append(mesh)
+
+
+def write_lone_boot():
+    bpy.ops.object.select_all(action='DESELECT')
+    for mesh in LONE:
+        copy = bpy.data.objects.new('boot', mesh)
+        bpy.context.scene.collection.objects.link(copy)
+        copy.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'boot.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_skins=False,
+                              export_animations=False, export_morph=False, export_image_format='AUTO', export_materials='EXPORT')
+
+
+# the pressure suit's helmet, standing in the ring on the shoulders (see neck_seal): its shell this
+# far off the head all round (m), its rows up from the ring and steps round; its visor's half width
+# (rad from the front), its lower and upper edge (shares of the helmet's height) and the radius of
+# its corners (m)
+HELMET_ROOM, HELMET_ROWS, HELMET_STEPS = 0.026, 34, 64
+# where a broken visor was struck (shares of its picture), and the seed of its cracks
+STRUCK, STRUCK_SEED = (0.6, 0.53), 97
+VISOR_WIDE, VISOR_LOW, VISOR_HIGH, VISOR_ROUND = 1.12, 0.25, 0.8, 0.045
+
+
+def helmet(color, verts, cracked=False):
+    """The suit's helmet (docs/campaign/STORY.md, "A clone is printed into its suit"): a shell in the
+    suit's worn composite of `color` that closes round the whole head and locks into the ring on the
+    shoulders, so it stands still while the head turns in it; a wide visor bulging a little, frosted
+    grey and scratched all over so no face shows through it (the game gives the parade's clones a
+    mirrored gold one, see src/view/stage.ts), in a gasket of the suit's trim; a boss on each side
+    and a lamp over the left temple; behind, a pressed rib from ear to ear, one up to the crown and the
+    air's coupling. The head inside is left out (see where `dressed` is called).
+    Returns the objects to join into the body."""
     weights = {g.index: g.name for g in body.vertex_groups}
     head = [p for p, v in zip(verts, body.data.vertices) if any(weights[g.group] == 'Bip01 Head' and g.weight > 0.5 for g in v.groups)]
     lo = Vector([min(p[i] for p in head) for i in range(3)])
     hi = Vector([max(p[i] for p in head) for i in range(3)])
-    ring = bone_at('Neck').z + SEAL_RISE
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=SUIT_ASTRONAUT)
-    new = [o for o in bpy.data.objects if o not in before]
-    source = next(o for o in new if o.name.startswith('SpaceSuit_Head'))
-    mesh = source.data.copy()
-    mesh.transform(source.matrix_world)
-    for obj in new:
-        bpy.data.objects.remove(obj)
-    kinds = [m.name for m in mesh.materials]
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
-    # the neck inside it: the visor's dark faces under the shell's lowest point
-    shell_low = min(v.co.z for f in bm.faces if 'Grey' not in kinds[f.material_index] for v in f.verts)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if 'Grey' in kinds[f.material_index] and max(v.co.z for v in f.verts) < shell_low + 0.01], context='FACES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    # fitted: as wide and deep as the head and HELMET_ROOM round it, from the ring up over the crown
-    their_lo = Vector([min(v.co[i] for v in bm.verts) for i in range(3)])
-    their_hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
-    size = max((hi.x - lo.x + 2 * HELMET_ROOM) / (their_hi.x - their_lo.x), (hi.y - lo.y + 2 * HELMET_ROOM) / (their_hi.y - their_lo.y), (hi.z - ring + HELMET_ROOM) / (their_hi.z - their_lo.z))
-    centre = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, ring))
-    theirs = Vector(((their_lo.x + their_hi.x) / 2, (their_lo.y + their_hi.y) / 2, their_lo.z))
-    for v in bm.verts:
-        v.co = centre + (v.co - theirs) * size
-    # each face's (u, v) projected along the axis it faces most, at the composite's scale
-    uv = bm.loops.layers.uv.verify()
-    for f in bm.faces:
-        axis = max(range(3), key=lambda i: abs(f.normal[i]))
-        a, b = [i for i in range(3) if i != axis]
-        for loop in f.loops:
-            loop[uv].uv = (loop.vert.co[a] * 4, loop.vert.co[b] * 4)
-    # smooth over its curves, sharp where its plates meet
-    for e in bm.edges:
-        e.smooth = not (len(e.link_faces) == 2 and math.degrees(e.link_faces[0].normal.angle(e.link_faces[1].normal)) > HELMET_CREASE)
-    for f in bm.faces:
-        f.smooth = True
-    shell = dress.material(f'{WHO}_helmet', *dress.composite(128, 512, 91, color), strength=2, roughness=0.5, save=save)
-    trim = dress.material(f'{WHO}_trim_helmet', *dress.composite(64, 256, 94, (0.72, 0.36, 0.12)), strength=2, roughness=0.5, save=save)
-    frost = np.clip(0.4 + 0.12 * dress.fbm(256, 256, 8, 92)[..., None] + 0.4 * dress.scratches(256, 256, 220, 93)[..., None], 0, 1) * np.array((0.78, 0.84, 0.88))[None, None]
-    visor = dress.material(f'{WHO}_visor', frost, dress.scratches(256, 256, 220, 93), strength=2, roughness=0.3, metallic=0.25, save=save)
-    out = bpy.data.meshes.new('helmet')
-    bm.to_mesh(out)
-    bm.free()
-    # read before the materials are cleared: Blender sets every face to the first one then
-    kind_of = [kinds[poly.material_index] for poly in out.polygons]
-    out.materials.clear()
-    for mat in (shell, trim, visor):
-        out.materials.append(mat)
-    for poly, kind in zip(out.polygons, kind_of):
-        # the pack's palette: its accent is the shell's white, its light the orange trim, its grey the visor
-        poly.material_index = 2 if 'Grey' in kind else 0 if 'Accent' in kind else 1
-    obj = bpy.data.objects.new('helmet', out)
-    bpy.context.scene.collection.objects.link(obj)
-    bpy.context.view_layer.objects.active = obj
-    obj.modifiers.new('crease', 'EDGE_SPLIT').use_edge_angle = False
-    with bpy.context.temp_override(object=obj, active_object=obj):
-        bpy.ops.object.modifier_apply(modifier='crease')
-    group = obj.vertex_groups.new(name='Bip01 Head')
-    group.add(list(range(len(out.vertices))), 1.0, 'REPLACE')
-    return [obj]
+    neck = bone_at('Neck')
+    foot = Vector((neck.x, neck.y - SEAL_AHEAD, neck.z + SEAL_RISE))
+    middle = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0))
+    # as wide as deep but for a finger's breadth: a dome, not the head's own long oval
+    deep = (hi.y - lo.y) / 2 + HELMET_ROOM
+    wide = max((hi.x - lo.x) / 2 + HELMET_ROOM, deep * 0.9)
+    tall = hi.z + HELMET_ROOM - foot.z
+
+    def ease(t):
+        t = min(1.0, max(0.0, t))
+        return t * t * (3 - 2 * t)
+
+    def at(angle, share, off=0.0):
+        """A point of the shell: `angle` from the front towards the left, `share` of its height up, `off` out of it."""
+        out = Vector((math.sin(angle), -math.cos(angle), 0))
+        flare = ease(share / 0.3)
+        cap = max(0.0, (share - 0.5) / 0.5)
+        round_ = math.sqrt(max(0.0, 1 - cap * cap))
+        rx = ((SEAL_WIDE + 0.009) * (1 - flare) + wide * flare) * round_
+        ry = ((SEAL_DEEP + 0.009) * (1 - flare) + deep * flare) * round_
+        cx, cy = foot.x * (1 - flare) + middle.x * flare, foot.y * (1 - flare) + middle.y * flare
+        # its foot follows the ring's tilt, low at the throat and high at the nape
+        z = foot.z + 0.016 + (tall - 0.016) * share + SEAL_TILT * out.y * (1 - flare)
+        lift = Vector((out.x * round_, out.y * round_, cap)).normalized() * off
+        return Vector((cx + rx * out.x, cy + ry * out.y, z)) + lift
+
+    half_w, half_h, mid_h = VISOR_WIDE * wide, (VISOR_HIGH - VISOR_LOW) * tall / 2, (VISOR_HIGH + VISOR_LOW) / 2
+
+    def beyond(angle, share):
+        """How far outside the visor's edge (m, negative within it)."""
+        qx = abs(angle) * wide - half_w + VISOR_ROUND
+        qy = abs(share - mid_h) * tall - half_h + VISOR_ROUND
+        return math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - VISOR_ROUND
+
+    # rows closer together towards the crown, where the shell curves in fastest
+    shares = [0.5 * (k / 17) if k <= 17 else 0.5 + 0.5 * math.sin(math.pi / 2 * (k - 17) / (HELMET_ROWS - 17)) for k in range(HELMET_ROWS + 1)]
+    angles = [2 * math.pi * (k / HELMET_STEPS) - math.pi for k in range(HELMET_STEPS)]
+    shell_mat = dress.material(f'{WHO}_helmet', *dress.knocked(1024, 1024, 91, color), strength=2, roughness=0.5, save=save)
+    trim = dress.material(f'{WHO}_trim_helmet', *dress.composite(64, 256, 94, (0.72, 0.36, 0.12) if WHO not in extras.CAST else (0.42, 0.13, 0.07)), strength=2, roughness=0.5, save=save)
+    # the pane: greyed by years of fine scratches, or nearly black, broken open where it was struck and cracked from there (`cracked`)
+    if cracked:
+        glass = dress.material(f'{WHO}_visor', *dress.cracked_glass(1024, 1024, STRUCK_SEED, STRUCK), strength=1, roughness=0.12, metallic=0, save=save)
+    else:
+        clouds, hairs = dress.fbm(512, 512, 6, 92), dress.scratches(1024, 1024, 420, 93)[::2, ::2]
+        grey = np.clip(0.36 + 0.16 * (clouds - 0.5) + 0.1 * hairs, 0, 1)
+        glass = dress.material(f'{WHO}_visor', grey[..., None] * np.array((0.78, 0.84, 0.88))[None, None], hairs * 0.25, strength=1, roughness=0.3, metallic=0.25, save=save)
+    chest = {'Bip01 Spine2': 1.0}
+    inside = Vector((middle.x, middle.y, foot.z + tall * 0.45))
+    made = []
+
+    def add(name, points, faces, uvs, mat, away=inside):
+        made.append(dress.mesh_object(name, points, faces, uvs, mat, [chest] * len(points), away=away))
+
+    def pane(p):
+        """Where the visor's picture lies on a point of it."""
+        return (p.x - inside.x) * 3.2 + 0.5, (p.z - inside.z) * 3.2 + 0.5
+
+    if cracked:
+        # where it was struck, on the shell: its angle and share of the height, and from there every way out
+        aim = Vector((inside.x + (STRUCK[0] - 0.5) / 3.2, inside.z + (STRUCK[1] - 0.5) / 3.2))
+        angle0 = math.asin((aim.x - middle.x) / wide)
+        x0, y0 = angle0 * wide, ((aim.y - foot.z - 0.016) / (tall - 0.016) - mid_h) * tall
+        rng = np.random.default_rng(STRUCK_SEED + 1)
+        ways = [float(w) for w in dress.crack_ways(np.random.default_rng(STRUCK_SEED))]
+        # the hole's outline: it runs far out where a crack ran, and between two of them a pointed shard still stands in it
+        outline = []
+        for k, way in enumerate(ways):
+            after = ways[(k + 1) % len(ways)] + (2 * math.pi if k + 1 == len(ways) else 0)
+            outline.append((way, rng.uniform(0.046, 0.064)))
+            outline.append((way + (after - way) * rng.uniform(0.35, 0.65), rng.uniform(0.02, 0.043)))
+        outline.sort()
+        fine = 5
+        spokes = []
+        for k, (way, r) in enumerate(outline):
+            nway, nr = outline[(k + 1) % len(outline)]
+            a, b = Vector((math.cos(way), math.sin(way))) * r, Vector((math.cos(nway), math.sin(nway))) * nr
+            spokes.extend(a.lerp(b, i / fine) for i in range(fine))
+
+        def off_edge(d):
+            """How far from the blow the pane ends in the direction `d` (m)."""
+            lo_, hi_ = 0.0, 0.4
+            for _ in range(30):
+                m_ = (lo_ + hi_) / 2
+                if beyond((x0 + d.x * m_) / wide, mid_h + (y0 + d.y * m_) / tall) < 0.002:
+                    lo_ = m_
+                else:
+                    hi_ = m_
+            return lo_
+
+        def on_pane(p, off=0.0):
+            angle, share = (x0 + p.x) / wide, mid_h + (y0 + p.y) / tall
+            return at(angle, share, 0.007 * ease(-beyond(angle, share) / 0.05) + off)
+
+        rows, count = 9, len(spokes)
+        rings = []
+        for t in range(rows + 1):
+            for p in spokes:
+                out = p.normalized() * max(off_edge(p.normalized()), p.length + 0.002)
+                rings.append(on_pane(p.lerp(out, t / rows)))
+        faces = [(t * count + k, t * count + (k + 1) % count, (t + 1) * count + (k + 1) % count, (t + 1) * count + k) for t in range(rows) for k in range(count)]
+        add('helmet-visor', rings, faces, [pane(rings[i]) for f in faces for i in f], glass)
+        # the break itself: the pane's thickness, 5 mm of pale glass that catches the light
+        pale = 0.42 + 0.5 * dress.noise(64, 256, 60, 98)
+        broken = dress.material(f'{WHO}_shard', pale[..., None] * np.array((0.72, 0.86, 0.9))[None, None], pale * 0.6, strength=2, roughness=0.2, metallic=0, save=save)
+        lip = [on_pane(p * (1 - 0.0016 / p.length), off) for off in (0.0004, -0.005) for p in spokes]
+        lip += [on_pane(p * (1 + 0.0022 / p.length), 0.0006) for p in spokes]
+        faces = [(k, (k + 1) % count, count + (k + 1) % count, count + k) for k in range(count)]
+        front = [(k, (k + 1) % count, 2 * count + (k + 1) % count, 2 * count + k) for k in range(count)]
+        strip = [uv for k in range(count) for uv in ((k / count * 8, 0), ((k + 1) / count * 8, 0), ((k + 1) / count * 8, 1), (k / count * 8, 1))]
+        centre = on_pane(Vector((0, 0)))
+        rim = dress.mesh_object('helmet-break', lip, faces + front, strip + strip, broken, [chest] * len(lip), away=centre)
+        # the thickness is seen from the hole's middle, the front from outside
+        bm = bmesh.new()
+        bm.from_mesh(rim.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if (f.normal.dot(centre - f.calc_center_median()) < 0 if f.index < count else f.normal.dot(f.calc_center_median() - inside) < 0)])
+        bm.to_mesh(rim.data)
+        bm.free()
+        made.append(rim)
+        # what is behind it: the shell's dark lining, and nothing else
+        lining = dress.material(f'{WHO}_lining', np.full((8, 8, 3), 0.006), roughness=1.0, save=save)
+        points = [at(angle, share, -0.016) for share in shares for angle in angles]
+        faces = [(r * HELMET_STEPS + k, r * HELMET_STEPS + (k + 1) % HELMET_STEPS, (r + 1) * HELMET_STEPS + (k + 1) % HELMET_STEPS, (r + 1) * HELMET_STEPS + k) for r in range(HELMET_ROWS) for k in range(HELMET_STEPS)
+                 if beyond(angles[k] + math.pi / HELMET_STEPS, (shares[r] + shares[r + 1]) / 2) > -0.004]
+        add('helmet-lining', points, faces, [(0.5, 0.5)] * (4 * len(faces)), lining)
+        made[-1].data.flip_normals()
+        floor = [at(angle, 0.12, -0.016) for angle in angles] + [Vector((middle.x, middle.y, at(0, 0.12).z))]
+        faces = [(k, (k + 1) % HELMET_STEPS, HELMET_STEPS) for k in range(HELMET_STEPS)]
+        add('helmet-floor', floor, faces, [(0.5, 0.5)] * (3 * len(faces)), lining, away=inside - Vector((0, 0, 1)))
+    for name, mat, within in (('helmet-shell', shell_mat, False), *((('helmet-visor', glass, True),) if not cracked else ())):
+        points, faces, uvs = [], [], []
+        for share in shares:
+            for angle in angles:
+                d = beyond(angle, share)
+                # the pane stands out of its gasket by up to 7 mm in its middle
+                points.append(at(angle, share, 0.007 * ease(-d / 0.05) if within else 0.0))
+        for r in range(HELMET_ROWS):
+            for k in range(HELMET_STEPS):
+                n = (k + 1) % HELMET_STEPS
+                step = 2 * math.pi / HELMET_STEPS
+                if (beyond(angles[k] + step / 2, (shares[r] + shares[r + 1]) / 2) < 0) != within:
+                    continue
+                faces.append((r * HELMET_STEPS + k, r * HELMET_STEPS + n, (r + 1) * HELMET_STEPS + n, (r + 1) * HELMET_STEPS + k))
+                # laid on along the axis the face looks along most, so nothing is drawn together at the crown, one tile across the whole helmet, so no seam of it shows
+                a, b, c = (points[i] for i in faces[-1][:3])
+                facing = (b - a).cross(c - a)
+                if facing.length < 1e-9:
+                    facing = Vector((0, 0, 1))
+                axis = 1 if within else max(range(3), key=lambda i: abs(facing[i]))
+                p, q = [i for i in range(3) if i != axis]
+                uvs.extend(((points[i][p] - inside[p]) * 3.2 + 0.5, (points[i][q] - inside[q]) * 3.2 + 0.5) for i in faces[-1])
+        used = sorted({i for f in faces for i in f})
+        new = {i: j for j, i in enumerate(used)}
+        add(name, [points[i] for i in used], [tuple(new[i] for i in f) for f in faces], uvs, mat)
+    # the gasket: a rounded band swept round the visor's edge, wide enough to cover the shell's steps there
+    edge = []
+    corner = ((half_w - VISOR_ROUND, half_h - VISOR_ROUND, 0), (-half_w + VISOR_ROUND, half_h - VISOR_ROUND, 1), (-half_w + VISOR_ROUND, -half_h + VISOR_ROUND, 2), (half_w - VISOR_ROUND, -half_h + VISOR_ROUND, 3))
+    for cx, cy, quarter in corner:
+        for k in range(8):
+            phi = math.pi / 2 * (quarter + k / 7)
+            edge.append((cx + VISOR_ROUND * math.cos(phi), cy + VISOR_ROUND * math.sin(phi), math.cos(phi), math.sin(phi)))
+        # the straight stretch to the next corner follows the shell's curve
+        nx, ny, _ = corner[(quarter + 1) % 4]
+        phi = math.pi / 2 * (quarter + 1)
+        for k in range(1, 9):
+            t = k / 9
+            edge.append((cx + (nx - cx) * t + VISOR_ROUND * math.cos(phi), cy + (ny - cy) * t + VISOR_ROUND * math.sin(phi), math.cos(phi), math.sin(phi)))
+    band = ((-0.011, -0.003), (-0.0085, 0.0065), (-0.003, 0.0095), (0.004, 0.0085), (0.0085, 0.0045), (0.0105, -0.003))
+    points = [at((x + nx * a) / wide, mid_h + (y + ny * a) / tall, h) for x, y, nx, ny in edge for a, h in band]
+    m, count = len(band), len(edge)
+    faces, uvs = [], []
+    for k in range(count):
+        for i in range(m - 1):
+            faces.append((k * m + i, (k + 1) % count * m + i, (k + 1) % count * m + i + 1, k * m + i + 1))
+            for kk, ii in ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1)):
+                uvs.append((kk / count * 6, ii / m))
+    add('helmet-gasket', points, faces, uvs, trim)
+
+    def turned(name, angle, share, cut, mat, steps=20):
+        """A turned part standing on the shell: its cut as (radius, how far out), closed at its top."""
+        base, out = at(angle, share), (at(angle, share, 0.01) - at(angle, share)).normalized()
+        side = out.cross(Vector((0, 0, 1))).normalized()
+        rise = side.cross(out)
+        points = [base + (side * math.cos(2 * math.pi * k / steps) + rise * math.sin(2 * math.pi * k / steps)) * r + out * h for r, h in cut for k in range(steps)]
+        faces, uvs = [], []
+        for i in range(len(cut) - 1):
+            for k in range(steps):
+                faces.append((i * steps + k, i * steps + (k + 1) % steps, (i + 1) * steps + (k + 1) % steps, (i + 1) * steps + k))
+                uvs.extend(((k / steps, i / 4), ((k + 1) / steps, i / 4), ((k + 1) / steps, (i + 1) / 4), (k / steps, (i + 1) / 4)))
+        add(name, points, faces, uvs, mat, away=base - out * 0.02)
+
+    def rib(name, path, half, high):
+        """A pressed rib along `path` (angle, share) on the shell: rounded, `half` as wide to each side, standing `high` out."""
+        spine = [at(a, s) for a, s in path]
+        points, faces, uvs = [], [], []
+        cut = ((-1, -0.002), (-0.8, high * 0.75), (0, high), (0.8, high * 0.75), (1, -0.002))
+        for k, (a, s) in enumerate(path):
+            out = (at(a, s, 0.01) - spine[k]).normalized()
+            along = (spine[min(k + 1, len(path) - 1)] - spine[max(k - 1, 0)]).normalized()
+            across = along.cross(out).normalized()
+            points.extend(spine[k] + across * half * x + out * h for x, h in cut)
+        m = len(cut)
+        for k in range(len(path) - 1):
+            for i in range(m - 1):
+                faces.append((k * m + i, (k + 1) * m + i, (k + 1) * m + i + 1, k * m + i + 1))
+                uvs.extend(((k / 8, i / m), ((k + 1) / 8, i / m), ((k + 1) / 8, (i + 1) / m), (k / 8, (i + 1) / m)))
+        add(name, points, faces, uvs, trim, away=inside)
+
+    # seen from behind it is a shell somebody pressed and bolted, never a head of hair: a rib round the
+    # back of it from ear to ear, one up the back to the crown, and the air's coupling low between them
+    ear = VISOR_WIDE + 0.42
+    rib('helmet-band', [(ear + (2 * math.pi - 2 * ear) * k / 28, mid_h) for k in range(29)], 0.008, 0.005)
+    rib('helmet-ridge', [(math.pi, mid_h + 0.01 + (0.985 - mid_h) * math.sin(math.pi / 2 * k / 16)) for k in range(17)], 0.011, 0.006)
+    global COUPLING
+    COUPLING = (at(math.pi, 0.3), (at(math.pi, 0.3, 0.01) - at(math.pi, 0.3)).normalized())
+    turned('helmet-coupling', math.pi, 0.3, ((0.026, -0.006), (0.026, 0.008), (0.022, 0.011), (0.018, 0.011), (0.018, 0.02), (0.0145, 0.022), (0.012, 0.022), (0.011, 0.012), (0.0005, 0.012)), trim)
+
+    boss = ((0.027, -0.004), (0.027, 0.007), (0.024, 0.01), (0.015, 0.01), (0.013, 0.0075), (0.0005, 0.0075))
+    for side in (-1, 1):
+        turned(f'helmet-boss{side}', side * (VISOR_WIDE + 0.33), mid_h, boss, trim)
+    lamp = ((0.017, -0.006), (0.017, 0.018), (0.0145, 0.021), (0.0125, 0.021), (0.0125, 0.017))
+    turned('helmet-lamp', 0.8, VISOR_HIGH + 0.075, lamp, shell_mat)
+    turned('helmet-lamp-glass', 0.8, VISOR_HIGH + 0.075, ((0.0127, 0.0165), (0.0005, 0.0185)), glass)
+    return made
 
 
-def gloves(color):
-    """White gloves: the hands' faces (every corner skinned more than half to a hand's or its fingers' bones) in cloth of `color`."""
+# where the helmet's coupling stands and which way it points (see helmet), for the pack's hose
+COUPLING = None
+
+
+def lifepack(color, tree):
+    """What the wearer breathes from, built onto the suit's back: a hard case the width of the shoulder blades in the helmet's knocked paint, its edges round, following the back's lean; a lid screwed on over its upper half, two air bottles' valves and a gauge on its foot, and a ribbed hose from it up to the helmet's coupling. It rides on the upper back. Returns the objects to join into the body."""
+    spine2, neck = bone_at('Spine2'), bone_at('Neck')
+    chest = {'Bip01 Spine2': 1.0}
+    shell = dress.material(f'{WHO}_pack', *dress.knocked(512, 512, 96, color), strength=2, roughness=0.55, save=save)
+    dark = dress.material(f'{WHO}_hose', *dress.composite(256, 256, 97, (0.075, 0.075, 0.08)), strength=2, roughness=0.75, save=save)
+
+    def back(x, z):
+        found = hit(tree, Vector((x, spine2.y + 0.6, z)), Vector((0, -1, 0)))
+        return found[0].y if found else spine2.y + 0.1
+    high, low = neck.z - 0.075, neck.z - 0.4
+    top, foot = max(back(x, high) for x in (spine2.x - 0.08, spine2.x, spine2.x + 0.08)), max(back(x, low) for x in (spine2.x - 0.08, spine2.x, spine2.x + 0.08))
+    middle = Vector((spine2.x, (top + foot) / 2, (high + low) / 2))
+    up = Vector((0, top - foot, high - low)).normalized()
+    out = Vector((1, 0, 0)).cross(up).normalized()
+    if out.y < 0:
+        out = -out
+    made = []
+
+    def case(name, wide, tall, deep, rounded, rise, off, mat):
+        """A box with round edges, `off` its inner face from the back, its middle `rise` over the case's."""
+        n = 12
+        points, faces, uvs = [], [], []
+        half = Vector((wide / 2, tall / 2, deep / 2))
+        for axis in range(3):
+            for side in (-1, 1):
+                start = len(points)
+                a, b = [i for i in range(3) if i != axis]
+                for i in range(n + 1):
+                    for j in range(n + 1):
+                        p = Vector((0, 0, 0))
+                        p[axis] = side * half[axis]
+                        # rows close together where the edge bends
+                        p[a] = half[a] * math.sin(math.pi / 2 * (2 * i / n - 1))
+                        p[b] = half[b] * math.sin(math.pi / 2 * (2 * j / n - 1))
+                        inner = Vector([max(-half[k] + rounded, min(half[k] - rounded, p[k])) for k in range(3)])
+                        way = p - inner
+                        q = inner + way.normalized() * rounded if way.length > 1e-9 else p
+                        points.append(middle + Vector((1, 0, 0)) * q.x + up * (q.y + rise) + out * (q.z + deep / 2 + off))
+                for i in range(n):
+                    for j in range(n):
+                        f = (start + i * (n + 1) + j, start + (i + 1) * (n + 1) + j, start + (i + 1) * (n + 1) + j + 1, start + i * (n + 1) + j + 1)
+                        faces.append(f)
+                        uvs.extend(((points[k].x if axis != 0 else points[k].y) * 3.2 + 0.5, (points[k].z if axis != 1 else points[k].y) * 3.2 + 0.5) for k in f)
+        centre = middle + up * rise + out * (deep / 2 + off)
+        made.append(dress.mesh_object(name, points, faces, uvs, mat, [chest] * len(points), away=centre))
+
+    tall = (high - low) - 0.01
+    case('pack-case', 0.27, tall, 0.085, 0.022, 0, -0.012, shell)
+    case('pack-lid', 0.215, tall * 0.5, 0.02, 0.009, tall * 0.17, 0.066, shell)
+    case('pack-foot', 0.2, 0.05, 0.03, 0.01, -tall / 2 + 0.05, 0.062, dark)
+    for x in (-0.085, 0.085):
+        for rise in (-0.06, 0.06):
+            # the lid's screws
+            v, f, uv = dress.disc(middle + Vector((x, 0, 0)) + up * (tall * 0.17 + rise) + out * 0.0848, out, 0.0055, 0.003, 10)
+            made.append(dress.mesh_object('pack-screw', v, f, uv, dark, [chest] * len(v)))
+    for x in (-0.055, 0.055):
+        v, f, uv = dress.tube(middle + Vector((x, 0, 0)) + up * (-tall / 2 + 0.03) + out * 0.045, -up, 0.03, 0.017, 16, 3)
+        made.append(dress.mesh_object('pack-valve', v, f, uv, dark, [chest] * len(v)))
+    # the hose, ribbed, in a slack bow from the case's top up to the coupling low on the helmet
+    start = middle + Vector((0.075, 0, 0)) + up * (tall / 2 - 0.015) + out * 0.04
+    end, away = COUPLING[0] + COUPLING[1] * 0.012, COUPLING[1]
+    bow = [start, start + up * 0.07 + out * 0.03, end + away * 0.1, end]
+    steps, sides = 40, 12
+    points, faces, uvs = [], [], []
+    for k in range(steps + 1):
+        t = k / steps
+        p = bow[0] * (1 - t) ** 3 + bow[1] * 3 * t * (1 - t) ** 2 + bow[2] * 3 * t * t * (1 - t) + bow[3] * t ** 3
+        along = ((bow[1] - bow[0]) * 3 * (1 - t) ** 2 + (bow[2] - bow[1]) * 6 * t * (1 - t) + (bow[3] - bow[2]) * 3 * t * t).normalized()
+        side = along.cross(Vector((0.3, 0.2, 1))).normalized()
+        rise = side.cross(along)
+        r = 0.0125 + 0.0018 * (k % 2)
+        points.extend(p + (side * math.cos(2 * math.pi * s / sides) + rise * math.sin(2 * math.pi * s / sides)) * r for s in range(sides))
+    for k in range(steps):
+        inside = sum((points[k * sides + s] for s in range(sides)), Vector()) / sides
+        for s in range(sides):
+            n = (s + 1) % sides
+            f = [k * sides + s, k * sides + n, (k + 1) * sides + n, (k + 1) * sides + s]
+            normal = (points[f[1]] - points[f[0]]).cross(points[f[2]] - points[f[0]])
+            if normal.dot(points[f[0]] - inside) < 0:
+                f.reverse()
+            faces.append(tuple(f))
+            uvs.extend(((0, 0), (0.1, 0), (0.1, 0.1), (0, 0.1)))
+    made.append(dress.mesh_object('pack-hose', points, faces, uvs, dark, [chest] * len(points)))
+    return made
+
+
+def gloves(color, fine=False):
+    """Gloves: the hands' faces (every corner skinned more than half to a hand's or its fingers' bones) in cloth of `color`; `fine` for hands seen close up, each face rounded into nine."""
     rgb, height = dress.fabric(128, 128, 71, color)
     mat = dress.material(f'{WHO}_gloves', rgb, height, strength=2, roughness=0.8, save=save)
     body.data.materials.append(mat)
@@ -2559,6 +3489,19 @@ def gloves(color):
     for f in body.data.polygons:
         if all(i in on_hand for i in f.vertices):
             f.material_index = slot
+    if fine:
+        bm = bmesh.new()
+        bm.from_mesh(body.data)
+        hands = {e for f in bm.faces if f.material_index == slot for e in f.edges}
+        bmesh.ops.subdivide_edges(bm, edges=list(hands), cuts=2, smooth=1.0, use_grid_fill=True)
+        # rounded off, but for the edge at the cuff, which stays on the sleeve
+        inner = [v for v in bm.verts if v.link_faces and all(f.material_index == slot for f in v.link_faces)]
+        for _ in range(3):
+            bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        for f in bm.faces:
+            f.smooth = f.smooth or f.material_index == slot
+        bm.to_mesh(body.data)
+        bm.free()
 
 
 def opencoat(tree, near, colors):
@@ -2650,8 +3593,93 @@ def opencoat(tree, near, colors):
     return made
 
 
+def waist_apron(tree, near, look):
+    """A barkeeper's apron of heavy cotton tied round the waist (`look`: `color`, `trim` its stitches' and its band's color): a sheet laid close round the front and the hips as taut cloth lies, never into a hollow, from the hips straight down to the middle of the thighs; hemmed, a pocket on the hip, its band tied all round. Skinned to what lies behind it."""
+    pelvis, spine, knee = bone_at('Pelvis'), bone_at('Spine1'), bone_at('L Calf')
+    top, bottom = pelvis.z + 0.13, knee.z + (pelvis.z - knee.z) * 0.34
+    rows, cols, off = 34, 37, 0.008
+    turn = lambda a: Vector((math.sin(a), -math.cos(a), 0))
+    middle = lambda z: Vector((pelvis.x, pelvis.y + (spine.y - pelvis.y) * min(1.0, max(0.0, (z - pelvis.z) / (spine.z - pelvis.z))), z))
+    height = [top - (top - bottom) * k / (rows - 1) for k in range(rows)]
+    wide = [1.5 - 0.25 * (top - z) / (top - bottom) for z in height]
+    lay = np.full((rows, cols), np.nan)
+    for k, z in enumerate(height):
+        for c in range(cols):
+            way = turn(wide[k] * (c / (cols - 1) * 2 - 1))
+            found = hit(tree, middle(z) + way * 0.5, -way)
+            if found and (found[0] - middle(z)).length < 0.26:
+                lay[k, c] = (found[0] - middle(z)).length
+    # where a ray meets nothing, as far out as the nearest place that has something
+    known = ~np.isnan(lay)
+    places = np.argwhere(known)
+    for k, c in np.argwhere(~known):
+        lay[k, c] = lay[tuple(places[np.argmin(((places - (k, c)) ** 2).sum(axis=1))])]
+    # the seams, buttons and folds under it do not show through
+    for _ in range(4):
+        lay[1:-1, 1:-1] = (lay[:-2, 1:-1] + lay[2:, 1:-1] + lay[1:-1, :-2] + lay[1:-1, 2:] + 4 * lay[1:-1, 1:-1]) / 8
+    skin = lay.copy()
+    for _ in range(40):
+        lay[:, 1:-1] = np.maximum(skin[:, 1:-1], (lay[:, :-2] + lay[:, 2:]) / 2)
+    # below the hips it hangs, falling back a little
+    hips = int(np.argmin([abs(z - pelvis.z + 0.03) for z in height]))
+    for k in range(hips, rows):
+        lay[k] = np.maximum(lay[k], lay[k - 1] - 0.0015)
+    for _ in range(3):
+        lay[1:-1, 1:-1] = np.maximum(skin[1:-1, 1:-1], (lay[:-2, 1:-1] + lay[2:, 1:-1] + lay[1:-1, :-2] + lay[1:-1, 2:] + 2 * lay[1:-1, 1:-1]) / 6)
+    grid = []
+    for k, z in enumerate(height):
+        for c in range(cols):
+            a = wide[k] * (c / (cols - 1) * 2 - 1)
+            hangs = min(1.0, max(0.0, (pelvis.z - z) / 0.15))
+            grid.append(middle(z) + turn(a) * (lay[k, c] + off + 0.006 * hangs + 0.003 * hangs * (1 + math.sin(a * 8 + 0.8))))
+    faces, uvs = dress.grid_faces(rows, cols)
+    uvs = [(u, 1 - v) for u, v in uvs]
+    behind = [-turn(wide[i // cols] * (i % cols / (cols - 1) * 2 - 1)) * 0.0025 for i in range(len(grid))]
+    verts, faces, uvs = dress.thicken(grid, faces, uvs, behind)
+    # its cloth: a twill, faded where it rubs, hemmed, a pocket sewn on the hip
+    h, w = 512, 640
+    color, relief = garb.cloth_picture('canvas', h, w, 91, look['color'], 0.3, ())
+    v, u = (np.mgrid[0:h, 0:w] + 0.5) / np.array([h, w])[:, None, None]
+    rim = np.minimum(np.minimum(u, 1 - u) * w, np.minimum(v, 1 - v) * h)
+    pocket = np.maximum(np.abs(u - 0.68) / 0.12, np.abs(v - 0.58) / 0.19)
+    dashed = ((u * w + v * h).astype(int) // 5) % 3 > 0
+    seams = ((np.abs(rim - 11) < 1.0) | ((np.abs(pocket - 0.95) < 0.012) & (pocket < 1))) & dashed
+    relief = relief + (rim < 14) * 0.5 + (pocket < 1) * 0.6
+    color = color * (1 - 0.35 * ((np.abs(pocket - 1) < 0.015) | (np.abs(rim - 14) < 1.5)))[..., None]
+    color[seams] = np.array(look['trim'])
+    cotton = dress.material(f'{WHO}_apron', np.clip(color, 0, 1), relief, strength=3, roughness=0.85, save=save)
+    trunk = ['Bip01 Pelvis', 'Bip01 Spine', 'Bip01 Spine1']
+    weights = dress.weights_near(near, body, verts, [*trunk, 'Bip01 L Thigh', 'Bip01 R Thigh'])
+    for each, p in zip(weights, verts):
+        # over the gap between the legs it goes with both
+        legs = each.pop('Bip01 L Thigh', 0) + each.pop('Bip01 R Thigh', 0)
+        left = dress.smooth(-0.11, 0.11, p.x - pelvis.x)
+        for name, share in (('Bip01 L Thigh', legs * left), ('Bip01 R Thigh', legs * (1 - left))):
+            if share > 0:
+                each[name] = share
+    made = [dress.mesh_object('apron', verts, faces, uvs, cotton, weights)]
+    band, band_relief = garb.cloth_picture('canvas', 64, 512, 92, look['color'], 0.2, ())
+    strap = dress.material(f'{WHO}_apronstrap', band * 0.8, band_relief, strength=2, roughness=0.85, save=save)
+    # the band all round, over the sheet's upper edge in front
+    waist, path = top - 0.012, []
+    for k in range(65):
+        a = 2 * math.pi * k / 64 + math.pi
+        way, front = turn(a), (a + math.pi) % (2 * math.pi) - math.pi
+        if abs(front) < wide[0]:
+            far = float(np.interp((front / wide[0] + 1) / 2 * (cols - 1), range(cols), np.maximum(lay[0], lay[2]))) + off + 0.004
+        else:
+            found = hit(tree, middle(waist) + way * 0.24, -way)
+            if not found:
+                continue
+            far = (found[0] - middle(waist)).length + 0.004
+        path.append((middle(waist) + way * far, way))
+    v, f, uv = dress.solid_ribbon([p for p, _ in path], [n for _, n in path], 0.036, 0.0025)
+    made.append(dress.mesh_object('apron-band', v, f, uv, strap, dress.weights_near(near, body, v, trunk)))
+    return made
+
+
 def apron(tree, near):
-    """Kesh's apron: a sheet of worn leather 2 cm off the body's front (clear of the vest's buckles and pockets under it) from the chest to above the knees, 24 cm wide at the bib and 40 cm below the waist, lying on the body down to the waist where it is tied and hanging straight down below it (across the legs) in a few soft folds, its sides falling back towards the body, 3.5 mm thick and thinner at its sides, with its neck strap and its waist ties of the same leather; skinned to the trunk's bones."""
+    """A leather apron: a sheet of worn leather 2 cm off the body's front (clear of the vest's buckles and pockets under it) from the chest to above the knees, 24 cm wide at the bib and 40 cm below the waist, lying on the body down to the waist where it is tied and hanging straight down below it (across the legs) in a few soft folds, its sides falling back towards the body, 3.5 mm thick and thinner at its sides, with its neck strap and its waist ties of the same leather; skinned to the trunk's bones."""
     pelvis, spine2, neck = bone_at('Pelvis'), bone_at('Spine2'), bone_at('Neck')
     knee = bone_at('L Calf')
     top, waist, bottom = spine2.z + 0.1, pelvis.z + 0.1, knee.z + 0.14
@@ -2817,7 +3845,44 @@ def cloth():
     print('CLOTH', WHO, moved, 'faces')
 
 
+def machine(spec):
+    """A robot hostess (CAST's `robot`, see robot.py): `gown` of that color (before the arms, since the legs go with it), `arms` in bare metal from that share of the upper arm on, a lit ring of `iris` round each pupil."""
+    made = []
+    if spec.get('gown'):
+        slot = next(m for m in body.data.materials if m.name == f'{WHO}_body')
+        node = next(n for n in slot.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and not n.image.name.endswith('_normal'))
+        px = pixels(node.image)[..., :3]
+        rows, cols = px.shape[:2]
+        skin = skin_mask(px)
+
+        def is_skin(us):
+            u, v = sum(p.x for p in us) / len(us), sum(p.y for p in us) / len(us)
+            spots = [(u, v)] + [((p.x + u) / 2, (p.y + v) / 2) for p in us]
+            return sum(bool(skin[min(rows - 1, max(0, int(b * rows))), min(cols - 1, max(0, int(a * cols)))]) for a, b in spots) * 8 > len(spots) * 7
+
+        _, near, _ = dress.body_tree(body)
+        made += robot.gown(WHO, body, bone_at, save, near, spec['gown'], is_skin)
+    made += robot.arms(WHO, body, bone_at, save, spec['arms'])
+    if spec.get('iris'):
+        ball = [body.matrix_world @ body.data.vertices[i].co for f, u, v in atlas_faces() if u > 0.2 and v < 0.16 for i in f.vertices]
+        middle = bone_at('Head').x
+        # each eye's pupil: where its ball stands out farthest
+        balls = [[p for p in ball if (p.x > middle) == left] for left in (True, False)]
+        pupils = [min(b, key=lambda p: p.y) for b in balls]
+        made += robot.rings(WHO, pupils, save, spec['iris'])
+    dress.join(body, made)
+
+
+if person.get('volume'):
+    volume(person['volume'])
+if person.get('ponytail'):
+    ponytail()
 BUST_ONLY = dressed(person['dress']) if person.get('dress') else []
+if person.get('robot'):
+    machine(person['robot'])
+# nobody sees the head inside a helmet
+if (person.get('dress') or {}).get('helmet'):
+    leave_out({i for i, m in enumerate(body.data.materials) if m.name.endswith(('_head', '_opacity'))})
 if person.get('tint'):
     cloth()
 
@@ -2890,9 +3955,16 @@ if person.get('pose'):
         b.matrix_basis = basis[b.name]
     bpy.context.view_layer.update()
     extras.turn_bones(rig, pose.get('turns', []))
+    if pose.get('watch'):
+        # the left wrist held before the eyes, its back to them
+        extras.reach(rig, 'L', extras.head_of(rig, 'Head') + Vector((-0.03, -0.36, -0.1)), Vector((-1, 0.05, 0.12)), Vector((0, -1, -0.1)), Vector((1, 0, -0.7)), (24, 30, 18))
     extras.shift_bones(rig, pose.get('shifts', []))
     if pose.get('slump'):
         extras.slump(rig, body, pose['slump'])
+    if pose.get('leans'):
+        extras.lean_back(rig, body, pose['leans'])
+    if pose.get('levels'):
+        extras.level(rig)
     posed_at = lambda name: rig.matrix_world @ rig.pose.bones[f'Bip01 {name}'].head
     played = extras.play(rig, pose['plays'], posed_at, save) if pose.get('plays') else []
     held = extras.props(rig, pose.get('holds', [])) + played
@@ -2931,7 +4003,7 @@ if person.get('pose'):
     figure.vertex_groups.clear()
     bpy.context.view_layer.objects.active = figure
     thin = figure.modifiers.new('thin', 'DECIMATE')
-    thin.ratio = min(1.0, extras.FACES / max(1, len(posed.polygons)))
+    thin.ratio = min(1.0, person.get('faces', extras.FACES) / max(1, len(posed.polygons)))
     bpy.ops.object.modifier_apply(modifier='thin')
     parts = [figure, *held]
     if pose.get('lie'):
@@ -2986,7 +4058,7 @@ for role, action, slot, frames in MOTIONS:
     scene.frame_set(frames // 3)
     # a stooped person's face where it is
     face = rig.matrix_world @ rig.pose.bones['Bip01 Head'].head + Vector((0, -0.05, 0.04)) if person.get('stoop') else Vector((0, 0, top - 0.14))
-    for view, at, look in (('front', Vector((0.6, -6.5, 1.0)), Vector((0, 0, 0.88))), ('side', Vector((6.5, -0.6, 1.0)), Vector((0, 0, 0.88))), ('face', face + Vector((0.25, -1.2, 0.06)), face)):
+    for view, at, look in (('front', Vector((0.6, -6.5, 1.0)), Vector((0, 0, 0.88))), ('side', Vector((6.5, -0.6, 1.0)), Vector((0, 0, 0.88))), ('back', Vector((1.6, 6.3, 1.3)), Vector((0, 0, 0.88))), ('face', face + Vector((0.25, -1.2, 0.06)), face)):
         cam.location = at
         cam.rotation_euler = (look - at).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = os.path.join(REVIEW, f'{WHO}-{role}-{view}.png')
@@ -3003,3 +4075,5 @@ for obj in (sun, cam):
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'extra-{WHO}.glb' if WHO in extras.CAST else f'{WHO}.glb'), export_format='GLB', use_selection=False, export_yup=True, export_apply=False,
                           export_skins=True, export_def_bones=True, export_animations=False, export_morph=False, export_image_format='AUTO', export_materials='EXPORT', export_extras=bool(person.get('stoop')))
 print('FIGURE', WHO, len(body.data.polygons), 'faces')
+if LONE:
+    write_lone_boot()

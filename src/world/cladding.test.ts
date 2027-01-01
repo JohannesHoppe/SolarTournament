@@ -44,6 +44,10 @@ describe('a room’s linings', () => {
     expect(mean(wall, 2, 0.9, 1) / mean(wall, 0, 0.9, 1)).toBeLessThan(mean(wall, 2, 0.45, 0.6) / mean(wall, 0, 0.45, 0.6));
   });
 
+  it('takes the line between its colors as a share of the wall, never a height in units', () => {
+    expect(() => wallPixels({ ...PAINT, line: 17 }, 16, 8)).toThrow(RangeError);
+  });
+
   it('leaves a ceiling without a dirty foot', () => {
     const ceiling = wallPixels({ ...PAINT, line: 0, ceiling: true }, 256, 128);
     expect(mean(ceiling, 1, 0, 0.05)).toBeGreaterThan(mean(ceiling, 1, 0.3, 0.6) * 0.8);

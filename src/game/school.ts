@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cos, exp, sin } from '../detmath';
-import { angleTo, rotateX, rotateY, setFromAxisAngle } from '../detthree';
+import { angleTo, rotateX, rotateY, setFromAxisAngle, slerp } from '../detthree';
 import { boxUv, hazardSurface, industrialSurface, shine, STATION_TILE, surfaced } from '../view/surfaces';
 import { radialTexture } from '../view/textures';
 import { patience, rayPatience, touchPatience } from '../world/patience';
@@ -14,7 +14,7 @@ import { keyboardLayout } from '../input/keys';
 import type { Ship } from '../ship/ship';
 import { throwsShadows } from '../world/shadows';
 import { SUN_DIRECTION } from '../world/space';
-import { type Cast, CAST_NAMES, castOf, SCHOOL, SCHOOL_PRAISE } from '../music/lines';
+import { type Cast, castOf, speakerOf, SCHOOL, SCHOOL_PRAISE } from '../music/lines';
 import type { Mood } from '../music/radio';
 import { RacingLine } from './racingline';
 import { ARENA_LIMIT } from '../world/arena';
@@ -30,7 +30,7 @@ import type { ArenaId } from '../world/arenas';
 import type { OrbitState } from './orbit';
 import type { AlarmRaise } from './alarms';
 import type { SceneName } from '../campaign/scenes';
-import type { TalkId } from '../campaign/talks';
+import type { VisitId } from '../campaign/talks';
 import type { Choice, Module } from '../campaign/campaign';
 import type { Ring, Skill, Skills } from '../ship/bots';
 import type { Opening } from '../ship/computer';
@@ -102,12 +102,16 @@ export interface SchoolContext {
   gulletPlate(open: boolean): void;
   /** The Host has left the Gullet by its plate (Leave, Esc) since the plate was last shown. */
   readonly gulletLeft: boolean;
+  /** The film the stage plays (see view/film) has run to its end, or none runs. */
+  readonly filmOver: boolean;
   /** The talk of a scene in person whose guest wants an answer (see campaign/talks): begun, or put away with null; and whether it is over, its last word said. */
-  talk(who: TalkId | null): void;
+  talk(who: VisitId | null): void;
   readonly talkOver: boolean;
   /** The Host has been to the Gullet before (see Campaign.gullet); `visitGullet` keeps that it has. */
   readonly gulletRegular: boolean;
   visitGullet(): void;
+  /** Yelka's evening call to her son's ship is on the radio again: the Host changed its battery (Good Night, Ma, see campaign/talks). */
+  readonly eveningCall: boolean;
   /** A coil throws the pilot on along a direction (either way, as it flies), as a race's gate does. */
   boost(through: THREE.Vector3): void;
   /** Hands the pilot's clone DRILL_TORPEDOES torpedoes (see game/torpedoes), or a nova core. */
@@ -232,6 +236,10 @@ export interface SchoolStatus {
   text: string;
   keys: string[];
   big?: boolean;
+  /** The line is the Host's own thought (see Drill.own): alone in the middle of the picture. */
+  thought?: boolean;
+  /** The drill is a film (see Drill.film): its words stand under the picture. */
+  film?: boolean;
 }
 
 /** The running state of one attempt at a drill. */
@@ -337,6 +345,8 @@ export interface Drill {
   autopilotAfter?: boolean;
   /** The scene in person the drill leaves the clone in (null: back in the cockpit), so a mission resumed after it starts in it. */
   sceneAfter?: SceneName | null;
+  /** The drill is a film (see view/film): it can be skipped as long as it runs. */
+  film?: boolean;
   /** The scene in person the drill itself plays in, so a mission begun at it opens there, never in the cockpit first. */
   scene?: SceneName;
   /** While true, the autopilot leaves the drift across the nose alone: the drill's drift is the point. */
@@ -353,6 +363,8 @@ export interface Drill {
   arena?: ArenaId;
   /** The line is only shown, never said (a screen's message: the flight computer crashing). */
   silent?: boolean;
+  /** The line is the Host's own and never spoken: said back to somebody, or thought. */
+  own?: 'says' | 'thinks';
   /** A drill of words alone (see saying): passed over on a job flown again. */
   talk?: boolean;
   /**
@@ -448,6 +460,8 @@ const JINKS = 4;
 const SURVIVE = 1.5;
 /** A drill waits this long for the voice to say its lines (s), then goes on without. */
 const UNSAID_PATIENCE = 10;
+/** How long a film's line stands on the panel at least, whether a voice says it or not (s). */
+const FILM_LINE = 2.2;
 /**
  * The rings of the ring drill, in the pilot's frame (units): a gentle slalom, the rings about
  * 830 m apart, close to a race's gates (about 1.1 km), so there is room to turn at race speed.
@@ -754,6 +768,22 @@ export const saying = (line: string): Drill => ({
   keys: [],
   talk: true,
   done: (ctx, a) => !ctx.speaking || a.seconds > 30,
+});
+
+/** The Host's own lines by their English text, for the transcript to say whose they are. */
+export const OWN_LINES = new Set<string>();
+/** How long the Host's own words stand to be read (s): a moment to find them, and so much a word. */
+const READ_FROM = 1.4;
+const READ_WORD = 0.2;
+/** The Host's own words between those of the others: said back, or thought, the music silent for the thought. Text alone, as everything the Host says is. */
+export const own = (how: 'says' | 'thinks', line: string): Drill => (OWN_LINES.add(line), {
+  line,
+  keys: [],
+  talk: true,
+  silent: true,
+  own: how,
+  ...(how === 'thinks' && { music: null }),
+  done: (_, a) => a.seconds > READ_FROM + READ_WORD * line.split(' ').length,
 });
 
 /**
@@ -1970,7 +2000,7 @@ export class Markers {
   hookedBy: (Ship | null)[] = [];
   private tethers: (THREE.Line | null)[] = [];
   /** The prop in tow behind a ship and the cable to it (see tow). */
-  private towing: { prop: THREE.Object3D; ship: Ship; cable: THREE.Line } | null = null;
+  private towing: { prop: THREE.Object3D; ship: Ship; cable: THREE.Line; beside: THREE.Vector3 | null } | null = null;
   private readonly cableMaterial = new THREE.LineBasicMaterial({ color: 0x6b6f75 });
   /** The rows' beacons a drill set up (see beacon), their steel and halo made at the first. */
   private beacons: Beacon[] = [];
@@ -2388,13 +2418,25 @@ export class Markers {
     this.barge.updateMatrixWorld();
   }
 
-  /** Takes a prop in tow behind a ship, on a cable, until the props are cleared. */
-  tow(prop: THREE.Object3D, ship: Ship) {
+  /** A prop put into the scene at a point, until the props are cleared; returns it. */
+  prop(prop: THREE.Object3D, position: THREE.Vector3): THREE.Object3D {
+    prop.position.copy(position);
+    this.root.add(throwsShadows(prop));
+    return prop;
+  }
+
+  /** Takes a prop in tow, on a cable, until the props are cleared: behind the ship, or `beside` it (a place in the ship's frame), turned as the ship is, where the pilot sees it. */
+  tow(prop: THREE.Object3D, ship: Ship, beside: THREE.Vector3 | null = null) {
     prop.userData.spin = false;
     const cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints([ship.flight.position, prop.position]), this.cableMaterial);
     cable.frustumCulled = false;
     this.root.add(cable);
-    this.towing = { prop, ship, cable };
+    this.towing = { prop, ship, cable, beside };
+  }
+
+  /** The prop in tow, if any. */
+  towed(): THREE.Object3D | null {
+    return this.towing?.prop ?? null;
   }
 
   /** Moves the drifting props; a chunk of debris that meets rock in `field` bursts there (see burst). */
@@ -2403,11 +2445,16 @@ export class Markers {
     this.kit.blink(this.clock);
     this.shineBeacons();
     if (this.towing) {
-      const { prop, ship, cable } = this.towing;
-      ship.flight.forward(towAt).multiplyScalar(-TOW_LENGTH).add(ship.flight.position);
-      towAt.y -= TOW_DROP;
-      prop.position.lerp(towAt, 1 - exp(-dt / TOW_LAG));
-      prop.lookAt(ship.flight.position);
+      const { prop, ship, cable, beside } = this.towing;
+      if (beside) towAt.copy(beside).applyQuaternion(ship.flight.orientation).add(ship.flight.position);
+      else {
+        ship.flight.forward(towAt).multiplyScalar(-TOW_LENGTH).add(ship.flight.position);
+        towAt.y -= TOW_DROP;
+      }
+      const share = 1 - exp(-dt / TOW_LAG);
+      prop.position.lerp(towAt, share);
+      if (beside) slerp(prop.quaternion, ship.flight.orientation, share);
+      else prop.lookAt(ship.flight.position);
       const ends = cable.geometry.attributes.position as THREE.BufferAttribute;
       ends.setXYZ(0, ship.flight.position.x, ship.flight.position.y, ship.flight.position.z);
       ends.setXYZ(1, prop.position.x, prop.position.y, prop.position.z);
@@ -2716,7 +2763,7 @@ export class FlightSchool {
     // a drill that does not apply is passed over, and on a job flown again its words alone (but
     // the words that take the clone back to its cockpit, see Drill.sceneAfter)
     if (!this.attempt) while (this.index < this.drills.length && (this.drills[this.index].skip?.(ctx) || (this.again && this.drills[this.index].talk && this.drills[this.index].sceneAfter === undefined))) this.index++;
-    if (!ctx.speaking) this.spoken = null;
+    if (!ctx.speaking && !(ctx.now < this.shownUntil)) this.spoken = null;
     // every drill done: what is left to say in flight is said, then the course or mission is over
     if (this.index >= this.drills.length) {
       this.talk(ctx);
@@ -2838,7 +2885,7 @@ export class FlightSchool {
     if (drill.flying) this.queue.unshift(...lines);
     else if (lines.length) this.unsaid = { lines, since: ctx.now };
     // the transcript: lines said in flight as they are said (see talk), the rest now, a line only shown too
-    if (fresh) for (const line of drill.flying && lines.length ? [] : lines.length ? lines : drill.silent ? [] : [instruction]) this.hear(line);
+    if (fresh) for (const line of drill.flying && lines.length ? [] : lines.length ? lines : drill.silent && !drill.own ? [] : [instruction]) this.hear(line);
   }
 
   /** Whether the drill still has words to say: the voice busy, lines waiting in flight, or asides of the drill not said yet (see Drill.talks). */
@@ -2870,8 +2917,11 @@ export class FlightSchool {
     }
     if (Number.isNaN(this.queueSince)) this.queueSince = ctx.now;
     const line = this.queue[0];
-    if (ctx.say([line])) this.spoken = line;
-    else if (ctx.now - this.queueSince <= UNSAID_PATIENCE) return;
+    if (ctx.say([line]) || drill?.film) {
+      this.spoken = line;
+      // a film never waits for a voice: its words stand on the panel at their moment all the same, a word or two long enough to be read
+      if (drill?.film) this.shownUntil = ctx.now + FILM_LINE;
+    } else if (ctx.now - this.queueSince <= UNSAID_PATIENCE) return;
     this.queue.shift();
     this.queueSince = NaN;
     this.hear(line);
@@ -2882,9 +2932,9 @@ export class FlightSchool {
     return !!this.drills[this.index]?.keys.includes(command);
   }
 
-  /** Lines wait to be said (the voice still loading, or busy with what came before): there is something to skip. */
+  /** Lines wait to be said (the voice still loading, or busy with what came before), or a film runs: there is something to skip. */
   get waiting(): boolean {
-    return !!this.unsaid || this.pending.length > 0 || this.queue.length > 0;
+    return !!this.unsaid || this.pending.length > 0 || this.queue.length > 0 || !!this.drills[this.index]?.film;
   }
 
   /** The lines of this course or mission so far, in order, each once in a row: the pause menu's transcript. */
@@ -2922,7 +2972,7 @@ export class FlightSchool {
   }
 
   /**
-   * "Racer 3/5", the current line, the keys of the Host's device, in the Host's language. The
+   * "Racer 3/5" (a film's name alone), the current line, the keys of the Host's device, in the Host's language. The
    * same object every frame; it only changes with the drill, the line, the device or a key's
    * name on the Host's keyboard (the keys as markup, see controlLabels).
    */
@@ -2938,15 +2988,22 @@ export class FlightSchool {
       shown.device = device;
       shown.layout = keyboardLayout.version;
       shown.carried = [...carried];
+      const name = this.course ? t(COURSE_NAMES[this.course]) : t(this.mission?.name ?? '');
+      // a film is watched, there are no steps in it to count
       shown.status = {
-        step: t('{course} {n}/{total}', { course: this.course ? t(COURSE_NAMES[this.course]) : t(this.mission?.name ?? ''), n: index + 1, total: this.drills.length }),
-        text: castOf(line) ? t('{who}: {line}', { who: t(CAST_NAMES[castOf(line)!]), line: t(line) }) : t(line),
+        step: this.drills[index].film ? name : t('{course} {n}/{total}', { course: name, n: index + 1, total: this.drills.length }),
+        text: this.drills[index].own === 'says' && !this.spoken ? t('You: “{line}”', { line: t(line) }) : castOf(line) ? t('{who}: {line}', { who: t(speakerOf(line)!), line: t(line) }) : t(line),
         keys: drillKeys(this.drills[index], !!this.mission, carried).flatMap((command) => controlLabels(device, command)),
         big: this.big,
+        thought: this.drills[index].own === 'thinks' && !this.spoken,
+        film: !!this.drills[index].film,
       };
     }
     return shown.status;
   }
+
+  /** Until when a film's line stands on the panel at least (the round's clock, s). */
+  private shownUntil = 0;
 
   /** The drill's keys are shown large this frame (see Drill.bigKeys). */
   private big = false;

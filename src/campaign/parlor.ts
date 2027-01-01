@@ -1,14 +1,17 @@
 import { msg } from '../i18n/i18n';
 import { CAMPAIGN, KESH } from '../music/lines';
 import { Randomizer } from '../random';
-import type { Campaign } from './campaign';
+import { type Campaign, printClone } from './campaign';
+import { logWords, SHOT_WORDS } from './prints';
 import { find } from './talks';
+import { satisfy, SOME, type Want, wanting } from './wants';
 
 /**
  * The bar as a place to talk and to touch things in (docs/campaign/STORY.md, "The Gullet"): the
  * Host answers Kesh with one of two or three short answers, and the clone touches what stands
  * about. An answer is text, the reply is spoken. Nothing here is ever needed to go on with the
- * story, and nothing repeats: what was said stays said (`Campaign.bar`). Only what is decided
+ * story. What was said stays said (`Campaign.bar`); only what the Host needs (campaign/wants) he can
+ * ask for on every visit. Only what is decided
  * is here; the picture of it is world/loose's and view/parlor's.
  */
 
@@ -21,7 +24,7 @@ export interface BarMemory {
   /** The jobs flown when the drunk's bottle was last taken (see bottleStands), -1 never. */
   took: number;
 }
-export const TOPICS = ['drink', 'cave', 'free', 'staring', 'night', 'dance'] as const;
+export const TOPICS = ['drink', 'cave', 'free', 'staring', 'night', 'dance', 'shot'] as const;
 export type Topic = (typeof TOPICS)[number];
 export const freshBar = (): BarMemory => ({ said: [], knocked: 0, took: -1 });
 
@@ -34,6 +37,10 @@ export function barFrom(kept: unknown): BarMemory {
 
 /** A thrown bottle goes on the tab (☉). */
 export const BOTTLE_TAB = 20;
+/** What Kesh takes for something to eat (☉). */
+export const PLATE = 25;
+/** How far an hour at her counter is company. */
+const COUNTER_COMPANY = 0.4;
 /** How often a full bottle stands by the drunk: drawn anew after every job. */
 export const BOTTLE_CHANCE = 0.45;
 
@@ -42,10 +49,10 @@ export function bottleStands({ flown, bar }: Pick<Campaign, 'flown' | 'bar'>): b
   return bar.took !== flown && new Randomizer(7391 + flown * 977).nextFloat() < BOTTLE_CHANCE;
 }
 
-/** What happens in the room for an answer or a touch: a bottle falls or is thrown, the drunk's is taken, the screen looked at, a night or a dance goes by, or the lever in Rask's cellar is thrown. */
-export type Happening = 'fall' | 'throw' | 'take' | 'night' | 'dance' | 'lever';
+/** What happens in the room for an answer or a touch: a bottle falls or is thrown, the drunk's is taken, the screen looked at, a night or a dance goes by, a helmet comes off while the Host looks politely out of the window, the lever in Rask's cellar is thrown, or a regular has heard enough and shoots the clone. */
+export type Happening = 'fall' | 'throw' | 'take' | 'night' | 'dance' | 'helmet' | 'lever' | 'shot';
 
-type Where = 'drink' | 'price' | 'hub' | 'cave' | 'since' | 'holes' | 'staring';
+type Where = 'drink' | 'price' | 'hub' | 'cave' | 'since' | 'holes' | 'staring' | 'gun';
 /** One answer the Host may give in a talk: its text, what is said back, where the talk goes from there. */
 export interface Spoken {
   text: string;
@@ -76,13 +83,22 @@ export interface Answer extends Spoken {
 }
 
 const knows = (campaign: Campaign, topic: Topic) => campaign.bar.said.includes(topic);
+const fills = (want: Want, amount = 1) => (campaign: Campaign) => satisfy(campaign.wants, want, amount);
+
+/** The clone shot dead at the bar: what it wore is gone, its last words go into the logbook, and the next one is printed at the usual price, without whatever was wrong with the last. */
+const shot = (campaign: Campaign) => {
+  campaign.kit = [];
+  campaign.quirk = null;
+  logWords(campaign.lastWords, SHOT_WORDS);
+  printClone(campaign);
+};
 
 const TALK: Record<Where, readonly Answer[]> = {
   // the first drink, on the house
   drink: [
     { text: msg('A drink, then. And thank you.'), says: [KESH.manners], to: 'hub', once: 'drink' },
     { text: msg('On the house? What’s wrong with it?'), says: [KESH.coolant], to: 'hub', once: 'drink' },
-    { text: msg('And what does the landlady cost?'), says: [KESH.price], to: 'price', once: 'drink' },
+    { text: msg('And what does the landlady cost?'), says: [KESH.price, KESH.fee], to: 'price', once: 'drink', keeps: (campaign) => void (campaign.coins -= Math.min(campaign.coins, BOTTLE_TAB)) },
   ],
   price: [
     { text: msg('I could pay in instalments.'), says: [KESH.instalments], to: 'hub' },
@@ -90,13 +106,19 @@ const TALK: Record<Where, readonly Answer[]> = {
     { text: msg('Sorry. That was the clone talking.'), says: [KESH.cloneTalking], to: 'hub' },
   ],
   hub: [
-    { text: msg('Shall we dance?'), says: [KESH.dance], to: 'hub', once: 'dance', happens: 'dance', when: (campaign) => campaign.done.includes('keshsCave') },
-    { text: msg('How did you end up down here?'), says: [KESH.cave], to: 'cave', once: 'cave' },
+    // what he needs most comes first, and is there again on every visit (see campaign/wants)
+    { text: msg('Can I just sit here for a while?'), says: [KESH.hand], to: 'hub', visit: true, when: (campaign) => wanting(campaign, 'tenderness'), keeps: fills('tenderness', SOME) },
+    { text: msg('25 ☉ for food? With or without food poisoning?'), says: [KESH.eat], to: 'hub', visit: true, when: (campaign) => wanting(campaign, 'food') && campaign.coins >= PLATE, keeps: (campaign) => (fills('food', SOME)(campaign), void (campaign.coins -= PLATE)) },
+    { text: msg('Shall we dance?'), says: [KESH.dance], to: 'hub', once: 'dance', happens: 'dance', keeps: fills('tenderness'), when: (campaign) => campaign.done.includes('keshsCave') },
+    { text: msg('How does anybody end up in a hole like this?'), says: [KESH.cave], to: 'cave', once: 'cave' },
     { text: msg('How much bigger a cave?'), says: [KESH.bigger], to: 'holes', visit: true, when: (campaign) => knows(campaign, 'cave') && !campaign.needs.found.includes('kesh') },
     { text: msg('About those long nights …'), says: [KESH.since], to: 'since', visit: true, when: (campaign) => knows(campaign, 'cave') && !knows(campaign, 'free') },
-    { text: msg('I brought a good bottle.'), says: [KESH.night], to: 'hub', once: 'night', happens: 'night', when: (campaign) => knows(campaign, 'free') && campaign.kit.includes('bottle') },
+    // the man who stares carries a gun: asked for more than he takes, he uses it, once a campaign
+    { text: msg('Hey, filter salesman! What did you get for your mother?'), says: [KESH.gun], to: 'gun', visit: true, when: (campaign) => knows(campaign, 'staring') && !knows(campaign, 'shot') },
+    { text: msg('I brought a good bottle.'), says: [KESH.night], to: 'hub', once: 'night', happens: 'night', keeps: fills('tenderness'), when: (campaign) => knows(campaign, 'free') && campaign.kit.includes('bottle') },
+    { text: msg('Another dance?'), says: [KESH.danceAgain], to: 'hub', visit: true, happens: 'dance', keeps: fills('tenderness'), when: (campaign) => knows(campaign, 'dance') },
     { text: msg('Same again tonight?'), says: [KESH.habit], to: 'hub', visit: true, when: (campaign) => knows(campaign, 'night') },
-    { text: msg('That man over there is staring at me.'), says: [KESH.staring], to: 'staring', once: 'staring' },
+    { text: msg('What’s that old soak staring at?'), says: [KESH.staring], to: 'staring', once: 'staring' },
   ],
   cave: [
     { text: msg('I’m sorry.'), says: [KESH.sorry], to: 'hub' },
@@ -110,10 +132,16 @@ const TALK: Record<Where, readonly Answer[]> = {
     { text: msg('Then let’s finish it.'), says: [KESH.finish], to: 'hub', keeps: find('kesh') },
     { text: msg('Do you dance?'), says: [KESH.lowCeiling], to: 'hub' },
   ],
-  // insulted for what he did, never for what he is
+  gun: [
+    { text: SHOT_WORDS, says: [], to: 'hub', once: 'shot', happens: 'shot', keeps: shot },
+    { text: msg('All right, all right. I take it back.'), says: [KESH.learns], to: 'hub' },
+    // the same mouth, half a step further to the side: a friend for the evening
+    { text: msg('Whatever it was, he should have asked for more.'), says: [KESH.laughing], to: 'hub', keeps: fills('company', SOME) },
+  ],
+  // insulted for what he did, never for what he is; the best line of the three gets the clone hit, and it flies with that eye until the next print
   staring: [
     { text: msg('Does your brother know you’re drinking his air?'), says: [KESH.quiet], to: 'hub' },
-    { text: msg('I’ve scraped better company off a radiator.'), says: [KESH.radiator], to: 'hub' },
+    { text: msg('I’ve scraped better company off a radiator.'), says: [KESH.radiator, KESH.punched], to: 'hub', keeps: (campaign) => void (campaign.quirk = 'blackEye'), thinks: msg('Great line. Totally worth it. Ow.') },
     { text: msg('Forget him. He’s not worth the trouble.'), says: [KESH.soft], to: 'hub' },
   ],
 };
@@ -137,11 +165,14 @@ export class Parlor implements Talk {
   readonly over = false;
   private at: Where;
   private readonly visited = new Set<Answer>();
-  /** Whether the black picture is the dance's, else the night's (see wake). */
-  private danced = false;
+  /** What is said once the black picture of a night or a dance is over (see wake). */
+  private after: string[] = [];
+  /** What the Host thinks as he comes to after it. */
+  private waking: string | null = null;
 
   constructor(private readonly ports: ParlorPorts) {
     this.at = knows(ports.campaign, 'drink') ? 'hub' : 'drink';
+    ports.keep(fills('company', COUNTER_COMPANY));
   }
 
   /** The answers open to the Host now, three at most; none once all is said. */
@@ -163,15 +194,20 @@ export class Parlor implements Talk {
       if (answer.happens === 'night') campaign.kit.splice(campaign.kit.indexOf('bottle'), 1);
     });
     this.at = answer.to;
-    this.danced = answer.happens === 'dance';
+    if (answer.happens === 'dance') this.after = answer.once ? [KESH.danced, CAMPAIGN.barDance] : [KESH.dancedAgain];
+    else if (answer.happens === 'shot') this.after = [KESH.onTheWall, CAMPAIGN.barShot];
+    else if (answer.happens === 'night') this.after = [KESH.morning, CAMPAIGN.barNight];
     if (answer.happens) ports.happen(answer.happens);
-    ports.say(answer.says);
+    if (answer.says.length) ports.say(answer.says);
+    if (answer.happens === 'shot') this.waking = msg('Fuck. OK, I really overdid it there. Oh well. Good thing they print me again.');
     if (answer.thinks) ports.think(answer.thinks);
   }
 
   /** The morning after, or the end of the dance, once the picture is back (see view/parlor). */
   wake() {
-    this.ports.say(this.danced ? [KESH.danced, CAMPAIGN.barDance] : [KESH.morning, CAMPAIGN.barNight]);
+    this.ports.say(this.after);
+    if (this.waking) this.ports.think(this.waking);
+    this.waking = null;
   }
 
   /** The clone touches a thing. */

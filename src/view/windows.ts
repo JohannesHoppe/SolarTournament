@@ -73,6 +73,16 @@ const FRAGMENT = /* glsl */ `
   float windowHash( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
   // how far along the line of sight the walls lie, wide halves of the pane from its middle; a pixel at the pane's rim is reckoned past it (smoothed edges), and is taken at the rim: beyond it the walls would lie before the pane, and their light without a bound
   vec2 wallsAt( vec2 pane, vec2 way, vec2 wide ) { return ( wide - pane * sign( way ) ) / ( abs( way ) + vec2( 1e-5 ) ); }
+  // smooth noise of the hashes, finer and finer: walls hewn and patched, no pattern of squares
+  float tunnelNoise( vec2 p ) {
+    vec2 i = floor( p );
+    vec2 f = fract( p );
+    f = f * f * ( 3.0 - 2.0 * f );
+    float n = i.x + 57.0 * i.y;
+    return mix( mix( windowHash( n ), windowHash( n + 1.0 ), f.x ), mix( windowHash( n + 57.0 ), windowHash( n + 58.0 ), f.x ), f.y );
+  }
+  // how far a hewn wall stands out: noise folded into ridges with hollows between them
+  float hewnHeight( vec2 p ) { return abs( 2.0 * tunnelNoise( p + 0.7 * tunnelNoise( p.yx * 0.5 ) ) - 1.0 ); }
   vec3 tunnelMouth() {
     vec2 pane = clamp( vPane, -1.0, 1.0 );
     vec3 way = vec3( vSight.xy, max( vSight.z, 1e-3 ) );
@@ -86,7 +96,18 @@ const FRAGMENT = /* glsl */ `
     float glow = mix( 0.12, 1.0, ring * ring * ring );
     float floor_ = reach == side.y && way.y < 0.0 ? 1.0 : 0.0;
     // rough walls, ribs beside the lamps, rails along the floor
-    float rough = 0.6 + 0.4 * windowHash( floor( hit.z * 5.0 ) + 17.0 * floor( ( reach == side.x ? hit.y : hit.x ) * 4.0 ) + vRoom.z );
+    vec2 spot = vec2( hit.z, reach == side.x ? hit.y : hit.x ) + vRoom.z;
+    float rough = 0.5 + 0.2 * tunnelNoise( spot * 6.0 ) + 0.2 * tunnelNoise( spot * 19.0 ) + 0.15 * tunnelNoise( spot * 67.0 ) + 0.15 * tunnelNoise( spot * 230.0 );
+    // broken out of the rock, not cast: slanting faces, each lit by how it leans towards the lamps, as far as a pixel is small enough to show them
+    vec2 lean = vec2( 0.09, 0.05 );
+    float relief = 0.0;
+    float share = 1.0;
+    for ( float often = 11.0; often < 200.0; often *= 2.7 ) {
+      vec2 q = spot * often;
+      relief += share * ( hewnHeight( q ) - hewnHeight( q + lean * 3.0 ) ) * ( 1.0 - smoothstep( 0.25, 0.8, max( fwidth( q.x ), fwidth( q.y ) ) ) );
+      share *= 0.75;
+    }
+    rough *= mix( clamp( 1.0 + 2.6 * relief, 0.25, 1.9 ), 1.0, floor_ );
     float rib = step( 0.8, ring ) * step( ring, 0.93 );
     vec3 wall = vec3( 0.2, 0.17, 0.14 ) * rough * ( 1.0 - 0.6 * rib );
     wall *= mix( 1.0, 0.45 + 1.1 * step( abs( abs( hit.x ) - 0.3 ), 0.03 ), floor_ );

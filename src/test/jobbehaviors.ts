@@ -494,10 +494,23 @@ const overCones: Behavior = (world, pilot) => {
   return { goto: beside > CUT_STANDOFF * 2 ? new THREE.Vector3(comet.x, OVER_CONES, comet.z) : comet };
 };
 
+/** How far off the hull it hangs at a hatch it is asked to come alongside (units, 25 m). */
+const ALONGSIDE = 500;
+const beside = new THREE.Vector3();
+const outward = new THREE.Vector3();
+/** To a moored hull's hatch: beside it, clear of the hull, where the standard Host would keep over it as over an escort's. */
+const alongside: Behavior = (world) => {
+  if (!world.waypoint) return { brake: true };
+  world.school.touchesHull(beside.copy(world.waypoint), ALONGSIDE, outward);
+  return { goto: beside };
+};
+
 /** The behaviors of a job as a Host of `casual` hands has them (see CASUAL_DROPS, CASUAL_WAYS). */
 export const behaviorsOf = (job: string, casual = false): Record<number, Behavior> | undefined => (casual && CASUAL_DROPS.includes(job) ? undefined : ((casual && CASUAL_WAYS[job]) || BEHAVIORS[job]));
 
 export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
+  goodNightMa: { 3: alongside },
+  automaticRenewal: { 0: alongside },
   liveTarget: { 0: jink },
   firstCut: { 0: mine },
   dockingLane: { 0: shootDrones },
@@ -516,7 +529,7 @@ export const BEHAVIORS: Record<string, Record<number, Behavior>> = {
   wallRun: { 0: leadBarge },
   lastLight: { 0: coastIn },
   granary: { 2: overCones },
-  pestControl: { 0: vent },
+  pestControl: { 1: vent },
   stuntDouble: { 0: ram },
   ...Object.fromEntries(COURIER_PLACES.map(([place]) => [`smuggle:${place}`, { 0: smuggle }])),
   ...Object.fromEntries(MINING_PLACES.map((place) => [`mining:${place}`, { 0: mine }])),

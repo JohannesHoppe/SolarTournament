@@ -117,8 +117,8 @@ function bodyLooks(): THREE.MeshStandardMaterial {
 const SHELL: readonly (readonly [number, number])[] = [[0, -7], [8, -6.5], [14, -4], [16.5, -1], [16.5, 1.5], [14, 4], [9, 6.5], [0, 7.5]];
 const RIM = 16.5;
 /** BodyPress's colors: its lacquered white and its azure (the band, the lens). */
-const BODYPRESS_WHITE = 0xeef2f6;
-const BODYPRESS_AZURE = 0x2d6fd6;
+export const BODYPRESS_WHITE = 0xeef2f6;
+export const BODYPRESS_AZURE = 0x2d6fd6;
 /** The plates' seed of the drone's lacquer (see world/yacht brandFinish). */
 const DRONE_PLATES = 7705;
 

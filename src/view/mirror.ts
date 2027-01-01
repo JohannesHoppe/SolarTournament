@@ -8,24 +8,39 @@ import { mirrorTarget, paintedSpace, paneSky, shine } from './surfaces';
  * for every roughness (three.js's PMREMGenerator), and hung in the scene as its environment, so a
  * polished tray shows the lamps and the dark corners, and a dull plate takes a little of the
  * light its surroundings throw back. The people stay out of it: they move, the picture stands.
- * Off where the picture's quality leaves it out (view/quality, `mirrors`).
+ * It stands on every rung of the picture's quality: what a room throws back of its lamps' light
+ * comes from here alone, and without it the walls beyond a lamp's cone would be black.
  */
 
 /** The cube's edge (px): a chandelier's candles still apart in polished gold. */
 const MIRROR_SIZE = 256;
 /** How strongly the room lights by it: a little over its true strength, for the light thrown back a second and a third time, which one drawing of the room does not hold. */
 const MIRROR_SHARE = 1.2;
+/** How bright a bare bulb stands in the room's mirror: in full, a lacquered wall would show it as a ball of light hung on it. */
+const BULB_SHARE = 0.3;
+
+/** The bulbs and tubes of a room `set`: what shines past white in one plain color, no sign and no screen. */
+export function bulbsOf(set: THREE.Object3D): THREE.MeshBasicMaterial[] {
+  const bulbs = new Set<THREE.MeshBasicMaterial>();
+  set.traverse((part) => {
+    const one = (part as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+    if (one?.isMeshBasicMaterial && !one.toneMapped && !one.map && Math.max(one.color.r, one.color.g, one.color.b) > 1) bulbs.add(one);
+  });
+  return [...bulbs];
+}
 /** The nearest and the farthest it sees (units: 10 cm, 500 km for what shows through a window). */
 const NEAR = 2;
 const FAR = 1e7;
+
+type Shiny = THREE.Material & { envMap: THREE.Texture | null };
 
 export class RoomMirror {
   private readonly generator: THREE.PMREMGenerator;
   /** An empty mirror of the same size, in the scene while the first is drawn: the room's shaders compile once, for the mirror to come. */
   private blank: THREE.WebGLRenderTarget | null = null;
   private target: THREE.WebGLRenderTarget | null = null;
-  /** The materials that mirror deep space outside (see shine), and mirror the room while it stands. */
-  private readonly swapped: (THREE.Material & { envMap: THREE.Texture | null })[] = [];
+  /** The materials that mirror a stand-in elsewhere (deep space, see shine; the painted deck, see world/clinic), each with it: they mirror the room while it stands. */
+  private readonly swapped: { material: Shiny; own: THREE.Texture }[] = [];
 
   constructor(
     renderer: THREE.WebGLRenderer,
@@ -39,40 +54,48 @@ export class RoomMirror {
     return !!this.target;
   }
 
-  /** Draws the room `set` as seen from `from` (world) without its `people`, and hangs it in the scene. */
+  /** Draws the room `set` as seen from `from` (world) without its `people` and what is too thin for it (`userData.thin`), and hangs it in the scene. */
   bake(set: THREE.Object3D, people: readonly THREE.Object3D[], from: THREE.Vector3) {
     const size = { size: MIRROR_SIZE, position: from };
     this.blank ??= this.generator.fromScene(new THREE.Scene(), 0, NEAR, FAR, { size: MIRROR_SIZE });
     set.traverse((part) => {
       const material = (part as THREE.Mesh).material;
       for (const one of Array.isArray(material) ? material : [material]) {
-        const shiny = one as (typeof this.swapped)[number] | undefined;
-        if (!shiny?.envMap || shiny.envMap !== shine()) continue;
+        const shiny = one as Shiny | undefined;
+        const own = shiny?.envMap;
+        if (!shiny || !own || (own !== shine() && !own.userData.standIn)) continue;
+        this.swapped.push({ material: shiny, own });
         shiny.envMap = null;
         shiny.needsUpdate = true;
-        this.swapped.push(shiny);
       }
     });
-    const seen = people.filter((one) => one.visible);
+    // a line of light thinner than the mirror's texels would stand in the panes as a row of broken blots
+    const thin: THREE.Object3D[] = [];
+    set.traverse((part) => { if (part.userData.thin) thin.push(part); });
+    const seen = [...people, ...thin].filter((one) => one.visible);
     for (const one of seen) one.visible = false;
     this.scene.environment = this.blank.texture;
     this.scene.environmentIntensity = MIRROR_SHARE;
+    const bulbs = bulbsOf(set);
+    const shone = bulbs.map((bulb) => bulb.color.clone());
+    for (const bulb of bulbs) bulb.color.multiplyScalar(BULB_SHARE);
     const target = this.generator.fromScene(this.scene, 0, NEAR, FAR, size);
+    bulbs.forEach((bulb, k) => bulb.color.copy(shone[k]));
     for (const one of seen) one.visible = true;
     this.target?.dispose();
     this.target = target;
     this.scene.environment = target.texture;
   }
 
-  /** The room's mirror leaves the scene; what mirrored deep space does again. */
+  /** The room's mirror leaves the scene; what mirrored a stand-in does again. */
   drop() {
     if (!this.target) return;
     this.target.dispose();
     this.target = null;
     this.scene.environment = null;
     this.scene.environmentIntensity = 1;
-    for (const material of this.swapped) {
-      material.envMap = shine();
+    for (const { material, own } of this.swapped) {
+      material.envMap = own;
       material.needsUpdate = true;
     }
     this.swapped.length = 0;

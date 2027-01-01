@@ -67,10 +67,13 @@ describe('the Ministry’s clinical surfaces', () => {
   it('brushes the stainless steel along u: all metal, each row a shade of its own', () => {
     const { color, orm } = brushedPixels(4);
     expect(orm[2]).toBe(255);
-    const rowA = [0, 50, 100].map((x) => lum(color, x, 10));
-    const across = [0, 50, 100].map((y) => lum(color, 10, y));
+    // the mean of a row against the mean of a column: the brush runs along the rows
+    const steps = Array.from({ length: 64 }, (_, k) => k * 4);
+    const mean = (at: (k: number) => number) => steps.reduce((sum, k) => sum + at(k), 0) / steps.length;
+    const rows = steps.map((y) => mean((x) => lum(color, x, y)));
+    const columns = steps.map((x) => mean((y) => lum(color, x, y)));
     const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
-    expect(spread(across)).toBeGreaterThan(spread(rowA));
+    expect(spread(rows)).toBeGreaterThan(2 * spread(columns));
   });
 
   it('keeps the lids’ glass clear over the middle and misted at the rims, its drops only where the mist is', () => {

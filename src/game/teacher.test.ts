@@ -74,7 +74,7 @@ function round() {
     brakePhase: 'brake',
     tethers: new Map(),
     stage: null,
-    campaign: { gullet: true, habits: { shots: 0, hits: 0, crashes: 0, flips: 0, seconds: 0 } } as unknown as TeachWorld['campaign'],
+    campaign: { done: [], choices: [], gullet: true, habits: { shots: 0, hits: 0, crashes: 0, flips: 0, seconds: 0 } } as unknown as TeachWorld['campaign'],
     torpedoes: { list: [] },
     probes: {
       list: probes,
@@ -169,6 +169,10 @@ describe('the flight school as the round runs it', () => {
     expect(r.teacher.skip()).toBe(true);
     // nothing said, nothing waiting: nothing skipped
     expect(r.teacher.skip()).toBe(false);
+    // a film runs: cut short, once
+    const film = { over: false, cut: () => !film.over && (film.over = true) };
+    r.world.stage = { film };
+    expect([r.teacher.skip(), r.teacher.skip()]).toEqual([true, false]);
     // no school: nothing to skip
     r.world.school = null;
     expect(r.teacher.skip()).toBe(false);
@@ -279,7 +283,7 @@ describe('the flight school as the round runs it', () => {
     const r = round();
     (r.school as { caller: unknown }).caller = 'rask';
     r.teacher.teach(0.1, IDLE);
-    r.world.stage = {};
+    r.world.stage = { film: null };
     r.teacher.teach(0.1, IDLE);
     r.world.stage = null;
     r.me.alive = false;

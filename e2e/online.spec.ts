@@ -195,9 +195,10 @@ test('two tabs show a ping for each other and agree on who leads', async ({ cont
   expect(seenA.pings.length).toBeGreaterThan(0);
   expect(seenA.pings.every((ms) => typeof ms === 'number' && ms >= 0)).toBe(true);
   expect(seenB.pings.every((ms) => typeof ms === 'number' && ms >= 0)).toBe(true);
-  // the first tab leads, and both name the same browser
-  expect(seenA.leadId).toBe(seenA.selfId);
-  expect(seenB.leadId).toBe(seenA.selfId);
+  // both name the same browser of the two: the first tab, unless a frame of it took so long that it
+  // started over and stands behind the other (CUT_OFF_MS in net/session; its unit tests hold who leads)
+  await expect.poll(async () => (await read(a)).leadId === (await read(b)).leadId, { timeout: 15000 }).toBe(true);
+  expect([seenA.selfId, seenB.selfId]).toContain((await read(a)).leadId);
 });
 
 test('a torpedo flies on both tabs and hits the ship of the other', async ({ context }) => {

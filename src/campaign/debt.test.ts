@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOND, complete, freshCampaign, medal, MISSIONS, YARD_CUT } from './campaign';
 import { beforeOf, debtHolder, debtScale, FIRST_PAY, payDown, paydayOf, PAYDOWN_PER_RATING, paysDown } from './debt';
 import { GRUMBLE_GAP, GRUMBLES, Grumbles } from './grumble';
-import { HOLDER_NOTES, RASK_GRUMBLES, TALLY_GRUMBLES } from '../music/lines';
+import { HOLDER_NOTES, RASK, RASK_GRUMBLES, TALLY_GRUMBLES } from '../music/lines';
 
 const mission = (id: string) => MISSIONS.find((m) => m.id === id)!;
 
@@ -104,7 +104,8 @@ describe('the debt as the Host lives with it', () => {
 describe('the holder grumbling about the dying', () => {
   it('has a pool for Rask, the Tallymen and the holder’s notes, and none once the debt is settled', () => {
     expect(RASK_GRUMBLES.length).toBeGreaterThanOrEqual(10);
-    expect(RASK_GRUMBLES.every((line) => line.toLowerCase().includes('darling'))).toBe(true);
+    // pet names are Nicole's
+    expect([...RASK_GRUMBLES, ...Object.values(RASK)].filter((line) => /darling|sweetheart|honey/i.test(line))).toEqual([]);
     expect(TALLY_GRUMBLES.length).toBeGreaterThanOrEqual(3);
     expect(HOLDER_NOTES.length).toBeGreaterThanOrEqual(3);
     expect(GRUMBLES.free).toEqual([]);

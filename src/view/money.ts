@@ -99,7 +99,7 @@ export class MoneyReadout {
 
   private render(coins: number, bond: number) {
     this.root.querySelector('.money-coins')!.textContent = t('{coins} ☉', { coins: coinText(coins) });
-    this.root.querySelector('.money-debt')!.textContent = bond <= 0 ? t('No debt') : this.held ? t('Debt {bond} ☉ · held', { bond: coinText(bond) }) : t('Debt {bond} ☉', { bond: coinText(bond) });
+    this.root.querySelector('.money-debt')!.textContent = bond <= 0 ? t('No debt') : this.held ? t('Debt {bond} ☉ · on hold', { bond: coinText(bond) }) : t('Debt {bond} ☉', { bond: coinText(bond) });
     const bar = this.root.querySelector<HTMLElement>('.money-bar i');
     if (bar) bar.style.width = `${(100 * Math.max(0, bond)) / debtScale(bond)}%`;
     this.root.classList.toggle('held', this.held);

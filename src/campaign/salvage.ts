@@ -34,7 +34,7 @@ export interface Salvage {
 }
 
 export const SALVAGE: readonly Salvage[] = [
-  { id: 'navyCoil', name: msg('a dead Navy pilot’s laser coil'), story: msg('Reaches farther. Runs hotter. So did he.'), slot: 'coil', needs: 'laser', price: 900, change: { laserReach: 0.1, laserHeat: 0.25 } },
+  { id: 'navyCoil', name: msg('a dead Navy pilot’s laser coil'), story: msg('Reaches farther, runs hotter. The dead pilot was the same.'), slot: 'coil', needs: 'laser', price: 900, change: { laserReach: 0.1, laserHeat: 0.25 } },
   { id: 'coldCoil', name: msg('a racer’s cold coil'), story: msg('Cool as a corpse, and about as far-reaching.'), slot: 'coil', needs: 'laser', price: 800, change: { laserHeat: -0.2, laserReach: -0.08 } },
   { id: 'hotInjector', name: msg('a racer’s cracked injector'), story: msg('Pushes like a dream. Cooks the radiators like a nightmare.'), slot: 'drive', needs: 'drive', price: 1200, change: { drive: 0.06, cooling: -0.06 } },
   { id: 'tugBell', name: msg('an ice tug’s slow bell'), story: msg('Slow off the line, but the nozzles around it kick.'), slot: 'drive', needs: 'drive', price: 700, change: { drive: -0.03, thrusters: 0.06 } },
@@ -42,12 +42,12 @@ export const SALVAGE: readonly Salvage[] = [
   { id: 'loosePuffers', name: msg('the Loose’s hot puffers'), story: msg('Stolen twice before me. Quick, and they run hot.'), slot: 'thrusters', needs: 'thrusters', price: 1400, change: { thrusters: 0.12, cooling: -0.05 } },
   { id: 'tallyPlate', name: msg('Tallyman armor scrap'), story: msg('Heavy. The repo men never had to run.'), slot: 'plating', needs: 'panels', price: 1000, change: { damage: -0.06, thrusters: -0.05 } },
   { id: 'wallSlab', name: msg('a slab of the Solar Wall'), story: msg('Fell off a searchlight mount. Nobody asked where.'), slot: 'plating', needs: 'panels', price: 1500, change: { damage: -0.1, drive: -0.05 } },
-  { id: 'iceFins', name: msg('ice-tug radiator fins'), story: msg('Shed heat like ice sheds water. Thin as foil, though.'), slot: 'radiators', needs: 'radiators', price: 900, change: { cooling: 0.08, damage: 0.03 } },
+  { id: 'iceFins', name: msg('ice-tug radiator fins'), story: msg('Shed heat in no time. Thin as foil, though.'), slot: 'radiators', needs: 'radiators', price: 900, change: { cooling: 0.08, damage: 0.03 } },
   { id: 'feederSails', name: msg('a Feeder’s heat sails'), story: msg('From the dark out past Pluto. Wide, and they drag.'), slot: 'radiators', needs: 'radiators', price: 1500, change: { cooling: 0.12, thrusters: -0.04 } },
   { id: 'cellRack', name: msg('a hollow-cell torpedo rack'), story: msg('One more fish in the tube. Warms the hull, though.'), slot: 'rack', needs: 'tube', price: 1800, change: { torpedoes: 1, cooling: -0.06 } },
-  { id: 'crackedMagazine', name: msg('a cracked magazine'), story: msg('Holds one more. Holds it badly.'), slot: 'rack', needs: 'tube', price: 1300, change: { torpedoes: 1, damage: 0.05 } },
+  { id: 'crackedMagazine', name: msg('a cracked magazine'), story: msg('Holds one more. Most of the time.'), slot: 'rack', needs: 'tube', price: 1300, change: { torpedoes: 1, damage: 0.05 } },
   { id: 'rockbornLens', name: msg('a Rockborn cutter’s lens'), story: msg('Ground by hand in Occator for cutting rock at range. They do not sell it to strangers.'), slot: 'coil', needs: 'laser', price: 2500, change: { laserReach: 0.12, laserHeat: 0.05 }, kin: 'rockborn' },
-  { id: 'navyPlate', name: msg('Navy hull plate, signed out to nobody'), story: msg('Off a cutter that was never built. The quartermaster owes you.'), slot: 'plating', needs: 'panels', price: 3000, change: { damage: -0.12, thrusters: -0.02 }, kin: 'navy' },
+  { id: 'navyPlate', name: msg('Navy hull plate, stolen'), story: msg('Off a cutter that was never built. The quartermaster owes you.'), slot: 'plating', needs: 'panels', price: 3000, change: { damage: -0.12, thrusters: -0.02 }, kin: 'navy' },
   { id: 'laneBell', name: msg('a lane racer’s drive bell'), story: msg('The crews race them on rest days, for beer. Now you are crew.'), slot: 'drive', needs: 'drive', price: 3000, change: { drive: 0.08, cooling: -0.02 }, kin: 'lanes' },
   { id: 'circuitPuffers', name: msg('the Circuit’s pit-crew thrusters'), story: msg('Tuned in the pits of Titan. The fans chipped in.'), slot: 'thrusters', needs: 'thrusters', price: 3000, change: { thrusters: 0.14, cooling: -0.02 }, kin: 'circuit' },
   { id: 'looseRack', name: msg('the Loose’s harpoon rack'), story: msg('They rebuilt it for torpedoes. For family, they said.'), slot: 'rack', needs: 'tube', price: 3500, change: { torpedoes: 1, cooling: -0.02 }, kin: 'loose' },

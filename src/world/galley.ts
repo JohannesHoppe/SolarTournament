@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cos, sin } from '../detmath';
 import { rotateX } from '../detthree';
+import { msg, t } from '../i18n/i18n';
 import { cladUv, type Paint, painted } from './cladding';
-import { box, deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, tube, type Wall, wallTrim } from './fittings';
+import { box, deckPlate, FACING_X, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSteel, tube, type Wall, wallTrim } from './fittings';
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
+import { paneGlass } from '../view/glass';
 import { glintHeld } from '../view/skylight';
-import { boxUv, DECK_TILE, industrialSurface, screenTexture, signTexture, surfaced } from '../view/surfaces';
-import { GALLEY_STENCILS, shelf } from './shelf';
+import { boxUv, DECK_TILE, industrialSurface, screenTexture, surfaced } from '../view/surfaces';
+import { numberAspect, numberTexture } from '../view/lettering';
 import type { Surface } from '../view/contact';
 import { hangLamps, type Lamp, type Spill } from './lamps';
-import { bottleDrink, cableCoils, cans, Clutter, corked, crate, crateStack, deadRat, extinguisher, firstAid, glasses, jerrycan, mop, mugs, plates, shelfFill, sparkClock, sparkingCable, suitForRepair, toolbox, tools, weldingSet } from './clutter';
+import { luminaire } from './luminaire';
+import { cableCoils, cans, Clutter, corked, crate, crateStack, deadRat, extinguisher, firstAid, jerrycan, mop, mugs, plates, pouredGlass, shelfFill, sparkClock, sparkingCable, suitForRepair, toolbox, tools, weldingSet } from './clutter';
 
 /**
  * The galley of Patience (docs/campaign/STORY.md, section 7): a cramped room in her ring habitat
@@ -35,6 +39,8 @@ export const GALLEY_EYE = 34;
  * (1.1 m), its head towards the porthole; the benches either side a little shorter.
  */
 const TABLE = { x: -13, length: 70, width: 22 } as const;
+/** How high the counter's top is over the deck (m). */
+export const COUNTER_TOP = 0.97;
 /**
  * Where the people stand (units, in the galley's frame): Hedda at the head of the table, a step
  * off its end and within 6 m of the clone by the door, Pim before the counter, clear of its top.
@@ -45,26 +51,27 @@ const PORTHOLE = 16;
 /**
  * The galley's light (see world/lamps): a working lamp over the table, its shade throwing a
  * bright pool on the table and the benches and on whoever sits or stands at its head, the deck
- * round it falling off, the walls' bounce enough to see the lockers and the counter by; the hot
- * plate's orange, the rota's green and the crew's blue sign spill a little round them. Patience's
+ * round it falling off, a small spot over the counter and another over the table's head on whoever stands there; the hot plate's orange, and the rota's green spill a little round them. Patience's
  * hull lets no sunlight in but through the porthole (the sun's shadows round a room, see
  * Render.stage).
  */
-const GALLEY_LAMPS: readonly Lamp[] = [{ at: [TABLE.x, HALF.y * 2 - 9, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 2.2, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, air: 2.4e-4, bounce: 0.9, bounceAt: [0, HALF.y, 0] }];
+const GALLEY_LAMPS: readonly Lamp[] = [
+  { at: [TABLE.x, HALF.y * 2 - 9, 0], aim: [TABLE.x, 0, 0], color: 0xffd2a0, level: 2.2, angle: 1.15, penumbra: 0.7, reach: 200, rank: 0, air: 1.1e-4, wide: 0.7 },
+  // over the table's head, a step to the counter's side (its housing: see swingSpot), on whoever stands there before the porthole
+  { at: [-34, HALF.y * 2 - 5, 15], aim: [-54, 32, 0], color: 0xffd2a0, level: 1.9, angle: 0.42, penumbra: 0.9, reach: 90, rank: 2 },
+  // over the counter, on the hands and the face of whoever works or talks there
+  { at: [-1, HALF.y * 2 - 5, 17], aim: [-10, 24, 38], color: 0xffd2a0, level: 2.6, angle: 0.55, penumbra: 0.9, reach: 90, rank: 1, housing: { look: 'spot', off: 5 } },
+  // the watch's two lamps, never put out: before the lockers and the suit, and by the hatch
+  { at: [42, HALF.y * 2 - 4, -36], aim: [42, 14, -50], color: 0xffc890, level: 0.8, angle: 1.1, penumbra: 0.9, soft: 6, reach: 120, wide: 0.5, housing: { look: 'cage', off: 4 } },
+  { at: [58, HALF.y * 2 - 4, 40], aim: [58, 14, 50], color: 0xffc890, level: 0.7, angle: 1.1, penumbra: 0.9, soft: 6, reach: 120, wide: 0.5, housing: { look: 'cage', off: 4 } },
+];
 /**
  * The spill round the galley's lights: the hot plate's orange (a kicker on Pim's side at the
- * counter), the rota's green, the crew's blue sign; the lamp's light thrown back off the table
- * into Hedda's face at its head and off the counter into Pim's (soft keys from below the eyes, so
- * the faces read under the lamp overhead), and Vesta's grey light through the porthole behind
- * Hedda drawing her outline off the wall.
+ * counter) and the rota's green.
  */
 const GALLEY_SPILLS: readonly Spill[] = [
   { at: [-2, 24, HALF.z - 10], color: 0xff6a20, level: 0.6, reach: 45 },
   { at: [HALF.x - 6, 30, -30], color: 0x9fe0b0, level: 0.3, reach: 45 },
-  { at: [-20, HALF.y * 2 - 10, HALF.z - 8], color: 0x6f9fff, level: 0.55, reach: 70 },
-  { at: [TABLE.x - TABLE.length / 2 + 6, 20, 0], color: 0xffd2a0, level: 1.2, reach: 55 },
-  { at: [-4, 22, 24], color: 0xffd2a0, level: 0.9, reach: 50 },
-  { at: [-HALF.x + 4, HALF.y, 0], color: 0xb8c4d8, level: 0.5, reach: 55 },
 ];
 /** What stands on the deck, the table and the counter sits on them (see view/contact). */
 const GALLEY_SURFACES: readonly Surface[] = [
@@ -83,6 +90,9 @@ const CEILING: Paint = { ...WALLS, seed: GALLEY_SEED + 9, lower: WALLS.upper, li
 const TABLE_PAINT = 0x4c5a68;
 const COUNTER_PAINT = 0x8f886f;
 const LOCKER_PAINT = 0x5f6648;
+
+/** What the crew stenciled over its counter. */
+const CREED = msg('EAT SLEEP HAUL');
 
 /** The galley, built once, and the rota's screen, whose last line says where Patience lies. */
 let built: THREE.Group | null = null;
@@ -104,25 +114,30 @@ const rotaOf = (place: GalleyPlace) => {
   return texture;
 };
 
-/** The galley as it is at `place`: built the first time, its rota's screen saying where Patience lies. */
-/** What Hedda's evening leaves on the corner of the table by her: the good bottle, open, and two lidded glasses with a finger in each. */
+/**
+ * The spot over the table's head hangs on a rail across the ceiling: on the counter's side, and on
+ * Hedda's evening on the other, where the clone stands by her, so the side of her face it sees is
+ * the lit one.
+ */
+let swingSpot: (evening: boolean) => void = () => {};
+
+/** What stands on the corner of the table by Hedda on her evening: the good bottle, open, and the clone's lidded glass; hers is in her hand (see world/held). */
 let forTwo: THREE.Group | null = null;
 function tableForTwo(): THREE.Group {
   const group = new THREE.Group();
   const [bottle, clutter] = [corked(2, 0.72, Math.PI, true), new Clutter()];
   bottle.position.set(-44.5, 15.75, 8);
-  const spots = [[-46.6, 15.75, 4.6, false], [-46.2, 15.75, 10.6, false]] as const;
-  glasses(clutter, spots);
-  for (const [x, y, z] of spots) clutter.add(bottleDrink(2), [new THREE.CylinderGeometry(0.76, 0.7, 0.8, 20).translate(x, y + 0.65, z)], 0);
+  pouredGlass(clutter, -46.6, 15.75, 4.6);
   clutter.build(group);
   group.add(bottle);
   return group;
 }
 
-/** `evening`: laid for Hedda's evening (see campaign/talks). */
+/** The galley as it is at `place`: built the first time, its rota's screen saying where Patience lies; `evening`: laid for Hedda's evening (see campaign/talks). */
 export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THREE.Group {
   if (built && rota && forTwo) {
     forTwo.visible = evening;
+    swingSpot(evening);
     rota.material.map = rotaOf(place);
     return built;
   }
@@ -131,7 +146,7 @@ export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THRE
   forTwo.visible = evening;
   root.add(forTwo);
   const lined = (parts: THREE.BufferGeometry[], look: Paint) => root.add(new THREE.Mesh(joined(parts.map((part) => cladUv(part, HALF.y * 2, HALF.z))), painted(look)));
-  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED, GALLEY_STENCILS), 0.6), color: 0x5f625f }), 0.5);
+  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(GALLEY_SEED), 0.6), color: 0x5f625f }), 0.5);
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
   const furniture = (parts: THREE.BufferGeometry[], color: number) => root.add(laid(parts, paintedSteel(GALLEY_SEED + color, color), FURNITURE_TILE));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
@@ -168,8 +183,20 @@ export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THRE
     new THREE.TorusGeometry(4, 0.5, 6, 16).applyMatrix4(FACING_MINUS_X).translate(hx - 2.2, HATCH.height / 2, HATCH.z).toNonIndexed(),
     box(0.6, 8, 0.8, hx - 2.2, HATCH.height / 2, HATCH.z),
   ]);
-  // the porthole's frame, bolted round its glass
-  metal([box(3, 4, PORTHOLE * 2 + 8, -hx + 1, hy - PORTHOLE - 2, 0), box(3, 4, PORTHOLE * 2 + 8, -hx + 1, hy + PORTHOLE + 2, 0), box(3, PORTHOLE * 2, 4, -hx + 1, hy, -PORTHOLE - 2), box(3, PORTHOLE * 2, 4, -hx + 1, hy, PORTHOLE + 2)]);
+  // the porthole: a plate in the wall with a round hole, a flanged ring bolted onto it, and the pane, thick and a little scratched
+  const panel = new THREE.Shape().moveTo(-PORTHOLE - 3, -PORTHOLE - 3).lineTo(PORTHOLE + 3, -PORTHOLE - 3).lineTo(PORTHOLE + 3, PORTHOLE + 3).lineTo(-PORTHOLE - 3, PORTHOLE + 3).lineTo(-PORTHOLE - 3, -PORTHOLE - 3);
+  panel.holes.push(new THREE.Path().absarc(0, 0, PORTHOLE - 1.5, 0, Math.PI * 2, true));
+  // from the wall over the rim and in through the hole, so its faces look into the room and into the hole
+  const flange = [[PORTHOLE + 1.9, 0], [PORTHOLE + 1.9, 1.6], [PORTHOLE + 1.4, 2.1], [PORTHOLE - 1.1, 2.1], [PORTHOLE - 1.6, 1.6], [PORTHOLE - 1.6, -5]].map(([a, b]) => new THREE.Vector2(a, b));
+  const toRoom = (part: THREE.BufferGeometry) => part.applyMatrix4(FACING_X).translate(-hx + 1, hy, 0).toNonIndexed();
+  metal([
+    toRoom(new THREE.ExtrudeGeometry(panel, { depth: 1, bevelEnabled: false, curveSegments: 48 }).translate(0, 0, -0.9)),
+    toRoom(rotateX(new THREE.LatheGeometry(flange, 64), Math.PI / 2)),
+    ...Array.from({ length: 16 }, (_, k) => toRoom(rotateX(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 6), Math.PI / 2).translate(cos((k / 16) * Math.PI * 2) * (PORTHOLE + 0.4), sin((k / 16) * Math.PI * 2) * (PORTHOLE + 0.4), 2.3))),
+  ]);
+  const pane = new THREE.Mesh(toRoom(new THREE.CircleGeometry(PORTHOLE - 1.4, 64).translate(0, 0, -1.5)), paneGlass({ color: 0x20262a, opacity: 0.1, reflection: 0.5, glint: 0.05 }));
+  pane.name = 'porthole';
+  root.add(pane);
 
   // the long table bolted to the floor, a bench either side
   const [tx, tl, tw] = [TABLE.x, TABLE.length, TABLE.width];
@@ -208,12 +235,14 @@ export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THRE
     ...[-52, -46, -40, -28, -22, -16].flatMap((mx) => mug(new THREE.Vector3(mx, 34.6, hz - 4))),
     new THREE.CylinderGeometry(4, 3.6, 5, 32).translate(-25, table + 2.5, 2).toNonIndexed(),
     new THREE.CylinderGeometry(4.2, 4.2, 0.6, 32).translate(-25, table + 5.3, 2).toNonIndexed(),
-    box(0.8, 6.2, 8.8, -25, table + 2.9, 2),
+    box(0.8, 0.2, 8.8, -25, table + 5.7, 2),
+    ...[-4.3, 4.3].map((side) => box(0.8, 5.7, 0.2, -25, table + 2.9, 2 + side)),
+    new THREE.CylinderGeometry(0.9, 0.6, 0.9, 16).translate(-25, table + 6.2, 2).toNonIndexed(),
     box(90, 0.8, 0.8, -20, 37.4, hz - 8.2),
   ]);
   // the hot plate let into the counter's top: a frame of steel round a grill of bars, its
   // element glowing orange in coils under them
-  const plate = new THREE.Vector3(-2, 19.45, hz - 8);
+  const plate = new THREE.Vector3(2.5, 19.45, hz - 8);
   metal([
     box(13, 0.8, 1, plate.x, plate.y + 0.4, plate.z - 5),
     box(13, 0.8, 1, plate.x, plate.y + 0.4, plate.z + 5),
@@ -239,6 +268,13 @@ export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THRE
   services.run(walls[1], [[49, 30], [34, 30], [34, 38], [34, hy * 2 - 4]]);
   services.run(walls[0], [[-76, hy * 2 - 4], [-76, 4]], 1.2);
   services.valve(walls[0], -76, 28, 5.4);
+  // beside the porthole: two boards of stores on its one side, the ring's breakers on the other
+  furniture([box(10, 1, 36, -hx + 5, 24, -39), box(10, 1, 36, -hx + 5, 38, -39)], COUNTER_PAINT);
+  const end = face('z', -hx, 1);
+  services.cabinet(end, 40, 20, 18, 22);
+  services.box(end, 26, 30);
+  services.run(end, [[40, 42], [40, hy * 2 - 4]]);
+  services.run(end, [[26, 30], [26, hy * 2 - 4]]);
   fit(root, steel, [[cupboards, paintedSteel(GALLEY_SEED + 6, COUNTER_PAINT)], [stowage, paintedSteel(GALLEY_SEED + 7, LOCKER_PAINT)], [mess, paintedSteel(GALLEY_SEED + 7, LOCKER_PAINT)], [services, paintedSteel(GALLEY_SEED + 8, 0x77786c)]]);
   // what the sink spills and the riser drips
   root.add(puddles([{ x: -34, z: 37, radius: 6 }, { x: 22, z: 28, radius: 3.5 }], 'water', () => 0, 0.05), puddles([{ x: -70, z: -36, radius: 8 }], 'coolant', () => 0, 0.05));
@@ -249,18 +285,30 @@ export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THRE
   rota = new THREE.Mesh(new THREE.PlaneGeometry(16, 10).applyMatrix4(FACING_MINUS_X).translate(hx - 1.1, 30, -30), new THREE.MeshBasicMaterial({ map: rotaOf(place), toneMapped: false }));
   root.add(rota);
   // a lamp over the table on its short cable, over the heads at the table's end as the door sees them, and its warm light
-  metal([box(0.6, 5, 0.6, tx, hy * 2 - 2.5, 0)]);
+  metal([box(0.9, 5, 0.9, tx, hy * 2 - 2.5, 0), new THREE.CylinderGeometry(2.6, 2.6, 0.7, 24).translate(tx, hy * 2 - 0.35, 0).toNonIndexed()]);
   root.add(lampshade(7, 5).translateX(tx).translateY(hy * 2 - 6));
   light([new THREE.SphereGeometry(2.4, 10, 6).translate(tx, hy * 2 - 8, 0)], new THREE.Color(1, 0.85, 0.6).multiplyScalar(3));
-  hangLamps(root, GALLEY_LAMPS, GALLEY_SPILLS);
+  const [, head] = hangLamps(root, GALLEY_LAMPS, GALLEY_SPILLS);
+  const housings = [1, -1].map((side) => {
+    const [x, y, z] = GALLEY_LAMPS[1].at;
+    const housing = luminaire({ look: 'spot', off: 5 }, new THREE.Vector3(x, y, z * side), new THREE.Vector3(...GALLEY_LAMPS[1].aim), GALLEY_LAMPS[1].color);
+    root.add(housing);
+    return housing;
+  });
+  swingSpot = (evening) => {
+    head.position.z = GALLEY_LAMPS[1].at[2] * (evening ? -1 : 1);
+    housings.forEach((housing, k) => (housing.visible = evening === (k === 1)));
+  };
+  swingSpot(evening);
   root.userData.surfaces = GALLEY_SURFACES;
-  // the crew's sign over the counter, painted by hand (flat: either face, never both, so one pass)
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(60, 12), new THREE.MeshBasicMaterial({ map: signTexture('EAT · SLEEP · HAUL', '#4d91ff'), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
+  // what the crew lives by, stenciled on the wall over the counter (flat: either face, never both, so one pass)
+  // as long in every language, however long its words
+  const creed = t(CREED);
+  const long = 6.4 * numberAspect(CREED);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(long, long / numberAspect(creed)), new THREE.MeshStandardMaterial({ map: numberTexture(creed, '#675f4a', '#3c463d'), transparent: true, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide, forceSinglePass: true }));
   sign.applyMatrix4(FACING_IN);
   sign.position.set(-20, hy * 2 - 8, hz - 1);
   root.add(sign);
-  // the shelf of mementos and the rail of tags beside the porthole (see world/shelf)
-  root.add(shelf());
   // Pim's domain as much as the crew's mess: a clone's pressure suit hung up for repair, taped
   // and patched, her welding set on its trolley, tools on the counter and on the deck, a toolbox
   // and coils of cable, crates of spares stacked high in the corner by the hatch and two more by
@@ -277,7 +325,7 @@ export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THRE
   crate(clutter, v(-79, 0, -38), 0.1, 12, 8, 10);
   crate(clutter, v(-78, 8, -38), -0.15, 10, 6, 8, 'grey');
   crateStack(clutter, v(64, 0, -50), 0, 2, 5, GALLEY_SEED + 10);
-  suitForRepair(clutter, v(32, 46, -hz), 0);
+  suitForRepair(clutter, v(32, 46, -hz), 0, root);
   weldingSet(clutter, v(50, 0, -42), 0.6);
   tools(clutter, v(-50, 19.45, 53), 5, 7, 1);
   tools(clutter, v(16, 0, 36), 8, 6, 2);
@@ -287,6 +335,8 @@ export function galley(place: GalleyPlace = 'rheasilvia', evening = false): THRE
   shelfFill(clutter, -64, -55, 34.6, hz, 8, -1, GALLEY_SEED + 11);
   shelfFill(clutter, -13, 24, 34.6, hz, 8, -1, GALLEY_SEED + 12);
   shelfFill(clutter, -61, 16, 42, -hz, 10, 1, GALLEY_SEED + 13);
+  shelfFill(clutter, -57, -21, 24.5, -hx, 10, 1, GALLEY_SEED + 15, true);
+  shelfFill(clutter, -57, -21, 38.5, -hx, 10, 1, GALLEY_SEED + 16, true);
   jerrycan(clutter, v(-80, 0, 42), 0.3);
   jerrycan(clutter, v(-84, 0, 30), -0.2);
   crateStack(clutter, v(-74, 0, -50), 0.1, 1, 2, GALLEY_SEED + 14);

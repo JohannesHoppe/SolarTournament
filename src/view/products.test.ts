@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { bustParts, fitted, outline, PORTRAIT_TRIANGLES, PRODUCT_TRIANGLES, PRODUCTS, productModel, productSwing } from './products';
-import { CAST_NAMES, type Cast } from '../music/lines';
+import { CAST_NAMES, type Cast, UNSEEN } from '../music/lines';
 import { sponsorProducts } from '../game/satire-ads';
 import { HOLOGRAM_FPS, STILL_ANGLE, hologramState } from './hologram';
 
@@ -38,8 +38,11 @@ describe("the sponsors' products", () => {
   }
 });
 
+/** Everybody but those nobody ever sees. */
+const SEEN = (Object.keys(CAST_NAMES) as Cast[]).filter((who) => !UNSEEN.includes(who));
+
 describe("the campaign's people as their holograms show them", () => {
-  for (const who of Object.keys(CAST_NAMES) as Cast[]) {
+  for (const who of SEEN) {
     it(`${who}: a bust from its file within a unit box, under its triangle budget, every vertex toned`, () => {
       const file = readFileSync(`public/assets/people/${who}.bin`);
       const model = fitted(bustParts(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)));
@@ -123,7 +126,7 @@ describe("the hologram's lines", () => {
   });
 
   it('every bust from its file: fewer lines than drawing its open edges would', () => {
-    for (const who of Object.keys(CAST_NAMES) as Cast[]) {
+    for (const who of SEEN) {
       const file = readFileSync(`public/assets/people/${who}.bin`);
       const model = fitted(bustParts(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)));
       const all = segments(outline(model));

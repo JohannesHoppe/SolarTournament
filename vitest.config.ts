@@ -43,11 +43,13 @@ export default defineConfig({
         'src/view/hangarplate.ts',
         'src/view/scoreboard.ts',
         'src/view/tournaments.ts',
-        // the menu, its plates (the solo round's, the flight school's, a new round's, the DJ's), the campaign's job board and the
+        // the menu, its plates (the solo round's, the flight school's, a new round's, the DJ's), the campaign's star map and the
         // Gullet's plate written to the page's DOM, which Node has not; what they keep and say is in game/ and campaign/, tested
         'src/view/menu.ts',
         'src/view/plates.ts',
         'src/view/board.ts',
+        // the star map drawn on a canvas, with its buttons in the page's DOM, which Node has not; where everything stands on it is in view/maplayout, tested
+        'src/view/starmap.ts',
         // the bar's answers, names and black night in the page's DOM, over the stage it moves; what is said and what a touch
         // does is in campaign/parlor, the bottles are world/loose's, the clone's steps view/stage's, all tested
         'src/view/parlor.ts',
@@ -55,12 +57,15 @@ export default defineConfig({
         // the debt, the pay and the cut, before and after, the stars) are in campaign/debt, tested
         'src/view/money.ts',
         'src/view/payday.ts',
+        'src/view/memories.ts',
+        'src/view/cabin.ts',
         // the WebGL renderer, the composer's passes and the scene drawn once a frame, which Node cannot run; a frame's
         // steps are game/roundclock's steps, tested
         'src/view/render.ts',
         // the room's picture drawn into a cube and the shade in its corners, both on the GPU, which Node has not; they decide nothing of the round
         'src/view/mirror.ts',
         'src/view/occlusion.ts',
+        'src/view/smoke.ts',
         // the round's looks and the air's sounds besides the HUD (novas, charges' lamps, the flare, exhaust, dust, patter,
         // a planet's air) in WebGL, Web Audio and the page's classes, which Node has not; they decide nothing of the round
         'src/view/roundfx.ts',

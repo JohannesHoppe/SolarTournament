@@ -339,7 +339,7 @@ function footingMaterial(soil: SoilKind): THREE.MeshBasicMaterial {
       .replace('void main() {', `varying vec4 vGround;\n${SOIL_UNIFORMS}void main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>${soilRead('vGround.xy')}
   // a slope towards the lamp takes more of its light, one away from it less, a hollow least
-  diffuseColor.rgb *= clamp( 1.0 - dot( soilSlope, vGround.zw ), 0.0, 2.5 ) * soilOpen * soilOpen;`);
+  diffuseColor.rgb *= clamp( 1.0 - 0.6 * dot( soilSlope, vGround.zw ), 0.3, 1.6 ) * soilOpen;`);
   };
   return material;
 }

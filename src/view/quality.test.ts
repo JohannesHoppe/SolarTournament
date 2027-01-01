@@ -60,8 +60,8 @@ describe('the quality ladder', () => {
     expect(LADDER[TIER_RUNGS.low].lampShadows).toBe(0);
   });
 
-  it('lets a room in person mirror itself and shade its corners on high and medium, not on low', () => {
-    expect(LADDER[TIER_RUNGS.high]).toMatchObject({ mirrors: true, occlusion: 1 });
+  it('mirrors the ships in what is polished and shades a room\'s corners on high and medium, not on low', () => {
+    expect(LADDER[TIER_RUNGS.high]).toMatchObject({ mirrors: true, occlusion: 0.5 });
     expect(LADDER[TIER_RUNGS.medium]).toMatchObject({ mirrors: true, occlusion: 0.5 });
     expect(LADDER[TIER_RUNGS.low]).toMatchObject({ mirrors: false, occlusion: 0 });
   });

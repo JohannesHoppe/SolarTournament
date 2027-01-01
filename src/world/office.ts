@@ -7,7 +7,7 @@ import { box, deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSt
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
 import { DEPOT_LAYOUT } from './yard';
-import { ashtrayParts, binder, cableCoils, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, deadPlant, deadRat, extinguisher, fileStack, looseSheets, monitor, paperStack, shelfFill } from './clutter';
+import { ashtrayParts, binder, cableCoils, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, dataBricks, deadPlant, deadRat, extinguisher, fileStack, looseSheets, monitor, paperStack, shelfFill } from './clutter';
 import { glintHeld } from '../view/skylight';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
@@ -38,14 +38,13 @@ export const EYE = 34;
 /** Where the desk stands, near the window over the yard, and its size (units: 1.1 m by 2 m, 0.8 m high). */
 const DESK = new THREE.Vector3(-427, 0, 0);
 const DESK_SIZE = new THREE.Vector3(22, 16, 40);
-/** Where the people stand in the office (units, in the cab's frame): Rask behind his desk, a visitor by the window. */
-export const SPOTS = { desk: new THREE.Vector3(-460, 0, 0), window: new THREE.Vector3(-446, 0, -34) } as const;
+/** Where the people stand in the office (units, in the cab's frame): Rask behind his desk, on his chair's seat, a visitor by the window. */
+export const SPOTS = { desk: new THREE.Vector3(-451, 10.7, 0), window: new THREE.Vector3(-446, 0, -34) } as const;
 /**
- * Where his chair stands (units, in the cab's frame): pushed back behind him towards the window,
- * since he stands to receive the clone in his magnetic boots (see view/stage), its seat clear of
- * him; the chair 16 units across.
+ * Where his chair stands (units, in the cab's frame): drawn up to the desk, its seat under him: he
+ * gets up for nobody who owes him money. The chair is 16 units across.
  */
-const RASK_CHAIR = new THREE.Vector3(-480, 0, 0);
+const RASK_CHAIR = new THREE.Vector3(-452, 0, 0);
 /**
  * Where the office's lamp hangs: a workshop's trough of two fluorescent tubes on two cords over the
  * desk, one tube long dead, the other a cold, greenish white. The cords' tops, how far down the
@@ -54,7 +53,7 @@ const RASK_CHAIR = new THREE.Vector3(-480, 0, 0);
 const TUBE: Hung = { hooks: new THREE.Vector3(DESK.x + 3, ROOM.height, DESK.z), cord: 12, trough: 24, seed: 7350 };
 /**
  * The office's light (see world/lamps): the tube over the desk, bright on the desk and on Rask and
- * Hedda at it, the floor round it falling off into the dim corners, the room's walls bounce faint;
+ * Hedda at it, the floor round it falling off into the dim corners, the walls faint;
  * the low sun comes in through the window behind him (the sun's own light, its shadows round the
  * room sharp, see Render.stage), striping the floor with the mullions' shadows. The lamp's reach
  * (units, 15 m) hardly leaves the office, so the yard outside the glass stays as the low sun lights it.
@@ -67,20 +66,21 @@ const DESK_LAMP = {
   aim: [DESK.x + 4, DESK_SIZE.y + 0.8, -2],
 } as const;
 const OFFICE_LAMPS: readonly Lamp[] = [
-  { at: [TUBE.hooks.x, TUBE.hooks.y - TUBE.cord - 1.4, TUBE.hooks.z], aim: [TUBE.hooks.x, 0, TUBE.hooks.z], color: TUBE_LIGHT, level: 0.6, angle: 1.25, penumbra: 0.6, soft: 7, reach: 300, rank: 0, bounce: 0.7, bounceAt: [(ROOM.front + ROOM.back) / 2, ROOM.height / 2, 0] },
+  { at: [TUBE.hooks.x, TUBE.hooks.y - TUBE.cord - 1.4, TUBE.hooks.z], aim: [TUBE.hooks.x, 0, TUBE.hooks.z], color: TUBE_LIGHT, level: 1.15, angle: 1.25, penumbra: 0.6, soft: 7, reach: 300, rank: 0, wide: 0.6 },
+  // the reading lamp over the crane's console, on whoever stands at it
+  { at: [ROOM.front + 72, ROOM.height - 5, -18], aim: [ROOM.front + 50, 32, -33], color: 0xffd2a0, level: 1.5, angle: 0.45, penumbra: 0.9, reach: 90, rank: 2, housing: { look: 'spot', off: 5 } },
   { at: DESK_LAMP.head, aim: DESK_LAMP.aim, color: 0xffb870, level: 3.2, angle: 0.62, penumbra: 0.45, reach: 90, rank: 1, air: 1.6e-3 },
+  // over the rack of spares, so whoever looks for one finds it
+  { at: [ROOM.back - 27, ROOM.height - 4, 30], aim: [ROOM.back - 27, 16, 46], color: 0xffc890, level: 0.85, angle: 1.1, penumbra: 0.9, soft: 6, reach: 110, wide: 0.4, housing: { look: 'cage', off: 4 } },
 ];
 /**
  * The spill round the office's lights: the crane console's screens' green and amber behind Hedda
  * (a kicker drawing her outline off the window wall), the neon sign's orange on the lift's wall
- * under it; and the lamp's light thrown back up off the desk's top and its papers into his face and Hedda's,
- * soft keys from below the eyes, so the faces read under the lamp overhead.
+ * under it.
  */
 const OFFICE_SPILLS: readonly Spill[] = [
   { at: [ROOM.front + 28, 26, -35], color: 0x9fd8a0, level: 0.6, reach: 70 },
-  { at: [ROOM.back - 10, 46, 0], color: 0xff9d00, level: 0.8, reach: 90 },
-  { at: [DESK.x - 6, DESK_SIZE.y + 8, 0], color: 0xffc88a, level: 1.2, reach: 60 },
-  { at: [DESK.x + 4, DESK_SIZE.y + 6, -24], color: 0xffc88a, level: 0.8, reach: 55 },
+  { at: [ROOM.back - 8, 46, 0], color: 0xff9d00, level: 0.8, reach: 90 },
 ];
 /** What stands on the floor and on the desk sits on them (see view/contact). */
 const OFFICE_SURFACES: readonly Surface[] = [
@@ -110,7 +110,7 @@ export function office(): THREE.Group {
   if (built) return built;
   const root = new THREE.Group();
   const lined = (parts: THREE.BufferGeometry[], look: Paint) => root.add(new THREE.Mesh(joined(parts.map((part) => cladUv(part, ROOM.height, ROOM.side + 4))), painted(look)));
-  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(OFFICE_SEED, ['RASK SALVAGE', 'YARD 3', 'NO REFUNDS']), 0.6), color: 0x6f6a62 }), 0.5);
+  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(OFFICE_SEED), 0.6), color: 0x6f6a62 }), 0.5);
   const metal = (parts: THREE.BufferGeometry[]) => root.add(new THREE.Mesh(mergeGeometries(parts.map((part) => boxUv(part, 40))), steel));
   const furniture = (parts: THREE.BufferGeometry[], color: number) => root.add(laid(parts, paintedSteel(OFFICE_SEED + color, color), FURNITURE_TILE));
   const light = (parts: THREE.BufferGeometry[], color: THREE.Color) => root.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
@@ -120,7 +120,7 @@ export function office(): THREE.Group {
 
   // the floor over the cab's: a deck of tread plate, a fresh plate welded in where he and his chair have worn it through
   root.add(laid([box(length, 0.4, side * 2, middle, 0.2, 0)], deckPlate(OFFICE_SEED), DECK_TILE));
-  root.add(laid([box(40, 0.8, 50, (SPOTS.desk.x + RASK_CHAIR.x) / 2, 0.4, 0)], deckPlate(OFFICE_SEED + 1, 0xc8c2b4), DECK_TILE));
+  root.add(laid([box(40, 0.8, 50, RASK_CHAIR.x - 14, 0.4, 0)], deckPlate(OFFICE_SEED + 1, 0xc8c2b4), DECK_TILE));
   // the ceiling; the side walls, the lift's wall, the window's sill and header
   lined([box(length + wall * 2, wall, side * 2 + wall * 2, middle, height + wall / 2, 0)], CEILING);
   lined([
@@ -155,7 +155,7 @@ export function office(): THREE.Group {
   const { x, z } = DESK;
   const [dw, dh, dd] = [DESK_SIZE.x, DESK_SIZE.y, DESK_SIZE.z];
   furniture([box(dw, 1.6, dd, x, dh, z), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z - dd / 2 + 7), box(dw - 2, dh - 1.6, 12, x, (dh - 1.6) / 2, z + dd / 2 - 7), box(1, dh - 3, dd - 26, x + dw / 2 - 1, (dh - 3) / 2 + 1, z)], DESK_PAINT);
-  // his chair behind him, a swivel armchair gone shiny, and two of steel tube for whoever stands
+  // his chair at it, a swivel armchair gone shiny, and two of steel tube for whoever stands
   // before him, each turned to the desk
   const place = (parts: readonly THREE.BufferGeometry[], cx: number, cz: number, turn: number) => parts.map((part) => rotateY(part.clone(), turn).translate(cx, 0, cz));
   const [his, visitor] = [swivelChair(), tubeChair()];
@@ -251,30 +251,31 @@ export function office(): THREE.Group {
   // a fat file of debts beside it, more files on the cabinets, a stack of paper held down by a
   // wrench), a coffee ring, his coat on its hook, a houseplant long dead, the calendar a sponsor
   // gave him, a crate of parts, an extinguisher in its bracket, a can, and under the safe's
-  // corner a rat nobody has taken away
+  // corner a rat nobody has taken away; before the man himself the desk is clear, so one sees whom one talks to
   const clutter = new Clutter();
   const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
   monitor(clutter, v(x - 7, top, -15), -0.7, screenTexture(['LEDGER · LOT 7731', 'BOND     25 000', 'PAID          0', 'DUE   EVERY DAY'], '#58c090'));
-  binder(clutter, v(x - 4, top, -5), Math.PI / 2, 0x2f4a6a, 'DEBTS', 1);
-  binder(clutter, v(x - 6, top, -2.6), Math.PI / 2 + 0.08, 0x6a2a24, 'LOTS', 2, true);
+  monitor(clutter, v(front + 89, 26, side - 6), Math.PI + 0.25, screenTexture(['YARD 3 · RACKS', 'IN      41', 'STRIPPED 37', 'SOLD     4'], '#e0a040'));
+  binder(clutter, v(x - 4, top, -10.4), Math.PI / 2, 0x2f4a6a, 'DEBTS', 1);
+  dataBricks(clutter, v(x - 5, top, -8.2), Math.PI / 2 + 0.08, 2, 30);
   paperStack(clutter, v(x + 5, top, -6), 0.3);
   coffeeRing(clutter, v(x + 6, top, 8));
-  for (let k = 0; k < 7; k++) binder(clutter, v(front + 46 + k * 1.75, 26, side - 6), Math.PI + (k === 4 ? 0.25 : 0), [0x2f4a6a, 0x6a2a24, 0x3a5a3a, 0x8a7a3a][k % 4], ['A-F', 'G-K', 'L-P', 'Q-Z', 'NAVY', '2583', '2584'][k], 10 + k);
+  for (let k = 0; k < 4; k++) dataBricks(clutter, v(front + 46 + k * 5.2, 26, side - 6), k === 2 ? 0.2 : 0, [4, 6, 3, 5][k], 20 + k);
   // more paper than the desk holds: files stacked on the floor round the desk and by the
-  // cabinets, binders lying on the desk and on the floor, another coffee ring; the dead plant on a crate between the clone and the window, where nobody can miss it
-  binder(clutter, v(x - 2, top, 4.4), Math.PI / 2 - 0.1, 0x3a5a3a, 'L-P', 12, true);
-  binder(clutter, v(x - 2.4, top + 1.6, 5), Math.PI / 2 + 0.2, 0x8a7a3a, 'Q-Z', 13, true);
+  // cabinets, data bricks on the desk and on the floor, another coffee ring; the dead plant on the desk's corner in the lamp's light, where nobody can miss it
+  dataBricks(clutter, v(x - 1, top, 9.4), Math.PI / 2 - 0.1, 2, 31);
   coffeeRing(clutter, v(x + 3, top, -16));
   fileStack(clutter, v(x + 30, 0, -40), 0.3, 8, 1);
   fileStack(clutter, v(x + 36, 0, -33), -0.2, 5, 2);
-  fileStack(clutter, v(x + 12, 0, 33), 0.1, 10, 3);
-  fileStack(clutter, v(x + 44, 0, 33), 0.6, 6, 4);
-  fileStack(clutter, v(front + 52, 0, side - 20), 0.2, 12, 5);
-  fileStack(clutter, v(front + 60, 0, side - 22), -0.3, 7, 6);
-  fileStack(clutter, v(front + 72, 26, side - 6), 0.1, 6, 7);
-  binder(clutter, v(x + 43, 0, -38), 0.9, 0x2f4a6a, 'A-F', 10, true);
-  binder(clutter, v(x + 41, 0, 24), -0.5, 0x6a2a24, 'G-K', 11, true);
-  fileStack(clutter, v(front + 84, 0, side - 18), 0.4, 9, 8);
+  dataBricks(clutter, v(x + 12, 0, 33), 0.1, 9, 3);
+  dataBricks(clutter, v(x + 44, 0, 33), 0.6, 5, 4);
+  dataBricks(clutter, v(front + 52, 0, side - 20), 0.2, 11, 5);
+  dataBricks(clutter, v(front + 60, 0, side - 22), -0.3, 6, 6);
+  dataBricks(clutter, v(front + 76, 26, side - 6), 0.1, 5, 7);
+  dataBricks(clutter, v(x + 5, top, z + 17), 0.3, 3, 8);
+  dataBricks(clutter, v(x + 43, 0, -38), 0.9, 1, 32);
+  dataBricks(clutter, v(x + 41, 0, 24), -0.5, 1, 33);
+  dataBricks(clutter, v(front + 84, 0, side - 18), 0.4, 8, 34);
   fileStack(clutter, v(front + 96, 0, side - 20), -0.1, 4, 9);
   for (const [k, [along, shelf, w, h]] of ([[8, 0, 11, 8], [30, 0, 12, 9], [12, 1, 9, 9], [32, 1, 11, 8], [9, 2, 12, 7], [32, 2, 10, 6]] as const).entries())
     crate(clutter, v(rack.from + along, rack.shelves[shelf] + 0.4, side - 2 - rack.deep / 2), (k % 3 - 1) * 0.06, w, h, 10, (['grey', 'olive', 'red', 'blue'] as const)[k % 4]);
@@ -282,9 +283,8 @@ export function office(): THREE.Group {
   looseSheets(clutter, v(x + 24, 0, -20), 14, 6, 1);
   looseSheets(clutter, v(front + 70, 0, side - 30), 10, 4, 2);
   looseSheets(clutter, v(x + 2, top + 0.1, -2), 4, 3, 3);
-  for (let k = 0; k < 6; k++) binder(clutter, v(front + 60 + k * 1.75, 26, side - 6), Math.PI + (k === 2 ? -0.3 : 0), [0x2f4a6a, 0x6a2a24, 0x3a5a3a, 0x8a7a3a][k % 4], ['A-F', 'G-K', 'L-P', 'Q-Z'][k % 4], 10 + (k % 4));
   crate(clutter, v(x + 28, 0, 34), 0.3, 12, 8, 10, 'grey', ['LOT 7731', 'AS IS']);
-  deadPlant(clutter, v(x + 28, 8.4, 34));
+  deadPlant(clutter, v(x + 8.4, dh + 0.8, z - 16.4));
   coatOnHook(clutter, v(back - 1, 50, -40), -Math.PI / 2);
   calendar(clutter, v(front + 48, 40, side - 2), Math.PI);
   for (const [k, y] of rack.shelves.entries()) shelfFill(clutter, rack.from + 1, rack.to - 1, y + 0.4, side - 2, rack.deep, -1, OFFICE_SEED + 20 + k);

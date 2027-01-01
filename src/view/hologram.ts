@@ -204,10 +204,13 @@ function apply(uniforms: Shared, state: HologramState, ratio: number, middle = 0
  */
 export class HologramLight {
   private readonly uniforms = sharedUniforms();
-  private readonly surface = light(this.uniforms, 'SURFACE', 1);
-  private readonly edges = light(this.uniforms, 'LINES', 0.75, 0.45);
+  private readonly surface: THREE.ShaderMaterial;
+  private readonly edges: THREE.ShaderMaterial;
 
-  constructor(color: string) {
+  /** `level`: how bright it stands in its scene (1 as a projector of its own; far less in a room lit by candles, or it burns out to white). */
+  constructor(color: string, level = 1) {
+    this.surface = light(this.uniforms, 'SURFACE', level);
+    this.edges = light(this.uniforms, 'LINES', 0.75 * level, level < 1 ? 0.1 : 0.45);
     paint(this.uniforms, color);
   }
 

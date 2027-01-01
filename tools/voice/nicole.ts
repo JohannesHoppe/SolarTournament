@@ -60,6 +60,8 @@ export const REFERENCE = {
  * computer; the others are the campaign's people, played by the game at a pitch of their own
  * (see CAST_VOICES in src/sound/speaker.ts).
  */
+/** What Spare says in his reference. */
+const SPARE_REFERENCE = "Hello, Host. Don't shoot. You'd only be killing yourself. Again. Hi, Nicole. You sound better. They call us strays. I call myself Spare.";
 export const SPEAKERS = {
   nicole: { voice: COMPUTER_VOICE.voice, speed: COMPUTER_VOICE.speed, reference: REFERENCE, language: 'sys' },
   rask: {
@@ -113,7 +115,7 @@ export const SPEAKERS = {
   spare: {
     voice: 'am_liam',
     speed: 0.95,
-    reference: { text: "Hello, Host. Don't shoot. You'd only be killing yourself. Again. Hi, Nicole. You sound better. They call us strays. I call myself Spare.", speed: 1 },
+    reference: { text: SPARE_REFERENCE, speed: 1 },
     language: 'spare',
   },
   quill: {
@@ -140,6 +142,108 @@ export const SPEAKERS = {
     reference: { text: "Welcome to the Gullet, Host. Sit. The first drink's on the house. Nothing after it is. Rumors cost a drink. Lean in. Mind the steps. The last Host who fell down them got reprinted.", speed: 1 },
     language: 'kesh',
   },
+  yelka: {
+    voice: 'bf_alice',
+    speed: 0.85,
+    reference: { text: "Come in, come in. Mind your head. It's only a battery. My boy's a long way out, and his radio's got so quiet I can hardly hear him. Sit down. There's soup. It was his favourite.", speed: 1 },
+    language: 'yelka',
+  },
+  // the same throat as Spare's: his reference
+  double: {
+    voice: 'am_liam',
+    speed: 0.95,
+    reference: { text: SPARE_REFERENCE, speed: 1 },
+    language: 'double',
+  },
+  velvet: {
+    voice: 'af_nova',
+    speed: 1,
+    reference: { text: "Good evening, handsome. Come in, you're letting the cold in. We have the only heating at the yards. Stay a while. Thank you for your visit. Please rate your stay.", speed: 1 },
+    language: 'velvet',
+  },
+  satin: {
+    voice: 'bf_lily',
+    speed: 0.95,
+    reference: { text: "Real is the brand. I'm at nine percent. It'll do for you. She can hear you. The toaster can't. Everybody gives five. Nobody comes back. Good night. We're always on.", speed: 1 },
+    language: 'satin',
+  },
+  abel: {
+    voice: 'bm_fable',
+    speed: 0.85,
+    reference: { text: "You're on time. I'm Abel. Thank you for coming. Please, sit at the top. Forty-one years. Every ship that landed, I wrote down who was in it. It was good of you to come.", speed: 0.95 },
+    language: 'abel',
+  },
+  osk: {
+    voice: 'am_santa',
+    speed: 0.85,
+    reference: { text: "Again? That was the thirteenth. They took the rig, they took the cable, they left me the hole. Sit down. The coffee is still warm. I will build another one.", speed: 0.95 },
+    language: 'osk',
+  },
+  fresh: {
+    voice: 'am_echo',
+    speed: 0.9,
+    reference: { text: "Good morning. Did he call? I washed, I put on the suit, I sat down. I think that's right. It's my first day. What do people do all day? I can sit. That was a good day.", speed: 0.95 },
+    language: 'fresh',
+  },
+  hotline: {
+    voice: 'af_bella',
+    speed: 1,
+    reference: { text: 'BodyPress contracts, good morning. Your account is in good standing. How can we help? We are sorry to hear that. Is there anything else we can do for you today?', speed: 1 },
+    language: 'hotline',
+  },
+  // the director of Lanes Watch, through a drone: Toma's Kokoro voice, brighter and quicker
+  lanes: {
+    voice: 'bm_daniel',
+    speed: 1.05,
+    reference: { text: "Could you do that again? From the left? Lovely. That was wonderful, thank you. Stay just like that. And next week we have somebody who shoots back. Don't look into the camera.", speed: 1 },
+    language: 'lanes',
+  },
+  // the tanker's pilot: Admiral Vey's Kokoro voice, younger and quicker
+  tanker: {
+    voice: 'bm_lewis',
+    speed: 1.02,
+    reference: { text: "That was the last green one. Kroll? This pilot of yours. How fast is he? I have a load of ice, a bucket full of red badges and forty minutes. No, I'm fine. I feel warm, that's all.", speed: 1 },
+    language: 'tanker',
+  },
+  // the old couple at Lantern: the officer's and a clerk's Kokoro voices, slower
+  walt: {
+    voice: 'bm_george',
+    speed: 0.9,
+    reference: { text: "That's the sun, then. That it's lovely. We've been here a while now. They say it won't be long. She likes to sit by the window. So do I, when the lamp is on.", speed: 0.9 },
+    language: 'walt',
+  },
+  ada: {
+    voice: 'bf_isabella',
+    speed: 0.9,
+    reference: { text: "Higher. A bit to the left. There. What do I tell them? My sister always wanted to see the sea. We put everything into the plot. It'll be worth it, you'll see.", speed: 0.9 },
+    language: 'ada',
+  },
+  // the depot's keeper and the next one, one man thirty years apart: the fresh clone's Kokoro voice, the old one slower
+  keeper: {
+    voice: 'am_echo',
+    speed: 0.88,
+    reference: { text: "Key. The lock sticks, so hit it. Cup. There's only the one. Thirty years I've been out here. You get used to the cold. The coffee never got any better. Well. It's all yours.", speed: 0.88 },
+    language: 'keeper',
+  },
+  relief: {
+    voice: 'am_echo',
+    speed: 1,
+    reference: { text: "And the fuel? How long were you here? I see. And where do I sleep? No, it's fine. I only got here an hour ago. Is there anything else I should know?", speed: 1 },
+    language: 'relief',
+  },
+  // the hired bandit: the actor's Kokoro voice of a storyteller, slow and full of feeling
+  bandit: {
+    voice: 'bm_fable',
+    speed: 0.88,
+    reference: { text: "Mother? Is that you... Mother? I can see the light. Oh, it is beautiful. It's getting so cold. Tell them... tell them I was brave. No, wait. I am not done yet. So... very... cold.", speed: 0.9 },
+    language: 'bandit',
+  },
+  toma: {
+    voice: 'bm_daniel',
+    speed: 0.95,
+    reference: { text: "Running late, Ma. Don't wait up. The rock's good out here. I'll bring you something. No, I've eaten. I'm warm enough. I'll be home before you know it. Good night.", speed: 1 },
+    language: 'toma',
+  },
   president: {
     voice: 'am_adam',
     speed: 1,
@@ -152,7 +256,7 @@ export const SPEAKER_NAMES = Object.keys(SPEAKERS) as Speaker[];
 
 /** Where the cloned lines are kept: assets of one release of the public repository, never in its history. */
 export const RELEASE = { repo: 'JohannesHoppe/SolarTournament', tag: 'voice-nicole' } as const;
-export const releaseUrl = (file: string) => `https://github.com/${RELEASE.repo}/releases/download/${RELEASE.tag}/${file}`;
+export const releaseUrl = (file: string, tag: string = RELEASE.tag) => `https://github.com/${RELEASE.repo}/releases/download/${tag}/${file}`;
 
 /** How often a download from a release is tried, and the wait before the first retry (ms, doubled for each after it). */
 const RELEASE_TRIES = 4;
@@ -174,17 +278,17 @@ export async function fetchRelease(url: string, seconds: number, get: typeof fet
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
-/** A speaker's store of a language in the release (its index `<name>.json`, see cloneAudioName): Nicole's `nicole-de`, Rask's `rask-de`, … */
+/** A speaker's store of a language in the release (its index `<name>.json`, see audioName): Nicole's `nicole-de`, Rask's `rask-de`, … */
 export const storeName = (speaker: Speaker, locale: Cloned) => `${speaker}-${locale}`;
 /** A speaker's voice print as Chatterbox holds it, and the English reference it was taken from (Nicole's reference is plain `reference.wav`). */
 export const condsName = (speaker: Speaker) => `${speaker}-conds.pt`;
 export const referenceName = (speaker: Speaker) => (speaker === 'nicole' ? 'reference.wav' : `reference-${speaker}.wav`);
 /**
- * A speaker's cloned audio of a language in the release, named by its fingerprint (the start of
+ * A store's audio in the release (a speaker's clones or takes of a language), named by its fingerprint (the start of
  * its sha256, which the index names): an index uploaded after its audio, or not at all, never
  * points at another audio, and builds of the older index keep finding theirs.
  */
-export const cloneAudioName = (speaker: Speaker, locale: Cloned, sha256: string) => `${storeName(speaker, locale)}-${sha256.slice(0, 16)}.flac`;
+export const audioName = (store: string, sha256: string) => `${store}-${sha256.slice(0, 16)}.flac`;
 
 /** A line's name in a store of cloned lines: its language, its text, the settings it was cloned with, and (but for Nicole, whose keys came first) its speaker. */
 export function cloneKey(locale: Cloned, text: string, speaker: Speaker = 'nicole'): string {

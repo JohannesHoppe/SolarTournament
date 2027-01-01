@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atan2, cos, hypot, sin } from '../detmath';
-import { CentripetalCurve, rotateY, setFromAxisAngle } from '../detthree';
+import { CentripetalCurve, rotateX, rotateY, setFromAxisAngle } from '../detthree';
 import { Randomizer } from '../random';
 import { Noise } from './noise';
 import { boxUv, hazardSurface, industrialSurface, shine, signTexture, STATION_TILE, surfaced } from '../view/surfaces';
+import { radialTexture } from '../view/textures';
 import { litWindows, type Pane } from '../view/windows';
 import { macroUv, patchedPlating, reliefGround } from './boneyard';
 import type { Stand } from './footing';
@@ -110,8 +111,34 @@ export function occatorGround(half: THREE.Vector3): THREE.Group {
   const ground = reliefGround(half, groundRelief, ceresTone, { cell: CELL, traces: OCCATOR_TRACES, stands: stands() });
   looks ??= townLooks();
   VILLAGES.forEach((village, k) => ground.add(town(village, k)));
-  ground.add(gatehouse(), glaze(), worksYard(inGround), mains(inGround));
+  ground.add(gatehouse(), herWindow(), glaze(), worksYard(inGround), mains(inGround));
   return ground;
+}
+
+/** Yelka's window (world/hearth) in the first cliff, over the terrace: where on the cliff (w, the share of its rise), its radius, and how far its light is seen round it (units). */
+const HER_WINDOW = { face: 1, w: -3000, share: 0.7, radius: 30, halo: 190 } as const;
+/** Its light's two materials, shared by every copy of the ground: dark until the Host has been there for her (see lightHer). */
+const herLight = {
+  pane: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.66, 0.3).multiplyScalar(1.7), toneMapped: false, visible: false }),
+  halo: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.5, 0.16).multiplyScalar(0.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, visible: false }),
+};
+/** Whether her light stands in the wall: from the errand Good Night, Ma on, whenever the Host flies past. */
+export function lightHer(on: boolean) {
+  if (on) herLight.halo.map ??= radialTexture([[0, 'rgba(255, 255, 255, 1)'], [0.18, 'rgba(255, 255, 255, 0.34)'], [0.5, 'rgba(255, 255, 255, 0.07)'], [1, 'rgba(255, 255, 255, 0)']]);
+  herLight.pane.visible = herLight.halo.visible = on;
+}
+/** Her window: a small round pane in a worn collar, dark until it is lit. */
+function herWindow(): THREE.Group {
+  const { face, w, share, radius, halo } = HER_WINDOW;
+  const { turn, out } = facing(face, w);
+  const rock = onFace(face, w, share);
+  const at = inGround(rock.x, rock.y, rock.z);
+  const set = (part: THREE.BufferGeometry, off: number) => part.applyQuaternion(turn).translate(at.x + out.x * off, at.y, at.z + out.z * off);
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(set(boxUv(rotateX(new THREE.CylinderGeometry(radius + 10, radius + 14, 90, 28), Math.PI / 2).toNonIndexed(), 60), 0), looks!.steel));
+  group.add(new THREE.Mesh(set(new THREE.CircleGeometry(radius, 28), 46), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.3, metalness: 0 })));
+  group.add(new THREE.Mesh(set(new THREE.CircleGeometry(radius, 28), 47), herLight.pane), new THREE.Mesh(set(new THREE.PlaneGeometry(halo * 2, halo * 2), 60), herLight.halo));
+  return group;
 }
 
 /** The town's materials: the lamps, the domes' galleries, hazard paint, the scaffolds' steel. */

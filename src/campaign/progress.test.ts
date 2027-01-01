@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { AGAIN_SHARE, BLACK_PRINT_PRICE, BOND, BOND_MAX, buySalvage, campaignFrom, complete, counterOf, flownAgain, freshCampaign, hullOf, master, MEDAL_SHARE, MISSIONS, PRINT_PRICE, printClone, sideTrips, YARD_CUT, placeBet, settleBet, buyRumor, pitNight, nextMission } from './campaign';
+import { BOND_MAX } from './bill';
+import { AGAIN_SHARE, BLACK_PRINT_PRICE, BOND, buySalvage, campaignFrom, complete, counterOf, flownAgain, freshCampaign, hullOf, master, MEDAL_SHARE, MISSIONS, PRINT_PRICE, printClone, sideTrips, YARD_CUT, placeBet, settleBet, buyRumor, pitNight, nextMission } from './campaign';
 import { BET_ODDS, PIT_PURSE, pitWave, RUMOR_PRICE, RUMORS } from './gullet';
 import { BLAST, FLINCH, BURN, scar, scarNumbers, SCAR_TIERS, scarOf, scarTier, stoneSeconds, STONE_SECONDS, UNDERTOW } from './scars';
 import { fitSalvage, SALVAGE, salvageOffer, SALVAGE_OFFER } from './salvage';

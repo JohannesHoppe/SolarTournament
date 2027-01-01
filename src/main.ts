@@ -23,6 +23,7 @@ async function start() {
     await new Promise((next) => setTimeout(next));
   });
   sound.setBuffers(assets.sounds);
+  void sound.loadBlows();
   // the page never waits for the big moments' sounds
   void loadEpic(sound.context).then((epic) => (sound.epic = epic));
 

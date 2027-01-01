@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COMPUTER, SCHOOL } from '../music/lines';
+import { COMPUTER, RASK, SCHOOL } from '../music/lines';
+import { CAST_VOICES } from './castvoices';
 
 /** What the voice hands out: every line two seconds long, its sound arriving when the test says so. */
 const arrivals = new Map<string, { resolve: () => void; reject: () => void }>();
@@ -8,6 +9,7 @@ vi.mock('../music/voice', () => ({
     Promise.resolve({
       clips: {},
       lines: new Proxy({}, { get: () => 2 }),
+      recorded: { has: (key: string) => key.toLowerCase().includes(RASK.stay.toLowerCase()) },
       line: (key: string) => new Promise((resolve, reject) => arrivals.set(key, { resolve: () => resolve({ buffer: key, offset: 0.5 }), reject: () => reject(new Error('offline')) })),
     }),
 }));
@@ -17,7 +19,7 @@ const node = (): unknown => ({ connect: (to: unknown) => to, gain: {}, frequency
 
 describe('the flight computer speaking', () => {
   let time = 0;
-  let played: { buffer: string; at: number; stopped: boolean }[] = [];
+  let played: { buffer: string; at: number; stopped: boolean; playbackRate: { value: number } }[] = [];
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const arrive = async (line: string) => {
     arrivals.get([...arrivals.keys()].find((key) => key.endsWith(line.toLowerCase()) || key.endsWith(line))!)!.resolve();
@@ -31,6 +33,7 @@ describe('the flight computer speaking', () => {
     createGain: node,
     createBiquadFilter: node,
     createWaveShaper: node,
+    createOscillator: () => ({ ...(node() as object), start: () => {}, stop: () => {} }),
     createBufferSource: () => {
       const source = { buffer: '', at: 0, stopped: false, playbackRate: { value: 1 }, connect: () => {}, start: (at: number) => ((source.at = at), played.push(source)), stop: () => (source.stopped = true) };
       return source;
@@ -93,5 +96,14 @@ describe('the flight computer speaking', () => {
     arrivals.get(first)!.reject();
     await arrive(second);
     expect(played.map((source) => source.buffer)).toEqual([second]);
+  });
+
+  it("plays the cast's rendered lines at their rate, and a recorded one as it is", async () => {
+    const voice = await speaker();
+    voice.say([RASK.stay, RASK.again], 'lesson');
+    for (const key of [...arrivals.keys()]) await arrive(key);
+    expect(played.map((source) => source.playbackRate.value)).toEqual([1, CAST_VOICES.rask.rate]);
+    // the second starts once the first is over, two seconds and a pause later
+    expect(played[1].at - played[0].at).toBeCloseTo(2.3);
   });
 });

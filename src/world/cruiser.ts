@@ -116,7 +116,7 @@ function paintedName(text: string): THREE.Texture {
 const SEAL_TEXELS = 1024;
 
 /** The Ministry's seal (public/crest.svg) painted on, as the page fetches it (blank where it cannot): drawn on a canvas first, since a drawing without a size of its own reaches the GPU tiny or not at all. */
-function seal(): THREE.Texture {
+export function seal(): THREE.Texture {
   if (typeof document === 'undefined' || typeof Image === 'undefined') return new THREE.Texture();
   const [element, g] = canvas(SEAL_TEXELS);
   const texture = toTexture(element);

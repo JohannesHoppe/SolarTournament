@@ -149,7 +149,7 @@ export function bell(radius: number, long: number): THREE.BufferGeometry {
 
 /** A stiffening hoop round a bell where it is `radius` wide, at `x` along it. */
 const hoop = (radius: number, x: number, y: number, z: number) =>
-  rotateZ(new THREE.LatheGeometry([[0, 9], [10, 9], [10, -9], [0, -9]].map(([out, along]) => new THREE.Vector2(radius + out, along)), 28), -Math.PI / 2).translate(x, y, z);
+  rotateZ(new THREE.LatheGeometry([[0, -9], [10, -9], [10, 9], [0, 9]].map(([out, along]) => new THREE.Vector2(radius + out, along)), 28), -Math.PI / 2).translate(x, y, z);
 
 /**
  * The inside of such a bell (see world/nozzle), its chamber no deeper than the bell's own foot, so

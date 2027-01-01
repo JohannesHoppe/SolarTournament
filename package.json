@@ -28,6 +28,7 @@
     "crest": "node tools/crest/render.ts",
     "logos": "node tools/logos/render.ts",
     "sky": "node tools/sky/stars.ts",
+    "sky:fetch": "node tools/sky/fetch.ts",
     "relays": "node tools/relays/check.ts",
     "verify:limits": "node tools/limits/check.ts",
     "orbits": "vitest run --config tools/derelict/vitest.config.ts"

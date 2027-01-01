@@ -44,16 +44,29 @@ describe('large pieces of one shape drawn together', () => {
     }
   });
 
-  it('keeps every piece once, and draws all of them into a shadow map', () => {
+  it('keeps every piece once, and draws into a shadow map those its light reaches, in view or not', () => {
     look(-1);
     const [mesh] = meshes;
     const stood = Array.from({ length: 8 }, (_, k) => at(mesh, k).x).sort((a, b) => a - b);
     expect(stood).toEqual(places.map((place) => place.elements[12]));
-    const shadow = mesh as unknown as { onBeforeShadow(): void; onAfterShadow(): void };
-    shadow.onBeforeShadow();
-    expect(mesh.count).toBe(8);
-    shadow.onAfterShadow();
-    expect(mesh.count).toBe(4);
+    const shadow = mesh as unknown as { onBeforeShadow(renderer: unknown, object: unknown, camera: unknown, light: THREE.Camera): void; onAfterShadow(): void };
+    const drawnFor = (light: THREE.Camera, x: number, y: number, z: number) => {
+      light.position.set(x, y, z);
+      light.updateMatrixWorld();
+      shadow.onBeforeShadow(null, null, null, light);
+      const count = mesh.count;
+      shadow.onAfterShadow();
+      expect(mesh.count).toBe(4);
+      return count;
+    };
+    // the sun's map over all of them; a lamp's that looks away from every one; one on those in view alone, which stand first
+    const sun = new THREE.OrthographicCamera(-1000, 1000, 1000, -1000, 1, 1e4);
+    sun.updateProjectionMatrix();
+    expect(drawnFor(sun, 0, 0, 2000)).toBe(8);
+    const lamp = new THREE.PerspectiveCamera(60, 1, 1, 300);
+    updateProjection(lamp);
+    expect(drawnFor(lamp, 0, 0, 0)).toBe(0);
+    expect(drawnFor(lamp, 0, 0, -300)).toBe(4);
   });
 
   it('lays nothing out anew while the same ones are in view', () => {

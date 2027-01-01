@@ -24,18 +24,45 @@ const DETAIL: Record<LoadKind, number> = { ice: 11, ore: 4 };
 /** How many shapes a load draws on, a draw call each. */
 const SHAPES = 3;
 const X_AXIS = new THREE.Vector3(1, 0, 0);
-/** The moons' ice is dirty and has flown long under dust: its color against the Rings' clean ice (linear RGB), so a block in full sun stays below white. */
-const DIRTY_ICE = new THREE.Color(0.2, 0.235, 0.26);
+/** The moons' ice is dirty and has flown long under dust: its color against clean ice (linear RGB), so a block in full sun stays below white. */
+const DIRTY_ICE = new THREE.Color(0.105, 0.118, 0.126);
 /** How many faces a block of ice broke off along, and how deep they cut into its shape (shares of its reach there). */
 const BREAKS = 7;
 const BREAK_DEPTH: readonly [number, number] = [0.62, 0.82];
 /** How far the old crust runs out into a fresh face, by how much of the shape (a share of its reach) broke off there. */
 const BREAK_EDGE = 0.12;
+/** How fresh a face still shows on a block that lay in the open since it was broken off: frosted, cracked and dusted over again, the relief map's ice half through, never bare glass. */
+const STILL_FRESH = 0.45;
 /** How much of the sun comes through a block of dirty ice against the Rings' clear ice: a trace of blue. */
 const DIRTY_THROUGH = 0.15;
 
 /** The shapes a load is made of: ore is rock with metal in it, ice comes in any. */
 const shapesOf = (kind: LoadKind) => Array.from({ length: ROCK_COUNT }, (_, i) => i).filter((i) => kind === 'ice' || rockRecipe(i).composition.metalness > 0).slice(0, SHAPES);
+
+/** A face a block broke off along: its normal and how far it lies from the block's middle. */
+interface Break {
+  normal: THREE.Vector3;
+  reach: number;
+}
+/** How near an edge between two faces a corner is drawn onto it, in shares of its distance from the middle: half the mesh's spacing at the ice's detail. */
+const TO_EDGE = 0.045;
+
+/** Draws a corner on the face `own` onto the edge with whichever other face ends close by, so two faces meet in a straight line and not along the mesh's steps. */
+function toEdge(point: THREE.Vector3, own: Break, planes: readonly Break[]) {
+  let [nearest, to] = [TO_EDGE * point.length(), null as Break | null];
+  for (const other of planes) {
+    const along = own.normal.dot(other.normal);
+    const lean = Math.sqrt(1 - along * along);
+    if (other === own || lean < 0.2) continue;
+    const off = Math.abs(other.reach - point.dot(other.normal)) / lean;
+    if (off < nearest) [nearest, to] = [off, other];
+  }
+  if (!to) return;
+  // within its own face, straight to the edge
+  const along = own.normal.dot(to.normal);
+  const share = (to.reach - point.dot(to.normal)) / (1 - along * along);
+  point.addScaledVector(to.normal, share).addScaledVector(own.normal, -share * along);
+}
 
 /**
  * A rock shape with flat faces where it broke off: whatever stands out over one of the planes is
@@ -64,7 +91,9 @@ export function broken(geometry: THREE.BufferGeometry, seed: number): THREE.Buff
       freshness[i] = Math.max(freshness[i], Math.min(1, Math.max(0, 0.5 + (out / reach - 1) / BREAK_EDGE)));
       if (out * share > reach) [share, cut[i]] = [reach / out, k];
     });
-    position.setXYZ(i, point.x * share, point.y * share, point.z * share);
+    point.multiplyScalar(share);
+    if (cut[i] >= 0) toEdge(point, planes[cut[i]], planes);
+    position.setXYZ(i, point.x, point.y, point.z);
   }
   geometry.computeVertexNormals();
   // every triangle with corners of its own, so a face keeps its flat normal up to its edge
@@ -75,9 +104,17 @@ export function broken(geometry: THREE.BufferGeometry, seed: number): THREE.Buff
   for (let i = 0; i < index.count; i++) {
     const corner = index.getX(i);
     fresh[i] = freshness[corner];
-    if (cut[corner] < 0) continue;
-    const { normal } = planes[cut[corner]];
-    normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+  // a triangle wholly on the faces takes its own flat normal, whichever of two faces its corners were cut by
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const at = chunk.getAttribute('position');
+  for (let i = 0; i < index.count; i += 3) {
+    if ([0, 1, 2].some((k) => cut[index.getX(i + k)] < 0)) continue;
+    [a, b, c].forEach((corner, k) => corner.fromBufferAttribute(at, i + k));
+    b.sub(a).cross(c.sub(a));
+    if (b.lengthSq() < 1e-14) continue;
+    b.normalize();
+    for (let k = 0; k < 3; k++) normals.setXYZ(i + k, b.x, b.y, b.z);
   }
   chunk.setAttribute('fracture', new THREE.BufferAttribute(fresh, 1));
   chunk.computeBoundingBox();
@@ -89,7 +126,10 @@ export function broken(geometry: THREE.BufferGeometry, seed: number): THREE.Buff
 function iceBlock(index: number): THREE.Mesh {
   const material = iceMaterial(index, true, true, DIRTY_THROUGH);
   material.color.multiply(DIRTY_ICE);
-  return new THREE.Mesh(broken(rockGeometry(index, DETAIL.ice, true), index + 1), material);
+  const block = broken(rockGeometry(index, DETAIL.ice, true), index + 1);
+  const fresh = block.getAttribute('fracture');
+  for (let i = 0; i < fresh.count; i++) fresh.setX(i, fresh.getX(i) * STILL_FRESH);
+  return new THREE.Mesh(block, material);
 }
 
 const templates = new Map<LoadKind, THREE.Mesh[]>();

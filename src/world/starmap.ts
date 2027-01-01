@@ -5,8 +5,8 @@ import type { StarList } from './starfile';
 import { hazeUniforms } from '../view/haze';
 
 /**
- * The real sky of the arenas in the solar system: the stars of the Yale Bright Star Catalogue
- * (see tools/sky, public/assets/sky/README.md), every star the eye sees under a dark sky, as
+ * The real sky of the arenas in the solar system: the bright stars as Wikidata
+ * knows them (see tools/sky, public/assets/sky/README.md), nearly every star the eye sees under a dark sky, as
  * points sharp at any size of the screen, and the Milky Way generated in code along the real
  * galactic plane (see world/milkyway) as a cube map behind them. From anywhere in the solar
  * system the stars stand where they stand seen from Earth: only the sun and the planets wander
@@ -187,7 +187,7 @@ export function skyTurn(sun: THREE.Vector3, ground?: Ground): THREE.Matrix4 {
 /**
  * A star's light on screen (see starVertex) is its brightness (starfile's magnitudeFlux, by
  * Pogson's ratio) times this: a star of the sixth magnitude about 0.7, the limit of the
- * dark-adapted eye kept just visible; the catalogue's faintest about 0.11 (barely seen), a star
+ * dark-adapted eye kept just visible; the faintest real ones about 0.11 (barely seen), a star
  * of the first magnitude 70, Sirius about 670.
  */
 const STAR_GAIN = 0.7;

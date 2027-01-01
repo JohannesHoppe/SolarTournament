@@ -89,16 +89,17 @@ async function playRound(browser: Browser, mode: string, arena: string): Promise
   }
 }
 
-/** Every arena a mode is played in (as the game has them: src/world/arenas.ts, served by the dev server): a race's with the race worlds, a deathmatch's with the worlds fought over. */
+/** Every arena a mode is played in (as the game has them: src/world/arenas.ts, served by the dev server): a race's with the race worlds, a deathmatch's with the worlds fought over. Asked in a browser of its own, as every dozen rounds have theirs: the worker's lies idle for the hour a mode takes, and may be gone by the next. */
 async function arenas(browser: Browser, mode: string): Promise<string[]> {
-  const page = await browser.newPage();
+  const fresh = await browser.browserType().launch(test.info().project.use.launchOptions);
   try {
+    const page = await fresh.newPage({ baseURL: test.info().project.use.baseURL });
     await page.goto('/');
     const ids: string[] = await page.evaluate(async ([path, of]) => (await import(path)).arenasFor(of).map((arena: { id: string }) => arena.id), ['/src/world/arenas.ts', mode] as const);
     if (ONLY && !ids.includes(ONLY)) throw new Error(`no arena ${ONLY}`);
     return ONLY ? [ONLY] : ids;
   } finally {
-    await page.close();
+    await fresh.close();
   }
 }
 

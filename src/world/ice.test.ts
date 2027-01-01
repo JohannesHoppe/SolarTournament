@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { bakeIceRelief, ICE_KIND, iceDetailMap, iceFacets, iceNormal, iceReliefMap, iceTexel } from './ice';
+import { bakeIceRelief, ICE_KIND, iceDetailMap, iceFacets, iceNormal, iceReliefMap, iceTexel, setFieldIce } from './ice';
 import { iceSet } from './iceset';
 import { createImpostors, createRocks, createRockShapes, DETAIL_RES, DISTANT_DETAIL, FAR_DETAIL, RELIEF_RES, reliefMap, rockRecipe } from './rocks';
 import { cubeTexel, decode, directions, expectOwnCubeMap, expectSameBake, median, normalFit, texel, texelAt, texelCenter, tileStats } from '../test/cube';
@@ -114,6 +114,15 @@ describe('the ice set', () => {
     expect((near[4].material as THREE.MeshStandardMaterial).customProgramCacheKey()).toBe('relief-rock');
     expect(material.defines?.RELIEF_DETAIL).toBe('');
     expect(((ice.far[4] as THREE.Mesh).material as THREE.MeshStandardMaterial).defines?.RELIEF_DETAIL).toBeUndefined();
+  });
+
+  it('takes the color of the place it lies in, near, far, broken and as a billboard, and is clean again in the next', () => {
+    const colors = () => [ice.near[4], ice.far[4]].map((mesh) => ((mesh as THREE.Mesh).material as THREE.MeshStandardMaterial).color).concat((((ice.impostor![4] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.baseColor.value));
+    const clean = colors().map((color) => color.g);
+    setFieldIce([0.5, 0.25, 0.5]);
+    colors().forEach((color, i) => expect(color.g).toBeCloseTo(clean[i] * 0.25));
+    setFieldIce();
+    colors().forEach((color, i) => expect(color.g).toBe(clean[i]));
   });
 
   it("paints its billboards on the rock's silhouette from the ice's own relief map, as its far meshes paint it", () => {

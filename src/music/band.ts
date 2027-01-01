@@ -279,6 +279,8 @@ export interface Voice {
   lines: Record<string, number>;
   /** One of those lines, fetched and decoded as it is wanted; it starts `offset` seconds into the buffer. */
   line(key: string): Promise<{ buffer: AudioBuffer; offset: number }>;
+  /** The lines recorded in a voice of their own (see tools/voice/takes.ts): played as they are, never at a rate of the cast's. */
+  recorded: ReadonlySet<string>;
   /** Only the radio's sprite: the language's failed to load and is tried again (see loadVoice). */
   partial?: boolean;
 }

@@ -31,25 +31,59 @@ export const METAL_IN_SKYLIGHT = /* glsl */ `
 const POLISH_GLINT = 3;
 const ROUGH_GLINT = 0.2;
 const POLISHED = 0.15;
+/**
+ * What of that bound holds for paint, glass, cloth and skin under a room's lamps (the only
+ * spotlights there are): what is polished there mirrors the room itself, its lamps in it
+ * (RoomMirror in view/mirror), so a lamp's glint on top is the same lamp twice, and on a wall or
+ * a pane it stands as a glowing ball where nothing hangs. Metal keeps its whole glint, the lacquer over it does not.
+ * There the bound is approached softly, never cut: a glint cut off flat is a disc with an edge.
+ */
+const LAMP_ON_PAINT = 0.07;
 const ROUGH = 0.65;
 export const GLINT_BY_ROUGHNESS = /* glsl */ `
 #if defined( STANDARD ) && ! defined( DAZZLES )
 	{
 		float glintBound = mix( ${POLISH_GLINT.toFixed(2)}, ${ROUGH_GLINT.toFixed(2)}, sqrt( smoothstep( ${POLISHED.toFixed(2)}, ${ROUGH.toFixed(2)}, material.roughness ) ) );
+		#if NUM_SPOT_LIGHTS > 0
+			glintBound *= mix( ${LAMP_ON_PAINT.toFixed(2)}, 1.0, metalnessFactor );
+		#endif
 		vec3 glintSeen = reflectedLight.directSpecular;
-		reflectedLight.directSpecular *= min( 1.0, glintBound / max( 1e-4, max( glintSeen.r, max( glintSeen.g, glintSeen.b ) ) ) );
+		float glintPeak = max( glintSeen.r, max( glintSeen.g, glintSeen.b ) );
+		#if NUM_SPOT_LIGHTS > 0
+			reflectedLight.directSpecular *= mix( glintBound / ( glintBound + glintPeak ), min( 1.0, glintBound / max( 1e-4, glintPeak ) ), metalnessFactor );
+		#else
+			reflectedLight.directSpecular *= min( 1.0, glintBound / max( 1e-4, glintPeak ) );
+		#endif
 		#ifdef USE_CLEARCOAT
 			float coatBound = mix( ${POLISH_GLINT.toFixed(2)}, ${ROUGH_GLINT.toFixed(2)}, sqrt( smoothstep( ${POLISHED.toFixed(2)}, ${ROUGH.toFixed(2)}, material.clearcoatRoughness ) ) );
-			clearcoatSpecularDirect *= min( 1.0, coatBound / max( 1e-4, max( clearcoatSpecularDirect.r, max( clearcoatSpecularDirect.g, clearcoatSpecularDirect.b ) ) ) );
+			float coatMost = max( clearcoatSpecularDirect.r, max( clearcoatSpecularDirect.g, clearcoatSpecularDirect.b ) );
+			#if NUM_SPOT_LIGHTS > 0
+				coatBound *= ${LAMP_ON_PAINT.toFixed(2)};
+				clearcoatSpecularDirect *= coatBound / ( coatBound + coatMost );
+			#else
+				clearcoatSpecularDirect *= min( 1.0, coatBound / max( 1e-4, coatMost ) );
+			#endif
 		#endif
 	}
 #endif
 `;
 
-/** Puts the sky's light on metal and the bound of a glint into every lit material's shader, once for the page. */
+/**
+ * The brightest a surface can be (linear, before the tone mapping; the sun's own face is far under
+ * it): where a triangle is seen on its very edge, a relief's slope comes out as a division by
+ * nothing, and one such pixel, endlessly bright, is blown up by the bloom to a white blot over
+ * half the picture. What is no number, or beyond this, is no light.
+ */
+const BRIGHTEST = 1000;
+export const NO_ENDLESS_LIGHT = /* glsl */ `
+	if ( ! ( dot( abs( outgoingLight ), vec3( 1.0 ) ) < ${BRIGHTEST.toFixed(1)} ) ) outgoingLight = vec3( 0.0 );
+`;
+
+/** Puts the sky's light on metal and the bound of a glint into every lit material's shader, and the end of endless light into every one, once for the page. */
 export function installSkylight() {
   const chunks = THREE.ShaderChunk as Record<string, string>;
   if (!chunks.lights_fragment_end.includes(METAL_IN_SKYLIGHT)) chunks.lights_fragment_end += METAL_IN_SKYLIGHT + GLINT_BY_ROUGHNESS;
+  if (!chunks.opaque_fragment.includes(NO_ENDLESS_LIGHT)) chunks.opaque_fragment = NO_ENDLESS_LIGHT + chunks.opaque_fragment;
 }
 
 /**

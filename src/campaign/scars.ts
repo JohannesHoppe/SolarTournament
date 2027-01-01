@@ -35,7 +35,7 @@ export const BLAST = 0.03;
 /** Undertow: the main drive's push added per tier (a share of a stock ship's). */
 export const UNDERTOW = 0.03;
 
-/** What the job board calls each scar, and what it does. */
+/** What the star map calls each scar, and what it does. */
 export const SCAR_NAMES: Record<Scar, string> = { stone: msg('Stone Memory'), flinch: msg('Flinch'), burn: msg('Burn Scar'), blast: msg('Blast Nerves'), undertow: msg('Undertow') };
 export const SCAR_EFFECTS: Record<Scar, string> = {
   stone: msg('the impact warning {seconds} s earlier'),

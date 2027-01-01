@@ -351,7 +351,7 @@ export class HookPlay {
   /** The cue of a cable that snapped under the own ship: a word, and a crack through the hull. */
   snapCue() {
     this.cabin.flash(this.world.time, t('Cable snapped'), 1.5);
-    this.cabin.play('explosion', { volume: 0.4, rate: 3 });
+    this.cabin.play('snap', { volume: 0.8 });
     this.cues.brace(0.5);
   }
 
@@ -365,7 +365,7 @@ export class HookPlay {
     if (!world.online || world.online.isLead) world.flags.claim(owner.id, team);
     else world.online.sendHook(owner, { core: team });
     if (owner !== world.me) return;
-    this.cabin.play('explosion', { volume: 0.5, rate: 2.4 });
+    this.cabin.play('bite', { volume: 0.8 });
     this.cabin.beep(523, 0.08, 0.12);
   }
 
@@ -381,7 +381,7 @@ export class HookPlay {
     world.probes.hook(probe, owner);
     world.online?.sendHook(owner, { probe: probe.id }, length);
     if (owner === world.me) {
-      this.cabin.play('explosion', { volume: 0.5, rate: 2.4 });
+      this.cabin.play('bite', { volume: 0.8 });
       this.cabin.flash(world.time, t('PROBE ON THE LINE'), 2);
     }
     return true;
@@ -419,7 +419,7 @@ export class HookPlay {
     torpedo.own = true;
     world.online?.sendHook(owner, { torpedo: torpedo.id }, length);
     if (owner === world.me) {
-      this.cabin.play('explosion', { volume: 0.5, rate: 2.4 });
+      this.cabin.play('bite', { volume: 0.8 });
       this.cabin.flash(world.time, t('TORPEDO ON THE LINE'), 2);
     }
     return true;
@@ -453,7 +453,7 @@ export class HookPlay {
     this.world.online?.sendHook(owner, anchor.rock ? { rock: anchor.rock.id, local: anchor.local } : { target: anchor.ship }, length);
     if (anchor.ship) this.harpooned(owner, anchor.ship);
     if (owner !== this.world.me) return;
-    this.cabin.play('explosion', { volume: 0.5, rate: 2.4 });
+    this.cabin.play('bite', { volume: 0.8 });
     this.cabin.beep(523, 0.08, 0.12);
     this.cabin.flash(this.world.time, anchor.ship ? t('Hooked {name}', { name: anchor.ship.name }) : t('Hooked'), 1.2);
     if (anchor.ship) this.cues.brace(0.8);

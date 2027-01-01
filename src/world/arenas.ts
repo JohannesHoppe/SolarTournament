@@ -144,6 +144,8 @@ export interface ArenaProfile {
   preview?: { from: [number, number, number]; at?: [number, number, number] };
   /** The big things that never move, besides the field's center and the sun, which the HUD marks (see Reference). */
   references: Reference[];
+  /** The field's ice: its color against clean ice (linear RGB), so a block in full sun stays below white. */
+  ice?: readonly [number, number, number];
   /** Half the thickness (units) of a layer of ice grains in the horizon plane, a ring's: harmless, but felt on the hull flying through (see RoundFx.hullPatter in view/roundfx). */
   grains?: number;
   /** Half the thickness (units) of a sheet drawn through the horizon plane, a ring's (see RING_SHEET): the President's battleship flies its lane clear of it. */
@@ -940,6 +942,8 @@ export const PLACES: readonly ArenaProfile[] = [
     storms: false,
     // 5.2 AU from the sun, as Jupiter's arena
     sun: { size: 30000, intensity: 3.4, color: 0xfff0dd },
+    // hauled through the lanes and dropped into the dust: dull, a little brown
+    ice: [0.15, 0.148, 0.145],
     mood: MOODS.ganymede,
     preview: { from: [30000, 8000, 30000], at: [0, -2000, 0] },
     references: [{ glyph: 'planet', label: msg('Jupiter'), position: GANYMEDE_JUPITER, distance: false }],
@@ -1067,6 +1071,8 @@ export const PLACES: readonly ArenaProfile[] = [
     storms: false,
     // 50 AU from the sun: a bright star
     sun: { size: 5000, intensity: 2, color: 0xfff0dd },
+    // the crust knocked off Haumea, dimly lit
+    ice: [0.34, 0.34, 0.36],
     mood: MOODS.haumea,
     preview: { from: [30000, 8000, 30000], at: [0, 0, 0] },
     references: [{ glyph: 'planet', label: msg('Haumea'), position: HAUMEA_AT, distance: false }],
@@ -1076,7 +1082,7 @@ export const PLACES: readonly ArenaProfile[] = [
   },
   {
     id: 'eris',
-    name: msg('Rung Two'),
+    name: msg('The Second Depot'),
     tagline: msg('The Ministry’s fuel depot over Eris, one of the brightest bodies known, its moon Dysnomia beside it, loose ice drifting round both.'),
     // loose ice round the depot
     layout: { key: 'eris', seed: 16100, kind: 'ice', count: 20, minScale: 0.3, maxScale: 0.8, radius: FIELD_RADIUS, inner: 10000, spin: SPIN_RATE, toughness: 600 },
@@ -1084,6 +1090,8 @@ export const PLACES: readonly ArenaProfile[] = [
     storms: false,
     // 95 AU from the sun: a star, brighter than the rest
     sun: { size: 3000, intensity: 1.8, color: 0xfff0dd },
+    // frost under a sun that is a star
+    ice: [0.36, 0.36, 0.37],
     mood: MOODS.eris,
     preview: { from: [30000, 8000, 30000], at: [0, 0, 0] },
     references: [
@@ -1123,6 +1131,8 @@ export const PLACES: readonly ArenaProfile[] = [
     storms: false,
     // 350 AU from the sun: a star among the others
     sun: { size: 1500, intensity: 1.5, color: 0xfff0dd },
+    // comets in store: dark dust over the ice, as a nucleus is
+    ice: [0.13, 0.122, 0.112],
     mood: MOODS.granary,
     preview: { from: [30000, 8000, 30000], at: [0, 0, 0] },
     references: [
@@ -1228,6 +1238,8 @@ export const ARENAS: readonly ArenaProfile[] = [
     sunlight: 15,
     storms: false,
     sun: { size: 26000, intensity: 3, color: 0xf2f4ff },
+    // clean ice, a little dust in it: its lit side shows its relief
+    ice: [0.42, 0.43, 0.44],
     mood: MOODS.rings,
     references: [{ glyph: 'planet', label: msg('Saturn'), position: SATURN_CENTER, distance: false }],
   },

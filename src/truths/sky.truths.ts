@@ -10,13 +10,13 @@ import {
   decodeStars,
   magnitudeFlux,
   packStars,
-  readCatalogue,
+  readStars,
   SECOND_RADIATION,
   spectralBV,
   starBrightnessCode,
   starFlux,
   XYZ_TO_SRGB,
-  type CatalogueStar,
+  type TableStar,
 } from '../world/starfile';
 import { CLOUDS, COALSACK, faintStars, SMALL_SAGITTARIUS_CLOUD } from '../world/milkyway';
 import {
@@ -37,38 +37,42 @@ import { SUN_DIRECTION } from '../world/space';
 import { CALORIS_GROUND } from '../world/mercury';
 import { CRACK_GROUND } from '../world/crack';
 import { PLACES, TOURNAMENT_ARENAS } from '../world/arenas';
+import { type Body, MOONS, polar, positionOf } from '../campaign/orrery';
 import { ALL, type Truth } from './truth';
+
+/** Where a world stands on the star map, as Horizons would write it. */
+const standing = (variant: string) => {
+  const { longitude, distance } = polar(positionOf(variant.toLowerCase() as Body));
+  return `${longitude.toFixed(1)}°, ${distance.toFixed(2)} AU`;
+};
 
 const DEG = Math.PI / 180;
 const ARCSEC = DEG / 3600;
 const angle = (a: THREE.Vector3, b: THREE.Vector3) => angleTo(a, b) / DEG;
 
 /**
- * A few rows of HEASARC's table BSC5P as its tdat file holds them (values copied from the pinned
- * file): Sirius, a non-stellar entry (HR 92, no magnitude), a star without B−V, magnitudes of
- * every `vmag_code`, flagged values and the fastest proper motion. Fields beside the ones the game
- * reads (the B1950 place, the codes, the flags, the proper motions) are there to show they are
- * left alone.
+ * A few rows of tools/sky/stars.csv: Sirius, a star without V but with G, one with neither, one
+ * without B, two whose B and V do not belong together and the fastest proper motion.
  */
 const SAMPLE_ROWS: Record<string, string>[] = [
-  { hr: '2491', name: 'HR 2491', ra: '101.2871', dec: '-16.7161', ra_1950: '100.7283', dec_1950: '-16.663', vmag: '-1.46', vmag_code: '', bv_color: '0', bv_uncert: '', spect_type: 'A1Vm', pmra: '-0.553', pmdec: '-1.205' },
-  { hr: '92', name: 'HR 92', ra: '5.7713', dec: '-46.7433', ra_1950: '5.1458', dec_1950: '-47.0167', vmag: '', vmag_code: '', bv_color: '', bv_uncert: '', spect_type: '', pmra: '', pmdec: '' },
-  { hr: '2277', name: 'HR 2277', ra: '95.3579', dec: '17.7636', ra_1950: '94.6284', dec_1950: '17.7878', vmag: '6.35', vmag_code: 'R', bv_color: '', bv_uncert: '', spect_type: 'g:G9', pmra: '0.019', pmdec: '-0.039' },
-  { hr: '9001', name: 'K star', ra: '200.5', dec: '40.25', ra_1950: '199.9', dec_1950: '40.6', vmag: '6.12', vmag_code: 'H', bv_color: '', bv_uncert: '', spect_type: 'K0III', pmra: '0.001', pmdec: '0.002' },
-  { hr: '7326', name: 'HR 7326', ra: '289.7021', dec: '19.6106', ra_1950: '289.1546', dec_1950: '19.518', vmag: '6.58', vmag_code: '', bv_color: '0.03', bv_uncert: '?', spect_type: 'B8III+K:', pmra: '0.022', pmdec: '0.002' },
-  { hr: '4550', name: 'HR 4550', ra: '178.245', dec: '37.7186', ra_1950: '177.5965', dec_1950: '37.9967', vmag: '6.45', vmag_code: '', bv_color: '0.75', bv_uncert: '', spect_type: 'G8Vp', pmra: '4.003', pmdec: '-5.813' },
+  { hr: '2491', ra: '101.2872', dec: '-16.7161', v: '-1.46', b: '-1.46', g: '', j: '-1.36', bv: '', type: 'A0mA1 Va' },
+  { hr: '9072', ra: '359.8279', dec: '6.8633', v: '', b: '', g: '3.924175', j: '3.505', bv: '', type: 'F4V' },
+  { hr: '3485', ra: '131.1759', dec: '-54.7088', v: '', b: '', g: '', j: '1.777', bv: '', type: 'A2IV+A4V+F8V' },
+  { hr: '8476', ra: '332.9870', dec: '59.0846', v: '6.282', b: '', g: '5.9767', j: '4.9', bv: '', type: 'K0III' },
+  { hr: '936', ra: '47.0422', dec: '40.9556', v: '2.12', b: '2.07', g: '4.3404', j: '2.16', bv: '-0.37', type: 'B8V' },
+  { hr: '868', ra: '43.4699', dec: '-49.8896', v: '3.92', b: '9.15', g: '6.117247', j: '0.717', bv: '', type: 'M5-7e' },
+  { hr: '4550', ra: '178.2449', dec: '37.7187', v: '6.45', b: '7.2', g: '6.182', j: '4.937', bv: '', type: 'K1V Fe-1.5' },
 ];
 
-/** The sample as a tdat file whose header names its fields in `fields`' order. */
-function tdat(fields: readonly string[]): string {
-  const rows = SAMPLE_ROWS.map((row) => `${fields.map((field) => row[field]).join('|')}|`);
-  return [`table_name = heasarc_bsc5p`, `line[1] = ${fields.join(' ')}`, 'equinox = 2000', '#', '<DATA>', ...rows, '<END>', ''].join('\n');
-}
+/** The sample as a table whose header names its fields in `fields`' order. */
+const table = (fields: readonly string[]) => [fields.join(','), ...SAMPLE_ROWS.map((row) => fields.map((field) => row[field]).join(','))].join('\n');
 
 const FIELDS = Object.keys(SAMPLE_ROWS[0]);
-const SAMPLE = readCatalogue(tdat(FIELDS));
-/** A sample star by its name, or undefined when the reader left it out. */
-const star = (name: string): CatalogueStar | undefined => SAMPLE[SAMPLE_ROWS.filter((row) => row.vmag !== '').findIndex((row) => row.name === name)];
+const SAMPLE = readStars(table(FIELDS));
+/** A sample star by its number. */
+const star = (hr: string): TableStar | undefined => SAMPLE[SAMPLE_ROWS.findIndex((row) => row.hr === hr)];
+/** The numbers of the shipped table's stars. */
+const numbered = () => readFileSync(join(import.meta.dirname, '../../tools/sky/stars.csv'), 'utf8').split('\n').map((line) => line.split(',')[0]);
 
 /** The shipped stars (public/assets/sky/stars.bin). */
 function shipped() {
@@ -135,65 +139,63 @@ const within = (off: number, limit: number) => (off <= limit ? `within ${limit}�
 export const TRUTHS: Truth[] = [
   {
     id: 'SKY-01',
-    requirement: "the catalogue's license as its distributor and NASA's open data portal state it",
-    source: 'HEASARC BSC5P, "A Note on Licensing"; data.nasa.gov "Bright Star Catalog", license field (see docs/truths/sky.md)',
+    requirement: "the stars' data under a license that allows the game, sold too",
+    source: 'wikidata.org, the foot of every page: "All structured data from the main, Property, Lexeme, and EntitySchema namespaces is available under the Creative Commons CC0 License" (read 2026-12-29)',
     expected: { [ALL]: 'license' },
-    external:
-      "a legal judgment, made by Johannes on 2026-12-10: what the game takes of the catalogue are scientific data (places, magnitudes, colors), used freely with the catalogue credited; HEASARC says it does not own the copyright and that Yale University Observatory and/or the authors may still hold it on the 5th edition, data.nasa.gov lists the dataset under U.S. government works",
+    external: "a legal judgment, approved by Johannes on 2026-12-29: everything stars.bin holds is structured data of Wikidata's main namespace, released under CC0",
   },
   {
     id: 'SKY-02',
-    requirement: 'the fields found by the names of the header line line[1], rows between <DATA> and <END> split at bars',
-    source: 'heasarc_bsc5p.tdat.gz header: "line[1] = ads ads_comp alt_name bii bv_color ..." (53 fields), rows "|"-separated between <DATA> and <END>',
-    expected: { 'fields in any order': 'alike', 'a field missing': 'throws: The catalogue has no field bv_color' },
+    requirement: 'the fields of the table found by the names in its header',
+    source: "the repo's format (tools/sky/fetch.ts writes it)",
+    expected: { 'fields in any order': 'alike', 'a field missing': 'throws: The table of stars has no field bv' },
     check: (variant) => {
       if (variant === 'a field missing') {
         try {
-          readCatalogue(tdat(FIELDS.filter((field) => field !== 'bv_color')));
+          readStars(table(FIELDS.filter((field) => field !== 'bv')));
           return 'read';
         } catch (error) {
           return `throws: ${(error as Error).message}`;
         }
       }
-      return JSON.stringify(readCatalogue(tdat([...FIELDS].reverse()))) === JSON.stringify(SAMPLE) ? 'alike' : 'differ';
+      return JSON.stringify(readStars(table([...FIELDS].reverse()))) === JSON.stringify(SAMPLE) ? 'alike' : 'differ';
     },
   },
   {
     id: 'SKY-03',
-    requirement: 'the place from the fields ra and dec, J2000 degrees (not the B1900 or B1950 ones)',
-    source: 'tdat header: "field[ra] = float8:.5f_degree [pos.eq.ra;meta.main] (key) // Right Ascension, J2000", "field[dec] = ... // Declination, J2000", "equinox = 2000"',
-    expected: { [ALL]: 'ra 101.2871, dec -16.7161' },
-    check: () => `ra ${star('HR 2491')?.ra}, dec ${star('HR 2491')?.dec}`,
+    requirement: 'the place from right ascension and declination, degrees',
+    source: 'Wikidata P6257 (right ascension), P6258 (declination), on Q13415844 (Sirius): 101.287155333, -16.716115861',
+    expected: { [ALL]: 'ra 101.2872, dec -16.7161' },
+    check: () => `ra ${star('2491')?.ra}, dec ${star('2491')?.dec}`,
   },
   {
     id: 'SKY-04',
-    requirement: 'the 14 non-stellar entries (no magnitude) left out, every star kept',
-    source: 'bsc5p.html, Provenance: "celestial positions were added for the 14 non-stellar objects which have received HR numbers: HR 92, 95, 182, 1057, 1841, 2472, 2496, 3515, 3671, 6309, 6515, 7189, 7539 and 8296"; "TOTAL ROWS: 9110"',
-    expected: { 'empty vmag (HR 92)': 'left out', 'a star': 'kept', 'the shipped stars.bin': '9096 stars' },
+    requirement: 'entries that are no stars left out, every other with a place and a magnitude kept',
+    source: 'the numbers of novae, clusters and galaxies among the stars: HR 92, 95, 182, 1057, 1841, 2472, 2496, 3515, 3671, 6309, 6515, 7189, 7539 and 8296',
+    expected: { 'HR 92 (a nova)': 'left out', 'a star': 'kept', 'the shipped stars.bin': '8876 stars' },
     check: (variant) => {
       if (variant === 'the shipped stars.bin') return `${shipped().count} stars`;
-      const ra = variant === 'a star' ? 101.2871 : 5.7713;
-      return SAMPLE.some((s) => s.ra === ra) ? 'kept' : 'left out';
+      return numbered().includes(variant === 'a star' ? '2491' : '92') ? 'kept' : 'left out';
     },
   },
   {
     id: 'SKY-05',
-    requirement: 'the magnitude from the field vmag, which HEASARC labels photographic, whatever its vmag_code',
-    source: 'tdat header: "field[vmag] = float4:5.2f [phot.mag;em.opt.V] (index) // Photographic Magnitude"; bsc5p.html, Vmag_Code: "reduced to the UBV system from the Harvard Revised Photometry of 1908 (Vmag code = \'R\'), or it may also be the original HR magnitude (Vmag code = \'H\')"',
-    expected: { 'vmag_code blank': 'vmag -1.46', "vmag_code 'R'": 'vmag 6.35', "vmag_code 'H'": 'vmag 6.12' },
-    check: (variant) => `vmag ${star({ 'vmag_code blank': 'HR 2491', "vmag_code 'R'": 'HR 2277', "vmag_code 'H'": 'K star' }[variant] ?? '')?.magnitude}`,
+    requirement: 'the magnitude in V; without it reckoned from G or J and the color',
+    source: 'Wikidata P1215 (apparent magnitude) by its P1227 (astronomical filter): Q4892529 (V band), Q66659648 (G band), Q15991308 (J band); the reckoning UNBELEGT, lines laid through the stars that have both',
+    expected: { 'V given (HR 2491)': 'magnitude -1.46', 'G alone (HR 9072)': 'magnitude 4.04', 'J alone (HR 3485)': 'magnitude 2.00' },
+    check: (variant) => `magnitude ${star(/HR (\d+)/.exec(variant)![1])?.magnitude.toFixed(2)}`,
   },
   {
     id: 'SKY-06',
-    requirement: "the color index from the field bv_color (B−V on the UBV system); where it is empty, the spectral class's",
-    source: 'bsc5p.html, BV_Color: "The B-V magnitude and colors on the UBV system."; tdat "field[bv_color] = float4:.2f [phot.color;em.opt.B;em.opt.V]"',
-    expected: { 'bv_color given': 'B−V 0', 'bv_color empty, spect_type K0III': 'B−V 1.1' },
-    check: (variant) => `B−V ${star(variant === 'bv_color given' ? 'HR 2491' : 'K star')?.bv}`,
+    requirement: "the color index B less V, before the one given, which can mean another pair of bands; without either the spectral class's",
+    source: 'Wikidata P1215 in Q6746395 (B band) and Q4892529 (V band); P1458 (color index), on Algol (HR 936) -0.37, which is its U−B; P215 (spectral class)',
+    expected: { 'B and V (HR 936)': 'B−V -0.05', 'no B, type K0III (HR 8476)': 'B−V 1.10' },
+    check: (variant) => `B−V ${star(/HR (\d+)/.exec(variant)![1])?.bv.toFixed(2)}`,
   },
   {
     id: 'SKY-07',
     requirement: "a spectral class's B−V, the middle of its main sequence",
-    source: 'UNBELEGT: no source names these values; the game\'s own table (310 stars without B−V)',
+    source: 'UNBELEGT: no source names these values; the game\'s own table (for the stars without B−V)',
     expected: { 'class letter': 'O -0.3, B -0.15, A 0.1, F 0.4, G 0.65, K 1.1, M 1.6', "a giant's prefix (gK0)": '1.1', 'no class letter after the prefix (g:G9)': '0.65' },
     check: (variant) => {
       if (variant === 'class letter') return [...'OBAFGKM'].map((c) => `${c} ${spectralBV(`${c}5V`)}`).join(', ');
@@ -277,11 +279,11 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'SKY-17',
-    requirement: "galactic coordinates as the catalogue gives them (lii longitude, bii latitude, per the tdat header; the HTML page swaps the two)",
+    requirement: "galactic coordinates as HEASARC's table BSC5P gives them (lii longitude, bii latitude, per the tdat header; the HTML page swaps the two)",
     source: 'tdat header: "field[lii] = ... [pos.galactic.lon] ... // Galactic Longitude", "field[bii] = ... [pos.galactic.lat] ... // Galactic Latitude"; row HR 2491: ra 101.2871, dec -16.7161, lii 227.23, bii -8.8903',
     expected: { 'Sirius (HR 2491)': 'l 227.23, b -8.89' },
     check: () => {
-      const { l, b } = galactic(celestial(101.2871, -16.7161));
+      const { l, b } = galactic(celestial(101.2872, -16.7161));
       return `l ${l.toFixed(2)}, b ${b.toFixed(2)}`;
     },
   },
@@ -373,19 +375,19 @@ export const TRUTHS: Truth[] = [
   {
     id: 'SKY-26',
     requirement: 'the stars at their J2000 places, proper motion not applied (by 2584 the fastest, HR 4550, moves 1.1°)',
-    source: 'bsc5p.html, PMRA: "The annual Right Ascension proper motion in seconds of arc for the equinox J2000.0 in the FK5 system"; HR 4550: pmra 4.003, pmdec -5.813',
-    expected: { 'HR 4550': 'ra 178.245, dec 37.7186' },
-    check: () => `ra ${star('HR 4550')?.ra}, dec ${star('HR 4550')?.dec}`,
+    source: 'Wikidata Q1154100 (HR 4550), P10752 and P10751 (proper motion): 4002.567 and -5817.856 thousandths of a second of arc a year',
+    expected: { 'HR 4550': 'ra 178.2449, dec 37.7187' },
+    check: () => `ra ${star('4550')?.ra}, dec ${star('4550')?.dec}`,
   },
   {
     id: 'SKY-27',
-    requirement: 'the shipped stars.bin: every star of the catalogue, the brightest first, each color with its brightest channel full',
-    source: "the repo's format (src/world/starfile.ts, public/assets/sky/README.md) over the pinned catalogue; Sirius, HR 2491, at 101.2871 -16.7161",
+    requirement: 'the shipped stars.bin: every star of the table, the brightest first, each color with its brightest channel full',
+    source: "the repo's format (src/world/starfile.ts, public/assets/sky/README.md) over tools/sky/stars.csv; Sirius, HR 2491, at 101.2872 -16.7161",
     expected: { [ALL]: 'brightest first, Sirius first, brightest channel 255' },
     check: () => {
       const stars = shipped();
       const ordered = stars.fluxes.every((flux, i) => i === 0 || flux <= stars.fluxes[i - 1]);
-      const sirius = angle(new THREE.Vector3().fromArray(stars.directions, 0), celestial(101.2871, -16.7161)) < 0.01;
+      const sirius = angle(new THREE.Vector3().fromArray(stars.directions, 0), celestial(101.2872, -16.7161)) < 0.01;
       let full = true;
       for (let i = 0; i < stars.count; i++) full &&= Math.max(...stars.colors.slice(i * 3, i * 3 + 3)) === 1;
       return [ordered ? 'brightest first' : 'out of order', sirius ? 'Sirius first' : 'Sirius elsewhere', full ? 'brightest channel 255' : 'a channel short'].join(', ');
@@ -393,7 +395,7 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'SKY-28',
-    requirement: "the faint stars below the catalogue's limit: their count growing about 2.5 times a magnitude",
+    requirement: "the faint stars generated beside the known ones: their count growing about 2.5 times a magnitude",
     source: 'UNBELEGT: no source names the growth; the game\'s own model (src/world/milkyway.ts, faintStars)',
     expected: { [ALL]: '2.5 times a magnitude' },
     check: () => {
@@ -405,10 +407,10 @@ export const TRUTHS: Truth[] = [
   },
   {
     id: 'SKY-29',
-    requirement: 'values flagged uncertain or questionable taken as given (the catalogue flags them, it drops none)',
-    source: 'bsc5p.html, BV_Uncert and Vmag_Uncert: "If the magnitude is uncertain, this is set to \':\'; if the values is questionable, the uncertainty flag is set to \'?\'"',
-    expected: { "bv_uncert '?' (HR 7326)": 'B−V 0.03' },
-    check: () => `B−V ${star('HR 7326')?.bv}`,
+    requirement: "a B−V no star has, of two measurements that do not belong together (a variable star's), put aside for the spectral class's",
+    source: 'Wikidata, HR 868 (a star that changes its brightness): V 3.92, B 9.15, spectral class M5-7e; the bounds UNBELEGT',
+    expected: { 'HR 868': 'B−V 1.6' },
+    check: () => `B−V ${star('868')?.bv}`,
   },
   {
     id: 'SKY-30',
@@ -486,12 +488,33 @@ export const TRUTHS: Truth[] = [
   {
     id: 'SKY-37',
     requirement: "a star's brightness through its byte in stars.bin: Sirius at Pogson's ratio within the byte's range, within 3 %",
-    source: "the repo's format (src/world/starfile.ts: 16 steps a doubling from 1/64, up to 2^(255/16)/64 ≈ 980.6) over Pogson's ratio (SKY-08) and Sirius's vmag -1.46 (SKY-05)",
+    source: "the repo's format (src/world/starfile.ts: 16 steps a doubling from 1/64, up to 2^(255/16)/64 ≈ 980.6) over Pogson's ratio (SKY-08) and Sirius's V -1.46 (SKY-05)",
     expected: { [ALL]: 'Sirius 963.8, kept within 3 %' },
     check: () => {
       const sirius = magnitudeFlux(-1.46);
       const kept = starFlux(starBrightnessCode(sirius));
       return `Sirius ${sirius.toFixed(1)}, ${Math.abs(kept / sirius - 1) < 0.03 ? 'kept within 3 %' : `kept as ${kept.toFixed(1)}`}`;
     },
+  },
+  {
+    id: 'SKY-38',
+    requirement: "where the planets and Pluto stand on the star map on 1 July 2584: longitude and distance from the sun in the ecliptic's plane",
+    source: 'JPL Horizons API, osculating elements about the sun (center 500@10), ecliptic of J2000, DE441, for "2665028.500000000 = A.D. 2584-Jul-01 00:00:00.0000 TDB", read 2026-12-29 (Jupiter: "EC= 4.907446118206443E-02", "A = 5.202722884202698E+00", "MA= 1.180865152761037E+02")',
+    expected: { Mercury: '200.8°, 0.42 AU', Venus: '211.2°, 0.72 AU', Earth: '272.2°, 1.02 AU', Mars: '257.3°, 1.49 AU', Jupiter: '138.0°, 5.33 AU', Saturn: '346.7°, 9.69 AU', Uranus: '302.5°, 19.74 AU', Neptune: '142.6°, 30.12 AU', Pluto: '20.7°, 45.93 AU' },
+    check: standing,
+  },
+  {
+    id: 'SKY-39',
+    requirement: "where the small worlds stand on the star map on 1 July 2584: longitude and distance from the sun in the ecliptic's plane",
+    source: 'JPL Small-Body Database API (ssd-api.jpl.nasa.gov/sbdb.api), elements at epoch 2461200.5, read 2026-12-29; Horizons itself ends at 2501 for them ("No ephemeris for target "1 Ceres (A801 AA)" after A.D. 2501-JAN-01"), so the mean anomaly is carried on by the mean motion n to 2584-07-01, the pull of the planets on the orbit left out',
+    expected: { Vesta: '260.9°, 2.15 AU', Ceres: '195.4°, 2.56 AU', Psyche: '268.7°, 3.02 AU', Haumea: '205.6°, 44.47 AU', Eris: '24.5°, 93.94 AU' },
+    check: standing,
+  },
+  {
+    id: 'SKY-40',
+    requirement: "the moons' distances from their planets on the star map; where on its circle a moon stands is chosen",
+    source: 'NASA Space Science Data Coordinated Archive, planetary fact sheets (nssdc.gsfc.nasa.gov/planetary/factsheet, the Moon, Mars and the satellite sheets of Jupiter, Saturn, Uranus and Neptune), "Semi-major axis (10^3 km)", read 2026-12-29',
+    expected: { 'the Moon': '384400 km', Phobos: '9378 km', Io: '421800 km', Europa: '671100 km', Ganymede: '1070400 km', Callisto: '1882700 km', Enceladus: '238020 km', Titan: '1221870 km', Iapetus: '3560850 km', Miranda: '129900 km', Triton: '354760 km' },
+    check: (variant) => `${MOONS[variant.replace('the ', '').toLowerCase() as keyof typeof MOONS]} km`,
   },
 ];

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { evenSkills, RACE_SPEED, raceSpeedOf } from '../ship/bots';
 import { RacingLine } from '../game/racingline';
-import { type Attempt, clearOfRock, type Drill, FlightSchool, judge, type Markers, markOpening, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
+import { type Attempt, clearOfRock, type Drill, FlightSchool, judge, Markers, markOpening, PIPE_BORE, RING_RADIUS, type SchoolContext } from '../game/school';
 import { gateAssist, type Opening } from '../ship/computer';
 import { FlightModel } from '../ship/flight';
 import { IDLE } from '../input/input';
@@ -14,7 +14,7 @@ import { testField } from '../test/field';
 import { flyRings, SHIP_RADIUS } from '../test/pilot';
 import { POST_AT, POST_HALF } from '../world/callisto';
 import { fluxStatic } from '../world/io';
-import { BORE_CLEAR, BORES, ECHO_SIX, JACK_WATCH, DEAL_START, BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, DEN_AT, LAST_START, PICKET_SIGHT, picketsAt, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA } from './missions';
+import { BORE_CLEAR, BORES, ECHO_SIX, JACK_WATCH, DEAL_START, BARGE_FROM, BARGE_TO, BLACKOUT_AT, convoyAt, ECHO_EIGHT, ECHO_NINE, ECHO_TEN, ECHO_ELEVEN, SCOUT_AT, HEART_COURSE, HEART_LAPS, HEART_START, TERMINATOR_COURSE, TERMINATOR_LAPS, TERMINATOR_START, ECHO_MERCURY, CLOUD_COURSE, CLOUD_LAPS, CLOUD_START, ECHO_VENUS, HAUMEA_COURSE, HAUMEA_LAPS, HAUMEA_START, FUEL_FROM, DEN_AT, LAST_START, PICKET_SIGHT, picketsAt, ECHO_SEVEN, freighterAt, FLUX_COURSE, FLUX_LAPS, FLUX_START, HEAT_COURSE, HEAT_LAPS, HEAT_START, doseRate, ECHO_FOUR, ECHO_THREE, ECHO_TWO, GRAND_COURSE, GRAND_LAPS, GRAND_START, MISSIONS, OPENINGS, PEAK_COURSE, PEAK_LAPS, PEAK_START, SPRINT_COURSE, SPRINT_START, SPRINT_TIME, tankerAt, TIGER_COURSE, TIGER_NORMALS, TIGER_START, TIGER_TIME, DROP_COURSE, DROP_START, GEYSER_COURSE, GEYSER_NORMALS, GEYSER_START, GEYSER_TIME, TOWER_AT, SPRINT_GOLD, TIGER_GOLD, GEYSER_GOLD, COURIER_PLACES, courierLimit, courierTimes, layCourier, MINING_PLACES, ON_PAD, TARGET_ZONE, YARD_MIDDLE, liveTarget, TARGET_HITS, TARGET_PAY, TARGET_WARMUP, TARGET_CRUISE, targetFine, LAMPS, LAMP_FAR, LAMP_VIA, WREN_START, PRINT_START } from './missions';
 import { PSYCHE_FALL } from '../world/yard';
 import { bridgeTower, HATCH_HALF, LOG } from '../world/bridgetower';
 import { BOOST_RADIUS } from '../game/race';
@@ -26,7 +26,8 @@ import { DECK } from '../world/venus';
 import { VALVE_LOCKS, WARREN_AT, warren } from '../world/warren';
 import { BILLBOARD_HALF } from '../world/yacht';
 import { P0, VALVE_STICK, VALVES } from './vent';
-import { cloneNumber, complete, FIRST_CLONE, freshCampaign, sideJobAt, sideTrips } from './campaign';
+import { doneJobs } from './boardrows';
+import { bars, cloneNumber, complete, FIRST_CLONE, freshCampaign, sideJobAt, sideTrips } from './campaign';
 
 /** A middling bot: what a Host is asked to fly, it must manage (see CLAUDE.md, Plausibility). */
 const SKILL = 0.5;
@@ -643,6 +644,95 @@ const flown = (drill: Drill, ctx: SchoolContext, a: Attempt, markers: Markers) =
   return done;
 };
 
+describe('A Perfect Match', () => {
+  it('is offered once Spare is met, met once, and pays nothing', () => {
+    const mission = MISSIONS.find((each) => each.id === 'perfectMatch')!;
+    const campaign = freshCampaign();
+    expect([sideTrips(campaign).includes(mission), sideJobAt(mission)]).toEqual([false, 'venus']);
+    campaign.done.push('helloHost');
+    expect(sideTrips(campaign)).toContain(mission);
+    const { coins } = campaign;
+    complete(campaign, mission);
+    expect([campaign.coins, sideTrips(campaign).includes(mission)]).toEqual([coins, false]);
+  });
+});
+
+describe('Good Night, Ma', () => {
+  const mission = MISSIONS.find((each) => each.id === 'goodNightMa')!;
+  const alongside = mission.drills.find((drill) => drill.flying)!;
+
+  it('is offered after The Ridge for no coins, once, and leaves her door open for soup', () => {
+    const campaign = freshCampaign();
+    const offered = () => sideTrips(campaign).includes(mission);
+    expect([offered(), sideJobAt(mission), bars(campaign).length]).toEqual([false, 'occator', 0]);
+    campaign.done.push('theRidge');
+    expect(offered()).toBe(true);
+    const coins = campaign.coins;
+    complete(campaign, mission);
+    expect([campaign.coins, offered(), bars(campaign).map(({ id }) => id), doneJobs(campaign).map(({ id }) => id)]).toEqual([coins, false, ['yelkasTable'], ['theRidge']]);
+  });
+
+  it('is done alongside her hatch, held gently: never flown past, never from afar', () => {
+    const field = testField(DETAIL);
+    field.generate(arenaById('belt')!.layout);
+    const set: THREE.Vector3[] = [];
+    const markers = { iceTugAt: (_n: number, at: THREE.Vector3) => set.push(at.clone()) } as unknown as Markers;
+    const a = { seconds: 0, held: 0, points: [] as THREE.Vector3[] } as unknown as Attempt;
+    const me = { alive: true, flight: { position: new THREE.Vector3(...WREN_START.at), velocity: new THREE.Vector3() } };
+    const ctx = { dt: 0.1, me, field } as unknown as SchoolContext;
+    alongside.enter!(ctx, a, markers);
+    expect(field.overlap(set[0], 1500)).toBeNull();
+    expect(field.overlap(me.flight.position, 400)).toBeNull();
+    const step = flown(alongside, ctx, a, markers);
+    expect(step(10)).toBe(false);
+    me.flight.position.copy(alongside.waypoint!(ctx, a)!);
+    me.flight.velocity.set(400, 0, 0);
+    expect(step(10)).toBe(false);
+    me.flight.velocity.set(20, 0, 0);
+    expect(step(3)).toBe(false);
+    expect(alongside.mark instanceof Function && alongside.mark(ctx, a)).toBe('Alongside: hold still');
+    expect(step(2)).toBe(true);
+  });
+});
+
+describe('Automatic Renewal', () => {
+  const mission = MISSIONS.find((each) => each.id === 'automaticRenewal')!;
+  const round = mission.drills.filter((drill) => drill.flying)[1];
+
+  it('flies him round the station only if the Host took him, and names him written off only if he came along', () => {
+    const passed = (...choices: string[]) => {
+      const ctx = { chose: (choice: string) => choices.includes(choice) } as unknown as SchoolContext;
+      return mission.drills.filter((drill) => !drill.skip?.(ctx)).length;
+    };
+    expect([passed(), passed('flewHim'), passed('flewHim', 'tookHim')]).toEqual([4, 8, 10]);
+  });
+
+  it('comes to the print point in the open, his ship beside the Host’s over every buoy of the round', () => {
+    const field = testField(DETAIL);
+    field.generate(arenaById('miranda')!.layout);
+    const me = { alive: true, flight: { position: new THREE.Vector3(...PRINT_START.at), velocity: new THREE.Vector3(), orientation: new THREE.Quaternion() } };
+    const ctx = { dt: 0.1, me, field } as unknown as SchoolContext;
+    expect(field.overlap(me.flight.position, 400)).toBeNull();
+    const markers = new Markers();
+    const a = { seconds: 0, held: 0, next: 0, points: [] as THREE.Vector3[] } as unknown as Attempt;
+    round.enter!(ctx, a, markers);
+    const step = flown(round, ctx, a, markers);
+    expect(step(1)).toBe(false);
+    for (let k = 0; k < a.points.length; k++) {
+      const [buoy, his] = [round.waypoint!(ctx, a)!, markers.towed()!];
+      expect(field.overlap(buoy, 1000)).toBeNull();
+      // well outside the station and its wings
+      expect(buoy.distanceTo(new THREE.Vector3(...PRINT_START.toward))).toBeGreaterThan(4000);
+      me.flight.position.copy(buoy);
+      const before = his.position.clone();
+      expect(step(0.1)).toBe(k === a.points.length - 1);
+      // the hull keeps its place over a buoy, though the props are set out anew
+      if (k < a.points.length - 1) expect(markers.towed()!.position.distanceTo(before)).toBeLessThan(1);
+    }
+    markers.dispose();
+  });
+});
+
 describe('Kesh’s Cave at Occator', () => {
   const mission = MISSIONS.find((each) => each.id === 'keshsCave')!;
   const bores = () => {
@@ -723,7 +813,7 @@ describe('Kesh’s Cave at Occator', () => {
 describe('Pest Control at Occator', () => {
   const sector = () => {
     const mission = MISSIONS.find((each) => each.id === 'pestControl')!;
-    const drill = mission.drills[0];
+    const drill = mission.drills[1];
     const markers = { strikes: 0, strike: new THREE.Vector3(), iceTugAt: () => undefined, frost: () => new THREE.Sprite() } as unknown as Markers & { strikes: number; strike: THREE.Vector3 };
     const urged: string[] = [];
     const ctx = { dt: 0.1, me: { heat: 0, overheated: false, flight: { position: new THREE.Vector3() } }, urge: (line: string) => (urged.push(line), true), field: null } as unknown as SchoolContext;
@@ -811,7 +901,7 @@ describe('Stunt Double for Crisp', () => {
 });
 
 /**
- * The words a Host hears with nothing to fly (docs/campaign/STORY.md, "One brief, then fly"): drills
+ * The words a Host hears (never his own, which he only reads) with nothing to fly (docs/campaign/STORY.md, "One brief, then fly"): drills
  * of words alone in a row (a scene's lines too, its climb out a card without words), and a drill's
  * own lead and line where they are said before it counts (see Drill.flying); the longest run of
  * them within a mission, and across two missions of the story, which runs on from one into the
@@ -825,7 +915,7 @@ function talkRuns(mission: (typeof MISSIONS)[number]): { head: number; tail: num
   for (const drill of mission.drills) {
     const flies = drill.keys.length > 0 && !drill.talk && drill.sceneAfter === undefined;
     if (!flies) {
-      if (drill.talk) run += wordsOf(drill.line);
+      if (drill.talk && !drill.own) run += wordsOf(drill.line);
       continue;
     }
     if (!drill.flying) run += wordsOf(drill.lead) + (drill.silent ? 0 : wordsOf(drill.line));
@@ -1023,7 +1113,7 @@ describe('the story’s fights in turns', () => {
 describe('the campaign’s talk', () => {
   const story = MISSIONS.filter((mission) => !mission.side && !mission.pit && !mission.open);
 
-  it('flies every job: no mission of words alone on the job board, but a trial’s words before its round', () => {
+  it('flies every job: no mission of words alone on the star map, but a trial’s words before its round', () => {
     const talkOnly = MISSIONS.filter((mission) => !mission.trial && !mission.bar && !mission.open && !mission.drills.some((drill) => drill.keys.length > 0 && !drill.talk && drill.sceneAfter === undefined));
     expect(talkOnly.map((mission) => mission.id)).toEqual([]);
   });
@@ -1236,6 +1326,28 @@ describe('the grey hull that watches, and the later fights’ ends', () => {
     expect(calls).toContain('standDown');
     a.seconds += 5;
     expect(drill.done(run, a, markers)).toBe(true);
+  });
+});
+
+describe('a chapter’s opening film', () => {
+  it.each([['no voice says them', false], ['a voice says them in a moment', true]])('shows its words long enough to be read where %s, and counts no steps', (_, voiced) => {
+    const { name, drills } = OPENINGS.lamplighter!;
+    const school = new FlightSchool(null, 0, { name, drills });
+    const flight = new FlightModel();
+    const shown = new Set<string>();
+    const ctx = { now: 100, speaking: false, say: () => voiced, stage: () => {}, setAutopilot: () => {}, linkStatic: () => {}, removeDrone: () => {}, clearWreckage: () => {}, me: { flight, alive: true }, filmOver: false, arena: { id: drills[0].arena } } as unknown as SchoolContext & { now: number };
+    let together = 0;
+    for (let k = 0; k < 20 * 20.5; k++) {
+      ctx.now += 0.05;
+      (ctx as { dt?: number }).dt = 0.05;
+      school.update(ctx);
+      const { step, text } = school.status('keyboard');
+      expect(step).toBe(name);
+      if (text !== drills[0].line) shown.add(text), together++;
+    }
+    expect([...shown]).toEqual(drills[0].asides!.map(({ line }) => `The welder: ${line}`));
+    // each for as long as it takes to read
+    expect(together / 20).toBeGreaterThan(3.5);
   });
 });
 

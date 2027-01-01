@@ -3,7 +3,7 @@ import { BOND, type Campaign, type Goal, goalsOf, goldOf, hasMedal, type Mission
 
 /**
  * The debt as the Host lives with it (docs/campaign/STORY.md, "The cut"): who holds it and takes
- * the garnish (YARD_CUT of every payout), paying it down at the job board, and the payday card a
+ * the garnish (YARD_CUT of every payout), paying it down at the star map, and the payday card a
  * job's pay is shown on. No instalments and no clock: the debt may grow (a print, a fine, a crate)
  * and only the garnish and what the Host pays down of its own free will shrink it.
  */

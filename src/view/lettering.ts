@@ -62,6 +62,7 @@ export const GLYPHS: Record<string, readonly (readonly [number, number, number, 
   '8': [[0, 0, 1, 6], [3, 0, 1, 6], [1.25, 0, 1.5, 1], [1.25, 2.5, 1.5, 1], [1.25, 5, 1.5, 1]],
   '9': [[0, 0, 1, 3.5], [1.25, 0, 1.5, 1], [1.25, 2.5, 1.5, 1], [3, 0, 1, 6], [0, 5, 2.75, 1]],
   '-': [[0.75, 2.5, 2.5, 1]],
+  ':': [[1.5, 1.25, 1, 1], [1.5, 3.75, 1, 1]],
 };
 
 /** Whether every character of `text` has a stencil glyph (or is a space). */

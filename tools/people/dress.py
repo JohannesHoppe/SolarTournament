@@ -52,6 +52,96 @@ def normal_map(height, strength):
     return n * 0.5 + 0.5
 
 
+def crack_ways(rng, n=15):
+    """The directions the long cracks of a struck pane run in from the blow (rad), the first thing drawn from its dice (see cracked_glass)."""
+    return np.sort((np.arange(n) + rng.uniform(-0.36, 0.36, n)) / n * 2 * math.pi - math.pi)
+
+
+def cracked_glass(h, w, seed, struck):
+    """A pane of nearly black glass struck at `struck` (shares of its width and height), and its height:
+    a small crushed white star where it was hit, long jagged cracks running out from it, some forking,
+    short ones across between them in rough rings near the middle; each shard tilted a hair its own
+    way, so each mirrors another part of the room; the cracks light grey, since they scatter light."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    dx, dy = xx - struck[0] * w, yy - struck[1] * h
+    far, turn = np.hypot(dx, dy) / w, np.arctan2(dy, dx)
+    ways = crack_ways(rng)
+    n = len(ways)
+    reach = np.where(rng.random(n) < 0.45, rng.uniform(0.5, 0.9, n), rng.uniform(0.22, 0.36, n))
+    light, tilt = np.zeros((h, w)), np.zeros((h, w))
+
+    def stroke(line, wide, bright):
+        """A crack along `line` ([x, y] in px), `wide` px at its start, thinning to nothing at its end, only as bright as light catches it."""
+        total = len(line) - 1
+        for i in range(total):
+            (x0, y0), (x1, y1) = line[i], line[i + 1]
+            pad = wide + 3
+            a0, a1 = int(max(0, min(x0, x1) - pad)), int(min(w, max(x0, x1) + pad))
+            b0, b1 = int(max(0, min(y0, y1) - pad)), int(min(h, max(y0, y1) + pad))
+            if a1 <= a0 or b1 <= b0:
+                continue
+            px, py = xx[b0:b1, a0:a1] - x0, yy[b0:b1, a0:a1] - y0
+            ex, ey = x1 - x0, y1 - y0
+            t = np.clip((px * ex + py * ey) / max(ex * ex + ey * ey, 1e-6), 0, 1)
+            off = np.hypot(px - t * ex, py - t * ey)
+            half = np.maximum(0.55, wide * (1 - (i + t) / total * 0.85))
+            here = np.clip(half - off + 0.6, 0, 1) * bright * rng.uniform(0.6, 1)
+            light[b0:b1, a0:a1] = np.maximum(light[b0:b1, a0:a1], here)
+
+    def run(x, y, way, long, wide, bright, fork=0.0):
+        """A crack from (x, y) towards `way` (rad) for `long` (share of the width): straight stretches, small sudden turns, now and then a fork."""
+        line, gone = [(x, y)], 0.0
+        heading = way
+        while gone < long:
+            step = rng.uniform(0.012, 0.045)
+            heading = way + rng.normal(0, 0.13)
+            x, y = x + math.cos(heading) * step * w, y + math.sin(heading) * step * w
+            line.append((x, y))
+            gone += step
+            if rng.random() < fork and gone < long * 0.8:
+                run(x, y, heading + rng.choice((-1, 1)) * rng.uniform(0.35, 0.75), (long - gone) * rng.uniform(0.25, 0.6), wide * 0.6, bright * 0.8)
+        stroke(line, wide, bright)
+        return line
+
+    cx, cy = struck[0] * w, struck[1] * h
+    lines = [run(cx, cy, ways[k], reach[k], rng.uniform(2.6, 4.4), rng.uniform(0.8, 1.0), 0.16) for k in range(n)]
+
+    def along(line, r):
+        """Where a crack is `r` px from the middle."""
+        for (x0, y0), (x1, y1) in zip(line, line[1:]):
+            r0, r1 = math.hypot(x0 - cx, y0 - cy), math.hypot(x1 - cx, y1 - cy)
+            if r0 <= r <= r1:
+                t = (r - r0) / max(r1 - r0, 1e-6)
+                return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        return None
+
+    # the short cracks across, from one long one to the next: close together at the middle, fewer farther out
+    for k in range(n):
+        for ring in (0.017, 0.031, 0.052, 0.085, 0.135):
+            if rng.random() < 0.25 + ring * 3.2:
+                continue
+            a, b = along(lines[k], ring * rng.uniform(0.85, 1.2) * w), along(lines[(k + 1) % n], ring * rng.uniform(0.85, 1.2) * w)
+            if a and b:
+                bow = rng.uniform(-0.12, 0.2)
+                mid = ((a[0] + b[0]) / 2 + (cx - (a[0] + b[0]) / 2) * -bow, (a[1] + b[1]) / 2 + (cy - (a[1] + b[1]) / 2) * -bow)
+                stroke([a, mid, b], rng.uniform(1.5, 2.6), rng.uniform(0.6, 0.95))
+    # each shard's own tilt, within a hand's breadth of the middle
+    sector = np.searchsorted(ways, turn) % n
+    band = np.searchsorted((0.017, 0.031, 0.052, 0.085, 0.135), far)
+    lean = rng.uniform(-1, 1, (n, 6, 2)) * 0.05
+    held = 1 - smooth(0.16, 0.3, far)
+    tilt = (lean[sector, band, 0] * dx + lean[sector, band, 1] * dy) * held
+    crushed = np.clip(1 - far / (0.011 + 0.008 * (fbm(h, w, 60, seed + 1) - 0.5)), 0, 1)
+    light = np.maximum(light, np.clip(crushed * 1.6, 0, 1.0) * (0.8 + 0.7 * (noise(h, w, 300, seed + 2) - 0.3)))
+    # behind it nothing to be seen, and a thin rime that crept up from the lower edge
+    rime = smooth(0.42, 0.1, yy / h + 0.22 * (fbm(h, w, 14, seed + 3) - 0.5)) * fbm(h, w, 70, seed + 4)
+    dark = np.array((0.012, 0.014, 0.017))[None, None]
+    color = dark + rime[..., None] * 0.16 * np.array((0.8, 0.9, 1.0))
+    color = color * (1 - light[..., None]) + np.array((0.9, 0.92, 0.94))[None, None] * light[..., None]
+    return np.clip(color, 0, 1), tilt - light * 1.2
+
+
 def scratches(h, w, count, seed, length=(0.03, 0.12), width=1.0):
     """Thin straight scratches (0 to 1) at random places and angles."""
     rng = np.random.default_rng(seed)
@@ -209,6 +299,23 @@ def composite(h, w, seed, color):
     rgb = base * (1 - np.clip(worn, 0, 1)[..., None]) + core * np.clip(worn, 0, 1)[..., None]
     rgb *= 1 - 0.25 * smooth(0.4, 0.9, fbm(h, w, 4, seed + 3))[..., None]
     return np.clip(rgb, 0, 1), -scratch * 0.5 - worn * 0.2
+
+
+def knocked(h, w, seed, color):
+    """A hard shell's paint after years of knocks (a square picture, laid on evenly): fine scuffs every way, a few gouges, chips broken out of it in clusters, a pale primer round each and the grey core within; dirt only as a faint cloud, never in runs. Color and height."""
+    rub = smooth(0.5, 0.85, fbm(h, w, 7, seed))
+    fine = scratches(h, w, 260, seed + 1, length=(0.01, 0.05), width=0.6) * (0.25 + 0.75 * rub)
+    gouge = scratches(h, w, 14, seed + 2, length=(0.04, 0.14), width=1.6)
+    # chips: broken edges, thick only where the shell was knocked
+    grain = 0.6 * noise(h, w, 46, seed + 3) + 0.4 * noise(h, w, 120, seed + 4)
+    where = 0.86 - 0.2 * smooth(0.45, 0.8, fbm(h, w, 5, seed + 5, octaves=3))
+    primer, core = smooth(where - 0.05, where - 0.035, grain), smooth(where, where + 0.012, grain)
+    rgb = np.array(color)[None, None] * (0.93 + 0.1 * noise(h, w, 24, seed + 6)[..., None])
+    rgb = rgb * (1 - 0.16 * smooth(0.45, 0.9, fbm(h, w, 3, seed + 7))[..., None])
+    for share, tone in ((0.35 * fine, (0.5, 0.49, 0.46)), (0.75 * primer, (0.62, 0.6, 0.55)), (np.maximum(core, gouge * 0.85), (0.2, 0.19, 0.185))):
+        share = np.clip(share, 0, 1)[..., None]
+        rgb = rgb * (1 - share) + np.array(tone)[None, None] * share
+    return np.clip(rgb, 0, 1), -0.12 * fine - 0.5 * gouge - 0.35 * primer - 0.35 * core
 
 
 def goggles_map(h, w, seed):
@@ -455,7 +562,7 @@ def thicken(verts, faces, uvs, behind):
 
 
 def solid_ribbon(points, normals, width, thick):
-    """A strap of `width` (m) and `thick` (m) along `points` lying on a surface with `normals`: its top, bottom and edges; vertices, faces and their corners' (u, v), u along it."""
+    """A strap of `width` (m) and `thick` (m) along `points` lying on a surface with `normals`: its top, bottom, edges and ends; vertices, faces and their corners' (u, v), u along it."""
     n = len(points)
     verts = []
     for i in range(n):
@@ -475,6 +582,10 @@ def solid_ribbon(points, normals, width, thick):
             u0, u1 = at[i] / length, at[i + 1] / length
             v0, v1 = (0.0, 1.0) if (a, b) in ((3, 2), (1, 0)) else (0.0, 0.08)
             uvs.extend([(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
+    # its two ends closed: Blender turns an open strap's faces inwards, and shade.ts then finds it dark all over
+    k = (n - 1) * 4
+    faces.extend([(0, 1, 2, 3), (k + 3, k + 2, k + 1, k)])
+    uvs.extend([(0.0, 0.0), (0.0, 1.0), (0.0, 1.0), (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
     return verts, faces, uvs
 
 

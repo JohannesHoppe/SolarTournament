@@ -4,7 +4,11 @@
  * the chin, behind the ears, the neck in its collar, the armpits, between the legs. Reckoned once
  * on the finished figure in its rest pose and kept in the file as an attribute of its points
  * (`_SHADE`, 0 open to 1 shut in), which the people's shader reads (src/view/personlook.ts):
- * a face takes its depth from these shadows far more than from its relief.
+ * a face takes its depth from these shadows far more than from its relief. Beside it stands from where
+ * light does reach the point (`_OPEN`): the middle of the directions the figure leaves free, and how
+ * wide they are (the cosine of a cone as large as they are together), so each lamp is held against
+ * it on its own: one overhead leaves the eye sockets, what is under the nose and the chin and the
+ * neck dark, one from the side the cheek beyond the nose.
  *
  *   node tools/people/shade.ts [files...]     every figure in public/assets/people without any
  *
@@ -24,13 +28,18 @@ const REACH = 0.3;
 const OFF = 0.0015;
 /** What a ray that meets hair cards or lashes (cut out of see-through cards) loses, of 1. */
 const CARDS = 0.4;
+/** How near a card keeps nothing out (m): strip lies on strip and on the scalp, and light goes through loose hair; taken for lids, they would leave black holes in it. */
+const LOOSE = 0.02;
+
+/** The most shade a figure's parts take: a head all of it; cloth never more, since the arm that shuts a sleeve's top or an armhole in at rest lifts off it in every other pose, and what comes out is cloth in the light, not a black hole. Loose hair never all of it: its strands let light through and stir. */
+const MOST = { garb: 0.4, cloth: 0.65, hair: 0.7, head: 1 } as const;
 
 interface Gltf {
   nodes: { mesh?: number; children?: number[]; skin?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[];
   scenes: { nodes: number[] }[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }[];
   materials: { name: string; alphaMode?: string }[];
-  accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }[];
+  accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string; normalized?: boolean }[];
   bufferViews: { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number; target?: number }[];
   buffers: { byteLength: number }[];
 }
@@ -42,6 +51,8 @@ interface Part {
   normal: Float32Array;
   index: ArrayLike<number>;
   weight: number;
+  /** The most shade its points take, 0 to 1 (see MOST). */
+  most: number;
 }
 
 function read(file: string): { json: Gltf; bin: Buffer } {
@@ -106,7 +117,8 @@ function partsOf(file: { json: Gltf; bin: Buffer }): Part[] {
         }
         const { alphaMode, name } = json.materials[material];
         const weight = /glass|visor|lens/i.test(name) ? 0 : alphaMode && alphaMode !== 'OPAQUE' ? CARDS : 1;
-        parts.push({ attributes, at: position, normal, index: values(file, indices), weight });
+        const most = /_(garb|trim)$/i.test(name) ? MOST.garb : /_body$/i.test(name) ? MOST.cloth : /_opacity$/i.test(name) ? MOST.hair : MOST.head;
+        parts.push({ attributes, at: position, normal, index: values(file, indices), weight, most });
       }
     }
     for (const child of node.children ?? []) visit(child, own);
@@ -116,7 +128,7 @@ function partsOf(file: { json: Gltf; bin: Buffer }): Part[] {
 }
 
 /** The figure's faces in a grid of cells as wide as CELL (m), for the rays to walk. */
-const CELL = 0.03;
+const CELL = 0.012;
 class Faces {
   private readonly cells = new Map<number, number[]>();
   /** Per face: corner, two edges, weight. */
@@ -158,6 +170,7 @@ class Faces {
         if (this.met[f] === id) continue;
         this.met[f] = id;
         const t = this.hit(f * 10, o, d);
+        if (this.face[f * 10 + 9] < 1 && t < LOOSE) continue;
         if (t < REACH) most = Math.max(most, this.face[f * 10 + 9] * (1 - (t * t) / (REACH * REACH)));
       }
       const k = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2;
@@ -200,11 +213,17 @@ const DOME = Array.from({ length: RAYS }, (_, i) => {
   return [r * cos(turn), r * sin(turn), Math.sqrt(1 - r * r)];
 });
 
-/** Each point's shade. */
-function shade(parts: readonly Part[]): Float32Array[] {
+/** From how much kept out on a ray's way (see Faces.shut) a lamp there does not reach the point. */
+const BLOCKED = 0.3;
+
+/** Each point's shade, and from where light reaches it (three shares of the direction and the cone's cosine, in 127 steps). */
+function shade(parts: readonly Part[]): { shut: Float32Array; open: Int8Array }[] {
   const faces = new Faces(parts);
-  return parts.map(({ at, normal }) => {
+  return parts.map(({ at, normal, most }) => {
     const out = new Float32Array(at.length / 3);
+    const open = new Int8Array(out.length * 4);
+    const free = new THREE.Vector3();
+    const ray = new THREE.Vector3();
     const n = new THREE.Vector3();
     const s = new THREE.Vector3();
     const t = new THREE.Vector3();
@@ -214,11 +233,28 @@ function shade(parts: readonly Part[]): Float32Array[] {
       t.crossVectors(n, s);
       const o = [0, 1, 2].map((k) => at[i * 3 + k] + n.getComponent(k) * OFF);
       let shut = 0;
-      for (const [x, y, z] of DOME) shut += faces.shut(o, [x * s.x + y * t.x + z * n.x, x * s.y + y * t.y + z * n.y, x * s.z + y * t.z + z * n.z]);
+      // the dome's directions stand thicker towards its middle: over the cosine each counts for as much sky as any other
+      let [seen, sky] = [0, 0];
+      free.set(0, 0, 0);
+      for (const [x, y, z] of DOME) {
+        ray.set(x * s.x + y * t.x + z * n.x, x * s.y + y * t.y + z * n.y, x * s.z + y * t.z + z * n.z);
+        const kept = faces.shut(o, ray.toArray());
+        shut += kept;
+        const share = 1 / Math.max(z, 0.1);
+        sky += share;
+        if (kept >= BLOCKED) continue;
+        seen += share;
+        free.addScaledVector(ray, share);
+      }
+      // cloth never shut in farther than its part allows (see MOST)
+      const part = Math.max(seen / sky, 1 - most);
+      if (free.lengthSq() === 0) free.copy(n);
+      free.normalize().lerp(n, most < 1 ? 1 - most : 0).normalize();
+      open.set([...free.toArray(), 1 - part].map((v) => Math.round(v * 127)), i * 4);
       // in 255 steps: no digits that say nothing
-      out[i] = Math.round((shut / RAYS) * 255) / 255;
+      out[i] = Math.round(Math.min(most, shut / RAYS) * 255) / 255;
     }
-    return out;
+    return { shut: out, open };
   });
 }
 
@@ -231,20 +267,26 @@ for (const path of files) {
   const shades = shade(parts);
   const more: Buffer[] = [];
   let end = file.bin.length;
-  parts.forEach(({ attributes }, i) => {
-    const bytes = Buffer.from(shades[i].buffer);
-    if (attributes._SHADE !== undefined) {
-      bytes.copy(file.bin, json.bufferViews[json.accessors[attributes._SHADE].bufferView].byteOffset);
+  /** An attribute of a mesh's points written over the one it has, or added. */
+  const keep = (attributes: Record<string, number>, name: string, data: Float32Array | Int8Array, accessor: { componentType: number; count: number; type: string; normalized?: boolean }) => {
+    const bytes = Buffer.from(data.buffer);
+    if (attributes[name] !== undefined) {
+      bytes.copy(file.bin, json.bufferViews[json.accessors[attributes[name]].bufferView].byteOffset);
       return;
     }
     json.bufferViews.push({ buffer: 0, byteOffset: end, byteLength: bytes.length, target: 34962 });
-    json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: 5126, count: shades[i].length, type: 'SCALAR' });
-    attributes._SHADE = json.accessors.length - 1;
+    json.accessors.push({ bufferView: json.bufferViews.length - 1, ...accessor });
+    attributes[name] = json.accessors.length - 1;
     more.push(bytes);
     end += bytes.length;
+  };
+  parts.forEach(({ attributes }, i) => {
+    const { shut, open } = shades[i];
+    keep(attributes, '_SHADE', shut, { componentType: 5126, count: shut.length, type: 'SCALAR' });
+    keep(attributes, '_OPEN', open, { componentType: 5120, normalized: true, count: shut.length, type: 'VEC4' });
   });
   json.buffers[0].byteLength = end;
   write(path, json, Buffer.concat([file.bin, ...more]));
-  const all = shades.flatMap((s) => [...s]);
+  const all = shades.flatMap(({ shut }) => [...shut]);
   console.log(`${basename(path)}: ${all.length} points, ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(2)} of the light kept out on average`);
 }

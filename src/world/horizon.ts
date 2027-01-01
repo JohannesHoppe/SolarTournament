@@ -42,6 +42,8 @@ export function behindAll<M extends THREE.Material>(material: M, soil?: SoilKind
  */
 const BEYOND_FROM = 0.999992;
 const BEYOND_SPAN = 0.000007;
+/** Where a ring lies that crosses before its ball (see beyondAll): far enough before the bodies that rounding never mixes the two, still behind a place's farthest rock. */
+const BEFORE_BALL = 0.99998;
 
 /**
  * A material of a body beyond the land (a giant planet and its ring over a moon), drawn behind
@@ -49,15 +51,29 @@ const BEYOND_SPAN = 0.000007;
  * `far` (units from the camera) spread over BEYOND_SPAN, so a ring's far side goes behind its
  * planet and its near side across it. A see-through part must be drawn before the land, which
  * writes no depth (a lower renderOrder).
+ *
+ * A thin ring that crosses close before its planet is given the `ball` it goes round: the few steps
+ * of depth between the two would tear it into blocks, so its far side is left out behind the ball by
+ * the line of sight, and all that is left lies before it.
  */
-export function beyondAll<M extends THREE.Material>(material: M, near: number, far: number): M {
+export function beyondAll<M extends THREE.Material>(material: M, near: number, far: number, ball?: { at: THREE.Vector3; radius: number }): M {
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     shader.uniforms.beyond = { value: new THREE.Vector2(near, far) };
-    const depth = `gl_Position.z = gl_Position.w * (${BEYOND_FROM} + ${BEYOND_SPAN} * clamp((gl_Position.w - beyond.x) / (beyond.y - beyond.x), 0.0, 1.0));\n`;
+    const depth = `gl_Position.z = gl_Position.w * (${ball ? BEFORE_BALL : BEYOND_FROM} + ${BEYOND_SPAN} * ${ball ? '0.0' : 'clamp((gl_Position.w - beyond.x) / (beyond.y - beyond.x), 0.0, 1.0)'});\n`;
     const text = 'uniform vec2 beyond;\n' + shader.vertexShader;
     const at = text.includes('#include <logdepthbuf_vertex>') ? text.indexOf('#include <logdepthbuf_vertex>') : text.lastIndexOf('}');
     shader.vertexShader = text.slice(0, at) + depth + text.slice(at);
+    if (!ball) return;
+    shader.uniforms.ball = { value: new THREE.Vector4(ball.at.x, ball.at.y, ball.at.z, ball.radius) };
+    shader.vertexShader = 'varying vec3 vBeyond;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBeyond = (modelMatrix * vec4(position, 1.0)).xyz;');
+    shader.fragmentShader = 'uniform vec4 ball;\nvarying vec3 vBeyond;\n' + shader.fragmentShader.replace('void main() {', `void main() {
+      vec3 way = (vBeyond - cameraPosition) / ball.w;
+      vec3 off = (cameraPosition - ball.xyz) / ball.w;
+      float along = dot(way, way);
+      float half_ = dot(off, way);
+      float within = half_ * half_ - along * (dot(off, off) - 1.0);
+      if (within > 0.0 && -half_ - sqrt(within) < along) discard;`);
   };
   return material;
 }

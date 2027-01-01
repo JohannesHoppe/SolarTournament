@@ -23,7 +23,7 @@ import { Radio, type MusicCue } from '../music/radio';
 import { DJ_IDLE, type DjState } from '../music/dj';
 import { Crowd } from '../music/crowd';
 import type { Spoken } from '../music/band';
-import { COMPUTER, ANNOUNCER_CAPTURE, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_START, ANNOUNCER_SURVIVOR, type Cast, CAST_NAMES } from '../music/lines';
+import { COMPUTER, ANNOUNCER_CAPTURE, ANNOUNCER_FLARE, ANNOUNCER_FLEET, ANNOUNCER_OUT, ANNOUNCER_PERFECT, ANNOUNCER_START, ANNOUNCER_SURVIVOR, type Cast, CAST_NAMES, UNSEEN } from '../music/lines';
 import { loadBust } from '../view/products';
 import type { SceneName } from '../campaign/scenes';
 import type { Stage } from '../view/stage';
@@ -59,6 +59,7 @@ import { SponsorBreak } from './sponsorbreak';
 import { Wrecks, type Wreck, type WreckState } from '../world/wrecks';
 import { ScrapeMarks } from '../world/traces';
 import { arenaById, arenasFor, ARENAS, DEFAULT_ARENA, FIGHT_WORLDS, TOURNAMENT_ARENAS, type ArenaId, type ArenaProfile, type Reference } from '../world/arenas';
+import { lightHer } from '../world/occator';
 import { Landmarks } from '../world/landmarks';
 import { Mining } from '../world/mining';
 import { Lensing } from '../view/lensing';
@@ -132,6 +133,7 @@ import { TournamentsPlate } from '../view/tournaments';
 import { Board } from '../view/board';
 import { MoneyReadout, type MoneySounds } from '../view/money';
 import { linking } from '../view/linking';
+import { MemoryCard } from '../view/memories';
 import { PaydayCard } from '../view/payday';
 import { RoundPlate, SchoolPlate, SoloPlate } from '../view/plates';
 import { invitedRoom, Menu, type State } from '../view/menu';
@@ -362,7 +364,7 @@ export class Game implements OnlineGame {
   private readonly hangarPlate = new HangarPlate(this.owned, this.roundWorld());
   /** The flight school's plate (see view/plates). */
   private readonly schoolPlate = new SchoolPlate(this.roundWorld(), this.owned, (course) => this.startSchool(course));
-  /** The campaign's job board, the Gullet's plate and a caller's hologram (see view/board); built in the constructor, with the speaker and the input. */
+  /** The campaign's star map, the Gullet's plate and a caller's hologram (see view/board); built in the constructor, with the speaker and the input. */
   private readonly board: Board;
   /** The bar's talk and the things to touch in it (see view/parlor); built in the constructor, with the page. */
   private readonly parlor: ParlorView;
@@ -377,6 +379,8 @@ export class Game implements OnlineGame {
   /** The wallet and the debt on the HUD while a job of the campaign is flown (see view/money). */
   private readonly hudMoney = new MoneyReadout($('hud-money'), this.moneySounds);
   /** The payday card after a job is paid (see view/payday). */
+  /** A good memory just won, large on the screen (see campaign/memories). */
+  private readonly memoryCard = new MemoryCard({ beep: (...tone) => this.sound.beep(...tone) });
   private readonly paydayCard = new PaydayCard({
     tick: () => this.sound.beep(1568, 0.02, 0.05),
     burn: () => {
@@ -818,7 +822,7 @@ export class Game implements OnlineGame {
     return this.hooks.carried(ship);
   }
 
-  /** The campaign's job board, opened or closed (see view/board); the browser tests open it. */
+  /** The campaign's star map, opened or closed (see view/board); the browser tests open it. */
   private showBoard(open: boolean) {
     this.board.show(open);
   }
@@ -1082,6 +1086,7 @@ export class Game implements OnlineGame {
     devlog?.begin(this.roundMode, arena.id);
     recorder?.clear();
     this.field.generate(arena.layout);
+    lightHer(this.campaign.done.includes('goodNightMa'));
     // the Belt's rigs and buoys stand on their rocks before a course or a lane is laid out around them
     this.mining.dress(arena.id === 'belt' || arena.id === 'rheasilvia' ? this.field : null);
     this.render.hang(this.mining.group, this.mining.group.visible);
@@ -1199,8 +1204,13 @@ export class Game implements OnlineGame {
     // thrown out of Rask's cellar into the hull: the link to the clone is made here, not as the round began
     const thrown = this.stageName === 'cellar' && !name && this.me;
     this.stage = this.render.stage(this.stage, name, this.campaign);
-    this.speaker.inPerson = !!name;
+    // in a film the people wear their helmets: they are heard over the comm
+    this.speaker.inPerson = !!name && !this.stage?.film;
     this.stageName = name;
+    // the sponsors' probes are the round's: none drifts through a scene's sky
+    this.probes.group.visible = !name;
+    // a hull in a film stands there, it does not blink as one freshly printed
+    if (this.stage?.film) this.me!.protectedUntil = this.time;
     void this.sound.room.enter(name);
     this.parlor.enter(this.stage, name === 'gullet', name === 'cellar');
     this.hud.inPerson(!!this.stage);
@@ -1616,7 +1626,7 @@ export class Game implements OnlineGame {
     }
     // the lessons of a flight school that is left end with it
     if (this.school) this.speaker.stop();
-    // a flight with no end of its own (a free flight, the galley) is left for the job board
+    // a flight with no end of its own (a free flight, the galley) is left for the star map
     // a night in the Pit left: Kesh pays the waves cleared, as when its clone falls
     if (this.school && this.mission?.pit) {
       this.run.endPit();
@@ -1669,6 +1679,8 @@ export class Game implements OnlineGame {
     return this.state === 'playing' && !this.school && !this.sponsors.visible && this.time < this.roundEndsAt;
   }
 
+  /** A film's crowd is on the loudspeakers (see campaign/scenes, ScenePlan.roars). */
+  private roared = false;
   /** The round holds its breath before the start's hit (see openingShow). */
   private breath = false;
   /** The radio stands back for the start's pull and hit. */
@@ -1700,7 +1712,10 @@ export class Game implements OnlineGame {
     // a long frame (a slow device, a time-lapse) runs as several steps of at most MAX_STEP, so
     // shots, collisions and bots play the same game at any frame rate
     const count = steps(dt);
-    this.crowd.air(this.stadiumOnAir());
+    const roars = !!this.stage?.roars;
+    this.crowd.air(roars || this.stadiumOnAir());
+    if (roars && !this.roared) this.crowd.erupt();
+    this.roared = roars;
     let stepped = false;
     for (let i = 0; i < count; i++) {
       // an online tournament does not stop for one pilot's pause menu
@@ -1735,7 +1750,7 @@ export class Game implements OnlineGame {
     if (this.state === 'menu' || this.state === 'results') this.rig.updateMenuCamera();
     this.fx.airWeather(dt);
     // the ship on show, while the menu or the hangar shows it
-    if (this.state === 'menu' && !this.soloPlate.open && !this.schoolPlate.open && !this.tournaments.browsing && !this.bench.has('showcase')) this.showcase?.render(wallClock());
+    if (this.state === 'menu' && !this.soloPlate.open && !this.schoolPlate.open && !this.tournaments.browsing && this.board.padShown && !this.bench.has('showcase')) this.showcase?.render(wallClock());
 
     this.openingShow();
     const cue = this.musicCue();
@@ -1818,8 +1833,9 @@ export class Game implements OnlineGame {
       this.stage.turnHead(read.yaw, read.pitch, dt);
       // the people in the room move, whoever speaks talking with hands and jaw
       this.stage.animate(dt, this.speaker.talking());
-      this.parlor.step(dt);
     }
+    // a talk goes on in the cockpit too (see campaign/retorts)
+    this.parlor.step(dt);
     // the own clone's last body drifts and the drone comes for it (see campaign/remains)
     if (this.state === 'playing' && this.campaignHull) this.remains.step(dt, me.alive ? me.flight : null);
     this.reclaim.update(this.remains, dt);
@@ -1842,7 +1858,8 @@ export class Game implements OnlineGame {
     // the bots whose turn it is to look and decide this step (see bots, Turns)
     this.turns.deal(this.bots, dt);
     // every ship of the round, in the game's order (see game/shipstep)
-    this.shipStep.fly(dt, now, me, myControls, clamped);
+    // the ship in a film is held as in the clamps: the camera's way is laid round it
+    this.shipStep.fly(dt, now, me, myControls, clamped || !!this.stage?.film);
     this.shipContacts.collideShips(now);
     if (this.flags) this.flagPlay.play(this.flags, dt, now);
     if (this.fleet) this.fleetPlay.play(this.fleet, dt, now);
@@ -2304,7 +2321,7 @@ export class Game implements OnlineGame {
       if (this.board.open) this.showBoard(false);
     },
     fetchCast: () => {
-      for (const who of Object.keys(CAST_NAMES) as Cast[]) loadBust(who).catch((error) => console.warn('Bust failed', error));
+      for (const who of Object.keys(CAST_NAMES) as Cast[]) if (!UNSEEN.includes(who)) loadBust(who).catch((error) => console.warn('Bust failed', error));
     },
     clearSchoolHud: () => this.teacher.clear(),
     showMenu: () => this.showMenu(),
@@ -2324,6 +2341,7 @@ export class Game implements OnlineGame {
       const start = this.mission?.start?.at ?? this.venue.start?.at ?? [0, 0, 0];
       if (this.me) this.remains.drop(this.me.flight.position, this.me.flight.velocity, kit, cause, new THREE.Vector3(...start), seed);
     },
+    remembered: (memory) => this.memoryCard.won(memory, this.campaign),
     recorded: (speaker, words) => showRecorded(speaker, words, 8),
     glitch: (strength, seconds) => this.glitch.trigger(strength, seconds),
   });

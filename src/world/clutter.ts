@@ -1,14 +1,19 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rotateX, rotateY, rotateZ } from '../detthree';
+import { CentripetalCurve, rotateX, rotateY, rotateZ, setFromEuler } from '../detthree';
 import { cos, sin } from '../detmath';
+import { paneGlass } from '../view/glass';
 import { glintHeld } from '../view/skylight';
 import { LAMP_GLINT } from './cladding';
 import { COLA_RED } from '../game/satire-ads';
 import { boxUv, canPrint } from '../view/surfaces';
 import { bottleLabelTexture, calendarTexture, coffeeRingTexture, furTexture, paperTexture, spineTexture, stickyTexture, tagTexture } from '../view/paper';
-import { sparkTexture } from '../view/textures';
+import { repeating, sparkBurstTexture } from '../view/textures';
 import { mug, paintedSteel, tube, upholstery } from './fittings';
+import { bootInto } from './boots';
+import { limpCloth } from './limpsuit';
+import { Noise } from './noise';
 import { Randomizer } from '../random';
 
 /**
@@ -104,6 +109,8 @@ export class Clutter {
 
   /** Puts `geometries` (in the room's frame) in `material`, its surface laid on these at `tile` units (0: their own texture coordinates), whatever else in the room is made of it. */
   add(material: THREE.Material, geometries: THREE.BufferGeometry[], tile = 20) {
+    if (!geometries.length) return;
+    if (tile) repeating(material);
     const list = this.parts.get(material) ?? [];
     for (const geometry of geometries) {
       const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -160,32 +167,111 @@ export function paperStack(clutter: Clutter, at: THREE.Vector3, turn: number) {
   clutter.add(steel('grey'), wrench.map((g) => placed(rotateY(g, 0.6), at.x, at.y, at.z, turn)), 4);
 }
 
-/** A houseplant in its pot long dead: the soil dried, its stems bent over and brown leaves hanging. */
+/** Rask's houseplant, as ugly as one gets and still kept: a rusted tin for a pot, the soil cracked and his cigar stubs in it, long limp leaves gone brown over their yellow rims, and its one upright shoot tied to a screwdriver with wire. */
 export function deadPlant(clutter: Clutter, at: THREE.Vector3) {
-  const pot = new THREE.LatheGeometry([[0, 0], [1.6, 0], [2.1, 3.6], [2.3, 3.8], [0, 3.8]].map(([r, h]) => new THREE.Vector2(r, h)), 14).translate(at.x, at.y, at.z);
+  const pot = new THREE.LatheGeometry([[0, 0], [1.7, 0], [2.1, 3.4], [2.35, 3.5], [2.35, 3.8], [2.05, 3.8], [2, 3.3], [0, 3.2]].map(([r, h]) => new THREE.Vector2(r, h)), 24).translate(at.x, at.y, at.z);
   clutter.add(steel('rust'), [pot], 6);
-  const stems: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2 + 0.4;
-    const out = new THREE.Vector3(cos(a), 0, sin(a));
-    const p0 = at.clone().setY(at.y + 3.6);
-    const p1 = p0.clone().addScaledVector(out, 0.8).setY(p0.y + 4 + (k % 3));
-    const p2 = p1.clone().addScaledVector(out, 2.2).setY(p1.y - 1.4);
-    const p3 = p2.clone().addScaledVector(out, 1.1).setY(p2.y - 2.6);
-    stems.push(tube(p0, p1, 0.12, 5), tube(p1, p2, 0.1, 5), tube(p2, p3, 0.08, 5));
-    // a leaf hanging limp off the bend, curled
-    stems.push(rotateX(new THREE.ConeGeometry(0.5, 2.2, 4), Math.PI).scale(1, 1, 0.25).translate(p3.x, p3.y - 0.6, p3.z));
+  clutter.add(upholstery(9303, 0x2c2118), [new THREE.SphereGeometry(1.95, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.22, 1).translate(at.x, at.y + 3.2, at.z)], 3);
+  const r = new Randomizer(9301);
+  const [stems, brown, yellow]: THREE.BufferGeometry[][] = [[], [], []];
+  const top = at.clone().setY(at.y + 3.4);
+  for (let k = 0; k < 11; k++) {
+    const a = (k / 11) * Math.PI * 2 + r.range(-0.25, 0.25);
+    const [rise, far, wide] = [k === 0 ? 7.4 : r.range(2.2, 5.4), k === 0 ? 0.9 : r.range(2.4, 4.2), r.range(0.55, 0.95)];
+    // up out of the pot, over, and hanging: a leaf as a strip bent along its rib, its sides curled in
+    const along = (t: number) => new THREE.Vector3(top.x + cos(a) * far * t, top.y + rise * (2.4 * t - 2.1 * t * t) * (k === 0 ? 0.9 : 1) - (k === 0 ? 0 : 1.4 * t * t), top.z + sin(a) * far * t);
+    stems.push(tube(along(0), along(0.2), 0.16, 6), tube(along(0.2), along(0.4), 0.13, 6));
+    const leaf = new THREE.PlaneGeometry(2, 1, 4, 9);
+    const points = leaf.attributes.position;
+    const twist = r.range(-0.9, 0.9);
+    for (let i = 0; i < points.count; i++) {
+      const [side, t] = [points.getX(i), 0.34 + 0.66 * (0.5 - points.getY(i))];
+      const own = (t - 0.34) / 0.66;
+      const half = wide * side * sin(Math.PI * Math.min(1, own * 0.86 + 0.09));
+      const spot = along(t);
+      const turned = twist * own;
+      points.setXYZ(i, spot.x - sin(a + turned) * half, spot.y + 0.5 * side * side * wide * (1 - own * 0.5) + 0.12 * sin(9 * own + k), spot.z + cos(a + turned) * half);
+    }
+    leaf.computeVertexNormals();
+    (k % 3 === 1 ? yellow : brown).push(leaf);
   }
-  clutter.add(upholstery(9301, 0x5a4428), stems, 4);
+  clutter.add(upholstery(9304, 0x55602c), stems, 4);
+  clutter.add(Object.assign(upholstery(9305, 0x5b3c1e).clone(), { side: THREE.DoubleSide }), brown, 4);
+  clutter.add(Object.assign(upholstery(9306, 0x8a7a2e).clone(), { side: THREE.DoubleSide }), yellow, 4);
+  // the splint, its handle up
+  const [foot, head] = [at.clone().add(new THREE.Vector3(0.5, 3.2, 0.3)), at.clone().add(new THREE.Vector3(0.8, 8.6, 0.5))];
+  clutter.add(steel('grey'), [tube(foot, head, 0.13, 8)], 4);
+  clutter.add(steel('red'), [tube(head, head.clone().add(new THREE.Vector3(0.12, 1.8, 0.08)), 0.36, 10)], 4);
+  // two stubs put out in it
+  clutter.add(upholstery(9307, 0x3a2616), [tube(at.clone().add(new THREE.Vector3(-0.9, 3.4, 0.8)), at.clone().add(new THREE.Vector3(-1.3, 4.3, 1.1)), 0.26, 10), tube(at.clone().add(new THREE.Vector3(0.9, 3.5, -0.8)), at.clone().add(new THREE.Vector3(1.6, 4, -1)), 0.26, 10)], 4);
 }
 
-/** A worn coat hanging off a hook on a wall at `at` (the hook), the wall's face towards `facing` (+z turned by it). */
+/**
+ * A cloth hung by one point, as rings of points round its middle from its top down: `half` how far
+ * it reaches to either side and `deep` to the front and back at each height, `folds` how deep its
+ * folds are there; the folds run down it, wandering, deeper where nothing holds it open.
+ */
+function hungCloth(rings: readonly { y: number; half: number; deep: number; folds: number; x?: number; z?: number }[], seed: number, count: number): THREE.BufferGeometry {
+  const [around, down] = [56, 5];
+  const wander = new Noise(seed);
+  const at: number[] = [];
+  const index: number[] = [];
+  const rows = (rings.length - 1) * down + 1;
+  for (let row = 0; row < rows; row++) {
+    const k = Math.min(rings.length - 2, Math.floor(row / down));
+    const share = row / down - k;
+    const [a, b] = [rings[k], rings[k + 1]];
+    const mix = (from = 0, to = 0) => from + (to - from) * share;
+    const y = mix(a.y, b.y);
+    for (let i = 0; i < around; i++) {
+      const angle = (i / around) * Math.PI * 2;
+      const [s, c] = [sin(angle), cos(angle)];
+      const shift = wander.fractal(s * 1.3, y * 0.12, c * 1.3, 2) * 2.4;
+      const fold = 1 + mix(a.folds, b.folds) * (cos(angle * count + shift) + 0.5 * cos(angle * (count * 2 - 1) - shift * 1.7));
+      at.push(mix(a.x, b.x) + s * mix(a.half, b.half) * fold, y + 0.25 * wander.fractal(s * 2, 7.7, c * 2, 2) * share, mix(a.z, b.z) + c * mix(a.deep, b.deep) * fold);
+      if (row) {
+        const [p, q] = [row * around + i, row * around + ((i + 1) % around)];
+        index.push(p - around, p, q - around, q - around, p, q);
+      }
+    }
+  }
+  const cloth = new THREE.BufferGeometry();
+  cloth.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  cloth.setIndex(index);
+  cloth.computeVertexNormals();
+  return cloth;
+}
+
+/**
+ * A long work coat hung by its loop on a hook on the wall at `at`, facing +z turned by `turn`: no
+ * shoulders in it, so it falls from the loop in folds, its sleeves hanging limp and flat at its
+ * sides, one a little before it, its collar fallen forward.
+ */
 export function coatOnHook(clutter: Clutter, at: THREE.Vector3, turn: number) {
-  const hook = [block(0.4, 0.4, 1.4, 0, 0, 0.7)];
-  clutter.add(steel('grey'), hook.map((g) => placed(g, at.x, at.y, at.z, turn)), 4);
-  const coat = new THREE.LatheGeometry([[0.5, 0], [1.8, -1.2], [3.6, -4], [3.4, -12], [4, -21], [0.2, -21.2]].map(([r, h]) => new THREE.Vector2(r, h)), 12).scale(1, 1, 0.38).translate(0, 0, 1.6);
-  const sleeves = [tube(new THREE.Vector3(-3.2, -3.5, 1.6), new THREE.Vector3(-3.8, -15, 1.9), 0.9, 8), tube(new THREE.Vector3(3.2, -3.5, 1.6), new THREE.Vector3(3.6, -15, 2), 0.9, 8)];
-  clutter.add(upholstery(9302, 0x4a3a2a), [coat, ...sleeves].map((g) => placed(g, at.x, at.y, at.z, turn)), 10);
+  const pose = (g: THREE.BufferGeometry) => placed(g, at.x, at.y, at.z, turn);
+  clutter.add(steel('grey'), [block(0.4, 0.4, 1.4, 0, 0, 0.7), block(0.4, 0.9, 0.35, 0, 0.1, 1.4)].map(pose), 4);
+  const body = hungCloth([
+    { y: 0.1, half: 0.35, deep: 0.3, folds: 0.05, z: 1 },
+    { y: -1, half: 1.1, deep: 0.65, folds: 0.12, z: 1 },
+    { y: -3.6, half: 2.1, deep: 0.95, folds: 0.14, z: 1.15 },
+    { y: -8, half: 2.35, deep: 1, folds: 0.15, z: 1.2 },
+    { y: -15, half: 2.6, deep: 1.05, folds: 0.17, x: 0.15, z: 1.25 },
+    { y: -21, half: 2.95, deep: 1.1, folds: 0.2, x: 0.25, z: 1.3 },
+  ], 9311, 7);
+  const sleeve = (side: number, seed: number, z: number) => hungCloth([
+    { y: -2.4, half: 0.7, deep: 0.6, folds: 0.08, x: side * 1.5, z: 1.15 },
+    { y: -4.6, half: 0.95, deep: 0.55, folds: 0.1, x: side * 2.3, z: z * 0.7 + 0.35 },
+    { y: -9, half: 0.85, deep: 0.45, folds: 0.13, x: side * 2.6, z },
+    { y: -13, half: 0.75, deep: 0.42, folds: 0.12, x: side * 2.5, z: z + 0.1 },
+    { y: -14.4, half: 0.85, deep: 0.5, folds: 0.05, x: side * 2.45, z: z + 0.1 },
+  ], seed, 4);
+  const collar = hungCloth([
+    { y: -0.2, half: 0.55, deep: 0.4, folds: 0.05, z: 1.15 },
+    { y: -0.9, half: 1.35, deep: 0.85, folds: 0.1, z: 1.3 },
+    { y: -2.3, half: 1.75, deep: 1.05, folds: 0.12, z: 1.35 },
+  ], 9314, 5);
+  const cloth = look('coat', () => Object.assign(upholstery(9302, 0x4a3a2a).clone(), { side: THREE.DoubleSide }));
+  clutter.add(cloth, [body, sleeve(-1, 9312, 1.5), sleeve(1, 9313, 2.2), collar].map(pose), 10);
 }
 
 /** The pin-up calendar of BodyPress (see view/paper), 60 by 90 cm, hanging on a wall at `at` (its middle), facing +z turned by `turn`. */
@@ -200,9 +286,36 @@ export function coffeeRing(clutter: Clutter, at: THREE.Vector3) {
   clutter.add(printed('coffee', coffeeRingTexture, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), [rotateX(new THREE.PlaneGeometry(3, 3), -Math.PI / 2).translate(at.x, at.y + 0.02, at.z)], 0);
 }
 
-/** A crate of steel (`w` by `h` by `d`), its lid lying askew on it, spare parts showing under it; `stencils` stenciled on its sides. */
+/**
+ * What makes a box a crate that was made to be carried: angles of bare steel down its corners, a
+ * frame round its foot, two hasps hanging open under the lid on its long sides, and a handle of
+ * round bar on each end.
+ */
+function crateFittings(w: number, h: number, d: number): THREE.BufferGeometry[] {
+  const [out, leg] = [0.12, Math.min(1, w * 0.09)];
+  const [x, z] = [w / 2, d / 2];
+  const v = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
+  const corners = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sz) => [
+    block(leg, h * 0.98, out, sx * (x + out - leg / 2), 0, sz * (z + out / 2)),
+    block(out, h * 0.98, leg, sx * (x + out / 2), 0, sz * (z + out - leg / 2)),
+  ]));
+  const foot = [-1, 1].flatMap((s) => [block(w, leg * 0.7, out, 0, 0, s * (z + out / 2)), block(out, leg * 0.7, d, s * (x + out / 2), 0, 0)]);
+  const hasps = [-1, 1].flatMap((s) => [-0.27, 0.27].flatMap((along) => [
+    block(leg * 0.8, h * 0.16, 0.16, w * along, h * 0.78, s * (z + 0.08)),
+    block(leg * 0.5, h * 0.1, 0.34, w * along, h * 0.72, s * (z + 0.17)),
+  ]));
+  const grips = [-1, 1].flatMap((s) => {
+    const [from, to, high] = [-d * 0.17, d * 0.17, h * 0.62];
+    const off = s * (x + 0.55);
+    return [tube(v(s * x, high, from), v(off, high - 0.3, from), 0.13, 6), tube(v(off, high - 0.3, from), v(off, high - 0.3, to), 0.13, 6), tube(v(off, high - 0.3, to), v(s * x, high, to), 0.13, 6)];
+  });
+  return [...corners, ...foot, ...hasps, ...grips];
+}
+
+/** A crate of steel (`w` by `h` by `d`) with its fittings, its lid lying askew on it, spare parts showing under it; `stencils` stenciled on its sides. */
 export function crate(clutter: Clutter, at: THREE.Vector3, turn: number, w: number, h: number, d: number, paint: Paint = 'olive', stencils: readonly string[] = []) {
   clutter.add(steel(paint, stencils), [placed(block(w, h, d), at.x, at.y, at.z, turn)], stencils.length ? 20 : 40);
+  clutter.add(lidSteel('grey'), crateFittings(w, h, d).map((part) => placed(part, at.x, at.y, at.z, turn)), 12);
   // the lid askew, and the crate's rim where it shows past the lid's corners, both scuffed matt
   clutter.add(lidSteel(paint), [placed(rotateY(block(w * 1.02, 0.4, d * 1.02, 0, h, 0), 0.18).translate(0.8, 0, -0.5), at.x, at.y, at.z, turn), placed(block(w * 1.002, 0.02, d * 1.002, 0, h + 0.005, 0), at.x, at.y, at.z, turn)], 20);
 }
@@ -260,6 +373,55 @@ export function crateStack(clutter: Clutter, at: THREE.Vector3, turn: number, co
 /** Steel of hand tools, bare and oily. */
 const toolSteel = () => look('tool-steel', () => new THREE.MeshStandardMaterial({ color: 0x8a8c8e, roughness: 0.45, metalness: 0.85 }));
 
+/** A flat forging lying on its side: its outline (x across, z along, in units), `thick`, its edges rounded. */
+function forged(outline: THREE.Shape, thick: number, bevel = 0.05): THREE.BufferGeometry {
+  const body = new THREE.ExtrudeGeometry(outline, { depth: thick - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 8 });
+  // drawn in x and y and pushed along z: y becomes z, the thickness stands up from the ground
+  return rotateX(body, Math.PI / 2).translate(0, thick - bevel, 0);
+}
+
+/** An open-ended spanner: a waisted shank, a round head at each end, its jaws opening a little askew. */
+function spanner(): THREE.BufferGeometry[] {
+  const head = (z: number, size: number, open: number) => {
+    const outline = new THREE.Shape();
+    // round the back from one jaw's tip to the other's, then into the mouth between them
+    outline.absarc(0, 0, size, 0.5, Math.PI * 2 - 0.5, false);
+    const [deep, wide] = [-size * 0.15, size * 0.48];
+    outline.lineTo(size * 0.88, -wide);
+    outline.lineTo(deep, -wide);
+    outline.lineTo(deep - size * 0.2, 0);
+    outline.lineTo(deep, wide);
+    outline.lineTo(size * 0.88, wide);
+    return rotateY(forged(outline, 0.26), open).translate(0, 0, z);
+  };
+  const shank = new THREE.Shape([[-0.32, -2], [-0.22, -1.2], [-0.22, 1.2], [-0.36, 2.1], [0.36, 2.1], [0.22, 1.2], [0.22, -1.2], [0.32, -2]].map(([x, y]) => new THREE.Vector2(x, y)));
+  return [forged(shank, 0.2, 0.04), head(-2.35, 0.62, Math.PI / 2 + 0.26), head(2.45, 0.76, -Math.PI / 2 + 0.26)];
+}
+
+/** A cross-peen hammer lying on its side: the striking face, its chamfer, neck, eye and wedge, and the handle swelling to its grip. */
+function hammer(): { head: THREE.BufferGeometry[]; handle: THREE.BufferGeometry } {
+  const face = new THREE.LatheGeometry([[0, 0], [0.42, 0], [0.5, 0.08], [0.5, 0.42], [0.34, 0.6], [0.36, 0.8]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  const eye = forged(new THREE.Shape([[-0.5, -0.36], [0.3, -0.42], [1.35, -0.1], [1.35, 0.1], [0.3, 0.42], [-0.5, 0.36]].map(([x, y]) => new THREE.Vector2(x, y))), 0.8, 0.07);
+  // the face looks across the handle, its middle as high as the eye's
+  const head = [rotateZ(face, -Math.PI / 2).translate(-1.2, 0.5, 3), eye.translate(0, 0.1, 3)];
+  const grip = new THREE.LatheGeometry([[0, 0], [0.26, 0.02], [0.34, 0.2], [0.33, 1.6], [0.24, 2.6], [0.2, 4.2], [0.24, 5.4], [0.24, 6.5], [0, 6.52]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
+  // flattened as a handle is, so it does not roll in the hand
+  return { head, handle: rotateX(grip, Math.PI / 2).scale(0.78, 1, 1).translate(0, 0.42, -3.1) };
+}
+
+/** A pair of pliers lying open: two jaws from the rivet, two handles bowed away from each other in their grips. */
+function pliers(): { steel: THREE.BufferGeometry[]; grips: THREE.BufferGeometry[] } {
+  const steel: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.26, 0.26, 0.42, 10).translate(0, 0.21, 0.9)];
+  const grips: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const jaw = new THREE.Shape([[0.03, 0.7], [0.4, 0.6], [0.36, 1.5], [0.16, 2.3], [0.03, 2.3]].map(([x, y]) => new THREE.Vector2(x * side, y)));
+    steel.push(forged(jaw, 0.3, 0.03));
+    const bow = new CentripetalCurve([[0.12, 0.8], [0.5, 0], [0.72, -1.2], [0.6, -2.6]].map(([x, z]) => new THREE.Vector3(x * side, 0.2, z)));
+    grips.push(new THREE.TubeGeometry(bow, 12, 0.17, 7));
+  }
+  return { steel, grips };
+}
+
 /**
  * Hand tools lying about at `at` within `spread` (units) of it: spanners, a hammer, screwdrivers,
  * pliers and a pry bar, each at its true size, steel with grips of red or black, `count` of them,
@@ -275,19 +437,21 @@ export function tools(clutter: Clutter, at: THREE.Vector3, spread: number, count
     const kind = (k + seed) % 5;
     if (kind === 0) {
       // a spanner, 25 cm: its shank and two open jaws
-      metal.push(...[block(0.5, 0.2, 4.4, 0, 0, 0), block(1.3, 0.22, 0.9, 0, 0, 2.5), block(1.1, 0.22, 0.8, 0, 0, -2.4)].map(lay));
+      metal.push(...spanner().map(lay));
     } else if (kind === 1) {
       // a hammer, 32 cm: its head of steel on a handle with its grip
-      metal.push(lay(block(2.2, 0.7, 0.7, 0, 0, 3)));
-      grips.push(lay(rotateX(new THREE.CylinderGeometry(0.3, 0.32, 6, 8), Math.PI / 2).translate(0, 0.32, -0.2)));
+      const { head, handle } = hammer();
+      metal.push(...head.map(lay));
+      grips.push(lay(handle));
     } else if (kind === 2) {
       // a screwdriver, 22 cm: its grip and its shaft
       grips.push(lay(rotateX(new THREE.CylinderGeometry(0.36, 0.4, 2.2, 8), Math.PI / 2).translate(0, 0.4, -1.4)));
       metal.push(lay(rotateX(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), Math.PI / 2).translate(0, 0.4, 1)));
     } else if (kind === 3) {
       // pliers, 20 cm: the jaws, two handles in grips splayed from their joint
-      metal.push(lay(block(0.6, 0.3, 1.4, 0, 0, 1.6)));
-      for (const side of [-1, 1]) grips.push(lay(rotateY(block(0.35, 0.3, 2.6, 0, 0, -1.3), side * 0.18)));
+      const pair = pliers();
+      metal.push(...pair.steel.map(lay));
+      grips.push(...pair.grips.map(lay));
     } else {
       // a pry bar, 60 cm, its claw bent up
       metal.push(lay(rotateX(new THREE.CylinderGeometry(0.22, 0.22, 11, 6), Math.PI / 2).translate(0, 0.22, 0)), lay(rotateX(block(0.5, 0.25, 1.4, 0, 0, 0), -0.6).translate(0, 0.5, 6)));
@@ -300,12 +464,19 @@ export function tools(clutter: Clutter, at: THREE.Vector3, spread: number, count
 /** Enamel plates (25 cm) at `spots` (x, y, z and how many stacked): left on a table or stacked dirty, a fork on a single one. */
 export function plates(clutter: Clutter, spots: readonly (readonly [number, number, number, number])[]) {
   const dishes: THREE.BufferGeometry[] = [];
+  const rims: THREE.BufferGeometry[] = [];
   const forks: THREE.BufferGeometry[] = [];
   for (const [x, y, z, stack] of spots) {
-    for (let k = 0; k < stack; k++) dishes.push(new THREE.LatheGeometry([[0, 0], [1.8, 0], [2.5, 0.35], [2.6, 0.45], [0, 0.18]].map(([radius, h]) => new THREE.Vector2(radius, h)), 28).translate(x + k * 0.15, y + k * 0.4, z));
+    for (let k = 0; k < stack; k++) {
+      // a flat well, a wide lip rising from it, and the rolled edge in the ware's dark blue
+      const turned = (profile: readonly (readonly [number, number])[]) => new THREE.LatheGeometry(profile.map(([radius, h]) => new THREE.Vector2(radius, h)), 40).translate(x + k * 0.15, y + k * 0.4, z);
+      dishes.push(turned([[0, 0], [1.6, 0], [2.5, 0.42], [2.5, 0.52], [1.65, 0.14], [1.5, 0.1], [0, 0.1]]));
+      rims.push(turned([[2.46, 0.4], [2.6, 0.42], [2.66, 0.5], [2.6, 0.58], [2.46, 0.56]]));
+    }
     if (stack === 1) forks.push(rotateY(block(0.25, 0.08, 3.6, 0.6, 0.25, 0), 0.4).translate(x, y, z));
   }
-  clutter.add(look('enamel', () => new THREE.MeshStandardMaterial({ color: 0x6e706a, roughness: 0.72, metalness: 0 })), dishes, 4);
+  clutter.add(look('enamel', () => new THREE.MeshStandardMaterial({ color: 0x5c5e58, roughness: 0.72, metalness: 0 })), dishes, 4);
+  clutter.add(look('enamel-rim', () => new THREE.MeshStandardMaterial({ color: 0x18233a, roughness: 0.6, metalness: 0 })), rims, 4);
   clutter.add(toolSteel(), forks, 2);
 }
 
@@ -379,62 +550,71 @@ export function weldingSet(clutter: Clutter, at: THREE.Vector3, turn: number) {
 
 /**
  * A clone's pressure suit hung up for repair on a hook at `at` (the hook, on a wall facing +z
- * turned by `turn`): empty and limp on a wire hanger, its slate grey composite fallen flat against
- * the wall, the shoulders slumped down the hanger's arms, the sleeves hanging straight down with
- * the gloves dangling at their ends, the legs sagging and bunched at the knees under the weight of
- * the boots, one hanging crooked; the helmet's ring empty at the neck; mended where it failed:
- * strips of silver tape across a tear on the chest and a sleeve, patches of orange repair cloth
- * glued over a knee and the hip, a tag on the sleeve saying what failed.
+ * turned by `turn`): empty and limp on a wire hanger, one sheet of slate grey cloth fallen flat
+ * against the wall (world/limpsuit), a sleeve each side laid over it, its gloves dangling at their
+ * ends, the legs bunched at the knees over the weight of the boots; the helmet's ring empty at the
+ * neck; mended where it failed: strips of silver tape across a tear on the chest, patches of orange
+ * repair cloth glued over a knee and the hip, a tag on the sleeve saying what failed. The boots are
+ * fetched into `root`.
  */
-export function suitForRepair(clutter: Clutter, at: THREE.Vector3, turn: number) {
+export function suitForRepair(clutter: Clutter, at: THREE.Vector3, turn: number, root: THREE.Object3D) {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const pose = (g: THREE.BufferGeometry) => placed(g, at.x, at.y, at.z, turn);
-  // nothing inside it: every part flattened against the wall, a cloth's thickness off it
-  const flat = (g: THREE.BufferGeometry, depth: number, z: number) => g.scale(1, 1, depth).translate(0, 0, z);
-  const limb = (points: readonly (readonly [number, number])[], radius: number) =>
-    points.slice(1).map(([x, y], k) => flat(tube(v(points[k][0], points[k][1], 0), v(x, y, 0), radius * (1 - 0.05 * k), 9), 0.5, 1.9));
-  const torso = flat(new THREE.LatheGeometry([[0.3, 0], [1.6, -0.8], [2.9, -2.6], [3.3, -5], [3.1, -9], [2.9, -12.5], [3.2, -15.5], [0.3, -16.2]].map(([radius, h]) => new THREE.Vector2(radius, h)), 14).translate(0, -1.2, 0), 0.26, 1.7);
-  // the waist bunched where the empty trunk folds over itself, the cloth sagging into creases
-  const creases = [-11.8, -13.4].map((y, k) => flat(tube(v(-2.9, y + k * 0.3, 0), v(2.9, y - k * 0.3, 0), 0.55, 6), 0.9, 2.5));
-  const arms = [
-    ...limb([[-2.7, -2.6], [-3.3, -6], [-3.5, -10.5], [-3.2, -14.5], [-3.5, -17.5]], 1.05),
-    ...limb([[2.7, -2.6], [3.3, -6], [3.4, -10.8], [3.1, -14.2], [3.3, -17.2]], 1.05),
-  ];
-  const legs = [
-    ...limb([[-1.6, -16.4], [-1.9, -21], [-1.4, -25.5], [-2.1, -27.5], [-1.7, -32.5]], 1.45),
-    ...limb([[1.6, -16.4], [2.1, -20.5], [1.5, -24.5], [2.6, -27], [2.9, -31.8]], 1.45),
-  ];
-  clutter.add(upholstery(9313, 0x6c757c), [torso, ...creases, ...arms, ...legs].map(pose), 8);
-  // its worn off-white plates on the chest and a knee, as the clones' suits carry them, tilted with the slack cloth
-  clutter.add(paintedSteel(9316, 0xa8a49a, ['7731']), [rotateZ(block(5, 3.8, 0.4, 0, -2, 0), 0.06).translate(0, -7, 2.55), rotateZ(block(2.2, 2.3, 0.4, 0, -1.2, 0), 0.25).translate(-1.8, -25.6, 2.65)].map(pose), 6);
-  // the gloves dangling from the cuffs, the boots heavy at the legs' ends, one turned out; the helmet's ring at the neck
-  const dark = [
-    rotateZ(block(2.4, 2.4, 3.6, 0, -2.4, 0.4), 0.08).translate(-1.7, -32.4, 2),
-    rotateZ(block(2.4, 2.4, 3.6, 0, -2.4, 0.4), -0.35).translate(2.9, -31.7, 2.2),
-    flat(new THREE.SphereGeometry(1, 8, 6).scale(0.8, 1.5, 1).translate(-3.5, -18.6, 0), 0.6, 2),
-    flat(new THREE.SphereGeometry(1, 8, 6).scale(0.8, 1.5, 1).translate(3.3, -18.3, 0), 0.6, 2),
-    rotateX(new THREE.TorusGeometry(1.8, 0.4, 6, 16), Math.PI / 2).scale(1, 1, 0.5).translate(0, -1.1, 1.9),
-  ];
-  clutter.add(upholstery(9314, 0x34383c), dark.map(pose), 4);
-  // the hook in the wall and the wire hanger on it, its arms down to where the shoulders slump
-  const hanger = [block(0.5, 0.5, 2.2, 0, 0.2, 1.1), tube(v(0, 0.4, 1.9), v(0, -0.6, 1.9), 0.15, 5), tube(v(0, -0.6, 1.9), v(-3.1, -2.6, 1.9), 0.15, 5), tube(v(0, -0.6, 1.9), v(3.1, -2.6, 1.9), 0.15, 5), tube(v(-3.1, -2.6, 1.9), v(3.1, -2.6, 1.9), 0.12, 5)];
+  const body = limpCloth([
+    [-2.6, -3.6, 2.6, -3.6, 1.1, 1.1], [0, -3.4, 0, -9, 3.5, 3.3], [0, -9, 0, -15.4, 3.3, 3.2],
+    [-1.5, -16.5, -2, -25, 1.75, 1.45], [-2, -25, -1.6, -33, 1.45, 1.25], [1.5, -16.5, 2.3, -24.6, 1.75, 1.45], [2.3, -24.6, 2.9, -32.4, 1.45, 1.25],
+  ], 1.9, [-13.2, -25, -31.6], 9313);
+  const sleeve = (s: number, hangs: number) => limpCloth([[s * 3.1, -3.9, s * 4.3, -10.4, 1.35, 1.1], [s * 4.3, -10.4, s * (4 + hangs), -17, 1.1, 0.85]], 1.5, [-10.6, -16.2], 9317 + s).translate(0, 0, 0.5);
+  clutter.add(upholstery(9313, 0x6c757c), [body, sleeve(-1, 0.3), sleeve(1, 0)].map(pose), 8);
+  // the gloves at the cuffs: a palm, four fingers fallen together, a thumb
+  const glove = (x: number, y: number, s: number) => limpCloth([[x, y, x, y - 1.3, 0.75, 0.8], [x - 0.42, y - 1.6, x - 0.5, y - 3.1, 0.28, 0.24], [x, y - 1.6, x, y - 3.4, 0.28, 0.24], [x + 0.42, y - 1.6, x + 0.5, y - 3.1, 0.28, 0.24], [x + s * 0.7, y - 0.6, x + s * 1.1, y - 1.9, 0.28, 0.24]], 0.9, [y], 9320 + s).translate(0, 0, 0.6);
+  // the collar's ring, and the cuffs' the gloves lock into
+  const ring = (radius: number, thick: number, x: number, y: number, z: number) => rotateX(new THREE.TorusGeometry(radius, thick, 10, 32), Math.PI / 2).scale(1, 1, 0.55).translate(x, y, z);
+  clutter.add(upholstery(9314, 0x34383c), [glove(-4.3, -18, 1), glove(4, -18, -1)].map(pose), 4);
+  clutter.add(steel('grey'), [ring(2, 0.36, 0, -2.3, 1.3), ring(1.05, 0.2, -4.3, -17.5, 1), ring(1.05, 0.2, 4, -17.5, 1)].map(pose), 4);
+  // a clone's number on its chest, as stencilled cloth sewn on
+  clutter.add(paintedSteel(9316, 0xa8a49a, ['7731']), [rotateZ(new RoundedBoxGeometry(3.6, 1.7, 0.16, 3, 0.07), 0.05).translate(0.3, -5.4, 1.95)].map(pose), 4);
+  for (const [x, y, lean] of [[-1.6, -34.6, 0.1], [2.95, -34, -0.3]] as const) {
+    const boot = new THREE.Group();
+    // hanging by its shaft, the toe dropped
+    setFromEuler(boot.quaternion, 0.7, turn, lean, 'YXZ');
+    boot.position.set(x * cos(turn) + 2 * sin(turn), y, 2 * cos(turn) - x * sin(turn)).add(at);
+    root.add(boot);
+    bootInto(boot, 0x8e9094);
+  }
+  // the hook in the wall and the wire hanger on it, its arms into the shoulders
+  const hanger = [block(0.5, 0.5, 2.2, 0, 0.2, 1.1), tube(v(0, 0.4, 1.9), v(0, -0.8, 1.4), 0.15, 5), tube(v(0, -0.8, 1.4), v(-3.1, -2.8, 0.7), 0.15, 5), tube(v(0, -0.8, 1.4), v(3.1, -2.8, 0.7), 0.15, 5)];
   clutter.add(steel('grey'), hanger.map(pose), 4);
   // the repairs, each a hair proud of the cloth
-  const tape = [rotateZ(block(5, 0.9, 0.12, 0, 0, 0), 0.5).translate(0, -5.2, 2.75), rotateZ(block(5, 0.9, 0.12, 0, 0, 0), -0.4).translate(0, -5.2, 2.75), rotateZ(block(4, 0.9, 0.12, 0, 0, 0), 0.1).translate(0, -10.6, 2.6), rotateZ(block(2.4, 0.8, 0.12, 0, 0, 0), -0.08).translate(3.4, -9.5, 2.5)];
-  clutter.add(upholstery(9311, 0x8e9092), tape.map(pose), 2);
-  clutter.add(upholstery(9315, 0xc8641e), [rotateZ(block(2.6, 2.6, 0.14, 0, 0, 0), 0.3).translate(2.1, -24.8, 2.7), rotateZ(block(2.2, 2, 0.14, 0, 0, 0), -0.1).translate(-2.6, -14.4, 2.5)].map(pose), 2);
-  clutter.add(printed('tag', tagTexture, { side: THREE.DoubleSide }), [pose(rotateZ(new THREE.PlaneGeometry(1.4, 2.1), 0.15).translate(-4.4, -12.6, 2.6))], 0);
+  const strip = (w: number, h: number, x: number, y: number, z: number, lean: number) => rotateZ(new RoundedBoxGeometry(w, h, 0.12, 2, 0.05), lean).translate(x, y, z);
+  clutter.add(upholstery(9311, 0x8e9092), [strip(4.6, 0.9, -0.4, -9.6, 2, 0.5), strip(4.6, 0.9, -0.4, -9.6, 2.06, -0.4)].map(pose), 2);
+  clutter.add(upholstery(9315, 0xc8641e), [strip(2.2, 2.2, 2.3, -23.6, 1.75, 0.3), strip(2, 1.8, -1.7, -14.8, 1.9, -0.1)].map(pose), 2);
+  clutter.add(printed('tag', tagTexture, { side: THREE.DoubleSide }), [pose(rotateZ(new THREE.PlaneGeometry(1.4, 2.1), 0.15).translate(-4.6, -12.6, 2.3))], 0);
 }
 
-/** Drinking glasses, lidded as every drink at low gravity is (8 cm high), at `spots`: standing, or knocked over and rolled where `down`. */
-export function glasses(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean])[]) {
+/** The glass of a tumbler: clear and thin, seen by its rim and by the room it mirrors, never milky under a lamp. */
+function tumblerGlass() {
+  const glass = paneGlass({ color: 0x76827f, opacity: 0.2, roughness: 0.12, glint: 1.2, side: THREE.DoubleSide });
+  glass.envMap = null;
+  return glass;
+}
+
+/** Drinking glasses, `lidded` as every drink at low gravity is (8 cm high), at `spots`: standing, or knocked over and rolled where `down`. */
+export function glasses(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean])[], lidded = true) {
   const list = spots.flatMap(([x, y, z, down]) => {
     const parts = [new THREE.CylinderGeometry(0.95, 0.75, 2.6, 24, 1, true).translate(0, 1.3, 0), new THREE.CylinderGeometry(0.75, 0.75, 0.25, 24).translate(0, 0.12, 0)];
     return parts.map((g) => (down ? rotateY(rotateZ(g, Math.PI / 2), x + z).translate(x, y + 0.9, z) : g.translate(x, y, z)));
   });
-  clutter.add(look('tumbler', () => new THREE.MeshStandardMaterial({ color: 0xc8d4d8, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.6, side: THREE.DoubleSide })), list, 0);
+  clutter.add(look('tumbler', tumblerGlass), list, 0);
+  if (!lidded) return;
   const lids = spots.filter(([, , , down]) => !down).flatMap(([x, y, z]) => [new THREE.CylinderGeometry(1, 1, 0.3, 24).translate(x, y + 2.7, z), new THREE.CylinderGeometry(0.2, 0.25, 0.7, 6).translate(x + 0.5, y + 3.1, z)]);
   clutter.add(steel('grey'), lids, 2);
+}
+
+/** A lidded glass standing at a spot with a finger of the good bottle in it (Hedda's evening). */
+export function pouredGlass(clutter: Clutter, x: number, y: number, z: number) {
+  glasses(clutter, [[x, y, z, false]]);
+  clutter.add(bottleDrink(2), [new THREE.CylinderGeometry(0.76, 0.7, 0.8, 20).translate(x, y + 0.65, z)], 0);
 }
 
 /** A pressed steel ashtray standing at `at` (its foot, units): 14 cm across, 3 cm deep, its rim in three arcs with a rest for a cigar between each. */
@@ -471,7 +651,7 @@ export function empties(clutter: Clutter, at: THREE.Vector3, turn: number, shade
 export function looseSheets(clutter: Clutter, at: THREE.Vector3, spread: number, count: number, seed: number) {
   const r = new Randomizer(seed);
   const sheets = Array.from({ length: count }, (_, k) => rotateY(rotateX(new THREE.PlaneGeometry(4.2, 6), -Math.PI / 2), r.range(0, Math.PI * 2)).translate(at.x + r.range(-spread, spread), at.y + 0.05 + 0.02 * k, at.z + r.range(-spread, spread)));
-  clutter.add(printed('sheet', paperTexture, { side: THREE.DoubleSide }), sheets, 0);
+  clutter.add(printed('sheet', paperTexture, { side: THREE.DoubleSide, color: 0x9a9484 }), sheets, 0);
 }
 
 /** Files of paper in card folders stacked on the floor at `at`, `high` of them, each a little askew. */
@@ -490,6 +670,18 @@ export function fileStack(clutter: Clutter, at: THREE.Vector3, turn: number, hig
   }
   clutter.add(upholstery(9330 + (seed % 3), [0x8a7a5a, 0x5a6a7a, 0x7a5a4a][seed % 3]), card, 4);
   clutter.add(printed('paper', paperTexture), paper, 6);
+}
+
+/** Data bricks stacked at `at`, `high` of them: worn cases of a hand's size, a grip at one end, a label and the contacts at the other, as every yard keeps its books on. */
+export function dataBricks(clutter: Clutter, at: THREE.Vector3, turn: number, high: number, seed: number) {
+  const r = new Randomizer(seed + 700);
+  for (let k = 0; k < high; k++) {
+    const [y, twist, paint] = [k * 1.75, r.range(-0.16, 0.16), (['grey', 'olive', 'blue', 'grey', 'red'] as const)[Math.floor(r.range(0, 5))]];
+    const lay = (g: THREE.BufferGeometry) => placed(rotateY(g, twist), at.x, at.y, at.z, turn);
+    clutter.add(steel(paint), [block(4.2, 1.5, 6.6, 0, y, 0), block(3.4, 0.2, 5.6, 0, y + 1.5, 0), block(3, 0.5, 0.7, 0, y + 0.5, 3.6)].map(lay), 10);
+    clutter.add(look('brick-contacts', () => new THREE.MeshStandardMaterial({ color: 0x9a7a3a, metalness: 0.8, roughness: 0.45 })), [block(2.6, 0.5, 0.12, 0, y + 0.45, -3.34)].map(lay), 0);
+    clutter.add(printed('paper', paperTexture), [new THREE.PlaneGeometry(1, 1.1).applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1)).scale(1, 1, 2.6).translate(2.13, y + 0.75, r.range(-1, 1))].map(lay), 0);
+  }
 }
 
 /** A toolbox in chipped red on the floor or a bench, its handle up. */
@@ -530,8 +722,8 @@ export function firstAid(clutter: Clutter, at: THREE.Vector3, turn: number, open
   clutter.add(steel('red'), cross.map((g) => placed(g, at.x, at.y, at.z, turn)), 4);
 }
 
-/** A drink can's radius and height. */
-const [CAN_RADIUS, CAN_HEIGHT] = [0.33, 2.3];
+/** A drink can's radius and height (units): 6.6 by 11.5 cm. */
+const [CAN_RADIUS, CAN_HEIGHT] = [0.66, 2.3];
 
 /** Drink cans (33 cl) at `spots`, standing or knocked over, in Colateral Cola's red with its logo up the side, facing -z or turned about y by the last number (radians). The print is lacquer, which takes a room's light where bare metal without a reflection stays black. */
 export function cans(clutter: Clutter, spots: readonly (readonly [number, number, number, boolean, number?])[]) {
@@ -543,7 +735,7 @@ export function cans(clutter: Clutter, spots: readonly (readonly [number, number
     if (turn) rotateY(can, turn);
     return down ? rotateZ(can, Math.PI / 2).translate(x, y + CAN_RADIUS, z) : can.translate(x, y + CAN_HEIGHT / 2, z);
   });
-  clutter.add(look('can', () => new THREE.MeshStandardMaterial({ map: canPrint(COLA_RED, 2 * Math.PI * CAN_RADIUS, CAN_HEIGHT), roughness: 0.4, metalness: 0.1 })), list, 0);
+  clutter.add(look('can', () => new THREE.MeshStandardMaterial({ map: canPrint(COLA_RED, 2 * Math.PI * CAN_RADIUS, CAN_HEIGHT), color: 0xb0a4a0, roughness: 0.48, metalness: 0.1 })), list, 0);
 }
 
 /** A mop in its bucket, leaning against a wall. */
@@ -588,16 +780,20 @@ export function deadRat(clutter: Clutter, at: THREE.Vector3, turn: number) {
 
 /**
  * A cable torn loose, dangling from the ceiling at `top` down to `bottom`, its bare end throwing a
- * spark now and then (a sprite, flashing at random intervals; never where motion is to be
+ * shower of sparks now and then (a sprite, flashing at random intervals; never where motion is to be
  * reduced). Nobody minds it.
  */
 export function sparkingCable(clutter: Clutter, root: THREE.Object3D, top: THREE.Vector3, bottom: THREE.Vector3) {
-  const middle = top.clone().lerp(bottom, 0.5).add(new THREE.Vector3(1.2, 0, 0.8));
-  clutter.add(upholstery(9305, 0x1e1e1e), [tube(top, middle, 0.3, 6), tube(middle, bottom, 0.3, 6)], 6);
+  // pulled out of its clips: along the ceiling first, then down in the curl it had on its drum
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const down = top.y - bottom.y;
+  const curl = new CentripetalCurve([top.clone().add(v(-26, 0.2, 0)), top.clone().add(v(-14, -1.1, 0.8)), top.clone().add(v(-5, -0.8, 0)), top.clone().add(v(-0.6, -down * 0.16, 0.4)), top.clone().lerp(bottom, 0.45).add(v(1.6, 0, 0.9)), top.clone().lerp(bottom, 0.75).add(v(-0.9, 0, -0.7)), bottom]);
+  clutter.add(upholstery(9305, 0x1e1e1e), [new THREE.TubeGeometry(curl, 60, 0.3, 8)], 6);
+  clutter.add(steel('grey'), [-26, -14].map((x) => block(1.6, 0.5, 1.2, top.x + x, top.y - 0.5, top.z)), 2);
   clutter.add(steel('rust'), [tube(bottom, bottom.clone().add(new THREE.Vector3(0.3, -0.8, 0.1)), 0.12, 4)], 2);
-  const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), color: new THREE.Color(1, 0.8, 0.45).multiplyScalar(3), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
+  const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkBurstTexture(), color: new THREE.Color(1, 0.85, 0.6).multiplyScalar(2), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
   spark.position.copy(bottom).add(new THREE.Vector3(0.3, -0.9, 0.1));
-  spark.scale.setScalar(3);
+  spark.scale.setScalar(9);
   spark.visible = false;
   // its bursts' times kept on the sprite itself, so a copy of the room sparks as well (see sparkClock)
   spark.userData.spark = { until: 0, next: 2, shown: 2 };
@@ -634,7 +830,9 @@ class SparkClock extends THREE.Mesh {
       // a burst shows for its time, and for two frames at least however slowly they come
       if (now < burst.until || burst.shown < 2) {
         part.visible = true;
-        part.scale.setScalar(2 + Math.random() * 3);
+        // the streaks reach 20 to 35 cm, tilted a little at random, so no two bursts look alike
+        part.scale.setScalar(7 + Math.random() * 6);
+        (part as THREE.Sprite).material.rotation = Math.random() - 0.5;
         burst.shown++;
       } else part.visible = false;
     }

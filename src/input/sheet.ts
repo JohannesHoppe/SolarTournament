@@ -68,7 +68,7 @@ export const SHEET: Record<Device, readonly (readonly [string, string])[]> = {
     [msg('Decoy'), msg('Drop a decoy')],
     [msg('Self-destruct'), msg('Hold: takes every rival close by along')],
     [msg('Charge'), msg('Hold close to a rock: set a mining charge')],
-    [msg('Tap the text'), msg('Skip what is being said (the story, the flight school); the pause menu keeps it')],
+    [msg('Tap the text'), msg('Skip what is being said (the story, the flight school); you can read it again in the pause menu')],
   ],
 };
 

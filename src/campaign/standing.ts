@@ -3,7 +3,7 @@ import type { ArenaId } from '../world/arenas';
 
 /**
  * Standing with the system's peoples (docs/campaign/STORY.md, "Standing"): the side jobs on the
- * job board (courier runs, ambushes, mining runs, smuggling runs and bounties) are flown for the
+ * star map (courier runs, ambushes, mining runs, smuggling runs and bounties) are flown for the
  * people of their place, who remember who flew for them. Each earns STANDING_FIRST the first time
  * and STANDING_AGAIN on every flight again; a bounty BOUNTY_STANDING. At the tiers of STANDING_TIERS
  * a people trusts the Host more: from Known on they hand out their smuggling runs and the second
@@ -34,7 +34,7 @@ export const PLACE_PEOPLE: Partial<Record<ArenaId, People>> = {
   granary: 'feeders',
 };
 
-/** What the job board calls each people. */
+/** What the star map calls each people. */
 export const PEOPLE_NAMES: Record<People, string> = { rockborn: msg('the Rockborn'), navy: msg('the Navy towns'), lanes: msg('the lane crews'), circuit: msg('the Circuit'), loose: msg('the Loose'), feeders: msg('the Feeders') };
 
 /** Standing for a side job the first time, again, and for a bounty (each time it is first taken). */

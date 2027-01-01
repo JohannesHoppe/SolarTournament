@@ -158,7 +158,7 @@ def clone_speaker(speaker: str, spec: dict) -> bool:
         audio = np.concatenate([store[key] for key in keys]) if keys else np.zeros(1, dtype=np.float32)
         sf.write(store_audio, audio, rate, subtype='PCM_16')
         # the index names its audio by its fingerprint, and the release keeps the audio under it
-        # (see cloneAudioName in nicole.ts): no index ever cuts another audio
+        # (see audioName in nicole.ts): no index ever cuts another audio
         audio_sha = hashlib.sha256(store_audio.read_bytes()).hexdigest()
         store_index.write_text(json.dumps({'sampleRate': rate, 'audio': audio_sha, 'clips': clips}, indent=1) + '\n')
         print(f'{store_name}: {len(keys)} of {len(lines)} lines in the store', flush=True)

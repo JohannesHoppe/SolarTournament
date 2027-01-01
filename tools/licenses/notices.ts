@@ -179,7 +179,7 @@ export function voiceNotice(root: string): string {
     'The voice files (assets/voice/voice-*.mp3 and their .json)',
     '',
     `They are rendered when the site is built: the radio's and the announcer's lines by eSpeak NG (${ESPEAK} ${version}, https://github.com/espeak-ng/espeak-ng),`,
-    "Nicole's by Kokoro-82M (Apache-2.0) and Chatterbox Multilingual (MIT). eSpeak NG plays recorded sounds of its own (its phsource/ufric/*.wav) into",
+    "Nicole's by Kokoro-82M (Apache-2.0) and Chatterbox Multilingual (MIT), some of the campaign's people's by Qwen3-TTS (Apache-2.0). eSpeak NG plays recorded sounds of its own (its phsource/ufric/*.wav) into",
     'what it speaks, so the voice files are licensed under the GNU General Public License v3.0 or later. Their Corresponding Source is the game\'s',
     'source code (the lines in src/music/lines.ts and src/i18n, the tool in tools/voice), linked at the foot of every page, and eSpeak NG\'s source',
     '(https://github.com/espeak-ng/espeak-ng; the build used: https://github.com/echogarden-project/espeak-ng-emscripten).',

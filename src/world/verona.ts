@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { macroUv, patchedPlating, PLATING_TILE, reliefGround } from './boneyard';
 import { boxUv, hazardSurface, surfaced } from '../view/surfaces';
 import { litWindows } from '../view/windows';
+import { deckPlate, laid } from './fittings';
 import type { TracePlan } from './traces';
 import { beyondAll, moonBeyond } from './horizon';
 import { uranusFace, skyBody } from './face';
@@ -38,6 +39,17 @@ const MOUTH_OUT = 300;
 const COLLAR = 160;
 const COLLAR_FRONT = 100;
 const COLLAR_BACK = 600;
+/** The sill of plating along the door's foot, its lip in hazard paint (units, 2.5 m high and 6 m deep), and where its top and its back lie from MOUTH. */
+const SILL = 50;
+const SILL_DEEP = 120;
+/** The deck of tread plate on the sill, inside the lip's strip of paint (units: how thick, how wide the strip). */
+const DECK = 0.5;
+const STRIP = 7;
+/** How far the lip's paint reaches down the sill's front, and how wide its stripes repeat (units). */
+const LIP = 5;
+const LIP_TILE = 46;
+export const SILL_HIGH = SILL + DECK - MOUTH_HIGH / 2;
+export const SILL_OUT = MOUTH_OUT + COLLAR_FRONT - SILL_DEEP;
 
 /** The Loose's plating: salvage in a dozen greys, welded together, their marks sprayed over it. */
 const LOOSE_PAINT = { key: 'loose-hideout', seed: 13101, tint: 0x77726a, texts: ['KEEP OUT', 'NO NAVY', 'BAY 1', 'STRAYS ONLY', 'VERONA'] };
@@ -45,7 +57,7 @@ const LOOSE_PAINT = { key: 'loose-hideout', seed: 13101, tint: 0x77726a, texts: 
 /**
  * The hideout's mouth in the face, facing south out of it: the hangar's tunnel running back
  * into the ice between rings of work lamps (see view/windows), a collar of patched
- * plating set into the ice round it with a sill in hazard paint, lamps along its frame, a few out.
+ * plating set into the ice round it with a sill with a lip in hazard paint, lamps along its frame, a few out.
  */
 export function hideout(): THREE.Group {
   const group = new THREE.Group();
@@ -61,8 +73,11 @@ export function hideout(): THREE.Group {
     ...[-1, 1].map((side) => new THREE.BoxGeometry(COLLAR, MOUTH_HIGH, depth).translate(side * (wide + COLLAR / 2), 0, middle)),
   ];
   group.add(new THREE.Mesh(macroUv(boxUv(mergeGeometries(collar.map((g) => g.toNonIndexed())), PLATING_TILE), 0.3), patchedPlating(LOOSE_PAINT.key, LOOSE_PAINT)));
-  const sill = new THREE.BoxGeometry(MOUTH_WIDE + COLLAR * 2, 50, 120).translate(0, -high + 25, COLLAR_FRONT - 60);
-  group.add(new THREE.Mesh(boxUv(sill, 200), new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1) })));
+  const sill = new THREE.BoxGeometry(MOUTH_WIDE + COLLAR * 2, SILL - LIP, SILL_DEEP - 0.4).translate(0, -high + (SILL - LIP) / 2, COLLAR_FRONT - SILL_DEEP / 2 - 0.2);
+  group.add(new THREE.Mesh(boxUv(sill, 160), patchedPlating(LOOSE_PAINT.key, LOOSE_PAINT)));
+  const lip = new THREE.BoxGeometry(MOUTH_WIDE + COLLAR * 2, LIP, SILL_DEEP).translate(0, -high + SILL - LIP / 2, COLLAR_FRONT - SILL_DEEP / 2);
+  group.add(new THREE.Mesh(boxUv(lip, LIP_TILE), new THREE.MeshStandardMaterial({ ...surfaced(hazardSurface(), 1), color: 0xb8b2a6 })));
+  group.add(laid([new THREE.BoxGeometry(MOUTH_WIDE + COLLAR * 2, DECK, SILL_DEEP - STRIP).translate(0, -high + SILL + DECK / 2, COLLAR_FRONT - STRIP - (SILL_DEEP - STRIP) / 2)], deckPlate(LOOSE_PAINT.seed, 0x6c675e), 60));
   // lamps along the frame's front, a few out
   const lamp = new THREE.MeshBasicMaterial({ color: LAMP, toneMapped: false });
   const lamps: THREE.BufferGeometry[] = [];
@@ -104,7 +119,7 @@ function uranus(): THREE.Group {
   // its axis is the rings': its bands stand upright as they do
   planet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
   // flat: either face, never both, so one pass; before the land, which writes no depth (see horizonMesh)
-  const ring = new THREE.Mesh(new THREE.RingGeometry(URANUS_SIZE * RING_INNER, URANUS_SIZE * RING_OUTER, 128, 1), beyondAll(new THREE.MeshBasicMaterial({ color: 0x2a2c30, transparent: true, opacity: 0.35, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), near, far));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(URANUS_SIZE * RING_INNER, URANUS_SIZE * RING_OUTER, 128, 1), beyondAll(new THREE.MeshBasicMaterial({ color: 0x2a2c30, transparent: true, opacity: 0.16, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), near, far, { at: URANUS_AT, radius: URANUS_SIZE }));
   ring.renderOrder = -3;
   ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
   ring.position.copy(URANUS_AT);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEEDS } from './talks';
-import { BOND, BOND_MAX, CUTTER_HEAT, CUTTER_REACH, campaignFrom, complete, trialPassed, FIN_RADIATOR, freshCampaign, hullOf, LASER_PRICE, MISSIONS, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, nextMission, outfitFor, sideTrips, PATCHED_THRUSTERS, RANKS, rankOf, ratingsOf, SCRAP_DRIVE, SCRAP_THRUSTERS, SPARE_SKILL, spareSkills, YARD_CUT, gold, goldOf, hasMedal, medal, MEDAL_SHARE, ON_AIR, STYLE_PER_RANK, styleRatings, sideJobAt, bars, clonesLost, flownAgain, PROLOGUE, startsAtOnce } from './campaign';
+import { BOND_MAX } from './bill';
+import { BOND, CUTTER_HEAT, CUTTER_REACH, campaignFrom, complete, trialPassed, FIN_RADIATOR, freshCampaign, hullOf, LASER_PRICE, MISSIONS, OVERHAUL_PRICE, PANELS_PRICE, PLATING_PRICE, RADIATORS_PRICE, TUBE_PRICE, DRIVE_ONE_PRICE, SECOND_TUBE_PRICE, THRUSTERS_ONE_PRICE, PLATING_TWO_PRICE, DRIVE_TWO_PRICE, OVERDRIVE_PRICE, THRUSTERS_TWO_PRICE, THRUSTERS_THREE_PRICE, PLATING_THREE_PRICE, DRIVE_THREE_PRICE, TUBES_TWO_PRICE, TUBES_THREE_PRICE, nextMission, outfitFor, sideTrips, PATCHED_THRUSTERS, RANKS, rankOf, ratingsOf, SCRAP_DRIVE, SCRAP_THRUSTERS, SPARE_SKILL, spareSkills, YARD_CUT, gold, goldOf, hasMedal, medal, MEDAL_SHARE, ON_AIR, STYLE_PER_RANK, styleRatings, sideJobAt, bars, clonesLost, flownAgain, PROLOGUE, startsAtOnce } from './campaign';
 import { evenSkills } from '../ship/bots';
 import { TORPEDOES } from '../game/torpedoes';
 import { DRIVE_STEP, PLATING_STEP, RADIATOR_STEP, STOCK, THRUSTER_STEP } from '../game/hangar';
@@ -122,8 +123,8 @@ describe('the campaign Lot 7731', () => {
     expect(campaignFrom(JSON.stringify({ habits: { shots: 40, hits: 90, fight: 120.7, near: 500 } })).habits).toEqual({ shots: 40, hits: 40, fight: 120, near: 120 });
     expect(campaignFrom(JSON.stringify({ habits: 'all' })).habits).toEqual({ shots: 0, hits: 0, fight: 0, near: 0 });
     // black boxes and chips only of the places that hide them, each once, in the order found
-    expect(campaignFrom(JSON.stringify({ tags: ['occator:1', 'boneyard:0', 'boneyard:3', 'atlantis:0', 7, 'occator:1'], chips: ['io', 'belt', 'io', null, 'boneyard'] }))).toMatchObject({ tags: ['occator:1', 'boneyard:0'], chips: ['io', 'boneyard'] });
-    expect(campaignFrom(JSON.stringify({ tags: 'all', chips: {} }))).toMatchObject({ tags: [], chips: [] });
+    expect(campaignFrom(JSON.stringify({ tags: ['occator:1', 'boneyard:0', 'boneyard:3', 'atlantis:0', 7, 'occator:1'], chips: ['io', 'belt', 'io', null, 'boneyard'], opened: ['boneyard', 'belt', 'boneyard'] }))).toMatchObject({ tags: ['occator:1', 'boneyard:0'], chips: ['io', 'boneyard'], opened: ['boneyard'] });
+    expect(campaignFrom(JSON.stringify({ tags: 'all', chips: {}, opened: 'all' }))).toMatchObject({ tags: [], chips: [], opened: [] });
     // what the job in hand came to, as kept with its step; a mission done starts the next one afresh
     expect(campaignFrom(JSON.stringify({ step: 2, run: { fine: 70, style: 25.4, gold: true } })).run).toEqual({ fine: 70, style: 25, gold: true });
     expect(campaignFrom(JSON.stringify({ run: { fine: -5, gold: 'yes' } })).run).toEqual({ fine: 0, style: 0, gold: false });
@@ -133,7 +134,7 @@ describe('the campaign Lot 7731', () => {
     expect(left.run).toEqual({ fine: 0, style: 0, gold: false });
   });
 
-  it('keeps whether the Host has been to the Gullet, and opens it on the job board once Occator is reached, every time, never as a job', () => {
+  it('keeps whether the Host has been to the Gullet, and opens it on the star map once Occator is reached, every time, never as a job', () => {
     const campaign = freshCampaign();
     expect(campaign.gullet).toBe(false);
     campaign.gullet = true;
@@ -505,7 +506,7 @@ describe('the campaign Lot 7731', () => {
 });
 
 describe('the first ten minutes', () => {
-  it('flies the prologue at once from the menu while it is not done, the job board after it', () => {
+  it('flies the prologue at once from the menu while it is not done, the star map after it', () => {
     const campaign = freshCampaign();
     expect(startsAtOnce(campaign)).toBe(true);
     complete(campaign, MISSIONS.find((mission) => mission.id === PROLOGUE)!);
@@ -547,6 +548,6 @@ describe('the first ten minutes', () => {
       expect(words, `${mission.id}: ${mission.goal}`).toBeLessThanOrEqual(14);
     }
     // side jobs have none: the board writes their own lines for them
-    for (const mission of MISSIONS.filter((mission) => mission.side)) expect(mission.goal, mission.id).toBeUndefined();
+    for (const mission of MISSIONS.filter((mission) => mission.side)) expect(!!mission.goal, mission.id).toBe(!!mission.errand);
   });
 });

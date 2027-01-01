@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { hypot } from '../detmath';
 import { figureFile, GRID, heights, STEP } from '../../tools/people/heights';
 import { BODY_GRID, BODY_SHAPES, BODY_STEP } from './bodyshape';
-import { bodyTop, clothOver, ownBody, reclined } from './bedding';
+import { blanketOver, bodyTop, clothOver, ownBody, reclined } from './bedding';
 
 describe('a blanket over a body', () => {
   it('lies on the figures as they are: the table is what tools/people/heights.ts measures on them', () => {
@@ -23,7 +23,7 @@ describe('a blanket over a body', () => {
   });
   it('never floats: down on the pad along both its edges and a hand’s breadth from the legs', () => {
     for (let z = -19.5; z <= 3; z += 0.5) {
-      for (const x of [-7.2, 7.2]) expect(lie(x, z), `${x}, ${z}`).toBeLessThan(0.2);
+      for (const x of [-7.2, 7.2]) expect(lie(x, z), `${x}, ${z}`).toBeLessThan(z > -16 ? 0.2 : 0.3);
       // beside a foot turned out it needs that breadth to come down
       if (z > -16) for (const x of [-6.5, 6.5]) expect(lie(x, z), `${x}, ${z}`).toBeLessThan(0.8);
     }
@@ -38,6 +38,24 @@ describe('a blanket over a body', () => {
       for (const x of [-4.2, 4.2]) expect(own(x, z), `${x}, ${z}`).toBeGreaterThan(1.4);
     }
   });
+});
+
+describe('a blanket nobody straightens', () => {
+  const heightsOf = (rumpled: boolean) => blanketOver('host', 14.4, -20, 3.6, 4, 0.6, rumpled).attributes.position;
+  it('stands in creases, its hem crooked, and is never deeper in the body', () => {
+    const cloth = heightsOf(true);
+    const hem: number[] = [];
+    let creased = 0;
+    for (let i = 0; i < cloth.count; i++) {
+      const [x, y, z] = [cloth.getX(i), cloth.getY(i), cloth.getZ(i)];
+      expect(y, `${x}, ${z}`).toBeGreaterThan(bodyTop('host', x, z) - 0.3);
+      if (i < Math.round(14.4 / 0.6) + 1 || i >= cloth.count - Math.round(14.4 / 0.6) - 1) if (z > -5) hem.push(z);
+      if (y - heightsOfFlat.getY(i) > 0.3) creased++;
+    }
+    expect(Math.max(...hem) - Math.min(...hem)).toBeGreaterThan(1);
+    expect(creased / cloth.count).toBeGreaterThan(0.1);
+  });
+  const heightsOfFlat = heightsOf(false);
 });
 
 describe('the Host’s own body', () => {

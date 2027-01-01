@@ -77,7 +77,7 @@ export function loadPlanetMap(planet: Planet): Promise<THREE.Texture> {
   return planetTexture(`${planet}-2k.jpg`);
 }
 
-/** The real sky's stars (`public/assets/sky/stars.bin`, see world/starfile), from the Yale Bright Star Catalogue. */
+/** The real sky's stars (`public/assets/sky/stars.bin`, see world/starfile), from Wikidata. */
 async function loadStars(): Promise<StarList> {
   const answer = await fetch(base + 'sky/stars.bin');
   if (!answer.ok) throw new Error(`The stars did not load: HTTP ${answer.status}`);
@@ -208,8 +208,8 @@ export async function loadAssets(audio: AudioContext, reached: (share: number) =
   // a broken rock splits into pieces of itself, cut from the same shapes (see world/fracture)
   const fracture = fractureSet({ collision: DETAIL, near: NEAR_DETAIL, far: FAR_DETAIL }, rockPieceMaterial);
   const rock = { near: asteroidsNear, far: asteroidsFar, impostor: asteroidImpostors, collision: asteroidsCollision, fracture };
-  const [catalogue, milkyWay] = await sky;
-  const stars = joinStars(catalogue, milkyWay.faint ?? faintStars());
+  const [bright, milkyWay] = await sky;
+  const stars = joinStars(bright, milkyWay.faint ?? faintStars());
   await reached(0.88);
   const assets: Assets = {
     sky: { stars, glow: milkyWay.texture, sharp: () => bakeMilkyWayTexture(MILKY_WAY_SIZES.at(-1)!) },

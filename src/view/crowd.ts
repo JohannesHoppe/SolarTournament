@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { setFromEuler } from '../detthree';
 import { strayPixels } from '../world/groundlod';
+import { hoarShader } from '../world/hoarfrost';
 import { farFigure, isCloth, type FigurePart, type Reader } from './farfigure';
 import { hazeUniforms } from './haze';
 import { isHead, isWorn, personShader, wornLook } from './personlook';
@@ -26,6 +27,8 @@ export interface Member {
   facing: number;
   size?: number;
   tint?: number;
+  /** Still in its printer: how high it is done, from its soles up (m); a whole body without it. */
+  printed?: number;
 }
 
 /** How a figure moves while it stands about, as tools/people names it. */
@@ -133,22 +136,40 @@ const idleUniforms = (spec: IdleSpec, clock: { value: number }) => ({
 });
 
 /** A part's material taught the idle (a copy: the cached figure keeps its own), its uniforms sharing the crowd's clock; `far` the coarse shape's, whose clothes alone take the member's tint. */
-export function idleMaterial(source: THREE.Material, spec: IdleSpec, clock: { value: number }, far = false): THREE.Material {
+export function idleMaterial(source: THREE.Material, spec: IdleSpec, clock: { value: number }, far = false, printing = false): THREE.Material {
   const material = source.clone();
+  if (printing) material.side = THREE.DoubleSide;
   const uniforms = idleUniforms(spec, clock);
   const person = isWorn(material);
   const skin = isHead(material);
+  // what lay in a holed ship for years lies under its frost, glass and all
+  const hoar = material.userData.hoar as number | undefined;
   material.onBeforeCompile = (shader) => {
     hazeUniforms(shader, material);
     Object.assign(shader.uniforms, uniforms);
-    if (person) personShader(shader, skin);
+    if (person) personShader(shader, skin, material.name);
     shader.vertexShader = IDLE_HEAD + shader.vertexShader.replace('#include <beginnormal_vertex>', IDLE_NORMAL).replace('#include <begin_vertex>', IDLE_POINT);
+    if (printing) printShader(shader);
+    if (hoar !== undefined) hoarShader(shader, hoar, 20);
     if (far) shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float cloth;\nattribute vec3 memberTint;\nvoid main() {').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), memberTint, cloth);');
   };
   // one program per idle: the uniforms differ, the code does not
-  material.customProgramCacheKey = () => `${far ? 'idle-far' : 'idle'}${person ? (skin ? '-head' : '-person') : ''}`;
+  material.customProgramCacheKey = () => `${far ? 'idle-far' : 'idle'}${printing ? '-printing' : ''}${hoar === undefined ? '' : '-hoar'}${person ? (skin ? '-head' : '-person') : ''}`;
   return material;
 }
+
+/** A body still in its printer (Member.printed): nothing of it above the layer the ring has come to, the layers just laid raw, and raw flesh where one sees into it. */
+function printShader(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = shader.vertexShader
+    .replace('void main() {', 'attribute float idlePrinted;\nvarying float vUnder;\nvoid main() {')
+    .replace('#include <project_vertex>', 'vUnder = idlePrinted - transformed.y;\n#include <project_vertex>');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('void main() {', 'varying float vUnder;\nvoid main() {\nif (vUnder < 0.0) discard;')
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\ndiffuseColor.rgb = gl_FrontFacing ? mix(vec3(0.42, 0.07, 0.05), diffuseColor.rgb, smoothstep(0.015, 0.09, vUnder)) : vec3(0.3, 0.035, 0.03);');
+}
+
+/** The height a body is printed to where it is done (m). */
+const DONE = 9;
 
 /**
  * The depth a part throws its shadow with (see world/lamps), taught the same idle, so a shadow
@@ -274,6 +295,7 @@ class Standing extends THREE.LOD {
   private readonly matrices: THREE.Matrix4[];
   private readonly tints: THREE.Color[];
   private readonly phases: number[];
+  private readonly printed: number[];
   private readonly drawn: Uint8Array;
 
   constructor(private readonly members: readonly Member[]) {
@@ -283,6 +305,7 @@ class Standing extends THREE.LOD {
       return new THREE.Matrix4().compose(at, turn, scale.setScalar(UNITS_PER_METER * (size ?? 1)));
     });
     this.tints = members.map(({ tint }) => (tint === undefined ? white : new THREE.Color(tint)));
+    this.printed = members.map(({ printed }) => printed ?? DONE);
     this.phases = members.map(() => Math.random() * IDLE_SPREAD);
     this.drawn = new Uint8Array(members.length);
     this.add(this.near, this.far);
@@ -291,7 +314,7 @@ class Standing extends THREE.LOD {
   /** `geometry` in `material` for as many members as take it, throwing the lamps' shadows as it moves with `depth`, and taking them (see world/lamps). */
   part(into: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], depth: THREE.Material, tinted: boolean): THREE.InstancedMesh {
     const count = this.members.length;
-    geometry.setAttribute('idlePhase', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
+    for (const name of ['idlePhase', 'idlePrinted']) geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     if (into === this.far) geometry.setAttribute('memberTint', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
     else if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
@@ -335,18 +358,20 @@ class Standing extends THREE.LOD {
     let count = 0;
     for (const mesh of group.children as THREE.InstancedMesh[]) {
       const phases = mesh.geometry.getAttribute('idlePhase') as THREE.InstancedBufferAttribute;
+      const printed = mesh.geometry.getAttribute('idlePrinted') as THREE.InstancedBufferAttribute;
       const tints = (mesh.geometry.getAttribute('memberTint') as THREE.InstancedBufferAttribute | undefined) ?? mesh.instanceColor;
       count = 0;
       for (let k = 0; k < this.drawn.length; k++) {
         if (this.drawn[k] !== as) continue;
         mesh.setMatrixAt(count, this.matrices[k]);
         phases.setX(count, this.phases[k]);
+        printed.setX(count, this.printed[k]);
         const { r, g, b } = this.tints[k];
         tints?.setXYZ(count, r, g, b);
         count++;
       }
       mesh.count = count;
-      mesh.instanceMatrix.needsUpdate = phases.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = phases.needsUpdate = printed.needsUpdate = true;
       if (tints) tints.needsUpdate = true;
     }
     group.visible = count > 0;
@@ -357,6 +382,8 @@ export class Crowd {
   readonly root = new THREE.Group();
   /** The crowd's clock (s), every part's idle reading it. */
   private readonly clock = { value: 0 };
+  /** The figures out of the room for now (see show). */
+  private readonly hidden = new Set<string>();
   /** The scene is over: a figure still on its way comes too late. */
   private left = false;
 
@@ -376,34 +403,44 @@ export class Crowd {
     for (const member of members) byFigure.set(member.figure, [...(byFigure.get(member.figure) ?? []), member]);
     for (const [figure, standing] of byFigure) {
       load(figure).then(
-        (loaded) => void (this.left || this.add(loaded, standing)),
+        (loaded) => void (this.left || this.add(loaded, standing, figure)),
         (error) => console.warn('Figure failed', figure, error),
       );
     }
   }
 
   /** A figure's parts drawn once for all its members in full, an instance each, its clothes in its tint, and once more all in one for those far off. */
-  add(figure: THREE.Object3D, members: readonly Member[]) {
+  add(figure: THREE.Object3D, members: readonly Member[], name = '') {
     const spec = idleOf(figure);
     figure.updateMatrixWorld(true);
     const inverse = figure.matrixWorld.clone().invert();
     const depth = idleDepth(spec, this.clock);
     const standing = new Standing(members);
     const parts: FigurePart[] = [];
+    const printing = members.some(({ printed }) => printed !== undefined);
     figure.traverse((part) => {
       if (!(part instanceof THREE.Mesh)) return;
       const geometry = idleGeometry(part.geometry, placed.multiplyMatrices(inverse, part.matrixWorld));
       const materials: THREE.Material[] = Array.isArray(part.material) ? part.material : [part.material];
       parts.push({ geometry, material: materials[0] });
-      const taught = materials.map((m) => idleMaterial(m, spec, this.clock));
+      const taught = materials.map((m) => idleMaterial(m, spec, this.clock, false, printing));
       const mesh = standing.part(standing.near, geometry, taught.length === 1 ? taught[0] : taught, depth, materials.some(isCloth));
       mesh.name = part.name;
     });
-    standing.part(standing.far, farFigure(parts, FAR_CELL, this.read), idleMaterial(farMaterial(), spec, this.clock, true), depth, true);
+    standing.part(standing.far, farFigure(parts, FAR_CELL, this.read), idleMaterial(farMaterial(), spec, this.clock, true, printing), depth, true);
     standing.whole();
+    standing.name = name;
+    standing.visible = !this.hidden.has(name);
     this.root.add(standing);
     this.root.userData.members += members.length;
     this.arrived();
+  }
+
+  /** Everybody of a figure in the room, or out of it: somebody who gets up is another figure, posed so (see campaign/scenes, gulletExtras). */
+  show(figure: string, on: boolean) {
+    if (on) this.hidden.delete(figure);
+    else this.hidden.add(figure);
+    for (const standing of this.root.children) if (standing.name === figure) standing.visible = on;
   }
 
   /** Frees what the crowd alone holds on the graphics card: its members' copies of the figures' parts, their coarse shapes and their places. The shaders stay for the next visit, and the figures' own pictures with them. */

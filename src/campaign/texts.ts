@@ -3,11 +3,18 @@ import type { Skills } from '../ship/bots';
 import { rankProgress } from './campaign';
 import { ALBUM_ROW_PAY, ALBUM_ROW_RATINGS } from './prints';
 import type { Salvage } from './salvage';
+import { type Mood, thoughtsOn, type Wants } from './wants';
 import { SCAR_EFFECTS, type SCAR_KINDS, SCAR_NAMES, scarNumbers } from './scars';
 import { PEOPLE_NAMES, type PEOPLES, STANDING_NAMES } from './standing';
 
 /** A sum of Solar Coins as the Host's language writes it (1,000 / 1.000 / 1 000). */
 export const coinText = (coins: number) => coins.toLocaleString(currentLocale());
+
+/** What the Host has to say for himself after a job (see campaign/wants), a sentence each: his thoughts, what he spent on himself, and what he haggled out of the client. */
+export function moodTexts(mood: Mood | null, campaign: { wants: Wants }, haggled = 0): string[] {
+  const thoughts = mood ? thoughtsOn(mood, campaign).map((thought) => t('You think: “{thought}”', { thought: t(thought) })) : [];
+  return [haggled ? t('In a good mood, you haggle: {coins} ☉ more.', { coins: coinText(haggled) }) : '', thoughts[0] ?? '', mood?.cost ? t('That was {coins} ☉ of your money.', { coins: coinText(mood.cost) }) : '', ...thoughts.slice(1)].filter(Boolean);
+}
 
 /** What the screen says of `rows` filled in the album; empty for none. */
 export const rowsText = (rows: number): string => (rows ? t('A full row in the death album: {coins} ☉ and {ratings} ratings.', { coins: coinText(rows * ALBUM_ROW_PAY), ratings: rows * ALBUM_ROW_RATINGS }) : '');
@@ -28,7 +35,7 @@ export function scarText(kind: (typeof SCAR_KINDS)[number], tier: number): strin
 
 /** What the screen says of a master's run (see campaign/campaign, master) and its bonus as kept. */
 export function masterText(bonus: number): string {
-  return t('Master: clean, untouched and in time. {bonus} ☉ bonus.', { bonus: coinText(bonus) });
+  return t('Master: no clone lost, no hit taken, gold time beaten. {bonus} ☉ bonus.', { bonus: coinText(bonus) });
 }
 
 /** What the screen says of a people's standing newly reached (see campaign/standing), or nothing. */

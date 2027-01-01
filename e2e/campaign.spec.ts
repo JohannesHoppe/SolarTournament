@@ -1,19 +1,40 @@
 import { expect, type Page, test } from '@playwright/test';
+import { HUNT_PLACES } from '../src/campaign/finds';
 import { PIT_PURSE } from '../src/campaign/gullet';
 import { openGame } from './game';
 
 /**
  * A job's page load, its briefing and its drills take minutes on a busy machine, and a test's
  * own waits (up to 90 s for a drill to go live, then the drill's) are its bound: every test here
- * gets time for them, more where a test asks for it.
+ * gets time for them, more where a test asks for it. A wait for what the game does on its own clock
+ * (a film's 19 s, strays that set out after 26 s) has at least 60 s: it bounds a game that hangs,
+ * never how fast the machine draws.
  */
 test.describe.configure({ timeout: 240_000 });
 
-/** Takes the next job from the menu: the prologue at once while it is not done, else the job board's next job. */
+/** Takes the next job from the menu: the prologue at once while it is not done, else the star map's way on. */
 async function takeNextJob(page: Page) {
   await page.click('#campaign');
-  if (await page.locator('#board').isVisible()) await page.click('#board-next button');
+  if (await page.locator('#board').isVisible()) await page.click('#board-go');
 }
+
+/** Presses a place on the open star map, by its id: into the planet or the sun it has melted into at this zoom, or by way of a wider sight where it lies outside the frame, until it stands on its own. */
+async function lookAt(page: Page, place: string) {
+  const [itself, within] = [page.locator(`#board-places [data-place="${place}"]`), page.locator(`#board-places [data-holds~="${place}"]`)];
+  for (const level of ['outer', 'edge', 'inner', 'outer']) {
+    await expect(page.locator('#board-map')).not.toHaveClass(/moving/);
+    for (let deeper = 0; deeper < 3 && !(await itself.count()) && (await within.count()); deeper++) {
+      await within.click();
+      await expect(page.locator('#board-map')).not.toHaveClass(/moving/);
+    }
+    if (await itself.count()) return itself.click();
+    await page.click(`#board-levels [data-level="${level}"]`);
+  }
+  throw new Error(`${place} is nowhere on the star map`);
+}
+
+/** What the star map's card offers by that name: its text, and the button that takes it. */
+const offered = (page: Page, name: string) => page.locator('#board-side .board-offer', { hasText: name });
 
 /**
  * Shoots down a fight's raiders as they come, one turn after another (see inTurns in
@@ -53,7 +74,7 @@ async function visitPoints(page: Page, over: number) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   }, over);
-  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 20_000 }).toBeGreaterThan(step);
+  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 90_000 }).toBeGreaterThan(step);
 }
 
 test('the campaign Lot 7731 is open on the plain address, and while its story is not flown to its end it is the menu’s Enter', async ({ page }) => {
@@ -120,12 +141,12 @@ test('chapter 2 opens at the launch ring: the self-destruct held, the clone dies
   await expect(page.locator('#school-step')).toContainText('Rheasilvia 1/6');
   // the self-destruct held before the ring: the next print costs two thousand coins on the debt
   await page.keyboard.down('KeyB');
-  await page.waitForFunction(() => window.game.school?.attempt?.warned, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.school?.attempt?.warned, null, { timeout: 90_000 });
   await page.keyboard.up('KeyB');
   // booked once the next clone is printed: three seconds on the game's clock, more on a busy machine's
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).bond), { timeout: 30_000 }).toBe(27000);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).bond), { timeout: 90_000 }).toBe(27000);
   // the galley's set and both figures, fetched as they come
-  await page.waitForFunction(() => window.game.stage?.root.children.length === 3, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage?.root.children.filter((child: { name: string }) => !child.name.startsWith('held:')).length === 3, null, { timeout: 90_000 });
   await expect(page.locator('#hud')).toHaveClass(/in-person/);
   expect(errors).toEqual([]);
 });
@@ -142,7 +163,7 @@ test('the launch ring left alone is the gel: the agony over the link, the debt a
 });
 
 test('Claim Survey logs the claims’ buoys flown past, in the order they were filed', async ({ page }) => {
-  await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia'] })), CHAPTER_ONE_DONE);
+  await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia'], opened: ['rheasilvia'] })), CHAPTER_ONE_DONE);
   const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.attempt?.points?.length === 5 && window.game.me?.alive, null, { timeout: 90_000 });
@@ -213,14 +234,17 @@ test('the Peak Run races three rivals through six old pipes, two laps, and count
     const start = game.time;
     while (game.school.stepIndex === 0 && game.time - start < 60) {
       const attempt = game.school.attempt;
-      const ring = attempt.points[attempt.next % attempt.points.length];
-      const normal = attempt.normals[attempt.next % attempt.points.length];
-      game.me.flight.position.copy(ring).addScaledVector(normal, attempt.side < 0 ? 400 : -400);
-      game.me.flight.velocity.set(0, 0, 0);
+      // a clone rammed on the way flies the race again: its pipes are laid out a frame later
+      if (attempt.points.length) {
+        const ring = attempt.points[attempt.next % attempt.points.length];
+        const normal = attempt.normals[attempt.next % attempt.points.length];
+        game.me.flight.position.copy(ring).addScaledVector(normal, attempt.side < 0 ? 400 : -400);
+        game.me.flight.velocity.set(0, 0, 0);
+      }
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   });
-  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 20_000 }).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 90_000 }).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -239,7 +263,7 @@ test('Practice Log tries the dodge (on by itself after its 20 s) and hears the f
       return false;
     },
     null,
-    { timeout: 30_000, polling: 50 },
+    { timeout: 90_000, polling: 50 },
   );
   expect(await page.evaluate(() => window.game.school.stepIndex)).toBe(2);
   expect(errors).toEqual([]);
@@ -250,18 +274,18 @@ test('Lamplighter counts the beacons held by, one after the other', async ({ pag
   const errors = await openGame(page);
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
-  // past Rask's briefing to the drill itself, then the clone set beside each beacon in turn, at rest, until the line after the drill comes
-  await page.waitForFunction(() => window.game.school?.attempt?.points?.length > 0, null, { timeout: 60_000 });
+  // past the chapter's opening film to the drill itself (without a GPU the film's first picture alone holds the page for some 20 s, longer on a busy machine, and then it runs its 19 s), then the clone set beside each beacon in turn, at rest, until the line after the drill comes
+  await page.waitForFunction(() => window.game.school?.attempt?.points?.length > 0, null, { timeout: 120_000 });
   await visitPoints(page, 0);
   expect(errors).toEqual([]);
 });
 
 test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and the clamps catch the hull near the pad', async ({ page }) => {
   // at the docking drill, the flight into the bay done
-  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 8, coins: 0, bond: 25000 })));
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 11, coins: 0, bond: 25000 })));
   const errors = await openGame(page);
   await page.click('#campaign');
-  // nothing of the story done: no job board, the prologue at once
+  // nothing of the story done: no star map, the prologue at once
   await expect(page.locator('#board')).toBeHidden();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
   // the prologue's HUD boots with the bare few: no height, no finds
@@ -270,7 +294,7 @@ test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and 
   await page.evaluate(async () => {
     const game = window.game;
     const start = game.time;
-    while (game.school.stepIndex === 8 && game.time - start < 3) {
+    while (game.school.stepIndex === 11 && game.time - start < 3) {
       // the pad: the hall's middle (see PAD in src/world/yard.ts), on the crater floor 60 m below the field's center
       game.me.flight.position.set(24800 + 600, -1200 + game.me.radius + 300, 0);
       game.me.flight.velocity.set(0, 0, 0);
@@ -278,17 +302,17 @@ test('Cold Boot docks the hull on bay 3’s pad: Lot 7731 flies it at once, and 
     }
   });
   await expect(page.locator('#waypoint-label')).toContainText(/Clamps|Pad/);
-  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBe(9);
+  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 90_000 }).toBe(12);
   expect(errors).toEqual([]);
 });
 
 test('Enter leads through the first words in Rask’s cellar into the hull, skips a line of the campaign, and the pause menu keeps it', async ({ page }) => {
   const errors = await openGame(page);
   await page.click('#campaign');
-  // the Host awake in the cellar, its eyes shut: Enter opens them, then gives the first answer, twice, and the lever is thrown
+  // the Host awake in the cellar, its eyes shut: Enter opens them, then gives the first answer, five times, and the lever is thrown
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.stageName === 'cellar' && window.game.school?.attempt?.live, null, { timeout: 90_000 });
   await page.keyboard.press('Enter');
-  for (const answer of ['Who am I?', 'What for?']) {
+  for (const answer of ['Who are you', 'What debts?', 'Is that normal?', 'disinfect', 'What for?']) {
     await expect(page.locator('#parlor-answers button').first()).toContainText(answer, { timeout: 60_000 });
     // while Rask speaks Enter only skips his line: the answer is given once he is done
     await page.waitForFunction(() => !window.game.speaker.speaking, null, { timeout: 60_000 });
@@ -298,7 +322,7 @@ test('Enter leads through the first words in Rask’s cellar into the hull, skip
   // Rask's wake-up call is said: the panel names the key, Enter skips it
   await expect(page.locator('#school-skip')).toBeVisible({ timeout: 60_000 });
   await page.keyboard.press('Enter');
-  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 20_000 }).toBeGreaterThan(2);
+  await expect.poll(() => page.evaluate(() => window.game.school.stepIndex), { timeout: 90_000 }).toBeGreaterThan(2);
   await page.keyboard.press('Escape');
   await expect(page.locator('#pause-transcript')).toBeVisible();
   await expect(page.locator('#pause-lines')).toContainText('Rise and shine');
@@ -307,11 +331,11 @@ test('Enter leads through the first words in Rask’s cellar into the hull, skip
 
 test('its first mission flies on the flight school’s machinery, and done it is kept', async ({ page }) => {
   // the mission at its last drill (Nicole's words once docked), so it ends by itself and runs on into the next
-  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 10, coins: 0, bond: 25000 })));
+  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: [], step: 15, coins: 0, bond: 25000 })));
   const errors = await openGame(page);
   await takeNextJob(page);
-  await expect(page.locator('#school-step')).toContainText('Cold Boot 11/11', { timeout: 90_000 });
-  await expect(page.locator('#school-step')).toContainText('Lamplighter 1/2', { timeout: 60_000 });
+  await expect(page.locator('#school-step')).toContainText('Cold Boot 16/16', { timeout: 90_000 });
+  await expect(page.locator('#school-step')).toContainText('Lamplighter 1/4', { timeout: 60_000 });
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(kept.done).toEqual(['coldBoot']);
   expect(kept.step).toBe(0);
@@ -344,7 +368,7 @@ test("after the docking lane the clone climbs out into Rask's office: Rask and H
   await takeNextJob(page);
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 90_000 });
   // the figures come in as they are fetched: the set, Rask and Hedda
-  await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage.root.children.filter((child: { name: string }) => !child.name.startsWith('held:')).length === 3, null, { timeout: 90_000 });
   await expect(page.locator('#hud')).toHaveClass(/in-person/);
   await expect(page.locator('#school-panel')).toBeVisible();
   await expect(page.locator('#crosshair')).toBeHidden();
@@ -355,80 +379,113 @@ test("after the docking lane the clone climbs out into Rask's office: Rask and H
   expect(errors).toEqual([]);
 });
 
-test('the job board names the wallet, the Bond and the rank, takes the next job up where it was left, and flies a job done again from its start, keeping the story where it stands', async ({ page }) => {
+test('the star map names the wallet, the Bond and the rank, takes the next job up where it was left, and flies a job done again from its start, keeping the story where it stands', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot', 'lamplighter'], step: 1, coins: 90, bond: 24940, ratings: 10, parts: ['patch'], medals: [] })));
   const errors = await openGame(page);
   await page.click('#campaign');
   await expect(page.locator('#board')).toBeVisible();
-  // a job that paid still has its medal to win, flown clean; one that paid nothing has none
-  await expect(page.locator('#board-done button', { hasText: 'Lamplighter' })).toContainText('pays only its medal');
-  await expect(page.locator('#board-done button', { hasText: 'Cold Boot' })).toContainText('pays nothing.');
   await expect(page.locator('#board-wallet')).toContainText('90 ☉');
   // the rank stands under the wallet, opened by it
   await page.click('#board-wallet');
   await expect(page.locator('#board-rank')).toBeVisible();
   await expect(page.locator('#board-rank')).toContainText('Unrated');
   await expect(page.locator('#board-next')).toContainText('Live Target');
-  await expect(page.locator('#board-next button')).toContainText('Taken up where you left it.');
-  await expect(page.locator('#board-done button')).toHaveCount(2);
+  await expect(page.locator('#board-go')).toContainText('Taken up where you left it.');
+  // only the Boneyard has a name yet, and it is where the story goes on
+  await expect(page.locator('#board-places button')).toHaveCount(1);
+  await expect(page.locator('#board-places button.next')).toContainText('The Boneyard');
+  // the ship behind its own button
+  await expect(page.locator('#board-ship')).toBeHidden();
+  await page.click('#board-ship-button');
+  await expect(page.locator('#board-ship')).toBeVisible();
   await expect(page.locator('#board-ship')).toContainText('the thrusters welded up');
-  await expect(page.locator('#board-ship')).toContainText('none of her modules');
-  // Escape folds the wallet's account first, then goes back to the menu; the campaign's button opens the board again
+  await expect(page.locator('#board-ship')).toContainText('All her modules are missing');
+  // Escape folds the wallet's account first, then the card goes back to the story, then to the menu
   await page.keyboard.press('Escape');
   await expect(page.locator('#board-account')).toBeHidden();
-  await expect(page.locator('#board')).toBeVisible();
+  await expect(page.locator('#board-ship')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#board-ship')).toBeHidden();
+  await expect(page.locator('#board-next')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#board')).toBeHidden();
   await page.click('#campaign');
-  // the jobs done under their button, folded until it is pressed
-  await expect(page.locator('#board-panel-done')).toBeHidden();
-  await page.click('#board-tab-done');
-  await expect(page.locator('#board-tab-done')).toContainText('2');
+  // the jobs done folded at their place: one that paid still has its medal to win, flown clean; one that paid nothing has none
+  await expect(offered(page, 'Lamplighter')).toBeHidden();
+  await page.locator('#board-offers summary', { hasText: 'Fly a job again (2)' }).click();
+  await expect(offered(page, 'Lamplighter')).toContainText('you still get its medal');
+  await expect(offered(page, 'Cold Boot')).toContainText('There is no money for flying it a second time.');
   // Lamplighter flown again: from its start, its words only shown (Rask's brief), the story's drill reached kept as it was
-  await page.locator('#board-done button', { hasText: 'Lamplighter' }).click();
+  await offered(page, 'Lamplighter').locator('button').click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive, null, { timeout: 90_000 });
-  await expect(page.locator('#school-step')).toContainText('Lamplighter 1/2');
+  await expect(page.locator('#school-step')).toContainText('Lamplighter 1/4');
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(kept.step).toBe(1);
   expect(kept.done).toEqual(['coldBoot', 'lamplighter']);
   expect(errors).toEqual([]);
 });
 
-test('the job board from the keys: a number opens its list, the arrows choose a row and show its note, Escape folds the list, Enter flies the row chosen', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot', 'lamplighter'], step: 0, coins: 90, bond: 24940, ratings: 10, parts: ['patch'], medals: [] })));
-  const errors = await openGame(page);
-  await page.click('#campaign');
-  await expect(page.locator('#board')).toBeVisible();
-  // no side jobs yet: the jobs done are the first list
-  await expect(page.locator('#board-tab-side')).toBeHidden();
-  await page.keyboard.press('1');
-  await expect(page.locator('#board-panel-done')).toBeVisible();
-  await expect(page.locator('#board-done button').first()).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#board-panel-done')).toBeHidden();
-  await expect(page.locator('#board')).toBeVisible();
-  await page.keyboard.press('1');
-  await page.keyboard.press('ArrowDown');
-  const lamplighter = page.locator('#board-done button', { hasText: 'Lamplighter' });
-  await expect(lamplighter).toBeFocused();
-  await expect(page.locator('#board-panel-done .board-detail')).toContainText('pays only its medal');
+test('the star map from the keys: left and right go from place to place, Enter goes on with the story wherever the card stands, and an offer reached with the arrows is taken by Enter', async ({ page }) => {
+  const errors = await boardAfterPilotEpisode(page, 0);
+  // the place itself, or the planet it has melted into at this zoom
+  const next = (await page.locator('#board-places button.next').getAttribute('data-holds'))!;
+  const pressed = page.locator('#board-places button[aria-pressed="true"]');
+  await expect(page.locator('#board-go')).toBeFocused();
+  await expect(pressed).toHaveAttribute('data-holds', next);
+  // sunward to the next place known: the card shows it, and the way on names where it goes
+  await page.keyboard.press('ArrowLeft');
+  await expect(pressed).not.toHaveAttribute('data-holds', next);
+  await expect(pressed).toBeFocused();
+  await expect(page.locator('#board-next')).toBeHidden();
+  await expect(page.locator('#board-go')).toBeVisible();
+  // down into the card's offers, a side trip taken by Enter
+  await lookAt(page, 'mercury');
+  const trip = offered(page, 'Terminator Run').locator('button');
+  for (let k = 0; k < 12 && !(await trip.evaluate((button) => button === document.activeElement)); k++) await page.keyboard.press('ArrowDown');
+  await expect(trip).toBeFocused();
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => window.game.school?.attempt?.live, null, { timeout: 90_000 });
-  await expect(page.locator('#school-step')).toContainText('Lamplighter 1/2');
+  await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'mercury', null, { timeout: 90_000 });
   expect(errors).toEqual([]);
 });
 
-test('a free flight at a place reached: a black box flown onto is taken and kept, its last words on screen, and the pause menu goes back to the board, which counts it', async ({ page }) => {
+test('the Host’s own cabin: everything there is touched, the eyes go close to the photographs one by one, and the way back is the star map', async ({ page }) => {
+  await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify({ ...kept, done: [...kept.done, 'rheasilvia', 'occator'], opened: ['rheasilvia'], needs: { found: ['kesh'], met: ['kesh'] } })), CHAPTER_ONE_DONE);
+  const errors = await openGame(page);
+  await page.click('#campaign');
+  await expect(page.locator('#board-cabin-line')).toContainText('1 of 15 photographs');
+  await page.click('#board-cabin-button');
+  await expect(page.locator('#parlor-answers button')).toHaveCount(2, { timeout: 180_000 });
+  // at the door every thing is named; the bed and the desk are before him
+  await page.locator('.parlor-mark', { hasText: 'Photographs' }).click();
+  await expect(page.locator('#cabin-look')).toContainText('1 of 15');
+  await expect(page.locator('.cabin-spot:visible')).toHaveCount(15, { timeout: 60_000 });
+  await page.locator('.cabin-spot').first().click();
+  await expect(page.locator('#cabin-look b')).toHaveText('Room to Dance');
+  await page.keyboard.press('Digit1');
+  await expect(page.locator('#cabin-look b')).toHaveText('Still missing');
+  await page.keyboard.press('Digit2');
+  await page.keyboard.press('Digit3');
+  await expect(page.locator('#cabin-look')).toBeHidden();
+  await page.keyboard.press('Digit2');
+  await expect(page.locator('#board')).toBeVisible({ timeout: 60_000 });
+  expect(errors).toEqual([]);
+});
+
+test('a free flight at a place reached: a black box flown onto is taken and kept, its last words on screen, and the pause menu goes back to the star map, which counts it', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('solartournament.campaign', JSON.stringify({ done: ['coldBoot'], step: 0, coins: 0, bond: 25000, parts: ['patch'] })));
   const errors = await openGame(page);
   await page.click('#campaign');
   // only the Boneyard is reached, and Patience's galley not yet
-  await expect(page.locator('#board-free button')).toHaveCount(1);
-  await expect(page.locator('#board-free button')).toContainText('Free flight: The Boneyard');
-  await expect(page.locator('#board-free button')).toContainText('Black boxes 0/3 · chip not found');
+  await expect(page.locator('#board-places button')).toHaveCount(1);
+  const free = offered(page, 'Free flight');
+  await expect(free).toContainText('Black boxes 0/3 · chip not found');
+  await page.click('#board-ship-button');
+  await expect(page.locator('#board-galley .board-offer')).toHaveCount(0);
   await expect(page.locator('#board-finds')).toContainText('Black boxes 0/75 · data chips 0/25');
-  await page.click('#board-tab-free');
-  await page.click('#board-free button');
+  // the ship on its pad has the screen to itself: Escape brings the map back
+  await page.keyboard.press('Escape');
+  await lookAt(page, 'boneyard');
+  await free.locator('button').click();
   await page.waitForFunction(() => window.game.state === 'playing' && window.game.me?.alive && window.game.school?.attempt?.live && window.game.hunt.here.length === 4, null, { timeout: 90_000 });
   // the clone set onto the first black box: taken
   await page.evaluate(async () => {
@@ -447,16 +504,16 @@ test('a free flight at a place reached: a black box flown onto is taken and kept
   await expect(page.locator('#transmission')).toContainText('Vela Okonkwo-Brandt');
   await expect(page.locator('#transmission')).toContainText('the last one too');
   await expect.poll(() => page.evaluate(() => window.game.hunt.group.children[0].visible)).toBe(false);
-  // nothing ends it by itself: the pause menu leaves it for the board
+  // nothing ends it by itself: the pause menu leaves it for the star map
   await page.keyboard.press('Escape');
   await page.click('#quit');
   await expect(page.locator('#board')).toBeVisible();
-  await expect(page.locator('#board-free button')).toContainText('Black boxes 1/3 · chip not found');
+  await expect(free).toContainText('Black boxes 1/3 · chip not found');
   await expect(page.locator('#board-finds')).toContainText('Black boxes 1/75');
   expect(errors).toEqual([]);
 });
 
-/** The game opened, the story done up to Pilot Episode with the drill reached in the next job at `step`, the job board open; the page's errors. */
+/** The game opened, the story done up to Pilot Episode with the drill reached in the next job at `step`, the star map open; the page's errors. */
 async function boardAfterPilotEpisode(page: Page, step: number): Promise<string[]> {
   const errors = await openGame(page);
   await page.evaluate(
@@ -473,28 +530,18 @@ async function boardAfterPilotEpisode(page: Page, step: number): Promise<string[
   return errors;
 }
 
-/**
- * Takes a side job from the board: its list opened, the place's group unfolded where it is folded
- * (only the place the story stands at is open), and the job of that name in it.
- */
-async function sideJob(page: Page, place: string, name: string) {
-  await page.click('#board-tab-side');
-  const group = page.locator('#board-side .board-group', { hasText: place });
-  if (!(await group.evaluate((element) => (element as HTMLDetailsElement).open))) await group.locator('summary').click();
-  return group.locator('button', { hasText: name });
-}
-
-test('the job board offers a side trip once Act II has begun, flies it at its place from its start, and keeps the story where it stands', async ({ page }) => {
+test('the star map offers a side trip once Act II has begun, flies it at its place from its start, and keeps the story where it stands', async ({ page }) => {
   // the story done up to Pilot Episode, the drill reached in the next job kept at 2
   const errors = await boardAfterPilotEpisode(page, 2);
-  await expect(page.locator('#board-tab-side')).toBeVisible();
-  // Mercury, and the courier runs of the places reached so far
-  await expect(page.locator('#board-side button', { hasText: 'Terminator Run' })).toHaveCount(1);
-  await expect(page.locator('#board-side button', { hasText: 'Courier Run' })).toHaveCount(4);
-  // the place the story stands at is open in the list, the others folded under their names
-  await page.click('#board-tab-side');
-  await expect(page.locator('#board-side details.board-group[open]')).toHaveCount(1);
-  await page.locator('#board-side button', { hasText: 'Terminator Run' }).click();
+  // the courier runs at the places reached so far, each at its own, and Mercury with a sign that something waits
+  for (const place of ['rheasilvia', 'occator', 'phobos', 'callisto']) {
+    await lookAt(page, place);
+    await expect(offered(page, 'Courier Run')).toHaveCount(1);
+  }
+  await lookAt(page, 'mercury');
+  await expect(page.locator('#board-places [data-place="mercury"] .map-sign')).toBeVisible();
+  await expect(page.locator('#board-here-name')).toHaveText('Caloris');
+  await offered(page, 'Terminator Run').locator('button').click();
   // its run flown from the start, its briefing said in flight
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.me?.alive && window.game.venue?.id === 'mercury', null, { timeout: 90_000 });
   await expect(page.locator('#school-step')).toContainText('Terminator Run 1/2');
@@ -504,22 +551,20 @@ test('the job board offers a side trip once Act II has begun, flies it at its pl
   expect(errors).toEqual([]);
 });
 
-test('a courier run on the job board: six beacons laid at its place from its start, the clock starting at the first', async ({ page }) => {
+test('a courier run on the star map: six beacons laid at its place from its start, the clock starting at the first', async ({ page }) => {
   const errors = await boardAfterPilotEpisode(page, 0);
-  const run = await sideJob(page, 'Valhalla', 'Courier Run');
-  await expect(run).toContainText('Gold time');
-  // chosen, its gold time stands in the list's detail line
-  await run.hover();
-  await expect(page.locator('#board-panel-side .board-detail')).toContainText('Gold time');
-  await run.click();
+  await lookAt(page, 'callisto');
+  await expect(offered(page, 'Courier Run')).toContainText('Gold time');
+  await offered(page, 'Courier Run').locator('button').click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'callisto', null, { timeout: 90_000 });
   expect(await page.evaluate(() => window.game.school.attempt.points.length)).toBe(6);
   expect(errors).toEqual([]);
 });
 
-test('an ambush on the job board: the bandits round the client’s lane at its place (at Valhalla one), all of them down wins', async ({ page }) => {
+test('an ambush on the star map: the bandits round the client’s lane at its place (at Valhalla one), all of them down wins', async ({ page }) => {
   const errors = await boardAfterPilotEpisode(page, 0);
-  await (await sideJob(page, 'Valhalla', 'Ambush')).click();
+  await lookAt(page, 'callisto');
+  await offered(page, 'Ambush').locator('button').click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'callisto' && window.game.jumpers?.bots.length === 1, null, { timeout: 90_000 });
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
@@ -528,9 +573,10 @@ test('an ambush on the job board: the bandits round the client’s lane at its p
   expect(errors).toEqual([]);
 });
 
-test('a mining run on the job board: rock broken sheds its ore, and the ore flown in wins it', async ({ page }) => {
+test('a mining run on the star map: rock broken sheds its ore, and the ore flown in wins it', async ({ page }) => {
   const errors = await boardAfterPilotEpisode(page, 0);
-  await (await sideJob(page, 'Rheasilvia', 'Mining Run')).click();
+  await lookAt(page, 'rheasilvia');
+  await offered(page, 'Mining Run').locator('button').click();
   await page.waitForFunction(() => window.game.school?.attempt?.live && window.game.venue?.id === 'rheasilvia', null, { timeout: 90_000 });
   // two rocks broken just ahead of the hull, and every glint of their ore flown through in turn
   await page.evaluate(async () => {
@@ -552,13 +598,33 @@ test('a mining run on the job board: rock broken sheds its ore, and the ore flow
 
 /** The running mission at its drill `step`, without an error on the page. */
 async function movesOn(page: Page, step: number, errors: string[]) {
-  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 20_000 }).toBe(step);
+  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 90_000 }).toBe(step);
   expect(errors).toEqual([]);
 }
 
-/** The campaign as `kept` says, the game opened and the next job taken; the page's errors. */
+/** Whatever somebody says answered with the first answer offered, until `reached` holds (`timeout` ms at most). */
+async function answeredUntil(page: Page, reached: () => Promise<boolean>, timeout: number) {
+  await expect
+    .poll(
+      async () => {
+        if (await page.locator('#parlor-answers button').first().isVisible()) await page.keyboard.press('Digit1');
+        return reached();
+      },
+      { timeout },
+    )
+    .toBe(true);
+}
+
+/** What somebody says at a job's end answered, until the job `id` is done. */
+const answeredUntilDone = (page: Page, id: string) => answeredUntil(page, () => page.evaluate((id) => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes(id), id), 120_000);
+
+/** What somebody says before a flight answered, until the mission flies its drill `step` at `venue`. */
+const answeredUntilFlown = (page: Page, venue: string, step: number) =>
+  answeredUntil(page, () => page.evaluate(([venue, step]) => !!(window.game.venue?.id === venue && window.game.school?.stepIndex === step && window.game.school.attempt?.live), [venue, step] as const), 180_000);
+
+/** The campaign as `kept` says, the scenes its chapters begin with seen unless it says which (`opened`), the game opened and the next job taken; the page's errors. */
 async function takeJobFrom(page: Page, kept: object): Promise<string[]> {
-  await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), kept);
+  await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), { opened: [...HUNT_PLACES], ...kept });
   const errors = await openGame(page);
   await takeNextJob(page);
   return errors;
@@ -612,7 +678,7 @@ test('chapter 3 opens at Occator: the clone held before the market’s mouth is 
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   }, '/src/world/ceres.ts');
-  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 20_000 }).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.game.school?.stepIndex), { timeout: 90_000 }).toBe(1);
   // the mission runs on into the Ore Barge, the laser fitted as it begins: three thousand from the wallet, three thousand on the debt
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).parts.includes('laser')), { timeout: 120_000 }).toBe(true);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
@@ -622,19 +688,24 @@ test('chapter 3 opens at Occator: the clone held before the market’s mouth is 
   expect(errors).toEqual([]);
 });
 
-test('the Gullet: on the job board once Occator is reached, Kesh behind her counter in person, the bar’s plate, and Leave back to the board', async ({ page }) => {
-  test.setTimeout(300_000);
-  const kept = { ...CHAPTER_TWO_DONE, done: [...CHAPTER_TWO_DONE.done, 'occator'] };
+/** The game opened on this campaign, the Gullet entered from the star map's card of Occator, its plate up once Kesh has greeted the clone; the page's errors. */
+async function enterGullet(page: Page, kept: object): Promise<string[]> {
   await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), kept);
   const errors = await openGame(page);
   await page.click('#campaign');
-  await expect(page.locator('#board-bar button')).toHaveCount(1);
-  await page.click('#board-bar button');
-  // the clone in the bar, its plate up once Kesh has greeted it
+  await lookAt(page, 'occator');
+  await offered(page, 'The Gullet').locator('button').click();
   await page.waitForFunction(() => window.game.stage && !document.getElementById('gullet')!.hidden, null, { timeout: 180_000 });
+  return errors;
+}
+
+test('the Gullet: on the star map once Occator is reached, Kesh behind her counter in person, the bar’s plate, and Leave back to the map', async ({ page }) => {
+  test.setTimeout(300_000);
+  const kept = { ...CHAPTER_TWO_DONE, done: [...CHAPTER_TWO_DONE.done, 'occator'] };
+  const errors = await enterGullet(page, kept);
   // the set, the silent drinkers and Kesh
-  await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
-  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd-figures')?.userData.members === 5, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.game.stage.root.children.filter((child: { name: string }) => !child.name.startsWith('held:')).length === 3, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd-figures')?.userData.members === 7, null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('occator');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).gullet)).toBe(true);
   // the Host answers Kesh, by a click and by a key: her reply is written, what was said is kept
@@ -650,9 +721,10 @@ test('the Gullet: on the job board once Occator is reached, Kesh behind her coun
   await expect(page.locator('#parlor-bottle')).toBeVisible({ timeout: 90_000 });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).bar)).toEqual({ said: ['drink', 'cave'], knocked: 1, took: -1 });
   await page.click('#gullet-leave');
-  // Kesh sees the clone off, and the job board is back, the Gullet on it still, never done
+  // Kesh sees the clone off, and the star map is back, the Gullet on it still, never done
   await page.waitForFunction(() => !window.game.stage && !document.getElementById('board')!.hidden, null, { timeout: 60_000 });
-  await expect(page.locator('#board-bar button')).toHaveCount(1);
+  await lookAt(page, 'occator');
+  await expect(offered(page, 'The Gullet')).toHaveCount(1);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('gullet'))).toBe(false);
   expect(errors).toEqual([]);
 });
@@ -661,11 +733,7 @@ test('Kesh’s offers: a rumor opens Occator’s smuggling run, a bet goes into 
   test.setTimeout(400_000);
   // Occator reached, its courier run done (a gold time to bet on), coins in the wallet, a regular
   const kept = { ...CHAPTER_TWO_DONE, done: [...CHAPTER_TWO_DONE.done, 'occator', 'courier:occator'], coins: 2000, gullet: true };
-  await page.addInitScript((kept) => localStorage.setItem('solartournament.campaign', JSON.stringify(kept)), kept);
-  const errors = await openGame(page);
-  await page.click('#campaign');
-  await page.click('#board-bar button');
-  await page.waitForFunction(() => window.game.stage && !document.getElementById('gullet')!.hidden, null, { timeout: 180_000 });
+  const errors = await enterGullet(page, kept);
   // a rumor for a drink: her word on the plate, Occator's smuggling run open before the Rockborn know the Host
   await page.locator('#gullet-offers button', { hasText: 'A rumor for a drink' }).click();
   await expect(page.locator('#gullet-offers')).toContainText('cargo nobody counts');
@@ -683,7 +751,7 @@ test('Kesh’s offers: a rumor opens Occator’s smuggling run, a bet goes into 
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
   });
-  await page.waitForFunction(() => window.game.jumpers?.bots.length === 2 && window.game.jumpers.bots.every((bot: { ship: { alive: boolean } }) => bot.ship.alive), null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.jumpers?.bots.length === 2 && window.game.jumpers.bots.every((bot: { ship: { alive: boolean } }) => bot.ship.alive), null, { timeout: 90_000 });
   await page.evaluate(() => {
     // as the game kills a clone: its hull gone, and its death counted (the scar; the Pit's one clone a night costs no print)
     const game = window.game;
@@ -691,9 +759,10 @@ test('Kesh’s offers: a rumor opens Occator’s smuggling run, a bet goes into 
     game.me.structural(Infinity, game.time);
     game.shipDestroyed(game.me, null, 'rock', 'rock');
   });
-  // the night over: the board again, a wave paid in cash and no print, the record kept; the Pit is no job, so the bet stays in the book
+  // the night over: the star map again, a wave paid in cash and no print, the record kept; the Pit is no job, so the bet stays in the book
   await page.waitForFunction(() => !document.getElementById('board')!.hidden, null, { timeout: 60_000 });
-  await expect(page.locator('#board-side .board-group', { hasText: 'Occator' }).locator('button', { hasText: 'Smuggling Run' })).toHaveCount(1);
+  await lookAt(page, 'occator');
+  await expect(offered(page, 'Smuggling Run')).toHaveCount(1);
   campaign = await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!));
   expect(campaign.pit).toBe(1);
   expect(campaign.coins).toBe(2000 - 60 - 250 + PIT_PURSE);
@@ -712,7 +781,7 @@ test('Ore Barge sets the barge out on its lane, sends the scrappers at its hull,
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
   });
-  await page.waitForFunction(() => window.game.school.attempt?.count === 2 && window.game.jumpers?.bots.every((b: { ship: { alive: boolean } }) => b.ship.alive), null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.school.attempt?.count === 2 && window.game.jumpers?.bots.every((b: { ship: { alive: boolean } }) => b.ship.alive), null, { timeout: 90_000 });
   await page.evaluate(() => (window.game.timeScale = 1));
   expect(errors).toEqual([]);
 });
@@ -722,9 +791,9 @@ test('Repo Men: the tug’s harpoon reels the hull in, and beams on its winch br
   const errors = await takeJobFrom(page, kept);
   await page.waitForFunction(() => window.game.venue?.id === 'occator' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.me?.alive, null, { timeout: 180_000 });
   // the harpoon bites and the cable shortens
-  await page.waitForFunction(() => window.game.school.attempt?.reach > 0, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.school.attempt?.reach > 0, null, { timeout: 90_000 });
   const first = await page.evaluate(() => window.game.school.attempt.reach);
-  await expect.poll(() => page.evaluate(() => window.game.school.attempt?.reach ?? 0), { timeout: 10_000 }).toBeLessThan(first - 200);
+  await expect.poll(() => page.evaluate(() => window.game.school.attempt?.reach ?? 0), { timeout: 90_000 }).toBeLessThan(first - 200);
   // beams that end on the winch count, and enough of them break the hull free
   await page.evaluate(async () => {
     const game = window.game;
@@ -828,7 +897,7 @@ test('Pilot Episode: over Valhalla on Callisto, on air, a moment pays double its
   await page.evaluate(() => window.game.moment('double'));
   expect(await page.evaluate(() => window.game.missionStyle)).toBe(50);
   await page.evaluate(() => (window.game.jumpers.bots[0].ship.alive = false));
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('pilotEpisode')), { timeout: 180_000 }).toBe(true);
+  await answeredUntilDone(page, 'pilotEpisode');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).ratings) - before).toBe(300 + 50);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).modules)).toContain('radar');
   expect(errors).toEqual([]);
@@ -851,7 +920,7 @@ test('Ice Run: the Loose harpoon the ice tugs, one each, sparing the Magpie’s 
     hooked[i]!.alive = false;
     return [i, hooked[i]!.name] as const;
   });
-  await expect.poll(() => page.evaluate((i) => window.game.school.markers.hookedBy[i]?.name ?? null, index), { timeout: 20_000 }).not.toBe(name);
+  await expect.poll(() => page.evaluate((i) => window.game.school.markers.hookedBy[i]?.name ?? null, index), { timeout: 90_000 }).not.toBe(name);
   expect(errors).toEqual([]);
 });
 
@@ -933,7 +1002,7 @@ for (const [outcome, ratings] of [['shot down', 250], ['let go', 100]] as const)
     expect(onDrive).toEqual([true, false, true]);
     // the clone worn down to where he spares it: he turns away
     await page.evaluate(() => (window.game.me.hull = 20));
-    await page.waitForFunction(() => window.game.school.attempt.count === 1, null, { timeout: 30_000 });
+    await page.waitForFunction(() => window.game.school.attempt.count === 1, null, { timeout: 90_000 });
     expect(await page.evaluate(() => window.game.me.alive)).toBe(true);
     if (outcome === 'shot down') await page.evaluate(() => (window.game.jumpers.bots[0].ship.alive = false));
     else
@@ -962,8 +1031,8 @@ test('Blackout: the first torpedo tried (on by itself after its 20 s), then in t
   await page.waitForFunction(() => window.game.venue?.id === 'io' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live, null, { timeout: 180_000 });
   // the freighter flown on to where the lane meets the tube
   await page.evaluate(() => (window.game.school.attempt.seconds = 1000));
-  await expect(page.locator('#link-lost')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('#link-lost')).toBeHidden({ timeout: 20_000 });
+  await expect(page.locator('#link-lost')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('#link-lost')).toBeHidden({ timeout: 90_000 });
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('blackout')), { timeout: 180_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -1005,7 +1074,7 @@ test('Swing Shift’s sponsor night: Bellamy Crisp in Patience’s galley in the
   const errors = await takeJobFrom(page, { ...chapterFive(...CHAPTER_SEVEN, 'hollowJack', 'harpoon'), step: 2, parts: ['cutter', 'patch', 'thrusters', 'laser', 'stripped', 'drive', 'panels', 'hook'] });
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 120_000 });
   // the set, Hedda and Crisp
-  await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage.root.children.filter((child: { name: string }) => !child.name.startsWith('held:')).length === 3, null, { timeout: 90_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('ganymede');
   expect(errors).toEqual([]);
 });
@@ -1040,7 +1109,7 @@ test('the Haze Duel: Perihelion breaks off once his hull is worn down, before hi
   const errors = await takeJobFrom(page, titanHull('qualifyingHeat', 'pitFight'));
   await page.waitForFunction(() => window.game.venue?.id === 'titan' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 1, null, { timeout: 180_000 });
   expect(await page.evaluate(() => window.game.jumpers.bots[0].ship.name)).toBe('Perihelion');
-  await page.evaluate(() => (window.game.jumpers.bots[0].ship.hull = 30));
+  await page.evaluate(() => (window.game.jumpers.bots[0].ship.hull = 10));
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('hazeDuel')), { timeout: 120_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -1093,11 +1162,11 @@ test('the Plume Yacht: Crisp’s actors fire wide and hurt nobody, then real rai
   await page.waitForFunction(() => window.game.jumpers?.bots[0]?.ship.name === 'Spite', null, { timeout: 60_000 });
   // the raiders one after another, the next once the one before is down
   await downInTurns(page, 1);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('plumeYacht')), { timeout: 120_000 }).toBe(true);
+  await answeredUntilDone(page, 'plumeYacht');
   expect(errors).toEqual([]);
 });
 
-test('Hello, Host: Spare in his grey interceptor, fighting with the Host’s habits, breaks off at half his hull, and his hail follows', async ({ page }) => {
+test('Hello, Host: Spare in his grey interceptor, fighting with the Host’s habits, breaks off at a tenth of his hull, and his hail follows', async ({ page }) => {
   test.setTimeout(300_000);
   // a Host who landed one beam in three and fought up close half the time
   const habits = { shots: 300, hits: 100, fight: 600, near: 300 };
@@ -1109,7 +1178,7 @@ test('Hello, Host: Spare in his grey interceptor, fighting with the Host’s hab
   expect(spare.skills.daring).toBeCloseTo(0.6);
   // his ship is kept in hand: the drill lets go of its people as it ends
   const his = await page.evaluateHandle(() => window.game.jumpers.bots[0].ship);
-  await his.evaluate((ship) => (ship.hull = 45));
+  await his.evaluate((ship) => (ship.hull = 9));
   await page.waitForFunction(() => (window.game.school?.stepIndex ?? 0) > 0, null, { timeout: 60_000 });
   expect(await his.evaluate((ship) => ship.hull)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
@@ -1131,7 +1200,8 @@ test('The Ridge: the hull held still over the crest of Iapetus’s ridge hears t
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, iapetusHull());
   await page.waitForFunction(() => window.game.venue?.id === 'iapetus' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
-  await page.waitForFunction(() => window.game.jumpers?.bots.length === 2, null, { timeout: 30_000 });
+  // they set out 26 s into the drill (WINGMEN_AFTER)
+  await page.waitForFunction(() => window.game.jumpers?.bots.length === 2, null, { timeout: 90_000 });
   await holdAtEcho(page, 'ECHO_EIGHT', 0);
   expect(await page.evaluate(() => window.game.school?.stepIndex ?? 0)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
@@ -1142,7 +1212,7 @@ test('Office Hours at the Ridge’s end: the clone climbs up to Patience’s gal
   // the Ridge at its climb out of the cockpit (its fourth drill)
   const errors = await takeJobFrom(page, { ...iapetusHull(), step: 3 });
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 120_000 });
-  await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage.root.children.filter((child: { name: string }) => !child.name.startsWith('held:')).length === 3, null, { timeout: 90_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('iapetus');
   expect(errors).toEqual([]);
 });
@@ -1172,7 +1242,7 @@ async function trialEnds(page: Page, own: number, rivals: number, name = 'Trial 
     },
     [own, rivals],
   );
-  await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.state === 'results', null, { timeout: 90_000 });
   await expect(page.locator('#results-next')).toContainText(name);
 }
 
@@ -1203,10 +1273,10 @@ const mirandaHull = (...done: string[]) => ({ ...trialsHull('trialRace', 'trialD
 test('Verona Drop: down the cliff’s face through six buoys to the hideout’s mouth', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await takeJobFrom(page, mirandaHull());
-  await page.waitForFunction(() => window.game.venue?.id === 'miranda' && window.game.school?.stepIndex === 0 && window.game.school.attempt?.live, null, { timeout: 180_000 });
+  await answeredUntilFlown(page, 'miranda', 1);
   expect(await page.evaluate(() => window.game.school.attempt.points.length)).toBe(6);
   await visitPoints(page, 0);
-  expect(await page.evaluate(() => window.game.school?.stepIndex ?? 0)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.game.school?.stepIndex ?? 0)).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
 
@@ -1236,7 +1306,7 @@ test('The Sweep: three Navy fighters for the hideout’s mouth, Spare on the Hos
   await page.evaluate(() => {
     for (const bot of window.game.jumpers.bots) bot.ship.alive = false;
   });
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('solartournament.campaign')!).done.includes('theSweep')), { timeout: 120_000 }).toBe(true);
+  await answeredUntilDone(page, 'theSweep');
   expect(await page.evaluate(() => window.game.me?.team ?? -1)).toBe(-1);
   expect(errors).toEqual([]);
 });
@@ -1316,7 +1386,7 @@ test('The File at the Heart Run’s end: Spare aboard Patience in the flesh, Hed
   // the Heart Run at its climb out of the cockpit (its third drill)
   const errors = await takeJobFrom(page, { ...plutoHull(), step: 2 });
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 120_000 });
-  await page.waitForFunction(() => window.game.stage.root.children.length === 3, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage.root.children.filter((child: { name: string }) => !child.name.startsWith('held:')).length === 3, null, { timeout: 90_000 });
   expect(await page.evaluate(() => window.game.venue?.id)).toBe('pluto');
   expect(errors).toEqual([]);
 });
@@ -1403,7 +1473,7 @@ test('Granary: three of Kiln’s beacons called at in turn over Lantern, then th
   expect(await page.evaluate(() => window.game.school.attempt.points.length)).toBe(3);
   await visitPoints(page, 0);
   // Granary: the hull set beside the comet, out of every cone
-  await page.waitForFunction(() => window.game.venue?.id === 'granary' && window.game.school?.stepIndex === 2 && window.game.school.attempt?.live, null, { timeout: 180_000 });
+  await answeredUntilFlown(page, 'granary', 2);
   await page.evaluate(() => {
     const game = window.game;
     game.me.flight.position.copy(game.school.attempt.points[0]).add({ x: 0, y: 4000, z: 0 } as never);
@@ -1497,9 +1567,9 @@ test('The Deal at the Ninth: the Ministry’s cruiser, Spare held in its far cla
 
 test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over the dome, the other new Hosts’ clones round it, Nicole’s aids going dark ring by ring; kept to it, the parade is flown, and the Host wakes on its couch', async ({ page }) => {
   test.setTimeout(300_000);
-  // the Parade at its flight (its sixth drill: after the President in person and Rask's call)
-  const errors = await takeJobFrom(page, { ...ninthHull('theDrain', 'scoutOne', 'feedersComet', 'firstDeath', 'lastOrbit', 'theDeal'), step: 5 });
-  await page.waitForFunction(() => window.game.venue?.id === 'ballroom' && window.game.school?.stepIndex === 5 && window.game.school.attempt?.live, null, { timeout: 180_000 });
+  // the Parade at its flight (its eighth drill: after the President in person and Rask's call)
+  const errors = await takeJobFrom(page, { ...ninthHull('theDrain', 'scoutOne', 'feedersComet', 'firstDeath', 'lastOrbit', 'theDeal'), step: 7 });
+  await page.waitForFunction(() => window.game.venue?.id === 'ballroom' && window.game.school?.stepIndex === 7 && window.game.school.attempt?.live, null, { timeout: 180_000 });
   // the other new Hosts' clones fly round the Magpie's slot
   expect(await page.evaluate(() => window.game.flockShips.map((ship: { name: string }) => ship.name))).toEqual(['Kestrel', 'Halcyon', 'Vireo', 'Jackdaw']);
   await page.evaluate(
@@ -1508,7 +1578,7 @@ test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over
       const game = window.game;
       const slot = game.me.flight.position.clone();
       const start = game.time;
-      while (game.school?.stepIndex === 5 && game.time - start < 90) {
+      while (game.school?.stepIndex === 7 && game.time - start < 90) {
         game.me.flight.position.copy(slotAt(game.school.attempt?.seconds ?? 0, slot));
         game.me.flight.velocity.set(0, 0, 0);
         await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -1516,7 +1586,7 @@ test('chapter 19 at the Ballroom: the Parade’s slot moves along ten rings over
     },
     ['/src/campaign/missions.ts'] as const,
   );
-  expect(await page.evaluate(() => window.game.school?.stepIndex ?? 0)).toBeGreaterThan(5);
+  expect(await page.evaluate(() => window.game.school?.stepIndex ?? 0)).toBeGreaterThan(7);
   // the radar went dark with the firmware
   expect(await page.evaluate(() => document.getElementById('radar')!.hidden)).toBe(true);
   // the Host wakes on couch 14, Pim beside it
@@ -1543,9 +1613,9 @@ test('Ride the Comet: the comet hooked sheds its shower at the hull on the cable
     flight.orientation.premultiply(flight.orientation.clone().setFromUnitVectors(nose, toward));
   });
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })));
-  await page.waitForFunction(() => window.game.tethers.get(window.game.me)?.anchor && window.game.tethers.get(window.game.me).flying <= 0, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.tethers.get(window.game.me)?.anchor && window.game.tethers.get(window.game.me).flying <= 0, null, { timeout: 90_000 });
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV' })));
-  await page.waitForFunction(() => window.game.school.markers.moving.length > 0, null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.game.school.markers.moving.length > 0, null, { timeout: 90_000 });
   expect(errors).toEqual([]);
 });
 
@@ -1568,16 +1638,16 @@ test('The Feeders’ Comet: Scout One on the hook comes free of her moorings and
   await aimAt(false);
   const start = await page.evaluate(() => window.game.drone.flight.position.clone());
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })));
-  await page.waitForFunction(() => window.game.tethers.get(window.game.me)?.anchor?.ship === window.game.drone && window.game.tethers.get(window.game.me).flying <= 0, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.tethers.get(window.game.me)?.anchor?.ship === window.game.drone && window.game.tethers.get(window.game.me).flying <= 0, null, { timeout: 90_000 });
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV' })));
   // straight up, away from her: the cable drags her along
   await aimAt(true);
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })));
-  await page.waitForFunction((start) => window.game.drone.flight.position.distanceTo(start) > 2000, start, { timeout: 30_000 });
+  await page.waitForFunction((start) => window.game.drone.flight.position.distanceTo(start) > 2000, start, { timeout: 90_000 });
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })));
   expect(await page.evaluate(() => window.game.school.attempt.told)).toBe(true);
   // the shower comes down the route ahead of the head: the head and its pieces in flight
-  await page.waitForFunction(() => window.game.school.markers.moving.length > 1, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.school.markers.moving.length > 1, null, { timeout: 90_000 });
   // clear of the route when the head passes: the drill is done
   await page.waitForFunction(() => window.game.school.stepIndex >= 2, null, { timeout: 90_000 });
   expect(errors).toEqual([]);
@@ -1590,7 +1660,7 @@ test('Certification at the Parade’s end: the President in the flesh on his dai
   await page.waitForFunction(() => window.game.stage && window.game.school?.attempt?.live, null, { timeout: 120_000 });
   // the set, the silent crowd (the parade's clones and the dancers rigged, the guests, the quartet and the waiters drawn as
   // instances, all of them in it once fetched) and the President and Quill
-  await page.waitForFunction(() => window.game.stage.root.children.length === 4, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.stage.root.children.filter((child: { name: string }) => !child.name.startsWith('held:')).length === 4, null, { timeout: 90_000 });
   await page.waitForFunction(() => window.game.stage.root.getObjectByName('crowd')!.children.length === 13, null, { timeout: 90_000 });
   const posed = await page.evaluate(async () => (await import('/src/campaign/scenes.ts' as string)).planOf('ballroom').extras.filter((extra: { cast?: string; motion?: string }) => !extra.cast && !extra.motion).length);
   expect(posed).toBeGreaterThan(50);
@@ -1599,13 +1669,13 @@ test('Certification at the Parade’s end: the President in the flesh on his dai
   expect(errors).toEqual([]);
 });
 
-test('the job board offers Nicole’s voice clean or with the old board’s crackle only once her own is back, and keeps the choice', async ({ page }) => {
+test('the star map offers Nicole’s voice clean or with the old board’s crackle only once her own is back, and keeps the choice', async ({ page }) => {
   const errors = await takeJobFrom(page, trialsHull());
   // the link's screen first: a job that starts behind the board would cover it
   await page.waitForFunction(() => window.game.state === 'playing');
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.game.showBoard(true));
-  await page.click('#board-tab-ship');
+  await page.click('#board-ship-button');
   await expect(page.locator('#board-voice')).toBeVisible();
   await expect(page.locator('#board-voice')).toContainText('clean');
   await page.click('#board-voice');
@@ -1629,7 +1699,7 @@ test('Orbit at the Ninth: Scout One drifts ahead on the hull’s flight, the orb
     flight.orientation.premultiply(flight.orientation.clone().setFromUnitVectors(nose, toward));
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' }));
   });
-  await page.waitForFunction(() => window.game.tethers.get(window.game.me)?.anchor?.ship === window.game.drone && window.game.tethers.get(window.game.me).flying <= 0, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.tethers.get(window.game.me)?.anchor?.ship === window.game.drone && window.game.tethers.get(window.game.me).flying <= 0, null, { timeout: 90_000 });
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV' })));
   // she is a light scout, a fifth of an interceptor: the pair still flies
   expect(await page.evaluate(() => window.game.drone.body.mass)).toBe(12000);
@@ -1647,7 +1717,7 @@ test('Orbit at the Ninth: Patience’s printer gone, the clone’s death goes bl
   });
   await expect(page.locator('#no-clone')).toBeVisible();
   await expect(page.locator('#sponsor')).toBeHidden();
-  await page.waitForFunction(() => window.game.me?.alive, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.game.me?.alive, null, { timeout: 90_000 });
   await expect(page.locator('#no-clone')).toBeHidden();
   expect(errors).toEqual([]);
 });

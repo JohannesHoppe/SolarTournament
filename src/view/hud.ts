@@ -344,11 +344,14 @@ export class Hud {
   }
 
   /** Flight school instruction; null hides the panel. Its keys come as markup (see controlLabels), a keyboard's named as the Host's layout prints them. */
-  setSchool(status: { step: string; text: string; keys: string[]; big?: boolean } | null) {
+  setSchool(status: { step: string; text: string; keys: string[]; big?: boolean; thought?: boolean; film?: boolean } | null) {
     this.schoolPanel.hidden = !status;
     if (!status) return;
     setText(this.schoolStep, status.step);
     setText(this.schoolText, status.text);
+    setClass(this.schoolPanel, 'thought', !!status.thought);
+    // a film's words stand under its picture, where no face and no hand is
+    setClass(this.schoolPanel, 'film', !!status.film);
     // the keys large, the moment a drill needs them (see Drill.bigKeys)
     setClass(this.schoolKeys, 'big', !!status.big);
     const keys = status.keys.join('|');

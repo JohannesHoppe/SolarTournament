@@ -41,11 +41,38 @@ describe('a person’s colors in the game’s light', () => {
     const shader = { fragmentShader: THREE.ShaderLib.standard.fragmentShader, vertexShader: THREE.ShaderLib.standard.vertexShader, uniforms: {} };
     cloth.onBeforeCompile(shader as never, null as never);
     expect(shader.fragmentShader).toContain('float chroma');
-    expect(shader.fragmentShader).toContain('float open');
+    expect(shader.fragmentShader).toContain('RE_Direct_Person');
     expect(shader.fragmentShader).toContain('vec2 slope');
+    // GLSL reads from the top: declared before the first use, and the picture's own uniform before both
+    const order = ['#include <map_pars_fragment>', 'varying float vShade', 'varying vec4 vOpen', 'void RE_Direct_Person', 'void main()'].map((text) => shader.fragmentShader.indexOf(text));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(shader.vertexShader).toContain('vShade = _shade');
     expect(shader.fragmentShader).toContain(GLINT.toFixed(4));
     const glow = new THREE.MeshBasicMaterial();
     expect(wornLook(glow).customProgramCacheKey()).not.toBe('person');
+  });
+
+  it('lays thin, half see-through ends over loose hair, and over nothing else', () => {
+    const hair = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ name: 'ada_opacity', alphaTest: 0.5 }));
+    hair.name = 'hair';
+    const figure = personLook(new THREE.Group().add(hair, new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ name: 'ada_body' }))));
+    expect(figure.children).toHaveLength(3);
+    const soft = figure.getObjectByName('hair_ends') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    expect(soft.geometry).toBe(hair.geometry);
+    expect(soft.userData.shadowless).toBe(true);
+    expect([soft.material.transparent, soft.material.depthWrite, hair.material.transparent, hair.material.alphaTest]).toEqual([true, false, false, 0.5]);
+    expect(soft.material.customProgramCacheKey()).toBe('person-hair');
+  });
+
+  it('lights loose hair by how it lies, and lets it cast no hard shadow', () => {
+    const hair = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ name: 'ada_opacity', side: THREE.DoubleSide }));
+    const cloth = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ name: 'ada_body' }));
+    personLook(new THREE.Group().add(hair, cloth));
+    expect([hair.userData.shadowless, cloth.userData.shadowless]).toEqual([true, undefined]);
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    hair.material.onBeforeCompile(shader as never, null as never);
+    expect(shader.fragmentShader).toContain('float faceDirection = 1.0;');
+    expect(hair.material.customProgramCacheKey()).not.toBe(cloth.material.customProgramCacheKey());
   });
 });

@@ -60,7 +60,7 @@ describe('the sound of a room', () => {
   });
 
   it('has its file', () => {
-    for (const name of ['bar', 'galley', 'yard', 'ball', 'ward', 'cellar']) expect(existsSync(`public/assets/sounds/places/${name}.mp3`)).toBe(true);
+    for (const name of ['bar', 'galley', 'yard', 'ball', 'ward', 'cellar', 'hands', 'table']) expect(existsSync(`public/assets/sounds/places/${name}.mp3`)).toBe(true);
   });
 });
 

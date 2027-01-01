@@ -8,7 +8,7 @@ Programs that run on a developer's machine or in a build, never in the player's 
 | [`sounds/`](sounds/) | The mixes of the big moments (a round's start, a fight, a nova) from bought recordings kept outside this repository, into `public/assets/sounds/epic/` | `npm run sounds` (also part of `npm run dev` and `npm run build`) |
 | [`crest/`](crest/) | The seal of the Ministry of War, `public/crest.svg` | `npm run crest` |
 | [`logos/`](logos/) | The lettering of the sponsors' logos as paths, `src/view/brandletters.ts`, from the fonts kept there | `npm run logos` |
-| [`sky/`](sky/) | The real sky's stars, `public/assets/sky/stars.bin`, from the Yale Bright Star Catalogue | `npm run sky` |
+| [`sky/`](sky/) | The real sky's stars, `public/assets/sky/stars.bin`, from Wikidata | `npm run sky` (`npm run sky:fetch` asks Wikidata again) |
 | [`i18n/`](i18n/) | Lists the texts a language's catalog still lacks | `npm run i18n -- de` |
 | [`dupes/`](dupes/) | Finds style rules declared twice | `npm run dupes` (with jscpd) |
 | [`seo/`](seo/) | What search engines and link previews read: every findable page in every language, its head, the sitemap | part of `npm run build` |

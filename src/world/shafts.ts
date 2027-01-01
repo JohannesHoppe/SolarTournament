@@ -6,9 +6,9 @@ import { Randomizer } from '../random';
  * The air of a room in person under its lamps: smoke and dust the light catches, so a lamp throws
  * a cone to be seen and not only a pool on the floor, with single motes drifting through it. The
  * cone is what the light scatters towards the eye along the line of sight, summed in the shader
- * by the angle seen from the lamp (which puts the steps where the light is), drawn as one square
- * standing at the lamp: whatever stands before the lamp hides it, and it ends well short of the
- * lamp's aim, so it never cuts a table or a floor. Looks only; clean rooms (the Ballroom, the
+ * by the angle seen from the lamp (which puts the steps where the light is), from the eye to what
+ * stands there and no farther (view/smoke draws the cones after the scene and gives them its
+ * depth): the smoke behind a head is hidden by it. Looks only; clean rooms (the Ballroom, the
  * Host deck) have none. Off where the picture's quality leaves it out (view/quality, `beams`).
  */
 export interface Shaft {
@@ -38,6 +38,19 @@ const MOTE = 0.08;
 
 /** Every cone and every cloud of motes hung so far, shown as the quality has it. */
 const hung: THREE.Object3D[] = [];
+/** The cones alone, and the layer they are drawn on: never with the scene, only by view/smoke after it. */
+const cones: THREE.Mesh[] = [];
+export const SMOKE = 5;
+/** What the cones read of the scene (set by view/smoke): its depth, the picture's size (px) and the camera's near and far plane. */
+export const SMOKE_DEPTH = { depth: { value: null as THREE.Texture | null }, size: { value: new THREE.Vector2(1, 1) }, range: { value: new THREE.Vector2(1, 1000) } };
+/** The cones to draw in `scene`: those hung in it, shown with everything they hang in. */
+export function smokeIn(scene: THREE.Object3D): THREE.Mesh[] {
+  return cones.filter((cone) => {
+    let part: THREE.Object3D = cone;
+    while (part.visible && part.parent) part = part.parent;
+    return part.visible && part === scene;
+  });
+}
 let shown = true;
 /** Shows or hides them all, those hung later too (see view/quality, `beams`). */
 export function setBeams(drawn: boolean) {
@@ -71,6 +84,7 @@ export function lampShaft({ at, aim, color, intensity, angle, air }: Shaft): THR
     axis: { value: axis },
     time: { value: 0 },
     height: { value: 1 },
+    ...SMOKE_DEPTH,
   };
   const material = { uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false } as const;
   const cone = new THREE.Mesh(
@@ -97,6 +111,9 @@ export function lampShaft({ at, aim, color, intensity, angle, air }: Shaft): THR
         varying vec3 seen;
         varying vec3 lamp;
         varying vec3 down;
+        uniform sampler2D depth;
+        uniform vec2 size;
+        uniform vec2 range;
         ${LIGHT}
         void main() {
           vec3 ray = normalize(seen);
@@ -106,7 +123,10 @@ export function lampShaft({ at, aim, color, intensity, angle, air }: Shaft): THR
           float chord = sqrt(reach * reach - miss * miss);
           float h = max(miss, ${CORE.toFixed(1)});
           float from = atan(max(-nearest, -chord) / h);
-          float upto = atan(chord / h);
+          // as far as what stands there: how far off it is along the line of sight
+          float ahead = range.x * range.y / (range.y - (range.y - range.x) * texture2D(depth, gl_FragCoord.xy / size).x);
+          float upto = atan(min(chord, ahead / -ray.z - nearest) / h);
+          if (upto <= from) discard;
           float turn = (upto - from) / ${STEPS.toFixed(1)};
           // every pixel starts a little elsewhere, so the steps never show as rings
           float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -117,8 +137,11 @@ export function lampShaft({ at, aim, color, intensity, angle, air }: Shaft): THR
           }
           gl_FragColor = vec4(tint * sum * turn / h, 1.0);
         }`,
+      depthTest: false,
     }),
   );
+  cone.layers.set(SMOKE);
+  cones.push(cone);
   cone.onBeforeRender = (renderer) => {
     uniforms.time.value = still ? 0 : performance.now() / 1000;
     uniforms.height.value = renderer.getDrawingBufferSize(SIZE).y;

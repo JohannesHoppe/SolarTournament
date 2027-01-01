@@ -402,7 +402,7 @@ describe('the overdrive, the boost and the dodge', () => {
     c.computer.ignite({ ...IDLE, thrust: 1 });
     expect(c.cabin.calls).toEqual([
       ['jolt', 0.35],
-      ['play', 'explosion', { volume: 0.45, rate: 0.45 }],
+      ['play', 'burn', { volume: 0.8 }],
     ]);
     c.computer.ignite(IDLE);
     c.computer.ignite({ ...IDLE, thrust: 1 });

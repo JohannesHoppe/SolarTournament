@@ -79,7 +79,7 @@ export const TAGS: Record<HuntPlace, readonly Tag[]> = {
     { name: 'Sven Abiodun', role: msg('bounty hunter'), words: msg('The ratings were up. The hull was down. You cannot have both.') },
   ],
   europa: [
-    { name: 'Noor Halvorsen', role: msg('scientist'), words: msg('There is something under the ice. I am sure of it. Someone else will have to be sure next.') },
+    { name: 'Noor Halvorsen', role: msg('scientist'), words: msg('There is something under the ice. I am sure of it. Somebody else will have to go and prove it.') },
     { name: 'Kip Mendez-Lowe', role: msg('tanker crew'), words: msg('The dose meter says no. The dose meter always says no.') },
     { name: 'Amara Fitzgerald', role: HAULER, words: msg('Cold. Just cold. Nobody tells you it is mostly cold.') },
   ],
@@ -96,7 +96,7 @@ export const TAGS: Record<HuntPlace, readonly Tag[]> = {
   titan: [
     { name: 'Gunnar Oyelaran', role: PILOT, words: msg('The haze looks soft. It is not.') },
     { name: 'Delphine Mwangi', role: RACER, words: msg('Colateral Cola, refreshing the system! They made me say it. Even now.') },
-    { name: 'Ottilie Chen', role: HAULER, words: msg('Methane rain on the canopy. Like home. I never had a home like this.') },
+    { name: 'Ottilie Chen', role: HAULER, words: msg('Methane rain on the canopy. Sounds almost like the rain at home. Almost.') },
   ],
   enceladus: [
     { name: 'Paavo Achebe', role: msg('yacht crew'), words: msg('The guests wanted to touch a plume. The guests are fine. I am less fine.') },
@@ -136,7 +136,7 @@ export const TAGS: Record<HuntPlace, readonly Tag[]> = {
   haumea: [
     { name: 'Dagny Obuya', role: msg('depot crew'), words: msg('The moon turns every four hours. I have been dizzy for eleven years.') },
     { name: 'Florin Akande', role: RACER, words: msg('The inside line through the ring! The inside— oh.') },
-    { name: 'Paloma Weiss', role: HAULER, words: msg('Rung one, rung two, rung three. Never saw the top of the ladder.') },
+    { name: 'Paloma Weiss', role: HAULER, words: msg('I bought a map to the third depot. There is no third depot.') },
   ],
   eris: [
     { name: 'Corwin Abara', role: msg('fuel barge crew'), words: msg('The fuel made it. Write that down. The fuel made it.') },
@@ -154,7 +154,7 @@ export const TAGS: Record<HuntPlace, readonly Tag[]> = {
     { name: 'Nils Adebayo-Grant', role: TUG, words: msg('Ice for the Ninth. It is always hungry.') },
   ],
   hole: [
-    { name: 'Seo-yeon Dubois', role: FEEDER, words: msg('Time runs slow down here. That is nice. I will take slow.') },
+    { name: 'Seo-yeon Dubois', role: FEEDER, words: msg('Time runs slower down here. Fine by me. I am in no hurry.') },
     { name: 'Matthias Oduya', role: SETTLER, words: msg('Where are the warm seas? Where are the—') },
     { name: 'Imre Balogun', role: NAVY, words: msg('Orders were to watch it. Nobody said what to do when it watched back.') },
   ],
@@ -164,13 +164,13 @@ export const TAGS: Record<HuntPlace, readonly Tag[]> = {
     { name: 'Augusta Feld', role: msg('waiter'), words: msg('Champagne on the left, gel on the right. Do not mix them up again.') },
   ],
   mercury: [
-    { name: 'Rashid Hollander', role: msg('sun miner'), words: msg('Noon is coming. Noon always comes.') },
+    { name: 'Rashid Hollander', role: msg('sun miner'), words: msg('It is almost noon. I will not make it to the shade.') },
     { name: 'Ilka Moreau', role: msg('sun miner'), words: msg('The glare in my eyes, a thousand degrees under my boots. Best job I ever had.') },
     { name: 'Ziggy Abernathy', role: RACER, words: msg('A personal best on the Terminator Run! Tell them— no, wait, the sun is—') },
   ],
   venus: [
     { name: 'Pearl Ostrowski', role: msg('Colateral Cola chemist'), words: msg('The secret formula is mostly acid. Do not tell marketing.') },
-    { name: 'Hamid Lund', role: RACER, words: msg('Under the deck the paint goes first. Then the rest.') },
+    { name: 'Hamid Lund', role: RACER, words: msg('Under the clouds the paint goes first. Then me.') },
     { name: 'Coco Ferreira', role: msg('gardener'), words: msg('Tomatoes in biodome six. Water them on Tuesdays.') },
   ],
 };

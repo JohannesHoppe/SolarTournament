@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { againPay, bonusOf, boardCounts, CHAPTERS, chapterOf, doneJobs, placeOf, rankShare, sideGroups, starsOf, storyCard } from './boardrows';
+import { againPay, bonusOf, CHAPTERS, chapterOf, doneJobs, placeOf, rankShare, SO_FAR, starsOf, storyCard } from './boardrows';
 import { AGAIN_SHARE, campaignFrom, freshCampaign, MEDAL_SHARE, MISSIONS, RANKS, type Campaign, type MissionId } from './campaign';
 
 const mission = (id: string) => MISSIONS.find((m) => m.id === id)!;
@@ -7,7 +7,7 @@ const story = MISSIONS.filter((m) => !m.side && !m.pit && !m.open);
 /** The story done up to (and with) `last`. */
 const upTo = (last: MissionId, more: Partial<Campaign> = {}): Campaign => ({ ...freshCampaign(), done: story.slice(0, story.findIndex((m) => m.id === last) + 1).map((m) => m.id), ...more });
 
-describe('the job board’s rows', () => {
+describe('the star map’s rows', () => {
   it('give every story job a place of the story and a chapter, never going back as the story goes on', () => {
     let last = 0;
     for (const job of story) {
@@ -76,19 +76,12 @@ describe('the job board’s rows', () => {
     expect(doneJobs(campaign).map((m) => m.id)).toEqual(['coldBoot', 'lamplighter', 'liveTarget']);
   });
 
-  it('group the side jobs by place, the trips without one first and the place the story stands at next', () => {
-    const campaign = upTo('pilotEpisode');
-    const groups = sideGroups(campaign, 'occator');
-    expect(groups[0].place).toBeNull();
-    expect(groups[0].missions.map((m) => m.id)).toContain('terminatorRun');
-    expect(groups[1].place).toBe('occator');
-    // every side job once, in some group
-    const all = groups.flatMap((group) => group.missions);
-    expect(new Set(all.map((m) => m.id)).size).toBe(all.length);
-    expect(all.length).toBe(boardCounts(campaign).side);
-    // a place with no side jobs leaves the story's order as it is
-    expect(sideGroups(campaign, 'ballroom').map((group) => group.place)).toEqual(sideGroups(campaign, null).map((group) => group.place));
-    expect(sideGroups(upTo('coldBoot'), null)).toEqual([]);
-    expect(boardCounts(upTo('coldBoot'))).toEqual({ side: 0, done: 1, bars: 0 });
+  it('tell what happened last in every chapter of the story, in a line or two', () => {
+    const chapters = [...new Set(MISSIONS.filter((m) => !m.side && !m.bar && !m.pit && !m.open).map(chapterOf))].filter((chapter) => chapter !== null);
+    expect(chapters.length).toBeGreaterThanOrEqual(19);
+    for (const chapter of chapters) {
+      expect(SO_FAR[chapter], `chapter ${chapter}`).toBeTruthy();
+      expect(SO_FAR[chapter].split(/\s+/).length, SO_FAR[chapter]).toBeLessThanOrEqual(24);
+    }
   });
 });

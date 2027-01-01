@@ -18,7 +18,7 @@ describe('what comes with dying cheap', () => {
   it('misprints a back-room clone one time in three, as one of its quirks', () => {
     expect(misprint(() => QUIRK_CHANCE)).toBeNull();
     let draws = [0, 0.99];
-    expect(misprint(() => draws.shift()!)).toBe(QUIRKS.at(-1));
+    expect(misprint(() => draws.shift()!)).toBe('sixthFinger');
     draws = [0.1, 0];
     expect(misprint(() => draws.shift()!)).toBe(QUIRKS[0]);
   });

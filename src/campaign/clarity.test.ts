@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { carriedKeys, drillKeys, type Attempt, type Markers, type SchoolContext } from '../game/school';
 import { STOCK } from '../game/hangar';
-import { CAMPAIGN, RASK } from '../music/lines';
+import { CAMPAIGN, PIM, RASK } from '../music/lines';
 import { FlightModel } from '../ship/flight';
 import { LASER_RANGE } from '../ship/ship';
 import { CONTENDER, freshCampaign, goalsOf, MISSIONS, RANKS, rankProgress } from './campaign';
@@ -115,13 +115,14 @@ describe('what the campaign tells a Host who needs a number', () => {
     expect(rankText(CONTENDER + 5)).toBe(RANKS[RANKS.length - 1].name);
     const campaign = freshCampaign();
     expect(goalsOf(campaign)).toEqual([]);
-    campaign.held = true;
+    campaign.done.push('stickneyGrand');
     expect(goalsOf(campaign).map((goal) => goal.met)).toEqual([false, false, false]);
     campaign.done.push('swingShift', 'veronaDrop');
     campaign.ratings = CONTENDER;
     expect(goalsOf(campaign).map((goal) => goal.met)).toEqual([true, true, true]);
-    // Nicole names them in flight the job after Debt Day
-    expect(MISSIONS.find((mission) => mission.id === 'grooveShoot')!.drills[0].asides!.map((aside) => aside.line)).toContain(CAMPAIGN.goals);
+    // Nicole names them in the first race the Games watch, and Pim the way out after the first shift
+    expect(MISSIONS.find((mission) => mission.id === 'lamplighter')!.drills.map((drill) => drill.line)).toContain(PIM.games);
+    expect(MISSIONS.find((mission) => mission.id === 'stickneyGrand')!.drills.flatMap((drill) => drill.asides ?? []).map((aside) => aside.line)).toContain(CAMPAIGN.goals);
   });
 
   it('scans a body of ice held under the crosshair as long as Scout One, calls it ice, counts it, and narrows the search after a while', () => {

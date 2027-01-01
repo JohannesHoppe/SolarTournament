@@ -5,7 +5,7 @@ import { Randomizer } from '../random';
 import { blanketOver, type Lying, mattress, raisedPad, reclined, reclinedGeometry, SINK } from './bedding';
 import { hewn, hewnFace } from './cladding';
 import { wool } from './clinic';
-import { bottles, cableCoils, cans, Clutter, crate, crateStack, deadRat, fileStack, jerrycan, looseSheets, mop, sparkClock, sparkingCable, toolbox, tools } from './clutter';
+import { bottles, cableCoils, cans, Clutter, crate, crateStack, dataBricks, deadRat, jerrycan, looseSheets, mop, sparkClock, sparkingCable, toolbox, tools } from './clutter';
 import { box, deckPlate, FURNITURE_TILE, joined, laid, lampshade, paintedSteel, pipeRun, sagging, tube, tubeRun, upholstery, type Wall, wallTrim } from './fittings';
 import { fit, Fixtures } from './fixtures';
 import { hangLamps, type Lamp, type Spill } from './lamps';
@@ -82,13 +82,15 @@ const TUBE: Hung = { hooks: new THREE.Vector3(-14, HALF.y * 2, 4), cord: 4, trou
 /** The hand lamp somebody hooked to the pipe over couch 14 to see what is wrong with whoever lies there: over the Host's right shoulder, down its body and into the faces of the two before it. */
 const HAND_LAMP = { at: [ALONG[OWN] - 7, 39, -HALF.z + 9], aim: [ALONG[OWN] + 8, 22, -26] } as const;
 const LAMPS: readonly Lamp[] = [
-  { at: [TUBE.hooks.x, TUBE.hooks.y - TUBE.cord - 1.4, TUBE.hooks.z], aim: [TUBE.hooks.x, 0, TUBE.hooks.z - 8], color: TUBE_LIGHT, level: 1.7, angle: 1.3, penumbra: 0.6, soft: 7, reach: 220, rank: 1, air: 3e-4, bounce: 0.55, bounceAt: [TUBE.hooks.x, 20, 0] },
-  { at: HAND_LAMP.at, aim: HAND_LAMP.aim, color: 0xffc080, level: 1.9, angle: 0.85, penumbra: 0.7, reach: 150, rank: 0, air: 3e-4, bounce: 0.12 },
-  { at: [HALF.x - 6, 40, 0], aim: [HALF.x - 26, 0, 0], color: 0xff9a50, level: 1.6, angle: 1.0, penumbra: 0.8, reach: 110, rank: 2, bounce: 0.3 },
+  { at: [TUBE.hooks.x, TUBE.hooks.y - TUBE.cord - 1.4, TUBE.hooks.z], aim: [TUBE.hooks.x, 0, TUBE.hooks.z - 8], color: TUBE_LIGHT, level: 1.7, angle: 1.3, penumbra: 0.6, soft: 7, reach: 220, rank: 1, air: 0.9e-4, wide: 0.35 },
+  { at: HAND_LAMP.at, aim: HAND_LAMP.aim, color: 0xffc080, level: 1.9, angle: 0.85, penumbra: 0.7, reach: 150, rank: 0, air: 0.9e-4, wide: 0.3 },
+  // the caged bulb in the ceiling before the lever, on whoever stands by it
+  { at: [-26, HALF.y * 2 - 5, -27], aim: [-37, 31, -4], color: 0xffc080, level: 1.1, angle: 0.5, penumbra: 0.9, reach: 80, housing: { look: 'cage', off: 5 } },
+  { at: [HALF.x - 6, 40, 0], aim: [HALF.x - 32, 16, 0], color: 0xff9a50, level: 1.9, angle: 1.0, penumbra: 0.8, reach: 110, rank: 2, housing: { look: 'cage', off: 6 } },
 ];
 const SPILLS: readonly Spill[] = [
-  ...([-1, 1] as const).flatMap((side) => ALONG.map((x): Spill => ({ at: [x + 7, 33, side * (HALF.z - 12)], color: 0x6fd8a0, level: 0.6, reach: 40 }))),
-  // the lever's lamp, up into the faces of the two beside it
+  ...([-1, 1] as const).flatMap((side) => ALONG.map((x): Spill => ({ at: [x + 3, 33, side * (HALF.z - 7)], color: 0x6fd8a0, level: 0.6, reach: 40 }))),
+  // the lever's lamp, on the two beside it
   { at: [LEVER.x, LEVER.y + 4, LEVER.z - 6], color: 0xffa040, level: 0.5, reach: 42 },
 ];
 const SURFACES: readonly Surface[] = [{ y: 0, rect: [-HALF.x, -HALF.z, HALF.x, HALF.z] }];
@@ -104,7 +106,7 @@ export function cellar(): THREE.Group {
   const r = new Randomizer(SEED);
   const { x: hx, y: hy, z: hz } = HALF;
   const top = hy * 2;
-  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SEED, ['RASK SALVAGE', 'NAVY SURPLUS', 'NOT FOR SALE']), 0.6), color: 0x5a554c }), 0.5);
+  const steel = glintHeld(new THREE.MeshStandardMaterial({ ...surfaced(industrialSurface(SEED), 0.6), color: 0x5a554c }), 0.5);
 
   // the hole: tread plate on the floor, the rock everywhere else, propped with ribs of old hull
   root.add(laid([box(hx * 2, 4, hz * 2, 0, -2, 0)], deckPlate(SEED, 0x8a857a), DECK_TILE));
@@ -158,19 +160,19 @@ export function cellar(): THREE.Group {
         pads.push(lie(mattress(BUNK.width - 1, end + 0.6, 17.4, SEED + 30)), lie(mattress(BUNK.width - 6, 11.5, 17, SEED + 31).translate(0, 2.2, 0)));
         housings.push(bent(BUNK.width - 0.6, 0.6, -2.8, -1, 17.6));
         for (const s of [-1, 1]) metal.push(tube(ownAt(s * 6, -3, 13), v(x - s * 6, PAD_TOP - 3.6, OWN_HIPS.z - 5), 0.4));
-        blankets.push(lie(blanketOver('host', width, end + 1, 7.6, SEED + 8, 0.4)));
+        blankets.push(lie(blanketOver('host', width, end + 1, 7.6, SEED + 8, 0.4, true)));
       } else {
         pads.push(mattress(BUNK.width - 1, -BUNK.length / 2 + 0.5, BUNK.length / 2 - 0.5, SEED + 40 + k * side).translate(x, PAD_TOP, middle));
         if (!stripped) {
-          pads.push(mattress(BUNK.width - 5, -4, 4, SEED + 50 + k * side).translate(x, PAD_TOP + 1.3, head - side * 5.5));
+          pads.push(mattress(BUNK.width - 5, -4, 4, SEED + 50 + k * side).translate(x, PAD_TOP + 2, head - side * 5.5));
           const { figure } = SLEEPING.find((s) => s.side === side && s.k === k)!;
           const hips = hipsOf(side, k);
-          blankets.push(rotateY(blanketOver(figure, width, -(BUNK.length - 19.6), 3.6, SEED + 10 + k + side, 0.6), side > 0 ? 0 : Math.PI).translate(hips.x, PAD_TOP, hips.z));
+          blankets.push(rotateY(blanketOver(figure, width, -(BUNK.length - 19.6), 3.6, SEED + 10 + k + side, 0.4, true), side > 0 ? 0 : Math.PI).translate(hips.x, PAD_TOP, hips.z));
         }
       }
-      // the bag on its hook off the pipes, its line down into the arm (none on the stripped bunk, its hook empty)
+      // the bag on its hook off the ceiling, its line down into the arm (none on the stripped bunk, its hook empty)
       const hook = v(x - side * 9, top - 7, side * (hz - 9));
-      metal.push(tube(hook, v(hook.x, top - 4, hook.z), 0.2, 5), box(4, 0.4, 0.4, hook.x, hook.y, hook.z));
+      metal.push(tube(hook, v(hook.x, top - 0.5, hook.z), 0.3, 6), box(4, 0.5, 0.5, hook.x, hook.y, hook.z));
       if (!stripped) {
         bags.push(new THREE.CapsuleGeometry(1.7, 4.4, 4, 10).scale(1, 1, 0.45).translate(hook.x, hook.y - 4.4, hook.z).toNonIndexed());
         const out = v(hook.x, hook.y - 8.2, hook.z);
@@ -199,7 +201,7 @@ export function cellar(): THREE.Group {
   }
   root.add(laid(pads, new THREE.MeshStandardMaterial({ map: tickingTexture(), roughness: 0.95 }), 40), laid(housings, paintedSteel(SEED + 4, 0x6a6a5e), FURNITURE_TILE));
   root.add(new THREE.Mesh(joined(cables), new THREE.MeshStandardMaterial({ color: 0x1a1917, roughness: 0.6 })));
-  root.add(new THREE.Mesh(joined(blankets), wool(SEED + 5, 0x6e7058, 0.05)));
+  root.add(new THREE.Mesh(joined(blankets), wool(SEED + 5, 0x434d3e, 0.05)));
   root.add(new THREE.Mesh(joined(bags), new THREE.MeshPhysicalMaterial({ color: 0xa8956a, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.2 })));
   root.add(new THREE.Mesh(joined(lines), new THREE.MeshStandardMaterial({ color: 0xb8a878, roughness: 0.35 })));
 
@@ -240,7 +242,7 @@ export function cellar(): THREE.Group {
   mop(clutter, v(70, 0, 12), 0.7);
   jerrycan(clutter, v(2, 0, 22), 0.6);
   cableCoils(clutter, v(-56, 0, -4), 3);
-  fileStack(clutter, v(56, 0, -8), 0.3, 5, SEED + 22);
+  dataBricks(clutter, v(56, 0, -8), 0.3, 5, SEED + 22);
   looseSheets(clutter, v(8, 0, 4), 12, 5, SEED + 23);
   bottles(clutter, [[ALONG[OWN] + 11.5, 0, 34, false, 1], [ALONG[OWN] + 14, 0, 31, false, 0]]);
   cans(clutter, [[6, 0, -20, true], [-40, 0, 24, true], [44, 15.4, 22, false]]);

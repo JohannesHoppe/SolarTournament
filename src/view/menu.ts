@@ -1,7 +1,7 @@
 import type { Broadcast } from '../game/broadcast';
 import type { Earned } from '../game/hangar';
 import { ROUND_MODES } from '../game/race';
-import type { SchoolCourse } from '../game/school';
+import { OWN_LINES, type SchoolCourse } from '../game/school';
 import { MODE_NAMES } from '../game/tournament';
 import { pageHref } from '../i18n/links';
 import { builtSite, chooseLocale, currentLocale, LOCALE_NAMES, LOCALES, t } from '../i18n/i18n';
@@ -13,7 +13,7 @@ import { roomFromFragment, type Room } from '../net/room';
 import { cleanName } from '../net/validate';
 import { storageGet, storageSet } from '../storage';
 import type { Board } from './board';
-import { CAST_NAMES, castOf } from '../music/lines';
+import { speakerOf } from '../music/lines';
 import type { Graphics } from './graphics';
 import type { HangarPlate } from './hangarplate';
 import type { RoundPlate, SchoolPlate, SoloPlate } from './plates';
@@ -359,8 +359,8 @@ export class Menu {
     $('pause-transcript').hidden = !lines.length;
     $('pause-lines').replaceChildren(
       ...lines.map((line) => {
-        const who = castOf(line);
-        return Object.assign(document.createElement('li'), { textContent: who ? t('{who}: {line}', { who: t(CAST_NAMES[who]), line: t(line) }) : t(line) });
+        const who = speakerOf(line);
+        return Object.assign(document.createElement('li'), { textContent: who ? t('{who}: {line}', { who: t(who), line: t(line) }) : OWN_LINES.has(line) ? t('You: “{line}”', { line: t(line) }) : t(line) });
       }),
     );
   }
@@ -468,7 +468,7 @@ export class Menu {
           if (action === 'back' || action === 'pause') hangar.show(false);
           break;
         }
-        // on the campaign's job board Enter takes the next job (or the row reached with the keys), Escape folds an open list first
+        // on the campaign's star map Enter takes the next job (or the row reached with the keys), Escape folds an open list first
         if (board.open) {
           if (action === 'confirm') board.confirm();
           if (action === 'back' || action === 'pause') board.back();

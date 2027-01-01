@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import type { Campaign } from '../campaign/campaign';
 import { bottleStands, type Happening, Parlor, type Talk, type ThingId, THINGS } from '../campaign/parlor';
 import type { CampaignRun } from '../campaign/run';
-import { Conversation, type TalkId } from '../campaign/talks';
+import { Cabin } from '../campaign/cabin';
+import { Conversation, type VisitId } from '../campaign/talks';
 import { t } from '../i18n/i18n';
 import type { Action, Device } from '../input/input';
-import { CAST_COLORS, CAST_NAMES, castOf } from '../music/lines';
+import { CAST_COLORS, castOf, speakerOf } from '../music/lines';
 import type { Sound } from '../sound/audio';
 import type { Speaker } from '../sound/speaker';
-import { GULLET_THINGS, gulletLoose, inGullet } from '../world/gullet';
+import { GULLET_GUNMAN, GULLET_THINGS, gulletLoose, inGullet } from '../world/gullet';
 import { inCellar, LEVER, throwLever } from '../world/cellar';
 import type { Loose } from '../world/loose';
+import { HELMET_AT, inRestaurant, serve, TABLE_SPOTS } from '../world/restaurant';
+import { CabinView } from './cabin';
 import { type FramePoint, toFrame, viewport } from './screen';
 import type { Stage } from './stage';
 
@@ -19,6 +22,14 @@ const $ = (id: string) => document.getElementById(id)!;
 /** How long the picture stays black for the night (s), and how long Kesh's word before it stands at least where no voice says it. */
 const NIGHT_SECONDS = 4;
 const NIGHT_AFTER = 3;
+/** Once the man at the wall is insulted he has his gun up before the clone's eyes have turned to him; he cocks it at COCKS and fires at DRAWS (s); where his head is (the Gullet's frame). */
+const COCKS = 1.2;
+const DRAWS = 2;
+const GUNMAN = GULLET_GUNMAN.clone().setY(31);
+/** A guest told to take his helmet off: it is off after HELMET_OFF, the clone looking out of the window at AWAY (the restaurant's frame) until then, and the talk goes on at LOOKED_BACK (s). */
+const HELMET_OFF = 2.6;
+const LOOKED_BACK = 4;
+const AWAY = new THREE.Vector3(-400, 10, -40);
 /** How much of half the screen a thing's name keeps to: off it, it is not shown. */
 const IN_VIEW = 0.92;
 /** How long a talk's last word stands before the scene goes on, where no voice says it: a moment, and more by its length (s, s a letter). */
@@ -72,9 +83,15 @@ export class ParlorView {
   /** What is done once the clone stands where it went. */
   private then: (() => void) | null = null;
   private busy = false;
+  /** The Host's own cabin: its things on the screen, and what is read about them. */
+  private readonly cabin: CabinView;
   private turning = 0;
   /** Seconds into the night, from Kesh's word on; null by day. */
   private night: number | null = null;
+  /** How long ago a guest was told to take his helmet off (s), the clone's eyes on the window meanwhile; null else. */
+  private unmasking: number | null = null;
+  /** Seconds until the shot falls, once a regular has heard enough; null else. */
+  private drawing: number | null = null;
   private dark = false;
   /** The eyes still shut (Rask's cellar): seconds since the clone lay there, and since the first word was said (null: not yet). */
   private asleep: { since: number; heard: number | null; beat: number } | null = null;
@@ -88,6 +105,7 @@ export class ParlorView {
   private readonly frame: FramePoint = { x: 0, y: 0, offscreen: false, angle: 0 };
 
   constructor(private readonly world: ParlorWorld) {
+    this.cabin = new CabinView(world.camera, () => this.showAnswers());
     for (const thing of Object.keys(THINGS) as ThingId[]) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -136,12 +154,20 @@ export class ParlorView {
     }
   }
 
-  /** A guest's talk or Hedda's, in the galley: nothing there to touch. */
-  talk(who: TalkId) {
-    if (!this.stage) return;
+  /** A guest's talk, Hedda's in the galley, or a word over the comm in the cockpit: nothing there to touch; or the Host's own cabin, all of it to be touched. */
+  talk(who: VisitId) {
+    for (const { button } of this.marks) button.hidden = true;
+    if (who === 'cabin') {
+      $('parlor-said').textContent = '';
+      const cabin = new Cabin(this.ports());
+      this.parlor = cabin;
+      this.cabin.enter(cabin, this.stage!);
+      $('parlor').hidden = false;
+      this.showAnswers();
+      return;
+    }
     const talk = new Conversation(who, this.ports());
     this.begin(talk);
-    for (const { button } of this.marks) button.hidden = true;
     // with the eyes shut the first words wait for the voices (see wakeUp)
     if (talk.opening.length && !this.asleep) this.say(talk.opening);
   }
@@ -174,7 +200,7 @@ export class ParlorView {
   /** The talk is over and its last word said, or read where no voice says it. */
   get over() {
     if (this.lever !== null) return this.lever >= THROW_SECONDS;
-    return !!this.parlor?.over && this.night === null && this.reading <= 0 && !this.world.speaker.speaking;
+    return !!this.parlor?.over && this.night === null && this.unmasking === null && this.reading <= 0 && !this.world.speaker.speaking;
   }
 
   /** The talk stands on the screen while the round runs, never over the pause menu. */
@@ -213,11 +239,14 @@ export class ParlorView {
   close() {
     this.parlor = null;
     this.bar = null;
+    this.cabin.leave();
     this.reading = 0;
     this.then = null;
     this.busy = false;
     this.turning = 0;
     this.night = null;
+    this.drawing = null;
+    this.unmasking = null;
     this.lever = null;
     this.dim(false);
     $('parlor').hidden = true;
@@ -228,12 +257,16 @@ export class ParlorView {
   /** One frame (`dt`, s): the head turned by the arrows, the clone on its way, the names over their things. */
   step(dt: number) {
     const { stage, loose } = this;
-    if (!stage || !this.parlor) return;
-    if (this.turning) stage.turnHead(this.turning, 0, dt);
+    if (!this.parlor) return;
     this.reading = Math.max(0, this.reading - dt);
+    // in the cockpit there is nothing to look at but the answers
+    if (!stage) return;
+    if (this.turning) stage.turnHead(this.turning, 0, dt);
     this.stepNight(dt);
+    this.lookBack(dt);
     this.wakeUp(dt);
     this.stepLever(dt);
+    this.cabin.step();
     if (!loose) return;
     if (this.then && stage.arrived) {
       const then = this.then;
@@ -268,8 +301,8 @@ export class ParlorView {
     $('parlor-said').replaceChildren(
       ...lines.flatMap((line, i) => {
         const who = castOf(line);
-        if (i && castOf(lines[i - 1]) === who) return [` ${t(line)}`];
-        const name = Object.assign(document.createElement('b'), { textContent: who ? CAST_NAMES[who] : 'Nicole' });
+        if (i && castOf(lines[i - 1]) === who && speakerOf(lines[i - 1]) === speakerOf(line)) return [` ${t(line)}`];
+        const name = Object.assign(document.createElement('b'), { textContent: who ? t(speakerOf(line)!) : 'Nicole' });
         name.style.color = who ? CAST_COLORS[who] : '';
         return [name, t(line)];
       }),
@@ -287,7 +320,7 @@ export class ParlorView {
     const { parlor } = this;
     if (!parlor) return;
     $('parlor-answers').replaceChildren(
-      ...(this.night === null && !this.busy && !this.asleep && this.opening <= 0 ? parlor.answers() : []).map((answer, i) => {
+      ...(this.night === null && !this.busy && !this.asleep && this.unmasking === null && this.opening <= 0 ? parlor.answers() : []).map((answer, i) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.append(Object.assign(document.createElement('kbd'), { textContent: `${i + 1}` }), t(answer.text));
@@ -298,6 +331,7 @@ export class ParlorView {
         return button;
       }),
     );
+    this.cabin.show();
     // at the bar nothing is marked until a gamepad marks it: Enter presses the plate there
     this.mark(this.bar ? -1 : 0);
   }
@@ -308,7 +342,9 @@ export class ParlorView {
     if (!asleep) {
       if (this.opening <= 0) return;
       this.opening -= dt;
-      if (this.opening <= 0) this.showAnswers();
+      if (this.opening > 0) return;
+      $('lids').className = '';
+      this.showAnswers();
       return;
     }
     asleep.since += dt;
@@ -355,6 +391,18 @@ export class ParlorView {
       this.stage!.watch(inCellar(LEVER, this.gaze));
       return;
     }
+    if (what === 'helmet') {
+      this.unmasking = 0;
+      this.stage?.watch(inRestaurant(AWAY, this.gaze));
+      return;
+    }
+    if (what === 'shot') {
+      this.drawing = DRAWS;
+      this.draw(true);
+      this.night = 0;
+      this.stage!.watch(inGullet(GUNMAN, this.gaze));
+      return;
+    }
     if (what === 'night' || what === 'dance') {
       this.night = 0;
       return;
@@ -367,6 +415,24 @@ export class ParlorView {
       else if (what === 'throw') loose.hurl(last);
       else loose.push(last);
     });
+  }
+
+  /** The clone looks out of the window until the helmet is off, then back at who sits there. */
+  private lookBack(dt: number) {
+    if (this.unmasking === null) return;
+    const before = this.unmasking;
+    this.unmasking += dt;
+    const past = (moment: number) => before < moment && this.unmasking! >= moment;
+    if (past(HELMET_OFF)) {
+      this.stage?.unmask(inRestaurant(HELMET_AT), 0.7);
+      serve(true);
+      this.stage?.watch(inRestaurant(TABLE_SPOTS.guest, this.gaze).setY(this.stage.eyeHeight));
+    }
+    if (past(LOOKED_BACK)) {
+      this.stage?.watch(null);
+      this.unmasking = null;
+      this.showAnswers();
+    }
   }
 
   /** The clone steps over to a thing, its eyes on it, and does what it came for. */
@@ -385,8 +451,27 @@ export class ParlorView {
     this.showAnswers();
   }
 
+  /** The man at the wall on his feet with his gun, or leaning there with his glass again. */
+  private draw(up: boolean) {
+    this.stage!.show('loafer', !up);
+    this.stage!.show('gunman', up);
+  }
+
   private stepNight(dt: number) {
     if (this.night === null) return;
+    if (this.drawing !== null && !this.dark) {
+      const before = this.drawing;
+      this.drawing -= dt;
+      if (before > DRAWS - COCKS && this.drawing <= DRAWS - COCKS) this.world.sound.play('clink', { volume: 0.8, rate: 0.6, room: true });
+      if (this.drawing > 0) return;
+      // black in the same instant as the bang: nobody hears the shot that hits him to its end
+      this.world.sound.play('explosion', { volume: 0.9, rate: 2.4, room: true });
+      this.stage!.watch(null);
+      $('parlor-night').classList.add('shot');
+      this.dim(true);
+      this.draw(false);
+      return;
+    }
     if (!this.dark) {
       this.night += dt;
       if (this.night < NIGHT_AFTER || this.world.speaker.speaking) return;
@@ -398,12 +483,19 @@ export class ParlorView {
     if (this.night < NIGHT_SECONDS) return;
     this.night = null;
     this.dim(false);
+    if (this.drawing !== null) {
+      // the next clone opens its eyes
+      this.drawing = null;
+      this.opening = OPENING_SECONDS;
+      $('lids').className = 'opening';
+    }
     this.parlor!.wake();
     this.showAnswers();
   }
 
   private dim(on: boolean) {
     this.dark = on;
+    if (!on) $('parlor-night').classList.remove('shot');
     $('parlor-night').classList.toggle('dark', on);
   }
 }

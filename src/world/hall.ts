@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxUv, GOLD_TILE, IVORY_TILE, ivoryMarbleSurface, marbleSurface, polishedGold, shine, surfaced, tiledUv } from '../view/surfaces';
+import { boxUv, GOLD_TILE, IVORY_TILE, ivoryMarbleSurface, marbleSurface, plainGold, polishedGold, shine, surfaced, tiledUv } from '../view/surfaces';
 import { pixelTexture } from '../view/textures';
 import { atan2, cos, hypot, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { DOME_RADIUS, surfaceHeight } from './moon';
 import { domeGlass, HALL_FLOOR_LIFT as FLOOR, HALL_ROUND as HALL_RADIUS, HALL_SIDES as BAYS, HALL_TOP as CEILING, HALL_WALL as WALL } from './ballroom';
 import type { Surface } from '../view/contact';
+import { coat } from './clinic';
+import { candleFlame } from './fittings';
 import { hangLamps, type Lamp } from './lamps';
 
 /**
@@ -81,9 +83,9 @@ const CHANDELIER_FOOT = 280;
  * The Ballroom's light (see world/lamps), bright and festive, every chandelier lit: the great
  * one throws its light on the dais and the carpet before it, the President's and Quill's shadows
  * on the marble; the two ring chandeliers over the carpet's sides light the guests and the
- * parade, pools on the floor falling off at their rims, theirs the next shadows; the bounce off so
- * much ivory and gold fills the rest of the hall, warm (every light hung costs each pixel of a
- * hall seen whole, so the far chandeliers light it by that bounce). Each light hangs
+ * parade, pools on the floor falling off at their rims, theirs the next shadows. Two more
+ * light the hall's sides, the others only glow: every light hung costs each pixel of a hall seen whole, and the picture of
+ * the hall in its ivory and gold (view/mirror) throws their glow back. Each light hangs
  * under its chandelier's lowest crystals (they would shade it). Its map spans much of the hall, a
  * texel near a person's arm across: the shadow's edge spread over few texels, or a person's shadow
  * would blur away to nothing.
@@ -92,13 +94,16 @@ function hallLamps(): Lamp[] {
   const ring = (k: number, rank?: number, aim?: readonly [number, number]): Lamp => {
     const a = ((k + 0.5) / CHANDELIERS) * Math.PI * 2;
     const [x, z] = [sin(a) * CHANDELIER_RING, cos(a) * CHANDELIER_RING];
-    return { at: [x, CHANDELIER_FOOT - 12, z], aim: [aim?.[0] ?? x, 0, aim?.[1] ?? z], color: 0xffd6a0, level: 1.4, angle: 0.65, penumbra: 0.7, reach: 900, rank, soft: 2 };
+    return { at: [x, CHANDELIER_FOOT - 12, z], aim: [aim?.[0] ?? x, 0, aim?.[1] ?? z], color: 0xffd6a0, level: 2.2, angle: 0.8, penumbra: 0.7, reach: 900, rank, soft: 2 };
   };
   return [
-    { at: [0, GREAT_FOOT - 16, 0], aim: [0, 0, 120], color: 0xffe2b0, level: 1.9, angle: 0.75, penumbra: 0.7, reach: 1400, rank: 0, bounce: 0.45, soft: 2 },
+    { at: [0, GREAT_FOOT - 16, 0], aim: [0, 0, 120], color: 0xffe2b0, level: 2.4, angle: 0.9, penumbra: 0.7, reach: 1400, rank: 0, soft: 2 },
     // the two nearest the carpet, over the guests on either side of it
     ring(CHANDELIERS - 1, 1, [-175, 200]),
     ring(0, 2, [185, 240]),
+    // and one on either side farther round, on the walls, the tables and the dancers
+    ring(2),
+    ring(CHANDELIERS - 3),
   ];
 }
 /** What stands on the floor and the carpet sits on them, round the dais and the carpet where the people are (see view/contact; in the hall's frame, over its floor). */
@@ -116,8 +121,16 @@ const TABLE_RINGS = [
   { radius: 650, count: 16 },
 ];
 const TABLE_RADIUS = 36;
-const TABLE_HEIGHT = 15;
-const SEATS = 8;
+export const TABLE_HEIGHT = 15;
+export const SEATS = 8;
+/** Where table `k` of a ring stands (units, on the floor). */
+export const tableAt = (ring: number, k: number) => {
+  const { radius, count } = TABLE_RINGS[ring];
+  const a = ((k + 0.5) / count) * Math.PI * 2;
+  return new THREE.Vector3(sin(a) * radius, 0, cos(a) * radius);
+};
+/** How far out from a table's middle its plates stand (units). */
+export const PLATES_AT = TABLE_RADIUS - 8;
 /** The carpet's way kept clear of tables (units, 7 m to either side of it). */
 const AISLE = 140;
 /** The flags behind the dais (units, 7.5 m to either side of it, 6 m behind its middle), on poles 13 m high. */
@@ -155,7 +168,10 @@ const FLAT = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 
 /** The parts of the hall, gathered by what they are made of and merged into one mesh each. */
 interface Parts {
   ivory: THREE.BufferGeometry[];
+  /** The coffers' ground. */
+  night: THREE.BufferGeometry[];
   gold: THREE.BufferGeometry[];
+  rods: THREE.BufferGeometry[];
   crystal: THREE.BufferGeometry[];
   glow: THREE.BufferGeometry[];
   glass: THREE.BufferGeometry[];
@@ -165,7 +181,7 @@ interface Parts {
 }
 
 /** A geometry as the merge takes it: unindexed. */
-const loose = (geometry: THREE.BufferGeometry) => (geometry.index ? geometry.toNonIndexed() : geometry);
+export const loose = (geometry: THREE.BufferGeometry) => (geometry.index ? geometry.toNonIndexed() : geometry);
 /** A geometry turned about y by `angle` and moved to `at` (no trigonometry of three.js's). */
 const placed = (geometry: THREE.BufferGeometry, angle: number, x: number, y: number, z: number) => loose(rotateY(geometry, angle).translate(x, y, z));
 
@@ -176,7 +192,7 @@ const goldRing = (radius: number, tube: number, tubular: number, arc = Math.PI *
 /** A ring of the gold lying flat at height `y`. */
 const flatRing = (radius: number, tube: number, y: number, sides = Math.max(24, Math.round(radius / 8))) => goldRing(radius, tube, sides).applyMatrix4(FLAT).translate(0, y, 0);
 /** A round part turned on the lathe from a profile of (radius, height) pairs (units), its surface at its true size. */
-const turned = (profile: readonly (readonly [number, number])[], segments: number, tile: number) => {
+export const turned = (profile: readonly (readonly [number, number])[], segments: number, tile: number) => {
   const outline = profile.map(([r, y]) => new THREE.Vector2(r, y));
   let length = 0;
   for (let k = 1; k < outline.length; k++) length += outline[k].distanceTo(outline[k - 1]);
@@ -203,13 +219,13 @@ function carpetTexture(): THREE.Texture {
 }
 
 /** White damask linen (the tablecloths, the chairs' cushions): a fine weave with a pattern of leaves woven into it, a shade brighter. */
-function linenTexture(): THREE.Texture {
+export function linenTexture(): THREE.Texture {
   const texture = pixelTexture(128, (x, y, rgb) => {
     const weave = ((x + y) % 2) * 0.03 + ((x * 3) % 4 === 0 ? 0.02 : 0);
     const u = (x % 32) - 16;
     const v = (y % 32) - 16;
     const leaf = Math.abs(u * v) < 40 && Math.abs(u) + Math.abs(v) < 20 ? 0.04 : 0;
-    const tone = 0.9 + weave + leaf;
+    const tone = 0.76 + weave + leaf;
     rgb[0] = tone;
     rgb[1] = tone * 0.985;
     rgb[2] = tone * 0.955;
@@ -375,9 +391,9 @@ function entablature(parts: Parts) {
   }
 }
 
-/** The coffered ceiling: its plaster, the beams out from the medallion and round it, gold along every beam's edges, a gilded rosette in every coffer, the medallion. */
+/** The coffered ceiling: the coffers' ground in the regime's night blue, so the gold stands out and the light stays below, the beams out from the medallion and round it, gold along every beam's edges, a gilded rosette in every coffer, the medallion. */
 function ceiling(parts: Parts) {
-  parts.ivory.push(loose(boxUv(new THREE.CircleGeometry(HALL_RADIUS + 20, 96).applyMatrix4(FLAT).translate(0, CEILING, 0), IVORY_TILE)));
+  parts.night.push(loose(boxUv(new THREE.CircleGeometry(HALL_RADIUS + 20, 96).applyMatrix4(FLAT).translate(0, CEILING, 0), IVORY_TILE)));
   const under = CEILING - BEAM_DEPTH;
   const length = CORNICE_IN - MEDALLION;
   for (let k = 0; k < BEAMS; k++) {
@@ -449,7 +465,7 @@ function chandelier(x: number, z: number, foot: number, scale: number, parts: Pa
       parts.gold.push(loose(tiledUv(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, bend, tip), 10, 2 * s, 6), radius, 9 * s, GOLD_TILE)));
       parts.gold.push(loose(turned([[0, 0], [3, 0], [5, 3], [4, 5]], 10, GOLD_TILE).scale(s, s, s).translate(tip.x, tip.y, tip.z)));
       parts.ivory.push(loose(tiledUv(new THREE.CylinderGeometry(1.5 * s, 1.5 * s, 10 * s, 8), 10 * s, 10 * s, IVORY_TILE).translate(tip.x, tip.y + 8 * s, tip.z)));
-      parts.glow.push(loose(new THREE.OctahedronGeometry(1.3 * s).scale(1, 2.6, 1).translate(tip.x, tip.y + 15 * s, tip.z)));
+      parts.glow.push(candleFlame(5.4 * s, tip.x, tip.y + 12.3 * s, tip.z));
       parts.crystal.push(loose(new THREE.OctahedronGeometry(1.6 * s).scale(1, 3, 1).translate(tip.x, tip.y - 7 * s, tip.z)));
       tips.push(tip);
     }
@@ -498,7 +514,7 @@ function torchere(angle: number, parts: Parts) {
 }
 
 /** A Chiavari chair, gold, its cushion in the linen (its seat `seat` units over the floor, the cushion on it): built facing +z, standing at its middle on the floor. */
-function chair(seat = 9): { gold: THREE.BufferGeometry[]; linen: THREE.BufferGeometry[] } {
+export function chair(seat = 9): { gold: THREE.BufferGeometry[]; linen: THREE.BufferGeometry[] } {
   const rod = (radius: number, length: number) => tiledUv(new THREE.CylinderGeometry(radius, radius, length, 6, 1, true), 2 * Math.PI * radius, length, GOLD_TILE);
   const gold: THREE.BufferGeometry[] = [];
   for (const [x, z] of [[-4.2, 4.2], [4.2, 4.2]] as const) gold.push(rod(0.55, seat).translate(x, seat / 2, z));
@@ -512,6 +528,45 @@ function chair(seat = 9): { gold: THREE.BufferGeometry[]; linen: THREE.BufferGeo
   return { gold, linen };
 }
 
+/** How many petals a blossom has in its outer and its inner whorl; how far out and how high their tips stand (units), the inner ones steeper. */
+const WHORLS = [{ petals: 7, out: 1.9, up: 0.5, wide: 0.75 }, { petals: 5, out: 1.1, up: 1.3, wide: 0.6 }] as const;
+
+/** The `f`-th blossom of a table: two whorls of cupped petals, each two halves folded along its middle, leaning its own way out of the heap. */
+function blossomAt(f: number): THREE.BufferGeometry {
+  const at: number[] = [];
+  for (const [w, { petals, out, up, wide }] of WHORLS.entries()) {
+    for (let k = 0; k < petals; k++) {
+      const a = ((k + w * 0.5) / petals) * Math.PI * 2 + f;
+      const [s, c] = [sin(a), cos(a)];
+      const tip = [s * out, up, c * out];
+      const sides = [-1, 1].map((side) => [s * out * 0.6 + c * wide * side, up * 0.75, c * out * 0.6 - s * wide * side]);
+      const keel = [s * out * 0.6, up * 0.35, c * out * 0.6];
+      at.push(0, 0, 0, ...sides[0], ...keel, 0, 0, 0, ...keel, ...sides[1], ...keel, ...sides[0], ...tip, ...keel, ...tip, ...sides[1]);
+    }
+  }
+  const blossom = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  blossom.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+  blossom.computeVertexNormals();
+  return rotateY(rotateX(blossom, 0.5), f * 2.4);
+}
+
+/** A tablecloth: smooth over the top, falling to the floor in folds that open towards its hem. */
+function tablecloth(): THREE.BufferGeometry[] {
+  const falls = tiledUv(new THREE.CylinderGeometry(TABLE_RADIUS, TABLE_RADIUS + 3, TABLE_HEIGHT, 120, 5, true), 2 * Math.PI * TABLE_RADIUS, TABLE_HEIGHT, 20).translate(0, TABLE_HEIGHT / 2, 0);
+  const at = falls.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const angle = atan2(px, pz);
+    const out = 1 + ((1 - py / TABLE_HEIGHT) * (1.5 * sin(angle * 20) + 0.6 * sin(angle * 11 + 1))) / TABLE_RADIUS;
+    at.setXYZ(i, px * out, py, pz * out);
+  }
+  falls.computeVertexNormals();
+  return [falls, boxUv(new THREE.CircleGeometry(TABLE_RADIUS, 72).applyMatrix4(FLAT), 20).translate(0, TABLE_HEIGHT, 0)];
+}
+
+/** How high the flames burn on a table's candlestick (units), on candles a hand long. */
+export const TABLE_FLAME = TABLE_HEIGHT + 21.2;
+
 /**
  * The banquet's tables in their rings, none on the carpet's way: each round in white damask to the
  * floor, its places set (a porcelain plate with a gold rim), lilac flowers round a gold
@@ -519,38 +574,45 @@ function chair(seat = 9): { gold: THREE.BufferGeometry[]; linen: THREE.BufferGeo
  */
 function banquet(parts: Parts) {
   const { gold: chairGold, linen: chairLinen } = chair();
-  for (const { radius, count } of TABLE_RINGS) {
+  for (const [ring, { count }] of TABLE_RINGS.entries()) {
     for (let k = 0; k < count; k++) {
       const a = ((k + 0.5) / count) * Math.PI * 2;
-      const x = sin(a) * radius;
-      const z = cos(a) * radius;
+      const { x, z } = tableAt(ring, k);
       if (z > 0 && Math.abs(x) < AISLE) continue;
-      parts.linen.push(loose(tiledUv(new THREE.CylinderGeometry(TABLE_RADIUS, TABLE_RADIUS + 3, TABLE_HEIGHT, 40), 2 * Math.PI * TABLE_RADIUS, TABLE_HEIGHT, 20).translate(x, TABLE_HEIGHT / 2, z)));
+      parts.linen.push(...tablecloth().map((part) => loose(part.translate(x, 0, z))));
       parts.gold.push(loose(turned([[0, 0], [5, 0], [3, 2], [1.5, 6], [1.5, 14], [3, 16]], 10, GOLD_TILE).translate(x, TABLE_HEIGHT, z)));
       for (let c = 0; c < 3; c++) {
         const ca = a + (c / 3) * Math.PI * 2;
-        parts.glow.push(loose(new THREE.OctahedronGeometry(0.8).scale(1, 2.5, 1).translate(x + sin(ca) * 2.5, TABLE_HEIGHT + 19, z + cos(ca) * 2.5)));
+        parts.ivory.push(loose(tiledUv(new THREE.CylinderGeometry(0.5, 0.55, 5, 12), 4, 5, IVORY_TILE).translate(x + sin(ca) * 2, TABLE_HEIGHT + 18, z + cos(ca) * 2)));
+        parts.glow.push(candleFlame(2.4, x + sin(ca) * 2, TABLE_FLAME, z + cos(ca) * 2));
       }
       // the flowers: blossoms heaped round the candlestick's foot, lilac and white
       for (let f = 0; f < 26; f++) {
         const fa = (f / 26) * Math.PI * 2 * 3.1;
         const fr = 3 + ((f * 7) % 6);
-        const blossom = new THREE.DodecahedronGeometry(1.6).translate(x + sin(fa) * fr, TABLE_HEIGHT + 2 + ((f * 5) % 4), z + cos(fa) * fr);
         const white = f % 5 === 0;
-        const tone = new Float32Array(blossom.attributes.position.count * 3).map((_, i) => (white ? 0.95 : [0.62, 0.48, 0.76][i % 3]));
+        const blossom = blossomAt(f);
+        // deep in the cup, pale towards the petals' tips
+        const petal = blossom.attributes.position;
+        const tone = new Float32Array(petal.count * 3).map((_, i) => {
+          const k = (i / 3) | 0;
+          const out = 0.35 + 0.65 * Math.min(1, hypot(petal.getX(k), petal.getY(k), petal.getZ(k)) / 1.9);
+          return out * (white ? 0.95 : [0.66, 0.5, 0.8][i % 3]);
+        });
+        blossom.translate(x + sin(fa) * fr, TABLE_HEIGHT + 2 + ((f * 5) % 4), z + cos(fa) * fr);
         blossom.setAttribute('color', new THREE.BufferAttribute(tone, 3));
         parts.flowers.push(loose(blossom));
       }
       for (let s = 0; s < SEATS; s++) {
         const sa = ((s + 0.5) / SEATS) * Math.PI * 2;
-        const px = x + sin(sa) * (TABLE_RADIUS - 8);
-        const pz = z + cos(sa) * (TABLE_RADIUS - 8);
-        parts.porcelain.push(loose(tiledUv(new THREE.CylinderGeometry(5, 4, 0.6, 20), 30, 1, 20).translate(px, TABLE_HEIGHT + 0.3, pz)));
-        parts.gold.push(loose(flatRing(5, 0.35, TABLE_HEIGHT + 0.6).translate(px, 0, pz)));
+        const px = x + sin(sa) * PLATES_AT;
+        const pz = z + cos(sa) * PLATES_AT;
+        parts.porcelain.push(loose(turned([[0, 0], [3.2, 0], [5, 0.9], [5, 1], [3.5, 0.75], [3, 0.6], [0, 0.6]], 32, 20).translate(px, TABLE_HEIGHT, pz)));
+        parts.gold.push(loose(flatRing(4.95, 0.12, TABLE_HEIGHT + 1, 48).translate(px, 0, pz)), loose(flatRing(3.4, 0.06, TABLE_HEIGHT + 0.74, 40).translate(px, 0, pz)));
         // the chair faces the table (its +z towards the middle)
         const cx = x + sin(sa) * (TABLE_RADIUS + 9);
         const cz = z + cos(sa) * (TABLE_RADIUS + 9);
-        for (const part of chairGold) parts.gold.push(placed(part.clone(), sa + Math.PI, cx, 0, cz));
+        for (const part of chairGold) parts.rods.push(placed(part.clone(), sa + Math.PI, cx, 0, cz));
         for (const part of chairLinen) parts.linen.push(placed(part.clone(), sa + Math.PI, cx, 0, cz));
       }
     }
@@ -561,7 +623,7 @@ function banquet(parts: Parts) {
 function quartet(parts: Parts) {
   for (const { at, facing, seat } of QUARTET) {
     const { gold: chairGold, linen: chairLinen } = chair(seat - 1.4);
-    for (const part of chairGold) parts.gold.push(placed(part.clone(), facing, at.x, 0, at.z));
+    for (const part of chairGold) parts.rods.push(placed(part.clone(), facing, at.x, 0, at.z));
     for (const part of chairLinen) parts.linen.push(placed(part.clone(), facing, at.x, 0, at.z));
     const sx = at.x + sin(facing) * 22;
     const sz = at.z + cos(facing) * 22;
@@ -625,8 +687,21 @@ function sectors(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry[]
   return by.filter((some) => some.length);
 }
 
+/** What dims with the hall's light: each lamp with its full strength, and the bulbs' glass. */
+const dims: { light: THREE.Light; full: number }[] = [];
+let bulbs: THREE.MeshBasicMaterial | null = null;
+const BULB = new THREE.Color(1, 0.86, 0.6);
+/** The chandeliers and torchères at `share` of their light: full for a ball, low while the tables are laid (see world/cover). */
+export function dimHall(share: number) {
+  for (const { light, full } of dims) light.intensity = full * share;
+  bulbs?.color.copy(BULB).multiplyScalar(0.35 + 2.15 * share);
+}
+
 export function hall(): THREE.Group {
-  if (built) return built;
+  if (built) {
+    dimHall(1);
+    return built;
+  }
   const root = new THREE.Group();
   const inner = new THREE.Group();
   inner.position.y = FLOOR;
@@ -634,8 +709,8 @@ export function hall(): THREE.Group {
   const gold = polishedGold();
   gold.side = THREE.DoubleSide;
   const ivory = new THREE.MeshStandardMaterial({ ...surfaced(ivoryMarbleSurface(), 0.2), side: THREE.DoubleSide });
-  const marble = new THREE.MeshStandardMaterial({ ...surfaced(marbleSurface(), 0.3), envMapIntensity: 1 });
-  const parts: Parts = { ivory: [], gold: [], crystal: [], glow: [], glass: [], linen: [], porcelain: [], flowers: [] };
+  const marble = new THREE.MeshStandardMaterial({ ...surfaced(marbleSurface(), 0.3), color: 0xc4bdb2, envMapIntensity: 1 });
+  const parts: Parts = { ivory: [], night: [], gold: [], rods: [], crystal: [], glow: [], glass: [], linen: [], porcelain: [], flowers: [] };
   const floor: THREE.BufferGeometry[] = [loose(boxUv(new THREE.CircleGeometry(DOME_RADIUS, 96).applyMatrix4(FLAT), MARBLE_TILE))];
 
   for (let i = 0; i < BAYS; i++) {
@@ -654,16 +729,18 @@ export function hall(): THREE.Group {
   dais(parts, floor);
   quartet(parts);
 
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.6).multiplyScalar(2.5), toneMapped: false });
+  const glow = (bulbs = new THREE.MeshBasicMaterial({ color: BULB.clone().multiplyScalar(2.5), toneMapped: false }));
   const materials: Record<keyof Parts, THREE.Material> = {
     ivory,
+    night: coat(4711, 0x16264a),
     gold,
+    rods: plainGold(),
     crystal: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, envMap: shine(), envMapIntensity: 3, clearcoat: 1, clearcoatRoughness: 0.02 }),
     glow,
     glass: new THREE.MeshPhysicalMaterial({ color: 0xf4e2b8, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18, envMap: shine(), envMapIntensity: 1.2, side: THREE.DoubleSide, depthWrite: false }),
     linen: new THREE.MeshStandardMaterial({ map: linenTexture(), roughness: 0.85, metalness: 0 }),
     porcelain: new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.15, metalness: 0, envMap: shine(), envMapIntensity: 0.8 }),
-    flowers: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }),
+    flowers: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }),
   };
   for (const key of Object.keys(parts) as (keyof Parts)[]) {
     for (const some of IN_SECTORS.has(key) ? sectors(parts[key]) : [parts[key]]) inner.add(new THREE.Mesh(mergeGeometries(some.map((part) => (key === 'glow' ? part.deleteAttribute('uv') : part))), materials[key]));
@@ -679,6 +756,7 @@ export function hall(): THREE.Group {
 
   // the light: the chandeliers' (see hallLamps)
   hangLamps(inner, hallLamps());
+  inner.traverse((part) => (part as THREE.Light).isLight && dims.push({ light: part as THREE.Light, full: (part as THREE.Light).intensity }));
   root.userData.surfaces = HALL_SURFACES.map(({ y, rect }) => ({ y: y + FLOOR, rect }));
 
   // the dome's glass over it all, seen from under it

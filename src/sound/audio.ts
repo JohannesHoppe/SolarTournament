@@ -1,4 +1,6 @@
 import { followStart, RADIO_BACK, type Epic } from './epic';
+import { BLOWS } from './blows';
+import { loadRecordings } from './recordings';
 import { Thunder } from './thunder';
 import { RoomSound } from './places';
 
@@ -59,7 +61,8 @@ export class Sound {
   readonly room = new RoomSound(this.context, this.master);
   private loopsStarted = false;
   private whiteNoise: AudioBuffer | null = null;
-  /** Brown noise for thunder, made at its first strike. */
+  /** What strikes the hull, by its name (see sound/blows). */
+  private readonly blows = new Map<string, AudioBuffer>();
 
   constructor() {
     this.master.gain.value = 0.6;
@@ -94,6 +97,11 @@ export class Sound {
     this.buffers = buffers;
   }
 
+  /** Fetches what strikes the hull; the page never waits for it, and it stays silent until it is there. */
+  async loadBlows() {
+    await loadRecordings(this.context, 'hull', BLOWS, this.blows);
+  }
+
   /** A sound transmitted through the hull, or heard in the room the clone stands in (`room`). */
   play(name: string, options: { volume?: number; rate?: number; room?: boolean } = {}) {
     const volume = options.volume ?? 1;
@@ -106,7 +114,7 @@ export class Sound {
       this.cut(name, Math.min(CUE_LOUDEST, volume), 0, (options.rate ?? 1) * (0.97 + Math.random() * 0.06));
       return;
     }
-    const buffer = this.buffers[name];
+    const buffer = this.buffers[name] ?? this.blows.get(name);
     if (!buffer) return;
     const source = this.context.createBufferSource();
     source.buffer = buffer;

@@ -3,10 +3,10 @@ import { exp, log2, pow } from '../detmath.ts';
 import { celestial } from './celestial.ts';
 
 /**
- * The real sky's stars (`public/assets/sky/stars.bin`, packed by tools/sky from the Yale Bright
- * Star Catalogue): how the catalogue's table is read, how a star's magnitude and color index
- * become its brightness and color, and how they are packed. Shared by the tool that writes the file and the game that reads it (see
- * world/starmap).
+ * The real sky's stars (`public/assets/sky/stars.bin`, packed by tools/sky from what Wikidata
+ * knows of them): how their table is read, how a star's magnitude and color index become its
+ * brightness and color, and how they are packed. Shared by the tool that writes the file and the
+ * game that reads it (see world/starmap).
  */
 
 /**
@@ -23,7 +23,7 @@ export const POGSON = pow(10, 0.4);
 /**
  * How bright a star is for its magnitude `v`, by Pogson's ratio: 1 at the sixth magnitude, the
  * limit of the eye under a dark sky. Sirius at -1.46 comes to about 960, a star of the first
- * magnitude 100, the catalogue's faintest near 8 about 0.16. A screen shows no such range: where
+ * magnitude 100, the faintest of them near 8 about 0.16. A screen shows no such range: where
  * a star is brighter than the screen's white, the sky draws the rest as glare (see world/starmap).
  */
 export function magnitudeFlux(v: number): number {
@@ -55,8 +55,8 @@ export function starFlux(code: number): number {
 }
 
 /**
- * The color index B−V of a star of a spectral class (its first letter), for the few stars the
- * catalogue gives no B−V: the middle of each class's main sequence.
+ * The color index B−V of a star of a spectral class (its first letter), for the few stars whose
+ * B−V is not known: the middle of each class's main sequence.
  */
 const CLASS_BV: Record<string, number> = { O: -0.3, B: -0.15, A: 0.1, F: 0.4, G: 0.65, K: 1.1, M: 1.6, C: 2.5, S: 1.8, N: 2.5, R: 1.5 };
 
@@ -118,47 +118,50 @@ export function blackBodyColor(kelvin: number): [number, number, number] {
   return [rgb[0] / peak, rgb[1] / peak, rgb[2] / peak];
 }
 
-/**
- * A star of the catalogue as the game takes it: its place (right ascension and declination,
- * degrees, J2000), its magnitude (the field `vmag`, whatever its `vmag_code`) and its color index
- * B−V (or its spectral class's, see spectralBV).
- */
-export interface CatalogueStar {
+/** A star as the game takes it: its place (right ascension and declination, degrees, J2000), its visual magnitude and its color index B−V. */
+export interface TableStar {
   ra: number;
   dec: number;
   magnitude: number;
   bv: number;
 }
 
+/** The color indices stars have (the bluest near −0.35, a carbon star some 3): a difference outside them comes of two measurements that do not belong together. */
+const BV_RANGE = [-0.4, 3.5];
+
+/** How much fainter a star is in V than in the G band (Gaia's) and in the J band (near infrared), from its B−V: straight lines through the stars that have both, within some 0.15 magnitudes in G and 0.5 in J. */
+const visualFromG = (g: number, bv: number) => g + 0.3 * bv;
+const visualFromJ = (j: number, bv: number) => j + 1.75 * bv + 0.05;
+
 /**
- * The stars of HEASARC's table BSC5P (a "tdat" file: a header naming the fields of each line in
- * `line[1]`, then one star a line between `<DATA>` and `<END>`, its fields between bars), each
- * field found by its name. The 14 entries that are no stars (novae, clusters and galaxies kept
- * for their numbers) have no magnitude and are left out. Shared by tools/sky, which packs them.
+ * The stars of tools/sky/stars.csv (a header naming the fields, then one star a line), each field
+ * found by its name. A star's color index is its B less its V, else the one given (which can
+ * mean another pair of bands, so it comes second), else its spectral class's; its magnitude is its V, else reckoned from its G or its J.
  */
-export function readCatalogue(text: string): CatalogueStar[] {
-  const fields = /^line\[1\] = (.*)$/m.exec(text)?.[1].trim().split(/\s+/);
-  if (!fields) throw new Error('The catalogue names no fields');
+export function readStars(csv: string): TableStar[] {
+  const [head, ...rows] = csv.trim().split('\n');
+  const fields = head.split(',');
   const column = (name: string) => {
     const index = fields.indexOf(name);
-    if (index < 0) throw new Error(`The catalogue has no field ${name}`);
+    if (index < 0) throw new Error(`The table of stars has no field ${name}`);
     return index;
   };
-  const [ra, dec, vmag, bv, type] = ['ra', 'dec', 'vmag', 'bv_color', 'spect_type'].map(column);
-  const rows = text.slice(text.indexOf('<DATA>') + 6, text.indexOf('<END>')).trim().split('\n');
-  const stars: CatalogueStar[] = [];
-  for (const row of rows) {
-    const cells = row.split('|');
-    if (cells[vmag].trim() === '' || cells[ra].trim() === '') continue;
-    const index = cells[bv].trim() === '' ? spectralBV(cells[type]) : Number(cells[bv]);
-    stars.push({ ra: Number(cells[ra]), dec: Number(cells[dec]), magnitude: Number(cells[vmag]), bv: index });
-  }
-  return stars;
+  const [ra, dec, v, b, g, j, bv, type] = ['ra', 'dec', 'v', 'b', 'g', 'j', 'bv', 'type'].map(column);
+  return rows.map((row) => {
+    const cells = row.split(',');
+    const value = (at: number) => (cells[at] === '' ? null : Number(cells[at]));
+    const [visual, blue, gaia, near] = [v, b, g, j].map(value);
+    const measured = blue !== null && visual !== null ? blue - visual : (value(bv) ?? NaN);
+    const color = measured >= BV_RANGE[0] && measured <= BV_RANGE[1] ? measured : spectralBV(cells[type]);
+    const magnitude = visual ?? (gaia !== null ? visualFromG(gaia, color) : near !== null ? visualFromJ(near, color) : null);
+    if (magnitude === null) throw new Error(`A star has no magnitude: ${row}`);
+    return { ra: Number(cells[ra]), dec: Number(cells[dec]), magnitude, bv: color };
+  });
 }
 
-/** The catalogue's stars packed as `stars.bin` holds them (see STAR_BYTES), the brightest first. */
-export function packStars(catalogue: readonly CatalogueStar[]): Uint8Array {
-  const stars = catalogue.map((star) => ({ ...star, flux: magnitudeFlux(star.magnitude), color: starColor(star.bv) }));
+/** The stars packed as `stars.bin` holds them (see STAR_BYTES), the brightest first. */
+export function packStars(table: readonly TableStar[]): Uint8Array {
+  const stars = table.map((star) => ({ ...star, flux: magnitudeFlux(star.magnitude), color: starColor(star.bv) }));
   stars.sort((a, b) => b.flux - a.flux);
   const file = new DataView(new ArrayBuffer(stars.length * STAR_BYTES));
   stars.forEach((star, n) => {

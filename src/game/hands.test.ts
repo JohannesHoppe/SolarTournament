@@ -47,6 +47,11 @@ describe("the own clone's hands", () => {
     expect(h.step().yaw).toBeCloseTo(0.1 + BLACK_SHAKE * GLOVE_STEADY);
   });
 
+  it('aim with a black eye as with a squint', () => {
+    expect(hands('blackEye').step()).toEqual(hands('squint').step());
+    expect(hands('blackEye').step().yaw).toBeCloseTo(0.1 + SQUINT_SHAKE);
+  });
+
   it("squint for a misprint's whole life, on top of a tremble, and only in the campaign's hull", () => {
     const h = hands('squint');
     expect(h.step().yaw).toBeCloseTo(0.1 + SQUINT_SHAKE);

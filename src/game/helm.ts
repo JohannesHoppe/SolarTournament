@@ -466,7 +466,7 @@ export class Helm {
     this.dodges++;
     this.thrusterKick(me, direction);
     this.cabin.jolt(0.8);
-    this.cabin.play('explosion', { volume: 0.5, rate: 2.6 });
+    this.cabin.play('gust', { volume: 0.7 });
   }
 
   /** A ship kicks its thrusters, sideways or up or down in its own frame: the dodge, and a bot's shove (see Bot.shove). */
@@ -481,7 +481,7 @@ export class Helm {
     const burning = me.alive && controls.thrust > 0.5 && !me.driveOffline(this.world.time) && !me.flight.limited;
     if (burning && !this.burning) {
       this.cabin.jolt(0.35);
-      this.cabin.play('explosion', { volume: 0.45, rate: 0.45 });
+      this.cabin.play('burn', { volume: 0.8 });
     }
     this.burning = burning;
   }

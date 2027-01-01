@@ -177,8 +177,8 @@ export class Speaker {
       if (queued && waiting.has(given)) continue;
       const source = this.context.createBufferSource();
       source.connect(who ? (this.inPerson ? this.room : this.comm) : this.thin && !CLEAN_LINES.has(line) ? this.thinInput : this.input);
-      // a voice of the cast lower and heavier than it was rendered, with a tremble in it
-      const cast = who ? CAST_VOICES[who] : null;
+      // a voice of the cast lower and heavier than it was rendered, with a tremble in it; one recorded in a voice of its own as it is
+      const cast = who && !voice.recorded.has(key) ? CAST_VOICES[who] : null;
       const rate = cast?.rate ?? 1;
       source.playbackRate.value = rate;
       const tremble = (start: number) => {

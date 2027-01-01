@@ -188,6 +188,8 @@ const fragment = /* glsl */ `
       pale *= mix(vec3(1.0), own, 0.8);
       vec3 light = (hazeDeck * (0.6 + 1.3 * toSun) + pale * 3.4) * through * (0.12 + 0.88 * smoothstep(0.1, 0.85, high));
       light += hazeDeep * (0.12 + 0.3 * high) + hazeDeck * 0.04 * high;
+      // the bellies take what the bright deck or the lit sea under them throws back, their heaps and hollows told apart by it
+      light += hazeDeck * 0.13 * (1.0 - smoothstep(0.0, 0.6, high)) * exp(-0.9 * dense);
       // thin edges hold less light than the heaps behind them
       light *= 0.55 + 0.45 * smoothstep(0.0, 0.35, dense);
       vec3 off = p - hazeFlash.xyz;

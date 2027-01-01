@@ -621,7 +621,8 @@ const HEAT_BLUE = 0x3e4c7c;
 const SCORCHED = 0x5a3a28;
 const STRIPE = 0xff9d00;
 const GLASS = 0x0d1a2a;
-const TAIL_LIGHT = new THREE.Color(1, 0.12, 0.06).multiplyScalar(2.4);
+/** The tail lights: a deep red, no brighter than it stays red (the picture's tone curve bleaches a brighter one to a flat pink). */
+const TAIL_LIGHT = new THREE.Color(0.85, 0.035, 0.02);
 
 /**
  * The human interceptor's wear: an old fighter of the depots, olive paint chipped down to the

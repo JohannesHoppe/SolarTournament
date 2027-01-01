@@ -1,4 +1,5 @@
 import { exp, pow } from '../detmath';
+import { loadRecordings } from './recordings';
 
 /**
  * Thunder in a planet's air, from recordings of real storms (public/assets/sounds/thunder, cut by
@@ -39,18 +40,7 @@ export class Thunder {
   async load() {
     if (this.asked) return;
     this.asked = true;
-    await Promise.all(
-      Object.values(THUNDER).flat().map(async (name) => {
-        try {
-          const file = await this.get(`${import.meta.env.BASE_URL}assets/sounds/thunder/${name}.mp3`);
-          if (!file.ok) throw new Error(`${name}: HTTP ${file.status}`);
-          this.buffers.set(name, await this.context.decodeAudioData(await file.arrayBuffer()));
-        } catch (error) {
-          console.warn('A thunder stays silent', error);
-          this.asked = false;
-        }
-      }),
-    );
+    if (!(await loadRecordings(this.context, 'thunder', Object.values(THUNDER).flat(), this.buffers, this.get))) this.asked = false;
   }
 
   /** The thunder of a bolt `distance` units off, `delay` seconds from now; the recording it got, or null. */
