@@ -6,6 +6,7 @@ import { t } from '../i18n/i18n';
 import { Randomizer } from '../random';
 import { between } from '../view/film';
 import { printedLine, printedSheet } from '../view/paper';
+import { paneGlass } from '../view/glass';
 import { canvas, toTexture } from '../view/textures';
 import { cladUv, painted } from './cladding';
 import { coat } from './clinic';
@@ -297,8 +298,14 @@ export function seaview(): THREE.Group {
   shade.quaternion.setFromUnitVectors(v(0, -1, 0), v(0, 17, 0).sub(LAMP_AT).normalize());
   root.add(shade);
   root.add(laid([tube(v(0, 49.4, HALF.z * -1 + 1), LAMP_AT.clone().add(v(0, 1.4, -0.8)), 0.6, 10), ...tubeRun([v(0.6, 48.6, -HALF.z + 1), v(28.4, 48.6, -HALF.z + 1), v(28.4, 0.4, -HALF.z + 1), v(0.8, 0.4, -HALF.z + 6), v(0, 0.4, SLOT.z)], 0.3, 8)], bare, FURNITURE_TILE));
-  const bulb = new THREE.MeshBasicMaterial({ toneMapped: false });
-  root.add(new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14).translate(LAMP_AT.x, LAMP_AT.y - 0.9, LAMP_AT.z + 0.9), bulb));
+  // its bulb: clear glass, in it a coiled filament on two wires, and the light that fills the glass while it burns
+  const heart = v(LAMP_AT.x, LAMP_AT.y - 0.9, LAMP_AT.z + 0.9);
+  const globe = new THREE.SphereGeometry(1.7, 24, 18).translate(heart.x, heart.y, heart.z);
+  const bulb = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false });
+  const wire = new THREE.MeshBasicMaterial({ toneMapped: false });
+  const coil = Array.from({ length: 9 }, (_, k) => v(heart.x - 0.8 + k * 0.2, heart.y + (k % 2 ? 0.22 : -0.22), heart.z));
+  root.add(new THREE.Mesh(joined(tubeRun(coil, 0.07, 5)), wire), new THREE.Mesh(globe, bulb), new THREE.Mesh(globe, paneGlass({ color: 0x8a8f90, opacity: 0.16 })));
+  root.add(laid([-1, 1].map((s) => tube(v(heart.x + s * 0.8, heart.y, heart.z), v(heart.x + s * 0.3, heart.y + 1.6, heart.z - 0.3), 0.05, 5)), bare, FURNITURE_TILE));
   root.add(laid([tube(v(SLOT.x, 0, SLOT.z), v(SLOT.x, SLOT.y - 3, SLOT.z), 0.6, 12), pad(6, 5.4, 3, 0.5).translate(SLOT.x, SLOT.y - 2.7, SLOT.z), rotateX(new THREE.CylinderGeometry(3, 3, 0.5, 32), 0).translate(SLOT.x, 0.25, SLOT.z)], coat(SEED + 5, 0xa8642a), FURNITURE_TILE));
   root.add(laid([box(1.5, 0.2, 0.5, SLOT.x, SLOT.y + 0.05, SLOT.z)], coat(SEED + 6, 0x16120e), 12));
   for (const [away, turn] of [[-1.8, Math.PI], [1.8, 0]] as const) {
@@ -367,7 +374,9 @@ export function seaview(): THREE.Group {
     const glow = burns ? Math.min(1, 0.4 + (now - COIN) * 1.5) * (now < COIN + 0.5 ? 0.75 + 0.25 * cos(now * 60) : 1) : Math.max(0, 1 - (now - COIN_USED) / 0.7) * (now > COIN_USED ? 0.5 : 0);
     sun.intensity = full * glow;
     warm.intensity = 0.55 * glow;
-    bulb.color.setRGB(1, 0.62, 0.28).multiplyScalar(0.05 + 1.7 * glow);
+    bulb.color.setRGB(1, 0.62, 0.28).multiplyScalar(1.7 * glow);
+    bulb.opacity = Math.min(1, glow * 1.4);
+    wire.color.setRGB(1, 0.62, 0.28).multiplyScalar(0.06 + 2.4 * glow);
     holdCard(now, cardAt(now).add(GRIP));
     coin.visible = now > LAID_DOWN + 0.5 && now < COIN;
     coin.position.copy(waltHolds(now));

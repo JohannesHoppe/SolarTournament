@@ -337,7 +337,9 @@ function column(angle: number, parts: Parts) {
     const at = new THREE.Vector3(x, foot + CAPITAL - 4, z).addScaledVector(out, r * 1.1);
     parts.gold.push(loose(tiledUv(new THREE.TubeGeometry(new Volute(at, out, 6), 20, 1.3, 5), 30, 8, GOLD_TILE)));
   }
-  parts.gold.push(placed(boxUv(new THREE.BoxGeometry(r * 2.7, 6, r * 2.7), GOLD_TILE), angle, x, COLUMN_TOP - 3, z));
+  // the abacus in marble under a gilded fillet: its underside, seen from the floor, mirrors nothing but the dark
+  parts.ivory.push(placed(boxUv(new THREE.BoxGeometry(r * 2.7, 5, r * 2.7), IVORY_TILE), angle, x, COLUMN_TOP - 3.5, z));
+  parts.gold.push(placed(boxUv(new THREE.BoxGeometry(r * 2.76, 1, r * 2.76), GOLD_TILE), angle, x, COLUMN_TOP - 0.5, z));
 }
 
 /** A bay of the wall at `angle` round the hall: the wall with its arched window, the glass and its bars, the gold round the arch. */

@@ -12,7 +12,8 @@ import type { Cast } from '../music/lines';
  * from the rate, the voice tool (tools/voice/render.ts) shortens or stretches the rendered line
  * by pace / rate without changing its pitch, so a deep voice need not drag (Rask's heard at 92 %
  * of the rendered pace, Hedda's at 95 %). `tremble` is how far (cents) the pitch wavers at
- * TREMBLE_RATE (Hz). Shared by the game's speaker and the voice tool.
+ * TREMBLE_RATE (Hz). A line recorded in a voice designed for its person (`TAKES` in tools/voice/takes.ts)
+ * is played as it was recorded, by none of these. Shared by the game's speaker and the voice tool.
  */
 export const CAST_VOICES: Record<Cast, { rate: number; pace: number; tremble: number }> = {
   rask: { rate: 0.78, pace: 0.92, tremble: 35 },

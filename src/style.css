@@ -3596,6 +3596,14 @@ body:has(#sponsor:not([hidden]))::after {
   pointer-events: none;
 }
 
+/* on a screen too low for both, the break reaches down to where the transmission stands: what is
+   said is heard, and its words wait until the break is over */
+@media (max-height: 880px) {
+  body:has(#sponsor:not([hidden])) #transmission {
+    display: none;
+  }
+}
+
 /* The sponsor's own neon sign, in the complementary blue. */
 .sponsor-pitch {
   margin: 0;

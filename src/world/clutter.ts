@@ -10,6 +10,7 @@ import { COLA_RED } from '../game/satire-ads';
 import { boxUv, canPrint } from '../view/surfaces';
 import { bottleLabelTexture, calendarTexture, coffeeRingTexture, furTexture, paperTexture, spineTexture, stickyTexture, tagTexture } from '../view/paper';
 import { repeating, sparkBurstTexture } from '../view/textures';
+import { wool } from './clinic';
 import { mug, paintedSteel, tube, upholstery } from './fittings';
 import { bootInto } from './boots';
 import { limpCloth } from './limpsuit';
@@ -270,7 +271,7 @@ export function coatOnHook(clutter: Clutter, at: THREE.Vector3, turn: number) {
     { y: -0.9, half: 1.35, deep: 0.85, folds: 0.1, z: 1.3 },
     { y: -2.3, half: 1.75, deep: 1.05, folds: 0.12, z: 1.35 },
   ], 9314, 5);
-  const cloth = look('coat', () => Object.assign(upholstery(9302, 0x4a3a2a).clone(), { side: THREE.DoubleSide }));
+  const cloth = look('coat', () => Object.assign(wool(9302, 0x5c4630, 0.5).clone(), { side: THREE.DoubleSide }));
   clutter.add(cloth, [body, sleeve(-1, 9312, 1.5), sleeve(1, 9313, 2.2), collar].map(pose), 10);
 }
 
@@ -279,6 +280,36 @@ export function calendar(clutter: Clutter, at: THREE.Vector3, turn: number) {
   const page = rotateY(new THREE.PlaneGeometry(12, 18), turn).translate(at.x, at.y, at.z);
   clutter.add(printed('calendar', calendarTexture, { alphaTest: 0.5, side: THREE.DoubleSide }), [page], 0);
   clutter.add(steel('grey'), [placed(rotateX(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 6), Math.PI / 2).translate(0, 9.1, -0.2), at.x, at.y, at.z, turn)], 4);
+}
+
+/**
+ * A board of keys on a wall at `at` (its middle), 70 by 55 cm, facing +z turned by `turn`: a steel
+ * plate in its frame, a stripe of the yard's red along its head, three rows of hooks with the keys
+ * of what stands outside, each on its ring with a tag in the row's color, some hooks bare; hung
+ * from `seed`.
+ */
+export function keyBoard(clutter: Clutter, at: THREE.Vector3, turn: number, seed: number) {
+  const r = new Randomizer(seed);
+  const pose = (g: THREE.BufferGeometry) => placed(g, at.x, at.y, at.z, turn);
+  clutter.add(steel('grey'), [pose(block(14, 11, 0.3, 0, -5.5, 0.15))], 12);
+  clutter.add(steel('rust'), [pose(block(14.6, 0.6, 0.7, 0, 5.2, 0.35)), pose(block(14.6, 0.6, 0.7, 0, -5.8, 0.35)), ...[-1, 1].map((s) => pose(block(0.6, 11, 0.7, s * 7, -5.5, 0.35)))], 12);
+  clutter.add(steel('red'), [pose(block(13.2, 1, 0.1, 0, 4, 0.33))], 12);
+  const metal: THREE.BufferGeometry[] = [];
+  for (let row = 0; row < 3; row++) {
+    const tags: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 8; k++) {
+      const [x, y] = [-5.6 + k * 1.6, 3.2 - row * 3];
+      metal.push(pose(block(0.14, 0.14, 0.6, x, y, 0.55)), pose(block(0.14, 0.34, 0.14, x, y + 0.14, 0.85)));
+      if (r.nextFloat() < 0.3) continue;
+      // the key hangs from its ring, swung a little to one side, its tag before it
+      const swung = r.range(-0.22, 0.22);
+      const hang = (g: THREE.BufferGeometry) => pose(rotateZ(g, swung).translate(x, y, 0.65));
+      metal.push(hang(new THREE.TorusGeometry(0.3, 0.05, 6, 14).translate(0, -0.25, 0)), hang(block(0.2, 1.15, 0.08, 0.16, -1.65, 0)), hang(block(0.28, 0.16, 0.08, 0.3, -1.55, 0)));
+      tags.push(hang(block(0.62, 0.95, 0.07, -0.24, -1.5, 0.1)));
+    }
+    clutter.add(steel((['white', 'olive', 'blue'] as const)[row]), tags, 4);
+  }
+  clutter.add(toolSteel(), metal, 4);
 }
 
 /** A coffee ring left on a surface at `at`. */

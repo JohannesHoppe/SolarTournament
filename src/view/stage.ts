@@ -131,7 +131,7 @@ export interface Extra {
 }
 
 /** The parade's clones' visor: a pilot's sun visor, mirrored in a full gold that stands out from the pale marble it mirrors, no face behind it to be seen. */
-const SUN_VISOR = new THREE.MeshPhysicalMaterial({ color: 0xb8842c, metalness: 1, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMap: shine() });
+const SUN_VISOR = new THREE.MeshPhysicalMaterial({ color: 0xb8842c, metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, envMap: shine() });
 
 /** A rigged figure's materials, each its own copy, the clothes' (`<who>_cloth`) in `tint`, a parade clone's visor its light sun visor. */
 export function dress(person: THREE.Object3D, tint: number | undefined, sunVisor: boolean) {

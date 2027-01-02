@@ -24,11 +24,17 @@ export interface Puddle {
 
 /** The most a light glints in what stands in a room (linear): a gleam along its shore, never a blinding line. */
 const ROOM_GLINT = 0.35;
+/**
+ * The most a puddle under the sky throws back of its place (linear): an arena's mirror is drawn once, from its
+ * middle and with the sun in it, and a puddle in a hill's shadow sees neither. The sun's own glint comes apart
+ * from it and knows the shadows.
+ */
+const PLACE_MIRRORED = 0.025;
 /** What a puddle is: `oil` black, in a stain that has soaked in round it; `glaze` ice, frozen as it ran out; `water` clear and dirty; `coolant` a thin blue-green. */
 export type Liquid = 'oil' | 'glaze' | 'water' | 'coolant';
-const LOOKS: Readonly<Record<Liquid, { color: number; opacity: number; roughness: number; reflection: number; glint?: number }>> = {
-  oil: { color: 0x060504, opacity: 0.94, roughness: 0.05, reflection: 1.5 },
-  glaze: { color: 0x5f7c8c, opacity: 0.5, roughness: 0.07, reflection: 1.6 },
+const LOOKS: Readonly<Record<Liquid, { color: number; opacity: number; roughness: number; reflection: number; glint?: number; mirrored?: number }>> = {
+  oil: { color: 0x060504, opacity: 0.94, roughness: 0.05, reflection: 1.5, mirrored: PLACE_MIRRORED },
+  glaze: { color: 0x5f7c8c, opacity: 0.5, roughness: 0.07, reflection: 1.6, mirrored: PLACE_MIRRORED },
   water: { color: 0x11130f, opacity: 0.4, roughness: 0.03, reflection: 1.5, glint: ROOM_GLINT },
   coolant: { color: 0x0e3a36, opacity: 0.5, roughness: 0.03, reflection: 1.5, glint: ROOM_GLINT },
 };

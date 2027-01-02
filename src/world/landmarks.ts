@@ -1003,7 +1003,7 @@ export class Landmarks {
     if (arena.layout.air) this.group.add(this.weather);
     else this.group.remove(this.weather);
     this.veils.setAir(arena.layout.air ?? null, arena.hazeLight?.veils ?? JUPITER_VEILS, arena.sea);
-    this.lightning.setAir(arena.layout.air ?? null, arena.sea);
+    this.lightning.setAir(arena.layout.air ?? null, arena.sea, arena.hazeLight?.closed);
     if (arena.id === 'giant') this.jupiter.shine();
   }
 

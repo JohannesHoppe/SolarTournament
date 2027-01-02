@@ -30,6 +30,10 @@ const HEAD_DRIFT = 160;
 const FLOORS = [16000, 48000];
 const FLOOR_THICK = 14000;
 const FLOOR_FADE = 7000;
+/** Where a deck closes that hides nothing: under every cloud (units). */
+const OPEN = -1e9;
+/** Over how deep a dive through a closed deck the floor comes into view (units, 75 m). */
+const DIVE_FADE = 1500;
 /** What is nearer to the eye than this is drawn before every cloud (units, 2 km). */
 const BEFORE = 40000;
 /** On each tier of the picture's quality: the clouds' share of its resolution, the steps through a tower and through the floor, and every how many frames they are drawn anew: between them the last picture turns with the eye. */
@@ -132,6 +136,7 @@ const fragment = /* glsl */ `
   uniform vec2 wind;
   uniform float level;
   uniform float flooring;
+  uniform float shut;
   uniform int towerSteps;
   uniform int floorSteps;
   varying vec3 vRay;
@@ -233,7 +238,8 @@ const fragment = /* glsl */ `
       bool inside = false;
       for (int i = 0; i < towerSteps && t < stop; i++) {
         vec3 at = from + ray * t;
-        float dense = tower(at, at, heads[k].w, true) * smoothstep(3000.0, 15000.0, t * size);
+        // seen from over a closed deck, a tower's foot is lost in it
+        float dense = tower(at, at, heads[k].w, true) * smoothstep(3000.0, 15000.0, t * size) * smoothstep(shut - 2500.0, shut + 3500.0, vFrom.y + ray.y * t * size);
         if (dense > 0.002 && !inside) {
           // back to where the cloud begins, and on in shorter steps
           inside = true;
@@ -347,6 +353,7 @@ export class StormClouds {
   private radius = 0;
   private belly: readonly [number, number] = BELLY;
   private floored = false;
+  private closed = false;
   private readonly motion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
 
   /** `glow`: the light of the curtains over them (see Veils.light); `surface`: the height of the sea that shows their image. */
@@ -365,6 +372,7 @@ export class StormClouds {
       wind: { value: new THREE.Vector2() },
       level: { value: 0 },
       flooring: { value: 0 },
+      shut: { value: OPEN },
       towerSteps: { value: DETAIL[0].tower },
       floorSteps: { value: DETAIL[0].floor },
       surface,
@@ -424,8 +432,8 @@ export class StormClouds {
     this.mesh.material.uniforms.clouds.value = this.target.texture;
   }
 
-  /** The clouds of an arena's air, or none; `sea`: whether a sea lies under it, and so no floor of cloud. */
-  setAir(air: Air | null, sea: boolean) {
+  /** The clouds of an arena's air, or none; `sea`: whether a sea lies under it, and so no floor of cloud; `closed`: whether its deck hides what lies under it from an eye over it. */
+  setAir(air: Air | null, sea: boolean, closed = false) {
     this.mesh.visible = this.image.visible = air !== null;
     if (!air) return;
     this.uniforms.volume.value = cloudVolume();
@@ -434,6 +442,7 @@ export class StormClouds {
     this.radius = air.radius;
     this.belly = sea ? BELLY_OVER_SEA : BELLY;
     this.floored = !sea;
+    this.closed = closed;
   }
 
   /** Coarser and in fewer steps on the picture's cheaper tiers. */
@@ -467,6 +476,9 @@ export class StormClouds {
     uniforms.level.value = this.deck - (FLOORS[k] ?? 0);
     const coming = k > 0 ? (deep - FLOORS[k - 1] + FLOOR_FADE / 4) / FLOOR_FADE : 1;
     const going = k < 0 ? 0 : (FLOORS[k] - FLOOR_FADE / 4 - deep) / FLOOR_FADE;
-    uniforms.flooring.value = this.floored ? THREE.MathUtils.clamp(Math.min(coming, going), 0, 1) : 0;
+    // from over a closed deck neither the floor nor the towers' feet are seen: they come as the eye goes down through it
+    const under = this.closed ? deep / DIVE_FADE : 1;
+    uniforms.shut.value = under < 0 ? this.deck : OPEN;
+    uniforms.flooring.value = this.floored ? THREE.MathUtils.clamp(Math.min(coming, going, under), 0, 1) : 0;
   }
 }

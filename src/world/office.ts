@@ -7,7 +7,7 @@ import { box, deckPlate, FURNITURE_TILE, joined, lampshade, laid, mug, paintedSt
 import { fit, Fixtures } from './fixtures';
 import { puddles } from './puddles';
 import { DEPOT_LAYOUT } from './yard';
-import { ashtrayParts, binder, cableCoils, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, dataBricks, deadPlant, deadRat, extinguisher, fileStack, looseSheets, monitor, paperStack, shelfFill } from './clutter';
+import { ashtrayParts, binder, cableCoils, calendar, cans, Clutter, coatOnHook, coffeeRing, crate, dataBricks, deadPlant, deadRat, extinguisher, fileStack, keyBoard, looseSheets, monitor, paperStack, shelfFill } from './clutter';
 import { glintHeld } from '../view/skylight';
 import { boxUv, DECK_TILE, industrialSurface, screenTexture, shine, signTexture, surfaced } from '../view/surfaces';
 import { smokeTexture } from '../view/textures';
@@ -289,6 +289,11 @@ export function office(): THREE.Group {
   calendar(clutter, v(front + 48, 40, side - 2), Math.PI);
   for (const [k, y] of rack.shelves.entries()) shelfFill(clutter, rack.from + 1, rack.to - 1, y + 0.4, side - 2, rack.deep, -1, OFFICE_SEED + 20 + k);
   extinguisher(clutter, v(back - 2.6, 6, 31), -Math.PI / 2);
+  // on the bare wall the keys of everything that stands in his yard, and the safe used as a shelf
+  keyBoard(clutter, v(back - 50, 31, -side), 0, OFFICE_SEED + 31);
+  fileStack(clutter, v(back - 15, 26, -side + 9), 0.15, 7, 10);
+  fileStack(clutter, v(back - 9, 26, -side + 19), -0.3, 3, 11);
+  dataBricks(clutter, v(back - 17, 26, -side + 18), 0.5, 3, 35);
   cans(clutter, [[front + 60, 26, side - 6, false], [console_.x + 2, 19.4, console_.z + 17, true]]);
   deadRat(clutter, v(back - 27, 0, -side + 8), 0.4);
   clutter.build(root);

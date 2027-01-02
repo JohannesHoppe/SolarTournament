@@ -30,6 +30,8 @@ const GATES: Gate[] = [
   // the dev server the browser tests start renders the voices first; after changed lines that
   // takes longer than it waits, so they are rendered here beforehand
   { name: 'Voices', script: 'voice', full: true },
+  // whoever speaks is understood: whisper.cpp hears every new line, where this machine has it
+  { name: 'Listening', script: 'voice:listen', full: true },
   { name: 'Browser tests', script: 'e2e', full: true },
   { name: 'Balance runs', script: 'balance', full: true },
 ];

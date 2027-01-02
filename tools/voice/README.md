@@ -156,6 +156,8 @@ The first run downloads Chatterbox (about 3 GB) and Whisper into the Hugging Fac
 | `prebuilt.ts` | The sprites the workflow CI rendered for a commit, from the release `voice-sprites`: `render.ts` takes them on Cloudflare (`CF_PAGES_COMMIT_SHA`) whole, each file checked against the SHA-256 the commit's pointer names, and renders only when they cannot be had |
 | `takes.ts` | Who of the campaign's people is recorded in a voice of their own, in which languages (`TAKES`), the release their stores lie in, a take's key |
 | `pack.ts` | Packs a folder of takes into a speaker's store of a language, for this machine's build cache and for the release; names the lines without a take |
+| `listen.ts` | Listens to every line as the game plays it (`npm run voice:listen -- <language> [speaker]`, a gate of `check:full`): whisper.cpp transcribes it on this machine, and every word that came across as another is named ("Host" heard as "Horst"), a hint where to listen; it hears no accent. Kept in the build cache, so only new lines are heard; where whisper.cpp or its model is missing, nobody listens |
+| `hearing.ts` | What was heard against what the line says, other spellings of the same sound let through |
 | `ffmpeg.ts` | ffmpeg for `render.ts`: the release it comes from, the SHA-256 of each platform's binary, fetched only when the cache lacks it |
 | `nicole.ts` | What Nicole is made of: Kokoro voice, reference, clone settings, the release and its patient download (`fetchRelease`), the keys of her lines |
 | `clone/prepare.ts` | Writes the list of lines to clone and the reference, checks the Python lock against `nicole.ts` |

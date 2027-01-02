@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withCollider } from './boneyard';
-import { hazeBackdrop, hazeDeck } from './kraken';
+import { hazeBackdrop, hazeDeck, SUN_IN_AIR } from './kraken';
 import { Noise } from './noise';
 import { Randomizer } from '../random';
 import { pixelTexture } from '../view/textures';
@@ -777,6 +777,8 @@ export function bottle(half: THREE.Vector3): THREE.Group {
 
 /** The acid clouds' tops in the late light the haze over them lets through: an old copper, their haze's light a dull amber under the deck and a brown far down (see view/haze). */
 const VENUS_DECK = new THREE.Color(0.055, 0.03, 0.03);
+/** The sky's color on the horizon away from the sun, as skyDome draws it there: the far cloud tops go over into it. */
+const VENUS_HORIZON = new THREE.Color(0.12, 0.053, 0.034);
 export const VENUS_DECK_LIGHT = new THREE.Color(0.038, 0.02, 0.024);
 export const VENUS_DEEP_LIGHT = new THREE.Color(0.007, 0.004, 0.009);
 /** The accent of the acid clouds' swaths: a rose where the low sun shines through them. */
@@ -805,6 +807,7 @@ function skyDome(): THREE.Mesh {
     fragmentShader: /* glsl */ `
       uniform vec3 sun;
       varying vec3 way;
+      ${SUN_IN_AIR}
       float cell(vec2 p) {
         p = fract(p * vec2(0.1031, 0.1030));
         p += dot(p, p.yx + 33.33);
@@ -829,8 +832,7 @@ function skyDome(): THREE.Mesh {
         veil = smoothstep(0.42, 0.78, veil) * smoothstep(0.02, 0.3, up);
         float near = max(dot(view, normalize(sun)), 0.0);
         color = mix(color, mix(vec3(0.24, 0.125, 0.085), vec3(0.085, 0.07, 0.1), smoothstep(0.15, 0.7, up)), veil * 0.6);
-        color += vec3(1.0, 0.86, 0.55) * (0.12 * pow(near, 6.0) + 0.35 * pow(near, 60.0)) * (1.0 - 0.4 * veil);
-        gl_FragColor = vec4(color * 0.4, 1.0);
+        gl_FragColor = vec4(color * 0.4 + sunInAir(near) * (1.0 - 0.4 * veil), 1.0);
       }`,
   }));
   dome.frustumCulled = false;
@@ -840,5 +842,5 @@ function skyDome(): THREE.Mesh {
 
 /** Highball's sky: the air over the clouds, the top of the acid clouds as a sheet at the deck, and the haze all around the eye under it. */
 export function highball(): THREE.Group {
-  return new THREE.Group().add(skyDome(), hazeDeck(VENUS_AIR, VENUS_DECK), hazeBackdrop());
+  return new THREE.Group().add(skyDome(), hazeDeck(VENUS_AIR, VENUS_DECK, { sun: VENUS_SUN, rim: VENUS_HORIZON }), hazeBackdrop());
 }

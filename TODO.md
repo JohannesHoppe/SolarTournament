@@ -16,8 +16,8 @@ What Johannes and Claude agreed on, in the order it is built (Johannes, 2026-12-
 10. [x] The star map in place of the job board
 11. [x] A cutscene at the start of every chapter. Built: chapter 1 (Pim welding, something big falls off), chapter 2 (a miner's coffee, his rig cut off behind him), chapter 3 (a Navy laser for sale), chapter 4 (the printer that never printed), chapter 5 (a holdup, twice), chapter 6 (the last green badge), chapter 7 (dinner over the lava), chapter 8 (Hollow Jack's price), chapter 9 (the wall of drivers), chapter 10 (the yacht's lounge), chapter 11 (the Host's file), chapter 12 (the grandstand), chapter 13 (the door in the cliff), chapter 14 (the hall of the Memorial Station), chapter 15 (the post counter), chapter 16 (the depot's change of shift), chapter 17 (the settlers' waiting room), chapter 18 (Patience over the disk), chapter 19 (the ninth cover). Every scene answers "so what?" (docs/campaign/STORY.md): why now, what changes, does the player get it; the camera moves only where the move tells something. Next: the others
 12. [x] The other characters' needs. Built: Pim, Rask, Crisp, Hollow Jack, Ma Tally, Vey, Spare, Perihelion, met from the galley; the President’s applause, which is never enough, on his dais
-13. [ ] The light checklist: places, rooms, the hangar, the sponsor break
-14. [ ] People who loll about: nobody in a scene stands stiff as a post (see "Ideas", 2026-12-29). Built: a habit of the hands for everyone met, Rask sunk in his armchair, the Ballroom's talkers, the President's gestures, Pim and Spare leaning on the galley's counter, a drinker leaning at the Gullet's wall with a sole against it
+13. [x] The light checklist: places, rooms, the hangar, the sponsor break
+14. [x] People who loll about: nobody in a scene stands stiff as a post (see "Ideas", 2026-12-29). Built: a habit of the hands for everyone met, Rask sunk in his armchair, the Ballroom's talkers, the President's gestures, Pim and Spare leaning on the galley's counter, a drinker leaning at the Gullet's wall with a sole against it, Velvet leaning at the end of her counter
 15. [ ] The campaign on Steam
 
 ## Roadmap

@@ -366,8 +366,65 @@ function cloudTexture(): THREE.CanvasTexture {
   return pixelTexture(DETAIL_RES, (x, y, rgb) => rgb.fill(0.75 + 0.45 * (0.5 * tileNoise(x, y, 8, 9010) + 0.25 * tileNoise(x, y, 16, 9011) + 0.125 * tileNoise(x, y, 32, 9012) + 0.0625 * tileNoise(x, y, 64, 9013))));
 }
 
-/** The top of an air's haze, a sheet at its deck (Titan's, see TITAN_AIR; Venus's acid clouds) in its `color`, a dull orange for Titan, the same seen from over and under it. */
-export function hazeDeck(air: Air = TITAN_AIR, color = DECK_COLOR): THREE.Mesh {
+/** The sun's glow in a daylit air (GLSL, linear), by the cosine `near` of the angle to the sun: one for the sky and the far deck under it, so no edge shows between them. */
+export const SUN_IN_AIR = /* glsl */ `
+  vec3 sunInAir(float near) {
+    return vec3(1.0, 0.86, 0.55) * 0.4 * (0.12 * pow(near, 6.0) + 0.35 * pow(near, 60.0));
+  }`;
+
+/** A daylit deck's look: the sun its billows stand in, and the sky's color on the horizon away from it (linear), which the far deck fades into. */
+interface DeckDay {
+  sun: THREE.Vector3;
+  rim: THREE.Color;
+}
+
+/**
+ * Cloud tops under a sun: billows of three sizes (12 km, 4 km and the tile's own), the larger
+ * shoved about so nothing repeats, bright where they face the sun and dark behind, and the far
+ * deck gone into the horizon's haze, no edge between the two: the sheet's last ring reaches up to
+ * the horizon of a world of `radius`. Seen from over the deck alone; from under it the haze hides them.
+ */
+function daylit(material: THREE.MeshBasicMaterial, { sun, rim }: DeckDay, radius: number) {
+  const towards = new THREE.Vector2(sun.x, sun.z).normalize();
+  const low = sun.clone().normalize();
+  material.onBeforeCompile = (shader) => {
+    hazeUniforms(shader, material);
+    Object.assign(shader.uniforms, { deckSun: { value: towards }, deckRim: { value: rim }, deckLow: { value: new THREE.Vector2(low.x, low.z) } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 deckAway;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        deckAway = (modelMatrix * vec4(position, 1.0)).xz - cameraPosition.xz;
+        float over = cameraPosition.y - modelMatrix[3].y;
+        if (over > 0.0 && dot(position.xz, position.xz) > ${(DECK_REACH * DECK_REACH * 0.98).toExponential(4)})
+          transformed.y = over - length(deckAway) * (sqrt(2.0 * over / ${radius.toFixed(1)}) - 0.0015);`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+        varying vec2 deckAway;
+        uniform vec2 deckSun;
+        uniform vec3 deckRim;
+        uniform vec2 deckLow;
+        ${SUN_IN_AIR}
+        float billows(vec2 at) {
+          vec2 shove = vec2(texture2D(map, at * 0.07 + 0.31).g, texture2D(map, at.yx * 0.07 + 0.77).g) - 0.75;
+          vec2 wide = mat2(0.8, 0.6, -0.6, 0.8) * at * 0.17 + shove * 0.5;
+          vec2 mid = mat2(0.28, 0.96, -0.96, 0.28) * at * 0.5 + shove * 0.3;
+          return 0.58 * texture2D(map, wide).g + 0.3 * texture2D(map, mid).g + 0.12 * texture2D(map, at).g;
+        }`)
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+        if (gl_FrontFacing) {
+          float high = billows(vMapUv);
+          float facing = high - billows(vMapUv + deckSun * 0.09);
+          gl_FragColor.rgb *= clamp(1.5 + (high - 0.75) * 3.6 + facing * 8.0, 0.35, 3.2);
+          float gone = length(deckAway) / 260000.0;
+          gone = exp(-gone * gone);
+          gl_FragColor = mix(vec4(deckRim + sunInAir(max(dot(normalize(deckAway), deckLow), 0.0)), 1.0), gl_FragColor, gone);
+        }`);
+  };
+  material.customProgramCacheKey = () => 'daylit-deck';
+}
+
+/** The top of an air's haze, a sheet at its deck (Titan's, see TITAN_AIR; Venus's acid clouds) in its `color`, a dull orange for Titan, the same seen from over and under it; in daylight with its `day`. */
+export function hazeDeck(air: Air = TITAN_AIR, color = DECK_COLOR, day?: DeckDay): THREE.Mesh {
   const positions: number[] = [];
   const index: number[] = [];
   positions.push(0, 0, 0);
@@ -394,7 +451,9 @@ export function hazeDeck(air: Air = TITAN_AIR, color = DECK_COLOR): THREE.Mesh {
   for (let i = 0; i < positions.length; i += 3) uv.push(positions[i] / CLOUD_TILE, positions[i + 2] / CLOUD_TILE);
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.setIndex(index);
-  const deck = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: cloudTexture(), color, transparent: true, opacity: DECK_OPACITY, side: THREE.DoubleSide, depthWrite: false }));
+  const material = new THREE.MeshBasicMaterial({ map: cloudTexture(), color, transparent: true, opacity: DECK_OPACITY, side: THREE.DoubleSide, depthWrite: false });
+  if (day) daylit(material, day, air.radius);
+  const deck = new THREE.Mesh(geometry, material);
   deck.userData.shadowless = true;
   deck.position.y = air.center.y + air.radius;
   return deck;

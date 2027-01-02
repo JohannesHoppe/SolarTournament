@@ -336,79 +336,6 @@ export function berthTexture(): THREE.Texture {
   });
 }
 
-/** What the guests wore, one after the other, in the photograph's faded colors. */
-const GUESTS = ['#b8a988', '#7c2f2a', '#3d6474', '#c08a3a', '#4c6a48', '#8f8f88', '#6a4470'] as const;
-
-/**
- * The photograph of the guest of one year (see world/party), taken with the timer and faded since:
- * the same table under the same lamp, an old man in a red paper hat, darker in the hair the
- * further back it is, and beside him each time somebody else.
- */
-export function guestPhotoTexture(year: number): THREE.Texture {
-  return once(`guest-${year}`, () => {
-    const [w, h] = [192, 144];
-    const [element, g] = canvas(w, h);
-    const r = new Randomizer(6120 + year * 17);
-    const glow = g.createRadialGradient(w / 2, 30, 6, w / 2, 60, 130);
-    glow.addColorStop(0, '#a88a5c');
-    glow.addColorStop(0.5, '#5a4a34');
-    glow.addColorStop(1, '#1e1a14');
-    g.fillStyle = glow;
-    g.fillRect(0, 0, w, h);
-    const person = (x: number, tall: number, coat: string, skin: string, hair: string, hat: string, beard = false) => {
-      const head = h - 22 - tall;
-      g.fillStyle = coat;
-      g.beginPath();
-      g.ellipse(x, h - 8, 27, tall - 12, 0, Math.PI, Math.PI * 2);
-      g.fill();
-      g.fillStyle = skin;
-      g.fillRect(x - 5, head + 10, 10, 12);
-      g.beginPath();
-      g.ellipse(x, head, 11, 14, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = hair;
-      g.beginPath();
-      g.ellipse(x, head - 4, 12, 12, 0, Math.PI, Math.PI * 2);
-      g.fill();
-      g.fillStyle = 'rgba(30, 18, 12, 0.55)';
-      for (const dx of [-4, 4]) g.fillRect(x + dx - 1.5, head - 1, 3, 2);
-      if (beard) {
-        g.fillStyle = hair;
-        g.beginPath();
-        g.ellipse(x, head + 6, 10.5, 12, 0, 0, Math.PI);
-        g.fill();
-      } else g.fillRect(x - 4, head + 7, 8, 1.5);
-      g.fillStyle = hat;
-      g.beginPath();
-      g.moveTo(x - 13, head - 8);
-      for (let k = 0; k <= 10; k++) g.lineTo(x - 13 + k * 2.6, head - (k % 2 ? 21 : 14));
-      g.lineTo(x + 13, head - 8);
-      g.fill();
-    };
-    const pick = (from: readonly string[]) => from[Math.floor(r.nextFloat() * from.length)];
-    const grey = Math.round(60 + year * 7);
-    // whoever set the timer sat down where there was room: now on this side of the cake, now on that
-    const [his, theirs] = year % 3 === 1 ? [126, 62] : [64, 124];
-    person(his + r.range(-8, 8), 74, '#3a3c36', '#a07a5c', `rgb(${grey}, ${grey - 4}, ${grey - 10})`, '#9c3424');
-    person(theirs + r.range(-10, 10), r.range(52, 94), GUESTS[year % GUESTS.length], pick(['#a57e60', '#7a563c', '#54382a', '#b08a6e']), pick(['#241c16', '#5a3c22', '#8a6a3a', '#6e6a64']), pick(['#a87c28', '#3c6680', '#56744a', '#80466a']), year % 5 === 2);
-    // the table before them, its white paper and the cake with one candle
-    g.fillStyle = '#a89c80';
-    g.fillRect(0, h - 26, w, 26);
-    g.fillStyle = '#7d6a4c';
-    g.fillRect(86, h - 38, 22, 13);
-    g.fillStyle = '#ffd890';
-    g.fillRect(96, h - 48, 2.5, 8);
-    // faded: a brown veil, thicker the older it is, and the years' specks
-    g.fillStyle = `rgba(120, 92, 56, ${0.42 - year * 0.022})`;
-    g.fillRect(0, 0, w, h);
-    for (let k = 0; k < 60; k++) {
-      g.fillStyle = `rgba(${r.nextFloat() < 0.5 ? '230, 214, 180' : '30, 22, 14'}, ${r.range(0.08, 0.3)})`;
-      g.fillRect(r.range(0, w), r.range(0, h), r.range(0.6, 2), r.range(0.6, 2));
-    }
-    return toTexture(element);
-  });
-}
-
 /** A child's drawing in wax crayon on the back of a freight form: a small ship with a big flame, two people holding hands beside it, a tall one and a short one, and stars. */
 export function drawingTexture(): THREE.Texture {
   return once('drawing', () => {
@@ -465,32 +392,72 @@ export function drawingTexture(): THREE.Texture {
   });
 }
 
-/** The night outside her window: the crater's far wall as a darker dark, the villages' few lights at its foot, and stars; a picture for a pane. */
+/** The night outside her window: the villages' domes on the crater wall's terraces, their windows lit, a road of lamps down between them, and stars; a picture for a pane. */
 export function craterNightTexture(): THREE.Texture {
   return once('crater-night', () => {
-    const size = 384;
+    const size = 512;
     const [element, g] = canvas(size);
     const r = new Randomizer(8305);
     g.fillStyle = '#04060a';
     g.fillRect(0, 0, size, size);
-    for (let k = 0; k < 150; k++) {
-      g.fillStyle = `rgba(210, 220, 240, ${r.range(0.1, 0.8)})`;
-      const dot = r.range(0.7, 1.8);
-      g.fillRect(r.range(0, size), r.range(0, size * 0.6), dot, dot);
+    for (let k = 0; k < 120; k++) {
+      g.fillStyle = `rgba(210, 220, 240, ${r.range(0.08, 0.6)})`;
+      const dot = r.range(0.7, 1.7);
+      g.fillRect(r.range(0, size), r.range(0, size * 0.5), dot, dot);
     }
-    g.fillStyle = '#0a0b0e';
-    g.beginPath();
-    g.moveTo(0, size);
-    for (let x = 0; x <= size; x += 12) g.lineTo(x, size * 0.56 + 14 * sin(x * 0.021) + r.range(-4, 4));
-    g.lineTo(size, size);
-    g.fill();
-    for (let k = 0; k < 34; k++) {
-      const [x, y] = [r.range(0, size), size * r.range(0.68, 0.86)];
-      const glow = g.createRadialGradient(x, y, 0, x, y, 6);
-      glow.addColorStop(0, r.nextFloat() < 0.7 ? 'rgba(255, 190, 110, 0.85)' : 'rgba(150, 200, 255, 0.7)');
+    /** A ridge across the picture at `y` (share of it), its rock lit from below where the lamps are, black again further down. */
+    const ridge = (y: number, swing: number, lit: string) => {
+      const rock = g.createLinearGradient(0, y * size - swing, 0, y * size + 90);
+      rock.addColorStop(0, lit);
+      rock.addColorStop(1, '#07080b');
+      g.fillStyle = rock;
+      g.beginPath();
+      g.moveTo(0, size);
+      const phase = r.range(0, 6);
+      for (let x = 0; x <= size; x += 8) g.lineTo(x, y * size + swing * sin(x * 0.013 + phase) + swing * 0.4 * sin(x * 0.041 + phase) + r.range(-2, 2));
+      g.lineTo(size, size);
+      g.fill();
+    };
+    /** A dome on its terrace, `wide` across, its foot at (x, y): lit round its foot, a row of windows, a lamp over its door. */
+    const dome = (x: number, y: number, wide: number) => {
+      const spill = g.createRadialGradient(x, y, 0, x, y, wide);
+      spill.addColorStop(0, 'rgba(214, 122, 46, 0.55)');
+      spill.addColorStop(1, 'rgba(190, 120, 58, 0)');
+      g.fillStyle = spill;
+      g.fillRect(x - wide, y - wide * 0.8, wide * 2, wide * 1.4);
+      const shell = g.createLinearGradient(0, y - wide / 2, 0, y);
+      shell.addColorStop(0, '#2a2c33');
+      shell.addColorStop(1, '#6a4c34');
+      g.fillStyle = shell;
+      g.beginPath();
+      g.arc(x, y, wide / 2, Math.PI, 0);
+      g.fill();
+      const rows = wide > 80 ? 2 : 1;
+      // a window's width and the step to the next: seen across the room, where a pixel is four of these
+      const [pane, step] = [wide * 0.075 + 3, wide * 0.125 + 5];
+      for (let row = 0; row < rows; row++) {
+        const across = wide * (row ? 0.5 : 0.74);
+        const panes = Math.round(across / step);
+        for (let k = 0; k < panes; k++) {
+          if (r.nextFloat() < 0.25) continue;
+          g.fillStyle = r.nextFloat() < 0.85 ? `rgba(255, 158, 62, ${r.range(0.6, 1)})` : 'rgba(150, 196, 240, 0.7)';
+          g.fillRect(x - across / 2 + k * step + (step - pane) / 2, y - wide * (row ? 0.33 : 0.13) - pane * 0.6, pane, pane * 1.2);
+        }
+      }
+    };
+    ridge(0.5, 13, '#262a33');
+    for (const [x, y, wide] of [[84, 0.6, 44], [178, 0.59, 56], [322, 0.595, 50], [428, 0.6, 62]]) dome(x, y * size, wide);
+    ridge(0.64, 9, '#2c2622');
+    for (const [x, y, wide] of [[112, 0.78, 112], [330, 0.79, 146], [462, 0.77, 84]]) dome(x, y * size, wide);
+    // the road down between them, a lamp at every bend
+    for (let k = 0; k < 9; k++) {
+      const [x, y] = [232 + 26 * sin(k * 0.9) + k * 2, size * (0.66 + k * 0.026)];
+      const glow = g.createRadialGradient(x, y, 0, x, y, 5 + k * 0.8);
+      glow.addColorStop(0, 'rgba(255, 190, 110, 1)');
+      glow.addColorStop(0.25, 'rgba(255, 160, 70, 0.6)');
       glow.addColorStop(1, 'rgba(255, 180, 100, 0)');
       g.fillStyle = glow;
-      g.fillRect(x - 6, y - 6, 12, 12);
+      g.fillRect(x - 13, y - 13, 26, 26);
     }
     return toTexture(element);
   });

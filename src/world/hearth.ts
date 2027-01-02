@@ -76,6 +76,10 @@ const glowing = (r: number, g: number, b: number, by: number) => new THREE.MeshB
 
 /** The stove's bell (units: radius out and height up), from its throat to its mouth. */
 const BELL: readonly (readonly [number, number])[] = [[0, 2.4], [3.4, 2.4], [4.4, 5], [5.5, 8], [6.4, 11.4], [7, 14.6], [7.2, 16.6]];
+/** The bell's cooling tubes, and the height of its lowest slot and from one to the next. */
+const TUBES = 72;
+const SLOT_Y = 6.6;
+const SLOT_STEP = 1.5;
 const bell = (profile: typeof BELL) => new THREE.LatheGeometry(profile.map(([out, up]) => new THREE.Vector2(out, up)), 48);
 /** How wide the bell is at the height `y`. */
 function bellWide(y: number): number {
@@ -261,10 +265,14 @@ export function hearth(): THREE.Group {
   const stoveZ = -hz + STOVE.d / 2 + 1;
   const front = -hz + STOVE.d + 1;
   const iron = glintHeld(paintedSteel(SEED + 20, 0x2c2a28).clone(), 0.35);
+  /** A bar laid round the bell's front at the height `y`, `off` its wall, `thick` through. */
+  const round = (y: number, off: number, thick: number) => rotateX(rotateZ(new THREE.TorusGeometry(bellWide(y) + off, thick, 8, 28, 1), Math.PI / 2 - 0.5), Math.PI / 2).translate(STOVE.x, y, stoveZ).toNonIndexed();
   root.add(laid([
     bell(BELL).translate(STOVE.x, 0, stoveZ).toNonIndexed(),
-    // its cooling tubes, a hoop at every third of its height
-    ...Array.from({ length: 44 }, (_, k) => tubeRun(BELL.slice(1, -1).map(([out, y]) => v(STOVE.x + cos((k / 44) * Math.PI * 2) * (out + 0.1), y, stoveZ + sin((k / 44) * Math.PI * 2) * (out + 0.1))), 0.34, 6)).flat(),
+    // its wall of cooling tubes, one against the next, a hoop at every third of its height
+    ...Array.from({ length: TUBES }, (_, k) => tubeRun(BELL.slice(1).map(([out, y]) => v(STOVE.x + cos((k / TUBES) * Math.PI * 2) * out, y, stoveZ + sin((k / TUBES) * Math.PI * 2) * out)), 0.34, 6)).flat(),
+    // the lips of the slots its fire shows through
+    ...[0, 1, 2].flatMap((k) => [-0.45, 0.45].map((over) => round(SLOT_Y + k * SLOT_STEP + over, 0.5, 0.16))),
     ...[2, 4].map((k) => rotateX(new THREE.TorusGeometry(BELL[k][0] + 0.4, 0.3, 8, 48), Math.PI / 2).translate(STOVE.x, BELL[k][1], stoveZ).toNonIndexed()),
     new THREE.CylinderGeometry(6.4, 6.8, 1, 32).translate(STOVE.x, 0.5, stoveZ).toNonIndexed(),
     tube(v(STOVE.x, 0.6, stoveZ), v(STOVE.x, 3, stoveZ), 3.2, 20),
@@ -276,8 +284,7 @@ export function hearth(): THREE.Group {
   ], iron, FURNITURE_TILE));
   // slots cut between the tubes, following the bell round: embers at the grate, hottest in the middle of the lowest, dull towards the ends
   const slots = [0, 1, 2].map((k) => {
-    const y = 6.6 + k * 1.5;
-    const slot = rotateX(rotateZ(new THREE.TorusGeometry(bellWide(y) + 0.5, 0.26, 8, 28, 1), Math.PI / 2 - 0.5), Math.PI / 2).translate(STOVE.x, y, stoveZ).toNonIndexed();
+    const slot = round(SLOT_Y + k * SLOT_STEP, 0.16, 0.3);
     const uv = slot.getAttribute('uv');
     const heat = Array.from({ length: uv.count }, (_, i) => {
       const along = 1 - Math.abs(uv.getX(i) * 2 - 1);
@@ -289,7 +296,9 @@ export function hearth(): THREE.Group {
   const embers = glowing(1, 0.62, 0.4, 1.3);
   embers.vertexColors = true;
   root.add(new THREE.Mesh(joined(slots), embers));
+  // the rail to dry a cloth on, held at both ends under the top
   metal.push(tube(v(STOVE.x - STOVE.w / 2, STOVE.top - 2, front + 1.7), v(STOVE.x + STOVE.w / 2, STOVE.top - 2, front + 1.7), 0.3));
+  for (const s of [-1, 1]) metal.push(tube(v(STOVE.x + s * (STOVE.w / 2 - 1), STOVE.top - 2, front + 1.7), v(STOVE.x + s * (STOVE.w / 2 - 1), STOVE.top - 0.9, front - 0.6), 0.25));
 
   // the pot on it, dented and scoured, a ladle in it; the soup thick to its brim
   const pot = v(STOVE.x - 3.6, STOVE.top + 0.3, stoveZ + 0.6);

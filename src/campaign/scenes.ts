@@ -18,7 +18,7 @@ import { betSpot, dinner, DINNER_EYES, LANDS, MINER, minerFacing, NEXT_TIN, ON_C
 import { AGAIN_YELLOW, CALLS, DROPPED, inTanker, PICKED, PINNED, SEES, TAKEN, TANKER_EYES, TANKER_PILOT, tanker, wristAt } from '../world/tanker';
 import { DRONE, holdup, HOLDUP, HOLDUP_EYES, inHoldup, PILOT, PILOT_HABIT, pilotHands, raiderAt, WAVES } from '../world/holdup';
 import { CLEANER, CLEANER_HABIT, cleanerHands, COUNTED, CRADLE, DRAWN, DUSTED, inPrintroom, printroom, PRINTROOM_SECONDS, RACERS, screenOf } from '../world/printroom';
-import { inWarmHands, WARM_EYE, WARM_EYE_AT, WARM_SLEEPER, WARM_SPOTS, WARM_STOOL, warmHands } from '../world/warmhands';
+import { inWarmHands, WARM_EYE, WARM_EYE_AT, WARM_SLEEPER, WARM_ALONG, WARM_COUNTER_TOP, WARM_SPOTS, WARM_STOOL, warmHands } from '../world/warmhands';
 import { DOORMAN, doormanFacing, doormanHand, NEWCOMER, newcomerHand, onSill, otherboot, SILL_EYES, sillGaze } from '../world/otherboot';
 import { ADMIRAL, ADMIRAL_FACES, admiralGaze, admiralHand, admiralHolds, inRollcall, ROLL_EYES, rollcall } from '../world/rollcall';
 import { POST_CLERK, postFacing, postGaze, postHand, postHolds, inPost, lastpost, POST_EYES, DROPS, TAKES_STAMP as POST_TAKES_STAMP } from '../world/lastpost';
@@ -196,8 +196,8 @@ function ballroomPlan(): ScenePlan {
 
 /** The guests' figures (see tools/people/extras.py), each tinted guest by guest: no two of one figure in a group. */
 const GUESTS = ['gala', 'magnate', 'heiress', 'minister', 'debutante', 'officer', 'elder'] as const;
-/** What the guests wear, the elite's colors (sRGB): black, midnight, claret, emerald, charcoal, ivory, gold, plum, royal blue, crimson, bronze. */
-const GALA_TINTS = [0x15151c, 0x1c2848, 0x6a1424, 0x145a40, 0x38383f, 0xf0e6cc, 0xd8b35a, 0x4a1e66, 0x1d44a0, 0xa01428, 0x7a5424];
+/** What the guests wear, the elite's colors (sRGB), strong enough to read on dark cloth in the hall's lamps: black, ivory, claret, royal blue, gold, emerald, silver, plum, crimson, midnight, bronze. */
+const GALA_TINTS = [0x1c1c24, 0xf4ead2, 0xb02440, 0x2f62d0, 0xe6bd5c, 0x1f9468, 0xaab0bc, 0x8a3cb4, 0xd42438, 0x34488c, 0xb87c34];
 /** The guests in groups (units, in the hall's frame: their middle, how many): beside the clone and behind it along the carpet, behind the dais where the clone looks, and among the tables of the inner ring. */
 const GROUPS: readonly (readonly [number, number, number])[] = [
   [-200, 170, 4], [215, 250, 4], [-110, 330, 5], [110, 320, 4], [-230, -165, 4], [15, -320, 4], [-140, -250, 5], [140, -280, 4], [-400, 120, 5], [400, -130, 4],
@@ -208,12 +208,14 @@ const COUPLES: readonly (readonly [number, number, number])[] = [
 ];
 /**
  * The President's audience: guests standing round the dais, turned to him, in ranks (units from the
- * dais's middle, 10 and 11.5 m, the lowest step 8 m out), loosely and with gaps: AUDIENCE places a
- * rank, from AUDIENCE_OPEN (rad) on either side of the carpet round the dais's back, none where the
- * quartet plays.
+ * dais's middle, 10 and 11.5 m, the lowest step 8 m out), in the knots they came in (AUDIENCE: how
+ * many in each, from AUDIENCE_OPEN (rad) on either side of the carpet round the dais's back),
+ * shoulder to shoulder within a knot and with floor between two, none where the quartet plays.
  */
 const AUDIENCE_RANKS = [198, 230] as const;
-const AUDIENCE = 22;
+const AUDIENCE = [[3, 2, 4, 1, 3, 5, 2, 3], [2, 4, 1, 3, 2, 5, 3, 2]] as const;
+/** From one guest to the next in a knot (units, 70 cm). */
+const AUDIENCE_STEP = 14;
 const AUDIENCE_OPEN = 0.62;
 /** Who dances with whom, and in which of moves.glb's dances. */
 const PARTNERS = [['beau', 'belle'], ['swain', 'muse'], ['beau', 'muse'], ['swain', 'belle']] as const;
@@ -227,7 +229,7 @@ const WAITERS: readonly (readonly [number, number])[] = [
  * Who else is in the Ballroom (see Extra): the four other new Hosts' clones beside the Host's and
  * on the carpet behind it (Kestrel, Halcyon, Vireo and Jackdaw, in the clones' pressure suits,
  * their visors light and mirrored), facing the dais; the guests in groups of three to six along the carpet and
- * among the tables, turned to each other, flutes in hand, in the elite's colors, and in ranks
+ * among the tables, turned to each other, flutes in hand, in the elite's colors, and in knots
  * round the dais, turned to the President; couples dancing
  * on the cleared floor beside the dais, each couple turning as it dances; the string quartet on
  * its chairs at the dais's left, bowing; waiters in white jackets and gloves with their trays of
@@ -250,18 +252,21 @@ function ballroomExtras(eye: THREE.Vector3, dais: THREE.Vector3): Extra[] {
       return { figure: GUESTS[(g * 3 + k) % GUESTS.length], at: p, facing: towards(p, middle) + ((k % 3) - 1) * 0.25, size: 0.97 + ((g + k) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
     });
   });
-  const audience = AUDIENCE_RANKS.flatMap((rank, r) => Array.from({ length: AUDIENCE }, (_, k): Extra | null => {
-    // each a little out of the even spacing and out of line, every fifth place empty
-    const loose = ((k * 7 + r * 3) % 5) - 2;
-    const angle = AUDIENCE_OPEN + ((k + 0.5 * r + loose * 0.1) / AUDIENCE) * 2 * (Math.PI - AUDIENCE_OPEN);
-    const out = rank + loose * 3;
-    const x = sin(angle) * out;
-    const z = cos(angle) * out;
-    if ((k + 2 * r) % 5 === 4 || QUARTET.some(({ at: chair }) => hypot(chair.x - x, chair.z - z) < 40)) return null;
-    // nor in a flag's pole behind the dais
-    if (hypot(Math.abs(x) - FLAG_SIDE, z - FLAG_BACK) < 30) return null;
-    const p = at(x, 0, z);
-    return { figure: GUESTS[(k * 3 + r * 2) % GUESTS.length], at: p, facing: facingDais(p) + loose * 0.06, size: 0.97 + ((k + r) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
+  const audience = AUDIENCE_RANKS.flatMap((rank, r) => AUDIENCE[r].flatMap((count, g) => {
+    const middle = AUDIENCE_OPEN + ((g + 0.35 + 0.3 * ((g * 2 + r) % 2)) / AUDIENCE[r].length) * 2 * (Math.PI - AUDIENCE_OPEN);
+    return Array.from({ length: count }, (_, k): Extra | null => {
+      // a knot is a shallow bow, its ends nearer the dais and turned a little to the others
+      const aside = k - (count - 1) / 2;
+      const angle = middle + (aside * AUDIENCE_STEP) / rank;
+      const out = rank + ((k * 3 + g + r) % 3) * 3 - Math.abs(aside) * 3;
+      const x = sin(angle) * out;
+      const z = cos(angle) * out;
+      if (QUARTET.some(({ at: chair }) => hypot(chair.x - x, chair.z - z) < 40)) return null;
+      // nor in a flag's pole behind the dais
+      if (hypot(Math.abs(x) - FLAG_SIDE, z - FLAG_BACK) < 30) return null;
+      const p = at(x, 0, z);
+      return { figure: GUESTS[(k * 3 + g * 2 + r) % GUESTS.length], at: p, facing: facingDais(p) + aside * 0.16, size: 0.97 + ((k + g + r) % 4) * 0.02, tint: GALA_TINTS[worn++ % GALA_TINTS.length] };
+    });
   })).filter((guest) => guest !== null);
   const couples = COUPLES.flatMap(([x, z, rate], c) => {
     const centre = at(x, 0, z);
@@ -429,14 +434,15 @@ function tablePlan(): ScenePlan {
   };
 }
 
-/** Warm Hands (see world/warmhands): the two hostesses before the clone, their cables behind them, a miner at the counter, one asleep over his table. */
+/** Warm Hands (see world/warmhands): the two hostesses before the clone, Velvet leaning at the counter, their cables behind them, a miner at the counter, one asleep over his table. */
 function handsPlan(): ScenePlan {
   const eye = inWarmHands(WARM_EYE_AT).setY(inWarmHands(WARM_EYE_AT).y + WARM_EYE);
   const [velvet, satin] = [inWarmHands(WARM_SPOTS.velvet), inWarmHands(WARM_SPOTS.satin)];
   const [stool, sleeper] = [inWarmHands(new THREE.Vector3(WARM_STOOL.x, WARM_STOOL.seat, WARM_STOOL.z)), inWarmHands(WARM_SLEEPER)];
   return {
     people: [
-      { who: 'velvet', at: velvet, facing: towards(velvet, eye) },
+      // along the counter, her hand on it, her head alone turned to the guest
+      { who: 'velvet', at: velvet, facing: towards(velvet, inWarmHands(WARM_ALONG)), leans: { on: 'L', top: WARM_COUNTER_TOP, tilt: 0.08 } },
       { who: 'satin', at: satin, facing: towards(satin, eye) },
     ],
     eye,

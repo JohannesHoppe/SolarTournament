@@ -3,9 +3,8 @@ import { cos, sin } from '../detmath';
 import { rotateX, rotateY, rotateZ } from '../detthree';
 import { Randomizer } from '../random';
 import type { Surface } from '../view/contact';
-import { guestPhotoTexture } from '../view/homespun';
 import { signTexture, boxUv, DECK_TILE } from '../view/surfaces';
-import { radialTexture } from '../view/textures';
+import { hangPicture, radialTexture } from '../view/textures';
 import { cladUv, painted } from './cladding';
 import { drape, wool } from './clinic';
 import { binder, Clutter, coatOnHook, fileStack } from './clutter';
@@ -55,6 +54,9 @@ const SURFACES: readonly Surface[] = [
 ];
 /** Crepe paper as the depot's store had it: the hats' and the pennants' colors. */
 const CREPE = [0xb03a2a, 0xc08a2c, 0x3f6f8c, 0x5a7a48, 0x8a4a6a] as const;
+
+/** The guests' photographs on their one sheet (public/assets/memories/guests.jpg), the oldest first. */
+const SHEET = { across: 5, down: 3 } as const;
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const lathe = (points: readonly (readonly [number, number])[], sides = 28) => new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), sides).toNonIndexed();
@@ -172,7 +174,16 @@ export function party(): THREE.Group {
   const halo = radialTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.42)'], [0.6, 'rgba(255,255,255,0.1)'], [1, 'rgba(255,255,255,0)']]);
   const tones = [0xff5a30, 0xffb040, 0x5aa0ff, 0x70e070, 0xff70b0];
   lit.forEach((some, i) => {
-    root.add(new THREE.Mesh(joined(some), glowing(tones[i], 0.8)));
+    // a bulb of colored glass and the filament burning in it
+    const glass = glowing(tones[i], 0.62);
+    Object.assign(glass, { transparent: true, opacity: 0.6, depthWrite: false });
+    root.add(new THREE.Mesh(joined(some), glass));
+    const hot = new THREE.Color(tones[i]).lerp(new THREE.Color(0xfff0d0), 0.55);
+    root.add(new THREE.Mesh(joined(some.map((bulb) => {
+      bulb.computeBoundingBox();
+      const { x, y, z } = bulb.boundingBox!.getCenter(new THREE.Vector3());
+      return new THREE.SphereGeometry(0.3, 10, 8).scale(1, 1.3, 1).translate(x, y + 0.1, z).toNonIndexed();
+    })), glowing(hot.getHex(), 2.2)));
     // and what each throws on the wall behind it
     const pools = some.map((bulb) => {
       bulb.computeBoundingBox();
@@ -186,13 +197,21 @@ export function party(): THREE.Group {
   root.add(new THREE.Mesh(joined(dead), new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.25, metalness: 0 })), laid(cord, paintedSteel(SEED + 2, 0x24221f), FURNITURE_TILE / 4));
 
   // on the long wall his guests, one photograph a year, all at this table, in frames of cable duct screwed to the ribs
+  const prints: THREE.BufferGeometry[] = [];
   for (let year = 0; year < 14; year++) {
     const [x, y] = [-44 + (year % 7) * 11 + r.range(-0.3, 0.3), year < 7 ? 34.6 : 26.2];
     const tilt = r.range(-0.03, 0.03);
     const place = (g: THREE.BufferGeometry, out: number) => rotateZ(g, tilt).translate(x, y, -hz + out);
-    root.add(new THREE.Mesh(place(new THREE.PlaneGeometry(7.6, 5.7), RIB_DEPTH + 0.5), new THREE.MeshStandardMaterial({ map: guestPhotoTexture(year), roughness: 0.55, metalness: 0 })));
+    const print = new THREE.PlaneGeometry(7.6, 5.7);
+    const uv = print.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, ((year % SHEET.across) + uv.getX(i)) / SHEET.across, (SHEET.down - 1 - Math.floor(year / SHEET.across) + uv.getY(i)) / SHEET.down);
+    prints.push(place(print, RIB_DEPTH + 0.5).toNonIndexed());
     services.push(...[box(8.6, 0.5, 0.7, 0, 3.1, 0), box(8.6, 0.5, 0.7, 0, -3.1, 0), box(0.5, 6.7, 0.7, 4.05, 0, 0), box(0.5, 6.7, 0.7, -4.05, 0, 0)].map((bar) => place(bar, RIB_DEPTH + 0.4)));
   }
+
+  const photographs = new THREE.MeshStandardMaterial({ color: 0x2e2418, roughness: 0.55, metalness: 0 });
+  hangPicture(photographs, '/assets/memories/guests.jpg');
+  root.add(new THREE.Mesh(joined(prints), photographs));
 
   // his counter pushed back to the far wall, the logs of forty-one years on it, the berths' numbers over it on their hooks, one hook empty
   boards.push(box(9, 17, 46, -hx + 5.5, 8.5, 6), box(10.5, 1, 48, -hx + 6, 17.5, 6));

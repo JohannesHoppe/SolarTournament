@@ -183,9 +183,9 @@ export class Lightning {
   }
 
   /** The arena's air, or none; `sea` how far under its deck a sea lies (units), where one does. */
-  setAir(air: Air | null, sea = Infinity) {
+  setAir(air: Air | null, sea = Infinity, closed = false) {
     this.air = air;
-    this.heads.setAir(air, sea < Infinity);
+    this.heads.setAir(air, sea < Infinity, closed);
     this.sea = -sea;
     this.calm();
   }

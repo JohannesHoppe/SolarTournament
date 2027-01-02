@@ -215,6 +215,25 @@ const veilShader = /* glsl */ `
 /** The lens in full, inside its region. */
 const lensShader = /* glsl */ `
   ${common}
+  // the last place looked at: on the picture, its ray, its depth, how far beyond the picture's edge
+  // it lies, and whether behind the camera (as far beyond the edge as it gets)
+  vec2 lookAt;
+  vec3 lookRay;
+  float lookDepth;
+  float lookOutside;
+  bool lookBehind = false;
+  /** Whether the light angle away from the hole, across it, is free: the sky's, or close to the ring a thing's behind the hole. */
+  bool look(float angle, vec3 toHole, vec3 across, float theta) {
+    lookRay = toHole * cos(angle) + across * sin(angle);
+    vec4 clip = viewProjection * vec4(lookRay, 0.0);
+    lookBehind = clip.w <= 0.0;
+    if (lookBehind) return true;
+    vec2 raw = clip.xy / clip.w * 0.5 + 0.5;
+    lookAt = clamp(raw, 0.0, 1.0);
+    lookDepth = ahead(lookAt);
+    lookOutside = max(max(-raw.x, raw.x - 1.0), max(-raw.y, raw.y - 1.0));
+    return sky(lookDepth) || (theta < ${ARCS_WITHIN.toFixed(1)} * ringAngle && beyond(lookDepth, lookRay));
+  }
   void main() {
     vec3 rd = pixelRay();
     float depth = ahead(vUv);
@@ -240,7 +259,7 @@ const lensShader = /* glsl */ `
       return;
     }
     // the lens bends only the light of the sky and the disk: where a ship or rock covers the
-    // source, the light is looked for a little farther out on the same ray, and where none is
+    // source, the light is looked for farther out on the same ray, beyond its edge, and where none is
     // found (or it lies behind the camera) the pixel shows unbent, so nothing near is ever seen
     // twice; a ship or rock behind the hole is seen where it stands, the ring's light before it,
     // and close to the ring a second time as an arc
@@ -255,26 +274,40 @@ const lensShader = /* glsl */ `
     if (bend > 0.0 && sky(depth)) {
       float beta = theta - bend * ringAngle * ringAngle / theta;
       vec3 across = normalize(rd - toHole * c);
+      // from the bent source outwards to the first free light
+      float angle = beta;
+      float covered = beta;
+      bool found = false;
       for (int i = 0; i < 6; i++) {
         if (i >= samples) break;
-        float angle = beta * (1.0 + 0.2 * float(i));
-        vec3 r = toHole * cos(angle) + across * sin(angle);
-        vec4 clip = viewProjection * vec4(r, 0.0);
-        // behind the camera: as far beyond the edge as it gets
-        if (clip.w <= 0.0) {
-          outside = 1.0;
+        angle = beta * (1.0 + 0.2 * float(i));
+        if (look(angle, toHole, across, theta)) {
+          found = true;
           break;
         }
-        vec2 raw = clip.xy / clip.w * 0.5 + 0.5;
-        vec2 source = clamp(raw, 0.0, 1.0);
-        float there = ahead(source);
-        if (sky(there) || (theta < ${ARCS_WITHIN.toFixed(1)} * ringAngle && beyond(there, r))) {
-          shown = source;
-          ray = r;
-          shownDepth = there;
-          outside = max(max(-raw.x, raw.x - 1.0), max(-raw.y, raw.y - 1.0));
-          break;
+        covered = angle;
+      }
+      // a covered source: the edge of what covers it, and the sky as far beyond the edge as the
+      // source lies within it, so the sky runs on from the edge without a step of it seen twice
+      if (found && angle > beta && angle != covered) {
+        float free = angle;
+        for (int i = 0; i < 5; i++) {
+          float between = 0.5 * (covered + free);
+          if (look(between, toHole, across, theta)) free = between;
+          else covered = between;
         }
+        angle = 2.0 * free - beta;
+        if (!look(angle, toHole, across, theta)) {
+          angle = free;
+          look(angle, toHole, across, theta);
+        }
+      }
+      if (lookBehind) outside = 1.0;
+      else if (found) {
+        shown = lookAt;
+        ray = lookRay;
+        shownDepth = lookDepth;
+        outside = lookOutside;
       }
     }
     vec4 color = seen(shown, shownDepth, ray);

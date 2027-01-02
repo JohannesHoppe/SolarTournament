@@ -153,7 +153,7 @@ export interface ArenaProfile {
   /** The height (units) the President's battleship's lane runs at where the arena sets it, the Corona's for the rocks it lays along it (see SHADE_LANE); else laid out from the field (see game/fleet). */
   lane?: number;
   /** The light of the haze of its air (see view/haze), right under the deck and deep down, where it is not Jupiter's (see world/jupiter). */
-  hazeLight?: { deck: THREE.Color; deep: THREE.Color; accent: THREE.Color; veils: VeilColors };
+  hazeLight?: { deck: THREE.Color; deep: THREE.Color; accent: THREE.Color; veils: VeilColors; /** whether the deck hides what lies under it from an eye over it (see StormClouds) */ closed?: boolean };
   /** How far under its air's deck a sea lies (units), where one does: lightning ends on it. */
   sea?: number;
   /** A place of the campaign: no edge, no grid; a ship may fly on into the empty dark as far as it likes. */
@@ -1189,7 +1189,7 @@ export const PLACES: readonly ArenaProfile[] = [
     // 0.72 AU from the sun: 1.4 times as wide as at Earth, softened by the thick air over the city
     sun: { size: 42000, intensity: 3.6, color: 0xffdca8, direction: VENUS_SUN },
     mood: MOODS.venus,
-    hazeLight: { deck: VENUS_DECK_LIGHT, deep: VENUS_DEEP_LIGHT, accent: VENUS_ACCENT, veils: VENUS_VEILS },
+    hazeLight: { deck: VENUS_DECK_LIGHT, deep: VENUS_DEEP_LIGHT, accent: VENUS_ACCENT, veils: VENUS_VEILS, closed: true },
     preview: { from: [30000, 4000, 30000], at: [0, -2000, 0] },
     references: [{ glyph: 'planet', label: msg('Biodome four'), position: hallAt(BIODOME_FOUR), distance: true }],
     // off the city's edge, facing it

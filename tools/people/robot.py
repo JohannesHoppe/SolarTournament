@@ -146,8 +146,8 @@ def sequins(h, w, seed, color):
     return np.clip(rgb, 0, 1), np.where(seen, 1 + dx * tx[r, col] * 1.6 + dy * ty[r, col] * 1.6, 0.0)
 
 
-def gown(who, body, bone_at, save, near, color, is_skin):
-    """A floor-length gown of sequins of `color`: whatever of the body is no skin over the waist takes them, and from the waist a skirt falls to the floor, close at the hips, wider and in folds towards its hem; the legs and what they wore are taken out under it. Returns the skirt."""
+def gown(who, body, bone_at, save, near, color, skin_share):
+    """A floor-length gown of sequins of `color`: whatever of the body is no skin (`skin_share` of a face's corners in the map, 0 to 1) over the waist takes them, the faces a hem or a strap runs across cut up first so it keeps its line, and from the waist a skirt falls to the floor, close at the hips, wider and in folds towards its hem; the legs and what they wore are taken out under it. Returns the skirt."""
     mat = dress.material(f'{who}_sequins', *sequins(512, 512, 331, color), strength=3, roughness=0.3, metallic=0.75, save=save)
     to_world = body.matrix_world
     pelvis = bone_at('Pelvis')
@@ -156,12 +156,40 @@ def gown(who, body, bone_at, save, near, color, is_skin):
     slot = next(i for i, m in enumerate(body.data.materials) if m.name == f'{who}_body')
     body.data.materials.append(mat)
     index = len(body.data.materials) - 1
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    corners = bm.loops.layers.uv.active
+    crossed = {e for f in bm.faces if f.material_index == slot and (to_world @ f.calc_center_median()).z > waist and 0 < skin_share([l[corners].uv for l in f.loops]) < 1 for e in f.edges}
+    bmesh.ops.subdivide_edges(bm, edges=list(crossed), cuts=5, use_grid_fill=True)
+    bm.to_mesh(body.data)
+    bm.free()
     uv = body.data.uv_layers.active.data
     for f in body.data.polygons:
-        if f.material_index == slot and (to_world @ f.center).z > hip and not is_skin([uv[i].uv for i in f.loop_indices]):
+        z = (to_world @ f.center).z
+        # under the waist all of the trunk, skin too: a hip that leans presses through the skirt, which hangs from the pelvis alone
+        trunk = z < waist and all(weight_of(body, body.data.vertices[i], r'(Hand|Finger|Forearm|UpperArm)') < 0.3 for i in f.vertices)
+        if f.material_index == slot and (trunk or (z > hip and skin_share([uv[i].uv for i in f.loop_indices]) < 0.5)):
             f.material_index = index
             for i in f.loop_indices:
                 uv[i].uv = uv[i].uv * 2
+    # the seam between skin and sequins drawn in one line: the cut faces' corners leave it in teeth
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    seam = {}
+    for e in bm.edges:
+        if {f.material_index for f in e.link_faces} == {slot, index}:
+            a, b = e.verts
+            seam.setdefault(a, []).append(b)
+            seam.setdefault(b, []).append(a)
+    before = {v: v.co.copy() for v in seam}
+    for _ in range(24):
+        moved = {v: v.co * 0.5 + sum((w.co for w in along), Vector()) / len(along) * 0.5 for v, along in seam.items() if len(along) == 2}
+        for v, at in moved.items():
+            # no farther than a tooth reaches (m), or the cloth painted under it is drawn out over the skin
+            off = at - before[v]
+            v.co = before[v] + off * min(1, 0.0025 / max(off.length * to_world.to_scale().x, 1e-9))
+    bm.to_mesh(body.data)
+    bm.free()
     steps = 96
     ways = [Vector((math.sin(2 * math.pi * s / steps), -math.cos(2 * math.pi * s / steps), 0)) for s in range(steps)]
     points = [(to_world @ v.co, weight_of(body, v, r'(Pelvis|Spine|Thigh)')) for v in body.data.vertices]

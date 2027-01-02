@@ -361,7 +361,7 @@ On the stool beside the clone sits another one with the same face and no helmet:
 
 After Groove Shoot the map lists an errand on Phobos: *A job on Phobos, Host. Be at the old dock at eight, and wear something clean. That is all it says. It pays three thousand.* It is met once, and nothing in it is a joke.
 
-In the old dock office a long table is laid for twelve: white paper, a plate, a cup and a paper hat at every place, a cake out of a tin with one candle, a string of colored bulbs with two dead ones. Abel, the dock's clerk for forty-one years, is eighty-one today and wears the red hat. The Host is the only guest. He hires one every year; on the wall hang the photographs, fourteen of them, each time the same table and somebody else beside him, his hair greyer from one to the next.
+In the old dock office a long table is laid for twelve: white paper, a plate, a cup and a paper hat at every place, a cake out of a tin with one candle, a string of colored bulbs with two dead ones. Abel, the dock's clerk for forty-one years, is eighty-one today and wears the red hat. The Host is the only guest. He hires one every year; on the wall hang the photographs, fourteen of them, each time the same room and somebody else beside him, the first ones almost faded.
 
 *You're on time. I'm Abel. Thank you for coming.* / *Please, sit at the top. The guest always sits at the top.* "Who else is coming?" / *Nobody. There are twelve chairs, so I lay for twelve.* "What did you do here?" / *I was the clerk. Forty-one years. Every ship that landed, I wrote down who was in it. I still know most of them.*
 

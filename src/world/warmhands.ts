@@ -29,7 +29,10 @@ const HALF = new THREE.Vector3(95, 27, 70);
 export const WARM_EYE = 34;
 /** Where the clone stands, and the two hostesses before it. */
 export const WARM_EYE_AT = new THREE.Vector3(54, 0, 6);
-export const WARM_SPOTS = { velvet: new THREE.Vector3(4, 0, -10), satin: new THREE.Vector3(-4, 0, 22) } as const;
+export const WARM_SPOTS = { velvet: new THREE.Vector3(3, 0, -28.6), satin: new THREE.Vector3(-4, 0, 22) } as const;
+/** Where Velvet's body faces as she leans at the counter's end: along it, a little towards the guest; and how high its top is (m). */
+export const WARM_ALONG = new THREE.Vector3(54, 0, -18);
+export const WARM_COUNTER_TOP = 1;
 /** The counter along the wall at -z (units), a stool before it, and the table where one sleeps. */
 const COUNTER = { z: -46, from: -72, to: 10, deep: 14, high: 20 } as const;
 export const WARM_STOOL = { x: -34, seat: 16.2, z: -29 } as const;
@@ -46,15 +49,16 @@ const LAMPS: readonly Lamp[] = [
   { at: [TABLE.x + 4, 50, TABLE.z], aim: [TABLE.x + 6, 0, TABLE.z], color: 0xffa070, level: 1.6, angle: 0.75, penumbra: 0.9, reach: 100, housing: { look: 'cage', off: 4 } },
   // by the way in, a bulkhead lamp behind dirty glass: the bare end of the room, never a black hole
   { at: [24, 50, 60], aim: [34, 0, 40], color: 0xff8a60, level: 1.2, angle: 1.05, penumbra: 0.95, reach: 110, housing: { look: 'cage', off: 4 } },
+  // over the counter's end, on Velvet's face and the hand she leans on
+  { at: [26, 50, -22], aim: [4, 22, -31], color: 0xffa488, level: 1.9, angle: 0.55, penumbra: 0.9, reach: 90, housing: { look: 'cage', off: 4 } },
   // the back door's, over the empties
   { at: [48, 50, -50], aim: [50, 12, -64], color: 0xff7a60, level: 0.9, angle: 1.05, penumbra: 0.95, reach: 100, housing: { look: 'cage', off: 4 } },
   // the can on the ball, whose light its mirrors throw round the walls
   { at: [BALL.x + 12.4, BALL.y + 7, BALL.z - 14], aim: [BALL.x, BALL.y, BALL.z], color: 0xffa8d0, level: 1.1, angle: 0.42, penumbra: 0.5, reach: 60, air: 2e-4, housing: { look: 'spot', off: 5 } },
 ];
 const SPILLS: readonly Spill[] = [
-  // the strip under the counter's rail, low over the floor: legs, stools and the cables across it stand out against the dark
-  { at: [-44, 9.5, COUNTER.z + 9], color: 0xff5aa8, level: 0.8, reach: 62 },
-  { at: [-8, 9.5, COUNTER.z + 9], color: 0xff5aa8, level: 0.8, reach: 62 },
+  // the strip under the counter's rail: legs, stools and the cables across it stand out against the dark; far enough off the front that the vinyl takes it along the whole strip, never in a spot
+  ...[-50, -28, -6].map((x): Spill => ({ at: [x, 13, COUNTER.z + 13], color: 0xff5aa8, level: 0.5, reach: 62 })),
   { at: [-84, 45, 6], color: 0xff3cac, level: 1.5, reach: 150 },
   { at: [-84, 32, 6], color: 0xff5a6a, level: 0.8, reach: 90 },
   { at: [-30, 16, -62], color: 0x8a5cff, level: 0.9, reach: 60 },
@@ -225,14 +229,20 @@ export function warmHands(): THREE.Group {
   sign(signTexture('WARM HANDS', '#ff3cac', [0]), 74, 18.5, 43.5, 6);
   sign(signTexture('REAL GIRLS', '#ff5a6a'), 40, 10, 30.6, 6);
 
-  // the way to the back rooms: a dark door's hole behind a curtain of beads, some strings short of beads
+  // the way to the back rooms: a dark door's hole behind a curtain of beads, some strings short of beads;
+  // each bead a little larger or smaller than the next, sitting where it slid to on its string
   const beads: THREE.BufferGeometry[] = [];
+  const strings: THREE.BufferGeometry[] = [];
+  const slid = new Randomizer(2590);
   root.add(new THREE.Mesh(box(0.6, 38, 24, -hx + 0.4, 19, 52), new THREE.MeshStandardMaterial({ color: 0x080506, roughness: 0.95, metalness: 0 })));
   metal([box(2.4, 2.4, 28, -hx + 2, 39, 52), box(2.4, 38, 2, -hx + 2, 19, 39), box(2.4, 38, 2, -hx + 2, 19, 65)]);
   for (let z = 41; z < 64; z += 1.5) {
     const length = r.nextFloat() < 0.2 ? r.range(8, 24) : r.range(32, 36);
-    for (let y = 0; y < length; y += 1.35) beads.push(new THREE.SphereGeometry(0.6, 7, 5).translate(-hx + 3.4 + sin(y * 0.2 + z) * 0.3, 37.6 - y, z).toNonIndexed());
+    const hang = z + slid.range(-0.25, 0.25);
+    strings.push(box(0.14, length + 0.8, 0.14, -hx + 3.4, 38.2 - length / 2, hang));
+    for (let y = slid.range(0, 1); y < length; y += slid.range(1.15, 1.6)) beads.push(new THREE.SphereGeometry(slid.range(0.46, 0.62), 8, 6).translate(-hx + 3.4, 37.6 - y, hang).toNonIndexed());
   }
+  root.add(new THREE.Mesh(joined(strings), new THREE.MeshStandardMaterial({ color: 0x3a2c2c, roughness: 0.9, metalness: 0 })));
   root.add(new THREE.Mesh(joined(beads), new THREE.MeshStandardMaterial({ color: 0x8a2a4a, roughness: 0.18, metalness: 0 })));
 
   // the counter, its front in the same vinyl, a till on it, a shelf of bottles behind
@@ -241,7 +251,7 @@ export function warmHands(): THREE.Group {
   root.add(laid([box(long, COUNTER.high - 1.6, COUNTER.deep, middle, (COUNTER.high - 1.6) / 2, COUNTER.z), box(long + 3, 1.6, COUNTER.deep + 4, middle, COUNTER.high - 0.8, COUNTER.z + 1)], paintedSteel(SEED + 3, 0x3c2a30), FURNITURE_TILE));
   const face = buttoned(front, COUNTER.from + 1, COUNTER.to - 1, 3, COUNTER.high - 2.4);
   root.add(laid([face.hide], upholstery(SEED + 4, 0x4a1428), FURNITURE_TILE / 2));
-  metal([...face.buttons, onWall(front, long, 0.9, 0.5, middle, COUNTER.high - 1.2, 2.6), tube(new THREE.Vector3(COUNTER.from, 4, front.at + 4), new THREE.Vector3(COUNTER.to, 4, front.at + 4), 0.8, 10)]);
+  metal([...face.buttons, onWall(front, long, 0.9, 0.5, middle, COUNTER.high - 1.2, 2.6), tube(new THREE.Vector3(COUNTER.from, 4, front.at + 4), new THREE.Vector3(WARM_SPOTS.velvet.x - 10, 4, front.at + 4), 0.8, 10)]);
   metal([22, 32].flatMap((y) => [box(56, 0.9, 7, -32, y, -hz + 4), box(56, 0.5, 0.5, -32, y + 3.6, -hz + 7.6), box(1, 5, 6, -58, y - 2.8, -hz + 3.4), box(1, 5, 6, -6, y - 2.8, -hz + 3.4)]));
   root.add(new THREE.Mesh(joined([22, 32].map((y) => box(54, 0.5, 0.6, -32, y - 0.8, -hz + 7.4))), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.42, 1).multiplyScalar(0.9), toneMapped: false })));
   // the strip of light under the rail, a length of it dead

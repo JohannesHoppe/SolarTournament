@@ -86,7 +86,7 @@ def cord(line, radius, closed, mat, name, weights, sides=5):
 
 
 def garment(body, near, bone_at, who, spec, save):
-    """The overgarment of `spec`: `kind` (see above), `color`, `trim` (its cord's and collar band's color), `hem` (how far under the pelvis's bone it ends, m), `collar` (how high it stands, m), `wear` (0 to 1), `patches`, `thick` (a fat neck, which its collar makes room for), `closing` (where it closes at the chest, radians from the front to the left; None for a closed front), `lit` (the color of a thin lit line along the collar and the closing). Returns its objects."""
+    """The overgarment of `spec`: `kind` (see above), `color`, `trim` (its cord's and collar band's color), `hem` (how far under the pelvis's bone it ends, m), `collar` (how high it stands, m), `ring` (how wide its foot lies round the neck, its radius, m; less for a slight neck), `wear` (0 to 1), `patches`, `thick` (a fat neck, which its collar makes room for), `closing` (where it closes at the chest, radians from the front to the left; None for a closed front), `lit` (the color of a thin lit line along the collar and the closing). Returns its objects."""
     kind, seed = spec.get('kind', 'canvas'), spec.get('seed', 7)
     tree = trunk_tree(body)
     whole = BVHTree.FromPolygons([body.matrix_world @ v.co for v in body.data.vertices], [tuple(p.vertices) for p in body.data.polygons])
@@ -179,7 +179,7 @@ def garment(body, near, bone_at, who, spec, save):
     ring = points[(ROWS - 1) * ROUND:]
     rows = [points[r * ROUND:(r + 1) * ROUND] for r in range(ROWS)]
     rim_at = lambda up, wide: [Vector((foot.x + round_at(k).x * wide, foot.y + round_at(k).y * (wide + 0.004), foot.z + up + 0.02 * round_at(k).y)) for k in range(ROUND)]
-    first = rim_at(0.006, 0.079)
+    first = rim_at(0.006, spec.get('ring', 0.079))
     first = [Vector((p.x, p.y, max(p.z, q.z + 0.002))) for p, q in zip(first, ring)]
     stand = [first] + [[p + Vector((round_at(k).x * 0.004 * t, round_at(k).y * 0.004 * t, high * t)) for k, p in enumerate(first)] for t in (0.33, 0.67, 1.0)]
     heads = {i for i, m in enumerate(body.data.materials) if m and m.name.lower().endswith('_head')}

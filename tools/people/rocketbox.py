@@ -72,8 +72,8 @@ CAST = {
     'crisp': dict(avatar='Business_Male_05', rough={'_body': 0.62},
                   dyes={'_body': [('hue', (250, 320), 0.2, (0.72, 0.03, 0.05))]},
                   dress=dict(garb=dict(kind='fine', color=(0.3, 0.02, 0.05), trim=(0.78, 0.56, 0.2), rough=0.72, hem=0.08, collar=0.045, closing=0.6, band=0.012), pin='cola', boots=((0.4, 0.05, 0.05), True))),
-    'president': dict(avatar='Business_Male_01', shape=dict(older=0.85, belly=0.075, chin=0.018, fat=0.009, loose=0.016, smug=1.0), rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',), shave=dict(strip=0.3, low=-1.0, stubble=0.002, hair=0.004, whole=1, nape=-0.03),
-                      dyes={'_head': [('tint', (0.8, 0.66, 0.38), 'hair'), ('oldface', 0.95), ('age', 0.9), ('times', (1.08, 0.93, 0.55)), ('goggled', 0.75)],
+    'president': dict(avatar='Business_Male_01', nape=0.505, shape=dict(older=0.85, belly=0.075, chin=0.018, fat=0.009, loose=0.016, smug=1.0), rough={'_body': 0.62, '_head': 0.45}, drop=('_opacity',), shave=dict(strip=0.3, low=-1.0, stubble=0.002, hair=0.004, whole=1, nape=-0.03),
+                      dyes={'_head': [('tint', (0.8, 0.66, 0.38), 'hair'), ('oldface', 0.95), ('age', 0.25), ('times', (1.08, 0.93, 0.55)), ('goggled', 0.75)],
                             '_body': [('skin', (1.08, 0.93, 0.55)), ('hue', (340, 20), 0.45, (0.72, 0.5, 0.14), 0, (0.33, 0.0, 0.6, 0.15)), ('hue', (0, 360), 0.0, (0.05, 0.07, 0.17), 0, 'dark'), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.21, 0.07, 0.34, 0.3)), ('hue', (0, 360), 0.0, (0.03, 0.03, 0.035), 0, (0.65, 0.07, 0.78, 0.3))]},
                       dress=dict(pin='ministry', opencoat=dict(coat=(0.05, 0.07, 0.17), tie=(0.95, 0.76, 0.33)), coif=(0.86, 0.68, 0.34), boots=((0.22, 0.08, 0.06), True))),
     'kesh': dict(avatar='Female_Adult_01', shape=dict(older=0.2), volume=0.016, ponytail=True,
@@ -253,7 +253,7 @@ CAST['walt'] = dict(avatar='Male_Adult_09', drop=('_opacity',), shape=dict(older
                     dress=dict(boots=((0.2, 0.15, 0.1), False), garb=dict(kind='quilt', color=(0.12, 0.25, 0.27), trim=(0.3, 0.24, 0.16), hem=0.04, collar=0.035, closing=0.0, wear=0.5, seed=101, patches=((0.2, 0.35, 0.05, 0.07, (0.34, 0.2, 0.12)),))))
 CAST['ada'] = dict(avatar='Female_Adult_13', head='Medical_Female_03', grow=0.93, tail=True, drop=('_opacity',), shape=dict(older=0.7, kind=1.0, belly=0.03),
                    dyes={'_body': [*[('hue', (0, 360), -1.0, (0.24, 0.2, 0.19), 0, box) for box in ((0.0, 0.0, 0.32, 0.45), (0.68, 0.0, 1.0, 0.45))], ('grime', 0.6, 172)], '_head': [('oldface', 0.7), ('tint', (0.62, 0.61, 0.6), 'hair'), ('age', 1.0), ('wrinkles', 0.42, 0.012), ('grey', 0.95, None, 'brow', 0.565)]},
-                   dress=dict(wig=dict(file='toigo', mesh='curled.obj', map='curled.png', color=(0.7, 0.685, 0.66), roots=0.15, ends=0.05, bulk=0.02, tousle=0.002), boots=((0.17, 0.13, 0.11), False), garb=dict(kind='quilt', color=(0.36, 0.2, 0.22), trim=(0.4, 0.34, 0.24), hem=0.05, collar=0.03, closing=0.4, wear=0.4, seed=121)))
+                   dress=dict(wig=dict(file='toigo', mesh='curled.obj', map='curled.png', color=(0.7, 0.685, 0.66), roots=0.15, ends=0.05, bulk=0.02, tousle=0.002), boots=((0.17, 0.13, 0.11), False), garb=dict(kind='quilt', color=(0.36, 0.2, 0.22), trim=(0.4, 0.34, 0.24), hem=0.05, collar=0.026, ring=0.062, closing=0.4, wear=0.4, seed=121)))
 
 # The waiter who lays the last cover in the President's Ballroom (docs/campaign/STORY.md, "How a
 # chapter begins"): the gala's white jacket and gloves (see extras.py), and thirty years of it
@@ -1350,11 +1350,11 @@ def skin_like(rgb):
 
 
 def painted_hair(before, brow=0.845):
-    """The hair a head's map paints (its colors `before` any dye) and the scalp under the cards (fair hair is too near the skin's color to be told from it), never the forehead below `brow` (v) nor the neck below the ears; the cards' hair at the map's lower right, never the chest's skin the map lays out beside them (dyed, it shows as a patch of paint at the collar), told from the skin as hair_mask tells it; and a fringe the map paints over the forehead, above the brows: told by its hue, yellower than the skin's, or, dark, by its light, far under the skin's."""
+    """The hair a head's map paints (its colors `before` any dye) and the scalp under the cards (fair hair is too near the skin's color to be told from it), never the forehead below `brow` (v) nor the neck below the ears (a person's `nape`, v, where their hair grows lower down it); the cards' hair at the map's lower right, never the chest's skin the map lays out beside them (dyed, it shows as a patch of paint at the collar), told from the skin as hair_mask tells it; and a fringe the map paints over the forehead, above the brows: told by its hue, yellower than the skin's, or, dark, by its light, far under the skin's."""
     u, v, atlas = head_regions(before.shape[:2])
     cards = atlas & (u > 0.5) & (before.max(axis=-1) > 0.02) & ~skin_like(before)
     forehead = (np.abs(u - 0.5) < 0.12) & (v < brow)
-    mask = (((hair_mask(before, temples=True, nape=True) | scalp_region(u, v)) & (v > 0.56) & ~atlas) | cards) & ~forehead
+    mask = (((hair_mask(before, temples=True, nape=True) | scalp_region(u, v)) & (v > person.get('nape', 0.56)) & ~atlas) | cards) & ~forehead
     hue, sat, light = hsv(before)
     cheek = (u > 0.38) & (u < 0.45) & (v > 0.55) & (v < 0.6)
     if person.get('ponytail'):
@@ -2847,6 +2847,9 @@ def coif(tree, color, face_x, eye_z, head_only):
         if abs(phi) < math.radians(112):
             # round the temples and over the ears, no sideburns: falling to the ears' tops
             return p.z > eye_z + 0.024 - 0.026 * min(1.0, (abs(phi) - math.radians(55)) / math.radians(30))
+        if abs(phi) > math.radians(118) and eye_z - 0.135 < p.z < eye_z - 0.035:
+            # down the nape into the collar
+            return True
         return any(covered(uv[li].uv) for li in f.loop_indices)
     faces = [f for f in mesh.polygons if f.material_index == slot and all(uv[li].uv.y > 0.3 for li in f.loop_indices) and hair_at(f)]
     # (only the piece joined to the crown: stray specks the mask finds on the face stay bare)
@@ -2947,7 +2950,13 @@ def coif(tree, color, face_x, eye_z, head_only):
         shell.faces.new([points[i] for i in f])
     bmesh.ops.subdivide_edges(shell, edges=shell.edges[:], cuts=3, smooth=1.0, use_grid_fill=True)
     shell.verts.index_update()
+    # the corners of the head's own coarse faces rounded off, so the hair's outline is one line; the hairline stays
+    edge = {v.index for v in shell.verts if v.is_boundary}
+    around = [[e.other_vert(v).index for e in v.link_edges] for v in shell.verts]
     grid = [v.co.copy() for v in shell.verts]
+    for step in range(60):
+        weight = 0.5 if step % 2 == 0 else -0.51
+        grid = [p if i in edge else p + (sum((grid[j] for j in around[i]), Vector()) / len(around[i]) - p) * weight for i, p in enumerate(grid)]
     polys = [tuple(v.index for v in f.verts) for f in shell.faces]
     shell.free()
     # locks: the hair lies in strands 1 to 2 cm wide along the comb's way, up to 2 mm proud of the
@@ -3292,13 +3301,14 @@ def helmet(color, verts, cracked=False):
         for share in shares:
             for angle in angles:
                 d = beyond(angle, share)
-                # the pane stands out of its gasket by up to 7 mm in its middle
-                points.append(at(angle, share, 0.007 * ease(-d / 0.05) if within else 0.0))
+                # the pane stands out of its gasket by up to 8 mm in its middle, and 2 mm before the shell, whose steps reach in over its edge
+                points.append(at(angle, share, 0.002 + 0.006 * ease(-d / 0.05) if within else 0.0))
         for r in range(HELMET_ROWS):
             for k in range(HELMET_STEPS):
                 n = (k + 1) % HELMET_STEPS
                 step = 2 * math.pi / HELMET_STEPS
-                if (beyond(angles[k] + step / 2, (shares[r] + shares[r + 1]) / 2) < 0) != within:
+                # the pane runs on under the gasket, so no gap shows beside it
+                if (beyond(angles[k] + step / 2, (shares[r] + shares[r + 1]) / 2) < (0.007 if within else 0)) != within:
                     continue
                 faces.append((r * HELMET_STEPS + k, r * HELMET_STEPS + n, (r + 1) * HELMET_STEPS + n, (r + 1) * HELMET_STEPS + k))
                 # laid on along the axis the face looks along most, so nothing is drawn together at the crown, one tile across the whole helmet, so no seam of it shows
@@ -3328,13 +3338,14 @@ def helmet(color, verts, cracked=False):
     band = ((-0.011, -0.003), (-0.0085, 0.0065), (-0.003, 0.0095), (0.004, 0.0085), (0.0085, 0.0045), (0.0105, -0.003))
     points = [at((x + nx * a) / wide, mid_h + (y + ny * a) / tall, h) for x, y, nx, ny in edge for a, h in band]
     m, count = len(band), len(edge)
+    # closed on its underside too, so which way it faces is never in doubt
     faces, uvs = [], []
     for k in range(count):
-        for i in range(m - 1):
-            faces.append((k * m + i, (k + 1) % count * m + i, (k + 1) % count * m + i + 1, k * m + i + 1))
+        for i in range(m):
+            faces.append((k * m + i, (k + 1) % count * m + i, (k + 1) % count * m + (i + 1) % m, k * m + (i + 1) % m))
             for kk, ii in ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1)):
                 uvs.append((kk / count * 6, ii / m))
-    add('helmet-gasket', points, faces, uvs, trim)
+    add('helmet-gasket', points, faces, uvs, trim, away=None)
 
     def turned(name, angle, share, cut, mat, steps=20):
         """A turned part standing on the shell: its cut as (radius, how far out), closed at its top."""
@@ -3855,13 +3866,13 @@ def machine(spec):
         rows, cols = px.shape[:2]
         skin = skin_mask(px)
 
-        def is_skin(us):
+        def skin_share(us):
             u, v = sum(p.x for p in us) / len(us), sum(p.y for p in us) / len(us)
             spots = [(u, v)] + [((p.x + u) / 2, (p.y + v) / 2) for p in us]
-            return sum(bool(skin[min(rows - 1, max(0, int(b * rows))), min(cols - 1, max(0, int(a * cols)))]) for a, b in spots) * 8 > len(spots) * 7
+            return sum(bool(skin[min(rows - 1, max(0, int(b * rows))), min(cols - 1, max(0, int(a * cols)))]) for a, b in spots) / len(spots)
 
         _, near, _ = dress.body_tree(body)
-        made += robot.gown(WHO, body, bone_at, save, near, spec['gown'], is_skin)
+        made += robot.gown(WHO, body, bone_at, save, near, spec['gown'], skin_share)
     made += robot.arms(WHO, body, bone_at, save, spec['arms'])
     if spec.get('iris'):
         ball = [body.matrix_world @ body.data.vertices[i].co for f, u, v in atlas_faces() if u > 0.2 and v < 0.16 for i in f.vertices]

@@ -66,4 +66,19 @@ describe('storm clouds', () => {
     expect([low, high]).toEqual([0, 255]);
     expect(seam).toBeLessThan(1.5 * within);
   });
+
+  it('hides the floor and the towers\' feet under a closed deck from an eye over it, and shows them to one under it', () => {
+    const clouds = new StormClouds();
+    const air = ARENAS.find((a) => a.id === 'giant')!.layout.air!;
+    const deck = air.center.y + air.radius;
+    const seen = (y: number, closed: boolean) => {
+      clouds.setAir(air, false, closed);
+      clouds.place(0, new THREE.Vector3(0, y, 0));
+      const { flooring, shut } = (clouds.image.material as THREE.ShaderMaterial).uniforms;
+      return [flooring.value, shut.value === deck];
+    };
+    expect(seen(deck + 2000, true)).toEqual([0, true]);
+    expect(seen(deck + 2000, false)).toEqual([1, false]);
+    expect(seen(deck - 3000, true)).toEqual([1, false]);
+  });
 });

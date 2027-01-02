@@ -29,8 +29,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # a render from an empty voice cache takes some 40 minutes
-    timeout-minutes: 70
+    # a render from an empty voice cache takes some 40 minutes, one with hundreds of lines no clone
+    # speaks yet (Kokoro says them all, in every language) well over an hour
+    timeout-minutes: 170
     permissions:
       contents: read
     steps:

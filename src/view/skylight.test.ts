@@ -55,7 +55,7 @@ const UNLIT: Record<string, readonly [number, string]> = {
   rehearsal: [4, 'the spot’s lamp, the prompter’s lines, a lamp’s face, the logo'],
   restaurant: [2, 'the neon line, the flames'],
   rollcall: [1, 'the bulbs'],
-  seaview: [4, 'the painted view lit from behind, the lamps, a fuse’s glow, a bulb'],
+  seaview: [5, 'the painted view lit from behind, the lamps, a fuse’s glow, a bulb and its filament'],
   shelf: [1, 'the ON AIR light'],
   shift: [2, 'the lamps, the tally’s screen'],
   soldout: [1, 'the neon'],
