@@ -1660,11 +1660,10 @@ const fitThrustersTwo = (campaign: Campaign) => {
  * mouth, to hold SWEEP_HOLD off it (units, 200 m); Spare flies on the Host's wing (with the Host's
  * habits, ctx.spare). One of them within SWEEP_REACH of the mouth (units, 300 m) for SWEEP_SIT
  * seconds in a row opens the hideout and starts it over; the mouth kept clear SWEEP_SECONDS, or
- * all of them down, wins. Measured against a Host of middling skill (see src/test/jobsuite): six
- * printed at the mouth itself, sitting on it 8 s before the Host was there, won 1 of 4 seeds;
- * four coming in from afar, 15 s to sit, 2 of 5; three, 20 s to sit, 3 of 4.
+ * all of them down, wins. A casual Host wins 16 of 31 attempts, a middling one 16 of 36 (against
+ * three 11 of 55 and 11 of 70).
  */
-const SWEEPERS = 3;
+const SWEEPERS = 2;
 const SWEEP_SKILL = 0.5;
 const SWEEP_HOLD = 4000;
 const SWEEP_REACH = 6000;
@@ -1781,7 +1780,7 @@ const heartRun = race({
  * Terminator Run (a side trip to Mercury): the sun miners' morning race round their camp in
  * Caloris, TERMINATOR_LAPS laps of TERMINATOR_RINGS rings on an ellipse over the plain and its
  * ridges, TERMINATOR_OVER over the ground (more than twice a ring's radius, see HEART_OVER); the
- * first two home are paid.
+ * first two home are paid. A middling Host wins 16 of 35 attempts (11 of 63 against 0.15 to 0.3).
  */
 const TERMINATOR_RINGS = 8;
 export const TERMINATOR_LAPS = 2;
@@ -1796,7 +1795,7 @@ const terminatorRun = race({
   marks: TERMINATOR_COURSE,
   laps: TERMINATOR_LAPS,
   pipes: null,
-  rivals: { names: ['Glare', 'Noonday', 'Sunspot', 'Scorch', 'Dazzle'], skills: [0.3, 0.25, 0.2, 0.2, 0.15] },
+  rivals: { names: ['Glare', 'Noonday', 'Sunspot', 'Scorch', 'Dazzle'], skills: [0.15, 0.15, 0.1, 0.1, 0.1] },
   podium: 2,
   mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
 });
@@ -1811,7 +1810,8 @@ export const ECHO_MERCURY = point(ECHO_MERCURY_X, mercuryHeight(ECHO_MERCURY_X, 
  * CLOUD_RINGS rings on an ellipse, its eastern half CLOUD_DIP under the acid clouds' deck (units,
  * 150 m, where the haze hides a ring until it is close and the air brakes and heats the hull), its
  * western half at CLOUD_HIGH (units, 200 m under the field's middle, 800 m over the deck, along the
- * hull under the city's own deck); only first home wins.
+ * hull under the city's own deck); only first home wins: a middling Host 16 of 43 attempts (11 of
+ * 48 against 0.4 to 0.6).
  */
 const CLOUD_RINGS = 8;
 export const CLOUD_LAPS = 2;
@@ -1827,7 +1827,7 @@ const cloudLine = race({
   marks: CLOUD_COURSE,
   laps: CLOUD_LAPS,
   pipes: null,
-  rivals: { names: ['Fizz', 'Sparkle', 'Syrup', 'Bubbles', 'Caramel'], skills: [0.6, 0.5, 0.5, 0.45, 0.4] },
+  rivals: { names: ['Fizz', 'Sparkle', 'Syrup', 'Bubbles', 'Caramel'], skills: [0.4, 0.35, 0.35, 0.3, 0.3] },
   podium: 1,
   mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
 });
@@ -1875,7 +1875,7 @@ const haumeaRing = race({
   mark: msg('Lap {lap}/{laps} · ring {n}/{total}'),
 });
 
-/** The Hunter (16.3): Perihelion (skill 0.6), the Ministry's hunter now, and two Navy fighters (0.35) at Eris; at 35 % of his hull he breaks off again. A casual Host wins 3 of 5 attempts, 3 of 13 against 0.7 and 0.5. */
+/** The Hunter (16.3): Perihelion (skill 0.6), the Ministry's hunter now, and two Navy fighters (0.35) at Eris; at 35 % of his hull he breaks off again. A casual Host wins 21 of 65 attempts, a middling one 21 of 53; against 0.5 and 0.3 no more of them. */
 const hunter = duel({ line: CAMPAIGN.hunter, arena: 'eris', name: 'Perihelion', skill: 0.6, field: point(-10000, 0, 0), breakAt: 35, gone: point(-60000, 20000, 40000), breaks: CAMPAIGN.hunterBreaks, taunts: [PERIHELION.attempt, PERIHELION.paper], mark: msg('Perihelion · hull {hull} %'), escorts: { names: ['Lt. Ames', 'Ens. Kolb'], skill: 0.35 } });
 
 /** Main drive III and Radiators III, from the Ladder's depot, on for Granary (17.1), as the letters are flown: each the hangar's third step (see hullOf), at DRIVE_THREE_PRICE each. */
@@ -2189,9 +2189,11 @@ const alongside: Drill = job({
  * middling skill (see src/test/jobsuite): three of 0.5 at once won none of 3 seeds, one after
  * another none of 3 either, while Scout One lay where the hole's ice crushed her at fixed
  * moments of the field; moored clear of it (see SCOUT_AT), two of 0.45 won 3 of 3.
+ * By the attempt, against 0.45 a casual Host won 11 of 36 and a middling one 11 of 37, against 0.35
+ * 11 of 21 and 11 of 30.
  */
 const GUNS = 2;
-const GUN_SKILL = 0.45;
+const GUN_SKILL = 0.35;
 const GUN_WAIT = 12000;
 const GUN_NAMES = ['Lt. Ravel', 'Ens. Quint', 'Ens. Mott'];
 /**
@@ -2314,10 +2316,11 @@ const towScout: Drill = {
 /**
  * First Death (18.4): four Navy fighters (FINAL_ESCORT_SKILL), FINAL_WAVE at a time, then
  * Perihelion (FINAL_SKILL) once they are down (see bountyInTurns), Spare on the Host's wing (with
- * its habits, ctx.spare); all of them down ends it, no breaking off.
+ * its habits, ctx.spare); all of them down ends it, no breaking off. A casual Host wins 16 of 48
+ * attempts, a middling one 16 of 37 (against 0.5 and 0.75 11 of 52 and 11 of 46).
  */
-const FINAL_SKILL = 0.75;
-const FINAL_ESCORT_SKILL = 0.5;
+const FINAL_SKILL = 0.65;
+const FINAL_ESCORT_SKILL = 0.35;
 const FINAL_WAVE = 2;
 const FINAL_FIELD = point(-10000, 2000, 20000);
 const FINAL_BAND = ['Lt. Ames', 'Ens. Kolb', 'Lt. Hale', 'Ens. Dorn', 'Perihelion'];
@@ -2599,9 +2602,10 @@ const fitPlatingTwo = (campaign: Campaign) => {
  * (see src/test/jobsuite): six of 0.35 at once, four of them to shoot down, won none of 2 seeds;
  * three of 0.25 in turns, 3 of 3; with a shot heard on the sensors (see Ship.silent), the hull
  * worn down from fight to fight, three of 0.25 0 of 3, of 0.15 1 of 4, two of 0.2 3 of 3.
+ * By the attempt, two of 0.1 were won by a casual Host 11 of 29 times and by a middling one 11 of 17.
  */
 const COLLECTORS = 2;
-const COLLECTOR_SKILL = 0.2;
+const COLLECTOR_SKILL = 0.1;
 const COLLECTOR_NAMES = ['Docket', 'Lien', 'Arrears'];
 const GROOVES = point(48000, phobosHeight(48000, 0) + 4000, 0);
 
@@ -3064,53 +3068,29 @@ const HAZE_PLACES: readonly ArenaId[] = ['titan'];
  * The faces flown weaker than their tier at a place, as measured against a Host of middling skill
  * with the hull it has when the bounty comes up (see src/test/jobsuite): the target's and its
  * escorts' skill and, where given, how many escorts fly with it, by tier (null: the tier's own).
- * A face with two escorts or more is a coin thrown for that Host in the first chapters, with one
- * it wins mostly; their skill counts far less than their number. A third tier stays the hardest
- * of its place: its face flies with the hook and the nanobots.
- * Rheasilvia and Occator, flown with the mining cutter (400 m): at the tiers' own 0 of 3 seeds won
- * (Occator's first 1 of 4); the face of 0.1 to 0.35 with one escort of 0 to 0.2, 2 of 5 or 0 of
- * 3; the face alone, of 0.2, 0.3 and 0.4, 4 of 4 each.
- * Phobos's second and third (0.15 and 0.2, escorts of 0.1 and 0.15): at the tiers' own 0 of 3 and
- * 2 of 5, with two and three escorts 4 of 5 and 3 of 7 (with two 2 of 6), the third with one 4 of 6.
- * Callisto's second and third (0.35 and 0.4, escorts of 0.2 and 0.25): at the tiers' own 3 of 9
- * and 5 of 11; with their escorts 1 of 4 and 2 of 5; with one escort 3 of 3 (4 of 6 on seven) and
- * 4 of 6. Europa's second and third (0.4 and 0.45, one escort of 0.15 and 0.2): at the tiers' own
- * 3 of 9 and 0 of 3; as set here 4 of 4 and 4 of 5. Io's second (0.4, one escort of 0.3): at the
- * tier's own 3 of 7, at 0.45 with one escort of 0.3 16 of 25, with one of 0.2 16 of 24, at 0.4
- * (one escort of 0.3) 16 of 22; its third (0.45 alone, with the hook): at the tier's own
- * 0 of 3, with two escorts of 0.3 1 of 4, with one 4 of 7 and 2 of 5, with one of 0.2 1 of 5,
- * alone 4 of 5. Titan's second and third (0.45, escorts of 0.3, one fewer in the haze): at the
- * tiers' own 3 of 7 and 0 of 3; as set here 3 of 4 and 4 of 4. Iapetus's second (0.45, one escort of
- * 0.3): at the tier's own 1 of 4, as set here 4 of 4. The Tug Yards' and Iapetus's third (0.45,
- * escorts of 0.3, at Iapetus two of them): at the tier's own 2 of 5 and 1 of 4; as set here 4 of 4
- * and 4 of 5. The Lantern's third with three escorts of 0.35: 5 of 6, then 2 of 5; with two 4 of 4.
- * The first faces at Phobos (Corporal Nobody), Callisto (Mother Static), Europa (Blue Fenn) and Io
- * (Sulfur Pike) with their escorts: at the tier's own a Host of middling skill won 1 of 4 seeds at
- * Europa, none of 3 at Io and 2 of 7 at Callisto; Phobos at 0.2 and 0.2 4 of 9, at 0.2 and 0.1 3 of
- * 8; Europa at 0.4 and 0.35 2 of 7. As set here: 6 of 6 at Phobos, 6 of 8 at Callisto, 6 of 9 at Europa.
- * The third face at the Lantern (Glow), in a field with nothing to hide behind: at the tier's own
- * 1 of 4 seeds won (1 of 6 on more), at 0.45 and 0.35 5 of 6.
- * Once raiders pressing the hull shove it into a spin: Callisto's second and third with one escort
- * 2 of 5 and 1 of 4, alone 3 of 3 each; Io's first with one 2 of 5, alone 3 of 3; Titan's third
- * with two escorts in the haze 1 of 4, with one 3 of 3.
- * Once a shot is heard on the sensors (see Ship.silent): Phobos's second with two escorts 2 of 5,
- * with one 4 of 4 and more; Rheasilvia's third at 0.4 1 of 4, at 0.3 won; Europa's first with its
- * escort 2 of 5 (at 0.3 and 0.15 1 of 4), alone; the Tug Yards' third with three escorts 2 of 5,
- * with two won (see src/test/jobsuite for the seeds of the last run).
- * With a hand of its own for every flight (see src/test/jobhost, HAND_VARIES): Europa's third with
- * one escort 1 of 10, alone 9 of 9; Io's second with one 18 of 29, alone 12 of 12.
+ * What decides is how many fly, far more than how well: each attempt against a face with one
+ * escort too many is won one time in ten, alone at the same skill eight times in ten. A third
+ * tier stays the hardest of its place: its face flies with the hook and the nanobots.
+ * The share of attempts won over some 16 flights won, each a hand of its own: at the tiers' own
+ * 9 to 17 % (the Tug Yards' first and second, Enceladus's second and third, Lantern's second and
+ * third, Triton's third); with an escort of 0.1 to 0.2 at Phobos 8 to 12 %, Callisto's first 9 %,
+ * Europa's second 11 %. As set here 70 to 90 % where the face is alone, 27 to 47 % with escorts,
+ * Phobos's third 55 %, Rheasilvia's and Occator's third, flown with the mining cutter (400 m), 37 and 41 %.
  */
 const FACES_EASED: Partial<Record<ArenaId, readonly ({ target: number; skill: number; escorts?: number } | null)[]>> = {
-  rheasilvia: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }],
-  occator: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.4, skill: 0, escorts: 0 }],
-  phobos: [{ target: 0.1, skill: 0.1 }, { target: 0.15, skill: 0.1, escorts: 1 }, { target: 0.2, skill: 0.15, escorts: 1 }],
-  callisto: [{ target: 0.3, skill: 0.2 }, { target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.25, escorts: 0 }],
-  europa: [{ target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.15, escorts: 1 }, { target: 0.45, skill: 0.2, escorts: 0 }],
+  rheasilvia: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.2, skill: 0, escorts: 0 }],
+  occator: [{ target: 0.2, skill: 0, escorts: 0 }, { target: 0.3, skill: 0, escorts: 0 }, { target: 0.2, skill: 0, escorts: 0 }],
+  phobos: [{ target: 0.25, skill: 0, escorts: 0 }, { target: 0.35, skill: 0, escorts: 0 }, { target: 0.45, skill: 0, escorts: 0 }],
+  callisto: [{ target: 0.3, skill: 0.2, escorts: 0 }, { target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.25, escorts: 0 }],
+  europa: [{ target: 0.35, skill: 0.2, escorts: 0 }, { target: 0.4, skill: 0.15, escorts: 0 }, { target: 0.45, skill: 0.2, escorts: 0 }],
   io: [{ target: 0.4, skill: 0.35, escorts: 0 }, { target: 0.4, skill: 0.3, escorts: 0 }, { target: 0.45, skill: 0.3, escorts: 0 }],
-  ganymede: [null, null, { target: 0.45, skill: 0.3, escorts: 2 }],
+  ganymede: [{ target: 0.45, skill: 0.4, escorts: 0 }, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.25, escorts: 2 }],
   titan: [null, { target: 0.45, skill: 0.3 }, { target: 0.45, skill: 0.3, escorts: 2 }],
-  iapetus: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 2 }],
-  lantern: [null, null, { target: 0.45, skill: 0.35, escorts: 2 }],
+  enceladus: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 2 }],
+  iapetus: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 1 }],
+  triton: [null, null, { target: 0.45, skill: 0.3, escorts: 2 }],
+  pluto: [null, null, { target: 0.45, skill: 0.3, escorts: 2 }],
+  lantern: [null, { target: 0.45, skill: 0.3, escorts: 1 }, { target: 0.45, skill: 0.3, escorts: 1 }],
 };
 /** How many escorts fly with the face of a tier (0, 1, 2) at a place. */
 const escortsOf = (arena: ArenaId, tier: number) => (FACES_EASED[arena]?.[tier]?.escorts ?? BOUNTY_TIERS[tier].escorts) - (HAZE_PLACES.includes(arena) ? 1 : 0);
@@ -3665,8 +3645,9 @@ const iceRun: Drill = {
  * go for the yacht one after another, the next once the one before is down (see inTurns). All
  * of them shot down wins; YACHT_HULL of their hits on the yacht fail it, and the attempt starts
  * over. Measured against a Host of middling skill (see src/test/jobsuite): three of 0.65 at once
- * won none of 3 seeds; three of 0.5 in turns, 3 of 4. By the attempt a casual Host wins 3 of 14
- * against 0.5, 3 of 8 against 0.4.
+ * won none of 3 seeds; three of 0.5 in turns, 3 of 4. By the attempt, against three of 0.4 in
+ * turns a casual Host won 11 of 37 and a middling one 11 of 33, some seven minutes a flight; against
+ * two, 11 of 22 and 11 of 18 in half the time.
  */
 const YACHT_OVER = 8000;
 const YACHT_SPEED = 300;
@@ -3680,9 +3661,9 @@ const ACTORS = 3;
 const ACTOR_SKILL = 0.35;
 /** The actors' stage names, and the raiders' (never translated). */
 const ACTOR_NAMES = ['Lance Steel', 'Rex Danger', 'Ace Hart'];
-const RAIDERS = 3;
+const RAIDERS = 2;
 const RAIDER_SKILL = 0.4;
-const RAIDER_NAMES = ['Spite', 'Hex', 'Cinder'];
+const RAIDER_NAMES = ['Spite', 'Hex'];
 const YACHT_HOLD = 8000;
 const YACHT_HULL = 400;
 const yachtNow = new THREE.Vector3();
@@ -4711,12 +4692,13 @@ const fitThrustersThree = (campaign: Campaign) => {
  * held ECHO_EIGHT_OVER over the crest at x ECHO_EIGHT_X; WINGMEN_AFTER seconds in, two of Spare's
  * strays (WINGMEN of WINGMAN_SKILL) set out for it from the ridge's far end, fighting a ship that
  * comes near them; one of them there first (within ECHO_REACH) starts it over. They come at the Host as it
- * holds still over the cache: a casual one wins 3 of 9 attempts, 3 of 17 with them out after 8 s.
+ * holds still over the cache: a casual one wins 42 of 103 attempts, 21 of 116 with them out after 26 s, and
+ * every one after 40 s; their skill hardly counts (5 of 18 at 0.1).
  */
 const ECHO_EIGHT_X = -45000;
 const ECHO_EIGHT_OVER = 1000;
 export const ECHO_EIGHT = point(ECHO_EIGHT_X, iapetusHeight(ECHO_EIGHT_X, crestZ(ECHO_EIGHT_X)) + ECHO_EIGHT_OVER, crestZ(ECHO_EIGHT_X));
-const WINGMEN_AFTER = 26;
+const WINGMEN_AFTER = 36;
 const WINGMAN_SKILL = 0.2;
 /** Spare's strays (never translated). */
 const WINGMEN = ['Fade', 'Mute'];
@@ -5264,7 +5246,7 @@ const GOALS: Partial<Record<MissionId, string>> = {
   trialFlag: msg('Trial three: capture their core, tow it home, and lead at the clock.'),
   trialCarrier: msg('Trial four: sink the President’s battleship before the clock runs out.'),
   veronaDrop: msg('Down the cliff, slow and close, or the Navy’s scanners see you.'),
-  theSweep: msg('Three Navy fighters come for the hideout. Hold its mouth for three minutes.'),
+  theSweep: msg('Two Navy fighters come for the hideout. Hold its mouth for three minutes.'),
   geyserField: msg('Through the coils past Triton’s geysers within a minute. They toss ships about.'),
   theMemorial: msg('Climb the Derelict’s bridge tower deck by deck and take the log.'),
   graveShift: msg('The guard is on our tail. Out to the arena’s edge, no fighting.'),

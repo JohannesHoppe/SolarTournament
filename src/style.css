@@ -2879,13 +2879,38 @@ body.touch #hud-message {
 .hud-bottom {
   position: absolute;
   bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* centered by its margins: a transform would hold #hud-items to the row instead of the window */
+  inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
   display: flex;
   align-items: flex-end;
   gap: 22px;
   padding-top: 8px;
   border-top: 1px solid var(--hud-faint);
+}
+
+/* the items held, each with what it does, a line each over the row's left end: in the row they would push it off both edges */
+#hud-items {
+  position: fixed;
+  left: 16px;
+  bottom: 62px;
+  max-width: clamp(190px, calc(50vw - 430px), 360px);
+  color: var(--hud-bright);
+  font-family: var(--font-numbers);
+  font-size: 0.7rem;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+
+/* on a touch screen the thumbs' stick lies there: the items stand in the row, cut off where they run long (the pickup message said the rest) */
+body.touch #hud-items {
+  position: static;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: inherit;
 }
 
 /* the faint dark scrim behind a block of readouts, reaching a little beyond it (see --hud-scrim) */
@@ -5321,29 +5346,74 @@ body.touch #transmission {
   }
 }
 
-/* A narrow screen with keyboard and mouse: the gauges close up, so their row fits across it. */
-@media (max-width: 1240px) {
+/* A laptop's screen with keyboard and mouse: the gauges close up step by step, so a race's full row fits across it in every language. */
+@media (max-width: 1840px) {
   body:not(.touch) .hud-bottom {
-    gap: 8px;
+    gap: 9px;
   }
 
   body:not(.touch) .gauge {
     gap: 4px;
-    font-size: 0.55rem;
-    letter-spacing: 0.06em;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+  }
+
+  body:not(.touch) .gauge:has(.bar) {
+    font-size: 0.6rem;
   }
 
   body:not(.touch) .bar {
-    width: 44px;
-  }
-
-  /* the radio, narrower, keeps its title: the track's style gives way, and on a small screen the volume slider (M and the ♪ button still switch it) */
-  body:not(.touch) #radio-style {
-    display: none;
+    width: 52px;
   }
 
   body:not(.touch) .readout {
     min-width: 0;
+  }
+
+  body:not(.touch) .gauge .hud-key {
+    margin-right: 2px;
+  }
+}
+
+@media (max-width: 1350px) {
+  body:not(.touch) .hud-bottom {
+    gap: 6px;
+  }
+
+  body:not(.touch) .gauge,
+  body:not(.touch) .gauge:has(.bar) {
+    font-size: 0.6rem;
+  }
+
+  body:not(.touch) .bar {
+    width: 38px;
+  }
+}
+
+/* the radio, narrower, keeps its title: the track's style gives way, and on a small screen the volume slider (M and the ♪ button still switch it) */
+@media (max-width: 1240px) {
+  body:not(.touch) #radio-style {
+    display: none;
+  }
+}
+
+/* the keys' names give way last: the controls sheet says them */
+@media (max-width: 1160px) {
+  body:not(.touch) .hud-bottom {
+    gap: 5px;
+  }
+
+  body:not(.touch) .gauge,
+  body:not(.touch) .gauge:has(.bar) {
+    font-size: 0.55rem;
+  }
+
+  body:not(.touch) .gauge .hud-key {
+    display: none;
+  }
+
+  body:not(.touch) .bar {
+    width: 30px;
   }
 }
 
@@ -5359,6 +5429,11 @@ body.touch #transmission {
  * of the alarms' column.
  */
 @media (max-height: 500px) {
+  /* the transmissions stand where the items' lines would: the pickup message said what they do */
+  body:not(.touch) #hud-items {
+    display: none;
+  }
+
   body:not(.touch) #radar {
     width: 120px;
     height: 120px;

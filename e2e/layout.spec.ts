@@ -3,7 +3,7 @@ import { openGame, startSolo } from './game';
 
 /**
  * The HUD's pieces never cover each other: the race or school panel, the alarms with the
- * message, the subtitles of the transmission, the radar, the gauges, the radio, the kill feed,
+ * message, the subtitles of the transmission, the radar, the gauges, the items held, the radio, the kill feed,
  * the touch buttons, the height and climb and the fixed references, and a job's payday strip; and the share button in the radio box stays in view, nothing on top of it. Each is filled as full as it gets (three alarms with a message, a long
  * line on the radio, a payday with every note) and measured on a wide and on a small landscape screen, with keyboard and
  * with touch controls, without the payday strip and with it, in a race and in the flight school; and the sponsor break's ads show their logos on both screens, held sideways the whole ad without scrolling.
@@ -17,7 +17,7 @@ const SCREENS = [
  * The pieces that must keep apart; a group's members (the alarm column) may stack, not overlap.
  * The names beside the arrows of ships off screen keep apart from them and from each other.
  */
-const PIECES = ['.hud-top', '#hud-room', '#school-panel', '#hud-split', '#hud-alerts > *', '#transmission', '#radar', '.hud-bottom', '#killfeed', '#now-playing', '.touch-button', '#hud-altitude', '.reference', '.marker.offscreen:not(.crowded) .tag', '#payday'];
+const PIECES = ['.hud-top', '#hud-room', '#school-panel', '#hud-split', '#hud-alerts > *', '#transmission', '#radar', '.hud-bottom', 'body:not(.touch) #hud-items', '#killfeed', '#now-playing', '.touch-button', '#hud-altitude', '.reference', '.marker.offscreen:not(.crowded) .tag', '#payday'];
 
 /**
  * Fills the HUD and returns every pair of its pieces that overlap, with their boxes; in a round
@@ -35,6 +35,8 @@ async function overlaps(page: Page, touch: boolean, payday: boolean): Promise<st
       const mathModule: string = '/src/detmath.ts';
       const { cos, sin } = (await import(mathModule)) as typeof import('../src/detmath');
       document.body.classList.toggle('touch', touch);
+      // every item held
+      Object.assign(game.me, { twin: true, plating: 3, nova: true, decoys: 3 });
       game.hud.flashMessage(game.time, 'Missed gate 3: turn back and fly through it', 100);
       await new Promise((resolve) => requestAnimationFrame(resolve));
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -77,6 +79,9 @@ async function overlaps(page: Page, touch: boolean, payday: boolean): Promise<st
         });
       }
       const pairs: string[] = [];
+      // a race's row of gauges, the longest there is, stays whole within a window a laptop shows
+      const row = document.querySelector('.hud-bottom')!.getBoundingClientRect();
+      if (innerWidth >= 1000 && (row.left < 0 || row.right > innerWidth)) pairs.push(`the gauges ${Math.round(row.left)}–${Math.round(row.right)} reach out of the window`);
       const box2 = (r: Box) => `${Math.round(r.left)},${Math.round(r.top)}–${Math.round(r.right)},${Math.round(r.bottom)}`;
       for (let a = 0; a < found.length; a++) {
         for (let b = a + 1; b < found.length; b++) {

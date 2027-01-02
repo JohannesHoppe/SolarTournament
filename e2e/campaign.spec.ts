@@ -1280,11 +1280,11 @@ test('Verona Drop: down the cliff’s face through six buoys to the hideout’s 
   expect(errors).toEqual([]);
 });
 
-test('The Sweep: three Navy fighters for the hideout’s mouth, Spare on the Host’s wing on its side and for its first seconds the Quiet Man let go over Europa, all of them down wins', async ({ page }) => {
+test('The Sweep: two Navy fighters for the hideout’s mouth, Spare on the Host’s wing on its side and for its first seconds the Quiet Man let go over Europa, all of them down wins', async ({ page }) => {
   test.setTimeout(300_000);
   // the overdrive fitted as it begins and tried first (on by itself after its 20 s)
   const errors = await takeJobFrom(page, { ...mirandaHull('veronaDrop'), choices: ['quietManSpared'] });
-  await page.waitForFunction(() => window.game.venue?.id === 'miranda' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 3, null, { timeout: 180_000 });
+  await page.waitForFunction(() => window.game.venue?.id === 'miranda' && window.game.school?.stepIndex === 1 && window.game.school.attempt?.live && window.game.jumpers?.bots.length === 2, null, { timeout: 180_000 });
   const sides = await page.evaluate(() => {
     const spare = window.game.ships.find((ship: { name: string }) => ship.name === 'Spare');
     return { spare: !!spare, ally: spare?.allyOf(window.game.me), enemy: spare?.allyOf(window.game.jumpers.bots[0].ship) };

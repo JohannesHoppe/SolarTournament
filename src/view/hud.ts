@@ -64,7 +64,7 @@ const MARK_EM = 1.25;
 /** An arrow at the edge reaches this far from its point (px); no name covers it. */
 const ARROW_REACH = 12;
 /** The HUD's pieces the names at the edge keep clear of (the pieces the layout test keeps apart), measured anew this often (ms). */
-const OBSTACLES = '.hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, #radar, .hud-bottom, #killfeed, #now-playing, .touch-button, #hud-altitude, #payday';
+const OBSTACLES = '.hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, #radar, .hud-bottom, body:not(.touch) #hud-items, #killfeed, #now-playing, .touch-button, #hud-altitude, #payday';
 const OBSTACLE_MS = 500;
 /** How long a fresh clone's projection takes to draw itself (s); style.css staggers its pieces within it. */
 const BOOT_SECONDS = 1.2;
@@ -103,6 +103,7 @@ export class Hud {
   private readonly driveHeat = $('hud-drive-heat');
   private readonly hook = $('hud-hook');
   private readonly torpedo = $('hud-torpedo');
+  private readonly items = $('hud-items');
   private readonly prograde = $('prograde');
   private readonly retrograde = $('retrograde');
   private readonly returnMark = $('return-mark');
@@ -523,11 +524,12 @@ export class Hud {
     if (this.hook.className !== `readout ${state}`.trim()) this.hook.className = `readout ${state}`.trim();
   }
 
-  /** The torpedoes left and the items held, each with what it does, next to the overdrive. */
+  /** The torpedoes left, next to the overdrive, and the items held, each with what it does, a line each. */
   setArsenal(torpedoes: number, twin: boolean, plating: number, nova: boolean, decoys: number) {
-    // each item is a phrase of its own, joined by the separator
-    const items = `${twin ? ` · ${t('Twin: fires twice as fast')}` : ''}${plating ? ` · ${t('Plating {n}: stops hits', { n: plating })}` : ''}${nova ? ` · ${t('Nova: next shot blows up everything around')}` : ''}${decoys ? ` · ${t('Decoys {n}: lure a torpedo away', { n: decoys })}` : ''}`;
-    setText(this.torpedo, `${torpedoes > 0 ? t('Torpedo {n}', { n: torpedoes }) : t('No torpedo')}${items}`);
+    setText(this.torpedo, torpedoes > 0 ? t('Torpedo {n}', { n: torpedoes }) : t('No torpedo'));
+    const items = `${twin ? `${t('Twin: fires twice as fast')}\n` : ''}${plating ? `${t('Plating {n}: stops hits', { n: plating })}\n` : ''}${nova ? `${t('Nova: next shot blows up everything around')}\n` : ''}${decoys ? t('Decoys {n}: lure a torpedo away', { n: decoys }) : ''}`;
+    if (this.items.hidden !== !items) this.items.hidden = !items;
+    setText(this.items, items);
     setClass(this.torpedo, 'ready', torpedoes > 0);
   }
 
@@ -1285,7 +1287,7 @@ const REFERENCE_EDGE_X = 0.92;
 const REFERENCE_EDGE_Y = 0.62;
 
 /** The HUD's panels and texts a fixed reference keeps out of. */
-const PANELS = '#radar, #now-playing, .hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, .hud-bottom, #killfeed, #hud-altitude, #touch .touch-button, #payday';
+const PANELS = '#radar, #now-playing, .hud-top, #hud-room, #school-panel, #hud-split, #hud-alerts > *, #transmission, .hud-bottom, body:not(.touch) #hud-items, #killfeed, #hud-altitude, #touch .touch-button, #payday';
 
 /** A fixed reference's glyph reaches this far from its point (px), each letter of its label about REFERENCE_CHAR (px), and it keeps PANEL_ROOM from a panel (px). */
 const GLYPH = 8;
